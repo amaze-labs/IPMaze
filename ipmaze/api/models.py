@@ -29,7 +29,7 @@ class Wifi(models.Model):
 
 
 class Network(models.Model):
-    subnet = models.IPAddressField()
+    subnet = models.GenericIPAddressField()
     vlan_id = models.ForeignKey(Vlan, on_delete=models.CASCADE, null=True)
     wifi_id = models.ForeignKey(Wifi, on_delete=models.CASCADE, null=True)
     site_id = models.ForeignKey(Site, on_delete=models.SET_NULL, null=True)
