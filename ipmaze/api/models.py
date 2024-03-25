@@ -29,14 +29,14 @@ class Wifi(models.Model):
 
 
 class Network(models.Model):
-    subnet = models.GenericIPAddressField()
+    subnet = models.GenericIPAddressField(default='0.0.0.0')
+    mask = models.PositiveSmallIntegerField(default='0')
     vlan_id = models.ForeignKey(Vlan, on_delete=models.CASCADE, null=True)
-    wifi_id = models.ForeignKey(Wifi, on_delete=models.CASCADE, null=True)
-    # wifi_ids = models.ManyToManyField(Wifi)
+    wifi_ids = models.ManyToManyField(Wifi, blank=True)
     site_id = models.ForeignKey(Site, on_delete=models.SET_NULL, null=True)
     description = models.TextField(max_length=300, blank=True)
-    dhcp_range_start = models.GenericIPAddressField(null=True)
-    dhcp_range_stop = models.GenericIPAddressField(null=True) 
+    dhcp_range_start = models.GenericIPAddressField(null=True, blank=True)
+    dhcp_range_stop = models.GenericIPAddressField(null=True, blank=True) 
 
 
 class Label(models.Model):
@@ -46,7 +46,7 @@ class Label(models.Model):
 
 class Host(models.Model):
     hostname = models.CharField(max_length=50)
-    labels = models.ManyToManyField(Label)
+    label_ids = models.ManyToManyField(Label, blank=True)
     description = models.TextField(max_length=300, blank=True)
 
 
@@ -57,3 +57,4 @@ class Interface(models.Model):
     network_id = models.ForeignKey(Network, on_delete=models.SET_NULL, null=True)
     host_id =models.ForeignKey(Host, on_delete=models.SET_NULL, null=True)
     tagged = models.BooleanField(default=False)
+    description = models.TextField(max_length=300, blank=True)
