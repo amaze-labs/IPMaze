@@ -16,13 +16,13 @@ class Site(models.Model):
 
 class Vlan(models.Model):
     name = models.CharField(max_length=50)
-    description = models.TextField(max_length=300)
+    description = models.TextField(max_length=300, blank=True)
     vlanid = models.PositiveIntegerField()
 
 
 class Wifi(models.Model):
     name = models.CharField(max_length=50)
-    description = models.TextField(max_length=300)
+    description = models.TextField(max_length=300, blank=True)
     band_2_4_ghz = models.BooleanField(default=False)
     band_5_ghz = models.BooleanField(default=False)
     band_6_ghz = models.BooleanField(default=False)
@@ -32,21 +32,22 @@ class Network(models.Model):
     subnet = models.GenericIPAddressField()
     vlan_id = models.ForeignKey(Vlan, on_delete=models.CASCADE, null=True)
     wifi_id = models.ForeignKey(Wifi, on_delete=models.CASCADE, null=True)
+    # wifi_ids = models.ManyToManyField(Wifi)
     site_id = models.ForeignKey(Site, on_delete=models.SET_NULL, null=True)
-    description = models.TextField(max_length=300, default="")
+    description = models.TextField(max_length=300, blank=True)
     dhcp_range_start = models.GenericIPAddressField(null=True)
     dhcp_range_stop = models.GenericIPAddressField(null=True) 
 
 
 class Label(models.Model):
     name = models.CharField(max_length=30)
-    description = models.TextField(max_length=300, default="")
+    description = models.TextField(max_length=300, blank=True)
 
 
 class Host(models.Model):
     hostname = models.CharField(max_length=50)
     labels = models.ManyToManyField(Label)
-    description = models.TextField(max_length=300, default="")
+    description = models.TextField(max_length=300, blank=True)
 
 
 class Interface(models.Model):
