@@ -2,13 +2,13 @@ from django.db import models
 
 class UserProfile(models.Model):
     user = models.CharField(max_length=128)
-    email = models.EmailField()
+    email = models.EmailField(unique=True)
     password = models.CharField(max_length=128)
 
 
 class Site(models.Model):
-    name = models.CharField(max_length=30)
-    description = models.TextField(max_length=300)
+    name = models.CharField(max_length=30, unique=True)
+    description = models.TextField(max_length=300, blank=True)
     latitude = models.DecimalField(max_digits=9, decimal_places=6)
     longitude = models.DecimalField(max_digits=9, decimal_places=6)
     user_id = models.ForeignKey(UserProfile, on_delete=models.SET_NULL, null=True)
