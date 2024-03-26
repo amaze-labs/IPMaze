@@ -26,22 +26,17 @@ class SiteView(APIView):
     def post(self, request):
         serializer = SiteSerializer(data=request.data)
         if serializer.is_valid():
-            serializer.save()
-            return Response(serializer.data, status=status.HTTP_201_CREATED)
+            site = Site(**serializer.validated_data)
+            try:
+                site.full_clean()
+                site.save()
+                return Response(serializer.data, status=status.HTTP_201_CREATED)
+            except ValidationError as e:
+                return Response(e.message_dict, status=status.HTTP_400_BAD_REQUEST)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
     
-    def patch(self, request):
-        site_id = request.data.get('site_id')
-        try:
-            site = Site.objects.get(pk=site_id)
-        except Site.DoesNotExist:
-            return Response({"error": "Site not found"}, status=status.HTTP_404_NOT_FOUND)
-        serializer = SiteSerializer(instance=site, data=request.data, partial=True)
-        if serializer.is_valid():
-            serializer.save()
-            return Response(serializer.data, status=status.HTTP_200_OK)
-        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
-
+    # TODO: patch
+    
     def delete(self, request):
         site_id = request.data.get('site_id') 
         try:
@@ -61,21 +56,16 @@ class VlanView(APIView):
     def post(self, request):
         serializer = VlanSerializer(data=request.data)
         if serializer.is_valid():
-            serializer.save()
-            return Response(serializer.data, status=status.HTTP_201_CREATED)
+            vlan = Vlan(**serializer.validated_data)
+            try:
+                vlan.full_clean()
+                vlan.save()
+                return Response(serializer.data, status=status.HTTP_201_CREATED)
+            except ValidationError as e:
+                return Response(e.message_dict, status=status.HTTP_400_BAD_REQUEST)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
     
-    def patch(self, request):
-        vlan_id = request.data.get('vlan_id')
-        try:
-            vlan = Vlan.objects.get(pk=vlan_id)
-        except Vlan.DoesNotExist:
-            return Response({"error": "Vlan not found"}, status=status.HTTP_404_NOT_FOUND)
-        serializer = VlanSerializer(instance=vlan, data=request.data, partial=True)
-        if serializer.is_valid():
-            serializer.save()
-            return Response(serializer.data, status=status.HTTP_200_OK)
-        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+    # TODO: patch
 
     def delete(self, request):
         vlan_id = request.data.get('vlan_id') 
@@ -131,21 +121,21 @@ class NetworkView(APIView):
     def post(self, request):
         serializer = NetworkSerializer(data=request.data)
         if serializer.is_valid():
-            serializer.save()
-            return Response(serializer.data, status=status.HTTP_201_CREATED)
+            wifi_ids_data = serializer.validated_data.pop('wifi_ids', [])
+            network = Network(**serializer.validated_data)
+            try:
+                network.full_clean()
+                network.save()
+                for wifi_data in wifi_ids_data:
+                    wifi, created = Wifi.objects.get_or_create(**wifi_data)
+                    network.wifi_ids.add(wifi)
+                return Response(serializer.data, status=status.HTTP_201_CREATED)
+            except ValidationError as e:
+                return Response(e.message_dict, status=status.HTTP_400_BAD_REQUEST)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
     
-    def patch(self, request):
-        network_id = request.data.get('network_id')
-        try:
-            network = Network.objects.get(pk=network_id)
-        except Network.DoesNotExist:
-            return Response({"error": "Network not found"}, status=status.HTTP_404_NOT_FOUND)
-        serializer = NetworkSerializer(instance=network, data=request.data, partial=True)
-        if serializer.is_valid():
-            serializer.save()
-            return Response(serializer.data, status=status.HTTP_200_OK)
-        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+    # TODO: patch
 
     def delete(self, request):
         network_id = request.data.get('network_id') 
@@ -238,21 +228,16 @@ class InterfaceView(APIView):
     def post(self, request):
         serializer = InterfaceSerializer(data=request.data)
         if serializer.is_valid():
-            serializer.save()
-            return Response(serializer.data, status=status.HTTP_201_CREATED)
+            interface = Interface(**serializer.validated_data)
+            try:
+                interface.full_clean()
+                interface.save()
+                return Response(serializer.data, status=status.HTTP_201_CREATED)
+            except ValidationError as e:
+                return Response(e.message_dict, status=status.HTTP_400_BAD_REQUEST)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
     
-    def patch(self, request):
-        interface_id = request.data.get('interface_id')
-        try:
-            interface = Interface.objects.get(pk=interface_id)
-        except Interface.DoesNotExist:
-            return Response({"error": "Interface not found"}, status=status.HTTP_404_NOT_FOUND)
-        serializer = InterfaceSerializer(instance=interface, data=request.data, partial=True)
-        if serializer.is_valid():
-            serializer.save()
-            return Response(serializer.data, status=status.HTTP_200_OK)
-        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+    # TODO: patch
 
     def delete(self, request):
         interface_id = request.data.get('interface_id') 
