@@ -1,0 +1,34 @@
+from rest_framework.response import Response
+from rest_framework.views import APIView
+from api.serializers import InterfaceSerializer
+from api.models import Interface, ValidationError
+from rest_framework import status
+
+class InterfaceView(APIView):
+    def get(self, request):
+        interfaces = Interface.objects.all()
+        serializer = InterfaceSerializer(interfaces, many=True)
+        return Response(serializer.data, status=status.HTTP_200_OK)
+    
+    def post(self, request):
+        serializer = InterfaceSerializer(data=request.data)
+        if serializer.is_valid():
+            interface = Interface(**serializer.validated_data)
+            try:
+                interface.full_clean()
+                interface.save()
+                return Response(serializer.data, status=status.HTTP_201_CREATED)
+            except ValidationError as e:
+                return Response(e.message_dict, status=status.HTTP_400_BAD_REQUEST)
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+    
+    # TODO: patch
+
+    def delete(self, request):
+        interface_id = request.data.get('interface_id') 
+        try:
+            interface = Interface.objects.get(pk=interface_id)
+        except Interface.DoesNotExist:
+            return Response({"error": "Interface not found"}, status=status.HTTP_404_NOT_FOUND)
+        interface.delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
