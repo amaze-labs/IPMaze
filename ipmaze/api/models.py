@@ -60,7 +60,10 @@ class Network(models.Model):
                     "dhcp_range_start": "dhcp_range_start must be less than dhcp_range_stop",
                     "dhcp_range_stop": "dhcp_range_stop must be greater than dhcp_range_start"
                 })
-            network = ip_network(f'{self.subnet}/{self.mask}')
+            try:
+                network = ip_network(f'{self.subnet}/{self.mask}')
+            except:
+                raise ValidationError({"mask": "Subnet mask not valid with this subnet"})
             if (ip_address(self.dhcp_range_start) not in network or 
                 ip_address(self.dhcp_range_stop) not in network):
                 raise ValidationError({
