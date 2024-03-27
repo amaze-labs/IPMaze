@@ -22,13 +22,20 @@ class SiteView(APIView):
                 return Response(e.message_dict, status=status.HTTP_400_BAD_REQUEST)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
     
-    # TODO: patch
-    
-    def delete(self, request):
-        site_id = request.data.get('site_id') 
+    def patch(self, request):
+        site_id = request.data.get('site_id')
         try:
             site = Site.objects.get(pk=site_id)
         except Site.DoesNotExist:
             return Response({"error": "Site not found"}, status=status.HTTP_404_NOT_FOUND)
-        site.delete()
-        return Response(status=status.HTTP_204_NO_CONTENT)
+        serializer = SiteSerializer(instance=site, data=request.data, partial=True)
+        if serializer.is_valid():
+            updated_site = serializer.update(site, serializer.validated_data)
+            print(updated_site.__dict__)
+            try:
+                updated_site.full_clean()
+                updated_site.save()
+                return Response(serializer.data, status=status.HTTP_200_OK)
+            except ValidationError as e:
+                return Response(e.message_dict, status=status.HTTP_400_BAD_REQUEST)
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)

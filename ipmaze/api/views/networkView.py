@@ -1,7 +1,7 @@
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from api.serializers import NetworkSerializer
-from api.models import Network, ValidationError
+from api.models import Network, Wifi, ValidationError
 from rest_framework import status
 
 class NetworkView(APIView):
@@ -26,8 +26,22 @@ class NetworkView(APIView):
                 return Response(e.message_dict, status=status.HTTP_400_BAD_REQUEST)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
-    
-    # TODO: patch
+    def patch(self, request):
+        network_id = request.data.get('network_id')
+        try:
+            network = Network.objects.get(pk=network_id)
+        except Network.DoesNotExist:
+            return Response({"error": "Network not found"}, status=status.HTTP_404_NOT_FOUND)
+        serializer = NetworkSerializer(instance=network, data=request.data, partial=True)
+        if serializer.is_valid():
+            updated_network = serializer.update(network, serializer.validated_data)
+            try:
+                updated_network.full_clean()
+                updated_network.save()
+                return Response(serializer.data, status=status.HTTP_200_OK)
+            except ValidationError as e:
+                return Response(e.message_dict, status=status.HTTP_400_BAD_REQUEST)
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
     def delete(self, request):
         network_id = request.data.get('network_id') 

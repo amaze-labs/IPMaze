@@ -1,6 +1,6 @@
 from rest_framework.response import Response
 from rest_framework.views import APIView
-from api.serializers import UserProfileSerializer
+from api.serializers import UserProfileSerializer, Site
 from rest_framework import status
 
 class UserProfileView(APIView):
@@ -10,3 +10,12 @@ class UserProfileView(APIView):
             serializer.save()
             return Response(serializer.data, status=status.HTTP_201_CREATED)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+    
+    def delete(self, request):
+        site_id = request.data.get('site_id') 
+        try:
+            site = Site.objects.get(pk=site_id)
+        except Site.DoesNotExist:
+            return Response({"error": "Site not found"}, status=status.HTTP_404_NOT_FOUND)
+        site.delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)

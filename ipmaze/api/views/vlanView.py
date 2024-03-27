@@ -23,7 +23,22 @@ class VlanView(APIView):
                 return Response(e.message_dict, status=status.HTTP_400_BAD_REQUEST)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
     
-    # TODO: patch
+    def patch(self, request):
+        vlan_id = request.data.get('vlan_id')
+        try:
+            vlan = Vlan.objects.get(pk=vlan_id)
+        except Vlan.DoesNotExist:
+            return Response({"error": "Vlan not found"}, status=status.HTTP_404_NOT_FOUND)
+        serializer = VlanSerializer(instance=vlan, data=request.data, partial=True)
+        if serializer.is_valid():
+            updated_vlan = serializer.update(vlan, serializer.validated_data)
+            try:
+                updated_vlan.full_clean()
+                updated_vlan.save()
+                return Response(serializer.data, status=status.HTTP_200_OK)
+            except ValidationError as e:
+                return Response(e.message_dict, status=status.HTTP_400_BAD_REQUEST)
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
     def delete(self, request):
         vlan_id = request.data.get('vlan_id') 

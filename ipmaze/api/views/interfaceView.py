@@ -22,7 +22,22 @@ class InterfaceView(APIView):
                 return Response(e.message_dict, status=status.HTTP_400_BAD_REQUEST)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
     
-    # TODO: patch
+    def patch(self, request):
+        interface_id = request.data.get('interface_id')
+        try:
+            interface = Interface.objects.get(pk=interface_id)
+        except Interface.DoesNotExist:
+            return Response({"error": "Interface not found"}, status=status.HTTP_404_NOT_FOUND)
+        serializer = InterfaceSerializer(instance=interface, data=request.data, partial=True)
+        if serializer.is_valid():
+            updated_interface = serializer.update(interface, serializer.validated_data)
+            try:
+                updated_interface.full_clean()
+                updated_interface.save()
+                return Response(serializer.data, status=status.HTTP_200_OK)
+            except ValidationError as e:
+                return Response(e.message_dict, status=status.HTTP_400_BAD_REQUEST)
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
     def delete(self, request):
         interface_id = request.data.get('interface_id') 
