@@ -5,17 +5,23 @@ from rest_framework import status
 
 class UserProfileView(APIView):
     def post(self, request):
-        serializer = UserProfileSerializer(data=request.data)
-        if serializer.is_valid():
-            serializer.save()
-            return Response(serializer.data, status=status.HTTP_201_CREATED)
-        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+        if request.user.is_authenticated:
+            serializer = UserProfileSerializer(data=request.data)
+            if serializer.is_valid():
+                serializer.save()
+                return Response(serializer.data, status=status.HTTP_201_CREATED)
+            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+        else:
+            return Response(status=status.HTTP_401_UNAUTHORIZED)
     
     def delete(self, request):
-        site_id = request.data.get('site_id') 
-        try:
-            site = Site.objects.get(pk=site_id)
-        except Site.DoesNotExist:
-            return Response({"error": "Site not found"}, status=status.HTTP_404_NOT_FOUND)
-        site.delete()
-        return Response(status=status.HTTP_204_NO_CONTENT)
+        if request.user.is_authenticated:
+            site_id = request.data.get('site_id') 
+            try:
+                site = Site.objects.get(pk=site_id)
+            except Site.DoesNotExist:
+                return Response({"error": "Site not found"}, status=status.HTTP_404_NOT_FOUND)
+            site.delete()
+            return Response(status=status.HTTP_204_NO_CONTENT)
+        else:
+            return Response(status=status.HTTP_401_UNAUTHORIZED)

@@ -15,5 +15,8 @@ urlpatterns = [
     path('network', networkView.NetworkView.as_view(), name='network'),
     path('label', labelView.LabelView.as_view(), name='label'),
     path('host', hostView.HostView.as_view(), name='host'),
-    path('interface', interfaceView.InterfaceView.as_view(), name='interface')
+    path('interface', interfaceView.InterfaceView.as_view(), name='interface'),
+    path('login', authenticationView.LoginView.as_view(), name='login'),
+    path('logout', authenticationView.LogoutView.as_view(), name='logout'),
+    path('home', homeView.HomeView.as_view(), name='home')
 ]

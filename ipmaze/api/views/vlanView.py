@@ -7,44 +7,56 @@ from rest_framework import status
 
 class VlanView(APIView):
     def get(self, request):
-        vlans = Vlan.objects.all()
-        serializer = VlanSerializer(vlans, many=True)
-        return Response(serializer.data, status=status.HTTP_200_OK)
+        if request.user.is_authenticated:
+            vlans = Vlan.objects.all()
+            serializer = VlanSerializer(vlans, many=True)
+            return Response(serializer.data, status=status.HTTP_200_OK)
+        else:
+            return Response(status=status.HTTP_401_UNAUTHORIZED)
 
     def post(self, request):
-        serializer = VlanSerializer(data=request.data)
-        if serializer.is_valid():
-            vlan = Vlan(**serializer.validated_data)
-            try:
-                vlan.full_clean()
-                vlan.save()
-                return Response(serializer.data, status=status.HTTP_201_CREATED)
-            except ValidationError as e:
-                return Response(e.message_dict, status=status.HTTP_400_BAD_REQUEST)
-        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+        if request.user.is_authenticated:
+            serializer = VlanSerializer(data=request.data)
+            if serializer.is_valid():
+                vlan = Vlan(**serializer.validated_data)
+                try:
+                    vlan.full_clean()
+                    vlan.save()
+                    return Response(serializer.data, status=status.HTTP_201_CREATED)
+                except ValidationError as e:
+                    return Response(e.message_dict, status=status.HTTP_400_BAD_REQUEST)
+            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+        else:
+            return Response(status=status.HTTP_401_UNAUTHORIZED)
     
     def patch(self, request):
-        vlan_id = request.data.get('vlan_id')
-        try:
-            vlan = Vlan.objects.get(pk=vlan_id)
-        except Vlan.DoesNotExist:
-            return Response({"error": "Vlan not found"}, status=status.HTTP_404_NOT_FOUND)
-        serializer = VlanSerializer(instance=vlan, data=request.data, partial=True)
-        if serializer.is_valid():
-            updated_vlan = serializer.update(vlan, serializer.validated_data)
+        if request.user.is_authenticated:
+            vlan_id = request.data.get('vlan_id')
             try:
-                updated_vlan.full_clean()
-                updated_vlan.save()
-                return Response(serializer.data, status=status.HTTP_200_OK)
-            except ValidationError as e:
-                return Response(e.message_dict, status=status.HTTP_400_BAD_REQUEST)
-        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+                vlan = Vlan.objects.get(pk=vlan_id)
+            except Vlan.DoesNotExist:
+                return Response({"error": "Vlan not found"}, status=status.HTTP_404_NOT_FOUND)
+            serializer = VlanSerializer(instance=vlan, data=request.data, partial=True)
+            if serializer.is_valid():
+                updated_vlan = serializer.update(vlan, serializer.validated_data)
+                try:
+                    updated_vlan.full_clean()
+                    updated_vlan.save()
+                    return Response(serializer.data, status=status.HTTP_200_OK)
+                except ValidationError as e:
+                    return Response(e.message_dict, status=status.HTTP_400_BAD_REQUEST)
+            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+        else:
+            return Response(status=status.HTTP_401_UNAUTHORIZED)
 
     def delete(self, request):
-        vlan_id = request.data.get('vlan_id') 
-        try:
-            vlan = Vlan.objects.get(pk=vlan_id)
-        except Vlan.DoesNotExist:
-            return Response({"error": "Vlan not found"}, status=status.HTTP_404_NOT_FOUND)
-        vlan.delete()
-        return Response(status=status.HTTP_204_NO_CONTENT)
+        if request.user.is_authenticated:
+            vlan_id = request.data.get('vlan_id') 
+            try:
+                vlan = Vlan.objects.get(pk=vlan_id)
+            except Vlan.DoesNotExist:
+                return Response({"error": "Vlan not found"}, status=status.HTTP_404_NOT_FOUND)
+            vlan.delete()
+            return Response(status=status.HTTP_204_NO_CONTENT)
+        else:
+            return Response(status=status.HTTP_401_UNAUTHORIZED)
