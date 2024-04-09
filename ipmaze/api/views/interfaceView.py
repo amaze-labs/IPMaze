@@ -1,0 +1,61 @@
+from rest_framework.response import Response
+from rest_framework.views import APIView
+from api.serializers import InterfaceSerializer
+from api.models import Interface, ValidationError
+from rest_framework import status
+
+class InterfaceView(APIView):
+    def get(self, request):
+        if request.user.is_authenticated:
+            interfaces = Interface.objects.all()
+            serializer = InterfaceSerializer(interfaces, many=True)
+            return Response(serializer.data, status=status.HTTP_200_OK)
+        else:
+            return Response(status=status.HTTP_401_UNAUTHORIZED)
+    
+    def post(self, request):
+        if request.user.is_authenticated:
+            serializer = InterfaceSerializer(data=request.data)
+            if serializer.is_valid():
+                interface = Interface(**serializer.validated_data)
+                try:
+                    interface.full_clean()
+                    interface.save()
+                    return Response(serializer.data, status=status.HTTP_201_CREATED)
+                except ValidationError as e:
+                    return Response(e.message_dict, status=status.HTTP_400_BAD_REQUEST)
+            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+        else:
+            return Response(status=status.HTTP_401_UNAUTHORIZED)
+    
+    def patch(self, request):
+        if request.user.is_authenticated:
+            interface_id = request.data.get('interface_id')
+            try:
+                interface = Interface.objects.get(pk=interface_id)
+            except Interface.DoesNotExist:
+                return Response({"error": "Interface not found"}, status=status.HTTP_404_NOT_FOUND)
+            serializer = InterfaceSerializer(instance=interface, data=request.data, partial=True)
+            if serializer.is_valid():
+                updated_interface = serializer.update(interface, serializer.validated_data)
+                try:
+                    updated_interface.full_clean()
+                    updated_interface.save()
+                    return Response(serializer.data, status=status.HTTP_200_OK)
+                except ValidationError as e:
+                    return Response(e.message_dict, status=status.HTTP_400_BAD_REQUEST)
+            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+        else:
+            return Response(status=status.HTTP_401_UNAUTHORIZED)
+
+    def delete(self, request):
+        if request.user.is_authenticated:
+            interface_id = request.data.get('interface_id') 
+            try:
+                interface = Interface.objects.get(pk=interface_id)
+            except Interface.DoesNotExist:
+                return Response({"error": "Interface not found"}, status=status.HTTP_404_NOT_FOUND)
+            interface.delete()
+            return Response(status=status.HTTP_204_NO_CONTENT)
+        else:
+            return Response(status=status.HTTP_401_UNAUTHORIZED)
