@@ -16,7 +16,7 @@ export default function App({ Component, pageProps }: any) {
         <link rel="shortcut icon" href="/favicon.svg" />
       </Head>
       <Component {...pageProps} />
-      <Footer style={{ position: "fixed", bottom: 0, width: "100%" }} />
+      {/* <Footer style={{ position: "fixed", bottom: 0, width: "100%" }} /> */}
     </MantineProvider>
   );
 }
