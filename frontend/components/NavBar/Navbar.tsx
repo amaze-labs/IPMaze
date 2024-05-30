@@ -11,35 +11,37 @@ import {
 import { BiNetworkChart } from "react-icons/bi";
 import { MantineLogo } from "@mantinex/mantine-logo";
 import classes from "./navbar.module.css";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
 
 const mainMenu = [
-  { link: "", label: "Site", icon: FaLocationArrow },
-  { link: "", label: "Network", icon: FaNetworkWired },
-  { link: "", label: "Host", icon: FaServer },
-  { link: "", label: "VLAN", icon: BiNetworkChart },
-  { link: "", label: "Wifi", icon: FaWifi },
+  { link: "/", label: "Site", icon: FaLocationArrow },
+  { link: "/network", label: "Network", icon: FaNetworkWired },
+  { link: "/host", label: "Host", icon: FaServer },
+  { link: "/vlan", label: "VLAN", icon: BiNetworkChart },
+  { link: "/wifi", label: "Wifi", icon: FaWifi },
 ];
 
 const secondMenu = [{ link: "", label: "Label", icon: FaTag }];
 
 export function Navbar() {
-  const [active, setActive] = useState("Site");
+  const [active, setActive] = useState(usePathname());
   const [section, setSection] = useState<"edit" | "view">("edit");
+  console.log(active);
 
   const renderLinks = (menu: { link: string; label: string; icon: any }[]) => {
     return menu.map((item) => (
-      <a
+      <Link
         className={classes.link}
-        data-active={item.label === active || undefined}
+        data-active={item.link === active || undefined}
         href={item.link}
         key={item.label}
         onClick={(event) => {
-          event.preventDefault();
           setActive(item.label);
         }}>
         <item.icon className={classes.linkIcon} />
         <span>{item.label}</span>
-      </a>
+      </Link>
     ));
   };
 
