@@ -298,9 +298,9 @@ export function VlanTable() {
           <UnstyledButton>
             <IconEdit />
           </UnstyledButton>
-          <UnstyledButton>
+          {/* <UnstyledButton>
             <IconTrash color="var(--mantine-color-red-8)" />
-          </UnstyledButton>
+          </UnstyledButton> */}
         </Group>
       </MantineTable.Td>
     </MantineTable.Tr>
