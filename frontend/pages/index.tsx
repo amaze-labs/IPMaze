@@ -1,24 +1,31 @@
-import { Button, Center, Group } from "@mantine/core";
-import { Header } from "../components/Header";
-import { Footer } from "../components/Footer/Footer";
-import { Table } from "../components/Table/Table";
-import { Navbar } from "../components/NavBar/Navbar";
+import { SiteCard } from "../components/SiteCard/siteCard";
+import { Site } from "../types/site";
 
-export default function IndexPage() {
+export default function SitesxPage() {
+  const sites: Site[] = [
+    {
+      id: 1,
+      name: "Azzate",
+      description: "Azzate description",
+      longitude: 1.0,
+      latutude: 1.0,
+      address: "Viao Isozaki 10, Azzate VA, Italy",
+    },
+    {
+      id: 2,
+      name: "Cerro",
+      description: "Cerro description",
+      longitude: 1.0,
+      latutude: 1.0,
+      address: "Cerro address",
+    },
+  ];
+
   return (
     <>
-      <div style={{ display: "flex" }}>
-        <div>
-          <Navbar />
-        </div>
-        <div
-          style={{
-            padding: "30px",
-          }}>
-          <div>
-            <Table />
-          </div>
-        </div>
+      <p>Sites</p>
+      <div style={{ marginTop: "100px" }}>
+        <SiteCard site={sites[0]} />
       </div>
     </>
   );
