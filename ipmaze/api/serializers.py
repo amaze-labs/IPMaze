@@ -26,7 +26,7 @@ class WifiSerializer(serializers.ModelSerializer):
 class NetworkSerializer(serializers.ModelSerializer):
     class Meta:
         model = Network
-        fields = ['id', 'subnet', 'mask', 'vlan_id', 'wifi_ids', 'site_id', 'description', 'dhcp_range_start', 'dhcp_range_stop']
+        fields = ['id', 'subnet', 'mask', 'vlan_id', 'wifi_ids', 'site_id', 'description', 'dhcp_range_start', 'dhcp_range_stop', 'gateway']
 
     def create(self, validated_data):
         wifi_ids = validated_data.pop('wifi_ids')

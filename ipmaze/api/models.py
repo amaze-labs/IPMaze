@@ -48,7 +48,8 @@ class Network(models.Model):
     site_id = models.ForeignKey(Site, on_delete=models.SET_NULL, null=True)
     description = models.TextField(max_length=300, blank=True)
     dhcp_range_start = models.GenericIPAddressField(null=True, blank=True)
-    dhcp_range_stop = models.GenericIPAddressField(null=True, blank=True) 
+    dhcp_range_stop = models.GenericIPAddressField(null=True, blank=True)
+    gateway = models.GenericIPAddressField(null=True, blank=True)
 
     def clean(self):
         super().clean()
