@@ -21,7 +21,9 @@ export default function App({ Component, pageProps }: any) {
         </div>
         <div
           style={{
-            padding: "30px",
+            padding: "35px",
+            paddingRight: "100px",
+            width: "calc(100% - 300px)",
           }}>
           <div>
             <Component {...pageProps} />

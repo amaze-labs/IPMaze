@@ -1,5 +1,8 @@
+import { TextInput } from "@mantine/core";
+import { BaseModal } from "../components/Modal/BaseModal";
 import { SiteCard } from "../components/SiteCard/siteCard";
 import { Site } from "../types/site";
+import { AddNewSiteModal } from "../components/Modal/AddNewSiteModal";
 
 export default function SitesxPage() {
   const sites: Site[] = [
@@ -24,8 +27,14 @@ export default function SitesxPage() {
   return (
     <>
       <p>Sites</p>
-      <div style={{ marginTop: "100px" }}>
-        <SiteCard site={sites[0]} />
+      <div style={{ marginLeft: "100%", marginRight: "10%" }}>
+        <AddNewSiteModal />
+      </div>
+
+      <div style={{ marginTop: "100px", display: "flex", flexWrap: "wrap" }}>
+        {sites.map((site) => {
+          return <SiteCard key={site.id} site={site} />;
+        })}
       </div>
     </>
   );

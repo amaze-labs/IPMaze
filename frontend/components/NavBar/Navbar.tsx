@@ -22,12 +22,11 @@ const mainMenu = [
   { link: "/wifi", label: "Wifi", icon: FaWifi },
 ];
 
-const secondMenu = [{ link: "", label: "Label", icon: FaTag }];
+const secondMenu = [{ link: "/label", label: "Label", icon: FaTag }];
 
 export function Navbar() {
   const [active, setActive] = useState(usePathname());
   const [section, setSection] = useState<"edit" | "view">("edit");
-  console.log(active);
 
   const renderLinks = (menu: { link: string; label: string; icon: any }[]) => {
     return menu.map((item) => (

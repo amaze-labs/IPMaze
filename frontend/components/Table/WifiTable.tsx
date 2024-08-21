@@ -27,15 +27,6 @@ import classes from "./Table.module.css";
 // TODO: Add new VLAN
 // TODO: Limit rows
 
-interface RowData {
-  id: number;
-  name: string;
-  band: number[];
-  site: string;
-  network: string;
-  description: string;
-}
-
 interface ThProps {
   children: React.ReactNode;
   reversed: boolean;
@@ -65,7 +56,7 @@ function Th({ children, reversed, sorted, onSort }: ThProps) {
   );
 }
 
-function filterData(data: RowData[], search: string) {
+function filterData(data: Wifi[], search: string) {
   const query = search.toLowerCase().trim();
   return data.filter((item) =>
     keys(data[0]).some((key) => {
@@ -79,8 +70,8 @@ function filterData(data: RowData[], search: string) {
 }
 
 function sortData(
-  data: RowData[],
-  payload: { sortBy: keyof RowData | null; reversed: boolean; search: string }
+  data: Wifi[],
+  payload: { sortBy: keyof Wifi | null; reversed: boolean; search: string }
 ) {
   const { sortBy } = payload;
 
@@ -138,10 +129,10 @@ const data = [
 export function WifiTable() {
   const [search, setSearch] = useState("");
   const [sortedData, setSortedData] = useState(data);
-  const [sortBy, setSortBy] = useState<keyof RowData | null>(null);
+  const [sortBy, setSortBy] = useState<keyof Wifi | null>(null);
   const [reverseSortDirection, setReverseSortDirection] = useState(false);
 
-  const setSorting = (field: keyof RowData) => {
+  const setSorting = (field: keyof Wifi) => {
     const reversed = field === sortBy ? !reverseSortDirection : false;
     setReverseSortDirection(reversed);
     setSortBy(field);

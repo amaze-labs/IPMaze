@@ -19,7 +19,7 @@ const stats = [
 ];
 export function SiteCard({ site }: { site: Site }) {
   return (
-    <Paper radius="md" withBorder className={classes.card} mt={20}>
+    <Paper radius="md" withBorder className={classes.card} m={20} w={300}>
       <ThemeIcon className={classes.icon} size={60} radius={60}>
         <IconHome style={{ width: rem(32), height: rem(32) }} stroke={1.5} />
       </ThemeIcon>
@@ -43,18 +43,17 @@ export function SiteCard({ site }: { site: Site }) {
       <Progress value={62} mt={5} />
 
       <Group justify="flex-end" mt="md">
-        <Badge color="green" size="sm">
-          On Site
-        </Badge>
+        {/* <Badge color="green" size="sm">
+          TBD
+        </Badge> */}
       </Group>
-      <Group justify="space-between" mt="md">
+      <Group justify="space-evenly" wrap="wrap" mt="md">
         {stats.map((stat) => (
-          <Group key={stat.label} align="center">
-            <Text fz="sm" c="dimmed">
+          <Group key={stat.label} align="center" display={"block"}>
+            <Text ta="center" fz="sm" c="dimmed">
               {stat.label}
             </Text>
-            <br />
-            <Text fz="sm" fw={700} ml={5}>
+            <Text ta="center" fz="sm" fw={700} ml={5}>
               {stat.value}
             </Text>
           </Group>
