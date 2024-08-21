@@ -157,7 +157,7 @@ function displayHostInfo(host: Host): JSX.Element {
       <Text>Interfaces:</Text>
       <div style={{ marginTop: "15px", display: "flex", flex: "1 1 auto" }}>
         {host.interface?.map((element) => (
-          <Card shadow="sm" padding="lg" radius="md" w={250}>
+          <Card key={element.id} shadow="sm" padding="lg" radius="md" w={250}>
             <div style={{ padding: "10px" }}>
               <Card.Section
                 style={{
