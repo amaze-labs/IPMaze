@@ -33,7 +33,7 @@ class Vlan(models.Model):
 
 
 class Wifi(models.Model):
-    name = models.CharField(max_length=50)
+    ssid = models.CharField(max_length=50)
     description = models.TextField(max_length=300, blank=True)
     band_2_4_ghz = models.BooleanField(default=False)
     band_5_ghz = models.BooleanField(default=False)

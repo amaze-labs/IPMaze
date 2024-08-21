@@ -21,7 +21,7 @@ class VlanSerializer(serializers.ModelSerializer):
 class WifiSerializer(serializers.ModelSerializer):
     class Meta:
         model = Wifi
-        fields = ['id', 'name', 'description', 'band_2_4_ghz', 'band_5_ghz', 'band_6_ghz']
+        fields = ['id', 'ssid', 'description', 'band_2_4_ghz', 'band_5_ghz', 'band_6_ghz']
 
 class NetworkSerializer(serializers.ModelSerializer):
     class Meta:
