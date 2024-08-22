@@ -1,41 +1,27 @@
-import { ReactNode, useState } from "react";
+import { ReactNode } from "react";
 import {
-  Table as MantineTable,
-  ScrollArea,
   UnstyledButton,
   Group,
   Text,
-  Center,
   TextInput,
-  rem,
-  keys,
   Table,
   Modal,
-  List,
   Button,
   Card,
   ButtonGroup,
   Select,
 } from "@mantine/core";
 import {
-  IconSelector,
-  IconChevronDown,
-  IconChevronUp,
-  IconSearch,
   IconEdit,
   IconTrash,
   IconEye,
   IconNetwork,
   IconPlus,
 } from "@tabler/icons-react";
-import classes from "./Table.module.css";
 import { Host } from "../../types/host";
-import { hostname } from "os";
-import { HostViewModal } from "../Modal/HostViewModal";
 import { useDisclosure } from "@mantine/hooks";
-import { AddNewNetworkModal } from "../Modal/AddNewNetwork";
 
-const data = [
+const data: Host[] = [
   {
     id: 1,
     hostname: "host1",
@@ -60,7 +46,7 @@ export function HostTable() {
     <Table.Tr key={element.id}>
       <Table.Td>{element.hostname}</Table.Td>
       <Table.Td>{element.label}</Table.Td>
-      <Table.Td>{element.interface.length}</Table.Td>
+      <Table.Td>{element.interface ? element.interface.length : 0}</Table.Td>
       <Table.Td>{element.description}</Table.Td>
       <Table.Td>
         <Group>
@@ -100,7 +86,7 @@ interface BaseModalProps {
   onClick?(): void;
 }
 
-function ViewHostModal({ children, title, onClick }: BaseModalProps) {
+function ViewHostModal({ children, title }: BaseModalProps) {
   const [opened, { open, close }] = useDisclosure(false);
 
   return (
@@ -123,7 +109,7 @@ function ViewHostModal({ children, title, onClick }: BaseModalProps) {
   );
 }
 
-function AddNewInterface({ children, title, onClick }: BaseModalProps) {
+function AddNewInterface({ children, title }: BaseModalProps) {
   const [opened, { open, close }] = useDisclosure(false);
   return (
     <>

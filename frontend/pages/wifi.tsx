@@ -1,5 +1,7 @@
 import { AddNewWifiModal } from "../components/Modal/AddNewWifiModal";
-import { WifiTable } from "../components/Table/WifiTable";
+import WifiTable from "../components/Table/WifiTable";
+
+
 
 export default function WifiPage() {
   return (
