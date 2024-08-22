@@ -18,6 +18,7 @@ import { BiNetworkChart } from "react-icons/bi";
 import { MantineLogo } from "@mantinex/mantine-logo";
 
 import { Link, UNSAFE_LocationContext } from "react-router-dom";
+import { useGuiContext } from "../../context/GuiContext";
 
 const icon_size = 26;
 const margin_right = 20;
@@ -69,10 +70,10 @@ const secondMenu = [
 ];
 
 export function Navbar() {
-  const [section, setSection] = useState<"edit" | "view">("edit");
+  const { mode, setMode } = useGuiContext();
   const renderLinks = (menu: { link: string; label: string; icon: any }[]) => {
     return menu.map((item, index) => (
-      <div style={{ padding: 10 }}>
+      <div key={index} style={{ padding: 10 }}>
         <Link
           style={{
             display: "flex",
@@ -120,8 +121,8 @@ export function Navbar() {
             marginBottom: 15,
           }}>
           <SegmentedControl
-            value={section}
-            onChange={(value: any) => setSection(value)}
+            value={mode}
+            onChange={(value) => setMode(value as "edit" | "view")}
             transitionTimingFunction="ease"
             fullWidth
             data={[

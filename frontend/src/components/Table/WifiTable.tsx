@@ -3,6 +3,7 @@ import { IconEdit, IconTrash, IconEye } from "@tabler/icons-react";
 
 import { useContext } from "react";
 import { Wifi } from "../../types/wifi";
+import { useGuiContext } from "../../context/GuiContext";
 
 const data: Wifi[] = [
   {
@@ -16,6 +17,7 @@ const data: Wifi[] = [
 ];
 
 export default function WifiTable() {
+  const { mode } = useGuiContext();
   const rows = data.map((element) => (
     <Table.Tr key={element.id}>
       <Table.Td>{element.SSID}</Table.Td>
@@ -28,20 +30,22 @@ export default function WifiTable() {
       </Table.Td>
       <Table.Td>{element.site_id}</Table.Td>
       <Table.Td>{element.network_id}</Table.Td>
-      <Table.Td>
-        <Group>
-          <UnstyledButton>
-            <IconEye />
-          </UnstyledButton>
+      {mode == "edit" && (
+        <Table.Td>
+          <Group>
+            <UnstyledButton>
+              <IconEye />
+            </UnstyledButton>
 
-          <UnstyledButton>
-            <IconEdit />
-          </UnstyledButton>
-          <UnstyledButton>
-            <IconTrash />
-          </UnstyledButton>
-        </Group>
-      </Table.Td>
+            <UnstyledButton>
+              <IconEdit />
+            </UnstyledButton>
+            <UnstyledButton>
+              <IconTrash />
+            </UnstyledButton>
+          </Group>
+        </Table.Td>
+      )}
     </Table.Tr>
   ));
 
@@ -53,7 +57,7 @@ export default function WifiTable() {
           <Table.Th>Frequency</Table.Th>
           <Table.Th>SITE ID</Table.Th>
           <Table.Th>NETWORK ID</Table.Th>
-          <Table.Th>Actions</Table.Th>
+          {mode == "edit" && <Table.Th>Actions</Table.Th>}
         </Table.Tr>
       </Table.Thead>
       <Table.Tbody>{rows}</Table.Tbody>
