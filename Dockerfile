@@ -11,8 +11,9 @@ RUN apt-get update && apt-get install -y nginx
 COPY --from=build /react-app /usr/share/nginx/html
 COPY nginx/ipmaze.conf /etc/nginx/conf.d/ipmaze.conf
 WORKDIR /app
-COPY ipmaze /app
+COPY backend /app
 RUN pip install -r requirements.txt
+RUN mkdir dbdata
 RUN chmod +x starter.sh
 LABEL org.opencontainers.image.source=https://github.com/IPMaze/IPMaze
 CMD ["./starter.sh"]
