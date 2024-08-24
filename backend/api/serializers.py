@@ -5,8 +5,8 @@ from .models import *
 
 class UserProfileSerializer(serializers.ModelSerializer):
     class Meta:
-        model = UserProfile
-        fields = ['id', 'user', 'email', 'password']
+        model = User
+        fields = ['id', 'username', 'email', 'password']
 
 class SiteSerializer(serializers.ModelSerializer):
     class Meta:
