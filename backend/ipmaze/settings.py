@@ -9,7 +9,7 @@ https://docs.djangoproject.com/en/5.0/topics/settings/
 For the full list of settings and their values, see
 https://docs.djangoproject.com/en/5.0/ref/settings/
 """
-
+import os
 from pathlib import Path
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
@@ -77,10 +77,14 @@ WSGI_APPLICATION = 'ipmaze.wsgi.application'
 # Database
 # https://docs.djangoproject.com/en/5.0/ref/settings/#databases
 
+db_path = f'{BASE_DIR}/dbdata'
+if not os.path.exists(db_path):
+    os.makedirs(db_path)
+
 DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': BASE_DIR / 'dbdata' / 'db.sqlite3',
+        'NAME': f'{db_path}/db.sqlite3',
     }
 }
 
