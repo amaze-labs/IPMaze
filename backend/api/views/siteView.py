@@ -1,7 +1,7 @@
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from api.serializers import SiteSerializer
-from api.models import Site, ValidationError
+from api.models import Site, User, ValidationError
 from rest_framework import status
 
 class SiteView(APIView):
@@ -17,7 +17,9 @@ class SiteView(APIView):
         if request.user.is_authenticated:
             serializer = SiteSerializer(data=request.data)
             if serializer.is_valid():
-                site = Site(**serializer.validated_data)
+                new_site = serializer.validated_data
+                new_site['user_id'] = User.objects.get(pk=request.user.id)
+                site = Site(**new_site)
                 try:
                     site.full_clean()
                     site.save()
@@ -46,5 +48,17 @@ class SiteView(APIView):
                 except ValidationError as e:
                     return Response(e.message_dict, status=status.HTTP_400_BAD_REQUEST)
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+        else:
+            return Response(status=status.HTTP_401_UNAUTHORIZED)
+    
+    def delete(self, request):
+        if request.user.is_authenticated:
+            site_id = request.data.get('site_id') 
+            try:
+                site = Site.objects.get(pk=site_id)
+            except Site.DoesNotExist:
+                return Response({"error": "Site not found"}, status=status.HTTP_404_NOT_FOUND)
+            site.delete()
+            return Response(status=status.HTTP_204_NO_CONTENT)
         else:
             return Response(status=status.HTTP_401_UNAUTHORIZED)
