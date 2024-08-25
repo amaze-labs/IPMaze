@@ -1,6 +1,7 @@
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from api.serializers import UserProfileSerializer, Site
+from api.models import User
 from rest_framework import status
 
 # WTF is this view for?
@@ -10,7 +11,7 @@ class UserProfileView(APIView):
         if request.user.is_authenticated:
             serializer = UserProfileSerializer(data=request.data)
             if serializer.is_valid():
-                serializer.save()
+                user = User.objects.create_user(**serializer.validated_data)
                 return Response(serializer.data, status=status.HTTP_201_CREATED)
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
         else:
