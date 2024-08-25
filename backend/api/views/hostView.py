@@ -23,7 +23,7 @@ class HostView(APIView):
                 try:
                     host.full_clean()
                     host.save()
-                    return Response(serializer.data, status=status.HTTP_201_CREATED)
+                    return Response(HostSerializer(host).data, status=status.HTTP_201_CREATED)
                 except ValidationError as e:
                     return Response(e.message_dict, status=status.HTTP_400_BAD_REQUEST)
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)

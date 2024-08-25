@@ -23,7 +23,7 @@ class InterfaceView(APIView):
                 try:
                     interface.full_clean()
                     interface.save()
-                    return Response(serializer.data, status=status.HTTP_201_CREATED)
+                    return Response(InterfaceSerializer(interface).data, status=status.HTTP_201_CREATED)
                 except ValidationError as e:
                     return Response(e.message_dict, status=status.HTTP_400_BAD_REQUEST)
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
