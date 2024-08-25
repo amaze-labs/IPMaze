@@ -91,13 +91,16 @@ class Host(models.Model):
 
 class Interface(models.Model):
     name = models.CharField(max_length=30)
-    ip = models.GenericIPAddressField(protocol='IPv4', unique=True)
+    ip = models.GenericIPAddressField(protocol='IPv4')
     mac = models.CharField(max_length=17)
     network_id = models.ForeignKey(Network, on_delete=models.SET_NULL, null=True)
-    host_id =models.ForeignKey(Host, on_delete=models.SET_NULL, null=True)
+    host_id = models.ForeignKey(Host, on_delete=models.SET_NULL, null=True)
     tagged = models.BooleanField(default=False)
     description = models.TextField(max_length=300, blank=True)
     user_id = models.ForeignKey(User, on_delete=models.CASCADE)
+
+    class Meta:
+        unique_together = ('ip', 'network_id',)
 
     def clean(self):
         super().clean()
