@@ -4,11 +4,15 @@ from django.contrib.auth.models import User
 from ipaddress import ip_network, ip_address
 
 class Site(models.Model):
-    name = models.CharField(max_length=30, unique=True)
+    name = models.CharField(max_length=30)
     description = models.TextField(max_length=300, blank=True)
     latitude = models.DecimalField(max_digits=9, decimal_places=6)
     longitude = models.DecimalField(max_digits=9, decimal_places=6)
     user_id = models.ForeignKey(User, on_delete=models.CASCADE)
+
+    class Meta:
+        unique_together = ('name', 'user_id',)
+
     def clean(self):
         super().clean()
         print(self)
