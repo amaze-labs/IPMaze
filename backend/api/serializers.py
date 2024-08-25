@@ -6,7 +6,7 @@ from .models import *
 class UserProfileSerializer(serializers.ModelSerializer):
     class Meta:
         model = User
-        fields = ['id', 'username', 'email', 'password', 'user_id']
+        fields = ['id', 'username', 'email', 'password']
 
 class SiteSerializer(serializers.ModelSerializer):
     class Meta:
@@ -16,17 +16,17 @@ class SiteSerializer(serializers.ModelSerializer):
 class VlanSerializer(serializers.ModelSerializer):
     class Meta:
         model = Vlan
-        fields = ['id', 'name', 'description', 'vlanid', 'user_id']
+        fields = ['id', 'name', 'description', 'vlanid']
 
 class WifiSerializer(serializers.ModelSerializer):
     class Meta:
         model = Wifi
-        fields = ['id', 'ssid', 'description', 'band_2_4_ghz', 'band_5_ghz', 'band_6_ghz', 'user_id']
+        fields = ['id', 'ssid', 'description', 'band_2_4_ghz', 'band_5_ghz', 'band_6_ghz']
 
 class NetworkSerializer(serializers.ModelSerializer):
     class Meta:
         model = Network
-        fields = ['id', 'subnet', 'mask', 'vlan_id', 'wifi_ids', 'site_id', 'description', 'dhcp_range_start', 'dhcp_range_stop', 'gateway', 'user_id']
+        fields = ['id', 'subnet', 'mask', 'vlan_id', 'wifi_ids', 'site_id', 'description', 'dhcp_range_start', 'dhcp_range_stop', 'gateway']
 
     def create(self, validated_data):
         wifi_ids = validated_data.pop('wifi_ids')
@@ -38,12 +38,12 @@ class NetworkSerializer(serializers.ModelSerializer):
 class LabelSerializer(serializers.ModelSerializer):
     class Meta:
         model = Label
-        fields = ['id', 'name', 'description', 'user_id']
+        fields = ['id', 'name', 'description']
 
 class HostSerializer(serializers.ModelSerializer):
     class Meta:
         model = Host
-        fields = ['id', 'hostname', 'label_ids', 'description', 'user_id']
+        fields = ['id', 'hostname', 'label_ids', 'description']
 
     def create(self, validated_data):
         label_ids = validated_data.pop('label_ids')
@@ -55,4 +55,4 @@ class HostSerializer(serializers.ModelSerializer):
 class InterfaceSerializer(serializers.ModelSerializer):
     class Meta:
         model = Interface
-        fields = ['id', 'name', 'ip', 'mac', 'network_id', 'host_id', 'tagged', 'description', 'user_id']
+        fields = ['id', 'name', 'ip', 'mac', 'network_id', 'host_id', 'tagged', 'description']

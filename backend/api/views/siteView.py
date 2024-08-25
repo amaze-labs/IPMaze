@@ -7,7 +7,7 @@ from rest_framework import status
 class SiteView(APIView):
     def get(self, request):
         if request.user.is_authenticated:
-            sites = Site.objects.all()
+            sites = Site.objects.all().filter(user_id=request.user.id)
             serializer = SiteSerializer(sites, many=True)
             return Response(serializer.data, status=status.HTTP_200_OK)
         else:
@@ -34,7 +34,7 @@ class SiteView(APIView):
         if request.user.is_authenticated:
             site_id = request.data.get('site_id')
             try:
-                site = Site.objects.get(pk=site_id)
+                site = Site.objects.get(pk=site_id, user_id=request.user.id)
             except Site.DoesNotExist:
                 return Response({"error": "Site not found"}, status=status.HTTP_404_NOT_FOUND)
             serializer = SiteSerializer(instance=site, data=request.data, partial=True)
@@ -55,7 +55,7 @@ class SiteView(APIView):
         if request.user.is_authenticated:
             site_id = request.data.get('site_id') 
             try:
-                site = Site.objects.get(pk=site_id)
+                site = Site.objects.get(pk=site_id, user_id=request.user.id)
             except Site.DoesNotExist:
                 return Response({"error": "Site not found"}, status=status.HTTP_404_NOT_FOUND)
             site.delete()

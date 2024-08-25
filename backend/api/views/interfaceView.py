@@ -1,13 +1,13 @@
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from api.serializers import InterfaceSerializer
-from api.models import Interface, ValidationError
+from api.models import Interface, User, ValidationError
 from rest_framework import status
 
 class InterfaceView(APIView):
     def get(self, request):
         if request.user.is_authenticated:
-            interfaces = Interface.objects.all()
+            interfaces = Interface.objects.all().filter(user_id=request.user.id)
             serializer = InterfaceSerializer(interfaces, many=True)
             return Response(serializer.data, status=status.HTTP_200_OK)
         else:
@@ -17,7 +17,9 @@ class InterfaceView(APIView):
         if request.user.is_authenticated:
             serializer = InterfaceSerializer(data=request.data)
             if serializer.is_valid():
-                interface = Interface(**serializer.validated_data)
+                wannabe_saved_data = serializer.validated_data
+                wannabe_saved_data['user_id'] = User.objects.get(pk=request.user.id)
+                interface = Interface(**wannabe_saved_data)
                 try:
                     interface.full_clean()
                     interface.save()
@@ -32,7 +34,7 @@ class InterfaceView(APIView):
         if request.user.is_authenticated:
             interface_id = request.data.get('interface_id')
             try:
-                interface = Interface.objects.get(pk=interface_id)
+                interface = Interface.objects.get(pk=interface_id, user_id=request.user.id)
             except Interface.DoesNotExist:
                 return Response({"error": "Interface not found"}, status=status.HTTP_404_NOT_FOUND)
             serializer = InterfaceSerializer(instance=interface, data=request.data, partial=True)
@@ -52,7 +54,7 @@ class InterfaceView(APIView):
         if request.user.is_authenticated:
             interface_id = request.data.get('interface_id') 
             try:
-                interface = Interface.objects.get(pk=interface_id)
+                interface = Interface.objects.get(pk=interface_id, user_id=request.user.id)
             except Interface.DoesNotExist:
                 return Response({"error": "Interface not found"}, status=status.HTTP_404_NOT_FOUND)
             interface.delete()

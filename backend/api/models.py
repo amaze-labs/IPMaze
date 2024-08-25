@@ -8,7 +8,7 @@ class Site(models.Model):
     description = models.TextField(max_length=300, blank=True)
     latitude = models.DecimalField(max_digits=9, decimal_places=6)
     longitude = models.DecimalField(max_digits=9, decimal_places=6)
-    user_id = models.ForeignKey(User, on_delete=models.CASCADE, null=True)
+    user_id = models.ForeignKey(User, on_delete=models.CASCADE)
     def clean(self):
         super().clean()
         print(self)
@@ -22,7 +22,7 @@ class Vlan(models.Model):
     name = models.CharField(max_length=50)
     description = models.TextField(max_length=300, blank=True)
     vlanid = models.PositiveIntegerField()
-    user_id = models.ForeignKey(User, on_delete=models.CASCADE, null=True)
+    user_id = models.ForeignKey(User, on_delete=models.CASCADE)
     def clean(self):
         super().clean()
         if self.vlanid < 1 or self.vlanid > 4095:
@@ -35,7 +35,7 @@ class Wifi(models.Model):
     band_2_4_ghz = models.BooleanField(default=False)
     band_5_ghz = models.BooleanField(default=False)
     band_6_ghz = models.BooleanField(default=False)
-    user_id = models.ForeignKey(User, on_delete=models.CASCADE, null=True)
+    user_id = models.ForeignKey(User, on_delete=models.CASCADE)
 
 
 class Network(models.Model):
@@ -48,7 +48,7 @@ class Network(models.Model):
     dhcp_range_start = models.GenericIPAddressField(null=True, blank=True)
     dhcp_range_stop = models.GenericIPAddressField(null=True, blank=True)
     gateway = models.GenericIPAddressField(null=True, blank=True)
-    user_id = models.ForeignKey(User, on_delete=models.CASCADE, null=True)
+    user_id = models.ForeignKey(User, on_delete=models.CASCADE)
 
     def clean(self):
         super().clean()
@@ -75,14 +75,14 @@ class Network(models.Model):
 class Label(models.Model):
     name = models.CharField(max_length=30)
     description = models.TextField(max_length=300, blank=True)
-    user_id = models.ForeignKey(User, on_delete=models.CASCADE, null=True)
+    user_id = models.ForeignKey(User, on_delete=models.CASCADE)
 
 
 class Host(models.Model):
     hostname = models.CharField(max_length=50)
     label_ids = models.ManyToManyField(Label, blank=True)
     description = models.TextField(max_length=300, blank=True)
-    user_id = models.ForeignKey(User, on_delete=models.CASCADE, null=True)
+    user_id = models.ForeignKey(User, on_delete=models.CASCADE)
 
 
 class Interface(models.Model):
@@ -93,7 +93,7 @@ class Interface(models.Model):
     host_id =models.ForeignKey(Host, on_delete=models.SET_NULL, null=True)
     tagged = models.BooleanField(default=False)
     description = models.TextField(max_length=300, blank=True)
-    user_id = models.ForeignKey(User, on_delete=models.CASCADE, null=True)
+    user_id = models.ForeignKey(User, on_delete=models.CASCADE)
 
     def clean(self):
         super().clean()

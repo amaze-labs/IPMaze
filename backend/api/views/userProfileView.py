@@ -3,6 +3,8 @@ from rest_framework.views import APIView
 from api.serializers import UserProfileSerializer, Site
 from rest_framework import status
 
+# WTF is this view for?
+
 class UserProfileView(APIView):
     def post(self, request):
         if request.user.is_authenticated:
@@ -18,7 +20,7 @@ class UserProfileView(APIView):
         if request.user.is_authenticated:
             site_id = request.data.get('site_id') 
             try:
-                site = Site.objects.get(pk=site_id)
+                site = Site.objects.get(pk=site_id, user_id=request.user.id)
             except Site.DoesNotExist:
                 return Response({"error": "Site not found"}, status=status.HTTP_404_NOT_FOUND)
             site.delete()
