@@ -4,8 +4,6 @@ from api.serializers import UserProfileSerializer, Site
 from api.models import User
 from rest_framework import status
 
-# WTF is this view for?
-
 class UserProfileView(APIView):
     def post(self, request):
         serializer = UserProfileSerializer(data=request.data)
