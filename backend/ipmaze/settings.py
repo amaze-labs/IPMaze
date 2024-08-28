@@ -25,7 +25,9 @@ SECRET_KEY = 'django-insecure-4r1xyty+_4($x2vr_#f^=#)mt$=m#4kr#6dx+zk6fejf@odq#y
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = True
 
-ALLOWED_HOSTS = []
+ALLOWED_HOSTS = [
+    'localhost',
+]
 
 
 # Application definition
@@ -40,6 +42,7 @@ INSTALLED_APPS = [
     'rest_framework', # https://www.django-rest-framework.org/tutorial/quickstart/
     'rest_framework_swagger', # https://django-rest-swagger.readthedocs.io/en/latest/
     'api',
+    'corsheaders'
 ]
 
 MIDDLEWARE = [
@@ -51,6 +54,8 @@ MIDDLEWARE = [
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
+    'corsheaders.middleware.CorsMiddleware',
+    'django.middleware.common.CommonMiddleware',
 ]
 
 ROOT_URLCONF = 'ipmaze.urls'
@@ -143,3 +148,9 @@ SWAGGER_SETTINGS = {
 }
 
 APPEND_SLASH=False
+
+CORS_ALLOWED_ORIGINS = [
+"http://localhost:8080",
+"http://127.0.0.1:9000",
+"http://localhost:3000"
+]
