@@ -1,6 +1,6 @@
 export type Vlan = {
     id: number;
     vlanId: number;
-    mame: string;
+    name: string;
     description?: string;
 };
