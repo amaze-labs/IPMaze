@@ -5,6 +5,7 @@ import { Navbar as HeroUINavbar, NavbarBrand, NavbarContent, NavbarItem } from "
 import {Dropdown, DropdownTrigger, DropdownMenu, DropdownItem, DropdownSection, Avatar } from "@heroui/react";
 import { useState, useEffect } from "react";
 import { SunIcon, MoonIcon } from "@heroicons/react/24/outline"; // Correct import path for Heroicons v2 outline icons
+import { NavLink } from "react-router-dom";
 
 export const Navbar = () => {
   const [isDark, setIsDark] = useState(false);
@@ -52,12 +53,12 @@ export const Navbar = () => {
     <HeroUINavbar maxWidth="xl" position="sticky" isBordered>
       <NavbarContent className="basis-1/5 sm:basis-full" justify="start">
         <NavbarBrand className="gap-3 max-w-fit">
-          <Link
+          <NavLink
             className="flex items-center justify-start gap-1"
             color="foreground"
-            href="/">
+            to="/">
             <p className="font-bold text-inherit">IPMaze</p>
-          </Link>
+          </NavLink>
         </NavbarBrand>
       </NavbarContent>
 
@@ -76,7 +77,7 @@ export const Navbar = () => {
 
 
 
-export const PlusIcon = (props) => {
+export const PlusIcon = (props: any) => {
   return (
     <svg
       aria-hidden="true"
@@ -86,15 +87,13 @@ export const PlusIcon = (props) => {
       role="presentation"
       viewBox="0 0 24 24"
       width="1em"
-      {...props}
-    >
+      {...props}>
       <g
         fill="none"
         stroke="currentColor"
         strokeLinecap="round"
         strokeLinejoin="round"
-        strokeWidth={1.5}
-      >
+        strokeWidth={1.5}>
         <path d="M6 12h12" />
         <path d="M12 18V6" />
       </g>
@@ -102,7 +101,12 @@ export const PlusIcon = (props) => {
   );
 };
 
-export function UserBadge({ toggleTheme, isDark }) {
+interface UserBadgeProps {
+  toggleTheme: () => void;
+  isDark: boolean;
+}
+
+export function UserBadge({ toggleTheme, isDark }: UserBadgeProps) {
   return (
     <div className="flex items-center gap-4">
       <Dropdown placement="bottom-end">
@@ -115,18 +119,33 @@ export function UserBadge({ toggleTheme, isDark }) {
           />
         </DropdownTrigger>
         <DropdownMenu aria-label="Profile Actions" variant="flat">
-         <DropdownSection showDivider aria-label="Preferences">
-          <DropdownItem key="site" endContent={<PlusIcon className="text-large" />}>New Site</DropdownItem>
-         </DropdownSection>
           <DropdownSection showDivider aria-label="Preferences">
-            <DropdownItem key="theme" onPress={toggleTheme} endContent={isDark ? <SunIcon className="w-5 h-5" /> : <MoonIcon className="w-5 h-5" />}>
+            <DropdownItem
+              key="site"
+              endContent={<PlusIcon className="text-large" />}>
+              New Site
+            </DropdownItem>
+          </DropdownSection>
+          <DropdownSection showDivider aria-label="Preferences">
+            <DropdownItem
+              key="theme"
+              onPress={toggleTheme}
+              endContent={
+                isDark ? (
+                  <SunIcon className="w-5 h-5" />
+                ) : (
+                  <MoonIcon className="w-5 h-5" />
+                )
+              }>
               Theme
             </DropdownItem>
             <DropdownItem key="settings">Settings</DropdownItem>
             <DropdownItem key="help">Help</DropdownItem>
           </DropdownSection>
           <DropdownSection aria-label="logout">
-            <DropdownItem key="logout" color="danger">Log Out </DropdownItem>
+            <DropdownItem key="logout" color="danger">
+              Log Out{" "}
+            </DropdownItem>
           </DropdownSection>
         </DropdownMenu>
       </Dropdown>
