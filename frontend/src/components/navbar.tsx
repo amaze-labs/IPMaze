@@ -2,16 +2,32 @@ import { Kbd } from "@heroui/kbd";
 import { Link } from "@heroui/link";
 import { Input } from "@heroui/input";
 import { Navbar as HeroUINavbar, NavbarBrand, NavbarContent, NavbarItem } from "@heroui/navbar";
-import {Dropdown, DropdownTrigger, DropdownMenu, DropdownItem, DropdownSection, Avatar, User} from "@heroui/react";
-import { useState } from "react";
+import {Dropdown, DropdownTrigger, DropdownMenu, DropdownItem, DropdownSection, Avatar } from "@heroui/react";
+import { useState, useEffect } from "react";
+import { SunIcon, MoonIcon } from "@heroicons/react/24/outline"; // Correct import path for Heroicons v2 outline icons
 
 export const Navbar = () => {
-  const [theme, setTheme] = useState("light");
+  const [isDark, setIsDark] = useState(false);
+
+  useEffect(() => {
+    const isDarkMode = localStorage.getItem("theme") === "dark";
+    setIsDark(isDarkMode);
+    if (isDarkMode) {
+      document.body.classList.add("dark", "text-foreground", "bg-background");
+    }
+  }, []);
 
   const toggleTheme = () => {
-    const newTheme = theme === "light" ? "dark" : "light";
-    setTheme(newTheme);
-    document.documentElement.setAttribute("data-theme", newTheme);
+    const isCurrentlyDark = document.body.classList.contains("dark");
+    if (isCurrentlyDark) {
+      document.body.classList.remove("dark", "text-foreground", "bg-background");
+      localStorage.setItem("theme", "light");
+      setIsDark(false);
+    } else {
+      document.body.classList.add("dark", "text-foreground", "bg-background");
+      localStorage.setItem("theme", "dark");
+      setIsDark(true);
+    }
   };
 
   const searchInput = (
@@ -51,12 +67,14 @@ export const Navbar = () => {
 
       <NavbarContent justify="end">
         <NavbarItem>
-          <UserBadge />
+          <UserBadge toggleTheme={toggleTheme} isDark={isDark} />
         </NavbarItem>
       </NavbarContent>
     </HeroUINavbar>
   );
 };
+
+
 
 export const PlusIcon = (props) => {
   return (
@@ -84,7 +102,7 @@ export const PlusIcon = (props) => {
   );
 };
 
-export function UserBadge() {
+export function UserBadge({ toggleTheme, isDark }) {
   return (
     <div className="flex items-center gap-4">
       <Dropdown placement="bottom-end">
@@ -101,8 +119,8 @@ export function UserBadge() {
           <DropdownItem key="site" endContent={<PlusIcon className="text-large" />}>New Site</DropdownItem>
          </DropdownSection>
           <DropdownSection showDivider aria-label="Preferences">
-            <DropdownItem key="theme">
-              Dark/White
+            <DropdownItem key="theme" onPress={toggleTheme} endContent={isDark ? <SunIcon className="w-5 h-5" /> : <MoonIcon className="w-5 h-5" />}>
+              Theme
             </DropdownItem>
             <DropdownItem key="settings">Settings</DropdownItem>
             <DropdownItem key="help">Help</DropdownItem>
