@@ -30,53 +30,29 @@ export default function SiteHomePage() {
             </p>
           </CardFooter>
         </Card>
-        <Card
-          isFooterBlurred
-          className="w-full h-[300px] col-span-12 sm:col-span-3 bg-default-200 dark:bg-default-700 rounded-lg shadow-md">
+        <Card isFooterBlurred className="w-full h-[300px] col-span-12 sm:col-span-3 rounded-lg shadow-md" style={{ backgroundColor: "oklch(0.432 0.232 292.759)" }}>
           <CardHeader className="z-10 p-4">
-            <h4 className="text-2xl font-medium text-default-900 dark:text-default-100">
-              IPAM Stats
-            </h4>
+            <h4 className="text-2xl font-medium text-white">IPAM Stats</h4>
           </CardHeader>
           <div className="z-10 flex flex-col gap-4 px-4 pb-4">
             <div>
-              <p className="text-sm font-medium text-default-900 dark:text-default-100">
-                Total Subnets
-              </p>
-              <div className="w-full bg-default-300 dark:bg-default-600 rounded-full h-2.5">
-                <div
-                  className="bg-blue-600 h-2.5 rounded-full"
-                  style={{ width: "80%" }}></div>
+              <p className="text-sm font-medium text-white">Used IPs</p>
+              <div className="w-full bg-white/30 rounded-full h-2.5">
+                <div className="bg-blue-400 h-2.5 rounded-full" style={{ width: "75%" }}></div>
               </div>
-              <p className="mt-1 text-xs text-default-600 dark:text-default-400">
-                120 Subnets
-              </p>
+              <p className="mt-1 text-xs text-white/70">450 / 600</p>
             </div>
             <div>
-              <p className="text-sm font-medium text-default-900 dark:text-default-100">
-                Allocated IPs
-              </p>
-              <div className="w-full bg-default-300 dark:bg-default-600 rounded-full h-2.5">
-                <div
-                  className="bg-green-600 h-2.5 rounded-full"
-                  style={{ width: "75%" }}></div>
-              </div>
-              <p className="mt-1 text-xs text-default-600 dark:text-default-400">
-                450 Allocated
-              </p>
+              <p className="text-sm font-medium text-white">Subnets</p>
+              <p className="mt-1 text-xs text-white/70">120 Subnets</p>
             </div>
             <div>
-              <p className="text-sm font-medium text-default-900 dark:text-default-100">
-                Free IPs
-              </p>
-              <div className="w-full bg-default-300 dark:bg-default-600 rounded-full h-2.5">
-                <div
-                  className="bg-red-600 h-2.5 rounded-full"
-                  style={{ width: "25%" }}></div>
-              </div>
-              <p className="mt-1 text-xs text-default-600 dark:text-default-400">
-                150 Free
-              </p>
+              <p className="text-sm font-medium text-white">Wi-Fi Networks</p>
+              <p className="mt-1 text-xs text-white/70">15 Networks</p>
+            </div>
+            <div>
+              <p className="text-sm font-medium text-white">Static Hosts</p>
+              <p className="mt-1 text-xs text-white/70">300 Hosts</p>
             </div>
           </div>
         </Card>
