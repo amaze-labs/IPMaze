@@ -1,10 +1,15 @@
-import { Site } from "@/types/site";
+import { GlobalContext } from "@/context/global-context";
+import DefaultLayout from "@/layouts/default";
+import { useContext } from "react";
 
-export default function SiteHomePage({ site }: {site:Site}) { 
+export default function SiteHomePage() {
+  const site = useContext(GlobalContext)?.selectedSite ?? { name: "Unknown" };
 
-    return (
-        <div>
-            <h1>Site: {site.name} Page</h1>
-        </div>
-    );
+  return (
+    <DefaultLayout>
+      <div>
+        <h1>Site: {site.name} Page</h1>
+      </div>
+    </DefaultLayout>
+  );
 }
