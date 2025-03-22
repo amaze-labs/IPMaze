@@ -2,6 +2,7 @@ import { GlobalContext } from "@/context/global-context";
 import DefaultLayout from "@/layouts/default";
 import { useContext } from "react";
 import {Card, CardHeader, CardFooter, Image, Button} from "@heroui/react"
+import NetworkTable from "@/components/network-table";
 
 export default function SiteHomePage() {
   const site = useContext(GlobalContext)?.selectedSite ?? { name: "Unknown" };
@@ -30,7 +31,10 @@ export default function SiteHomePage() {
             </p>
           </CardFooter>
         </Card>
-        <Card isFooterBlurred className="w-full h-[300px] col-span-12 sm:col-span-3 rounded-lg shadow-md" style={{ backgroundColor: "oklch(0.432 0.232 292.759)" }}>
+        <Card
+          isFooterBlurred
+          className="w-full h-[300px] col-span-12 sm:col-span-3 rounded-lg shadow-md"
+          style={{ backgroundColor: "oklch(0.432 0.232 292.759)" }}>
           <CardHeader className="z-10 p-4">
             <h4 className="text-2xl font-medium text-white">IPAM Stats</h4>
           </CardHeader>
@@ -38,7 +42,9 @@ export default function SiteHomePage() {
             <div>
               <p className="text-sm font-medium text-white">Used IPs</p>
               <div className="w-full bg-white/30 rounded-full h-2.5">
-                <div className="bg-blue-400 h-2.5 rounded-full" style={{ width: "75%" }}></div>
+                <div
+                  className="bg-blue-400 h-2.5 rounded-full"
+                  style={{ width: "75%" }}></div>
               </div>
               <p className="mt-1 text-xs text-white/70">450 / 600</p>
             </div>
@@ -74,6 +80,9 @@ export default function SiteHomePage() {
             </div>
           </CardFooter>
         </Card>
+      </div>
+      <div className="px-8 mt-10">
+        <NetworkTable />
       </div>
     </DefaultLayout>
   );

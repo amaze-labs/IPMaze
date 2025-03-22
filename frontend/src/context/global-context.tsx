@@ -6,6 +6,10 @@ import { Network } from '@/types/network';
 type GlobalContextType = {
   sites: Site[];
   setSites: React.Dispatch<React.SetStateAction<Site[]>>;
+  networks: Network[];
+  setNetworks: React.Dispatch<React.SetStateAction<Network[]>>;
+  selectedNetwork: Network | null;
+  setSelectedNetwork: React.Dispatch<React.SetStateAction<Network | null>>;
   selectedSite: Site | null;
   setSelectedSite: React.Dispatch<React.SetStateAction<Site | null>>;
   handleSelectSite: (site: Site) => void;
@@ -63,8 +67,6 @@ const GlobalProvider = ({ children }: { children: ReactNode }) => {
       vlan: {
         id: 1,
         vlanId: 100,
-        name: "Client VLAN",
-        description: "Vlan for clients",
       },
       wifi: {
         id: 1,
@@ -75,8 +77,7 @@ const GlobalProvider = ({ children }: { children: ReactNode }) => {
         description: "Wifi for clients",
       },
       siteId: 1,
-      description:
-        "Lorem ipsum dolor sit amet, consectetur adipiscing elit. Integer vel nisl vel libero vulputate scelerisque. ",
+      description: "Clients Network",
       cidr: "10.10.100.0/24",
       gateway: "10.10.100.1",
       dns: ["10.10.143.2", "10.10.143.3"],
@@ -88,8 +89,6 @@ const GlobalProvider = ({ children }: { children: ReactNode }) => {
       vlan: {
         id: 2,
         vlanId: 200,
-        name: "Guest VLAN",
-        description: "Vlan for guests",
       },
       wifi: {
         id: 2,
@@ -100,8 +99,7 @@ const GlobalProvider = ({ children }: { children: ReactNode }) => {
         description: "Wifi for guests",
       },
       siteId: 1,
-      description:
-        "Lorem ipsum dolor sit amet, consectetur adipiscing elit. Integer vel nisl vel libero vulputate scelerisque. ",
+      description: "Guests Network",
       cidr: "192.168.0.0/24",
       gateway: "192.168.0.1",
       dns: ["1.1.1.1", "1.0.0.1"],
@@ -137,6 +135,10 @@ const GlobalProvider = ({ children }: { children: ReactNode }) => {
         selectedSite,
         setSelectedSite,
         handleSelectSite,
+        networks,
+        setNetworks,
+        selectedNetwork,
+        setSelectedNetwork,
       }}>
       {children}
     </GlobalContext.Provider>
