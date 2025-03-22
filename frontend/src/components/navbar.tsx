@@ -1,11 +1,19 @@
-import { Button } from "@heroui/button";
 import { Kbd } from "@heroui/kbd";
 import { Link } from "@heroui/link";
 import { Input } from "@heroui/input";
 import { Navbar as HeroUINavbar, NavbarBrand, NavbarContent, NavbarItem } from "@heroui/navbar";
-import { Modal,  ModalContent,  ModalHeader,  ModalBody,  ModalFooter, useDisclosure } from "@heroui/modal";
+import {Dropdown, DropdownTrigger, DropdownMenu, DropdownItem, DropdownSection, Avatar, User} from "@heroui/react";
+import { useState } from "react";
 
 export const Navbar = () => {
+  const [theme, setTheme] = useState("light");
+
+  const toggleTheme = () => {
+    const newTheme = theme === "light" ? "dark" : "light";
+    setTheme(newTheme);
+    document.documentElement.setAttribute("data-theme", newTheme);
+  };
+
   const searchInput = (
     <Input
       aria-label="Search"
@@ -23,8 +31,6 @@ export const Navbar = () => {
       type="search"
     />
   );
-
-  const {isOpen, onOpen, onOpenChange} = useDisclosure();
 
   return (
     <HeroUINavbar maxWidth="xl" position="sticky" isBordered>
@@ -45,38 +51,67 @@ export const Navbar = () => {
 
       <NavbarContent justify="end">
         <NavbarItem>
-          <Button
-            onPress={onOpen}
-            className="text-sm font-normal"
-            variant="flat">
-            Settings
-          </Button>
-          <Modal isOpen={isOpen} onOpenChange={onOpenChange} backdrop="blur">
-            <ModalContent>
-              {(onClose) => (
-                <>
-                  <ModalHeader className="flex flex-col gap-1">Settings</ModalHeader>
-                  <ModalBody>
-                    <p>
-                      Lorem ipsum dolor sit amet, consectetur adipiscing elit. Nullam pulvinar risus non
-                      risus hendrerit venenatis. Pellentesque sit amet hendrerit risus, sed porttitor
-                      quam.
-                    </p>
-                  </ModalBody>
-                  <ModalFooter>
-                    <Button color="danger" variant="light" onPress={onClose}>
-                      Close
-                    </Button>
-                    <Button color="default" onPress={onClose}>
-                      Save
-                    </Button>
-                  </ModalFooter>
-                </>
-              )}
-            </ModalContent>
-          </Modal>
+          <UserBadge />
         </NavbarItem>
       </NavbarContent>
     </HeroUINavbar>
   );
 };
+
+export const PlusIcon = (props) => {
+  return (
+    <svg
+      aria-hidden="true"
+      fill="none"
+      focusable="false"
+      height="1em"
+      role="presentation"
+      viewBox="0 0 24 24"
+      width="1em"
+      {...props}
+    >
+      <g
+        fill="none"
+        stroke="currentColor"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        strokeWidth={1.5}
+      >
+        <path d="M6 12h12" />
+        <path d="M12 18V6" />
+      </g>
+    </svg>
+  );
+};
+
+export function UserBadge() {
+  return (
+    <div className="flex items-center gap-4">
+      <Dropdown placement="bottom-end">
+        <DropdownTrigger>
+          <Avatar
+            isBordered
+            as="button"
+            className="transition-transform"
+            src="https://i.pravatar.cc/150?u=a042581f4e29026704d"
+          />
+        </DropdownTrigger>
+        <DropdownMenu aria-label="Profile Actions" variant="flat">
+         <DropdownSection showDivider aria-label="Preferences">
+          <DropdownItem key="site" endContent={<PlusIcon className="text-large" />}>New Site</DropdownItem>
+         </DropdownSection>
+          <DropdownSection showDivider aria-label="Preferences">
+            <DropdownItem key="theme">
+              Dark/White
+            </DropdownItem>
+            <DropdownItem key="settings">Settings</DropdownItem>
+            <DropdownItem key="help">Help</DropdownItem>
+          </DropdownSection>
+          <DropdownSection aria-label="logout">
+            <DropdownItem key="logout" color="danger">Log Out </DropdownItem>
+          </DropdownSection>
+        </DropdownMenu>
+      </Dropdown>
+    </div>
+  );
+}
