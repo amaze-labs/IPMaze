@@ -1,8 +1,19 @@
 import { Kbd } from "@heroui/kbd";
-import { Link } from "@heroui/link";
 import { Input } from "@heroui/input";
-import { Navbar as HeroUINavbar, NavbarBrand, NavbarContent, NavbarItem } from "@heroui/navbar";
-import {Dropdown, DropdownTrigger, DropdownMenu, DropdownItem, DropdownSection, Avatar } from "@heroui/react";
+import {
+  Navbar as HeroUINavbar,
+  NavbarBrand,
+  NavbarContent,
+  NavbarItem,
+} from "@heroui/navbar";
+import {
+  Dropdown,
+  DropdownTrigger,
+  DropdownMenu,
+  DropdownItem,
+  DropdownSection,
+  Avatar,
+} from "@heroui/react";
 import { useState, useEffect } from "react";
 import { SunIcon, MoonIcon } from "@heroicons/react/24/outline"; // Correct import path for Heroicons v2 outline icons
 import { NavLink } from "react-router-dom";
@@ -21,7 +32,11 @@ export const Navbar = () => {
   const toggleTheme = () => {
     const isCurrentlyDark = document.body.classList.contains("dark");
     if (isCurrentlyDark) {
-      document.body.classList.remove("dark", "text-foreground", "bg-background");
+      document.body.classList.remove(
+        "dark",
+        "text-foreground",
+        "bg-background"
+      );
       localStorage.setItem("theme", "light");
       setIsDark(false);
     } else {
@@ -38,11 +53,7 @@ export const Navbar = () => {
         inputWrapper: "bg-default-100",
         input: "text-sm",
       }}
-      endContent={
-        <Kbd keys={["command"]}>
-          K
-        </Kbd>
-      }
+      endContent={<Kbd keys={["command"]}>K</Kbd>}
       labelPlacement="outside"
       placeholder="Search..."
       type="search"
@@ -74,8 +85,6 @@ export const Navbar = () => {
     </HeroUINavbar>
   );
 };
-
-
 
 export const PlusIcon = (props: any) => {
   return (
