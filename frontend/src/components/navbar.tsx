@@ -9,8 +9,6 @@ import {
   NavbarItem,
 } from "@heroui/navbar";
 
-import { siteConfig } from "@/config/site";
-
 export const Navbar = () => {
   const searchInput = (
     <Input
@@ -43,20 +41,13 @@ export const Navbar = () => {
         </NavbarBrand>
       </NavbarContent>
 
-      
       <NavbarContent className="">
         <NavbarItem className="w-full">{searchInput}</NavbarItem>
       </NavbarContent>
 
-      <NavbarContent
-        justify="end">
+      <NavbarContent justify="end">
         <NavbarItem>
-          <Button
-            isExternal
-            as={Link}
-            className="text-sm font-normal"
-            href={siteConfig.links.sponsor}
-            variant="flat">
+          <Button className="text-sm font-normal" variant="flat">
             Settings
           </Button>
         </NavbarItem>
