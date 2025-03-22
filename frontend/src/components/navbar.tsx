@@ -5,8 +5,6 @@ import { Input } from "@heroui/input";
 import { Navbar as HeroUINavbar, NavbarBrand, NavbarContent, NavbarItem } from "@heroui/navbar";
 import { Modal,  ModalContent,  ModalHeader,  ModalBody,  ModalFooter, useDisclosure } from "@heroui/modal";
 
-import { siteConfig } from "@/config/site";
-
 export const Navbar = () => {
   const searchInput = (
     <Input
@@ -41,13 +39,11 @@ export const Navbar = () => {
         </NavbarBrand>
       </NavbarContent>
 
-      
       <NavbarContent className="">
         <NavbarItem className="w-full">{searchInput}</NavbarItem>
       </NavbarContent>
 
-      <NavbarContent
-        justify="end">
+      <NavbarContent justify="end">
         <NavbarItem>
           <Button
             onPress={onOpen}
