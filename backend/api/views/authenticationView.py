@@ -8,15 +8,19 @@ from django.shortcuts import redirect
 class LoginView(APIView):
     
     def post(self, request):
-        username = request.POST['username']
-        password = request.POST['password']
+        username = request.data.get('username') #request.POST['username']
+        password = request.data.get('password') #request.POST['password']
         user = authenticate(request, username=username, password=password)
         if user is not None:
             login(request, user)
             # set user-specific data in the session
-            request.session['username'] = username
-            request.session.save()
-            return Response("Logged in", status=status.HTTP_200_OK)
+            # request.session['username'] = username
+            # request.session.save()
+            response = Response("Logged in", status=status.HTTP_200_OK)
+            # print(response)
+            # #import pdb; pdb.set_trace()
+            # response.set_cookie('sessionid', request.session.session_key) 
+            return response
         else:
             return Response("Invalid credentials", status=status.HTTP_401_UNAUTHORIZED)
 

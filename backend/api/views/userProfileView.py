@@ -13,10 +13,13 @@ class UserProfileView(APIView):
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
     
     def delete(self, request):
-        if request.user.is_authenticated:
+        username = request.GET.get('user')
+        user_exists = User.objects.filter(username=username).exists()
+        user_obj = User.objects.get(username=username)
+        if user_exists:
             site_id = request.data.get('site_id') 
             try:
-                site = Site.objects.get(pk=site_id, user_id=request.user.id)
+                site = Site.objects.get(pk=site_id, user_id=user_obj.id)
             except Site.DoesNotExist:
                 return Response({"error": "Site not found"}, status=status.HTTP_404_NOT_FOUND)
             site.delete()

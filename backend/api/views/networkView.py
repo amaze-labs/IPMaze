@@ -6,20 +6,26 @@ from rest_framework import status
 
 class NetworkView(APIView):
     def get(self, request):
-        if request.user.is_authenticated:
-            networks = Network.objects.all().filter(user_id=request.user.id)
+        username = request.GET.get('user')
+        user_exists = User.objects.filter(username=username).exists()
+        user_obj = User.objects.get(username=username)
+        if user_exists:
+            networks = Network.objects.all().filter(user_id=user_obj.id)
             serializer = NetworkSerializer(networks, many=True)
             return Response(serializer.data, status=status.HTTP_200_OK)
         else:
             return Response(status=status.HTTP_401_UNAUTHORIZED)
     
     def post(self, request):
-        if request.user.is_authenticated:
+        username = request.GET.get('user')
+        user_exists = User.objects.filter(username=username).exists()
+        user_obj = User.objects.get(username=username)
+        if user_exists:
             serializer = NetworkSerializer(data=request.data)
             if serializer.is_valid():
                 wifi_ids_data = serializer.validated_data.pop('wifi_ids', [])
                 wannabe_saved_data = serializer.validated_data
-                wannabe_saved_data['user_id'] = User.objects.get(pk=request.user.id)
+                wannabe_saved_data['user_id'] = User.objects.get(pk=user_obj.id)
                 network = Network(**wannabe_saved_data)
                 try:
                     network.full_clean()
@@ -35,10 +41,13 @@ class NetworkView(APIView):
             return Response(status=status.HTTP_401_UNAUTHORIZED)
 
     def patch(self, request):
-        if request.user.is_authenticated:
+        username = request.GET.get('user')
+        user_exists = User.objects.filter(username=username).exists()
+        user_obj = User.objects.get(username=username)
+        if user_exists:
             network_id = request.data.get('network_id')
             try:
-                network = Network.objects.get(pk=network_id, user_id=request.user.id)
+                network = Network.objects.get(pk=network_id, user_id=user_obj.id)
             except Network.DoesNotExist:
                 return Response({"error": "Network not found"}, status=status.HTTP_404_NOT_FOUND)
             serializer = NetworkSerializer(instance=network, data=request.data, partial=True)
@@ -55,10 +64,13 @@ class NetworkView(APIView):
             return Response(status=status.HTTP_401_UNAUTHORIZED)
 
     def delete(self, request):
-        if request.user.is_authenticated:
+        username = request.GET.get('user')
+        user_exists = User.objects.filter(username=username).exists()
+        user_obj = User.objects.get(username=username)
+        if user_exists:
             network_id = request.data.get('network_id') 
             try:
-                network = Network.objects.get(pk=network_id, user_id=request.user.id)
+                network = Network.objects.get(pk=network_id, user_id=user_obj.id)
             except Network.DoesNotExist:
                 return Response({"error": "Network not found"}, status=status.HTTP_404_NOT_FOUND)
             for wifi in network.wifi_ids.all():

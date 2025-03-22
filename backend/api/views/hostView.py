@@ -6,8 +6,11 @@ from rest_framework import status
 
 class HostView(APIView):
     def get(self, request):
-        if request.user.is_authenticated:
-            hosts = Host.objects.all().filter(user_id=request.user.id)
+        username = request.GET.get('user')
+        user_exists = User.objects.filter(username=username).exists()
+        user_obj = User.objects.get(username=username)
+        if user_exists:
+            hosts = Host.objects.all().filter(user_id=user_obj.id)
             serializer = HostSerializer(hosts, many=True)
             return Response(serializer.data, status=status.HTTP_200_OK)
         else:
@@ -15,10 +18,13 @@ class HostView(APIView):
     
     def post(self, request):
         serializer = HostSerializer(data=request.data)
-        if request.user.is_authenticated:
+        username = request.GET.get('user')
+        user_exists = User.objects.filter(username=username).exists()
+        user_obj = User.objects.get(username=username)
+        if user_exists:
             if serializer.is_valid():
                 wannabe_saved_data = serializer.validated_data
-                wannabe_saved_data['user_id'] = User.objects.get(pk=request.user.id)
+                wannabe_saved_data['user_id'] = User.objects.get(pk=user_obj.id)
                 host = Host(**wannabe_saved_data)
                 try:
                     host.full_clean()
@@ -31,10 +37,13 @@ class HostView(APIView):
             return Response(status=status.HTTP_401_UNAUTHORIZED)
     
     def patch(self, request):
-        if request.user.is_authenticated:
+        username = request.GET.get('user')
+        user_exists = User.objects.filter(username=username).exists()
+        user_obj = User.objects.get(username=username)
+        if user_exists:
             host_id = request.data.get('host_id')
             try:
-                host = Host.objects.get(pk=host_id, user_id=request.user.id)
+                host = Host.objects.get(pk=host_id, user_id=user_obj.id)
             except Host.DoesNotExist:
                 return Response({"error": "Host not found"}, status=status.HTTP_404_NOT_FOUND)
             serializer = HostSerializer(instance=host, data=request.data, partial=True)
@@ -46,10 +55,13 @@ class HostView(APIView):
             return Response(status=status.HTTP_401_UNAUTHORIZED)
 
     def delete(self, request):
-        if request.user.is_authenticated:
+        username = request.GET.get('user')
+        user_exists = User.objects.filter(username=username).exists()
+        user_obj = User.objects.get(username=username)
+        if user_exists:
             host_id = request.data.get('host_id') 
             try:
-                host = Host.objects.get(pk=host_id, user_id=request.user.id)
+                host = Host.objects.get(pk=host_id, user_id=user_obj.id)
             except Host.DoesNotExist:
                 return Response({"error": "Host not found"}, status=status.HTTP_404_NOT_FOUND)
             host.delete()

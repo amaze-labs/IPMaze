@@ -26,7 +26,8 @@ SECRET_KEY = 'django-insecure-4r1xyty+_4($x2vr_#f^=#)mt$=m#4kr#6dx+zk6fejf@odq#y
 DEBUG = True
 
 ALLOWED_HOSTS = [
-    'localhost',
+    # 'localhost',
+    '*'
 ]
 
 
@@ -148,9 +149,15 @@ SWAGGER_SETTINGS = {
 }
 
 APPEND_SLASH=False
+# CORS_ALLOW_ALL_ORIGINS = True
+# CORS_ORIGIN_ALLOW_ALL = True
+# CORS_ORIGIN_ALLOW_ALL = True
+# CORS_ALLOW_CREDENTIALS = True
+# SESSION_COOKIE_SAMESITE = 'Lax'
 
-CORS_ALLOWED_ORIGINS = [
-"http://localhost:8080",
-"http://127.0.0.1:9000",
-"http://localhost:3000"
-]
+# CORS_ALLOWED_ORIGINS = [
+# "http://localhost:8080",
+# "http://127.0.0.1:9000",
+# "http://localhost:3000",
+# "http://localhost:5173",
+# ]

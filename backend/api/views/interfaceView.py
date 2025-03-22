@@ -6,19 +6,25 @@ from rest_framework import status
 
 class InterfaceView(APIView):
     def get(self, request):
-        if request.user.is_authenticated:
-            interfaces = Interface.objects.all().filter(user_id=request.user.id)
+        username = request.GET.get('user')
+        user_exists = User.objects.filter(username=username).exists()
+        user_obj = User.objects.get(username=username)
+        if user_exists:
+            interfaces = Interface.objects.all().filter(user_id=user_obj.id)
             serializer = InterfaceSerializer(interfaces, many=True)
             return Response(serializer.data, status=status.HTTP_200_OK)
         else:
             return Response(status=status.HTTP_401_UNAUTHORIZED)
     
     def post(self, request):
-        if request.user.is_authenticated:
+        username = request.GET.get('user')
+        user_exists = User.objects.filter(username=username).exists()
+        user_obj = User.objects.get(username=username)
+        if user_exists:
             serializer = InterfaceSerializer(data=request.data)
             if serializer.is_valid():
                 wannabe_saved_data = serializer.validated_data
-                wannabe_saved_data['user_id'] = User.objects.get(pk=request.user.id)
+                wannabe_saved_data['user_id'] = User.objects.get(pk=user_obj.id)
                 interface = Interface(**wannabe_saved_data)
                 try:
                     interface.full_clean()
@@ -31,10 +37,13 @@ class InterfaceView(APIView):
             return Response(status=status.HTTP_401_UNAUTHORIZED)
     
     def patch(self, request):
-        if request.user.is_authenticated:
+        username = request.GET.get('user')
+        user_exists = User.objects.filter(username=username).exists()
+        user_obj = User.objects.get(username=username)
+        if user_exists:
             interface_id = request.data.get('interface_id')
             try:
-                interface = Interface.objects.get(pk=interface_id, user_id=request.user.id)
+                interface = Interface.objects.get(pk=interface_id, user_id=user_obj.id)
             except Interface.DoesNotExist:
                 return Response({"error": "Interface not found"}, status=status.HTTP_404_NOT_FOUND)
             serializer = InterfaceSerializer(instance=interface, data=request.data, partial=True)
@@ -51,10 +60,13 @@ class InterfaceView(APIView):
             return Response(status=status.HTTP_401_UNAUTHORIZED)
 
     def delete(self, request):
-        if request.user.is_authenticated:
+        username = request.GET.get('user')
+        user_exists = User.objects.filter(username=username).exists()
+        user_obj = User.objects.get(username=username)
+        if user_exists:
             interface_id = request.data.get('interface_id') 
             try:
-                interface = Interface.objects.get(pk=interface_id, user_id=request.user.id)
+                interface = Interface.objects.get(pk=interface_id, user_id=user_obj.id)
             except Interface.DoesNotExist:
                 return Response({"error": "Interface not found"}, status=status.HTTP_404_NOT_FOUND)
             interface.delete()
