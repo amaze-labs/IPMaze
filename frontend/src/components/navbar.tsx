@@ -2,12 +2,8 @@ import { Button } from "@heroui/button";
 import { Kbd } from "@heroui/kbd";
 import { Link } from "@heroui/link";
 import { Input } from "@heroui/input";
-import {
-  Navbar as HeroUINavbar,
-  NavbarBrand,
-  NavbarContent,
-  NavbarItem,
-} from "@heroui/navbar";
+import { Navbar as HeroUINavbar, NavbarBrand, NavbarContent, NavbarItem } from "@heroui/navbar";
+import { Modal,  ModalContent,  ModalHeader,  ModalBody,  ModalFooter, useDisclosure } from "@heroui/modal";
 
 import { siteConfig } from "@/config/site";
 
@@ -29,6 +25,8 @@ export const Navbar = () => {
       type="search"
     />
   );
+
+  const {isOpen, onOpen, onOpenChange} = useDisclosure();
 
   return (
     <HeroUINavbar maxWidth="xl" position="sticky" isBordered>
@@ -52,13 +50,35 @@ export const Navbar = () => {
         justify="end">
         <NavbarItem>
           <Button
-            isExternal
-            as={Link}
+            onPress={onOpen}
             className="text-sm font-normal"
-            href={siteConfig.links.sponsor}
             variant="flat">
             Settings
           </Button>
+          <Modal isOpen={isOpen} onOpenChange={onOpenChange} backdrop="blur">
+            <ModalContent>
+              {(onClose) => (
+                <>
+                  <ModalHeader className="flex flex-col gap-1">Settings</ModalHeader>
+                  <ModalBody>
+                    <p>
+                      Lorem ipsum dolor sit amet, consectetur adipiscing elit. Nullam pulvinar risus non
+                      risus hendrerit venenatis. Pellentesque sit amet hendrerit risus, sed porttitor
+                      quam.
+                    </p>
+                  </ModalBody>
+                  <ModalFooter>
+                    <Button color="danger" variant="light" onPress={onClose}>
+                      Close
+                    </Button>
+                    <Button color="default" onPress={onClose}>
+                      Save
+                    </Button>
+                  </ModalFooter>
+                </>
+              )}
+            </ModalContent>
+          </Modal>
         </NavbarItem>
       </NavbarContent>
     </HeroUINavbar>
