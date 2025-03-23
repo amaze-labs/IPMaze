@@ -1,5 +1,5 @@
 from fastapi import FastAPI
-from routers import sites, users, wifis
+from routers import sites, users, wifis, hosts
 from dependencies import create_db_and_tables
 
 app = FastAPI()
@@ -7,6 +7,7 @@ app = FastAPI()
 app.include_router(sites.router)
 app.include_router(users.router)
 app.include_router(wifis.router)
+app.include_router(hosts.router)
 
 @app.on_event("startup")
 def on_startup():

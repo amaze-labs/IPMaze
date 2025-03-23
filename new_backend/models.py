@@ -81,8 +81,8 @@ class Interface(SQLModel, table=True):
 class Host(SQLModel, table=True):
     id: int = Field(default=None, primary_key=True)
     hostname: str
-    description: str
-    label_id: int = Field(foreign_key="labels.id")
+    description: Optional[str] = None
+    label_id: Optional[int] = Field(default=None, foreign_key="labels.id")
     user_id: int = Field(foreign_key="user.id")
 
 class Labels(SQLModel, table=True):
