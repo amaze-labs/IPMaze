@@ -39,8 +39,8 @@ def update_wifis(wifi_id: int, wifi: Wifi, session: Session = Depends(get_sessio
 @router.get("/api/wifis")
 def read_wifis(session: Session = Depends(get_session), user_data: dict = Depends(verify_jwt)) -> list[Wifi]:
     statement = select(Wifi).where(Wifi.user_id == user_data['user_id'])
-    wifis = session.exec(statement).all()
-    return wifis
+    wifis_db = session.exec(statement).all()
+    return wifis_db
 
 @router.get("/api/wifis/{wifi_id}")
 def read_wifis(wifi_id: int, session: Session = Depends(get_session), user_data: dict = Depends(verify_jwt)) -> Wifi:

@@ -37,25 +37,25 @@ def update_site(site_id: int, site: Site, session: Session = Depends(get_session
 @router.get("/api/sites")
 def read_sites(session: Session = Depends(get_session), user_data: dict = Depends(verify_jwt)) -> list[Site]:
     statement = select(Site).where(Site.user_id == user_data['user_id'])
-    sites = session.exec(statement).all()
-    return sites
+    sites_db = session.exec(statement).all()
+    return sites_db
 
 @router.get("/api/sites/{site_id}")
 def read_site(site_id: int, session: Session = Depends(get_session), user_data: dict = Depends(verify_jwt)) -> Site:
-    site = session.get(Site, site_id)
-    if not site:
+    sites_db = session.get(Site, site_id)
+    if not sites_db:
         raise HTTPException(status_code=404, detail="Site not found")
-    if site.user_id != user_data['user_id']:
+    if sites_db.user_id != user_data['user_id']:
         raise HTTPException(status_code=403, detail="Forbidden")
-    return site
+    return sites_db
 
 @router.delete("/api/sites/{site_id}")
-def delete_site(site_id: int, session: Session = Depends(get_session), user_data: dict = Depends(verify_jwt)) -> Site:
-    site = session.get(Site, site_id)
-    if not site:
+def delete_site(site_id: int, session: Session = Depends(get_session), user_data: dict = Depends(verify_jwt)) -> dict:
+    sites_db = session.get(Site, site_id)
+    if not sites_db:
         raise HTTPException(status_code=404, detail="Site not found")
-    if site.user_id != user_data['user_id']:
+    if sites_db.user_id != user_data['user_id']:
         raise HTTPException(status_code=403, detail="Forbidden")
-    session.delete(site)
+    session.delete(sites_db)
     session.commit()
-    return site
+    return {"message": "Site deleted"}
