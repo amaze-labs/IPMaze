@@ -1,19 +1,20 @@
 from sqlmodel import Field, SQLModel
+from typing import Optional
+from pydantic import BaseModel
 
 class User(SQLModel, table=True):
     id: int = Field(default=None, primary_key=True)
-    username: str
-    email: str
+    username: str = Field(unique=True)
     password_hash: str
     full_name: str
 
 class Site(SQLModel, table=True):
     id: int = Field(default=None, primary_key=True)
     name: str
-    description: str
+    description: Optional[str] = None
     latitude: float
     longitude: float
-    image_base64: str
+    image_base64: Optional[str] = None
     user_id: int = Field(foreign_key="user.id")
 
 class Wifi(SQLModel, table=True):
@@ -58,3 +59,23 @@ class Labels(SQLModel, table=True):
     name: str
     description: str
     user_id: int = Field(foreign_key="user.id")
+
+
+# -------------------------
+
+class RegisterRequest(BaseModel):
+    username: str
+    password: str
+    full_name: Optional[str] = None
+
+class LoginRequest(BaseModel):
+    username: str
+    password: str
+
+class Token(BaseModel):
+    access_token: str
+    token_type: str
+
+
+class TokenData(BaseModel):
+    username: str | None = None

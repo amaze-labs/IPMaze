@@ -1,21 +1,23 @@
 from fastapi import APIRouter, HTTPException, Depends
-from typing import Annotated
 from sqlmodel import select, Session
 from models import Site
-from dependencies import get_session, oauth2_scheme
+from dependencies import get_session, verify_jwt
 
 router = APIRouter()
 
 @router.post("/api/sites", response_model=Site)
-def create_site(site: Site, session: Session = Depends(get_session), token: str = Depends(oauth2_scheme)) -> Site: 
+def create_site(site: Site, session: Session = Depends(get_session), user_data: dict = Depends(verify_jwt)) -> Site: 
+    site.user_id = user_data['user_id']
     session.add(site)
     session.commit()
     session.refresh(site)
     return site
 
 @router.put("/api/sites/{site_id}", response_model=Site)
-def update_site(site_id: int, site: Site, session: Session = Depends(get_session)) -> Site:
+def update_site(site_id: int, site: Site, session: Session = Depends(get_session), user_data: dict = Depends(verify_jwt)) -> Site:
     site_db = session.get(Site, site_id)
+    if site_db.user_id != user_data['user_id']:
+        raise HTTPException(status_code=403, detail="Forbidden")
     if not site_db:
         raise HTTPException(status_code=404, detail="Site not found")
     site_data = site.dict(exclude_unset=True)
@@ -29,22 +31,27 @@ def update_site(site_id: int, site: Site, session: Session = Depends(get_session
     return site_db
 
 @router.get("/api/sites")
-def read_sites(session: Session = Depends(get_session)) -> list[Site]:
-    sites = session.exec(select(Site)).all()
+def read_sites(session: Session = Depends(get_session), user_data: dict = Depends(verify_jwt)) -> list[Site]:
+    statement = select(Site).where(Site.user_id == user_data['user_id'])
+    sites = session.exec(statement).all()
     return sites
 
 @router.get("/api/sites/{site_id}")
-def read_site(site_id: int, session: Session = Depends(get_session)) -> Site:
-    site = session.get(Site, site_id)
-    if not site:
+def read_site(site_id: int, session: Session = Depends(get_session), user_data: dict = Depends(verify_jwt)) -> Site:
+    site_db = session.get(Site, site_id)
+    if site_db.user_id != user_data['user_id']:
+        raise HTTPException(status_code=403, detail="Forbidden")
+    if not site_db:
         raise HTTPException(status_code=404, detail="Site not found")
-    return site
+    return site_db
 
 @router.delete("/api/sites/{site_id}")
-def delete_site(site_id: int, session: Session = Depends(get_session)) -> Site:
-    site = session.get(Site, site_id)
-    if not site:
+def delete_site(site_id: int, session: Session = Depends(get_session), user_data: dict = Depends(verify_jwt)) -> dict:
+    site_db = session.get(Site, site_id)
+    if not site_db:
         raise HTTPException(status_code=404, detail="Site not found")
-    session.delete(site)
+    if site_db.user_id != user_data['user_id']:
+        raise HTTPException(status_code=403, detail="Forbidden")
+    session.delete(site_db)
     session.commit()
-    return site
+    return {"detail": "Site deleted successfully."}
