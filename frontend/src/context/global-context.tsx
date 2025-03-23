@@ -80,9 +80,12 @@ const GlobalProvider = ({ children }: { children: ReactNode }) => {
       description: "Clients Network",
       cidr: "10.10.100.0/24",
       gateway: "10.10.100.1",
-      dns: ["10.10.143.2", "10.10.143.3"],
-      dhcp: false,
-      dhcpRange: "10.10.100.100-10.10.100.254",
+      dhcp: {
+        id: 1,
+        range: "10.10.100.100-10.10.100.254",
+        dns: ["10.10.143.2", "10.10.143.3"],
+        leaseTime: 3600,
+      },
     },
     {
       id: 2,
@@ -102,9 +105,13 @@ const GlobalProvider = ({ children }: { children: ReactNode }) => {
       description: "Guests Network",
       cidr: "192.168.0.0/24",
       gateway: "192.168.0.1",
-      dns: ["1.1.1.1", "1.0.0.1"],
-      dhcp: true,
-      dhcpRange: "192.168.0.10-192.168.254",
+      dhcp: {
+        id: 2,
+        range: "192.168.0.10-192.168.254",
+        dns: ["1.1.1.1", "1.0.0.1"],
+        leaseTime: 3600,
+
+      },
     },
   ]);
   const [selectedNetwork, setSelectedNetwork] = useState<Network | null>(

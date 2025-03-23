@@ -1,3 +1,4 @@
+import { Dhcp } from "./dhcp";
 import { Vlan } from "./vlan";
 import { Wifi } from "./wifi";
 
@@ -9,7 +10,5 @@ export type Network = {
     description?: string;
     cidr: string;
     gateway: string;
-    dns: string[];
-    dhcp: boolean;
-    dhcpRange: string;
+    dhcp?: Dhcp;
 }    
