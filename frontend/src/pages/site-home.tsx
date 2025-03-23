@@ -1,7 +1,7 @@
-import { GlobalContext } from "@/context/global-context";
+import { GlobalContext } from "@/contexts/global-context";
 import DefaultLayout from "@/layouts/default";
 import { useContext } from "react";
-import {Card, CardHeader, CardFooter, Image, Button} from "@heroui/react"
+import { Card, CardHeader, CardFooter, Image, Button } from "@heroui/react";
 import NetworkTable from "@/components/network-table";
 
 export default function SiteHomePage() {

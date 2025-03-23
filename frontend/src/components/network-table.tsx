@@ -7,10 +7,9 @@ import {
   TableRow,
   TableCell,
   Pagination,
-  getKeyValue,
   Progress,
 } from "@heroui/react";
-import { GlobalContext } from "@/context/global-context";
+import { GlobalContext } from "@/contexts/global-context";
 import { Network } from "@/types/network";
 
 export default function NetworkTable() {
@@ -21,13 +20,6 @@ export default function NetworkTable() {
   const rowsPerPage = 4;
 
   const pages = Math.ceil(networks.length / rowsPerPage);
-
-  const items = React.useMemo(() => {
-    const start = (page - 1) * rowsPerPage;
-    const end = start + rowsPerPage;
-
-    return networks.slice(start, end);
-  }, [page, networks]);
 
   return (
     <Table
@@ -67,21 +59,12 @@ export default function NetworkTable() {
               <Progress
                 aria-label="Loading..."
                 className="max-w-md"
-                value={60}
+                value={Math.floor(Math.random() * 100)}
               />
             </TableCell>
           </TableRow>
         ))}
       </TableBody>
-      {/* <TableBody items={items}>
-        {(item) => (
-          <TableRow key={item.name}>
-            {(columnKey) => (
-              <TableCell>{getKeyValue(item, columnKey)}</TableCell>
-            )}
-          </TableRow>
-        )}
-      </TableBody> */}
     </Table>
   );
 }

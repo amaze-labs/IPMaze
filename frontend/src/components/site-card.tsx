@@ -1,4 +1,4 @@
-import { GlobalContext } from "@/context/global-context";
+import { GlobalContext } from "@/contexts/global-context";
 import { Site } from "@/types/site";
 import { Card, CardFooter, Image, Tooltip } from "@heroui/react";
 import { useContext } from "react";

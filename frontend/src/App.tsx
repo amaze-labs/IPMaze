@@ -1,5 +1,5 @@
 import { Route, Routes } from "react-router-dom";
-import { GlobalProvider } from "./context/global-context";
+import { GlobalProvider } from "./contexts/global-context";
 import IndexPage from "@/pages/index";
 import SiteHomePage from "./pages/site-home";
 
