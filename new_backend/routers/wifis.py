@@ -19,10 +19,10 @@ def create_wifis(wifi: Wifi, session: Session = Depends(get_session), user_data:
 @router.put("/api/wifis/{wifi_id}", response_model=Wifi)
 def update_wifis(wifi_id: int, wifi: Wifi, session: Session = Depends(get_session), user_data: dict = Depends(verify_jwt)) -> Wifi:
     wifi_db = session.get(Wifi, wifi_id)
-    if wifi_db.user_id != user_data['user_id']:
-        raise HTTPException(status_code=403, detail="Forbidden")
     if not wifi_db:
         raise HTTPException(status_code=404, detail="Wifi not found")
+    if wifi_db.user_id != user_data['user_id']:
+        raise HTTPException(status_code=403, detail="Forbidden")
     wifi_data = wifi.dict(exclude_unset=True)
     if "id" in wifi_data:
         wifi_data.pop("id")
@@ -45,10 +45,10 @@ def read_wifis(session: Session = Depends(get_session), user_data: dict = Depend
 @router.get("/api/wifis/{wifi_id}")
 def read_wifis(wifi_id: int, session: Session = Depends(get_session), user_data: dict = Depends(verify_jwt)) -> Wifi:
     wifi_db = session.get(Wifi, wifi_id)
-    if wifi_db.user_id != user_data['user_id']:
-        raise HTTPException(status_code=403, detail="Forbidden")
     if not wifi_db:
         raise HTTPException(status_code=404, detail="Wifi not found")
+    if wifi_db.user_id != user_data['user_id']:
+        raise HTTPException(status_code=403, detail="Forbidden")
     return wifi_db
 
 @router.delete("/api/wifis/{wifi_id}")
