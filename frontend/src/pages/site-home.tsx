@@ -9,7 +9,7 @@ export default function SiteHomePage() {
 
   return (
     <DefaultLayout>
-      <div className="max-w-[1200px] gap-4 grid grid-cols-12 grid-rows-1 px-8">
+      <div className="grid grid-cols-12 grid-rows-1 gap-4 px-8">
         <Card
           isFooterBlurred
           className="w-full h-[300px] col-span-12 sm:col-span-3">
