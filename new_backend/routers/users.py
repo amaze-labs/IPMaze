@@ -28,14 +28,7 @@ def login(request: LoginRequest, session: Session = Depends(get_session)):
     statement = select(User).where(User.username == request.username)
     user = session.exec(statement).first()
     if not user:
-        raise HTTPException(status_code=404, detail="User not found or incorrect password.")
+        raise HTTPException(status_code=404, detail="User not found or incorrect password")
     if not verify_password(request.password, user.password_hash):
         raise HTTPException(status_code=400, detail="User not found or incorrect password")
     return {"detail": "Logged in successfully", "access_token": create_access_token({"user_id": user.id, "username": user.username})}
-
-
-@router.get("/api/protected-route")
-def protected_route(user_data: dict = Depends(verify_jwt)):
-    user_id = user_data["user_id"]
-    username = user_data["username"]
-    return {"detail": f"Hello, {username}. You have access to this route. Your user ID is {user_id}"}
