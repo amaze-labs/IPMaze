@@ -1,7 +1,7 @@
 import SiteCard from "@/components/site-card";
 import DefaultLayout from "@/layouts/default";
 import { useContext } from "react";
-import { GlobalContext } from "@/context/global-context";
+import { GlobalContext } from "@/contexts/global-context";
 
 export default function IndexPage() {
   const context = useContext(GlobalContext);
