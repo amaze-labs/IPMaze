@@ -84,6 +84,7 @@ class Host(SQLModel, table=True):
     description: Optional[str] = None
     label_id: Optional[int] = Field(default=None, foreign_key="labels.id")
     user_id: int = Field(foreign_key="user.id")
+    virtual: Optional[bool] = False
 
 class Labels(SQLModel, table=True):
     id: int = Field(default=None, primary_key=True)
