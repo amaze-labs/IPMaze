@@ -14,7 +14,7 @@ export default function IndexPage() {
 
   return (
     <DefaultLayout>
-      <div className="flex flex-wrap gap-4 place-content-center">
+      <div className="flex flex-wrap justify-around gap-4">
         {sites.map((site) => (
           <SiteCard key={site.id} site={site} />
         ))}

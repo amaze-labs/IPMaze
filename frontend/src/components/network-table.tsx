@@ -10,16 +10,22 @@ import {
   Progress,
 } from "@heroui/react";
 import { GlobalContext } from "@/contexts/global-context";
-import { Network } from "@/types/network";
+import { useNavigate } from "react-router-dom";
 
 export default function NetworkTable() {
-  const { networks } = React.useContext(GlobalContext) ?? { networks: [] };
+  const { networks, handleSelectedNetwork } = React.useContext(GlobalContext)!;
 
   console.log("Networks:", networks);
   const [page, setPage] = React.useState(1);
-  const rowsPerPage = 4;
-
+  const rowsPerPage = 5;
+  let navigate = useNavigate();
   const pages = Math.ceil(networks.length / rowsPerPage);
+  const items = React.useMemo(() => {
+    const start = (page - 1) * rowsPerPage;
+    const end = start + rowsPerPage;
+
+    return networks.slice(start, end);
+  }, [page, networks]);
 
   return (
     <Table
@@ -48,13 +54,19 @@ export default function NetworkTable() {
         <TableColumn key="ssid">SSID</TableColumn>
         <TableColumn key="utilization">UTILIZATION</TableColumn>
       </TableHeader>
-      <TableBody>
-        {networks.map((network: Network) => (
-          <TableRow key={network.id}>
-            <TableCell>{network.cidr}</TableCell>
-            <TableCell>{network.description}</TableCell>
-            <TableCell>{network.vlan.vlanId}</TableCell>
-            <TableCell>{network.wifi.ssid}</TableCell>
+      <TableBody items={items}>
+        {(item) => (
+          <TableRow
+            onClick={() => {
+              handleSelectedNetwork(item);
+              navigate("/network");
+            }}
+            key={item.id}
+            className="cursor-pointer hover:bg-secondary-50">
+            <TableCell>{item.cidr}</TableCell>
+            <TableCell>{item.description}</TableCell>
+            <TableCell>{item.vlan.vlanId}</TableCell>
+            <TableCell>{item.wifi.ssid}</TableCell>
             <TableCell>
               <Progress
                 aria-label="Loading..."
@@ -63,7 +75,7 @@ export default function NetworkTable() {
               />
             </TableCell>
           </TableRow>
-        ))}
+        )}
       </TableBody>
     </Table>
   );

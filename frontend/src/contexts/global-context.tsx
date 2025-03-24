@@ -1,18 +1,20 @@
-import React, { createContext, useState, ReactNode } from 'react';
-import { Site } from '../types/site';
-import Cookies from 'js-cookie';
-import { Network } from '@/types/network';
+import { createContext, useState, ReactNode } from "react";
+import { Site } from "../types/site";
+import { Network } from "@/types/network";
+import { Interface } from "@/types/interface";
 
 type GlobalContextType = {
   sites: Site[];
-  setSites: React.Dispatch<React.SetStateAction<Site[]>>;
+  setSites: (sites: Site[]) => void;
   networks: Network[];
-  setNetworks: React.Dispatch<React.SetStateAction<Network[]>>;
+  setNetworks: (networks: Network[]) => void;
+  interfaces: Interface[];
   selectedNetwork: Network | null;
-  setSelectedNetwork: React.Dispatch<React.SetStateAction<Network | null>>;
   selectedSite: Site | null;
-  setSelectedSite: React.Dispatch<React.SetStateAction<Site | null>>;
+  selectedHost: Interface | null;
   handleSelectSite: (site: Site) => void;
+  handleSelectedNetwork: (network: Network) => void;
+  handleSelectedHost: (host: Interface) => void;
 };
 
 const GlobalContext = createContext<GlobalContextType | undefined>(undefined);
@@ -21,16 +23,12 @@ const encodeToBase64 = (obj: object): string => {
   const jsonString = JSON.stringify(obj);
   return btoa(jsonString);
 };
-// TODO: Implement decodeFromBase64
 const decodeFromBase64 = <T,>(base64String: string): T => {
   const jsonString = atob(base64String);
   return JSON.parse(jsonString);
 };
 
 const GlobalProvider = ({ children }: { children: ReactNode }) => {
-  const allCookies = Cookies.get();
-  const cookiesArray = Object.entries(allCookies);
-  console.log("All Cookies:", cookiesArray);
   const [sites, setSites] = useState<Site[]>([
     {
       id: 1,
@@ -72,7 +70,7 @@ const GlobalProvider = ({ children }: { children: ReactNode }) => {
         id: 1,
         ssid: "Ferrario-Wifi",
         password: "password",
-        band: "2.4Ghz",
+        band: ["2.4Ghz", "5Ghz"],
         security: "WPA2",
         description: "Wifi for clients",
       },
@@ -97,7 +95,7 @@ const GlobalProvider = ({ children }: { children: ReactNode }) => {
         id: 2,
         ssid: "Ferrario-Guest",
         password: "password",
-        band: "2.4Ghz",
+        band: ["2.4Ghz"],
         security: "WPA2",
         description: "Wifi for guests",
       },
@@ -110,7 +108,74 @@ const GlobalProvider = ({ children }: { children: ReactNode }) => {
         range: "192.168.0.10-192.168.254",
         dns: ["1.1.1.1", "1.0.0.1"],
         leaseTime: 3600,
-
+      },
+    },
+  ]);
+  const [interfaces, setInterfaces] = useState<Interface[]>([
+    {
+      ip: "10.10.100.2",
+      mac: "EE-8F-3C-00-D4-63",
+      name: "eth0",
+      tagged: false,
+      isVirtual: true,
+      host: {
+        hostname: "azzate-pihole01",
+        description: "DNS Server Master",
+      },
+    },
+    {
+      ip: "10.10.100.3",
+      mac: "12-C7-74-D6-C1-F6",
+      name: "eth0",
+      tagged: false,
+      isVirtual: true,
+      host: {
+        hostname: "azzate-pihole02",
+        description: "DNS Server Replica",
+      },
+    },
+    {
+      ip: "10.10.100.11",
+      mac: "57-2B-CA-F1-66-CD",
+      name: "eth0",
+      tagged: false,
+      isVirtual: true,
+      host: {
+        hostname: "azzate-web01",
+        description: "Web Server Master",
+      },
+    },
+    {
+      ip: "10.10.100.12",
+      mac: "79-1A-59-B5-33-3B",
+      name: "eth0",
+      tagged: false,
+      isVirtual: true,
+      host: {
+        hostname: "azzate-web02",
+        description: "Web Server Slave",
+      },
+    },
+    {
+      ip: "10.10.100.51",
+      mac: "68-A3-66-44-00-4F",
+      name: "eth0",
+      tagged: false,
+      isVirtual: false,
+      host: {
+        hostname: "azzate-pmox01",
+        description: "Web Server Slave",
+      },
+    },
+    {
+      ip: "10.10.100.52",
+      mac: "CB-1F-9D-55-59-B1",
+      name: "eth0",
+      tagged: false,
+      isVirtual: false,
+      host: {
+        hostname: "azzate-pmox02",
+        description: "Web Server Slave",
       },
     },
   ]);
@@ -127,11 +192,28 @@ const GlobalProvider = ({ children }: { children: ReactNode }) => {
       ? decodeFromBase64<Site>(localStorage.getItem("selectedSite") as string)
       : null
   );
+  const [selectedHost, setSelectedHost] = useState<Interface | null>(
+    localStorage.getItem("selectedHost")
+      ? decodeFromBase64<Interface>(localStorage.getItem("selectedHost") as string)
+      : null
+  );
 
   const handleSelectSite = (site: Site) => {
     localStorage.setItem("selectedSite", encodeToBase64(site));
     setSelectedSite(site);
     console.log("Selected Site:", site);
+  };
+
+  const handleSelectedNetwork = (network: Network) => {
+    localStorage.setItem("selectedNetwork", encodeToBase64(network));
+    setSelectedNetwork(network);
+    console.log("Selected Network:", network);
+  };
+
+  const handleSelectedHost = (host: Interface) => {
+    localStorage.setItem("selectedHost", encodeToBase64(host));
+    setSelectedHost(host);
+    console.log("Selected Host:", host);
   };
 
   return (
@@ -140,12 +222,14 @@ const GlobalProvider = ({ children }: { children: ReactNode }) => {
         sites,
         setSites,
         selectedSite,
-        setSelectedSite,
         handleSelectSite,
         networks,
         setNetworks,
         selectedNetwork,
-        setSelectedNetwork,
+        handleSelectedNetwork,
+        interfaces,
+        selectedHost,
+        handleSelectedHost,
       }}>
       {children}
     </GlobalContext.Provider>
