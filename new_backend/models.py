@@ -1,6 +1,7 @@
 from sqlmodel import Field, SQLModel, JSON
 from typing import Optional
 from pydantic import BaseModel, field_validator
+from ipaddress import ip_network, AddressValueError
 from fastapi import HTTPException  # Added import
 
 class User(SQLModel, table=True):
@@ -61,13 +62,44 @@ class Wifi(SQLModel, table=True):
 class Network(SQLModel, table=True):
     id: int = Field(default=None, primary_key=True)
     subnet: str
-    description: str
-    dhcp_range: str
-    dhcp_dns: str
-    vlan: int
+    description: Optional[str] = None
+    dhcp_range: Optional[str] = None
+    dhcp_dns: Optional[str] = None
+    vlan: Optional[int] = None
     site_id: int = Field(foreign_key="site.id")
     wifi_id: int = Field(foreign_key="wifi.id")
     user_id: int = Field(foreign_key="user.id")
+
+    def validate_subnet(cls, value):
+        try:
+            ip_network(value, strict=False)
+        except ValueError:
+            raise HTTPException(status_code=400, detail="Invalid subnet format. Must be in IPv4/CIDR format.")
+        return value
+    
+    def validate_dhcp_range(cls, value):
+        if value:
+            try:
+                start, end = value.split("-")
+                ip_network(start, strict=False)
+                ip_network(end, strict=False)
+            except ValueError:
+                raise HTTPException(status_code=400, detail="Invalid DHCP range format. Must be in IPv4/32 format.")
+        return value    
+    
+    def validate_dhcp_dns(cls, value):
+        if value:
+            try:
+                ip_network(value, strict=False)
+            except ValueError:
+                raise HTTPException(status_code=400, detail="Invalid DNS format. Must be in IPv4/32 format.")
+        return value
+    
+    def validate_vlan(cls, value):
+        if value and not (1 <= value <= 4096):
+            raise HTTPException(status_code=400, detail="VLAN must be between 1 and 4096")
+        return value
+    
 
 class Interface(SQLModel, table=True):
     id: int = Field(default=None, primary_key=True)
