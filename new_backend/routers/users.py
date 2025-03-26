@@ -1,8 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException
-
 from sqlmodel import Session, select
 from models import User, RegisterRequest, LoginRequest
-from dependencies import get_session, get_password_hash, verify_password, create_access_token, verify_jwt
+from dependencies import get_session, get_password_hash, verify_password, create_access_token
 
 
 router = APIRouter()
@@ -18,6 +17,7 @@ def register(request: RegisterRequest, session: Session = Depends(get_session)):
     user.password_hash = hashed_password
     user.username = request.username
     user.full_name = request.full_name
+    user.avatar_base64 = request.avatar_base64
     session.add(user)
     session.commit()
     session.refresh(user)

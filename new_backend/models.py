@@ -8,6 +8,7 @@ class User(SQLModel, table=True):
     username: str = Field(unique=True)
     password_hash: str
     full_name: str
+    avatar_base64: Optional[str] = None
 
 class Site(SQLModel, table=True):
     id: int = Field(default=None, primary_key=True)
@@ -99,6 +100,7 @@ class RegisterRequest(BaseModel):
     username: str
     password: str
     full_name: Optional[str] = None
+    image_base64: Optional[str] = None
 
 class LoginRequest(BaseModel):
     username: str
