@@ -1,9 +1,9 @@
 from sqlmodel import Field, SQLModel, JSON
 from typing import Optional
-from pydantic import BaseModel, field_validator
-from ipaddress import ip_network, AddressValueError
+from pydantic import BaseModel
+from ipaddress import ip_network
 import re
-from fastapi import HTTPException  # Added import
+from fastapi import HTTPException
 
 # User model representing application users
 class User(SQLModel, table=True):

@@ -5,7 +5,6 @@ import jwt
 from fastapi.security import OAuth2PasswordBearer
 from fastapi import Depends, HTTPException
 from jwt import exceptions as jwt_exceptions
-import os
 
 # SQLite database configuration
 sqlite_file_name = "database.db"
