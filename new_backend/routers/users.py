@@ -4,10 +4,10 @@ from models import User, RegisterRequest, LoginRequest
 from dependencies import get_session, get_password_hash, verify_password, create_access_token, verify_jwt
 
 
-router = APIRouter()
+router = APIRouter(dependencies=[Depends(verify_jwt)])
 
 @router.post("/api/register")
-def register(request: RegisterRequest, session: Session = Depends(get_session)):
+def register(request: RegisterRequest, session: Session = Depends(get_session)) -> dict:
     statement = select(User).where(User.username == request.username)
     user = session.exec(statement).first()
     if user:
@@ -22,7 +22,7 @@ def register(request: RegisterRequest, session: Session = Depends(get_session)):
     return {"detail": "User created successfully"}
 
 @router.post("/api/login")
-def login(request: LoginRequest, session: Session = Depends(get_session)):
+def login(request: LoginRequest, session: Session = Depends(get_session)) -> dict:
     statement = select(User).where(User.username == request.username)
     user = session.exec(statement).first()
     if not user:
@@ -32,7 +32,7 @@ def login(request: LoginRequest, session: Session = Depends(get_session)):
     return {"detail": "Logged in successfully", "access_token": create_access_token({"user_id": user.id, "username": user.username})}
 
 @router.put("/api/users/{user_id}")
-def update_user(user_id: int, user: User, session: Session = Depends(get_session), user_data: dict = Depends(verify_jwt)):
+def update_user(user_id: int, user: User, session: Session = Depends(get_session), user_data: dict = Depends(verify_jwt)) -> User:
     user_db = session.get(User, user_id)
     if not user_db:
         raise HTTPException(status_code=404, detail="User not found")
