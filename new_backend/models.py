@@ -99,8 +99,6 @@ class Labels(SQLModel, table=True):
 class RegisterRequest(BaseModel):
     username: str
     password: str
-    full_name: Optional[str] = None
-    image_base64: Optional[str] = None
 
 class LoginRequest(BaseModel):
     username: str
