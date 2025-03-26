@@ -6,7 +6,7 @@ from dependencies import get_session, verify_jwt
 router = APIRouter()
 
 @router.post("/api/wifis", response_model=Wifi, tags=["wifis"])
-def create_wifis(wifi: Wifi, session: Session = Depends(get_session), user_data: dict = Depends(verify_jwt)) -> Wifi:
+def create_wifi(wifi: Wifi, session: Session = Depends(get_session), user_data: dict = Depends(verify_jwt)) -> Wifi:
     wifi.user_id = user_data['user_id']
     wifi.validate_ssid(wifi.ssid)
     wifi.validate_band(wifi.band)
@@ -17,7 +17,7 @@ def create_wifis(wifi: Wifi, session: Session = Depends(get_session), user_data:
     return wifi
     
 @router.put("/api/wifis/{wifi_id}", response_model=Wifi, tags=["wifis"])
-def update_wifis(wifi_id: int, wifi: Wifi, session: Session = Depends(get_session), user_data: dict = Depends(verify_jwt)) -> Wifi:
+def update_wifi(wifi_id: int, wifi: Wifi, session: Session = Depends(get_session), user_data: dict = Depends(verify_jwt)) -> Wifi:
     wifi_db = session.get(Wifi, wifi_id)
     if not wifi_db:
         raise HTTPException(status_code=404, detail="Wifi not found")
@@ -43,7 +43,7 @@ def read_wifis(session: Session = Depends(get_session), user_data: dict = Depend
     return wifis_db
 
 @router.get("/api/wifis/{wifi_id}", tags=["wifis"])
-def read_wifis(wifi_id: int, session: Session = Depends(get_session), user_data: dict = Depends(verify_jwt)) -> Wifi:
+def read_wifi(wifi_id: int, session: Session = Depends(get_session), user_data: dict = Depends(verify_jwt)) -> Wifi:
     wifi_db = session.get(Wifi, wifi_id)
     if not wifi_db:
         raise HTTPException(status_code=404, detail="Wifi not found")
@@ -52,7 +52,7 @@ def read_wifis(wifi_id: int, session: Session = Depends(get_session), user_data:
     return wifi_db
 
 @router.delete("/api/wifis/{wifi_id}", tags=["wifis"])
-def delete_wifis(wifi_id: int, session: Session = Depends(get_session), user_data: dict = Depends(verify_jwt)) -> dict:
+def delete_wifi(wifi_id: int, session: Session = Depends(get_session), user_data: dict = Depends(verify_jwt)) -> dict:
     wifi_db = session.get(Wifi, wifi_id)
     if not wifi_db:
         raise HTTPException(status_code=404, detail="Wifi not found")
