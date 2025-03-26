@@ -5,7 +5,7 @@ from dependencies import get_session, verify_jwt
 
 router = APIRouter()
 
-@router.post("/api/wifis", response_model=Wifi)
+@router.post("/api/wifis", response_model=Wifi, tags=["wifis"])
 def create_wifis(wifi: Wifi, session: Session = Depends(get_session), user_data: dict = Depends(verify_jwt)) -> Wifi:
     wifi.user_id = user_data['user_id']
     wifi.validate_ssid(wifi.ssid)
@@ -16,7 +16,7 @@ def create_wifis(wifi: Wifi, session: Session = Depends(get_session), user_data:
     session.refresh(wifi)
     return wifi
     
-@router.put("/api/wifis/{wifi_id}", response_model=Wifi)
+@router.put("/api/wifis/{wifi_id}", response_model=Wifi, tags=["wifis"])
 def update_wifis(wifi_id: int, wifi: Wifi, session: Session = Depends(get_session), user_data: dict = Depends(verify_jwt)) -> Wifi:
     wifi_db = session.get(Wifi, wifi_id)
     if not wifi_db:
@@ -36,13 +36,13 @@ def update_wifis(wifi_id: int, wifi: Wifi, session: Session = Depends(get_sessio
     session.refresh(wifi_db)
     return wifi_db
 
-@router.get("/api/wifis")
+@router.get("/api/wifis", tags=["wifis"])
 def read_wifis(session: Session = Depends(get_session), user_data: dict = Depends(verify_jwt)) -> list[Wifi]:
     statement = select(Wifi).where(Wifi.user_id == user_data['user_id'])
     wifis_db = session.exec(statement).all()
     return wifis_db
 
-@router.get("/api/wifis/{wifi_id}")
+@router.get("/api/wifis/{wifi_id}", tags=["wifis"])
 def read_wifis(wifi_id: int, session: Session = Depends(get_session), user_data: dict = Depends(verify_jwt)) -> Wifi:
     wifi_db = session.get(Wifi, wifi_id)
     if not wifi_db:
@@ -51,7 +51,7 @@ def read_wifis(wifi_id: int, session: Session = Depends(get_session), user_data:
         raise HTTPException(status_code=403, detail="Forbidden")
     return wifi_db
 
-@router.delete("/api/wifis/{wifi_id}")
+@router.delete("/api/wifis/{wifi_id}", tags=["wifis"])
 def delete_wifis(wifi_id: int, session: Session = Depends(get_session), user_data: dict = Depends(verify_jwt)) -> dict:
     wifi_db = session.get(Wifi, wifi_id)
     if not wifi_db:

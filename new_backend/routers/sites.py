@@ -5,7 +5,7 @@ from dependencies import get_session, verify_jwt
 
 router = APIRouter(dependencies=[Depends(verify_jwt)])
 
-@router.post("/api/sites", response_model=Site)
+@router.post("/api/sites", response_model=Site, tags=["sites"])
 def create_site(site: Site, session: Session = Depends(get_session), user_data: dict = Depends(verify_jwt)) -> Site: 
     site.user_id = user_data['user_id']
     site.validate_latitude(site.latitude)
@@ -15,7 +15,7 @@ def create_site(site: Site, session: Session = Depends(get_session), user_data: 
     session.refresh(site)
     return site
 
-@router.put("/api/sites/{site_id}", response_model=Site)
+@router.put("/api/sites/{site_id}", response_model=Site, tags=["sites"])
 def update_site(site_id: int, site: Site, session: Session = Depends(get_session), user_data: dict = Depends(verify_jwt)) -> Site:
     site_db = session.get(Site, site_id)
     if not site_db:
@@ -34,13 +34,13 @@ def update_site(site_id: int, site: Site, session: Session = Depends(get_session
     session.refresh(site_db)
     return site_db
 
-@router.get("/api/sites")
+@router.get("/api/sites", tags=["sites"])
 def read_sites(session: Session = Depends(get_session), user_data: dict = Depends(verify_jwt)) -> list[Site]:
     statement = select(Site).where(Site.user_id == user_data['user_id'])
     sites_db = session.exec(statement).all()
     return sites_db
 
-@router.get("/api/sites/{site_id}")
+@router.get("/api/sites/{site_id}", tags=["sites"])
 def read_site(site_id: int, session: Session = Depends(get_session), user_data: dict = Depends(verify_jwt)) -> Site:
     sites_db = session.get(Site, site_id)
     if not sites_db:
@@ -49,7 +49,7 @@ def read_site(site_id: int, session: Session = Depends(get_session), user_data: 
         raise HTTPException(status_code=403, detail="Forbidden")
     return sites_db
 
-@router.delete("/api/sites/{site_id}")
+@router.delete("/api/sites/{site_id}", tags=["sites"])
 def delete_site(site_id: int, session: Session = Depends(get_session), user_data: dict = Depends(verify_jwt)) -> dict:
     sites_db = session.get(Site, site_id)
     if not sites_db:

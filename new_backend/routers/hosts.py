@@ -5,7 +5,7 @@ from dependencies import get_session, verify_jwt
 
 router = APIRouter(dependencies=[Depends(verify_jwt)])
 
-@router.post("/api/hosts", response_model=Host)
+@router.post("/api/hosts", response_model=Host, tags=["hosts"])
 def create_host(host: Host, session: Session = Depends(get_session), user_data: dict = Depends(verify_jwt)) -> Host:
     host.user_id = user_data['user_id']
     session.add(host)
@@ -13,7 +13,7 @@ def create_host(host: Host, session: Session = Depends(get_session), user_data: 
     session.refresh(host)
     return host
     
-@router.put("/api/hosts/{host_id}", response_model=Host)
+@router.put("/api/hosts/{host_id}", response_model=Host, tags=["hosts"])
 def update_host(host_id: int, host: Host, session: Session = Depends(get_session), user_data: dict = Depends(verify_jwt)) -> Host:
     host_db = session.get(Host, host_id)
     if not host_db:
@@ -30,13 +30,13 @@ def update_host(host_id: int, host: Host, session: Session = Depends(get_session
     session.refresh(host_db)
     return host_db
 
-@router.get("/api/hosts")
+@router.get("/api/hosts", tags=["hosts"])
 def read_hosts(session: Session = Depends(get_session), user_data: dict = Depends(verify_jwt)) -> list[Host]:
     statement = select(Host).where(Host.user_id == user_data['user_id'])
     hosts_db = session.exec(statement).all()
     return hosts_db
 
-@router.get("/api/hosts/{host_id}")
+@router.get("/api/hosts/{host_id}", tags=["hosts"])
 def read_host(host_id: int, session: Session = Depends(get_session), user_data: dict = Depends(verify_jwt)) -> Host:
     host_db = session.get(Host, host_id)
     if not host_db:
@@ -45,7 +45,7 @@ def read_host(host_id: int, session: Session = Depends(get_session), user_data: 
         raise HTTPException(status_code=403, detail="Forbidden")
     return host_db
 
-@router.delete("/api/hosts/{host_id}")
+@router.delete("/api/hosts/{host_id}", tags=["hosts"])
 def delete_host(host_id: int, session: Session = Depends(get_session), user_data: dict = Depends(verify_jwt)) -> dict:
     host_db = session.get(Host, host_id)
     if not host_db:

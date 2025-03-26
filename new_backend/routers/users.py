@@ -6,7 +6,7 @@ from dependencies import get_session, get_password_hash, verify_password, create
 
 router = APIRouter(dependencies=[Depends(verify_jwt)])
 
-@router.post("/api/register")
+@router.post("/api/register", tags=["users"])
 def register(request: RegisterRequest, session: Session = Depends(get_session)) -> dict:
     statement = select(User).where(User.username == request.username)
     user = session.exec(statement).first()
@@ -21,7 +21,7 @@ def register(request: RegisterRequest, session: Session = Depends(get_session)) 
     session.refresh(user)
     return {"detail": "User created successfully"}
 
-@router.post("/api/login")
+@router.post("/api/login", tags=["users"])
 def login(request: LoginRequest, session: Session = Depends(get_session)) -> dict:
     statement = select(User).where(User.username == request.username)
     user = session.exec(statement).first()
@@ -31,7 +31,7 @@ def login(request: LoginRequest, session: Session = Depends(get_session)) -> dic
         raise HTTPException(status_code=400, detail="User not found or incorrect password")
     return {"detail": "Logged in successfully", "access_token": create_access_token({"user_id": user.id, "username": user.username})}
 
-@router.put("/api/users/{user_id}")
+@router.put("/api/users/{user_id}", tags=["users"])
 def update_user(user_id: int, user: User, session: Session = Depends(get_session), user_data: dict = Depends(verify_jwt)) -> User:
     user_db = session.get(User, user_id)
     if not user_db:

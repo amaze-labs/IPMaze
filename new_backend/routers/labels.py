@@ -5,7 +5,7 @@ from dependencies import get_session, verify_jwt
 
 router = APIRouter(dependencies=[Depends(verify_jwt)])
 
-@router.post("/api/labels", response_model=Label)
+@router.post("/api/labels", response_model=Label, tags=["labels"])
 def create_label(label: Label, session: Session = Depends(get_session), user_data: dict = Depends(verify_jwt)) -> Label: 
     label.user_id = user_data['user_id']
     session.add(label)
@@ -13,7 +13,7 @@ def create_label(label: Label, session: Session = Depends(get_session), user_dat
     session.refresh(label)
     return label
 
-@router.put("/api/labels/{label_id}", response_model=Label)
+@router.put("/api/labels/{label_id}", response_model=Label, tags=["labels"])
 def update_label(label_id: int, label: Label, session: Session = Depends(get_session), user_data: dict = Depends(verify_jwt)) -> Label:
     label_db = session.get(Label, label_id)
     if not label_db:
@@ -30,13 +30,13 @@ def update_label(label_id: int, label: Label, session: Session = Depends(get_ses
     session.refresh(label_db)
     return label_db
 
-@router.get("/api/labels")
+@router.get("/api/labels", tags=["labels"])
 def read_labels(session: Session = Depends(get_session), user_data: dict = Depends(verify_jwt)) -> list[Label]:
     statement = select(Label).where(Label.user_id == user_data['user_id'])
     labels_db = session.exec(statement).all()
     return labels_db
 
-@router.get("/api/labels/{label_id}")
+@router.get("/api/labels/{label_id}", tags=["labels"])
 def read_label(label_id: int, session: Session = Depends(get_session), user_data: dict = Depends(verify_jwt)) -> Label:
     label_db = session.get(Label, label_id)
     if not label_db:
@@ -45,7 +45,7 @@ def read_label(label_id: int, session: Session = Depends(get_session), user_data
         raise HTTPException(status_code=403, detail="Forbidden")
     return label_db
 
-@router.delete("/api/labels/{label_id}")
+@router.delete("/api/labels/{label_id}", tags=["labels"])
 def delete_label(label_id: int, session: Session = Depends(get_session), user_data: dict = Depends(verify_jwt)) -> dict:
     label_db = session.get(Label, label_id)
     if not label_db:

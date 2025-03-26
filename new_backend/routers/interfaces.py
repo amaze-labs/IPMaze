@@ -5,7 +5,7 @@ from dependencies import get_session, verify_jwt
 
 router = APIRouter(dependencies=[Depends(verify_jwt)])
 
-@router.post("/api/interfaces", response_model=Interface)
+@router.post("/api/interfaces", response_model=Interface, tags=["interfaces"])
 def create_interface(interface: Interface, session: Session = Depends(get_session), user_data: dict = Depends(verify_jwt)) -> Interface: 
     interface.user_id = user_data['user_id']
     interface.validate_ip(interface.ip)
@@ -15,7 +15,7 @@ def create_interface(interface: Interface, session: Session = Depends(get_sessio
     session.refresh(interface)
     return interface
 
-@router.put("/api/interfaces/{interface_id}", response_model=Interface)
+@router.put("/api/interfaces/{interface_id}", response_model=Interface, tags=["interfaces"])
 def update_interface(interface_id: int, interface: Interface, session: Session = Depends(get_session), user_data: dict = Depends(verify_jwt)) -> Interface:
     interface_db = session.get(Interface, interface_id)
     if not interface_db:
@@ -34,13 +34,13 @@ def update_interface(interface_id: int, interface: Interface, session: Session =
     session.refresh(interface_db)
     return interface_db
 
-@router.get("/api/interfaces")
+@router.get("/api/interfaces", tags=["interfaces"])
 def read_interfaces(session: Session = Depends(get_session), user_data: dict = Depends(verify_jwt)) -> list[Interface]:
     statement = select(Interface).where(Interface.user_id == user_data['user_id'])
     interfaces_db = session.exec(statement).all()
     return interfaces_db
 
-@router.get("/api/interfaces/{interface_id}")
+@router.get("/api/interfaces/{interface_id}", tags=["interfaces"])
 def read_interface(interface_id: int, session: Session = Depends(get_session), user_data: dict = Depends(verify_jwt)) -> Interface:
     interface_db = session.get(Interface, interface_id)
     if not interface_db:
@@ -49,7 +49,7 @@ def read_interface(interface_id: int, session: Session = Depends(get_session), u
         raise HTTPException(status_code=403, detail="Forbidden")
     return interface_db
 
-@router.delete("/api/interfaces/{interface_id}")
+@router.delete("/api/interfaces/{interface_id}", tags=["interfaces"])
 def delete_interface(interface_id: int, session: Session = Depends(get_session), user_data: dict = Depends(verify_jwt)) -> dict:
     interface_db = session.get(Interface, interface_id)
     if not interface_db:

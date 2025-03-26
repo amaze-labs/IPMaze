@@ -5,7 +5,7 @@ from dependencies import get_session, verify_jwt
 
 router = APIRouter(dependencies=[Depends(verify_jwt)])
 
-@router.post("/api/networks", response_model=Network)
+@router.post("/api/networks", response_model=Network, tags=["networks"])
 def create_network(network: Network, session: Session = Depends(get_session), user_data: dict = Depends(verify_jwt)) -> Network:
     network.user_id = user_data['user_id']
     network.validate_subnet(network.subnet)
@@ -17,7 +17,7 @@ def create_network(network: Network, session: Session = Depends(get_session), us
     session.refresh(network)
     return network
 
-@router.put("/api/networks/{network_id}", response_model=Network)
+@router.put("/api/networks/{network_id}", response_model=Network, tags=["networks"])
 def update_network(network_id: int, network: Network, session: Session = Depends(get_session), user_data: dict = Depends(verify_jwt)) -> Network:
     network_db = session.get(Network, network_id)
     if not network_db:
@@ -38,13 +38,13 @@ def update_network(network_id: int, network: Network, session: Session = Depends
     session.refresh(network_db)
     return network_db
 
-@router.get("/api/networks")
+@router.get("/api/networks", tags=["networks"])
 def read_networks(session: Session = Depends(get_session), user_data: dict = Depends(verify_jwt)) -> list[Network]:
     statement = select(Network).where(Network.user_id == user_data['user_id'])
     networks_db = session.exec(statement).all()
     return networks_db
 
-@router.get("/api/networks/{network_id}")
+@router.get("/api/networks/{network_id}", tags=["networks"])
 def read_network(network_id: int, session: Session = Depends(get_session), user_data: dict = Depends(verify_jwt)) -> Network:
     network_db = session.get(Network, network_id)
     if not network_db:
@@ -53,7 +53,7 @@ def read_network(network_id: int, session: Session = Depends(get_session), user_
         raise HTTPException(status_code=403, detail="Forbidden")
     return network_db
 
-@router.delete("/api/networks/{network_id}")
+@router.delete("/api/networks/{network_id}", tags=["networks"])
 def delete_network(network_id: int, session: Session = Depends(get_session), user_data: dict = Depends(verify_jwt)) -> dict:
     network_db = session.get(Network, network_id)
     if not network_db:
