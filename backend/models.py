@@ -145,7 +145,7 @@ class Host(SQLModel, table=True):
     id: int = Field(default=None, primary_key=True)  # Primary key
     hostname: str  # Hostname of the device
     description: Optional[str] = None  # Optional description
-    label_id: Optional[int] = Field(default=None, foreign_key="labels.id")  # Foreign key to Label
+    label_id: Optional[int] = Field(default=None, foreign_key="label.id")  # Foreign key to Label
     user_id: int = Field(foreign_key="user.id")  # Foreign key to User
     virtual: Optional[bool] = False  # Whether the host is virtual
 
