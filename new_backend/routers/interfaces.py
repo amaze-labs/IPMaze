@@ -1,6 +1,6 @@
 from fastapi import APIRouter, HTTPException, Depends
 from sqlmodel import select, Session
-from models import Interface
+from models import Interface, Network, Host
 from dependencies import get_session, verify_jwt
 
 router = APIRouter(dependencies=[Depends(verify_jwt)])
@@ -8,6 +8,16 @@ router = APIRouter(dependencies=[Depends(verify_jwt)])
 @router.post("/api/interfaces", response_model=Interface, tags=["interfaces"])
 def create_interface(interface: Interface, session: Session = Depends(get_session), user_data: dict = Depends(verify_jwt)) -> Interface: 
     interface.user_id = user_data['user_id']
+    network_db = session.get(Network, interface.network_id)
+    if not network_db:
+        raise HTTPException(status_code=404, detail="Network not found")
+    if network_db.user_id != user_data['user_id']:
+        raise HTTPException(status_code=403, detail="Forbidden")
+    host_db = session.get(Host, interface.host_id)
+    if not host_db:
+        raise HTTPException(status_code=404, detail="Host not found")
+    if host_db.user_id != user_data['user_id']:
+        raise HTTPException(status_code=403, detail="Forbidden")
     interface.validate_ip(interface.ip)
     interface.validate_mac(interface.mac)
     session.add(interface)
@@ -27,6 +37,16 @@ def update_interface(interface_id: int, interface: Interface, session: Session =
         interface_data.pop("id")
     for key, value in interface_data.items():
         setattr(interface_db, key, value)
+    network_db = session.get(Network, interface.network_id)
+    if not network_db:
+        raise HTTPException(status_code=404, detail="Label not found")
+    if network_db.user_id != user_data['user_id']:
+        raise HTTPException(status_code=403, detail="Forbidden")
+    host_db = session.get(Host, interface.network_id)
+    if not host_db:
+        raise HTTPException(status_code=404, detail="Label not found")
+    if host_db.user_id != user_data['user_id']:
+        raise HTTPException(status_code=403, detail="Forbidden")
     interface.validate_ip(interface.ip)
     interface.validate_mac(interface.mac)
     session.add(interface_db)

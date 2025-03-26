@@ -1,6 +1,6 @@
 from fastapi import APIRouter, HTTPException, Depends
 from sqlmodel import select, Session
-from models import Host
+from models import Host, Label
 from dependencies import get_session, verify_jwt
 
 router = APIRouter(dependencies=[Depends(verify_jwt)])
@@ -8,6 +8,11 @@ router = APIRouter(dependencies=[Depends(verify_jwt)])
 @router.post("/api/hosts", response_model=Host, tags=["hosts"])
 def create_host(host: Host, session: Session = Depends(get_session), user_data: dict = Depends(verify_jwt)) -> Host:
     host.user_id = user_data['user_id']
+    label_db = session.get(Label, host.label_id)
+    if not label_db:
+        raise HTTPException(status_code=404, detail="Label not found")
+    if label_db.user_id != user_data['user_id']:
+        raise HTTPException(status_code=403, detail="Forbidden")
     session.add(host)
     session.commit()
     session.refresh(host)
@@ -25,6 +30,11 @@ def update_host(host_id: int, host: Host, session: Session = Depends(get_session
         host_data.pop("id")
     for key, value in host_data.items():
         setattr(host_db, key, value)
+    label_db = session.get(Label, host.label_id)
+    if not label_db:
+        raise HTTPException(status_code=404, detail="Label not found")
+    if label_db.user_id != user_data['user_id']:
+        raise HTTPException(status_code=403, detail="Forbidden")
     session.add(host_db)
     session.commit()
     session.refresh(host_db)
