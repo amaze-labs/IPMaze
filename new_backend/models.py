@@ -2,6 +2,7 @@ from sqlmodel import Field, SQLModel, JSON
 from typing import Optional
 from pydantic import BaseModel, field_validator
 from ipaddress import ip_network, AddressValueError
+import re
 from fastapi import HTTPException  # Added import
 
 class User(SQLModel, table=True):
@@ -104,12 +105,25 @@ class Network(SQLModel, table=True):
 class Interface(SQLModel, table=True):
     id: int = Field(default=None, primary_key=True)
     ip: str
-    mac: str
+    mac: Optional[str] = None
     network_id: int = Field(foreign_key="network.id")
     host_id: int = Field(foreign_key="host.id")
     name: str
     tagged: bool
     user_id: int = Field(foreign_key="user.id")
+
+    def validate_ip(cls, value):
+        try:
+            ip_network(value, strict=False)
+        except ValueError:
+            raise HTTPException(status_code=400, detail="Invalid IP format. Must be in IPv4/32 format.")
+        return value
+    
+    def validate_mac(cls, value):
+        mac_regex = r"^([0-9A-Fa-f]{2}[:-]){5}([0-9A-Fa-f]{2})$"
+        if not re.match(mac_regex, value):
+            raise HTTPException(status_code=400, detail="Invalid MAC address format.")
+        return value
 
 class Host(SQLModel, table=True):
     id: int = Field(default=None, primary_key=True)
