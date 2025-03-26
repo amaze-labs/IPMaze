@@ -90,7 +90,7 @@ class Host(SQLModel, table=True):
 class Label(SQLModel, table=True):
     id: int = Field(default=None, primary_key=True)
     name: str
-    description: str
+    description: Optional[str] = None
     user_id: int = Field(foreign_key="user.id")
 
 
