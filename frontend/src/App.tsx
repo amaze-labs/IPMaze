@@ -7,6 +7,7 @@ import Login from "./pages/Login";
 import Register from "./pages/register";
 import { AuthContext } from "./contexts/auth-context";
 import { useContext } from "react";
+import NotFoundPage from "./pages/not-found";
 
 function App() {
   const { user } = useContext(AuthContext)!;
@@ -26,7 +27,7 @@ function App() {
             <Route element={<Register />} path="/register" />
           </>
         )}
-        <Route element={<h1>404</h1>} path="*" />
+        <Route element={<NotFoundPage />} path="*" />
       </Routes>
     </GlobalProvider>
   );
