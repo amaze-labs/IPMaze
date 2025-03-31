@@ -14,37 +14,13 @@ import {
   DropdownSection,
   Avatar,
 } from "@heroui/react";
-import { useState, useEffect } from "react";
 import { SunIcon, MoonIcon } from "@heroicons/react/24/outline"; // Correct import path for Heroicons v2 outline icons
 import { NavLink } from "react-router-dom";
+import { useContext } from "react";
+import { GlobalContext } from "@/contexts/global-context";
 
 export const Navbar = () => {
-  const [isDark, setIsDark] = useState(false);
-
-  useEffect(() => {
-    const isDarkMode = localStorage.getItem("theme") === "dark";
-    setIsDark(isDarkMode);
-    if (isDarkMode) {
-      document.body.classList.add("dark", "text-foreground", "bg-background");
-    }
-  }, []);
-
-  const toggleTheme = () => {
-    const isCurrentlyDark = document.body.classList.contains("dark");
-    if (isCurrentlyDark) {
-      document.body.classList.remove(
-        "dark",
-        "text-foreground",
-        "bg-background"
-      );
-      localStorage.setItem("theme", "light");
-      setIsDark(false);
-    } else {
-      document.body.classList.add("dark", "text-foreground", "bg-background");
-      localStorage.setItem("theme", "dark");
-      setIsDark(true);
-    }
-  };
+  const { isDarkMode, handleChangeTheme } = useContext(GlobalContext)!;
 
   const searchInput = (
     <Input
@@ -79,7 +55,7 @@ export const Navbar = () => {
 
       <NavbarContent justify="end">
         <NavbarItem>
-          <UserBadge toggleTheme={toggleTheme} isDark={isDark} />
+          <UserBadge toggleTheme={handleChangeTheme} isDark={isDarkMode} />
         </NavbarItem>
       </NavbarContent>
     </HeroUINavbar>

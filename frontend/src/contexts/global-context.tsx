@@ -1,4 +1,4 @@
-import { createContext, useState, ReactNode } from "react";
+import { createContext, useState, ReactNode, useEffect } from "react";
 import { Site } from "../types/site";
 import { Network } from "@/types/network";
 import { Interface } from "@/types/interface";
@@ -15,6 +15,8 @@ type GlobalContextType = {
   handleSelectSite: (site: Site) => void;
   handleSelectedNetwork: (network: Network) => void;
   handleSelectedHost: (host: Interface) => void;
+  isDarkMode: boolean;
+  handleChangeTheme: () => void;
 };
 
 const GlobalContext = createContext<GlobalContextType | undefined>(undefined);
@@ -194,9 +196,33 @@ const GlobalProvider = ({ children }: { children: ReactNode }) => {
   );
   const [selectedHost, setSelectedHost] = useState<Interface | null>(
     localStorage.getItem("selectedHost")
-      ? decodeFromBase64<Interface>(localStorage.getItem("selectedHost") as string)
+      ? decodeFromBase64<Interface>(
+          localStorage.getItem("selectedHost") as string
+        )
       : null
   );
+  const [isDarkMode, setIsDarkMode] = useState<boolean>(
+    localStorage.getItem("isDarkMode") === "true" ||
+      window.matchMedia("(prefers-color-scheme: dark)").matches
+      ? true
+      : false
+  );
+  const handleChangeTheme = () => {
+    const isCurrentlyDark = localStorage.getItem("isDarkMode") === "true";
+    if (isCurrentlyDark) {
+      document.body.classList.remove(
+        "dark",
+        "text-foreground",
+        "bg-background"
+      );
+      localStorage.setItem("isDarkMode", "false");
+      setIsDarkMode(false);
+    } else {
+      document.body.classList.add("dark", "text-foreground", "bg-background");
+      localStorage.setItem("isDarkMode", "true");
+      setIsDarkMode(true);
+    }
+  };
 
   const handleSelectSite = (site: Site) => {
     localStorage.setItem("selectedSite", encodeToBase64(site));
@@ -215,6 +241,17 @@ const GlobalProvider = ({ children }: { children: ReactNode }) => {
     setSelectedHost(host);
     console.log("Selected Host:", host);
   };
+  useEffect(() => {
+    if (isDarkMode) {
+      document.body.classList.add("dark", "text-foreground", "bg-background");
+    } else {
+      document.body.classList.remove(
+        "dark",
+        "text-foreground",
+        "bg-background"
+      );
+    }
+  }, [isDarkMode]);
 
   return (
     <GlobalContext.Provider
@@ -230,6 +267,8 @@ const GlobalProvider = ({ children }: { children: ReactNode }) => {
         interfaces,
         selectedHost,
         handleSelectedHost,
+        handleChangeTheme,
+        isDarkMode,
       }}>
       {children}
     </GlobalContext.Provider>
