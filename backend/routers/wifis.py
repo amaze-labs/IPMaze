@@ -1,7 +1,7 @@
 from fastapi import APIRouter, HTTPException, Depends
 from sqlmodel import Session, select
 
-from models import Wifi, WifiCreate, WifiRead, WifiUpdate
+from models import Wifi, WifiCreate, WifiRead, WifiUpdate, Network
 from dependencies import get_session, verify_jwt
 
 router = APIRouter(dependencies=[Depends(verify_jwt)])
@@ -76,6 +76,20 @@ def delete_wifi(
         raise HTTPException(status_code=404, detail="Wifi not found")
     if wifi_db.user_id != user_data["user_id"]:
         raise HTTPException(status_code=403, detail="Forbidden")
+
+    # Block-on-conflict: Wifi is a reusable resource. Refuse the delete
+    # if any Network still references it.
+    referencing_count = len(
+        session.exec(select(Network).where(Network.wifi_id == wifi_id)).all()
+    )
+    if referencing_count:
+        raise HTTPException(
+            status_code=409,
+            detail=(
+                f"Cannot delete Wifi: it is referenced by {referencing_count} "
+                f"network(s). Detach or delete them first."
+            ),
+        )
 
     session.delete(wifi_db)
     session.commit()

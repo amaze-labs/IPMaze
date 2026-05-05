@@ -1,7 +1,7 @@
 from fastapi import APIRouter, HTTPException, Depends
 from sqlmodel import Session, select
 
-from models import Label, LabelCreate, LabelRead, LabelUpdate
+from models import Label, LabelCreate, LabelRead, LabelUpdate, Host
 from dependencies import get_session, verify_jwt
 
 router = APIRouter(dependencies=[Depends(verify_jwt)])
@@ -76,6 +76,20 @@ def delete_label(
         raise HTTPException(status_code=404, detail="Label not found")
     if label_db.user_id != user_data["user_id"]:
         raise HTTPException(status_code=403, detail="Forbidden")
+
+    # Block-on-conflict: Label is a reusable resource. Refuse the delete
+    # if any Host still references it.
+    referencing_count = len(
+        session.exec(select(Host).where(Host.label_id == label_id)).all()
+    )
+    if referencing_count:
+        raise HTTPException(
+            status_code=409,
+            detail=(
+                f"Cannot delete Label: it is used by {referencing_count} host(s). "
+                f"Reassign or delete them first."
+            ),
+        )
 
     session.delete(label_db)
     session.commit()

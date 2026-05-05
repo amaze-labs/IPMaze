@@ -8,26 +8,36 @@ from models import (
     InterfaceUpdate,
     Network,
     Host,
+    assert_ip_in_subnet,
 )
 from dependencies import get_session, verify_jwt
 
 router = APIRouter(dependencies=[Depends(verify_jwt)])
 
 
-def _check_network_ownership(session: Session, network_id: int, user_id: int):
+def _get_owned_network(session: Session, network_id: int, user_id: int) -> Network:
     network_db = session.get(Network, network_id)
     if not network_db:
         raise HTTPException(status_code=404, detail="Network not found")
     if network_db.user_id != user_id:
         raise HTTPException(status_code=403, detail="Forbidden")
+    return network_db
 
 
-def _check_host_ownership(session: Session, host_id: int, user_id: int):
+def _get_owned_host(session: Session, host_id: int, user_id: int) -> Host:
     host_db = session.get(Host, host_id)
     if not host_db:
         raise HTTPException(status_code=404, detail="Host not found")
     if host_db.user_id != user_id:
         raise HTTPException(status_code=403, detail="Forbidden")
+    return host_db
+
+
+def _validate_ip_in_network(ip: str, network: Network) -> None:
+    try:
+        assert_ip_in_subnet(ip, network.subnet)
+    except ValueError as e:
+        raise HTTPException(status_code=422, detail=str(e))
 
 
 @router.post("/api/interfaces", response_model=InterfaceRead, tags=["interfaces"])
@@ -37,8 +47,9 @@ def create_interface(
     user_data: dict = Depends(verify_jwt),
 ):
     user_id = user_data["user_id"]
-    _check_network_ownership(session, interface.network_id, user_id)
-    _check_host_ownership(session, interface.host_id, user_id)
+    network = _get_owned_network(session, interface.network_id, user_id)
+    _get_owned_host(session, interface.host_id, user_id)
+    _validate_ip_in_network(interface.ip, network)
 
     db_interface = Interface(**interface.model_dump(), user_id=user_id)
     session.add(db_interface)
@@ -63,10 +74,14 @@ def update_interface(
 
     update_data = interface.model_dump(exclude_unset=True)
 
-    if "network_id" in update_data:
-        _check_network_ownership(session, update_data["network_id"], user_id)
     if "host_id" in update_data:
-        _check_host_ownership(session, update_data["host_id"], user_id)
+        _get_owned_host(session, update_data["host_id"], user_id)
+
+    # Determine the (possibly new) network and IP, then check coherence.
+    final_network_id = update_data.get("network_id", interface_db.network_id)
+    final_ip = update_data.get("ip", interface_db.ip)
+    network = _get_owned_network(session, final_network_id, user_id)
+    _validate_ip_in_network(final_ip, network)
 
     for key, value in update_data.items():
         setattr(interface_db, key, value)

@@ -1,7 +1,16 @@
 from fastapi import APIRouter, HTTPException, Depends
 from sqlmodel import Session, select
 
-from models import Network, NetworkCreate, NetworkRead, NetworkUpdate, Site, Wifi
+from models import (
+    Network,
+    NetworkCreate,
+    NetworkRead,
+    NetworkUpdate,
+    Site,
+    Wifi,
+    Interface,
+    assert_network_coherent,
+)
 from dependencies import get_session, verify_jwt
 
 router = APIRouter(dependencies=[Depends(verify_jwt)])
@@ -61,6 +70,14 @@ def update_network(
     if "wifi_id" in update_data:
         _check_wifi_ownership(session, update_data["wifi_id"], user_id)
 
+    # Re-run cross-field consistency on the merged values.
+    final_subnet = update_data.get("subnet", network_db.subnet)
+    final_dhcp_range = update_data.get("dhcp_range", network_db.dhcp_range)
+    try:
+        assert_network_coherent(final_subnet, final_dhcp_range)
+    except ValueError as e:
+        raise HTTPException(status_code=422, detail=str(e))
+
     for key, value in update_data.items():
         setattr(network_db, key, value)
 
@@ -105,6 +122,18 @@ def delete_network(
     if network_db.user_id != user_data["user_id"]:
         raise HTTPException(status_code=403, detail="Forbidden")
 
+    # Cascade: Network -> Interface
+    interfaces = session.exec(
+        select(Interface).where(Interface.network_id == network_id)
+    ).all()
+    deleted_interfaces = 0
+    for iface in interfaces:
+        session.delete(iface)
+        deleted_interfaces += 1
+
     session.delete(network_db)
     session.commit()
-    return {"message": "Network deleted"}
+    return {
+        "message": "Network deleted",
+        "cascade": {"interfaces": deleted_interfaces},
+    }

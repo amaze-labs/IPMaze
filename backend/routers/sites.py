@@ -1,7 +1,7 @@
 from fastapi import APIRouter, HTTPException, Depends
 from sqlmodel import Session, select
 
-from models import Site, SiteCreate, SiteRead, SiteUpdate
+from models import Site, SiteCreate, SiteRead, SiteUpdate, Network, Interface
 from dependencies import get_session, verify_jwt
 
 router = APIRouter(dependencies=[Depends(verify_jwt)])
@@ -77,6 +77,28 @@ def delete_site(
     if site_db.user_id != user_data["user_id"]:
         raise HTTPException(status_code=403, detail="Forbidden")
 
+    # Cascade: Site -> Network -> Interface
+    networks = session.exec(
+        select(Network).where(Network.site_id == site_id)
+    ).all()
+    deleted_networks = 0
+    deleted_interfaces = 0
+    for network in networks:
+        interfaces = session.exec(
+            select(Interface).where(Interface.network_id == network.id)
+        ).all()
+        for iface in interfaces:
+            session.delete(iface)
+            deleted_interfaces += 1
+        session.delete(network)
+        deleted_networks += 1
+
     session.delete(site_db)
     session.commit()
-    return {"message": "Site deleted"}
+    return {
+        "message": "Site deleted",
+        "cascade": {
+            "networks": deleted_networks,
+            "interfaces": deleted_interfaces,
+        },
+    }

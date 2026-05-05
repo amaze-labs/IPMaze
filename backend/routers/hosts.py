@@ -1,7 +1,7 @@
 from fastapi import APIRouter, HTTPException, Depends
 from sqlmodel import Session, select
 
-from models import Host, HostCreate, HostRead, HostUpdate, Label
+from models import Host, HostCreate, HostRead, HostUpdate, Label, Interface
 from dependencies import get_session, verify_jwt
 
 router = APIRouter(dependencies=[Depends(verify_jwt)])
@@ -95,6 +95,18 @@ def delete_host(
     if host_db.user_id != user_data["user_id"]:
         raise HTTPException(status_code=403, detail="Forbidden")
 
+    # Cascade: Host -> Interface
+    interfaces = session.exec(
+        select(Interface).where(Interface.host_id == host_id)
+    ).all()
+    deleted_interfaces = 0
+    for iface in interfaces:
+        session.delete(iface)
+        deleted_interfaces += 1
+
     session.delete(host_db)
     session.commit()
-    return {"message": "Host deleted"}
+    return {
+        "message": "Host deleted",
+        "cascade": {"interfaces": deleted_interfaces},
+    }

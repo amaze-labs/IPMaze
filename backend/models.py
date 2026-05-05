@@ -3,7 +3,7 @@ from ipaddress import ip_address, ip_network
 import re
 
 from sqlmodel import Field, SQLModel
-from pydantic import BaseModel, field_validator
+from pydantic import BaseModel, field_validator, model_validator
 
 # =====================================================================
 # Constants used by validators
@@ -239,6 +239,20 @@ class NetworkBase(SQLModel):
             raise ValueError("VLAN must be between 1 and 4096")
         return v
 
+    @model_validator(mode="after")
+    def _validate_dhcp_range_in_subnet(self):
+        # Both fields validated individually above; here we check coherence.
+        if self.dhcp_range:
+            net = ip_network(self.subnet, strict=False)
+            start_str, end_str = [s.strip() for s in self.dhcp_range.split("-")]
+            start_ip = ip_address(start_str)
+            end_ip = ip_address(end_str)
+            if start_ip > end_ip:
+                raise ValueError("DHCP range start IP must be <= end IP")
+            if start_ip not in net or end_ip not in net:
+                raise ValueError("DHCP range must be within the subnet")
+        return self
+
 
 class Network(NetworkBase, table=True):
     id: Optional[int] = Field(default=None, primary_key=True)
@@ -446,6 +460,36 @@ class LabelRead(LabelBase):
 class LabelUpdate(SQLModel):
     name: Optional[str] = None
     description: Optional[str] = None
+
+
+# =====================================================================
+# Cross-resource validation helpers
+# (used by routers when validators on a single schema aren't enough)
+# =====================================================================
+
+def assert_ip_in_subnet(ip: str, subnet: str) -> None:
+    """Raise ValueError if `ip` is not contained in `subnet`."""
+    net = ip_network(subnet, strict=False)
+    if ip_address(ip) not in net:
+        raise ValueError(f"IP {ip} is not within subnet {subnet}")
+
+
+def assert_network_coherent(
+    subnet: str,
+    dhcp_range: Optional[str],
+) -> None:
+    """Re-run the cross-field check used in NetworkBase, on arbitrary values.
+    Useful in routers after merging an update into the existing record."""
+    if not dhcp_range:
+        return
+    net = ip_network(subnet, strict=False)
+    start_str, end_str = [s.strip() for s in dhcp_range.split("-")]
+    start_ip = ip_address(start_str)
+    end_ip = ip_address(end_str)
+    if start_ip > end_ip:
+        raise ValueError("DHCP range start IP must be <= end IP")
+    if start_ip not in net or end_ip not in net:
+        raise ValueError("DHCP range must be within the subnet")
 
 
 # =====================================================================
