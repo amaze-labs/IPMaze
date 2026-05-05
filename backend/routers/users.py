@@ -1,63 +1,81 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlmodel import Session, select
-from models import User, RegisterRequest, LoginRequest
-from dependencies import get_session, get_password_hash, verify_password, create_access_token, verify_jwt
 
-# Define a router for user-related endpoints, with JWT verification as a dependency
-router = APIRouter(dependencies=[Depends(verify_jwt)])
+from models import User, UserRead, UserUpdate, RegisterRequest, LoginRequest
+from dependencies import (
+    get_session,
+    get_password_hash,
+    verify_password,
+    create_access_token,
+    verify_jwt,
+)
 
-# Endpoint to register a new user
+# Public endpoints (register/login) must NOT require a JWT.
+router = APIRouter()
+
+
 @router.post("/api/register", tags=["users"])
 def register(request: RegisterRequest, session: Session = Depends(get_session)) -> dict:
-    # Check if the username already exists
     statement = select(User).where(User.username == request.username)
-    user = session.exec(statement).first()
-    if user:
+    if session.exec(statement).first():
         raise HTTPException(status_code=400, detail="Username already exists")
-    
-    # Hash the password and create a new user
-    hashed_password = get_password_hash(request.password)
-    user = User()
-    user.password_hash = hashed_password
-    user.username = request.username
+
+    user = User(
+        username=request.username,
+        password_hash=get_password_hash(request.password),
+        full_name=request.full_name,
+    )
     session.add(user)
     session.commit()
     session.refresh(user)
     return {"detail": "User created successfully"}
 
-# Endpoint to log in a user
+
 @router.post("/api/login", tags=["users"])
 def login(request: LoginRequest, session: Session = Depends(get_session)) -> dict:
-    # Check if the user exists and verify the password
     statement = select(User).where(User.username == request.username)
     user = session.exec(statement).first()
-    if not user:
-        raise HTTPException(status_code=404, detail="User not found or incorrect password")
-    if not verify_password(request.password, user.password_hash):
-        raise HTTPException(status_code=400, detail="User not found or incorrect password")
-    
-    # Generate and return an access token
-    return {"detail": "Logged in successfully", "access_token": create_access_token({"user_id": user.id, "username": user.username})}
+    if not user or not verify_password(request.password, user.password_hash):
+        raise HTTPException(status_code=401, detail="User not found or incorrect password")
 
-# Endpoint to update user details
-@router.put("/api/users/{user_id}", tags=["users"])
-def update_user(user_id: int, user: User, session: Session = Depends(get_session), user_data: dict = Depends(verify_jwt)) -> User:
-    # Fetch the user from the database
+    return {
+        "detail": "Logged in successfully",
+        "access_token": create_access_token(
+            {"user_id": user.id, "username": user.username}
+        ),
+        "token_type": "bearer",
+    }
+
+
+@router.put("/api/users/{user_id}", response_model=UserRead, tags=["users"])
+def update_user(
+    user_id: int,
+    user: UserUpdate,
+    session: Session = Depends(get_session),
+    user_data: dict = Depends(verify_jwt),
+):
     user_db = session.get(User, user_id)
     if not user_db:
         raise HTTPException(status_code=404, detail="User not found")
-    
-    # Ensure the user making the request is authorized
-    if user_db.id != user_data['user_id']:
+    if user_db.id != user_data["user_id"]:
         raise HTTPException(status_code=403, detail="Forbidden")
-    
-    # Update the user's details with the provided data
-    user_data = user.dict(exclude_unset=True)
-    for key, value in user_data.items():
+
+    update_data = user.model_dump(exclude_unset=True)
+    for key, value in update_data.items():
         setattr(user_db, key, value)
 
-    # Save the updated user to the database
     session.add(user_db)
     session.commit()
     session.refresh(user_db)
     return user_db
+
+
+@router.get("/api/users/me", response_model=UserRead, tags=["users"])
+def read_me(
+    session: Session = Depends(get_session),
+    user_data: dict = Depends(verify_jwt),
+):
+    user = session.get(User, user_data["user_id"])
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    return user

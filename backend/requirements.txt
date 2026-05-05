@@ -27,6 +27,7 @@ pydantic_core==2.27.2
 Pygments==2.19.1
 PyJWT==2.10.1
 python-dotenv==1.0.1
+# (already pinned above; used by dependencies.py to load .env at startup)
 python-multipart==0.0.20
 PyYAML==6.0.2
 rich==13.9.4
