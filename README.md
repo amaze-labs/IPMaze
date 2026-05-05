@@ -49,22 +49,24 @@ The API listens on `http://localhost:8000`. Interactive docs are available at
 | `ACCESS_TOKEN_EXPIRE_SECONDS`  | no       | `3600`                                                 | Lifetime of an access token.                       |
 | `CORS_ALLOWED_ORIGINS`         | no       | `http://localhost:5173,http://localhost:3000`          | Comma-separated list of CORS origins.              |
 | `DATABASE_FILE`                | no       | `database.db`                                          | SQLite filename (relative to the working dir).     |
+| `LOG_LEVEL`                    | no       | `INFO`                                                 | Application log level (DEBUG, INFO, WARNING, ERROR).|
 
 ### Project layout
 
 ```
 backend/
-├── main.py              # FastAPI app, CORS middleware, lifespan, router wiring
+├── main.py              # FastAPI app, CORS, lifespan, request log, exception handlers, /health
 ├── dependencies.py      # DB session, password hashing, JWT
 ├── models.py            # SQLModel tables + Pydantic Create/Read/Update schemas
+├── logging_config.py    # Application logger configuration
 ├── routers/
-│   ├── users.py         # /api/register, /api/login, /api/users/{id}, /api/users/me
-│   ├── sites.py         # CRUD on Site
-│   ├── wifis.py         # CRUD on Wifi
-│   ├── networks.py      # CRUD on Network
-│   ├── interfaces.py    # CRUD on Interface
-│   ├── hosts.py         # CRUD on Host
-│   └── labels.py        # CRUD on Label
+│   ├── users.py         # /api/register, /api/login, /api/users/{id}, /api/users/me, password change, delete account
+│   ├── sites.py         # CRUD on Site (delete cascades to networks + interfaces)
+│   ├── wifis.py         # CRUD on Wifi (delete blocked if referenced by a network)
+│   ├── networks.py      # CRUD on Network (delete cascades to interfaces)
+│   ├── interfaces.py    # CRUD on Interface (IP must be inside the network subnet)
+│   ├── hosts.py         # CRUD on Host (delete cascades to interfaces)
+│   └── labels.py        # CRUD on Label (delete blocked if referenced by a host)
 ├── requirements.txt
 └── .env.example
 ```
@@ -74,6 +76,19 @@ backend/
 1. `POST /api/register` with `{username, password, full_name?}`.
 2. `POST /api/login` returns `{access_token, token_type: "bearer"}`.
 3. Send the token as `Authorization: Bearer <token>` on every other endpoint.
+
+### Account management endpoints
+
+- `GET /api/users/me` — read your own profile.
+- `POST /api/users/me/password` — change your password (requires the old one).
+- `DELETE /api/users/me` — delete your account; **cascades** to every site,
+  network, interface, host, wifi and label you own. Cannot be undone.
+
+### Health check
+
+`GET /health` returns `{"status": "ok", "db": true}` (200) when the API is up
+and the database is reachable. Returns `{"status": "degraded", "db": false}`
+(503) if the DB is unreachable. No authentication required.
 
 ## Frontend
 
