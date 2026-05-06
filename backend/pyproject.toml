@@ -1,0 +1,26 @@
+[project]
+name = "ipmaze-backend"
+version = "0.1.0"
+description = "IPMaze backend — FastAPI + SQLModel REST API for IP address management."
+requires-python = ">=3.10"
+dependencies = [
+    # `fastapi[standard]` brings: fastapi-cli (the `fastapi` command),
+    # uvicorn[standard], httpx, python-multipart, jinja2, email-validator.
+    "fastapi[standard]>=0.115",
+    "sqlmodel>=0.0.24",
+    "passlib[argon2]>=1.7.4",
+    "pyjwt>=2.10",
+    "python-dotenv>=1.0",
+]
+
+[dependency-groups]
+# Reserved for the upcoming pytest test suite.
+# Install with: uv sync --group dev
+# httpx (used by FastAPI's TestClient) is already provided by fastapi[standard].
+dev = [
+    "pytest>=8.0",
+]
+
+[tool.uv]
+# This is an application, not a library to be packaged/distributed.
+package = false
