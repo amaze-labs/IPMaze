@@ -164,3 +164,4 @@ frontend/yarn-debug.log*
 frontend/yarn-error.log*
 .vscode/settings.json
 new_backend/database.db
+backend/database.db
