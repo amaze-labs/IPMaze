@@ -1,0 +1,464 @@
+{
+  "info": {
+    "name": "IPMaze API",
+    "description": "Full collection for the IPMaze backend. Workflow:\n\n1. Run **Auth > Register** (or skip if the user already exists).\n2. Run **Auth > Login** and copy `access_token` from the response into the collection variable `token`.\n3. Run any of the other requests; `Authorization: Bearer {{token}}` is sent automatically.\n\nPath parameters (e.g. `siteId`, `networkId`) are also collection variables you can fill in once and reuse.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8000", "type": "string" },
+    { "key": "token", "value": "", "type": "string", "description": "Paste here the access_token returned by /api/login" },
+    { "key": "userId", "value": "1", "type": "string" },
+    { "key": "siteId", "value": "1", "type": "string" },
+    { "key": "wifiId", "value": "1", "type": "string" },
+    { "key": "networkId", "value": "1", "type": "string" },
+    { "key": "hostId", "value": "1", "type": "string" },
+    { "key": "labelId", "value": "1", "type": "string" },
+    { "key": "interfaceId", "value": "1", "type": "string" }
+  ],
+  "auth": {
+    "type": "bearer",
+    "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }]
+  },
+  "item": [
+    {
+      "name": "Health",
+      "item": [
+        {
+          "name": "Health check",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{baseUrl}}/health", "host": ["{{baseUrl}}"], "path": ["health"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Auth",
+      "item": [
+        {
+          "name": "Register",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"alice\",\n  \"password\": \"supersecret\",\n  \"full_name\": \"Alice Bianchi\"\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/api/register", "host": ["{{baseUrl}}"], "path": ["api", "register"] }
+          }
+        },
+        {
+          "name": "Login",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"alice\",\n  \"password\": \"supersecret\"\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/api/login", "host": ["{{baseUrl}}"], "path": ["api", "login"] },
+            "description": "Copy `access_token` from the response into the collection variable `token`."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Account (me)",
+      "item": [
+        {
+          "name": "Get me",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{baseUrl}}/api/users/me", "host": ["{{baseUrl}}"], "path": ["api", "users", "me"] }
+          }
+        },
+        {
+          "name": "Update user",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"full_name\": \"Alice Bianchi (updated)\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/users/{{userId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "users", "{{userId}}"]
+            }
+          }
+        },
+        {
+          "name": "Change password",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"old_password\": \"supersecret\",\n  \"new_password\": \"evenmoresecret\"\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/api/users/me/password", "host": ["{{baseUrl}}"], "path": ["api", "users", "me", "password"] }
+          }
+        },
+        {
+          "name": "Delete me (account + cascade)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": { "raw": "{{baseUrl}}/api/users/me", "host": ["{{baseUrl}}"], "path": ["api", "users", "me"] },
+            "description": "Irreversible. Deletes the user and ALL their owned resources."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Sites",
+      "item": [
+        {
+          "name": "Create site",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Azzate HQ\",\n  \"description\": \"Main office\",\n  \"latitude\": 45.7,\n  \"longitude\": 8.85\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/api/sites", "host": ["{{baseUrl}}"], "path": ["api", "sites"] }
+          }
+        },
+        {
+          "name": "List sites",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{baseUrl}}/api/sites", "host": ["{{baseUrl}}"], "path": ["api", "sites"] }
+          }
+        },
+        {
+          "name": "Get site",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{baseUrl}}/api/sites/{{siteId}}", "host": ["{{baseUrl}}"], "path": ["api", "sites", "{{siteId}}"] }
+          }
+        },
+        {
+          "name": "Update site",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"description\": \"Main office (renamed)\"\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/api/sites/{{siteId}}", "host": ["{{baseUrl}}"], "path": ["api", "sites", "{{siteId}}"] }
+          }
+        },
+        {
+          "name": "Delete site (cascades to networks + interfaces)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": { "raw": "{{baseUrl}}/api/sites/{{siteId}}", "host": ["{{baseUrl}}"], "path": ["api", "sites", "{{siteId}}"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Wifis",
+      "item": [
+        {
+          "name": "Create wifi",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ssid\": \"Azzate-Corp\",\n  \"description\": \"Corporate Wi-Fi\",\n  \"password\": \"wifipass123\",\n  \"band\": \"5 Ghz\",\n  \"security\": \"WPA2\"\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/api/wifis", "host": ["{{baseUrl}}"], "path": ["api", "wifis"] }
+          }
+        },
+        {
+          "name": "List wifis",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{baseUrl}}/api/wifis", "host": ["{{baseUrl}}"], "path": ["api", "wifis"] }
+          }
+        },
+        {
+          "name": "Get wifi",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{baseUrl}}/api/wifis/{{wifiId}}", "host": ["{{baseUrl}}"], "path": ["api", "wifis", "{{wifiId}}"] }
+          }
+        },
+        {
+          "name": "Update wifi",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"password\": \"newpassword\"\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/api/wifis/{{wifiId}}", "host": ["{{baseUrl}}"], "path": ["api", "wifis", "{{wifiId}}"] }
+          }
+        },
+        {
+          "name": "Delete wifi (409 if used by a network)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": { "raw": "{{baseUrl}}/api/wifis/{{wifiId}}", "host": ["{{baseUrl}}"], "path": ["api", "wifis", "{{wifiId}}"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Networks",
+      "item": [
+        {
+          "name": "Create network",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"subnet\": \"10.10.100.0/24\",\n  \"description\": \"Clients LAN\",\n  \"dhcp_range\": \"10.10.100.100-10.10.100.200\",\n  \"dhcp_dns\": \"10.10.143.2\",\n  \"vlan\": 100,\n  \"site_id\": {{siteId}},\n  \"wifi_id\": {{wifiId}}\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/api/networks", "host": ["{{baseUrl}}"], "path": ["api", "networks"] }
+          }
+        },
+        {
+          "name": "Create network (invalid: dhcp_range outside subnet)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"subnet\": \"10.10.100.0/24\",\n  \"dhcp_range\": \"192.168.0.10-192.168.0.20\",\n  \"site_id\": {{siteId}},\n  \"wifi_id\": {{wifiId}}\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/api/networks", "host": ["{{baseUrl}}"], "path": ["api", "networks"] },
+            "description": "Should return 422: dhcp_range is not contained in subnet."
+          }
+        },
+        {
+          "name": "List networks",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{baseUrl}}/api/networks", "host": ["{{baseUrl}}"], "path": ["api", "networks"] }
+          }
+        },
+        {
+          "name": "Get network",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{baseUrl}}/api/networks/{{networkId}}", "host": ["{{baseUrl}}"], "path": ["api", "networks", "{{networkId}}"] }
+          }
+        },
+        {
+          "name": "Update network",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"description\": \"Clients LAN (updated)\",\n  \"vlan\": 110\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/api/networks/{{networkId}}", "host": ["{{baseUrl}}"], "path": ["api", "networks", "{{networkId}}"] }
+          }
+        },
+        {
+          "name": "Delete network (cascades to interfaces)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": { "raw": "{{baseUrl}}/api/networks/{{networkId}}", "host": ["{{baseUrl}}"], "path": ["api", "networks", "{{networkId}}"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Labels",
+      "item": [
+        {
+          "name": "Create label",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"DNS server\",\n  \"description\": \"Internal DNS resolvers\"\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/api/labels", "host": ["{{baseUrl}}"], "path": ["api", "labels"] }
+          }
+        },
+        {
+          "name": "List labels",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{baseUrl}}/api/labels", "host": ["{{baseUrl}}"], "path": ["api", "labels"] }
+          }
+        },
+        {
+          "name": "Get label",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{baseUrl}}/api/labels/{{labelId}}", "host": ["{{baseUrl}}"], "path": ["api", "labels", "{{labelId}}"] }
+          }
+        },
+        {
+          "name": "Update label",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"description\": \"Internal DNS resolvers (updated)\"\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/api/labels/{{labelId}}", "host": ["{{baseUrl}}"], "path": ["api", "labels", "{{labelId}}"] }
+          }
+        },
+        {
+          "name": "Delete label (409 if used by a host)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": { "raw": "{{baseUrl}}/api/labels/{{labelId}}", "host": ["{{baseUrl}}"], "path": ["api", "labels", "{{labelId}}"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Hosts",
+      "item": [
+        {
+          "name": "Create host",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"hostname\": \"azzate-pihole01\",\n  \"description\": \"DNS Master\",\n  \"label_id\": {{labelId}},\n  \"virtual\": true\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/api/hosts", "host": ["{{baseUrl}}"], "path": ["api", "hosts"] }
+          }
+        },
+        {
+          "name": "List hosts",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{baseUrl}}/api/hosts", "host": ["{{baseUrl}}"], "path": ["api", "hosts"] }
+          }
+        },
+        {
+          "name": "Get host",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{baseUrl}}/api/hosts/{{hostId}}", "host": ["{{baseUrl}}"], "path": ["api", "hosts", "{{hostId}}"] }
+          }
+        },
+        {
+          "name": "Update host",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"description\": \"DNS Master (updated)\"\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/api/hosts/{{hostId}}", "host": ["{{baseUrl}}"], "path": ["api", "hosts", "{{hostId}}"] }
+          }
+        },
+        {
+          "name": "Delete host (cascades to interfaces)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": { "raw": "{{baseUrl}}/api/hosts/{{hostId}}", "host": ["{{baseUrl}}"], "path": ["api", "hosts", "{{hostId}}"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Interfaces",
+      "item": [
+        {
+          "name": "Create interface",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ip\": \"10.10.100.2\",\n  \"mac\": \"EE:8F:3C:00:D4:63\",\n  \"name\": \"eth0\",\n  \"tagged\": false,\n  \"network_id\": {{networkId}},\n  \"host_id\": {{hostId}}\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/api/interfaces", "host": ["{{baseUrl}}"], "path": ["api", "interfaces"] }
+          }
+        },
+        {
+          "name": "Create interface (invalid: IP outside network subnet)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ip\": \"192.168.99.99\",\n  \"mac\": \"AA:BB:CC:DD:EE:FF\",\n  \"name\": \"eth0\",\n  \"tagged\": false,\n  \"network_id\": {{networkId}},\n  \"host_id\": {{hostId}}\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/api/interfaces", "host": ["{{baseUrl}}"], "path": ["api", "interfaces"] },
+            "description": "Should return 422: IP is not within the network's subnet."
+          }
+        },
+        {
+          "name": "List interfaces",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{baseUrl}}/api/interfaces", "host": ["{{baseUrl}}"], "path": ["api", "interfaces"] }
+          }
+        },
+        {
+          "name": "Get interface",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{baseUrl}}/api/interfaces/{{interfaceId}}", "host": ["{{baseUrl}}"], "path": ["api", "interfaces", "{{interfaceId}}"] }
+          }
+        },
+        {
+          "name": "Update interface",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"eth1\"\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/api/interfaces/{{interfaceId}}", "host": ["{{baseUrl}}"], "path": ["api", "interfaces", "{{interfaceId}}"] }
+          }
+        },
+        {
+          "name": "Delete interface",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": { "raw": "{{baseUrl}}/api/interfaces/{{interfaceId}}", "host": ["{{baseUrl}}"], "path": ["api", "interfaces", "{{interfaceId}}"] }
+          }
+        }
+      ]
+    }
+  ]
+}
