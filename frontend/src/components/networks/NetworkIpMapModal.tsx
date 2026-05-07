@@ -373,8 +373,8 @@ export function NetworkIpMapModal({
       placement="center"
       scrollBehavior="inside"
       classNames={{
-        base: "!rounded-3xl bg-content1/95 border border-foreground/[0.08] h-[85vh] my-0",
-        wrapper: "items-center",
+        base: "sm:!rounded-3xl bg-content1/95 border border-foreground/[0.08] h-dvh sm:h-[85vh] !max-h-dvh sm:!max-h-[85vh] !m-0 sm:my-0 !rounded-none",
+        wrapper: "items-stretch sm:items-center !p-0 sm:p-4",
         backdrop: "bg-background/70 backdrop-blur-md",
         header: "border-b border-foreground/[0.06] shrink-0",
         body: "flex flex-col min-h-0 overflow-hidden",
@@ -464,7 +464,7 @@ export function NetworkIpMapModal({
                   spellCheck={false}
                   isClearable
                   onClear={() => setSearch("")}
-                  className="flex-1 min-w-[220px]"
+                  className="basis-full sm:basis-0 sm:flex-1 sm:min-w-[220px]"
                 />
                 <FilterPills value={filter} onChange={setFilter} />
               </div>
@@ -479,7 +479,98 @@ export function NetworkIpMapModal({
 
               {/* Table — flex-1 fills remaining space, internal scroll only */}
               <div className="rounded-2xl border border-foreground/[0.06] bg-foreground/[0.02] overflow-hidden flex-1 min-h-0">
-                <div className="h-full overflow-y-auto overscroll-contain">
+                <div className="h-full overflow-auto overscroll-contain">
+                  {/* Mobile: compact card list */}
+                  <ul className="md:hidden divide-y divide-foreground/[0.05]">
+                    {visibleRows.length === 0 ? (
+                      <li className="py-10 text-center text-sm text-default-500">
+                        No IPs match these filters.
+                      </li>
+                    ) : (
+                      visibleRows.map((row) => {
+                        const meta = statusMeta[row.status];
+                        const Icon = meta.icon;
+                        const isVirtual = row.host?.virtual;
+                        const notes: string[] = [];
+                        if (row.status !== "gateway" && row.isGateway)
+                          notes.push("Default gateway");
+                        if (row.status !== "dhcp" && row.isDhcp)
+                          notes.push("In DHCP pool");
+                        if (row.iface?.tagged) notes.push("Tagged");
+                        if (row.status === "network")
+                          notes.push("Network address");
+                        if (row.status === "broadcast")
+                          notes.push("Broadcast address");
+
+                        return (
+                          <li
+                            key={row.ipInt}
+                            className="px-3 py-2.5 flex flex-col gap-1.5"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="font-mono text-foreground tabular-nums text-sm">
+                                {row.ip}
+                              </span>
+                              <Chip
+                                size="sm"
+                                variant="flat"
+                                startContent={
+                                  <Icon size={10} className="ml-1" />
+                                }
+                                classNames={{
+                                  base: `h-5 border ${meta.chip} shrink-0`,
+                                  content: `text-[9px] uppercase tracking-wider px-1.5 font-medium ${meta.text}`,
+                                }}
+                              >
+                                {meta.label}
+                              </Chip>
+                            </div>
+                            {(row.host || row.iface) && (
+                              <div className="flex items-center gap-2 text-[11px] text-default-500 min-w-0">
+                                {row.host && (
+                                  <span className="inline-flex items-center gap-1 min-w-0">
+                                    {isVirtual ? (
+                                      <Cpu
+                                        size={11}
+                                        className="text-default-400 shrink-0"
+                                      />
+                                    ) : (
+                                      <HardDrive
+                                        size={11}
+                                        className="text-default-400 shrink-0"
+                                      />
+                                    )}
+                                    <span className="font-mono truncate text-foreground/80">
+                                      {row.host.hostname}
+                                    </span>
+                                  </span>
+                                )}
+                                {row.iface && (
+                                  <span className="inline-flex items-center gap-1 min-w-0">
+                                    <Cable
+                                      size={11}
+                                      className="text-default-400 shrink-0"
+                                    />
+                                    <span className="font-mono truncate">
+                                      {row.iface.name}
+                                    </span>
+                                  </span>
+                                )}
+                              </div>
+                            )}
+                            {notes.length > 0 && (
+                              <div className="text-[10px] text-default-500 leading-snug">
+                                {notes.join(" · ")}
+                              </div>
+                            )}
+                          </li>
+                        );
+                      })
+                    )}
+                  </ul>
+
+                  {/* Desktop: full table */}
+                  <div className="hidden md:block">
                     <Table
                       aria-label="IP map"
                       removeWrapper
@@ -631,6 +722,7 @@ export function NetworkIpMapModal({
                     </Table>
                   </div>
                 </div>
+              </div>
 
               <div className="text-[11px] text-default-500 px-1 leading-relaxed shrink-0">
                 Showing {visibleRows.length.toLocaleString()} of{" "}
@@ -701,24 +793,26 @@ function FilterPills({ value, onChange }: FilterPillsProps) {
     { key: "reserved", label: "Reserved" },
   ];
   return (
-    <div className="inline-flex items-center gap-1 p-1 rounded-full bg-foreground/[0.03] border border-foreground/[0.06]">
-      {pills.map((p) => {
-        const active = value === p.key;
-        return (
-          <button
-            key={p.key}
-            type="button"
-            onClick={() => onChange(p.key)}
-            className={
-              active
-                ? "px-3 h-7 rounded-full text-[11px] font-medium uppercase tracking-wider bg-foreground/[0.08] text-foreground transition-colors"
-                : "px-3 h-7 rounded-full text-[11px] font-medium uppercase tracking-wider text-default-400 hover:text-foreground hover:bg-foreground/[0.04] transition-colors"
-            }
-          >
-            {p.label}
-          </button>
-        );
-      })}
+    <div className="max-w-full overflow-x-auto rounded-full">
+      <div className="inline-flex items-center gap-1 p-1 rounded-full bg-foreground/[0.03] border border-foreground/[0.06]">
+        {pills.map((p) => {
+          const active = value === p.key;
+          return (
+            <button
+              key={p.key}
+              type="button"
+              onClick={() => onChange(p.key)}
+              className={
+                active
+                  ? "shrink-0 px-3 h-7 rounded-full text-[11px] font-medium uppercase tracking-wider bg-foreground/[0.08] text-foreground transition-colors"
+                  : "shrink-0 px-3 h-7 rounded-full text-[11px] font-medium uppercase tracking-wider text-default-400 hover:text-foreground hover:bg-foreground/[0.04] transition-colors"
+              }
+            >
+              {p.label}
+            </button>
+          );
+        })}
+      </div>
     </div>
   );
 }

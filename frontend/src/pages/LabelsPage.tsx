@@ -39,8 +39,8 @@ export function LabelsPage() {
 
   return (
     <div className="animate-fade-in">
-      <header className="flex flex-col gap-4 pb-7">
-        <div className="flex items-end justify-between gap-4 flex-wrap">
+      <header className="flex flex-col gap-4 pb-5 sm:pb-7">
+        <div className="flex items-start sm:items-end justify-between gap-3 sm:gap-4 flex-col sm:flex-row">
           <div>
             <p className="text-[10px] uppercase tracking-[0.22em] text-default-400 font-medium mb-2.5 inline-flex items-center gap-2">
               <span className="relative flex h-1.5 w-1.5">
@@ -49,7 +49,7 @@ export function LabelsPage() {
               </span>
               Categorization
             </p>
-            <h1 className="text-3xl md:text-4xl font-semibold tracking-tight flex items-baseline gap-3">
+            <h1 className="text-2xl sm:text-3xl md:text-4xl font-semibold tracking-tight flex items-baseline gap-3">
               <span className="bg-gradient-text bg-clip-text text-transparent">
                 Labels
               </span>
@@ -65,7 +65,7 @@ export function LabelsPage() {
           <Button
             color="primary"
             startContent={<Plus size={16} />}
-            className="!rounded-full shadow-glow-sm font-medium"
+            className="!rounded-full shadow-glow-sm font-medium w-full sm:w-auto"
             onPress={openCreate}
           >
             New label

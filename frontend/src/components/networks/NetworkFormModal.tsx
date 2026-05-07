@@ -189,7 +189,8 @@ export function NetworkFormModal({
         placement="center"
         scrollBehavior="inside"
         classNames={{
-          base: "!rounded-3xl bg-content1/95 border border-foreground/[0.08]",
+          base: "sm:!rounded-3xl !rounded-none !m-0 sm:my-0 h-dvh sm:h-auto !max-h-dvh sm:!max-h-[calc(100dvh-2rem)] bg-content1/95 border border-foreground/[0.08]",
+          wrapper: "items-stretch sm:items-center !p-0 sm:p-4",
           backdrop: "bg-background/70 backdrop-blur-md",
           header: "border-b border-foreground/[0.06]",
           footer: "border-t border-foreground/[0.06]",
@@ -278,7 +279,7 @@ export function NetworkFormModal({
                   </div>
 
                   {/* Gateway + VLAN */}
-                  <div className="grid grid-cols-2 gap-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                       <label htmlFor="net-gateway" className={fieldLabel}>
                         Gateway
@@ -327,7 +328,7 @@ export function NetworkFormModal({
                   </div>
 
                   {/* DHCP range */}
-                  <div className="grid grid-cols-2 gap-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                       <label htmlFor="net-dhcp-start" className={fieldLabel}>
                         DHCP start

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { NavLink } from "react-router-dom";
 import { Avatar } from "@heroui/react";
 import {
@@ -8,6 +8,7 @@ import {
   Wifi,
   Tag,
   Settings,
+  X,
 } from "lucide-react";
 
 import { cn, getInitials } from "@/lib/utils";
@@ -23,21 +24,42 @@ const NAV_ITEMS = [
   { path: "/labels", label: "Labels", icon: Tag },
 ];
 
-export function Sidebar() {
+interface SidebarProps {
+  /** Whether the mobile drawer is open. Desktop sidebar is always visible. */
+  isMobileOpen?: boolean;
+  onMobileClose?: () => void;
+}
+
+export function Sidebar({ isMobileOpen = false, onMobileClose }: SidebarProps) {
   const { user } = useAuth();
   const { isDark, setTheme } = useTheme();
   const [settingsOpen, setSettingsOpen] = useState(false);
 
   const initials = getInitials(user?.full_name ?? user?.username, "??");
 
-  return (
-    <>
-      <aside className="hidden md:flex shrink-0 w-[260px] flex-col bg-content1/40 backdrop-blur-2xl border-r border-foreground/[0.06] px-3 py-5 relative">
-        {/* right edge gradient seam */}
-        <div className="pointer-events-none absolute top-0 bottom-0 right-0 w-px bg-gradient-to-b from-transparent via-primary/25 to-transparent" />
+  // Lock page scroll while the mobile drawer is open
+  useEffect(() => {
+    if (!isMobileOpen) return;
+    const original = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = original;
+    };
+  }, [isMobileOpen]);
 
-        {/* Brand */}
-        <div className="flex items-center gap-3 px-2 py-1 mb-9">
+  const handleNavClick = () => {
+    if (isMobileOpen) onMobileClose?.();
+  };
+
+  // Inner sidebar content reused by both desktop aside and mobile drawer
+  const content = (showCloseButton: boolean) => (
+    <>
+      {/* right edge gradient seam (desktop only — drawer has its own border) */}
+      <div className="pointer-events-none absolute top-0 bottom-0 right-0 w-px bg-gradient-to-b from-transparent via-primary/25 to-transparent hidden md:block" />
+
+      {/* Brand + (mobile) close button */}
+      <div className="flex items-center justify-between gap-3 px-2 py-1 mb-9">
+        <div className="flex items-center gap-3">
           <div className="relative">
             <div className="absolute inset-0 rounded-xl bg-gradient-primary blur-md opacity-60 animate-pulse-glow" />
             <div className="relative w-10 h-10 rounded-xl bg-gradient-primary-vivid flex items-center justify-center text-white font-bold text-sm shadow-lg shadow-primary/40 ring-inner-soft">
@@ -51,75 +73,129 @@ export function Sidebar() {
             </p>
           </div>
         </div>
-
-        <p className="text-[9px] uppercase tracking-[0.22em] text-default-400 font-medium px-3 mb-2">
-          Inventory
-        </p>
-
-        <nav className="flex flex-col gap-0.5">
-          {NAV_ITEMS.map(({ path, label, icon: Icon }) => (
-            <NavLink
-              key={path}
-              to={path}
-              className={({ isActive }) =>
-                cn(
-                  "group relative flex items-center gap-3 px-3 py-2 rounded-xl transition-all duration-200",
-                  isActive
-                    ? "bg-foreground/[0.06] text-foreground"
-                    : "text-default-500 hover:bg-foreground/[0.03] hover:text-foreground"
-                )
-              }
-            >
-              {({ isActive }) => (
-                <>
-                  {isActive && (
-                    <span className="absolute left-0 top-2 bottom-2 w-0.5 rounded-full bg-gradient-primary shadow-glow-sm" />
-                  )}
-                  <Icon size={17} strokeWidth={1.75} />
-                  <span className="text-sm font-medium tracking-tight">{label}</span>
-                </>
-              )}
-            </NavLink>
-          ))}
-        </nav>
-
-        <div className="flex-1" />
-
-        {/* Settings button (opens modal) */}
-        <div className="mb-3">
+        {showCloseButton && (
           <button
             type="button"
-            onClick={() => setSettingsOpen(true)}
-            className="w-full flex items-center gap-3 px-3 py-2 rounded-xl text-default-500 hover:bg-foreground/[0.03] hover:text-foreground transition-colors"
+            onClick={onMobileClose}
+            aria-label="Close menu"
+            className="w-9 h-9 rounded-xl flex items-center justify-center text-default-500 hover:text-foreground hover:bg-foreground/[0.06] transition-colors"
           >
-            <Settings size={17} strokeWidth={1.75} />
-            <span className="text-sm font-medium tracking-tight">Settings</span>
+            <X size={18} />
           </button>
-        </div>
+        )}
+      </div>
 
-        {/* User card — static info; account management lives in Settings */}
-        <div className="flex items-center gap-3 p-2.5 rounded-2xl bg-foreground/[0.03] border border-foreground/[0.06]">
-          <div className="relative">
-            <div className="absolute inset-0 rounded-full bg-gradient-primary blur-md opacity-50" />
-            <Avatar
-              name={initials}
-              size="sm"
-              classNames={{
-                base: "relative w-9 h-9 bg-gradient-primary-vivid",
-                name: "text-white text-xs font-semibold",
-              }}
-            />
-          </div>
-          <div className="flex-1 min-w-0">
-            <p className="text-sm font-semibold truncate tracking-tight">
-              {user?.full_name ?? user?.username ?? "—"}
-            </p>
-            <p className="text-[11px] text-default-500 truncate font-mono">
-              @{user?.username ?? "anonymous"}
-            </p>
-          </div>
+      <p className="text-[9px] uppercase tracking-[0.22em] text-default-400 font-medium px-3 mb-2">
+        Inventory
+      </p>
+
+      <nav className="flex flex-col gap-0.5">
+        {NAV_ITEMS.map(({ path, label, icon: Icon }) => (
+          <NavLink
+            key={path}
+            to={path}
+            onClick={handleNavClick}
+            className={({ isActive }) =>
+              cn(
+                "group relative flex items-center gap-3 px-3 py-2 rounded-xl transition-all duration-200",
+                isActive
+                  ? "bg-foreground/[0.06] text-foreground"
+                  : "text-default-500 hover:bg-foreground/[0.03] hover:text-foreground"
+              )
+            }
+          >
+            {({ isActive }) => (
+              <>
+                {isActive && (
+                  <span className="absolute left-0 top-2 bottom-2 w-0.5 rounded-full bg-gradient-primary shadow-glow-sm" />
+                )}
+                <Icon size={17} strokeWidth={1.75} />
+                <span className="text-sm font-medium tracking-tight">
+                  {label}
+                </span>
+              </>
+            )}
+          </NavLink>
+        ))}
+      </nav>
+
+      <div className="flex-1" />
+
+      {/* Settings button (opens modal) */}
+      <div className="mb-3">
+        <button
+          type="button"
+          onClick={() => {
+            setSettingsOpen(true);
+            handleNavClick();
+          }}
+          className="w-full flex items-center gap-3 px-3 py-2 rounded-xl text-default-500 hover:bg-foreground/[0.03] hover:text-foreground transition-colors"
+        >
+          <Settings size={17} strokeWidth={1.75} />
+          <span className="text-sm font-medium tracking-tight">Settings</span>
+        </button>
+      </div>
+
+      {/* User card */}
+      <div className="flex items-center gap-3 p-2.5 rounded-2xl bg-foreground/[0.03] border border-foreground/[0.06]">
+        <div className="relative">
+          <div className="absolute inset-0 rounded-full bg-gradient-primary blur-md opacity-50" />
+          <Avatar
+            name={initials}
+            size="sm"
+            classNames={{
+              base: "relative w-9 h-9 bg-gradient-primary-vivid",
+              name: "text-white text-xs font-semibold",
+            }}
+          />
         </div>
+        <div className="flex-1 min-w-0">
+          <p className="text-sm font-semibold truncate tracking-tight">
+            {user?.full_name ?? user?.username ?? "—"}
+          </p>
+          <p className="text-[11px] text-default-500 truncate font-mono">
+            @{user?.username ?? "anonymous"}
+          </p>
+        </div>
+      </div>
+    </>
+  );
+
+  return (
+    <>
+      {/* Desktop sidebar — always visible from md up */}
+      <aside className="hidden md:flex shrink-0 w-[260px] flex-col bg-content1/40 backdrop-blur-2xl border-r border-foreground/[0.06] px-3 py-5 relative">
+        {content(false)}
       </aside>
+
+      {/* Mobile drawer — backdrop + sliding panel */}
+      <div
+        className={cn(
+          "md:hidden fixed inset-0 z-50 transition-opacity duration-200",
+          isMobileOpen
+            ? "opacity-100 pointer-events-auto"
+            : "opacity-0 pointer-events-none"
+        )}
+        aria-hidden={!isMobileOpen}
+      >
+        {/* Backdrop */}
+        <button
+          type="button"
+          aria-label="Close menu"
+          tabIndex={isMobileOpen ? 0 : -1}
+          onClick={onMobileClose}
+          className="absolute inset-0 bg-background/70 backdrop-blur-md cursor-default"
+        />
+        {/* Panel */}
+        <aside
+          className={cn(
+            "absolute top-0 left-0 h-dvh w-[280px] max-w-[85vw] flex flex-col bg-content1/95 backdrop-blur-2xl border-r border-foreground/[0.08] px-3 py-5 transition-transform duration-200 ease-out",
+            isMobileOpen ? "translate-x-0" : "-translate-x-full"
+          )}
+        >
+          {content(true)}
+        </aside>
+      </div>
 
       <SettingsModal
         isOpen={settingsOpen}

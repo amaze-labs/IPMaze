@@ -21,7 +21,7 @@ export function LabelsGrid({ labels, hosts, onEdit }: LabelsGridProps) {
   }, [hosts]);
 
   return (
-    <div className="grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-3">
+    <div className="grid grid-cols-1 sm:grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-3">
       {labels.map((label, i) => (
         <LabelCard
           key={label.id}

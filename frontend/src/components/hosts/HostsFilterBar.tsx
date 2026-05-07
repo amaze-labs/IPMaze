@@ -125,7 +125,7 @@ export function HostsFilterBar({
         spellCheck={false}
         isClearable
         onClear={() => update({ search: "" })}
-        className="flex-1 min-w-[220px]"
+        className="basis-full sm:basis-0 sm:flex-1 sm:min-w-[220px]"
       />
 
       {/* Site */}
@@ -141,7 +141,7 @@ export function HostsFilterBar({
         variant="bordered"
         radius="md"
         classNames={selectClassNames}
-        className="w-[140px] shrink-0"
+        className="basis-full sm:basis-auto sm:w-[140px] sm:shrink-0"
         isDisabled={sortedSites.length === 0}
         startContent={
           <Filter size={14} className="text-default-400 shrink-0" />
@@ -167,7 +167,7 @@ export function HostsFilterBar({
         variant="bordered"
         radius="md"
         classNames={selectClassNames}
-        className="w-[170px] shrink-0"
+        className="basis-full sm:basis-auto sm:w-[170px] sm:shrink-0"
         isDisabled={visibleNetworks.length === 0}
         startContent={
           <NetworkIcon size={14} className="text-default-400 shrink-0" />
@@ -197,7 +197,7 @@ export function HostsFilterBar({
         variant="bordered"
         radius="md"
         classNames={selectClassNames}
-        className="w-[130px] shrink-0"
+        className="basis-[calc(50%-0.25rem)] sm:basis-auto sm:w-[130px] sm:shrink-0"
       >
         <SelectItem
           key="physical"
@@ -229,7 +229,7 @@ export function HostsFilterBar({
         variant="bordered"
         radius="md"
         classNames={selectClassNames}
-        className="w-[150px] shrink-0"
+        className="basis-[calc(50%-0.25rem)] sm:basis-auto sm:w-[150px] sm:shrink-0"
         isDisabled={sortedLabels.length === 0}
         startContent={
           <TagIcon size={14} className="text-default-400 shrink-0" />

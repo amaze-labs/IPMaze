@@ -116,6 +116,20 @@ select:focus-visible {
   --tw-ring-offset-shadow: 0 0 #0000 !important;
 }
 
+/* Hide the native browser spinner on number inputs — we have custom controls
+   where needed, and on mobile the spinner clutters the field. The numeric
+   keyboard is still triggered via inputMode="decimal" on the inputs. */
+input[type="number"]::-webkit-outer-spin-button,
+input[type="number"]::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  appearance: none;
+  margin: 0;
+}
+input[type="number"] {
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+
 /* iOS safe areas helpers */
 .pt-safe-top {
   padding-top: env(safe-area-inset-top);
