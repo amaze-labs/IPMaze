@@ -163,5 +163,9 @@ frontend/npm-debug.log*
 frontend/yarn-debug.log*
 frontend/yarn-error.log*
 .vscode/settings.json
-new_backend/database.db
-backend/database.db
+
+# SQLite databases (generated locally, never committed)
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
