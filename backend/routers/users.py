@@ -1,3 +1,5 @@
+from uuid import UUID
+
 from fastapi import APIRouter, Depends, HTTPException
 from sqlmodel import Session, select
 
@@ -8,12 +10,6 @@ from models import (
     RegisterRequest,
     LoginRequest,
     PasswordChangeRequest,
-    Site,
-    Wifi,
-    Network,
-    Interface,
-    Host,
-    Label,
 )
 from dependencies import (
     get_session,
@@ -68,7 +64,7 @@ def login(request: LoginRequest, session: Session = Depends(get_session)) -> dic
 
 @router.put("/api/users/{user_id}", response_model=UserRead, tags=["users"])
 def update_user(
-    user_id: int,
+    user_id: UUID,
     user: UserUpdate,
     session: Session = Depends(get_session),
     user_data: dict = Depends(verify_jwt),
@@ -79,8 +75,7 @@ def update_user(
     if user_db.id != user_data["user_id"]:
         raise HTTPException(status_code=403, detail="Forbidden")
 
-    update_data = user.model_dump(exclude_unset=True)
-    for key, value in update_data.items():
+    for key, value in user.model_dump(exclude_unset=True).items():
         setattr(user_db, key, value)
 
     session.add(user_db)
@@ -129,48 +124,14 @@ def delete_me(
     session: Session = Depends(get_session),
     user_data: dict = Depends(verify_jwt),
 ):
-    """Permanently delete the authenticated user and ALL their owned resources.
-    Order is chosen to satisfy foreign keys even when SQLite enforces them."""
+    """Permanently delete the authenticated user. DB-level cascades remove all
+    sites, networks, interfaces, hosts, wifis and labels owned by this user."""
     user_id = user_data["user_id"]
     user_db = session.get(User, user_id)
     if not user_db:
         raise HTTPException(status_code=404, detail="User not found")
 
-    counts = {}
-
-    interfaces = session.exec(
-        select(Interface).where(Interface.user_id == user_id)
-    ).all()
-    for x in interfaces:
-        session.delete(x)
-    counts["interfaces"] = len(interfaces)
-
-    networks = session.exec(select(Network).where(Network.user_id == user_id)).all()
-    for x in networks:
-        session.delete(x)
-    counts["networks"] = len(networks)
-
-    hosts = session.exec(select(Host).where(Host.user_id == user_id)).all()
-    for x in hosts:
-        session.delete(x)
-    counts["hosts"] = len(hosts)
-
-    sites = session.exec(select(Site).where(Site.user_id == user_id)).all()
-    for x in sites:
-        session.delete(x)
-    counts["sites"] = len(sites)
-
-    wifis = session.exec(select(Wifi).where(Wifi.user_id == user_id)).all()
-    for x in wifis:
-        session.delete(x)
-    counts["wifis"] = len(wifis)
-
-    labels = session.exec(select(Label).where(Label.user_id == user_id)).all()
-    for x in labels:
-        session.delete(x)
-    counts["labels"] = len(labels)
-
     session.delete(user_db)
     session.commit()
-    log.info("Account deleted: user_id=%s, cascade=%s", user_id, counts)
-    return {"detail": "Account deleted", "cascade": counts}
+    log.info("Account deleted: user_id=%s", user_id)
+    return {"detail": "Account deleted"}

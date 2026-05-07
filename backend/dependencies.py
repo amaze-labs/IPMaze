@@ -1,6 +1,8 @@
 import os
 from datetime import datetime, timedelta, timezone
+from uuid import UUID
 
+from sqlalchemy import event
 from sqlmodel import Session, SQLModel, create_engine
 from passlib.context import CryptContext
 import jwt
@@ -20,6 +22,17 @@ sqlite_url = f"sqlite:///{sqlite_file_name}"
 
 connect_args = {"check_same_thread": False}
 engine = create_engine(sqlite_url, connect_args=connect_args)
+
+
+# Enforce foreign-key constraints on SQLite (off by default).
+# This is what makes `ondelete="CASCADE"` and `ondelete="SET NULL"` work.
+if engine.dialect.name == "sqlite":
+
+    @event.listens_for(engine, "connect")
+    def _enable_sqlite_fk(dbapi_connection, _connection_record):
+        cursor = dbapi_connection.cursor()
+        cursor.execute("PRAGMA foreign_keys=ON")
+        cursor.close()
 
 
 def get_session():
@@ -60,9 +73,10 @@ def verify_password(plain_password: str, hashed_password: str) -> bool:
 
 
 def create_access_token(data: dict) -> str:
-    to_encode = data.copy()
+    """Encode a JWT access token. UUID values are serialized as strings."""
+    to_encode = {k: (str(v) if isinstance(v, UUID) else v) for k, v in data.items()}
     expire = datetime.now(timezone.utc) + timedelta(seconds=ACCESS_TOKEN_EXPIRE_SECONDS)
-    to_encode.update({"exp": expire})
+    to_encode["exp"] = expire
     return jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
 
 
@@ -70,12 +84,13 @@ oauth2_scheme = OAuth2PasswordBearer(tokenUrl="api/login")
 
 
 def verify_jwt(token: str = Depends(oauth2_scheme)) -> dict:
+    """Decode the access token and return {'user_id': UUID, 'username': str}."""
     try:
         payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
-        user_id = payload.get("user_id")
+        user_id_str = payload.get("user_id")
         username = payload.get("username")
-        if user_id is None:
+        if user_id_str is None:
             raise HTTPException(status_code=401, detail="Invalid token")
-        return {"user_id": user_id, "username": username}
-    except jwt_exceptions.PyJWTError:
+        return {"user_id": UUID(user_id_str), "username": username}
+    except (jwt_exceptions.PyJWTError, ValueError):
         raise HTTPException(status_code=401, detail="Invalid token")

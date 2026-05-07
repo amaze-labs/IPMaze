@@ -1,13 +1,15 @@
+from uuid import UUID
+
 from fastapi import APIRouter, HTTPException, Depends
 from sqlmodel import Session, select
 
-from models import Host, HostCreate, HostRead, HostUpdate, Label, Interface
+from models import Host, HostCreate, HostRead, HostUpdate, Label
 from dependencies import get_session, verify_jwt
 
 router = APIRouter(dependencies=[Depends(verify_jwt)])
 
 
-def _check_label_ownership(session: Session, label_id: int, user_id: int):
+def _check_label_ownership(session: Session, label_id: UUID, user_id: UUID):
     label_db = session.get(Label, label_id)
     if not label_db:
         raise HTTPException(status_code=404, detail="Label not found")
@@ -34,7 +36,7 @@ def create_host(
 
 @router.put("/api/hosts/{host_id}", response_model=HostRead, tags=["hosts"])
 def update_host(
-    host_id: int,
+    host_id: UUID,
     host: HostUpdate,
     session: Session = Depends(get_session),
     user_data: dict = Depends(verify_jwt),
@@ -47,7 +49,6 @@ def update_host(
         raise HTTPException(status_code=403, detail="Forbidden")
 
     update_data = host.model_dump(exclude_unset=True)
-
     if "label_id" in update_data and update_data["label_id"] is not None:
         _check_label_ownership(session, update_data["label_id"], user_id)
 
@@ -71,7 +72,7 @@ def read_hosts(
 
 @router.get("/api/hosts/{host_id}", response_model=HostRead, tags=["hosts"])
 def read_host(
-    host_id: int,
+    host_id: UUID,
     session: Session = Depends(get_session),
     user_data: dict = Depends(verify_jwt),
 ):
@@ -85,28 +86,17 @@ def read_host(
 
 @router.delete("/api/hosts/{host_id}", tags=["hosts"])
 def delete_host(
-    host_id: int,
+    host_id: UUID,
     session: Session = Depends(get_session),
     user_data: dict = Depends(verify_jwt),
 ):
+    """DB-level cascade removes all child Interfaces."""
     host_db = session.get(Host, host_id)
     if not host_db:
         raise HTTPException(status_code=404, detail="Host not found")
     if host_db.user_id != user_data["user_id"]:
         raise HTTPException(status_code=403, detail="Forbidden")
 
-    # Cascade: Host -> Interface
-    interfaces = session.exec(
-        select(Interface).where(Interface.host_id == host_id)
-    ).all()
-    deleted_interfaces = 0
-    for iface in interfaces:
-        session.delete(iface)
-        deleted_interfaces += 1
-
     session.delete(host_db)
     session.commit()
-    return {
-        "message": "Host deleted",
-        "cascade": {"interfaces": deleted_interfaces},
-    }
+    return {"message": "Host deleted"}

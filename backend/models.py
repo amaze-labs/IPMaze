@@ -1,17 +1,61 @@
-from typing import Optional
+from typing import Optional, List
+from datetime import datetime, timezone
+from uuid import UUID, uuid4
 from ipaddress import ip_address, ip_network
 import re
 
+from sqlalchemy import Column, JSON, UniqueConstraint, event
+from sqlalchemy.orm import Session as _SASession
 from sqlmodel import Field, SQLModel
 from pydantic import BaseModel, field_validator, model_validator
 
+
 # =====================================================================
-# Constants used by validators
+# Constants
 # =====================================================================
 
 ALLOWED_BANDS = {"2.4 Ghz", "5 Ghz", "6 Ghz"}
 ALLOWED_SECURITY = {"WEP", "WPA", "WPA2", "WPA3"}
-MAC_REGEX = re.compile(r"^([0-9A-Fa-f]{2}[:-]){5}([0-9A-Fa-f]{2})$")
+_MAC_HEX = re.compile(r"^[0-9A-F]{12}$")
+
+# Field length limits
+NAME_MAX = 120
+HOSTNAME_MAX = 64
+DESCRIPTION_MAX = 500
+USERNAME_MAX = 64
+PASSWORD_MAX = 128
+SSID_MAX = 32
+IP_MAX = 45            # supports IPv4 and IPv6 strings
+SUBNET_MAX = 49        # supports CIDR notation up to IPv6
+MAC_MAX = 17           # XX:XX:XX:XX:XX:XX
+SECURITY_MAX = 10
+BAND_MAX = 64
+
+
+# =====================================================================
+# Helpers
+# =====================================================================
+
+def _now_utc() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def _normalize_ip(v: str) -> str:
+    """Return the canonical string form of an IP address (raises ValueError)."""
+    return str(ip_address(v))
+
+
+def _normalize_subnet(v: str) -> str:
+    """Return the canonical CIDR form of a subnet (raises ValueError)."""
+    return str(ip_network(v, strict=False))
+
+
+def _normalize_mac(v: str) -> str:
+    """Return MAC in canonical AA:BB:CC:DD:EE:FF form (raises ValueError)."""
+    cleaned = v.replace("-", "").replace(":", "").replace(" ", "").upper()
+    if not _MAC_HEX.fullmatch(cleaned):
+        raise ValueError("Invalid MAC address format.")
+    return ":".join(cleaned[i:i + 2] for i in range(0, 12, 2))
 
 
 # =====================================================================
@@ -19,22 +63,26 @@ MAC_REGEX = re.compile(r"^([0-9A-Fa-f]{2}[:-]){5}([0-9A-Fa-f]{2})$")
 # =====================================================================
 
 class UserBase(SQLModel):
-    username: str = Field(unique=True)
-    full_name: Optional[str] = None
+    username: str = Field(unique=True, index=True, max_length=USERNAME_MAX)
+    full_name: Optional[str] = Field(default=None, max_length=NAME_MAX)
     avatar_base64: Optional[str] = None
 
 
 class User(UserBase, table=True):
-    id: Optional[int] = Field(default=None, primary_key=True)
-    password_hash: str
+    id: UUID = Field(default_factory=uuid4, primary_key=True)
+    password_hash: str = Field(max_length=255)
+    created_at: datetime = Field(default_factory=_now_utc, nullable=False)
+    updated_at: datetime = Field(default_factory=_now_utc, nullable=False)
 
 
 class UserRead(UserBase):
-    id: int
+    id: UUID
+    created_at: datetime
+    updated_at: datetime
 
 
 class UserUpdate(SQLModel):
-    full_name: Optional[str] = None
+    full_name: Optional[str] = Field(default=None, max_length=NAME_MAX)
     avatar_base64: Optional[str] = None
 
 
@@ -43,8 +91,8 @@ class UserUpdate(SQLModel):
 # =====================================================================
 
 class SiteBase(SQLModel):
-    name: str
-    description: Optional[str] = None
+    name: str = Field(max_length=NAME_MAX)
+    description: Optional[str] = Field(default=None, max_length=DESCRIPTION_MAX)
     latitude: float
     longitude: float
     image_base64: Optional[str] = None
@@ -65,8 +113,15 @@ class SiteBase(SQLModel):
 
 
 class Site(SiteBase, table=True):
-    id: Optional[int] = Field(default=None, primary_key=True)
-    user_id: int = Field(foreign_key="user.id")
+    __table_args__ = (
+        UniqueConstraint("user_id", "name", name="uq_site_user_name"),
+    )
+    id: UUID = Field(default_factory=uuid4, primary_key=True)
+    user_id: UUID = Field(
+        foreign_key="user.id", index=True, ondelete="CASCADE"
+    )
+    created_at: datetime = Field(default_factory=_now_utc, nullable=False)
+    updated_at: datetime = Field(default_factory=_now_utc, nullable=False)
 
 
 class SiteCreate(SiteBase):
@@ -74,13 +129,15 @@ class SiteCreate(SiteBase):
 
 
 class SiteRead(SiteBase):
-    id: int
-    user_id: int
+    id: UUID
+    user_id: UUID
+    created_at: datetime
+    updated_at: datetime
 
 
 class SiteUpdate(SQLModel):
-    name: Optional[str] = None
-    description: Optional[str] = None
+    name: Optional[str] = Field(default=None, max_length=NAME_MAX)
+    description: Optional[str] = Field(default=None, max_length=DESCRIPTION_MAX)
     latitude: Optional[float] = None
     longitude: Optional[float] = None
     image_base64: Optional[str] = None
@@ -105,11 +162,11 @@ class SiteUpdate(SQLModel):
 # =====================================================================
 
 class WifiBase(SQLModel):
-    ssid: str
-    description: Optional[str] = None
-    password: Optional[str] = None
-    band: Optional[str] = None
-    security: Optional[str] = None
+    ssid: str = Field(max_length=SSID_MAX)
+    description: Optional[str] = Field(default=None, max_length=DESCRIPTION_MAX)
+    password: Optional[str] = Field(default=None, max_length=PASSWORD_MAX)
+    band: Optional[str] = Field(default=None, max_length=BAND_MAX)
+    security: Optional[str] = Field(default=None, max_length=SECURITY_MAX)
 
     @field_validator("ssid")
     @classmethod
@@ -140,8 +197,12 @@ class WifiBase(SQLModel):
 
 
 class Wifi(WifiBase, table=True):
-    id: Optional[int] = Field(default=None, primary_key=True)
-    user_id: int = Field(foreign_key="user.id")
+    id: UUID = Field(default_factory=uuid4, primary_key=True)
+    user_id: UUID = Field(
+        foreign_key="user.id", index=True, ondelete="CASCADE"
+    )
+    created_at: datetime = Field(default_factory=_now_utc, nullable=False)
+    updated_at: datetime = Field(default_factory=_now_utc, nullable=False)
 
 
 class WifiCreate(WifiBase):
@@ -149,16 +210,18 @@ class WifiCreate(WifiBase):
 
 
 class WifiRead(WifiBase):
-    id: int
-    user_id: int
+    id: UUID
+    user_id: UUID
+    created_at: datetime
+    updated_at: datetime
 
 
 class WifiUpdate(SQLModel):
-    ssid: Optional[str] = None
-    description: Optional[str] = None
-    password: Optional[str] = None
-    band: Optional[str] = None
-    security: Optional[str] = None
+    ssid: Optional[str] = Field(default=None, max_length=SSID_MAX)
+    description: Optional[str] = Field(default=None, max_length=DESCRIPTION_MAX)
+    password: Optional[str] = Field(default=None, max_length=PASSWORD_MAX)
+    band: Optional[str] = Field(default=None, max_length=BAND_MAX)
+    security: Optional[str] = Field(default=None, max_length=SECURITY_MAX)
 
     @field_validator("ssid")
     @classmethod
@@ -191,44 +254,44 @@ class WifiUpdate(SQLModel):
 # =====================================================================
 
 class NetworkBase(SQLModel):
-    subnet: str
-    description: Optional[str] = None
-    dhcp_range: Optional[str] = None
-    dhcp_dns: Optional[str] = None
+    subnet: str = Field(max_length=SUBNET_MAX)
+    description: Optional[str] = Field(default=None, max_length=DESCRIPTION_MAX)
+    gateway: Optional[str] = Field(default=None, max_length=IP_MAX)
+    dhcp_start: Optional[str] = Field(default=None, max_length=IP_MAX)
+    dhcp_end: Optional[str] = Field(default=None, max_length=IP_MAX)
+    dhcp_dns: Optional[List[str]] = None
     vlan: Optional[int] = None
 
     @field_validator("subnet")
     @classmethod
     def _validate_subnet(cls, v: str) -> str:
         try:
-            ip_network(v, strict=False)
+            return _normalize_subnet(v)
         except ValueError:
             raise ValueError("Invalid subnet format. Must be in IPv4/CIDR format.")
-        return v
 
-    @field_validator("dhcp_range")
+    @field_validator("gateway", "dhcp_start", "dhcp_end")
     @classmethod
-    def _validate_dhcp_range(cls, v):
+    def _validate_optional_ip(cls, v):
         if v is None:
             return v
         try:
-            start, end = v.split("-")
-            ip_address(start.strip())
-            ip_address(end.strip())
+            return _normalize_ip(v)
         except ValueError:
-            raise ValueError("Invalid DHCP range format. Must be 'start_ip-end_ip'.")
-        return v
+            raise ValueError("Invalid IP format.")
 
     @field_validator("dhcp_dns")
     @classmethod
     def _validate_dhcp_dns(cls, v):
         if v is None:
             return v
-        try:
-            ip_address(v)
-        except ValueError:
-            raise ValueError("Invalid DNS format. Must be a valid IPv4 address.")
-        return v
+        out = []
+        for x in v:
+            try:
+                out.append(_normalize_ip(x))
+            except ValueError:
+                raise ValueError(f"Invalid IP in dhcp_dns: {x!r}")
+        return out
 
     @field_validator("vlan")
     @classmethod
@@ -240,47 +303,68 @@ class NetworkBase(SQLModel):
         return v
 
     @model_validator(mode="after")
-    def _validate_dhcp_range_in_subnet(self):
-        # Both fields validated individually above; here we check coherence.
-        if self.dhcp_range:
-            net = ip_network(self.subnet, strict=False)
-            start_str, end_str = [s.strip() for s in self.dhcp_range.split("-")]
-            start_ip = ip_address(start_str)
-            end_ip = ip_address(end_str)
+    def _validate_coherence(self):
+        net = ip_network(self.subnet, strict=False)
+        if (self.dhcp_start is None) != (self.dhcp_end is None):
+            raise ValueError("dhcp_start and dhcp_end must both be set or both be null")
+        if self.dhcp_start and self.dhcp_end:
+            start_ip = ip_address(self.dhcp_start)
+            end_ip = ip_address(self.dhcp_end)
             if start_ip > end_ip:
-                raise ValueError("DHCP range start IP must be <= end IP")
+                raise ValueError("dhcp_start must be <= dhcp_end")
             if start_ip not in net or end_ip not in net:
                 raise ValueError("DHCP range must be within the subnet")
+        if self.gateway and ip_address(self.gateway) not in net:
+            raise ValueError("Gateway must be within the subnet")
         return self
 
 
 class Network(NetworkBase, table=True):
-    id: Optional[int] = Field(default=None, primary_key=True)
-    site_id: int = Field(foreign_key="site.id")
-    wifi_id: int = Field(foreign_key="wifi.id")
-    user_id: int = Field(foreign_key="user.id")
+    __table_args__ = (
+        UniqueConstraint("user_id", "subnet", name="uq_network_user_subnet"),
+    )
+    id: UUID = Field(default_factory=uuid4, primary_key=True)
+    # Override dhcp_dns to use a JSON column type for storage.
+    dhcp_dns: Optional[List[str]] = Field(
+        default=None, sa_column=Column("dhcp_dns", JSON, nullable=True)
+    )
+    site_id: UUID = Field(
+        foreign_key="site.id", index=True, ondelete="CASCADE"
+    )
+    wifi_id: Optional[UUID] = Field(
+        default=None, foreign_key="wifi.id", index=True, ondelete="SET NULL"
+    )
+    user_id: UUID = Field(
+        foreign_key="user.id", index=True, ondelete="CASCADE"
+    )
+    created_at: datetime = Field(default_factory=_now_utc, nullable=False)
+    updated_at: datetime = Field(default_factory=_now_utc, nullable=False)
 
 
 class NetworkCreate(NetworkBase):
-    site_id: int
-    wifi_id: int
+    site_id: UUID
+    wifi_id: Optional[UUID] = None
 
 
 class NetworkRead(NetworkBase):
-    id: int
-    site_id: int
-    wifi_id: int
-    user_id: int
+    id: UUID
+    site_id: UUID
+    wifi_id: Optional[UUID] = None
+    user_id: UUID
+    created_at: datetime
+    updated_at: datetime
 
 
 class NetworkUpdate(SQLModel):
-    subnet: Optional[str] = None
-    description: Optional[str] = None
-    dhcp_range: Optional[str] = None
-    dhcp_dns: Optional[str] = None
+    subnet: Optional[str] = Field(default=None, max_length=SUBNET_MAX)
+    description: Optional[str] = Field(default=None, max_length=DESCRIPTION_MAX)
+    gateway: Optional[str] = Field(default=None, max_length=IP_MAX)
+    dhcp_start: Optional[str] = Field(default=None, max_length=IP_MAX)
+    dhcp_end: Optional[str] = Field(default=None, max_length=IP_MAX)
+    dhcp_dns: Optional[List[str]] = None
     vlan: Optional[int] = None
-    site_id: Optional[int] = None
-    wifi_id: Optional[int] = None
+    site_id: Optional[UUID] = None
+    wifi_id: Optional[UUID] = None
 
     @field_validator("subnet")
     @classmethod
@@ -288,34 +372,32 @@ class NetworkUpdate(SQLModel):
         if v is None:
             return v
         try:
-            ip_network(v, strict=False)
+            return _normalize_subnet(v)
         except ValueError:
-            raise ValueError("Invalid subnet format. Must be in IPv4/CIDR format.")
-        return v
+            raise ValueError("Invalid subnet format.")
 
-    @field_validator("dhcp_range")
+    @field_validator("gateway", "dhcp_start", "dhcp_end")
     @classmethod
-    def _validate_dhcp_range(cls, v):
+    def _validate_optional_ip(cls, v):
         if v is None:
             return v
         try:
-            start, end = v.split("-")
-            ip_address(start.strip())
-            ip_address(end.strip())
+            return _normalize_ip(v)
         except ValueError:
-            raise ValueError("Invalid DHCP range format. Must be 'start_ip-end_ip'.")
-        return v
+            raise ValueError("Invalid IP format.")
 
     @field_validator("dhcp_dns")
     @classmethod
     def _validate_dhcp_dns(cls, v):
         if v is None:
             return v
-        try:
-            ip_address(v)
-        except ValueError:
-            raise ValueError("Invalid DNS format. Must be a valid IPv4 address.")
-        return v
+        out = []
+        for x in v:
+            try:
+                out.append(_normalize_ip(x))
+            except ValueError:
+                raise ValueError(f"Invalid IP in dhcp_dns: {x!r}")
+        return out
 
     @field_validator("vlan")
     @classmethod
@@ -330,56 +412,66 @@ class NetworkUpdate(SQLModel):
 # =====================================================================
 
 class InterfaceBase(SQLModel):
-    ip: str
-    mac: Optional[str] = None
-    name: str
+    ip: str = Field(max_length=IP_MAX)
+    mac: Optional[str] = Field(default=None, max_length=MAC_MAX)
+    name: str = Field(max_length=NAME_MAX)
     tagged: bool = False
 
     @field_validator("ip")
     @classmethod
     def _validate_ip(cls, v: str) -> str:
         try:
-            ip_address(v)
+            return _normalize_ip(v)
         except ValueError:
             raise ValueError("Invalid IP format. Must be a valid IPv4 address.")
-        return v
 
     @field_validator("mac")
     @classmethod
     def _validate_mac(cls, v):
         if v is None:
             return v
-        if not MAC_REGEX.match(v):
-            raise ValueError("Invalid MAC address format.")
-        return v
+        return _normalize_mac(v)
 
 
 class Interface(InterfaceBase, table=True):
-    id: Optional[int] = Field(default=None, primary_key=True)
-    network_id: int = Field(foreign_key="network.id")
-    host_id: int = Field(foreign_key="host.id")
-    user_id: int = Field(foreign_key="user.id")
+    __table_args__ = (
+        UniqueConstraint("network_id", "ip", name="uq_interface_network_ip"),
+    )
+    id: UUID = Field(default_factory=uuid4, primary_key=True)
+    network_id: UUID = Field(
+        foreign_key="network.id", index=True, ondelete="CASCADE"
+    )
+    host_id: UUID = Field(
+        foreign_key="host.id", index=True, ondelete="CASCADE"
+    )
+    user_id: UUID = Field(
+        foreign_key="user.id", index=True, ondelete="CASCADE"
+    )
+    created_at: datetime = Field(default_factory=_now_utc, nullable=False)
+    updated_at: datetime = Field(default_factory=_now_utc, nullable=False)
 
 
 class InterfaceCreate(InterfaceBase):
-    network_id: int
-    host_id: int
+    network_id: UUID
+    host_id: UUID
 
 
 class InterfaceRead(InterfaceBase):
-    id: int
-    network_id: int
-    host_id: int
-    user_id: int
+    id: UUID
+    network_id: UUID
+    host_id: UUID
+    user_id: UUID
+    created_at: datetime
+    updated_at: datetime
 
 
 class InterfaceUpdate(SQLModel):
-    ip: Optional[str] = None
-    mac: Optional[str] = None
-    name: Optional[str] = None
+    ip: Optional[str] = Field(default=None, max_length=IP_MAX)
+    mac: Optional[str] = Field(default=None, max_length=MAC_MAX)
+    name: Optional[str] = Field(default=None, max_length=NAME_MAX)
     tagged: Optional[bool] = None
-    network_id: Optional[int] = None
-    host_id: Optional[int] = None
+    network_id: Optional[UUID] = None
+    host_id: Optional[UUID] = None
 
     @field_validator("ip")
     @classmethod
@@ -387,19 +479,16 @@ class InterfaceUpdate(SQLModel):
         if v is None:
             return v
         try:
-            ip_address(v)
+            return _normalize_ip(v)
         except ValueError:
-            raise ValueError("Invalid IP format. Must be a valid IPv4 address.")
-        return v
+            raise ValueError("Invalid IP format.")
 
     @field_validator("mac")
     @classmethod
     def _validate_mac(cls, v):
         if v is None:
             return v
-        if not MAC_REGEX.match(v):
-            raise ValueError("Invalid MAC address format.")
-        return v
+        return _normalize_mac(v)
 
 
 # =====================================================================
@@ -407,15 +496,24 @@ class InterfaceUpdate(SQLModel):
 # =====================================================================
 
 class HostBase(SQLModel):
-    hostname: str
-    description: Optional[str] = None
-    label_id: Optional[int] = Field(default=None, foreign_key="label.id")
+    hostname: str = Field(max_length=HOSTNAME_MAX)
+    description: Optional[str] = Field(default=None, max_length=DESCRIPTION_MAX)
+    label_id: Optional[UUID] = Field(
+        default=None, foreign_key="label.id", index=True, ondelete="SET NULL"
+    )
     virtual: Optional[bool] = False
 
 
 class Host(HostBase, table=True):
-    id: Optional[int] = Field(default=None, primary_key=True)
-    user_id: int = Field(foreign_key="user.id")
+    __table_args__ = (
+        UniqueConstraint("user_id", "hostname", name="uq_host_user_hostname"),
+    )
+    id: UUID = Field(default_factory=uuid4, primary_key=True)
+    user_id: UUID = Field(
+        foreign_key="user.id", index=True, ondelete="CASCADE"
+    )
+    created_at: datetime = Field(default_factory=_now_utc, nullable=False)
+    updated_at: datetime = Field(default_factory=_now_utc, nullable=False)
 
 
 class HostCreate(HostBase):
@@ -423,14 +521,16 @@ class HostCreate(HostBase):
 
 
 class HostRead(HostBase):
-    id: int
-    user_id: int
+    id: UUID
+    user_id: UUID
+    created_at: datetime
+    updated_at: datetime
 
 
 class HostUpdate(SQLModel):
-    hostname: Optional[str] = None
-    description: Optional[str] = None
-    label_id: Optional[int] = None
+    hostname: Optional[str] = Field(default=None, max_length=HOSTNAME_MAX)
+    description: Optional[str] = Field(default=None, max_length=DESCRIPTION_MAX)
+    label_id: Optional[UUID] = None
     virtual: Optional[bool] = None
 
 
@@ -439,13 +539,20 @@ class HostUpdate(SQLModel):
 # =====================================================================
 
 class LabelBase(SQLModel):
-    name: str
-    description: Optional[str] = None
+    name: str = Field(max_length=NAME_MAX)
+    description: Optional[str] = Field(default=None, max_length=DESCRIPTION_MAX)
 
 
 class Label(LabelBase, table=True):
-    id: Optional[int] = Field(default=None, primary_key=True)
-    user_id: int = Field(foreign_key="user.id")
+    __table_args__ = (
+        UniqueConstraint("user_id", "name", name="uq_label_user_name"),
+    )
+    id: UUID = Field(default_factory=uuid4, primary_key=True)
+    user_id: UUID = Field(
+        foreign_key="user.id", index=True, ondelete="CASCADE"
+    )
+    created_at: datetime = Field(default_factory=_now_utc, nullable=False)
+    updated_at: datetime = Field(default_factory=_now_utc, nullable=False)
 
 
 class LabelCreate(LabelBase):
@@ -453,18 +560,19 @@ class LabelCreate(LabelBase):
 
 
 class LabelRead(LabelBase):
-    id: int
-    user_id: int
+    id: UUID
+    user_id: UUID
+    created_at: datetime
+    updated_at: datetime
 
 
 class LabelUpdate(SQLModel):
-    name: Optional[str] = None
-    description: Optional[str] = None
+    name: Optional[str] = Field(default=None, max_length=NAME_MAX)
+    description: Optional[str] = Field(default=None, max_length=DESCRIPTION_MAX)
 
 
 # =====================================================================
 # Cross-resource validation helpers
-# (used by routers when validators on a single schema aren't enough)
 # =====================================================================
 
 def assert_ip_in_subnet(ip: str, subnet: str) -> None:
@@ -476,24 +584,40 @@ def assert_ip_in_subnet(ip: str, subnet: str) -> None:
 
 def assert_network_coherent(
     subnet: str,
-    dhcp_range: Optional[str],
+    dhcp_start: Optional[str],
+    dhcp_end: Optional[str],
+    gateway: Optional[str],
 ) -> None:
-    """Re-run the cross-field check used in NetworkBase, on arbitrary values.
-    Useful in routers after merging an update into the existing record."""
-    if not dhcp_range:
-        return
+    """Re-run cross-field consistency checks on already-validated values.
+    Used by routers after merging a partial update into an existing record."""
     net = ip_network(subnet, strict=False)
-    start_str, end_str = [s.strip() for s in dhcp_range.split("-")]
-    start_ip = ip_address(start_str)
-    end_ip = ip_address(end_str)
-    if start_ip > end_ip:
-        raise ValueError("DHCP range start IP must be <= end IP")
-    if start_ip not in net or end_ip not in net:
-        raise ValueError("DHCP range must be within the subnet")
+    if (dhcp_start is None) != (dhcp_end is None):
+        raise ValueError("dhcp_start and dhcp_end must both be set or both be null")
+    if dhcp_start and dhcp_end:
+        start_ip = ip_address(dhcp_start)
+        end_ip = ip_address(dhcp_end)
+        if start_ip > end_ip:
+            raise ValueError("dhcp_start must be <= dhcp_end")
+        if start_ip not in net or end_ip not in net:
+            raise ValueError("DHCP range must be within the subnet")
+    if gateway and ip_address(gateway) not in net:
+        raise ValueError("Gateway must be within the subnet")
 
 
 # =====================================================================
-# AUTH
+# Auto-refresh of `updated_at` on every flush
+# =====================================================================
+
+@event.listens_for(_SASession, "before_flush")
+def _refresh_updated_at(session, _flush_context, _instances):
+    now = _now_utc()
+    for obj in session.dirty:
+        if hasattr(obj, "updated_at"):
+            obj.updated_at = now
+
+
+# =====================================================================
+# AUTH (request bodies)
 # =====================================================================
 
 class RegisterRequest(BaseModel):

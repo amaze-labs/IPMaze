@@ -1,7 +1,9 @@
+from uuid import UUID
+
 from fastapi import APIRouter, HTTPException, Depends
 from sqlmodel import Session, select
 
-from models import Label, LabelCreate, LabelRead, LabelUpdate, Host
+from models import Label, LabelCreate, LabelRead, LabelUpdate
 from dependencies import get_session, verify_jwt
 
 router = APIRouter(dependencies=[Depends(verify_jwt)])
@@ -22,7 +24,7 @@ def create_label(
 
 @router.put("/api/labels/{label_id}", response_model=LabelRead, tags=["labels"])
 def update_label(
-    label_id: int,
+    label_id: UUID,
     label: LabelUpdate,
     session: Session = Depends(get_session),
     user_data: dict = Depends(verify_jwt),
@@ -53,7 +55,7 @@ def read_labels(
 
 @router.get("/api/labels/{label_id}", response_model=LabelRead, tags=["labels"])
 def read_label(
-    label_id: int,
+    label_id: UUID,
     session: Session = Depends(get_session),
     user_data: dict = Depends(verify_jwt),
 ):
@@ -67,29 +69,17 @@ def read_label(
 
 @router.delete("/api/labels/{label_id}", tags=["labels"])
 def delete_label(
-    label_id: int,
+    label_id: UUID,
     session: Session = Depends(get_session),
     user_data: dict = Depends(verify_jwt),
 ):
+    """DB-level FK action: any Host referencing this Label has its
+    `label_id` reset to NULL. No 409 anymore."""
     label_db = session.get(Label, label_id)
     if not label_db:
         raise HTTPException(status_code=404, detail="Label not found")
     if label_db.user_id != user_data["user_id"]:
         raise HTTPException(status_code=403, detail="Forbidden")
-
-    # Block-on-conflict: Label is a reusable resource. Refuse the delete
-    # if any Host still references it.
-    referencing_count = len(
-        session.exec(select(Host).where(Host.label_id == label_id)).all()
-    )
-    if referencing_count:
-        raise HTTPException(
-            status_code=409,
-            detail=(
-                f"Cannot delete Label: it is used by {referencing_count} host(s). "
-                f"Reassign or delete them first."
-            ),
-        )
 
     session.delete(label_db)
     session.commit()

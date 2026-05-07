@@ -1,3 +1,5 @@
+from uuid import UUID
+
 from fastapi import APIRouter, HTTPException, Depends
 from sqlmodel import Session, select
 
@@ -15,7 +17,7 @@ from dependencies import get_session, verify_jwt
 router = APIRouter(dependencies=[Depends(verify_jwt)])
 
 
-def _get_owned_network(session: Session, network_id: int, user_id: int) -> Network:
+def _get_owned_network(session: Session, network_id: UUID, user_id: UUID) -> Network:
     network_db = session.get(Network, network_id)
     if not network_db:
         raise HTTPException(status_code=404, detail="Network not found")
@@ -24,7 +26,7 @@ def _get_owned_network(session: Session, network_id: int, user_id: int) -> Netwo
     return network_db
 
 
-def _get_owned_host(session: Session, host_id: int, user_id: int) -> Host:
+def _get_owned_host(session: Session, host_id: UUID, user_id: UUID) -> Host:
     host_db = session.get(Host, host_id)
     if not host_db:
         raise HTTPException(status_code=404, detail="Host not found")
@@ -60,7 +62,7 @@ def create_interface(
 
 @router.put("/api/interfaces/{interface_id}", response_model=InterfaceRead, tags=["interfaces"])
 def update_interface(
-    interface_id: int,
+    interface_id: UUID,
     interface: InterfaceUpdate,
     session: Session = Depends(get_session),
     user_data: dict = Depends(verify_jwt),
@@ -77,7 +79,6 @@ def update_interface(
     if "host_id" in update_data:
         _get_owned_host(session, update_data["host_id"], user_id)
 
-    # Determine the (possibly new) network and IP, then check coherence.
     final_network_id = update_data.get("network_id", interface_db.network_id)
     final_ip = update_data.get("ip", interface_db.ip)
     network = _get_owned_network(session, final_network_id, user_id)
@@ -103,7 +104,7 @@ def read_interfaces(
 
 @router.get("/api/interfaces/{interface_id}", response_model=InterfaceRead, tags=["interfaces"])
 def read_interface(
-    interface_id: int,
+    interface_id: UUID,
     session: Session = Depends(get_session),
     user_data: dict = Depends(verify_jwt),
 ):
@@ -117,7 +118,7 @@ def read_interface(
 
 @router.delete("/api/interfaces/{interface_id}", tags=["interfaces"])
 def delete_interface(
-    interface_id: int,
+    interface_id: UUID,
     session: Session = Depends(get_session),
     user_data: dict = Depends(verify_jwt),
 ):

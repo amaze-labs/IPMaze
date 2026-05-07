@@ -1,7 +1,9 @@
+from uuid import UUID
+
 from fastapi import APIRouter, HTTPException, Depends
 from sqlmodel import Session, select
 
-from models import Site, SiteCreate, SiteRead, SiteUpdate, Network, Interface
+from models import Site, SiteCreate, SiteRead, SiteUpdate
 from dependencies import get_session, verify_jwt
 
 router = APIRouter(dependencies=[Depends(verify_jwt)])
@@ -22,7 +24,7 @@ def create_site(
 
 @router.put("/api/sites/{site_id}", response_model=SiteRead, tags=["sites"])
 def update_site(
-    site_id: int,
+    site_id: UUID,
     site: SiteUpdate,
     session: Session = Depends(get_session),
     user_data: dict = Depends(verify_jwt),
@@ -53,7 +55,7 @@ def read_sites(
 
 @router.get("/api/sites/{site_id}", response_model=SiteRead, tags=["sites"])
 def read_site(
-    site_id: int,
+    site_id: UUID,
     session: Session = Depends(get_session),
     user_data: dict = Depends(verify_jwt),
 ):
@@ -67,38 +69,17 @@ def read_site(
 
 @router.delete("/api/sites/{site_id}", tags=["sites"])
 def delete_site(
-    site_id: int,
+    site_id: UUID,
     session: Session = Depends(get_session),
     user_data: dict = Depends(verify_jwt),
 ):
+    """DB-level cascade removes all child Networks and (transitively) Interfaces."""
     site_db = session.get(Site, site_id)
     if not site_db:
         raise HTTPException(status_code=404, detail="Site not found")
     if site_db.user_id != user_data["user_id"]:
         raise HTTPException(status_code=403, detail="Forbidden")
 
-    # Cascade: Site -> Network -> Interface
-    networks = session.exec(
-        select(Network).where(Network.site_id == site_id)
-    ).all()
-    deleted_networks = 0
-    deleted_interfaces = 0
-    for network in networks:
-        interfaces = session.exec(
-            select(Interface).where(Interface.network_id == network.id)
-        ).all()
-        for iface in interfaces:
-            session.delete(iface)
-            deleted_interfaces += 1
-        session.delete(network)
-        deleted_networks += 1
-
     session.delete(site_db)
     session.commit()
-    return {
-        "message": "Site deleted",
-        "cascade": {
-            "networks": deleted_networks,
-            "interfaces": deleted_interfaces,
-        },
-    }
+    return {"message": "Site deleted"}
