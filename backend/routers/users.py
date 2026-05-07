@@ -107,12 +107,24 @@ def update_user(
     if user_db.id != user_data["user_id"]:
         raise HTTPException(status_code=403, detail="Forbidden")
 
-    for key, value in user.model_dump(exclude_unset=True).items():
+    update_data = user.model_dump(exclude_unset=True)
+
+    # If the username is being changed, verify it's not already taken.
+    new_username = update_data.get("username")
+    if new_username is not None and new_username != user_db.username:
+        existing = session.exec(
+            select(User).where(User.username == new_username)
+        ).first()
+        if existing is not None:
+            raise HTTPException(status_code=409, detail="Username already taken")
+
+    for key, value in update_data.items():
         setattr(user_db, key, value)
 
     session.add(user_db)
     session.commit()
     session.refresh(user_db)
+    log.info("User updated: id=%s", user_db.id)
     return user_db
 
 

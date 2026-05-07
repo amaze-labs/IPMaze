@@ -1,0 +1,31 @@
+import { apiFetch } from "@/api/client";
+import { User, UserSchema } from "@/api/schemas";
+
+export interface UserUpdateInput {
+  username?: string;
+  full_name?: string;
+  avatar_base64?: string | null;
+}
+
+export interface PasswordChangeInput {
+  old_password: string;
+  new_password: string;
+}
+
+export async function updateUser(
+  id: string,
+  input: UserUpdateInput
+): Promise<User> {
+  const data = await apiFetch<unknown>(`/api/users/${id}`, {
+    method: "PUT",
+    json: input,
+  });
+  return UserSchema.parse(data);
+}
+
+export async function changePassword(input: PasswordChangeInput): Promise<void> {
+  await apiFetch("/api/users/me/password", {
+    method: "POST",
+    json: input,
+  });
+}

@@ -1,0 +1,248 @@
+import { z } from "zod";
+
+export const SiteSchema = z.object({
+  id: z.string().uuid(),
+  name: z.string().min(1).max(120),
+  description: z.string().max(500).nullable().optional(),
+  latitude: z.number().min(-90).max(90),
+  longitude: z.number().min(-180).max(180),
+  image_base64: z.string().nullable().optional(),
+  download_mbps: z.number().min(0).nullable().optional(),
+  upload_mbps: z.number().min(0).nullable().optional(),
+  user_id: z.string().uuid(),
+  created_at: z.string(),
+  updated_at: z.string(),
+});
+
+export const SiteCreateSchema = z.object({
+  name: z.string().min(1, "Name is required").max(120, "Max 120 characters"),
+  description: z.string().max(500).optional().nullable(),
+  latitude: z
+    .number({ invalid_type_error: "Latitude must be a number" })
+    .min(-90, "Min -90")
+    .max(90, "Max 90"),
+  longitude: z
+    .number({ invalid_type_error: "Longitude must be a number" })
+    .min(-180, "Min -180")
+    .max(180, "Max 180"),
+  image_base64: z.string().nullable().optional(),
+  download_mbps: z.number().min(0, "Must be ≥ 0").optional().nullable(),
+  upload_mbps: z.number().min(0, "Must be ≥ 0").optional().nullable(),
+});
+
+export const SiteUpdateSchema = SiteCreateSchema.partial();
+
+export type Site = z.infer<typeof SiteSchema>;
+export type SiteCreate = z.infer<typeof SiteCreateSchema>;
+export type SiteUpdate = z.infer<typeof SiteUpdateSchema>;
+
+export const UserSchema = z.object({
+  id: z.string().uuid(),
+  username: z.string(),
+  full_name: z.string().nullable().optional(),
+  avatar_base64: z.string().nullable().optional(),
+  created_at: z.string(),
+  updated_at: z.string(),
+});
+
+export type User = z.infer<typeof UserSchema>;
+
+// =====================================================================
+// LABEL
+// =====================================================================
+
+export const LabelSchema = z.object({
+  id: z.string().uuid(),
+  name: z.string().min(1).max(120),
+  description: z.string().max(500).nullable().optional(),
+  user_id: z.string().uuid(),
+  created_at: z.string(),
+  updated_at: z.string(),
+});
+
+export const LabelCreateSchema = z.object({
+  name: z.string().min(1, "Name is required").max(120, "Max 120 characters"),
+  description: z.string().max(500).optional().nullable(),
+});
+
+export const LabelUpdateSchema = LabelCreateSchema.partial();
+
+export type Label = z.infer<typeof LabelSchema>;
+export type LabelCreate = z.infer<typeof LabelCreateSchema>;
+export type LabelUpdate = z.infer<typeof LabelUpdateSchema>;
+
+// =====================================================================
+// WIFI (minimal — used by NetworkForm for the wifi_id selector)
+// =====================================================================
+
+export const WIFI_BANDS = ["2.4 Ghz", "5 Ghz", "6 Ghz"] as const;
+export const WIFI_SECURITY = ["WEP", "WPA", "WPA2", "WPA3"] as const;
+
+export type WifiBand = (typeof WIFI_BANDS)[number];
+export type WifiSecurity = (typeof WIFI_SECURITY)[number];
+
+export const WifiSchema = z.object({
+  id: z.string().uuid(),
+  ssid: z.string(),
+  description: z.string().nullable().optional(),
+  password: z.string().nullable().optional(),
+  band: z.string().nullable().optional(),
+  security: z.string().nullable().optional(),
+  user_id: z.string().uuid(),
+  created_at: z.string(),
+  updated_at: z.string(),
+});
+
+export const WifiCreateSchema = z.object({
+  ssid: z
+    .string()
+    .min(1, "SSID is required")
+    .refine(
+      (v) => new TextEncoder().encode(v).length <= 32,
+      "SSID must be at most 32 bytes UTF-8"
+    ),
+  description: z.string().max(500).optional().nullable(),
+  password: z.string().max(128, "Max 128 characters").optional().nullable(),
+  band: z.string().optional().nullable(),
+  security: z.enum(WIFI_SECURITY).optional().nullable(),
+});
+
+export const WifiUpdateSchema = WifiCreateSchema.partial();
+
+export type Wifi = z.infer<typeof WifiSchema>;
+export type WifiCreate = z.infer<typeof WifiCreateSchema>;
+export type WifiUpdate = z.infer<typeof WifiUpdateSchema>;
+
+// =====================================================================
+// NETWORK
+// =====================================================================
+
+const cidrRegex = /^\d{1,3}(?:\.\d{1,3}){3}\/\d{1,2}$/;
+const ipv4Regex = /^\d{1,3}(?:\.\d{1,3}){3}$/;
+
+export const NetworkSchema = z.object({
+  id: z.string().uuid(),
+  subnet: z.string(),
+  description: z.string().max(500).nullable().optional(),
+  gateway: z.string().nullable().optional(),
+  dhcp_start: z.string().nullable().optional(),
+  dhcp_end: z.string().nullable().optional(),
+  dhcp_dns: z.array(z.string()).nullable().optional(),
+  vlan: z.number().int().min(1).max(4096).nullable().optional(),
+  site_id: z.string().uuid(),
+  wifi_id: z.string().uuid().nullable().optional(),
+  user_id: z.string().uuid(),
+  created_at: z.string(),
+  updated_at: z.string(),
+});
+
+export const NetworkCreateSchema = z.object({
+  subnet: z
+    .string()
+    .min(1, "Subnet is required")
+    .regex(cidrRegex, "Must be a valid CIDR (e.g. 192.168.1.0/24)"),
+  description: z.string().max(500).optional().nullable(),
+  gateway: z
+    .union([z.string().regex(ipv4Regex, "Must be a valid IPv4 address"), z.literal("")])
+    .optional()
+    .nullable(),
+  dhcp_start: z
+    .union([z.string().regex(ipv4Regex, "Must be a valid IPv4 address"), z.literal("")])
+    .optional()
+    .nullable(),
+  dhcp_end: z
+    .union([z.string().regex(ipv4Regex, "Must be a valid IPv4 address"), z.literal("")])
+    .optional()
+    .nullable(),
+  dhcp_dns: z.array(z.string().regex(ipv4Regex)).optional().nullable(),
+  vlan: z
+    .number({ invalid_type_error: "VLAN must be a number" })
+    .int()
+    .min(1, "Min 1")
+    .max(4096, "Max 4096")
+    .optional()
+    .nullable(),
+  site_id: z.string().uuid("Site is required"),
+  wifi_id: z.string().uuid().optional().nullable(),
+});
+
+export const NetworkUpdateSchema = NetworkCreateSchema.partial();
+
+export type Network = z.infer<typeof NetworkSchema>;
+export type NetworkCreate = z.infer<typeof NetworkCreateSchema>;
+export type NetworkUpdate = z.infer<typeof NetworkUpdateSchema>;
+
+// =====================================================================
+// HOST
+// =====================================================================
+
+export const HostSchema = z.object({
+  id: z.string().uuid(),
+  hostname: z.string().min(1).max(64),
+  description: z.string().max(500).nullable().optional(),
+  label_ids: z.array(z.string().uuid()).default([]),
+  virtual: z.boolean().nullable().optional(),
+  user_id: z.string().uuid(),
+  created_at: z.string(),
+  updated_at: z.string(),
+});
+
+export const HostCreateSchema = z.object({
+  hostname: z
+    .string()
+    .min(1, "Hostname is required")
+    .max(64, "Max 64 characters"),
+  description: z.string().max(500).optional().nullable(),
+  label_ids: z.array(z.string().uuid()).default([]),
+  virtual: z.boolean().optional().nullable(),
+});
+
+export const HostUpdateSchema = HostCreateSchema.partial();
+
+export type Host = z.infer<typeof HostSchema>;
+export type HostCreate = z.infer<typeof HostCreateSchema>;
+export type HostUpdate = z.infer<typeof HostUpdateSchema>;
+
+// =====================================================================
+// INTERFACE
+// =====================================================================
+
+const macRegex =
+  /^([0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}$|^[0-9A-Fa-f]{12}$/;
+
+export const InterfaceSchema = z.object({
+  id: z.string().uuid(),
+  ip: z.string(),
+  mac: z.string().nullable().optional(),
+  name: z.string(),
+  tagged: z.boolean().default(false),
+  network_id: z.string().uuid(),
+  host_id: z.string().uuid(),
+  user_id: z.string().uuid(),
+  created_at: z.string(),
+  updated_at: z.string(),
+});
+
+export const InterfaceCreateSchema = z.object({
+  ip: z
+    .string()
+    .min(1, "IP is required")
+    .regex(ipv4Regex, "Must be a valid IPv4 address"),
+  mac: z
+    .union([z.string().regex(macRegex, "Must be a valid MAC address"), z.literal("")])
+    .optional()
+    .nullable(),
+  name: z
+    .string()
+    .min(1, "Name is required")
+    .max(120, "Max 120 characters"),
+  tagged: z.boolean().default(false),
+  network_id: z.string().uuid("Network is required"),
+  host_id: z.string().uuid(),
+});
+
+export const InterfaceUpdateSchema = InterfaceCreateSchema.partial();
+
+export type Interface = z.infer<typeof InterfaceSchema>;
+export type InterfaceCreate = z.infer<typeof InterfaceCreateSchema>;
+export type InterfaceUpdate = z.infer<typeof InterfaceUpdateSchema>;

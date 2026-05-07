@@ -1,0 +1,125 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  /* Color is driven by Tailwind's bg-background / text-foreground classes
+     applied in index.html — those use HeroUI tokens that switch with theme. */
+  font-feature-settings: "cv11", "ss01";
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Subtle dot grid — the futuristic backbone */
+.grid-pattern {
+  background-image: radial-gradient(circle at center, rgba(255, 255, 255, 0.07) 1px, transparent 1px);
+  background-size: 32px 32px;
+}
+
+/* Aurora orbs — soft ambient color */
+.aurora-orb {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(80px);
+  opacity: 0.55;
+  pointer-events: none;
+  will-change: transform;
+}
+
+/* Scrollbar minimal */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.1) transparent;
+}
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+*::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.08);
+  border-radius: 999px;
+}
+*::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+/* Selection */
+::selection {
+  background: rgba(139, 92, 246, 0.35);
+  color: #fafafa;
+}
+
+/* Leaflet — hide attribution, contain z-index. The container background
+   is left transparent on purpose: the parent wrapper of MiniMap has a
+   theme-aware bg-content2, which shows through during tile load. */
+.leaflet-container {
+  background: transparent !important;
+  font-family: inherit;
+  outline: none;
+  /* Create a new stacking context so Leaflet's internal panes can't escape */
+  isolation: isolate;
+  z-index: 0;
+}
+.leaflet-control-attribution,
+.leaflet-control-zoom {
+  display: none !important;
+}
+.ipmaze-marker {
+  background: transparent !important;
+  border: 0 !important;
+}
+/* Force all Leaflet panes/controls to a low z-index. Without this, default
+   Leaflet z-index (200-1000) leaks above modals, dropdowns and other overlays. */
+.leaflet-pane,
+.leaflet-top,
+.leaflet-bottom,
+.leaflet-control {
+  z-index: 1 !important;
+}
+
+/* Subtle inner ring for elevated surfaces */
+.ring-inner-soft {
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.06);
+}
+
+/* Kill the browser's default blue focus outline on inputs/textareas/buttons.
+   HeroUI's own focus border still works (we keep it in classNames). */
+input,
+textarea,
+select,
+button {
+  outline: none !important;
+}
+input:focus,
+input:focus-visible,
+textarea:focus,
+textarea:focus-visible,
+select:focus,
+select:focus-visible {
+  outline: none !important;
+  outline-offset: 0 !important;
+}
+
+/* Belt-and-suspenders: also remove any stray ring on HeroUI input-wrapper */
+[data-slot="input-wrapper"][data-focus-visible="true"] {
+  outline: none !important;
+  --tw-ring-shadow: 0 0 #0000 !important;
+  --tw-ring-offset-shadow: 0 0 #0000 !important;
+}
+
+/* iOS safe areas helpers */
+.pt-safe-top {
+  padding-top: env(safe-area-inset-top);
+}
+.pb-safe-bottom {
+  padding-bottom: env(safe-area-inset-bottom);
+}

@@ -1,0 +1,189 @@
+import { useState } from "react";
+import { Card, CardBody, Chip, Tooltip } from "@heroui/react";
+import {
+  Wifi as WifiIcon,
+  Lock,
+  ShieldOff,
+  Copy,
+  Check,
+  KeyRound,
+  Network as NetworkIcon,
+} from "lucide-react";
+
+import { Wifi } from "@/api/schemas";
+import { copyToClipboard } from "@/lib/utils";
+
+interface WifiCardProps {
+  wifi: Wifi;
+  networkCount: number;
+  onEdit: (wifi: Wifi) => void;
+  index?: number;
+}
+
+function parseBands(band: string | null | undefined): string[] {
+  if (!band) return [];
+  return band
+    .split(",")
+    .map((b) => b.trim())
+    .filter((b) => b.length > 0);
+}
+
+export function WifiCard({
+  wifi,
+  networkCount,
+  onEdit,
+  index = 0,
+}: WifiCardProps) {
+  const bands = parseBands(wifi.band);
+  const hasSecurity = !!wifi.security;
+  const hasPassword = !!wifi.password;
+  const [copied, setCopied] = useState(false);
+
+  const onCopyPassword = async (e: React.MouseEvent) => {
+    e.stopPropagation();
+    e.preventDefault();
+    if (!wifi.password) return;
+    const ok = await copyToClipboard(wifi.password);
+    if (ok) {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    }
+  };
+
+  return (
+    <div
+      className="animate-slide-up"
+      style={{
+        animationDelay: `${Math.min(index * 50, 400)}ms`,
+        animationFillMode: "backwards",
+      }}
+    >
+      <Card
+        isPressable
+        disableRipple
+        onPress={() => onEdit(wifi)}
+        className="group !rounded-[28px] bg-content1/60 border border-foreground/[0.06] hover:border-primary/40 transition-[border-color,box-shadow] duration-300 ease-out overflow-hidden shadow-none hover:shadow-glow-sm w-full ring-inner-soft"
+      >
+        <CardBody className="p-5 space-y-4">
+          {/* Header: icon + ssid + security */}
+          <div className="flex items-start gap-3">
+            <div className="relative shrink-0">
+              <div className="absolute inset-0 rounded-xl bg-gradient-primary blur-md opacity-40" />
+              <div className="relative w-10 h-10 rounded-xl bg-gradient-primary-vivid flex items-center justify-center text-white shadow-md shadow-primary/30 ring-inner-soft">
+                <WifiIcon size={16} strokeWidth={1.75} />
+              </div>
+            </div>
+            <div className="min-w-0 flex-1">
+              <h3 className="text-base font-semibold tracking-tight line-clamp-1 leading-tight">
+                {wifi.ssid}
+              </h3>
+              {wifi.description ? (
+                <p className="text-xs text-default-500 line-clamp-1 mt-0.5 leading-tight">
+                  {wifi.description}
+                </p>
+              ) : (
+                <p className="text-xs text-default-400/60 italic mt-0.5 leading-tight">
+                  No description
+                </p>
+              )}
+            </div>
+            {hasSecurity ? (
+              <Chip
+                size="sm"
+                variant="flat"
+                startContent={<Lock size={10} className="ml-1" />}
+                classNames={{
+                  base: "h-6 bg-primary/15 border border-primary/30 shrink-0",
+                  content:
+                    "text-[10px] font-mono uppercase tracking-wider px-1.5 text-primary-300",
+                }}
+              >
+                {wifi.security}
+              </Chip>
+            ) : (
+              <Chip
+                size="sm"
+                variant="flat"
+                startContent={<ShieldOff size={10} className="ml-1" />}
+                classNames={{
+                  base: "h-6 bg-warning/15 border border-warning/30 shrink-0",
+                  content:
+                    "text-[10px] font-mono uppercase tracking-wider px-1.5 text-warning",
+                }}
+              >
+                open
+              </Chip>
+            )}
+          </div>
+
+          {/* Bands */}
+          {bands.length > 0 && (
+            <div className="flex flex-wrap gap-1.5">
+              {bands.map((b) => (
+                <Chip
+                  key={b}
+                  size="sm"
+                  variant="flat"
+                  classNames={{
+                    base: "h-6 bg-secondary/15 border border-secondary/30",
+                    content:
+                      "text-[10px] font-mono uppercase tracking-wider px-1.5 text-secondary font-medium",
+                  }}
+                >
+                  {b}
+                </Chip>
+              ))}
+            </div>
+          )}
+
+          {/* Footer: stat chip placeholder + quick copy password */}
+          <div className="flex items-center justify-between gap-2 pt-3 border-t border-foreground/[0.05]">
+            <Chip
+              size="sm"
+              variant="flat"
+              startContent={<NetworkIcon size={10} className="ml-1" />}
+              classNames={{
+                base: "h-6 bg-foreground/[0.04] border border-foreground/[0.08]",
+                content:
+                  "text-[10px] font-mono uppercase tracking-wider px-1.5 text-default-500",
+              }}
+            >
+              {networkCount} {networkCount === 1 ? "network" : "networks"}
+            </Chip>
+
+            {hasPassword && (
+              <Tooltip
+                content={copied ? "Password copied" : "Copy password"}
+                delay={400}
+                radius="md"
+                classNames={{
+                  content: "bg-content1/95 border border-foreground/[0.08]",
+                }}
+              >
+                <button
+                  type="button"
+                  onClick={onCopyPassword}
+                  className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full bg-foreground/[0.04] border border-foreground/[0.08] hover:bg-foreground/[0.07] hover:border-primary/40 transition-colors text-[10px] uppercase tracking-wider font-medium text-default-400 hover:text-foreground"
+                  aria-label="Copy password"
+                >
+                  <KeyRound size={11} />
+                  {copied ? (
+                    <>
+                      <Check size={11} className="text-success" />
+                      <span className="text-success">copied</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy size={11} />
+                      <span>password</span>
+                    </>
+                  )}
+                </button>
+              </Tooltip>
+            )}
+          </div>
+        </CardBody>
+      </Card>
+    </div>
+  );
+}

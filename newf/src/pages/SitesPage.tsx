@@ -1,0 +1,126 @@
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { Button, Spinner } from "@heroui/react";
+import { Plus, MapPin, RefreshCw } from "lucide-react";
+
+import { listSites } from "@/api/endpoints/sites";
+import { listNetworks } from "@/api/endpoints/networks";
+import { listInterfaces } from "@/api/endpoints/interfaces";
+import { Site } from "@/api/schemas";
+import { SitesGrid } from "@/components/sites/SitesGrid";
+import { SiteFormModal } from "@/components/sites/SiteFormModal";
+import { EmptyState } from "@/components/common/EmptyState";
+
+export function SitesPage() {
+  const [editing, setEditing] = useState<Site | null>(null);
+  const [modalOpen, setModalOpen] = useState(false);
+
+  const sitesQuery = useQuery({
+    queryKey: ["sites"],
+    queryFn: listSites,
+  });
+  const networksQuery = useQuery({
+    queryKey: ["networks"],
+    queryFn: listNetworks,
+  });
+  const interfacesQuery = useQuery({
+    queryKey: ["interfaces"],
+    queryFn: listInterfaces,
+  });
+
+  const sites = sitesQuery.data ?? [];
+  const networks = networksQuery.data ?? [];
+  const interfaces = interfacesQuery.data ?? [];
+
+  const openCreate = () => {
+    setEditing(null);
+    setModalOpen(true);
+  };
+  const openEdit = (site: Site) => {
+    setEditing(site);
+    setModalOpen(true);
+  };
+
+  const count = sites.length;
+
+  return (
+    <div className="animate-fade-in">
+      {/* Header */}
+      <header className="flex flex-col gap-4 pb-7">
+        <div className="flex items-end justify-between gap-4 flex-wrap">
+          <div>
+            <p className="text-[10px] uppercase tracking-[0.22em] text-default-400 font-medium mb-2.5 inline-flex items-center gap-2">
+              <span className="relative flex h-1.5 w-1.5">
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-primary opacity-75" />
+                <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-primary" />
+              </span>
+              Network topology
+            </p>
+            <h1 className="text-3xl md:text-4xl font-semibold tracking-tight flex items-baseline gap-3">
+              <span className="bg-gradient-text bg-clip-text text-transparent">
+                Sites
+              </span>
+              <span className="text-base text-default-400 font-mono tabular-nums">
+                {String(count).padStart(2, "0")}
+              </span>
+            </h1>
+            <p className="text-sm text-default-400 mt-2 leading-relaxed">
+              Physical locations where your networks live.
+            </p>
+          </div>
+
+          <Button
+            color="primary"
+            startContent={<Plus size={16} />}
+            className="!rounded-full shadow-glow-sm font-medium"
+            onPress={openCreate}
+          >
+            New site
+          </Button>
+        </div>
+      </header>
+
+      {/* Body */}
+      {sitesQuery.isLoading ? (
+        <div className="flex items-center justify-center py-24">
+          <Spinner color="primary" size="lg" />
+        </div>
+      ) : sitesQuery.isError ? (
+        <EmptyState
+          icon={<MapPin size={24} />}
+          title="Couldn't load sites"
+          description={(sitesQuery.error as Error).message}
+          action={{
+            label: "Retry",
+            icon: <RefreshCw size={14} />,
+            onClick: () => sitesQuery.refetch(),
+          }}
+        />
+      ) : sites.length === 0 ? (
+        <EmptyState
+          icon={<MapPin size={24} />}
+          title="No sites yet"
+          description="Add your first physical location to start mapping your network infrastructure."
+          action={{
+            label: "Create your first site",
+            icon: <Plus size={14} />,
+            onClick: openCreate,
+          }}
+        />
+      ) : (
+        <SitesGrid
+          sites={sites}
+          networks={networks}
+          interfaces={interfaces}
+          onEdit={openEdit}
+        />
+      )}
+
+      <SiteFormModal
+        isOpen={modalOpen}
+        onClose={() => setModalOpen(false)}
+        site={editing}
+      />
+    </div>
+  );
+}

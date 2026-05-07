@@ -82,6 +82,7 @@ class UserRead(UserBase):
 
 
 class UserUpdate(SQLModel):
+    username: Optional[str] = Field(default=None, max_length=USERNAME_MAX)
     full_name: Optional[str] = Field(default=None, max_length=NAME_MAX)
     avatar_base64: Optional[str] = None
 
@@ -96,6 +97,8 @@ class SiteBase(SQLModel):
     latitude: float
     longitude: float
     image_base64: Optional[str] = None
+    download_mbps: Optional[float] = None
+    upload_mbps: Optional[float] = None
 
     @field_validator("latitude")
     @classmethod
@@ -109,6 +112,15 @@ class SiteBase(SQLModel):
     def _validate_longitude(cls, v: float) -> float:
         if not -180 <= v <= 180:
             raise ValueError("Longitude must be between -180 and 180")
+        return v
+
+    @field_validator("download_mbps", "upload_mbps")
+    @classmethod
+    def _validate_bandwidth(cls, v):
+        if v is None:
+            return v
+        if v < 0:
+            raise ValueError("Bandwidth must be non-negative")
         return v
 
 
@@ -141,6 +153,8 @@ class SiteUpdate(SQLModel):
     latitude: Optional[float] = None
     longitude: Optional[float] = None
     image_base64: Optional[str] = None
+    download_mbps: Optional[float] = None
+    upload_mbps: Optional[float] = None
 
     @field_validator("latitude")
     @classmethod
@@ -154,6 +168,15 @@ class SiteUpdate(SQLModel):
     def _validate_longitude(cls, v):
         if v is not None and not -180 <= v <= 180:
             raise ValueError("Longitude must be between -180 and 180")
+        return v
+
+    @field_validator("download_mbps", "upload_mbps")
+    @classmethod
+    def _validate_bandwidth(cls, v):
+        if v is None:
+            return v
+        if v < 0:
+            raise ValueError("Bandwidth must be non-negative")
         return v
 
 
@@ -498,9 +521,6 @@ class InterfaceUpdate(SQLModel):
 class HostBase(SQLModel):
     hostname: str = Field(max_length=HOSTNAME_MAX)
     description: Optional[str] = Field(default=None, max_length=DESCRIPTION_MAX)
-    label_id: Optional[UUID] = Field(
-        default=None, foreign_key="label.id", index=True, ondelete="SET NULL"
-    )
     virtual: Optional[bool] = False
 
 
@@ -516,13 +536,26 @@ class Host(HostBase, table=True):
     updated_at: datetime = Field(default_factory=_now_utc, nullable=False)
 
 
+class HostLabel(SQLModel, table=True):
+    """Many-to-many association between Host and Label."""
+    __tablename__ = "host_label"
+    host_id: UUID = Field(
+        foreign_key="host.id", primary_key=True, index=True, ondelete="CASCADE"
+    )
+    label_id: UUID = Field(
+        foreign_key="label.id", primary_key=True, index=True, ondelete="CASCADE"
+    )
+    created_at: datetime = Field(default_factory=_now_utc, nullable=False)
+
+
 class HostCreate(HostBase):
-    pass
+    label_ids: List[UUID] = []
 
 
 class HostRead(HostBase):
     id: UUID
     user_id: UUID
+    label_ids: List[UUID] = []
     created_at: datetime
     updated_at: datetime
 
@@ -530,8 +563,8 @@ class HostRead(HostBase):
 class HostUpdate(SQLModel):
     hostname: Optional[str] = Field(default=None, max_length=HOSTNAME_MAX)
     description: Optional[str] = Field(default=None, max_length=DESCRIPTION_MAX)
-    label_id: Optional[UUID] = None
     virtual: Optional[bool] = None
+    label_ids: Optional[List[UUID]] = None
 
 
 # =====================================================================

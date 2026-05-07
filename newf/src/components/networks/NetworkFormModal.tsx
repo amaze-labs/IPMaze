@@ -1,0 +1,585 @@
+import { useEffect, useState } from "react";
+import {
+  Button,
+  Input,
+  Modal,
+  ModalBody,
+  ModalContent,
+  ModalFooter,
+  ModalHeader,
+  Select,
+  SelectItem,
+  Textarea,
+  Tooltip,
+} from "@heroui/react";
+import { useForm, Controller } from "react-hook-form";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { Trash2 } from "lucide-react";
+import { format, formatDistanceToNow } from "date-fns";
+
+import { Network, NetworkCreate, Site, Wifi } from "@/api/schemas";
+import {
+  createNetwork,
+  updateNetwork,
+  deleteNetwork,
+} from "@/api/endpoints/networks";
+import { ApiError } from "@/api/client";
+import { ConfirmDialog } from "@/components/common/ConfirmDialog";
+import { UuidChip } from "@/components/common/UuidChip";
+
+interface NetworkFormModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  network?: Network | null;
+  sites: Site[];
+  wifis: Wifi[];
+}
+
+interface FormValues {
+  subnet: string;
+  description: string;
+  gateway: string;
+  dhcp_start: string;
+  dhcp_end: string;
+  dhcp_dns_raw: string;
+  vlan: string; // input type=number gives string; parse on submit
+  site_id: string;
+  wifi_id: string;
+}
+
+const fieldLabel =
+  "block text-[10px] uppercase tracking-[0.18em] text-default-500 font-medium pl-1 mb-1.5";
+
+const inputClassNames = {
+  inputWrapper:
+    "bg-foreground/[0.03] border-foreground/[0.08] data-[hover=true]:border-foreground/[0.15] group-data-[focus=true]:border-primary/70 group-data-[focus=true]:bg-foreground/[0.05] data-[focus-visible=true]:!ring-0 data-[focus-visible=true]:!ring-offset-0 shadow-none",
+  input: "text-sm placeholder:text-default-500",
+};
+
+const selectClassNames = {
+  trigger:
+    "bg-foreground/[0.03] border border-foreground/[0.08] data-[hover=true]:border-foreground/[0.15] data-[focus=true]:border-primary/70 data-[focus=true]:bg-foreground/[0.05] data-[focus-visible=true]:!ring-0 data-[focus-visible=true]:!ring-offset-0 shadow-none",
+  popoverContent:
+    "bg-content1/95 border border-foreground/[0.08] backdrop-blur-xl",
+};
+
+const emptyForm = (): FormValues => ({
+  subnet: "",
+  description: "",
+  gateway: "",
+  dhcp_start: "",
+  dhcp_end: "",
+  dhcp_dns_raw: "",
+  vlan: "",
+  site_id: "",
+  wifi_id: "",
+});
+
+const fromNetwork = (n: Network): FormValues => ({
+  subnet: n.subnet,
+  description: n.description ?? "",
+  gateway: n.gateway ?? "",
+  dhcp_start: n.dhcp_start ?? "",
+  dhcp_end: n.dhcp_end ?? "",
+  dhcp_dns_raw: (n.dhcp_dns ?? []).join(", "),
+  vlan: n.vlan != null ? String(n.vlan) : "",
+  site_id: n.site_id,
+  wifi_id: n.wifi_id ?? "",
+});
+
+function buildPayload(values: FormValues): NetworkCreate {
+  const dnsArray = values.dhcp_dns_raw
+    .split(/[,\s]+/)
+    .map((s) => s.trim())
+    .filter((s) => s.length > 0);
+
+  const payload: NetworkCreate = {
+    subnet: values.subnet.trim(),
+    description: values.description.trim() || null,
+    gateway: values.gateway.trim() || null,
+    dhcp_start: values.dhcp_start.trim() || null,
+    dhcp_end: values.dhcp_end.trim() || null,
+    dhcp_dns: dnsArray.length > 0 ? dnsArray : null,
+    vlan: values.vlan === "" ? null : Number(values.vlan),
+    site_id: values.site_id,
+    wifi_id: values.wifi_id || null,
+  };
+  return payload;
+}
+
+function formatApiError(err: unknown): string {
+  if (err instanceof ApiError && err.status === 422 && err.detail) {
+    const detailArr = (err.detail as { detail?: unknown }).detail;
+    if (Array.isArray(detailArr)) {
+      return detailArr
+        .map((d: { loc?: unknown; msg?: string }) => {
+          const loc = Array.isArray(d.loc) ? d.loc[d.loc.length - 1] : "field";
+          return `${loc}: ${d.msg}`;
+        })
+        .join("  ·  ");
+    }
+  }
+  if (err instanceof Error) return err.message;
+  return "Unknown error";
+}
+
+export function NetworkFormModal({
+  isOpen,
+  onClose,
+  network,
+  sites,
+  wifis,
+}: NetworkFormModalProps) {
+  const queryClient = useQueryClient();
+  const isEdit = !!network;
+
+  const {
+    control,
+    handleSubmit,
+    reset,
+    formState: { errors, isSubmitting },
+  } = useForm<FormValues>({
+    defaultValues: emptyForm(),
+  });
+
+  useEffect(() => {
+    if (isOpen) {
+      reset(network ? fromNetwork(network) : emptyForm());
+    }
+  }, [isOpen, network, reset]);
+
+  const mutation = useMutation({
+    mutationFn: async (values: FormValues) => {
+      const payload = buildPayload(values);
+      return isEdit
+        ? updateNetwork(network!.id, payload)
+        : createNetwork(payload);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["networks"] });
+      onClose();
+    },
+  });
+
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
+
+  const deleteMutation = useMutation({
+    mutationFn: async () => deleteNetwork(network!.id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["networks"] });
+      queryClient.invalidateQueries({ queryKey: ["interfaces"] });
+      setConfirmDeleteOpen(false);
+      onClose();
+    },
+  });
+
+  const onDeleteClick = () => {
+    if (network) setConfirmDeleteOpen(true);
+  };
+
+  return (
+    <>
+      <Modal
+        isOpen={isOpen}
+        onOpenChange={(open) => {
+          if (!open) onClose();
+        }}
+        backdrop="blur"
+        size="lg"
+        placement="center"
+        scrollBehavior="inside"
+        classNames={{
+          base: "!rounded-3xl bg-content1/95 border border-foreground/[0.08]",
+          backdrop: "bg-background/70 backdrop-blur-md",
+          header: "border-b border-foreground/[0.06]",
+          footer: "border-t border-foreground/[0.06]",
+          closeButton: "hover:bg-foreground/[0.06]",
+        }}
+      >
+        <ModalContent>
+          {(close) => (
+            <>
+              <ModalHeader className="flex flex-col gap-2 pb-4">
+                <span className="text-[10px] uppercase tracking-[0.22em] text-primary-300 font-medium">
+                  {isEdit ? "Edit network" : "New network"}
+                </span>
+                <span className="text-xl font-semibold tracking-tight font-mono leading-tight">
+                  {isEdit ? network!.subnet : "Add a new network"}
+                </span>
+                {isEdit && network && (
+                  <div className="pt-0.5">
+                    <UuidChip value={network.id} truncate={false} />
+                  </div>
+                )}
+              </ModalHeader>
+
+              <ModalBody className="py-5">
+                <form
+                  id="network-form"
+                  onSubmit={handleSubmit((values) => mutation.mutate(values))}
+                  className="space-y-5"
+                >
+                  {/* Subnet */}
+                  <div>
+                    <label htmlFor="net-subnet" className={fieldLabel}>
+                      Subnet (CIDR)
+                    </label>
+                    <Controller
+                      control={control}
+                      name="subnet"
+                      rules={{
+                        required: "Subnet is required",
+                        pattern: {
+                          value: /^\d{1,3}(?:\.\d{1,3}){3}\/\d{1,2}$/,
+                          message: "Must be valid CIDR (e.g. 192.168.1.0/24)",
+                        },
+                      }}
+                      render={({ field }) => (
+                        <Input
+                          {...field}
+                          id="net-subnet"
+                          aria-label="Subnet"
+                          variant="bordered"
+                          radius="md"
+                          isInvalid={!!errors.subnet}
+                          errorMessage={errors.subnet?.message}
+                          classNames={inputClassNames}
+                          autoCapitalize="off"
+                          autoCorrect="off"
+                          spellCheck={false}
+                        />
+                      )}
+                    />
+                  </div>
+
+                  {/* Description */}
+                  <div>
+                    <label htmlFor="net-description" className={fieldLabel}>
+                      Description{" "}
+                      <span className="text-default-500 normal-case tracking-normal">
+                        (optional)
+                      </span>
+                    </label>
+                    <Controller
+                      control={control}
+                      name="description"
+                      render={({ field }) => (
+                        <Textarea
+                          {...field}
+                          id="net-description"
+                          aria-label="Description"
+                          minRows={2}
+                          variant="bordered"
+                          radius="md"
+                          classNames={inputClassNames}
+                        />
+                      )}
+                    />
+                  </div>
+
+                  {/* Gateway + VLAN */}
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label htmlFor="net-gateway" className={fieldLabel}>
+                        Gateway
+                      </label>
+                      <Controller
+                        control={control}
+                        name="gateway"
+                        render={({ field }) => (
+                          <Input
+                            {...field}
+                            id="net-gateway"
+                            aria-label="Gateway"
+                            variant="bordered"
+                            radius="md"
+                            isInvalid={!!errors.gateway}
+                            errorMessage={errors.gateway?.message}
+                            classNames={inputClassNames}
+                          />
+                        )}
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor="net-vlan" className={fieldLabel}>
+                        VLAN
+                      </label>
+                      <Controller
+                        control={control}
+                        name="vlan"
+                        render={({ field }) => (
+                          <Input
+                            {...field}
+                            id="net-vlan"
+                            type="number"
+                            min={1}
+                            max={4096}
+                            aria-label="VLAN"
+                            variant="bordered"
+                            radius="md"
+                            isInvalid={!!errors.vlan}
+                            errorMessage={errors.vlan?.message}
+                            classNames={inputClassNames}
+                          />
+                        )}
+                      />
+                    </div>
+                  </div>
+
+                  {/* DHCP range */}
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label htmlFor="net-dhcp-start" className={fieldLabel}>
+                        DHCP start
+                      </label>
+                      <Controller
+                        control={control}
+                        name="dhcp_start"
+                        render={({ field }) => (
+                          <Input
+                            {...field}
+                            id="net-dhcp-start"
+                            aria-label="DHCP start"
+                            variant="bordered"
+                            radius="md"
+                            classNames={inputClassNames}
+                          />
+                        )}
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor="net-dhcp-end" className={fieldLabel}>
+                        DHCP end
+                      </label>
+                      <Controller
+                        control={control}
+                        name="dhcp_end"
+                        render={({ field }) => (
+                          <Input
+                            {...field}
+                            id="net-dhcp-end"
+                            aria-label="DHCP end"
+                            variant="bordered"
+                            radius="md"
+                            classNames={inputClassNames}
+                          />
+                        )}
+                      />
+                    </div>
+                  </div>
+
+                  {/* DNS */}
+                  <div>
+                    <label htmlFor="net-dns" className={fieldLabel}>
+                      DNS servers{" "}
+                      <span className="text-default-500 normal-case tracking-normal">
+                        (comma-separated)
+                      </span>
+                    </label>
+                    <Controller
+                      control={control}
+                      name="dhcp_dns_raw"
+                      render={({ field }) => (
+                        <Input
+                          {...field}
+                          id="net-dns"
+                          aria-label="DNS servers"
+                          variant="bordered"
+                          radius="md"
+                          classNames={inputClassNames}
+                          autoCapitalize="off"
+                          autoCorrect="off"
+                          spellCheck={false}
+                        />
+                      )}
+                    />
+                  </div>
+
+                  <div className="border-t border-foreground/[0.05] pt-5 space-y-5">
+                    {/* Site (required) */}
+                    <div>
+                      <label htmlFor="net-site" className={fieldLabel}>
+                        Site
+                      </label>
+                      <Controller
+                        control={control}
+                        name="site_id"
+                        rules={{ required: "Site is required" }}
+                        render={({ field }) => (
+                          <Select
+                            id="net-site"
+                            aria-label="Site"
+                            placeholder={
+                              sites.length === 0
+                                ? "No sites yet — create one first"
+                                : "Select a site"
+                            }
+                            selectedKeys={field.value ? [field.value] : []}
+                            onSelectionChange={(keys) => {
+                              const key = Array.from(keys)[0];
+                              field.onChange(key ? String(key) : "");
+                            }}
+                            variant="bordered"
+                            radius="md"
+                            isDisabled={sites.length === 0}
+                            isInvalid={!!errors.site_id}
+                            errorMessage={errors.site_id?.message}
+                            classNames={selectClassNames}
+                          >
+                            {sites.map((s) => (
+                              <SelectItem key={s.id}>{s.name}</SelectItem>
+                            ))}
+                          </Select>
+                        )}
+                      />
+                    </div>
+
+                    {/* Wi-Fi (optional) */}
+                    <div>
+                      <label htmlFor="net-wifi" className={fieldLabel}>
+                        Wi-Fi{" "}
+                        <span className="text-default-500 normal-case tracking-normal">
+                          (optional)
+                        </span>
+                      </label>
+                      <Controller
+                        control={control}
+                        name="wifi_id"
+                        render={({ field }) => (
+                          <Select
+                            id="net-wifi"
+                            aria-label="Wi-Fi"
+                            placeholder={
+                              wifis.length === 0
+                                ? "No Wi-Fi networks yet"
+                                : "Select a Wi-Fi (optional)"
+                            }
+                            selectedKeys={field.value ? [field.value] : []}
+                            onSelectionChange={(keys) => {
+                              const key = Array.from(keys)[0];
+                              field.onChange(key ? String(key) : "");
+                            }}
+                            variant="bordered"
+                            radius="md"
+                            isDisabled={wifis.length === 0}
+                            classNames={selectClassNames}
+                          >
+                            {wifis.map((w) => (
+                              <SelectItem key={w.id}>{w.ssid}</SelectItem>
+                            ))}
+                          </Select>
+                        )}
+                      />
+                    </div>
+                  </div>
+
+                  {mutation.isError && (
+                    <div className="rounded-lg bg-danger/10 border border-danger/20 px-3 py-2 text-xs text-danger">
+                      {formatApiError(mutation.error)}
+                    </div>
+                  )}
+
+                  {isEdit && network && (
+                    <div className="pt-4 mt-1 border-t border-foreground/[0.05] grid grid-cols-2 gap-4">
+                      <Tooltip
+                        content={format(new Date(network.created_at), "PPpp")}
+                        delay={300}
+                        radius="md"
+                        classNames={{
+                          content:
+                            "bg-content1/95 border border-foreground/[0.08]",
+                        }}
+                      >
+                        <div className="flex flex-col gap-1 cursor-default">
+                          <span className="text-[10px] uppercase tracking-[0.18em] text-default-400 font-medium">
+                            Created
+                          </span>
+                          <span className="text-sm text-default-300 leading-tight">
+                            {formatDistanceToNow(new Date(network.created_at), {
+                              addSuffix: true,
+                            })}
+                          </span>
+                        </div>
+                      </Tooltip>
+                      <Tooltip
+                        content={format(new Date(network.updated_at), "PPpp")}
+                        delay={300}
+                        radius="md"
+                        classNames={{
+                          content:
+                            "bg-content1/95 border border-foreground/[0.08]",
+                        }}
+                      >
+                        <div className="flex flex-col gap-1 cursor-default">
+                          <span className="text-[10px] uppercase tracking-[0.18em] text-default-400 font-medium">
+                            Updated
+                          </span>
+                          <span className="text-sm text-default-300 leading-tight">
+                            {formatDistanceToNow(new Date(network.updated_at), {
+                              addSuffix: true,
+                            })}
+                          </span>
+                        </div>
+                      </Tooltip>
+                    </div>
+                  )}
+                </form>
+              </ModalBody>
+
+              <ModalFooter className="pt-4 flex items-center justify-between">
+                <div>
+                  {isEdit && (
+                    <Button
+                      type="button"
+                      variant="light"
+                      color="danger"
+                      className="!rounded-2xl"
+                      startContent={<Trash2 size={14} />}
+                      isLoading={deleteMutation.isPending}
+                      onPress={onDeleteClick}
+                    >
+                      Delete
+                    </Button>
+                  )}
+                </div>
+                <div className="flex items-center gap-2">
+                  <Button variant="light" className="!rounded-2xl" onPress={close}>
+                    Cancel
+                  </Button>
+                  <Button
+                    type="submit"
+                    form="network-form"
+                    color="primary"
+                    className="!rounded-2xl shadow-glow-sm font-medium"
+                    isLoading={isSubmitting || mutation.isPending}
+                  >
+                    {isEdit ? "Save changes" : "Create network"}
+                  </Button>
+                </div>
+              </ModalFooter>
+            </>
+          )}
+        </ModalContent>
+      </Modal>
+
+      <ConfirmDialog
+        isOpen={confirmDeleteOpen}
+        onClose={() => setConfirmDeleteOpen(false)}
+        onConfirm={() => deleteMutation.mutate()}
+        title={network ? `Delete "${network.subnet}"?` : "Delete network?"}
+        description={
+          <>
+            This will permanently remove the network and{" "}
+            <span className="text-foreground font-medium">cascade-delete</span>{" "}
+            all interfaces inside it. This action cannot be undone.
+          </>
+        }
+        confirmLabel="Delete network"
+        cancelLabel="Cancel"
+        variant="danger"
+        icon={<Trash2 size={18} strokeWidth={2} />}
+        isLoading={deleteMutation.isPending}
+      />
+    </>
+  );
+}

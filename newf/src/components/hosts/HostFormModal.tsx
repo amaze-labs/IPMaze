@@ -1,0 +1,687 @@
+import { useEffect, useState } from "react";
+import {
+  Button,
+  Input,
+  Modal,
+  ModalBody,
+  ModalContent,
+  ModalFooter,
+  ModalHeader,
+  Select,
+  SelectItem,
+  Switch,
+  Textarea,
+  Tooltip,
+} from "@heroui/react";
+import { useForm, Controller } from "react-hook-form";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  ArrowRight,
+  Cable,
+  Cpu,
+  HardDrive,
+  Pencil,
+  Plus,
+  Trash2,
+} from "lucide-react";
+import { format, formatDistanceToNow } from "date-fns";
+
+import { Host, HostCreate, Interface, Label, Network } from "@/api/schemas";
+import { createHost, updateHost, deleteHost } from "@/api/endpoints/hosts";
+import {
+  deleteInterface,
+  listInterfaces,
+} from "@/api/endpoints/interfaces";
+import { listNetworks } from "@/api/endpoints/networks";
+import { ApiError } from "@/api/client";
+import { ConfirmDialog } from "@/components/common/ConfirmDialog";
+import { UuidChip } from "@/components/common/UuidChip";
+import { InterfaceFormModal } from "@/components/interfaces/InterfaceFormModal";
+
+interface HostFormModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  host?: Host | null;
+  labels: Label[];
+}
+
+interface FormValues {
+  hostname: string;
+  description: string;
+  label_ids: string[];
+  virtual: boolean;
+}
+
+const fieldLabel =
+  "block text-[10px] uppercase tracking-[0.18em] text-default-500 font-medium pl-1 mb-1.5";
+
+const inputClassNames = {
+  inputWrapper:
+    "bg-foreground/[0.03] border-foreground/[0.08] data-[hover=true]:border-foreground/[0.15] group-data-[focus=true]:border-primary/70 group-data-[focus=true]:bg-foreground/[0.05] data-[focus-visible=true]:!ring-0 data-[focus-visible=true]:!ring-offset-0 shadow-none",
+  input: "text-sm placeholder:text-default-500",
+};
+
+const selectClassNames = {
+  trigger:
+    "bg-foreground/[0.03] border border-foreground/[0.08] data-[hover=true]:border-foreground/[0.15] data-[focus=true]:border-primary/70 data-[focus=true]:bg-foreground/[0.05] data-[focus-visible=true]:!ring-0 data-[focus-visible=true]:!ring-offset-0 shadow-none",
+  popoverContent:
+    "bg-content1/95 border border-foreground/[0.08] backdrop-blur-xl",
+};
+
+const emptyForm = (): FormValues => ({
+  hostname: "",
+  description: "",
+  label_ids: [],
+  virtual: false,
+});
+
+const fromHost = (h: Host): FormValues => ({
+  hostname: h.hostname,
+  description: h.description ?? "",
+  label_ids: h.label_ids ?? [],
+  virtual: !!h.virtual,
+});
+
+function buildPayload(values: FormValues): HostCreate {
+  return {
+    hostname: values.hostname.trim(),
+    description: values.description.trim() || null,
+    label_ids: values.label_ids,
+    virtual: values.virtual,
+  };
+}
+
+function formatApiError(err: unknown): string {
+  if (err instanceof ApiError && err.status === 422 && err.detail) {
+    const detailArr = (err.detail as { detail?: unknown }).detail;
+    if (Array.isArray(detailArr)) {
+      return detailArr
+        .map((d: { loc?: unknown; msg?: string }) => {
+          const loc = Array.isArray(d.loc) ? d.loc[d.loc.length - 1] : "field";
+          return `${loc}: ${d.msg}`;
+        })
+        .join("  ·  ");
+    }
+  }
+  if (
+    err instanceof ApiError &&
+    err.status === 409
+  ) {
+    return "A host with this hostname already exists.";
+  }
+  if (err instanceof Error) return err.message;
+  return "Unknown error";
+}
+
+export function HostFormModal({
+  isOpen,
+  onClose,
+  host,
+  labels,
+}: HostFormModalProps) {
+  const queryClient = useQueryClient();
+  const isEdit = !!host;
+
+  const {
+    control,
+    handleSubmit,
+    reset,
+    formState: { errors, isSubmitting },
+  } = useForm<FormValues>({ defaultValues: emptyForm() });
+
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
+
+  // Interface management state (only used in edit mode)
+  const [ifaceModalOpen, setIfaceModalOpen] = useState(false);
+  const [editingIface, setEditingIface] = useState<Interface | null>(null);
+  const [confirmDeleteIface, setConfirmDeleteIface] = useState<Interface | null>(
+    null
+  );
+
+  // Load interfaces + networks only when editing an existing host
+  const interfacesQuery = useQuery({
+    queryKey: ["interfaces"],
+    queryFn: listInterfaces,
+    enabled: isEdit && isOpen,
+  });
+  const networksQuery = useQuery({
+    queryKey: ["networks"],
+    queryFn: listNetworks,
+    enabled: isEdit && isOpen,
+  });
+
+  const allInterfaces = interfacesQuery.data ?? [];
+  const networks = networksQuery.data ?? [];
+  const networksById = new Map(networks.map((n) => [n.id, n]));
+
+  const hostInterfaces = host
+    ? allInterfaces.filter((i) => i.host_id === host.id)
+    : [];
+
+  const ifaceDeleteMutation = useMutation({
+    mutationFn: async (id: string) => deleteInterface(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["interfaces"] });
+      setConfirmDeleteIface(null);
+    },
+  });
+
+  useEffect(() => {
+    if (isOpen) {
+      reset(host ? fromHost(host) : emptyForm());
+      setIfaceModalOpen(false);
+      setEditingIface(null);
+      setConfirmDeleteIface(null);
+    }
+  }, [isOpen, host, reset]);
+
+  const mutation = useMutation({
+    mutationFn: async (values: FormValues) => {
+      const payload = buildPayload(values);
+      return isEdit ? updateHost(host!.id, payload) : createHost(payload);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["hosts"] });
+      onClose();
+    },
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: async () => deleteHost(host!.id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["hosts"] });
+      queryClient.invalidateQueries({ queryKey: ["interfaces"] });
+      setConfirmDeleteOpen(false);
+      onClose();
+    },
+  });
+
+  const onDeleteClick = () => {
+    if (host) setConfirmDeleteOpen(true);
+  };
+
+  return (
+    <>
+      <Modal
+        isOpen={isOpen}
+        onOpenChange={(open) => {
+          if (!open) onClose();
+        }}
+        backdrop="blur"
+        size="md"
+        placement="center"
+        scrollBehavior="inside"
+        classNames={{
+          base: "!rounded-3xl bg-content1/95 border border-foreground/[0.08]",
+          backdrop: "bg-background/70 backdrop-blur-md",
+          header: "border-b border-foreground/[0.06]",
+          footer: "border-t border-foreground/[0.06]",
+          closeButton: "hover:bg-foreground/[0.06]",
+        }}
+      >
+        <ModalContent>
+          {(close) => (
+            <>
+              <ModalHeader className="flex flex-col gap-2 pb-4">
+                <span className="text-[10px] uppercase tracking-[0.22em] text-primary-300 font-medium">
+                  {isEdit ? "Edit host" : "New host"}
+                </span>
+                <span className="text-xl font-semibold tracking-tight font-mono leading-tight">
+                  {isEdit ? host!.hostname : "Add a new host"}
+                </span>
+                {isEdit && host && (
+                  <div className="pt-0.5">
+                    <UuidChip value={host.id} truncate={false} />
+                  </div>
+                )}
+              </ModalHeader>
+
+              <ModalBody className="py-5">
+                <form
+                  id="host-form"
+                  onSubmit={handleSubmit((values) => mutation.mutate(values))}
+                  className="space-y-5"
+                >
+                  {/* Hostname */}
+                  <div>
+                    <label htmlFor="host-hostname" className={fieldLabel}>
+                      Hostname
+                    </label>
+                    <Controller
+                      control={control}
+                      name="hostname"
+                      rules={{
+                        required: "Hostname is required",
+                        maxLength: { value: 64, message: "Max 64 characters" },
+                      }}
+                      render={({ field }) => (
+                        <Input
+                          {...field}
+                          id="host-hostname"
+                          aria-label="Hostname"
+                          variant="bordered"
+                          radius="md"
+                          isInvalid={!!errors.hostname}
+                          errorMessage={errors.hostname?.message}
+                          classNames={inputClassNames}
+                          autoCapitalize="off"
+                          autoCorrect="off"
+                          spellCheck={false}
+                        />
+                      )}
+                    />
+                  </div>
+
+                  {/* Description */}
+                  <div>
+                    <label htmlFor="host-description" className={fieldLabel}>
+                      Description{" "}
+                      <span className="text-default-500 normal-case tracking-normal">
+                        (optional)
+                      </span>
+                    </label>
+                    <Controller
+                      control={control}
+                      name="description"
+                      render={({ field }) => (
+                        <Textarea
+                          {...field}
+                          id="host-description"
+                          aria-label="Description"
+                          minRows={2}
+                          variant="bordered"
+                          radius="md"
+                          classNames={inputClassNames}
+                        />
+                      )}
+                    />
+                  </div>
+
+                  {/* Labels (multi-select) */}
+                  <div>
+                    <label htmlFor="host-labels" className={fieldLabel}>
+                      Labels{" "}
+                      <span className="text-default-500 normal-case tracking-normal">
+                        (optional, select one or more)
+                      </span>
+                    </label>
+                    <Controller
+                      control={control}
+                      name="label_ids"
+                      render={({ field }) => (
+                        <Select
+                          id="host-labels"
+                          aria-label="Labels"
+                          placeholder={
+                            labels.length === 0
+                              ? "No labels yet"
+                              : "Select one or more labels"
+                          }
+                          selectionMode="multiple"
+                          selectedKeys={new Set(field.value)}
+                          onSelectionChange={(keys) => {
+                            field.onChange(
+                              Array.from(keys).map((k) => String(k))
+                            );
+                          }}
+                          variant="bordered"
+                          radius="md"
+                          isDisabled={labels.length === 0}
+                          classNames={selectClassNames}
+                          renderValue={(items) => {
+                            const sorted = items
+                              .map((item) => ({
+                                key: item.key,
+                                label: labels.find((x) => x.id === item.key),
+                                textValue: item.textValue,
+                              }))
+                              .sort((a, b) =>
+                                (a.label?.name ?? a.textValue ?? "").localeCompare(
+                                  b.label?.name ?? b.textValue ?? "",
+                                  undefined,
+                                  { sensitivity: "base" }
+                                )
+                              );
+                            return (
+                              <div className="flex flex-wrap gap-1">
+                                {sorted.map((s) => (
+                                  <span
+                                    key={s.key}
+                                    className="inline-flex items-center h-5 px-2 rounded-full bg-primary/15 border border-primary/30 text-[10px] uppercase tracking-wider text-primary-300 font-medium"
+                                  >
+                                    {s.label?.name ?? s.textValue}
+                                  </span>
+                                ))}
+                              </div>
+                            );
+                          }}
+                        >
+                          {[...labels]
+                            .sort((a, b) =>
+                              a.name.localeCompare(b.name, undefined, {
+                                sensitivity: "base",
+                              })
+                            )
+                            .map((l) => (
+                              <SelectItem key={l.id}>{l.name}</SelectItem>
+                            ))}
+                        </Select>
+                      )}
+                    />
+                  </div>
+
+                  {/* Virtual / Physical */}
+                  <div>
+                    <label className={fieldLabel}>Type</label>
+                    <Controller
+                      control={control}
+                      name="virtual"
+                      render={({ field }) => (
+                        <div className="flex items-center justify-between gap-4 p-4 rounded-2xl bg-foreground/[0.03] border border-foreground/[0.06]">
+                          <div className="flex items-center gap-3">
+                            <div className="w-9 h-9 rounded-xl bg-foreground/[0.04] border border-foreground/[0.06] flex items-center justify-center text-default-500">
+                              {field.value ? (
+                                <Cpu size={16} strokeWidth={1.75} />
+                              ) : (
+                                <HardDrive size={16} strokeWidth={1.75} />
+                              )}
+                            </div>
+                            <div className="leading-tight">
+                              <p className="text-sm font-medium">
+                                {field.value ? "Virtual machine" : "Physical host"}
+                              </p>
+                              <p className="text-xs text-default-500 mt-0.5">
+                                {field.value
+                                  ? "Runs on a hypervisor or container"
+                                  : "Bare-metal device or appliance"}
+                              </p>
+                            </div>
+                          </div>
+                          <Switch
+                            size="md"
+                            color="primary"
+                            isSelected={!!field.value}
+                            onValueChange={field.onChange}
+                            aria-label="Virtual machine"
+                          />
+                        </div>
+                      )}
+                    />
+                  </div>
+
+                  {/* Interfaces (edit mode only) */}
+                  {isEdit && host && (
+                    <div className="pt-5 mt-1 border-t border-foreground/[0.05] space-y-3">
+                      <div className="flex items-center justify-between">
+                        <h3 className="text-[10px] uppercase tracking-[0.18em] text-default-500 font-medium pl-1">
+                          Interfaces{" "}
+                          <span className="text-default-400 font-mono normal-case tracking-normal">
+                            ({hostInterfaces.length})
+                          </span>
+                        </h3>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="flat"
+                          startContent={<Plus size={14} />}
+                          className="!rounded-full bg-foreground/[0.04] border border-foreground/[0.06] text-default-400 hover:text-foreground hover:bg-foreground/[0.07]"
+                          onPress={() => {
+                            setEditingIface(null);
+                            setIfaceModalOpen(true);
+                          }}
+                          isDisabled={networks.length === 0}
+                        >
+                          Add interface
+                        </Button>
+                      </div>
+
+                      {networks.length === 0 ? (
+                        <div className="rounded-2xl bg-foreground/[0.02] border border-foreground/[0.06] p-4 text-center text-xs text-default-500">
+                          Create a network first to add interfaces.
+                        </div>
+                      ) : interfacesQuery.isLoading ? (
+                        <div className="rounded-2xl bg-foreground/[0.02] border border-foreground/[0.06] p-4 text-center text-xs text-default-500">
+                          Loading interfaces…
+                        </div>
+                      ) : hostInterfaces.length === 0 ? (
+                        <div className="rounded-2xl bg-foreground/[0.02] border border-foreground/[0.06] p-4 text-center text-xs text-default-500">
+                          No interfaces yet on this host
+                        </div>
+                      ) : (
+                        <div className="rounded-2xl bg-foreground/[0.02] border border-foreground/[0.06] divide-y divide-foreground/[0.05] overflow-hidden">
+                          {hostInterfaces.map((iface) => {
+                            const network = networksById.get(iface.network_id);
+                            return (
+                              <div
+                                key={iface.id}
+                                className="px-4 py-3 flex items-start gap-3 hover:bg-foreground/[0.025] transition-colors group"
+                              >
+                                <div className="flex-1 min-w-0 flex flex-col gap-1.5">
+                                  {/* Row 1: name + IP + tagged */}
+                                  <div className="flex items-center gap-2 flex-wrap">
+                                    <div className="flex items-center gap-1.5">
+                                      <Cable
+                                        size={12}
+                                        className="text-default-400 shrink-0"
+                                      />
+                                      <span className="font-mono text-xs font-medium">
+                                        {iface.name}
+                                      </span>
+                                    </div>
+                                    <span className="font-mono text-xs text-foreground/90">
+                                      {iface.ip}
+                                    </span>
+                                    {iface.tagged && (
+                                      <span className="text-[9px] uppercase tracking-wider text-warning font-medium px-1.5 py-0.5 rounded-full bg-warning/15 border border-warning/30">
+                                        tagged
+                                      </span>
+                                    )}
+                                  </div>
+                                  {/* Row 2: arrow + network subnet (full, wraps if needed) */}
+                                  <div className="flex items-center gap-1.5 text-default-400 pl-[18px]">
+                                    <ArrowRight
+                                      size={11}
+                                      className="shrink-0"
+                                    />
+                                    <span className="font-mono text-xs break-all">
+                                      {network?.subnet ?? "Unknown network"}
+                                    </span>
+                                  </div>
+                                </div>
+                                <div className="flex items-center gap-1 shrink-0 opacity-0 group-hover:opacity-100 transition-opacity">
+                                  <Button
+                                    type="button"
+                                    isIconOnly
+                                    size="sm"
+                                    radius="full"
+                                    variant="light"
+                                    className="h-7 w-7 min-w-7 text-default-400 hover:text-foreground"
+                                    onPress={() => {
+                                      setEditingIface(iface);
+                                      setIfaceModalOpen(true);
+                                    }}
+                                    aria-label={`Edit ${iface.name}`}
+                                  >
+                                    <Pencil size={13} />
+                                  </Button>
+                                  <Button
+                                    type="button"
+                                    isIconOnly
+                                    size="sm"
+                                    radius="full"
+                                    variant="light"
+                                    color="danger"
+                                    className="h-7 w-7 min-w-7"
+                                    onPress={() => setConfirmDeleteIface(iface)}
+                                    aria-label={`Delete ${iface.name}`}
+                                  >
+                                    <Trash2 size={13} />
+                                  </Button>
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {mutation.isError && (
+                    <div className="rounded-lg bg-danger/10 border border-danger/20 px-3 py-2 text-xs text-danger">
+                      {formatApiError(mutation.error)}
+                    </div>
+                  )}
+
+                  {isEdit && host && (
+                    <div className="pt-4 mt-1 border-t border-foreground/[0.05] grid grid-cols-2 gap-4">
+                      <Tooltip
+                        content={format(new Date(host.created_at), "PPpp")}
+                        delay={300}
+                        radius="md"
+                        classNames={{
+                          content:
+                            "bg-content1/95 border border-foreground/[0.08]",
+                        }}
+                      >
+                        <div className="flex flex-col gap-1 cursor-default">
+                          <span className="text-[10px] uppercase tracking-[0.18em] text-default-400 font-medium">
+                            Created
+                          </span>
+                          <span className="text-sm text-default-300 leading-tight">
+                            {formatDistanceToNow(new Date(host.created_at), {
+                              addSuffix: true,
+                            })}
+                          </span>
+                        </div>
+                      </Tooltip>
+                      <Tooltip
+                        content={format(new Date(host.updated_at), "PPpp")}
+                        delay={300}
+                        radius="md"
+                        classNames={{
+                          content:
+                            "bg-content1/95 border border-foreground/[0.08]",
+                        }}
+                      >
+                        <div className="flex flex-col gap-1 cursor-default">
+                          <span className="text-[10px] uppercase tracking-[0.18em] text-default-400 font-medium">
+                            Updated
+                          </span>
+                          <span className="text-sm text-default-300 leading-tight">
+                            {formatDistanceToNow(new Date(host.updated_at), {
+                              addSuffix: true,
+                            })}
+                          </span>
+                        </div>
+                      </Tooltip>
+                    </div>
+                  )}
+                </form>
+              </ModalBody>
+
+              <ModalFooter className="pt-4 flex items-center justify-between">
+                <div>
+                  {isEdit && (
+                    <Button
+                      type="button"
+                      variant="light"
+                      color="danger"
+                      className="!rounded-2xl"
+                      startContent={<Trash2 size={14} />}
+                      isLoading={deleteMutation.isPending}
+                      onPress={onDeleteClick}
+                    >
+                      Delete
+                    </Button>
+                  )}
+                </div>
+                <div className="flex items-center gap-2">
+                  <Button
+                    variant="light"
+                    className="!rounded-2xl"
+                    onPress={close}
+                  >
+                    Cancel
+                  </Button>
+                  <Button
+                    type="submit"
+                    form="host-form"
+                    color="primary"
+                    className="!rounded-2xl shadow-glow-sm font-medium"
+                    isLoading={isSubmitting || mutation.isPending}
+                  >
+                    {isEdit ? "Save changes" : "Create host"}
+                  </Button>
+                </div>
+              </ModalFooter>
+            </>
+          )}
+        </ModalContent>
+      </Modal>
+
+      <ConfirmDialog
+        isOpen={confirmDeleteOpen}
+        onClose={() => setConfirmDeleteOpen(false)}
+        onConfirm={() => deleteMutation.mutate()}
+        title={host ? `Delete "${host.hostname}"?` : "Delete host?"}
+        description={
+          <>
+            This will permanently remove the host and{" "}
+            <span className="text-foreground font-medium">cascade-delete</span>{" "}
+            all its interfaces. This action cannot be undone.
+          </>
+        }
+        confirmLabel="Delete host"
+        cancelLabel="Cancel"
+        variant="danger"
+        icon={<Trash2 size={18} strokeWidth={2} />}
+        isLoading={deleteMutation.isPending}
+      />
+
+      {/* Interface CRUD sub-modals (only meaningful in edit mode) */}
+      {host && (
+        <InterfaceFormModal
+          isOpen={ifaceModalOpen}
+          onClose={() => {
+            setIfaceModalOpen(false);
+            setEditingIface(null);
+          }}
+          hostId={host.id}
+          iface={editingIface}
+          networks={networks}
+        />
+      )}
+
+      <ConfirmDialog
+        isOpen={!!confirmDeleteIface}
+        onClose={() => setConfirmDeleteIface(null)}
+        onConfirm={() => {
+          if (confirmDeleteIface) {
+            ifaceDeleteMutation.mutate(confirmDeleteIface.id);
+          }
+        }}
+        title={
+          confirmDeleteIface
+            ? `Delete interface "${confirmDeleteIface.name}"?`
+            : "Delete interface?"
+        }
+        description={
+          <>
+            The interface{" "}
+            {confirmDeleteIface && (
+              <span className="text-foreground font-mono font-medium">
+                {confirmDeleteIface.ip}
+              </span>
+            )}{" "}
+            will be permanently removed. This action cannot be undone.
+          </>
+        }
+        confirmLabel="Delete interface"
+        cancelLabel="Cancel"
+        variant="danger"
+        icon={<Trash2 size={18} strokeWidth={2} />}
+        isLoading={ifaceDeleteMutation.isPending}
+      />
+    </>
+  );
+}
