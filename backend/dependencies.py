@@ -83,14 +83,29 @@ def create_access_token(data: dict) -> str:
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="api/login")
 
 
-def verify_jwt(token: str = Depends(oauth2_scheme)) -> dict:
-    """Decode the access token and return {'user_id': UUID, 'username': str}."""
+def verify_jwt(
+    token: str = Depends(oauth2_scheme),
+    session: Session = Depends(get_session),
+) -> dict:
+    """Decode the access token and return {'user_id': UUID, 'username': str}.
+
+    Returns 401 for ANY of: malformed token, bad signature, expired token,
+    missing user_id claim, or user_id pointing to a non-existent user (e.g.
+    after the user was deleted or the DB was dropped)."""
+    # Lazy import to keep dependencies importable before models is fully loaded.
+    from models import User
+
     try:
         payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
         user_id_str = payload.get("user_id")
         username = payload.get("username")
         if user_id_str is None:
             raise HTTPException(status_code=401, detail="Invalid token")
-        return {"user_id": UUID(user_id_str), "username": username}
+        user_id = UUID(user_id_str)
     except (jwt_exceptions.PyJWTError, ValueError):
         raise HTTPException(status_code=401, detail="Invalid token")
+
+    if not session.get(User, user_id):
+        raise HTTPException(status_code=401, detail="Invalid token")
+
+    return {"user_id": user_id, "username": username}
