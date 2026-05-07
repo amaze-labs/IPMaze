@@ -1,6 +1,6 @@
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Response
 from sqlmodel import Session, select
 
 from models import (
@@ -17,6 +17,10 @@ from dependencies import (
     verify_password,
     create_access_token,
     verify_jwt,
+    ACCESS_TOKEN_COOKIE,
+    ACCESS_TOKEN_EXPIRE_SECONDS,
+    COOKIE_SECURE,
+    COOKIE_SAMESITE,
 )
 from logging_config import get_logger
 
@@ -45,21 +49,49 @@ def register(request: RegisterRequest, session: Session = Depends(get_session)) 
 
 
 @router.post("/api/login", tags=["users"])
-def login(request: LoginRequest, session: Session = Depends(get_session)) -> dict:
+def login(
+    request: LoginRequest,
+    response: Response,
+    session: Session = Depends(get_session),
+) -> dict:
     statement = select(User).where(User.username == request.username)
     user = session.exec(statement).first()
     if not user or not verify_password(request.password, user.password_hash):
         log.warning("Failed login attempt for username=%r", request.username)
         raise HTTPException(status_code=401, detail="User not found or incorrect password")
 
+    access_token = create_access_token(
+        {"user_id": user.id, "username": user.username}
+    )
+
+    # Primary auth channel for the SPA: HttpOnly cookie on same origin.
+    response.set_cookie(
+        key=ACCESS_TOKEN_COOKIE,
+        value=access_token,
+        max_age=ACCESS_TOKEN_EXPIRE_SECONDS,
+        httponly=True,
+        secure=COOKIE_SECURE,
+        samesite=COOKIE_SAMESITE,
+        path="/",
+    )
+
     log.info("User logged in: %s (id=%s)", user.username, user.id)
+    # Token is also returned in the response body so CLI / Swagger users can
+    # paste it into the Authorize button. The SPA ignores it (uses the cookie).
     return {
         "detail": "Logged in successfully",
-        "access_token": create_access_token(
-            {"user_id": user.id, "username": user.username}
-        ),
+        "username": user.username,
+        "access_token": access_token,
         "token_type": "bearer",
     }
+
+
+@router.post("/api/logout", tags=["users"])
+def logout(response: Response) -> dict:
+    """Clear the auth cookie. CLI users using the Authorization header
+    simply discard their token client-side; this endpoint is a no-op for them."""
+    response.delete_cookie(key=ACCESS_TOKEN_COOKIE, path="/")
+    return {"detail": "Logged out"}
 
 
 @router.put("/api/users/{user_id}", response_model=UserRead, tags=["users"])

@@ -1,5 +1,6 @@
 import os
 from datetime import datetime, timedelta, timezone
+from typing import Optional
 from uuid import UUID
 
 from sqlalchemy import event
@@ -8,7 +9,7 @@ from passlib.context import CryptContext
 import jwt
 from jwt import exceptions as jwt_exceptions
 from fastapi import Depends, HTTPException
-from fastapi.security import OAuth2PasswordBearer
+from fastapi.security import APIKeyCookie, OAuth2PasswordBearer
 from dotenv import load_dotenv
 
 # Load .env if present (no-op if the file doesn't exist)
@@ -61,6 +62,17 @@ if not SECRET_KEY:
 ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_SECONDS = int(os.getenv("ACCESS_TOKEN_EXPIRE_SECONDS", "3600"))
 
+# Cookie name used to carry the access token in browsers.
+ACCESS_TOKEN_COOKIE = "access_token"
+
+# Whether to set the `Secure` flag on the auth cookie. Required (true) in
+# production over HTTPS, must be false on http://localhost during dev.
+COOKIE_SECURE = os.getenv("COOKIE_SECURE", "false").lower() == "true"
+
+# SameSite policy for the auth cookie. "strict" prevents the cookie from
+# being sent on any cross-site request (best CSRF protection).
+COOKIE_SAMESITE = os.getenv("COOKIE_SAMESITE", "strict").lower()
+
 pwd_context = CryptContext(schemes=["argon2"], deprecated="auto")
 
 
@@ -80,20 +92,33 @@ def create_access_token(data: dict) -> str:
     return jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
 
 
-oauth2_scheme = OAuth2PasswordBearer(tokenUrl="api/login")
+# Two parallel security schemes:
+#  - `cookie_scheme`  → primary, used by the SPA (HttpOnly cookie set on login)
+#  - `oauth2_scheme`  → fallback for CLI users / Swagger "Authorize" button
+# Both use auto_error=False so we can choose between them ourselves.
+cookie_scheme = APIKeyCookie(name=ACCESS_TOKEN_COOKIE, auto_error=False)
+oauth2_scheme = OAuth2PasswordBearer(tokenUrl="api/login", auto_error=False)
 
 
 def verify_jwt(
-    token: str = Depends(oauth2_scheme),
+    cookie_token: Optional[str] = Depends(cookie_scheme),
+    header_token: Optional[str] = Depends(oauth2_scheme),
     session: Session = Depends(get_session),
 ) -> dict:
     """Decode the access token and return {'user_id': UUID, 'username': str}.
 
-    Returns 401 for ANY of: malformed token, bad signature, expired token,
+    The token is read from the `access_token` cookie first, falling back to
+    the `Authorization: Bearer <token>` header (kept for CLI/Swagger use).
+
+    Returns 401 for ANY of: missing token, malformed, bad signature, expired,
     missing user_id claim, or user_id pointing to a non-existent user (e.g.
     after the user was deleted or the DB was dropped)."""
     # Lazy import to keep dependencies importable before models is fully loaded.
     from models import User
+
+    token = cookie_token or header_token
+    if not token:
+        raise HTTPException(status_code=401, detail="Not authenticated")
 
     try:
         payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])

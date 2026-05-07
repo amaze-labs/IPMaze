@@ -83,6 +83,8 @@ The API listens on `http://localhost:8000`. Interactive docs are available at
 | `CORS_ALLOWED_ORIGINS`         | no       | `http://localhost:5173,http://localhost:3000`          | Comma-separated list of CORS origins.              |
 | `DATABASE_FILE`                | no       | `database.db`                                          | SQLite filename (relative to the working dir).     |
 | `LOG_LEVEL`                    | no       | `INFO`                                                 | Application log level (DEBUG, INFO, WARNING, ERROR).|
+| `COOKIE_SECURE`                | no       | `false`                                                | Set the `Secure` flag on the auth cookie (must be `true` in HTTPS prod). |
+| `COOKIE_SAMESITE`              | no       | `strict`                                               | SameSite policy for the auth cookie (`strict` / `lax` / `none`). |
 
 ### Project layout
 
@@ -107,9 +109,27 @@ backend/
 
 ### Authentication flow
 
+The backend supports **two parallel auth channels**:
+
+- **HttpOnly cookie** (primary, used by the SPA frontend):
+  `POST /api/login` sets an `access_token` cookie on the response. The browser
+  sends it automatically on every same-origin request. JavaScript cannot read
+  it (immune to XSS). `POST /api/logout` clears it.
+- **`Authorization: Bearer <token>` header** (kept for CLI users and the
+  Swagger "Authorize" button): `POST /api/login` also returns the JWT in the
+  response body, which can be pasted into the Authorize popup.
+
+Both channels are accepted on every protected endpoint. The cookie takes
+precedence when both are present.
+
+Steps:
+
 1. `POST /api/register` with `{username, password, full_name?}`.
-2. `POST /api/login` returns `{access_token, token_type: "bearer"}`.
-3. Send the token as `Authorization: Bearer <token>` on every other endpoint.
+2. `POST /api/login` with `{username, password}` — sets the cookie AND returns
+   `{access_token, token_type: "bearer", username, detail}` in the body.
+3. SPA: do nothing, the browser sends the cookie. CLI: send
+   `Authorization: Bearer <token>` on every other endpoint.
+4. `POST /api/logout` to clear the cookie.
 
 ### Account management endpoints
 
