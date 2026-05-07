@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "IPMaze API",
-    "description": "Full collection for the IPMaze backend. Workflow:\n\n1. Run **Auth > Register** (or skip if the user already exists).\n2. Run **Auth > Login** and copy `access_token` from the response into the collection variable `token`.\n3. Run any of the other requests; `Authorization: Bearer {{token}}` is sent automatically.\n\nPath parameters (e.g. `siteId`, `networkId`) are also collection variables you can fill in once and reuse.",
+    "description": "Full collection for the IPMaze backend.\n\nWorkflow:\n1. Run **Auth > Register** (or skip if the user already exists).\n2. Run **Auth > Login** — copy `access_token` from the response into the collection variable `token`.\n3. Run any other request: `Authorization: Bearer {{token}}` is sent automatically.\n\nNotes:\n- The SPA frontend uses an HttpOnly cookie set by `/api/login`. Postman cannot read HttpOnly cookies, so this collection uses the bearer-token fallback returned in the login response body.\n- Path parameters (`siteId`, `networkId`, `hostId`, `labelId`, `wifiId`, `interfaceId`, `userId`) are collection variables: set them once after a Create and reuse.\n- Hosts ↔ Labels is many-to-many: pass an array of label UUIDs in `label_ids` (empty list to clear).",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -13,6 +13,7 @@
     { "key": "networkId", "value": "00000000-0000-0000-0000-000000000000", "type": "string" },
     { "key": "hostId", "value": "00000000-0000-0000-0000-000000000000", "type": "string" },
     { "key": "labelId", "value": "00000000-0000-0000-0000-000000000000", "type": "string" },
+    { "key": "labelId2", "value": "00000000-0000-0000-0000-000000000000", "type": "string", "description": "Secondary label for multi-label host examples" },
     { "key": "interfaceId", "value": "00000000-0000-0000-0000-000000000000", "type": "string" }
   ],
   "auth": {
@@ -29,7 +30,8 @@
             "auth": { "type": "noauth" },
             "method": "GET",
             "header": [],
-            "url": { "raw": "{{baseUrl}}/health", "host": ["{{baseUrl}}"], "path": ["health"] }
+            "url": { "raw": "{{baseUrl}}/health", "host": ["{{baseUrl}}"], "path": ["health"] },
+            "description": "200 + `{status: ok, db: true}` when the API is healthy. 503 + `{status: degraded, db: false}` if the database is unreachable. No auth required."
           }
         }
       ]
@@ -61,7 +63,16 @@
               "raw": "{\n  \"username\": \"alice\",\n  \"password\": \"supersecret\"\n}"
             },
             "url": { "raw": "{{baseUrl}}/api/login", "host": ["{{baseUrl}}"], "path": ["api", "login"] },
-            "description": "Copy `access_token` from the response into the collection variable `token`."
+            "description": "Sets an HttpOnly `access_token` cookie AND returns `{access_token, token_type, username, detail}` in the body. Copy `access_token` into the `token` collection variable."
+          }
+        },
+        {
+          "name": "Logout",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": { "raw": "{{baseUrl}}/api/logout", "host": ["{{baseUrl}}"], "path": ["api", "logout"] },
+            "description": "Clears the `access_token` cookie on the response. The bearer token, if used, is not invalidated server-side (it expires naturally)."
           }
         }
       ]
@@ -78,19 +89,20 @@
           }
         },
         {
-          "name": "Update user",
+          "name": "Update user (rename, change full_name, avatar)",
           "request": {
             "method": "PUT",
             "header": [{ "key": "Content-Type", "value": "application/json" }],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"full_name\": \"Alice Bianchi (updated)\"\n}"
+              "raw": "{\n  \"username\": \"alice2\",\n  \"full_name\": \"Alice Bianchi (updated)\"\n}"
             },
             "url": {
               "raw": "{{baseUrl}}/api/users/{{userId}}",
               "host": ["{{baseUrl}}"],
               "path": ["api", "users", "{{userId}}"]
-            }
+            },
+            "description": "All fields optional. `username` is validated for uniqueness — returns 409 if taken."
           }
         },
         {
@@ -111,7 +123,7 @@
             "method": "DELETE",
             "header": [],
             "url": { "raw": "{{baseUrl}}/api/users/me", "host": ["{{baseUrl}}"], "path": ["api", "users", "me"] },
-            "description": "Irreversible. Deletes the user and ALL their owned resources."
+            "description": "Irreversible. Deletes the user AND every site, network, interface, host, wifi and label they own."
           }
         }
       ]
@@ -120,15 +132,29 @@
       "name": "Sites",
       "item": [
         {
-          "name": "Create site",
+          "name": "Create site (with public bandwidth)",
           "request": {
             "method": "POST",
             "header": [{ "key": "Content-Type", "value": "application/json" }],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Azzate HQ\",\n  \"description\": \"Main office\",\n  \"latitude\": 45.7,\n  \"longitude\": 8.85\n}"
+              "raw": "{\n  \"name\": \"Azzate HQ\",\n  \"description\": \"Main office\",\n  \"latitude\": 45.7,\n  \"longitude\": 8.85,\n  \"download_mbps\": 1000,\n  \"upload_mbps\": 300\n}"
             },
-            "url": { "raw": "{{baseUrl}}/api/sites", "host": ["{{baseUrl}}"], "path": ["api", "sites"] }
+            "url": { "raw": "{{baseUrl}}/api/sites", "host": ["{{baseUrl}}"], "path": ["api", "sites"] },
+            "description": "`download_mbps` and `upload_mbps` are optional, must be ≥ 0. Used by the frontend map overlay (green = down, red = up)."
+          }
+        },
+        {
+          "name": "Create site (invalid: lat out of range)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Bad coords\",\n  \"latitude\": 99.0,\n  \"longitude\": 8.85\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/api/sites", "host": ["{{baseUrl}}"], "path": ["api", "sites"] },
+            "description": "Should return 422: latitude must be in [-90, 90]. Same for longitude in [-180, 180]."
           }
         },
         {
@@ -148,13 +174,13 @@
           }
         },
         {
-          "name": "Update site",
+          "name": "Update site (description + bandwidth)",
           "request": {
             "method": "PUT",
             "header": [{ "key": "Content-Type", "value": "application/json" }],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"description\": \"Main office (renamed)\"\n}"
+              "raw": "{\n  \"description\": \"Main office (renamed)\",\n  \"download_mbps\": 2000\n}"
             },
             "url": { "raw": "{{baseUrl}}/api/sites/{{siteId}}", "host": ["{{baseUrl}}"], "path": ["api", "sites", "{{siteId}}"] }
           }
@@ -173,7 +199,7 @@
       "name": "Wifis",
       "item": [
         {
-          "name": "Create wifi",
+          "name": "Create wifi (single band)",
           "request": {
             "method": "POST",
             "header": [{ "key": "Content-Type", "value": "application/json" }],
@@ -181,7 +207,33 @@
               "mode": "raw",
               "raw": "{\n  \"ssid\": \"Azzate-Corp\",\n  \"description\": \"Corporate Wi-Fi\",\n  \"password\": \"wifipass123\",\n  \"band\": \"5 Ghz\",\n  \"security\": \"WPA2\"\n}"
             },
+            "url": { "raw": "{{baseUrl}}/api/wifis", "host": ["{{baseUrl}}"], "path": ["api", "wifis"] },
+            "description": "`security` ∈ {WEP, WPA, WPA2, WPA3}. `band` is a free-form string; the frontend parses comma-separated bands like `2.4 Ghz, 5 Ghz`."
+          }
+        },
+        {
+          "name": "Create wifi (multi-band, dual radio)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ssid\": \"Azzate-IoT\",\n  \"description\": \"IoT devices\",\n  \"password\": \"iotpass456\",\n  \"band\": \"2.4 Ghz, 5 Ghz\",\n  \"security\": \"WPA3\"\n}"
+            },
             "url": { "raw": "{{baseUrl}}/api/wifis", "host": ["{{baseUrl}}"], "path": ["api", "wifis"] }
+          }
+        },
+        {
+          "name": "Create wifi (open network, no password)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ssid\": \"Guest\",\n  \"description\": \"Open hotspot\",\n  \"band\": \"2.4 Ghz\"\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/api/wifis", "host": ["{{baseUrl}}"], "path": ["api", "wifis"] },
+            "description": "Both `password` and `security` are optional. Omitting `security` marks the network as open."
           }
         },
         {
@@ -201,7 +253,7 @@
           }
         },
         {
-          "name": "Update wifi",
+          "name": "Update wifi (rotate password)",
           "request": {
             "method": "PUT",
             "header": [{ "key": "Content-Type", "value": "application/json" }],
@@ -213,11 +265,12 @@
           }
         },
         {
-          "name": "Delete wifi (409 if used by a network)",
+          "name": "Delete wifi (sets network.wifi_id to NULL)",
           "request": {
             "method": "DELETE",
             "header": [],
-            "url": { "raw": "{{baseUrl}}/api/wifis/{{wifiId}}", "host": ["{{baseUrl}}"], "path": ["api", "wifis", "{{wifiId}}"] }
+            "url": { "raw": "{{baseUrl}}/api/wifis/{{wifiId}}", "host": ["{{baseUrl}}"], "path": ["api", "wifis", "{{wifiId}}"] },
+            "description": "Networks pointing at this Wi-Fi keep their config — their `wifi_id` is just nulled out."
           }
         }
       ]
@@ -226,13 +279,26 @@
       "name": "Networks",
       "item": [
         {
-          "name": "Create network",
+          "name": "Create network (full DHCP scope)",
           "request": {
             "method": "POST",
             "header": [{ "key": "Content-Type", "value": "application/json" }],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"subnet\": \"10.10.100.0/24\",\n  \"description\": \"Clients LAN\",\n  \"gateway\": \"10.10.100.1\",\n  \"dhcp_start\": \"10.10.100.100\",\n  \"dhcp_end\": \"10.10.100.200\",\n  \"dhcp_dns\": [\"10.10.143.2\", \"10.10.143.3\"],\n  \"vlan\": 100,\n  \"site_id\": \"{{siteId}}\",\n  \"wifi_id\": \"{{wifiId}}\"\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/api/networks", "host": ["{{baseUrl}}"], "path": ["api", "networks"] },
+            "description": "`vlan` ∈ [1, 4096]. `dhcp_dns` is a list of IPv4 strings. Backend validates that gateway / dhcp_start / dhcp_end all sit inside the subnet."
+          }
+        },
+        {
+          "name": "Create network (no DHCP, no Wi-Fi)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"subnet\": \"10.10.200.0/24\",\n  \"description\": \"Servers (static IPs only)\",\n  \"gateway\": \"10.10.200.1\",\n  \"vlan\": 200,\n  \"site_id\": \"{{siteId}}\"\n}"
             },
             "url": { "raw": "{{baseUrl}}/api/networks", "host": ["{{baseUrl}}"], "path": ["api", "networks"] }
           }
@@ -332,11 +398,12 @@
           }
         },
         {
-          "name": "Delete label (409 if used by a host)",
+          "name": "Delete label (clears HostLabel rows)",
           "request": {
             "method": "DELETE",
             "header": [],
-            "url": { "raw": "{{baseUrl}}/api/labels/{{labelId}}", "host": ["{{baseUrl}}"], "path": ["api", "labels", "{{labelId}}"] }
+            "url": { "raw": "{{baseUrl}}/api/labels/{{labelId}}", "host": ["{{baseUrl}}"], "path": ["api", "labels", "{{labelId}}"] },
+            "description": "DB cascade deletes any HostLabel rows that referenced this label. Hosts themselves are kept."
           }
         }
       ]
@@ -345,15 +412,28 @@
       "name": "Hosts",
       "item": [
         {
-          "name": "Create host",
+          "name": "Create host (no labels)",
           "request": {
             "method": "POST",
             "header": [{ "key": "Content-Type", "value": "application/json" }],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"hostname\": \"azzate-pihole01\",\n  \"description\": \"DNS Master\",\n  \"label_id\": \"{{labelId}}\",\n  \"virtual\": true\n}"
+              "raw": "{\n  \"hostname\": \"azzate-pihole01\",\n  \"description\": \"DNS Master\",\n  \"label_ids\": [],\n  \"virtual\": true\n}"
             },
             "url": { "raw": "{{baseUrl}}/api/hosts", "host": ["{{baseUrl}}"], "path": ["api", "hosts"] }
+          }
+        },
+        {
+          "name": "Create host (multiple labels)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"hostname\": \"azzate-nas01\",\n  \"description\": \"Storage server\",\n  \"label_ids\": [\"{{labelId}}\", \"{{labelId2}}\"],\n  \"virtual\": false\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/api/hosts", "host": ["{{baseUrl}}"], "path": ["api", "hosts"] },
+            "description": "`label_ids` is the many-to-many list of label UUIDs. The backend validates that every label belongs to the authenticated user."
           }
         },
         {
@@ -373,15 +453,16 @@
           }
         },
         {
-          "name": "Update host",
+          "name": "Update host (replace labels)",
           "request": {
             "method": "PUT",
             "header": [{ "key": "Content-Type", "value": "application/json" }],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"description\": \"DNS Master (updated)\"\n}"
+              "raw": "{\n  \"description\": \"DNS Master (updated)\",\n  \"label_ids\": [\"{{labelId}}\"]\n}"
             },
-            "url": { "raw": "{{baseUrl}}/api/hosts/{{hostId}}", "host": ["{{baseUrl}}"], "path": ["api", "hosts", "{{hostId}}"] }
+            "url": { "raw": "{{baseUrl}}/api/hosts/{{hostId}}", "host": ["{{baseUrl}}"], "path": ["api", "hosts", "{{hostId}}"] },
+            "description": "Sending `label_ids` REPLACES the entire set. Use `[]` to clear all labels. Omit the field to leave them untouched."
           }
         },
         {
@@ -398,7 +479,7 @@
       "name": "Interfaces",
       "item": [
         {
-          "name": "Create interface",
+          "name": "Create interface (untagged)",
           "request": {
             "method": "POST",
             "header": [{ "key": "Content-Type", "value": "application/json" }],
@@ -406,7 +487,21 @@
               "mode": "raw",
               "raw": "{\n  \"ip\": \"10.10.100.2\",\n  \"mac\": \"EE:8F:3C:00:D4:63\",\n  \"name\": \"eth0\",\n  \"tagged\": false,\n  \"network_id\": \"{{networkId}}\",\n  \"host_id\": \"{{hostId}}\"\n}"
             },
-            "url": { "raw": "{{baseUrl}}/api/interfaces", "host": ["{{baseUrl}}"], "path": ["api", "interfaces"] }
+            "url": { "raw": "{{baseUrl}}/api/interfaces", "host": ["{{baseUrl}}"], "path": ["api", "interfaces"] },
+            "description": "`tagged: false` = traffic arrives without a VLAN tag (access port). `mac` is optional."
+          }
+        },
+        {
+          "name": "Create interface (tagged 802.1Q)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ip\": \"10.10.100.3\",\n  \"mac\": \"EE:8F:3C:00:D4:64\",\n  \"name\": \"eth0.100\",\n  \"tagged\": true,\n  \"network_id\": \"{{networkId}}\",\n  \"host_id\": \"{{hostId}}\"\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/api/interfaces", "host": ["{{baseUrl}}"], "path": ["api", "interfaces"] },
+            "description": "`tagged: true` = the interface receives 802.1Q-tagged frames. Typical for sub-interfaces sitting on a switch trunk port."
           }
         },
         {
@@ -420,6 +515,19 @@
             },
             "url": { "raw": "{{baseUrl}}/api/interfaces", "host": ["{{baseUrl}}"], "path": ["api", "interfaces"] },
             "description": "Should return 422: IP is not within the network's subnet."
+          }
+        },
+        {
+          "name": "Create interface (invalid: duplicate IP in same network)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ip\": \"10.10.100.2\",\n  \"name\": \"eth1\",\n  \"tagged\": false,\n  \"network_id\": \"{{networkId}}\",\n  \"host_id\": \"{{hostId}}\"\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/api/interfaces", "host": ["{{baseUrl}}"], "path": ["api", "interfaces"] },
+            "description": "Should return 409: an interface with this IP already exists in this network. (Same IP is allowed on different networks.)"
           }
         },
         {

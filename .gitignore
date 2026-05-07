@@ -164,18 +164,12 @@ frontend/yarn-debug.log*
 frontend/yarn-error.log*
 .vscode/settings.json
 
-# newf (new Vite/React frontend)
-newf/node_modules
-newf/dist
-newf/dist-ssr
-newf/.vite
-newf/*.tsbuildinfo
-newf/.env
-newf/.env.local
-newf/.env.development.local
-newf/.env.test.local
-newf/.env.production.local
-newf/npm-debug.log*
+# frontend (Vite/React) — additional build artefacts
+frontend/dist
+frontend/dist-ssr
+frontend/.vite
+frontend/*.tsbuildinfo
+frontend/.env
 
 # SQLite databases (generated locally, never committed)
 *.db

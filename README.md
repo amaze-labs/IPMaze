@@ -1,22 +1,33 @@
 # IPMaze
 
-IPMaze is a small IPAM (IP Address Management) application that lets a user
-catalogue physical sites, the networks deployed at each site (with VLAN, DHCP,
-Wi-Fi metadata) and the hosts/interfaces inside those networks.
+IPMaze is a small **IPAM** (IP Address Management) application for homelabs and
+small networks. It lets you catalogue:
+
+- **Sites** — physical locations (with coordinates, public bandwidth, image)
+- **Networks** — subnets (CIDR, gateway, DHCP scope, DNS list, VLAN)
+- **Wi-Fi** — SSIDs (band, security, password) attachable to networks
+- **Hosts** — physical or virtual machines (with multiple labels, description)
+- **Interfaces** — IP/MAC addresses on a host inside a network (tagged or not)
+- **Labels** — reusable categories you attach to hosts
 
 The repository contains two independent projects:
 
-- **`backend/`** — REST API built with FastAPI + SQLModel + SQLite, JWT auth.
-- **`frontend/`** — React + Vite + HeroUI single-page app (currently using mock data).
+- **`backend/`** — REST API (FastAPI + SQLModel + SQLite, JWT/HttpOnly-cookie auth).
+- **`frontend/`** — Single Page App (React + Vite + HeroUI + TanStack Query),
+  PWA-ready.
 
-## Backend
+## Quick start (local dev)
 
-### Requirements
+You need three terminals: one for the backend, one for the frontend, and a free
+one for git. The setup runs entirely on `localhost`, no Docker required.
 
-- Python 3.10+
-- [uv](https://docs.astral.sh/uv/) (fast Python package and project manager)
+### Prerequisites
 
-Install uv if you don't have it yet:
+- **Python 3.10+**
+- **[uv](https://docs.astral.sh/uv/)** (fast Python package manager)
+- **Node.js 20+** and **npm** (Vite needs a recent Node)
+
+Install uv if you don't have it:
 
 ```bash
 # Linux / macOS
@@ -26,85 +37,123 @@ curl -LsSf https://astral.sh/uv/install.sh | sh
 powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
 ```
 
-### Setup
+### 1. Clone & enter the repo
+
+```bash
+git clone https://github.com/<your-account>/IPMaze.git
+cd IPMaze
+```
+
+### 2. Start the backend
 
 ```bash
 cd backend
 uv sync                            # creates .venv and installs all dependencies
-
-# Create your local environment file
-cp .env.example .env
-# Then edit .env and set SECRET_KEY (generation command is in the file)
+cp .env.example .env               # then edit .env and set SECRET_KEY
+uv run fastapi dev main.py         # auto-reload, bound to 127.0.0.1:8000
 ```
 
-The backend will refuse to start if `SECRET_KEY` is empty.
+The API listens on `http://localhost:8000`. Interactive docs at
+`http://localhost:8000/docs`.
+
+### 3. Start the frontend
+
+In another terminal:
+
+```bash
+cd frontend
+./start-dev.sh                     # checks Node/npm, probes the backend, installs deps
+```
+
+The script:
+
+1. Verifies `node` / `npm` are on the `PATH`.
+2. Probes `http://localhost:8000/health` and warns if the backend isn't up yet
+   (the dev server still starts; API calls will fail until you launch it).
+3. Runs `npm install` on first run.
+4. Starts Vite on `http://localhost:5173`.
+
+If you prefer the manual flow:
+
+```bash
+cd frontend
+npm install                        # only the first time
+npm run dev                        # Vite on http://localhost:5173
+```
+
+Open `http://localhost:5173` in your browser, register a user, log in, and
+you're in.
+
+## Backend reference
+
+### Setup
+
+```bash
+cd backend
+uv sync                            # uses pyproject.toml + uv.lock
+cp .env.example .env               # then set SECRET_KEY
+```
+
+The backend refuses to start if `SECRET_KEY` is empty. Generate one with:
+
+```bash
+python -c "import secrets; print(secrets.token_urlsafe(48))"
+```
 
 ### Running
 
-Development (auto-reload, debug, bound to 127.0.0.1):
-
-```bash
-cd backend
-uv run fastapi dev main.py
-```
-
-Production-like (no reload, bound to 0.0.0.0):
-
-```bash
-cd backend
-uv run fastapi run main.py
-```
+| Mode             | Command                              | Notes                                       |
+| ---------------- | ------------------------------------ | ------------------------------------------- |
+| Dev (auto-reload)| `uv run fastapi dev main.py`         | Bound to `127.0.0.1:8000`, debug logging.   |
+| Production-like  | `uv run fastapi run main.py`         | No reload, bound to `0.0.0.0:8000`.         |
 
 `uv run` automatically uses the project's `.venv`, so you don't need to
-`source .venv/bin/activate` unless you prefer to. The `fastapi` CLI comes from
-`fastapi[standard]`, which is already a dependency.
-
-The API listens on `http://localhost:8000`. Interactive docs are available at
-`http://localhost:8000/docs`.
+`source .venv/bin/activate` unless you prefer to.
 
 ### Useful uv commands
 
-| Command                            | What it does                                         |
-| ---------------------------------- | ---------------------------------------------------- |
-| `uv sync`                          | Install/update deps from `pyproject.toml` + `uv.lock`. |
-| `uv sync --group dev`              | Also install the `dev` group (pytest, httpx).        |
-| `uv add <package>`                 | Add a runtime dependency.                            |
-| `uv add --dev <package>`           | Add a dev dependency.                                |
-| `uv remove <package>`              | Remove a dependency.                                 |
-| `uv lock --upgrade`                | Refresh `uv.lock` to latest compatible versions.     |
-| `uv run <command>`                 | Run a command inside the managed venv.               |
+| Command                  | What it does                                           |
+| ------------------------ | ------------------------------------------------------ |
+| `uv sync`                | Install/update deps from `pyproject.toml` + `uv.lock`. |
+| `uv sync --group dev`    | Also install the `dev` group (pytest, httpx).          |
+| `uv add <package>`       | Add a runtime dependency.                              |
+| `uv add --dev <package>` | Add a dev dependency.                                  |
+| `uv remove <package>`    | Remove a dependency.                                   |
+| `uv lock --upgrade`      | Refresh `uv.lock` to latest compatible versions.       |
+| `uv run <command>`       | Run a command inside the managed venv.                 |
 
 ### Environment variables
 
-| Variable                       | Required | Default                                                | Purpose                                            |
-| ------------------------------ | -------- | ------------------------------------------------------ | -------------------------------------------------- |
-| `SECRET_KEY`                   | yes      | —                                                      | HMAC secret used to sign JWT tokens.               |
-| `ACCESS_TOKEN_EXPIRE_SECONDS`  | no       | `3600`                                                 | Lifetime of an access token.                       |
-| `CORS_ALLOWED_ORIGINS`         | no       | `http://localhost:5173,http://localhost:3000`          | Comma-separated list of CORS origins.              |
-| `DATABASE_FILE`                | no       | `database.db`                                          | SQLite filename (relative to the working dir).     |
-| `LOG_LEVEL`                    | no       | `INFO`                                                 | Application log level (DEBUG, INFO, WARNING, ERROR).|
-| `COOKIE_SECURE`                | no       | `false`                                                | Set the `Secure` flag on the auth cookie (must be `true` in HTTPS prod). |
-| `COOKIE_SAMESITE`              | no       | `strict`                                               | SameSite policy for the auth cookie (`strict` / `lax` / `none`). |
+| Variable                       | Required | Default                                        | Purpose                                                                       |
+| ------------------------------ | -------- | ---------------------------------------------- | ----------------------------------------------------------------------------- |
+| `SECRET_KEY`                   | yes      | —                                              | HMAC secret used to sign JWT tokens.                                          |
+| `ACCESS_TOKEN_EXPIRE_SECONDS`  | no       | `3600`                                         | Lifetime of an access token.                                                  |
+| `CORS_ALLOWED_ORIGINS`         | no       | `http://localhost:5173,http://localhost:3000`  | Comma-separated list of CORS origins.                                         |
+| `DATABASE_FILE`                | no       | `database.db`                                  | SQLite filename (relative to the working dir).                                |
+| `LOG_LEVEL`                    | no       | `INFO`                                         | Application log level (`DEBUG` / `INFO` / `WARNING` / `ERROR`).               |
+| `COOKIE_SECURE`                | no       | `false`                                        | Set the `Secure` flag on the auth cookie (must be `true` in HTTPS prod).      |
+| `COOKIE_SAMESITE`              | no       | `strict`                                       | SameSite policy for the auth cookie (`strict` / `lax` / `none`).              |
 
 ### Project layout
 
 ```
 backend/
 ├── main.py              # FastAPI app, CORS, lifespan, request log, exception handlers, /health
-├── dependencies.py      # DB session, password hashing, JWT
+├── dependencies.py      # DB session, password hashing, JWT (cookie + header dual auth)
 ├── models.py            # SQLModel tables + Pydantic Create/Read/Update schemas
 ├── logging_config.py    # Application logger configuration
 ├── routers/
-│   ├── users.py         # /api/register, /api/login, /api/users/{id}, /api/users/me, password change, delete account
-│   ├── sites.py         # CRUD on Site (delete cascades to networks + interfaces)
-│   ├── wifis.py         # CRUD on Wifi (delete blocked if referenced by a network)
+│   ├── users.py         # /api/register, /api/login, /api/logout, /api/users/{id}, /api/users/me, password change, delete account
+│   ├── sites.py         # CRUD on Site (+ download_mbps / upload_mbps fields)
+│   ├── wifis.py         # CRUD on Wifi (delete sets network.wifi_id to NULL)
 │   ├── networks.py      # CRUD on Network (delete cascades to interfaces)
 │   ├── interfaces.py    # CRUD on Interface (IP must be inside the network subnet)
-│   ├── hosts.py         # CRUD on Host (delete cascades to interfaces)
-│   └── labels.py        # CRUD on Label (delete blocked if referenced by a host)
+│   ├── hosts.py         # CRUD on Host (label_ids many-to-many; delete cascades to interfaces)
+│   └── labels.py        # CRUD on Label (delete clears HostLabel rows)
 ├── pyproject.toml       # uv project + dependencies
 ├── uv.lock              # generated by `uv sync`, commit this
-└── .env.example
+├── .env.example
+└── ipmaze.postman_collection.json  # ready-to-import Postman collection
 ```
 
 ### Authentication flow
@@ -134,7 +183,8 @@ Steps:
 ### Account management endpoints
 
 - `GET /api/users/me` — read your own profile.
-- `POST /api/users/me/password` — change your password (requires the old one).
+- `PUT /api/users/{user_id}` — update profile (username, full_name, avatar).
+- `POST /api/users/me/password` — change password (requires the old one).
 - `DELETE /api/users/me` — delete your account; **cascades** to every site,
   network, interface, host, wifi and label you own. Cannot be undone.
 
@@ -144,7 +194,89 @@ Steps:
 and the database is reachable. Returns `{"status": "degraded", "db": false}`
 (503) if the DB is unreachable. No authentication required.
 
-## Frontend
+### Postman / API testing
 
-The frontend currently runs entirely on hard-coded mock data and is not yet
-wired to the backend API. See `frontend/README.md` for the Vite/HeroUI setup.
+The backend folder ships with `ipmaze.postman_collection.json`. Import it into
+Postman or Insomnia, then:
+
+1. Run **Auth → Register** (or skip if the user already exists).
+2. Run **Auth → Login** and copy the `access_token` from the response into the
+   `token` collection variable.
+3. Every other request will use `Authorization: Bearer {{token}}` automatically.
+
+Path parameters (`siteId`, `networkId`, `hostId`, `labelId`, `wifiId`,
+`interfaceId`) are also collection variables — set them once after a `Create`
+and reuse them across requests.
+
+## Frontend reference
+
+The SPA is built with **React 18 + Vite + TypeScript + HeroUI + Tailwind**.
+State management uses **TanStack Query** for server state (no Redux).
+Forms use **React Hook Form + Zod**. Maps use **Leaflet + react-leaflet**.
+
+### Setup
+
+```bash
+cd frontend
+npm install                        # only the first time
+```
+
+### Available scripts
+
+| Script              | What it does                                                          |
+| ------------------- | --------------------------------------------------------------------- |
+| `npm run dev`       | Vite dev server on `http://localhost:5173`, with HMR.                 |
+| `npm run build`     | Type-check (`tsc -b`) and produce a production bundle in `dist/`.     |
+| `npm run preview`   | Serve the built bundle locally (sanity check before deploying).       |
+| `npm run typecheck` | Run `tsc -b --noEmit` (no emit, just types).                          |
+| `./start-dev.sh`    | Convenience launcher (probes backend, installs deps, runs `npm dev`). |
+
+### Pointing the frontend at a non-default backend
+
+By default the SPA expects the backend on `http://localhost:8000`. To override
+this, create `frontend/.env` (already gitignored):
+
+```bash
+VITE_API_BASE_URL=http://192.168.1.50:8000
+```
+
+Restart `npm run dev` after changing it.
+
+### Project layout (high level)
+
+```
+frontend/
+├── src/
+│   ├── api/              # API client (fetch wrapper) + Zod schemas + per-resource endpoints
+│   ├── auth/             # AuthContext (login, logout, refresh)
+│   ├── components/       # UI components grouped by domain (sites, networks, hosts, …)
+│   ├── lib/              # Pure helpers (subnet parsing, formatters, clipboard)
+│   ├── pages/            # Top-level pages (one per route)
+│   ├── theme/            # ThemeContext (light/dark + persistence)
+│   ├── styles/globals.css
+│   ├── App.tsx           # Router + layout
+│   └── main.tsx          # Bootstrap (HeroUIProvider, QueryClientProvider, AuthProvider, ThemeProvider)
+├── public/               # Static assets served as-is
+├── index.html
+├── package.json
+├── tailwind.config.js
+├── tsconfig.json
+└── vite.config.ts
+```
+
+### Resetting local dev state
+
+The SQLite database lives at `backend/database.db`. To wipe everything (e.g.
+after a schema change while there are no migrations yet):
+
+```bash
+rm backend/database.db
+# next backend boot will recreate the schema from scratch
+```
+
+The frontend persists only the chosen theme (`localStorage` key `ipmaze.theme`).
+Auth state lives entirely in the HttpOnly cookie set by the backend.
+
+## License
+
+Personal project. No license declared yet.
