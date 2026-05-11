@@ -15,6 +15,7 @@ from routers import (
     interfaces,
     labels,
     networks,
+    site_vpns,
     sites,
     transfer,
     users,
@@ -150,6 +151,7 @@ app.include_router(hosts.router)
 app.include_router(interfaces.router)
 app.include_router(labels.router)
 app.include_router(networks.router)
+app.include_router(site_vpns.router)
 app.include_router(sites.router)
 app.include_router(transfer.router)
 app.include_router(users.router)

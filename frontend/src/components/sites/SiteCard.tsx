@@ -1,6 +1,7 @@
 import { Card, CardBody } from "@heroui/react";
 import {
   ArrowDown,
+  ArrowLeftRight,
   ArrowUp,
   Boxes,
   Globe,
@@ -10,7 +11,7 @@ import {
   Waypoints,
 } from "lucide-react";
 
-import { Site } from "@/api/schemas";
+import { Site, SiteVpn } from "@/api/schemas";
 import { MiniMap } from "@/components/map/MiniMap";
 import { UuidChip } from "@/components/common/UuidChip";
 import { formatBandwidth } from "@/lib/utils";
@@ -21,9 +22,16 @@ interface SiteCardProps {
   hostCount: number;
   vipCount: number;
   clusterCount: number;
+  vpns: SiteVpn[];
+  sitesById: Map<string, Site>;
   onEdit: (site: Site) => void;
   index?: number;
 }
+
+// Max number of VPN mini-cards stacked on the map before we collapse the
+// overflow into a "+N more" pill — keeps the map readable on sites with
+// many tunnels.
+const MAX_VISIBLE_VPNS = 3;
 
 export function SiteCard({
   site,
@@ -31,9 +39,13 @@ export function SiteCard({
   hostCount,
   vipCount,
   clusterCount,
+  vpns,
+  sitesById,
   onEdit,
   index = 0,
 }: SiteCardProps) {
+  const visibleVpns = vpns.slice(0, MAX_VISIBLE_VPNS);
+  const extraVpns = vpns.length - visibleVpns.length;
   return (
     <div
       className="animate-slide-up"
@@ -82,6 +94,48 @@ export function SiteCard({
             <div className="absolute bottom-3 right-3 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-content1/70 backdrop-blur-md border border-foreground/[0.08] text-[10px] font-mono text-foreground ring-inner-soft">
               <Globe size={10} className="text-primary-400" />
               {site.public_subnet}
+            </div>
+          )}
+
+          {/* site-to-site VPN floating cards — bottom-left, stack
+              growing upward. Each card always shows "this side first"
+              regardless of how the record is stored (site_a vs site_b),
+              so the user reads it from the perspective of THIS site. */}
+          {visibleVpns.length > 0 && (
+            <div className="absolute bottom-3 left-3 flex flex-col items-start gap-1.5 max-w-[60%]">
+              {visibleVpns.map((vpn) => {
+                const thisIsA = vpn.site_a_id === site.id;
+                const thisIp = thisIsA ? vpn.ip_a : vpn.ip_b;
+                const peerId = thisIsA ? vpn.site_b_id : vpn.site_a_id;
+                const peerIp = thisIsA ? vpn.ip_b : vpn.ip_a;
+                const peerName = sitesById.get(peerId)?.name ?? "—";
+                return (
+                  <div
+                    key={vpn.id}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-content1/70 backdrop-blur-md border border-foreground/[0.08] text-[10px] font-mono text-foreground ring-inner-soft max-w-full"
+                    title={`${thisIp} ↔ ${peerName} · ${peerIp}`}
+                  >
+                    <span className="truncate">{thisIp}</span>
+                    <ArrowLeftRight
+                      size={10}
+                      className="text-default-400 shrink-0"
+                    />
+                    <span className="text-default-400 truncate">
+                      {peerName}
+                    </span>
+                    <span className="text-default-400 shrink-0">·</span>
+                    <span className="truncate">{peerIp}</span>
+                  </div>
+                );
+              })}
+              {extraVpns > 0 && (
+                <div
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-content1/70 backdrop-blur-md border border-foreground/[0.08] text-[10px] font-mono text-default-500 ring-inner-soft"
+                  title={`${extraVpns} more VPN${extraVpns === 1 ? "" : "s"}`}
+                >
+                  +{extraVpns} more
+                </div>
+              )}
             </div>
           )}
         </div>

@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 
-import { Host, Interface, Network, Site, Vip } from "@/api/schemas";
+import { Host, Interface, Network, Site, SiteVpn, Vip } from "@/api/schemas";
 import { SiteCard } from "./SiteCard";
 
 interface SitesGridProps {
@@ -9,6 +9,7 @@ interface SitesGridProps {
   interfaces: Interface[];
   hosts: Host[];
   vips: Vip[];
+  siteVpns: SiteVpn[];
   onEdit: (site: Site) => void;
 }
 
@@ -18,8 +19,32 @@ export function SitesGrid({
   interfaces,
   hosts,
   vips,
+  siteVpns,
   onEdit,
 }: SitesGridProps) {
+  const sitesById = useMemo(() => {
+    const m = new Map<string, Site>();
+    for (const s of sites) m.set(s.id, s);
+    return m;
+  }, [sites]);
+
+  // site_id -> SiteVpn[] (a tunnel appears under BOTH endpoints)
+  const vpnsBySite = useMemo(() => {
+    const m = new Map<string, SiteVpn[]>();
+    const push = (siteId: string, vpn: SiteVpn) => {
+      let arr = m.get(siteId);
+      if (!arr) {
+        arr = [];
+        m.set(siteId, arr);
+      }
+      arr.push(vpn);
+    };
+    for (const v of siteVpns) {
+      push(v.site_a_id, v);
+      push(v.site_b_id, v);
+    }
+    return m;
+  }, [siteVpns]);
   const counts = useMemo(() => {
     // network_id -> site_id
     const networkSite = new Map<string, string>();
@@ -91,6 +116,8 @@ export function SitesGrid({
           hostCount={counts.hostSets.get(site.id)?.size ?? 0}
           vipCount={counts.vipCount.get(site.id) ?? 0}
           clusterCount={counts.clusterSets.get(site.id)?.size ?? 0}
+          vpns={vpnsBySite.get(site.id) ?? []}
+          sitesById={sitesById}
           onEdit={onEdit}
           index={i}
         />

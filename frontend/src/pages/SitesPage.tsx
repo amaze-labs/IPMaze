@@ -8,6 +8,7 @@ import { listNetworks } from "@/api/endpoints/networks";
 import { listInterfaces } from "@/api/endpoints/interfaces";
 import { listHosts } from "@/api/endpoints/hosts";
 import { listVips } from "@/api/endpoints/vips";
+import { listSiteVpns } from "@/api/endpoints/siteVpns";
 import { Site } from "@/api/schemas";
 import { SitesGrid } from "@/components/sites/SitesGrid";
 import { SiteFormModal } from "@/components/sites/SiteFormModal";
@@ -37,12 +38,17 @@ export function SitesPage() {
     queryKey: ["vips"],
     queryFn: listVips,
   });
+  const siteVpnsQuery = useQuery({
+    queryKey: ["site-vpns"],
+    queryFn: () => listSiteVpns(),
+  });
 
   const sites = sitesQuery.data ?? [];
   const networks = networksQuery.data ?? [];
   const interfaces = interfacesQuery.data ?? [];
   const hosts = hostsQuery.data ?? [];
   const vips = vipsQuery.data ?? [];
+  const siteVpns = siteVpnsQuery.data ?? [];
 
   const openCreate = () => {
     setEditing(null);
@@ -126,6 +132,7 @@ export function SitesPage() {
           interfaces={interfaces}
           hosts={hosts}
           vips={vips}
+          siteVpns={siteVpns}
           onEdit={openEdit}
         />
       )}

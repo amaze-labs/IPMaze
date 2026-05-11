@@ -26,6 +26,15 @@ ALLOWED_SECURITY = {"WEP", "WPA", "WPA2", "WPA3"}
 ALLOWED_HOST_KINDS = {"physical", "virtual"}
 HOST_KIND_DEFAULT = "physical"
 _MAC_HEX = re.compile(r"^[0-9A-F]{12}$")
+# Endpoint string for site-to-site VPNs: accepts a valid IP (IPv4/IPv6) or
+# a hostname/FQDN (DDNS is common for IPSec setups, and WireGuard often
+# uses private IPs over a transit network). The regex below is the
+# standard "hostname per RFC 1123" pattern.
+_FQDN_RE = re.compile(
+    r"^(?=.{1,253}$)"
+    r"(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.)*"
+    r"[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?$"
+)
 
 # Field length limits
 NAME_MAX = 120
@@ -65,6 +74,24 @@ def _normalize_mac(v: str) -> str:
     if not _MAC_HEX.fullmatch(cleaned):
         raise ValueError("Invalid MAC address format.")
     return ":".join(cleaned[i:i + 2] for i in range(0, 12, 2))
+
+
+def _normalize_vpn_endpoint(v: str) -> str:
+    """Accept an IPv4 / IPv6 address OR a valid hostname / FQDN.
+
+    Returns the canonical IP form when possible, otherwise the trimmed
+    hostname. Raises ValueError on anything else.
+    """
+    v = v.strip()
+    if not v:
+        raise ValueError("Endpoint must not be empty")
+    try:
+        return _normalize_ip(v)
+    except ValueError:
+        pass
+    if not _FQDN_RE.fullmatch(v):
+        raise ValueError("Endpoint must be a valid IP address or hostname")
+    return v
 
 
 # =====================================================================
@@ -823,6 +850,85 @@ class ClusterUpdate(SQLModel):
     #           in the cluster but not in the list are detached)
     host_ids: Optional[List[UUID]] = None
     vip_ids: Optional[List[UUID]] = None
+
+
+# =====================================================================
+# SITE-TO-SITE VPN — a symmetric tunnel between two sites.
+#
+# One record per tunnel. Both endpoints live in the same row so the
+# relationship is intrinsically bidirectional and impossible to render
+# inconsistently from either side:
+#
+#   site_a_id / ip_a → the "A side" of the tunnel
+#   site_b_id / ip_b → the "B side" of the tunnel
+#
+# `ip_a` and `ip_b` accept any IP (public for IPSec setups, private for
+# WireGuard over a transit, etc.) or a hostname / FQDN (DDNS).
+# Constraint: site_a_id != site_b_id (no loop-on-self).
+# Duplicates are allowed — multiple redundant tunnels between the same
+# two sites are a real use-case.
+# =====================================================================
+
+class SiteVpnBase(SQLModel):
+    # We reuse NAME_MAX (120) because endpoints may be FQDNs longer than
+    # an IPv4 string.
+    ip_a: str = Field(max_length=NAME_MAX)
+    ip_b: str = Field(max_length=NAME_MAX)
+
+    @field_validator("ip_a", "ip_b")
+    @classmethod
+    def _validate_endpoint(cls, v: str) -> str:
+        return _normalize_vpn_endpoint(v)
+
+
+class SiteVpn(SiteVpnBase, table=True):
+    __tablename__ = "site_vpn"
+    id: UUID = Field(default_factory=uuid4, primary_key=True)
+    site_a_id: UUID = Field(
+        foreign_key="site.id", index=True, ondelete="CASCADE"
+    )
+    site_b_id: UUID = Field(
+        foreign_key="site.id", index=True, ondelete="CASCADE"
+    )
+    user_id: UUID = Field(
+        foreign_key="user.id", index=True, ondelete="CASCADE"
+    )
+    created_at: datetime = Field(default_factory=_now_utc, nullable=False)
+    updated_at: datetime = Field(default_factory=_now_utc, nullable=False)
+
+
+class SiteVpnCreate(SiteVpnBase):
+    site_a_id: UUID
+    site_b_id: UUID
+
+    @model_validator(mode="after")
+    def _check_distinct(self):
+        if self.site_a_id == self.site_b_id:
+            raise ValueError("A VPN must connect two different sites")
+        return self
+
+
+class SiteVpnRead(SiteVpnBase):
+    id: UUID
+    site_a_id: UUID
+    site_b_id: UUID
+    user_id: UUID
+    created_at: datetime
+    updated_at: datetime
+
+
+class SiteVpnUpdate(SQLModel):
+    site_a_id: Optional[UUID] = None
+    site_b_id: Optional[UUID] = None
+    ip_a: Optional[str] = Field(default=None, max_length=NAME_MAX)
+    ip_b: Optional[str] = Field(default=None, max_length=NAME_MAX)
+
+    @field_validator("ip_a", "ip_b")
+    @classmethod
+    def _validate_endpoint(cls, v):
+        if v is None:
+            return v
+        return _normalize_vpn_endpoint(v)
 
 
 # =====================================================================

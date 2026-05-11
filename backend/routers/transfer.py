@@ -35,6 +35,7 @@ from models import (
     Label,
     Network,
     Site,
+    SiteVpn,
     Vip,
     Wifi,
     assert_ip_in_subnet,
@@ -145,6 +146,16 @@ class VipIn(BaseModel):
     cluster_ref: Optional[str] = None
 
 
+class SiteVpnIn(BaseModel):
+    model_config = _COMMON_CFG
+    # No `_ref` — site-VPNs are leaf records (nothing else references
+    # them). Both endpoints point at sites via the doc-local site refs.
+    site_a_ref: str
+    site_b_ref: str
+    ip_a: str
+    ip_b: str
+
+
 class ImportPayload(BaseModel):
     model_config = _COMMON_CFG
     schema_id: str = Field(alias="$schema")
@@ -158,6 +169,7 @@ class ImportPayload(BaseModel):
     hosts: List[HostIn] = Field(default_factory=list)
     interfaces: List[InterfaceIn] = Field(default_factory=list)
     vips: List[VipIn] = Field(default_factory=list)
+    site_vpns: List[SiteVpnIn] = Field(default_factory=list)
 
 
 # =====================================================================
@@ -208,6 +220,11 @@ def export_all(
     ).all()
     vips = session.exec(
         select(Vip).where(Vip.user_id == user_id).order_by(Vip.created_at)
+    ).all()
+    site_vpns = session.exec(
+        select(SiteVpn)
+        .where(SiteVpn.user_id == user_id)
+        .order_by(SiteVpn.created_at)
     ).all()
 
     # Real-UUID -> document-local ref map, per entity type.
@@ -321,6 +338,15 @@ def export_all(
                 "cluster_ref": cluster_ref.get(v.cluster_id) if v.cluster_id else None,
             }
             for v in vips
+        ],
+        "site_vpns": [
+            {
+                "site_a_ref": site_ref.get(t.site_a_id),
+                "site_b_ref": site_ref.get(t.site_b_id),
+                "ip_a": t.ip_a,
+                "ip_b": t.ip_b,
+            }
+            for t in site_vpns
         ],
     }
 
@@ -442,6 +468,23 @@ def import_all(
             raise HTTPException(
                 status_code=422,
                 detail=f"VIP #{idx} ({v.hostname}): cluster_ref '{v.cluster_ref}' does not match any cluster",
+            )
+
+    for idx, t in enumerate(payload.site_vpns):
+        if t.site_a_ref not in site_refs:
+            raise HTTPException(
+                status_code=422,
+                detail=f"SiteVpn #{idx}: site_a_ref '{t.site_a_ref}' does not match any site",
+            )
+        if t.site_b_ref not in site_refs:
+            raise HTTPException(
+                status_code=422,
+                detail=f"SiteVpn #{idx}: site_b_ref '{t.site_b_ref}' does not match any site",
+            )
+        if t.site_a_ref == t.site_b_ref:
+            raise HTTPException(
+                status_code=422,
+                detail=f"SiteVpn #{idx}: site_a and site_b must differ",
             )
 
     # Document-level IP-in-network uniqueness: an IP can appear at most
@@ -654,6 +697,16 @@ def import_all(
         )
         session.add(row)
 
+    for t in payload.site_vpns:
+        row = SiteVpn(
+            user_id=user_id,
+            site_a_id=site_uuid[t.site_a_ref],
+            site_b_id=site_uuid[t.site_b_ref],
+            ip_a=t.ip_a,
+            ip_b=t.ip_b,
+        )
+        session.add(row)
+
     session.commit()
 
     return {
@@ -668,5 +721,6 @@ def import_all(
             "hosts": len(payload.hosts),
             "interfaces": len(payload.interfaces),
             "vips": len(payload.vips),
+            "site_vpns": len(payload.site_vpns),
         },
     }

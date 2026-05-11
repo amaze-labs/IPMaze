@@ -20,6 +20,7 @@ import { Site, SiteCreate, SiteCreateSchema } from "@/api/schemas";
 import { createSite, updateSite, deleteSite } from "@/api/endpoints/sites";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { UuidChip } from "@/components/common/UuidChip";
+import { SiteVpnSection } from "./SiteVpnSection";
 
 interface SiteFormModalProps {
   isOpen: boolean;
@@ -371,46 +372,57 @@ export function SiteFormModal({ isOpen, onClose, site }: SiteFormModalProps) {
                     {(mutation.error as Error).message}
                   </div>
                 )}
-
-                {isEdit && site && (
-                  <div className="pt-4 mt-1 border-t border-foreground/[0.05] grid grid-cols-2 gap-4">
-                    <Tooltip
-                      content={format(new Date(site.created_at), "PPpp")}
-                      delay={300}
-                      radius="md"
-                      classNames={{ content: "bg-content1/95 border border-foreground/[0.08]" }}
-                    >
-                      <div className="flex flex-col gap-1 cursor-default">
-                        <span className="text-[10px] uppercase tracking-[0.18em] text-default-400 font-medium">
-                          Created
-                        </span>
-                        <span className="text-sm text-default-300 leading-tight">
-                          {formatDistanceToNow(new Date(site.created_at), {
-                            addSuffix: true,
-                          })}
-                        </span>
-                      </div>
-                    </Tooltip>
-                    <Tooltip
-                      content={format(new Date(site.updated_at), "PPpp")}
-                      delay={300}
-                      radius="md"
-                      classNames={{ content: "bg-content1/95 border border-foreground/[0.08]" }}
-                    >
-                      <div className="flex flex-col gap-1 cursor-default">
-                        <span className="text-[10px] uppercase tracking-[0.18em] text-default-400 font-medium">
-                          Updated
-                        </span>
-                        <span className="text-sm text-default-300 leading-tight">
-                          {formatDistanceToNow(new Date(site.updated_at), {
-                            addSuffix: true,
-                          })}
-                        </span>
-                      </div>
-                    </Tooltip>
-                  </div>
-                )}
               </form>
+
+              {/* The next two blocks live OUTSIDE the site form on
+                  purpose: the VPN section has its own inputs and pressing
+                  Enter there must NOT submit the parent site form. They
+                  still belong to ModalBody so they scroll with the rest. */}
+
+              {isEdit && site && (
+                <div className="pt-5 mt-5 border-t border-foreground/[0.05]">
+                  <SiteVpnSection siteId={site.id} />
+                </div>
+              )}
+
+              {isEdit && site && (
+                <div className="pt-4 mt-5 border-t border-foreground/[0.05] grid grid-cols-2 gap-4">
+                  <Tooltip
+                    content={format(new Date(site.created_at), "PPpp")}
+                    delay={300}
+                    radius="md"
+                    classNames={{ content: "bg-content1/95 border border-foreground/[0.08]" }}
+                  >
+                    <div className="flex flex-col gap-1 cursor-default">
+                      <span className="text-[10px] uppercase tracking-[0.18em] text-default-400 font-medium">
+                        Created
+                      </span>
+                      <span className="text-sm text-default-300 leading-tight">
+                        {formatDistanceToNow(new Date(site.created_at), {
+                          addSuffix: true,
+                        })}
+                      </span>
+                    </div>
+                  </Tooltip>
+                  <Tooltip
+                    content={format(new Date(site.updated_at), "PPpp")}
+                    delay={300}
+                    radius="md"
+                    classNames={{ content: "bg-content1/95 border border-foreground/[0.08]" }}
+                  >
+                    <div className="flex flex-col gap-1 cursor-default">
+                      <span className="text-[10px] uppercase tracking-[0.18em] text-default-400 font-medium">
+                        Updated
+                      </span>
+                      <span className="text-sm text-default-300 leading-tight">
+                        {formatDistanceToNow(new Date(site.updated_at), {
+                          addSuffix: true,
+                        })}
+                      </span>
+                    </div>
+                  </Tooltip>
+                </div>
+              )}
             </ModalBody>
 
             <ModalFooter className="pt-4 flex items-center justify-between">

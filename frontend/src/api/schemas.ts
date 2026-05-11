@@ -341,3 +341,55 @@ export const ClusterUpdateSchema = ClusterCreateSchema.partial();
 export type Cluster = z.infer<typeof ClusterSchema>;
 export type ClusterCreate = z.infer<typeof ClusterCreateSchema>;
 export type ClusterUpdate = z.infer<typeof ClusterUpdateSchema>;
+
+// =====================================================================
+// SITE-TO-SITE VPN — a symmetric tunnel between two sites.
+// Endpoints accept any IP (public or private) or a hostname/FQDN
+// (DDNS), since real setups span IPSec on public IPs, WireGuard on
+// private transit IPs, and DDNS hostnames.
+// =====================================================================
+
+// IP (v4 in dotted-quad) OR hostname/FQDN per RFC 1123.
+// Loose regex — backend re-validates and is authoritative.
+const ipOrFqdnRegex =
+  /^(?:(?:\d{1,3}\.){3}\d{1,3}|(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.)*[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)$/;
+
+export const SiteVpnSchema = z.object({
+  id: z.string().uuid(),
+  site_a_id: z.string().uuid(),
+  site_b_id: z.string().uuid(),
+  ip_a: z.string(),
+  ip_b: z.string(),
+  user_id: z.string().uuid(),
+  created_at: z.string(),
+  updated_at: z.string(),
+});
+
+export const SiteVpnCreateSchema = z
+  .object({
+    site_a_id: z.string().uuid("Site A is required"),
+    site_b_id: z.string().uuid("Site B is required"),
+    ip_a: z
+      .string()
+      .min(1, "Endpoint A is required")
+      .regex(ipOrFqdnRegex, "Must be a valid IP or hostname"),
+    ip_b: z
+      .string()
+      .min(1, "Endpoint B is required")
+      .regex(ipOrFqdnRegex, "Must be a valid IP or hostname"),
+  })
+  .refine((d) => d.site_a_id !== d.site_b_id, {
+    message: "Sites must differ",
+    path: ["site_b_id"],
+  });
+
+export const SiteVpnUpdateSchema = z.object({
+  site_a_id: z.string().uuid().optional(),
+  site_b_id: z.string().uuid().optional(),
+  ip_a: z.string().regex(ipOrFqdnRegex).optional(),
+  ip_b: z.string().regex(ipOrFqdnRegex).optional(),
+});
+
+export type SiteVpn = z.infer<typeof SiteVpnSchema>;
+export type SiteVpnCreate = z.infer<typeof SiteVpnCreateSchema>;
+export type SiteVpnUpdate = z.infer<typeof SiteVpnUpdateSchema>;
