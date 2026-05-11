@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { memo, useDeferredValue, useMemo, useState } from "react";
 import {
   Button,
   Chip,
@@ -8,12 +8,6 @@ import {
   ModalContent,
   ModalFooter,
   ModalHeader,
-  Table,
-  TableBody,
-  TableCell,
-  TableColumn,
-  TableHeader,
-  TableRow,
 } from "@heroui/react";
 import {
   Ban,
@@ -127,6 +121,8 @@ export function NetworkIpMapModal({
 }: NetworkIpMapModalProps) {
   const [filter, setFilter] = useState<FilterMode>("all");
   const [search, setSearch] = useState("");
+  // Defer search so typing fast doesn't re-render the whole list on every key
+  const deferredSearch = useDeferredValue(search);
 
   const parsed = useMemo(
     () => parseSubnet(network.subnet),
@@ -283,7 +279,7 @@ export function NetworkIpMapModal({
   //  Filtered rows
   // -------------------------------------------------------------------------
   const visibleRows = useMemo(() => {
-    const q = search.trim().toLowerCase();
+    const q = deferredSearch.trim().toLowerCase();
     return allRows.filter((row) => {
       // Filter chips
       switch (filter) {
@@ -324,7 +320,7 @@ export function NetworkIpMapModal({
       }
       return true;
     });
-  }, [allRows, filter, search]);
+  }, [allRows, filter, deferredSearch]);
 
   if (!parsed) {
     return (
@@ -572,154 +568,50 @@ export function NetworkIpMapModal({
                     )}
                   </ul>
 
-                  {/* Desktop: full table */}
-                  <div className="hidden md:block">
-                    <Table
-                      aria-label="IP map"
-                      removeWrapper
-                      classNames={{
-                        base: "min-w-full",
-                        table: "min-w-full",
-                        thead:
-                          "[&>tr]:first:!shadow-none [&>tr]:!rounded-none",
-                        th: "sticky top-0 z-20 h-10 bg-content2 text-[10px] uppercase tracking-[0.18em] font-medium text-default-400 border-b border-foreground/[0.08] first:pl-5 last:pr-5 px-3 shadow-[0_1px_0_0_rgba(255,255,255,0.04)]",
-                        td: "py-2.5 px-3 first:pl-5 last:pr-5 text-sm border-b border-foreground/[0.04]",
-                        tr: "data-[odd=true]:bg-transparent",
-                      }}
-                    >
-                      <TableHeader>
-                        <TableColumn key="ip">IP</TableColumn>
-                        <TableColumn key="status">Status</TableColumn>
-                        <TableColumn key="host">Host</TableColumn>
-                        <TableColumn key="iface">Interface</TableColumn>
-                        <TableColumn key="mac">MAC address</TableColumn>
-                        <TableColumn key="notes">Notes</TableColumn>
-                      </TableHeader>
-                      <TableBody
-                        items={visibleRows}
-                        emptyContent={
-                          <div className="py-10 text-center text-sm text-default-500">
+                  {/* Desktop: plain HTML table — much faster than HeroUI Table
+                      with hundreds of rows, since it avoids the React Aria
+                      collection system. We re-create the same look via
+                      Tailwind. */}
+                  <table
+                    aria-label="IP map"
+                    className="hidden md:table min-w-full text-sm border-collapse"
+                  >
+                    <thead>
+                      <tr>
+                        {[
+                          "IP",
+                          "Status",
+                          "Host",
+                          "Interface",
+                          "MAC address",
+                          "Notes",
+                        ].map((label) => (
+                          <th
+                            key={label}
+                            className="sticky top-0 z-20 h-10 bg-content2 text-[10px] uppercase tracking-[0.18em] font-medium text-default-400 border-b border-foreground/[0.08] first:pl-5 last:pr-5 px-3 text-left shadow-[0_1px_0_0_rgba(255,255,255,0.04)]"
+                          >
+                            {label}
+                          </th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {visibleRows.length === 0 ? (
+                        <tr>
+                          <td
+                            colSpan={6}
+                            className="py-10 text-center text-sm text-default-500"
+                          >
                             No IPs match these filters.
-                          </div>
-                        }
-                      >
-                        {(row) => {
-                          const meta = statusMeta[row.status];
-                          const Icon = meta.icon;
-                          const isVirtual = row.host?.virtual;
-
-                          // Notes
-                          const notes: string[] = [];
-                          if (
-                            row.status !== "gateway" &&
-                            row.isGateway
-                          ) {
-                            notes.push("Default gateway");
-                          }
-                          if (row.status !== "dhcp" && row.isDhcp) {
-                            notes.push("In DHCP pool");
-                          }
-                          if (row.iface?.tagged) {
-                            notes.push("Tagged (VLAN)");
-                          }
-                          if (row.status === "network") {
-                            notes.push("Network address (reserved)");
-                          }
-                          if (row.status === "broadcast") {
-                            notes.push("Broadcast address (reserved)");
-                          }
-
-                          return (
-                            <TableRow key={row.ipInt}>
-                              <TableCell>
-                                <span className="font-mono text-foreground tabular-nums">
-                                  {row.ip}
-                                </span>
-                              </TableCell>
-                              <TableCell>
-                                <Chip
-                                  size="sm"
-                                  variant="flat"
-                                  startContent={
-                                    <Icon size={10} className="ml-1" />
-                                  }
-                                  classNames={{
-                                    base: `h-6 border ${meta.chip}`,
-                                    content: `text-[10px] uppercase tracking-wider px-1.5 font-medium ${meta.text}`,
-                                  }}
-                                >
-                                  {meta.label}
-                                </Chip>
-                              </TableCell>
-                              <TableCell>
-                                {row.host ? (
-                                  <div className="flex items-center gap-2 min-w-0">
-                                    {isVirtual ? (
-                                      <Cpu
-                                        size={12}
-                                        className="text-default-400 shrink-0"
-                                      />
-                                    ) : (
-                                      <HardDrive
-                                        size={12}
-                                        className="text-default-400 shrink-0"
-                                      />
-                                    )}
-                                    <span className="font-mono text-xs truncate">
-                                      {row.host.hostname}
-                                    </span>
-                                  </div>
-                                ) : (
-                                  <span className="text-default-400/60 italic text-xs">
-                                    —
-                                  </span>
-                                )}
-                              </TableCell>
-                              <TableCell>
-                                {row.iface ? (
-                                  <div className="flex items-center gap-1.5 min-w-0">
-                                    <Cable
-                                      size={11}
-                                      className="text-default-400 shrink-0"
-                                    />
-                                    <span className="font-mono text-xs truncate">
-                                      {row.iface.name}
-                                    </span>
-                                  </div>
-                                ) : (
-                                  <span className="text-default-400/60 italic text-xs">
-                                    —
-                                  </span>
-                                )}
-                              </TableCell>
-                              <TableCell>
-                                {row.iface?.mac ? (
-                                  <span className="font-mono text-xs text-default-500 uppercase tracking-wider tabular-nums">
-                                    {row.iface.mac}
-                                  </span>
-                                ) : (
-                                  <span className="text-default-400/60 italic text-xs">
-                                    —
-                                  </span>
-                                )}
-                              </TableCell>
-                              <TableCell>
-                                {notes.length > 0 ? (
-                                  <span className="text-xs text-default-500">
-                                    {notes.join(" · ")}
-                                  </span>
-                                ) : (
-                                  <span className="text-default-400/40 text-xs">
-                                    —
-                                  </span>
-                                )}
-                              </TableCell>
-                            </TableRow>
-                          );
-                        }}
-                      </TableBody>
-                    </Table>
-                  </div>
+                          </td>
+                        </tr>
+                      ) : (
+                        visibleRows.map((row) => (
+                          <IpMapRow key={row.ipInt} row={row} />
+                        ))
+                      )}
+                    </tbody>
+                  </table>
                 </div>
               </div>
 
@@ -777,6 +669,84 @@ function StatChip({ label, value, tone }: StatChipProps) {
     </div>
   );
 }
+
+// Memoized row: when the search/filter narrows the list, untouched rows skip
+// re-rendering completely. Biggest win when typing in the search box.
+const IpMapRow = memo(function IpMapRow({ row }: { row: IpRow }) {
+  const meta = statusMeta[row.status];
+  const Icon = meta.icon;
+  const isVirtual = row.host?.virtual;
+
+  const notes: string[] = [];
+  if (row.status !== "gateway" && row.isGateway) notes.push("Default gateway");
+  if (row.status !== "dhcp" && row.isDhcp) notes.push("In DHCP pool");
+  if (row.iface?.tagged) notes.push("Tagged (VLAN)");
+  if (row.status === "network") notes.push("Network address (reserved)");
+  if (row.status === "broadcast") notes.push("Broadcast address (reserved)");
+
+  return (
+    <tr className="border-b border-foreground/[0.04]">
+      <td className="py-2.5 px-3 pl-5">
+        <span className="font-mono text-foreground tabular-nums">{row.ip}</span>
+      </td>
+      <td className="py-2.5 px-3">
+        <Chip
+          size="sm"
+          variant="flat"
+          startContent={<Icon size={10} className="ml-1" />}
+          classNames={{
+            base: `h-6 border ${meta.chip}`,
+            content: `text-[10px] uppercase tracking-wider px-1.5 font-medium ${meta.text}`,
+          }}
+        >
+          {meta.label}
+        </Chip>
+      </td>
+      <td className="py-2.5 px-3">
+        {row.host ? (
+          <div className="flex items-center gap-2 min-w-0">
+            {isVirtual ? (
+              <Cpu size={12} className="text-default-400 shrink-0" />
+            ) : (
+              <HardDrive size={12} className="text-default-400 shrink-0" />
+            )}
+            <span className="font-mono text-xs truncate">
+              {row.host.hostname}
+            </span>
+          </div>
+        ) : (
+          <span className="text-default-400/60 italic text-xs">—</span>
+        )}
+      </td>
+      <td className="py-2.5 px-3">
+        {row.iface ? (
+          <div className="flex items-center gap-1.5 min-w-0">
+            <Cable size={11} className="text-default-400 shrink-0" />
+            <span className="font-mono text-xs truncate">{row.iface.name}</span>
+          </div>
+        ) : (
+          <span className="text-default-400/60 italic text-xs">—</span>
+        )}
+      </td>
+      <td className="py-2.5 px-3">
+        {row.iface?.mac ? (
+          <span className="font-mono text-xs text-default-500 uppercase tracking-wider tabular-nums">
+            {row.iface.mac}
+          </span>
+        ) : (
+          <span className="text-default-400/60 italic text-xs">—</span>
+        )}
+      </td>
+      <td className="py-2.5 px-3 pr-5">
+        {notes.length > 0 ? (
+          <span className="text-xs text-default-500">{notes.join(" · ")}</span>
+        ) : (
+          <span className="text-default-400/40 text-xs">—</span>
+        )}
+      </td>
+    </tr>
+  );
+});
 
 interface FilterPillsProps {
   value: FilterMode;
