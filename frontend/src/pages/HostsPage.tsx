@@ -98,8 +98,8 @@ export function HostsPage() {
     const q = filters.search.trim().toLowerCase();
     return hosts.filter((host) => {
       // Type
-      if (filters.type === "virtual" && !host.virtual) return false;
-      if (filters.type === "physical" && host.virtual) return false;
+      if (filters.type !== "all" && (host.kind ?? "physical") !== filters.type)
+        return false;
 
       // Labels (any-of)
       if (filters.labelIds.length > 0) {

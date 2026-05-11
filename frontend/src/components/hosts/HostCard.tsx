@@ -1,7 +1,27 @@
 import { Card, CardBody, Chip } from "@heroui/react";
-import { Server, Cpu, HardDrive, Tag as TagIcon } from "lucide-react";
+import { Cpu, HardDrive, Server, Tag as TagIcon } from "lucide-react";
 
-import { Host, Label } from "@/api/schemas";
+import { Host, HostKind, Label } from "@/api/schemas";
+
+const KIND_PRESENTATION: Record<
+  HostKind,
+  { label: string; icon: typeof Cpu; base: string; content: string }
+> = {
+  physical: {
+    label: "Physical",
+    icon: HardDrive,
+    base: "h-6 bg-foreground/[0.06] border border-foreground/[0.10] shrink-0",
+    content:
+      "text-[10px] font-mono uppercase tracking-wider px-1.5 text-default-400 font-medium",
+  },
+  virtual: {
+    label: "Virtual",
+    icon: Cpu,
+    base: "h-6 bg-secondary/15 border border-secondary/30 shrink-0",
+    content:
+      "text-[10px] font-mono uppercase tracking-wider px-1.5 text-secondary font-medium",
+  },
+};
 
 interface HostCardProps {
   host: Host;
@@ -11,7 +31,9 @@ interface HostCardProps {
 }
 
 export function HostCard({ host, label, onEdit, index = 0 }: HostCardProps) {
-  const isVirtual = !!host.virtual;
+  const kind: HostKind = host.kind ?? "physical";
+  const kp = KIND_PRESENTATION[kind];
+  const KindIcon = kp.icon;
 
   return (
     <div
@@ -53,23 +75,10 @@ export function HostCard({ host, label, onEdit, index = 0 }: HostCardProps) {
             <Chip
               size="sm"
               variant="flat"
-              startContent={
-                isVirtual ? (
-                  <Cpu size={10} className="ml-1" />
-                ) : (
-                  <HardDrive size={10} className="ml-1" />
-                )
-              }
-              classNames={{
-                base: isVirtual
-                  ? "h-6 bg-secondary/15 border border-secondary/30 shrink-0"
-                  : "h-6 bg-foreground/[0.06] border border-foreground/[0.10] shrink-0",
-                content: isVirtual
-                  ? "text-[10px] font-mono uppercase tracking-wider px-1.5 text-secondary font-medium"
-                  : "text-[10px] font-mono uppercase tracking-wider px-1.5 text-default-400 font-medium",
-              }}
+              startContent={<KindIcon size={10} className="ml-1" />}
+              classNames={{ base: kp.base, content: kp.content }}
             >
-              {isVirtual ? "Virtual" : "Physical"}
+              {kp.label}
             </Chip>
           </div>
 

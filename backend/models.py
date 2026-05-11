@@ -16,6 +16,15 @@ from pydantic import BaseModel, field_validator, model_validator
 
 ALLOWED_BANDS = {"2.4 Ghz", "5 Ghz", "6 Ghz"}
 ALLOWED_SECURITY = {"WEP", "WPA", "WPA2", "WPA3"}
+# Host categories:
+#   physical → bare-metal machine
+#   virtual  → VM / container running on a hypervisor
+#
+# Virtual IPs (floating / kube LB / Proxmox HA endpoints) used to be a third
+# kind here; they now live in their own `Vip` table so the 1:1 IP relation
+# is enforced by the data model itself instead of by ad-hoc UI validation.
+ALLOWED_HOST_KINDS = {"physical", "virtual"}
+HOST_KIND_DEFAULT = "physical"
 _MAC_HEX = re.compile(r"^[0-9A-F]{12}$")
 
 # Field length limits
@@ -515,13 +524,106 @@ class InterfaceUpdate(SQLModel):
 
 
 # =====================================================================
+# VIP — virtual / floating IP. Always exactly one IP, bound to a network.
+# Use cases: keepalived / VRRP, kube-vip / MetalLB, HAProxy with floating
+# IP, Proxmox HA cluster endpoint, anycast services, etc.
+# =====================================================================
+
+class VipBase(SQLModel):
+    hostname: str = Field(max_length=HOSTNAME_MAX)
+    description: Optional[str] = Field(default=None, max_length=DESCRIPTION_MAX)
+    ip: str = Field(max_length=IP_MAX)
+    mac: Optional[str] = Field(default=None, max_length=MAC_MAX)
+
+    @field_validator("ip")
+    @classmethod
+    def _validate_ip(cls, v: str) -> str:
+        try:
+            return _normalize_ip(v)
+        except ValueError:
+            raise ValueError("Invalid IP format. Must be a valid IPv4 address.")
+
+    @field_validator("mac")
+    @classmethod
+    def _validate_mac(cls, v):
+        if v is None:
+            return v
+        return _normalize_mac(v)
+
+
+class Vip(VipBase, table=True):
+    __table_args__ = (
+        UniqueConstraint("user_id", "hostname", name="uq_vip_user_hostname"),
+        UniqueConstraint("network_id", "ip", name="uq_vip_network_ip"),
+    )
+    id: UUID = Field(default_factory=uuid4, primary_key=True)
+    network_id: UUID = Field(
+        foreign_key="network.id", index=True, ondelete="CASCADE"
+    )
+    user_id: UUID = Field(
+        foreign_key="user.id", index=True, ondelete="CASCADE"
+    )
+    created_at: datetime = Field(default_factory=_now_utc, nullable=False)
+    updated_at: datetime = Field(default_factory=_now_utc, nullable=False)
+
+
+class VipCreate(VipBase):
+    network_id: UUID
+
+
+class VipRead(VipBase):
+    id: UUID
+    network_id: UUID
+    user_id: UUID
+    created_at: datetime
+    updated_at: datetime
+
+
+class VipUpdate(SQLModel):
+    hostname: Optional[str] = Field(default=None, max_length=HOSTNAME_MAX)
+    description: Optional[str] = Field(default=None, max_length=DESCRIPTION_MAX)
+    ip: Optional[str] = Field(default=None, max_length=IP_MAX)
+    mac: Optional[str] = Field(default=None, max_length=MAC_MAX)
+    network_id: Optional[UUID] = None
+
+    @field_validator("ip")
+    @classmethod
+    def _validate_ip(cls, v):
+        if v is None:
+            return v
+        try:
+            return _normalize_ip(v)
+        except ValueError:
+            raise ValueError("Invalid IP format.")
+
+    @field_validator("mac")
+    @classmethod
+    def _validate_mac(cls, v):
+        if v is None:
+            return v
+        return _normalize_mac(v)
+
+
+# =====================================================================
 # HOST
 # =====================================================================
 
 class HostBase(SQLModel):
     hostname: str = Field(max_length=HOSTNAME_MAX)
     description: Optional[str] = Field(default=None, max_length=DESCRIPTION_MAX)
-    virtual: Optional[bool] = False
+    # `kind` replaces the old `virtual: bool`. Allowed values are documented
+    # in ALLOWED_HOST_KINDS; the default is "physical" so importing legacy
+    # data that omits the field keeps working.
+    kind: str = Field(default=HOST_KIND_DEFAULT, max_length=10)
+
+    @field_validator("kind")
+    @classmethod
+    def _validate_kind(cls, v):
+        if v not in ALLOWED_HOST_KINDS:
+            raise ValueError(
+                f"kind must be one of {sorted(ALLOWED_HOST_KINDS)}"
+            )
+        return v
 
 
 class Host(HostBase, table=True):
@@ -563,8 +665,19 @@ class HostRead(HostBase):
 class HostUpdate(SQLModel):
     hostname: Optional[str] = Field(default=None, max_length=HOSTNAME_MAX)
     description: Optional[str] = Field(default=None, max_length=DESCRIPTION_MAX)
-    virtual: Optional[bool] = None
+    kind: Optional[str] = Field(default=None, max_length=10)
     label_ids: Optional[List[UUID]] = None
+
+    @field_validator("kind")
+    @classmethod
+    def _validate_kind(cls, v):
+        if v is None:
+            return v
+        if v not in ALLOWED_HOST_KINDS:
+            raise ValueError(
+                f"kind must be one of {sorted(ALLOWED_HOST_KINDS)}"
+            )
+        return v
 
 
 # =====================================================================
@@ -613,6 +726,43 @@ def assert_ip_in_subnet(ip: str, subnet: str) -> None:
     net = ip_network(subnet, strict=False)
     if ip_address(ip) not in net:
         raise ValueError(f"IP {ip} is not within subnet {subnet}")
+
+
+def find_ip_collision_in_network(
+    session,
+    network_id,
+    ip: str,
+    exclude_interface_id=None,
+    exclude_vip_id=None,
+) -> Optional[str]:
+    """Check the (network_id, ip) pair across BOTH `interface` and `vip`
+    tables. Returns a human-readable string describing the collision (or
+    None if the IP is free).
+
+    Caller (routers) translates the message into HTTPException(409).
+
+    The two tables have separate DB-level UniqueConstraint("network_id",
+    "ip") each, so collisions WITHIN the same table are caught for free;
+    this helper covers the CROSS-table case the DB cannot enforce.
+    """
+    from sqlmodel import select  # local import: keep models.py decoupled
+    stmt = select(Interface).where(
+        Interface.network_id == network_id, Interface.ip == ip
+    )
+    if exclude_interface_id is not None:
+        stmt = stmt.where(Interface.id != exclude_interface_id)
+    iface = session.exec(stmt).first()
+    if iface:
+        return f"IP {ip} is already used by an interface in this network"
+
+    stmt = select(Vip).where(Vip.network_id == network_id, Vip.ip == ip)
+    if exclude_vip_id is not None:
+        stmt = stmt.where(Vip.id != exclude_vip_id)
+    vip = session.exec(stmt).first()
+    if vip:
+        return f"IP {ip} is already used by a VIP in this network"
+
+    return None
 
 
 def assert_network_coherent(

@@ -22,6 +22,7 @@ export interface ImportSummary {
     networks: number;
     hosts: number;
     interfaces: number;
+    vips: number;
   };
 }
 

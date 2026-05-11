@@ -17,6 +17,7 @@ from routers import (
     sites,
     transfer,
     users,
+    vips,
     wifis,
 )
 from dependencies import create_db_and_tables, engine, get_session
@@ -150,4 +151,5 @@ app.include_router(networks.router)
 app.include_router(sites.router)
 app.include_router(transfer.router)
 app.include_router(users.router)
+app.include_router(vips.router)
 app.include_router(wifis.router)

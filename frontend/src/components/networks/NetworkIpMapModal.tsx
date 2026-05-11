@@ -10,6 +10,7 @@ import {
   ModalHeader,
 } from "@heroui/react";
 import {
+  Waypoints,
   Ban,
   Cable,
   Cpu,
@@ -21,7 +22,16 @@ import {
   Sparkles,
 } from "lucide-react";
 
-import { Host, Interface, Network } from "@/api/schemas";
+/**
+ * Pick the right Lucide icon for a host based on its kind. VIPs are NOT
+ * hosts anymore; the IP-map row uses Waypoints directly for `row.vip`.
+ */
+function hostKindIcon(kind: string | undefined | null) {
+  if (kind === "virtual") return Cpu;
+  return HardDrive;
+}
+
+import { Host, Interface, Network, Vip } from "@/api/schemas";
 import { intToIp, ipToInt, parseSubnet } from "@/lib/subnet";
 
 interface NetworkIpMapModalProps {
@@ -30,6 +40,7 @@ interface NetworkIpMapModalProps {
   network: Network;
   interfaces: Interface[];
   hosts: Host[];
+  vips: Vip[];
 }
 
 type IpStatus =
@@ -37,12 +48,14 @@ type IpStatus =
   | "broadcast"
   | "gateway"
   | "used"
+  | "vip"
   | "dhcp"
   | "free";
 
 type FilterMode =
   | "all"
   | "used"
+  | "vip"
   | "dhcp"
   | "free"
   | "reserved";
@@ -55,6 +68,7 @@ interface IpRow {
   isGateway: boolean;
   iface?: Interface;
   host?: Host;
+  vip?: Vip;
 }
 
 /**
@@ -85,6 +99,16 @@ const statusMeta: Record<
     chip: "bg-success/15 border-success/30",
     text: "text-success",
     icon: Cable,
+  },
+  vip: {
+    label: "VIP",
+    // Pink (#EC4899): the only tone that stays clearly distinct from
+    // Gateway (primary violet), DHCP (secondary cyan), Used (success
+    // green) and Reserved (warning yellow). Sky/indigo/fuchsia all
+    // collide with the violet/cyan part of the palette.
+    chip: "bg-pink-500/15 border-pink-500/30",
+    text: "text-pink-400",
+    icon: Waypoints,
   },
   dhcp: {
     label: "DHCP",
@@ -118,6 +142,7 @@ export function NetworkIpMapModal({
   network,
   interfaces,
   hosts,
+  vips,
 }: NetworkIpMapModalProps) {
   const [filter, setFilter] = useState<FilterMode>("all");
   const [search, setSearch] = useState("");
@@ -134,11 +159,22 @@ export function NetworkIpMapModal({
     [interfaces, network.id]
   );
 
+  const networkVips = useMemo(
+    () => vips.filter((v) => v.network_id === network.id),
+    [vips, network.id]
+  );
+
   const interfacesByIp = useMemo(() => {
     const m = new Map<string, Interface>();
     for (const iface of networkInterfaces) m.set(iface.ip, iface);
     return m;
   }, [networkInterfaces]);
+
+  const vipsByIp = useMemo(() => {
+    const m = new Map<string, Vip>();
+    for (const v of networkVips) m.set(v.ip, v);
+    return m;
+  }, [networkVips]);
 
   const hostsById = useMemo(
     () => new Map(hosts.map((h) => [h.id, h])),
@@ -171,6 +207,7 @@ export function NetworkIpMapModal({
     const buildRow = (ipInt: number): IpRow => {
       const ip = intToIp(ipInt);
       const iface = interfacesByIp.get(ip);
+      const vip = vipsByIp.get(ip);
       const host = iface ? hostsById.get(iface.host_id) : undefined;
       const isDhcp =
         dhcpStartInt !== null &&
@@ -188,6 +225,8 @@ export function NetworkIpMapModal({
         status = "broadcast";
       } else if (iface) {
         status = "used";
+      } else if (vip) {
+        status = "vip";
       } else if (isGateway) {
         status = "gateway";
       } else if (isDhcp) {
@@ -201,6 +240,7 @@ export function NetworkIpMapModal({
         isDhcp,
         isGateway,
         iface,
+        vip,
         host,
       };
     };
@@ -224,6 +264,10 @@ export function NetworkIpMapModal({
       const n = ipToInt(iface.ip);
       if (!Number.isNaN(n)) interesting.add(n);
     }
+    for (const v of networkVips) {
+      const n = ipToInt(v.ip);
+      if (!Number.isNaN(n)) interesting.add(n);
+    }
 
     const sorted = Array.from(interesting)
       .filter((n) => n >= parsed.startInt && n <= parsed.endInt)
@@ -235,6 +279,8 @@ export function NetworkIpMapModal({
     parsed,
     interfacesByIp,
     networkInterfaces,
+    vipsByIp,
+    networkVips,
     hostsById,
     dhcpStartInt,
     dhcpEndInt,
@@ -247,8 +293,9 @@ export function NetworkIpMapModal({
   // -------------------------------------------------------------------------
   const stats = useMemo(() => {
     if (!parsed)
-      return { total: 0, used: 0, dhcp: 0, free: 0, reserved: 0, gateway: 0 };
+      return { total: 0, used: 0, vips: 0, dhcp: 0, free: 0, reserved: 0, gateway: 0 };
     const used = networkInterfaces.length;
+    const vipsCount = networkVips.length;
     const reserved =
       (parsed.hasNetworkAddress ? 1 : 0) +
       (parsed.hasBroadcastAddress ? 1 : 0);
@@ -263,17 +310,25 @@ export function NetworkIpMapModal({
     // overlay).
     const freeApprox = Math.max(
       0,
-      parsed.totalIps - used - reserved - (gateway ? 1 : 0)
+      parsed.totalIps - used - vipsCount - reserved - (gateway ? 1 : 0)
     );
     return {
       total: parsed.totalIps,
       used,
+      vips: vipsCount,
       dhcp: dhcpRange,
       free: freeApprox,
       reserved,
       gateway,
     };
-  }, [parsed, networkInterfaces.length, gatewayInt, dhcpStartInt, dhcpEndInt]);
+  }, [
+    parsed,
+    networkInterfaces.length,
+    networkVips.length,
+    gatewayInt,
+    dhcpStartInt,
+    dhcpEndInt,
+  ]);
 
   // -------------------------------------------------------------------------
   //  Filtered rows
@@ -285,6 +340,9 @@ export function NetworkIpMapModal({
       switch (filter) {
         case "used":
           if (row.status !== "used") return false;
+          break;
+        case "vip":
+          if (row.status !== "vip") return false;
           break;
         case "dhcp":
           if (!row.isDhcp) return false;
@@ -312,6 +370,9 @@ export function NetworkIpMapModal({
           row.iface?.mac,
           row.host?.hostname,
           row.host?.description,
+          row.vip?.hostname,
+          row.vip?.description,
+          row.vip?.mac,
         ]
           .filter(Boolean)
           .join(" ")
@@ -414,6 +475,9 @@ export function NetworkIpMapModal({
                   value={stats.used}
                   tone="success"
                 />
+                {stats.vips > 0 && (
+                  <StatChip label="VIPs" value={stats.vips} tone="pink" />
+                )}
                 {stats.gateway > 0 && (
                   <StatChip
                     label="Gateway"
@@ -484,13 +548,16 @@ export function NetworkIpMapModal({
                       visibleRows.map((row) => {
                         const meta = statusMeta[row.status];
                         const Icon = meta.icon;
-                        const isVirtual = row.host?.virtual;
+                        const HostIcon = hostKindIcon(row.host?.kind);
                         const flagGateway =
                           row.status !== "gateway" && row.isGateway;
                         const flagDhcp =
                           row.status !== "dhcp" && row.isDhcp;
                         const flagTagged = !!row.iface?.tagged;
-                        const description = row.host?.description?.trim();
+                        const description =
+                          row.host?.description?.trim() ||
+                          row.vip?.description?.trim();
+                        const mac = row.iface?.mac ?? row.vip?.mac;
 
                         return (
                           <li
@@ -515,23 +582,27 @@ export function NetworkIpMapModal({
                                 {meta.label}
                               </Chip>
                             </div>
-                            {(row.host || row.iface) && (
+                            {(row.host || row.vip || row.iface) && (
                               <div className="flex items-center gap-2 text-[11px] text-default-500 min-w-0">
                                 {row.host && (
                                   <span className="inline-flex items-center gap-1 min-w-0">
-                                    {isVirtual ? (
-                                      <Cpu
-                                        size={11}
-                                        className="text-default-400 shrink-0"
-                                      />
-                                    ) : (
-                                      <HardDrive
-                                        size={11}
-                                        className="text-default-400 shrink-0"
-                                      />
-                                    )}
+                                    <HostIcon
+                                      size={11}
+                                      className="text-default-400 shrink-0"
+                                    />
                                     <span className="font-mono truncate text-foreground/80">
                                       {row.host.hostname}
+                                    </span>
+                                  </span>
+                                )}
+                                {row.vip && !row.host && (
+                                  <span className="inline-flex items-center gap-1 min-w-0">
+                                    <Waypoints
+                                      size={11}
+                                      className="text-default-400 shrink-0"
+                                    />
+                                    <span className="font-mono truncate text-foreground/80">
+                                      {row.vip.hostname}
                                     </span>
                                   </span>
                                 )}
@@ -548,9 +619,9 @@ export function NetworkIpMapModal({
                                 )}
                               </div>
                             )}
-                            {row.iface?.mac && (
+                            {mac && (
                               <div className="text-[10px] text-default-500 font-mono uppercase tracking-wider leading-snug">
-                                {row.iface.mac}
+                                {mac}
                               </div>
                             )}
                             {description && (
@@ -653,7 +724,7 @@ export function NetworkIpMapModal({
 interface StatChipProps {
   label: string;
   value: number;
-  tone: "default" | "primary" | "secondary" | "success" | "warning";
+  tone: "default" | "primary" | "secondary" | "success" | "warning" | "pink";
 }
 
 function StatChip({ label, value, tone }: StatChipProps) {
@@ -663,6 +734,7 @@ function StatChip({ label, value, tone }: StatChipProps) {
     secondary: "bg-secondary/10 border-secondary/25 text-secondary",
     success: "bg-success/10 border-success/25 text-success",
     warning: "bg-warning/10 border-warning/25 text-warning",
+    pink: "bg-pink-500/10 border-pink-500/25 text-pink-400",
   }[tone];
 
   return (
@@ -706,7 +778,7 @@ function DetailFlag({
 const IpMapRow = memo(function IpMapRow({ row }: { row: IpRow }) {
   const meta = statusMeta[row.status];
   const Icon = meta.icon;
-  const isVirtual = row.host?.virtual;
+  const HostIcon = hostKindIcon(row.host?.kind);
 
   // Overlap flags worth surfacing in the Details column.
   // We deliberately drop the "Network/Broadcast address (reserved)" notes:
@@ -714,8 +786,16 @@ const IpMapRow = memo(function IpMapRow({ row }: { row: IpRow }) {
   const flagGateway = row.status !== "gateway" && row.isGateway;
   const flagDhcp = row.status !== "dhcp" && row.isDhcp;
   const flagTagged = !!row.iface?.tagged;
-  const description = row.host?.description?.trim();
+  // Pick the description shown in the Details column: prefer host, fall
+  // back to vip description so VIPs surface meaningful text too.
+  const description =
+    row.host?.description?.trim() || row.vip?.description?.trim();
   const hasAnyDetail = !!description || flagGateway || flagDhcp || flagTagged;
+  // Hostname rendered in the "Host" column: a VIP isn't really a host but
+  // visually it still occupies one — show its hostname with the Waypoints
+  // icon so the column means "what owns this IP".
+  const ownerName = row.host?.hostname || row.vip?.hostname;
+  const ownerIcon = row.vip ? Waypoints : HostIcon;
 
   return (
     <tr className="border-b border-foreground/[0.04]">
@@ -736,16 +816,13 @@ const IpMapRow = memo(function IpMapRow({ row }: { row: IpRow }) {
         </Chip>
       </td>
       <td className="py-2.5 px-3">
-        {row.host ? (
+        {ownerName ? (
           <div className="flex items-center gap-2 min-w-0">
-            {isVirtual ? (
-              <Cpu size={12} className="text-default-400 shrink-0" />
-            ) : (
-              <HardDrive size={12} className="text-default-400 shrink-0" />
-            )}
-            <span className="font-mono text-xs truncate">
-              {row.host.hostname}
-            </span>
+            {(() => {
+              const Icn = ownerIcon;
+              return <Icn size={12} className="text-default-400 shrink-0" />;
+            })()}
+            <span className="font-mono text-xs truncate">{ownerName}</span>
           </div>
         ) : (
           <span className="text-default-400/60 italic text-xs">—</span>
@@ -762,9 +839,9 @@ const IpMapRow = memo(function IpMapRow({ row }: { row: IpRow }) {
         )}
       </td>
       <td className="py-2.5 px-3">
-        {row.iface?.mac ? (
+        {row.iface?.mac || row.vip?.mac ? (
           <span className="font-mono text-xs text-default-500 uppercase tracking-wider tabular-nums">
-            {row.iface.mac}
+            {row.iface?.mac ?? row.vip?.mac}
           </span>
         ) : (
           <span className="text-default-400/60 italic text-xs">—</span>
@@ -806,6 +883,7 @@ function FilterPills({ value, onChange }: FilterPillsProps) {
   const pills: { key: FilterMode; label: string }[] = [
     { key: "all", label: "All" },
     { key: "used", label: "Used" },
+    { key: "vip", label: "VIP" },
     { key: "dhcp", label: "DHCP" },
     { key: "free", label: "Free" },
     { key: "reserved", label: "Reserved" },

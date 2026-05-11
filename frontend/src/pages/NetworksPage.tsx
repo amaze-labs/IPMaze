@@ -8,6 +8,7 @@ import { listSites } from "@/api/endpoints/sites";
 import { listWifis } from "@/api/endpoints/wifis";
 import { listInterfaces } from "@/api/endpoints/interfaces";
 import { listHosts } from "@/api/endpoints/hosts";
+import { listVips } from "@/api/endpoints/vips";
 import { Network } from "@/api/schemas";
 import { NetworksGrid } from "@/components/networks/NetworksGrid";
 import { NetworkFormModal } from "@/components/networks/NetworkFormModal";
@@ -39,31 +40,39 @@ export function NetworksPage() {
     queryKey: ["hosts"],
     queryFn: listHosts,
   });
+  const vipsQuery = useQuery({
+    queryKey: ["vips"],
+    queryFn: listVips,
+  });
 
   const networks = networksQuery.data ?? [];
   const sites = sitesQuery.data ?? [];
   const wifis = wifisQuery.data ?? [];
   const interfaces = interfacesQuery.data ?? [];
   const hosts = hostsQuery.data ?? [];
+  const vips = vipsQuery.data ?? [];
 
   const isLoading =
     networksQuery.isLoading ||
     sitesQuery.isLoading ||
     wifisQuery.isLoading ||
     interfacesQuery.isLoading ||
-    hostsQuery.isLoading;
+    hostsQuery.isLoading ||
+    vipsQuery.isLoading;
   const isError =
     networksQuery.isError ||
     sitesQuery.isError ||
     wifisQuery.isError ||
     interfacesQuery.isError ||
-    hostsQuery.isError;
+    hostsQuery.isError ||
+    vipsQuery.isError;
   const error =
     networksQuery.error ??
     sitesQuery.error ??
     wifisQuery.error ??
     interfacesQuery.error ??
-    hostsQuery.error;
+    hostsQuery.error ??
+    vipsQuery.error;
 
   const openCreate = () => {
     setEditing(null);
@@ -135,6 +144,7 @@ export function NetworksPage() {
               wifisQuery.refetch();
               interfacesQuery.refetch();
               hostsQuery.refetch();
+              vipsQuery.refetch();
             },
           }}
         />
@@ -181,6 +191,7 @@ export function NetworksPage() {
           network={ipMapNetwork}
           interfaces={interfaces}
           hosts={hosts}
+          vips={vips}
         />
       )}
     </div>

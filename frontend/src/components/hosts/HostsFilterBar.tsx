@@ -12,7 +12,7 @@ import {
 
 import { Label, Network, Site } from "@/api/schemas";
 
-export type HostType = "all" | "virtual" | "physical";
+export type HostType = "all" | "physical" | "virtual";
 
 export interface HostsFilters {
   search: string;

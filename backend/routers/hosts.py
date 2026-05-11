@@ -51,7 +51,7 @@ def _serialize_host(session: Session, host: Host) -> dict:
         "id": host.id,
         "hostname": host.hostname,
         "description": host.description,
-        "virtual": host.virtual,
+        "kind": host.kind,
         "user_id": host.user_id,
         "label_ids": _label_ids_for_host(session, host.id),
         "created_at": host.created_at,
@@ -74,7 +74,7 @@ def create_host(
     db_host = Host(
         hostname=host.hostname,
         description=host.description,
-        virtual=host.virtual,
+        kind=host.kind,
         user_id=user_id,
     )
     session.add(db_host)

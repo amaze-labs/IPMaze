@@ -176,12 +176,20 @@ export type NetworkUpdate = z.infer<typeof NetworkUpdateSchema>;
 // HOST
 // =====================================================================
 
+/**
+ * Host categories. Virtual IPs (floating / kube LB / Proxmox HA endpoints)
+ * are NOT here — they have their own `Vip` resource so the 1:1 IP relation
+ * is enforced by the data model.
+ */
+export const HOST_KINDS = ["physical", "virtual"] as const;
+export type HostKind = (typeof HOST_KINDS)[number];
+
 export const HostSchema = z.object({
   id: z.string().uuid(),
   hostname: z.string().min(1).max(64),
   description: z.string().max(500).nullable().optional(),
   label_ids: z.array(z.string().uuid()).default([]),
-  virtual: z.boolean().nullable().optional(),
+  kind: z.enum(HOST_KINDS).default("physical"),
   user_id: z.string().uuid(),
   created_at: z.string(),
   updated_at: z.string(),
@@ -194,7 +202,7 @@ export const HostCreateSchema = z.object({
     .max(64, "Max 64 characters"),
   description: z.string().max(500).optional().nullable(),
   label_ids: z.array(z.string().uuid()).default([]),
-  virtual: z.boolean().optional().nullable(),
+  kind: z.enum(HOST_KINDS).default("physical"),
 });
 
 export const HostUpdateSchema = HostCreateSchema.partial();
@@ -246,3 +254,45 @@ export const InterfaceUpdateSchema = InterfaceCreateSchema.partial();
 export type Interface = z.infer<typeof InterfaceSchema>;
 export type InterfaceCreate = z.infer<typeof InterfaceCreateSchema>;
 export type InterfaceUpdate = z.infer<typeof InterfaceUpdateSchema>;
+
+// =====================================================================
+// VIP (Virtual IP) — a single floating IP bound to a network.
+// =====================================================================
+
+export const VipSchema = z.object({
+  id: z.string().uuid(),
+  hostname: z.string().min(1).max(64),
+  description: z.string().max(500).nullable().optional(),
+  ip: z.string(),
+  mac: z.string().nullable().optional(),
+  network_id: z.string().uuid(),
+  user_id: z.string().uuid(),
+  created_at: z.string(),
+  updated_at: z.string(),
+});
+
+export const VipCreateSchema = z.object({
+  hostname: z
+    .string()
+    .min(1, "Hostname is required")
+    .max(64, "Max 64 characters"),
+  description: z.string().max(500).optional().nullable(),
+  ip: z
+    .string()
+    .min(1, "IP is required")
+    .regex(ipv4Regex, "Must be a valid IPv4 address"),
+  mac: z
+    .union([
+      z.string().regex(macRegex, "Must be a valid MAC address"),
+      z.literal(""),
+    ])
+    .optional()
+    .nullable(),
+  network_id: z.string().uuid("Network is required"),
+});
+
+export const VipUpdateSchema = VipCreateSchema.partial();
+
+export type Vip = z.infer<typeof VipSchema>;
+export type VipCreate = z.infer<typeof VipCreateSchema>;
+export type VipUpdate = z.infer<typeof VipUpdateSchema>;

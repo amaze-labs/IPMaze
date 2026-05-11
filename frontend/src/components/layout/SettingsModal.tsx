@@ -82,6 +82,7 @@ export function SettingsModal({
     networks: number;
     hosts: number;
     interfaces: number;
+    vips: number;
   } | null>(null);
   // Holds a parsed-but-not-yet-confirmed import document (post file pick,
   // pre user confirmation in the destructive-action dialog).
@@ -540,7 +541,8 @@ export function SettingsModal({
                       Imported {importResult.sites} sites, {importResult.wifis}{" "}
                       Wi-Fi, {importResult.labels} labels,{" "}
                       {importResult.networks} networks, {importResult.hosts}{" "}
-                      hosts, {importResult.interfaces} interfaces.
+                      hosts, {importResult.interfaces} interfaces,{" "}
+                      {importResult.vips} VIPs.
                     </div>
                   )}
 

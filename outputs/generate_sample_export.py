@@ -144,7 +144,7 @@ mac_counter = [0]
 
 def add_host(
     hostname: str,
-    virtual: bool,
+    kind: str,  # "physical" | "virtual" | "vip"
     label_names_list: list[str],
     description: str | None,
     ifaces: list[tuple[str, str, bool]],
@@ -156,7 +156,7 @@ def add_host(
             "_ref": h_ref,
             "hostname": hostname,
             "description": description,
-            "virtual": virtual,
+            "kind": kind,
             "label_refs": [label_ref[n] for n in label_names_list],
         }
     )
@@ -175,27 +175,27 @@ def add_host(
 
 
 # -------------------- AZZATE (40 hosts) --------------------
-add_host("azz-fw01", False, ["Firewall"], "Edge firewall (OPNsense, dual ISP).", [
+add_host("azz-fw01", "physical", ["Firewall"], "Edge firewall (OPNsense, dual ISP).", [
     ("lan", "n_0", False),
     ("voip", "n_2", False),
     ("servers", "n_3", False),
 ])
-add_host("azz-sw01", False, ["Switch"], "Core switch (48 port, 10G uplinks).", [("mgmt", "n_0", False)])
-add_host("azz-sw02", False, ["Switch"], "Distribution switch (24 port).", [("mgmt", "n_0", False)])
+add_host("azz-sw01", "physical", ["Switch"], "Core switch (48 port, 10G uplinks).", [("mgmt", "n_0", False)])
+add_host("azz-sw02", "physical", ["Switch"], "Distribution switch (24 port).", [("mgmt", "n_0", False)])
 for i in range(1, 7):
-    add_host(f"azz-ap0{i}", False, ["Access Point"], None, [("mgmt", "n_0", False)])
+    add_host(f"azz-ap0{i}", "physical", ["Access Point"], None, [("mgmt", "n_0", False)])
 
-add_host("azz-esx01", False, ["Hypervisor", "Server"], "ESXi node 1 (Dell R740).", [("mgmt", "n_0", False), ("storage", "n_7", False)])
-add_host("azz-esx02", False, ["Hypervisor", "Server"], "ESXi node 2 (Dell R740).", [("mgmt", "n_0", False), ("storage", "n_7", False)])
-add_host("azz-esx03", False, ["Hypervisor", "Server"], "ESXi node 3 (HP DL380).",  [("mgmt", "n_0", False), ("storage", "n_7", False)])
+add_host("azz-esx01", "physical", ["Hypervisor", "Server"], "ESXi node 1 (Dell R740).", [("mgmt", "n_0", False), ("storage", "n_7", False)])
+add_host("azz-esx02", "physical", ["Hypervisor", "Server"], "ESXi node 2 (Dell R740).", [("mgmt", "n_0", False), ("storage", "n_7", False)])
+add_host("azz-esx03", "physical", ["Hypervisor", "Server"], "ESXi node 3 (HP DL380).",  [("mgmt", "n_0", False), ("storage", "n_7", False)])
 
-add_host("azz-nas01", False, ["File server", "Server"], "Synology DS1821+ (primary).", [("lan", "n_0", False), ("data", "n_7", False)])
-add_host("azz-nas02", False, ["File server", "Server", "Backup"], "TrueNAS (backup target).", [("lan", "n_0", False), ("data", "n_7", False)])
+add_host("azz-nas01", "physical", ["File server", "Server"], "Synology DS1821+ (primary).", [("lan", "n_0", False), ("data", "n_7", False)])
+add_host("azz-nas02", "physical", ["File server", "Server", "Backup"], "TrueNAS (backup target).", [("lan", "n_0", False), ("data", "n_7", False)])
 
-add_host("azz-dns01", True, ["DNS server", "Server"], "Primary DNS (PiHole + unbound).", [("eth0", "n_3", False)])
-add_host("azz-dns02", True, ["DNS server", "Server"], "Secondary DNS resolver.",         [("eth0", "n_3", False)])
-add_host("azz-web01", True, ["Web server", "Server"], "Internal portal (Nextcloud).",    [("eth0", "n_3", False)])
-add_host("azz-web02", True, ["Web server", "Server"], "Internal wiki (BookStack).",      [("eth0", "n_3", False)])
+add_host("azz-dns01", "virtual", ["DNS server", "Server"], "Primary DNS (PiHole + unbound).", [("eth0", "n_3", False)])
+add_host("azz-dns02", "virtual", ["DNS server", "Server"], "Secondary DNS resolver.",         [("eth0", "n_3", False)])
+add_host("azz-web01", "virtual", ["Web server", "Server"], "Internal portal (Nextcloud).",    [("eth0", "n_3", False)])
+add_host("azz-web02", "virtual", ["Web server", "Server"], "Internal wiki (BookStack).",      [("eth0", "n_3", False)])
 add_host("azz-vm01",  True, ["Server"], "Home Assistant.",         [("eth0", "n_3", False)])
 add_host("azz-vm02",  True, ["Server"], "Plex media server.",      [("eth0", "n_3", False)])
 add_host("azz-vm03",  True, ["Server"], "Grafana + InfluxDB.",     [("eth0", "n_3", False)])
@@ -204,88 +204,88 @@ add_host("azz-vm05",  True, ["Server"], None,                      [("eth0", "n_
 add_host("azz-vm06",  True, ["Server"], None,                      [("eth0", "n_3", False)])
 
 for i in range(1, 6):
-    add_host(f"azz-ws0{i}", False, ["Workstation"], None, [("eth0", "n_1", False)])
+    add_host(f"azz-ws0{i}", "physical", ["Workstation"], None, [("eth0", "n_1", False)])
 
 for i in range(1, 5):
-    add_host(f"azz-cam0{i}", False, ["Camera"], None, [("wlan0", "n_6", False)])
+    add_host(f"azz-cam0{i}", "physical", ["Camera"], None, [("wlan0", "n_6", False)])
 
-add_host("azz-prn01", False, ["Printer"], "HP LaserJet (shared).", [("lan", "n_1", False)])
+add_host("azz-prn01", "physical", ["Printer"], "HP LaserJet (shared).", [("lan", "n_1", False)])
 
 for i in range(1, 4):
-    add_host(f"azz-voip0{i}", False, ["VoIP phone"], None, [("eth0", "n_2", False)])
+    add_host(f"azz-voip0{i}", "physical", ["VoIP phone"], None, [("eth0", "n_2", False)])
 
-add_host("azz-iot01", False, ["IoT"], "Nest thermostat.",        [("wlan0", "n_4", False)])
-add_host("azz-iot02", False, ["IoT"], "Hue bridge.",             [("eth0",  "n_4", False)])
-add_host("azz-iot03", False, ["IoT"], "Roborock smart vacuum.",  [("wlan0", "n_4", False)])
+add_host("azz-iot01", "physical", ["IoT"], "Nest thermostat.",        [("wlan0", "n_4", False)])
+add_host("azz-iot02", "physical", ["IoT"], "Hue bridge.",             [("eth0",  "n_4", False)])
+add_host("azz-iot03", "physical", ["IoT"], "Roborock smart vacuum.",  [("wlan0", "n_4", False)])
 
 
 # -------------------- MILANO (35 hosts) --------------------
-add_host("mil-fw01", False, ["Firewall"], "Datacenter firewall (Fortigate 60F).", [
+add_host("mil-fw01", "physical", ["Firewall"], "Datacenter firewall (Fortigate 60F).", [
     ("mgmt",     "n_8",  False),
     ("dmz",      "n_9",  False),
     ("internal", "n_13", False),
 ])
-add_host("mil-sw01", False, ["Switch"], "Core switch (Cisco Nexus 9k).", [("mgmt", "n_8", False)])
-add_host("mil-sw02", False, ["Switch"], "Distribution switch.",          [("mgmt", "n_8", False)])
+add_host("mil-sw01", "physical", ["Switch"], "Core switch (Cisco Nexus 9k).", [("mgmt", "n_8", False)])
+add_host("mil-sw02", "physical", ["Switch"], "Distribution switch.",          [("mgmt", "n_8", False)])
 
 for i in range(1, 7):
     add_host(
-        f"mil-esx0{i}", False, ["Hypervisor", "Server"],
+        f"mil-esx0{i}", "physical", ["Hypervisor", "Server"],
         f"ESXi compute node {i}.",
         [("mgmt", "n_8", False), ("backup", "n_12", False)],
     )
 
 for i in range(1, 9):
-    add_host(f"mil-dmz{i:02d}", True, ["Web server", "Server"], None, [("eth0", "n_9", False)])
+    add_host(f"mil-dmz{i:02d}", "virtual", ["Web server", "Server"], None, [("eth0", "n_9", False)])
 
 for i in range(1, 5):
-    add_host(f"mil-www0{i}", True, ["Web server", "Server"], f"Public web frontend (app{i}).", [("eth0", "n_10", False)])
+    add_host(f"mil-www0{i}", "virtual", ["Web server", "Server"], f"Public web frontend (app{i}).", [("eth0", "n_10", False)])
 
-add_host("mil-db01", True, ["Database", "Server"], "PostgreSQL primary.",   [("eth0", "n_11", False)])
-add_host("mil-db02", True, ["Database", "Server"], "PostgreSQL replica 1.", [("eth0", "n_11", False)])
-add_host("mil-db03", True, ["Database", "Server"], "PostgreSQL replica 2.", [("eth0", "n_11", False)])
-add_host("mil-db04", True, ["Database", "Server"], "MariaDB primary.",      [("eth0", "n_11", False)])
-add_host("mil-db05", True, ["Database", "Server"], "MariaDB replica.",      [("eth0", "n_11", False)])
-add_host("mil-db06", True, ["Database", "Server"], "Redis cluster node.",   [("eth0", "n_11", False)])
+add_host("mil-db01", "virtual", ["Database", "Server"], "PostgreSQL primary.",   [("eth0", "n_11", False)])
+add_host("mil-db02", "virtual", ["Database", "Server"], "PostgreSQL replica 1.", [("eth0", "n_11", False)])
+add_host("mil-db03", "virtual", ["Database", "Server"], "PostgreSQL replica 2.", [("eth0", "n_11", False)])
+add_host("mil-db04", "virtual", ["Database", "Server"], "MariaDB primary.",      [("eth0", "n_11", False)])
+add_host("mil-db05", "virtual", ["Database", "Server"], "MariaDB replica.",      [("eth0", "n_11", False)])
+add_host("mil-db06", "virtual", ["Database", "Server"], "Redis cluster node.",   [("eth0", "n_11", False)])
 
 for i in range(1, 5):
-    add_host(f"mil-bkp0{i}", False, ["Backup", "Server"], f"Backup target {i}.", [("eth0", "n_12", False)])
+    add_host(f"mil-bkp0{i}", "physical", ["Backup", "Server"], f"Backup target {i}.", [("eth0", "n_12", False)])
 
 add_host("mil-mon01",    True, ["Server"], "Prometheus + Grafana.",     [("eth0", "n_13", False)])
 add_host("mil-mon02",    True, ["Server"], "Loki + Alertmanager.",      [("eth0", "n_13", False)])
 add_host("mil-jump01",   True, ["Server"], "Jump host (bastion).",      [("eth0", "n_8",  False)])
-add_host("mil-deploy01", True, ["Server"], "Deployment / CI worker.",   [("eth0", "n_13", False)])
+add_host("mil-deploy01", "virtual", ["Server"], "Deployment / CI worker.",   [("eth0", "n_13", False)])
 
 
 # -------------------- LUGANO (25 hosts) --------------------
-add_host("lug-fw01", False, ["Firewall"], "Lugano edge router (pfSense).", [
+add_host("lug-fw01", "physical", ["Firewall"], "Lugano edge router (pfSense).", [
     ("mgmt", "n_14", False),
     ("lab",  "n_15", False),
 ])
-add_host("lug-sw01", False, ["Switch"], "Lab switch (24 port).", [("mgmt", "n_14", False)])
+add_host("lug-sw01", "physical", ["Switch"], "Lab switch (24 port).", [("mgmt", "n_14", False)])
 for i in range(1, 4):
-    add_host(f"lug-ap0{i}", False, ["Access Point"], None, [("mgmt", "n_14", False)])
+    add_host(f"lug-ap0{i}", "physical", ["Access Point"], None, [("mgmt", "n_14", False)])
 
-add_host("lug-esx01", False, ["Hypervisor", "Server"], "Lab ESXi node 1.", [("mgmt", "n_14", False), ("test", "n_16", False)])
-add_host("lug-esx02", False, ["Hypervisor", "Server"], "Lab ESXi node 2.", [("mgmt", "n_14", False), ("test", "n_16", False)])
+add_host("lug-esx01", "physical", ["Hypervisor", "Server"], "Lab ESXi node 1.", [("mgmt", "n_14", False), ("test", "n_16", False)])
+add_host("lug-esx02", "physical", ["Hypervisor", "Server"], "Lab ESXi node 2.", [("mgmt", "n_14", False), ("test", "n_16", False)])
 
 for i in range(1, 7):
-    add_host(f"lug-vm0{i}", True, ["Server"], f"Test VM {i}.", [("eth0", "n_16", False)])
+    add_host(f"lug-vm0{i}", "virtual", ["Server"], f"Test VM {i}.", [("eth0", "n_16", False)])
 
 for i in range(1, 5):
-    add_host(f"lug-ws0{i}", False, ["Workstation"], None, [("eth0", "n_15", False)])
+    add_host(f"lug-ws0{i}", "physical", ["Workstation"], None, [("eth0", "n_15", False)])
 
-add_host("lug-srv01", False, ["Server"], "Lab Ubuntu server (bare metal).", [("eth0", "n_15", False)])
-add_host("lug-srv02", False, ["Server"], "Lab Windows server.",             [("eth0", "n_15", False)])
-add_host("lug-srv03", False, ["Server"], "Lab Proxmox node.",               [("eth0", "n_15", False)])
+add_host("lug-srv01", "physical", ["Server"], "Lab Ubuntu server (bare metal).", [("eth0", "n_15", False)])
+add_host("lug-srv02", "physical", ["Server"], "Lab Windows server.",             [("eth0", "n_15", False)])
+add_host("lug-srv03", "physical", ["Server"], "Lab Proxmox node.",               [("eth0", "n_15", False)])
 
-add_host("lug-iot01", False, ["IoT"], "Lab thermometer.",          [("wlan0", "n_17", False)])
-add_host("lug-iot02", False, ["IoT"], "Lab air-quality sensor.",   [("wlan0", "n_17", False)])
+add_host("lug-iot01", "physical", ["IoT"], "Lab thermometer.",          [("wlan0", "n_17", False)])
+add_host("lug-iot02", "physical", ["IoT"], "Lab air-quality sensor.",   [("wlan0", "n_17", False)])
 
-add_host("lug-voip01", False, ["VoIP phone"], None, [("eth0", "n_19", False)])
-add_host("lug-voip02", False, ["VoIP phone"], None, [("eth0", "n_19", False)])
+add_host("lug-voip01", "physical", ["VoIP phone"], None, [("eth0", "n_19", False)])
+add_host("lug-voip02", "physical", ["VoIP phone"], None, [("eth0", "n_19", False)])
 
-add_host("lug-prn01", False, ["Printer"], "Lab printer.", [("eth0", "n_15", False)])
+add_host("lug-prn01", "physical", ["Printer"], "Lab printer.", [("eth0", "n_15", False)])
 
 
 # ============================================================

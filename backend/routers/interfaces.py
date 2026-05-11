@@ -11,6 +11,7 @@ from models import (
     Network,
     Host,
     assert_ip_in_subnet,
+    find_ip_collision_in_network,
 )
 from dependencies import get_session, verify_jwt
 
@@ -52,6 +53,14 @@ def create_interface(
     network = _get_owned_network(session, interface.network_id, user_id)
     _get_owned_host(session, interface.host_id, user_id)
     _validate_ip_in_network(interface.ip, network)
+    # Cross-table uniqueness: the IP must be free against BOTH the
+    # interface table (DB-level constraint catches same-table collisions)
+    # AND the vip table (no DB constraint can span tables).
+    collision = find_ip_collision_in_network(
+        session, interface.network_id, interface.ip
+    )
+    if collision:
+        raise HTTPException(status_code=409, detail=collision)
 
     db_interface = Interface(**interface.model_dump(), user_id=user_id)
     session.add(db_interface)
@@ -83,6 +92,20 @@ def update_interface(
     final_ip = update_data.get("ip", interface_db.ip)
     network = _get_owned_network(session, final_network_id, user_id)
     _validate_ip_in_network(final_ip, network)
+    # Re-check cross-table uniqueness on the resulting (network, ip) pair,
+    # excluding the row we are about to update.
+    if (
+        final_network_id != interface_db.network_id
+        or final_ip != interface_db.ip
+    ):
+        collision = find_ip_collision_in_network(
+            session,
+            final_network_id,
+            final_ip,
+            exclude_interface_id=interface_db.id,
+        )
+        if collision:
+            raise HTTPException(status_code=409, detail=collision)
 
     for key, value in update_data.items():
         setattr(interface_db, key, value)

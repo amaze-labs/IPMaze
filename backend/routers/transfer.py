@@ -34,9 +34,11 @@ from models import (
     Label,
     Network,
     Site,
+    Vip,
     Wifi,
     assert_ip_in_subnet,
     assert_network_coherent,
+    find_ip_collision_in_network,
 )
 
 router = APIRouter(dependencies=[Depends(verify_jwt)], tags=["transfer"])
@@ -104,7 +106,9 @@ class HostIn(BaseModel):
     ref: str = Field(alias="_ref")
     hostname: str
     description: Optional[str] = None
-    virtual: Optional[bool] = False
+    # "physical" | "virtual" | "vip" — defaults to "physical" if omitted so
+    # documents produced before the field existed still import cleanly.
+    kind: str = "physical"
     label_refs: List[str] = Field(default_factory=list)
 
 
@@ -115,6 +119,18 @@ class InterfaceIn(BaseModel):
     mac: Optional[str] = None
     tagged: bool = False
     host_ref: str
+    network_ref: str
+
+
+class VipIn(BaseModel):
+    model_config = _COMMON_CFG
+    # NOT included in any inter-document reference, so no `_ref` needed —
+    # VIPs are always referenced ONLY by their network. If we ever want VIPs
+    # to be the target of a relationship from somewhere else we'll add one.
+    hostname: str
+    description: Optional[str] = None
+    ip: str
+    mac: Optional[str] = None
     network_ref: str
 
 
@@ -129,6 +145,7 @@ class ImportPayload(BaseModel):
     networks: List[NetworkIn] = Field(default_factory=list)
     hosts: List[HostIn] = Field(default_factory=list)
     interfaces: List[InterfaceIn] = Field(default_factory=list)
+    vips: List[VipIn] = Field(default_factory=list)
 
 
 # =====================================================================
@@ -171,6 +188,9 @@ def export_all(
         select(Interface)
         .where(Interface.user_id == user_id)
         .order_by(Interface.created_at)
+    ).all()
+    vips = session.exec(
+        select(Vip).where(Vip.user_id == user_id).order_by(Vip.created_at)
     ).all()
 
     # Real-UUID -> document-local ref map, per entity type.
@@ -247,7 +267,7 @@ def export_all(
                 "_ref": host_ref[h.id],
                 "hostname": h.hostname,
                 "description": h.description,
-                "virtual": bool(h.virtual),
+                "kind": h.kind,
                 "label_refs": sorted(host_label_refs.get(h.id, [])),
             }
             for h in hosts
@@ -262,6 +282,16 @@ def export_all(
                 "network_ref": network_ref.get(i.network_id),
             }
             for i in interfaces
+        ],
+        "vips": [
+            {
+                "hostname": v.hostname,
+                "description": v.description,
+                "ip": v.ip,
+                "mac": v.mac,
+                "network_ref": network_ref.get(v.network_id),
+            }
+            for v in vips
         ],
     }
 
@@ -366,6 +396,34 @@ def import_all(
                 detail=f"Interface #{idx} ({iface.name}): network_ref '{iface.network_ref}' does not match any network",
             )
 
+    for idx, v in enumerate(payload.vips):
+        if v.network_ref not in network_refs:
+            raise HTTPException(
+                status_code=422,
+                detail=f"VIP #{idx} ({v.hostname}): network_ref '{v.network_ref}' does not match any network",
+            )
+
+    # Document-level IP-in-network uniqueness: an IP can appear at most
+    # once per (network_ref) across BOTH interfaces and vips. This catches
+    # a malformed payload before we even touch the DB.
+    seen_ips_per_net: dict[str, set[str]] = {}
+    for iface in payload.interfaces:
+        bucket = seen_ips_per_net.setdefault(iface.network_ref, set())
+        if iface.ip in bucket:
+            raise HTTPException(
+                status_code=422,
+                detail=f"Duplicate IP '{iface.ip}' in network '{iface.network_ref}' (interface)",
+            )
+        bucket.add(iface.ip)
+    for v in payload.vips:
+        bucket = seen_ips_per_net.setdefault(v.network_ref, set())
+        if v.ip in bucket:
+            raise HTTPException(
+                status_code=422,
+                detail=f"Duplicate IP '{v.ip}' in network '{v.network_ref}' (vip vs interface or other vip)",
+            )
+        bucket.add(v.ip)
+
     # --------------------------------------------------------------
     # 2. Cross-field validation (re-uses the same helpers as the
     #    individual CRUD endpoints, so an exported-then-imported
@@ -393,12 +451,21 @@ def import_all(
                 detail=f"Interface #{idx} ({iface.name}): {e}",
             )
 
+    for idx, v in enumerate(payload.vips):
+        try:
+            assert_ip_in_subnet(v.ip, subnet_by_network_ref[v.network_ref])
+        except ValueError as e:
+            raise HTTPException(
+                status_code=422,
+                detail=f"VIP #{idx} ({v.hostname}): {e}",
+            )
+
     # --------------------------------------------------------------
     # 3. Replace mode: wipe existing data first
     # --------------------------------------------------------------
     if replace:
         # DB-level cascades take care of the rest:
-        #   Site → Network → Interface
+        #   Site → Network → Interface, Vip
         #   Host → Interface, HostLabel
         #   Label → HostLabel
         #   Wifi → sets Network.wifi_id to NULL (irrelevant since networks
@@ -414,6 +481,8 @@ def import_all(
         session.flush()
     else:
         # Non-destructive mode: only allow import on an empty workspace.
+        # `Vip` belongs to Network which belongs to Site, so checking the
+        # four parent tables is enough.
         for table in (Site, Wifi, Label, Host):
             existing = session.exec(
                 select(table).where(table.user_id == user_id)
@@ -496,7 +565,7 @@ def import_all(
             user_id=user_id,
             hostname=h.hostname,
             description=h.description,
-            virtual=h.virtual,
+            kind=h.kind,
         )
         session.add(row)
         session.flush()
@@ -516,6 +585,17 @@ def import_all(
         )
         session.add(row)
 
+    for v in payload.vips:
+        row = Vip(
+            user_id=user_id,
+            hostname=v.hostname,
+            description=v.description,
+            ip=v.ip,
+            mac=v.mac,
+            network_id=network_uuid[v.network_ref],
+        )
+        session.add(row)
+
     session.commit()
 
     return {
@@ -528,5 +608,6 @@ def import_all(
             "networks": len(payload.networks),
             "hosts": len(payload.hosts),
             "interfaces": len(payload.interfaces),
+            "vips": len(payload.vips),
         },
     }

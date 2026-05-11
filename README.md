@@ -8,6 +8,8 @@ small networks. It lets you catalogue:
 - **Wi-Fi** — SSIDs (band, security, password) attachable to networks
 - **Hosts** — physical or virtual machines (with multiple labels, description)
 - **Interfaces** — IP/MAC addresses on a host inside a network (tagged or not)
+- **VIPs** — virtual / floating IPs (one IP each: kube LoadBalancer,
+  keepalived VRRP, Proxmox HA endpoint, anycast service…)
 - **Labels** — reusable categories you attach to hosts
 
 The repository contains two independent projects:
@@ -148,6 +150,7 @@ backend/
 │   ├── wifis.py         # CRUD on Wifi (delete sets network.wifi_id to NULL)
 │   ├── networks.py      # CRUD on Network (delete cascades to interfaces)
 │   ├── interfaces.py    # CRUD on Interface (IP must be inside the network subnet)
+│   ├── vips.py          # CRUD on Vip (one floating IP per record; same network-uniqueness as interfaces)
 │   ├── hosts.py         # CRUD on Host (label_ids many-to-many; delete cascades to interfaces)
 │   └── labels.py        # CRUD on Label (delete clears HostLabel rows)
 ├── pyproject.toml       # uv project + dependencies

@@ -9,7 +9,6 @@ import {
   ModalHeader,
   Select,
   SelectItem,
-  Switch,
   Textarea,
   Tooltip,
 } from "@heroui/react";
@@ -26,7 +25,14 @@ import {
 } from "lucide-react";
 import { format, formatDistanceToNow } from "date-fns";
 
-import { Host, HostCreate, Interface, Label, Network } from "@/api/schemas";
+import {
+  Host,
+  HostCreate,
+  HostKind,
+  Interface,
+  Label,
+  Network,
+} from "@/api/schemas";
 import { createHost, updateHost, deleteHost } from "@/api/endpoints/hosts";
 import {
   deleteInterface,
@@ -49,8 +55,28 @@ interface FormValues {
   hostname: string;
   description: string;
   label_ids: string[];
-  virtual: boolean;
+  kind: HostKind;
 }
+
+const KIND_OPTIONS: {
+  key: HostKind;
+  label: string;
+  description: string;
+  icon: typeof Cpu;
+}[] = [
+  {
+    key: "physical",
+    label: "Physical",
+    description: "Bare-metal device or appliance",
+    icon: HardDrive,
+  },
+  {
+    key: "virtual",
+    label: "Virtual",
+    description: "VM, container or hypervisor guest",
+    icon: Cpu,
+  },
+];
 
 const fieldLabel =
   "block text-[10px] uppercase tracking-[0.18em] text-default-500 font-medium pl-1 mb-1.5";
@@ -72,14 +98,14 @@ const emptyForm = (): FormValues => ({
   hostname: "",
   description: "",
   label_ids: [],
-  virtual: false,
+  kind: "physical",
 });
 
 const fromHost = (h: Host): FormValues => ({
   hostname: h.hostname,
   description: h.description ?? "",
   label_ids: h.label_ids ?? [],
-  virtual: !!h.virtual,
+  kind: h.kind ?? "physical",
 });
 
 function buildPayload(values: FormValues): HostCreate {
@@ -87,7 +113,7 @@ function buildPayload(values: FormValues): HostCreate {
     hostname: values.hostname.trim(),
     description: values.description.trim() || null,
     label_ids: values.label_ids,
-    virtual: values.virtual,
+    kind: values.kind,
   };
 }
 
@@ -371,42 +397,50 @@ export function HostFormModal({
                     />
                   </div>
 
-                  {/* Virtual / Physical */}
+                  {/* Type (physical / virtual / vip) */}
                   <div>
                     <label className={fieldLabel}>Type</label>
                     <Controller
                       control={control}
-                      name="virtual"
-                      render={({ field }) => (
-                        <div className="flex items-center justify-between gap-4 p-4 rounded-2xl bg-foreground/[0.03] border border-foreground/[0.06]">
-                          <div className="flex items-center gap-3">
-                            <div className="w-9 h-9 rounded-xl bg-foreground/[0.04] border border-foreground/[0.06] flex items-center justify-center text-default-500">
-                              {field.value ? (
-                                <Cpu size={16} strokeWidth={1.75} />
-                              ) : (
-                                <HardDrive size={16} strokeWidth={1.75} />
-                              )}
+                      name="kind"
+                      render={({ field }) => {
+                        const selected = KIND_OPTIONS.find(
+                          (o) => o.key === field.value
+                        );
+                        return (
+                          <div className="p-1 rounded-2xl bg-foreground/[0.03] border border-foreground/[0.06]">
+                            <div className="grid grid-cols-2 gap-1">
+                              {KIND_OPTIONS.map((opt) => {
+                                const Icon = opt.icon;
+                                const active = field.value === opt.key;
+                                return (
+                                  <button
+                                    key={opt.key}
+                                    type="button"
+                                    onClick={() => field.onChange(opt.key)}
+                                    aria-pressed={active}
+                                    className={
+                                      active
+                                        ? "flex flex-col items-center gap-1.5 py-3 rounded-xl bg-primary/15 border border-primary/30 text-primary-300 transition-colors"
+                                        : "flex flex-col items-center gap-1.5 py-3 rounded-xl border border-transparent text-default-400 hover:text-foreground hover:bg-foreground/[0.04] transition-colors"
+                                    }
+                                  >
+                                    <Icon size={16} strokeWidth={1.75} />
+                                    <span className="text-[10px] uppercase tracking-[0.18em] font-medium">
+                                      {opt.label}
+                                    </span>
+                                  </button>
+                                );
+                              })}
                             </div>
-                            <div className="leading-tight">
-                              <p className="text-sm font-medium">
-                                {field.value ? "Virtual machine" : "Physical host"}
+                            {selected && (
+                              <p className="text-xs text-default-500 mt-2 px-1">
+                                {selected.description}
                               </p>
-                              <p className="text-xs text-default-500 mt-0.5">
-                                {field.value
-                                  ? "Runs on a hypervisor or container"
-                                  : "Bare-metal device or appliance"}
-                              </p>
-                            </div>
+                            )}
                           </div>
-                          <Switch
-                            size="md"
-                            color="primary"
-                            isSelected={!!field.value}
-                            onValueChange={field.onChange}
-                            aria-label="Virtual machine"
-                          />
-                        </div>
-                      )}
+                        );
+                      }}
                     />
                   </div>
 

@@ -14,7 +14,8 @@
     { "key": "hostId", "value": "00000000-0000-0000-0000-000000000000", "type": "string" },
     { "key": "labelId", "value": "00000000-0000-0000-0000-000000000000", "type": "string" },
     { "key": "labelId2", "value": "00000000-0000-0000-0000-000000000000", "type": "string", "description": "Secondary label for multi-label host examples" },
-    { "key": "interfaceId", "value": "00000000-0000-0000-0000-000000000000", "type": "string" }
+    { "key": "interfaceId", "value": "00000000-0000-0000-0000-000000000000", "type": "string" },
+    { "key": "vipId", "value": "00000000-0000-0000-0000-000000000000", "type": "string" }
   ],
   "auth": {
     "type": "bearer",
@@ -418,7 +419,7 @@
             "header": [{ "key": "Content-Type", "value": "application/json" }],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"hostname\": \"azzate-pihole01\",\n  \"description\": \"DNS Master\",\n  \"label_ids\": [],\n  \"virtual\": true\n}"
+              "raw": "{\n  \"hostname\": \"azzate-pihole01\",\n  \"description\": \"DNS Master\",\n  \"label_ids\": [],\n  \"kind\": \"virtual\"\n}"
             },
             "url": { "raw": "{{baseUrl}}/api/hosts", "host": ["{{baseUrl}}"], "path": ["api", "hosts"] }
           }
@@ -430,7 +431,7 @@
             "header": [{ "key": "Content-Type", "value": "application/json" }],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"hostname\": \"azzate-nas01\",\n  \"description\": \"Storage server\",\n  \"label_ids\": [\"{{labelId}}\", \"{{labelId2}}\"],\n  \"virtual\": false\n}"
+              "raw": "{\n  \"hostname\": \"azzate-nas01\",\n  \"description\": \"Storage server\",\n  \"label_ids\": [\"{{labelId}}\", \"{{labelId2}}\"],\n  \"kind\": \"physical\"\n}"
             },
             "url": { "raw": "{{baseUrl}}/api/hosts", "host": ["{{baseUrl}}"], "path": ["api", "hosts"] },
             "description": "`label_ids` is the many-to-many list of label UUIDs. The backend validates that every label belongs to the authenticated user."
@@ -494,7 +495,7 @@
             "header": [{ "key": "Content-Type", "value": "application/json" }],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"$schema\": \"ipmaze-export-v1\",\n  \"sites\": [\n    {\n      \"_ref\": \"s_0\",\n      \"name\": \"Azzate HQ\",\n      \"description\": \"Main office\",\n      \"latitude\": 45.7,\n      \"longitude\": 8.85,\n      \"download_mbps\": 1000,\n      \"upload_mbps\": 300\n    }\n  ],\n  \"wifis\": [\n    {\n      \"_ref\": \"w_0\",\n      \"ssid\": \"Corp\",\n      \"password\": \"wifipass123\",\n      \"band\": \"5 Ghz\",\n      \"security\": \"WPA2\"\n    }\n  ],\n  \"labels\": [\n    {\n      \"_ref\": \"l_0\",\n      \"name\": \"DNS server\"\n    }\n  ],\n  \"networks\": [\n    {\n      \"_ref\": \"n_0\",\n      \"subnet\": \"10.10.100.0/24\",\n      \"gateway\": \"10.10.100.1\",\n      \"dhcp_start\": \"10.10.100.100\",\n      \"dhcp_end\": \"10.10.100.200\",\n      \"dhcp_dns\": [\"8.8.8.8\"],\n      \"vlan\": 100,\n      \"site_ref\": \"s_0\",\n      \"wifi_ref\": \"w_0\"\n    }\n  ],\n  \"hosts\": [\n    {\n      \"_ref\": \"h_0\",\n      \"hostname\": \"pihole01\",\n      \"description\": \"DNS Master\",\n      \"virtual\": true,\n      \"label_refs\": [\"l_0\"]\n    }\n  ],\n  \"interfaces\": [\n    {\n      \"name\": \"eth0\",\n      \"ip\": \"10.10.100.2\",\n      \"mac\": \"EE:8F:3C:00:D4:63\",\n      \"tagged\": false,\n      \"host_ref\": \"h_0\",\n      \"network_ref\": \"n_0\"\n    }\n  ]\n}"
+              "raw": "{\n  \"$schema\": \"ipmaze-export-v1\",\n  \"sites\": [\n    {\n      \"_ref\": \"s_0\",\n      \"name\": \"Azzate HQ\",\n      \"description\": \"Main office\",\n      \"latitude\": 45.7,\n      \"longitude\": 8.85,\n      \"download_mbps\": 1000,\n      \"upload_mbps\": 300\n    }\n  ],\n  \"wifis\": [\n    {\n      \"_ref\": \"w_0\",\n      \"ssid\": \"Corp\",\n      \"password\": \"wifipass123\",\n      \"band\": \"5 Ghz\",\n      \"security\": \"WPA2\"\n    }\n  ],\n  \"labels\": [\n    {\n      \"_ref\": \"l_0\",\n      \"name\": \"DNS server\"\n    }\n  ],\n  \"networks\": [\n    {\n      \"_ref\": \"n_0\",\n      \"subnet\": \"10.10.100.0/24\",\n      \"gateway\": \"10.10.100.1\",\n      \"dhcp_start\": \"10.10.100.100\",\n      \"dhcp_end\": \"10.10.100.200\",\n      \"dhcp_dns\": [\"8.8.8.8\"],\n      \"vlan\": 100,\n      \"site_ref\": \"s_0\",\n      \"wifi_ref\": \"w_0\"\n    }\n  ],\n  \"hosts\": [\n    {\n      \"_ref\": \"h_0\",\n      \"hostname\": \"pihole01\",\n      \"description\": \"DNS Master\",\n      \"kind\": \"virtual\",\n      \"label_refs\": [\"l_0\"]\n    }\n  ],\n  \"interfaces\": [\n    {\n      \"name\": \"eth0\",\n      \"ip\": \"10.10.100.2\",\n      \"mac\": \"EE:8F:3C:00:D4:63\",\n      \"tagged\": false,\n      \"host_ref\": \"h_0\",\n      \"network_ref\": \"n_0\"\n    }\n  ],\n  \"vips\": [\n    {\n      \"hostname\": \"db-vip\",\n      \"description\": \"Postgres primary VIP (Patroni / etcd-managed)\",\n      \"ip\": \"10.10.100.50\",\n      \"mac\": null,\n      \"network_ref\": \"n_0\"\n    }\n  ]\n}"
             },
             "url": {
               "raw": "{{baseUrl}}/api/import?replace=true",
@@ -521,6 +522,74 @@
               "query": [{ "key": "replace", "value": "false" }]
             },
             "description": "Non-destructive mode: returns 409 if the workspace already contains any site/wifi/label/host. Use this on a fresh account to safely seed it."
+          }
+        }
+      ]
+    },
+    {
+      "name": "VIPs",
+      "item": [
+        {
+          "name": "Create VIP",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"hostname\": \"mil-db-vip\",\n  \"description\": \"Postgres primary VIP (Patroni / etcd-managed)\",\n  \"ip\": \"10.20.30.2\",\n  \"mac\": null,\n  \"network_id\": \"{{networkId}}\"\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/api/vips", "host": ["{{baseUrl}}"], "path": ["api", "vips"] },
+            "description": "Create a floating IP. Backend validates that `ip` is inside the network's subnet AND that no Interface or other VIP in the same network already uses that IP (409 otherwise). `mac` is optional — set it if you have a stable VRRP MAC."
+          }
+        },
+        {
+          "name": "Create VIP (invalid: IP already used by an interface)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"hostname\": \"clash-vip\",\n  \"ip\": \"10.20.30.2\",\n  \"network_id\": \"{{networkId}}\"\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/api/vips", "host": ["{{baseUrl}}"], "path": ["api", "vips"] },
+            "description": "Should return 409 — cross-table uniqueness: an Interface or another VIP already owns 10.20.30.2 in this network."
+          }
+        },
+        {
+          "name": "List VIPs",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{baseUrl}}/api/vips", "host": ["{{baseUrl}}"], "path": ["api", "vips"] }
+          }
+        },
+        {
+          "name": "Get VIP",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{baseUrl}}/api/vips/{{vipId}}", "host": ["{{baseUrl}}"], "path": ["api", "vips", "{{vipId}}"] }
+          }
+        },
+        {
+          "name": "Update VIP",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"description\": \"Postgres primary VIP (updated)\"\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/api/vips/{{vipId}}", "host": ["{{baseUrl}}"], "path": ["api", "vips", "{{vipId}}"] }
+          }
+        },
+        {
+          "name": "Delete VIP",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": { "raw": "{{baseUrl}}/api/vips/{{vipId}}", "host": ["{{baseUrl}}"], "path": ["api", "vips", "{{vipId}}"] },
+            "description": "The VIP record is removed; the IP becomes free again in its network."
           }
         }
       ]
