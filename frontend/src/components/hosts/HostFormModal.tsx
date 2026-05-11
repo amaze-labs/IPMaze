@@ -208,7 +208,7 @@ export function HostFormModal({
           if (!open) onClose();
         }}
         backdrop="blur"
-        size="md"
+        size="2xl"
         placement="center"
         scrollBehavior="inside"
         classNames={{

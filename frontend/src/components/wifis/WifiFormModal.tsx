@@ -162,7 +162,7 @@ export function WifiFormModal({ isOpen, onClose, wifi }: WifiFormModalProps) {
           if (!open) onClose();
         }}
         backdrop="blur"
-        size="md"
+        size="xl"
         placement="center"
         scrollBehavior="inside"
         classNames={{

@@ -166,7 +166,7 @@ export function SettingsModal({
         if (!open) onClose();
       }}
       backdrop="blur"
-      size="md"
+      size="2xl"
       placement="center"
       scrollBehavior="inside"
       classNames={{
@@ -190,42 +190,7 @@ export function SettingsModal({
               </span>
             </ModalHeader>
 
-            <ModalBody className="py-5 gap-6">
-              {/* Appearance */}
-              <section>
-                <h3 className={sectionTitle}>Appearance</h3>
-                <div className="flex items-center justify-between gap-4 p-4 rounded-2xl bg-foreground/[0.03] border border-foreground/[0.06]">
-                  <div className="flex items-center gap-3">
-                    <div className="w-9 h-9 rounded-xl bg-foreground/[0.04] border border-foreground/[0.06] flex items-center justify-center text-default-500">
-                      {isDark ? (
-                        <Moon size={16} strokeWidth={1.75} />
-                      ) : (
-                        <Sun size={16} strokeWidth={1.75} />
-                      )}
-                    </div>
-                    <div className="leading-tight">
-                      <p className="text-sm font-medium">Theme</p>
-                      <p className="text-xs text-default-500 mt-0.5">
-                        {isDark ? "Dark mode" : "Light mode"}
-                      </p>
-                    </div>
-                  </div>
-                  <Switch
-                    size="md"
-                    color="primary"
-                    isSelected={isDark}
-                    onValueChange={onThemeChange}
-                    thumbIcon={({ isSelected, className }) =>
-                      isSelected ? (
-                        <Moon className={className} size={10} />
-                      ) : (
-                        <Sun className={className} size={10} />
-                      )
-                    }
-                  />
-                </div>
-              </section>
-
+            <ModalBody className="py-5 gap-6 sm:grid sm:grid-cols-2 sm:gap-x-6 sm:gap-y-6">
               {/* Account */}
               <section>
                 <h3 className={sectionTitle}>Account</h3>
@@ -369,6 +334,41 @@ export function SettingsModal({
                     Update password
                   </Button>
                 </form>
+              </section>
+
+              {/* Appearance */}
+              <section>
+                <h3 className={sectionTitle}>Appearance</h3>
+                <div className="flex items-center justify-between gap-4 p-4 rounded-2xl bg-foreground/[0.03] border border-foreground/[0.06]">
+                  <div className="flex items-center gap-3">
+                    <div className="w-9 h-9 rounded-xl bg-foreground/[0.04] border border-foreground/[0.06] flex items-center justify-center text-default-500">
+                      {isDark ? (
+                        <Moon size={16} strokeWidth={1.75} />
+                      ) : (
+                        <Sun size={16} strokeWidth={1.75} />
+                      )}
+                    </div>
+                    <div className="leading-tight">
+                      <p className="text-sm font-medium">Theme</p>
+                      <p className="text-xs text-default-500 mt-0.5">
+                        {isDark ? "Dark mode" : "Light mode"}
+                      </p>
+                    </div>
+                  </div>
+                  <Switch
+                    size="md"
+                    color="primary"
+                    isSelected={isDark}
+                    onValueChange={onThemeChange}
+                    thumbIcon={({ isSelected, className }) =>
+                      isSelected ? (
+                        <Moon className={className} size={10} />
+                      ) : (
+                        <Sun className={className} size={10} />
+                      )
+                    }
+                  />
+                </div>
               </section>
 
               {/* Sign out */}

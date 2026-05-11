@@ -146,7 +146,7 @@ export function InterfaceFormModal({
         if (!open) onClose();
       }}
       backdrop="blur"
-      size="md"
+      size="lg"
       placement="center"
       scrollBehavior="inside"
       classNames={{

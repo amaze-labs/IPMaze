@@ -107,7 +107,7 @@ export function SiteFormModal({ isOpen, onClose, site }: SiteFormModalProps) {
         if (!open) onClose();
       }}
       backdrop="blur"
-      size="lg"
+      size="2xl"
       placement="center"
       scrollBehavior="inside"
       classNames={{

@@ -103,7 +103,7 @@ export function LabelFormModal({ isOpen, onClose, label }: LabelFormModalProps) 
           if (!open) onClose();
         }}
         backdrop="blur"
-        size="md"
+        size="lg"
         placement="center"
         scrollBehavior="inside"
         classNames={{
