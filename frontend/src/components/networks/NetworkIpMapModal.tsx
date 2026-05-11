@@ -14,7 +14,6 @@ import {
   TableColumn,
   TableHeader,
   TableRow,
-  Tooltip,
 } from "@heroui/react";
 import {
   Ban,
@@ -26,7 +25,6 @@ import {
   Search,
   ShieldAlert,
   Sparkles,
-  Tag as TagIcon,
 } from "lucide-react";
 
 import { Host, Interface, Network } from "@/api/schemas";
@@ -373,7 +371,7 @@ export function NetworkIpMapModal({
       placement="center"
       scrollBehavior="inside"
       classNames={{
-        base: "sm:!rounded-3xl bg-content1/95 border border-foreground/[0.08] h-dvh sm:h-[85vh] !max-h-dvh sm:!max-h-[85vh] !m-0 sm:my-0 !rounded-none",
+        base: "sm:!rounded-3xl bg-content1/95 border border-foreground/[0.08] h-dvh sm:h-[85vh] !max-h-dvh sm:!max-h-[85vh] !m-0 sm:my-0 !rounded-none sm:!max-w-[min(96vw,1600px)]",
         wrapper: "items-stretch sm:items-center !p-0 sm:p-4",
         backdrop: "bg-background/70 backdrop-blur-md",
         header: "border-b border-foreground/[0.06] shrink-0",
@@ -558,6 +556,11 @@ export function NetworkIpMapModal({
                                 )}
                               </div>
                             )}
+                            {row.iface?.mac && (
+                              <div className="text-[10px] text-default-500 font-mono uppercase tracking-wider leading-snug">
+                                {row.iface.mac}
+                              </div>
+                            )}
                             {notes.length > 0 && (
                               <div className="text-[10px] text-default-500 leading-snug">
                                 {notes.join(" · ")}
@@ -589,6 +592,7 @@ export function NetworkIpMapModal({
                         <TableColumn key="status">Status</TableColumn>
                         <TableColumn key="host">Host</TableColumn>
                         <TableColumn key="iface">Interface</TableColumn>
+                        <TableColumn key="mac">MAC address</TableColumn>
                         <TableColumn key="notes">Notes</TableColumn>
                       </TableHeader>
                       <TableBody
@@ -681,23 +685,18 @@ export function NetworkIpMapModal({
                                     <span className="font-mono text-xs truncate">
                                       {row.iface.name}
                                     </span>
-                                    {row.iface.mac && (
-                                      <Tooltip
-                                        content={row.iface.mac}
-                                        delay={300}
-                                        radius="md"
-                                        classNames={{
-                                          content:
-                                            "bg-content1/95 border border-foreground/[0.08] font-mono text-xs",
-                                        }}
-                                      >
-                                        <TagIcon
-                                          size={10}
-                                          className="text-default-400 shrink-0"
-                                        />
-                                      </Tooltip>
-                                    )}
                                   </div>
+                                ) : (
+                                  <span className="text-default-400/60 italic text-xs">
+                                    —
+                                  </span>
+                                )}
+                              </TableCell>
+                              <TableCell>
+                                {row.iface?.mac ? (
+                                  <span className="font-mono text-xs text-default-500 uppercase tracking-wider tabular-nums">
+                                    {row.iface.mac}
+                                  </span>
                                 ) : (
                                   <span className="text-default-400/60 italic text-xs">
                                     —
