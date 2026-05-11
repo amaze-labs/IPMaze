@@ -485,16 +485,12 @@ export function NetworkIpMapModal({
                         const meta = statusMeta[row.status];
                         const Icon = meta.icon;
                         const isVirtual = row.host?.virtual;
-                        const notes: string[] = [];
-                        if (row.status !== "gateway" && row.isGateway)
-                          notes.push("Default gateway");
-                        if (row.status !== "dhcp" && row.isDhcp)
-                          notes.push("In DHCP pool");
-                        if (row.iface?.tagged) notes.push("Tagged");
-                        if (row.status === "network")
-                          notes.push("Network address");
-                        if (row.status === "broadcast")
-                          notes.push("Broadcast address");
+                        const flagGateway =
+                          row.status !== "gateway" && row.isGateway;
+                        const flagDhcp =
+                          row.status !== "dhcp" && row.isDhcp;
+                        const flagTagged = !!row.iface?.tagged;
+                        const description = row.host?.description?.trim();
 
                         return (
                           <li
@@ -557,9 +553,22 @@ export function NetworkIpMapModal({
                                 {row.iface.mac}
                               </div>
                             )}
-                            {notes.length > 0 && (
-                              <div className="text-[10px] text-default-500 leading-snug">
-                                {notes.join(" · ")}
+                            {description && (
+                              <div className="text-[11px] text-default-500 line-clamp-2 leading-snug">
+                                {description}
+                              </div>
+                            )}
+                            {(flagGateway || flagDhcp || flagTagged) && (
+                              <div className="flex flex-wrap gap-1">
+                                {flagGateway && (
+                                  <DetailFlag label="Gateway" tone="primary" />
+                                )}
+                                {flagDhcp && (
+                                  <DetailFlag label="DHCP" tone="secondary" />
+                                )}
+                                {flagTagged && (
+                                  <DetailFlag label="Tagged" tone="warning" />
+                                )}
                               </div>
                             )}
                           </li>
@@ -584,7 +593,7 @@ export function NetworkIpMapModal({
                           "Host",
                           "Interface",
                           "MAC address",
-                          "Notes",
+                          "Details",
                         ].map((label) => (
                           <th
                             key={label}
@@ -670,6 +679,28 @@ function StatChip({ label, value, tone }: StatChipProps) {
   );
 }
 
+// Helper: small flag badge inside the "Details" column.
+function DetailFlag({
+  label,
+  tone,
+}: {
+  label: string;
+  tone: "primary" | "secondary" | "warning";
+}) {
+  const toneClass = {
+    primary: "bg-primary/10 border-primary/25 text-primary-300",
+    secondary: "bg-secondary/10 border-secondary/25 text-secondary",
+    warning: "bg-warning/10 border-warning/25 text-warning",
+  }[tone];
+  return (
+    <span
+      className={`inline-flex items-center h-5 px-2 rounded-full border text-[9px] uppercase tracking-wider font-medium ${toneClass}`}
+    >
+      {label}
+    </span>
+  );
+}
+
 // Memoized row: when the search/filter narrows the list, untouched rows skip
 // re-rendering completely. Biggest win when typing in the search box.
 const IpMapRow = memo(function IpMapRow({ row }: { row: IpRow }) {
@@ -677,12 +708,14 @@ const IpMapRow = memo(function IpMapRow({ row }: { row: IpRow }) {
   const Icon = meta.icon;
   const isVirtual = row.host?.virtual;
 
-  const notes: string[] = [];
-  if (row.status !== "gateway" && row.isGateway) notes.push("Default gateway");
-  if (row.status !== "dhcp" && row.isDhcp) notes.push("In DHCP pool");
-  if (row.iface?.tagged) notes.push("Tagged (VLAN)");
-  if (row.status === "network") notes.push("Network address (reserved)");
-  if (row.status === "broadcast") notes.push("Broadcast address (reserved)");
+  // Overlap flags worth surfacing in the Details column.
+  // We deliberately drop the "Network/Broadcast address (reserved)" notes:
+  // the Status chip already conveys that.
+  const flagGateway = row.status !== "gateway" && row.isGateway;
+  const flagDhcp = row.status !== "dhcp" && row.isDhcp;
+  const flagTagged = !!row.iface?.tagged;
+  const description = row.host?.description?.trim();
+  const hasAnyDetail = !!description || flagGateway || flagDhcp || flagTagged;
 
   return (
     <tr className="border-b border-foreground/[0.04]">
@@ -737,9 +770,25 @@ const IpMapRow = memo(function IpMapRow({ row }: { row: IpRow }) {
           <span className="text-default-400/60 italic text-xs">—</span>
         )}
       </td>
-      <td className="py-2.5 px-3 pr-5">
-        {notes.length > 0 ? (
-          <span className="text-xs text-default-500">{notes.join(" · ")}</span>
+      <td className="py-2.5 px-3 pr-5 max-w-[320px]">
+        {hasAnyDetail ? (
+          <div className="flex flex-col gap-1 min-w-0">
+            {description && (
+              <span
+                className="text-xs text-default-500 line-clamp-2 leading-snug"
+                title={description}
+              >
+                {description}
+              </span>
+            )}
+            {(flagGateway || flagDhcp || flagTagged) && (
+              <div className="flex flex-wrap gap-1">
+                {flagGateway && <DetailFlag label="Gateway" tone="primary" />}
+                {flagDhcp && <DetailFlag label="DHCP" tone="secondary" />}
+                {flagTagged && <DetailFlag label="Tagged" tone="warning" />}
+              </div>
+            )}
+          </div>
         ) : (
           <span className="text-default-400/40 text-xs">—</span>
         )}
