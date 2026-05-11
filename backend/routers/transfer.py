@@ -1,0 +1,532 @@
+"""
+Bulk export / import of all the authenticated user's data, as JSON.
+
+Design constraints (explicit security goals):
+
+1. NO real UUIDs leak between users. The exported document contains only
+   *local* references ("_ref") prefixed by entity type (s_, w_, n_, l_, h_).
+   On import those refs are mapped to freshly generated UUIDs owned by the
+   importing user — so a JSON exported by user A and imported by user B
+   cannot inject anything into A's records, even by tampering.
+2. ANY `id` / `user_id` / `created_at` / `updated_at` field present in the
+   payload is silently ignored (Pydantic `extra="ignore"`). The user
+   identity always comes from the JWT, never from the document.
+3. Replace mode (default): the user's existing data is wiped *before*
+   importing. Everything runs inside one transaction, so a failure leaves
+   the DB exactly as it was.
+"""
+
+from __future__ import annotations
+
+from datetime import datetime, timezone
+from typing import List, Optional
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel, ConfigDict, Field
+from sqlmodel import Session, select
+
+from dependencies import get_session, verify_jwt
+from models import (
+    Host,
+    HostLabel,
+    Interface,
+    Label,
+    Network,
+    Site,
+    Wifi,
+    assert_ip_in_subnet,
+    assert_network_coherent,
+)
+
+router = APIRouter(dependencies=[Depends(verify_jwt)], tags=["transfer"])
+
+SCHEMA_ID = "ipmaze-export-v1"
+
+
+# =====================================================================
+#  Pydantic schemas for the IMPORT payload
+#  (Export uses plain dict serialization — see export_all below.)
+# =====================================================================
+
+# extra="ignore" is the most important line in this file: it makes Pydantic
+# silently drop any unexpected key (e.g. an `id`, `user_id`, `created_at`
+# left over from another system). populate_by_name lets us name the Python
+# field `ref` while accepting `_ref` in the JSON.
+_COMMON_CFG = ConfigDict(populate_by_name=True, extra="ignore")
+
+
+class SiteIn(BaseModel):
+    model_config = _COMMON_CFG
+    ref: str = Field(alias="_ref")
+    name: str
+    description: Optional[str] = None
+    latitude: float
+    longitude: float
+    image_base64: Optional[str] = None
+    download_mbps: Optional[float] = None
+    upload_mbps: Optional[float] = None
+
+
+class WifiIn(BaseModel):
+    model_config = _COMMON_CFG
+    ref: str = Field(alias="_ref")
+    ssid: str
+    description: Optional[str] = None
+    password: Optional[str] = None
+    band: Optional[str] = None
+    security: Optional[str] = None
+
+
+class LabelIn(BaseModel):
+    model_config = _COMMON_CFG
+    ref: str = Field(alias="_ref")
+    name: str
+    description: Optional[str] = None
+
+
+class NetworkIn(BaseModel):
+    model_config = _COMMON_CFG
+    ref: str = Field(alias="_ref")
+    subnet: str
+    description: Optional[str] = None
+    gateway: Optional[str] = None
+    dhcp_start: Optional[str] = None
+    dhcp_end: Optional[str] = None
+    dhcp_dns: Optional[List[str]] = None
+    vlan: Optional[int] = None
+    site_ref: str
+    wifi_ref: Optional[str] = None
+
+
+class HostIn(BaseModel):
+    model_config = _COMMON_CFG
+    ref: str = Field(alias="_ref")
+    hostname: str
+    description: Optional[str] = None
+    virtual: Optional[bool] = False
+    label_refs: List[str] = Field(default_factory=list)
+
+
+class InterfaceIn(BaseModel):
+    model_config = _COMMON_CFG
+    name: str
+    ip: str
+    mac: Optional[str] = None
+    tagged: bool = False
+    host_ref: str
+    network_ref: str
+
+
+class ImportPayload(BaseModel):
+    model_config = _COMMON_CFG
+    schema_id: str = Field(alias="$schema")
+    exported_at: Optional[str] = None
+    exported_by: Optional[str] = None
+    sites: List[SiteIn] = Field(default_factory=list)
+    wifis: List[WifiIn] = Field(default_factory=list)
+    labels: List[LabelIn] = Field(default_factory=list)
+    networks: List[NetworkIn] = Field(default_factory=list)
+    hosts: List[HostIn] = Field(default_factory=list)
+    interfaces: List[InterfaceIn] = Field(default_factory=list)
+
+
+# =====================================================================
+#  EXPORT
+# =====================================================================
+
+def _iso_utc_now() -> str:
+    return datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+
+
+@router.get("/api/export")
+def export_all(
+    session: Session = Depends(get_session),
+    user_data: dict = Depends(verify_jwt),
+):
+    """Dump everything the authenticated user owns as a JSON document.
+
+    The document contains NO database IDs: relationships are encoded via
+    local `_ref` strings (prefixed by entity type) that are only meaningful
+    inside the document. Re-importing the document creates fresh entities
+    with fresh UUIDs."""
+    user_id = user_data["user_id"]
+
+    sites = session.exec(
+        select(Site).where(Site.user_id == user_id).order_by(Site.created_at)
+    ).all()
+    wifis = session.exec(
+        select(Wifi).where(Wifi.user_id == user_id).order_by(Wifi.created_at)
+    ).all()
+    labels = session.exec(
+        select(Label).where(Label.user_id == user_id).order_by(Label.created_at)
+    ).all()
+    networks = session.exec(
+        select(Network).where(Network.user_id == user_id).order_by(Network.created_at)
+    ).all()
+    hosts = session.exec(
+        select(Host).where(Host.user_id == user_id).order_by(Host.created_at)
+    ).all()
+    interfaces = session.exec(
+        select(Interface)
+        .where(Interface.user_id == user_id)
+        .order_by(Interface.created_at)
+    ).all()
+
+    # Real-UUID -> document-local ref map, per entity type.
+    site_ref = {s.id: f"s_{i}" for i, s in enumerate(sites)}
+    wifi_ref = {w.id: f"w_{i}" for i, w in enumerate(wifis)}
+    label_ref = {l.id: f"l_{i}" for i, l in enumerate(labels)}
+    network_ref = {n.id: f"n_{i}" for i, n in enumerate(networks)}
+    host_ref = {h.id: f"h_{i}" for i, h in enumerate(hosts)}
+
+    # Pre-fetch all HostLabel rows in one go.
+    host_label_refs: dict[UUID, list[str]] = {h.id: [] for h in hosts}
+    if hosts:
+        host_ids = [h.id for h in hosts]
+        hl_rows = session.exec(
+            select(HostLabel).where(HostLabel.host_id.in_(host_ids))
+        ).all()
+        for r in hl_rows:
+            if r.host_id in host_label_refs and r.label_id in label_ref:
+                host_label_refs[r.host_id].append(label_ref[r.label_id])
+
+    return {
+        "$schema": SCHEMA_ID,
+        "exported_at": _iso_utc_now(),
+        "exported_by": user_data.get("username"),
+        "sites": [
+            {
+                "_ref": site_ref[s.id],
+                "name": s.name,
+                "description": s.description,
+                "latitude": s.latitude,
+                "longitude": s.longitude,
+                "image_base64": s.image_base64,
+                "download_mbps": s.download_mbps,
+                "upload_mbps": s.upload_mbps,
+            }
+            for s in sites
+        ],
+        "wifis": [
+            {
+                "_ref": wifi_ref[w.id],
+                "ssid": w.ssid,
+                "description": w.description,
+                "password": w.password,
+                "band": w.band,
+                "security": w.security,
+            }
+            for w in wifis
+        ],
+        "labels": [
+            {
+                "_ref": label_ref[l.id],
+                "name": l.name,
+                "description": l.description,
+            }
+            for l in labels
+        ],
+        "networks": [
+            {
+                "_ref": network_ref[n.id],
+                "subnet": n.subnet,
+                "description": n.description,
+                "gateway": n.gateway,
+                "dhcp_start": n.dhcp_start,
+                "dhcp_end": n.dhcp_end,
+                "dhcp_dns": n.dhcp_dns,
+                "vlan": n.vlan,
+                "site_ref": site_ref.get(n.site_id),
+                "wifi_ref": wifi_ref.get(n.wifi_id) if n.wifi_id else None,
+            }
+            for n in networks
+        ],
+        "hosts": [
+            {
+                "_ref": host_ref[h.id],
+                "hostname": h.hostname,
+                "description": h.description,
+                "virtual": bool(h.virtual),
+                "label_refs": sorted(host_label_refs.get(h.id, [])),
+            }
+            for h in hosts
+        ],
+        "interfaces": [
+            {
+                "name": i.name,
+                "ip": i.ip,
+                "mac": i.mac,
+                "tagged": bool(i.tagged),
+                "host_ref": host_ref.get(i.host_id),
+                "network_ref": network_ref.get(i.network_id),
+            }
+            for i in interfaces
+        ],
+    }
+
+
+# =====================================================================
+#  IMPORT
+# =====================================================================
+
+@router.post("/api/import")
+def import_all(
+    payload: ImportPayload,
+    replace: bool = Query(
+        True,
+        description=(
+            "If true (default), wipe ALL the user's existing data before "
+            "importing. If false, the endpoint refuses to run when the user "
+            "already has any data."
+        ),
+    ),
+    session: Session = Depends(get_session),
+    user_data: dict = Depends(verify_jwt),
+):
+    """Import a document previously produced by `GET /api/export`.
+
+    The `user_id` of every created record is taken from the JWT. Any `id`,
+    `user_id`, `created_at`, `updated_at` field present in the payload is
+    silently ignored.
+
+    Validation runs in 3 stages, all under one transaction:
+
+      1. Schema-level checks: `$schema` matches, all `_ref` values are
+         unique within their resource type, every cross-ref resolves.
+      2. Cross-field validation: network coherence (subnet / gateway / DHCP
+         range) and interface IP within network subnet.
+      3. Insert in dependency order; FK + unique constraints catch the rest.
+
+    Any failure → rollback, no partial state."""
+    if payload.schema_id != SCHEMA_ID:
+        raise HTTPException(
+            status_code=422,
+            detail=f"Unsupported $schema '{payload.schema_id}', expected '{SCHEMA_ID}'",
+        )
+
+    user_id = user_data["user_id"]
+
+    # --------------------------------------------------------------
+    # 1. Cross-ref validation (pure in-memory, no DB calls yet)
+    # --------------------------------------------------------------
+
+    def _check_unique(refs: list[str], kind: str) -> None:
+        seen: set[str] = set()
+        for r in refs:
+            if r in seen:
+                raise HTTPException(
+                    status_code=422,
+                    detail=f"Duplicate {kind} _ref '{r}' in payload",
+                )
+            seen.add(r)
+
+    _check_unique([s.ref for s in payload.sites], "site")
+    _check_unique([w.ref for w in payload.wifis], "wifi")
+    _check_unique([l.ref for l in payload.labels], "label")
+    _check_unique([n.ref for n in payload.networks], "network")
+    _check_unique([h.ref for h in payload.hosts], "host")
+
+    site_refs = {s.ref for s in payload.sites}
+    wifi_refs = {w.ref for w in payload.wifis}
+    label_refs = {l.ref for l in payload.labels}
+    network_refs = {n.ref for n in payload.networks}
+    host_refs = {h.ref for h in payload.hosts}
+
+    for n in payload.networks:
+        if n.site_ref not in site_refs:
+            raise HTTPException(
+                status_code=422,
+                detail=f"Network '{n.subnet}': site_ref '{n.site_ref}' does not match any site",
+            )
+        if n.wifi_ref is not None and n.wifi_ref not in wifi_refs:
+            raise HTTPException(
+                status_code=422,
+                detail=f"Network '{n.subnet}': wifi_ref '{n.wifi_ref}' does not match any wifi",
+            )
+
+    for h in payload.hosts:
+        for lref in h.label_refs:
+            if lref not in label_refs:
+                raise HTTPException(
+                    status_code=422,
+                    detail=f"Host '{h.hostname}': label_ref '{lref}' does not match any label",
+                )
+
+    subnet_by_network_ref = {n.ref: n.subnet for n in payload.networks}
+    for idx, iface in enumerate(payload.interfaces):
+        if iface.host_ref not in host_refs:
+            raise HTTPException(
+                status_code=422,
+                detail=f"Interface #{idx} ({iface.name}): host_ref '{iface.host_ref}' does not match any host",
+            )
+        if iface.network_ref not in network_refs:
+            raise HTTPException(
+                status_code=422,
+                detail=f"Interface #{idx} ({iface.name}): network_ref '{iface.network_ref}' does not match any network",
+            )
+
+    # --------------------------------------------------------------
+    # 2. Cross-field validation (re-uses the same helpers as the
+    #    individual CRUD endpoints, so an exported-then-imported
+    #    document can never be looser than what was creatable directly)
+    # --------------------------------------------------------------
+    for n in payload.networks:
+        try:
+            assert_network_coherent(
+                n.subnet, n.dhcp_start, n.dhcp_end, n.gateway
+            )
+        except ValueError as e:
+            raise HTTPException(
+                status_code=422,
+                detail=f"Network '{n.subnet}': {e}",
+            )
+
+    for idx, iface in enumerate(payload.interfaces):
+        try:
+            assert_ip_in_subnet(
+                iface.ip, subnet_by_network_ref[iface.network_ref]
+            )
+        except ValueError as e:
+            raise HTTPException(
+                status_code=422,
+                detail=f"Interface #{idx} ({iface.name}): {e}",
+            )
+
+    # --------------------------------------------------------------
+    # 3. Replace mode: wipe existing data first
+    # --------------------------------------------------------------
+    if replace:
+        # DB-level cascades take care of the rest:
+        #   Site → Network → Interface
+        #   Host → Interface, HostLabel
+        #   Label → HostLabel
+        #   Wifi → sets Network.wifi_id to NULL (irrelevant since networks
+        #          will already be gone via Site cascade)
+        for h in session.exec(select(Host).where(Host.user_id == user_id)).all():
+            session.delete(h)
+        for s in session.exec(select(Site).where(Site.user_id == user_id)).all():
+            session.delete(s)
+        for l in session.exec(select(Label).where(Label.user_id == user_id)).all():
+            session.delete(l)
+        for w in session.exec(select(Wifi).where(Wifi.user_id == user_id)).all():
+            session.delete(w)
+        session.flush()
+    else:
+        # Non-destructive mode: only allow import on an empty workspace.
+        for table in (Site, Wifi, Label, Host):
+            existing = session.exec(
+                select(table).where(table.user_id == user_id)
+            ).first()
+            if existing:
+                raise HTTPException(
+                    status_code=409,
+                    detail=(
+                        "Workspace not empty. Pass replace=true to overwrite "
+                        "existing data."
+                    ),
+                )
+
+    # --------------------------------------------------------------
+    # 4. Insert in dependency order, building ref → new UUID maps
+    # --------------------------------------------------------------
+    site_uuid: dict[str, UUID] = {}
+    wifi_uuid: dict[str, UUID] = {}
+    label_uuid: dict[str, UUID] = {}
+    network_uuid: dict[str, UUID] = {}
+    host_uuid: dict[str, UUID] = {}
+
+    for s in payload.sites:
+        row = Site(
+            user_id=user_id,
+            name=s.name,
+            description=s.description,
+            latitude=s.latitude,
+            longitude=s.longitude,
+            image_base64=s.image_base64,
+            download_mbps=s.download_mbps,
+            upload_mbps=s.upload_mbps,
+        )
+        session.add(row)
+        session.flush()
+        site_uuid[s.ref] = row.id
+
+    for w in payload.wifis:
+        row = Wifi(
+            user_id=user_id,
+            ssid=w.ssid,
+            description=w.description,
+            password=w.password,
+            band=w.band,
+            security=w.security,
+        )
+        session.add(row)
+        session.flush()
+        wifi_uuid[w.ref] = row.id
+
+    for l in payload.labels:
+        row = Label(
+            user_id=user_id,
+            name=l.name,
+            description=l.description,
+        )
+        session.add(row)
+        session.flush()
+        label_uuid[l.ref] = row.id
+
+    for n in payload.networks:
+        row = Network(
+            user_id=user_id,
+            subnet=n.subnet,
+            description=n.description,
+            gateway=n.gateway,
+            dhcp_start=n.dhcp_start,
+            dhcp_end=n.dhcp_end,
+            dhcp_dns=n.dhcp_dns,
+            vlan=n.vlan,
+            site_id=site_uuid[n.site_ref],
+            wifi_id=wifi_uuid[n.wifi_ref] if n.wifi_ref else None,
+        )
+        session.add(row)
+        session.flush()
+        network_uuid[n.ref] = row.id
+
+    for h in payload.hosts:
+        row = Host(
+            user_id=user_id,
+            hostname=h.hostname,
+            description=h.description,
+            virtual=h.virtual,
+        )
+        session.add(row)
+        session.flush()
+        host_uuid[h.ref] = row.id
+        for lref in set(h.label_refs):
+            session.add(HostLabel(host_id=row.id, label_id=label_uuid[lref]))
+
+    for iface in payload.interfaces:
+        row = Interface(
+            user_id=user_id,
+            name=iface.name,
+            ip=iface.ip,
+            mac=iface.mac,
+            tagged=iface.tagged,
+            host_id=host_uuid[iface.host_ref],
+            network_id=network_uuid[iface.network_ref],
+        )
+        session.add(row)
+
+    session.commit()
+
+    return {
+        "status": "ok",
+        "replaced": replace,
+        "imported": {
+            "sites": len(payload.sites),
+            "wifis": len(payload.wifis),
+            "labels": len(payload.labels),
+            "networks": len(payload.networks),
+            "hosts": len(payload.hosts),
+            "interfaces": len(payload.interfaces),
+        },
+    }

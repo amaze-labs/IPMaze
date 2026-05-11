@@ -42,6 +42,13 @@ function InfoRow({ label, value, mono = true }: InfoRowProps) {
   );
 }
 
+/** Subtle "not set" placeholder used in every InfoRow whose backing field is
+ *  empty — keeps all cards the same height regardless of how complete the
+ *  underlying network record is. */
+const NA = () => (
+  <span className="text-default-400/50 italic font-sans">N/A</span>
+);
+
 export function NetworkCard({
   network,
   site,
@@ -107,7 +114,8 @@ export function NetworkCard({
             )}
           </div>
 
-          {/* Info rows */}
+          {/* Info rows — always render all 5 so every card has the same
+              height regardless of how many fields are populated. */}
           <div className="space-y-1.5 pt-1">
             <InfoRow
               label="Site"
@@ -119,40 +127,46 @@ export function NetworkCard({
                     {site.name}
                   </span>
                 ) : (
-                  <span className="text-default-500 italic">Unknown site</span>
+                  <NA />
                 )
               }
             />
-            {wifi && (
-              <InfoRow
-                label="Wi-Fi"
-                mono={false}
-                value={
+            <InfoRow
+              label="Wi-Fi"
+              mono={false}
+              value={
+                wifi ? (
                   <span className="inline-flex items-center gap-1.5">
                     <WifiIcon size={11} className="text-default-400" />
                     {wifi.ssid}
                   </span>
-                }
-              />
-            )}
-            {network.gateway && (
-              <InfoRow label="Gateway" value={network.gateway} />
-            )}
-            {hasDhcp && (
-              <InfoRow
-                label="DHCP"
-                value={
+                ) : (
+                  <NA />
+                )
+              }
+            />
+            <InfoRow
+              label="Gateway"
+              value={network.gateway ? network.gateway : <NA />}
+            />
+            <InfoRow
+              label="DHCP"
+              value={
+                hasDhcp ? (
                   <span>
                     {network.dhcp_start}
                     <span className="text-default-500 mx-1">→</span>
                     {network.dhcp_end}
                   </span>
-                }
-              />
-            )}
-            {dnsList.length > 0 && (
-              <InfoRow label="DNS" value={dnsList.join(", ")} />
-            )}
+                ) : (
+                  <NA />
+                )
+              }
+            />
+            <InfoRow
+              label="DNS"
+              value={dnsList.length > 0 ? dnsList.join(", ") : <NA />}
+            />
           </div>
 
           {/* Footer: counts + view IPs button */}

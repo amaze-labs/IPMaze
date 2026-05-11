@@ -163,8 +163,11 @@ export function Sidebar({ isMobileOpen = false, onMobileClose }: SidebarProps) {
 
   return (
     <>
-      {/* Desktop sidebar — always visible from md up */}
-      <aside className="hidden md:flex shrink-0 w-[260px] flex-col bg-content1/40 backdrop-blur-2xl border-r border-foreground/[0.06] px-3 py-5 relative">
+      {/* Desktop sidebar — always visible from md up.
+          Sticky + h-dvh + self-start keeps it pinned to the viewport while
+          the main column scrolls; without this the Settings button and the
+          user card slide off the screen on long pages. */}
+      <aside className="hidden md:flex shrink-0 w-[260px] sticky top-0 self-start h-dvh max-h-dvh overflow-y-auto flex-col bg-content1/40 backdrop-blur-2xl border-r border-foreground/[0.06] px-3 py-5 relative z-10">
         {content(false)}
       </aside>
 

@@ -476,6 +476,56 @@
       ]
     },
     {
+      "name": "Transfer (export / import)",
+      "item": [
+        {
+          "name": "Export everything",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{baseUrl}}/api/export", "host": ["{{baseUrl}}"], "path": ["api", "export"] },
+            "description": "Returns the entire workspace (sites, wifis, labels, networks, hosts, interfaces) as a JSON document tagged `$schema: ipmaze-export-v1`. Relationships are encoded via local `_ref` strings (`s_0`, `w_0`, `n_0`, `l_0`, `h_0`) — NO real UUIDs are exposed. Save the body to a `.json` file to use it as a backup."
+          }
+        },
+        {
+          "name": "Import (replace=true, default)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"$schema\": \"ipmaze-export-v1\",\n  \"sites\": [\n    {\n      \"_ref\": \"s_0\",\n      \"name\": \"Azzate HQ\",\n      \"description\": \"Main office\",\n      \"latitude\": 45.7,\n      \"longitude\": 8.85,\n      \"download_mbps\": 1000,\n      \"upload_mbps\": 300\n    }\n  ],\n  \"wifis\": [\n    {\n      \"_ref\": \"w_0\",\n      \"ssid\": \"Corp\",\n      \"password\": \"wifipass123\",\n      \"band\": \"5 Ghz\",\n      \"security\": \"WPA2\"\n    }\n  ],\n  \"labels\": [\n    {\n      \"_ref\": \"l_0\",\n      \"name\": \"DNS server\"\n    }\n  ],\n  \"networks\": [\n    {\n      \"_ref\": \"n_0\",\n      \"subnet\": \"10.10.100.0/24\",\n      \"gateway\": \"10.10.100.1\",\n      \"dhcp_start\": \"10.10.100.100\",\n      \"dhcp_end\": \"10.10.100.200\",\n      \"dhcp_dns\": [\"8.8.8.8\"],\n      \"vlan\": 100,\n      \"site_ref\": \"s_0\",\n      \"wifi_ref\": \"w_0\"\n    }\n  ],\n  \"hosts\": [\n    {\n      \"_ref\": \"h_0\",\n      \"hostname\": \"pihole01\",\n      \"description\": \"DNS Master\",\n      \"virtual\": true,\n      \"label_refs\": [\"l_0\"]\n    }\n  ],\n  \"interfaces\": [\n    {\n      \"name\": \"eth0\",\n      \"ip\": \"10.10.100.2\",\n      \"mac\": \"EE:8F:3C:00:D4:63\",\n      \"tagged\": false,\n      \"host_ref\": \"h_0\",\n      \"network_ref\": \"n_0\"\n    }\n  ]\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/import?replace=true",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "import"],
+              "query": [{ "key": "replace", "value": "true" }]
+            },
+            "description": "DESTRUCTIVE. Wipes every site/wifi/label/network/host/interface owned by the authenticated user, then recreates them from the payload. Any `id`, `user_id`, `created_at`, `updated_at` field in the payload is silently ignored — identity comes only from the JWT, so a file exported by user A cannot inject anything into user A's workspace when imported by user B. Returns `{status, replaced, imported: {sites, wifis, labels, networks, hosts, interfaces}}`."
+          }
+        },
+        {
+          "name": "Import (replace=false, fails on non-empty workspace)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"$schema\": \"ipmaze-export-v1\",\n  \"sites\": [],\n  \"wifis\": [],\n  \"labels\": [],\n  \"networks\": [],\n  \"hosts\": [],\n  \"interfaces\": []\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/import?replace=false",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "import"],
+              "query": [{ "key": "replace", "value": "false" }]
+            },
+            "description": "Non-destructive mode: returns 409 if the workspace already contains any site/wifi/label/host. Use this on a fresh account to safely seed it."
+          }
+        }
+      ]
+    },
+    {
       "name": "Interfaces",
       "item": [
         {

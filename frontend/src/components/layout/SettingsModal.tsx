@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   Button,
@@ -10,12 +10,23 @@ import {
   ModalHeader,
   Switch,
 } from "@heroui/react";
-import { useMutation } from "@tanstack/react-query";
-import { Eye, EyeOff, LogOut, Moon, Sun } from "lucide-react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import {
+  Database,
+  Download,
+  Eye,
+  EyeOff,
+  LogOut,
+  Moon,
+  Sun,
+  Upload,
+} from "lucide-react";
 
 import { useAuth } from "@/auth/AuthContext";
 import { changePassword, updateUser } from "@/api/endpoints/users";
+import { exportAll, importAll } from "@/api/endpoints/transfer";
 import { ApiError } from "@/api/client";
+import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 
 interface SettingsModalProps {
   isOpen: boolean;
@@ -44,6 +55,7 @@ export function SettingsModal({
 }: SettingsModalProps) {
   const { user, refresh, logout } = useAuth();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
 
   // Account state
   const [username, setUsername] = useState(user?.username ?? "");
@@ -59,6 +71,22 @@ export function SettingsModal({
   const [passwordError, setPasswordError] = useState<string | null>(null);
   const [passwordSuccess, setPasswordSuccess] = useState(false);
 
+  // Data (export / import) state
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const [isExporting, setIsExporting] = useState(false);
+  const [dataError, setDataError] = useState<string | null>(null);
+  const [importResult, setImportResult] = useState<{
+    sites: number;
+    wifis: number;
+    labels: number;
+    networks: number;
+    hosts: number;
+    interfaces: number;
+  } | null>(null);
+  // Holds a parsed-but-not-yet-confirmed import document (post file pick,
+  // pre user confirmation in the destructive-action dialog).
+  const [pendingImport, setPendingImport] = useState<unknown>(null);
+
   // Reset forms when modal opens
   useEffect(() => {
     if (isOpen && user) {
@@ -71,6 +99,9 @@ export function SettingsModal({
       setConfirmPassword("");
       setPasswordError(null);
       setPasswordSuccess(false);
+      setDataError(null);
+      setImportResult(null);
+      setPendingImport(null);
     }
   }, [isOpen, user]);
 
@@ -130,6 +161,89 @@ export function SettingsModal({
         setPasswordError(
           err instanceof Error ? err.message : "Password change failed."
         );
+      }
+    },
+  });
+
+  // Export — fetch JSON and trigger a browser download
+  const onExport = async () => {
+    setDataError(null);
+    setImportResult(null);
+    setIsExporting(true);
+    try {
+      const doc = await exportAll();
+      const date = new Date().toISOString().slice(0, 10);
+      const blob = new Blob([JSON.stringify(doc, null, 2)], {
+        type: "application/json",
+      });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `ipmaze-export-${date}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      // Revoke after a tick to give the browser time to start the download.
+      setTimeout(() => URL.revokeObjectURL(url), 0);
+    } catch (err) {
+      setDataError(
+        err instanceof Error ? err.message : "Export failed."
+      );
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
+  // Import — read the picked file, sanity-check, and stage it for confirmation
+  const onFileSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    setDataError(null);
+    setImportResult(null);
+    const file = e.target.files?.[0];
+    // Reset the input value so the same file can be re-selected later.
+    e.target.value = "";
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const parsed: unknown = JSON.parse(text);
+      if (typeof parsed !== "object" || parsed === null) {
+        throw new Error("File is not a JSON object.");
+      }
+      const schema = (parsed as { $schema?: unknown }).$schema;
+      if (schema !== "ipmaze-export-v1") {
+        throw new Error(
+          `Unsupported $schema (expected "ipmaze-export-v1", got "${String(
+            schema
+          )}").`
+        );
+      }
+      setPendingImport(parsed);
+    } catch (err) {
+      setDataError(
+        err instanceof Error ? err.message : "Could not read the file."
+      );
+    }
+  };
+
+  const importMutation = useMutation({
+    mutationFn: async () => {
+      if (!pendingImport) throw new Error("No import staged.");
+      return importAll(pendingImport, true);
+    },
+    onSuccess: (summary) => {
+      setImportResult(summary.imported);
+      setPendingImport(null);
+      // The whole workspace has been replaced — invalidate every server
+      // query so the UI immediately reflects the new state.
+      queryClient.invalidateQueries();
+    },
+    onError: (err) => {
+      setPendingImport(null);
+      if (err instanceof ApiError) {
+        setDataError(err.message);
+      } else if (err instanceof Error) {
+        setDataError(err.message);
+      } else {
+        setDataError("Import failed.");
       }
     },
   });
@@ -394,6 +508,74 @@ export function SettingsModal({
                   </div>
                 </button>
               </section>
+
+              {/* Data — full-width row spanning both grid columns */}
+              <section className="sm:col-span-2">
+                <h3 className={sectionTitle}>Data</h3>
+                <div className="p-4 rounded-2xl bg-foreground/[0.03] border border-foreground/[0.06] space-y-4">
+                  <div className="flex items-start gap-3">
+                    <div className="w-9 h-9 rounded-xl bg-foreground/[0.04] border border-foreground/[0.06] flex items-center justify-center text-default-500 shrink-0">
+                      <Database size={16} strokeWidth={1.75} />
+                    </div>
+                    <div className="leading-tight">
+                      <p className="text-sm font-medium">Export &amp; Import</p>
+                      <p className="text-xs text-default-500 mt-0.5 leading-relaxed">
+                        Download a JSON snapshot of every site, network,
+                        Wi-Fi, host, interface and label you own. Importing
+                        a file{" "}
+                        <span className="text-danger">replaces everything</span>{" "}
+                        in your workspace — the file contains no real IDs, so
+                        you can safely share or move it between accounts.
+                      </p>
+                    </div>
+                  </div>
+
+                  {dataError && (
+                    <div className="rounded-lg bg-danger/10 border border-danger/20 px-3 py-2 text-xs text-danger">
+                      {dataError}
+                    </div>
+                  )}
+                  {importResult && (
+                    <div className="rounded-lg bg-success/10 border border-success/20 px-3 py-2 text-xs text-success">
+                      Imported {importResult.sites} sites, {importResult.wifis}{" "}
+                      Wi-Fi, {importResult.labels} labels,{" "}
+                      {importResult.networks} networks, {importResult.hosts}{" "}
+                      hosts, {importResult.interfaces} interfaces.
+                    </div>
+                  )}
+
+                  <div className="flex flex-col sm:flex-row gap-2">
+                    <Button
+                      type="button"
+                      color="primary"
+                      variant="flat"
+                      startContent={<Download size={14} />}
+                      className="!rounded-2xl font-medium"
+                      isLoading={isExporting}
+                      onPress={onExport}
+                    >
+                      Export to JSON
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="bordered"
+                      startContent={<Upload size={14} />}
+                      className="!rounded-2xl font-medium"
+                      isDisabled={importMutation.isPending}
+                      onPress={() => fileInputRef.current?.click()}
+                    >
+                      Import from JSON…
+                    </Button>
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      accept="application/json,.json"
+                      hidden
+                      onChange={onFileSelected}
+                    />
+                  </div>
+                </div>
+              </section>
             </ModalBody>
 
             <ModalFooter className="pt-4">
@@ -408,6 +590,26 @@ export function SettingsModal({
           </>
         )}
       </ModalContent>
+
+      <ConfirmDialog
+        isOpen={pendingImport !== null}
+        onClose={() => setPendingImport(null)}
+        onConfirm={() => importMutation.mutate()}
+        title="Replace all your data?"
+        description={
+          <>
+            This will <span className="text-foreground font-medium">permanently delete</span>{" "}
+            every site, network, Wi-Fi, host, interface and label you currently
+            own, and replace them with the contents of the imported file.
+            This action cannot be undone.
+          </>
+        }
+        confirmLabel="Replace everything"
+        cancelLabel="Cancel"
+        variant="danger"
+        icon={<Upload size={18} strokeWidth={2} />}
+        isLoading={importMutation.isPending}
+      />
     </Modal>
   );
 }

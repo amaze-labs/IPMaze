@@ -188,6 +188,28 @@ Steps:
 - `DELETE /api/users/me` — delete your account; **cascades** to every site,
   network, interface, host, wifi and label you own. Cannot be undone.
 
+### Export & Import (workspace backup)
+
+`GET /api/export` returns a JSON document with every site, network, Wi-Fi,
+host, interface and label the authenticated user owns. The document is tagged
+`$schema: ipmaze-export-v1` and uses local references (`s_0`, `w_0`, `n_0`,
+`l_0`, `h_0`) for relationships — **no real database UUIDs are exposed**. The
+document can be saved as a backup file or moved between accounts.
+
+`POST /api/import?replace=true` (default) wipes everything the user owns and
+recreates it from the payload. Any `id`, `user_id`, `created_at` or
+`updated_at` field present in the payload is silently ignored — identity
+always comes from the JWT — so a file exported from one account cannot inject
+records into another account when imported.
+
+`POST /api/import?replace=false` only succeeds when the workspace is empty,
+returning 409 otherwise.
+
+Everything runs in a single transaction: validation errors (schema mismatch,
+unresolved `_ref`, subnet violations, etc.) roll back without partial state.
+
+In the SPA the feature lives under **Settings → Data**.
+
 ### Health check
 
 `GET /health` returns `{"status": "ok", "db": true}` (200) when the API is up

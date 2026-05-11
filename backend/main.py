@@ -9,7 +9,16 @@ from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session
 
-from routers import hosts, interfaces, labels, networks, sites, users, wifis
+from routers import (
+    hosts,
+    interfaces,
+    labels,
+    networks,
+    sites,
+    transfer,
+    users,
+    wifis,
+)
 from dependencies import create_db_and_tables, engine, get_session
 from logging_config import configure_logging, get_logger
 
@@ -139,5 +148,6 @@ app.include_router(interfaces.router)
 app.include_router(labels.router)
 app.include_router(networks.router)
 app.include_router(sites.router)
+app.include_router(transfer.router)
 app.include_router(users.router)
 app.include_router(wifis.router)

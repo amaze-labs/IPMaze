@@ -116,10 +116,11 @@ export function WifiCard({
             )}
           </div>
 
-          {/* Bands */}
-          {bands.length > 0 && (
-            <div className="flex flex-wrap gap-1.5">
-              {bands.map((b) => (
+          {/* Bands — always render the row so every card has the same
+              height; show a soft N/A placeholder when no band is set. */}
+          <div className="flex flex-wrap gap-1.5 min-h-6">
+            {bands.length > 0 ? (
+              bands.map((b) => (
                 <Chip
                   key={b}
                   size="sm"
@@ -132,9 +133,13 @@ export function WifiCard({
                 >
                   {b}
                 </Chip>
-              ))}
-            </div>
-          )}
+              ))
+            ) : (
+              <span className="text-[10px] uppercase tracking-[0.18em] text-default-400/50 italic font-sans self-center">
+                No band set
+              </span>
+            )}
+          </div>
 
           {/* Footer: stat chip placeholder + quick copy password */}
           <div className="flex items-center justify-between gap-2 pt-3 border-t border-foreground/[0.05]">
