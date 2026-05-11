@@ -8,10 +8,12 @@ import {
   Check,
   KeyRound,
   Network as NetworkIcon,
+  QrCode,
 } from "lucide-react";
 
 import { Wifi } from "@/api/schemas";
 import { copyToClipboard } from "@/lib/utils";
+import { WifiQrModal } from "./WifiQrModal";
 
 interface WifiCardProps {
   wifi: Wifi;
@@ -38,6 +40,7 @@ export function WifiCard({
   const hasSecurity = !!wifi.security;
   const hasPassword = !!wifi.password;
   const [copied, setCopied] = useState(false);
+  const [qrOpen, setQrOpen] = useState(false);
 
   const onCopyPassword = async (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -141,7 +144,7 @@ export function WifiCard({
             )}
           </div>
 
-          {/* Footer: stat chip placeholder + quick copy password */}
+          {/* Footer: networks count + quick actions (QR + copy password) */}
           <div className="flex items-center justify-between gap-2 pt-3 border-t border-foreground/[0.05]">
             <Chip
               size="sm"
@@ -156,9 +159,9 @@ export function WifiCard({
               {networkCount} {networkCount === 1 ? "network" : "networks"}
             </Chip>
 
-            {hasPassword && (
+            <div className="flex items-center gap-1.5">
               <Tooltip
-                content={copied ? "Password copied" : "Copy password"}
+                content="Show join QR code"
                 delay={400}
                 radius="md"
                 classNames={{
@@ -167,28 +170,60 @@ export function WifiCard({
               >
                 <button
                   type="button"
-                  onClick={onCopyPassword}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    e.preventDefault();
+                    setQrOpen(true);
+                  }}
                   className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full bg-foreground/[0.04] border border-foreground/[0.08] hover:bg-foreground/[0.07] hover:border-primary/40 transition-colors text-[10px] uppercase tracking-wider font-medium text-default-400 hover:text-foreground"
-                  aria-label="Copy password"
+                  aria-label={`Show QR code for ${wifi.ssid}`}
                 >
-                  <KeyRound size={11} />
-                  {copied ? (
-                    <>
-                      <Check size={11} className="text-success" />
-                      <span className="text-success">copied</span>
-                    </>
-                  ) : (
-                    <>
-                      <Copy size={11} />
-                      <span>password</span>
-                    </>
-                  )}
+                  <QrCode size={11} />
+                  <span>QR</span>
                 </button>
               </Tooltip>
-            )}
+
+              {hasPassword && (
+                <Tooltip
+                  content={copied ? "Password copied" : "Copy password"}
+                  delay={400}
+                  radius="md"
+                  classNames={{
+                    content:
+                      "bg-content1/95 border border-foreground/[0.08]",
+                  }}
+                >
+                  <button
+                    type="button"
+                    onClick={onCopyPassword}
+                    className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full bg-foreground/[0.04] border border-foreground/[0.08] hover:bg-foreground/[0.07] hover:border-primary/40 transition-colors text-[10px] uppercase tracking-wider font-medium text-default-400 hover:text-foreground"
+                    aria-label="Copy password"
+                  >
+                    <KeyRound size={11} />
+                    {copied ? (
+                      <>
+                        <Check size={11} className="text-success" />
+                        <span className="text-success">copied</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy size={11} />
+                        <span>password</span>
+                      </>
+                    )}
+                  </button>
+                </Tooltip>
+              )}
+            </div>
           </div>
         </CardBody>
       </Card>
+
+      <WifiQrModal
+        isOpen={qrOpen}
+        onClose={() => setQrOpen(false)}
+        wifi={wifi}
+      />
     </div>
   );
 }

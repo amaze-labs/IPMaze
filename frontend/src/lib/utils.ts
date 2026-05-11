@@ -48,3 +48,38 @@ export function formatBandwidth(mbps: number): string {
   }
   return `${mbps % 1 === 0 ? mbps : mbps.toFixed(1)} Mbps`;
 }
+
+/**
+ * Build the de-facto-standard "WIFI:" QR payload that iOS / Android / most
+ * Linux scanners recognise as a one-tap join configuration.
+ *
+ * Format:   WIFI:S:<ssid>;T:<WPA|WEP|nopass>;P:<password>;;
+ *
+ * Special characters inside the SSID and password ( \ ; , : " ) are escaped
+ * with a backslash, per the spec.
+ */
+export function buildWifiQrPayload(opts: {
+  ssid: string;
+  security?: string | null;
+  password?: string | null;
+  hidden?: boolean;
+}): string {
+  const escape = (s: string) => s.replace(/([\\;,:"])/g, "\\$1");
+  const ssid = escape(opts.ssid);
+
+  // The QR spec accepts only "WPA", "WEP" or "nopass".
+  // WPA2/WPA3 maps to "WPA" — phones treat that as "any WPA flavour".
+  let type: "WPA" | "WEP" | "nopass";
+  const sec = (opts.security ?? "").toUpperCase();
+  if (!opts.password && sec !== "WEP") {
+    type = "nopass";
+  } else if (sec === "WEP") {
+    type = "WEP";
+  } else {
+    type = "WPA";
+  }
+
+  const password = opts.password && type !== "nopass" ? escape(opts.password) : "";
+  const hiddenSuffix = opts.hidden ? "H:true;" : "";
+  return `WIFI:S:${ssid};T:${type};P:${password};${hiddenSuffix};`;
+}
