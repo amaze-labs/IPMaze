@@ -108,6 +108,10 @@ class SiteBase(SQLModel):
     image_base64: Optional[str] = None
     download_mbps: Optional[float] = None
     upload_mbps: Optional[float] = None
+    # Public IPv4 range assigned to this site (e.g. "151.45.67.0/29" or
+    # "203.0.113.42/32" for a single IP). Optional — many homelabs have
+    # only a dynamic CGNAT address and no public range.
+    public_subnet: Optional[str] = Field(default=None, max_length=SUBNET_MAX)
 
     @field_validator("latitude")
     @classmethod
@@ -130,6 +134,20 @@ class SiteBase(SQLModel):
             return v
         if v < 0:
             raise ValueError("Bandwidth must be non-negative")
+        return v
+
+    @field_validator("public_subnet")
+    @classmethod
+    def _validate_public_subnet(cls, v):
+        if v is None or v == "":
+            return None
+        try:
+            ip_network(v, strict=False)
+        except ValueError:
+            raise ValueError(
+                "Must be a valid IPv4 CIDR (e.g. 151.45.67.0/29 or "
+                "203.0.113.42/32)"
+            )
         return v
 
 
@@ -164,6 +182,7 @@ class SiteUpdate(SQLModel):
     image_base64: Optional[str] = None
     download_mbps: Optional[float] = None
     upload_mbps: Optional[float] = None
+    public_subnet: Optional[str] = Field(default=None, max_length=SUBNET_MAX)
 
     @field_validator("latitude")
     @classmethod
@@ -186,6 +205,20 @@ class SiteUpdate(SQLModel):
             return v
         if v < 0:
             raise ValueError("Bandwidth must be non-negative")
+        return v
+
+    @field_validator("public_subnet")
+    @classmethod
+    def _validate_public_subnet(cls, v):
+        if v is None or v == "":
+            return None
+        try:
+            ip_network(v, strict=False)
+        except ValueError:
+            raise ValueError(
+                "Must be a valid IPv4 CIDR (e.g. 151.45.67.0/29 or "
+                "203.0.113.42/32)"
+            )
         return v
 
 
@@ -534,6 +567,14 @@ class VipBase(SQLModel):
     description: Optional[str] = Field(default=None, max_length=DESCRIPTION_MAX)
     ip: str = Field(max_length=IP_MAX)
     mac: Optional[str] = Field(default=None, max_length=MAC_MAX)
+    # Optional logical grouping. When the cluster is deleted, the FK is
+    # set to NULL — the VIP itself survives.
+    cluster_id: Optional[UUID] = Field(
+        default=None,
+        foreign_key="cluster.id",
+        index=True,
+        ondelete="SET NULL",
+    )
 
     @field_validator("ip")
     @classmethod
@@ -585,6 +626,9 @@ class VipUpdate(SQLModel):
     ip: Optional[str] = Field(default=None, max_length=IP_MAX)
     mac: Optional[str] = Field(default=None, max_length=MAC_MAX)
     network_id: Optional[UUID] = None
+    # Send `null` to detach from any cluster; omit the field to leave it
+    # untouched (Pydantic exclude_unset distinguishes the two).
+    cluster_id: Optional[UUID] = None
 
     @field_validator("ip")
     @classmethod
@@ -615,6 +659,14 @@ class HostBase(SQLModel):
     # in ALLOWED_HOST_KINDS; the default is "physical" so importing legacy
     # data that omits the field keeps working.
     kind: str = Field(default=HOST_KIND_DEFAULT, max_length=10)
+    # Optional logical grouping. When the cluster is deleted, the FK is
+    # set to NULL — the host itself survives.
+    cluster_id: Optional[UUID] = Field(
+        default=None,
+        foreign_key="cluster.id",
+        index=True,
+        ondelete="SET NULL",
+    )
 
     @field_validator("kind")
     @classmethod
@@ -667,6 +719,9 @@ class HostUpdate(SQLModel):
     description: Optional[str] = Field(default=None, max_length=DESCRIPTION_MAX)
     kind: Optional[str] = Field(default=None, max_length=10)
     label_ids: Optional[List[UUID]] = None
+    # Send `null` to detach from any cluster; omit the field to leave it
+    # untouched (Pydantic exclude_unset distinguishes the two).
+    cluster_id: Optional[UUID] = None
 
     @field_validator("kind")
     @classmethod
@@ -715,6 +770,59 @@ class LabelRead(LabelBase):
 class LabelUpdate(SQLModel):
     name: Optional[str] = Field(default=None, max_length=NAME_MAX)
     description: Optional[str] = Field(default=None, max_length=DESCRIPTION_MAX)
+
+
+# =====================================================================
+# CLUSTER — a logical grouping of Hosts and/or Vips. Not tied to a Site
+# or Network: a cluster's members can span any topology (e.g. a Proxmox
+# HA cluster whose nodes live in different sites).
+#
+# Relationship is 1:N — a Host or Vip belongs to AT MOST ONE Cluster.
+# Deleting the Cluster sets the member's `cluster_id` to NULL (it does
+# NOT delete the host/vip).
+# =====================================================================
+
+class ClusterBase(SQLModel):
+    name: str = Field(max_length=NAME_MAX)
+    description: Optional[str] = Field(default=None, max_length=DESCRIPTION_MAX)
+
+
+class Cluster(ClusterBase, table=True):
+    __table_args__ = (
+        UniqueConstraint("user_id", "name", name="uq_cluster_user_name"),
+    )
+    id: UUID = Field(default_factory=uuid4, primary_key=True)
+    user_id: UUID = Field(
+        foreign_key="user.id", index=True, ondelete="CASCADE"
+    )
+    created_at: datetime = Field(default_factory=_now_utc, nullable=False)
+    updated_at: datetime = Field(default_factory=_now_utc, nullable=False)
+
+
+class ClusterCreate(ClusterBase):
+    # Optional initial membership — if provided, these hosts/vips have
+    # their `cluster_id` set to the new cluster's id right after creation.
+    host_ids: Optional[List[UUID]] = None
+    vip_ids: Optional[List[UUID]] = None
+
+
+class ClusterRead(ClusterBase):
+    id: UUID
+    user_id: UUID
+    created_at: datetime
+    updated_at: datetime
+
+
+class ClusterUpdate(SQLModel):
+    name: Optional[str] = Field(default=None, max_length=NAME_MAX)
+    description: Optional[str] = Field(default=None, max_length=DESCRIPTION_MAX)
+    # Member sync — semantics:
+    #   None  → don't touch host/vip memberships
+    #   []    → clear all current members
+    #   [...] → REPLACE membership (entities in list join, entities currently
+    #           in the cluster but not in the list are detached)
+    host_ids: Optional[List[UUID]] = None
+    vip_ids: Optional[List[UUID]] = None
 
 
 # =====================================================================

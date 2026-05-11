@@ -1,10 +1,13 @@
-import { Card, CardBody, Chip } from "@heroui/react";
+import { Card, CardBody } from "@heroui/react";
 import {
   ArrowDown,
   ArrowUp,
+  Boxes,
+  Globe,
   MapPin,
   Network as NetworkIcon,
   Server,
+  Waypoints,
 } from "lucide-react";
 
 import { Site } from "@/api/schemas";
@@ -16,6 +19,8 @@ interface SiteCardProps {
   site: Site;
   networkCount: number;
   hostCount: number;
+  vipCount: number;
+  clusterCount: number;
   onEdit: (site: Site) => void;
   index?: number;
 }
@@ -24,6 +29,8 @@ export function SiteCard({
   site,
   networkCount,
   hostCount,
+  vipCount,
+  clusterCount,
   onEdit,
   index = 0,
 }: SiteCardProps) {
@@ -69,6 +76,14 @@ export function SiteCard({
               )}
             </div>
           )}
+
+          {/* public-subnet floating chip — bottom-right */}
+          {site.public_subnet && (
+            <div className="absolute bottom-3 right-3 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-content1/70 backdrop-blur-md border border-foreground/[0.08] text-[10px] font-mono text-foreground ring-inner-soft">
+              <Globe size={10} className="text-primary-400" />
+              {site.public_subnet}
+            </div>
+          )}
         </div>
 
         {/* Body */}
@@ -93,32 +108,36 @@ export function SiteCard({
             <UuidChip value={site.id} truncate={false} />
           </div>
 
-          {/* Footer: stat chips */}
+          {/* Footer: stat chips — icon + count only so they all fit on one row */}
           <div className="flex items-center gap-2 pt-3 border-t border-foreground/[0.05]">
-            <Chip
-              size="sm"
-              variant="flat"
-              startContent={<NetworkIcon size={10} className="ml-1" />}
-              classNames={{
-                base: "h-6 bg-foreground/[0.04] border border-foreground/[0.08]",
-                content:
-                  "text-[10px] font-mono uppercase tracking-wider px-1.5 text-default-500",
-              }}
+            <div
+              title={`${networkCount} ${networkCount === 1 ? "network" : "networks"}`}
+              className="inline-flex items-center gap-1.5 h-6 px-2.5 rounded-full bg-foreground/[0.04] border border-foreground/[0.08] text-[10px] font-mono tabular-nums text-default-500"
             >
-              {networkCount} {networkCount === 1 ? "network" : "networks"}
-            </Chip>
-            <Chip
-              size="sm"
-              variant="flat"
-              startContent={<Server size={10} className="ml-1" />}
-              classNames={{
-                base: "h-6 bg-foreground/[0.04] border border-foreground/[0.08]",
-                content:
-                  "text-[10px] font-mono uppercase tracking-wider px-1.5 text-default-500",
-              }}
+              <NetworkIcon size={10} />
+              {networkCount}
+            </div>
+            <div
+              title={`${hostCount} ${hostCount === 1 ? "host" : "hosts"}`}
+              className="inline-flex items-center gap-1.5 h-6 px-2.5 rounded-full bg-foreground/[0.04] border border-foreground/[0.08] text-[10px] font-mono tabular-nums text-default-500"
             >
-              {hostCount} {hostCount === 1 ? "host" : "hosts"}
-            </Chip>
+              <Server size={10} />
+              {hostCount}
+            </div>
+            <div
+              title={`${vipCount} ${vipCount === 1 ? "vip" : "vips"}`}
+              className="inline-flex items-center gap-1.5 h-6 px-2.5 rounded-full bg-foreground/[0.04] border border-foreground/[0.08] text-[10px] font-mono tabular-nums text-default-500"
+            >
+              <Waypoints size={10} />
+              {vipCount}
+            </div>
+            <div
+              title={`${clusterCount} ${clusterCount === 1 ? "cluster" : "clusters"}`}
+              className="inline-flex items-center gap-1.5 h-6 px-2.5 rounded-full bg-foreground/[0.04] border border-foreground/[0.08] text-[10px] font-mono tabular-nums text-default-500"
+            >
+              <Boxes size={10} />
+              {clusterCount}
+            </div>
           </div>
         </CardBody>
       </Card>

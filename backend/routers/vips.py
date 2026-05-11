@@ -15,6 +15,7 @@ from sqlmodel import Session, select
 
 from dependencies import get_session, verify_jwt
 from models import (
+    Cluster,
     Network,
     Vip,
     VipCreate,
@@ -36,6 +37,18 @@ def _get_owned_network(session: Session, network_id: UUID, user_id: UUID) -> Net
     return network_db
 
 
+def _check_cluster_ownership(
+    session: Session, cluster_id: UUID, user_id: UUID
+) -> None:
+    cluster_db = session.get(Cluster, cluster_id)
+    if not cluster_db:
+        raise HTTPException(
+            status_code=404, detail=f"Cluster {cluster_id} not found"
+        )
+    if cluster_db.user_id != user_id:
+        raise HTTPException(status_code=403, detail="Forbidden")
+
+
 def _validate_ip_in_network(ip: str, network: Network) -> None:
     try:
         assert_ip_in_subnet(ip, network.subnet)
@@ -55,6 +68,8 @@ def create_vip(
     collision = find_ip_collision_in_network(session, vip.network_id, vip.ip)
     if collision:
         raise HTTPException(status_code=409, detail=collision)
+    if vip.cluster_id is not None:
+        _check_cluster_ownership(session, vip.cluster_id, user_id)
 
     db_vip = Vip(**vip.model_dump(), user_id=user_id)
     session.add(db_vip)
@@ -92,6 +107,12 @@ def update_vip(
         )
         if collision:
             raise HTTPException(status_code=409, detail=collision)
+
+    if (
+        "cluster_id" in update_data
+        and update_data["cluster_id"] is not None
+    ):
+        _check_cluster_ownership(session, update_data["cluster_id"], user_id)
 
     for key, value in update_data.items():
         setattr(vip_db, key, value)

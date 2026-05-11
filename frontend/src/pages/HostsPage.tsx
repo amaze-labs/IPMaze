@@ -5,6 +5,7 @@ import { Plus, Server, RefreshCw, FilterX } from "lucide-react";
 
 import { listHosts } from "@/api/endpoints/hosts";
 import { listLabels } from "@/api/endpoints/labels";
+import { listClusters } from "@/api/endpoints/clusters";
 import { listInterfaces } from "@/api/endpoints/interfaces";
 import { listNetworks } from "@/api/endpoints/networks";
 import { listSites } from "@/api/endpoints/sites";
@@ -43,12 +44,17 @@ export function HostsPage() {
     queryKey: ["sites"],
     queryFn: listSites,
   });
+  const clustersQuery = useQuery({
+    queryKey: ["clusters"],
+    queryFn: listClusters,
+  });
 
   const hosts = hostsQuery.data ?? [];
   const labels = labelsQuery.data ?? [];
   const interfaces = interfacesQuery.data ?? [];
   const networks = networksQuery.data ?? [];
   const sites = sitesQuery.data ?? [];
+  const clusters = clustersQuery.data ?? [];
 
   const isLoading =
     hostsQuery.isLoading ||
@@ -248,6 +254,7 @@ export function HostsPage() {
               hosts={filteredHosts}
               labels={labels}
               interfaces={interfaces}
+              clusters={clusters}
               onEdit={openEdit}
             />
           )}
@@ -259,6 +266,7 @@ export function HostsPage() {
         onClose={() => setModalOpen(false)}
         host={editing}
         labels={labels}
+        clusters={clusters}
       />
     </div>
   );

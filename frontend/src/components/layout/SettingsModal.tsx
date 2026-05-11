@@ -79,6 +79,7 @@ export function SettingsModal({
     sites: number;
     wifis: number;
     labels: number;
+    clusters: number;
     networks: number;
     hosts: number;
     interfaces: number;
@@ -540,6 +541,7 @@ export function SettingsModal({
                     <div className="rounded-lg bg-success/10 border border-success/20 px-3 py-2 text-xs text-success">
                       Imported {importResult.sites} sites, {importResult.wifis}{" "}
                       Wi-Fi, {importResult.labels} labels,{" "}
+                      {importResult.clusters} clusters,{" "}
                       {importResult.networks} networks, {importResult.hosts}{" "}
                       hosts, {importResult.interfaces} interfaces,{" "}
                       {importResult.vips} VIPs.

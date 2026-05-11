@@ -15,7 +15,8 @@
     { "key": "labelId", "value": "00000000-0000-0000-0000-000000000000", "type": "string" },
     { "key": "labelId2", "value": "00000000-0000-0000-0000-000000000000", "type": "string", "description": "Secondary label for multi-label host examples" },
     { "key": "interfaceId", "value": "00000000-0000-0000-0000-000000000000", "type": "string" },
-    { "key": "vipId", "value": "00000000-0000-0000-0000-000000000000", "type": "string" }
+    { "key": "vipId", "value": "00000000-0000-0000-0000-000000000000", "type": "string" },
+    { "key": "clusterId", "value": "00000000-0000-0000-0000-000000000000", "type": "string" }
   ],
   "auth": {
     "type": "bearer",
@@ -139,10 +140,10 @@
             "header": [{ "key": "Content-Type", "value": "application/json" }],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Azzate HQ\",\n  \"description\": \"Main office\",\n  \"latitude\": 45.7,\n  \"longitude\": 8.85,\n  \"download_mbps\": 1000,\n  \"upload_mbps\": 300\n}"
+              "raw": "{\n  \"name\": \"Azzate HQ\",\n  \"description\": \"Main office\",\n  \"latitude\": 45.7,\n  \"longitude\": 8.85,\n  \"download_mbps\": 1000,\n  \"upload_mbps\": 300,\n  \"public_subnet\": \"151.45.67.0/29\"\n}"
             },
             "url": { "raw": "{{baseUrl}}/api/sites", "host": ["{{baseUrl}}"], "path": ["api", "sites"] },
-            "description": "`download_mbps` and `upload_mbps` are optional, must be ≥ 0. Used by the frontend map overlay (green = down, red = up)."
+            "description": "`download_mbps` / `upload_mbps` are optional, must be ≥ 0. `public_subnet` is optional CIDR (use `/32` for a single public IP); validated server-side via `ipaddress`."
           }
         },
         {
@@ -495,7 +496,7 @@
             "header": [{ "key": "Content-Type", "value": "application/json" }],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"$schema\": \"ipmaze-export-v1\",\n  \"sites\": [\n    {\n      \"_ref\": \"s_0\",\n      \"name\": \"Azzate HQ\",\n      \"description\": \"Main office\",\n      \"latitude\": 45.7,\n      \"longitude\": 8.85,\n      \"download_mbps\": 1000,\n      \"upload_mbps\": 300\n    }\n  ],\n  \"wifis\": [\n    {\n      \"_ref\": \"w_0\",\n      \"ssid\": \"Corp\",\n      \"password\": \"wifipass123\",\n      \"band\": \"5 Ghz\",\n      \"security\": \"WPA2\"\n    }\n  ],\n  \"labels\": [\n    {\n      \"_ref\": \"l_0\",\n      \"name\": \"DNS server\"\n    }\n  ],\n  \"networks\": [\n    {\n      \"_ref\": \"n_0\",\n      \"subnet\": \"10.10.100.0/24\",\n      \"gateway\": \"10.10.100.1\",\n      \"dhcp_start\": \"10.10.100.100\",\n      \"dhcp_end\": \"10.10.100.200\",\n      \"dhcp_dns\": [\"8.8.8.8\"],\n      \"vlan\": 100,\n      \"site_ref\": \"s_0\",\n      \"wifi_ref\": \"w_0\"\n    }\n  ],\n  \"hosts\": [\n    {\n      \"_ref\": \"h_0\",\n      \"hostname\": \"pihole01\",\n      \"description\": \"DNS Master\",\n      \"kind\": \"virtual\",\n      \"label_refs\": [\"l_0\"]\n    }\n  ],\n  \"interfaces\": [\n    {\n      \"name\": \"eth0\",\n      \"ip\": \"10.10.100.2\",\n      \"mac\": \"EE:8F:3C:00:D4:63\",\n      \"tagged\": false,\n      \"host_ref\": \"h_0\",\n      \"network_ref\": \"n_0\"\n    }\n  ],\n  \"vips\": [\n    {\n      \"hostname\": \"db-vip\",\n      \"description\": \"Postgres primary VIP (Patroni / etcd-managed)\",\n      \"ip\": \"10.10.100.50\",\n      \"mac\": null,\n      \"network_ref\": \"n_0\"\n    }\n  ]\n}"
+              "raw": "{\n  \"$schema\": \"ipmaze-export-v1\",\n  \"sites\": [\n    {\n      \"_ref\": \"s_0\",\n      \"name\": \"Azzate HQ\",\n      \"description\": \"Main office\",\n      \"latitude\": 45.7,\n      \"longitude\": 8.85,\n      \"download_mbps\": 1000,\n      \"upload_mbps\": 300,\n      \"public_subnet\": \"151.45.67.0/29\"\n    }\n  ],\n  \"wifis\": [\n    {\n      \"_ref\": \"w_0\",\n      \"ssid\": \"Corp\",\n      \"password\": \"wifipass123\",\n      \"band\": \"5 Ghz\",\n      \"security\": \"WPA2\"\n    }\n  ],\n  \"labels\": [\n    {\n      \"_ref\": \"l_0\",\n      \"name\": \"DNS server\"\n    }\n  ],\n  \"clusters\": [\n    {\n      \"_ref\": \"c_0\",\n      \"name\": \"db-cluster\",\n      \"description\": \"Postgres replica set\"\n    }\n  ],\n  \"networks\": [\n    {\n      \"_ref\": \"n_0\",\n      \"subnet\": \"10.10.100.0/24\",\n      \"gateway\": \"10.10.100.1\",\n      \"dhcp_start\": \"10.10.100.100\",\n      \"dhcp_end\": \"10.10.100.200\",\n      \"dhcp_dns\": [\"8.8.8.8\"],\n      \"vlan\": 100,\n      \"site_ref\": \"s_0\",\n      \"wifi_ref\": \"w_0\"\n    }\n  ],\n  \"hosts\": [\n    {\n      \"_ref\": \"h_0\",\n      \"hostname\": \"pihole01\",\n      \"description\": \"DNS Master\",\n      \"kind\": \"virtual\",\n      \"label_refs\": [\"l_0\"],\n      \"cluster_ref\": \"c_0\"\n    }\n  ],\n  \"interfaces\": [\n    {\n      \"name\": \"eth0\",\n      \"ip\": \"10.10.100.2\",\n      \"mac\": \"EE:8F:3C:00:D4:63\",\n      \"tagged\": false,\n      \"host_ref\": \"h_0\",\n      \"network_ref\": \"n_0\"\n    }\n  ],\n  \"vips\": [\n    {\n      \"hostname\": \"db-vip\",\n      \"description\": \"Postgres primary VIP (Patroni / etcd-managed)\",\n      \"ip\": \"10.10.100.50\",\n      \"mac\": null,\n      \"network_ref\": \"n_0\",\n      \"cluster_ref\": \"c_0\"\n    }\n  ]\n}"
             },
             "url": {
               "raw": "{{baseUrl}}/api/import?replace=true",
@@ -522,6 +523,60 @@
               "query": [{ "key": "replace", "value": "false" }]
             },
             "description": "Non-destructive mode: returns 409 if the workspace already contains any site/wifi/label/host. Use this on a fresh account to safely seed it."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Clusters",
+      "item": [
+        {
+          "name": "Create cluster",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"milano-db-cluster\",\n  \"description\": \"Postgres + MariaDB cluster (Patroni)\"\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/api/clusters", "host": ["{{baseUrl}}"], "path": ["api", "clusters"] }
+          }
+        },
+        {
+          "name": "List clusters",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{baseUrl}}/api/clusters", "host": ["{{baseUrl}}"], "path": ["api", "clusters"] }
+          }
+        },
+        {
+          "name": "Get cluster",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{baseUrl}}/api/clusters/{{clusterId}}", "host": ["{{baseUrl}}"], "path": ["api", "clusters", "{{clusterId}}"] }
+          }
+        },
+        {
+          "name": "Update cluster",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"description\": \"Postgres + MariaDB cluster (updated)\"\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/api/clusters/{{clusterId}}", "host": ["{{baseUrl}}"], "path": ["api", "clusters", "{{clusterId}}"] }
+          }
+        },
+        {
+          "name": "Delete cluster",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": { "raw": "{{baseUrl}}/api/clusters/{{clusterId}}", "host": ["{{baseUrl}}"], "path": ["api", "clusters", "{{clusterId}}"] },
+            "description": "Removes the cluster. Hosts and VIPs that were members survive: their `cluster_id` is set to NULL by the DB cascade."
           }
         }
       ]

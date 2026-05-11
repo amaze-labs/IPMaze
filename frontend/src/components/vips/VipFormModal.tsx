@@ -17,7 +17,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Trash2 } from "lucide-react";
 import { format, formatDistanceToNow } from "date-fns";
 
-import { Network, Vip, VipCreate } from "@/api/schemas";
+import { Cluster, Network, Vip, VipCreate } from "@/api/schemas";
 import { createVip, updateVip, deleteVip } from "@/api/endpoints/vips";
 import { ApiError } from "@/api/client";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
@@ -28,6 +28,7 @@ interface VipFormModalProps {
   onClose: () => void;
   vip?: Vip | null;
   networks: Network[];
+  clusters: Cluster[];
 }
 
 interface FormValues {
@@ -36,6 +37,7 @@ interface FormValues {
   ip: string;
   mac: string;
   network_id: string;
+  cluster_id: string; // "" = no cluster
 }
 
 const fieldLabel =
@@ -60,6 +62,7 @@ const emptyForm = (): FormValues => ({
   ip: "",
   mac: "",
   network_id: "",
+  cluster_id: "",
 });
 
 const fromVip = (v: Vip): FormValues => ({
@@ -68,6 +71,7 @@ const fromVip = (v: Vip): FormValues => ({
   ip: v.ip,
   mac: v.mac ?? "",
   network_id: v.network_id,
+  cluster_id: v.cluster_id ?? "",
 });
 
 function buildPayload(values: FormValues): VipCreate {
@@ -77,6 +81,7 @@ function buildPayload(values: FormValues): VipCreate {
     ip: values.ip.trim(),
     mac: values.mac.trim() || null,
     network_id: values.network_id,
+    cluster_id: values.cluster_id || null,
   };
 }
 
@@ -106,6 +111,7 @@ export function VipFormModal({
   onClose,
   vip,
   networks,
+  clusters,
 }: VipFormModalProps) {
   const queryClient = useQueryClient();
   const isEdit = !!vip;
@@ -352,6 +358,53 @@ export function VipFormModal({
                         )}
                       />
                     </div>
+                  </div>
+
+                  {/* Cluster (optional) */}
+                  <div>
+                    <label htmlFor="vip-cluster" className={fieldLabel}>
+                      Cluster{" "}
+                      <span className="text-default-500 normal-case tracking-normal">
+                        (optional)
+                      </span>
+                    </label>
+                    <Controller
+                      control={control}
+                      name="cluster_id"
+                      render={({ field }) => (
+                        <Select
+                          id="vip-cluster"
+                          aria-label="Cluster"
+                          placeholder={
+                            clusters.length === 0
+                              ? "No clusters yet — create one first"
+                              : "No cluster"
+                          }
+                          disallowEmptySelection={false}
+                          selectedKeys={field.value ? [field.value] : []}
+                          onSelectionChange={(keys) => {
+                            const k = Array.from(keys)[0];
+                            field.onChange(k ? String(k) : "");
+                          }}
+                          variant="bordered"
+                          radius="md"
+                          isDisabled={clusters.length === 0}
+                          classNames={selectClassNames}
+                        >
+                          {[...clusters]
+                            .sort((a, b) =>
+                              a.name.localeCompare(b.name, undefined, {
+                                sensitivity: "base",
+                              })
+                            )
+                            .map((c) => (
+                              <SelectItem key={c.id} textValue={c.name}>
+                                {c.name}
+                              </SelectItem>
+                            ))}
+                        </Select>
+                      )}
+                    />
                   </div>
 
                   {mutation.isError && (

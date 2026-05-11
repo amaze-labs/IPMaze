@@ -17,7 +17,8 @@ import {
   Tag as TagIcon,
 } from "lucide-react";
 
-import { Host, HostKind, Interface, Label } from "@/api/schemas";
+import { Cluster, Host, HostKind, Interface, Label } from "@/api/schemas";
+import { clusterColor } from "@/lib/clusterColor";
 import { UuidChip } from "@/components/common/UuidChip";
 
 /**
@@ -53,6 +54,7 @@ interface HostsTableProps {
   hosts: Host[];
   labels: Label[];
   interfaces: Interface[];
+  clusters: Cluster[];
   onEdit: (host: Host) => void;
 }
 
@@ -62,11 +64,16 @@ export function HostsTable({
   hosts,
   labels,
   interfaces,
+  clusters,
   onEdit,
 }: HostsTableProps) {
   const labelsById = useMemo(
     () => new Map(labels.map((l) => [l.id, l])),
     [labels]
+  );
+  const clustersById = useMemo(
+    () => new Map(clusters.map((c) => [c.id, c])),
+    [clusters]
   );
 
   const interfacesByHost = useMemo(() => {
@@ -98,6 +105,12 @@ export function HostsTable({
             .sort((a, b) =>
               a.name.localeCompare(b.name, undefined, { sensitivity: "base" })
             );
+          const hostCluster = host.cluster_id
+            ? clustersById.get(host.cluster_id)
+            : null;
+          const clusterColors = hostCluster
+            ? clusterColor(hostCluster.id)
+            : null;
           const hostInterfaces = interfacesByHost.get(host.id) ?? [];
           const visibleInterfaces = hostInterfaces.slice(0, MAX_VISIBLE_IPS);
           const hiddenCount = hostInterfaces.length - visibleInterfaces.length;
@@ -133,9 +146,21 @@ export function HostsTable({
                   </Chip>
                 </div>
 
-                {/* Labels */}
-                {hostLabels.length > 0 && (
+                {/* Labels + cluster chip (border-only, distinguishable from
+                    the filled label chips) */}
+                {(hostLabels.length > 0 || hostCluster) && (
                   <div className="flex flex-wrap gap-1.5 pl-12">
+                    {hostCluster && clusterColors && (
+                      <span
+                        className="inline-flex items-center h-5 px-2 rounded-full border text-[9px] uppercase tracking-wider font-medium whitespace-nowrap"
+                        style={{
+                          borderColor: clusterColors.borderColor,
+                          color: clusterColors.color,
+                        }}
+                      >
+                        {hostCluster.name}
+                      </span>
+                    )}
                     {hostLabels.map((l) => (
                       <Chip
                         key={l.id}
@@ -222,6 +247,7 @@ export function HostsTable({
             <TableColumn key="hostname">Hostname</TableColumn>
             <TableColumn key="uuid">ID</TableColumn>
             <TableColumn key="type">Type</TableColumn>
+            <TableColumn key="cluster">Cluster</TableColumn>
             <TableColumn key="label">Labels</TableColumn>
             <TableColumn key="ips">IP addresses</TableColumn>
           </TableHeader>
@@ -238,6 +264,12 @@ export function HostsTable({
                     sensitivity: "base",
                   })
                 );
+              const hostCluster = host.cluster_id
+                ? clustersById.get(host.cluster_id)
+                : null;
+              const clusterColors = hostCluster
+                ? clusterColor(hostCluster.id)
+                : null;
 
               const hostInterfaces = interfacesByHost.get(host.id) ?? [];
               const visibleInterfaces = hostInterfaces.slice(0, MAX_VISIBLE_IPS);
@@ -273,6 +305,24 @@ export function HostsTable({
                     >
                       {kp.long}
                     </Chip>
+                  </TableCell>
+
+                  <TableCell>
+                    {hostCluster && clusterColors ? (
+                      <span
+                        className="inline-flex items-center h-6 px-2 rounded-full border text-[10px] uppercase tracking-wider font-medium whitespace-nowrap"
+                        style={{
+                          borderColor: clusterColors.borderColor,
+                          color: clusterColors.color,
+                        }}
+                      >
+                        {hostCluster.name}
+                      </span>
+                    ) : (
+                      <span className="text-default-400/50 italic font-sans text-xs">
+                        N/A
+                      </span>
+                    )}
                   </TableCell>
 
                   <TableCell>

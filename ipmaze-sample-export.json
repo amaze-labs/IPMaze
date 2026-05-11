@@ -3,9 +3,9 @@
   "exported_at": "2026-05-11T16:00:00Z",
   "exported_by": "sample-generator",
   "sites": [
-    { "_ref": "s_0", "name": "Azzate HQ",  "description": "Main office and primary on-prem deployment.",     "latitude": 45.7833, "longitude": 8.85, "image_base64": null, "download_mbps": 1000,  "upload_mbps": 300   },
-    { "_ref": "s_1", "name": "Milano DC",  "description": "Datacenter colocation (Aruba). 10G uplink, dual ISP.", "latitude": 45.4642, "longitude": 9.19, "image_base64": null, "download_mbps": 10000, "upload_mbps": 10000 },
-    { "_ref": "s_2", "name": "Lugano Lab", "description": "Secondary office + R&D lab across the border.",   "latitude": 46.0033, "longitude": 8.96, "image_base64": null, "download_mbps": 500,   "upload_mbps": 100   }
+    { "_ref": "s_0", "name": "Azzate HQ",  "description": "Main office and primary on-prem deployment.",     "latitude": 45.7833, "longitude": 8.85, "image_base64": null, "download_mbps": 1000,  "upload_mbps": 300,   "public_subnet": "151.45.67.0/29" },
+    { "_ref": "s_1", "name": "Milano DC",  "description": "Datacenter colocation (Aruba). 10G uplink, dual ISP.", "latitude": 45.4642, "longitude": 9.19, "image_base64": null, "download_mbps": 10000, "upload_mbps": 10000, "public_subnet": "203.0.113.0/28" },
+    { "_ref": "s_2", "name": "Lugano Lab", "description": "Secondary office + R&D lab across the border.",   "latitude": 46.0033, "longitude": 8.96, "image_base64": null, "download_mbps": 500,   "upload_mbps": 100,   "public_subnet": null }
   ],
   "wifis": [
     { "_ref": "w_0", "ssid": "Azzate-Corp",    "description": "Corporate Wi-Fi",                            "password": "AzzateCorp2026!", "band": "2.4 Ghz, 5 Ghz", "security": "WPA2" },
@@ -35,6 +35,12 @@
     { "_ref": "l_12", "name": "Backup",       "description": null },
     { "_ref": "l_13", "name": "Workstation",  "description": null },
     { "_ref": "l_14", "name": "Server",       "description": null }
+  ],
+  "clusters": [
+    { "_ref": "c_0", "name": "milano-web-cluster", "description": "Public web tier (HAProxy + kube-vip)" },
+    { "_ref": "c_1", "name": "milano-db-cluster",  "description": "Postgres + MariaDB cluster (Patroni)" },
+    { "_ref": "c_2", "name": "milano-esx-cluster", "description": "ESXi 6-node compute cluster" },
+    { "_ref": "c_3", "name": "lugano-lab-cluster", "description": "Lab ESXi pair for R&D workloads" }
   ],
   "networks": [
     { "_ref": "n_0",  "subnet": "10.10.0.0/24",  "description": "Mgmt + APs + switches", "gateway": "10.10.0.1",  "dhcp_start": "10.10.0.100",  "dhcp_end": "10.10.0.200",  "dhcp_dns": ["10.10.30.2", "10.10.30.3"], "vlan": 1,   "site_ref": "s_0", "wifi_ref": "w_8"  },
@@ -102,12 +108,12 @@
     { "_ref": "h_40", "hostname": "mil-fw01",    "description": "Datacenter firewall (Fortigate 60F).",         "kind": "physical", "label_refs": ["l_6"] },
     { "_ref": "h_41", "hostname": "mil-sw01",    "description": "Core switch (Cisco Nexus 9k).",                "kind": "physical", "label_refs": ["l_5"] },
     { "_ref": "h_42", "hostname": "mil-sw02",    "description": "Distribution switch.",                         "kind": "physical", "label_refs": ["l_5"] },
-    { "_ref": "h_43", "hostname": "mil-esx01",   "description": "ESXi compute node 1.",                         "kind": "physical", "label_refs": ["l_4", "l_14"] },
-    { "_ref": "h_44", "hostname": "mil-esx02",   "description": "ESXi compute node 2.",                         "kind": "physical", "label_refs": ["l_4", "l_14"] },
-    { "_ref": "h_45", "hostname": "mil-esx03",   "description": "ESXi compute node 3.",                         "kind": "physical", "label_refs": ["l_4", "l_14"] },
-    { "_ref": "h_46", "hostname": "mil-esx04",   "description": "ESXi compute node 4.",                         "kind": "physical", "label_refs": ["l_4", "l_14"] },
-    { "_ref": "h_47", "hostname": "mil-esx05",   "description": "ESXi compute node 5.",                         "kind": "physical", "label_refs": ["l_4", "l_14"] },
-    { "_ref": "h_48", "hostname": "mil-esx06",   "description": "ESXi compute node 6.",                         "kind": "physical", "label_refs": ["l_4", "l_14"] },
+    { "_ref": "h_43", "hostname": "mil-esx01",   "description": "ESXi compute node 1.",                         "kind": "physical", "label_refs": ["l_4", "l_14"], "cluster_ref": "c_2" },
+    { "_ref": "h_44", "hostname": "mil-esx02",   "description": "ESXi compute node 2.",                         "kind": "physical", "label_refs": ["l_4", "l_14"], "cluster_ref": "c_2" },
+    { "_ref": "h_45", "hostname": "mil-esx03",   "description": "ESXi compute node 3.",                         "kind": "physical", "label_refs": ["l_4", "l_14"], "cluster_ref": "c_2" },
+    { "_ref": "h_46", "hostname": "mil-esx04",   "description": "ESXi compute node 4.",                         "kind": "physical", "label_refs": ["l_4", "l_14"], "cluster_ref": "c_2" },
+    { "_ref": "h_47", "hostname": "mil-esx05",   "description": "ESXi compute node 5.",                         "kind": "physical", "label_refs": ["l_4", "l_14"], "cluster_ref": "c_2" },
+    { "_ref": "h_48", "hostname": "mil-esx06",   "description": "ESXi compute node 6.",                         "kind": "physical", "label_refs": ["l_4", "l_14"], "cluster_ref": "c_2" },
     { "_ref": "h_49", "hostname": "mil-dmz01",   "description": null, "kind": "virtual",  "label_refs": ["l_1", "l_14"] },
     { "_ref": "h_50", "hostname": "mil-dmz02",   "description": null, "kind": "virtual",  "label_refs": ["l_1", "l_14"] },
     { "_ref": "h_51", "hostname": "mil-dmz03",   "description": null, "kind": "virtual",  "label_refs": ["l_1", "l_14"] },
@@ -116,13 +122,13 @@
     { "_ref": "h_54", "hostname": "mil-dmz06",   "description": null, "kind": "virtual",  "label_refs": ["l_1", "l_14"] },
     { "_ref": "h_55", "hostname": "mil-dmz07",   "description": null, "kind": "virtual",  "label_refs": ["l_1", "l_14"] },
     { "_ref": "h_56", "hostname": "mil-dmz08",   "description": null, "kind": "virtual",  "label_refs": ["l_1", "l_14"] },
-    { "_ref": "h_59", "hostname": "mil-www03",   "description": "Public web frontend (app3).",                  "kind": "virtual",  "label_refs": ["l_1", "l_14"] },
-    { "_ref": "h_60", "hostname": "mil-www04",   "description": "Public web frontend (app4).",                  "kind": "virtual",  "label_refs": ["l_1", "l_14"] },
-    { "_ref": "h_62", "hostname": "mil-db02",    "description": "PostgreSQL replica 1.",                        "kind": "virtual",  "label_refs": ["l_2", "l_14"] },
-    { "_ref": "h_63", "hostname": "mil-db03",    "description": "PostgreSQL replica 2.",                        "kind": "virtual",  "label_refs": ["l_2", "l_14"] },
-    { "_ref": "h_64", "hostname": "mil-db04",    "description": "MariaDB primary.",                             "kind": "virtual",  "label_refs": ["l_2", "l_14"] },
-    { "_ref": "h_65", "hostname": "mil-db05",    "description": "MariaDB replica.",                             "kind": "virtual",  "label_refs": ["l_2", "l_14"] },
-    { "_ref": "h_66", "hostname": "mil-db06",    "description": "Redis cluster node.",                          "kind": "virtual",  "label_refs": ["l_2", "l_14"] },
+    { "_ref": "h_59", "hostname": "mil-www03",   "description": "Public web frontend (app3).",                  "kind": "virtual",  "label_refs": ["l_1", "l_14"], "cluster_ref": "c_0" },
+    { "_ref": "h_60", "hostname": "mil-www04",   "description": "Public web frontend (app4).",                  "kind": "virtual",  "label_refs": ["l_1", "l_14"], "cluster_ref": "c_0" },
+    { "_ref": "h_62", "hostname": "mil-db02",    "description": "PostgreSQL replica 1.",                        "kind": "virtual",  "label_refs": ["l_2", "l_14"], "cluster_ref": "c_1" },
+    { "_ref": "h_63", "hostname": "mil-db03",    "description": "PostgreSQL replica 2.",                        "kind": "virtual",  "label_refs": ["l_2", "l_14"], "cluster_ref": "c_1" },
+    { "_ref": "h_64", "hostname": "mil-db04",    "description": "MariaDB primary.",                             "kind": "virtual",  "label_refs": ["l_2", "l_14"], "cluster_ref": "c_1" },
+    { "_ref": "h_65", "hostname": "mil-db05",    "description": "MariaDB replica.",                             "kind": "virtual",  "label_refs": ["l_2", "l_14"], "cluster_ref": "c_1" },
+    { "_ref": "h_66", "hostname": "mil-db06",    "description": "Redis cluster node.",                          "kind": "virtual",  "label_refs": ["l_2", "l_14"], "cluster_ref": "c_1" },
     { "_ref": "h_67", "hostname": "mil-bkp01",   "description": "Backup target 1.",                             "kind": "physical", "label_refs": ["l_12", "l_14"] },
     { "_ref": "h_68", "hostname": "mil-bkp02",   "description": "Backup target 2.",                             "kind": "physical", "label_refs": ["l_12", "l_14"] },
     { "_ref": "h_69", "hostname": "mil-bkp03",   "description": "Backup target 3.",                             "kind": "physical", "label_refs": ["l_12", "l_14"] },
@@ -136,8 +142,8 @@
     { "_ref": "h_77", "hostname": "lug-ap01",    "description": null, "kind": "physical", "label_refs": ["l_7"] },
     { "_ref": "h_78", "hostname": "lug-ap02",    "description": null, "kind": "physical", "label_refs": ["l_7"] },
     { "_ref": "h_79", "hostname": "lug-ap03",    "description": null, "kind": "physical", "label_refs": ["l_7"] },
-    { "_ref": "h_80", "hostname": "lug-esx01",   "description": "Lab ESXi node 1.",                             "kind": "physical", "label_refs": ["l_4", "l_14"] },
-    { "_ref": "h_81", "hostname": "lug-esx02",   "description": "Lab ESXi node 2.",                             "kind": "physical", "label_refs": ["l_4", "l_14"] },
+    { "_ref": "h_80", "hostname": "lug-esx01",   "description": "Lab ESXi node 1.",                             "kind": "physical", "label_refs": ["l_4", "l_14"], "cluster_ref": "c_3" },
+    { "_ref": "h_81", "hostname": "lug-esx02",   "description": "Lab ESXi node 2.",                             "kind": "physical", "label_refs": ["l_4", "l_14"], "cluster_ref": "c_3" },
     { "_ref": "h_82", "hostname": "lug-vm01",    "description": "Test VM 1.",                                   "kind": "virtual",  "label_refs": ["l_14"] },
     { "_ref": "h_83", "hostname": "lug-vm02",    "description": "Test VM 2.",                                   "kind": "virtual",  "label_refs": ["l_14"] },
     { "_ref": "h_84", "hostname": "lug-vm03",    "description": "Test VM 3.",                                   "kind": "virtual",  "label_refs": ["l_14"] },
@@ -275,8 +281,8 @@
     { "name": "eth0",    "ip": "10.30.10.10", "mac": "AA:BB:CC:00:00:76", "tagged": false, "host_ref": "h_99", "network_ref": "n_15" }
   ],
   "vips": [
-    { "hostname": "mil-www-vip01", "description": "Public LB VIP for app1 (kube-vip / MetalLB).",     "ip": "10.20.20.2", "mac": null, "network_ref": "n_10" },
-    { "hostname": "mil-www-vip02", "description": "Public LB VIP for app2 (HAProxy + keepalived).",   "ip": "10.20.20.3", "mac": null, "network_ref": "n_10" },
-    { "hostname": "mil-db-vip",    "description": "Postgres primary VIP (Patroni / etcd-managed).",   "ip": "10.20.30.2", "mac": null, "network_ref": "n_11" }
+    { "hostname": "mil-www-vip01", "description": "Public LB VIP for app1 (kube-vip / MetalLB).",     "ip": "10.20.20.2", "mac": null, "network_ref": "n_10", "cluster_ref": "c_0" },
+    { "hostname": "mil-www-vip02", "description": "Public LB VIP for app2 (HAProxy + keepalived).",   "ip": "10.20.20.3", "mac": null, "network_ref": "n_10", "cluster_ref": "c_0" },
+    { "hostname": "mil-db-vip",    "description": "Postgres primary VIP (Patroni / etcd-managed).",   "ip": "10.20.30.2", "mac": null, "network_ref": "n_11", "cluster_ref": "c_1" }
   ]
 }

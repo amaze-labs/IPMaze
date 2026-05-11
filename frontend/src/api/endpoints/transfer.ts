@@ -19,6 +19,7 @@ export interface ImportSummary {
     sites: number;
     wifis: number;
     labels: number;
+    clusters: number;
     networks: number;
     hosts: number;
     interfaces: number;

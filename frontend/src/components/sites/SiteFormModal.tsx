@@ -65,10 +65,12 @@ export function SiteFormModal({ isOpen, onClose, site }: SiteFormModalProps) {
               longitude: site.longitude,
               download_mbps: site.download_mbps ?? undefined,
               upload_mbps: site.upload_mbps ?? undefined,
+              public_subnet: site.public_subnet ?? "",
             }
           : ({
               name: "",
               description: "",
+              public_subnet: "",
               // latitude and longitude omitted on create so fields render empty
             } as Partial<SiteCreate> as SiteCreate)
       );
@@ -332,6 +334,36 @@ export function SiteFormModal({ isOpen, onClose, site }: SiteFormModalProps) {
                       )}
                     />
                   </div>
+                </div>
+
+                {/* Public subnet (CIDR) */}
+                <div>
+                  <label htmlFor="site-public-subnet" className={fieldLabel}>
+                    Public subnet (CIDR){" "}
+                    <span className="text-default-500 normal-case tracking-normal">
+                      (optional)
+                    </span>
+                  </label>
+                  <Controller
+                    control={control}
+                    name="public_subnet"
+                    render={({ field }) => (
+                      <Input
+                        id="site-public-subnet"
+                        aria-label="Public subnet"
+                        value={field.value ?? ""}
+                        onChange={(e) => field.onChange(e.target.value)}
+                        variant="bordered"
+                        radius="md"
+                        isInvalid={!!errors.public_subnet}
+                        errorMessage={errors.public_subnet?.message}
+                        classNames={inputClassNames}
+                        autoCapitalize="off"
+                        autoCorrect="off"
+                        spellCheck={false}
+                      />
+                    )}
+                  />
                 </div>
 
                 {mutation.isError && (

@@ -1,5 +1,10 @@
 import { z } from "zod";
 
+// Re-used by both Site.public_subnet and Network.subnet. Loose regex —
+// the backend re-validates with `ipaddress` so the truth is server-side;
+// the regex here is just to catch obvious typos in the form.
+const publicSubnetRegex = /^\d{1,3}(?:\.\d{1,3}){3}\/\d{1,2}$/;
+
 export const SiteSchema = z.object({
   id: z.string().uuid(),
   name: z.string().min(1).max(120),
@@ -9,6 +14,7 @@ export const SiteSchema = z.object({
   image_base64: z.string().nullable().optional(),
   download_mbps: z.number().min(0).nullable().optional(),
   upload_mbps: z.number().min(0).nullable().optional(),
+  public_subnet: z.string().nullable().optional(),
   user_id: z.string().uuid(),
   created_at: z.string(),
   updated_at: z.string(),
@@ -28,6 +34,13 @@ export const SiteCreateSchema = z.object({
   image_base64: z.string().nullable().optional(),
   download_mbps: z.number().min(0, "Must be ≥ 0").optional().nullable(),
   upload_mbps: z.number().min(0, "Must be ≥ 0").optional().nullable(),
+  public_subnet: z
+    .union([
+      z.string().regex(publicSubnetRegex, "Must be a CIDR (e.g. 151.45.67.0/29)"),
+      z.literal(""),
+    ])
+    .optional()
+    .nullable(),
 });
 
 export const SiteUpdateSchema = SiteCreateSchema.partial();
@@ -190,6 +203,7 @@ export const HostSchema = z.object({
   description: z.string().max(500).nullable().optional(),
   label_ids: z.array(z.string().uuid()).default([]),
   kind: z.enum(HOST_KINDS).default("physical"),
+  cluster_id: z.string().uuid().nullable().optional(),
   user_id: z.string().uuid(),
   created_at: z.string(),
   updated_at: z.string(),
@@ -203,6 +217,7 @@ export const HostCreateSchema = z.object({
   description: z.string().max(500).optional().nullable(),
   label_ids: z.array(z.string().uuid()).default([]),
   kind: z.enum(HOST_KINDS).default("physical"),
+  cluster_id: z.string().uuid().optional().nullable(),
 });
 
 export const HostUpdateSchema = HostCreateSchema.partial();
@@ -266,6 +281,7 @@ export const VipSchema = z.object({
   ip: z.string(),
   mac: z.string().nullable().optional(),
   network_id: z.string().uuid(),
+  cluster_id: z.string().uuid().nullable().optional(),
   user_id: z.string().uuid(),
   created_at: z.string(),
   updated_at: z.string(),
@@ -289,6 +305,7 @@ export const VipCreateSchema = z.object({
     .optional()
     .nullable(),
   network_id: z.string().uuid("Network is required"),
+  cluster_id: z.string().uuid().optional().nullable(),
 });
 
 export const VipUpdateSchema = VipCreateSchema.partial();
@@ -296,3 +313,31 @@ export const VipUpdateSchema = VipCreateSchema.partial();
 export type Vip = z.infer<typeof VipSchema>;
 export type VipCreate = z.infer<typeof VipCreateSchema>;
 export type VipUpdate = z.infer<typeof VipUpdateSchema>;
+
+// =====================================================================
+// CLUSTER — a purely-logical grouping of Hosts and/or VIPs.
+// =====================================================================
+
+export const ClusterSchema = z.object({
+  id: z.string().uuid(),
+  name: z.string().min(1).max(120),
+  description: z.string().max(500).nullable().optional(),
+  user_id: z.string().uuid(),
+  created_at: z.string(),
+  updated_at: z.string(),
+});
+
+export const ClusterCreateSchema = z.object({
+  name: z.string().min(1, "Name is required").max(120, "Max 120 characters"),
+  description: z.string().max(500).optional().nullable(),
+  // Optional initial membership. When provided on update, the backend
+  // replaces the cluster's current members with this list.
+  host_ids: z.array(z.string().uuid()).optional(),
+  vip_ids: z.array(z.string().uuid()).optional(),
+});
+
+export const ClusterUpdateSchema = ClusterCreateSchema.partial();
+
+export type Cluster = z.infer<typeof ClusterSchema>;
+export type ClusterCreate = z.infer<typeof ClusterCreateSchema>;
+export type ClusterUpdate = z.infer<typeof ClusterUpdateSchema>;

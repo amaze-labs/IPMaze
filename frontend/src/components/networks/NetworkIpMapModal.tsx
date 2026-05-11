@@ -31,7 +31,8 @@ function hostKindIcon(kind: string | undefined | null) {
   return HardDrive;
 }
 
-import { Host, Interface, Network, Vip } from "@/api/schemas";
+import { Cluster, Host, Interface, Network, Vip } from "@/api/schemas";
+import { clusterColor } from "@/lib/clusterColor";
 import { intToIp, ipToInt, parseSubnet } from "@/lib/subnet";
 
 interface NetworkIpMapModalProps {
@@ -41,6 +42,7 @@ interface NetworkIpMapModalProps {
   interfaces: Interface[];
   hosts: Host[];
   vips: Vip[];
+  clusters: Cluster[];
 }
 
 type IpStatus =
@@ -55,7 +57,6 @@ type IpStatus =
 type FilterMode =
   | "all"
   | "used"
-  | "vip"
   | "dhcp"
   | "free"
   | "reserved";
@@ -143,7 +144,15 @@ export function NetworkIpMapModal({
   interfaces,
   hosts,
   vips,
+  clusters,
 }: NetworkIpMapModalProps) {
+  // Pre-compute cluster id → cluster name for fast lookup while rendering
+  // every row. Cluster IDs are also fed directly to clusterColor() which
+  // is pure (hash → palette), no need to cache it here.
+  const clustersById = useMemo(
+    () => new Map(clusters.map((c) => [c.id, c])),
+    [clusters]
+  );
   const [filter, setFilter] = useState<FilterMode>("all");
   const [search, setSearch] = useState("");
   // Defer search so typing fast doesn't re-render the whole list on every key
@@ -339,10 +348,11 @@ export function NetworkIpMapModal({
       // Filter chips
       switch (filter) {
         case "used":
-          if (row.status !== "used") return false;
-          break;
-        case "vip":
-          if (row.status !== "vip") return false;
+          // "Used" = everything that has a defined purpose: assigned
+          // interfaces, VIPs, gateway, network/broadcast reserved
+          // addresses. Excludes free addresses and unassigned slots in
+          // the DHCP pool.
+          if (row.status === "free" || row.status === "dhcp") return false;
           break;
         case "dhcp":
           if (!row.isDhcp) return false;
@@ -558,6 +568,14 @@ export function NetworkIpMapModal({
                           row.host?.description?.trim() ||
                           row.vip?.description?.trim();
                         const mac = row.iface?.mac ?? row.vip?.mac;
+                        const clusterId =
+                          row.host?.cluster_id ?? row.vip?.cluster_id ?? null;
+                        const mobileCluster = clusterId
+                          ? clustersById.get(clusterId)
+                          : undefined;
+                        const mobileClusterColor = mobileCluster
+                          ? clusterColor(mobileCluster.id)
+                          : null;
 
                         return (
                           <li
@@ -629,8 +647,22 @@ export function NetworkIpMapModal({
                                 {description}
                               </div>
                             )}
-                            {(flagGateway || flagDhcp || flagTagged) && (
+                            {(flagGateway ||
+                              flagDhcp ||
+                              flagTagged ||
+                              mobileCluster) && (
                               <div className="flex flex-wrap gap-1">
+                                {mobileCluster && mobileClusterColor && (
+                                  <span
+                                    className="inline-flex items-center h-5 px-2 rounded-full border text-[9px] uppercase tracking-wider font-medium whitespace-nowrap"
+                                    style={{
+                                      borderColor: mobileClusterColor.borderColor,
+                                      color: mobileClusterColor.color,
+                                    }}
+                                  >
+                                    {mobileCluster.name}
+                                  </span>
+                                )}
                                 {flagGateway && (
                                   <DetailFlag label="Gateway" tone="primary" />
                                 )}
@@ -662,6 +694,7 @@ export function NetworkIpMapModal({
                           "IP",
                           "Status",
                           "Host",
+                          "Cluster",
                           "Interface",
                           "MAC address",
                           "Details",
@@ -679,7 +712,7 @@ export function NetworkIpMapModal({
                       {visibleRows.length === 0 ? (
                         <tr>
                           <td
-                            colSpan={6}
+                            colSpan={7}
                             className="py-10 text-center text-sm text-default-500"
                           >
                             No IPs match these filters.
@@ -687,7 +720,11 @@ export function NetworkIpMapModal({
                         </tr>
                       ) : (
                         visibleRows.map((row) => (
-                          <IpMapRow key={row.ipInt} row={row} />
+                          <IpMapRow
+                            key={row.ipInt}
+                            row={row}
+                            clustersById={clustersById}
+                          />
                         ))
                       )}
                     </tbody>
@@ -775,7 +812,13 @@ function DetailFlag({
 
 // Memoized row: when the search/filter narrows the list, untouched rows skip
 // re-rendering completely. Biggest win when typing in the search box.
-const IpMapRow = memo(function IpMapRow({ row }: { row: IpRow }) {
+const IpMapRow = memo(function IpMapRow({
+  row,
+  clustersById,
+}: {
+  row: IpRow;
+  clustersById: Map<string, Cluster>;
+}) {
   const meta = statusMeta[row.status];
   const Icon = meta.icon;
   const HostIcon = hostKindIcon(row.host?.kind);
@@ -796,6 +839,11 @@ const IpMapRow = memo(function IpMapRow({ row }: { row: IpRow }) {
   // icon so the column means "what owns this IP".
   const ownerName = row.host?.hostname || row.vip?.hostname;
   const ownerIcon = row.vip ? Waypoints : HostIcon;
+  // Cluster column: hosts and vips can both carry a cluster_id; resolve it
+  // to the cluster name and pick a hashed border colour so the same cluster
+  // looks the same colour in every row.
+  const clusterId = row.host?.cluster_id ?? row.vip?.cluster_id ?? null;
+  const cluster = clusterId ? clustersById.get(clusterId) : undefined;
 
   return (
     <tr className="border-b border-foreground/[0.04]">
@@ -824,6 +872,23 @@ const IpMapRow = memo(function IpMapRow({ row }: { row: IpRow }) {
             })()}
             <span className="font-mono text-xs truncate">{ownerName}</span>
           </div>
+        ) : (
+          <span className="text-default-400/60 italic text-xs">—</span>
+        )}
+      </td>
+      <td className="py-2.5 px-3">
+        {cluster ? (
+          (() => {
+            const color = clusterColor(cluster.id);
+            return (
+              <span
+                className="inline-flex items-center h-5 px-2 rounded-full border text-[9px] uppercase tracking-wider font-medium whitespace-nowrap"
+                style={{ borderColor: color.borderColor, color: color.color }}
+              >
+                {cluster.name}
+              </span>
+            );
+          })()
         ) : (
           <span className="text-default-400/60 italic text-xs">—</span>
         )}
@@ -883,7 +948,6 @@ function FilterPills({ value, onChange }: FilterPillsProps) {
   const pills: { key: FilterMode; label: string }[] = [
     { key: "all", label: "All" },
     { key: "used", label: "Used" },
-    { key: "vip", label: "VIP" },
     { key: "dhcp", label: "DHCP" },
     { key: "free", label: "Free" },
     { key: "reserved", label: "Reserved" },

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { NavLink } from "react-router-dom";
 import { Avatar } from "@heroui/react";
 import {
+  Boxes,
   Waypoints,
   MapPin,
   Network,
@@ -22,6 +23,7 @@ const NAV_ITEMS = [
   { path: "/networks", label: "Networks", icon: Network },
   { path: "/hosts", label: "Hosts", icon: Server },
   { path: "/vips", label: "VIPs", icon: Waypoints },
+  { path: "/clusters", label: "Clusters", icon: Boxes },
   { path: "/wifis", label: "Wi-Fi", icon: Wifi },
   { path: "/labels", label: "Labels", icon: Tag },
 ];

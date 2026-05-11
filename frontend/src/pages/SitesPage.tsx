@@ -6,6 +6,8 @@ import { Plus, MapPin, RefreshCw } from "lucide-react";
 import { listSites } from "@/api/endpoints/sites";
 import { listNetworks } from "@/api/endpoints/networks";
 import { listInterfaces } from "@/api/endpoints/interfaces";
+import { listHosts } from "@/api/endpoints/hosts";
+import { listVips } from "@/api/endpoints/vips";
 import { Site } from "@/api/schemas";
 import { SitesGrid } from "@/components/sites/SitesGrid";
 import { SiteFormModal } from "@/components/sites/SiteFormModal";
@@ -27,10 +29,20 @@ export function SitesPage() {
     queryKey: ["interfaces"],
     queryFn: listInterfaces,
   });
+  const hostsQuery = useQuery({
+    queryKey: ["hosts"],
+    queryFn: listHosts,
+  });
+  const vipsQuery = useQuery({
+    queryKey: ["vips"],
+    queryFn: listVips,
+  });
 
   const sites = sitesQuery.data ?? [];
   const networks = networksQuery.data ?? [];
   const interfaces = interfacesQuery.data ?? [];
+  const hosts = hostsQuery.data ?? [];
+  const vips = vipsQuery.data ?? [];
 
   const openCreate = () => {
     setEditing(null);
@@ -112,6 +124,8 @@ export function SitesPage() {
           sites={sites}
           networks={networks}
           interfaces={interfaces}
+          hosts={hosts}
+          vips={vips}
           onEdit={openEdit}
         />
       )}

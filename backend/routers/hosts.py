@@ -3,7 +3,15 @@ from uuid import UUID
 from fastapi import APIRouter, HTTPException, Depends
 from sqlmodel import Session, select
 
-from models import Host, HostCreate, HostRead, HostUpdate, Label, HostLabel
+from models import (
+    Cluster,
+    Host,
+    HostCreate,
+    HostLabel,
+    HostRead,
+    HostUpdate,
+    Label,
+)
 from dependencies import get_session, verify_jwt
 
 router = APIRouter(dependencies=[Depends(verify_jwt)])
@@ -16,6 +24,18 @@ def _check_label_ownership(session: Session, label_id: UUID, user_id: UUID):
             status_code=404, detail=f"Label {label_id} not found"
         )
     if label_db.user_id != user_id:
+        raise HTTPException(status_code=403, detail="Forbidden")
+
+
+def _check_cluster_ownership(
+    session: Session, cluster_id: UUID, user_id: UUID
+):
+    cluster_db = session.get(Cluster, cluster_id)
+    if not cluster_db:
+        raise HTTPException(
+            status_code=404, detail=f"Cluster {cluster_id} not found"
+        )
+    if cluster_db.user_id != user_id:
         raise HTTPException(status_code=403, detail="Forbidden")
 
 
@@ -52,6 +72,7 @@ def _serialize_host(session: Session, host: Host) -> dict:
         "hostname": host.hostname,
         "description": host.description,
         "kind": host.kind,
+        "cluster_id": host.cluster_id,
         "user_id": host.user_id,
         "label_ids": _label_ids_for_host(session, host.id),
         "created_at": host.created_at,
@@ -70,11 +91,14 @@ def create_host(
     # Verify all labels exist and belong to the user before inserting anything.
     for lid in set(host.label_ids):
         _check_label_ownership(session, lid, user_id)
+    if host.cluster_id is not None:
+        _check_cluster_ownership(session, host.cluster_id, user_id)
 
     db_host = Host(
         hostname=host.hostname,
         description=host.description,
         kind=host.kind,
+        cluster_id=host.cluster_id,
         user_id=user_id,
     )
     session.add(db_host)
@@ -108,6 +132,12 @@ def update_host(
     # If client sent label_ids (even empty list), replace associations.
     if new_label_ids is not None:
         _replace_host_labels(session, host_id, user_id, new_label_ids)
+
+    # If client sent cluster_id (including None to clear), validate ownership
+    # when it's a real UUID. We need the `in update_data` check (not `is not
+    # None`) because `null` means "detach from current cluster".
+    if "cluster_id" in update_data and update_data["cluster_id"] is not None:
+        _check_cluster_ownership(session, update_data["cluster_id"], user_id)
 
     for key, value in update_data.items():
         setattr(host_db, key, value)

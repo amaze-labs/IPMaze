@@ -28,6 +28,7 @@ from sqlmodel import Session, select
 
 from dependencies import get_session, verify_jwt
 from models import (
+    Cluster,
     Host,
     HostLabel,
     Interface,
@@ -68,6 +69,7 @@ class SiteIn(BaseModel):
     image_base64: Optional[str] = None
     download_mbps: Optional[float] = None
     upload_mbps: Optional[float] = None
+    public_subnet: Optional[str] = None
 
 
 class WifiIn(BaseModel):
@@ -81,6 +83,13 @@ class WifiIn(BaseModel):
 
 
 class LabelIn(BaseModel):
+    model_config = _COMMON_CFG
+    ref: str = Field(alias="_ref")
+    name: str
+    description: Optional[str] = None
+
+
+class ClusterIn(BaseModel):
     model_config = _COMMON_CFG
     ref: str = Field(alias="_ref")
     name: str
@@ -106,10 +115,11 @@ class HostIn(BaseModel):
     ref: str = Field(alias="_ref")
     hostname: str
     description: Optional[str] = None
-    # "physical" | "virtual" | "vip" — defaults to "physical" if omitted so
+    # "physical" | "virtual" — defaults to "physical" if omitted so
     # documents produced before the field existed still import cleanly.
     kind: str = "physical"
     label_refs: List[str] = Field(default_factory=list)
+    cluster_ref: Optional[str] = None
 
 
 class InterfaceIn(BaseModel):
@@ -132,6 +142,7 @@ class VipIn(BaseModel):
     ip: str
     mac: Optional[str] = None
     network_ref: str
+    cluster_ref: Optional[str] = None
 
 
 class ImportPayload(BaseModel):
@@ -142,6 +153,7 @@ class ImportPayload(BaseModel):
     sites: List[SiteIn] = Field(default_factory=list)
     wifis: List[WifiIn] = Field(default_factory=list)
     labels: List[LabelIn] = Field(default_factory=list)
+    clusters: List[ClusterIn] = Field(default_factory=list)
     networks: List[NetworkIn] = Field(default_factory=list)
     hosts: List[HostIn] = Field(default_factory=list)
     interfaces: List[InterfaceIn] = Field(default_factory=list)
@@ -178,6 +190,11 @@ def export_all(
     labels = session.exec(
         select(Label).where(Label.user_id == user_id).order_by(Label.created_at)
     ).all()
+    clusters = session.exec(
+        select(Cluster)
+        .where(Cluster.user_id == user_id)
+        .order_by(Cluster.created_at)
+    ).all()
     networks = session.exec(
         select(Network).where(Network.user_id == user_id).order_by(Network.created_at)
     ).all()
@@ -197,6 +214,7 @@ def export_all(
     site_ref = {s.id: f"s_{i}" for i, s in enumerate(sites)}
     wifi_ref = {w.id: f"w_{i}" for i, w in enumerate(wifis)}
     label_ref = {l.id: f"l_{i}" for i, l in enumerate(labels)}
+    cluster_ref = {c.id: f"c_{i}" for i, c in enumerate(clusters)}
     network_ref = {n.id: f"n_{i}" for i, n in enumerate(networks)}
     host_ref = {h.id: f"h_{i}" for i, h in enumerate(hosts)}
 
@@ -225,6 +243,7 @@ def export_all(
                 "image_base64": s.image_base64,
                 "download_mbps": s.download_mbps,
                 "upload_mbps": s.upload_mbps,
+                "public_subnet": s.public_subnet,
             }
             for s in sites
         ],
@@ -246,6 +265,14 @@ def export_all(
                 "description": l.description,
             }
             for l in labels
+        ],
+        "clusters": [
+            {
+                "_ref": cluster_ref[c.id],
+                "name": c.name,
+                "description": c.description,
+            }
+            for c in clusters
         ],
         "networks": [
             {
@@ -269,6 +296,7 @@ def export_all(
                 "description": h.description,
                 "kind": h.kind,
                 "label_refs": sorted(host_label_refs.get(h.id, [])),
+                "cluster_ref": cluster_ref.get(h.cluster_id) if h.cluster_id else None,
             }
             for h in hosts
         ],
@@ -290,6 +318,7 @@ def export_all(
                 "ip": v.ip,
                 "mac": v.mac,
                 "network_ref": network_ref.get(v.network_id),
+                "cluster_ref": cluster_ref.get(v.cluster_id) if v.cluster_id else None,
             }
             for v in vips
         ],
@@ -354,12 +383,14 @@ def import_all(
     _check_unique([s.ref for s in payload.sites], "site")
     _check_unique([w.ref for w in payload.wifis], "wifi")
     _check_unique([l.ref for l in payload.labels], "label")
+    _check_unique([c.ref for c in payload.clusters], "cluster")
     _check_unique([n.ref for n in payload.networks], "network")
     _check_unique([h.ref for h in payload.hosts], "host")
 
     site_refs = {s.ref for s in payload.sites}
     wifi_refs = {w.ref for w in payload.wifis}
     label_refs = {l.ref for l in payload.labels}
+    cluster_refs = {c.ref for c in payload.clusters}
     network_refs = {n.ref for n in payload.networks}
     host_refs = {h.ref for h in payload.hosts}
 
@@ -382,6 +413,11 @@ def import_all(
                     status_code=422,
                     detail=f"Host '{h.hostname}': label_ref '{lref}' does not match any label",
                 )
+        if h.cluster_ref is not None and h.cluster_ref not in cluster_refs:
+            raise HTTPException(
+                status_code=422,
+                detail=f"Host '{h.hostname}': cluster_ref '{h.cluster_ref}' does not match any cluster",
+            )
 
     subnet_by_network_ref = {n.ref: n.subnet for n in payload.networks}
     for idx, iface in enumerate(payload.interfaces):
@@ -401,6 +437,11 @@ def import_all(
             raise HTTPException(
                 status_code=422,
                 detail=f"VIP #{idx} ({v.hostname}): network_ref '{v.network_ref}' does not match any network",
+            )
+        if v.cluster_ref is not None and v.cluster_ref not in cluster_refs:
+            raise HTTPException(
+                status_code=422,
+                detail=f"VIP #{idx} ({v.hostname}): cluster_ref '{v.cluster_ref}' does not match any cluster",
             )
 
     # Document-level IP-in-network uniqueness: an IP can appear at most
@@ -470,6 +511,7 @@ def import_all(
         #   Label → HostLabel
         #   Wifi → sets Network.wifi_id to NULL (irrelevant since networks
         #          will already be gone via Site cascade)
+        #   Cluster → sets Host.cluster_id and Vip.cluster_id to NULL (same)
         for h in session.exec(select(Host).where(Host.user_id == user_id)).all():
             session.delete(h)
         for s in session.exec(select(Site).where(Site.user_id == user_id)).all():
@@ -478,12 +520,14 @@ def import_all(
             session.delete(l)
         for w in session.exec(select(Wifi).where(Wifi.user_id == user_id)).all():
             session.delete(w)
+        for c in session.exec(select(Cluster).where(Cluster.user_id == user_id)).all():
+            session.delete(c)
         session.flush()
     else:
         # Non-destructive mode: only allow import on an empty workspace.
         # `Vip` belongs to Network which belongs to Site, so checking the
-        # four parent tables is enough.
-        for table in (Site, Wifi, Label, Host):
+        # five parent tables is enough.
+        for table in (Site, Wifi, Label, Host, Cluster):
             existing = session.exec(
                 select(table).where(table.user_id == user_id)
             ).first()
@@ -502,6 +546,7 @@ def import_all(
     site_uuid: dict[str, UUID] = {}
     wifi_uuid: dict[str, UUID] = {}
     label_uuid: dict[str, UUID] = {}
+    cluster_uuid: dict[str, UUID] = {}
     network_uuid: dict[str, UUID] = {}
     host_uuid: dict[str, UUID] = {}
 
@@ -515,6 +560,7 @@ def import_all(
             image_base64=s.image_base64,
             download_mbps=s.download_mbps,
             upload_mbps=s.upload_mbps,
+            public_subnet=s.public_subnet,
         )
         session.add(row)
         session.flush()
@@ -543,6 +589,16 @@ def import_all(
         session.flush()
         label_uuid[l.ref] = row.id
 
+    for c in payload.clusters:
+        row = Cluster(
+            user_id=user_id,
+            name=c.name,
+            description=c.description,
+        )
+        session.add(row)
+        session.flush()
+        cluster_uuid[c.ref] = row.id
+
     for n in payload.networks:
         row = Network(
             user_id=user_id,
@@ -566,6 +622,7 @@ def import_all(
             hostname=h.hostname,
             description=h.description,
             kind=h.kind,
+            cluster_id=cluster_uuid[h.cluster_ref] if h.cluster_ref else None,
         )
         session.add(row)
         session.flush()
@@ -593,6 +650,7 @@ def import_all(
             ip=v.ip,
             mac=v.mac,
             network_id=network_uuid[v.network_ref],
+            cluster_id=cluster_uuid[v.cluster_ref] if v.cluster_ref else None,
         )
         session.add(row)
 
@@ -605,6 +663,7 @@ def import_all(
             "sites": len(payload.sites),
             "wifis": len(payload.wifis),
             "labels": len(payload.labels),
+            "clusters": len(payload.clusters),
             "networks": len(payload.networks),
             "hosts": len(payload.hosts),
             "interfaces": len(payload.interfaces),

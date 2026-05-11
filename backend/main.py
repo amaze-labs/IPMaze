@@ -10,6 +10,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session
 
 from routers import (
+    clusters,
     hosts,
     interfaces,
     labels,
@@ -144,6 +145,7 @@ def health_check(session: Session = Depends(get_session)):
 # ---------------------------------------------------------------------
 # Routers
 # ---------------------------------------------------------------------
+app.include_router(clusters.router)
 app.include_router(hosts.router)
 app.include_router(interfaces.router)
 app.include_router(labels.router)

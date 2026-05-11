@@ -9,6 +9,7 @@ import { listWifis } from "@/api/endpoints/wifis";
 import { listInterfaces } from "@/api/endpoints/interfaces";
 import { listHosts } from "@/api/endpoints/hosts";
 import { listVips } from "@/api/endpoints/vips";
+import { listClusters } from "@/api/endpoints/clusters";
 import { Network } from "@/api/schemas";
 import { NetworksGrid } from "@/components/networks/NetworksGrid";
 import { NetworkFormModal } from "@/components/networks/NetworkFormModal";
@@ -44,6 +45,10 @@ export function NetworksPage() {
     queryKey: ["vips"],
     queryFn: listVips,
   });
+  const clustersQuery = useQuery({
+    queryKey: ["clusters"],
+    queryFn: listClusters,
+  });
 
   const networks = networksQuery.data ?? [];
   const sites = sitesQuery.data ?? [];
@@ -51,6 +56,7 @@ export function NetworksPage() {
   const interfaces = interfacesQuery.data ?? [];
   const hosts = hostsQuery.data ?? [];
   const vips = vipsQuery.data ?? [];
+  const clusters = clustersQuery.data ?? [];
 
   const isLoading =
     networksQuery.isLoading ||
@@ -58,21 +64,24 @@ export function NetworksPage() {
     wifisQuery.isLoading ||
     interfacesQuery.isLoading ||
     hostsQuery.isLoading ||
-    vipsQuery.isLoading;
+    vipsQuery.isLoading ||
+    clustersQuery.isLoading;
   const isError =
     networksQuery.isError ||
     sitesQuery.isError ||
     wifisQuery.isError ||
     interfacesQuery.isError ||
     hostsQuery.isError ||
-    vipsQuery.isError;
+    vipsQuery.isError ||
+    clustersQuery.isError;
   const error =
     networksQuery.error ??
     sitesQuery.error ??
     wifisQuery.error ??
     interfacesQuery.error ??
     hostsQuery.error ??
-    vipsQuery.error;
+    vipsQuery.error ??
+    clustersQuery.error;
 
   const openCreate = () => {
     setEditing(null);
@@ -192,6 +201,7 @@ export function NetworksPage() {
           interfaces={interfaces}
           hosts={hosts}
           vips={vips}
+          clusters={clusters}
         />
       )}
     </div>

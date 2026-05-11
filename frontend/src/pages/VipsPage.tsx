@@ -5,6 +5,7 @@ import { Waypoints, Plus, RefreshCw } from "lucide-react";
 
 import { listVips } from "@/api/endpoints/vips";
 import { listNetworks } from "@/api/endpoints/networks";
+import { listClusters } from "@/api/endpoints/clusters";
 import { Vip } from "@/api/schemas";
 import { VipsGrid } from "@/components/vips/VipsGrid";
 import { VipFormModal } from "@/components/vips/VipFormModal";
@@ -22,13 +23,21 @@ export function VipsPage() {
     queryKey: ["networks"],
     queryFn: listNetworks,
   });
+  const clustersQuery = useQuery({
+    queryKey: ["clusters"],
+    queryFn: listClusters,
+  });
 
   const vips = vipsQuery.data ?? [];
   const networks = networksQuery.data ?? [];
+  const clusters = clustersQuery.data ?? [];
 
-  const isLoading = vipsQuery.isLoading || networksQuery.isLoading;
-  const isError = vipsQuery.isError || networksQuery.isError;
-  const error = vipsQuery.error ?? networksQuery.error;
+  const isLoading =
+    vipsQuery.isLoading || networksQuery.isLoading || clustersQuery.isLoading;
+  const isError =
+    vipsQuery.isError || networksQuery.isError || clustersQuery.isError;
+  const error =
+    vipsQuery.error ?? networksQuery.error ?? clustersQuery.error;
 
   const openCreate = () => {
     setEditing(null);
@@ -124,6 +133,7 @@ export function VipsPage() {
         onClose={() => setModalOpen(false)}
         vip={editing}
         networks={networks}
+        clusters={clusters}
       />
     </div>
   );

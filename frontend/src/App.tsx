@@ -6,6 +6,7 @@ import { SitesPage } from "@/pages/SitesPage";
 import { NetworksPage } from "@/pages/NetworksPage";
 import { HostsPage } from "@/pages/HostsPage";
 import { VipsPage } from "@/pages/VipsPage";
+import { ClustersPage } from "@/pages/ClustersPage";
 import { WifisPage } from "@/pages/WifisPage";
 import { LabelsPage } from "@/pages/LabelsPage";
 import { PlaceholderPage } from "@/pages/PlaceholderPage";
@@ -23,6 +24,7 @@ export default function App() {
         <Route path="/networks" element={<NetworksPage />} />
         <Route path="/hosts" element={<HostsPage />} />
         <Route path="/vips" element={<VipsPage />} />
+        <Route path="/clusters" element={<ClustersPage />} />
         <Route path="/wifis" element={<WifisPage />} />
         <Route path="/labels" element={<LabelsPage />} />
         <Route path="/settings" element={<PlaceholderPage title="Settings" />} />

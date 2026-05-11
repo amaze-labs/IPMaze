@@ -9,6 +9,7 @@ import {
   ModalHeader,
   Select,
   SelectItem,
+  Switch,
   Textarea,
   Tooltip,
 } from "@heroui/react";
@@ -26,6 +27,7 @@ import {
 import { format, formatDistanceToNow } from "date-fns";
 
 import {
+  Cluster,
   Host,
   HostCreate,
   HostKind,
@@ -49,6 +51,7 @@ interface HostFormModalProps {
   onClose: () => void;
   host?: Host | null;
   labels: Label[];
+  clusters: Cluster[];
 }
 
 interface FormValues {
@@ -56,27 +59,8 @@ interface FormValues {
   description: string;
   label_ids: string[];
   kind: HostKind;
+  cluster_id: string; // "" means "no cluster"
 }
-
-const KIND_OPTIONS: {
-  key: HostKind;
-  label: string;
-  description: string;
-  icon: typeof Cpu;
-}[] = [
-  {
-    key: "physical",
-    label: "Physical",
-    description: "Bare-metal device or appliance",
-    icon: HardDrive,
-  },
-  {
-    key: "virtual",
-    label: "Virtual",
-    description: "VM, container or hypervisor guest",
-    icon: Cpu,
-  },
-];
 
 const fieldLabel =
   "block text-[10px] uppercase tracking-[0.18em] text-default-500 font-medium pl-1 mb-1.5";
@@ -99,6 +83,7 @@ const emptyForm = (): FormValues => ({
   description: "",
   label_ids: [],
   kind: "physical",
+  cluster_id: "",
 });
 
 const fromHost = (h: Host): FormValues => ({
@@ -106,6 +91,7 @@ const fromHost = (h: Host): FormValues => ({
   description: h.description ?? "",
   label_ids: h.label_ids ?? [],
   kind: h.kind ?? "physical",
+  cluster_id: h.cluster_id ?? "",
 });
 
 function buildPayload(values: FormValues): HostCreate {
@@ -114,6 +100,7 @@ function buildPayload(values: FormValues): HostCreate {
     description: values.description.trim() || null,
     label_ids: values.label_ids,
     kind: values.kind,
+    cluster_id: values.cluster_id || null,
   };
 }
 
@@ -144,6 +131,7 @@ export function HostFormModal({
   onClose,
   host,
   labels,
+  clusters,
 }: HostFormModalProps) {
   const queryClient = useQueryClient();
   const isEdit = !!host;
@@ -397,47 +385,95 @@ export function HostFormModal({
                     />
                   </div>
 
-                  {/* Type (physical / virtual / vip) */}
+                  {/* Cluster (single-select, optional) */}
+                  <div>
+                    <label htmlFor="host-cluster" className={fieldLabel}>
+                      Cluster{" "}
+                      <span className="text-default-500 normal-case tracking-normal">
+                        (optional)
+                      </span>
+                    </label>
+                    <Controller
+                      control={control}
+                      name="cluster_id"
+                      render={({ field }) => (
+                        <Select
+                          id="host-cluster"
+                          aria-label="Cluster"
+                          placeholder={
+                            clusters.length === 0
+                              ? "No clusters yet — create one first"
+                              : "No cluster"
+                          }
+                          // disallowEmptySelection=false lets the user clear
+                          // the selection back to "no cluster".
+                          disallowEmptySelection={false}
+                          selectedKeys={field.value ? [field.value] : []}
+                          onSelectionChange={(keys) => {
+                            const k = Array.from(keys)[0];
+                            field.onChange(k ? String(k) : "");
+                          }}
+                          variant="bordered"
+                          radius="md"
+                          isDisabled={clusters.length === 0}
+                          classNames={selectClassNames}
+                        >
+                          {[...clusters]
+                            .sort((a, b) =>
+                              a.name.localeCompare(b.name, undefined, {
+                                sensitivity: "base",
+                              })
+                            )
+                            .map((c) => (
+                              <SelectItem key={c.id} textValue={c.name}>
+                                {c.name}
+                              </SelectItem>
+                            ))}
+                        </Select>
+                      )}
+                    />
+                  </div>
+
+                  {/* Type (physical / virtual) — switch style. The wire
+                      model is still the string enum `kind`, but the UI
+                      reads as "is it a VM? yes/no". */}
                   <div>
                     <label className={fieldLabel}>Type</label>
                     <Controller
                       control={control}
                       name="kind"
                       render={({ field }) => {
-                        const selected = KIND_OPTIONS.find(
-                          (o) => o.key === field.value
-                        );
+                        const isVirtual = field.value === "virtual";
                         return (
-                          <div className="p-1 rounded-2xl bg-foreground/[0.03] border border-foreground/[0.06]">
-                            <div className="grid grid-cols-2 gap-1">
-                              {KIND_OPTIONS.map((opt) => {
-                                const Icon = opt.icon;
-                                const active = field.value === opt.key;
-                                return (
-                                  <button
-                                    key={opt.key}
-                                    type="button"
-                                    onClick={() => field.onChange(opt.key)}
-                                    aria-pressed={active}
-                                    className={
-                                      active
-                                        ? "flex flex-col items-center gap-1.5 py-3 rounded-xl bg-primary/15 border border-primary/30 text-primary-300 transition-colors"
-                                        : "flex flex-col items-center gap-1.5 py-3 rounded-xl border border-transparent text-default-400 hover:text-foreground hover:bg-foreground/[0.04] transition-colors"
-                                    }
-                                  >
-                                    <Icon size={16} strokeWidth={1.75} />
-                                    <span className="text-[10px] uppercase tracking-[0.18em] font-medium">
-                                      {opt.label}
-                                    </span>
-                                  </button>
-                                );
-                              })}
+                          <div className="flex items-center justify-between gap-4 p-4 rounded-2xl bg-foreground/[0.03] border border-foreground/[0.06]">
+                            <div className="flex items-center gap-3">
+                              <div className="w-9 h-9 rounded-xl bg-foreground/[0.04] border border-foreground/[0.06] flex items-center justify-center text-default-500">
+                                {isVirtual ? (
+                                  <Cpu size={16} strokeWidth={1.75} />
+                                ) : (
+                                  <HardDrive size={16} strokeWidth={1.75} />
+                                )}
+                              </div>
+                              <div className="leading-tight">
+                                <p className="text-sm font-medium">
+                                  {isVirtual ? "Virtual machine" : "Physical host"}
+                                </p>
+                                <p className="text-xs text-default-500 mt-0.5">
+                                  {isVirtual
+                                    ? "Runs on a hypervisor or container"
+                                    : "Bare-metal device or appliance"}
+                                </p>
+                              </div>
                             </div>
-                            {selected && (
-                              <p className="text-xs text-default-500 mt-2 px-1">
-                                {selected.description}
-                              </p>
-                            )}
+                            <Switch
+                              size="md"
+                              color="primary"
+                              isSelected={isVirtual}
+                              onValueChange={(v) =>
+                                field.onChange(v ? "virtual" : "physical")
+                              }
+                              aria-label="Virtual machine"
+                            />
                           </div>
                         );
                       }}
