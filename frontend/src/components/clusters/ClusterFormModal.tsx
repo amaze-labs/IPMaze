@@ -7,25 +7,35 @@ import {
   ModalContent,
   ModalFooter,
   ModalHeader,
-  Select,
-  SelectItem,
   Textarea,
   Tooltip,
 } from "@heroui/react";
 import { useForm, Controller } from "react-hook-form";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Trash2 } from "lucide-react";
 import { format, formatDistanceToNow } from "date-fns";
 
-import { Cluster, ClusterCreate, Host, Vip } from "@/api/schemas";
+import {
+  Cluster,
+  ClusterCreate,
+  Host,
+  Interface,
+  Network,
+  Site,
+  Vip,
+} from "@/api/schemas";
 import {
   createCluster,
   updateCluster,
   deleteCluster,
 } from "@/api/endpoints/clusters";
+import { listInterfaces } from "@/api/endpoints/interfaces";
+import { listNetworks } from "@/api/endpoints/networks";
+import { listSites } from "@/api/endpoints/sites";
 import { ApiError } from "@/api/client";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { UuidChip } from "@/components/common/UuidChip";
+import { EntityMultiPicker } from "@/components/common/EntityMultiPicker";
 
 interface ClusterFormModalProps {
   isOpen: boolean;
@@ -51,12 +61,6 @@ const inputClassNames = {
   input: "text-sm placeholder:text-default-500",
 };
 
-const selectClassNames = {
-  trigger:
-    "bg-foreground/[0.03] border border-foreground/[0.08] data-[hover=true]:border-foreground/[0.15] data-[focus=true]:border-primary/70 data-[focus=true]:bg-foreground/[0.05] data-[focus-visible=true]:!ring-0 data-[focus-visible=true]:!ring-offset-0 shadow-none",
-  popoverContent:
-    "bg-content1/95 border border-foreground/[0.08] backdrop-blur-xl",
-};
 
 const emptyForm = (): FormValues => ({
   name: "",
@@ -174,6 +178,102 @@ export function ClusterFormModal({
     },
   });
 
+  // Sites + networks + interfaces are needed to enrich BOTH host and
+  // VIP rows with their network/site context. Cached app-wide via
+  // React Query, so this is free when the user has already visited
+  // other pages.
+  const sitesQuery = useQuery({
+    queryKey: ["sites"],
+    queryFn: listSites,
+  });
+  const networksQuery = useQuery({
+    queryKey: ["networks"],
+    queryFn: listNetworks,
+  });
+  const interfacesQuery = useQuery({
+    queryKey: ["interfaces"],
+    queryFn: listInterfaces,
+  });
+  const siteById = useMemo(() => {
+    const m = new Map<string, Site>();
+    for (const s of sitesQuery.data ?? []) m.set(s.id, s);
+    return m;
+  }, [sitesQuery.data]);
+  const networkById = useMemo(() => {
+    const m = new Map<string, Network>();
+    for (const n of networksQuery.data ?? []) m.set(n.id, n);
+    return m;
+  }, [networksQuery.data]);
+  // host_id -> the host's interfaces, in creation order. We pick the
+  // first one as "primary" when enriching the host row description so
+  // that the layout mirrors the VIP picker (which shows IP · subnet ·
+  // site).
+  const interfacesByHost = useMemo(() => {
+    const m = new Map<string, Interface[]>();
+    for (const i of interfacesQuery.data ?? []) {
+      let arr = m.get(i.host_id);
+      if (!arr) {
+        arr = [];
+        m.set(i.host_id, arr);
+      }
+      arr.push(i);
+    }
+    return m;
+  }, [interfacesQuery.data]);
+
+  const otherClusterLabel = (clusterId: string | null | undefined): string =>
+    clusterId && clusterId !== cluster?.id
+      ? "in another cluster — will be moved"
+      : "";
+
+  // Resolve the host's primary interface (the first one we know of).
+  // Used both for searching and to enrich the dropdown row so it has
+  // a description as informative as the VIP one — without that, hosts
+  // with kind="physical" got a single-word sub-line which HeroUI
+  // rendered with very tight density and the rows looked glued
+  // together.
+  const primaryInterfaceContext = (h: Host) => {
+    const ifaces = interfacesByHost.get(h.id) ?? [];
+    const iface = ifaces[0];
+    if (!iface) return { ip: null, subnet: null, siteName: null };
+    const net = networkById.get(iface.network_id);
+    const site = net ? siteById.get(net.site_id) : undefined;
+    return {
+      ip: iface.ip,
+      subnet: net?.subnet ?? null,
+      siteName: site?.name ?? null,
+    };
+  };
+
+  const hostSearchText = (h: Host) => {
+    const ctx = primaryInterfaceContext(h);
+    return [
+      h.hostname,
+      h.description ?? "",
+      h.kind,
+      ctx.ip ?? "",
+      ctx.subnet ?? "",
+      ctx.siteName ?? "",
+      otherClusterLabel(h.cluster_id),
+    ]
+      .filter(Boolean)
+      .join(" ");
+  };
+
+  const vipSearchText = (v: Vip) => {
+    const net = networkById.get(v.network_id);
+    const site = net ? siteById.get(net.site_id) : undefined;
+    return [
+      v.hostname,
+      v.ip,
+      net?.subnet ?? "",
+      site?.name ?? "",
+      otherClusterLabel(v.cluster_id),
+    ]
+      .filter(Boolean)
+      .join(" ");
+  };
+
   return (
     <>
       <Modal
@@ -284,52 +384,53 @@ export function ClusterFormModal({
                     <Controller
                       control={control}
                       name="host_ids"
+                      // Host picker — this is a 1:1 copy of the VIP picker
+                      // below, with `Vip` → `Host` and the data accessors
+                      // rewritten to go through the host's primary
+                      // interface (since a Host doesn't carry IP/network
+                      // directly). Description shape is IDENTICAL to the
+                      // VIP picker:  IP · subnet · site (+ moving warning).
                       render={({ field }) => (
-                        <Select
+                        <EntityMultiPicker<Host>
                           id="cluster-hosts"
-                          aria-label="Host members"
-                          placeholder={
-                            sortedHosts.length === 0
-                              ? "No hosts yet"
-                              : "Select hosts to include in this cluster"
-                          }
-                          selectionMode="multiple"
-                          selectedKeys={new Set(field.value)}
-                          onSelectionChange={(keys) => {
-                            field.onChange(
-                              Array.from(keys).map((k) => String(k))
+                          ariaLabel="Host members"
+                          items={sortedHosts}
+                          selectedIds={field.value}
+                          onChange={field.onChange}
+                          getKey={(h) => h.id}
+                          searchText={hostSearchText}
+                          getTitle={(h) => h.hostname}
+                          getDescription={(h) => {
+                            const ctx = primaryInterfaceContext(h);
+                            const movingNote = otherClusterLabel(h.cluster_id);
+                            const parts = [
+                              ctx.ip,
+                              ctx.subnet ?? null,
+                              ctx.siteName ?? null,
+                            ].filter(Boolean) as string[];
+                            const main =
+                              parts.length > 0 ? parts.join("  ·  ") : "";
+                            if (!main && !movingNote) return undefined;
+                            return (
+                              <>
+                                {main && <span>{main}</span>}
+                                {main && movingNote && (
+                                  <span className="text-default-500">
+                                    {"  ·  "}
+                                  </span>
+                                )}
+                                {movingNote && (
+                                  <span className="text-warning">
+                                    {movingNote}
+                                  </span>
+                                )}
+                              </>
                             );
                           }}
-                          variant="bordered"
-                          radius="md"
-                          isDisabled={sortedHosts.length === 0}
-                          classNames={selectClassNames}
-                          renderValue={(items) => (
-                            <span className="text-sm">
-                              {items.length === 0
-                                ? null
-                                : items.length === 1
-                                  ? sortedHosts.find(
-                                      (h) => h.id === items[0].key
-                                    )?.hostname ?? items[0].textValue
-                                  : `${items.length} hosts`}
-                            </span>
-                          )}
-                        >
-                          {sortedHosts.map((h) => (
-                            <SelectItem
-                              key={h.id}
-                              textValue={h.hostname}
-                              description={
-                                h.cluster_id && h.cluster_id !== cluster?.id
-                                  ? "Currently in another cluster — will be moved"
-                                  : undefined
-                              }
-                            >
-                              {h.hostname}
-                            </SelectItem>
-                          ))}
-                        </Select>
+                          renderChip={(h) => h.hostname}
+                          placeholder="Add a host…"
+                          emptyPlaceholder="No hosts yet"
+                        />
                       )}
                     />
                   </div>
@@ -346,51 +447,49 @@ export function ClusterFormModal({
                       control={control}
                       name="vip_ids"
                       render={({ field }) => (
-                        <Select
+                        <EntityMultiPicker<Vip>
                           id="cluster-vips"
-                          aria-label="VIP members"
-                          placeholder={
-                            sortedVips.length === 0
-                              ? "No VIPs yet"
-                              : "Select VIPs to include in this cluster"
-                          }
-                          selectionMode="multiple"
-                          selectedKeys={new Set(field.value)}
-                          onSelectionChange={(keys) => {
-                            field.onChange(
-                              Array.from(keys).map((k) => String(k))
+                          ariaLabel="VIP members"
+                          items={sortedVips}
+                          selectedIds={field.value}
+                          onChange={field.onChange}
+                          getKey={(v) => v.id}
+                          searchText={vipSearchText}
+                          getTitle={(v) => v.hostname}
+                          getDescription={(v) => {
+                            const net = networkById.get(v.network_id);
+                            const site = net
+                              ? siteById.get(net.site_id)
+                              : undefined;
+                            const movingNote = otherClusterLabel(v.cluster_id);
+                            const parts = [
+                              v.ip,
+                              net?.subnet ?? null,
+                              site?.name ?? null,
+                            ].filter(Boolean) as string[];
+                            const main =
+                              parts.length > 0 ? parts.join("  ·  ") : "";
+                            if (!main && !movingNote) return undefined;
+                            return (
+                              <>
+                                {main && <span>{main}</span>}
+                                {main && movingNote && (
+                                  <span className="text-default-500">
+                                    {"  ·  "}
+                                  </span>
+                                )}
+                                {movingNote && (
+                                  <span className="text-warning">
+                                    {movingNote}
+                                  </span>
+                                )}
+                              </>
                             );
                           }}
-                          variant="bordered"
-                          radius="md"
-                          isDisabled={sortedVips.length === 0}
-                          classNames={selectClassNames}
-                          renderValue={(items) => (
-                            <span className="text-sm">
-                              {items.length === 0
-                                ? null
-                                : items.length === 1
-                                  ? sortedVips.find(
-                                      (v) => v.id === items[0].key
-                                    )?.hostname ?? items[0].textValue
-                                  : `${items.length} VIPs`}
-                            </span>
-                          )}
-                        >
-                          {sortedVips.map((v) => (
-                            <SelectItem
-                              key={v.id}
-                              textValue={v.hostname}
-                              description={
-                                v.cluster_id && v.cluster_id !== cluster?.id
-                                  ? "Currently in another cluster — will be moved"
-                                  : undefined
-                              }
-                            >
-                              {v.hostname}
-                            </SelectItem>
-                          ))}
-                        </Select>
+                          renderChip={(v) => v.hostname}
+                          placeholder="Add a VIP…"
+                          emptyPlaceholder="No VIPs yet"
+                        />
                       )}
                     />
                   </div>

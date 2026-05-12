@@ -7,8 +7,6 @@ import {
   ModalContent,
   ModalFooter,
   ModalHeader,
-  Select,
-  SelectItem,
   Textarea,
   Tooltip,
 } from "@heroui/react";
@@ -26,6 +24,7 @@ import {
 import { ApiError } from "@/api/client";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { UuidChip } from "@/components/common/UuidChip";
+import { EntityAutocomplete } from "@/components/common/EntityAutocomplete";
 
 interface NetworkFormModalProps {
   isOpen: boolean;
@@ -56,12 +55,6 @@ const inputClassNames = {
   input: "text-sm placeholder:text-default-500",
 };
 
-const selectClassNames = {
-  trigger:
-    "bg-foreground/[0.03] border border-foreground/[0.08] data-[hover=true]:border-foreground/[0.15] data-[focus=true]:border-primary/70 data-[focus=true]:bg-foreground/[0.05] data-[focus-visible=true]:!ring-0 data-[focus-visible=true]:!ring-offset-0 shadow-none",
-  popoverContent:
-    "bg-content1/95 border border-foreground/[0.08] backdrop-blur-xl",
-};
 
 const emptyForm = (): FormValues => ({
   subnet: "",
@@ -407,30 +400,40 @@ export function NetworkFormModal({
                         name="site_id"
                         rules={{ required: "Site is required" }}
                         render={({ field }) => (
-                          <Select
+                          <EntityAutocomplete<Site>
                             id="net-site"
-                            aria-label="Site"
-                            placeholder={
-                              sites.length === 0
-                                ? "No sites yet — create one first"
-                                : "Select a site"
+                            ariaLabel="Site"
+                            items={sites}
+                            value={field.value}
+                            onChange={(id) => field.onChange(id ?? "")}
+                            getKey={(s) => s.id}
+                            // Kept clean — extra context (public_subnet,
+                            // coords) lives in the dropdown row's
+                            // `description` slot instead. textValue is
+                            // also what HeroUI shows in the trigger once
+                            // an item is picked, so anything beyond the
+                            // primary identifier pollutes that.
+                            searchText={(s) => s.name}
+                            sortBy={(a, b) =>
+                              a.name.localeCompare(b.name, undefined, {
+                                sensitivity: "base",
+                              })
                             }
-                            selectedKeys={field.value ? [field.value] : []}
-                            onSelectionChange={(keys) => {
-                              const key = Array.from(keys)[0];
-                              field.onChange(key ? String(key) : "");
+                            getTitle={(s) => s.name}
+                            getDescription={(s) => {
+                              const parts = [
+                                s.public_subnet,
+                                `${s.latitude.toFixed(3)}, ${s.longitude.toFixed(3)}`,
+                              ].filter(Boolean) as string[];
+                              return parts.length > 0
+                                ? parts.join("  ·  ")
+                                : undefined;
                             }}
-                            variant="bordered"
-                            radius="md"
-                            isDisabled={sites.length === 0}
+                            placeholder="Select a site"
+                            emptyPlaceholder="No sites yet — create one first"
                             isInvalid={!!errors.site_id}
                             errorMessage={errors.site_id?.message}
-                            classNames={selectClassNames}
-                          >
-                            {sites.map((s) => (
-                              <SelectItem key={s.id}>{s.name}</SelectItem>
-                            ))}
-                          </Select>
+                          />
                         )}
                       />
                     </div>
@@ -447,28 +450,31 @@ export function NetworkFormModal({
                         control={control}
                         name="wifi_id"
                         render={({ field }) => (
-                          <Select
+                          <EntityAutocomplete<Wifi>
                             id="net-wifi"
-                            aria-label="Wi-Fi"
-                            placeholder={
-                              wifis.length === 0
-                                ? "No Wi-Fi networks yet"
-                                : "Select a Wi-Fi (optional)"
+                            ariaLabel="Wi-Fi"
+                            items={wifis}
+                            value={field.value}
+                            onChange={(id) => field.onChange(id ?? "")}
+                            getKey={(w) => w.id}
+                            searchText={(w) => w.ssid}
+                            sortBy={(a, b) =>
+                              a.ssid.localeCompare(b.ssid, undefined, {
+                                sensitivity: "base",
+                              })
                             }
-                            selectedKeys={field.value ? [field.value] : []}
-                            onSelectionChange={(keys) => {
-                              const key = Array.from(keys)[0];
-                              field.onChange(key ? String(key) : "");
+                            getTitle={(w) => w.ssid}
+                            getDescription={(w) => {
+                              const parts = [w.security, w.band].filter(
+                                Boolean
+                              ) as string[];
+                              return parts.length > 0
+                                ? parts.join("  ·  ")
+                                : undefined;
                             }}
-                            variant="bordered"
-                            radius="md"
-                            isDisabled={wifis.length === 0}
-                            classNames={selectClassNames}
-                          >
-                            {wifis.map((w) => (
-                              <SelectItem key={w.id}>{w.ssid}</SelectItem>
-                            ))}
-                          </Select>
+                            placeholder="Select a Wi-Fi (optional)"
+                            emptyPlaceholder="No Wi-Fi networks yet"
+                          />
                         )}
                       />
                     </div>

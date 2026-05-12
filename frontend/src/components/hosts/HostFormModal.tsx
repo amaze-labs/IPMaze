@@ -7,8 +7,6 @@ import {
   ModalContent,
   ModalFooter,
   ModalHeader,
-  Select,
-  SelectItem,
   Switch,
   Textarea,
   Tooltip,
@@ -45,6 +43,8 @@ import { ApiError } from "@/api/client";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { UuidChip } from "@/components/common/UuidChip";
 import { InterfaceFormModal } from "@/components/interfaces/InterfaceFormModal";
+import { EntityAutocomplete } from "@/components/common/EntityAutocomplete";
+import { EntityMultiPicker } from "@/components/common/EntityMultiPicker";
 
 interface HostFormModalProps {
   isOpen: boolean;
@@ -71,12 +71,6 @@ const inputClassNames = {
   input: "text-sm placeholder:text-default-500",
 };
 
-const selectClassNames = {
-  trigger:
-    "bg-foreground/[0.03] border border-foreground/[0.08] data-[hover=true]:border-foreground/[0.15] data-[focus=true]:border-primary/70 data-[focus=true]:bg-foreground/[0.05] data-[focus-visible=true]:!ring-0 data-[focus-visible=true]:!ring-offset-0 shadow-none",
-  popoverContent:
-    "bg-content1/95 border border-foreground/[0.08] backdrop-blur-xl",
-};
 
 const emptyForm = (): FormValues => ({
   hostname: "",
@@ -324,63 +318,29 @@ export function HostFormModal({
                       control={control}
                       name="label_ids"
                       render={({ field }) => (
-                        <Select
+                        <EntityMultiPicker<Label>
                           id="host-labels"
-                          aria-label="Labels"
-                          placeholder={
-                            labels.length === 0
-                              ? "No labels yet"
-                              : "Select one or more labels"
+                          ariaLabel="Labels"
+                          items={labels}
+                          selectedIds={field.value}
+                          onChange={field.onChange}
+                          getKey={(l) => l.id}
+                          searchText={(l) =>
+                            [l.name, l.description ?? ""]
+                              .filter(Boolean)
+                              .join(" ")
                           }
-                          selectionMode="multiple"
-                          selectedKeys={new Set(field.value)}
-                          onSelectionChange={(keys) => {
-                            field.onChange(
-                              Array.from(keys).map((k) => String(k))
-                            );
-                          }}
-                          variant="bordered"
-                          radius="md"
-                          isDisabled={labels.length === 0}
-                          classNames={selectClassNames}
-                          renderValue={(items) => {
-                            const sorted = items
-                              .map((item) => ({
-                                key: item.key,
-                                label: labels.find((x) => x.id === item.key),
-                                textValue: item.textValue,
-                              }))
-                              .sort((a, b) =>
-                                (a.label?.name ?? a.textValue ?? "").localeCompare(
-                                  b.label?.name ?? b.textValue ?? "",
-                                  undefined,
-                                  { sensitivity: "base" }
-                                )
-                              );
-                            return (
-                              <div className="flex flex-wrap gap-1">
-                                {sorted.map((s) => (
-                                  <span
-                                    key={s.key}
-                                    className="inline-flex items-center h-5 px-2 rounded-full bg-primary/15 border border-primary/30 text-[10px] uppercase tracking-wider text-primary-300 font-medium"
-                                  >
-                                    {s.label?.name ?? s.textValue}
-                                  </span>
-                                ))}
-                              </div>
-                            );
-                          }}
-                        >
-                          {[...labels]
-                            .sort((a, b) =>
-                              a.name.localeCompare(b.name, undefined, {
-                                sensitivity: "base",
-                              })
-                            )
-                            .map((l) => (
-                              <SelectItem key={l.id}>{l.name}</SelectItem>
-                            ))}
-                        </Select>
+                          sortBy={(a, b) =>
+                            a.name.localeCompare(b.name, undefined, {
+                              sensitivity: "base",
+                            })
+                          }
+                          getTitle={(l) => l.name}
+                          getDescription={(l) => l.description ?? undefined}
+                          renderChip={(l) => l.name}
+                          placeholder="Add a label…"
+                          emptyPlaceholder="No labels yet"
+                        />
                       )}
                     />
                   </div>
@@ -397,39 +357,24 @@ export function HostFormModal({
                       control={control}
                       name="cluster_id"
                       render={({ field }) => (
-                        <Select
+                        <EntityAutocomplete<Cluster>
                           id="host-cluster"
-                          aria-label="Cluster"
-                          placeholder={
-                            clusters.length === 0
-                              ? "No clusters yet — create one first"
-                              : "No cluster"
+                          ariaLabel="Cluster"
+                          items={clusters}
+                          value={field.value}
+                          onChange={(id) => field.onChange(id ?? "")}
+                          getKey={(c) => c.id}
+                          searchText={(c) => c.name}
+                          sortBy={(a, b) =>
+                            a.name.localeCompare(b.name, undefined, {
+                              sensitivity: "base",
+                            })
                           }
-                          // disallowEmptySelection=false lets the user clear
-                          // the selection back to "no cluster".
-                          disallowEmptySelection={false}
-                          selectedKeys={field.value ? [field.value] : []}
-                          onSelectionChange={(keys) => {
-                            const k = Array.from(keys)[0];
-                            field.onChange(k ? String(k) : "");
-                          }}
-                          variant="bordered"
-                          radius="md"
-                          isDisabled={clusters.length === 0}
-                          classNames={selectClassNames}
-                        >
-                          {[...clusters]
-                            .sort((a, b) =>
-                              a.name.localeCompare(b.name, undefined, {
-                                sensitivity: "base",
-                              })
-                            )
-                            .map((c) => (
-                              <SelectItem key={c.id} textValue={c.name}>
-                                {c.name}
-                              </SelectItem>
-                            ))}
-                        </Select>
+                          getTitle={(c) => c.name}
+                          getDescription={(c) => c.description ?? undefined}
+                          placeholder="No cluster"
+                          emptyPlaceholder="No clusters yet — create one first"
+                        />
                       )}
                     />
                   </div>

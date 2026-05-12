@@ -1,5 +1,10 @@
 import { useMemo, useState } from "react";
-import { Button, Input, Select, SelectItem } from "@heroui/react";
+import {
+  Autocomplete,
+  AutocompleteItem,
+  Button,
+  Input,
+} from "@heroui/react";
 import { Plus, Trash2, ArrowLeftRight } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -31,12 +36,34 @@ const compactInputClassNames = {
     "text-xs font-mono placeholder:text-default-500 placeholder:font-sans",
 };
 
-const compactSelectClassNames = {
-  base: "!w-auto",
-  trigger:
-    "!bg-transparent !shadow-none border-0 !min-h-0 h-7 px-1.5 data-[hover=true]:!bg-foreground/[0.04] data-[open=true]:!bg-foreground/[0.05]",
-  value: "text-xs",
+// Compact Autocomplete styles for the peer-site picker — the
+// `inputWrapper` (Input under the hood) gets the same flat treatment as
+// the IP inputs, and the popover stays bright/blurred.
+const compactAutocompleteInputClassNames = {
+  inputWrapper:
+    "!bg-transparent !shadow-none border-0 !min-h-0 h-7 px-1.5 data-[hover=true]:!bg-foreground/[0.04] group-data-[focus=true]:!bg-foreground/[0.05] data-[focus-visible=true]:!ring-0",
+  input: "text-xs placeholder:text-default-500",
 };
+
+const compactAutocompletePopoverContent =
+  "bg-content1/95 border border-foreground/[0.08] backdrop-blur-xl !p-2";
+
+// Mirror the global EntityAutocomplete / Picker per-item styling.
+// With virtualization off (isVirtualized={false}) items use normal
+// block flow and these classes work as expected.
+const compactAutocompleteItemBaseClass = [
+  "!rounded-lg",
+  "!my-1.5",
+  "!p-3",
+  "!min-h-[48px]",
+  "!bg-[#1F1F2A]",
+  "!border !border-[#2A2A38]",
+  "data-[hover=true]:!bg-[#2A2A38]",
+  "data-[hover=true]:!border-[#3A3A48]",
+  "data-[focus=true]:!bg-[#2A2A38]",
+  "data-[selectable=true]:focus:!bg-[#33334A]",
+  "transition-colors",
+].join(" ");
 
 /**
  * Render and manage all site-to-site VPNs that touch a given site.
@@ -230,25 +257,45 @@ export function SiteVpnSection({ siteId }: SiteVpnSectionProps) {
             size={11}
             className="text-default-400 shrink-0"
           />
-          <Select
+          <Autocomplete
             aria-label="Peer site"
             placeholder="Peer site"
-            selectedKeys={draftPeerId ? [draftPeerId] : []}
-            onSelectionChange={(keys) => {
-              const k = Array.from(keys)[0] as string | undefined;
-              setDraftPeerId(k ?? "");
+            defaultItems={otherSites}
+            isVirtualized={false}
+            selectedKey={draftPeerId || null}
+            onSelectionChange={(key) => {
+              setDraftPeerId(key == null ? "" : String(key));
             }}
             variant="flat"
             radius="md"
             size="sm"
-            classNames={compactSelectClassNames}
+            inputProps={{ classNames: compactAutocompleteInputClassNames }}
+            popoverProps={{
+              classNames: { content: compactAutocompletePopoverContent },
+            }}
+            listboxProps={{
+              emptyContent: "No matches",
+            }}
             className="flex-1 min-w-0"
+            isClearable={false}
             isDisabled={otherSites.length === 0}
           >
-            {otherSites.map((s) => (
-              <SelectItem key={s.id}>{s.name}</SelectItem>
-            ))}
-          </Select>
+            {(s) => {
+              const sub =
+                s.public_subnet ??
+                `${s.latitude.toFixed(2)}, ${s.longitude.toFixed(2)}`;
+              return (
+                <AutocompleteItem
+                  key={s.id}
+                  textValue={s.name}
+                  description={sub}
+                  classNames={{ base: compactAutocompleteItemBaseClass }}
+                >
+                  {s.name}
+                </AutocompleteItem>
+              );
+            }}
+          </Autocomplete>
           <span className="text-default-400 shrink-0 text-xs">·</span>
           <Input
             aria-label="Peer site endpoint"

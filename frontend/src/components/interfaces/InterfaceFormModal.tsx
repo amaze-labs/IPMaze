@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useMemo } from "react";
 import {
   Button,
   Input,
@@ -7,19 +7,19 @@ import {
   ModalContent,
   ModalFooter,
   ModalHeader,
-  Select,
-  SelectItem,
   Switch,
 } from "@heroui/react";
 import { useForm, Controller } from "react-hook-form";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { Interface, InterfaceCreate, Network } from "@/api/schemas";
 import {
   createInterface,
   updateInterface,
 } from "@/api/endpoints/interfaces";
+import { listSites } from "@/api/endpoints/sites";
 import { ApiError } from "@/api/client";
+import { EntityAutocomplete } from "@/components/common/EntityAutocomplete";
 
 interface InterfaceFormModalProps {
   isOpen: boolean;
@@ -46,12 +46,6 @@ const inputClassNames = {
   input: "text-sm placeholder:text-default-500",
 };
 
-const selectClassNames = {
-  trigger:
-    "bg-foreground/[0.03] border border-foreground/[0.08] data-[hover=true]:border-foreground/[0.15] data-[focus=true]:border-primary/70 data-[focus=true]:bg-foreground/[0.05] data-[focus-visible=true]:!ring-0 data-[focus-visible=true]:!ring-offset-0 shadow-none",
-  popoverContent:
-    "bg-content1/95 border border-foreground/[0.08] backdrop-blur-xl",
-};
 
 const emptyForm = (): FormValues => ({
   name: "",
@@ -135,9 +129,23 @@ export function InterfaceFormModal({
     },
   });
 
-  const sortedNetworks = [...networks].sort((a, b) =>
-    a.subnet.localeCompare(b.subnet, undefined, { sensitivity: "base" })
-  );
+  // Sites are needed only to enrich each network row with the site name.
+  // Cached across the app via React Query, so this is a free lookup.
+  const sitesQuery = useQuery({
+    queryKey: ["sites"],
+    queryFn: listSites,
+  });
+  const siteNameById = useMemo(() => {
+    const m = new Map<string, string>();
+    for (const s of sitesQuery.data ?? []) m.set(s.id, s.name);
+    return m;
+  }, [sitesQuery.data]);
+
+  // Kept to just the subnet — extra context (site name, VLAN) lives
+  // in the dropdown row's `description` slot instead. textValue is
+  // what HeroUI shows in the trigger after pick, so anything else
+  // would pollute that display.
+  const networkSearchText = (n: Network) => n.subnet;
 
   return (
     <Modal
@@ -216,36 +224,37 @@ export function InterfaceFormModal({
                     name="network_id"
                     rules={{ required: "Network is required" }}
                     render={({ field }) => (
-                      <Select
+                      <EntityAutocomplete<Network>
                         id="iface-network"
-                        aria-label="Network"
-                        placeholder={
-                          networks.length === 0
-                            ? "No networks yet — create one first"
-                            : "Select a network"
+                        ariaLabel="Network"
+                        items={networks}
+                        value={field.value}
+                        onChange={(id) => field.onChange(id ?? "")}
+                        getKey={(n) => n.id}
+                        searchText={networkSearchText}
+                        sortBy={(a, b) =>
+                          a.subnet.localeCompare(b.subnet, undefined, {
+                            sensitivity: "base",
+                          })
                         }
-                        selectedKeys={field.value ? [field.value] : []}
-                        onSelectionChange={(keys) => {
-                          const k = Array.from(keys)[0];
-                          field.onChange(k ? String(k) : "");
+                        getTitle={(n) => (
+                          <span className="font-mono">{n.subnet}</span>
+                        )}
+                        getDescription={(n) => {
+                          const siteName = siteNameById.get(n.site_id);
+                          const parts = [
+                            siteName,
+                            n.vlan != null ? `VLAN ${n.vlan}` : null,
+                          ].filter(Boolean) as string[];
+                          return parts.length > 0
+                            ? parts.join("  ·  ")
+                            : undefined;
                         }}
-                        variant="bordered"
-                        radius="md"
-                        isDisabled={networks.length === 0}
+                        placeholder="Select a network"
+                        emptyPlaceholder="No networks yet — create one first"
                         isInvalid={!!errors.network_id}
                         errorMessage={errors.network_id?.message}
-                        classNames={selectClassNames}
-                      >
-                        {sortedNetworks.map((n) => (
-                          <SelectItem
-                            key={n.id}
-                            textValue={n.subnet}
-                            description={n.description ?? undefined}
-                          >
-                            <span className="font-mono">{n.subnet}</span>
-                          </SelectItem>
-                        ))}
-                      </Select>
+                      />
                     )}
                   />
                 </div>
