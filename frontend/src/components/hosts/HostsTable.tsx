@@ -75,6 +75,12 @@ export function HostsTable({
     () => new Map(clusters.map((c) => [c.id, c])),
     [clusters]
   );
+  // host_id → Host map, used to resolve `parent_host_id` to the
+  // parent host's hostname for display.
+  const hostsById = useMemo(
+    () => new Map(hosts.map((h) => [h.id, h])),
+    [hosts]
+  );
 
   const interfacesByHost = useMemo(() => {
     const map = new Map<string, Interface[]>();
@@ -146,9 +152,11 @@ export function HostsTable({
                   </Chip>
                 </div>
 
-                {/* Labels + cluster chip (border-only, distinguishable from
-                    the filled label chips) */}
-                {(hostLabels.length > 0 || hostCluster) && (
+                {/* Labels + cluster + parent host chip (border-only,
+                    distinguishable from the filled label chips) */}
+                {(hostLabels.length > 0 ||
+                  hostCluster ||
+                  (host.kind === "virtual" && host.parent_host_id)) && (
                   <div className="flex flex-wrap gap-1.5 pl-12">
                     {hostCluster && clusterColors && (
                       <span
@@ -161,6 +169,27 @@ export function HostsTable({
                         {hostCluster.name}
                       </span>
                     )}
+                    {host.kind === "virtual" &&
+                      host.parent_host_id &&
+                      (() => {
+                        const parent = hostsById.get(host.parent_host_id);
+                        return parent ? (
+                          <Chip
+                            size="sm"
+                            variant="flat"
+                            startContent={
+                              <HardDrive size={10} className="ml-1" />
+                            }
+                            classNames={{
+                              base: "h-5 bg-foreground/[0.04] border border-foreground/[0.10]",
+                              content:
+                                "text-[9px] font-mono tracking-wider px-1.5 text-default-500 font-medium",
+                            }}
+                          >
+                            {parent.hostname}
+                          </Chip>
+                        ) : null;
+                      })()}
                     {hostLabels.map((l) => (
                       <Chip
                         key={l.id}
@@ -248,6 +277,7 @@ export function HostsTable({
             <TableColumn key="uuid">ID</TableColumn>
             <TableColumn key="type">Type</TableColumn>
             <TableColumn key="cluster">Cluster</TableColumn>
+            <TableColumn key="parent">Parent host</TableColumn>
             <TableColumn key="label">Labels</TableColumn>
             <TableColumn key="ips">IP addresses</TableColumn>
           </TableHeader>
@@ -321,6 +351,38 @@ export function HostsTable({
                     ) : (
                       <span className="text-default-400/50 italic font-sans text-xs">
                         N/A
+                      </span>
+                    )}
+                  </TableCell>
+
+                  <TableCell>
+                    {host.kind === "virtual" && host.parent_host_id ? (
+                      (() => {
+                        const parent = hostsById.get(host.parent_host_id);
+                        return parent ? (
+                          <Chip
+                            size="sm"
+                            variant="flat"
+                            startContent={
+                              <HardDrive size={10} className="ml-1" />
+                            }
+                            classNames={{
+                              base: "h-6 bg-foreground/[0.04] border border-foreground/[0.10]",
+                              content:
+                                "text-[10px] font-mono tracking-wider px-1.5 text-default-500 font-medium",
+                            }}
+                          >
+                            {parent.hostname}
+                          </Chip>
+                        ) : (
+                          <span className="text-default-400/50 italic font-sans text-xs">
+                            (unknown)
+                          </span>
+                        );
+                      })()
+                    ) : (
+                      <span className="text-default-400/50 italic font-sans text-xs">
+                        —
                       </span>
                     )}
                   </TableCell>

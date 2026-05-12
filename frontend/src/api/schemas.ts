@@ -204,6 +204,11 @@ export const HostSchema = z.object({
   label_ids: z.array(z.string().uuid()).default([]),
   kind: z.enum(HOST_KINDS).default("physical"),
   cluster_id: z.string().uuid().nullable().optional(),
+  // Hypervisor pointer — set on a VM to record which physical host
+  // it runs on. Independent from cluster_id (a Proxmox HA VM has
+  // both: belongs to a cluster AND is currently pinned/running on a
+  // specific node).
+  parent_host_id: z.string().uuid().nullable().optional(),
   user_id: z.string().uuid(),
   created_at: z.string(),
   updated_at: z.string(),
@@ -218,6 +223,7 @@ export const HostCreateSchema = z.object({
   label_ids: z.array(z.string().uuid()).default([]),
   kind: z.enum(HOST_KINDS).default("physical"),
   cluster_id: z.string().uuid().optional().nullable(),
+  parent_host_id: z.string().uuid().optional().nullable(),
 });
 
 export const HostUpdateSchema = HostCreateSchema.partial();

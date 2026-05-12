@@ -39,6 +39,46 @@ def _check_cluster_ownership(
         raise HTTPException(status_code=403, detail="Forbidden")
 
 
+def _validate_parent_host(
+    session: Session,
+    parent_host_id: UUID | None,
+    self_kind: str,
+    self_id: UUID | None,
+    user_id: UUID,
+) -> None:
+    """Validate `parent_host_id` against the invariants:
+
+      - Only a host with kind == "virtual" may have a parent.
+      - The parent must exist, belong to the same user, and be kind == "physical".
+      - A host cannot be its own parent.
+    """
+    if parent_host_id is None:
+        return
+    if self_kind != "virtual":
+        raise HTTPException(
+            status_code=422,
+            detail="Only VMs (kind=virtual) can be assigned to a parent host",
+        )
+    if self_id is not None and parent_host_id == self_id:
+        raise HTTPException(
+            status_code=422,
+            detail="A host cannot be its own parent",
+        )
+    parent_db = session.get(Host, parent_host_id)
+    if not parent_db:
+        raise HTTPException(
+            status_code=404,
+            detail=f"Parent host {parent_host_id} not found",
+        )
+    if parent_db.user_id != user_id:
+        raise HTTPException(status_code=403, detail="Forbidden")
+    if parent_db.kind != "physical":
+        raise HTTPException(
+            status_code=422,
+            detail="Parent host must be a physical host",
+        )
+
+
 def _label_ids_for_host(session: Session, host_id: UUID) -> list[UUID]:
     rows = session.exec(
         select(HostLabel).where(HostLabel.host_id == host_id)
@@ -73,6 +113,7 @@ def _serialize_host(session: Session, host: Host) -> dict:
         "description": host.description,
         "kind": host.kind,
         "cluster_id": host.cluster_id,
+        "parent_host_id": host.parent_host_id,
         "user_id": host.user_id,
         "label_ids": _label_ids_for_host(session, host.id),
         "created_at": host.created_at,
@@ -93,12 +134,16 @@ def create_host(
         _check_label_ownership(session, lid, user_id)
     if host.cluster_id is not None:
         _check_cluster_ownership(session, host.cluster_id, user_id)
+    _validate_parent_host(
+        session, host.parent_host_id, host.kind, None, user_id
+    )
 
     db_host = Host(
         hostname=host.hostname,
         description=host.description,
         kind=host.kind,
         cluster_id=host.cluster_id,
+        parent_host_id=host.parent_host_id,
         user_id=user_id,
     )
     session.add(db_host)
@@ -138,6 +183,32 @@ def update_host(
     # None`) because `null` means "detach from current cluster".
     if "cluster_id" in update_data and update_data["cluster_id"] is not None:
         _check_cluster_ownership(session, update_data["cluster_id"], user_id)
+
+    # Same pattern for parent_host_id. We validate against the EFFECTIVE
+    # kind: if the client sent a new kind in the same request, use that;
+    # otherwise use the kind already on the row. This handles the case
+    # where a host is being flipped from physical → virtual at the same
+    # time as being assigned a parent.
+    if "parent_host_id" in update_data and update_data["parent_host_id"] is not None:
+        effective_kind = update_data.get("kind", host_db.kind)
+        _validate_parent_host(
+            session,
+            update_data["parent_host_id"],
+            effective_kind,
+            host_db.id,
+            user_id,
+        )
+
+    # If the host is being flipped from virtual → physical and it had a
+    # parent_host_id set, that's now incoherent. Auto-clear the parent
+    # to keep the data model consistent.
+    if (
+        "kind" in update_data
+        and update_data["kind"] == "physical"
+        and host_db.parent_host_id is not None
+        and update_data.get("parent_host_id", "__missing__") == "__missing__"
+    ):
+        host_db.parent_host_id = None
 
     for key, value in update_data.items():
         setattr(host_db, key, value)

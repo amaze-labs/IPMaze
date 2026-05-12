@@ -33,7 +33,12 @@ import {
   Label,
   Network,
 } from "@/api/schemas";
-import { createHost, updateHost, deleteHost } from "@/api/endpoints/hosts";
+import {
+  createHost,
+  updateHost,
+  deleteHost,
+  listHosts,
+} from "@/api/endpoints/hosts";
 import {
   deleteInterface,
   listInterfaces,
@@ -60,6 +65,7 @@ interface FormValues {
   label_ids: string[];
   kind: HostKind;
   cluster_id: string; // "" means "no cluster"
+  parent_host_id: string; // "" means "no parent host" (or N/A for physical)
 }
 
 const fieldLabel =
@@ -78,6 +84,7 @@ const emptyForm = (): FormValues => ({
   label_ids: [],
   kind: "physical",
   cluster_id: "",
+  parent_host_id: "",
 });
 
 const fromHost = (h: Host): FormValues => ({
@@ -86,6 +93,7 @@ const fromHost = (h: Host): FormValues => ({
   label_ids: h.label_ids ?? [],
   kind: h.kind ?? "physical",
   cluster_id: h.cluster_id ?? "",
+  parent_host_id: h.parent_host_id ?? "",
 });
 
 function buildPayload(values: FormValues): HostCreate {
@@ -95,6 +103,11 @@ function buildPayload(values: FormValues): HostCreate {
     label_ids: values.label_ids,
     kind: values.kind,
     cluster_id: values.cluster_id || null,
+    // Parent host is only valid for VMs. If the user has flipped a VM
+    // back to physical, drop any stale parent reference so we don't
+    // send an inconsistent payload to the backend.
+    parent_host_id:
+      values.kind === "virtual" ? values.parent_host_id || null : null,
   };
 }
 
@@ -134,8 +147,13 @@ export function HostFormModal({
     control,
     handleSubmit,
     reset,
+    watch,
     formState: { errors, isSubmitting },
   } = useForm<FormValues>({ defaultValues: emptyForm() });
+
+  // Track the live value of `kind` so we can show/hide the parent host
+  // picker. Parent host is only meaningful for VMs.
+  const watchedKind = watch("kind");
 
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
 
@@ -156,6 +174,15 @@ export function HostFormModal({
     queryKey: ["networks"],
     queryFn: listNetworks,
     enabled: isEdit && isOpen,
+  });
+  // We need the full host list to populate the "Parent host" picker
+  // with PHYSICAL hosts only. Loaded whenever the modal is open
+  // (regardless of create/edit) because the picker is relevant both
+  // when creating a new VM and editing an existing one.
+  const hostsQuery = useQuery({
+    queryKey: ["hosts"],
+    queryFn: listHosts,
+    enabled: isOpen,
   });
 
   const allInterfaces = interfacesQuery.data ?? [];
@@ -378,6 +405,61 @@ export function HostFormModal({
                       )}
                     />
                   </div>
+
+                  {/* Parent host (single-select, only for VMs) — the
+                      hypervisor the VM is pinned to. Independent from
+                      cluster_id: a Proxmox HA VM has both (belongs to
+                      a cluster AND currently runs on a specific
+                      node). Hidden entirely when the host is physical
+                      because the concept doesn't apply. */}
+                  {watchedKind === "virtual" && (
+                    <div>
+                      <label htmlFor="host-parent" className={fieldLabel}>
+                        Parent host{" "}
+                        <span className="text-default-500 normal-case tracking-normal">
+                          (optional, physical host)
+                        </span>
+                      </label>
+                      <Controller
+                        control={control}
+                        name="parent_host_id"
+                        render={({ field }) => {
+                          const allHosts = hostsQuery.data ?? [];
+                          // Only physical hosts qualify, and never offer
+                          // the host itself (a host can't be its own
+                          // parent). For a new host (no `host` prop yet)
+                          // there's nothing to exclude.
+                          const physicalHosts = allHosts.filter(
+                            (h) =>
+                              h.kind === "physical" &&
+                              (!host || h.id !== host.id)
+                          );
+                          return (
+                            <EntityAutocomplete<Host>
+                              id="host-parent"
+                              ariaLabel="Parent host"
+                              items={physicalHosts}
+                              value={field.value}
+                              onChange={(id) => field.onChange(id ?? "")}
+                              getKey={(h) => h.id}
+                              searchText={(h) => h.hostname}
+                              sortBy={(a, b) =>
+                                a.hostname.localeCompare(b.hostname, undefined, {
+                                  sensitivity: "base",
+                                })
+                              }
+                              getTitle={(h) => h.hostname}
+                              getDescription={(h) =>
+                                h.description ?? undefined
+                              }
+                              placeholder="No parent"
+                              emptyPlaceholder="No physical hosts yet"
+                            />
+                          );
+                        }}
+                      />
+                    </div>
+                  )}
 
                   {/* Type (physical / virtual) — switch style. The wire
                       model is still the string enum `kind`, but the UI

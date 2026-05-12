@@ -694,6 +694,18 @@ class HostBase(SQLModel):
         index=True,
         ondelete="SET NULL",
     )
+    # Hypervisor (parent host) for a VM. Independent from `cluster_id`:
+    # in Proxmox HA setups a VM belongs to a cluster AND is currently
+    # pinned/running on a specific node, so both can be set together.
+    # Validated at the router level (only VMs can have a parent, and
+    # the parent itself must be a physical host). When the parent is
+    # deleted the FK is set to NULL — the VM survives.
+    parent_host_id: Optional[UUID] = Field(
+        default=None,
+        foreign_key="host.id",
+        index=True,
+        ondelete="SET NULL",
+    )
 
     @field_validator("kind")
     @classmethod
@@ -749,6 +761,8 @@ class HostUpdate(SQLModel):
     # Send `null` to detach from any cluster; omit the field to leave it
     # untouched (Pydantic exclude_unset distinguishes the two).
     cluster_id: Optional[UUID] = None
+    # Same exclude_unset semantics for the hypervisor pointer.
+    parent_host_id: Optional[UUID] = None
 
     @field_validator("kind")
     @classmethod

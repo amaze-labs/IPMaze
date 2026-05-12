@@ -121,6 +121,11 @@ class HostIn(BaseModel):
     kind: str = "physical"
     label_refs: List[str] = Field(default_factory=list)
     cluster_ref: Optional[str] = None
+    # Optional pointer at another host in the SAME document (the
+    # hypervisor). Only valid when kind == "virtual"; the referenced
+    # host must have kind == "physical". Validated cross-doc in the
+    # import pass below.
+    parent_host_ref: Optional[str] = None
 
 
 class InterfaceIn(BaseModel):
@@ -314,6 +319,9 @@ def export_all(
                 "kind": h.kind,
                 "label_refs": sorted(host_label_refs.get(h.id, [])),
                 "cluster_ref": cluster_ref.get(h.cluster_id) if h.cluster_id else None,
+                "parent_host_ref": host_ref.get(h.parent_host_id)
+                if h.parent_host_id
+                else None,
             }
             for h in hosts
         ],
@@ -432,6 +440,11 @@ def import_all(
                 detail=f"Network '{n.subnet}': wifi_ref '{n.wifi_ref}' does not match any wifi",
             )
 
+    # Build a hostname -> kind map so we can validate parent_host_ref
+    # invariants (parent must be physical, host with a parent must be
+    # virtual) without a second iteration.
+    host_kind_by_ref = {h.ref: h.kind for h in payload.hosts}
+
     for h in payload.hosts:
         for lref in h.label_refs:
             if lref not in label_refs:
@@ -444,6 +457,27 @@ def import_all(
                 status_code=422,
                 detail=f"Host '{h.hostname}': cluster_ref '{h.cluster_ref}' does not match any cluster",
             )
+        if h.parent_host_ref is not None:
+            if h.parent_host_ref == h.ref:
+                raise HTTPException(
+                    status_code=422,
+                    detail=f"Host '{h.hostname}': parent_host_ref cannot be self",
+                )
+            if h.parent_host_ref not in host_kind_by_ref:
+                raise HTTPException(
+                    status_code=422,
+                    detail=f"Host '{h.hostname}': parent_host_ref '{h.parent_host_ref}' does not match any host",
+                )
+            if h.kind != "virtual":
+                raise HTTPException(
+                    status_code=422,
+                    detail=f"Host '{h.hostname}': only virtual hosts may have a parent_host_ref",
+                )
+            if host_kind_by_ref[h.parent_host_ref] != "physical":
+                raise HTTPException(
+                    status_code=422,
+                    detail=f"Host '{h.hostname}': parent host must be physical",
+                )
 
     subnet_by_network_ref = {n.ref: n.subnet for n in payload.networks}
     for idx, iface in enumerate(payload.interfaces):
@@ -659,6 +693,8 @@ def import_all(
         session.flush()
         network_uuid[n.ref] = row.id
 
+    # Pass 1: insert hosts WITHOUT parent_host_id (so we have an id for
+    # every host before any inter-host FK is set, regardless of order).
     for h in payload.hosts:
         row = Host(
             user_id=user_id,
@@ -672,6 +708,13 @@ def import_all(
         host_uuid[h.ref] = row.id
         for lref in set(h.label_refs):
             session.add(HostLabel(host_id=row.id, label_id=label_uuid[lref]))
+
+    # Pass 2: resolve parent_host_ref → real UUID and apply.
+    for h in payload.hosts:
+        if h.parent_host_ref:
+            row = session.get(Host, host_uuid[h.ref])
+            if row is not None:
+                row.parent_host_id = host_uuid[h.parent_host_ref]
 
     for iface in payload.interfaces:
         row = Interface(
