@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { useNavigate } from "react-router-dom";
 import { Button, Spinner } from "@heroui/react";
 import { Plus, MapPin, RefreshCw } from "lucide-react";
 
@@ -15,8 +16,11 @@ import { SiteFormModal } from "@/components/sites/SiteFormModal";
 import { EmptyState } from "@/components/common/EmptyState";
 
 export function SitesPage() {
-  const [editing, setEditing] = useState<Site | null>(null);
-  const [modalOpen, setModalOpen] = useState(false);
+  const navigate = useNavigate();
+  // Modal is now only for "Create site" — clicking an existing card
+  // routes to its detail page, where editing is gated behind the
+  // explicit Edit button.
+  const [createModalOpen, setCreateModalOpen] = useState(false);
 
   const sitesQuery = useQuery({
     queryKey: ["sites"],
@@ -50,14 +54,8 @@ export function SitesPage() {
   const vips = vipsQuery.data ?? [];
   const siteVpns = siteVpnsQuery.data ?? [];
 
-  const openCreate = () => {
-    setEditing(null);
-    setModalOpen(true);
-  };
-  const openEdit = (site: Site) => {
-    setEditing(site);
-    setModalOpen(true);
-  };
+  const openCreate = () => setCreateModalOpen(true);
+  const openDetail = (site: Site) => navigate(`/sites/${site.id}`);
 
   const count = sites.length;
 
@@ -133,14 +131,14 @@ export function SitesPage() {
           hosts={hosts}
           vips={vips}
           siteVpns={siteVpns}
-          onEdit={openEdit}
+          onEdit={openDetail}
         />
       )}
 
       <SiteFormModal
-        isOpen={modalOpen}
-        onClose={() => setModalOpen(false)}
-        site={editing}
+        isOpen={createModalOpen}
+        onClose={() => setCreateModalOpen(false)}
+        site={null}
       />
     </div>
   );

@@ -16,6 +16,7 @@ import {
 import { cn, getInitials } from "@/lib/utils";
 import { useAuth } from "@/auth/AuthContext";
 import { useTheme } from "@/theme/ThemeContext";
+import { SearchTrigger } from "@/components/common/SearchTrigger";
 import { SettingsModal } from "./SettingsModal";
 
 const NAV_ITEMS = [
@@ -32,9 +33,15 @@ interface SidebarProps {
   /** Whether the mobile drawer is open. Desktop sidebar is always visible. */
   isMobileOpen?: boolean;
   onMobileClose?: () => void;
+  /** Opens the global search palette. Owned by AppShell. */
+  onSearchOpen?: () => void;
 }
 
-export function Sidebar({ isMobileOpen = false, onMobileClose }: SidebarProps) {
+export function Sidebar({
+  isMobileOpen = false,
+  onMobileClose,
+  onSearchOpen,
+}: SidebarProps) {
   const { user } = useAuth();
   const { isDark, setTheme } = useTheme();
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -88,6 +95,21 @@ export function Sidebar({ isMobileOpen = false, onMobileClose }: SidebarProps) {
           </button>
         )}
       </div>
+
+      {/* Global search trigger — clicking opens the search palette;
+          pressing `/` anywhere has the same effect (handled by
+          AppShell). The trigger doubles as a visual reminder of the
+          keyboard shortcut. */}
+      {onSearchOpen && (
+        <SearchTrigger
+          onClick={() => {
+            onSearchOpen();
+            // On mobile the drawer is open behind the palette — close
+            // it so the user sees the palette properly.
+            if (isMobileOpen) onMobileClose?.();
+          }}
+        />
+      )}
 
       <p className="text-[9px] uppercase tracking-[0.22em] text-default-400 font-medium px-3 mb-2">
         Inventory

@@ -13,7 +13,6 @@ import {
 
 import { Site, SiteVpn } from "@/api/schemas";
 import { MiniMap } from "@/components/map/MiniMap";
-import { UuidChip } from "@/components/common/UuidChip";
 import { formatBandwidth } from "@/lib/utils";
 
 interface SiteCardProps {
@@ -157,12 +156,9 @@ export function SiteCard({
             )}
           </div>
 
-          {/* UUID full */}
-          <div className="pt-0.5">
-            <UuidChip value={site.id} truncate={false} />
-          </div>
-
-          {/* Footer: stat chips — icon + count only so they all fit on one row */}
+          {/* Footer: stat chips — icon + count only so they all fit on one row.
+              The full UUID is intentionally NOT shown on the grid card; it
+              still appears on the site's details page header. */}
           <div className="flex items-center gap-2 pt-3 border-t border-foreground/[0.05]">
             <div
               title={`${networkCount} ${networkCount === 1 ? "network" : "networks"}`}

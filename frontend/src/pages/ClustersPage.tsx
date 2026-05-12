@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { useNavigate } from "react-router-dom";
 import { Button, Spinner } from "@heroui/react";
 import { Boxes, Plus, RefreshCw } from "lucide-react";
 
@@ -12,8 +13,10 @@ import { ClusterFormModal } from "@/components/clusters/ClusterFormModal";
 import { EmptyState } from "@/components/common/EmptyState";
 
 export function ClustersPage() {
-  const [editing, setEditing] = useState<Cluster | null>(null);
-  const [modalOpen, setModalOpen] = useState(false);
+  const navigate = useNavigate();
+  // Modal is now only for "Create cluster"; clicking an existing
+  // cluster navigates to its detail page.
+  const [createModalOpen, setCreateModalOpen] = useState(false);
 
   const clustersQuery = useQuery({
     queryKey: ["clusters"],
@@ -41,14 +44,8 @@ export function ClustersPage() {
   const error =
     clustersQuery.error ?? hostsQuery.error ?? vipsQuery.error;
 
-  const openCreate = () => {
-    setEditing(null);
-    setModalOpen(true);
-  };
-  const openEdit = (c: Cluster) => {
-    setEditing(c);
-    setModalOpen(true);
-  };
+  const openCreate = () => setCreateModalOpen(true);
+  const openDetail = (c: Cluster) => navigate(`/clusters/${c.id}`);
 
   const count = clusters.length;
 
@@ -124,14 +121,14 @@ export function ClustersPage() {
           clusters={clusters}
           hosts={hosts}
           vips={vips}
-          onEdit={openEdit}
+          onEdit={openDetail}
         />
       )}
 
       <ClusterFormModal
-        isOpen={modalOpen}
-        onClose={() => setModalOpen(false)}
-        cluster={editing}
+        isOpen={createModalOpen}
+        onClose={() => setCreateModalOpen(false)}
+        cluster={null}
         hosts={hosts}
         vips={vips}
       />

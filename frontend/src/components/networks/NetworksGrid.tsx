@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 
-import { Interface, Network, Site, Wifi } from "@/api/schemas";
+import { Interface, Network, Site, Vip, Wifi } from "@/api/schemas";
 import { NetworkCard } from "./NetworkCard";
 
 interface NetworksGridProps {
@@ -8,8 +8,8 @@ interface NetworksGridProps {
   sites: Site[];
   wifis: Wifi[];
   interfaces: Interface[];
+  vips: Vip[];
   onEdit: (network: Network) => void;
-  onViewIps: (network: Network) => void;
 }
 
 export function NetworksGrid({
@@ -17,8 +17,8 @@ export function NetworksGrid({
   sites,
   wifis,
   interfaces,
+  vips,
   onEdit,
-  onViewIps,
 }: NetworksGridProps) {
   const sitesById = useMemo(
     () => new Map(sites.map((s) => [s.id, s])),
@@ -29,15 +29,11 @@ export function NetworksGrid({
     [wifis]
   );
 
-  // Pre-compute interface and host counts per network
+  // Per-network counters: unique hosts (a host may have multiple
+  // interfaces on the same subnet — count it once) and VIPs.
   const counts = useMemo(() => {
-    const ifaceCount = new Map<string, number>();
     const hostSets = new Map<string, Set<string>>();
     for (const iface of interfaces) {
-      ifaceCount.set(
-        iface.network_id,
-        (ifaceCount.get(iface.network_id) ?? 0) + 1
-      );
       let set = hostSets.get(iface.network_id);
       if (!set) {
         set = new Set<string>();
@@ -45,8 +41,12 @@ export function NetworksGrid({
       }
       set.add(iface.host_id);
     }
-    return { ifaceCount, hostSets };
-  }, [interfaces]);
+    const vipCount = new Map<string, number>();
+    for (const v of vips) {
+      vipCount.set(v.network_id, (vipCount.get(v.network_id) ?? 0) + 1);
+    }
+    return { hostSets, vipCount };
+  }, [interfaces, vips]);
 
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-5">
@@ -56,10 +56,9 @@ export function NetworksGrid({
           network={network}
           site={sitesById.get(network.site_id)}
           wifi={network.wifi_id ? wifisById.get(network.wifi_id) : undefined}
-          interfaceCount={counts.ifaceCount.get(network.id) ?? 0}
           hostCount={counts.hostSets.get(network.id)?.size ?? 0}
+          vipCount={counts.vipCount.get(network.id) ?? 0}
           onEdit={onEdit}
-          onViewIps={onViewIps}
           index={i}
         />
       ))}

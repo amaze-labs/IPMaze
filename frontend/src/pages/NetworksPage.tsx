@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { useNavigate } from "react-router-dom";
 import { Button, Spinner } from "@heroui/react";
 import { Plus, Network as NetworkIcon, RefreshCw } from "lucide-react";
 
@@ -7,19 +8,19 @@ import { listNetworks } from "@/api/endpoints/networks";
 import { listSites } from "@/api/endpoints/sites";
 import { listWifis } from "@/api/endpoints/wifis";
 import { listInterfaces } from "@/api/endpoints/interfaces";
-import { listHosts } from "@/api/endpoints/hosts";
 import { listVips } from "@/api/endpoints/vips";
-import { listClusters } from "@/api/endpoints/clusters";
 import { Network } from "@/api/schemas";
 import { NetworksGrid } from "@/components/networks/NetworksGrid";
 import { NetworkFormModal } from "@/components/networks/NetworkFormModal";
-import { NetworkIpMapModal } from "@/components/networks/NetworkIpMapModal";
 import { EmptyState } from "@/components/common/EmptyState";
 
 export function NetworksPage() {
-  const [editing, setEditing] = useState<Network | null>(null);
-  const [modalOpen, setModalOpen] = useState(false);
-  const [ipMapNetwork, setIpMapNetwork] = useState<Network | null>(null);
+  const navigate = useNavigate();
+  // Modal is now used ONLY for "Create network" — clicking an existing
+  // network navigates to its dedicated details page where the full
+  // IP map is embedded inline, so we no longer need a per-card "IP
+  // map" launcher modal.
+  const [createModalOpen, setCreateModalOpen] = useState(false);
 
   const networksQuery = useQuery({
     queryKey: ["networks"],
@@ -37,63 +38,38 @@ export function NetworksPage() {
     queryKey: ["interfaces"],
     queryFn: listInterfaces,
   });
-  const hostsQuery = useQuery({
-    queryKey: ["hosts"],
-    queryFn: listHosts,
-  });
   const vipsQuery = useQuery({
     queryKey: ["vips"],
     queryFn: listVips,
-  });
-  const clustersQuery = useQuery({
-    queryKey: ["clusters"],
-    queryFn: listClusters,
   });
 
   const networks = networksQuery.data ?? [];
   const sites = sitesQuery.data ?? [];
   const wifis = wifisQuery.data ?? [];
   const interfaces = interfacesQuery.data ?? [];
-  const hosts = hostsQuery.data ?? [];
   const vips = vipsQuery.data ?? [];
-  const clusters = clustersQuery.data ?? [];
 
   const isLoading =
     networksQuery.isLoading ||
     sitesQuery.isLoading ||
     wifisQuery.isLoading ||
     interfacesQuery.isLoading ||
-    hostsQuery.isLoading ||
-    vipsQuery.isLoading ||
-    clustersQuery.isLoading;
+    vipsQuery.isLoading;
   const isError =
     networksQuery.isError ||
     sitesQuery.isError ||
     wifisQuery.isError ||
     interfacesQuery.isError ||
-    hostsQuery.isError ||
-    vipsQuery.isError ||
-    clustersQuery.isError;
+    vipsQuery.isError;
   const error =
     networksQuery.error ??
     sitesQuery.error ??
     wifisQuery.error ??
     interfacesQuery.error ??
-    hostsQuery.error ??
-    vipsQuery.error ??
-    clustersQuery.error;
+    vipsQuery.error;
 
-  const openCreate = () => {
-    setEditing(null);
-    setModalOpen(true);
-  };
-  const openEdit = (network: Network) => {
-    setEditing(network);
-    setModalOpen(true);
-  };
-  const openIpMap = (network: Network) => {
-    setIpMapNetwork(network);
-  };
+  const openCreate = () => setCreateModalOpen(true);
+  const openDetail = (network: Network) => navigate(`/networks/${network.id}`);
 
   const count = networks.length;
   const noSites = !sitesQuery.isLoading && sites.length === 0;
@@ -152,7 +128,6 @@ export function NetworksPage() {
               sitesQuery.refetch();
               wifisQuery.refetch();
               interfacesQuery.refetch();
-              hostsQuery.refetch();
               vipsQuery.refetch();
             },
           }}
@@ -180,30 +155,18 @@ export function NetworksPage() {
           sites={sites}
           wifis={wifis}
           interfaces={interfaces}
-          onEdit={openEdit}
-          onViewIps={openIpMap}
+          vips={vips}
+          onEdit={openDetail}
         />
       )}
 
       <NetworkFormModal
-        isOpen={modalOpen}
-        onClose={() => setModalOpen(false)}
-        network={editing}
+        isOpen={createModalOpen}
+        onClose={() => setCreateModalOpen(false)}
+        network={null}
         sites={sites}
         wifis={wifis}
       />
-
-      {ipMapNetwork && (
-        <NetworkIpMapModal
-          isOpen={!!ipMapNetwork}
-          onClose={() => setIpMapNetwork(null)}
-          network={ipMapNetwork}
-          interfaces={interfaces}
-          hosts={hosts}
-          vips={vips}
-          clusters={clusters}
-        />
-      )}
     </div>
   );
 }

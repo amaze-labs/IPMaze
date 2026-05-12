@@ -4,9 +4,11 @@ import { Menu } from "lucide-react";
 
 import { Sidebar } from "./Sidebar";
 import { AuroraBackground } from "@/components/common/AuroraBackground";
+import { GlobalSearchModal } from "@/components/common/GlobalSearchModal";
 
 export function AppShell() {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
   const location = useLocation();
 
   // Close the mobile drawer on route change
@@ -14,12 +16,41 @@ export function AppShell() {
     setMobileNavOpen(false);
   }, [location.pathname]);
 
+  // Global "/" shortcut to open the search palette. We skip it when
+  // the user is typing into an input/textarea/contenteditable so the
+  // slash key keeps its normal meaning while editing a field. Also
+  // support Cmd+K / Ctrl+K for the muscle memory of command-palette
+  // users.
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName;
+      const isTyping =
+        tag === "INPUT" ||
+        tag === "TEXTAREA" ||
+        target?.isContentEditable === true;
+
+      if ((e.key === "k" || e.key === "K") && (e.metaKey || e.ctrlKey)) {
+        e.preventDefault();
+        setSearchOpen((open) => !open);
+        return;
+      }
+      if (e.key === "/" && !isTyping) {
+        e.preventDefault();
+        setSearchOpen(true);
+      }
+    };
+    window.addEventListener("keydown", handler);
+    return () => window.removeEventListener("keydown", handler);
+  }, []);
+
   return (
     <div className="relative min-h-dvh flex">
       <AuroraBackground />
       <Sidebar
         isMobileOpen={mobileNavOpen}
         onMobileClose={() => setMobileNavOpen(false)}
+        onSearchOpen={() => setSearchOpen(true)}
       />
       <main className="flex-1 min-w-0 overflow-x-hidden">
         {/* Mobile top bar — only below md */}
@@ -47,6 +78,11 @@ export function AppShell() {
           <Outlet />
         </div>
       </main>
+
+      <GlobalSearchModal
+        isOpen={searchOpen}
+        onClose={() => setSearchOpen(false)}
+      />
     </div>
   );
 }

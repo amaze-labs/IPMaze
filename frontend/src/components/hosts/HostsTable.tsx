@@ -13,6 +13,7 @@ import {
   Cpu,
   HardDrive,
   Network,
+  Pencil,
   Server,
   Tag as TagIcon,
 } from "lucide-react";
@@ -55,6 +56,10 @@ interface HostsTableProps {
   labels: Label[];
   interfaces: Interface[];
   clusters: Cluster[];
+  /** Row click — opens the resource (usually navigates to detail page). */
+  onOpen: (host: Host) => void;
+  /** Pencil button click — opens the edit modal directly without
+   *  routing through the detail page. */
   onEdit: (host: Host) => void;
 }
 
@@ -65,6 +70,7 @@ export function HostsTable({
   labels,
   interfaces,
   clusters,
+  onOpen,
   onEdit,
 }: HostsTableProps) {
   const labelsById = useMemo(
@@ -125,10 +131,10 @@ export function HostsTable({
             <li key={host.id}>
               <button
                 type="button"
-                onClick={() => onEdit(host)}
+                onClick={() => onOpen(host)}
                 className="w-full text-left px-4 py-3.5 flex flex-col gap-2.5 hover:bg-foreground/[0.03] transition-colors"
               >
-                {/* Top row: icon + hostname + type chip */}
+                {/* Top row: icon + hostname + type chip + edit button */}
                 <div className="flex items-center gap-3 min-w-0">
                   <div className="relative shrink-0">
                     <div className="absolute inset-0 rounded-lg bg-gradient-primary blur-md opacity-40" />
@@ -150,6 +156,28 @@ export function HostsTable({
                   >
                     {kp.short}
                   </Chip>
+                  {/* Edit button — stop propagation so the row click
+                      (open detail) doesn't fire when the user taps
+                      this pencil. */}
+                  <span
+                    role="button"
+                    tabIndex={0}
+                    aria-label="Edit host"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onEdit(host);
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.stopPropagation();
+                        e.preventDefault();
+                        onEdit(host);
+                      }
+                    }}
+                    className="inline-flex items-center justify-center w-7 h-7 rounded-full text-default-400 hover:text-foreground hover:bg-foreground/[0.06] transition-colors shrink-0"
+                  >
+                    <Pencil size={13} />
+                  </span>
                 </div>
 
                 {/* Labels + cluster + parent host chip (border-only,
@@ -260,7 +288,7 @@ export function HostsTable({
           removeWrapper
           onRowAction={(key) => {
             const host = hosts.find((h) => h.id === String(key));
-            if (host) onEdit(host);
+            if (host) onOpen(host);
           }}
           classNames={{
             base: "min-w-full",
@@ -280,6 +308,9 @@ export function HostsTable({
             <TableColumn key="parent">Parent host</TableColumn>
             <TableColumn key="label">Labels</TableColumn>
             <TableColumn key="ips">IP addresses</TableColumn>
+            <TableColumn key="actions" align="end">
+              <span className="sr-only">Actions</span>
+            </TableColumn>
           </TableHeader>
           <TableBody items={hosts}>
             {(host) => {
@@ -483,6 +514,31 @@ export function HostsTable({
                         —
                       </span>
                     )}
+                  </TableCell>
+
+                  <TableCell>
+                    {/* Inline edit shortcut. The row already has its
+                        own click handler (open detail); stop propagation
+                        so clicking this pencil doesn't also navigate. */}
+                    <span
+                      role="button"
+                      tabIndex={0}
+                      aria-label="Edit host"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onEdit(host);
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.stopPropagation();
+                          e.preventDefault();
+                          onEdit(host);
+                        }
+                      }}
+                      className="inline-flex items-center justify-center w-8 h-8 rounded-full text-default-400 hover:text-foreground hover:bg-foreground/[0.06] transition-colors"
+                    >
+                      <Pencil size={14} />
+                    </span>
                   </TableCell>
                 </TableRow>
               );

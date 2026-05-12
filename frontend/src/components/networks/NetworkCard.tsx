@@ -1,10 +1,9 @@
 import { Card, CardBody, Chip } from "@heroui/react";
 import {
-  Cable,
-  ListTree,
   MapPin,
   Network as NetworkIcon,
   Server,
+  Waypoints,
   Wifi as WifiIcon,
 } from "lucide-react";
 
@@ -14,10 +13,9 @@ interface NetworkCardProps {
   network: Network;
   site?: Site;
   wifi?: Wifi;
-  interfaceCount: number;
   hostCount: number;
+  vipCount: number;
   onEdit: (network: Network) => void;
-  onViewIps: (network: Network) => void;
   index?: number;
 }
 
@@ -53,10 +51,9 @@ export function NetworkCard({
   network,
   site,
   wifi,
-  interfaceCount,
   hostCount,
+  vipCount,
   onEdit,
-  onViewIps,
   index = 0,
 }: NetworkCardProps) {
   const hasDhcp = network.dhcp_start && network.dhcp_end;
@@ -169,48 +166,35 @@ export function NetworkCard({
             />
           </div>
 
-          {/* Footer: counts + view IPs button */}
-          <div className="flex items-center justify-between gap-2 pt-3 border-t border-foreground/[0.05]">
-            <div className="flex items-center gap-1.5">
-              <Chip
-                size="sm"
-                variant="flat"
-                startContent={<Cable size={10} className="ml-1" />}
-                classNames={{
-                  base: "h-6 bg-foreground/[0.04] border border-foreground/[0.08]",
-                  content:
-                    "text-[10px] font-mono uppercase tracking-wider px-1.5 text-default-500",
-                }}
-              >
-                {interfaceCount}{" "}
-                {interfaceCount === 1 ? "interface" : "interfaces"}
-              </Chip>
-              <Chip
-                size="sm"
-                variant="flat"
-                startContent={<Server size={10} className="ml-1" />}
-                classNames={{
-                  base: "h-6 bg-foreground/[0.04] border border-foreground/[0.08]",
-                  content:
-                    "text-[10px] font-mono uppercase tracking-wider px-1.5 text-default-500",
-                }}
-              >
-                {hostCount} {hostCount === 1 ? "host" : "hosts"}
-              </Chip>
-            </div>
-            <button
-              type="button"
-              onClick={(e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                onViewIps(network);
+          {/* Footer: counter chips. The IP map launcher used to live
+              here too but was removed: the network's detail page
+              already embeds the full IP map inline, so jumping
+              straight to detail (= clicking the card) covers it. */}
+          <div className="flex items-center gap-1.5 pt-3 border-t border-foreground/[0.05]">
+            <Chip
+              size="sm"
+              variant="flat"
+              startContent={<Server size={10} className="ml-1" />}
+              classNames={{
+                base: "h-6 bg-foreground/[0.04] border border-foreground/[0.08]",
+                content:
+                  "text-[10px] font-mono uppercase tracking-wider px-1.5 text-default-500",
               }}
-              className="inline-flex items-center gap-1.5 h-7 px-3 rounded-full bg-primary/15 border border-primary/30 text-[10px] uppercase tracking-wider text-primary-300 font-medium hover:bg-primary/25 transition-colors"
-              aria-label={`View IP map for ${network.subnet}`}
             >
-              <ListTree size={11} />
-              IP map
-            </button>
+              {hostCount} {hostCount === 1 ? "host" : "hosts"}
+            </Chip>
+            <Chip
+              size="sm"
+              variant="flat"
+              startContent={<Waypoints size={10} className="ml-1" />}
+              classNames={{
+                base: "h-6 bg-foreground/[0.04] border border-foreground/[0.08]",
+                content:
+                  "text-[10px] font-mono uppercase tracking-wider px-1.5 text-default-500",
+              }}
+            >
+              {vipCount} {vipCount === 1 ? "vip" : "vips"}
+            </Chip>
           </div>
         </CardBody>
       </Card>

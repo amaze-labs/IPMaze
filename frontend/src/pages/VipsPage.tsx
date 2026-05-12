@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { useNavigate } from "react-router-dom";
 import { Button, Spinner } from "@heroui/react";
 import { Waypoints, Plus, RefreshCw } from "lucide-react";
 
@@ -12,8 +13,12 @@ import { VipFormModal } from "@/components/vips/VipFormModal";
 import { EmptyState } from "@/components/common/EmptyState";
 
 export function VipsPage() {
-  const [editing, setEditing] = useState<Vip | null>(null);
-  const [modalOpen, setModalOpen] = useState(false);
+  const navigate = useNavigate();
+  // VIPs now have a dedicated `/vips/:vipId` route — clicking a card
+  // navigates there instead of opening a modal. This gives uniform
+  // browser behaviour (deep links, middle-click in new tab) with the
+  // other resource types.
+  const [createModalOpen, setCreateModalOpen] = useState(false);
 
   const vipsQuery = useQuery({
     queryKey: ["vips"],
@@ -39,14 +44,8 @@ export function VipsPage() {
   const error =
     vipsQuery.error ?? networksQuery.error ?? clustersQuery.error;
 
-  const openCreate = () => {
-    setEditing(null);
-    setModalOpen(true);
-  };
-  const openEdit = (vip: Vip) => {
-    setEditing(vip);
-    setModalOpen(true);
-  };
+  const openCreate = () => setCreateModalOpen(true);
+  const openDetail = (vip: Vip) => navigate(`/vips/${vip.id}`);
 
   const count = vips.length;
   const noNetworks = !networksQuery.isLoading && networks.length === 0;
@@ -125,13 +124,15 @@ export function VipsPage() {
           }}
         />
       ) : (
-        <VipsGrid vips={vips} networks={networks} onEdit={openEdit} />
+        <VipsGrid vips={vips} networks={networks} onEdit={openDetail} />
       )}
 
+      {/* Create flow only — read-only details and editing live on the
+          dedicated /vips/:vipId page. */}
       <VipFormModal
-        isOpen={modalOpen}
-        onClose={() => setModalOpen(false)}
-        vip={editing}
+        isOpen={createModalOpen}
+        onClose={() => setCreateModalOpen(false)}
+        vip={null}
         networks={networks}
         clusters={clusters}
       />

@@ -501,7 +501,7 @@ export function NetworkFormModal({
                           <span className="text-[10px] uppercase tracking-[0.18em] text-default-400 font-medium">
                             Created
                           </span>
-                          <span className="text-sm text-default-300 leading-tight">
+                          <span className="text-sm text-default-500 leading-tight">
                             {formatDistanceToNow(new Date(network.created_at), {
                               addSuffix: true,
                             })}
@@ -521,7 +521,7 @@ export function NetworkFormModal({
                           <span className="text-[10px] uppercase tracking-[0.18em] text-default-400 font-medium">
                             Updated
                           </span>
-                          <span className="text-sm text-default-300 leading-tight">
+                          <span className="text-sm text-default-500 leading-tight">
                             {formatDistanceToNow(new Date(network.updated_at), {
                               addSuffix: true,
                             })}

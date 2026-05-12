@@ -3,10 +3,15 @@ import { Navigate, Route, Routes } from "react-router-dom";
 import { LoginPage } from "@/pages/LoginPage";
 import { RegisterPage } from "@/pages/RegisterPage";
 import { SitesPage } from "@/pages/SitesPage";
+import { SiteDetailsPage } from "@/pages/SiteDetailsPage";
 import { NetworksPage } from "@/pages/NetworksPage";
+import { NetworkDetailsPage } from "@/pages/NetworkDetailsPage";
 import { HostsPage } from "@/pages/HostsPage";
+import { HostDetailsPage } from "@/pages/HostDetailsPage";
 import { VipsPage } from "@/pages/VipsPage";
+import { VipDetailsPage } from "@/pages/VipDetailsPage";
 import { ClustersPage } from "@/pages/ClustersPage";
+import { ClusterDetailsPage } from "@/pages/ClusterDetailsPage";
 import { WifisPage } from "@/pages/WifisPage";
 import { LabelsPage } from "@/pages/LabelsPage";
 import { PlaceholderPage } from "@/pages/PlaceholderPage";
@@ -21,10 +26,15 @@ export default function App() {
       <Route element={<ProtectedRoute><AppShell /></ProtectedRoute>}>
         <Route index element={<Navigate to="/sites" replace />} />
         <Route path="/sites" element={<SitesPage />} />
+        <Route path="/sites/:siteId" element={<SiteDetailsPage />} />
         <Route path="/networks" element={<NetworksPage />} />
+        <Route path="/networks/:networkId" element={<NetworkDetailsPage />} />
         <Route path="/hosts" element={<HostsPage />} />
+        <Route path="/hosts/:hostId" element={<HostDetailsPage />} />
         <Route path="/vips" element={<VipsPage />} />
+        <Route path="/vips/:vipId" element={<VipDetailsPage />} />
         <Route path="/clusters" element={<ClustersPage />} />
+        <Route path="/clusters/:clusterId" element={<ClusterDetailsPage />} />
         <Route path="/wifis" element={<WifisPage />} />
         <Route path="/labels" element={<LabelsPage />} />
         <Route path="/settings" element={<PlaceholderPage title="Settings" />} />

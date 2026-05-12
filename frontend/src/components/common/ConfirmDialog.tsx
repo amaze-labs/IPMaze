@@ -82,7 +82,12 @@ export function ConfirmDialog({
 
         {description && (
           <ModalBody className="pt-2 px-6">
-            <div className="text-sm text-default-300 leading-relaxed">
+            {/* text-default-500 reads well in BOTH themes:
+                  dark  → #D1D5DB (light gray on near-black)
+                  light → #6B7280 (medium gray on near-white)
+                whereas text-default-300 was nearly invisible in either
+                — too dark in dark mode, too light in light mode. */}
+            <div className="text-sm text-default-500 leading-relaxed">
               {description}
             </div>
           </ModalBody>

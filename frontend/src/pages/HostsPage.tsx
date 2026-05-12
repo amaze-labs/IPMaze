@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { useNavigate } from "react-router-dom";
 import { Button, Spinner } from "@heroui/react";
 import { Plus, Server, RefreshCw, FilterX } from "lucide-react";
 
@@ -20,8 +21,16 @@ import {
 import { EmptyState } from "@/components/common/EmptyState";
 
 export function HostsPage() {
-  const [editing, setEditing] = useState<Host | null>(null);
-  const [modalOpen, setModalOpen] = useState(false);
+  const navigate = useNavigate();
+  // Two separate modal-driven states:
+  //   - `createModalOpen` is for the New-host flow at the top of the
+  //     page.
+  //   - `editingHost` opens the same form modal pre-filled with an
+  //     existing host, triggered by the per-row pencil button. This
+  //     lets users tweak a host without leaving the list — clicking
+  //     the row itself still navigates to the full detail page.
+  const [createModalOpen, setCreateModalOpen] = useState(false);
+  const [editingHost, setEditingHost] = useState<Host | null>(null);
   const [filters, setFilters] = useState<HostsFilters>(emptyHostsFilters);
 
   const hostsQuery = useQuery({
@@ -75,14 +84,9 @@ export function HostsPage() {
     networksQuery.error ??
     sitesQuery.error;
 
-  const openCreate = () => {
-    setEditing(null);
-    setModalOpen(true);
-  };
-  const openEdit = (host: Host) => {
-    setEditing(host);
-    setModalOpen(true);
-  };
+  const openCreate = () => setCreateModalOpen(true);
+  const openDetail = (host: Host) => navigate(`/hosts/${host.id}`);
+  const openEdit = (host: Host) => setEditingHost(host);
 
   // ---- Filtering ---------------------------------------------------------
   const networksById = useMemo(
@@ -255,16 +259,27 @@ export function HostsPage() {
               labels={labels}
               interfaces={interfaces}
               clusters={clusters}
+              onOpen={openDetail}
               onEdit={openEdit}
             />
           )}
         </>
       )}
 
+      {/* Create flow */}
       <HostFormModal
-        isOpen={modalOpen}
-        onClose={() => setModalOpen(false)}
-        host={editing}
+        isOpen={createModalOpen}
+        onClose={() => setCreateModalOpen(false)}
+        host={null}
+        labels={labels}
+        clusters={clusters}
+      />
+
+      {/* Inline-edit flow triggered by the per-row pencil button */}
+      <HostFormModal
+        isOpen={!!editingHost}
+        onClose={() => setEditingHost(null)}
+        host={editingHost}
         labels={labels}
         clusters={clusters}
       />
