@@ -111,7 +111,7 @@ one for the frontend, and a free one for git. The setup runs entirely on
 
 - **Python 3.10+**
 - **[uv](https://docs.astral.sh/uv/)** (fast Python package manager)
-- **Node.js 20+** and **npm** (Vite needs a recent Node)
+- **Node.js 22.12+** (or 20.19+) and **npm** — Vite 8 needs a recent Node
 
 Install uv if you don't have it:
 
@@ -508,7 +508,7 @@ Auth state lives entirely in the HttpOnly cookie set by the backend.
 
 The `Dockerfile` is a 3-stage build:
 
-1. **`frontend-builder`** (`node:20-alpine`) — runs `npm ci` + `vite build` and
+1. **`frontend-builder`** (`node:22-alpine`) — runs `npm ci` + `vite build` and
    produces the static SPA bundle in `/build/dist`.
 2. **`backend-builder`** (`python:3.12-slim`) — installs `uv` and materialises
    the Python dependencies into `/opt/venv` using `uv sync --frozen --no-dev`.

@@ -4,7 +4,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 
 if ! command -v node >/dev/null 2>&1; then
-  echo "❌ node is not installed. Install Node.js 20+ from https://nodejs.org" >&2
+  echo "❌ node is not installed. Install Node.js 22.12+ (or 20.19+) from https://nodejs.org" >&2
   exit 1
 fi
 if ! command -v npm >/dev/null 2>&1; then
