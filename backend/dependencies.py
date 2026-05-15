@@ -1,6 +1,7 @@
 import os
+from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
-from typing import Optional
+from typing import Optional, Tuple
 from uuid import UUID
 
 from sqlalchemy import event
@@ -72,6 +73,97 @@ COOKIE_SECURE = os.getenv("COOKIE_SECURE", "false").lower() == "true"
 # SameSite policy for the auth cookie. "strict" prevents the cookie from
 # being sent on any cross-site request (best CSRF protection).
 COOKIE_SAMESITE = os.getenv("COOKIE_SAMESITE", "strict").lower()
+
+
+# ---------------------------------------------------------------------
+# Auth mode (local username/password OR OpenID Connect — mutually exclusive)
+# ---------------------------------------------------------------------
+# Single source of truth for "are we doing local auth or OIDC?". Parsed once
+# at import time so every other module can read `auth_config.mode` without
+# re-reading env. Validation is fail-fast: misconfigured envs raise during
+# import, not at first request.
+
+ALLOWED_AUTH_MODES = {"local", "oidc"}
+
+
+@dataclass(frozen=True)
+class OIDCConfig:
+    """Resolved OIDC settings. Only populated when AUTH_MODE=oidc."""
+    issuer: str            # without trailing slash
+    client_id: str
+    client_secret: str
+    redirect_uri: str
+    scopes: str            # space-separated, e.g. "openid email profile"
+    username_claim: str    # preferred claim used to derive `User.username`
+    button_label: str      # shown on the SPA login button
+    # Empty tuple means "anyone the IdP authenticates is allowed".
+    allowed_emails: Tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class AuthConfig:
+    """Top-level auth configuration. `oidc` is None when mode == 'local'."""
+    mode: str
+    oidc: Optional[OIDCConfig] = None
+
+
+def _load_auth_config() -> AuthConfig:
+    mode = os.getenv("AUTH_MODE", "local").strip().lower()
+    if mode not in ALLOWED_AUTH_MODES:
+        raise RuntimeError(
+            f"AUTH_MODE={mode!r} is not valid. "
+            f"Allowed values: {sorted(ALLOWED_AUTH_MODES)}."
+        )
+
+    if mode == "local":
+        return AuthConfig(mode="local")
+
+    required = {
+        "OIDC_ISSUER": os.getenv("OIDC_ISSUER"),
+        "OIDC_CLIENT_ID": os.getenv("OIDC_CLIENT_ID"),
+        "OIDC_CLIENT_SECRET": os.getenv("OIDC_CLIENT_SECRET"),
+        "OIDC_REDIRECT_URI": os.getenv("OIDC_REDIRECT_URI"),
+    }
+    missing = sorted(k for k, v in required.items() if not v)
+    if missing:
+        raise RuntimeError(
+            "AUTH_MODE=oidc requires the following environment variables "
+            f"to be set: {', '.join(missing)}."
+        )
+
+    issuer = required["OIDC_ISSUER"].rstrip("/")
+    scopes = (os.getenv("OIDC_SCOPES") or "openid email profile").strip()
+    username_claim = (
+        os.getenv("OIDC_USERNAME_CLAIM") or "preferred_username"
+    ).strip()
+    button_label = (
+        os.getenv("OIDC_BUTTON_LABEL") or "Sign in with SSO"
+    ).strip()
+
+    raw_allow = os.getenv("OIDC_ALLOWED_EMAILS", "")
+    allowed_emails = tuple(
+        s.strip().lower() for s in raw_allow.split(",") if s.strip()
+    )
+
+    return AuthConfig(
+        mode="oidc",
+        oidc=OIDCConfig(
+            issuer=issuer,
+            client_id=required["OIDC_CLIENT_ID"],
+            client_secret=required["OIDC_CLIENT_SECRET"],
+            redirect_uri=required["OIDC_REDIRECT_URI"],
+            scopes=scopes,
+            username_claim=username_claim,
+            button_label=button_label,
+            allowed_emails=allowed_emails,
+        ),
+    )
+
+
+# Singleton, materialised at import time so a bad config never produces a
+# partially-booted server. Other modules import this directly.
+auth_config: AuthConfig = _load_auth_config()
+
 
 pwd_context = CryptContext(schemes=["argon2"], deprecated="auto")
 
