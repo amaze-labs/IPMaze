@@ -283,7 +283,7 @@ export function HostsTable({
                           : undefined
                       }
                       onClick={(e) => e.stopPropagation()}
-                      className="flex flex-wrap gap-1.5 pl-12 outline-none focus-visible:ring-1 focus-visible:ring-primary/40 rounded-md"
+                      className="flex flex-nowrap items-center gap-1.5 pl-12 outline-none focus-visible:ring-1 focus-visible:ring-primary/40 rounded-md"
                     >
                       {visibleInterfaces.map((iface) => (
                         <Chip
@@ -294,9 +294,9 @@ export function HostsTable({
                             <Network size={10} className="ml-1" />
                           }
                           classNames={{
-                            base: "h-5 bg-foreground/[0.04] border border-foreground/[0.08]",
+                            base: "h-5 shrink-0 bg-foreground/[0.04] border border-foreground/[0.08]",
                             content:
-                              "text-[9px] font-mono tracking-wider px-1.5 text-default-500 font-medium",
+                              "text-[9px] font-mono tracking-wider px-1.5 text-default-500 font-medium whitespace-nowrap",
                           }}
                         >
                           {iface.ip}
@@ -307,7 +307,7 @@ export function HostsTable({
                           size="sm"
                           variant="flat"
                           classNames={{
-                            base: "h-5 bg-foreground/[0.04] border border-foreground/[0.08]",
+                            base: "h-5 shrink-0 bg-foreground/[0.04] border border-foreground/[0.08]",
                             content:
                               "text-[9px] font-mono tracking-wider px-2 text-default-400 font-medium",
                           }}
@@ -531,7 +531,7 @@ export function HostsTable({
                               : undefined
                           }
                           onClick={(e) => e.stopPropagation()}
-                          className="flex flex-wrap gap-1.5 outline-none focus-visible:ring-1 focus-visible:ring-primary/40 rounded-md"
+                          className="flex flex-nowrap items-center gap-1.5 outline-none focus-visible:ring-1 focus-visible:ring-primary/40 rounded-md"
                         >
                           {visibleInterfaces.map((iface) => (
                             <Chip
@@ -542,9 +542,9 @@ export function HostsTable({
                                 <Network size={10} className="ml-1" />
                               }
                               classNames={{
-                                base: "h-6 bg-foreground/[0.04] border border-foreground/[0.08]",
+                                base: "h-6 shrink-0 bg-foreground/[0.04] border border-foreground/[0.08]",
                                 content:
-                                  "text-[10px] font-mono tracking-wider px-1.5 text-default-500 font-medium",
+                                  "text-[10px] font-mono tracking-wider px-1.5 text-default-500 font-medium whitespace-nowrap",
                               }}
                             >
                               {iface.ip}
@@ -555,7 +555,7 @@ export function HostsTable({
                               size="sm"
                               variant="flat"
                               classNames={{
-                                base: "h-6 bg-foreground/[0.04] border border-foreground/[0.08]",
+                                base: "h-6 shrink-0 bg-foreground/[0.04] border border-foreground/[0.08]",
                                 content:
                                   "text-[10px] font-mono tracking-wider px-2 text-default-400 font-medium",
                               }}
