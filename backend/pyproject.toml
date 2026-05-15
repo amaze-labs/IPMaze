@@ -14,6 +14,9 @@ dependencies = [
     # OIDC client (Authorization Code + PKCE + ID token validation via JWKS).
     # Only used when AUTH_MODE=oidc; harmless to ship when AUTH_MODE=local.
     "authlib>=1.3",
+    # DB schema migrations. Runs `alembic upgrade head` at app startup and
+    # is also used at dev time via the `alembic` CLI.
+    "alembic>=1.13",
 ]
 
 [dependency-groups]

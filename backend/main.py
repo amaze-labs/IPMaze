@@ -3,6 +3,8 @@ import time
 from contextlib import asynccontextmanager
 from pathlib import Path
 
+from alembic import command
+from alembic.config import Config
 from fastapi import FastAPI, HTTPException, Request, Depends
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
@@ -25,7 +27,7 @@ from routers import (
     vips,
     wifis,
 )
-from dependencies import auth_config, create_db_and_tables, engine, get_session
+from dependencies import auth_config, engine, get_session
 from logging_config import configure_logging, get_logger
 
 # ---------------------------------------------------------------------
@@ -37,13 +39,32 @@ access_log = get_logger("access")
 
 
 # ---------------------------------------------------------------------
+# Schema migrations
+#
+# Runs `alembic upgrade head` against the same SQLite file the app
+# reads. Invoked from the lifespan so the API never serves a request
+# against an out-of-date schema. Idempotent: when the DB is already
+# at head it's a no-op.
+# ---------------------------------------------------------------------
+def _run_migrations() -> None:
+    cfg_path = Path(__file__).parent / "alembic.ini"
+    cfg = Config(str(cfg_path))
+    # script_location in alembic.ini is `alembic` (relative). When the
+    # app is started from outside backend/ that relative path breaks;
+    # pin it to the absolute folder next to this file.
+    cfg.set_main_option("script_location", str(cfg_path.parent / "alembic"))
+    command.upgrade(cfg, "head")
+
+
+# ---------------------------------------------------------------------
 # Lifespan: replaces the deprecated @app.on_event("startup"/"shutdown")
 # ---------------------------------------------------------------------
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     log.info("Starting IPMaze API")
-    create_db_and_tables()
-    log.info("Database ready")
+    log.info("Running database migrations")
+    _run_migrations()
+    log.info("Database up to date")
     yield
     log.info("Shutting down IPMaze API")
     engine.dispose()
