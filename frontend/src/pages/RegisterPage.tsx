@@ -89,7 +89,7 @@ export function RegisterPage() {
                 isRequired
                 autoCapitalize="off"
                 autoCorrect="off"
-                spellCheck={false}
+                spellCheck="false"
                 classNames={inputClassNames}
               />
             </div>

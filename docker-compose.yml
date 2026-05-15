@@ -1,0 +1,54 @@
+# IPMaze — single-service compose. Wires the image built by ./Dockerfile to
+# a named volume for SQLite, the host's port 8000, and the env file.
+#
+#   1. Generate a secret once:
+#        echo "SECRET_KEY=$(python -c 'import secrets;print(secrets.token_hex(32))')" >> .env
+#   2. Build + start:
+#        docker compose up -d --build
+#   3. First user (one-time bootstrap, while the container is running):
+#        curl -X POST http://localhost:8000/api/auth/register \
+#          -H "Content-Type: application/json" \
+#          -d '{"username":"admin","password":"changeme","full_name":"Admin"}'
+#
+# To put it behind Caddy / Traefik on a real hostname, drop the `ports`
+# block and attach to your reverse-proxy network instead. Don't forget to
+# flip COOKIE_SECURE=true once you're on HTTPS.
+
+services:
+  ipmaze:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: ipmaze:latest
+    container_name: ipmaze
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    environment:
+      # REQUIRED — set in .env or pass via `-e` on the CLI.
+      SECRET_KEY: "${SECRET_KEY:?SECRET_KEY must be set (see comments at top of docker-compose.yml)}"
+      # Optional overrides. Defaults baked into the image are sensible for
+      # a homelab on a private LAN; tighten them when exposing publicly.
+      ACCESS_TOKEN_EXPIRE_SECONDS: "${ACCESS_TOKEN_EXPIRE_SECONDS:-3600}"
+      COOKIE_SECURE: "${COOKIE_SECURE:-false}"
+      COOKIE_SAMESITE: "${COOKIE_SAMESITE:-strict}"
+      LOG_LEVEL: "${LOG_LEVEL:-INFO}"
+      # Same-origin (SPA served by FastAPI) → no CORS needed. Set this only
+      # if you front the API on a different hostname than the frontend.
+      CORS_ALLOWED_ORIGINS: "${CORS_ALLOWED_ORIGINS:-}"
+    volumes:
+      - ipmaze-data:/data
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+volumes:
+  ipmaze-data:
+    # Named volume managed by Docker. Use `docker volume inspect ipmaze-data`
+    # to see where it lives on the host. Swap for a bind-mount if you want
+    # the SQLite file on a specific path (e.g. an SSD or a backed-up dir):
+    #   volumes:
+    #     - /srv/ipmaze:/data

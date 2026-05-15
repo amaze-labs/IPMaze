@@ -250,7 +250,7 @@ export function SiteVpnSection({ siteId }: SiteVpnSectionProps) {
             className="flex-1 min-w-0"
             autoCapitalize="off"
             autoCorrect="off"
-            spellCheck={false}
+            spellCheck="false"
             isDisabled={otherSites.length === 0}
           />
           <ArrowLeftRight
@@ -309,7 +309,7 @@ export function SiteVpnSection({ siteId }: SiteVpnSectionProps) {
             className="flex-1 min-w-0"
             autoCapitalize="off"
             autoCorrect="off"
-            spellCheck={false}
+            spellCheck="false"
             isDisabled={otherSites.length === 0}
           />
         </div>

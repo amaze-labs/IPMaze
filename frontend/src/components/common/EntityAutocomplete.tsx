@@ -17,7 +17,10 @@ import { Autocomplete, AutocompleteItem } from "@heroui/react";
  * exchanged as a plain string id (or null when cleared).
  */
 
-interface EntityAutocompleteProps<T> {
+// `T extends object` is required by HeroUI's `Autocomplete.defaultItems`
+// generic constraint (`Iterable<object>`). Every entity in this app is
+// a record/object so the constraint is satisfied in practice.
+interface EntityAutocompleteProps<T extends object> {
   items: T[];
 
   /** Selected id, or null/undefined when nothing is selected. */
@@ -80,7 +83,7 @@ const itemBaseClass = [
   "transition-colors",
 ].join(" ");
 
-export function EntityAutocomplete<T>({
+export function EntityAutocomplete<T extends object>({
   items,
   value,
   onChange,

@@ -1,0 +1,51 @@
+# Keep the build context small and reproducible.
+
+# Local dev / VCS
+.git
+.gitignore
+.github
+*.md
+LICENSE
+
+# Editor / OS noise
+.vscode
+.idea
+.DS_Store
+Thumbs.db
+
+# Frontend artefacts — rebuilt inside the image
+frontend/node_modules
+frontend/dist
+frontend/.vite
+frontend/coverage
+
+# Backend artefacts — venv rebuilt inside the image, no compiled bytecode
+backend/.venv
+backend/__pycache__
+backend/**/__pycache__
+backend/*.pyc
+backend/**/*.pyc
+backend/.pytest_cache
+backend/.mypy_cache
+backend/.ruff_cache
+
+# SQLite / runtime data that absolutely must NOT be baked into the image
+backend/database.db
+backend/database.db-journal
+backend/*.db
+backend/*.sqlite*
+
+# Sample exports / dumps
+ipmaze-sample-export.json
+ipmaze-*-export.json
+*.dump
+
+# Local env files — secrets stay outside the image
+.env
+.env.*
+!.env.example
+
+# Docker meta — don't recursively include the Dockerfile itself
+Dockerfile
+docker-compose*.yml
+.dockerignore

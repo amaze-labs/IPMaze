@@ -329,7 +329,7 @@ export function GlobalSearchModal({ isOpen, onClose }: GlobalSearchModalProps) {
             className="flex-1 bg-transparent outline-none text-base text-foreground placeholder:text-default-500"
             autoCapitalize="off"
             autoCorrect="off"
-            spellCheck={false}
+            spellCheck="false"
           />
           <kbd className="hidden sm:inline-flex items-center justify-center h-6 px-2 rounded-md bg-foreground/[0.06] border border-foreground/[0.10] text-[10px] font-mono uppercase tracking-wider text-default-500">
             Esc

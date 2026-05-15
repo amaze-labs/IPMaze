@@ -324,7 +324,7 @@ export function SettingsModal({
                       radius="md"
                       autoCapitalize="off"
                       autoCorrect="off"
-                      spellCheck={false}
+                      spellCheck="false"
                       classNames={inputClassNames}
                     />
                   </div>

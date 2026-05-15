@@ -302,7 +302,7 @@ export function HostFormModal({
                           classNames={inputClassNames}
                           autoCapitalize="off"
                           autoCorrect="off"
-                          spellCheck={false}
+                          spellCheck="false"
                         />
                       )}
                     />

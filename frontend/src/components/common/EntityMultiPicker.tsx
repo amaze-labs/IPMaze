@@ -21,7 +21,9 @@ import { Autocomplete, AutocompleteItem, Chip } from "@heroui/react";
  * regardless of content length.
  */
 
-interface EntityMultiPickerProps<T> {
+// `T extends object` is required by HeroUI's `Autocomplete.defaultItems`
+// generic constraint (`Iterable<object>`).
+interface EntityMultiPickerProps<T extends object> {
   items: T[];
 
   /** Currently selected ids. */
@@ -81,7 +83,7 @@ const itemBaseClass = [
   "transition-colors",
 ].join(" ");
 
-export function EntityMultiPicker<T>({
+export function EntityMultiPicker<T extends object>({
   items,
   selectedIds,
   onChange,

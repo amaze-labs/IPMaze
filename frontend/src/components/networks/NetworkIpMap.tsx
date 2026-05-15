@@ -437,7 +437,7 @@ export function NetworkIpMap({
           classNames={inputClassNames}
           autoCapitalize="off"
           autoCorrect="off"
-          spellCheck={false}
+          spellCheck="false"
           isClearable
           onClear={() => setSearch("")}
           className="basis-full sm:basis-0 sm:flex-1 sm:min-w-[220px]"

@@ -240,7 +240,7 @@ export function NetworkFormModal({
                           classNames={inputClassNames}
                           autoCapitalize="off"
                           autoCorrect="off"
-                          spellCheck={false}
+                          spellCheck="false"
                         />
                       )}
                     />
@@ -383,7 +383,7 @@ export function NetworkFormModal({
                           classNames={inputClassNames}
                           autoCapitalize="off"
                           autoCorrect="off"
-                          spellCheck={false}
+                          spellCheck="false"
                         />
                       )}
                     />

@@ -223,7 +223,7 @@ export function WifiFormModal({ isOpen, onClose, wifi }: WifiFormModalProps) {
                           classNames={inputClassNames}
                           autoCapitalize="off"
                           autoCorrect="off"
-                          spellCheck={false}
+                          spellCheck="false"
                         />
                       )}
                     />

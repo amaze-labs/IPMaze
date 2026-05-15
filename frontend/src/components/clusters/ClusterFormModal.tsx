@@ -340,7 +340,7 @@ export function ClusterFormModal({
                           classNames={inputClassNames}
                           autoCapitalize="off"
                           autoCorrect="off"
-                          spellCheck={false}
+                          spellCheck="false"
                         />
                       )}
                     />

@@ -16,7 +16,9 @@ export function HostsGrid({ hosts, labels, onEdit }: HostsGridProps) {
         <HostCard
           key={host.id}
           host={host}
-          label={host.label_id ? labelsById.get(host.label_id) : undefined}
+          label={
+            host.label_ids?.[0] ? labelsById.get(host.label_ids[0]) : undefined
+          }
           onEdit={onEdit}
           index={i}
         />

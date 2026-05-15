@@ -1,0 +1,137 @@
+# syntax=docker/dockerfile:1.7
+
+# =============================================================================
+# IPMaze — single-image production build.
+#
+# Three stages:
+#   1. frontend-builder → `vite build` produces the static SPA bundle.
+#   2. backend-builder  → `uv sync` materialises the Python deps into a venv.
+#   3. runtime          → minimal Python image that bundles the venv + the
+#                          built SPA, served by `fastapi run` (the
+#                          production CLI from fastapi[standard], which
+#                          wraps uvicorn) on port 8000.
+#
+# Build from the repo root:
+#   docker build -t ipmaze .
+#
+# Run (DB persisted on a host bind-mount):
+#   docker run -d --name ipmaze -p 8000:8000 \
+#     -e SECRET_KEY="$(python -c 'import secrets;print(secrets.token_hex(32))')" \
+#     -v $PWD/ipmaze-data:/data ipmaze
+#
+# Or use the bundled `docker compose up -d` (see docker-compose.yml).
+# =============================================================================
+
+
+# -----------------------------------------------------------------------------
+# 1. Frontend builder
+# -----------------------------------------------------------------------------
+FROM node:20-alpine AS frontend-builder
+
+WORKDIR /build
+
+# Copy only the manifest first so the npm install layer is cached as long as
+# the lockfile is unchanged. The actual sources land after `npm ci`.
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci --no-audit --no-fund
+
+COPY frontend/ ./
+RUN npm run build
+
+
+# -----------------------------------------------------------------------------
+# 2. Backend builder (Python venv with `uv`)
+# -----------------------------------------------------------------------------
+FROM python:3.12-slim-bookworm AS backend-builder
+
+# uv is a fast, drop-in pip replacement that reads pyproject.toml + uv.lock
+# directly. Installed once at the image level.
+RUN pip install --no-cache-dir uv==0.5.* \
+ && apt-get update \
+ && apt-get install -y --no-install-recommends build-essential \
+ && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /build
+
+# Lockfile + manifest first → docker cache for the dep-install layer.
+COPY backend/pyproject.toml backend/uv.lock ./
+
+# `--frozen` requires uv.lock to be in sync with pyproject.toml — that's what
+# we want for a reproducible image build. `--no-dev` skips the pytest group.
+# `UV_PROJECT_ENVIRONMENT` puts the venv in a stable path we'll COPY in the
+# runtime stage.
+ENV UV_PROJECT_ENVIRONMENT=/opt/venv \
+    UV_LINK_MODE=copy
+RUN uv sync --frozen --no-dev --no-install-project
+
+
+# -----------------------------------------------------------------------------
+# 3. Runtime
+# -----------------------------------------------------------------------------
+FROM python:3.12-slim-bookworm AS runtime
+
+# Runtime-only deps: curl is used by the HEALTHCHECK. No build-essential here.
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends curl \
+ && rm -rf /var/lib/apt/lists/*
+
+# Run as an unprivileged user. The /data volume gets chowned at build time so
+# the bind-mount inherits the right ownership when nothing is mounted; if a
+# host volume IS mounted, the user must ensure it's writable by uid 1000.
+RUN groupadd --system --gid 1000 app \
+ && useradd --system --uid 1000 --gid 1000 --home /home/app --create-home app
+
+ENV PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PATH="/opt/venv/bin:$PATH" \
+    # Defaults that the user can override at `docker run -e ...`
+    DATABASE_FILE=/data/database.db \
+    STATIC_DIR=/app/static \
+    ACCESS_TOKEN_EXPIRE_SECONDS=3600 \
+    COOKIE_SECURE=false \
+    COOKIE_SAMESITE=strict \
+    LOG_LEVEL=INFO \
+    # Empty allowlist by default — same-origin SPA needs no CORS. Override
+    # if you put a reverse proxy on a different hostname.
+    CORS_ALLOWED_ORIGINS="" \
+    # Trust X-Forwarded-* from any IP (uvicorn reads this env var). Lets
+    # the app see real client IPs and schemes when behind Caddy /
+    # Traefik / nginx. Override with a CIDR list if you want tighter
+    # trust boundaries.
+    FORWARDED_ALLOW_IPS="*"
+
+# Bring in the venv first so changes to source code don't bust this layer.
+COPY --from=backend-builder /opt/venv /opt/venv
+
+WORKDIR /app
+
+# Backend source, then the built SPA.
+COPY --chown=app:app backend/ ./
+COPY --from=frontend-builder --chown=app:app /build/dist ./static
+
+# /data is the SQLite home — must be writable, and an empty volume should
+# work out of the box.
+RUN mkdir -p /data && chown -R app:app /data /app
+
+USER app
+EXPOSE 8000
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+  CMD curl -fsS http://localhost:8000/health >/dev/null || exit 1
+
+# `fastapi run` is the production-grade launcher shipped with
+# `fastapi[standard]`. It wraps uvicorn with production defaults
+# (no reload, optimised event loop, sensible workers). We pass
+# `--proxy-headers` so X-Forwarded-* from the reverse proxy is
+# honoured, and the breadth of IPs allowed to set those headers is
+# tuned via the `FORWARDED_ALLOW_IPS` env var (see above).
+#
+# We pin `--workers 1` because the app uses SQLite — multiple worker
+# processes would each open their own connection pool and contend on
+# the single-writer database lock. Switch to Postgres if you ever
+# need horizontal scaling.
+CMD ["fastapi", "run", "main.py", \
+     "--host", "0.0.0.0", \
+     "--port", "8000", \
+     "--workers", "1", \
+     "--proxy-headers"]

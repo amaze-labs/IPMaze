@@ -91,7 +91,7 @@ export function LoginPage() {
                 autoComplete="username"
                 autoCapitalize="off"
                 autoCorrect="off"
-                spellCheck={false}
+                spellCheck="false"
                 classNames={inputClassNames}
               />
             </div>

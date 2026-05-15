@@ -1,10 +1,12 @@
 import os
 import time
 from contextlib import asynccontextmanager
+from pathlib import Path
 
-from fastapi import FastAPI, Request, Depends
+from fastapi import FastAPI, HTTPException, Request, Depends
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session
@@ -157,3 +159,67 @@ app.include_router(transfer.router)
 app.include_router(users.router)
 app.include_router(vips.router)
 app.include_router(wifis.router)
+
+
+# ---------------------------------------------------------------------
+# Frontend SPA (production / Docker)
+#
+# In Docker the built frontend (`vite build`) is copied into the image
+# and `STATIC_DIR` points at it. The order matters: this block MUST
+# come AFTER all API `include_router` calls because the SPA fallback
+# uses a catch-all path matcher and FastAPI resolves routes in
+# registration order.
+#
+# During local dev no `STATIC_DIR` is set → this block is a no-op and
+# the frontend is served by `vite dev` on its own port with CORS
+# allowing the API origin (legacy two-process setup).
+# ---------------------------------------------------------------------
+_STATIC_DIR = os.getenv("STATIC_DIR")
+if _STATIC_DIR:
+    static_path = Path(_STATIC_DIR)
+    if static_path.is_dir():
+        # Vite emits hashed assets under `assets/`. We mount that
+        # subdirectory directly so HeroUI/font/leaflet bundles get
+        # streamed with the right `Content-Type` and cache headers.
+        assets_path = static_path / "assets"
+        if assets_path.is_dir():
+            app.mount(
+                "/assets",
+                StaticFiles(directory=str(assets_path)),
+                name="assets",
+            )
+
+        # SPA fallback — every GET that didn't match an API route
+        # returns `index.html` so client-side routing (react-router)
+        # can take over. The `{full_path:path}` matcher must NOT
+        # collide with API prefixes, so we explicitly reject any path
+        # that starts with `api/` or `health` (those would otherwise
+        # 404 through here instead of returning the API's own error).
+        index_html = static_path / "index.html"
+
+        @app.get("/{full_path:path}")
+        async def _spa_fallback(full_path: str):
+            # `full_path` is the URL path WITHOUT the leading slash:
+            #   /api          -> "api"
+            #   /api/         -> "api/"
+            #   /api/foo      -> "api/foo"
+            #   /health       -> "health"  (only hits us if the specific
+            #                                 @app.get("/health") above
+            #                                 didn't match — shouldn't
+            #                                 happen, but defend anyway)
+            if (
+                full_path in ("api", "health")
+                or full_path.startswith("api/")
+            ):
+                raise HTTPException(status_code=404)
+            if not index_html.is_file():
+                raise HTTPException(status_code=500, detail="SPA bundle missing")
+            return FileResponse(index_html)
+
+        log.info("Serving frontend SPA from %s", static_path)
+    else:
+        log.warning(
+            "STATIC_DIR=%s is set but the directory does not exist; "
+            "frontend will NOT be served.",
+            _STATIC_DIR,
+        )

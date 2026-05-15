@@ -3,7 +3,9 @@ import { User, UserSchema } from "@/api/schemas";
 
 export interface UserUpdateInput {
   username?: string;
-  full_name?: string;
+  // `null` clears the field on the backend; `undefined` leaves it
+  // untouched (Pydantic exclude_unset distinguishes the two).
+  full_name?: string | null;
   avatar_base64?: string | null;
 }
 

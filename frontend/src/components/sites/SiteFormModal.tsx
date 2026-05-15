@@ -361,7 +361,7 @@ export function SiteFormModal({ isOpen, onClose, site }: SiteFormModalProps) {
                         classNames={inputClassNames}
                         autoCapitalize="off"
                         autoCorrect="off"
-                        spellCheck={false}
+                        spellCheck="false"
                       />
                     )}
                   />

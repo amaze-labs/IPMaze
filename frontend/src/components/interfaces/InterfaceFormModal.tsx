@@ -208,7 +208,7 @@ export function InterfaceFormModal({
                         classNames={inputClassNames}
                         autoCapitalize="off"
                         autoCorrect="off"
-                        spellCheck={false}
+                        spellCheck="false"
                       />
                     )}
                   />
@@ -287,7 +287,7 @@ export function InterfaceFormModal({
                           classNames={inputClassNames}
                           autoCapitalize="off"
                           autoCorrect="off"
-                          spellCheck={false}
+                          spellCheck="false"
                         />
                       )}
                     />
@@ -314,7 +314,7 @@ export function InterfaceFormModal({
                           classNames={inputClassNames}
                           autoCapitalize="off"
                           autoCorrect="off"
-                          spellCheck={false}
+                          spellCheck="false"
                         />
                       )}
                     />
