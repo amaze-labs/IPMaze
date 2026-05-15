@@ -18,6 +18,7 @@ from dependencies import (
     create_access_token,
     set_access_token_cookie,
     verify_jwt,
+    auth_config,
     ACCESS_TOKEN_COOKIE,
 )
 from logging_config import get_logger
@@ -28,8 +29,18 @@ log = get_logger("users")
 router = APIRouter()
 
 
+def _reject_in_oidc_mode(detail: str) -> None:
+    """Raise 403 when AUTH_MODE=oidc. Local-auth-only endpoints call this
+    at the top so they're a no-op when the IdP owns identity."""
+    if auth_config.mode == "oidc":
+        raise HTTPException(status_code=403, detail=detail)
+
+
 @router.post("/api/register", tags=["users"])
 def register(request: RegisterRequest, session: Session = Depends(get_session)) -> dict:
+    _reject_in_oidc_mode(
+        "Registration is disabled (managed by your identity provider)"
+    )
     statement = select(User).where(User.username == request.username)
     if session.exec(statement).first():
         raise HTTPException(status_code=400, detail="Username already exists")
@@ -52,6 +63,9 @@ def login(
     response: Response,
     session: Session = Depends(get_session),
 ) -> dict:
+    _reject_in_oidc_mode(
+        "Password login is disabled (use Sign in with SSO)"
+    )
     statement = select(User).where(User.username == request.username)
     user = session.exec(statement).first()
     # Reject password login for OIDC-provisioned users (password_hash is None
@@ -141,6 +155,9 @@ def change_my_password(
     session: Session = Depends(get_session),
     user_data: dict = Depends(verify_jwt),
 ):
+    _reject_in_oidc_mode(
+        "Password change is disabled (managed by your identity provider)"
+    )
     user_db = session.get(User, user_data["user_id"])
     if not user_db:
         raise HTTPException(status_code=404, detail="User not found")
