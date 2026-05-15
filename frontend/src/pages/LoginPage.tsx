@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Button, Input } from "@heroui/react";
-import { Eye, EyeOff, ArrowRight } from "lucide-react";
+import { Eye, EyeOff, ArrowRight, KeyRound } from "lucide-react";
 
 import { useAuth } from "@/auth/AuthContext";
 import { ApiError } from "@/api/client";
@@ -16,14 +16,31 @@ const inputClassNames = {
   input: "text-sm placeholder:text-default-500",
 };
 
+// Friendly copy for the error codes the backend redirects us to from the
+// OIDC callback. Anything we don't recognise falls back to a generic line.
+function describeError(code: string | null): string | null {
+  if (!code) return null;
+  switch (code) {
+    case "oidc_callback_failed":
+      return "Sign-in failed. Please try again or contact your administrator.";
+    case "email_not_allowed":
+      return "Your email is not authorised to access this instance.";
+    default:
+      return "Sign-in failed.";
+  }
+}
+
 export function LoginPage() {
-  const { user, login, isLoading: authLoading } = useAuth();
+  const { user, login, isLoading: authLoading, config } = useAuth();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [showPw, setShowPw] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const oidcError = describeError(searchParams.get("error"));
 
   useEffect(() => {
     if (!authLoading && user) navigate("/", { replace: true });
@@ -47,30 +64,82 @@ export function LoginPage() {
     }
   }
 
+  // While the auth-config probe is in flight we don't know whether to render
+  // the password form or the SSO button. Show a quiet placeholder rather than
+  // flashing the wrong UI for a few hundred ms.
+  if (!config) {
+    return (
+      <div className="relative min-h-dvh flex items-center justify-center px-4 overflow-hidden">
+        <AuroraBackground />
+        <div className="relative w-full max-w-sm animate-fade-in">
+          <div className="rounded-2xl bg-content1/70 border border-foreground/[0.08] backdrop-blur-2xl p-6 shadow-2xl shadow-background/40 ring-inner-soft h-[260px] flex items-center justify-center">
+            <div className="h-8 w-8 rounded-full border-2 border-default-300 border-t-primary animate-spin" />
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const heading = (
+    <div className="flex flex-col items-center gap-4 mb-10">
+      <div className="relative">
+        <div className="absolute inset-0 rounded-2xl bg-gradient-primary blur-2xl opacity-70 animate-pulse-glow" />
+        <div className="relative w-14 h-14 rounded-2xl bg-gradient-primary-vivid flex items-center justify-center text-white font-bold text-lg shadow-lg shadow-primary/40 ring-inner-soft">
+          IP
+        </div>
+      </div>
+      <div className="text-center">
+        <h1 className="text-2xl font-semibold tracking-tight bg-gradient-text bg-clip-text text-transparent">
+          Welcome to IPMaze
+        </h1>
+        <p className="text-sm text-default-400 mt-1.5">
+          Sign in to your workspace
+        </p>
+      </div>
+    </div>
+  );
+
+  if (config.mode === "oidc") {
+    const label = config.oidc?.button_label ?? "Sign in with SSO";
+    return (
+      <div className="relative min-h-dvh flex items-center justify-center px-4 overflow-hidden">
+        <AuroraBackground />
+        <div className="relative w-full max-w-sm animate-slide-up">
+          {heading}
+          <div className="rounded-2xl bg-content1/70 border border-foreground/[0.08] backdrop-blur-2xl p-6 shadow-2xl shadow-background/40 ring-inner-soft space-y-5">
+            <p className="text-xs text-default-400 leading-relaxed text-center">
+              Authentication for this instance is managed by your identity
+              provider.
+            </p>
+            {oidcError && (
+              <div className="rounded-lg bg-danger/10 border border-danger/20 px-3 py-2 text-xs text-danger animate-fade-in">
+                {oidcError}
+              </div>
+            )}
+            <Button
+              as="a"
+              href="/api/auth/oidc/login"
+              color="primary"
+              size="lg"
+              fullWidth
+              className="!rounded-2xl !h-[52px] shadow-glow font-semibold text-[15px]"
+              startContent={<KeyRound size={16} />}
+            >
+              {label}
+            </Button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="relative min-h-dvh flex items-center justify-center px-4 overflow-hidden">
       <AuroraBackground />
 
       <div className="relative w-full max-w-sm animate-slide-up">
-        {/* Logo + title */}
-        <div className="flex flex-col items-center gap-4 mb-10">
-          <div className="relative">
-            <div className="absolute inset-0 rounded-2xl bg-gradient-primary blur-2xl opacity-70 animate-pulse-glow" />
-            <div className="relative w-14 h-14 rounded-2xl bg-gradient-primary-vivid flex items-center justify-center text-white font-bold text-lg shadow-lg shadow-primary/40 ring-inner-soft">
-              IP
-            </div>
-          </div>
-          <div className="text-center">
-            <h1 className="text-2xl font-semibold tracking-tight bg-gradient-text bg-clip-text text-transparent">
-              Welcome to IPMaze
-            </h1>
-            <p className="text-sm text-default-400 mt-1.5">
-              Sign in to your workspace
-            </p>
-          </div>
-        </div>
+        {heading}
 
-        {/* Card */}
         <form
           onSubmit={onSubmit}
           className="rounded-2xl bg-content1/70 border border-foreground/[0.08] backdrop-blur-2xl p-6 shadow-2xl shadow-background/40 ring-inner-soft"
@@ -124,9 +193,9 @@ export function LoginPage() {
               />
             </div>
 
-            {error && (
+            {(error || oidcError) && (
               <div className="rounded-lg bg-danger/10 border border-danger/20 px-3 py-2 text-xs text-danger animate-fade-in">
-                {error}
+                {error ?? oidcError}
               </div>
             )}
 

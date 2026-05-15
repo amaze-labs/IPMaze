@@ -8,10 +8,15 @@ import {
 } from "react";
 import { apiFetch, ApiError } from "@/api/client";
 import { User, UserSchema } from "@/api/schemas";
+import { AuthConfig, getAuthConfig } from "@/api/endpoints/auth";
 
 type AuthState = {
   user: User | null;
   isLoading: boolean;
+  // Backend-driven auth configuration (local vs OIDC). null while the
+  // initial fetch is in flight — callers should treat this as "unknown"
+  // and not render mode-specific UI yet.
+  config: AuthConfig | null;
   refresh: () => Promise<void>;
   login: (username: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
@@ -23,6 +28,7 @@ const AuthContext = createContext<AuthState | null>(null);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [config, setConfig] = useState<AuthConfig | null>(null);
 
   const refresh = useCallback(async () => {
     try {
@@ -39,6 +45,27 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  // Fetch the auth config once on mount. If it fails we fall back to "local"
+  // so the SPA can still render *something*; the user will hit a clearer
+  // error on submit if the backend is actually down.
+  useEffect(() => {
+    let cancelled = false;
+    getAuthConfig()
+      .then((cfg) => {
+        if (!cancelled) setConfig(cfg);
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          // eslint-disable-next-line no-console
+          console.warn("failed to load /api/auth/config:", err);
+          setConfig({ mode: "local" });
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   useEffect(() => {
     refresh();
     const onUnauthorized = () => setUser(null);
@@ -48,24 +75,30 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const login = useCallback(
     async (username: string, password: string) => {
+      if (config?.mode === "oidc") {
+        throw new Error("Password login is not available in OIDC mode");
+      }
       await apiFetch("/api/login", {
         method: "POST",
         json: { username, password },
       });
       await refresh();
     },
-    [refresh]
+    [refresh, config]
   );
 
   const register = useCallback(
     async (username: string, password: string, fullName?: string) => {
+      if (config?.mode === "oidc") {
+        throw new Error("Registration is not available in OIDC mode");
+      }
       await apiFetch("/api/register", {
         method: "POST",
         json: { username, password, full_name: fullName },
       });
       await login(username, password);
     },
-    [login]
+    [login, config]
   );
 
   const logout = useCallback(async () => {
@@ -80,7 +113,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   return (
     <AuthContext.Provider
-      value={{ user, isLoading, refresh, login, logout, register }}
+      value={{ user, isLoading, config, refresh, login, logout, register }}
     >
       {children}
     </AuthContext.Provider>
