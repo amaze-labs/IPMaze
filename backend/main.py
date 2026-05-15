@@ -12,6 +12,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session
 
 from routers import (
+    auth_oidc,
     clusters,
     hosts,
     interfaces,
@@ -24,7 +25,7 @@ from routers import (
     vips,
     wifis,
 )
-from dependencies import create_db_and_tables, engine, get_session
+from dependencies import auth_config, create_db_and_tables, engine, get_session
 from logging_config import configure_logging, get_logger
 
 # ---------------------------------------------------------------------
@@ -159,6 +160,12 @@ app.include_router(transfer.router)
 app.include_router(users.router)
 app.include_router(vips.router)
 app.include_router(wifis.router)
+
+# OIDC routes are only mounted when AUTH_MODE=oidc. In local mode the
+# /api/auth/oidc/* URLs return a natural 404, so the frontend can probe
+# them safely (and the IdP doesn't get accidental traffic).
+if auth_config.mode == "oidc":
+    app.include_router(auth_oidc.router)
 
 
 # ---------------------------------------------------------------------

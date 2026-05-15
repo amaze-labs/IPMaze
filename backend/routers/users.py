@@ -16,11 +16,9 @@ from dependencies import (
     get_password_hash,
     verify_password,
     create_access_token,
+    set_access_token_cookie,
     verify_jwt,
     ACCESS_TOKEN_COOKIE,
-    ACCESS_TOKEN_EXPIRE_SECONDS,
-    COOKIE_SECURE,
-    COOKIE_SAMESITE,
 )
 from logging_config import get_logger
 
@@ -56,7 +54,13 @@ def login(
 ) -> dict:
     statement = select(User).where(User.username == request.username)
     user = session.exec(statement).first()
-    if not user or not verify_password(request.password, user.password_hash):
+    # Reject password login for OIDC-provisioned users (password_hash is None
+    # on those). Same generic 401 to avoid leaking whether the username exists.
+    if (
+        not user
+        or not user.password_hash
+        or not verify_password(request.password, user.password_hash)
+    ):
         log.warning("Failed login attempt for username=%r", request.username)
         raise HTTPException(status_code=401, detail="User not found or incorrect password")
 
@@ -65,15 +69,7 @@ def login(
     )
 
     # Primary auth channel for the SPA: HttpOnly cookie on same origin.
-    response.set_cookie(
-        key=ACCESS_TOKEN_COOKIE,
-        value=access_token,
-        max_age=ACCESS_TOKEN_EXPIRE_SECONDS,
-        httponly=True,
-        secure=COOKIE_SECURE,
-        samesite=COOKIE_SAMESITE,
-        path="/",
-    )
+    set_access_token_cookie(response, access_token)
 
     log.info("User logged in: %s (id=%s)", user.username, user.id)
     # Token is also returned in the response body so CLI / Swagger users can
@@ -149,7 +145,9 @@ def change_my_password(
     if not user_db:
         raise HTTPException(status_code=404, detail="User not found")
 
-    if not verify_password(request.old_password, user_db.password_hash):
+    if not user_db.password_hash or not verify_password(
+        request.old_password, user_db.password_hash
+    ):
         log.warning(
             "Failed password change (wrong old password) for user_id=%s",
             user_db.id,

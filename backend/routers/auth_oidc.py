@@ -1,0 +1,405 @@
+"""OpenID Connect Authorization Code + PKCE flow.
+
+Only registered (in main.py) when AUTH_MODE=oidc. Two routes:
+
+  GET /api/auth/oidc/login    — kicks the flow off (redirect to the IdP).
+  GET /api/auth/oidc/callback — receives the auth code, exchanges it for
+                                 tokens, validates the ID token, provisions
+                                 the local user, and sets the standard
+                                 IPMaze JWT cookie.
+
+State (CSRF), nonce (replay) and PKCE code_verifier all live in a single
+signed HttpOnly cookie (`oidc_state`, 10-min TTL) so the backend stays
+stateless across the IdP round-trip — no Redis / DB session table needed.
+"""
+from __future__ import annotations
+
+import base64
+import hashlib
+import secrets
+from datetime import datetime, timedelta, timezone
+from typing import Any, Dict, Optional, Tuple
+from urllib.parse import urlencode
+
+import httpx
+import jwt as pyjwt
+from authlib.jose import JsonWebKey, jwt as jose_jwt
+from authlib.jose.errors import JoseError
+from fastapi import APIRouter, Depends, Request
+from fastapi.responses import RedirectResponse
+from sqlmodel import Session, select
+
+from dependencies import (
+    ALGORITHM,
+    COOKIE_SECURE,
+    SECRET_KEY,
+    auth_config,
+    create_access_token,
+    get_session,
+    set_access_token_cookie,
+)
+from logging_config import get_logger
+from models import User
+
+log = get_logger("auth_oidc")
+
+router = APIRouter()
+
+OIDC_STATE_COOKIE = "oidc_state"
+OIDC_STATE_TTL_SECONDS = 600  # 10 min — IdP round-trip can be slow
+
+# Per-process caches for the IdP discovery doc and its JWKS. Refreshed on
+# process restart; key rotation requires a backend restart, which is fine
+# for v1 (rotations happen on the order of months).
+_discovery_cache: Optional[Dict[str, Any]] = None
+_jwks_cache: Optional[Dict[str, Any]] = None
+
+
+class _OidcError(Exception):
+    """Internal sentinel — surfaces as a generic redirect-to-/login?error=...
+    so we never leak token contents, secrets, or tracebacks into the URL."""
+
+
+# ---------------------------------------------------------------------
+# Discovery + JWKS (lazy, cached for the process lifetime)
+# ---------------------------------------------------------------------
+
+async def _get_discovery() -> Dict[str, Any]:
+    global _discovery_cache
+    if _discovery_cache is None:
+        assert auth_config.oidc is not None
+        url = auth_config.oidc.issuer + "/.well-known/openid-configuration"
+        async with httpx.AsyncClient(timeout=10.0) as client:
+            resp = await client.get(url)
+        resp.raise_for_status()
+        _discovery_cache = resp.json()
+    return _discovery_cache
+
+
+async def _get_jwks() -> Dict[str, Any]:
+    global _jwks_cache
+    if _jwks_cache is None:
+        discovery = await _get_discovery()
+        jwks_uri = discovery.get("jwks_uri")
+        if not jwks_uri:
+            raise _OidcError("discovery document is missing jwks_uri")
+        async with httpx.AsyncClient(timeout=10.0) as client:
+            resp = await client.get(jwks_uri)
+        resp.raise_for_status()
+        _jwks_cache = resp.json()
+    return _jwks_cache
+
+
+# ---------------------------------------------------------------------
+# PKCE + state cookie helpers
+# ---------------------------------------------------------------------
+
+def _generate_pkce() -> Tuple[str, str]:
+    """Return (code_verifier, code_challenge) using S256.
+
+    RFC 7636 requires the verifier to be 43-128 chars of [A-Z a-z 0-9 -._~]
+    — `token_urlsafe(64)` gives ~86 chars from that alphabet."""
+    verifier = secrets.token_urlsafe(64)
+    digest = hashlib.sha256(verifier.encode("ascii")).digest()
+    challenge = base64.urlsafe_b64encode(digest).rstrip(b"=").decode("ascii")
+    return verifier, challenge
+
+
+def _encode_state_cookie(payload: Dict[str, Any]) -> str:
+    """Sign {state, nonce, code_verifier} with the existing SECRET_KEY so the
+    cookie is tamper-proof — no separate signing key to manage."""
+    to_encode = {
+        **payload,
+        "exp": datetime.now(timezone.utc)
+        + timedelta(seconds=OIDC_STATE_TTL_SECONDS),
+    }
+    return pyjwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
+
+
+def _decode_state_cookie(token: str) -> Dict[str, Any]:
+    return pyjwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
+
+
+# ---------------------------------------------------------------------
+# Claim resolution
+# ---------------------------------------------------------------------
+
+def _resolve_username(claims: Dict[str, Any]) -> str:
+    """Username fallback chain: configured claim → preferred_username → email → sub."""
+    assert auth_config.oidc is not None
+    chain = [
+        auth_config.oidc.username_claim,
+        "preferred_username",
+        "email",
+        "sub",
+    ]
+    seen: set[str] = set()
+    for key in chain:
+        if key in seen:
+            continue
+        seen.add(key)
+        value = claims.get(key)
+        if isinstance(value, str) and value.strip():
+            return value.strip()
+    raise _OidcError("could not derive a username from the ID token claims")
+
+
+def _resolve_full_name(claims: Dict[str, Any]) -> Optional[str]:
+    name = claims.get("name")
+    if isinstance(name, str) and name.strip():
+        return name.strip()
+    given = claims.get("given_name")
+    family = claims.get("family_name")
+    parts = [
+        p.strip()
+        for p in (given, family)
+        if isinstance(p, str) and p.strip()
+    ]
+    if parts:
+        return " ".join(parts)
+    return None
+
+
+# ---------------------------------------------------------------------
+# ID token validation (authlib for signature + standard claims + nonce)
+# ---------------------------------------------------------------------
+
+async def _validate_id_token(
+    id_token: str, expected_nonce: str
+) -> Dict[str, Any]:
+    assert auth_config.oidc is not None
+    discovery = await _get_discovery()
+    jwks_raw = await _get_jwks()
+
+    try:
+        key_set = JsonWebKey.import_key_set(jwks_raw)
+        claims = jose_jwt.decode(
+            id_token,
+            key=key_set,
+            claims_options={
+                "iss": {
+                    "essential": True,
+                    "value": discovery.get("issuer", auth_config.oidc.issuer),
+                },
+                "aud": {
+                    "essential": True,
+                    "value": auth_config.oidc.client_id,
+                },
+            },
+        )
+        # validate() checks exp, iat, nbf and the options above.
+        claims.validate()
+    except (JoseError, ValueError) as exc:
+        raise _OidcError(f"ID token validation failed: {exc}")
+
+    # authlib's standard validate() doesn't check `nonce` (it's OIDC-specific);
+    # compare manually against the value we issued in the login redirect.
+    if claims.get("nonce") != expected_nonce:
+        raise _OidcError("nonce mismatch in ID token")
+
+    return dict(claims)
+
+
+# ---------------------------------------------------------------------
+# Helpers
+# ---------------------------------------------------------------------
+
+def _redirect_with_error(error_code: str) -> RedirectResponse:
+    """Redirect back to the SPA login with a stable error code in ?error=.
+    The state cookie is always cleared on error paths."""
+    resp = RedirectResponse(f"/login?error={error_code}", status_code=302)
+    resp.delete_cookie(OIDC_STATE_COOKIE, path="/")
+    return resp
+
+
+# ---------------------------------------------------------------------
+# Routes
+# ---------------------------------------------------------------------
+
+@router.get("/api/auth/oidc/login", tags=["auth"])
+async def oidc_login() -> RedirectResponse:
+    """Start the OIDC Authorization Code + PKCE flow."""
+    assert auth_config.oidc is not None
+    state = secrets.token_urlsafe(32)
+    nonce = secrets.token_urlsafe(32)
+    code_verifier, code_challenge = _generate_pkce()
+
+    state_cookie = _encode_state_cookie(
+        {"state": state, "nonce": nonce, "code_verifier": code_verifier}
+    )
+
+    try:
+        discovery = await _get_discovery()
+    except Exception:
+        log.exception("OIDC discovery fetch failed")
+        return _redirect_with_error("oidc_callback_failed")
+    authorize_endpoint = discovery.get("authorization_endpoint")
+    if not authorize_endpoint:
+        log.error("OIDC discovery is missing authorization_endpoint")
+        return _redirect_with_error("oidc_callback_failed")
+
+    params = urlencode(
+        {
+            "response_type": "code",
+            "client_id": auth_config.oidc.client_id,
+            "redirect_uri": auth_config.oidc.redirect_uri,
+            "scope": auth_config.oidc.scopes,
+            "state": state,
+            "nonce": nonce,
+            "code_challenge": code_challenge,
+            "code_challenge_method": "S256",
+        }
+    )
+    redirect = RedirectResponse(
+        f"{authorize_endpoint}?{params}", status_code=302
+    )
+    redirect.set_cookie(
+        key=OIDC_STATE_COOKIE,
+        value=state_cookie,
+        max_age=OIDC_STATE_TTL_SECONDS,
+        httponly=True,
+        secure=COOKIE_SECURE,
+        # MUST be "lax" — the IdP -> /callback redirect is cross-site, so
+        # "strict" would strip the cookie before we ever see it back.
+        samesite="lax",
+        path="/",
+    )
+    return redirect
+
+
+@router.get("/api/auth/oidc/callback", tags=["auth"])
+async def oidc_callback(
+    request: Request,
+    code: Optional[str] = None,
+    state: Optional[str] = None,
+    error: Optional[str] = None,
+    session: Session = Depends(get_session),
+) -> RedirectResponse:
+    """Receive the auth code, swap for tokens, validate, provision the local
+    user, set the IPMaze auth cookie. Failures collapse to a generic
+    /login?error=oidc_callback_failed redirect."""
+    try:
+        return await _oidc_callback_impl(request, code, state, error, session)
+    except _OidcError as exc:
+        log.warning("OIDC callback failed: %s", exc)
+        return _redirect_with_error("oidc_callback_failed")
+    except Exception:
+        log.exception("Unhandled OIDC callback error")
+        return _redirect_with_error("oidc_callback_failed")
+
+
+async def _oidc_callback_impl(
+    request: Request,
+    code: Optional[str],
+    state: Optional[str],
+    error: Optional[str],
+    session: Session,
+) -> RedirectResponse:
+    assert auth_config.oidc is not None
+    if error:
+        raise _OidcError(f"IdP returned error={error!r}")
+    if not code or not state:
+        raise _OidcError("missing code or state in callback")
+
+    cookie_value = request.cookies.get(OIDC_STATE_COOKIE)
+    if not cookie_value:
+        raise _OidcError("missing oidc_state cookie")
+    try:
+        state_payload = _decode_state_cookie(cookie_value)
+    except pyjwt.PyJWTError as exc:
+        raise _OidcError(f"invalid oidc_state cookie: {exc}")
+
+    if state_payload.get("state") != state:
+        raise _OidcError("state mismatch")
+    code_verifier = state_payload.get("code_verifier")
+    nonce = state_payload.get("nonce")
+    if not code_verifier or not nonce:
+        raise _OidcError("oidc_state cookie missing code_verifier or nonce")
+
+    # ---- token exchange
+    discovery = await _get_discovery()
+    token_endpoint = discovery.get("token_endpoint")
+    if not token_endpoint:
+        raise _OidcError("discovery document is missing token_endpoint")
+
+    async with httpx.AsyncClient(timeout=10.0) as client:
+        token_resp = await client.post(
+            token_endpoint,
+            data={
+                "grant_type": "authorization_code",
+                "code": code,
+                "redirect_uri": auth_config.oidc.redirect_uri,
+                "client_id": auth_config.oidc.client_id,
+                "client_secret": auth_config.oidc.client_secret,
+                "code_verifier": code_verifier,
+            },
+            headers={"Accept": "application/json"},
+        )
+    if token_resp.status_code != 200:
+        raise _OidcError(
+            f"token endpoint returned {token_resp.status_code}"
+        )
+    tokens = token_resp.json()
+    id_token = tokens.get("id_token")
+    if not id_token:
+        raise _OidcError("token response missing id_token")
+
+    claims = await _validate_id_token(id_token, nonce)
+
+    sub = claims.get("sub")
+    email = claims.get("email")
+    if not isinstance(sub, str) or not sub:
+        raise _OidcError("ID token missing sub claim")
+
+    # ---- email allowlist
+    if auth_config.oidc.allowed_emails:
+        if (
+            not isinstance(email, str)
+            or email.lower() not in auth_config.oidc.allowed_emails
+        ):
+            log.info(
+                "OIDC login rejected by allowlist (email=%r sub=%s)",
+                email,
+                sub,
+            )
+            return _redirect_with_error("email_not_allowed")
+
+    username = _resolve_username(claims)
+    full_name = _resolve_full_name(claims)
+
+    # ---- provision-or-find
+    user = session.exec(select(User).where(User.oidc_sub == sub)).first()
+    if user is None:
+        existing = session.exec(
+            select(User).where(User.username == username)
+        ).first()
+        if existing is not None and existing.oidc_sub is None:
+            # Claim a previously-local account with the same username.
+            existing.oidc_sub = sub
+            if full_name and not existing.full_name:
+                existing.full_name = full_name
+            user = existing
+        elif existing is not None:
+            # Username is taken by a *different* OIDC identity — refuse.
+            raise _OidcError(
+                f"username {username!r} is already linked to another OIDC identity"
+            )
+        else:
+            user = User(
+                username=username,
+                full_name=full_name,
+                password_hash=None,
+                oidc_sub=sub,
+            )
+            session.add(user)
+    session.commit()
+    session.refresh(user)
+    log.info("OIDC login: user=%s id=%s", user.username, user.id)
+
+    access_token = create_access_token(
+        {"user_id": user.id, "username": user.username}
+    )
+    redirect = RedirectResponse("/", status_code=302)
+    set_access_token_cookie(redirect, access_token)
+    redirect.delete_cookie(OIDC_STATE_COOKIE, path="/")
+    return redirect

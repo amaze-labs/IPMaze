@@ -9,7 +9,7 @@ from sqlmodel import Session, SQLModel, create_engine
 from passlib.context import CryptContext
 import jwt
 from jwt import exceptions as jwt_exceptions
-from fastapi import Depends, HTTPException
+from fastapi import Depends, HTTPException, Response
 from fastapi.security import APIKeyCookie, OAuth2PasswordBearer
 from dotenv import load_dotenv
 
@@ -182,6 +182,20 @@ def create_access_token(data: dict) -> str:
     expire = datetime.now(timezone.utc) + timedelta(seconds=ACCESS_TOKEN_EXPIRE_SECONDS)
     to_encode["exp"] = expire
     return jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
+
+
+def set_access_token_cookie(response: Response, token: str) -> None:
+    """Set the IPMaze auth cookie on `response`. Shared by the local login
+    endpoint and the OIDC callback so the cookie attributes never drift."""
+    response.set_cookie(
+        key=ACCESS_TOKEN_COOKIE,
+        value=token,
+        max_age=ACCESS_TOKEN_EXPIRE_SECONDS,
+        httponly=True,
+        secure=COOKIE_SECURE,
+        samesite=COOKIE_SAMESITE,
+        path="/",
+    )
 
 
 # Two parallel security schemes:
