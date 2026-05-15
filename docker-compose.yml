@@ -13,7 +13,9 @@
 # To put it behind Caddy / Traefik on a real hostname, drop the `ports`
 # block and attach to your reverse-proxy network instead. Don't forget to
 # flip COOKIE_SECURE=true once you're on HTTPS.
-
+networks:
+  proxy:
+    external: true
 services:
   ipmaze:
     build:
@@ -22,8 +24,10 @@ services:
     image: ipmaze:latest
     container_name: ipmaze
     restart: unless-stopped
-    ports:
-      - "8000:8000"
+    # ports:
+    #   - "8000:8000"
+    networks:
+      - proxy
     environment:
       # REQUIRED — set in .env or pass via `-e` on the CLI.
       SECRET_KEY: "${SECRET_KEY:?SECRET_KEY must be set (see comments at top of docker-compose.yml)}"
