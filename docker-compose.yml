@@ -10,6 +10,20 @@
 #          -H "Content-Type: application/json" \
 #          -d '{"username":"admin","password":"changeme","full_name":"Admin"}'
 #
+# To enable OIDC SSO instead of local username/password auth:
+#   1. Put your OIDC values in .env:
+#        AUTH_MODE=oidc
+#        OIDC_ISSUER=https://auth.example.com
+#        OIDC_CLIENT_ID=ipmaze
+#        OIDC_CLIENT_SECRET=<secret>
+#        OIDC_REDIRECT_URI=https://ipmaze.example.com/api/auth/oidc/callback
+#        # optional:
+#        # OIDC_BUTTON_LABEL=Sign in with Authentik
+#        # OIDC_ALLOWED_EMAILS=alice@example.com,bob@example.com
+#   2. docker compose up -d
+#      (no rebuild needed — the compose file forwards every OIDC var to
+#       the container by default, so toggling SSO is just an .env edit)
+#
 # To put it behind Caddy / Traefik on a real hostname, drop the `ports`
 # block and attach to your reverse-proxy network instead. Don't forget to
 # flip COOKIE_SECURE=true once you're on HTTPS.
@@ -41,24 +55,22 @@ services:
       # if you front the API on a different hostname than the frontend.
       CORS_ALLOWED_ORIGINS: "${CORS_ALLOWED_ORIGINS:-}"
 
-      # --- Authentication mode ---------------------------------------------
+      # --- Authentication mode --------------------------------------
       # AUTH_MODE picks between local username/password (default) and
-      # OpenID Connect. The two modes are mutually exclusive. Uncomment
-      # the block below and fill in the values to switch on SSO; restart
-      # the container after changes (config is parsed at startup).
-      #
-      #   AUTH_MODE: "oidc"
-      #   OIDC_ISSUER: "https://auth.example.com"
-      #   OIDC_CLIENT_ID: "ipmaze"
-      #   OIDC_CLIENT_SECRET: "${OIDC_CLIENT_SECRET}"
-      #   OIDC_REDIRECT_URI: "https://ipmaze.example.com/api/auth/oidc/callback"
-      #
-      # Optional knobs:
-      #   OIDC_SCOPES: "openid email profile"           # default shown
-      #   OIDC_USERNAME_CLAIM: "preferred_username"     # default shown
-      #   OIDC_BUTTON_LABEL: "Sign in with Authentik"   # shown on the SPA button
-      #   OIDC_ALLOWED_EMAILS: "alice@example.com,bob@example.com"
-      #     # comma-separated allowlist; if empty, anyone the IdP authenticates is accepted
+      # OIDC SSO. Forwarded from the host env / .env so toggling SSO
+      # is just a matter of editing .env and `docker compose up -d`.
+      # When AUTH_MODE=oidc the four OIDC_* values without a default
+      # become required — the backend fails fast at startup if any
+      # are empty (visible in `docker compose logs`).
+      AUTH_MODE: "${AUTH_MODE:-local}"
+      OIDC_ISSUER: "${OIDC_ISSUER:-}"
+      OIDC_CLIENT_ID: "${OIDC_CLIENT_ID:-}"
+      OIDC_CLIENT_SECRET: "${OIDC_CLIENT_SECRET:-}"
+      OIDC_REDIRECT_URI: "${OIDC_REDIRECT_URI:-}"
+      OIDC_SCOPES: "${OIDC_SCOPES:-openid email profile}"
+      OIDC_USERNAME_CLAIM: "${OIDC_USERNAME_CLAIM:-preferred_username}"
+      OIDC_BUTTON_LABEL: "${OIDC_BUTTON_LABEL:-Sign in with SSO}"
+      OIDC_ALLOWED_EMAILS: "${OIDC_ALLOWED_EMAILS:-}"
     volumes:
       - ipmaze-data:/data
     healthcheck:
