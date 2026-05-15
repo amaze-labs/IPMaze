@@ -36,6 +36,24 @@ def _reject_in_oidc_mode(detail: str) -> None:
         raise HTTPException(status_code=403, detail=detail)
 
 
+@router.get("/api/auth/config", tags=["auth"])
+def auth_config_endpoint() -> dict:
+    """Public — tells the SPA which login UI to render. Returns:
+
+        { "mode": "local" }
+        { "mode": "oidc", "oidc": { "button_label": "..." } }
+
+    No auth required. Safe to expose: it carries no secrets, only the
+    OIDC button label and the active mode."""
+    if auth_config.mode == "oidc":
+        assert auth_config.oidc is not None
+        return {
+            "mode": "oidc",
+            "oidc": {"button_label": auth_config.oidc.button_label},
+        }
+    return {"mode": "local"}
+
+
 @router.post("/api/register", tags=["users"])
 def register(request: RegisterRequest, session: Session = Depends(get_session)) -> dict:
     _reject_in_oidc_mode(
