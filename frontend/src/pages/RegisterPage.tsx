@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Button, Input } from "@heroui/react";
-import { Eye, EyeOff, ArrowRight } from "lucide-react";
+import { Eye, EyeOff, ArrowRight, KeyRound } from "lucide-react";
 
 import { useAuth } from "@/auth/AuthContext";
 import { ApiError } from "@/api/client";
@@ -17,7 +17,7 @@ const inputClassNames = {
 };
 
 export function RegisterPage() {
-  const { register } = useAuth();
+  const { register, config } = useAuth();
   const navigate = useNavigate();
   const [username, setUsername] = useState("");
   const [fullName, setFullName] = useState("");
@@ -49,26 +49,73 @@ export function RegisterPage() {
     }
   }
 
+  const heading = (
+    <div className="flex flex-col items-center gap-4 mb-10">
+      <div className="relative">
+        <div className="absolute inset-0 rounded-2xl bg-gradient-primary blur-2xl opacity-70 animate-pulse-glow" />
+        <div className="relative w-14 h-14 rounded-2xl bg-gradient-primary-vivid flex items-center justify-center text-white font-bold text-lg shadow-lg shadow-primary/40 ring-inner-soft">
+          IP
+        </div>
+      </div>
+      <div className="text-center">
+        <h1 className="text-2xl font-semibold tracking-tight bg-gradient-text bg-clip-text text-transparent">
+          Create your account
+        </h1>
+        <p className="text-sm text-default-400 mt-1.5">
+          Get started in seconds
+        </p>
+      </div>
+    </div>
+  );
+
+  // Until the config arrives we keep the page blank rather than render a
+  // form that may turn out to be disabled.
+  if (!config) {
+    return (
+      <div className="relative min-h-dvh flex items-center justify-center px-4 py-10 overflow-hidden">
+        <AuroraBackground />
+        <div className="relative w-full max-w-sm animate-fade-in">
+          <div className="rounded-2xl bg-content1/70 border border-foreground/[0.08] backdrop-blur-2xl p-6 shadow-2xl shadow-background/40 ring-inner-soft h-[260px] flex items-center justify-center">
+            <div className="h-8 w-8 rounded-full border-2 border-default-300 border-t-primary animate-spin" />
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (config.mode === "oidc") {
+    return (
+      <div className="relative min-h-dvh flex items-center justify-center px-4 py-10 overflow-hidden">
+        <AuroraBackground />
+        <div className="relative w-full max-w-sm animate-slide-up">
+          {heading}
+          <div className="rounded-2xl bg-content1/70 border border-foreground/[0.08] backdrop-blur-2xl p-6 shadow-2xl shadow-background/40 ring-inner-soft space-y-5">
+            <p className="text-sm text-default-300 leading-relaxed text-center">
+              Account creation is managed by your identity provider — sign in
+              instead.
+            </p>
+            <Button
+              as={Link}
+              to="/login"
+              color="primary"
+              size="lg"
+              fullWidth
+              className="!rounded-2xl !h-[52px] shadow-glow font-semibold text-[15px]"
+              startContent={<KeyRound size={16} />}
+            >
+              Go to sign in
+            </Button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="relative min-h-dvh flex items-center justify-center px-4 py-10 overflow-hidden">
       <AuroraBackground />
       <div className="relative w-full max-w-sm animate-slide-up">
-        <div className="flex flex-col items-center gap-4 mb-10">
-          <div className="relative">
-            <div className="absolute inset-0 rounded-2xl bg-gradient-primary blur-2xl opacity-70 animate-pulse-glow" />
-            <div className="relative w-14 h-14 rounded-2xl bg-gradient-primary-vivid flex items-center justify-center text-white font-bold text-lg shadow-lg shadow-primary/40 ring-inner-soft">
-              IP
-            </div>
-          </div>
-          <div className="text-center">
-            <h1 className="text-2xl font-semibold tracking-tight bg-gradient-text bg-clip-text text-transparent">
-              Create your account
-            </h1>
-            <p className="text-sm text-default-400 mt-1.5">
-              Get started in seconds
-            </p>
-          </div>
-        </div>
+        {heading}
 
         <form
           onSubmit={onSubmit}

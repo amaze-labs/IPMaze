@@ -53,7 +53,11 @@ export function SettingsModal({
   isDark,
   onThemeChange,
 }: SettingsModalProps) {
-  const { user, refresh, logout } = useAuth();
+  const { user, refresh, logout, config } = useAuth();
+  // In OIDC mode the IdP owns passwords — the change-password section is
+  // removed entirely. The account section (username + display name) stays
+  // since users may still want to tweak their local metadata.
+  const showPasswordSection = config?.mode !== "oidc";
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 
@@ -366,7 +370,8 @@ export function SettingsModal({
                 </div>
               </section>
 
-              {/* Change password */}
+              {/* Change password — hidden in OIDC mode (the IdP owns it) */}
+              {showPasswordSection && (
               <section>
                 <h3 className={sectionTitle}>Change password</h3>
                 <form
@@ -451,6 +456,7 @@ export function SettingsModal({
                   </Button>
                 </form>
               </section>
+              )}
 
               {/* Appearance */}
               <section>
