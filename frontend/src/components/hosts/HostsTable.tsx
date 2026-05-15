@@ -63,7 +63,10 @@ interface HostsTableProps {
   onEdit: (host: Host) => void;
 }
 
-const MAX_VISIBLE_IPS = 3;
+// Only the first IP is shown inline; the rest collapse into a "+N" chip
+// and the full list is revealed via tooltip on hover/focus. Keeps row
+// height uniform regardless of how many interfaces a host has.
+const MAX_VISIBLE_IPS = 1;
 
 export function HostsTable({
   hosts,
@@ -236,40 +239,84 @@ export function HostsTable({
                   </div>
                 )}
 
-                {/* IPs */}
+                {/* IPs — first one shown inline, rest collapse into a
+                    "+N" chip. Tooltip reveals the full list on hover /
+                    focus / tap. tabIndex on the wrapper makes the
+                    tooltip reachable via keyboard without stealing the
+                    row click (the parent <button> still handles row
+                    activation; the tooltip wrapper just exposes a
+                    focus stop for the hidden IPs). */}
                 {hostInterfaces.length > 0 ? (
-                  <div className="flex flex-wrap gap-1.5 pl-12">
-                    {visibleInterfaces.map((iface) => (
-                      <Chip
-                        key={iface.id}
-                        size="sm"
-                        variant="flat"
-                        startContent={
-                          <Network size={10} className="ml-1" />
-                        }
-                        classNames={{
-                          base: "h-5 bg-foreground/[0.04] border border-foreground/[0.08]",
-                          content:
-                            "text-[9px] font-mono tracking-wider px-1.5 text-default-500 font-medium",
-                        }}
-                      >
-                        {iface.ip}
-                      </Chip>
-                    ))}
-                    {hiddenCount > 0 && (
-                      <Chip
-                        size="sm"
-                        variant="flat"
-                        classNames={{
-                          base: "h-5 bg-foreground/[0.04] border border-foreground/[0.08]",
-                          content:
-                            "text-[9px] font-mono tracking-wider px-2 text-default-400 font-medium",
-                        }}
-                      >
-                        +{hiddenCount}
-                      </Chip>
-                    )}
-                  </div>
+                  <Tooltip
+                    delay={300}
+                    radius="md"
+                    classNames={{
+                      content:
+                        "bg-content1/95 border border-foreground/[0.08] px-3 py-2",
+                    }}
+                    content={
+                      <div className="flex flex-col gap-1.5 min-w-[180px]">
+                        <span className="text-[10px] uppercase tracking-[0.18em] text-default-400 font-medium pb-1 border-b border-foreground/[0.06]">
+                          Interfaces · {hostInterfaces.length}
+                        </span>
+                        {hostInterfaces.map((iface) => (
+                          <div
+                            key={iface.id}
+                            className="flex items-center justify-between gap-3 text-xs"
+                          >
+                            <span className="font-mono text-default-500">
+                              {iface.name}
+                            </span>
+                            <span className="font-mono text-foreground">
+                              {iface.ip}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    }
+                  >
+                    <div
+                      tabIndex={hiddenCount > 0 ? 0 : -1}
+                      aria-label={
+                        hiddenCount > 0
+                          ? `${hostInterfaces.length} interfaces — see tooltip for full list`
+                          : undefined
+                      }
+                      onClick={(e) => e.stopPropagation()}
+                      className="flex flex-wrap gap-1.5 pl-12 outline-none focus-visible:ring-1 focus-visible:ring-primary/40 rounded-md"
+                    >
+                      {visibleInterfaces.map((iface) => (
+                        <Chip
+                          key={iface.id}
+                          size="sm"
+                          variant="flat"
+                          startContent={
+                            <Network size={10} className="ml-1" />
+                          }
+                          classNames={{
+                            base: "h-5 bg-foreground/[0.04] border border-foreground/[0.08]",
+                            content:
+                              "text-[9px] font-mono tracking-wider px-1.5 text-default-500 font-medium",
+                          }}
+                        >
+                          {iface.ip}
+                        </Chip>
+                      ))}
+                      {hiddenCount > 0 && (
+                        <Chip
+                          size="sm"
+                          variant="flat"
+                          classNames={{
+                            base: "h-5 bg-foreground/[0.04] border border-foreground/[0.08]",
+                            content:
+                              "text-[9px] font-mono tracking-wider px-2 text-default-400 font-medium",
+                          }}
+                        >
+                          +{hiddenCount}
+                        </Chip>
+                      )}
+                    </div>
+                  </Tooltip>
                 ) : (
                   <span className="pl-12 text-default-400/60 italic text-[11px]">
                     No interfaces
@@ -476,7 +523,16 @@ export function HostsTable({
                           </div>
                         }
                       >
-                        <div className="flex flex-wrap gap-1.5">
+                        <div
+                          tabIndex={hiddenCount > 0 ? 0 : -1}
+                          aria-label={
+                            hiddenCount > 0
+                              ? `${hostInterfaces.length} interfaces — see tooltip for full list`
+                              : undefined
+                          }
+                          onClick={(e) => e.stopPropagation()}
+                          className="flex flex-wrap gap-1.5 outline-none focus-visible:ring-1 focus-visible:ring-primary/40 rounded-md"
+                        >
                           {visibleInterfaces.map((iface) => (
                             <Chip
                               key={iface.id}
