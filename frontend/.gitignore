@@ -15,3 +15,8 @@ pnpm-debug.log*
 
 .env
 .env.local
+
+# `tsc -b` (run by `npm run build`) compiles vite.config.ts and emits
+# these next to the source. They're build artifacts — not sources.
+vite.config.js
+vite.config.d.ts
