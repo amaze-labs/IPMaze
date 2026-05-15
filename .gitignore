@@ -97,3 +97,4 @@ frontend/pnpm-debug.log*
 *.log
 *.bak
 *.pot
+.claude/settings.local.json
