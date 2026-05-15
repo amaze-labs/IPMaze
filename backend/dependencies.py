@@ -1,11 +1,12 @@
 import os
+import secrets
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from typing import Optional, Tuple
 from uuid import UUID
 
 from sqlalchemy import event
-from sqlmodel import Session, SQLModel, create_engine
+from sqlmodel import Session, SQLModel, create_engine, select
 from passlib.context import CryptContext
 import jwt
 from jwt import exceptions as jwt_exceptions
@@ -65,6 +66,17 @@ ACCESS_TOKEN_EXPIRE_SECONDS = int(os.getenv("ACCESS_TOKEN_EXPIRE_SECONDS", "3600
 
 # Cookie name used to carry the access token in browsers.
 ACCESS_TOKEN_COOKIE = "access_token"
+
+# Prefix that marks an Authorization header value as a static API token
+# (instead of a JWT). Lets `verify_jwt` decide which code path to take
+# without a stray base64 decode on every request.
+STATIC_TOKEN_PREFIX = "ipmz_"
+
+
+def generate_api_token() -> str:
+    """Build a fresh static API token. 32 bytes of urlsafe entropy ≈
+    256 bits — collision-free at any plausible user count."""
+    return STATIC_TOKEN_PREFIX + secrets.token_urlsafe(32)
 
 # Whether to set the `Secure` flag on the auth cookie. Required (true) in
 # production over HTTPS, must be false on http://localhost during dev.
@@ -216,11 +228,27 @@ def verify_jwt(
     The token is read from the `access_token` cookie first, falling back to
     the `Authorization: Bearer <token>` header (kept for CLI/Swagger use).
 
+    The header path also accepts a static API token (prefix `ipmz_`):
+    those bypass JWT decoding and resolve directly to a User row via
+    the `api_token` column. Static tokens are honored ONLY via the
+    header — the cookie stays JWT-only so a leaked static token can't
+    be forced into a same-origin browser session.
+
     Returns 401 for ANY of: missing token, malformed, bad signature, expired,
     missing user_id claim, or user_id pointing to a non-existent user (e.g.
     after the user was deleted or the DB was dropped)."""
     # Lazy import to keep dependencies importable before models is fully loaded.
     from models import User
+
+    # Static API token path — header only. A revoked / unknown token
+    # falls through to a generic 401 (no enumeration leak).
+    if header_token and header_token.startswith(STATIC_TOKEN_PREFIX):
+        user = session.exec(
+            select(User).where(User.api_token == header_token)
+        ).first()
+        if not user:
+            raise HTTPException(status_code=401, detail="Invalid token")
+        return {"user_id": user.id, "username": user.username}
 
     token = cookie_token or header_token
     if not token:

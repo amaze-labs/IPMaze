@@ -31,3 +31,21 @@ export async function changePassword(input: PasswordChangeInput): Promise<void> 
     json: input,
   });
 }
+
+export interface ApiTokenResponse {
+  token: string | null;
+}
+
+export async function getApiToken(): Promise<ApiTokenResponse> {
+  return apiFetch<ApiTokenResponse>("/api/users/me/api-token");
+}
+
+export async function resetApiToken(): Promise<ApiTokenResponse> {
+  return apiFetch<ApiTokenResponse>("/api/users/me/api-token/reset", {
+    method: "POST",
+  });
+}
+
+export async function revokeApiToken(): Promise<void> {
+  await apiFetch("/api/users/me/api-token", { method: "DELETE" });
+}

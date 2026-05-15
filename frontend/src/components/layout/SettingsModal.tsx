@@ -10,20 +10,31 @@ import {
   ModalHeader,
   Switch,
 } from "@heroui/react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  Check,
+  Copy,
   Database,
   Download,
   Eye,
   EyeOff,
+  Key,
   LogOut,
   Moon,
+  RotateCw,
   Sun,
+  Trash2,
   Upload,
 } from "lucide-react";
 
 import { useAuth } from "@/auth/AuthContext";
-import { changePassword, updateUser } from "@/api/endpoints/users";
+import {
+  changePassword,
+  getApiToken,
+  resetApiToken,
+  revokeApiToken,
+  updateUser,
+} from "@/api/endpoints/users";
 import { exportAll, importAll } from "@/api/endpoints/transfer";
 import { ApiError } from "@/api/client";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
@@ -93,6 +104,13 @@ export function SettingsModal({
   // pre user confirmation in the destructive-action dialog).
   const [pendingImport, setPendingImport] = useState<unknown>(null);
 
+  // API token state
+  const [showToken, setShowToken] = useState(false);
+  const [tokenCopied, setTokenCopied] = useState(false);
+  const [tokenError, setTokenError] = useState<string | null>(null);
+  const [showResetTokenConfirm, setShowResetTokenConfirm] = useState(false);
+  const [showRevokeTokenConfirm, setShowRevokeTokenConfirm] = useState(false);
+
   // Reset forms when modal opens
   useEffect(() => {
     if (isOpen && user) {
@@ -108,8 +126,67 @@ export function SettingsModal({
       setDataError(null);
       setImportResult(null);
       setPendingImport(null);
+      setShowToken(false);
+      setTokenCopied(false);
+      setTokenError(null);
+      setShowResetTokenConfirm(false);
+      setShowRevokeTokenConfirm(false);
     }
   }, [isOpen, user]);
+
+  // ---- API token (load + reset + revoke) -----------------------------
+  // Token loads only while the modal is open so a closed modal doesn't
+  // hold a stale value in cache. `staleTime: 0` because the value can
+  // change underneath us via reset; we explicitly invalidate after each
+  // mutation.
+  const tokenQuery = useQuery({
+    queryKey: ["api-token"],
+    queryFn: getApiToken,
+    enabled: isOpen,
+    staleTime: 0,
+  });
+
+  const resetTokenMutation = useMutation({
+    mutationFn: resetApiToken,
+    onSuccess: (data) => {
+      setTokenError(null);
+      // Surface the new value immediately in cleartext so the user can
+      // copy it without an extra reveal click.
+      setShowToken(true);
+      setTokenCopied(false);
+      setShowResetTokenConfirm(false);
+      queryClient.setQueryData(["api-token"], data);
+    },
+    onError: (err) => {
+      setTokenError(err instanceof Error ? err.message : "Token reset failed.");
+    },
+  });
+
+  const revokeTokenMutation = useMutation({
+    mutationFn: revokeApiToken,
+    onSuccess: () => {
+      setTokenError(null);
+      setShowToken(false);
+      setTokenCopied(false);
+      setShowRevokeTokenConfirm(false);
+      queryClient.setQueryData(["api-token"], { token: null });
+    },
+    onError: (err) => {
+      setTokenError(err instanceof Error ? err.message : "Token revoke failed.");
+    },
+  });
+
+  const onCopyToken = async () => {
+    const value = tokenQuery.data?.token;
+    if (!value) return;
+    try {
+      await navigator.clipboard.writeText(value);
+      setTokenCopied(true);
+      setTimeout(() => setTokenCopied(false), 1500);
+    } catch {
+      setTokenError("Clipboard access denied — copy manually.");
+    }
+  };
 
   // Account update
   const accountMutation = useMutation({
@@ -517,6 +594,133 @@ export function SettingsModal({
                 </button>
               </section>
 
+              {/* API token — full-width row spanning both grid columns.
+                  Lets the user grab a static Bearer token for scripts /
+                  CLIs without going through the cookie/JWT login flow. */}
+              <section className="sm:col-span-2">
+                <h3 className={sectionTitle}>API token</h3>
+                <div className="p-4 rounded-2xl bg-foreground/[0.03] border border-foreground/[0.06] space-y-4">
+                  <div className="flex items-start gap-3">
+                    <div className="w-9 h-9 rounded-xl bg-foreground/[0.04] border border-foreground/[0.06] flex items-center justify-center text-default-500 shrink-0">
+                      <Key size={16} strokeWidth={1.75} />
+                    </div>
+                    <div className="leading-tight">
+                      <p className="text-sm font-medium">Static API token</p>
+                      <p className="text-xs text-default-500 mt-0.5 leading-relaxed">
+                        Use this token in the{" "}
+                        <code className="font-mono text-default-400">
+                          Authorization: Bearer
+                        </code>{" "}
+                        header to call the IPMaze API from scripts and CLIs
+                        without logging in. Resetting issues a new value and
+                        breaks any client still using the old one.
+                      </p>
+                    </div>
+                  </div>
+
+                  {tokenError && (
+                    <div className="rounded-lg bg-danger/10 border border-danger/20 px-3 py-2 text-xs text-danger">
+                      {tokenError}
+                    </div>
+                  )}
+
+                  {tokenQuery.isLoading ? (
+                    <div className="text-xs text-default-500 italic">
+                      Loading token…
+                    </div>
+                  ) : tokenQuery.data?.token ? (
+                    <>
+                      <Input
+                        aria-label="API token"
+                        value={tokenQuery.data.token}
+                        type={showToken ? "text" : "password"}
+                        readOnly
+                        variant="bordered"
+                        radius="md"
+                        classNames={{
+                          inputWrapper: inputClassNames.inputWrapper,
+                          input:
+                            "text-xs font-mono tracking-tight placeholder:text-default-500",
+                        }}
+                        endContent={
+                          <div className="flex items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => setShowToken((v) => !v)}
+                              className="text-default-400 hover:text-default-200 transition-colors"
+                              aria-label={
+                                showToken ? "Hide token" : "Show token"
+                              }
+                            >
+                              {showToken ? (
+                                <EyeOff size={14} />
+                              ) : (
+                                <Eye size={14} />
+                              )}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={onCopyToken}
+                              className="text-default-400 hover:text-default-200 transition-colors"
+                              aria-label="Copy token"
+                            >
+                              {tokenCopied ? (
+                                <Check size={14} className="text-success" />
+                              ) : (
+                                <Copy size={14} />
+                              )}
+                            </button>
+                          </div>
+                        }
+                      />
+
+                      <div className="flex flex-col sm:flex-row gap-2">
+                        <Button
+                          type="button"
+                          variant="flat"
+                          color="warning"
+                          startContent={<RotateCw size={14} />}
+                          className="!rounded-2xl font-medium"
+                          isLoading={resetTokenMutation.isPending}
+                          onPress={() => setShowResetTokenConfirm(true)}
+                        >
+                          Reset token
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="light"
+                          color="danger"
+                          size="sm"
+                          startContent={<Trash2 size={14} />}
+                          className="!rounded-2xl font-medium"
+                          isLoading={revokeTokenMutation.isPending}
+                          onPress={() => setShowRevokeTokenConfirm(true)}
+                        >
+                          Revoke
+                        </Button>
+                      </div>
+                    </>
+                  ) : (
+                    <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+                      <p className="text-xs text-default-500 italic">
+                        No token generated yet.
+                      </p>
+                      <Button
+                        type="button"
+                        color="primary"
+                        variant="flat"
+                        startContent={<Key size={14} />}
+                        className="!rounded-2xl font-medium"
+                        isLoading={resetTokenMutation.isPending}
+                        onPress={() => resetTokenMutation.mutate()}
+                      >
+                        Generate token
+                      </Button>
+                    </div>
+                  )}
+                </div>
+              </section>
+
               {/* Data — full-width row spanning both grid columns */}
               <section className="sm:col-span-2">
                 <h3 className={sectionTitle}>Data</h3>
@@ -619,6 +823,42 @@ export function SettingsModal({
         variant="danger"
         icon={<Upload size={18} strokeWidth={2} />}
         isLoading={importMutation.isPending}
+      />
+
+      <ConfirmDialog
+        isOpen={showResetTokenConfirm}
+        onClose={() => setShowResetTokenConfirm(false)}
+        onConfirm={() => resetTokenMutation.mutate()}
+        title="Reset API token?"
+        description={
+          <>
+            Any scripts using the current token will stop working as soon as
+            the new one is issued. This cannot be undone.
+          </>
+        }
+        confirmLabel="Reset token"
+        cancelLabel="Cancel"
+        variant="warning"
+        icon={<RotateCw size={18} strokeWidth={2} />}
+        isLoading={resetTokenMutation.isPending}
+      />
+
+      <ConfirmDialog
+        isOpen={showRevokeTokenConfirm}
+        onClose={() => setShowRevokeTokenConfirm(false)}
+        onConfirm={() => revokeTokenMutation.mutate()}
+        title="Revoke API token?"
+        description={
+          <>
+            Any scripts using this token will stop working immediately. You
+            can generate a new one later.
+          </>
+        }
+        confirmLabel="Revoke"
+        cancelLabel="Cancel"
+        variant="danger"
+        icon={<Trash2 size={18} strokeWidth={2} />}
+        isLoading={revokeTokenMutation.isPending}
       />
     </Modal>
   );

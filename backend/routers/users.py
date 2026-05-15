@@ -10,6 +10,7 @@ from models import (
     RegisterRequest,
     LoginRequest,
     PasswordChangeRequest,
+    ApiTokenResponse,
 )
 from dependencies import (
     get_session,
@@ -19,6 +20,7 @@ from dependencies import (
     set_access_token_cookie,
     verify_jwt,
     auth_config,
+    generate_api_token,
     ACCESS_TOKEN_COOKIE,
 )
 from logging_config import get_logger
@@ -194,6 +196,74 @@ def change_my_password(
     session.commit()
     log.info("Password changed for user_id=%s", user_db.id)
     return {"detail": "Password updated"}
+
+
+@router.get(
+    "/api/users/me/api-token",
+    response_model=ApiTokenResponse,
+    tags=["users"],
+)
+def get_my_api_token(
+    session: Session = Depends(get_session),
+    user_data: dict = Depends(verify_jwt),
+):
+    """Read back the current static API token (cleartext, by design — the
+    user needs to paste it into scripts). Returns `{token: null}` if the
+    user has never generated one."""
+    user_db = session.get(User, user_data["user_id"])
+    if not user_db:
+        raise HTTPException(status_code=404, detail="User not found")
+    return ApiTokenResponse(token=user_db.api_token)
+
+
+@router.post(
+    "/api/users/me/api-token/reset",
+    response_model=ApiTokenResponse,
+    tags=["users"],
+)
+def reset_my_api_token(
+    session: Session = Depends(get_session),
+    user_data: dict = Depends(verify_jwt),
+):
+    """Generate a fresh token, replacing any existing one. Any script
+    holding the previous value stops working as soon as this returns."""
+    user_db = session.get(User, user_data["user_id"])
+    if not user_db:
+        raise HTTPException(status_code=404, detail="User not found")
+
+    # Collision-avoidance loop. With 256 bits of entropy this never
+    # iterates in practice — the loop just makes it a correctness
+    # guarantee rather than a probabilistic one.
+    while True:
+        candidate = generate_api_token()
+        existing = session.exec(
+            select(User).where(User.api_token == candidate)
+        ).first()
+        if existing is None:
+            break
+
+    user_db.api_token = candidate
+    session.add(user_db)
+    session.commit()
+    log.info("API token reset for user_id=%s", user_db.id)
+    return ApiTokenResponse(token=candidate)
+
+
+@router.delete("/api/users/me/api-token", tags=["users"])
+def revoke_my_api_token(
+    session: Session = Depends(get_session),
+    user_data: dict = Depends(verify_jwt),
+):
+    """Clear the user's API token. Subsequent requests with the old token
+    return 401."""
+    user_db = session.get(User, user_data["user_id"])
+    if not user_db:
+        raise HTTPException(status_code=404, detail="User not found")
+    user_db.api_token = None
+    session.add(user_db)
+    session.commit()
+    log.info("API token revoked for user_id=%s", user_db.id)
+    return {"detail": "API token revoked"}
 
 
 @router.delete("/api/users/me", tags=["users"])

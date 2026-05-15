@@ -115,6 +115,13 @@ class User(UserBase, table=True):
     oidc_sub: Optional[str] = Field(
         default=None, index=True, unique=True, max_length=255
     )
+    # Static API token for header-only auth. Stored in cleartext on
+    # purpose: the user can read it back from Settings to paste into
+    # CURL / scripts / CLIs. Indexed + unique so a lookup by header
+    # value is O(1) and two users can never collide on the same token.
+    api_token: Optional[str] = Field(
+        default=None, index=True, unique=True, max_length=64
+    )
     created_at: datetime = Field(default_factory=_now_utc, nullable=False)
     updated_at: datetime = Field(default_factory=_now_utc, nullable=False)
 
@@ -1059,3 +1066,7 @@ class TokenResponse(BaseModel):
 class PasswordChangeRequest(BaseModel):
     old_password: str
     new_password: str
+
+
+class ApiTokenResponse(BaseModel):
+    token: Optional[str] = None
