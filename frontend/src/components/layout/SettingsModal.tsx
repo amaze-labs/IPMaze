@@ -643,36 +643,40 @@ export function SettingsModal({
                             "text-xs font-mono tracking-tight placeholder:text-default-500",
                         }}
                         endContent={
-                          <div className="flex items-center gap-1">
-                            <button
-                              type="button"
-                              onClick={() => setShowToken((v) => !v)}
-                              className="text-default-400 hover:text-default-200 transition-colors"
-                              aria-label={
-                                showToken ? "Hide token" : "Show token"
-                              }
-                            >
-                              {showToken ? (
-                                <EyeOff size={14} />
-                              ) : (
-                                <Eye size={14} />
-                              )}
-                            </button>
-                            <button
-                              type="button"
-                              onClick={onCopyToken}
-                              className="text-default-400 hover:text-default-200 transition-colors"
-                              aria-label="Copy token"
-                            >
-                              {tokenCopied ? (
-                                <Check size={14} className="text-success" />
-                              ) : (
-                                <Copy size={14} />
-                              )}
-                            </button>
-                          </div>
+                          <button
+                            type="button"
+                            onClick={() => setShowToken((v) => !v)}
+                            className="text-default-400 hover:text-default-200 transition-colors"
+                            aria-label={
+                              showToken ? "Hide token" : "Show token"
+                            }
+                          >
+                            {showToken ? (
+                              <EyeOff size={14} />
+                            ) : (
+                              <Eye size={14} />
+                            )}
+                          </button>
                         }
                       />
+
+                      <Button
+                        type="button"
+                        color="primary"
+                        size="lg"
+                        className="!rounded-2xl w-full font-medium"
+                        isDisabled={!tokenQuery.data?.token}
+                        startContent={
+                          tokenCopied ? (
+                            <Check size={16} />
+                          ) : (
+                            <Copy size={16} />
+                          )
+                        }
+                        onPress={onCopyToken}
+                      >
+                        {tokenCopied ? "Copied!" : "Copy token"}
+                      </Button>
 
                       <div className="flex flex-col sm:flex-row gap-2">
                         <Button
