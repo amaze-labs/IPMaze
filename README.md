@@ -219,6 +219,7 @@ python -c "import secrets; print(secrets.token_urlsafe(48))"
 | `LOG_LEVEL`                    | no       | `INFO`                                         | Application log level (`DEBUG` / `INFO` / `WARNING` / `ERROR`).               |
 | `COOKIE_SECURE`                | no       | `false`                                        | Set the `Secure` flag on the auth cookie (must be `true` in HTTPS prod).      |
 | `COOKIE_SAMESITE`              | no       | `strict`                                       | SameSite policy for the auth cookie (`strict` / `lax` / `none`).              |
+| `AUTH_MODE`                    | no       | `local`                                        | `local` for username/password, `oidc` for SSO. See [Authentication](#authentication). |
 
 ### Project layout
 
@@ -229,7 +230,8 @@ backend/
 ├── models.py            # SQLModel tables + Pydantic Create/Read/Update schemas
 ├── logging_config.py    # Application logger configuration
 ├── routers/
-│   ├── users.py         # /api/register, /api/login, /api/logout, /api/users/{id}, /api/users/me, password change, delete account
+│   ├── users.py         # /api/register, /api/login, /api/logout, /api/users/{id}, /api/users/me, password change, delete account, /api/auth/config
+│   ├── auth_oidc.py     # /api/auth/oidc/login, /api/auth/oidc/callback (only mounted when AUTH_MODE=oidc)
 │   ├── sites.py         # CRUD on Site (+ download_mbps / upload_mbps fields)
 │   ├── wifis.py         # CRUD on Wifi (delete sets network.wifi_id to NULL)
 │   ├── networks.py      # CRUD on Network (delete cascades to interfaces)
@@ -245,6 +247,10 @@ backend/
 ```
 
 ### Authentication flow
+
+The auth subsystem has two top-level modes (`AUTH_MODE=local` or
+`AUTH_MODE=oidc`); see [Authentication](#authentication) for the full
+configuration. The rest of this section describes the local-mode flow.
 
 The backend supports **two parallel auth channels**:
 
@@ -317,6 +323,115 @@ Postman or Insomnia, then:
 Path parameters (`siteId`, `networkId`, `hostId`, `labelId`, `wifiId`,
 `interfaceId`) are also collection variables — set them once after a `Create`
 and reuse them across requests.
+
+## Authentication
+
+IPMaze supports two mutually-exclusive authentication modes, selected at
+startup via the `AUTH_MODE` environment variable:
+
+- **`local`** *(default)* — username + password stored in the local SQLite
+  DB. Anyone can register; nothing else is needed.
+- **`oidc`** — federation to an external OpenID Connect provider
+  (Authentik, Keycloak, Google, etc.) using the Authorization Code flow
+  with PKCE.
+
+The SPA hits `GET /api/auth/config` once on mount to discover which mode is
+active and renders the matching login UI.
+
+### Local mode (default)
+
+Nothing to configure beyond `SECRET_KEY`. `POST /api/register` and
+`POST /api/login` work as documented under
+[Authentication flow](#authentication-flow), and the SPA shows the standard
+username/password form.
+
+### OIDC mode
+
+Set `AUTH_MODE=oidc` and provide the four required variables. The backend
+refuses to start with a clear error if any are missing.
+
+| Variable                | Required | Default                  | Purpose                                                           |
+| ----------------------- | -------- | ------------------------ | ----------------------------------------------------------------- |
+| `OIDC_ISSUER`           | yes      | —                        | IdP base URL, no trailing slash. Discovery: `${ISSUER}/.well-known/openid-configuration`. |
+| `OIDC_CLIENT_ID`        | yes      | —                        | Client ID registered with the IdP.                                |
+| `OIDC_CLIENT_SECRET`    | yes      | —                        | Client secret. Treat as sensitive.                                |
+| `OIDC_REDIRECT_URI`     | yes      | —                        | Full callback URL; **must** match the IdP registration exactly.   |
+| `OIDC_SCOPES`           | no       | `openid email profile`   | Space-separated OAuth scopes.                                     |
+| `OIDC_USERNAME_CLAIM`   | no       | `preferred_username`     | Claim used to derive `User.username`. Falls back to `preferred_username` → `email` → `sub`. |
+| `OIDC_BUTTON_LABEL`     | no       | `Sign in with SSO`       | Text shown on the SPA's SSO button.                               |
+| `OIDC_ALLOWED_EMAILS`   | no       | (empty = allow all)      | Comma-separated allowlist; users whose `email` claim isn't listed get a 403. |
+
+When OIDC is on:
+
+- `POST /api/register`, `POST /api/login`, `POST /api/users/me/password`
+  return **403** with a "managed by your identity provider" message.
+- `POST /api/logout` still works (just clears the cookie).
+- The SPA hides the registration page and the change-password section in
+  Settings, and the login page shows a single "Sign in with SSO" button.
+- On first sign-in, a local `User` row is provisioned and tied to the IdP
+  by the `sub` claim. A pre-existing local user with the same username is
+  claimed (its `oidc_sub` is filled in); a username already linked to a
+  **different** OIDC identity refuses the login.
+
+The callback URL the IdP must point back to is:
+
+```
+${YOUR_HOSTNAME}/api/auth/oidc/callback
+```
+
+#### Example: Authentik
+
+In Authentik, create an **OAuth2/OpenID Provider** + **Application** pointing
+at `https://ipmaze.example.com/api/auth/oidc/callback`, then on the IPMaze
+side:
+
+```bash
+AUTH_MODE=oidc
+OIDC_ISSUER=https://authentik.example.com/application/o/ipmaze
+OIDC_CLIENT_ID=ipmaze
+OIDC_CLIENT_SECRET=<copied from Authentik>
+OIDC_REDIRECT_URI=https://ipmaze.example.com/api/auth/oidc/callback
+OIDC_BUTTON_LABEL="Sign in with Authentik"
+```
+
+#### Example: Keycloak
+
+Register a confidential client in a realm:
+
+```bash
+AUTH_MODE=oidc
+OIDC_ISSUER=https://keycloak.example.com/realms/homelab
+OIDC_CLIENT_ID=ipmaze
+OIDC_CLIENT_SECRET=<copied from Keycloak credentials tab>
+OIDC_REDIRECT_URI=https://ipmaze.example.com/api/auth/oidc/callback
+OIDC_BUTTON_LABEL="Sign in with Keycloak"
+```
+
+#### Example: Google
+
+```bash
+AUTH_MODE=oidc
+OIDC_ISSUER=https://accounts.google.com
+OIDC_CLIENT_ID=<from Google Cloud Console>
+OIDC_CLIENT_SECRET=<from Google Cloud Console>
+OIDC_REDIRECT_URI=https://ipmaze.example.com/api/auth/oidc/callback
+OIDC_BUTTON_LABEL="Sign in with Google"
+# Recommended unless you really want any Google account on the planet:
+OIDC_ALLOWED_EMAILS=you@example.com,teammate@example.com
+```
+
+#### Notes
+
+- State, nonce, and the PKCE `code_verifier` travel together in a single
+  signed HttpOnly cookie (`oidc_state`, 10-min TTL). No server-side session
+  store is needed.
+- The IdP's JWKS is fetched once and cached for the process lifetime. A
+  signing key rotation requires a backend restart (rotation cadence is
+  measured in months, so this is fine for v1).
+- Behind a reverse proxy, set `COOKIE_SECURE=true` so cookies are only sent
+  over HTTPS.
+- RP-initiated logout (`end_session_endpoint`) is **not** implemented —
+  `POST /api/logout` only clears the local cookie, not the IdP session.
 
 ## Frontend reference
 
