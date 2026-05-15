@@ -177,6 +177,63 @@ def _load_auth_config() -> AuthConfig:
 auth_config: AuthConfig = _load_auth_config()
 
 
+# ---------------------------------------------------------------------
+# Password policy (NIST SP 800-63B Rev 4)
+# ---------------------------------------------------------------------
+# Length-only policy. NIST SP 800-63B Rev 4 §3.1.1.2 sets the floor at
+# 15 characters when the password is the sole authenticator (no MFA),
+# and explicitly *discourages* composition rules (required upper / lower /
+# digit / symbol) and forced rotation. We honor those constraints:
+#
+#   - minimum 15 characters
+#   - no composition rules
+#   - no forced rotation (none implemented anywhere in the codebase)
+#   - Unicode / spaces / emoji accepted as-is (Pydantic str passthrough)
+#
+# PASSWORD_MAX (128) is enforced at the SQLModel layer and well above
+# the 64-char floor NIST asks providers to "support up to".
+
+@dataclass(frozen=True)
+class PasswordPolicy:
+    enabled: bool
+    min_length: int = 15
+
+
+password_policy = PasswordPolicy(
+    enabled=os.getenv("PASSWORD_POLICY_ENABLED", "true").lower() == "true",
+)
+
+
+def validate_password(password: str) -> list[str]:
+    """Return a list of human-readable rule violations for `password`.
+    Empty list means the password is compliant. Used by the API to
+    return all violations at once (Pydantic-style) instead of failing
+    on the first."""
+    errors: list[str] = []
+    if password_policy.enabled and len(password) < password_policy.min_length:
+        errors.append(
+            f"Password must be at least {password_policy.min_length} characters long"
+        )
+    return errors
+
+
+def assert_password_compliant(password: str) -> None:
+    """Raise HTTPException(400) with the full violation list if any
+    rule fails. Routers call this before hashing the password."""
+    errors = validate_password(password)
+    if errors:
+        # Local import to keep this module importable without FastAPI
+        # at parse time (matches the pattern in verify_jwt).
+        from fastapi import HTTPException
+        raise HTTPException(
+            status_code=400,
+            detail={
+                "message": "Password does not meet the required policy",
+                "errors": errors,
+            },
+        )
+
+
 pwd_context = CryptContext(schemes=["argon2"], deprecated="auto")
 
 

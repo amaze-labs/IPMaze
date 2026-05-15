@@ -19,3 +19,15 @@ export async function getAuthConfig(): Promise<AuthConfig> {
   const data = await apiFetch<unknown>("/api/auth/config");
   return AuthConfigSchema.parse(data);
 }
+
+// Mirror of `GET /api/auth/password-policy`. NIST SP 800-63B Rev 4 is
+// length-only; `min_length` is null whenever the policy is disabled
+// (so the SPA can render "no policy" without inferring it from enabled).
+export interface PasswordPolicy {
+  enabled: boolean;
+  min_length: number | null;
+}
+
+export async function getPasswordPolicy(): Promise<PasswordPolicy> {
+  return apiFetch<PasswordPolicy>("/api/auth/password-policy");
+}

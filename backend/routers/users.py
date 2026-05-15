@@ -20,6 +20,8 @@ from dependencies import (
     set_access_token_cookie,
     verify_jwt,
     auth_config,
+    password_policy,
+    assert_password_compliant,
     generate_api_token,
     ACCESS_TOKEN_COOKIE,
 )
@@ -36,6 +38,17 @@ def _reject_in_oidc_mode(detail: str) -> None:
     at the top so they're a no-op when the IdP owns identity."""
     if auth_config.mode == "oidc":
         raise HTTPException(status_code=403, detail=detail)
+
+
+@router.get("/api/auth/password-policy", tags=["auth"])
+def password_policy_endpoint() -> dict:
+    """Public — describes the active password policy so the SPA can
+    render live checks. NIST SP 800-63B Rev 4 alignment: length only,
+    no composition rules."""
+    return {
+        "enabled": password_policy.enabled,
+        "min_length": password_policy.min_length if password_policy.enabled else None,
+    }
 
 
 @router.get("/api/auth/config", tags=["auth"])
@@ -61,6 +74,7 @@ def register(request: RegisterRequest, session: Session = Depends(get_session)) 
     _reject_in_oidc_mode(
         "Registration is disabled (managed by your identity provider)"
     )
+    assert_password_compliant(request.password)
     statement = select(User).where(User.username == request.username)
     if session.exec(statement).first():
         raise HTTPException(status_code=400, detail="Username already exists")
@@ -190,6 +204,10 @@ def change_my_password(
             user_db.id,
         )
         raise HTTPException(status_code=401, detail="Old password is incorrect")
+
+    # Old password is correct → only now enforce the new-password policy,
+    # so a wrong old-password attempt can't be used to enumerate the rules.
+    assert_password_compliant(request.new_password)
 
     user_db.password_hash = get_password_hash(request.new_password)
     session.add(user_db)

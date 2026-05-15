@@ -1,10 +1,13 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Button, Input } from "@heroui/react";
-import { Eye, EyeOff, ArrowRight, KeyRound } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { Check, Eye, EyeOff, ArrowRight, KeyRound, X } from "lucide-react";
 
 import { useAuth } from "@/auth/AuthContext";
 import { ApiError } from "@/api/client";
+import { getPasswordPolicy } from "@/api/endpoints/auth";
+import { allOk, checkPassword } from "@/auth/passwordPolicy";
 import { AuroraBackground } from "@/components/common/AuroraBackground";
 
 const fieldLabel =
@@ -27,6 +30,21 @@ export function RegisterPage() {
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
+  // Backend-driven password policy. The query has no `enabled` guard
+  // because we want the checklist visible as soon as the page loads —
+  // the response is small and the endpoint is public.
+  const policyQuery = useQuery({
+    queryKey: ["password-policy"],
+    queryFn: getPasswordPolicy,
+    staleTime: 5 * 60 * 1000,
+  });
+  const policyChecks = policyQuery.data
+    ? checkPassword(password, policyQuery.data)
+    : [];
+  // While the policy is in flight we don't gate — the backend is the
+  // source of truth, so we never block the user on a slow probe.
+  const policySatisfied = !policyQuery.data || allOk(policyChecks);
+
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
@@ -40,7 +58,23 @@ export function RegisterPage() {
       navigate("/", { replace: true });
     } catch (err) {
       if (err instanceof ApiError && err.status === 400) {
-        setError("Username already taken.");
+        // 400s here are either "username already taken" (detail: string)
+        // or a password-policy rejection (detail: {message, errors:[]}).
+        // The presence of an `errors` array on the inner detail
+        // distinguishes the two.
+        const inner = (err.detail as { detail?: unknown } | undefined)
+          ?.detail;
+        if (
+          inner &&
+          typeof inner === "object" &&
+          Array.isArray((inner as { errors?: unknown }).errors)
+        ) {
+          setError(
+            ((inner as { errors: string[] }).errors).join(". "),
+          );
+        } else {
+          setError("Username already taken.");
+        }
       } else {
         setError(err instanceof Error ? err.message : "Registration failed.");
       }
@@ -181,6 +215,28 @@ export function RegisterPage() {
                 }
                 classNames={inputClassNames}
               />
+              {policyChecks.length > 0 && (
+                <ul
+                  className="mt-2 space-y-1 pl-1"
+                  aria-label="Password requirements"
+                >
+                  {policyChecks.map((c) => (
+                    <li
+                      key={c.label}
+                      className={`flex items-center gap-1.5 text-[11px] transition-colors ${
+                        c.ok ? "text-success" : "text-default-500"
+                      }`}
+                    >
+                      {c.ok ? (
+                        <Check size={12} strokeWidth={2.5} />
+                      ) : (
+                        <X size={12} strokeWidth={2.5} />
+                      )}
+                      <span>{c.label}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </div>
 
             <div>
@@ -213,6 +269,7 @@ export function RegisterPage() {
               fullWidth
               className="!rounded-2xl !h-[52px] shadow-glow font-semibold text-[15px]"
               isLoading={submitting}
+              isDisabled={!policySatisfied}
               endContent={!submitting && <ArrowRight size={16} />}
             >
               Create account

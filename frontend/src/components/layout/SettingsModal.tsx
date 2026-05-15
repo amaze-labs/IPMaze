@@ -25,6 +25,7 @@ import {
   Sun,
   Trash2,
   Upload,
+  X,
 } from "lucide-react";
 
 import { useAuth } from "@/auth/AuthContext";
@@ -35,6 +36,8 @@ import {
   revokeApiToken,
   updateUser,
 } from "@/api/endpoints/users";
+import { getPasswordPolicy } from "@/api/endpoints/auth";
+import { allOk, checkPassword } from "@/auth/passwordPolicy";
 import { exportAll, importAll } from "@/api/endpoints/transfer";
 import { ApiError } from "@/api/client";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
@@ -220,6 +223,20 @@ export function SettingsModal({
     },
   });
 
+  // Password policy — same query key as the RegisterPage so the two
+  // share one cache entry; staleTime keeps it from re-fetching on every
+  // modal open.
+  const policyQuery = useQuery({
+    queryKey: ["password-policy"],
+    queryFn: getPasswordPolicy,
+    enabled: showPasswordSection,
+    staleTime: 5 * 60 * 1000,
+  });
+  const policyChecks = policyQuery.data
+    ? checkPassword(newPassword, policyQuery.data)
+    : [];
+  const policySatisfied = !policyQuery.data || allOk(policyChecks);
+
   // Password change
   const passwordMutation = useMutation({
     mutationFn: async () => {
@@ -240,6 +257,24 @@ export function SettingsModal({
       setPasswordSuccess(false);
       if (err instanceof ApiError && err.status === 401) {
         setPasswordError("Old password is incorrect.");
+      } else if (err instanceof ApiError && err.status === 400) {
+        // Policy rejection — backend returns
+        // {detail: {message, errors: [...]}}
+        const inner = (err.detail as { detail?: unknown } | undefined)
+          ?.detail;
+        if (
+          inner &&
+          typeof inner === "object" &&
+          Array.isArray((inner as { errors?: unknown }).errors)
+        ) {
+          setPasswordError(
+            ((inner as { errors: string[] }).errors).join(". "),
+          );
+        } else {
+          setPasswordError(
+            err instanceof Error ? err.message : "Password change failed.",
+          );
+        }
       } else {
         setPasswordError(
           err instanceof Error ? err.message : "Password change failed."
@@ -494,6 +529,28 @@ export function SettingsModal({
                       autoComplete="new-password"
                       classNames={inputClassNames}
                     />
+                    {policyChecks.length > 0 && (
+                      <ul
+                        className="mt-2 space-y-1 pl-1"
+                        aria-label="Password requirements"
+                      >
+                        {policyChecks.map((c) => (
+                          <li
+                            key={c.label}
+                            className={`flex items-center gap-1.5 text-[11px] transition-colors ${
+                              c.ok ? "text-success" : "text-default-500"
+                            }`}
+                          >
+                            {c.ok ? (
+                              <Check size={12} strokeWidth={2.5} />
+                            ) : (
+                              <X size={12} strokeWidth={2.5} />
+                            )}
+                            <span>{c.label}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
                   </div>
                   <div>
                     <label htmlFor="confirm-password" className={fieldLabel}>
@@ -527,7 +584,12 @@ export function SettingsModal({
                     color="primary"
                     className="!rounded-2xl font-medium"
                     isLoading={passwordMutation.isPending}
-                    isDisabled={!oldPassword || !newPassword || !confirmPassword}
+                    isDisabled={
+                      !oldPassword ||
+                      !newPassword ||
+                      !confirmPassword ||
+                      !policySatisfied
+                    }
                   >
                     Update password
                   </Button>
