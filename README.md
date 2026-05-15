@@ -21,10 +21,91 @@ The repository contains two independent projects:
 - **`frontend/`** — Single Page App (React + Vite + HeroUI + TanStack Query),
   PWA-ready.
 
+A multi-stage `Dockerfile` and `docker-compose.yml` ship the whole stack as a
+single image: the SPA is served by FastAPI on port 8000 (same-origin, no CORS
+needed).
+
+## Quick start (Docker)
+
+The fastest way to get IPMaze running. The image bundles the backend and the
+built SPA together, so you only need to expose port 8000.
+
+### Prerequisites
+
+- **Docker** 20.10+ with the **Compose plugin** (`docker compose`, not the
+  legacy `docker-compose`).
+
+### 1. Clone & enter the repo
+
+```bash
+git clone https://github.com/<your-account>/IPMaze.git
+cd IPMaze
+```
+
+### 2. Create a `.env` with a secret
+
+```bash
+echo "SECRET_KEY=$(python -c 'import secrets; print(secrets.token_hex(32))')" > .env
+```
+
+If you don't have Python on the host, any 64-char hex string works — e.g.
+`openssl rand -hex 32`.
+
+### 3. Build & start
+
+```bash
+docker compose up -d --build
+```
+
+The first build takes a couple of minutes (npm install + uv sync + vite
+build). Subsequent rebuilds are cached.
+
+The app is now on `http://localhost:8000` — open it in a browser, register the
+first user, and you're in. The interactive API docs live at
+`http://localhost:8000/docs`.
+
+### Where the data lives
+
+The SQLite database is persisted in the named volume `ipmaze-data` (mounted at
+`/data` inside the container). Inspect it with:
+
+```bash
+docker volume inspect ipmaze-data
+```
+
+To put the DB on a specific host path instead (e.g. a backed-up directory),
+swap the volume declaration in `docker-compose.yml` for a bind mount — see
+the comment at the bottom of that file.
+
+### Updating
+
+```bash
+git pull
+docker compose up -d --build
+```
+
+The volume is preserved across rebuilds, so your data stays put.
+
+### Going behind a reverse proxy
+
+If you front IPMaze with Caddy / Traefik / nginx on a real hostname:
+
+1. Drop the `ports:` block from `docker-compose.yml` and attach the service to
+   the reverse-proxy network instead.
+2. Set `COOKIE_SECURE=true` in `.env` so the auth cookie is only sent over
+   HTTPS.
+3. If the frontend ends up on a different origin than the API, set
+   `CORS_ALLOWED_ORIGINS` accordingly (not needed for same-origin deployments).
+
+The container already trusts `X-Forwarded-*` headers
+(`FORWARDED_ALLOW_IPS=*`), so the app sees real client IPs and the right
+scheme out of the box.
+
 ## Quick start (local dev)
 
-You need three terminals: one for the backend, one for the frontend, and a free
-one for git. The setup runs entirely on `localhost`, no Docker required.
+For working on the code itself. You need three terminals: one for the backend,
+one for the frontend, and a free one for git. The setup runs entirely on
+`localhost`, no Docker required.
 
 ### Prerequisites
 
@@ -305,6 +386,68 @@ rm backend/database.db
 
 The frontend persists only the chosen theme (`localStorage` key `ipmaze.theme`).
 Auth state lives entirely in the HttpOnly cookie set by the backend.
+
+## Docker reference
+
+### Image layout
+
+The `Dockerfile` is a 3-stage build:
+
+1. **`frontend-builder`** (`node:20-alpine`) — runs `npm ci` + `vite build` and
+   produces the static SPA bundle in `/build/dist`.
+2. **`backend-builder`** (`python:3.12-slim`) — installs `uv` and materialises
+   the Python dependencies into `/opt/venv` using `uv sync --frozen --no-dev`.
+3. **`runtime`** (`python:3.12-slim`) — copies the venv and the built SPA,
+   runs as an unprivileged `app` user (uid 1000), exposes port 8000, and
+   launches `fastapi run` with `--proxy-headers`.
+
+The SPA is served by FastAPI itself via `StaticFiles` when `STATIC_DIR` is set
+(the runtime stage sets it to `/app/static`). That means no nginx in front, no
+CORS to configure, and a single image to ship.
+
+`--workers 1` is pinned because the app uses SQLite — multiple workers would
+contend on the single-writer DB lock. Switch to Postgres if you need to scale
+horizontally.
+
+### Compose environment variables
+
+| Variable                       | Required | Default                       | Notes                                                            |
+| ------------------------------ | -------- | ----------------------------- | ---------------------------------------------------------------- |
+| `SECRET_KEY`                   | yes      | —                             | Compose refuses to start without it.                             |
+| `ACCESS_TOKEN_EXPIRE_SECONDS`  | no       | `3600`                        | JWT lifetime.                                                    |
+| `COOKIE_SECURE`                | no       | `false`                       | Flip to `true` once you're on HTTPS.                             |
+| `COOKIE_SAMESITE`              | no       | `strict`                      | Use `lax` only if SPA and API live on different origins.         |
+| `LOG_LEVEL`                    | no       | `INFO`                        | `DEBUG` / `INFO` / `WARNING` / `ERROR`.                          |
+| `CORS_ALLOWED_ORIGINS`         | no       | (empty)                       | Empty is correct for same-origin. Set only when fronting off-host.|
+
+The image bakes in two extras you can't override via compose without editing
+the file:
+
+- `DATABASE_FILE=/data/database.db` — point a volume at `/data` to persist.
+- `FORWARDED_ALLOW_IPS=*` — trust `X-Forwarded-*` headers from any IP. Tighten
+  to a CIDR list if your reverse proxy is on a known address.
+
+### Building or running manually
+
+If you want to skip Compose:
+
+```bash
+docker build -t ipmaze .
+
+docker run -d --name ipmaze -p 8000:8000 \
+  -e SECRET_KEY="$(python -c 'import secrets; print(secrets.token_hex(32))')" \
+  -v $PWD/ipmaze-data:/data \
+  ipmaze
+```
+
+The bind-mount path must be writable by uid 1000 (the `app` user inside the
+container). If you hit a permission error on first boot, `chown -R 1000:1000
+ipmaze-data` on the host.
+
+### Health check
+
+The container ships a `HEALTHCHECK` that hits `/health` every 30s. Use
+`docker ps` to see status, or `docker inspect ipmaze` for the full log.
 
 ## License
 
