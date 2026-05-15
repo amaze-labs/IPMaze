@@ -106,7 +106,15 @@ class UserBase(SQLModel):
 
 class User(UserBase, table=True):
     id: UUID = Field(default_factory=uuid4, primary_key=True)
-    password_hash: str = Field(max_length=255)
+    # Nullable: only local-auth users have a password hash. OIDC-provisioned
+    # users are identified by `oidc_sub` instead and have password_hash=None.
+    password_hash: Optional[str] = Field(default=None, max_length=255)
+    # Stable subject identifier from the IdP (the ID token's `sub` claim).
+    # Indexed + unique so an OIDC identity can never map to two local users.
+    # NULL for users created via local auth.
+    oidc_sub: Optional[str] = Field(
+        default=None, index=True, unique=True, max_length=255
+    )
     created_at: datetime = Field(default_factory=_now_utc, nullable=False)
     updated_at: datetime = Field(default_factory=_now_utc, nullable=False)
 
