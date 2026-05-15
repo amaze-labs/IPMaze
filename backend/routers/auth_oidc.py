@@ -23,8 +23,10 @@ from urllib.parse import urlencode
 
 import httpx
 import jwt as pyjwt
-from authlib.jose import JsonWebKey, jwt as jose_jwt
-from authlib.jose.errors import JoseError
+from joserfc import jwt as jose_jwt
+from joserfc.errors import JoseError
+from joserfc.jwk import KeySet
+from joserfc.jwt import JWTClaimsRegistry
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import RedirectResponse
 from sqlmodel import Session, select
@@ -172,28 +174,27 @@ async def _validate_id_token(
     jwks_raw = await _get_jwks()
 
     try:
-        key_set = JsonWebKey.import_key_set(jwks_raw)
-        claims = jose_jwt.decode(
-            id_token,
-            key=key_set,
-            claims_options={
-                "iss": {
-                    "essential": True,
-                    "value": discovery.get("issuer", auth_config.oidc.issuer),
-                },
-                "aud": {
-                    "essential": True,
-                    "value": auth_config.oidc.client_id,
-                },
+        key_set = KeySet.import_key_set(jwks_raw)
+        token = jose_jwt.decode(id_token, key_set)
+        claims_registry = JWTClaimsRegistry(
+            iss={
+                "essential": True,
+                "value": discovery.get("issuer", auth_config.oidc.issuer),
+            },
+            aud={
+                "essential": True,
+                "value": auth_config.oidc.client_id,
             },
         )
-        # validate() checks exp, iat, nbf and the options above.
-        claims.validate()
+        # validate() checks exp/iat/nbf plus the essential iss/aud above.
+        claims_registry.validate(token.claims)
     except (JoseError, ValueError) as exc:
         raise _OidcError(f"ID token validation failed: {exc}")
 
-    # authlib's standard validate() doesn't check `nonce` (it's OIDC-specific);
-    # compare manually against the value we issued in the login redirect.
+    claims = token.claims
+    # `nonce` is OIDC-specific and not part of the JWT claims registry,
+    # so we still compare it manually against the value we issued in
+    # the login redirect.
     if claims.get("nonce") != expected_nonce:
         raise _OidcError("nonce mismatch in ID token")
 
