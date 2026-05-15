@@ -40,6 +40,25 @@ services:
       # Same-origin (SPA served by FastAPI) → no CORS needed. Set this only
       # if you front the API on a different hostname than the frontend.
       CORS_ALLOWED_ORIGINS: "${CORS_ALLOWED_ORIGINS:-}"
+
+      # --- Authentication mode ---------------------------------------------
+      # AUTH_MODE picks between local username/password (default) and
+      # OpenID Connect. The two modes are mutually exclusive. Uncomment
+      # the block below and fill in the values to switch on SSO; restart
+      # the container after changes (config is parsed at startup).
+      #
+      #   AUTH_MODE: "oidc"
+      #   OIDC_ISSUER: "https://auth.example.com"
+      #   OIDC_CLIENT_ID: "ipmaze"
+      #   OIDC_CLIENT_SECRET: "${OIDC_CLIENT_SECRET}"
+      #   OIDC_REDIRECT_URI: "https://ipmaze.example.com/api/auth/oidc/callback"
+      #
+      # Optional knobs:
+      #   OIDC_SCOPES: "openid email profile"           # default shown
+      #   OIDC_USERNAME_CLAIM: "preferred_username"     # default shown
+      #   OIDC_BUTTON_LABEL: "Sign in with Authentik"   # shown on the SPA button
+      #   OIDC_ALLOWED_EMAILS: "alice@example.com,bob@example.com"
+      #     # comma-separated allowlist; if empty, anyone the IdP authenticates is accepted
     volumes:
       - ipmaze-data:/data
     healthcheck:
