@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 
 import { cn, getInitials } from "@/lib/utils";
+import { avatarSrc } from "@/lib/avatar";
 import { useAuth } from "@/auth/AuthContext";
 import { useTheme } from "@/theme/ThemeContext";
 import { SearchTrigger } from "@/components/common/SearchTrigger";
@@ -174,14 +175,22 @@ export function Sidebar({
       <div className="flex items-center gap-3 p-2.5 rounded-2xl bg-foreground/[0.03] border border-foreground/[0.06]">
         <div className="relative">
           <div className="absolute inset-0 rounded-full bg-gradient-primary blur-md opacity-50" />
-          <Avatar
-            name={initials}
-            size="sm"
-            classNames={{
-              base: "relative w-9 h-9 bg-gradient-primary-vivid",
-              name: "text-white text-xs font-semibold",
-            }}
-          />
+          {user?.avatar_base64 ? (
+            <img
+              src={avatarSrc(user.avatar_base64)!}
+              alt=""
+              className="relative w-9 h-9 rounded-full object-cover ring-1 ring-foreground/10"
+            />
+          ) : (
+            <Avatar
+              name={initials}
+              size="sm"
+              classNames={{
+                base: "relative w-9 h-9 bg-gradient-primary-vivid",
+                name: "text-white text-xs font-semibold",
+              }}
+            />
+          )}
         </div>
         <div className="flex-1 min-w-0">
           <p className="text-sm font-semibold truncate tracking-tight">

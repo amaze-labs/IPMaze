@@ -1,3 +1,4 @@
+import base64 as _base64
 from typing import Optional, List
 from datetime import datetime, timezone
 from uuid import UUID, uuid4
@@ -37,6 +38,12 @@ _FQDN_RE = re.compile(
 )
 
 # Field length limits
+# Upper bound on the base64 payload accepted for `User.avatar_base64`.
+# ~75 KB of raw image (base64 inflates by 4/3) — a 128×128 JPEG at q=0.85
+# is well under 15 KB, so this leaves plenty of headroom while keeping
+# the user row small.
+AVATAR_MAX_BASE64_CHARS = 100_000
+
 NAME_MAX = 120
 HOSTNAME_MAX = 64
 DESCRIPTION_MAX = 500
@@ -94,6 +101,29 @@ def _normalize_vpn_endpoint(v: str) -> str:
     return v
 
 
+def _normalize_avatar_base64(v):
+    """Validate + normalize the avatar payload. Accepts None / empty / a
+    raw base64 string / a `data:image/...;base64,...` URL. Always returns
+    raw base64 (no `data:` prefix) or None, so storage stays uniform."""
+    if v is None or v == "":
+        return None
+    # Strip data-URL prefix if the client sent one.
+    if v.startswith("data:"):
+        comma = v.find(",")
+        if comma == -1:
+            raise ValueError("Invalid data URL")
+        v = v[comma + 1:]
+    if len(v) > AVATAR_MAX_BASE64_CHARS:
+        raise ValueError(
+            f"Avatar payload exceeds {AVATAR_MAX_BASE64_CHARS} characters"
+        )
+    try:
+        _base64.b64decode(v, validate=True)
+    except Exception:
+        raise ValueError("Avatar must be valid base64")
+    return v
+
+
 # =====================================================================
 # USER
 # =====================================================================
@@ -102,6 +132,11 @@ class UserBase(SQLModel):
     username: str = Field(unique=True, index=True, max_length=USERNAME_MAX)
     full_name: Optional[str] = Field(default=None, max_length=NAME_MAX)
     avatar_base64: Optional[str] = None
+
+    @field_validator("avatar_base64")
+    @classmethod
+    def _validate_avatar(cls, v):
+        return _normalize_avatar_base64(v)
 
 
 class User(UserBase, table=True):
@@ -136,6 +171,11 @@ class UserUpdate(SQLModel):
     username: Optional[str] = Field(default=None, max_length=USERNAME_MAX)
     full_name: Optional[str] = Field(default=None, max_length=NAME_MAX)
     avatar_base64: Optional[str] = None
+
+    @field_validator("avatar_base64")
+    @classmethod
+    def _validate_avatar(cls, v):
+        return _normalize_avatar_base64(v)
 
 
 # =====================================================================

@@ -46,6 +46,8 @@ import { exportAll, importAll } from "@/api/endpoints/transfer";
 import { ApiError } from "@/api/client";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { ACCENT_PRESETS, useTheme } from "@/theme/ThemeContext";
+import { avatarSrc, fileToResizedAvatar } from "@/lib/avatar";
+import { getInitials } from "@/lib/utils";
 
 interface SettingsModalProps {
   isOpen: boolean;
@@ -93,6 +95,12 @@ export function SettingsModal({
   // the old persistent green banner.
   const [accountSaved, setAccountSaved] = useState(false);
 
+  // Avatar state. The file input is owned by this section and used both
+  // for first-upload and "Replace" — the input reset (`e.target.value =
+  // ""`) in onAvatarChange lets the user re-pick the same file.
+  const fileInputAvatarRef = useRef<HTMLInputElement | null>(null);
+  const [avatarError, setAvatarError] = useState<string | null>(null);
+
   // Password state
   const [oldPassword, setOldPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
@@ -133,6 +141,7 @@ export function SettingsModal({
       setFullName(user.full_name ?? "");
       setAccountError(null);
       setAccountSaved(false);
+      setAvatarError(null);
       setOldPassword("");
       setNewPassword("");
       setConfirmPassword("");
@@ -230,6 +239,47 @@ export function SettingsModal({
       }
     },
   });
+
+  // ---- Avatar (upload / remove) --------------------------------------
+  // Updates run as a one-off PUT on /api/users/{id} with the resized
+  // base64 (or null to clear). refresh() pulls the new value into
+  // AuthContext so Sidebar and Settings re-render together.
+  const avatarMutation = useMutation({
+    mutationFn: async (next: string | null) => {
+      if (!user) return;
+      await updateUser(user.id, { avatar_base64: next });
+    },
+    onSuccess: () => refresh(),
+    onError: (err) => {
+      setAvatarError(
+        err instanceof Error ? err.message : "Avatar update failed.",
+      );
+    },
+  });
+
+  const onAvatarChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    setAvatarError(null);
+    const file = e.target.files?.[0];
+    // Reset so re-picking the same file fires onChange again.
+    e.target.value = "";
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      setAvatarError("Pick an image file.");
+      return;
+    }
+    // 5 MB is a generous pre-resize ceiling — the canvas pipeline
+    // would otherwise allocate a huge ImageData buffer on big images.
+    if (file.size > 5 * 1024 * 1024) {
+      setAvatarError("Image too large (max 5 MB before resize).");
+      return;
+    }
+    try {
+      const base64 = await fileToResizedAvatar(file);
+      avatarMutation.mutate(base64);
+    } catch {
+      setAvatarError("Could not process the image.");
+    }
+  };
 
   // ---- Password policy ------------------------------------------------
   const policyQuery = useQuery({
@@ -452,6 +502,62 @@ export function SettingsModal({
                     {/* Profile -------------------------------------------- */}
                     <section>
                       <h3 className={sectionTitle}>Profile</h3>
+
+                      {/* Avatar block — preview + Upload/Remove */}
+                      <div className="flex items-center gap-4 mb-3">
+                        <div className="relative">
+                          {avatarSrc(user?.avatar_base64) ? (
+                            <img
+                              src={avatarSrc(user?.avatar_base64)!}
+                              alt=""
+                              className="w-16 h-16 rounded-full object-cover ring-1 ring-foreground/10"
+                            />
+                          ) : (
+                            <div className="w-16 h-16 rounded-full bg-gradient-primary-vivid flex items-center justify-center text-white text-lg font-semibold ring-1 ring-foreground/10">
+                              {getInitials(user?.full_name ?? user?.username, "??")}
+                            </div>
+                          )}
+                        </div>
+                        <div className="flex flex-col gap-2">
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="flat"
+                            color="primary"
+                            className="!rounded-xl"
+                            isLoading={avatarMutation.isPending}
+                            onPress={() => fileInputAvatarRef.current?.click()}
+                          >
+                            {user?.avatar_base64 ? "Replace" : "Upload"}
+                          </Button>
+                          {user?.avatar_base64 && (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="light"
+                              color="danger"
+                              className="!rounded-xl"
+                              isDisabled={avatarMutation.isPending}
+                              onPress={() => avatarMutation.mutate(null)}
+                            >
+                              Remove
+                            </Button>
+                          )}
+                          <input
+                            ref={fileInputAvatarRef}
+                            type="file"
+                            accept="image/*"
+                            hidden
+                            onChange={onAvatarChange}
+                          />
+                        </div>
+                      </div>
+                      {avatarError && (
+                        <p className="text-[11px] text-danger mb-2 pl-1">
+                          {avatarError}
+                        </p>
+                      )}
+
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div>
                           <label
