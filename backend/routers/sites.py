@@ -1,14 +1,16 @@
 from datetime import datetime, timedelta, timezone
+from ipaddress import AddressValueError, IPv4Address
 from typing import Optional
 from uuid import UUID
 
-from fastapi import APIRouter, HTTPException, Depends, Query
+from fastapi import APIRouter, HTTPException, Depends, Query, Response
 from sqlmodel import Session, select, delete as sql_delete
 
 from models import (
     AgentReport,
     Site,
     SiteCreate,
+    SitePublicIpUpdate,
     SiteRead,
     SiteSpeedtest,
     SiteSpeedtestRead,
@@ -184,6 +186,37 @@ def agent_report(
     session.commit()
     session.refresh(row)
     return row
+
+
+@router.put(
+    "/api/sites/{site_id}/public-ip",
+    status_code=204,
+    tags=["sites"],
+)
+def update_site_public_ip(
+    site_id: UUID,
+    payload: SitePublicIpUpdate,
+    session: Session = Depends(get_session),
+    user_data: dict = Depends(verify_jwt),
+):
+    """Update only the site's current egress public IP. Lighter than
+    /agent/report — doesn't touch the speedtest history. Designed for
+    scheduled probes (cron / k8s CronJob) that only need to track IP
+    changes."""
+    site = session.get(Site, site_id)
+    if not site or site.user_id != user_data["user_id"]:
+        raise HTTPException(status_code=404, detail="Site not found")
+
+    try:
+        ip = str(IPv4Address(payload.public_ip.strip()))
+    except (ValueError, AddressValueError):
+        raise HTTPException(status_code=422, detail="Must be a valid IPv4 address")
+
+    site.current_public_ip = ip
+    site.public_ip_updated_at = datetime.now(timezone.utc)
+    session.add(site)
+    session.commit()
+    return Response(status_code=204)
 
 
 @router.get(

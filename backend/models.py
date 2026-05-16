@@ -339,6 +339,13 @@ class SiteUpdate(SQLModel):
         return v
 
 
+class SitePublicIpUpdate(BaseModel):
+    """Lightweight payload for `PUT /api/sites/{id}/public-ip`. Used by
+    scheduled probes (cron / k8s CronJob) that only need to track IP
+    changes — no speedtest history involved."""
+    public_ip: str
+
+
 # =====================================================================
 # WIFI
 # =====================================================================
