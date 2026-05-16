@@ -162,6 +162,24 @@ def _resolve_full_name(claims: Dict[str, Any]) -> Optional[str]:
     return None
 
 
+def _disambiguate_username(session: Session, base: str) -> str:
+    """Return a username free in the User table, derived from `base`.
+    If `base` is free, returns it untouched. Otherwise tries `base-2`,
+    `base-3`, … up to a sanity cap (1000). Raises _OidcError if all
+    candidates are taken (effectively never)."""
+    # Hard cap so a bug in the data can't loop forever.
+    for n in range(1, 1000):
+        candidate = base if n == 1 else f"{base}-{n}"
+        existing = session.exec(
+            select(User).where(User.username == candidate)
+        ).first()
+        if existing is None:
+            return candidate
+    raise _OidcError(
+        f"could not find a free username derived from {base!r}"
+    )
+
+
 # ---------------------------------------------------------------------
 # ID token validation (authlib for signature + standard claims + nonce)
 # ---------------------------------------------------------------------
@@ -380,14 +398,21 @@ async def _oidc_callback_impl(
             if full_name and not existing.full_name:
                 existing.full_name = full_name
             user = existing
-        elif existing is not None:
-            # Username is taken by a *different* OIDC identity — refuse.
-            raise _OidcError(
-                f"username {username!r} is already linked to another OIDC identity"
-            )
         else:
+            # Either no collision, or collision against a *different*
+            # OIDC identity. In the latter case suffix the new arrival's
+            # username (`base-2`, `base-3`, …) so they can still sign in
+            # — they can rename themselves in Settings afterwards.
+            unique_username = _disambiguate_username(session, username)
+            if unique_username != username:
+                log.info(
+                    "OIDC username collision: %r → %r (sub=%s)",
+                    username,
+                    unique_username,
+                    sub,
+                )
             user = User(
-                username=username,
+                username=unique_username,
                 full_name=full_name,
                 password_hash=None,
                 oidc_sub=sub,
