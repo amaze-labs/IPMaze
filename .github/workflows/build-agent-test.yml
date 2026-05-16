@@ -58,6 +58,11 @@ jobs:
           outputs: type=image,name=${{ env.IMAGE_NAME }},push-by-digest=true,name-canonical=true,push=true
           cache-from: type=gha,scope=agent-${{ matrix.platform }}
           cache-to: type=gha,mode=max,scope=agent-${{ matrix.platform }}
+          # See the API workflow for the rationale — `unknown/unknown`
+          # provenance/SBOM manifests are useless on test builds and
+          # pollute the multi-arch manifest list.
+          provenance: false
+          sbom: false
 
       - name: Export digest
         run: |

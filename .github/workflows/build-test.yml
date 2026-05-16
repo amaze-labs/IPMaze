@@ -61,6 +61,15 @@ jobs:
           cache-to: type=gha,mode=max,scope=${{ matrix.platform }}
           build-args: |
             APP_VERSION=test-${{ env.SHORT_SHA }}
+          # buildx attaches a provenance + SBOM attestation to each
+          # per-arch push by default; in a manifest list those show
+          # up as extra `unknown/unknown` entries alongside the real
+          # arch manifests, which confuses tooling and bloats the
+          # list. We don't sign test builds — disable both. Re-enable
+          # only for release-tag workflows that actually consume the
+          # attestations (cosign, audit).
+          provenance: false
+          sbom: false
 
       - name: Export digest
         run: |
