@@ -1,0 +1,87 @@
+# CLAUDE.md
+
+Project context for Claude Code working on **IPMaze** — a lightweight IPAM (IP Address Management) tool for homelabs and small networks.
+
+## Stack
+
+- **Backend**: FastAPI + SQLModel + SQLite, Python 3.10+, uv for deps. Single `database.db` per user-installation (no postgres for now). Migrations: Alembic with batch mode for SQLite, `alembic upgrade head` runs automatically in the lifespan.
+- **Frontend**: React 18 + Vite + TypeScript + HeroUI + Tailwind. Server state: TanStack Query. Forms: React Hook Form + Zod. Maps: Leaflet + react-leaflet. PWA via `vite-plugin-pwa`.
+- **Deployment**: single Docker image (Dockerfile is 3-stage). SPA served by FastAPI's `StaticFiles` on port 8000 — no nginx, no CORS in prod.
+
+## Repository layout
+
+- `backend/` — FastAPI app: `main.py`, `dependencies.py`, `models.py`, `routers/`, `alembic/`. Postman collection in `ipmaze.postman_collection.json`.
+- `frontend/` — Vite SPA: `src/{api,auth,components,pages,theme,lib,styles}/`, `public/`, `scripts/`.
+- `Dockerfile` + `docker-compose.yml` + `.env.example` (root, for docker) — `backend/.env.example` for dev.
+- `.github/workflows/` — reserved for future CI; not in scope yet.
+
+## Operating rules from the user
+
+1. **Always respond with code-block instructions for Claude Code** (the user copies them to apply). Use 4-backtick outer fences when the prompt contains internal 3-backtick blocks.
+2. **Commit messages**: conventional commits, with this co-author trailer:
+       Co-authored-by: Claude <noreply@anthropic.com>
+3. **NEVER push**.
+4. **Work on the current branch**.
+
+## Local dev quick reference
+
+- Backend: `cd backend && uv sync && uv run fastapi dev main.py` (auto-reload, :8000).
+- Frontend: `cd frontend && npm install && npm run dev` (Vite on :5173).
+- Reset DB: `rm backend/database.db` and restart backend (Alembic recreates schema).
+- Build prod-like: `docker compose build && docker compose up -d`.
+
+## Configuration single source of truth
+
+Backend env vars: defaults live in Python (`os.getenv("X", "default")`) or in the Dockerfile's `ENV` block. **Don't duplicate defaults in `docker-compose.yml`** — the compose file only fails-fast on missing `SECRET_KEY` and passes `.env` through via `env_file`. Adding `${VAR:-default}` per-var to compose is forbidden: it diverges from the code default and lies to operators.
+
+Two `.env.example` files exist:
+- `backend/.env.example` — dev use (uv run).
+- `.env.example` at repo root — docker compose use.
+Keep them in sync.
+
+## Auth contract (immutable)
+
+- `verify_jwt` in `backend/dependencies.py` is the SINGLE gate. It returns `{"user_id": UUID, "username": str}` — **never add keys to this dict**, downstream callers depend on the shape.
+- Two parallel channels accepted:
+  - `access_token` HttpOnly cookie (primary, used by SPA).
+  - `Authorization: Bearer <token>` header (CLI/Swagger). The header can carry either a JWT or a **static API token** prefixed `ipmz_` (looked up by exact match on `User.api_token`).
+- `AUTH_MODE` env: `local` (default) or `oidc`. OIDC flow uses Authorization Code + PKCE; identity is bound to `User.oidc_sub`, never to `username` (users can rename freely).
+- On OIDC username collision at provisioning, **suffix with 8-hex random** (`alice-a3f9c1d2`), don't reject. The user can rename in Settings afterwards.
+- NIST SP 800-63B Rev 4 password policy: **length-only** (15 char min when `PASSWORD_POLICY_ENABLED=true`, which is the default). NO composition rules (no uppercase/digit/symbol obligations). Don't reintroduce them.
+
+## Frontend patterns
+
+- API client: `frontend/src/api/client.ts` (`apiFetch`). 401 dispatches `ipmaze:unauthorized` window event (clears the user via AuthContext). Public endpoints should opt out with `skipAuthEvent: true` (`/api/version`, `/api/auth/config`, `/api/auth/password-policy`).
+- Theme: `ThemeContext` controls dark/light AND accent color. Accent is HSL-generated from a user-picked hex, applied as CSS variables on `:root` (`--heroui-primary-*`, `--accent-*`). Gradients and glow shadows in `tailwind.config.js` reference these vars with hardcoded violet as fallback. **Don't hardcode hex colors in components** — use `text-primary-*`, `bg-primary/*`, or the accent CSS vars.
+- PWA: SW config in `frontend/vite.config.ts`. `runtimeCaching` declares `NetworkOnly` for `/api/*` and `/health`. New-version detection via `onNeedRefresh` callback in `main.tsx` + `PwaUpdatePrompt` banner.
+- Safe-area: utilities `.pt-safe-top` / `.pb-safe-bottom` in `globals.css` use `max(env(safe-area-inset-*), <minimum>)` so they keep a floor padding even outside iOS standalone.
+- Logo: `/logo.jpg` in `public/`. Used in Sidebar, LoginPage, AppShell mobile header. Source for PWA icon generation (`@vite-pwa/assets-generator`).
+
+## Database / migrations
+
+- Alembic config in `backend/alembic/`, SQLite **batch mode** enabled (required for `ALTER TABLE` support). Schema source of truth = `backend/models.py`.
+- Generate a migration: `cd backend && uv run alembic revision --autogenerate -m "<msg>"`. Always review the generated file before committing.
+- Apply: automatic on app startup. Manual: `cd backend && uv run alembic upgrade head`.
+- The DB has a single user model (`User`) plus per-user-owned resources (sites, networks, hosts, vips, clusters, wifis, labels, interfaces, site_vpns). Every protected query MUST filter by `user_id == user_data["user_id"]`.
+
+## Output discipline
+
+- **No exported UUIDs**: `/api/export` serializes resources with local `_ref` strings (`s_0`, `n_3`, ...). The importer maps them to fresh UUIDs owned by the importing user. Any `id`/`user_id`/`created_at` field in the import payload is silently dropped (`extra="ignore"`).
+- **Avatar storage**: `User.avatar_base64` holds RAW base64 (no `data:image/...;base64,` prefix). Frontend strips the prefix before upload and rebuilds the data URL at render. Max ~100KB chars validated server-side.
+- **Versioning**: `APP_VERSION` env (baked at build time via `ARG`/`ENV` in Dockerfile) exposed by `GET /api/version`. Frontend reads it via useQuery and renders the tag in sidebar; empty value → tag hidden.
+
+## Gotchas / explicit "don'ts"
+
+- Don't reintroduce hardcoded hex in components for accent purposes (it bypasses the user's choice).
+- Don't cache `/api/*` in the service worker (would swallow `Set-Cookie` on login/oidc-callback).
+- Don't add `localStorage` reads/writes that bypass `ThemeContext` for theme/accent.
+- Don't change the `verify_jwt` return shape.
+- Don't add per-var `${VAR:-default}` lines to `docker-compose.yml`.
+- The OIDC router is mounted only when `AUTH_MODE=oidc`. `auth_config` is materialised at import time → switching mode requires a full process restart.
+- The static API token is stored in cleartext (intentional — UI shows it in Settings). Cap length and entropy in code, but don't hash.
+
+## When in doubt
+
+- For a change that touches multiple areas, prefer ONE commit per logical concern. Easy to revert.
+- If the user asks for a generic "audit", deliver a punch list grouped by severity (BLOCKER / HIGH / MEDIUM / LOW) with `file:line` references, not vague critiques.
+- If a feature design implies a UX choice the user hasn't explicitly made, ASK first via a short clarifying question, then deliver the prompt.
