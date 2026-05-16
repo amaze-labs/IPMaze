@@ -92,13 +92,21 @@ function applyAccent(accent: AccentColor): void {
   const { h } = hexToHsl(accent.hex);
   const root = document.documentElement;
   SCALE_KEYS.forEach((k, i) => {
-    const value = `hsl(${h.toFixed(0)} ${S_PROFILE[i]}% ${L_PROFILE[i]}%)`;
-    root.style.setProperty(`--heroui-primary-${k}`, value);
-    root.style.setProperty(`--accent-${k}`, value);
+    // HeroUI stores its colors as RAW HSL triplets ("H S% L%", no
+    // hsl() wrapper) and reconstructs them inside the compiled CSS
+    // as `hsl(var(--heroui-primary-500) / <alpha-value>)`. Wrapping
+    // the value here in hsl(...) would produce hsl(hsl(...)) and
+    // every component would fall back to its theme default.
+    const triplet = `${h.toFixed(2)} ${S_PROFILE[i]}% ${L_PROFILE[i]}%`;
+    root.style.setProperty(`--heroui-primary-${k}`, triplet);
+    // --accent-* is consumed directly by Tailwind gradients
+    // (`var(--accent-500, #8B5CF6)`) as a full CSS color, so it
+    // does need the hsl() wrapper.
+    root.style.setProperty(`--accent-${k}`, `hsl(${triplet})`);
   });
-  // HeroUI components also read the bare --heroui-primary / --heroui-focus
-  // tokens; keep them in sync with the 500 stop.
-  const fivehundred = `hsl(${h.toFixed(0)} ${S_PROFILE[5]}% ${L_PROFILE[5]}%)`;
+  // HeroUI's bare `primary` / `focus` tokens follow the same triplet
+  // convention as the scale.
+  const fivehundred = `${h.toFixed(2)} ${S_PROFILE[5]}% ${L_PROFILE[5]}%`;
   root.style.setProperty("--heroui-primary", fivehundred);
   root.style.setProperty("--heroui-focus", fivehundred);
 }
