@@ -48,6 +48,19 @@ API docs at `/docs`.
 The image already trusts `X-Forwarded-*` headers (`FORWARDED_ALLOW_IPS=*`),
 so the app sees real client IPs and the right scheme out of the box.
 
+### CI / test builds
+
+A manual GitHub Action ("Build test image") builds a multi-arch Docker
+image (`linux/amd64` + `linux/arm64`) on demand and publishes it to GHCR as:
+
+    ghcr.io/<owner>/ipmaze:test-latest
+
+Trigger it from the Actions tab → "Build test image" → "Run workflow".
+The previous untagged digest is deleted after each run to stay within
+the free storage tier. The image carries `APP_VERSION=test-<short-sha>`
+so the running container exposes the commit it was built from via
+`/api/version` and in the sidebar.
+
 ## Quick start (local dev)
 
 Use this when working on the code itself.
