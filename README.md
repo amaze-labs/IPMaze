@@ -50,35 +50,27 @@ so the app sees real client IPs and the right scheme out of the box.
 
 ### Speedtest agent
 
-A tiny sidecar container (`agent/`) runs Ookla's `speedtest` CLI on
-a schedule, ships the result to
-`POST /api/sites/{id}/agent/report`, and along the way refreshes the
-Site's public IP — the same call updates `Site.current_public_ip` so
-the dashboard shows whether the WAN address has moved. One container
-per Site you want to measure.
+A companion container (`ipmaze-agent`) runs on the same network as a
+Site and periodically reports measured bandwidth + the egress public
+IP back to the IPMaze API. One container per Site. Server-side
+retention is 30 days per Site (auto-pruned on each report).
+
+Quick install:
 
 ```bash
 docker run -d --name ipmaze-agent --restart unless-stopped \
   -e IPMAZE_URL=https://ipmaze.example.com \
-  -e IPMAZE_SITE_ID=<site uuid> \
-  -e IPMAZE_TOKEN=ipmz_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx \
+  -e IPMAZE_SITE_ID=<site-uuid> \
+  -e IPMAZE_TOKEN=ipmz_xxxxxxxxxxxxxxxxxxxxxxxx \
   ghcr.io/<owner>/ipmaze-agent:test-latest
 ```
 
-The agent authenticates with a static API token minted from
-*Settings → API token* (same `ipmz_…` token format that scripts and
-CI already use; rotatable and revocable from the same panel). The
-Site details page surfaces the latest report (download / upload /
-ping / public IP / last update) plus a copy-paste docker-run snippet
-pre-filled with that Site's UUID. Full env reference and operational
-notes in [`agent/README.md`](agent/README.md). Server-side retention
-is 30 days, pruned on every report; the default 1-hour cycle leaves
-~720 rows per Site.
-
-The agent image is published by the **Build agent test image**
-workflow (see below) and lives next to the API image:
-
-    ghcr.io/<owner>/ipmaze-agent:test-latest
+Required env: `IPMAZE_URL`, `IPMAZE_SITE_ID`, `IPMAZE_TOKEN`.
+Optional knobs (interval, server pinning, timeouts, public-IP source,
+log level): see [`agent/README.md`](agent/README.md) and the
+[`agent/.env.example`](agent/.env.example) template. The image is
+published by the **Build agent test image** workflow (see below) as
+`ghcr.io/<owner>/ipmaze-agent:test-latest`.
 
 ### CI / test builds
 
