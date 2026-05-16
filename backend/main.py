@@ -254,6 +254,24 @@ if _STATIC_DIR:
                 or full_path.startswith("api/")
             ):
                 raise HTTPException(status_code=404)
+
+            # Serve real static files at the root (logo.jpg, favicon.ico,
+            # manifest.webmanifest, apple-touch-icon-*.png, pwa-*.png,
+            # maskable-icon-*.png, sw.js, registerSW.js, ...) BEFORE
+            # falling back to the SPA index. Without this, every
+            # root-level public asset would receive index.html as
+            # response body. /assets/* still goes through the
+            # StaticFiles mount above and never reaches here.
+            if full_path:
+                candidate = (static_path / full_path).resolve()
+                try:
+                    candidate.relative_to(static_path.resolve())
+                except ValueError:
+                    # Path traversal attempt → deny.
+                    raise HTTPException(status_code=404)
+                if candidate.is_file():
+                    return FileResponse(candidate)
+
             if not index_html.is_file():
                 raise HTTPException(status_code=500, detail="SPA bundle missing")
             return FileResponse(index_html)
