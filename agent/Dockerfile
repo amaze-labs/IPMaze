@@ -1,53 +1,41 @@
 # syntax=docker/dockerfile:1.7
 
 # =============================================================================
-# IPMaze speedtest agent.
-#
-# A tiny sidecar that runs Ookla's `speedtest` CLI on a schedule and POSTs
-# the result to the IPMaze backend. Meant to be deployed inside the
-# network you want to measure (typically one container per Site, set
-# `IPMAZE_SITE_ID` accordingly).
-#
-# Build:
-#   docker build -t ipmaze-agent ./agent
-#
-# Run:
-#   docker run -d --name ipmaze-agent \
-#     -e IPMAZE_URL=https://ipmaze.example.com \
-#     -e IPMAZE_SITE_ID=<uuid> \
-#     -e IPMAZE_TOKEN=ipmz_xxx \
-#     ipmaze-agent
+# IPMaze speedtest agent (Go).
+# Build: docker build -t ipmaze-agent ./agent
 # =============================================================================
 
-FROM python:3.12-slim-bookworm
+FROM --platform=$BUILDPLATFORM golang:1.22-alpine AS builder
+WORKDIR /src
+COPY go.mod ./
+COPY main.go ./
+ARG TARGETOS
+ARG TARGETARCH
+RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH \
+    go build -ldflags="-s -w" -trimpath -o /out/ipmaze-agent .
 
-# Install Ookla's official speedtest CLI from their Debian repo. The
-# repo's setup script handles arch detection (amd64 / arm64 are both
-# published) and adds the apt source + signing key. ca-certificates is
-# required for HTTPS to api.ipify.org and the IPMaze backend.
-RUN apt-get update \
- && apt-get install -y --no-install-recommends curl gnupg ca-certificates \
- && curl -fsSL https://packagecloud.io/install/repositories/ookla/speedtest-cli/script.deb.sh | bash \
- && apt-get install -y --no-install-recommends speedtest \
- && apt-get purge -y --auto-remove curl gnupg \
- && rm -rf /var/lib/apt/lists/*
+FROM alpine:3.20
+ARG TARGETARCH
+RUN apk add --no-cache ca-certificates tzdata curl tar \
+ && case "$TARGETARCH" in \
+      amd64) ARCH=x86_64 ;; \
+      arm64) ARCH=aarch64 ;; \
+      *) echo "unsupported arch: $TARGETARCH"; exit 1 ;; \
+    esac \
+ && curl -fsSL "https://install.speedtest.net/app/cli/ookla-speedtest-1.2.0-linux-${ARCH}.tgz" -o /tmp/st.tgz \
+ && tar -xzf /tmp/st.tgz -C /usr/local/bin/ speedtest \
+ && rm /tmp/st.tgz \
+ && chmod +x /usr/local/bin/speedtest \
+ && apk del curl tar
 
-# Unprivileged user — the speedtest CLI doesn't need root.
-RUN groupadd --system --gid 1000 agent \
- && useradd --system --uid 1000 --gid 1000 --home /home/agent --create-home agent
+RUN addgroup -g 1000 -S agent && adduser -u 1000 -S agent -G agent
+WORKDIR /home/agent
 
-WORKDIR /app
+COPY --from=builder /out/ipmaze-agent /usr/local/bin/ipmaze-agent
 
-COPY requirements.txt ./
-RUN pip install --no-cache-dir -r requirements.txt
+USER 1000
 
-COPY agent.py ./
-
-ENV PYTHONUNBUFFERED=1 \
-    PYTHONDONTWRITEBYTECODE=1 \
-    AGENT_INTERVAL_SECONDS=3600 \
+ENV AGENT_INTERVAL_SECONDS=3600 \
     AGENT_LOG_LEVEL=INFO
 
-USER agent
-
-CMD ["python", "/app/agent.py"]
+ENTRYPOINT ["/usr/local/bin/ipmaze-agent"]

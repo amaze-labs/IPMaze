@@ -63,6 +63,9 @@ is omitted if the WAN lookup fails or `AGENT_REPORT_PUBLIC_IP=false`.
 
 ## Operational notes
 
+- Static Go binary (`CGO_ENABLED=0`, `-trimpath -ldflags="-s -w"`); the
+  runtime image is alpine + the Ookla CLI downloaded from
+  `install.speedtest.net` at build time. Final image is ~30 MB.
 - The first run inside a fresh container accepts the Ookla EULA via
   `--accept-license --accept-gdpr`. No interactive prompt to script
   around.
