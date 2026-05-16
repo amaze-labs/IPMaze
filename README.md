@@ -48,30 +48,6 @@ API docs at `/docs`.
 The image already trusts `X-Forwarded-*` headers (`FORWARDED_ALLOW_IPS=*`),
 so the app sees real client IPs and the right scheme out of the box.
 
-### Speedtest agent
-
-A companion container (`ipmaze-agent`) runs on the same network as a
-Site and periodically reports measured bandwidth + the egress public
-IP back to the IPMaze API. One container per Site. Server-side
-retention is 30 days per Site (auto-pruned on each report).
-
-Quick install:
-
-```bash
-docker run -d --name ipmaze-agent --restart unless-stopped \
-  -e IPMAZE_URL=https://ipmaze.example.com \
-  -e IPMAZE_SITE_ID=<site-uuid> \
-  -e IPMAZE_TOKEN=ipmz_xxxxxxxxxxxxxxxxxxxxxxxx \
-  ghcr.io/<owner>/ipmaze-agent:test-latest
-```
-
-Required env: `IPMAZE_URL`, `IPMAZE_SITE_ID`, `IPMAZE_TOKEN`.
-Optional knobs (interval, server pinning, timeouts, public-IP source,
-log level): see [`agent/README.md`](agent/README.md) and the
-[`agent/.env.example`](agent/.env.example) template. The image is
-published by the **Build agent test image** workflow (see below) as
-`ghcr.io/<owner>/ipmaze-agent:test-latest`.
-
 ### CI / test builds
 
 A manual GitHub Action ("Build test image") builds a multi-arch Docker
@@ -244,6 +220,13 @@ mode.
   ```bash
   docker run -e APP_VERSION=v1.2.3 ipmaze:latest
   ```
+
+## Speedtest agent
+
+A companion Docker container (`ipmaze-agent`) measures Site bandwidth and
+egress public IP on a schedule, then reports back to the API. Full
+documentation, env reference and deployment instructions live in
+[`agent/README.md`](agent/README.md).
 
 ## Project layout
 
