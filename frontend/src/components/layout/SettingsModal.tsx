@@ -569,7 +569,7 @@ export function SettingsModal({
                           />
                         </div>
 
-                        <div className="flex-1 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div className="flex-1 flex flex-col gap-3 min-w-0">
                           <div>
                             <label
                               htmlFor="settings-username"
