@@ -1,8 +1,8 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import { Button, Spinner } from "@heroui/react";
-import { Plus, Network as NetworkIcon, RefreshCw } from "lucide-react";
+import { FilterX, Plus, Network as NetworkIcon, RefreshCw } from "lucide-react";
 
 import { listNetworks } from "@/api/endpoints/networks";
 import { listSites } from "@/api/endpoints/sites";
@@ -12,6 +12,11 @@ import { listVips } from "@/api/endpoints/vips";
 import { Network } from "@/api/schemas";
 import { NetworksGrid } from "@/components/networks/NetworksGrid";
 import { NetworkFormModal } from "@/components/networks/NetworkFormModal";
+import {
+  NetworksFilterBar,
+  NetworksFilters,
+  emptyNetworksFilters,
+} from "@/components/networks/NetworksFilterBar";
 import { EmptyState } from "@/components/common/EmptyState";
 
 export function NetworksPage() {
@@ -21,6 +26,7 @@ export function NetworksPage() {
   // IP map is embedded inline, so we no longer need a per-card "IP
   // map" launcher modal.
   const [createModalOpen, setCreateModalOpen] = useState(false);
+  const [filters, setFilters] = useState<NetworksFilters>(emptyNetworksFilters);
 
   const networksQuery = useQuery({
     queryKey: ["networks"],
@@ -71,7 +77,36 @@ export function NetworksPage() {
   const openCreate = () => setCreateModalOpen(true);
   const openDetail = (network: Network) => navigate(`/networks/${network.id}`);
 
-  const count = networks.length;
+  const filteredNetworks = useMemo(() => {
+    const q = filters.search.trim().toLowerCase();
+    return networks.filter((n) => {
+      if (filters.siteId && n.site_id !== filters.siteId) return false;
+      if (filters.wifiId && n.wifi_id !== filters.wifiId) return false;
+      if (filters.vlan && String(n.vlan ?? "") !== filters.vlan) return false;
+      if (filters.withDhcp === "yes" && n.dhcp_start == null) return false;
+      if (filters.withDhcp === "no" && n.dhcp_start != null) return false;
+
+      if (q) {
+        const matches =
+          n.subnet.toLowerCase().includes(q) ||
+          (n.description?.toLowerCase().includes(q) ?? false) ||
+          (n.gateway?.toLowerCase().includes(q) ?? false) ||
+          String(n.vlan ?? "").includes(q);
+        if (!matches) return false;
+      }
+      return true;
+    });
+  }, [networks, filters]);
+
+  const totalCount = networks.length;
+  const visibleCount = filteredNetworks.length;
+  const isFiltered =
+    filters.search.trim() !== "" ||
+    filters.siteId !== null ||
+    filters.wifiId !== null ||
+    filters.vlan !== null ||
+    filters.withDhcp !== "all";
+
   const noSites = !sitesQuery.isLoading && sites.length === 0;
 
   return (
@@ -91,7 +126,9 @@ export function NetworksPage() {
                 Networks
               </span>
               <span className="text-base text-default-400 font-mono tabular-nums">
-                {String(count).padStart(2, "0")}
+                {isFiltered
+                  ? `${String(visibleCount).padStart(2, "0")} / ${String(totalCount).padStart(2, "0")}`
+                  : String(totalCount).padStart(2, "0")}
               </span>
             </h1>
             <p className="text-sm text-default-500 mt-2 leading-relaxed">
@@ -150,14 +187,37 @@ export function NetworksPage() {
           }}
         />
       ) : (
-        <NetworksGrid
-          networks={networks}
-          sites={sites}
-          wifis={wifis}
-          interfaces={interfaces}
-          vips={vips}
-          onEdit={openDetail}
-        />
+        <>
+          <NetworksFilterBar
+            value={filters}
+            onChange={setFilters}
+            sites={sites}
+            wifis={wifis}
+            networks={networks}
+          />
+
+          {filteredNetworks.length === 0 ? (
+            <EmptyState
+              icon={<NetworkIcon size={24} />}
+              title="No networks match these filters"
+              description="Try adjusting your search, or clear the filters to see all networks."
+              action={{
+                label: "Clear filters",
+                icon: <FilterX size={14} />,
+                onClick: () => setFilters(emptyNetworksFilters),
+              }}
+            />
+          ) : (
+            <NetworksGrid
+              networks={filteredNetworks}
+              sites={sites}
+              wifis={wifis}
+              interfaces={interfaces}
+              vips={vips}
+              onEdit={openDetail}
+            />
+          )}
+        </>
       )}
 
       <NetworkFormModal
