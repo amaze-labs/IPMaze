@@ -3,6 +3,9 @@ dist
 dist-ssr
 *.local
 
+# vite-plugin-pwa scratch dir (dev-only generated SW + manifest).
+dev-dist
+
 .vscode/*
 !.vscode/extensions.json
 .idea

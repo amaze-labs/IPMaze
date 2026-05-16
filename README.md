@@ -198,6 +198,16 @@ Frontend (`frontend/src/`):
 - `components/` — UI grouped by domain (`sites/`, `networks/`, …) plus
   `common/` for shared primitives and `layout/` for the shell.
 
+## PWA / Install
+
+IPMaze is an installable PWA. On **Android Chrome** an "Add to Home
+screen" prompt appears after a few seconds; on **iOS Safari** use
+Share → "Add to Home Screen"; on **desktop Chrome / Edge** the install
+icon shows up in the omnibox. Once installed the app opens
+full-screen with the manifest icon, no browser chrome. Icons are
+regenerated from `frontend/public/logo.jpg` via
+`npm run generate-pwa-assets`.
+
 ## License
 
 Personal project. No license declared yet.
