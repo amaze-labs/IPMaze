@@ -45,9 +45,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  // Fetch the auth config once on mount. If it fails we fall back to "local"
-  // so the SPA can still render *something*; the user will hit a clearer
-  // error on submit if the backend is actually down.
+  // Fetch the auth config once on mount. `config` stays null on failure
+  // — consumers (LoginPage, RegisterPage, SettingsModal) treat null as
+  // "still loading" and render a spinner / connecting state. Falling
+  // back to "local" here would show the password form on an instance
+  // that is actually in OIDC mode but momentarily unreachable, which
+  // makes the user think their password is the problem.
   useEffect(() => {
     let cancelled = false;
     getAuthConfig()
@@ -58,7 +61,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (!cancelled) {
           // eslint-disable-next-line no-console
           console.warn("failed to load /api/auth/config:", err);
-          setConfig({ mode: "local" });
         }
       });
     return () => {

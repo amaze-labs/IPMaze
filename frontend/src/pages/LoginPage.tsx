@@ -64,16 +64,21 @@ export function LoginPage() {
     }
   }
 
-  // While the auth-config probe is in flight we don't know whether to render
-  // the password form or the SSO button. Show a quiet placeholder rather than
-  // flashing the wrong UI for a few hundred ms.
+  // While the auth-config probe is in flight (or failed and is being
+  // re-tried implicitly on page refresh) we don't know whether to
+  // render the password form or the SSO button. Showing a spinner is
+  // honest; falling back to "local" silently would render the password
+  // form on an OIDC-only instance and confuse the user.
   if (!config) {
     return (
       <div className="relative min-h-dvh flex items-center justify-center px-4 overflow-hidden">
         <AuroraBackground />
         <div className="relative w-full max-w-sm animate-fade-in">
-          <div className="rounded-2xl bg-content1/70 border border-foreground/[0.08] backdrop-blur-2xl p-6 shadow-2xl shadow-background/40 ring-inner-soft h-[260px] flex items-center justify-center">
+          <div className="rounded-2xl bg-content1/70 border border-foreground/[0.08] backdrop-blur-2xl p-6 shadow-2xl shadow-background/40 ring-inner-soft h-[260px] flex flex-col items-center justify-center gap-3">
             <div className="h-8 w-8 rounded-full border-2 border-default-300 border-t-primary animate-spin" />
+            <span className="text-xs text-default-500 uppercase tracking-[0.18em]">
+              Connecting…
+            </span>
           </div>
         </div>
       </div>

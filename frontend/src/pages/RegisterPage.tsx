@@ -103,14 +103,19 @@ export function RegisterPage() {
   );
 
   // Until the config arrives we keep the page blank rather than render a
-  // form that may turn out to be disabled.
+  // form that may turn out to be disabled. AuthContext keeps `config`
+  // at null on fetch failure (no silent fallback), so this spinner is
+  // also the "backend unreachable" state.
   if (!config) {
     return (
       <div className="relative min-h-dvh flex items-center justify-center px-4 py-10 overflow-hidden">
         <AuroraBackground />
         <div className="relative w-full max-w-sm animate-fade-in">
-          <div className="rounded-2xl bg-content1/70 border border-foreground/[0.08] backdrop-blur-2xl p-6 shadow-2xl shadow-background/40 ring-inner-soft h-[260px] flex items-center justify-center">
+          <div className="rounded-2xl bg-content1/70 border border-foreground/[0.08] backdrop-blur-2xl p-6 shadow-2xl shadow-background/40 ring-inner-soft h-[260px] flex flex-col items-center justify-center gap-3">
             <div className="h-8 w-8 rounded-full border-2 border-default-300 border-t-primary animate-spin" />
+            <span className="text-xs text-default-500 uppercase tracking-[0.18em]">
+              Connecting…
+            </span>
           </div>
         </div>
       </div>
