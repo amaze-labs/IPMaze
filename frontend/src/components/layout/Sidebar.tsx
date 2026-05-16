@@ -135,7 +135,15 @@ export function Sidebar({
                 {isActive && (
                   <span className="absolute left-0 top-2 bottom-2 w-0.5 rounded-full bg-gradient-primary shadow-glow-sm" />
                 )}
-                <Icon size={17} strokeWidth={1.75} />
+                <Icon
+                  size={17}
+                  strokeWidth={1.75}
+                  // The leaf icon picks up the accent on the active row, so the
+                  // nav re-skins with the rest of the UI when the user picks a
+                  // different accent in Settings. Inactive rows stay grey for
+                  // contrast.
+                  className={isActive ? "text-primary-400" : undefined}
+                />
                 <span className="text-sm font-medium tracking-tight">
                   {label}
                 </span>

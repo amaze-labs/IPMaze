@@ -73,7 +73,7 @@ export function ClusterCard({
             <Chip
               size="sm"
               variant="flat"
-              startContent={<Server size={10} className="ml-1" />}
+              startContent={<Server size={10} className="ml-1 text-primary-400" />}
               classNames={{
                 base: "h-6 bg-foreground/[0.04] border border-foreground/[0.08]",
                 content:
@@ -85,7 +85,7 @@ export function ClusterCard({
             <Chip
               size="sm"
               variant="flat"
-              startContent={<Waypoints size={10} className="ml-1" />}
+              startContent={<Waypoints size={10} className="ml-1 text-primary-400" />}
               classNames={{
                 base: "h-6 bg-foreground/[0.04] border border-foreground/[0.08]",
                 content:

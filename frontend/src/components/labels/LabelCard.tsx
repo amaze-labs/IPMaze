@@ -55,7 +55,7 @@ export function LabelCard({
             <Chip
               size="sm"
               variant="flat"
-              startContent={<Server size={10} className="ml-1" />}
+              startContent={<Server size={10} className="ml-1 text-primary-400" />}
               classNames={{
                 base: "h-6 bg-foreground/[0.04] border border-foreground/[0.08] shrink-0",
                 content:

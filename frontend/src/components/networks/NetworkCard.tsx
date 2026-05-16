@@ -120,7 +120,7 @@ export function NetworkCard({
               value={
                 site ? (
                   <span className="inline-flex items-center gap-1.5">
-                    <MapPin size={11} className="text-default-400" />
+                    <MapPin size={11} className="text-primary-400" />
                     {site.name}
                   </span>
                 ) : (
@@ -134,7 +134,7 @@ export function NetworkCard({
               value={
                 wifi ? (
                   <span className="inline-flex items-center gap-1.5">
-                    <WifiIcon size={11} className="text-default-400" />
+                    <WifiIcon size={11} className="text-primary-400" />
                     {wifi.ssid}
                   </span>
                 ) : (
@@ -174,7 +174,7 @@ export function NetworkCard({
             <Chip
               size="sm"
               variant="flat"
-              startContent={<Server size={10} className="ml-1" />}
+              startContent={<Server size={10} className="ml-1 text-primary-400" />}
               classNames={{
                 base: "h-6 bg-foreground/[0.04] border border-foreground/[0.08]",
                 content:
@@ -186,7 +186,7 @@ export function NetworkCard({
             <Chip
               size="sm"
               variant="flat"
-              startContent={<Waypoints size={10} className="ml-1" />}
+              startContent={<Waypoints size={10} className="ml-1 text-primary-400" />}
               classNames={{
                 base: "h-6 bg-foreground/[0.04] border border-foreground/[0.08]",
                 content:

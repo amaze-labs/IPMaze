@@ -76,7 +76,7 @@ export function VipCard({ vip, network, onEdit, index = 0 }: VipCardProps) {
                 Network
               </span>
               <span className="inline-flex items-center gap-1.5 text-foreground/90 min-w-0">
-                <NetworkIcon size={11} className="text-default-400 shrink-0" />
+                <NetworkIcon size={11} className="text-primary-400 shrink-0" />
                 <span className="font-mono truncate">
                   {network?.subnet ?? "Unknown network"}
                 </span>

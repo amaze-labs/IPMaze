@@ -149,7 +149,7 @@ export function WifiCard({
             <Chip
               size="sm"
               variant="flat"
-              startContent={<NetworkIcon size={10} className="ml-1" />}
+              startContent={<NetworkIcon size={10} className="ml-1 text-primary-400" />}
               classNames={{
                 base: "h-6 bg-foreground/[0.04] border border-foreground/[0.08]",
                 content:
