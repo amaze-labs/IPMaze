@@ -725,6 +725,11 @@ export function SettingsModal({
                                 ))}
                               </ul>
                             )}
+                            {policyQuery.data?.breach_check_enabled && (
+                              <p className="text-[10px] text-default-500 italic mt-1.5 pl-1">
+                                Passwords are also checked against known data breaches on submit.
+                              </p>
+                            )}
                           </div>
                           <div>
                             <label

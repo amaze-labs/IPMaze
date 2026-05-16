@@ -209,10 +209,15 @@ auth_config: AuthConfig = _load_auth_config()
 class PasswordPolicy:
     enabled: bool
     min_length: int = 15
+    breach_check_enabled: bool = False
 
 
 password_policy = PasswordPolicy(
     enabled=os.getenv("PASSWORD_POLICY_ENABLED", "true").lower() == "true",
+    breach_check_enabled=os.getenv(
+        "PASSWORD_BREACH_CHECK_ENABLED", "false"
+    ).lower()
+    == "true",
 )
 
 
@@ -229,10 +234,52 @@ def validate_password(password: str) -> list[str]:
     return errors
 
 
+def is_password_pwned(password: str) -> bool:
+    """K-anonymity check against HaveIBeenPwned Pwned Passwords.
+    Returns True if the password appears in any known breach.
+
+    Only a 5-char SHA-1 prefix leaves the backend; the password
+    itself never crosses the wire. Fails OPEN on any error so HIBP
+    downtime can't lock users out — the local length policy stays
+    the enforced baseline."""
+    if not password_policy.breach_check_enabled:
+        return False
+    import hashlib
+    import httpx
+    sha1 = hashlib.sha1(password.encode("utf-8")).hexdigest().upper()
+    prefix, suffix = sha1[:5], sha1[5:]
+    try:
+        with httpx.Client(timeout=5.0) as client:
+            resp = client.get(
+                f"https://api.pwnedpasswords.com/range/{prefix}",
+                # `Add-Padding: true` makes HIBP pad the response with
+                # bogus entries up to a fixed size, mitigating traffic
+                # analysis of the response length.
+                headers={"Add-Padding": "true"},
+            )
+        resp.raise_for_status()
+    except Exception:
+        from logging_config import get_logger
+        get_logger("password_policy").warning(
+            "HIBP lookup failed; allowing password (fail-open)"
+        )
+        return False
+    for line in resp.text.splitlines():
+        hash_suffix, _, _ = line.partition(":")
+        if hash_suffix.strip().upper() == suffix:
+            return True
+    return False
+
+
 def assert_password_compliant(password: str) -> None:
     """Raise HTTPException(400) with the full violation list if any
     rule fails. Routers call this before hashing the password."""
     errors = validate_password(password)
+    if is_password_pwned(password):
+        errors.append(
+            "This password has appeared in a known data breach. "
+            "Choose a different one."
+        )
     if errors:
         # Local import to keep this module importable without FastAPI
         # at parse time (matches the pattern in verify_jwt).

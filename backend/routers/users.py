@@ -45,10 +45,13 @@ def _reject_in_oidc_mode(detail: str) -> None:
 def password_policy_endpoint() -> dict:
     """Public — describes the active password policy so the SPA can
     render live checks. NIST SP 800-63B Rev 4 alignment: length only,
-    no composition rules."""
+    no composition rules. `breach_check_enabled` toggles a
+    server-side HaveIBeenPwned screening on submit (the SPA renders
+    a note when the flag is on; the check itself stays server-side)."""
     return {
         "enabled": password_policy.enabled,
         "min_length": password_policy.min_length if password_policy.enabled else None,
+        "breach_check_enabled": password_policy.breach_check_enabled,
     }
 
 

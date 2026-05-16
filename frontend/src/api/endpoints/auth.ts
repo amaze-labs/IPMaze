@@ -27,9 +27,14 @@ export async function getAuthConfig(): Promise<AuthConfig> {
 // Mirror of `GET /api/auth/password-policy`. NIST SP 800-63B Rev 4 is
 // length-only; `min_length` is null whenever the policy is disabled
 // (so the SPA can render "no policy" without inferring it from enabled).
+// `breach_check_enabled` is an opt-in server-side HaveIBeenPwned check;
+// when on, the SPA renders a small note so the user knows submit may
+// also be rejected on the breach result (the check itself stays
+// server-side, fail-open on HIBP downtime).
 export interface PasswordPolicy {
   enabled: boolean;
   min_length: number | null;
+  breach_check_enabled: boolean;
 }
 
 export async function getPasswordPolicy(): Promise<PasswordPolicy> {

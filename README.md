@@ -129,6 +129,7 @@ development; tighten the ones called out under *Notes* for production.
 | `COOKIE_SAMESITE` | no | `strict` | `strict` / `lax` / `none`. Use `lax` only when the SPA and API live on different origins. |
 | `AUTH_MODE` | no | `local` | `local` (username/password) or `oidc` (SSO). Mutually exclusive. |
 | `PASSWORD_POLICY_ENABLED` | no | `true` | NIST SP 800-63B Rev 4 length-only check (min 15 chars, no composition rules). Set `false` to disable in dev/lab. |
+| `PASSWORD_BREACH_CHECK_ENABLED` | no | `false` | Screen new passwords against HaveIBeenPwned (k-anonymity). Requires outbound HTTPS to api.pwnedpasswords.com. Fails open on network errors. |
 | `APP_VERSION` | no | empty | Image version returned by `GET /api/version` and shown in the sidebar under the brand. Baked in via the Dockerfile `ARG`. Empty in dev → the SPA hides the tag. |
 | `OIDC_ISSUER` | when oidc | — | IdP base URL, no trailing slash. Discovery: `${ISSUER}/.well-known/openid-configuration`. |
 | `OIDC_CLIENT_ID` | when oidc | — | Client ID registered with the IdP. |
