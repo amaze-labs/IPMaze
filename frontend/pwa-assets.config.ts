@@ -3,12 +3,27 @@ import {
   minimal2023Preset as preset,
 } from "@vite-pwa/assets-generator/config";
 
-// Source for every PWA icon (favicons, apple-touch-icon, maskable + standard
-// PWA icons). The generator handles padding for maskable variants
-// automatically, so the source PNG/JPG should be the bare glyph on a
-// transparent or solid background, no padding inside.
+// Apple doesn't allow transparent pixels in apple-touch-icon — the OS
+// composites them on white. Force an opaque dark background so the
+// icon reads as edge-to-edge navy on the home screen instead of
+// "logo with white halo". iOS still applies its own squircle mask on
+// top, so the source PNG must NOT be pre-rounded.
+const APPLE_BG = "#0F0E2A";
+
 export default defineConfig({
   headLinkOptions: { preset: "2023" },
-  preset,
+  preset: {
+    ...preset,
+    apple: {
+      ...preset.apple,
+      // Glyph fills the full 180×180 canvas — iOS adds the corner radius.
+      padding: 0,
+      resizeOptions: {
+        ...preset.apple.resizeOptions,
+        background: APPLE_BG,
+        fit: "contain",
+      },
+    },
+  },
   images: ["public/logo.jpg"],
 });
