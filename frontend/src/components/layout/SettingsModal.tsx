@@ -8,10 +8,14 @@ import {
   ModalContent,
   ModalFooter,
   ModalHeader,
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
   Switch,
   Tab,
   Tabs,
 } from "@heroui/react";
+import { HexColorInput, HexColorPicker } from "react-colorful";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Check,
@@ -967,26 +971,51 @@ export function SettingsModal({
                             />
                           );
                         })}
-                        <label
-                          className="w-8 h-8 rounded-full cursor-pointer ring-1 ring-foreground/10 hover:scale-110 transition-transform flex items-center justify-center text-default-500"
-                          title="Custom"
-                          style={{
-                            background:
-                              "conic-gradient(from 0deg, #ef4444, #f59e0b, #10b981, #06b6d4, #6366f1, #ec4899, #ef4444)",
+                        <Popover
+                          placement="bottom"
+                          backdrop="opaque"
+                          classNames={{
+                            content:
+                              "bg-content2/95 border border-foreground/[0.08] backdrop-blur-xl p-3",
                           }}
                         >
-                          <input
-                            type="color"
-                            value={accent.hex}
-                            onChange={(e) =>
-                              setAccent({
-                                name: "Custom",
-                                hex: e.target.value,
-                              })
-                            }
-                            className="opacity-0 w-0 h-0"
-                          />
-                        </label>
+                          <PopoverTrigger>
+                            <button
+                              type="button"
+                              aria-label="Custom color"
+                              title="Custom"
+                              className="w-8 h-8 rounded-full ring-1 ring-foreground/10 hover:scale-110 transition-transform"
+                              style={{
+                                background:
+                                  "conic-gradient(from 0deg, #ef4444, #f59e0b, #10b981, #06b6d4, #6366f1, #ec4899, #ef4444)",
+                              }}
+                            />
+                          </PopoverTrigger>
+                          <PopoverContent>
+                            <div className="flex flex-col gap-2.5">
+                              <HexColorPicker
+                                color={accent.hex}
+                                onChange={(hex) =>
+                                  setAccent({ name: "Custom", hex })
+                                }
+                                style={{ width: 200, height: 160 }}
+                              />
+                              <div className="flex items-center gap-2">
+                                <span className="text-[10px] uppercase tracking-[0.18em] text-default-500 font-medium">
+                                  Hex
+                                </span>
+                                <HexColorInput
+                                  prefixed
+                                  color={accent.hex}
+                                  onChange={(hex) =>
+                                    setAccent({ name: "Custom", hex })
+                                  }
+                                  className="flex-1 px-2 py-1 rounded-md bg-foreground/[0.04] border border-foreground/[0.08] text-sm font-mono uppercase outline-none focus:border-primary/70 focus:bg-foreground/[0.05]"
+                                />
+                              </div>
+                            </div>
+                          </PopoverContent>
+                        </Popover>
                       </div>
                       <p className="text-[10px] text-default-500 mt-3">
                         Selected:{" "}

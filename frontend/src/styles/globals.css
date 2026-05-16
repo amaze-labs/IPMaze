@@ -159,3 +159,15 @@ input[type="number"] {
     padding-right: max(env(safe-area-inset-right, 0px), 0px);
   }
 }
+
+/* react-colorful integration: minimal border + slightly rounder corners */
+.react-colorful {
+  gap: 8px;
+}
+.react-colorful__saturation,
+.react-colorful__hue {
+  border-radius: 8px;
+}
+.react-colorful__last-control {
+  border-radius: 8px;
+}
