@@ -228,7 +228,7 @@ export function SiteDetailsPage() {
                       <span>
                         {site.current_public_ip}
                         <span className="ml-1.5 text-[10px] uppercase tracking-[0.18em] text-default-500 font-medium">
-                          egress · agent
+                          egress
                         </span>
                       </span>
                     ) : null

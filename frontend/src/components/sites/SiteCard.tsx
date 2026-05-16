@@ -132,15 +132,15 @@ export function SiteCard({
 
           {/* public-address floating chip — bottom-right.
               Shows the subscribed CIDR when set; otherwise the
-              agent-reported egress IP with a small "egress · agent"
-              suffix so the source is unambiguous. */}
+              agent-reported egress IP with a small "egress" suffix
+              so the source is unambiguous. */}
           {publicAddress && (
             <div className="absolute bottom-3 right-3 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-content1/70 backdrop-blur-md border border-foreground/[0.08] text-[10px] font-mono text-foreground ring-inner-soft">
               <Globe size={10} className="text-primary-400" />
               {publicAddress.value}
               {publicAddress.source === "agent" && (
                 <span className="text-[9px] uppercase tracking-[0.18em] text-default-500 font-medium">
-                  egress · agent
+                  egress
                 </span>
               )}
             </div>
