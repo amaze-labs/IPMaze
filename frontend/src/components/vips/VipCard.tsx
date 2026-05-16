@@ -1,4 +1,4 @@
-import { Card, CardBody, Chip } from "@heroui/react";
+import { Card, CardBody } from "@heroui/react";
 import { Network as NetworkIcon, Waypoints } from "lucide-react";
 
 import { Network, Vip } from "@/api/schemas";
@@ -48,17 +48,6 @@ export function VipCard({ vip, network, onEdit, index = 0 }: VipCardProps) {
                 </p>
               )}
             </div>
-            <Chip
-              size="sm"
-              variant="flat"
-              classNames={{
-                base: "h-6 bg-pink-500/15 border border-pink-500/30 shrink-0",
-                content:
-                  "text-[10px] font-mono uppercase tracking-wider px-1.5 text-pink-400",
-              }}
-            >
-              VIP
-            </Chip>
           </div>
 
           {/* IP + Network + MAC */}

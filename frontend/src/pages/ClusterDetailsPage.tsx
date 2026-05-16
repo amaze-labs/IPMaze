@@ -227,8 +227,7 @@ export function ClusterDetailsPage() {
                     >
                       <Waypoints
                         size={14}
-                        className="shrink-0"
-                        style={{ color: "#EC4899" }}
+                        className="shrink-0 text-default-500"
                       />
                       <span className="font-mono font-medium text-sm flex-1 truncate">
                         {v.hostname}

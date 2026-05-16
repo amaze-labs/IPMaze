@@ -118,12 +118,7 @@ export function VipDetailsPage() {
     <>
       <DetailsLayout
         resourceType="Virtual IP"
-        title={
-          <span className="inline-flex items-center gap-3">
-            <Waypoints size={24} style={{ color: "#EC4899" }} />
-            {vip.hostname}
-          </span>
-        }
+        title={vip.hostname}
         subtitle={vip.description ?? undefined}
         uuid={vip.id}
         backTo="/vips"

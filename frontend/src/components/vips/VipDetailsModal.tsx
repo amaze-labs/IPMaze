@@ -16,7 +16,6 @@ import {
   Network as NetworkIcon,
   Pencil,
   Trash2,
-  Waypoints,
 } from "lucide-react";
 import { format, formatDistanceToNow } from "date-fns";
 
@@ -115,8 +114,7 @@ export function VipDetailsModal({
                 <span className="text-[10px] uppercase tracking-[0.22em] text-primary-300 font-medium">
                   Virtual IP
                 </span>
-                <span className="text-xl font-semibold tracking-tight font-mono leading-tight flex items-center gap-2">
-                  <Waypoints size={20} style={{ color: "#EC4899" }} />
+                <span className="text-xl font-semibold tracking-tight font-mono leading-tight">
                   {vip.hostname}
                 </span>
                 <div className="pt-0.5">
