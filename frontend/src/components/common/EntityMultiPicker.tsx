@@ -74,12 +74,12 @@ const itemBaseClass = [
   "!my-1.5",
   "!p-3",
   "!min-h-[52px]",
-  "!bg-[#1F1F2A]",
-  "!border !border-[#2A2A38]",
-  "data-[hover=true]:!bg-[#2A2A38]",
-  "data-[hover=true]:!border-[#3A3A48]",
-  "data-[focus=true]:!bg-[#2A2A38]",
-  "data-[selectable=true]:focus:!bg-[#33334A]",
+  "!bg-content2",
+  "!border !border-foreground/[0.08]",
+  "data-[hover=true]:!bg-foreground/[0.06]",
+  "data-[hover=true]:!border-foreground/[0.15]",
+  "data-[focus=true]:!bg-foreground/[0.06]",
+  "data-[selectable=true]:focus:!bg-foreground/[0.08]",
   "transition-colors",
 ].join(" ");
 
