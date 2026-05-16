@@ -29,6 +29,7 @@ from joserfc.jwk import KeySet
 from joserfc.jwt import JWTClaimsRegistry
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import RedirectResponse
+from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, select
 
 from dependencies import (
@@ -398,38 +399,61 @@ async def _oidc_callback_impl(
     full_name = _resolve_full_name(claims)
 
     # ---- provision-or-find
-    user = session.exec(select(User).where(User.oidc_sub == sub)).first()
-    if user is None:
-        existing = session.exec(
-            select(User).where(User.username == username)
-        ).first()
-        if existing is not None and existing.oidc_sub is None:
-            # Claim a previously-local account with the same username.
-            existing.oidc_sub = sub
-            if full_name and not existing.full_name:
-                existing.full_name = full_name
-            user = existing
-        else:
-            # Either no collision, or collision against a *different*
-            # OIDC identity. In the latter case suffix the new arrival's
-            # username (`base-2`, `base-3`, …) so they can still sign in
-            # — they can rename themselves in Settings afterwards.
-            unique_username = _disambiguate_username(session, username)
-            if unique_username != username:
-                log.info(
-                    "OIDC username collision: %r → %r (sub=%s)",
-                    username,
-                    unique_username,
-                    sub,
+    #
+    # Wrapped in a one-shot retry because two callbacks racing on the
+    # same `username` can each pass the SELECT-then-INSERT check and
+    # then collide on the UNIQUE(username) constraint at commit time.
+    # `_disambiguate_username` rolls a random 8-hex suffix, so a fresh
+    # call after a rollback will almost certainly pick a different
+    # bucket.
+    for attempt in range(2):
+        user = session.exec(select(User).where(User.oidc_sub == sub)).first()
+        if user is None:
+            existing = session.exec(
+                select(User).where(User.username == username)
+            ).first()
+            if existing is not None and existing.oidc_sub is None:
+                # Claim a previously-local account with the same username.
+                existing.oidc_sub = sub
+                if full_name and not existing.full_name:
+                    existing.full_name = full_name
+                user = existing
+            else:
+                # Either no collision, or collision against a *different*
+                # OIDC identity. In the latter case suffix the new
+                # arrival's username with a random 8-hex token (see
+                # `_disambiguate_username`) so they can still sign in
+                # — they can rename themselves in Settings afterwards.
+                unique_username = _disambiguate_username(session, username)
+                if unique_username != username:
+                    log.info(
+                        "OIDC username collision: %r → %r (sub=%s)",
+                        username,
+                        unique_username,
+                        sub,
+                    )
+                user = User(
+                    username=unique_username,
+                    full_name=full_name,
+                    password_hash=None,
+                    oidc_sub=sub,
                 )
-            user = User(
-                username=unique_username,
-                full_name=full_name,
-                password_hash=None,
-                oidc_sub=sub,
+                session.add(user)
+        try:
+            session.commit()
+        except IntegrityError:
+            session.rollback()
+            log.warning(
+                "OIDC provisioning hit IntegrityError on attempt %d for sub=%s",
+                attempt + 1,
+                sub,
             )
-            session.add(user)
-    session.commit()
+            if attempt == 1:
+                raise _OidcError(
+                    "could not provision OIDC user after retry"
+                )
+            continue
+        break
     session.refresh(user)
     log.info("OIDC login: user=%s id=%s", user.username, user.id)
 
