@@ -110,11 +110,15 @@ development; tighten the ones called out under *Notes* for production.
 | `OIDC_BUTTON_LABEL` | no | `Sign in with SSO` | Label rendered on the SPA's SSO button. |
 | `OIDC_ALLOWED_EMAILS` | no | empty (allow all) | Comma-separated allowlist; users whose `email` claim isn't listed get 403. |
 
-**Compose extras:** `docker-compose.yml` forwards every var above via
-`${VAR:-default}`, so a `.env` edit followed by `docker compose up -d`
-swaps configuration without rebuilding. The image also bakes
-`STATIC_DIR=/app/static` (SPA mount point) and `FORWARDED_ALLOW_IPS=*`
-(uvicorn trusts proxy headers from any IP).
+**Compose extras:** `docker-compose.yml` loads `.env` via `env_file`,
+so every variable you set there reaches the container; the in-code
+defaults (`os.getenv("X", "default")` in Python, plus the ENV block in
+the Dockerfile) cover everything you leave unset. The only
+compose-level check is on `SECRET_KEY` — `docker compose up` aborts
+before the container starts if it's missing. Toggling configuration
+is an `.env` edit + `docker compose up -d`, no rebuild. The image
+also bakes `STATIC_DIR=/app/static` (SPA mount point) and
+`FORWARDED_ALLOW_IPS=*` (uvicorn trusts proxy headers from any IP).
 
 ### Authentication modes
 
