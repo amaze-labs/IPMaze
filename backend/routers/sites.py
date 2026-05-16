@@ -56,13 +56,43 @@ def update_site(
     return site_db
 
 
+def _latest_speedtests_by_site(
+    session: Session, user_id: UUID, site_ids: list[UUID]
+) -> dict[UUID, SiteSpeedtest]:
+    """Single query that returns the most recent SiteSpeedtest per site.
+    Sorted by (site_id, measured_at DESC) so the first row seen for each
+    site_id is the latest."""
+    if not site_ids:
+        return {}
+    rows = session.exec(
+        select(SiteSpeedtest)
+        .where(SiteSpeedtest.user_id == user_id)
+        .where(SiteSpeedtest.site_id.in_(site_ids))
+        .order_by(SiteSpeedtest.site_id, SiteSpeedtest.measured_at.desc())
+    ).all()
+    latest: dict[UUID, SiteSpeedtest] = {}
+    for st in rows:
+        if st.site_id not in latest:
+            latest[st.site_id] = st
+    return latest
+
+
 @router.get("/api/sites", response_model=list[SiteRead], tags=["sites"])
 def read_sites(
     session: Session = Depends(get_session),
     user_data: dict = Depends(verify_jwt),
 ):
-    statement = select(Site).where(Site.user_id == user_data["user_id"])
-    return session.exec(statement).all()
+    user_id = user_data["user_id"]
+    sites = session.exec(
+        select(Site).where(Site.user_id == user_id)
+    ).all()
+    latest_by_site = _latest_speedtests_by_site(
+        session, user_id, [s.id for s in sites]
+    )
+    return [
+        {**site.model_dump(), "latest_speedtest": latest_by_site.get(site.id)}
+        for site in sites
+    ]
 
 
 @router.get("/api/sites/{site_id}", response_model=SiteRead, tags=["sites"])
@@ -76,7 +106,10 @@ def read_site(
         raise HTTPException(status_code=404, detail="Site not found")
     if site_db.user_id != user_data["user_id"]:
         raise HTTPException(status_code=403, detail="Forbidden")
-    return site_db
+    latest = _latest_speedtests_by_site(
+        session, site_db.user_id, [site_db.id]
+    ).get(site_db.id)
+    return {**site_db.model_dump(), "latest_speedtest": latest}
 
 
 @router.delete("/api/sites/{site_id}", tags=["sites"])

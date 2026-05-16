@@ -18,6 +18,22 @@ export const SiteSchema = z.object({
   // Read-only: refreshed by the speedtest agent on every cycle.
   current_public_ip: z.string().nullable().optional(),
   public_ip_updated_at: z.string().nullable().optional(),
+  // Attached by the backend (list + detail). Lets the SPA fall back to
+  // measured bandwidth on the Site card when the subscribed values
+  // (download_mbps / upload_mbps) are unset.
+  latest_speedtest: z
+    .object({
+      id: z.string().uuid(),
+      site_id: z.string().uuid(),
+      measured_at: z.string(),
+      download_mbps: z.number(),
+      upload_mbps: z.number(),
+      ping_ms: z.number().nullable().optional(),
+      server: z.string().nullable().optional(),
+      isp: z.string().nullable().optional(),
+    })
+    .nullable()
+    .optional(),
   user_id: z.string().uuid(),
   created_at: z.string(),
   updated_at: z.string(),

@@ -10,6 +10,7 @@ import {
   Server,
   Waypoints,
 } from "lucide-react";
+import { formatDistanceToNow } from "date-fns";
 
 import { Site, SiteVpn } from "@/api/schemas";
 import { MiniMap } from "@/components/map/MiniMap";
@@ -45,6 +46,24 @@ export function SiteCard({
 }: SiteCardProps) {
   const visibleVpns = vpns.slice(0, MAX_VISIBLE_VPNS);
   const extraVpns = vpns.length - visibleVpns.length;
+
+  // Bandwidth display: prefer subscribed values (the user-declared
+  // capacity). When BOTH subscribed values are unset and the
+  // speedtest agent has reported at least once, fall back to the
+  // latest measured numbers and surface a small "measured X ago"
+  // subtitle so the source is unambiguous.
+  const hasSubscribed =
+    site.download_mbps != null && site.upload_mbps != null;
+  const measured =
+    !hasSubscribed && site.latest_speedtest != null
+      ? site.latest_speedtest
+      : null;
+  const displayDown = hasSubscribed
+    ? site.download_mbps
+    : measured?.download_mbps ?? null;
+  const displayUp = hasSubscribed
+    ? site.upload_mbps
+    : measured?.upload_mbps ?? null;
   return (
     <div
       className="animate-slide-up"
@@ -71,18 +90,29 @@ export function SiteCard({
           </div>
 
           {/* bandwidth floating chips — top-right, green = download, red = upload */}
-          {(site.download_mbps != null || site.upload_mbps != null) && (
+          {(displayDown != null || displayUp != null) && (
             <div className="absolute top-3 right-3 flex flex-col items-end gap-1.5">
-              {site.download_mbps != null && (
+              {displayDown != null && (
                 <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-content1/70 backdrop-blur-md border border-success/40 text-[10px] font-mono text-success ring-inner-soft">
                   <ArrowDown size={10} strokeWidth={2.5} />
-                  {formatBandwidth(site.download_mbps)}
+                  {formatBandwidth(displayDown)}
                 </div>
               )}
-              {site.upload_mbps != null && (
+              {displayUp != null && (
                 <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-content1/70 backdrop-blur-md border border-danger/40 text-[10px] font-mono text-danger ring-inner-soft">
                   <ArrowUp size={10} strokeWidth={2.5} />
-                  {formatBandwidth(site.upload_mbps)}
+                  {formatBandwidth(displayUp)}
+                </div>
+              )}
+              {measured && (
+                <div
+                  className="text-[10px] font-mono text-default-500 px-1"
+                  title={new Date(measured.measured_at).toLocaleString()}
+                >
+                  measured{" "}
+                  {formatDistanceToNow(new Date(measured.measured_at), {
+                    addSuffix: true,
+                  })}
                 </div>
               )}
             </div>

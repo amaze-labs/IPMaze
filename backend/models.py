@@ -279,6 +279,12 @@ class SiteRead(SiteBase):
     public_ip_updated_at: Optional[datetime] = None
     created_at: datetime
     updated_at: datetime
+    # Latest speedtest, attached server-side by /api/sites list+detail
+    # endpoints so the SPA can fall back to measured bandwidth on the
+    # Site card when subscribed values are unset. Forward-referenced
+    # because SiteSpeedtestRead is declared further down in this file;
+    # SiteRead.model_rebuild() is called at the bottom to resolve it.
+    latest_speedtest: Optional["SiteSpeedtestRead"] = None
 
 
 class SiteUpdate(SQLModel):
@@ -1201,3 +1207,8 @@ class AgentReport(BaseModel):
             return _normalize_ip(v)
         except ValueError:
             raise ValueError("Invalid IPv4 address")
+
+
+# Resolve the forward reference on SiteRead.latest_speedtest now that
+# SiteSpeedtestRead is defined.
+SiteRead.model_rebuild()
