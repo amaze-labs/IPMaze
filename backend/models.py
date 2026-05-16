@@ -254,6 +254,12 @@ class Site(SiteBase, table=True):
     user_id: UUID = Field(
         foreign_key="user.id", index=True, ondelete="CASCADE"
     )
+    # Last public IP reported by the speedtest agent for this site.
+    # Updated server-side via `POST /api/sites/{id}/agent/report`; NOT
+    # exposed on SiteBase / SiteCreate / SiteUpdate so a regular PUT
+    # can't overwrite it.
+    current_public_ip: Optional[str] = Field(default=None, max_length=IP_MAX)
+    public_ip_updated_at: Optional[datetime] = None
     created_at: datetime = Field(default_factory=_now_utc, nullable=False)
     updated_at: datetime = Field(default_factory=_now_utc, nullable=False)
 
@@ -265,6 +271,12 @@ class SiteCreate(SiteBase):
 class SiteRead(SiteBase):
     id: UUID
     user_id: UUID
+    # Read-only mirrors of the Site table fields above — surfaced on
+    # the wire so the SPA can render the "Current public IP" row, but
+    # not present on SiteBase/SiteCreate/SiteUpdate, so PUT can't
+    # rewrite them.
+    current_public_ip: Optional[str] = None
+    public_ip_updated_at: Optional[datetime] = None
     created_at: datetime
     updated_at: datetime
 
@@ -1136,3 +1148,56 @@ class PasswordChangeRequest(BaseModel):
 
 class ApiTokenResponse(BaseModel):
     token: Optional[str] = None
+
+
+# =====================================================================
+# SITE SPEEDTEST — append-only history. Pruned to 30 days on insert.
+# =====================================================================
+
+class SiteSpeedtestBase(SQLModel):
+    download_mbps: float = Field(ge=0)
+    upload_mbps: float = Field(ge=0)
+    ping_ms: Optional[float] = Field(default=None, ge=0)
+    server: Optional[str] = Field(default=None, max_length=NAME_MAX)
+    isp: Optional[str] = Field(default=None, max_length=NAME_MAX)
+
+
+class SiteSpeedtest(SiteSpeedtestBase, table=True):
+    __tablename__ = "site_speedtest"
+    id: UUID = Field(default_factory=uuid4, primary_key=True)
+    site_id: UUID = Field(
+        foreign_key="site.id", index=True, ondelete="CASCADE"
+    )
+    user_id: UUID = Field(
+        foreign_key="user.id", index=True, ondelete="CASCADE"
+    )
+    measured_at: datetime = Field(
+        default_factory=_now_utc, nullable=False, index=True
+    )
+
+
+class SiteSpeedtestRead(SiteSpeedtestBase):
+    id: UUID
+    site_id: UUID
+    user_id: UUID
+    measured_at: datetime
+
+
+class AgentReport(BaseModel):
+    """Payload sent by the speedtest agent."""
+    download_mbps: float
+    upload_mbps: float
+    ping_ms: Optional[float] = None
+    server: Optional[str] = None
+    isp: Optional[str] = None
+    public_ip: Optional[str] = None
+
+    @field_validator("public_ip")
+    @classmethod
+    def _validate_ip(cls, v):
+        if v is None:
+            return v
+        try:
+            return _normalize_ip(v)
+        except ValueError:
+            raise ValueError("Invalid IPv4 address")
