@@ -130,10 +130,32 @@ input[type="number"] {
   appearance: textfield;
 }
 
-/* iOS safe areas helpers */
-.pt-safe-top {
-  padding-top: env(safe-area-inset-top);
-}
-.pb-safe-bottom {
-  padding-bottom: env(safe-area-inset-bottom);
+/* iOS safe areas helpers.
+ *
+ * `env(safe-area-inset-*)` is 0 outside iOS standalone mode — using it
+ * raw as the entire padding value silently flattened the HeroUI
+ * footer/header defaults on every other surface (e.g. the Settings
+ * modal footer collapsed onto the bottom edge and clipped the buttons).
+ * `max(env(...), <floor>)` keeps a sane minimum everywhere and lets the
+ * inset push it further on iOS only.
+ *
+ * Top / bottom carry a real minimum because they touch HeroUI footers
+ * and headers; left / right are add-only (min 0) because they only
+ * matter on landscape iPhone with side notches and shouldn't bloat the
+ * usual layout. The `0px` fallback inside `env(..., 0px)` covers
+ * browsers that don't know the variable at all.
+ */
+@layer utilities {
+  .pt-safe-top {
+    padding-top: max(env(safe-area-inset-top, 0px), 0.75rem);
+  }
+  .pb-safe-bottom {
+    padding-bottom: max(env(safe-area-inset-bottom, 0px), 1rem);
+  }
+  .pl-safe-left {
+    padding-left: max(env(safe-area-inset-left, 0px), 0px);
+  }
+  .pr-safe-right {
+    padding-right: max(env(safe-area-inset-right, 0px), 0px);
+  }
 }
