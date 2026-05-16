@@ -91,7 +91,7 @@ export function HostCard({ host, label, onEdit, index = 0 }: HostCardProps) {
             return (
               <div className="flex flex-wrap gap-1.5">
                 <span
-                  className="inline-flex items-center gap-1 h-6 px-2 rounded-full border text-[10px] uppercase tracking-wider font-medium"
+                  className="inline-flex items-center gap-1 h-6 px-2 rounded-full border text-[10px] uppercase tracking-wider font-medium whitespace-nowrap"
                   style={{ borderColor: c.borderColor, color: c.color }}
                 >
                   <TagIcon size={10} />

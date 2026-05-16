@@ -234,7 +234,7 @@ export function HostDetailsPage() {
                 return (
                   <span
                     key={l.id}
-                    className="inline-flex items-center gap-1 h-6 px-2 rounded-full border text-[10px] uppercase tracking-wider font-medium"
+                    className="inline-flex items-center gap-1 h-6 px-2 rounded-full border text-[10px] uppercase tracking-wider font-medium whitespace-nowrap"
                     style={{ borderColor: c.borderColor, color: c.color }}
                   >
                     <Tag size={10} />
