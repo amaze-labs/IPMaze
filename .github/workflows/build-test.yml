@@ -12,7 +12,7 @@ permissions:
   packages: write
 
 env:
-  IMAGE_TAG: test-latest
+  IMAGE_TAG: dev
 
 jobs:
   build:
