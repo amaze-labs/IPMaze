@@ -12,7 +12,6 @@ permissions:
   packages: write
 
 env:
-  IMAGE_NAME: ghcr.io/${{ github.repository_owner }}/ipmaze
   IMAGE_TAG: test-latest
 
 jobs:
@@ -29,8 +28,17 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Compute short SHA
-        run: echo "SHORT_SHA=${GITHUB_SHA::7}" >> "$GITHUB_ENV"
+      - name: Compute lowercase image name + short SHA
+        # GHCR rejects repository names with uppercase characters
+        # (`${{ github.repository_owner }}` preserves the GitHub
+        # account casing). Bash `${VAR,,}` lower-cases the owner so
+        # owners like "IPMaze" become "ipmaze" in the image ref.
+        run: |
+          OWNER_LC="${OWNER,,}"
+          echo "IMAGE_NAME=ghcr.io/${OWNER_LC}/ipmaze" >> "$GITHUB_ENV"
+          echo "SHORT_SHA=${GITHUB_SHA::7}" >> "$GITHUB_ENV"
+        env:
+          OWNER: ${{ github.repository_owner }}
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
@@ -72,6 +80,16 @@ jobs:
     runs-on: ubuntu-latest
     needs: build
     steps:
+      - name: Compute lowercase image name
+        # Same fix as in the build job — the merge job runs on a
+        # fresh runner, so it has to recompute IMAGE_NAME from the
+        # owner before any GHCR ref is built.
+        run: |
+          OWNER_LC="${OWNER,,}"
+          echo "IMAGE_NAME=ghcr.io/${OWNER_LC}/ipmaze" >> "$GITHUB_ENV"
+        env:
+          OWNER: ${{ github.repository_owner }}
+
       - name: Download digests
         uses: actions/download-artifact@v4
         with:
