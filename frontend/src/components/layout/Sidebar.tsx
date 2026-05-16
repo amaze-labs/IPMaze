@@ -70,9 +70,11 @@ export function Sidebar({
         <div className="flex items-center gap-3">
           <div className="relative">
             <div className="absolute inset-0 rounded-xl bg-gradient-primary blur-md opacity-60 animate-pulse-glow" />
-            <div className="relative w-10 h-10 rounded-xl bg-gradient-primary-vivid flex items-center justify-center text-white font-bold text-sm shadow-lg shadow-primary/40 ring-inner-soft">
-              IP
-            </div>
+            <img
+              src="/logo.jpg"
+              alt="IPMaze logo"
+              className="relative w-10 h-10 rounded-xl object-cover shadow-lg shadow-primary/40 ring-inner-soft"
+            />
           </div>
           <div className="leading-tight">
             <p className="text-base font-semibold tracking-tight">IPMaze</p>

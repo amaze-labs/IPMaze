@@ -105,9 +105,11 @@ export function LoginPage() {
     <div className="flex flex-col items-center gap-4 mb-10">
       <div className="relative">
         <div className="absolute inset-0 rounded-2xl bg-gradient-primary blur-2xl opacity-70 animate-pulse-glow" />
-        <div className="relative w-14 h-14 rounded-2xl bg-gradient-primary-vivid flex items-center justify-center text-white font-bold text-lg shadow-lg shadow-primary/40 ring-inner-soft">
-          IP
-        </div>
+        <img
+          src="/logo.jpg"
+          alt="IPMaze logo"
+          className="relative w-14 h-14 rounded-2xl object-cover shadow-lg shadow-primary/40 ring-inner-soft"
+        />
       </div>
       <div className="text-center">
         <h1 className="text-2xl font-semibold tracking-tight bg-gradient-text bg-clip-text text-transparent">
