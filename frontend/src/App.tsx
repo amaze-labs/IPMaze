@@ -16,10 +16,13 @@ import { WifisPage } from "@/pages/WifisPage";
 import { LabelsPage } from "@/pages/LabelsPage";
 import { ProtectedRoute } from "@/auth/ProtectedRoute";
 import { AppShell } from "@/components/layout/AppShell";
+import { PwaUpdatePrompt } from "@/components/common/PwaUpdatePrompt";
 
 export default function App() {
   return (
-    <Routes>
+    <>
+      <PwaUpdatePrompt />
+      <Routes>
       <Route path="/login" element={<LoginPage />} />
       <Route path="/register" element={<RegisterPage />} />
       <Route element={<ProtectedRoute><AppShell /></ProtectedRoute>}>
@@ -39,5 +42,6 @@ export default function App() {
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
+    </>
   );
 }

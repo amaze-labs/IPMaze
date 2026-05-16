@@ -15,10 +15,27 @@ import { AuthProvider } from "./auth/AuthContext";
 import { ThemeProvider } from "./theme/ThemeContext";
 
 // Service worker registration. `autoUpdate` is set in vite.config.ts:
-// a newer build of the SPA is fetched in the background and activated
-// on the next full page load. `immediate: true` keeps the registration
-// independent of the React render tree.
-registerSW({ immediate: true });
+// a newer build of the SPA is fetched in the background. We turn off
+// the implicit "activate on next navigation" and surface a banner
+// (PwaUpdatePrompt) that asks the user explicitly — calling
+// `updateSW(true)` triggers `skipWaiting` + reloads the page.
+declare global {
+  interface Window {
+    __ipmazePwaUpdate?: () => void;
+  }
+}
+
+const updateSW = registerSW({
+  immediate: true,
+  onNeedRefresh() {
+    window.dispatchEvent(
+      new CustomEvent("ipmaze:pwa-update-available"),
+    );
+  },
+});
+window.__ipmazePwaUpdate = () => {
+  updateSW(true);
+};
 
 const queryClient = new QueryClient({
   defaultOptions: {

@@ -10,6 +10,8 @@
 //    z-50  modal backdrop / mobile drawer
 //   z-[60] modal content / command palette
 //   z-[70] toasts (reserved — no usage yet)
+//   z-[80] PWA update prompt — must sit above modals so the user
+//          sees it even while a Settings / search palette is open
 //
 // Anything new that has to layer above existing content should pick the
 // first step *above* the surface it covers, never a free integer.
@@ -21,3 +23,4 @@ export const Z_STICKY_IN_PAGE = "z-20";
 export const Z_MODAL_BACKDROP = "z-50";
 export const Z_MODAL_CONTENT = "z-[60]";
 export const Z_TOAST = "z-[70]";
+export const Z_PWA_UPDATE_PROMPT = "z-[80]";
