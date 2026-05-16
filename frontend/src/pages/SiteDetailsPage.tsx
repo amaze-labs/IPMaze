@@ -595,8 +595,9 @@ function ConnectivitySection({
 /**
  * 30-day bandwidth history chart. Renders an empty-state when the
  * agent hasn't reported yet — preferable to an empty chart canvas.
- * Line colours follow the user's accent (CSS vars), with a hardcoded
- * violet fallback per project convention.
+ * Line colours are fixed (download blue / upload red) on purpose:
+ * the semantic association is stronger than the accent palette, and
+ * a user-picked accent could collide with the chart's two lines.
  */
 function BandwidthHistorySection({
   history,
@@ -684,7 +685,7 @@ function BandwidthHistorySection({
                 type="monotone"
                 dataKey="down"
                 name="Download"
-                stroke="var(--accent-500, #8B5CF6)"
+                stroke="#3B82F6"
                 strokeWidth={2}
                 dot={false}
               />
@@ -692,7 +693,7 @@ function BandwidthHistorySection({
                 type="monotone"
                 dataKey="up"
                 name="Upload"
-                stroke="var(--accent-300, #C4B5FD)"
+                stroke="#EF4444"
                 strokeWidth={2}
                 dot={false}
               />
