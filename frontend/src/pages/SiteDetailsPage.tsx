@@ -18,6 +18,16 @@ import {
   Waypoints,
 } from "lucide-react";
 import { format, formatDistanceToNow } from "date-fns";
+import {
+  CartesianGrid,
+  Legend,
+  Line,
+  LineChart,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
 
 import {
   getSite,
@@ -25,6 +35,7 @@ import {
   listSiteSpeedtests,
   listSites,
 } from "@/api/endpoints/sites";
+import { SiteSpeedtest } from "@/api/schemas";
 import { listNetworks } from "@/api/endpoints/networks";
 import { listInterfaces } from "@/api/endpoints/interfaces";
 import { listHosts } from "@/api/endpoints/hosts";
@@ -72,6 +83,15 @@ export function SiteDetailsPage() {
     // aggressively from the SPA. A single fetch when the page
     // mounts (plus the standard react-query staleness) is enough.
     staleTime: 60_000,
+  });
+  // 30-day history for the bandwidth chart. Retention is enforced
+  // server-side (30 d, pruned on every agent report), so we just ask
+  // for up to 1000 rows and trust the API to have already filtered.
+  const speedtestHistoryQuery = useQuery({
+    queryKey: ["site-speedtests", siteId, "history"],
+    queryFn: () => listSiteSpeedtests(siteId as string, { limit: 1000 }),
+    enabled: !!siteId,
+    refetchInterval: 60_000,
   });
 
   const site = siteQuery.data;
@@ -244,6 +264,12 @@ export function SiteDetailsPage() {
           publicIpUpdatedAt={site.public_ip_updated_at}
           latest={speedtestsQuery.data?.[0]}
           isLoading={speedtestsQuery.isLoading}
+        />
+
+        {/* Bandwidth history (30 days) ------------------------------- */}
+        <BandwidthHistorySection
+          history={speedtestHistoryQuery.data}
+          isLoading={speedtestHistoryQuery.isLoading}
         />
 
         {/* Counters strip ------------------------------------------- */}
@@ -563,6 +589,118 @@ function ConnectivitySection({
           the agent reaches this instance.
         </p>
       </div>
+    </DetailsSection>
+  );
+}
+
+/**
+ * 30-day bandwidth history chart. Renders an empty-state when the
+ * agent hasn't reported yet — preferable to an empty chart canvas.
+ * Line colours follow the user's accent (CSS vars), with a hardcoded
+ * violet fallback per project convention.
+ */
+function BandwidthHistorySection({
+  history,
+  isLoading,
+}: {
+  history?: SiteSpeedtest[];
+  isLoading: boolean;
+}) {
+  const chartData = useMemo(() => {
+    const list = history ?? [];
+    // The API returns DESC; the chart wants ASC.
+    return [...list].reverse().map((s) => ({
+      t: new Date(s.measured_at).getTime(),
+      down: s.download_mbps,
+      up: s.upload_mbps,
+    }));
+  }, [history]);
+
+  return (
+    <DetailsSection
+      title="Bandwidth history (30 days)"
+      icon={<Activity size={12} />}
+    >
+      {isLoading ? (
+        <p className="text-sm text-default-400/70 italic">Loading…</p>
+      ) : chartData.length === 0 ? (
+        <p className="text-sm text-default-400/70 italic">
+          No measurements yet.
+        </p>
+      ) : (
+        <div className="h-[260px] w-full">
+          <ResponsiveContainer width="100%" height="100%">
+            <LineChart
+              data={chartData}
+              margin={{ top: 8, right: 12, left: 0, bottom: 0 }}
+            >
+              <CartesianGrid
+                stroke="rgba(255,255,255,0.06)"
+                vertical={false}
+              />
+              <XAxis
+                dataKey="t"
+                type="number"
+                domain={["dataMin", "dataMax"]}
+                scale="time"
+                tickFormatter={(ms) =>
+                  new Date(ms).toLocaleDateString(undefined, {
+                    month: "short",
+                    day: "numeric",
+                  })
+                }
+                stroke="rgba(255,255,255,0.4)"
+                tick={{ fontSize: 11 }}
+              />
+              <YAxis
+                stroke="rgba(255,255,255,0.4)"
+                tick={{ fontSize: 11 }}
+                tickFormatter={(v: number) => v.toFixed(0)}
+                label={{
+                  value: "Mbps",
+                  angle: -90,
+                  position: "insideLeft",
+                  style: {
+                    fill: "rgba(255,255,255,0.4)",
+                    fontSize: 11,
+                  },
+                }}
+              />
+              <Tooltip
+                contentStyle={{
+                  background: "rgba(20, 20, 28, 0.95)",
+                  border: "1px solid rgba(255,255,255,0.08)",
+                  borderRadius: 8,
+                  fontSize: 12,
+                }}
+                labelFormatter={(ms) =>
+                  new Date(Number(ms)).toLocaleString()
+                }
+                formatter={(v) =>
+                  typeof v === "number" ? `${v.toFixed(1)} Mbps` : String(v)
+                }
+              />
+              <Legend wrapperStyle={{ fontSize: 12 }} />
+              <Line
+                type="monotone"
+                dataKey="down"
+                name="Download"
+                stroke="var(--accent-500, #8B5CF6)"
+                strokeWidth={2}
+                dot={false}
+              />
+              <Line
+                type="monotone"
+                dataKey="up"
+                name="Upload"
+                stroke="var(--accent-300, #C4B5FD)"
+                strokeWidth={2}
+                dot={false}
+              />
+            </LineChart>
+          </ResponsiveContainer>
+        </div>
+      )}
     </DetailsSection>
   );
 }
