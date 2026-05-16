@@ -139,7 +139,20 @@ const ThemeContext = createContext<ThemeContextValue | null>(null);
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const [theme, setThemeState] = useState<ThemeMode>(readInitialTheme);
-  const [accent, setAccentState] = useState<AccentColor>(readInitialAccent);
+  // Apply the saved accent BEFORE the first paint. If we wait for the
+  // `useEffect` below to fire, the first frame renders with the
+  // theme's compiled-in violet, and the user-picked accent only takes
+  // effect ~1 frame later — visible as a violet flash on every reload.
+  // The initializer runs synchronously during the initial render, so
+  // writing the CSS vars here lands them on `document.documentElement`
+  // before React commits the DOM.
+  const [accent, setAccentState] = useState<AccentColor>(() => {
+    const initial = readInitialAccent();
+    if (typeof document !== "undefined") {
+      applyAccent(initial);
+    }
+    return initial;
+  });
 
   useEffect(() => {
     const root = document.documentElement;
