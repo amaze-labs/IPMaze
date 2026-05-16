@@ -12,6 +12,9 @@ permissions:
   packages: write
 
 env:
+  # Opt-in to Node.js 24 runtime for all JavaScript actions. See the
+  # API workflow for the rationale and link to the GitHub changelog.
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: "true"
   IMAGE_TAG: dev
 
 # NOTE: storage cleanup is intentionally NOT automated here.

@@ -12,6 +12,13 @@ permissions:
   packages: write
 
 env:
+  # Opt-in to Node.js 24 runtime for all JavaScript actions. GitHub
+  # is deprecating Node 20 on 2026-09-16; from 2026-06-02 they already
+  # force Node 24 by default. This flag makes the workflow future-proof
+  # and forces every `actions/*` / `docker/*` JS action in use to run on
+  # Node 24 without having to guess the right major bumps. See:
+  # https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: "true"
   IMAGE_TAG: dev
 
 # NOTE: storage cleanup is intentionally NOT automated here.
