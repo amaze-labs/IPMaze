@@ -14,7 +14,6 @@ permissions:
   packages: write
 
 env:
-  IMAGE_NAME: ghcr.io/${{ github.repository_owner }}/ipmaze
   IMAGE_TAG: test-latest
 
 jobs:
@@ -24,8 +23,17 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Compute short SHA
-        run: echo "SHORT_SHA=${GITHUB_SHA::7}" >> "$GITHUB_ENV"
+      - name: Compute short SHA + lowercase image name
+        # GHCR rejects repository names with uppercase characters
+        # (`${{ github.repository_owner }}` preserves the GitHub
+        # account casing). Bash `${VAR,,}` lower-cases the owner so
+        # owners like "IPMaze" become "ipmaze" in the tag.
+        run: |
+          echo "SHORT_SHA=${GITHUB_SHA::7}" >> "$GITHUB_ENV"
+          OWNER_LC="${OWNER,,}"
+          echo "IMAGE_NAME=ghcr.io/${OWNER_LC}/ipmaze" >> "$GITHUB_ENV"
+        env:
+          OWNER: ${{ github.repository_owner }}
 
       - name: Set up QEMU
         uses: docker/setup-qemu-action@v3
