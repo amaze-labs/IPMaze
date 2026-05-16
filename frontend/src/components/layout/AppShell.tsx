@@ -66,9 +66,11 @@ export function AppShell() {
           <div className="flex items-center gap-2.5">
             <div className="relative">
               <div className="absolute inset-0 rounded-lg bg-gradient-primary blur-md opacity-60" />
-              <div className="relative w-8 h-8 rounded-lg bg-gradient-primary-vivid flex items-center justify-center text-white font-bold text-[11px] shadow-md shadow-primary/30 ring-inner-soft">
-                IP
-              </div>
+              <img
+                src="/logo.jpg"
+                alt="IPMaze logo"
+                className="relative w-8 h-8 rounded-lg object-cover shadow-md shadow-primary/30 ring-inner-soft"
+              />
             </div>
             <p className="text-sm font-semibold tracking-tight">IPMaze</p>
           </div>
