@@ -72,6 +72,11 @@ ACCESS_TOKEN_COOKIE = "access_token"
 # without a stray base64 decode on every request.
 STATIC_TOKEN_PREFIX = "ipmz_"
 
+# TTL of the `oidc_state` HttpOnly cookie that carries the
+# state / nonce / PKCE verifier across the IdP round-trip. Default is
+# 10 minutes; increase if your IdP triggers slow MFA prompts.
+OIDC_STATE_TTL_SECONDS = int(os.getenv("OIDC_STATE_TTL_SECONDS", "600"))
+
 
 def generate_api_token() -> str:
     """Build a fresh static API token. 32 bytes of urlsafe entropy ≈
@@ -174,6 +179,13 @@ def _load_auth_config() -> AuthConfig:
 
 # Singleton, materialised at import time so a bad config never produces a
 # partially-booted server. Other modules import this directly.
+#
+# IMPORTANT: AUTH_MODE is resolved exactly ONCE, here, at module import.
+# Editing AUTH_MODE in .env requires a full process restart — running
+# `fastapi --reload` (or relying on dev-server hot reload) is NOT enough,
+# because main.py registers the OIDC router based on auth_config.mode at
+# boot. If you flip the mode you must `docker compose restart ipmaze`
+# (or kill+rerun your local `uv run fastapi ...`).
 auth_config: AuthConfig = _load_auth_config()
 
 

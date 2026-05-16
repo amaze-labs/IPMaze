@@ -109,6 +109,7 @@ development; tighten the ones called out under *Notes* for production.
 | `OIDC_USERNAME_CLAIM` | no | `preferred_username` | Fallback chain: configured claim → `preferred_username` → `email` → `sub`. |
 | `OIDC_BUTTON_LABEL` | no | `Sign in with SSO` | Label rendered on the SPA's SSO button. |
 | `OIDC_ALLOWED_EMAILS` | no | empty (allow all) | Comma-separated allowlist; users whose `email` claim isn't listed get 403. |
+| `OIDC_STATE_TTL_SECONDS` | no | `600` | TTL of the `oidc_state` cookie that carries state / nonce / PKCE verifier across the IdP round-trip. Bump it if MFA prompts at your IdP are slow. |
 
 **Compose extras:** `docker-compose.yml` loads `.env` via `env_file`,
 so every variable you set there reaches the container; the in-code

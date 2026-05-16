@@ -78,6 +78,33 @@ def _validate_parent_host(
             detail="Parent host must be a physical host",
         )
 
+    # Defensive cycle detection. Today's invariants (parents must be
+    # physical; physical hosts cannot themselves have a parent) already
+    # rule out cycles, but a future rule relaxation could re-introduce
+    # the possibility — and the walk is cheap. 32-hop cap also catches
+    # unintentionally deep chains.
+    visited: set[UUID] = set()
+    if self_id is not None:
+        visited.add(self_id)
+    cursor: Host | None = parent_db
+    for _ in range(32):
+        if cursor is None:
+            break
+        if cursor.id in visited:
+            raise HTTPException(
+                status_code=400,
+                detail="Parent host chain would form a cycle",
+            )
+        visited.add(cursor.id)
+        if cursor.parent_host_id is None:
+            break
+        cursor = session.get(Host, cursor.parent_host_id)
+    else:
+        raise HTTPException(
+            status_code=400,
+            detail="Parent host chain exceeds 32 hops",
+        )
+
 
 def _label_ids_for_host(session: Session, host_id: UUID) -> list[UUID]:
     rows = session.exec(

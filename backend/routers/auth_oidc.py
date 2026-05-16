@@ -35,6 +35,7 @@ from sqlmodel import Session, select
 from dependencies import (
     ALGORITHM,
     COOKIE_SECURE,
+    OIDC_STATE_TTL_SECONDS,
     SECRET_KEY,
     auth_config,
     create_access_token,
@@ -49,7 +50,8 @@ log = get_logger("auth_oidc")
 router = APIRouter()
 
 OIDC_STATE_COOKIE = "oidc_state"
-OIDC_STATE_TTL_SECONDS = 600  # 10 min — IdP round-trip can be slow
+# Cookie TTL is configurable via the OIDC_STATE_TTL_SECONDS env var
+# (default 600s) — imported from dependencies above.
 
 # Per-process caches for the IdP discovery doc and its JWKS. Refreshed on
 # process restart; key rotation requires a backend restart, which is fine

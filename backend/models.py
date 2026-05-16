@@ -2,7 +2,7 @@ import base64 as _base64
 from typing import Optional, List
 from datetime import datetime, timezone
 from uuid import UUID, uuid4
-from ipaddress import ip_address, ip_network
+from ipaddress import IPv4Address, IPv4Network, ip_address, ip_network
 import re
 
 from sqlalchemy import Column, JSON, UniqueConstraint, event
@@ -73,6 +73,19 @@ def _normalize_ip(v: str) -> str:
 def _normalize_subnet(v: str) -> str:
     """Return the canonical CIDR form of a subnet (raises ValueError)."""
     return str(ip_network(v, strict=False))
+
+
+def _normalize_ipv4(v: str) -> str:
+    """Strictly-IPv4 variant of `_normalize_ip` — rejects IPv6 addresses.
+    Used by Interface / Vip / Network where the rest of the data model
+    (cross-resource IP collision checks, IP map rendering, DHCP range
+    arithmetic) assumes IPv4."""
+    return str(IPv4Address(v))
+
+
+def _normalize_ipv4_subnet(v: str) -> str:
+    """Strictly-IPv4 variant of `_normalize_subnet`. Same rationale."""
+    return str(IPv4Network(v, strict=False))
 
 
 def _normalize_mac(v: str) -> str:
@@ -413,9 +426,9 @@ class NetworkBase(SQLModel):
     @classmethod
     def _validate_subnet(cls, v: str) -> str:
         try:
-            return _normalize_subnet(v)
+            return _normalize_ipv4_subnet(v)
         except ValueError:
-            raise ValueError("Invalid subnet format. Must be in IPv4/CIDR format.")
+            raise ValueError("Must be a valid IPv4 CIDR")
 
     @field_validator("gateway", "dhcp_start", "dhcp_end")
     @classmethod
@@ -519,9 +532,9 @@ class NetworkUpdate(SQLModel):
         if v is None:
             return v
         try:
-            return _normalize_subnet(v)
+            return _normalize_ipv4_subnet(v)
         except ValueError:
-            raise ValueError("Invalid subnet format.")
+            raise ValueError("Must be a valid IPv4 CIDR")
 
     @field_validator("gateway", "dhcp_start", "dhcp_end")
     @classmethod
@@ -568,9 +581,9 @@ class InterfaceBase(SQLModel):
     @classmethod
     def _validate_ip(cls, v: str) -> str:
         try:
-            return _normalize_ip(v)
+            return _normalize_ipv4(v)
         except ValueError:
-            raise ValueError("Invalid IP format. Must be a valid IPv4 address.")
+            raise ValueError("Must be a valid IPv4 address")
 
     @field_validator("mac")
     @classmethod
@@ -626,9 +639,9 @@ class InterfaceUpdate(SQLModel):
         if v is None:
             return v
         try:
-            return _normalize_ip(v)
+            return _normalize_ipv4(v)
         except ValueError:
-            raise ValueError("Invalid IP format.")
+            raise ValueError("Must be a valid IPv4 address")
 
     @field_validator("mac")
     @classmethod
@@ -662,9 +675,9 @@ class VipBase(SQLModel):
     @classmethod
     def _validate_ip(cls, v: str) -> str:
         try:
-            return _normalize_ip(v)
+            return _normalize_ipv4(v)
         except ValueError:
-            raise ValueError("Invalid IP format. Must be a valid IPv4 address.")
+            raise ValueError("Must be a valid IPv4 address")
 
     @field_validator("mac")
     @classmethod
@@ -718,9 +731,9 @@ class VipUpdate(SQLModel):
         if v is None:
             return v
         try:
-            return _normalize_ip(v)
+            return _normalize_ipv4(v)
         except ValueError:
-            raise ValueError("Invalid IP format.")
+            raise ValueError("Must be a valid IPv4 address")
 
     @field_validator("mac")
     @classmethod

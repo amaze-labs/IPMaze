@@ -1,3 +1,4 @@
+from typing import Optional
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Response
@@ -249,16 +250,28 @@ def reset_my_api_token(
     if not user_db:
         raise HTTPException(status_code=404, detail="User not found")
 
-    # Collision-avoidance loop. With 256 bits of entropy this never
-    # iterates in practice — the loop just makes it a correctness
-    # guarantee rather than a probabilistic one.
-    while True:
-        candidate = generate_api_token()
+    # Collision-avoidance loop with a hard cap. With 256 bits of entropy
+    # we shouldn't iterate even once; the cap is a runaway-safety net,
+    # and the explicit 500 on failure beats a tight infinite loop.
+    candidate: Optional[str] = None
+    for _ in range(5):
+        attempt = generate_api_token()
         existing = session.exec(
-            select(User).where(User.api_token == candidate)
+            select(User).where(User.api_token == attempt)
         ).first()
         if existing is None:
+            candidate = attempt
             break
+    if candidate is None:
+        log.error(
+            "API token allocation exhausted 5 attempts for user_id=%s "
+            "(astronomically unlikely — check the RNG)",
+            user_db.id,
+        )
+        raise HTTPException(
+            status_code=500,
+            detail="Could not allocate a unique API token",
+        )
 
     user_db.api_token = candidate
     session.add(user_db)
