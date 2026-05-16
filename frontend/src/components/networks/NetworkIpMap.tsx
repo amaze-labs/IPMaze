@@ -97,8 +97,10 @@ const statusMeta: Record<
 > = {
   gateway: {
     label: "Gateway",
-    chip: "bg-primary/15 border-primary/30",
-    text: "text-primary-300",
+    // Hardcoded violet — gateway is a categorical marker, not the user's
+    // theme accent, so it has to stay stable when the accent rotates.
+    chip: "bg-violet-500/15 border-violet-500/30",
+    text: "text-violet-400",
     icon: Router,
   },
   used: {
@@ -413,7 +415,7 @@ export function NetworkIpMap({
             <StatChip label="VIPs" value={stats.vips} tone="pink" />
           )}
           {stats.gateway > 0 && (
-            <StatChip label="Gateway" value={1} tone="primary" />
+            <StatChip label="Gateway" value={1} tone="violet" />
           )}
           {stats.dhcp > 0 && (
             <StatChip label="DHCP pool" value={stats.dhcp} tone="secondary" />
@@ -554,13 +556,15 @@ export function NetworkIpMap({
 interface StatChipProps {
   label: string;
   value: number;
-  tone: "default" | "primary" | "secondary" | "success" | "warning" | "pink";
+  tone: "default" | "violet" | "secondary" | "success" | "warning" | "pink";
 }
 
 export function StatChip({ label, value, tone }: StatChipProps) {
   const toneClass = {
     default: "bg-foreground/[0.04] border-foreground/[0.08] text-default-400",
-    primary: "bg-primary/10 border-primary/25 text-primary-300",
+    // `violet` is the gateway tone — hardcoded so it doesn't follow the
+    // user-picked accent (gateway is a categorical marker).
+    violet: "bg-violet-500/10 border-violet-500/25 text-violet-400",
     secondary: "bg-secondary/10 border-secondary/25 text-secondary",
     success: "bg-success/10 border-success/25 text-success",
     warning: "bg-warning/10 border-warning/25 text-warning",
@@ -586,10 +590,11 @@ function DetailFlag({
   tone,
 }: {
   label: string;
-  tone: "primary" | "secondary" | "warning";
+  tone: "violet" | "secondary" | "warning";
 }) {
   const toneClass = {
-    primary: "bg-primary/10 border-primary/25 text-primary-300",
+    // See StatChip — `violet` is the gateway-stable hardcoded tone.
+    violet: "bg-violet-500/10 border-violet-500/25 text-violet-400",
     secondary: "bg-secondary/10 border-secondary/25 text-secondary",
     warning: "bg-warning/10 border-warning/25 text-warning",
   }[tone];
@@ -701,7 +706,7 @@ const MobileIpRow = memo(function MobileIpRow({
               {mobileCluster.name}
             </span>
           )}
-          {flagGateway && <DetailFlag label="Gateway" tone="primary" />}
+          {flagGateway && <DetailFlag label="Gateway" tone="violet" />}
           {flagDhcp && <DetailFlag label="DHCP" tone="secondary" />}
           {flagTagged && <DetailFlag label="Tagged" tone="warning" />}
         </div>
@@ -867,7 +872,7 @@ const IpMapRow = memo(function IpMapRow({
             {(flagGateway || flagDhcp || flagTagged) && (
               <div className="flex flex-wrap gap-1">
                 {flagGateway && (
-                  <DetailFlag label="Gateway" tone="primary" />
+                  <DetailFlag label="Gateway" tone="violet" />
                 )}
                 {flagDhcp && <DetailFlag label="DHCP" tone="secondary" />}
                 {flagTagged && <DetailFlag label="Tagged" tone="warning" />}
