@@ -10,6 +10,8 @@ from sqlalchemy.orm import Session as _SASession
 from sqlmodel import Field, SQLModel
 from pydantic import BaseModel, field_validator, model_validator
 
+from db_types import UtcDateTime
+
 
 # =====================================================================
 # Constants
@@ -170,8 +172,8 @@ class User(UserBase, table=True):
     api_token: Optional[str] = Field(
         default=None, index=True, unique=True, max_length=64
     )
-    created_at: datetime = Field(default_factory=_now_utc, nullable=False)
-    updated_at: datetime = Field(default_factory=_now_utc, nullable=False)
+    created_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
+    updated_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
 
 
 class UserRead(UserBase):
@@ -259,9 +261,11 @@ class Site(SiteBase, table=True):
     # exposed on SiteBase / SiteCreate / SiteUpdate so a regular PUT
     # can't overwrite it.
     current_public_ip: Optional[str] = Field(default=None, max_length=IP_MAX)
-    public_ip_updated_at: Optional[datetime] = None
-    created_at: datetime = Field(default_factory=_now_utc, nullable=False)
-    updated_at: datetime = Field(default_factory=_now_utc, nullable=False)
+    public_ip_updated_at: Optional[datetime] = Field(
+        default=None, sa_type=UtcDateTime
+    )
+    created_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
+    updated_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
 
 
 class SiteCreate(SiteBase):
@@ -379,8 +383,8 @@ class Wifi(WifiBase, table=True):
     user_id: UUID = Field(
         foreign_key="user.id", index=True, ondelete="CASCADE"
     )
-    created_at: datetime = Field(default_factory=_now_utc, nullable=False)
-    updated_at: datetime = Field(default_factory=_now_utc, nullable=False)
+    created_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
+    updated_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
 
 
 class WifiCreate(WifiBase):
@@ -515,8 +519,8 @@ class Network(NetworkBase, table=True):
     user_id: UUID = Field(
         foreign_key="user.id", index=True, ondelete="CASCADE"
     )
-    created_at: datetime = Field(default_factory=_now_utc, nullable=False)
-    updated_at: datetime = Field(default_factory=_now_utc, nullable=False)
+    created_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
+    updated_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
 
 
 class NetworkCreate(NetworkBase):
@@ -625,8 +629,8 @@ class Interface(InterfaceBase, table=True):
     user_id: UUID = Field(
         foreign_key="user.id", index=True, ondelete="CASCADE"
     )
-    created_at: datetime = Field(default_factory=_now_utc, nullable=False)
-    updated_at: datetime = Field(default_factory=_now_utc, nullable=False)
+    created_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
+    updated_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
 
 
 class InterfaceCreate(InterfaceBase):
@@ -717,8 +721,8 @@ class Vip(VipBase, table=True):
     user_id: UUID = Field(
         foreign_key="user.id", index=True, ondelete="CASCADE"
     )
-    created_at: datetime = Field(default_factory=_now_utc, nullable=False)
-    updated_at: datetime = Field(default_factory=_now_utc, nullable=False)
+    created_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
+    updated_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
 
 
 class VipCreate(VipBase):
@@ -811,8 +815,8 @@ class Host(HostBase, table=True):
     user_id: UUID = Field(
         foreign_key="user.id", index=True, ondelete="CASCADE"
     )
-    created_at: datetime = Field(default_factory=_now_utc, nullable=False)
-    updated_at: datetime = Field(default_factory=_now_utc, nullable=False)
+    created_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
+    updated_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
 
 
 class HostLabel(SQLModel, table=True):
@@ -824,7 +828,7 @@ class HostLabel(SQLModel, table=True):
     label_id: UUID = Field(
         foreign_key="label.id", primary_key=True, index=True, ondelete="CASCADE"
     )
-    created_at: datetime = Field(default_factory=_now_utc, nullable=False)
+    created_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
 
 
 class HostCreate(HostBase):
@@ -879,8 +883,8 @@ class Label(LabelBase, table=True):
     user_id: UUID = Field(
         foreign_key="user.id", index=True, ondelete="CASCADE"
     )
-    created_at: datetime = Field(default_factory=_now_utc, nullable=False)
-    updated_at: datetime = Field(default_factory=_now_utc, nullable=False)
+    created_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
+    updated_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
 
 
 class LabelCreate(LabelBase):
@@ -922,8 +926,8 @@ class Cluster(ClusterBase, table=True):
     user_id: UUID = Field(
         foreign_key="user.id", index=True, ondelete="CASCADE"
     )
-    created_at: datetime = Field(default_factory=_now_utc, nullable=False)
-    updated_at: datetime = Field(default_factory=_now_utc, nullable=False)
+    created_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
+    updated_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
 
 
 class ClusterCreate(ClusterBase):
@@ -993,8 +997,8 @@ class SiteVpn(SiteVpnBase, table=True):
     user_id: UUID = Field(
         foreign_key="user.id", index=True, ondelete="CASCADE"
     )
-    created_at: datetime = Field(default_factory=_now_utc, nullable=False)
-    updated_at: datetime = Field(default_factory=_now_utc, nullable=False)
+    created_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
+    updated_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
 
 
 class SiteVpnCreate(SiteVpnBase):
@@ -1178,7 +1182,7 @@ class SiteSpeedtest(SiteSpeedtestBase, table=True):
         foreign_key="user.id", index=True, ondelete="CASCADE"
     )
     measured_at: datetime = Field(
-        default_factory=_now_utc, nullable=False, index=True
+        default_factory=_now_utc, nullable=False, index=True, sa_type=UtcDateTime
     )
 
 
