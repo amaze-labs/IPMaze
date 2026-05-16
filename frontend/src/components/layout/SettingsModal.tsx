@@ -507,7 +507,7 @@ export function SettingsModal({
                           is the upload affordance — hover/focus shows an
                           "Upload" overlay + a small × badge (when an avatar
                           exists) to remove. */}
-                      <div className="flex items-start gap-4">
+                      <div className="flex items-center gap-4">
                         <div
                           role="button"
                           tabIndex={0}
