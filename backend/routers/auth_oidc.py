@@ -41,7 +41,7 @@ from dependencies import (
     set_access_token_cookie,
 )
 from logging_config import get_logger
-from models import User
+from models import USERNAME_MAX, User
 
 log = get_logger("auth_oidc")
 
@@ -163,13 +163,24 @@ def _resolve_full_name(claims: Dict[str, Any]) -> Optional[str]:
 
 
 def _disambiguate_username(session: Session, base: str) -> str:
-    """Return a username free in the User table, derived from `base`.
-    If `base` is free, returns it untouched. Otherwise tries `base-2`,
-    `base-3`, … up to a sanity cap (1000). Raises _OidcError if all
-    candidates are taken (effectively never)."""
-    # Hard cap so a bug in the data can't loop forever.
-    for n in range(1, 1000):
-        candidate = base if n == 1 else f"{base}-{n}"
+    """Return a username free in the User table.
+
+    Tries `base` first (covers ~all real cases). On collision appends a
+    random 8-char hex suffix: `alice` → `alice-a3f9c1d2`. With 16^8
+    combinations a second collision is statistically irrelevant; we still
+    retry a handful of times as a paranoia cap before giving up."""
+    # Fast path: untouched name is free.
+    first = session.exec(select(User).where(User.username == base)).first()
+    if first is None:
+        return base
+    # Collision path: clamp the base so "base-XXXXXXXX" (9 extra chars)
+    # still fits in the column's max_length.
+    if len(base) > USERNAME_MAX - 9:
+        base = base[: USERNAME_MAX - 9]
+    # Random suffix until free (capped at 8 tries — astronomical odds of
+    # needing more than the first one).
+    for _ in range(8):
+        candidate = f"{base}-{secrets.token_hex(4)}"
         existing = session.exec(
             select(User).where(User.username == candidate)
         ).first()
