@@ -1,18 +1,24 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Button, Spinner } from "@heroui/react";
-import { Plus, Wifi as WifiIcon, RefreshCw } from "lucide-react";
+import { FilterX, Plus, Wifi as WifiIcon, RefreshCw } from "lucide-react";
 
 import { listWifis } from "@/api/endpoints/wifis";
 import { listNetworks } from "@/api/endpoints/networks";
 import { Wifi } from "@/api/schemas";
 import { WifisGrid } from "@/components/wifis/WifisGrid";
 import { WifiFormModal } from "@/components/wifis/WifiFormModal";
+import {
+  WifisFilterBar,
+  WifisFilters,
+  emptyWifisFilters,
+} from "@/components/wifis/WifisFilterBar";
 import { EmptyState } from "@/components/common/EmptyState";
 
 export function WifisPage() {
   const [editing, setEditing] = useState<Wifi | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
+  const [filters, setFilters] = useState<WifisFilters>(emptyWifisFilters);
 
   const wifisQuery = useQuery({
     queryKey: ["wifis"],
@@ -25,7 +31,50 @@ export function WifisPage() {
 
   const wifis = wifisQuery.data ?? [];
   const networks = networksQuery.data ?? [];
-  const count = wifis.length;
+
+  const assignedWifiIds = useMemo(() => {
+    const s = new Set<string>();
+    for (const n of networks) {
+      if (n.wifi_id) s.add(n.wifi_id);
+    }
+    return s;
+  }, [networks]);
+
+  const filteredWifis = useMemo(() => {
+    const q = filters.search.trim().toLowerCase();
+    return wifis.filter((w) => {
+      if (filters.band) {
+        // The `band` column can store a comma-separated list when a
+        // single SSID broadcasts on multiple radios (e.g. "2.4 Ghz,
+        // 5 Ghz"). Split and trim before matching.
+        const bands = (w.band ?? "")
+          .split(",")
+          .map((b) => b.trim())
+          .filter(Boolean);
+        if (!bands.includes(filters.band)) return false;
+      }
+      if (filters.security && w.security !== filters.security) return false;
+      const isAssigned = assignedWifiIds.has(w.id);
+      if (filters.assigned === "yes" && !isAssigned) return false;
+      if (filters.assigned === "no" && isAssigned) return false;
+
+      if (q) {
+        const matches =
+          w.ssid.toLowerCase().includes(q) ||
+          (w.description?.toLowerCase().includes(q) ?? false);
+        if (!matches) return false;
+      }
+      return true;
+    });
+  }, [wifis, filters, assignedWifiIds]);
+
+  const totalCount = wifis.length;
+  const visibleCount = filteredWifis.length;
+  const isFiltered =
+    filters.search.trim() !== "" ||
+    filters.band !== null ||
+    filters.security !== null ||
+    filters.assigned !== "all";
 
   const openCreate = () => {
     setEditing(null);
@@ -53,7 +102,9 @@ export function WifisPage() {
                 Wi-Fi
               </span>
               <span className="text-base text-default-400 font-mono tabular-nums">
-                {String(count).padStart(2, "0")}
+                {isFiltered
+                  ? `${String(visibleCount).padStart(2, "0")} / ${String(totalCount).padStart(2, "0")}`
+                  : String(totalCount).padStart(2, "0")}
               </span>
             </h1>
             <p className="text-sm text-default-500 mt-2 leading-relaxed">
@@ -99,7 +150,24 @@ export function WifisPage() {
           }}
         />
       ) : (
-        <WifisGrid wifis={wifis} networks={networks} onEdit={openEdit} />
+        <>
+          <WifisFilterBar value={filters} onChange={setFilters} />
+
+          {filteredWifis.length === 0 ? (
+            <EmptyState
+              icon={<WifiIcon size={24} />}
+              title="No Wi-Fi networks match these filters"
+              description="Try adjusting your search, or clear the filters to see all SSIDs."
+              action={{
+                label: "Clear filters",
+                icon: <FilterX size={14} />,
+                onClick: () => setFilters(emptyWifisFilters),
+              }}
+            />
+          ) : (
+            <WifisGrid wifis={filteredWifis} networks={networks} onEdit={openEdit} />
+          )}
+        </>
       )}
 
       <WifiFormModal
