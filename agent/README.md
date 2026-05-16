@@ -6,24 +6,13 @@ The same call also refreshes the Site's egress public IP. One container
 per Site. Server-side retention is 30 days per Site (auto-pruned on
 every report).
 
-## Run
-
-The published image is `ghcr.io/<owner>/ipmaze-agent:test-latest`
-(built by the **Build agent test image** workflow in this repo).
-Build locally with `docker build -t ipmaze-agent ./agent` if you prefer.
-
-```bash
-docker run -d --name ipmaze-agent --restart unless-stopped \
-  -e IPMAZE_URL=https://ipmaze.example.com \
-  -e IPMAZE_SITE_ID=00000000-0000-0000-0000-000000000000 \
-  -e IPMAZE_TOKEN=ipmz_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx \
-  ghcr.io/<owner>/ipmaze-agent:test-latest
-```
-
-The token comes from *Settings → API token* in the SPA. Static
-`ipmz_…` tokens work in both `local` and `oidc` auth modes and can be
-rotated or revoked from the same panel. A ready-to-fill template lives
-in [`.env.example`](.env.example).
+Image: `ghcr.io/<owner>/ipmaze-agent:test-latest`, built by the
+**Build agent test image** workflow in this repo. Configure with the
+env vars below; a ready-to-fill template lives in
+[`.env.example`](.env.example). `IPMAZE_TOKEN` is a static `ipmz_…`
+token minted from *Settings → API token* in the SPA — those work in
+both `local` and `oidc` auth modes and can be rotated or revoked from
+the same panel.
 
 ## Environment variables
 
