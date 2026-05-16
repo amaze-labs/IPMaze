@@ -10,7 +10,7 @@ Project context for Claude Code working on **IPMaze** — a lightweight IPAM (IP
 
 ## Repository layout
 
-- `backend/` — FastAPI app: `main.py`, `dependencies.py`, `models.py`, `routers/`, `alembic/`. Postman collection in `ipmaze.postman_collection.json`.
+- `backend/` — FastAPI app: `main.py`, `dependencies.py`, `models.py`, `routers/`, `alembic/`. API request collection in `ipmaze.api-collection.json` (importable into any HTTP client).
 - `frontend/` — Vite SPA: `src/{api,auth,components,pages,theme,lib,styles}/`, `public/`, `scripts/`.
 - `Dockerfile` + `docker-compose.yml` + `.env.example` (root, for docker) — `backend/.env.example` for dev.
 - `.github/workflows/` — reserved for future CI; not in scope yet.

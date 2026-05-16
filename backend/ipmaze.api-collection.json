@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "IPMaze API",
-    "description": "Full collection for the IPMaze backend.\n\nWorkflow:\n1. Run **Auth > Register** (or skip if the user already exists).\n2. Run **Auth > Login** \u2014 copy `access_token` from the response into the collection variable `token`.\n3. Run any other request: `Authorization: Bearer {{token}}` is sent automatically.\n\nNotes:\n- The SPA frontend uses an HttpOnly cookie set by `/api/login`. Postman cannot read HttpOnly cookies, so this collection uses the bearer-token fallback returned in the login response body.\n- Path parameters (`siteId`, `networkId`, `hostId`, `labelId`, `wifiId`, `interfaceId`, `userId`) are collection variables: set them once after a Create and reuse.\n- Hosts \u2194 Labels is many-to-many: pass an array of label UUIDs in `label_ids` (empty list to clear).",
+    "description": "Full collection for the IPMaze backend.\n\nWorkflow:\n1. Run **Auth > Register** (or skip if the user already exists).\n2. Run **Auth > Login** \u2014 copy `access_token` from the response into the collection variable `token`.\n3. Run any other request: `Authorization: Bearer {{token}}` is sent automatically.\n\nNotes:\n- The SPA frontend uses an HttpOnly cookie set by `/api/login`. HTTP clients cannot read HttpOnly cookies, so this collection uses the bearer-token fallback returned in the login response body.\n- Path parameters (`siteId`, `networkId`, `hostId`, `labelId`, `wifiId`, `interfaceId`, `userId`) are collection variables: set them once after a Create and reuse.\n- Hosts \u2194 Labels is many-to-many: pass an array of label UUIDs in `label_ids` (empty list to clear).",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -280,7 +280,7 @@
             "auth": {
               "type": "noauth"
             },
-            "description": "Only registered when AUTH_MODE=oidc. Redirects (302) to the IdP authorize endpoint and sets a signed oidc_state cookie (state + nonce + PKCE verifier, 10-min TTL). NOT meant to run from Postman \u2014 open in a browser to follow the redirect."
+            "description": "Only registered when AUTH_MODE=oidc. Redirects (302) to the IdP authorize endpoint and sets a signed oidc_state cookie (state + nonce + PKCE verifier, 10-min TTL). NOT meant to run from an HTTP client \u2014 open in a browser to follow the redirect."
           }
         },
         {
@@ -313,7 +313,7 @@
             "auth": {
               "type": "noauth"
             },
-            "description": "Hit by the IdP redirect, not by the user. Validates the oidc_state cookie + state param, swaps the code for tokens, validates the ID token via JWKS, provisions / claims the user, sets the IPMaze JWT cookie. Documented here for completeness; not callable from Postman directly."
+            "description": "Hit by the IdP redirect, not by the user. Validates the oidc_state cookie + state param, swaps the code for tokens, validates the ID token via JWKS, provisions / claims the user, sets the IPMaze JWT cookie. Documented here for completeness; not callable from an HTTP client directly."
           }
         }
       ]

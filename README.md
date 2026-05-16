@@ -81,8 +81,8 @@ file containing the authenticated user's entire workspace (no real IDs,
 tagged `$schema: ipmaze-export-v1`). Safe to share or move between
 accounts.
 
-**API testing:** the backend ships `ipmaze.postman_collection.json` —
-import it into Postman/Insomnia and set the `token` collection variable
+**API testing:** the backend ships `ipmaze.api-collection.json` (Postman v2.1 format) —
+import it into any HTTP client (Postman, Insomnia, Bruno, …) and set the `token` collection variable
 from the login response.
 
 ## Configuration
