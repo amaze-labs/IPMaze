@@ -14,6 +14,13 @@ permissions:
 env:
   IMAGE_TAG: dev
 
+# NOTE: storage cleanup is intentionally NOT automated here.
+# `actions/delete-package-versions` with `delete-only-untagged-versions: true`
+# mistakes per-platform manifests (referenced only via the multi-arch
+# manifest list) for orphans and deletes them, corrupting `docker pull`
+# for the affected platform. If you need to reclaim storage, do it
+# manually after verifying the digests are truly untagged AND not
+# referenced by any manifest list.
 jobs:
   build:
     strategy:
@@ -121,11 +128,3 @@ jobs:
         run: |
           docker buildx imagetools create -t ${{ env.IMAGE_NAME }}:${{ env.IMAGE_TAG }} \
             $(printf '${{ env.IMAGE_NAME }}@sha256:%s ' *)
-
-      - name: Reclaim storage (delete old untagged versions)
-        uses: actions/delete-package-versions@v5
-        with:
-          package-name: ipmaze
-          package-type: container
-          delete-only-untagged-versions: "true"
-          min-versions-to-keep: 1
