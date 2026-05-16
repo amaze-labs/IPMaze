@@ -112,6 +112,27 @@
             },
             "description": "200 + `{status: ok, db: true}` when the API is healthy. 503 + `{status: degraded, db: false}` if the database is unreachable. No auth required."
           }
+        },
+        {
+          "name": "App version",
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/version",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "version"
+              ]
+            },
+            "description": "Public. Returns the image version baked in at Docker build time via the APP_VERSION ARG. Shape: {\"version\": \"v1.2.3\"} or {\"version\": null} when unset (dev / no --build-arg). Used by the SPA to render the version tag in the sidebar."
+          }
         }
       ]
     },
