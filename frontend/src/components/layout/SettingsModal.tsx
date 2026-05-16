@@ -41,6 +41,7 @@ import { allOk, checkPassword } from "@/auth/passwordPolicy";
 import { exportAll, importAll } from "@/api/endpoints/transfer";
 import { ApiError } from "@/api/client";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
+import { ACCENT_PRESETS, useTheme } from "@/theme/ThemeContext";
 
 interface SettingsModalProps {
   isOpen: boolean;
@@ -68,6 +69,7 @@ export function SettingsModal({
   onThemeChange,
 }: SettingsModalProps) {
   const { user, refresh, logout, config } = useAuth();
+  const { accent, setAccent } = useTheme();
   // In OIDC mode the IdP owns passwords — the change-password section is
   // removed entirely. The account section (username + display name) stays
   // since users may still want to tweak their local metadata.
@@ -629,6 +631,64 @@ export function SettingsModal({
                       )
                     }
                   />
+                </div>
+              </section>
+
+              {/* Accent — base color → palette → CSS vars → applied
+                  app-wide. Persisted in localStorage (`ipmaze.accent`). */}
+              <section>
+                <h3 className={sectionTitle}>Accent color</h3>
+                <div className="space-y-4 p-4 rounded-2xl bg-foreground/[0.03] border border-foreground/[0.06]">
+                  <p className="text-xs text-default-500 leading-relaxed">
+                    Pick a base color. The app generates a matching
+                    palette and applies it everywhere.
+                  </p>
+                  <div className="flex flex-wrap gap-2.5">
+                    {ACCENT_PRESETS.map((preset) => {
+                      const selected =
+                        preset.hex.toLowerCase() === accent.hex.toLowerCase();
+                      return (
+                        <button
+                          key={preset.hex}
+                          type="button"
+                          aria-label={preset.name}
+                          title={preset.name}
+                          onClick={() => setAccent(preset)}
+                          className={
+                            "w-8 h-8 rounded-full transition-transform hover:scale-110 outline-none " +
+                            (selected
+                              ? "ring-2 ring-offset-2 ring-offset-content1 ring-foreground/80 scale-110"
+                              : "ring-1 ring-foreground/10")
+                          }
+                          style={{ backgroundColor: preset.hex }}
+                        />
+                      );
+                    })}
+                    <label
+                      className="w-8 h-8 rounded-full cursor-pointer ring-1 ring-foreground/10 hover:scale-110 transition-transform flex items-center justify-center text-default-500"
+                      title="Custom"
+                      style={{
+                        background:
+                          "conic-gradient(from 0deg, #ef4444, #f59e0b, #10b981, #06b6d4, #6366f1, #ec4899, #ef4444)",
+                      }}
+                    >
+                      <input
+                        type="color"
+                        value={accent.hex}
+                        onChange={(e) =>
+                          setAccent({ name: "Custom", hex: e.target.value })
+                        }
+                        className="opacity-0 w-0 h-0"
+                      />
+                    </label>
+                  </div>
+                  <p className="text-[10px] text-default-500">
+                    Selected:{" "}
+                    <span className="font-medium text-foreground">
+                      {accent.name}
+                    </span>{" "}
+                    ({accent.hex.toUpperCase()})
+                  </p>
                 </div>
               </section>
 

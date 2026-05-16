@@ -30,16 +30,22 @@ export default {
         ],
       },
       backgroundImage: {
+        // Gradients track the user-chosen accent via --accent-* CSS vars
+        // injected by ThemeContext. The hex fallback keeps the original
+        // violet look until the user picks something else (or in
+        // contexts where the vars aren't applied yet, e.g. SSR).
         "gradient-primary":
-          "linear-gradient(135deg, #8B5CF6 0%, #6366F1 50%, #06B6D4 100%)",
+          "linear-gradient(135deg, var(--accent-500, #8B5CF6) 0%, var(--accent-700, #6D28D9) 50%, #06B6D4 100%)",
         "gradient-primary-vivid":
-          "linear-gradient(135deg, #A855F7 0%, #6366F1 100%)",
+          "linear-gradient(135deg, var(--accent-300, #A855F7) 0%, var(--accent-500, #6366F1) 100%)",
         "gradient-text":
-          "linear-gradient(135deg, #FFFFFF 0%, #C4B5FD 60%, #67E8F9 100%)",
+          "linear-gradient(135deg, #FFFFFF 0%, var(--accent-300, #C4B5FD) 60%, #67E8F9 100%)",
       },
       boxShadow: {
-        glow: "0 0 0 1px rgba(139,92,246,0.4), 0 8px 32px -4px rgba(139,92,246,0.5)",
-        "glow-sm": "0 0 24px -4px rgba(139,92,246,0.4)",
+        glow:
+          "0 0 0 1px color-mix(in srgb, var(--accent-500, #8B5CF6) 40%, transparent), 0 8px 32px -4px color-mix(in srgb, var(--accent-500, #8B5CF6) 50%, transparent)",
+        "glow-sm":
+          "0 0 24px -4px color-mix(in srgb, var(--accent-500, #8B5CF6) 40%, transparent)",
         "glow-cyan": "0 0 0 1px rgba(6,182,212,0.4), 0 8px 32px -4px rgba(6,182,212,0.5)",
         inner: "inset 0 1px 0 0 rgba(255,255,255,0.06)",
       },

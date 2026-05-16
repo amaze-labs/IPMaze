@@ -7,42 +7,159 @@ import {
 } from "react";
 
 type ThemeMode = "dark" | "light";
+export interface AccentColor {
+  name: string;
+  hex: string;
+}
 
 interface ThemeContextValue {
   theme: ThemeMode;
   isDark: boolean;
   setTheme: (mode: ThemeMode) => void;
   toggle: () => void;
+  accent: AccentColor;
+  setAccent: (accent: AccentColor) => void;
+}
+
+export const DEFAULT_ACCENT: AccentColor = { name: "Violet", hex: "#8B5CF6" };
+
+export const ACCENT_PRESETS: AccentColor[] = [
+  { name: "Violet", hex: "#8B5CF6" },
+  { name: "Indigo", hex: "#6366F1" },
+  { name: "Blue", hex: "#3B82F6" },
+  { name: "Cyan", hex: "#06B6D4" },
+  { name: "Teal", hex: "#14B8A6" },
+  { name: "Green", hex: "#10B981" },
+  { name: "Amber", hex: "#F59E0B" },
+  { name: "Pink", hex: "#EC4899" },
+  { name: "Rose", hex: "#F43F5E" },
+];
+
+const THEME_KEY = "ipmaze.theme";
+const ACCENT_KEY = "ipmaze.accent";
+
+// Lightness + saturation profiles taken from the original violet palette
+// in tailwind.config.js. The hue rotates with the user's pick; the
+// "feel" (chroma curve) stays the same so every preset reads as a
+// proper UI palette and not as a single flat tint.
+const L_PROFILE = [97, 92, 82, 72, 62, 52, 45, 38, 30, 22];
+const S_PROFILE = [80, 80, 75, 72, 70, 70, 72, 75, 80, 85];
+const SCALE_KEYS = [
+  "50",
+  "100",
+  "200",
+  "300",
+  "400",
+  "500",
+  "600",
+  "700",
+  "800",
+  "900",
+] as const;
+
+function hexToHsl(hex: string): { h: number; s: number; l: number } {
+  const m = hex.replace("#", "").match(/^([0-9a-f]{6})$/i);
+  if (!m) return { h: 262, s: 83, l: 58 }; // violet fallback
+  const n = parseInt(m[1], 16);
+  const r = ((n >> 16) & 255) / 255;
+  const g = ((n >> 8) & 255) / 255;
+  const b = (n & 255) / 255;
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const l = (max + min) / 2;
+  let h = 0;
+  let s = 0;
+  if (max !== min) {
+    const d = max - min;
+    s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+    switch (max) {
+      case r:
+        h = (g - b) / d + (g < b ? 6 : 0);
+        break;
+      case g:
+        h = (b - r) / d + 2;
+        break;
+      case b:
+        h = (r - g) / d + 4;
+        break;
+    }
+    h *= 60;
+  }
+  return { h, s: s * 100, l: l * 100 };
+}
+
+function applyAccent(accent: AccentColor): void {
+  const { h } = hexToHsl(accent.hex);
+  const root = document.documentElement;
+  SCALE_KEYS.forEach((k, i) => {
+    const value = `hsl(${h.toFixed(0)} ${S_PROFILE[i]}% ${L_PROFILE[i]}%)`;
+    root.style.setProperty(`--heroui-primary-${k}`, value);
+    root.style.setProperty(`--accent-${k}`, value);
+  });
+  // HeroUI components also read the bare --heroui-primary / --heroui-focus
+  // tokens; keep them in sync with the 500 stop.
+  const fivehundred = `hsl(${h.toFixed(0)} ${S_PROFILE[5]}% ${L_PROFILE[5]}%)`;
+  root.style.setProperty("--heroui-primary", fivehundred);
+  root.style.setProperty("--heroui-focus", fivehundred);
+}
+
+function readInitialTheme(): ThemeMode {
+  if (typeof window === "undefined") return "dark";
+  const stored = window.localStorage.getItem(THEME_KEY);
+  return stored === "light" ? "light" : "dark";
+}
+
+function readInitialAccent(): AccentColor {
+  if (typeof window === "undefined") return DEFAULT_ACCENT;
+  try {
+    const raw = window.localStorage.getItem(ACCENT_KEY);
+    if (!raw) return DEFAULT_ACCENT;
+    const parsed = JSON.parse(raw);
+    if (
+      typeof parsed?.name === "string" &&
+      /^#[0-9a-f]{6}$/i.test(parsed?.hex)
+    ) {
+      return parsed as AccentColor;
+    }
+  } catch {
+    /* fall through to default */
+  }
+  return DEFAULT_ACCENT;
 }
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
 
-const STORAGE_KEY = "ipmaze.theme";
-
-function readInitialTheme(): ThemeMode {
-  if (typeof window === "undefined") return "dark";
-  const stored = window.localStorage.getItem(STORAGE_KEY);
-  if (stored === "dark" || stored === "light") return stored;
-  // Default to dark — IPMaze is a dark-first product.
-  return "dark";
-}
-
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const [theme, setThemeState] = useState<ThemeMode>(readInitialTheme);
+  const [accent, setAccentState] = useState<AccentColor>(readInitialAccent);
 
   useEffect(() => {
     const root = document.documentElement;
     root.classList.toggle("dark", theme === "dark");
     root.classList.toggle("light", theme === "light");
-    window.localStorage.setItem(STORAGE_KEY, theme);
+    window.localStorage.setItem(THEME_KEY, theme);
   }, [theme]);
 
+  useEffect(() => {
+    applyAccent(accent);
+    window.localStorage.setItem(ACCENT_KEY, JSON.stringify(accent));
+  }, [accent]);
+
   const setTheme = (mode: ThemeMode) => setThemeState(mode);
-  const toggle = () => setThemeState((t) => (t === "dark" ? "light" : "dark"));
+  const toggle = () =>
+    setThemeState((t) => (t === "dark" ? "light" : "dark"));
+  const setAccent = (a: AccentColor) => setAccentState(a);
 
   return (
     <ThemeContext.Provider
-      value={{ theme, isDark: theme === "dark", setTheme, toggle }}
+      value={{
+        theme,
+        isDark: theme === "dark",
+        setTheme,
+        toggle,
+        accent,
+        setAccent,
+      }}
     >
       {children}
     </ThemeContext.Provider>
