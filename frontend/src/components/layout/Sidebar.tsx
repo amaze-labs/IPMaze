@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { NavLink } from "react-router-dom";
 import { Avatar } from "@heroui/react";
 import {
@@ -15,6 +15,7 @@ import {
 
 import { cn, getInitials } from "@/lib/utils";
 import { avatarSrc } from "@/lib/avatar";
+import { useBodyScrollLock } from "@/lib/useBodyScrollLock";
 import { useAuth } from "@/auth/AuthContext";
 import { useTheme } from "@/theme/ThemeContext";
 import { SearchTrigger } from "@/components/common/SearchTrigger";
@@ -49,15 +50,10 @@ export function Sidebar({
 
   const initials = getInitials(user?.full_name ?? user?.username, "??");
 
-  // Lock page scroll while the mobile drawer is open
-  useEffect(() => {
-    if (!isMobileOpen) return;
-    const original = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.body.style.overflow = original;
-    };
-  }, [isMobileOpen]);
+  // Lock page scroll while the mobile drawer is open. The hook is
+  // reference-counted, so nested holders (drawer + modal opened from
+  // inside it) all play nice.
+  useBodyScrollLock(isMobileOpen);
 
   const handleNavClick = () => {
     if (isMobileOpen) onMobileClose?.();
