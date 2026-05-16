@@ -9,6 +9,8 @@ import {
   ModalFooter,
   ModalHeader,
   Switch,
+  Tab,
+  Tabs,
 } from "@heroui/react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -21,10 +23,12 @@ import {
   Key,
   LogOut,
   Moon,
+  Palette,
   RotateCw,
   Sun,
   Trash2,
   Upload,
+  User as UserIcon,
   X,
 } from "lucide-react";
 
@@ -51,7 +55,7 @@ interface SettingsModalProps {
 }
 
 const fieldLabel =
-  "block text-[10px] uppercase tracking-[0.18em] text-default-500 font-medium pl-1 mb-1.5";
+  "block text-[10px] uppercase tracking-[0.18em] text-default-500 font-medium pl-1 mb-1";
 
 const inputClassNames = {
   inputWrapper:
@@ -60,7 +64,9 @@ const inputClassNames = {
 };
 
 const sectionTitle =
-  "text-[10px] uppercase tracking-[0.18em] text-default-500 font-medium pl-1 mb-3";
+  "text-[10px] uppercase tracking-[0.18em] text-default-500 font-medium pl-1 mb-2";
+
+const dividerSection = "pt-4 mt-4 border-t border-foreground/[0.06]";
 
 export function SettingsModal({
   isOpen,
@@ -70,18 +76,22 @@ export function SettingsModal({
 }: SettingsModalProps) {
   const { user, refresh, logout, config } = useAuth();
   const { accent, setAccent } = useTheme();
-  // In OIDC mode the IdP owns passwords — the change-password section is
-  // removed entirely. The account section (username + display name) stays
-  // since users may still want to tweak their local metadata.
+  // In OIDC mode the IdP owns passwords — the change-password sub-block is
+  // dropped. The rest of the Account tab (profile + API token) stays.
   const showPasswordSection = config?.mode !== "oidc";
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+
+  // Active tab
+  const [selectedTab, setSelectedTab] = useState<string>("account");
 
   // Account state
   const [username, setUsername] = useState(user?.username ?? "");
   const [fullName, setFullName] = useState(user?.full_name ?? "");
   const [accountError, setAccountError] = useState<string | null>(null);
-  const [accountSuccess, setAccountSuccess] = useState(false);
+  // Brief flash on the button after a successful save (1.5s) — replaces
+  // the old persistent green banner.
+  const [accountSaved, setAccountSaved] = useState(false);
 
   // Password state
   const [oldPassword, setOldPassword] = useState("");
@@ -89,7 +99,7 @@ export function SettingsModal({
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPw, setShowPw] = useState(false);
   const [passwordError, setPasswordError] = useState<string | null>(null);
-  const [passwordSuccess, setPasswordSuccess] = useState(false);
+  const [passwordSaved, setPasswordSaved] = useState(false);
 
   // Data (export / import) state
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -105,8 +115,7 @@ export function SettingsModal({
     interfaces: number;
     vips: number;
   } | null>(null);
-  // Holds a parsed-but-not-yet-confirmed import document (post file pick,
-  // pre user confirmation in the destructive-action dialog).
+  // Parsed-but-not-yet-confirmed import doc.
   const [pendingImport, setPendingImport] = useState<unknown>(null);
 
   // API token state
@@ -116,18 +125,19 @@ export function SettingsModal({
   const [showResetTokenConfirm, setShowResetTokenConfirm] = useState(false);
   const [showRevokeTokenConfirm, setShowRevokeTokenConfirm] = useState(false);
 
-  // Reset forms when modal opens
+  // Reset every transient piece of state when the modal opens.
   useEffect(() => {
     if (isOpen && user) {
+      setSelectedTab("account");
       setUsername(user.username);
       setFullName(user.full_name ?? "");
       setAccountError(null);
-      setAccountSuccess(false);
+      setAccountSaved(false);
       setOldPassword("");
       setNewPassword("");
       setConfirmPassword("");
       setPasswordError(null);
-      setPasswordSuccess(false);
+      setPasswordSaved(false);
       setDataError(null);
       setImportResult(null);
       setPendingImport(null);
@@ -140,10 +150,6 @@ export function SettingsModal({
   }, [isOpen, user]);
 
   // ---- API token (load + reset + revoke) -----------------------------
-  // Token loads only while the modal is open so a closed modal doesn't
-  // hold a stale value in cache. `staleTime: 0` because the value can
-  // change underneath us via reset; we explicitly invalidate after each
-  // mutation.
   const tokenQuery = useQuery({
     queryKey: ["api-token"],
     queryFn: getApiToken,
@@ -155,8 +161,8 @@ export function SettingsModal({
     mutationFn: resetApiToken,
     onSuccess: (data) => {
       setTokenError(null);
-      // Surface the new value immediately in cleartext so the user can
-      // copy it without an extra reveal click.
+      // Surface the new value in cleartext so the user can copy
+      // immediately without another reveal click.
       setShowToken(true);
       setTokenCopied(false);
       setShowResetTokenConfirm(false);
@@ -193,7 +199,7 @@ export function SettingsModal({
     }
   };
 
-  // Account update
+  // ---- Account update ------------------------------------------------
   const accountMutation = useMutation({
     mutationFn: async () => {
       if (!user) return;
@@ -212,11 +218,11 @@ export function SettingsModal({
     onSuccess: async () => {
       await refresh();
       setAccountError(null);
-      setAccountSuccess(true);
-      setTimeout(() => setAccountSuccess(false), 2000);
+      setAccountSaved(true);
+      setTimeout(() => setAccountSaved(false), 1500);
     },
     onError: (err) => {
-      setAccountSuccess(false);
+      setAccountSaved(false);
       if (err instanceof ApiError && err.status === 409) {
         setAccountError("Username already taken.");
       } else {
@@ -225,9 +231,7 @@ export function SettingsModal({
     },
   });
 
-  // Password policy — same query key as the RegisterPage so the two
-  // share one cache entry; staleTime keeps it from re-fetching on every
-  // modal open.
+  // ---- Password policy ------------------------------------------------
   const policyQuery = useQuery({
     queryKey: ["password-policy"],
     queryFn: getPasswordPolicy,
@@ -239,7 +243,7 @@ export function SettingsModal({
     : [];
   const policySatisfied = !policyQuery.data || allOk(policyChecks);
 
-  // Password change
+  // ---- Password change -----------------------------------------------
   const passwordMutation = useMutation({
     mutationFn: async () => {
       await changePassword({
@@ -249,18 +253,18 @@ export function SettingsModal({
     },
     onSuccess: () => {
       setPasswordError(null);
-      setPasswordSuccess(true);
+      setPasswordSaved(true);
       setOldPassword("");
       setNewPassword("");
       setConfirmPassword("");
-      setTimeout(() => setPasswordSuccess(false), 2500);
+      setTimeout(() => setPasswordSaved(false), 1500);
     },
     onError: (err) => {
-      setPasswordSuccess(false);
+      setPasswordSaved(false);
       if (err instanceof ApiError && err.status === 401) {
         setPasswordError("Old password is incorrect.");
       } else if (err instanceof ApiError && err.status === 400) {
-        // Policy rejection — backend returns
+        // Policy rejection: backend returns
         // {detail: {message, errors: [...]}}
         const inner = (err.detail as { detail?: unknown } | undefined)
           ?.detail;
@@ -279,13 +283,13 @@ export function SettingsModal({
         }
       } else {
         setPasswordError(
-          err instanceof Error ? err.message : "Password change failed."
+          err instanceof Error ? err.message : "Password change failed.",
         );
       }
     },
   });
 
-  // Export — fetch JSON and trigger a browser download
+  // ---- Export --------------------------------------------------------
   const onExport = async () => {
     setDataError(null);
     setImportResult(null);
@@ -303,23 +307,19 @@ export function SettingsModal({
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
-      // Revoke after a tick to give the browser time to start the download.
       setTimeout(() => URL.revokeObjectURL(url), 0);
     } catch (err) {
-      setDataError(
-        err instanceof Error ? err.message : "Export failed."
-      );
+      setDataError(err instanceof Error ? err.message : "Export failed.");
     } finally {
       setIsExporting(false);
     }
   };
 
-  // Import — read the picked file, sanity-check, and stage it for confirmation
+  // ---- Import --------------------------------------------------------
   const onFileSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
     setDataError(null);
     setImportResult(null);
     const file = e.target.files?.[0];
-    // Reset the input value so the same file can be re-selected later.
     e.target.value = "";
     if (!file) return;
     try {
@@ -332,14 +332,14 @@ export function SettingsModal({
       if (schema !== "ipmaze-export-v1") {
         throw new Error(
           `Unsupported $schema (expected "ipmaze-export-v1", got "${String(
-            schema
-          )}").`
+            schema,
+          )}").`,
         );
       }
       setPendingImport(parsed);
     } catch (err) {
       setDataError(
-        err instanceof Error ? err.message : "Could not read the file."
+        err instanceof Error ? err.message : "Could not read the file.",
       );
     }
   };
@@ -352,8 +352,6 @@ export function SettingsModal({
     onSuccess: (summary) => {
       setImportResult(summary.imported);
       setPendingImport(null);
-      // The whole workspace has been replaced — invalidate every server
-      // query so the UI immediately reflects the new state.
       queryClient.invalidateQueries();
     },
     onError: (err) => {
@@ -400,7 +398,7 @@ export function SettingsModal({
         if (!open) onClose();
       }}
       backdrop="blur"
-      size="2xl"
+      size="xl"
       placement="center"
       scrollBehavior="inside"
       classNames={{
@@ -415,512 +413,560 @@ export function SettingsModal({
       <ModalContent>
         {(close) => (
           <>
-            <ModalHeader className="flex flex-col gap-0.5 pb-4">
-              <span className="text-[10px] uppercase tracking-[0.22em] text-primary-300 font-medium">
-                Preferences
-              </span>
-              <span className="text-xl font-semibold tracking-tight">
+            <ModalHeader className="pb-3">
+              <span className="text-base font-semibold tracking-tight">
                 Settings
               </span>
             </ModalHeader>
 
-            <ModalBody className="py-5 gap-6 sm:grid sm:grid-cols-2 sm:gap-x-6 sm:gap-y-6">
-              {/* Account */}
-              <section>
-                <h3 className={sectionTitle}>Account</h3>
-                <div className="space-y-4 p-4 rounded-2xl bg-foreground/[0.03] border border-foreground/[0.06]">
-                  <div>
-                    <label htmlFor="settings-username" className={fieldLabel}>
-                      Username
-                    </label>
-                    <Input
-                      id="settings-username"
-                      aria-label="Username"
-                      value={username}
-                      onValueChange={setUsername}
-                      variant="bordered"
-                      radius="md"
-                      autoCapitalize="off"
-                      autoCorrect="off"
-                      spellCheck="false"
-                      classNames={inputClassNames}
-                    />
-                  </div>
-                  <div>
-                    <label htmlFor="settings-fullname" className={fieldLabel}>
-                      Display name
-                    </label>
-                    <Input
-                      id="settings-fullname"
-                      aria-label="Display name"
-                      value={fullName}
-                      onValueChange={setFullName}
-                      variant="bordered"
-                      radius="md"
-                      classNames={inputClassNames}
-                    />
-                  </div>
-
-                  {accountError && (
-                    <div className="rounded-lg bg-danger/10 border border-danger/20 px-3 py-2 text-xs text-danger">
-                      {accountError}
-                    </div>
-                  )}
-                  {accountSuccess && (
-                    <div className="rounded-lg bg-success/10 border border-success/20 px-3 py-2 text-xs text-success">
-                      Account updated.
-                    </div>
-                  )}
-
-                  <Button
-                    color="primary"
-                    className="!rounded-2xl font-medium"
-                    isLoading={accountMutation.isPending}
-                    isDisabled={!accountChanged}
-                    onPress={() => accountMutation.mutate()}
-                  >
-                    Save changes
-                  </Button>
-                </div>
-              </section>
-
-              {/* Change password — hidden in OIDC mode (the IdP owns it) */}
-              {showPasswordSection && (
-              <section>
-                <h3 className={sectionTitle}>Change password</h3>
-                <form
-                  onSubmit={onPasswordSubmit}
-                  className="space-y-4 p-4 rounded-2xl bg-foreground/[0.03] border border-foreground/[0.06]"
+            <ModalBody className="py-4">
+              <Tabs
+                selectedKey={selectedTab}
+                onSelectionChange={(key) => setSelectedTab(String(key))}
+                variant="underlined"
+                color="primary"
+                size="md"
+                aria-label="Settings tabs"
+                classNames={{
+                  base: "w-full",
+                  tabList:
+                    "gap-4 p-0 border-b border-foreground/[0.06] -mt-1",
+                  cursor: "bg-primary",
+                  tab: "px-2 h-9 data-[selected=true]:font-medium",
+                  tabContent:
+                    "text-default-400 group-data-[selected=true]:text-foreground",
+                  panel: "pt-4 px-0",
+                }}
+              >
+                {/* ============================ ACCOUNT ============================ */}
+                <Tab
+                  key="account"
+                  title={
+                    <span className="inline-flex items-center gap-1.5 text-sm">
+                      <UserIcon size={14} strokeWidth={1.75} />
+                      Account
+                    </span>
+                  }
                 >
                   <div>
-                    <label htmlFor="old-password" className={fieldLabel}>
-                      Current password
-                    </label>
-                    <Input
-                      id="old-password"
-                      type={showPw ? "text" : "password"}
-                      value={oldPassword}
-                      onValueChange={setOldPassword}
-                      variant="bordered"
-                      radius="md"
-                      autoComplete="current-password"
-                      endContent={
-                        <button
-                          type="button"
-                          onClick={() => setShowPw((v) => !v)}
-                          className="text-default-400 hover:text-default-200 transition-colors"
-                          aria-label={showPw ? "Hide password" : "Show password"}
-                        >
-                          {showPw ? <EyeOff size={16} /> : <Eye size={16} />}
-                        </button>
-                      }
-                      classNames={inputClassNames}
-                    />
-                  </div>
-                  <div>
-                    <label htmlFor="new-password" className={fieldLabel}>
-                      New password
-                    </label>
-                    <Input
-                      id="new-password"
-                      type={showPw ? "text" : "password"}
-                      value={newPassword}
-                      onValueChange={setNewPassword}
-                      variant="bordered"
-                      radius="md"
-                      autoComplete="new-password"
-                      classNames={inputClassNames}
-                    />
-                    {policyChecks.length > 0 && (
-                      <ul
-                        className="mt-2 space-y-1 pl-1"
-                        aria-label="Password requirements"
-                      >
-                        {policyChecks.map((c) => (
-                          <li
-                            key={c.label}
-                            className={`flex items-center gap-1.5 text-[11px] transition-colors ${
-                              c.ok ? "text-success" : "text-default-500"
-                            }`}
+                    {/* Profile -------------------------------------------- */}
+                    <section>
+                      <h3 className={sectionTitle}>Profile</h3>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                          <label
+                            htmlFor="settings-username"
+                            className={fieldLabel}
                           >
-                            {c.ok ? (
-                              <Check size={12} strokeWidth={2.5} />
-                            ) : (
-                              <X size={12} strokeWidth={2.5} />
-                            )}
-                            <span>{c.label}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </div>
-                  <div>
-                    <label htmlFor="confirm-password" className={fieldLabel}>
-                      Confirm new password
-                    </label>
-                    <Input
-                      id="confirm-password"
-                      type={showPw ? "text" : "password"}
-                      value={confirmPassword}
-                      onValueChange={setConfirmPassword}
-                      variant="bordered"
-                      radius="md"
-                      autoComplete="new-password"
-                      classNames={inputClassNames}
-                    />
-                  </div>
-
-                  {passwordError && (
-                    <div className="rounded-lg bg-danger/10 border border-danger/20 px-3 py-2 text-xs text-danger">
-                      {passwordError}
-                    </div>
-                  )}
-                  {passwordSuccess && (
-                    <div className="rounded-lg bg-success/10 border border-success/20 px-3 py-2 text-xs text-success">
-                      Password updated.
-                    </div>
-                  )}
-
-                  <Button
-                    type="submit"
-                    color="primary"
-                    className="!rounded-2xl font-medium"
-                    isLoading={passwordMutation.isPending}
-                    isDisabled={
-                      !oldPassword ||
-                      !newPassword ||
-                      !confirmPassword ||
-                      !policySatisfied
-                    }
-                  >
-                    Update password
-                  </Button>
-                </form>
-              </section>
-              )}
-
-              {/* Appearance */}
-              <section>
-                <h3 className={sectionTitle}>Appearance</h3>
-                <div className="flex items-center justify-between gap-4 p-4 rounded-2xl bg-foreground/[0.03] border border-foreground/[0.06]">
-                  <div className="flex items-center gap-3">
-                    <div className="w-9 h-9 rounded-xl bg-foreground/[0.04] border border-foreground/[0.06] flex items-center justify-center text-default-500">
-                      {isDark ? (
-                        <Moon size={16} strokeWidth={1.75} />
-                      ) : (
-                        <Sun size={16} strokeWidth={1.75} />
+                            Username
+                          </label>
+                          <Input
+                            id="settings-username"
+                            aria-label="Username"
+                            value={username}
+                            onValueChange={setUsername}
+                            variant="bordered"
+                            radius="md"
+                            size="sm"
+                            autoCapitalize="off"
+                            autoCorrect="off"
+                            spellCheck="false"
+                            classNames={inputClassNames}
+                          />
+                        </div>
+                        <div>
+                          <label
+                            htmlFor="settings-fullname"
+                            className={fieldLabel}
+                          >
+                            Display name
+                          </label>
+                          <Input
+                            id="settings-fullname"
+                            aria-label="Display name"
+                            value={fullName}
+                            onValueChange={setFullName}
+                            variant="bordered"
+                            radius="md"
+                            size="sm"
+                            classNames={inputClassNames}
+                          />
+                        </div>
+                      </div>
+                      {accountError && (
+                        <p className="text-[11px] text-danger mt-2 pl-1">
+                          {accountError}
+                        </p>
                       )}
-                    </div>
-                    <div className="leading-tight">
-                      <p className="text-sm font-medium">Theme</p>
-                      <p className="text-xs text-default-500 mt-0.5">
-                        {isDark ? "Dark mode" : "Light mode"}
-                      </p>
-                    </div>
-                  </div>
-                  <Switch
-                    size="md"
-                    color="primary"
-                    isSelected={isDark}
-                    onValueChange={onThemeChange}
-                    thumbIcon={({ isSelected, className }) =>
-                      isSelected ? (
-                        <Moon className={className} size={10} />
-                      ) : (
-                        <Sun className={className} size={10} />
-                      )
-                    }
-                  />
-                </div>
-              </section>
-
-              {/* Accent — base color → palette → CSS vars → applied
-                  app-wide. Persisted in localStorage (`ipmaze.accent`). */}
-              <section>
-                <h3 className={sectionTitle}>Accent color</h3>
-                <div className="space-y-4 p-4 rounded-2xl bg-foreground/[0.03] border border-foreground/[0.06]">
-                  <p className="text-xs text-default-500 leading-relaxed">
-                    Pick a base color. The app generates a matching
-                    palette and applies it everywhere.
-                  </p>
-                  <div className="flex flex-wrap gap-2.5">
-                    {ACCENT_PRESETS.map((preset) => {
-                      const selected =
-                        preset.hex.toLowerCase() === accent.hex.toLowerCase();
-                      return (
-                        <button
-                          key={preset.hex}
-                          type="button"
-                          aria-label={preset.name}
-                          title={preset.name}
-                          onClick={() => setAccent(preset)}
-                          className={
-                            "w-8 h-8 rounded-full transition-transform hover:scale-110 outline-none " +
-                            (selected
-                              ? "ring-2 ring-offset-2 ring-offset-content1 ring-foreground/80 scale-110"
-                              : "ring-1 ring-foreground/10")
+                      <div className="flex justify-end mt-3">
+                        <Button
+                          color="primary"
+                          size="sm"
+                          className="!rounded-2xl font-medium"
+                          isLoading={accountMutation.isPending}
+                          isDisabled={!accountChanged}
+                          onPress={() => accountMutation.mutate()}
+                          startContent={
+                            accountSaved ? <Check size={14} /> : undefined
                           }
-                          style={{ backgroundColor: preset.hex }}
-                        />
-                      );
-                    })}
-                    <label
-                      className="w-8 h-8 rounded-full cursor-pointer ring-1 ring-foreground/10 hover:scale-110 transition-transform flex items-center justify-center text-default-500"
-                      title="Custom"
-                      style={{
-                        background:
-                          "conic-gradient(from 0deg, #ef4444, #f59e0b, #10b981, #06b6d4, #6366f1, #ec4899, #ef4444)",
-                      }}
-                    >
-                      <input
-                        type="color"
-                        value={accent.hex}
-                        onChange={(e) =>
-                          setAccent({ name: "Custom", hex: e.target.value })
-                        }
-                        className="opacity-0 w-0 h-0"
-                      />
-                    </label>
-                  </div>
-                  <p className="text-[10px] text-default-500">
-                    Selected:{" "}
-                    <span className="font-medium text-foreground">
-                      {accent.name}
-                    </span>{" "}
-                    ({accent.hex.toUpperCase()})
-                  </p>
-                </div>
-              </section>
+                        >
+                          {accountSaved ? "Saved" : "Save changes"}
+                        </Button>
+                      </div>
+                    </section>
 
-              {/* Sign out */}
-              <section>
-                <h3 className={sectionTitle}>Session</h3>
-                <button
-                  type="button"
-                  onClick={onSignOut}
-                  className="w-full flex items-center justify-between gap-3 p-4 rounded-2xl bg-foreground/[0.03] border border-foreground/[0.06] hover:bg-danger/[0.08] hover:border-danger/30 transition-colors group text-left"
-                >
-                  <div className="flex items-center gap-3">
-                    <div className="w-9 h-9 rounded-xl bg-foreground/[0.04] border border-foreground/[0.06] flex items-center justify-center text-default-500 group-hover:text-danger group-hover:border-danger/30 transition-colors">
-                      <LogOut size={16} strokeWidth={1.75} />
-                    </div>
-                    <div className="leading-tight">
-                      <p className="text-sm font-medium group-hover:text-danger transition-colors">
-                        Sign out
-                      </p>
-                      <p className="text-xs text-default-500 mt-0.5">
-                        End your current session
-                      </p>
-                    </div>
-                  </div>
-                </button>
-              </section>
+                    {/* Change password (hidden in OIDC mode) -------------- */}
+                    {showPasswordSection && (
+                      <section className={dividerSection}>
+                        <h3 className={sectionTitle}>Change password</h3>
+                        <form
+                          onSubmit={onPasswordSubmit}
+                          className="space-y-2.5"
+                        >
+                          <div>
+                            <label
+                              htmlFor="old-password"
+                              className={fieldLabel}
+                            >
+                              Current password
+                            </label>
+                            <Input
+                              id="old-password"
+                              type={showPw ? "text" : "password"}
+                              value={oldPassword}
+                              onValueChange={setOldPassword}
+                              variant="bordered"
+                              radius="md"
+                              size="sm"
+                              autoComplete="current-password"
+                              endContent={
+                                <button
+                                  type="button"
+                                  onClick={() => setShowPw((v) => !v)}
+                                  className="text-default-400 hover:text-default-200 transition-colors"
+                                  aria-label={
+                                    showPw ? "Hide password" : "Show password"
+                                  }
+                                >
+                                  {showPw ? (
+                                    <EyeOff size={16} />
+                                  ) : (
+                                    <Eye size={16} />
+                                  )}
+                                </button>
+                              }
+                              classNames={inputClassNames}
+                            />
+                          </div>
+                          <div>
+                            <label
+                              htmlFor="new-password"
+                              className={fieldLabel}
+                            >
+                              New password
+                            </label>
+                            <Input
+                              id="new-password"
+                              type={showPw ? "text" : "password"}
+                              value={newPassword}
+                              onValueChange={setNewPassword}
+                              variant="bordered"
+                              radius="md"
+                              size="sm"
+                              autoComplete="new-password"
+                              classNames={inputClassNames}
+                            />
+                            {policyChecks.length > 0 && (
+                              <ul
+                                className="mt-1.5 space-y-0.5 pl-1"
+                                aria-label="Password requirements"
+                              >
+                                {policyChecks.map((c) => (
+                                  <li
+                                    key={c.label}
+                                    className={`flex items-center gap-1.5 text-[11px] transition-colors ${
+                                      c.ok ? "text-success" : "text-default-500"
+                                    }`}
+                                  >
+                                    {c.ok ? (
+                                      <Check size={12} strokeWidth={2.5} />
+                                    ) : (
+                                      <X size={12} strokeWidth={2.5} />
+                                    )}
+                                    <span>{c.label}</span>
+                                  </li>
+                                ))}
+                              </ul>
+                            )}
+                          </div>
+                          <div>
+                            <label
+                              htmlFor="confirm-password"
+                              className={fieldLabel}
+                            >
+                              Confirm new password
+                            </label>
+                            <Input
+                              id="confirm-password"
+                              type={showPw ? "text" : "password"}
+                              value={confirmPassword}
+                              onValueChange={setConfirmPassword}
+                              variant="bordered"
+                              radius="md"
+                              size="sm"
+                              autoComplete="new-password"
+                              classNames={inputClassNames}
+                            />
+                          </div>
+                          {passwordError && (
+                            <p className="text-[11px] text-danger pl-1">
+                              {passwordError}
+                            </p>
+                          )}
+                          <div className="flex justify-end pt-1">
+                            <Button
+                              type="submit"
+                              color="primary"
+                              size="sm"
+                              className="!rounded-2xl font-medium"
+                              isLoading={passwordMutation.isPending}
+                              isDisabled={
+                                !oldPassword ||
+                                !newPassword ||
+                                !confirmPassword ||
+                                !policySatisfied
+                              }
+                              startContent={
+                                passwordSaved ? (
+                                  <Check size={14} />
+                                ) : undefined
+                              }
+                            >
+                              {passwordSaved ? "Updated" : "Update password"}
+                            </Button>
+                          </div>
+                        </form>
+                      </section>
+                    )}
 
-              {/* API token — full-width row spanning both grid columns.
-                  Lets the user grab a static Bearer token for scripts /
-                  CLIs without going through the cookie/JWT login flow. */}
-              <section className="sm:col-span-2">
-                <h3 className={sectionTitle}>API token</h3>
-                <div className="p-4 rounded-2xl bg-foreground/[0.03] border border-foreground/[0.06] space-y-4">
-                  <div className="flex items-start gap-3">
-                    <div className="w-9 h-9 rounded-xl bg-foreground/[0.04] border border-foreground/[0.06] flex items-center justify-center text-default-500 shrink-0">
-                      <Key size={16} strokeWidth={1.75} />
-                    </div>
-                    <div className="leading-tight">
-                      <p className="text-sm font-medium">Static API token</p>
-                      <p className="text-xs text-default-500 mt-0.5 leading-relaxed">
+                    {/* API token ------------------------------------------ */}
+                    <section className={dividerSection}>
+                      <h3 className={sectionTitle}>API token</h3>
+                      <p className="text-xs text-default-500 leading-relaxed mb-3 pl-1">
                         Use this token in the{" "}
                         <code className="font-mono text-default-400">
                           Authorization: Bearer
                         </code>{" "}
-                        header to call the IPMaze API from scripts and CLIs
-                        without logging in. Resetting issues a new value and
-                        breaks any client still using the old one.
+                        header to call the IPMaze API from scripts and CLIs.
+                      </p>
+
+                      {tokenError && (
+                        <p className="text-[11px] text-danger mb-2 pl-1">
+                          {tokenError}
+                        </p>
+                      )}
+
+                      {tokenQuery.isLoading ? (
+                        <p className="text-xs text-default-500 italic">
+                          Loading token…
+                        </p>
+                      ) : tokenQuery.data?.token ? (
+                        <div className="space-y-2.5">
+                          <Input
+                            aria-label="API token"
+                            value={tokenQuery.data.token}
+                            type={showToken ? "text" : "password"}
+                            readOnly
+                            variant="bordered"
+                            radius="md"
+                            size="sm"
+                            classNames={{
+                              inputWrapper: inputClassNames.inputWrapper,
+                              input:
+                                "text-xs font-mono tracking-tight placeholder:text-default-500",
+                            }}
+                            endContent={
+                              <button
+                                type="button"
+                                onClick={() => setShowToken((v) => !v)}
+                                className="text-default-400 hover:text-default-200 transition-colors"
+                                aria-label={
+                                  showToken ? "Hide token" : "Show token"
+                                }
+                              >
+                                {showToken ? (
+                                  <EyeOff size={14} />
+                                ) : (
+                                  <Eye size={14} />
+                                )}
+                              </button>
+                            }
+                          />
+
+                          <Button
+                            type="button"
+                            color="primary"
+                            className="!rounded-2xl w-full font-medium"
+                            isDisabled={!tokenQuery.data?.token}
+                            startContent={
+                              tokenCopied ? (
+                                <Check size={16} />
+                              ) : (
+                                <Copy size={16} />
+                              )
+                            }
+                            onPress={onCopyToken}
+                          >
+                            {tokenCopied ? "Copied!" : "Copy token"}
+                          </Button>
+
+                          <div className="flex flex-wrap gap-2">
+                            <Button
+                              type="button"
+                              variant="flat"
+                              color="warning"
+                              size="sm"
+                              startContent={<RotateCw size={12} />}
+                              className="!rounded-2xl font-medium"
+                              isLoading={resetTokenMutation.isPending}
+                              onPress={() => setShowResetTokenConfirm(true)}
+                            >
+                              Reset
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="light"
+                              color="danger"
+                              size="sm"
+                              startContent={<Trash2 size={12} />}
+                              className="!rounded-2xl font-medium"
+                              isLoading={revokeTokenMutation.isPending}
+                              onPress={() => setShowRevokeTokenConfirm(true)}
+                            >
+                              Revoke
+                            </Button>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+                          <p className="text-xs text-default-500 italic">
+                            No token generated yet.
+                          </p>
+                          <Button
+                            type="button"
+                            color="primary"
+                            variant="flat"
+                            size="sm"
+                            startContent={<Key size={14} />}
+                            className="!rounded-2xl font-medium"
+                            isLoading={resetTokenMutation.isPending}
+                            onPress={() => resetTokenMutation.mutate()}
+                          >
+                            Generate token
+                          </Button>
+                        </div>
+                      )}
+                    </section>
+                  </div>
+                </Tab>
+
+                {/* ========================= APPEARANCE ========================= */}
+                <Tab
+                  key="appearance"
+                  title={
+                    <span className="inline-flex items-center gap-1.5 text-sm">
+                      <Palette size={14} strokeWidth={1.75} />
+                      Appearance
+                    </span>
+                  }
+                >
+                  <div className="space-y-4">
+                    {/* Theme ---------------------------------------------- */}
+                    <div className="flex items-center justify-between gap-4">
+                      <div className="flex items-center gap-3">
+                        <div className="w-9 h-9 rounded-xl bg-foreground/[0.04] border border-foreground/[0.06] flex items-center justify-center text-default-500">
+                          {isDark ? (
+                            <Moon size={16} strokeWidth={1.75} />
+                          ) : (
+                            <Sun size={16} strokeWidth={1.75} />
+                          )}
+                        </div>
+                        <div className="leading-tight">
+                          <p className="text-sm font-medium">Theme</p>
+                          <p className="text-xs text-default-500 mt-0.5">
+                            {isDark ? "Dark mode" : "Light mode"}
+                          </p>
+                        </div>
+                      </div>
+                      <Switch
+                        size="md"
+                        color="primary"
+                        isSelected={isDark}
+                        onValueChange={onThemeChange}
+                        thumbIcon={({ isSelected, className }) =>
+                          isSelected ? (
+                            <Moon className={className} size={10} />
+                          ) : (
+                            <Sun className={className} size={10} />
+                          )
+                        }
+                      />
+                    </div>
+
+                    {/* Accent --------------------------------------------- */}
+                    <div className={dividerSection}>
+                      <div className="leading-tight mb-3">
+                        <p className="text-sm font-medium">Accent</p>
+                        <p className="text-xs text-default-500 mt-0.5 leading-relaxed">
+                          Pick a base color. The app generates a matching
+                          palette and applies it everywhere.
+                        </p>
+                      </div>
+                      <div className="flex flex-wrap gap-2.5">
+                        {ACCENT_PRESETS.map((preset) => {
+                          const selected =
+                            preset.hex.toLowerCase() ===
+                            accent.hex.toLowerCase();
+                          return (
+                            <button
+                              key={preset.hex}
+                              type="button"
+                              aria-label={preset.name}
+                              title={preset.name}
+                              onClick={() => setAccent(preset)}
+                              className={
+                                "w-8 h-8 rounded-full transition-transform hover:scale-110 outline-none " +
+                                (selected
+                                  ? "ring-2 ring-offset-2 ring-offset-content1 ring-foreground/80 scale-110"
+                                  : "ring-1 ring-foreground/10")
+                              }
+                              style={{ backgroundColor: preset.hex }}
+                            />
+                          );
+                        })}
+                        <label
+                          className="w-8 h-8 rounded-full cursor-pointer ring-1 ring-foreground/10 hover:scale-110 transition-transform flex items-center justify-center text-default-500"
+                          title="Custom"
+                          style={{
+                            background:
+                              "conic-gradient(from 0deg, #ef4444, #f59e0b, #10b981, #06b6d4, #6366f1, #ec4899, #ef4444)",
+                          }}
+                        >
+                          <input
+                            type="color"
+                            value={accent.hex}
+                            onChange={(e) =>
+                              setAccent({
+                                name: "Custom",
+                                hex: e.target.value,
+                              })
+                            }
+                            className="opacity-0 w-0 h-0"
+                          />
+                        </label>
+                      </div>
+                      <p className="text-[10px] text-default-500 mt-3">
+                        Selected:{" "}
+                        <span className="font-medium text-foreground">
+                          {accent.name}
+                        </span>{" "}
+                        ({accent.hex.toUpperCase()})
                       </p>
                     </div>
                   </div>
+                </Tab>
 
-                  {tokenError && (
-                    <div className="rounded-lg bg-danger/10 border border-danger/20 px-3 py-2 text-xs text-danger">
-                      {tokenError}
-                    </div>
-                  )}
-
-                  {tokenQuery.isLoading ? (
-                    <div className="text-xs text-default-500 italic">
-                      Loading token…
-                    </div>
-                  ) : tokenQuery.data?.token ? (
-                    <>
-                      <Input
-                        aria-label="API token"
-                        value={tokenQuery.data.token}
-                        type={showToken ? "text" : "password"}
-                        readOnly
-                        variant="bordered"
-                        radius="md"
-                        classNames={{
-                          inputWrapper: inputClassNames.inputWrapper,
-                          input:
-                            "text-xs font-mono tracking-tight placeholder:text-default-500",
-                        }}
-                        endContent={
-                          <button
-                            type="button"
-                            onClick={() => setShowToken((v) => !v)}
-                            className="text-default-400 hover:text-default-200 transition-colors"
-                            aria-label={
-                              showToken ? "Hide token" : "Show token"
-                            }
-                          >
-                            {showToken ? (
-                              <EyeOff size={14} />
-                            ) : (
-                              <Eye size={14} />
-                            )}
-                          </button>
-                        }
-                      />
-
-                      <Button
-                        type="button"
-                        color="primary"
-                        size="lg"
-                        className="!rounded-2xl w-full font-medium"
-                        isDisabled={!tokenQuery.data?.token}
-                        startContent={
-                          tokenCopied ? (
-                            <Check size={16} />
-                          ) : (
-                            <Copy size={16} />
-                          )
-                        }
-                        onPress={onCopyToken}
-                      >
-                        {tokenCopied ? "Copied!" : "Copy token"}
-                      </Button>
-
-                      <div className="flex flex-col sm:flex-row gap-2">
-                        <Button
-                          type="button"
-                          variant="flat"
-                          color="warning"
-                          startContent={<RotateCw size={14} />}
-                          className="!rounded-2xl font-medium"
-                          isLoading={resetTokenMutation.isPending}
-                          onPress={() => setShowResetTokenConfirm(true)}
-                        >
-                          Reset token
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="light"
-                          color="danger"
-                          size="sm"
-                          startContent={<Trash2 size={14} />}
-                          className="!rounded-2xl font-medium"
-                          isLoading={revokeTokenMutation.isPending}
-                          onPress={() => setShowRevokeTokenConfirm(true)}
-                        >
-                          Revoke
-                        </Button>
+                {/* ============================= DATA ============================= */}
+                <Tab
+                  key="data"
+                  title={
+                    <span className="inline-flex items-center gap-1.5 text-sm">
+                      <Database size={14} strokeWidth={1.75} />
+                      Data
+                    </span>
+                  }
+                >
+                  <div className="space-y-3">
+                    <div className="flex items-start gap-3">
+                      <div className="w-9 h-9 rounded-xl bg-foreground/[0.04] border border-foreground/[0.06] flex items-center justify-center text-default-500 shrink-0">
+                        <Database size={16} strokeWidth={1.75} />
                       </div>
-                    </>
-                  ) : (
-                    <div className="flex flex-col sm:flex-row sm:items-center gap-3">
-                      <p className="text-xs text-default-500 italic">
-                        No token generated yet.
+                      <p className="text-xs text-default-500 leading-relaxed">
+                        Export a JSON snapshot of every site, network, Wi-Fi,
+                        host, interface and label you own. Importing{" "}
+                        <span className="text-danger">replaces everything</span>{" "}
+                        — the file holds no real IDs, so it's safe to share or
+                        move between accounts.
                       </p>
+                    </div>
+
+                    {dataError && (
+                      <p className="text-[11px] text-danger pl-1">
+                        {dataError}
+                      </p>
+                    )}
+                    {importResult && (
+                      <p className="text-[11px] text-success pl-1">
+                        Imported {importResult.sites} sites,{" "}
+                        {importResult.wifis} Wi-Fi, {importResult.labels}{" "}
+                        labels, {importResult.clusters} clusters,{" "}
+                        {importResult.networks} networks, {importResult.hosts}{" "}
+                        hosts, {importResult.interfaces} interfaces,{" "}
+                        {importResult.vips} VIPs.
+                      </p>
+                    )}
+
+                    <div className="flex flex-wrap gap-2">
                       <Button
                         type="button"
                         color="primary"
                         variant="flat"
-                        startContent={<Key size={14} />}
+                        size="sm"
+                        startContent={<Download size={14} />}
                         className="!rounded-2xl font-medium"
-                        isLoading={resetTokenMutation.isPending}
-                        onPress={() => resetTokenMutation.mutate()}
+                        isLoading={isExporting}
+                        onPress={onExport}
                       >
-                        Generate token
+                        Export to JSON
                       </Button>
-                    </div>
-                  )}
-                </div>
-              </section>
-
-              {/* Data — full-width row spanning both grid columns */}
-              <section className="sm:col-span-2">
-                <h3 className={sectionTitle}>Data</h3>
-                <div className="p-4 rounded-2xl bg-foreground/[0.03] border border-foreground/[0.06] space-y-4">
-                  <div className="flex items-start gap-3">
-                    <div className="w-9 h-9 rounded-xl bg-foreground/[0.04] border border-foreground/[0.06] flex items-center justify-center text-default-500 shrink-0">
-                      <Database size={16} strokeWidth={1.75} />
-                    </div>
-                    <div className="leading-tight">
-                      <p className="text-sm font-medium">Export &amp; Import</p>
-                      <p className="text-xs text-default-500 mt-0.5 leading-relaxed">
-                        Download a JSON snapshot of every site, network,
-                        Wi-Fi, host, interface and label you own. Importing
-                        a file{" "}
-                        <span className="text-danger">replaces everything</span>{" "}
-                        in your workspace — the file contains no real IDs, so
-                        you can safely share or move it between accounts.
-                      </p>
+                      <Button
+                        type="button"
+                        variant="bordered"
+                        size="sm"
+                        startContent={<Upload size={14} />}
+                        className="!rounded-2xl font-medium"
+                        isDisabled={importMutation.isPending}
+                        onPress={() => fileInputRef.current?.click()}
+                      >
+                        Import from JSON…
+                      </Button>
+                      <input
+                        ref={fileInputRef}
+                        type="file"
+                        accept="application/json,.json"
+                        hidden
+                        onChange={onFileSelected}
+                      />
                     </div>
                   </div>
-
-                  {dataError && (
-                    <div className="rounded-lg bg-danger/10 border border-danger/20 px-3 py-2 text-xs text-danger">
-                      {dataError}
-                    </div>
-                  )}
-                  {importResult && (
-                    <div className="rounded-lg bg-success/10 border border-success/20 px-3 py-2 text-xs text-success">
-                      Imported {importResult.sites} sites, {importResult.wifis}{" "}
-                      Wi-Fi, {importResult.labels} labels,{" "}
-                      {importResult.clusters} clusters,{" "}
-                      {importResult.networks} networks, {importResult.hosts}{" "}
-                      hosts, {importResult.interfaces} interfaces,{" "}
-                      {importResult.vips} VIPs.
-                    </div>
-                  )}
-
-                  <div className="flex flex-col sm:flex-row gap-2">
-                    <Button
-                      type="button"
-                      color="primary"
-                      variant="flat"
-                      startContent={<Download size={14} />}
-                      className="!rounded-2xl font-medium"
-                      isLoading={isExporting}
-                      onPress={onExport}
-                    >
-                      Export to JSON
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="bordered"
-                      startContent={<Upload size={14} />}
-                      className="!rounded-2xl font-medium"
-                      isDisabled={importMutation.isPending}
-                      onPress={() => fileInputRef.current?.click()}
-                    >
-                      Import from JSON…
-                    </Button>
-                    <input
-                      ref={fileInputRef}
-                      type="file"
-                      accept="application/json,.json"
-                      hidden
-                      onChange={onFileSelected}
-                    />
-                  </div>
-                </div>
-              </section>
+                </Tab>
+              </Tabs>
             </ModalBody>
 
-            <ModalFooter className="pt-4">
+            <ModalFooter className="pt-3 flex justify-between gap-2">
               <Button
                 variant="light"
+                color="danger"
+                size="sm"
+                className="!rounded-2xl"
+                startContent={<LogOut size={14} />}
+                onPress={onSignOut}
+              >
+                Sign out
+              </Button>
+              <Button
+                variant="light"
+                size="sm"
                 className="!rounded-2xl"
                 onPress={close}
               >
@@ -938,10 +984,13 @@ export function SettingsModal({
         title="Replace all your data?"
         description={
           <>
-            This will <span className="text-foreground font-medium">permanently delete</span>{" "}
+            This will{" "}
+            <span className="text-foreground font-medium">
+              permanently delete
+            </span>{" "}
             every site, network, Wi-Fi, host, interface and label you currently
-            own, and replace them with the contents of the imported file.
-            This action cannot be undone.
+            own, and replace them with the contents of the imported file. This
+            action cannot be undone.
           </>
         }
         confirmLabel="Replace everything"
@@ -976,8 +1025,8 @@ export function SettingsModal({
         title="Revoke API token?"
         description={
           <>
-            Any scripts using this token will stop working immediately. You
-            can generate a new one later.
+            Any scripts using this token will stop working immediately. You can
+            generate a new one later.
           </>
         }
         confirmLabel="Revoke"
