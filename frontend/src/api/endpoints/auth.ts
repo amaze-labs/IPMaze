@@ -31,3 +31,14 @@ export interface PasswordPolicy {
 export async function getPasswordPolicy(): Promise<PasswordPolicy> {
   return apiFetch<PasswordPolicy>("/api/auth/password-policy");
 }
+
+// `/api/version` — returns the image version baked in via the
+// Dockerfile ARG. `null` in dev (or when nothing was set at build
+// time) so the sidebar can hide the tag entirely.
+export interface AppVersion {
+  version: string | null;
+}
+
+export async function getAppVersion(): Promise<AppVersion> {
+  return apiFetch<AppVersion>("/api/version");
+}

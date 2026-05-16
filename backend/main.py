@@ -3,6 +3,11 @@ import time
 from contextlib import asynccontextmanager
 from pathlib import Path
 
+# Image version baked in at build time via the Dockerfile `ARG APP_VERSION`.
+# Empty in dev (no Docker build → no ARG) → the SPA hides the version
+# tag in the sidebar.
+APP_VERSION = os.getenv("APP_VERSION", "").strip()
+
 from alembic import command
 from alembic.config import Config
 from fastapi import FastAPI, HTTPException, Request, Depends
@@ -165,6 +170,15 @@ def health_check(session: Session = Depends(get_session)):
             status_code=503,
             content={"status": "degraded", "db": False},
         )
+
+
+@app.get("/api/version", tags=["health"])
+def get_version() -> dict:
+    """Public — returns the image version baked in at build time
+    (empty string in dev → null in the response, populated in prod
+    images). The SPA reads this to render the version tag in the
+    sidebar; null means "hide the tag entirely"."""
+    return {"version": APP_VERSION or None}
 
 
 # ---------------------------------------------------------------------

@@ -1,7 +1,13 @@
 # IPMaze — see README for full setup. Requires SECRET_KEY in .env.
 services:
   ipmaze:
-    build: .
+    build:
+      context: .
+      args:
+        # Optional: bake an image version into /api/version (shown in
+        # the sidebar). `APP_VERSION=v1.2.3 docker compose build`
+        # propagates; unset → empty → SPA hides the tag.
+        APP_VERSION: ${APP_VERSION:-}
     image: ipmaze:latest
     container_name: ipmaze
     restart: unless-stopped

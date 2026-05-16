@@ -101,6 +101,7 @@ development; tighten the ones called out under *Notes* for production.
 | `COOKIE_SAMESITE` | no | `strict` | `strict` / `lax` / `none`. Use `lax` only when the SPA and API live on different origins. |
 | `AUTH_MODE` | no | `local` | `local` (username/password) or `oidc` (SSO). Mutually exclusive. |
 | `PASSWORD_POLICY_ENABLED` | no | `true` | NIST SP 800-63B Rev 4 length-only check (min 15 chars, no composition rules). Set `false` to disable in dev/lab. |
+| `APP_VERSION` | no | empty | Image version returned by `GET /api/version` and shown in the sidebar under the brand. Baked in via the Dockerfile `ARG`. Empty in dev → the SPA hides the tag. |
 | `OIDC_ISSUER` | when oidc | — | IdP base URL, no trailing slash. Discovery: `${ISSUER}/.well-known/openid-configuration`. |
 | `OIDC_CLIENT_ID` | when oidc | — | Client ID registered with the IdP. |
 | `OIDC_CLIENT_SECRET` | when oidc | — | Client secret. Sensitive — keep out of git. |
@@ -176,6 +177,21 @@ mode.
 
   SQLite uses `render_as_batch=True`: Alembic rebuilds tables for every
   `ALTER`, which is expected.
+- **Versioning:** the Docker image can carry a baked-in version via
+  the `APP_VERSION` build ARG → ENV. The sidebar renders it under the
+  brand. In local dev `APP_VERSION` is unset → `/api/version` returns
+  `null` → the tag is hidden. To bake a specific version into a
+  build:
+
+  ```bash
+  APP_VERSION=v1.2.3 docker compose build
+  ```
+
+  To override at runtime without rebuilding:
+
+  ```bash
+  docker run -e APP_VERSION=v1.2.3 ipmaze:latest
+  ```
 
 ## Project layout
 

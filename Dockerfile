@@ -70,6 +70,14 @@ RUN uv sync --frozen --no-dev --no-install-project
 # -----------------------------------------------------------------------------
 FROM python:3.12-slim-bookworm AS runtime
 
+# Image version baked at build time. Default is empty so a plain
+# `docker build .` (no --build-arg) produces an image whose
+# /api/version returns null → the SPA hides the version tag in the
+# sidebar. Set via `docker build --build-arg APP_VERSION=v1.2.3 .`
+# or `APP_VERSION=v1.2.3 docker compose build`.
+ARG APP_VERSION=""
+ENV APP_VERSION=$APP_VERSION
+
 # Runtime-only deps: curl is used by the HEALTHCHECK. No build-essential here.
 RUN apt-get update \
  && apt-get install -y --no-install-recommends curl \

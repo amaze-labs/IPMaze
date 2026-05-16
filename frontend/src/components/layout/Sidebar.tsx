@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { NavLink } from "react-router-dom";
 import { Avatar } from "@heroui/react";
+import { useQuery } from "@tanstack/react-query";
 import {
   Boxes,
   Waypoints,
@@ -18,6 +19,7 @@ import { avatarSrc } from "@/lib/avatar";
 import { useBodyScrollLock } from "@/lib/useBodyScrollLock";
 import { useAuth } from "@/auth/AuthContext";
 import { useTheme } from "@/theme/ThemeContext";
+import { getAppVersion } from "@/api/endpoints/auth";
 import { SearchTrigger } from "@/components/common/SearchTrigger";
 import { SettingsModal } from "./SettingsModal";
 
@@ -50,6 +52,18 @@ export function Sidebar({
 
   const initials = getInitials(user?.full_name ?? user?.username, "??");
 
+  // App version baked in at Docker build time (via the APP_VERSION
+  // env). `null` in dev → the version line under the brand simply
+  // doesn't render, no layout shift.
+  const versionQuery = useQuery({
+    queryKey: ["app-version"],
+    queryFn: getAppVersion,
+    // Doesn't change for the lifetime of a session.
+    staleTime: 60 * 60 * 1000,
+    retry: false,
+  });
+  const appVersion = versionQuery.data?.version ?? null;
+
   // Lock page scroll while the mobile drawer is open. The hook is
   // reference-counted, so nested holders (drawer + modal opened from
   // inside it) all play nice.
@@ -78,9 +92,11 @@ export function Sidebar({
           </div>
           <div className="leading-tight">
             <p className="text-base font-semibold tracking-tight">IPMaze</p>
-            <p className="text-[9px] uppercase tracking-[0.22em] text-default-400 font-medium mt-0.5">
-              v0.1 · alpha
-            </p>
+            {appVersion && (
+              <p className="text-[9px] uppercase tracking-[0.22em] text-default-400 font-medium mt-0.5">
+                {appVersion}
+              </p>
+            )}
           </div>
         </div>
         {showCloseButton && (
