@@ -20,6 +20,7 @@ import {
 
 import { Cluster, Host, HostKind, Interface, Label } from "@/api/schemas";
 import { clusterColor } from "@/lib/clusterColor";
+import { labelColor } from "@/lib/labelColor";
 import { UuidChip } from "@/components/common/UuidChip";
 
 /**
@@ -221,21 +222,19 @@ export function HostsTable({
                           </Chip>
                         ) : null;
                       })()}
-                    {hostLabels.map((l) => (
-                      <Chip
-                        key={l.id}
-                        size="sm"
-                        variant="flat"
-                        startContent={<TagIcon size={10} className="ml-1" />}
-                        classNames={{
-                          base: "h-5 bg-primary/15 border border-primary/30",
-                          content:
-                            "text-[9px] uppercase tracking-wider px-1.5 text-primary-300 font-medium",
-                        }}
-                      >
-                        {l.name}
-                      </Chip>
-                    ))}
+                    {hostLabels.map((l) => {
+                      const c = labelColor(l.id);
+                      return (
+                        <span
+                          key={l.id}
+                          className="inline-flex items-center gap-1 h-5 px-2 rounded-full border text-[9px] uppercase tracking-wider font-medium"
+                          style={{ borderColor: c.borderColor, color: c.color }}
+                        >
+                          <TagIcon size={10} />
+                          {l.name}
+                        </span>
+                      );
+                    })}
                   </div>
                 )}
 
@@ -468,23 +467,19 @@ export function HostsTable({
                   <TableCell>
                     {hostLabels.length > 0 ? (
                       <div className="flex flex-wrap gap-1.5">
-                        {hostLabels.map((l) => (
-                          <Chip
-                            key={l.id}
-                            size="sm"
-                            variant="flat"
-                            startContent={
-                              <TagIcon size={10} className="ml-1" />
-                            }
-                            classNames={{
-                              base: "h-6 bg-primary/15 border border-primary/30",
-                              content:
-                                "text-[10px] uppercase tracking-wider px-1.5 text-primary-300 font-medium",
-                            }}
-                          >
-                            {l.name}
-                          </Chip>
-                        ))}
+                        {hostLabels.map((l) => {
+                          const c = labelColor(l.id);
+                          return (
+                            <span
+                              key={l.id}
+                              className="inline-flex items-center gap-1 h-6 px-2 rounded-full border text-[10px] uppercase tracking-wider font-medium"
+                              style={{ borderColor: c.borderColor, color: c.color }}
+                            >
+                              <TagIcon size={10} />
+                              {l.name}
+                            </span>
+                          );
+                        })}
                       </div>
                     ) : (
                       <span className="text-default-400/60 italic text-xs">

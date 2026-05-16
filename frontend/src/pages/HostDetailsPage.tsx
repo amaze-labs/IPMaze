@@ -22,6 +22,7 @@ import { listSites } from "@/api/endpoints/sites";
 import { listLabels } from "@/api/endpoints/labels";
 import { listClusters } from "@/api/endpoints/clusters";
 import { clusterColor } from "@/lib/clusterColor";
+import { labelColor } from "@/lib/labelColor";
 import { DetailsLayout } from "@/components/common/DetailsLayout";
 import { DetailsSection } from "@/components/common/DetailsSection";
 import { DetailsField } from "@/components/common/DetailsField";
@@ -228,21 +229,19 @@ export function HostDetailsPage() {
         {myLabels.length > 0 && (
           <DetailsSection title="Labels" icon={<Tag size={12} />}>
             <div className="flex flex-wrap gap-1.5">
-              {myLabels.map((l) => (
-                <Chip
-                  key={l.id}
-                  size="sm"
-                  variant="flat"
-                  startContent={<Tag size={10} className="ml-1" />}
-                  classNames={{
-                    base: "h-6 bg-primary/15 border border-primary/30",
-                    content:
-                      "text-[10px] uppercase tracking-wider px-1.5 text-primary-300 font-medium",
-                  }}
-                >
-                  {l.name}
-                </Chip>
-              ))}
+              {myLabels.map((l) => {
+                const c = labelColor(l.id);
+                return (
+                  <span
+                    key={l.id}
+                    className="inline-flex items-center gap-1 h-6 px-2 rounded-full border text-[10px] uppercase tracking-wider font-medium"
+                    style={{ borderColor: c.borderColor, color: c.color }}
+                  >
+                    <Tag size={10} />
+                    {l.name}
+                  </span>
+                );
+              })}
             </div>
           </DetailsSection>
         )}

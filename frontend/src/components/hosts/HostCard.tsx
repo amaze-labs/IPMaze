@@ -2,6 +2,7 @@ import { Card, CardBody, Chip } from "@heroui/react";
 import { Cpu, HardDrive, Server, Tag as TagIcon } from "lucide-react";
 
 import { Host, HostKind, Label } from "@/api/schemas";
+import { labelColor } from "@/lib/labelColor";
 
 const KIND_PRESENTATION: Record<
   HostKind,
@@ -82,23 +83,23 @@ export function HostCard({ host, label, onEdit, index = 0 }: HostCardProps) {
             </Chip>
           </div>
 
-          {/* Label chip (if any) */}
-          {label && (
-            <div className="flex flex-wrap gap-1.5">
-              <Chip
-                size="sm"
-                variant="flat"
-                startContent={<TagIcon size={10} className="ml-1" />}
-                classNames={{
-                  base: "h-6 bg-primary/15 border border-primary/30",
-                  content:
-                    "text-[10px] uppercase tracking-wider px-1.5 text-primary-300 font-medium",
-                }}
-              >
-                {label.name}
-              </Chip>
-            </div>
-          )}
+          {/* Label chip (if any) — deterministic per-label colour so it
+              stays stable across accent changes and matches whatever the
+              same label looks like in HostsTable / HostDetailsPage. */}
+          {label && (() => {
+            const c = labelColor(label.id);
+            return (
+              <div className="flex flex-wrap gap-1.5">
+                <span
+                  className="inline-flex items-center gap-1 h-6 px-2 rounded-full border text-[10px] uppercase tracking-wider font-medium"
+                  style={{ borderColor: c.borderColor, color: c.color }}
+                >
+                  <TagIcon size={10} />
+                  {label.name}
+                </span>
+              </div>
+            );
+          })()}
 
           {/* Footer: stat chip placeholder */}
           <div className="flex items-center gap-2 pt-3 border-t border-foreground/[0.05]">

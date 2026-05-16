@@ -2,6 +2,7 @@ import { Card, CardBody, Chip } from "@heroui/react";
 import { Server, Tag } from "lucide-react";
 
 import { Label } from "@/api/schemas";
+import { labelColor } from "@/lib/labelColor";
 
 interface LabelCardProps {
   label: Label;
@@ -16,6 +17,10 @@ export function LabelCard({
   onEdit,
   index = 0,
 }: LabelCardProps) {
+  // Deterministic colour per label — same hue you'd see anywhere this
+  // label is rendered as a chip (HostCard, HostsTable, HostDetailsPage).
+  // Decouples the tile from the user-picked accent.
+  const c = labelColor(label.id);
   return (
     <div
       className="animate-slide-up"
@@ -33,8 +38,14 @@ export function LabelCard({
         <CardBody className="p-3.5">
           <div className="flex items-center gap-3">
             <div className="relative shrink-0">
-              <div className="absolute inset-0 rounded-xl bg-gradient-primary blur-md opacity-40" />
-              <div className="relative w-10 h-10 rounded-xl bg-gradient-primary-vivid flex items-center justify-center text-white shadow-md shadow-primary/30 ring-inner-soft">
+              <div
+                className="absolute inset-0 rounded-xl blur-md opacity-40"
+                style={{ backgroundColor: c.color }}
+              />
+              <div
+                className="relative w-10 h-10 rounded-xl flex items-center justify-center text-white shadow-md ring-inner-soft"
+                style={{ backgroundColor: c.bg }}
+              >
                 <Tag size={16} strokeWidth={1.75} />
               </div>
             </div>
