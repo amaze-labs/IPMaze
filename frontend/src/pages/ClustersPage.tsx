@@ -1,15 +1,20 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import { Button, Spinner } from "@heroui/react";
-import { Boxes, Plus, RefreshCw } from "lucide-react";
+import { Boxes, FilterX, Plus, RefreshCw } from "lucide-react";
 
 import { listClusters } from "@/api/endpoints/clusters";
 import { listHosts } from "@/api/endpoints/hosts";
 import { listVips } from "@/api/endpoints/vips";
-import { Cluster } from "@/api/schemas";
+import { Cluster, Host, Vip } from "@/api/schemas";
 import { ClustersGrid } from "@/components/clusters/ClustersGrid";
 import { ClusterFormModal } from "@/components/clusters/ClusterFormModal";
+import {
+  ClustersFilterBar,
+  ClustersFilters,
+  emptyClustersFilters,
+} from "@/components/clusters/ClustersFilterBar";
 import { EmptyState } from "@/components/common/EmptyState";
 
 export function ClustersPage() {
@@ -17,6 +22,7 @@ export function ClustersPage() {
   // Modal is now only for "Create cluster"; clicking an existing
   // cluster navigates to its detail page.
   const [createModalOpen, setCreateModalOpen] = useState(false);
+  const [filters, setFilters] = useState<ClustersFilters>(emptyClustersFilters);
 
   const clustersQuery = useQuery({
     queryKey: ["clusters"],
@@ -47,7 +53,58 @@ export function ClustersPage() {
   const openCreate = () => setCreateModalOpen(true);
   const openDetail = (c: Cluster) => navigate(`/clusters/${c.id}`);
 
-  const count = clusters.length;
+  const hostsByCluster = useMemo(() => {
+    const m = new Map<string, Host[]>();
+    for (const h of hosts) {
+      if (!h.cluster_id) continue;
+      const list = m.get(h.cluster_id);
+      if (list) list.push(h);
+      else m.set(h.cluster_id, [h]);
+    }
+    return m;
+  }, [hosts]);
+  const vipsByCluster = useMemo(() => {
+    const m = new Map<string, Vip[]>();
+    for (const v of vips) {
+      if (!v.cluster_id) continue;
+      const list = m.get(v.cluster_id);
+      if (list) list.push(v);
+      else m.set(v.cluster_id, [v]);
+    }
+    return m;
+  }, [vips]);
+
+  const filteredClusters = useMemo(() => {
+    const q = filters.search.trim().toLowerCase();
+    return clusters.filter((c) => {
+      const clusterHosts = hostsByCluster.get(c.id) ?? [];
+      const clusterVips = vipsByCluster.get(c.id) ?? [];
+      const hasMembers = clusterHosts.length > 0 || clusterVips.length > 0;
+
+      if (filters.membership === "with-members" && !hasMembers) return false;
+      if (filters.membership === "empty" && hasMembers) return false;
+      if (
+        filters.hostsContains &&
+        !clusterHosts.some((h) => h.id === filters.hostsContains)
+      )
+        return false;
+
+      if (q) {
+        const matches =
+          c.name.toLowerCase().includes(q) ||
+          (c.description?.toLowerCase().includes(q) ?? false);
+        if (!matches) return false;
+      }
+      return true;
+    });
+  }, [clusters, filters, hostsByCluster, vipsByCluster]);
+
+  const totalCount = clusters.length;
+  const visibleCount = filteredClusters.length;
+  const isFiltered =
+    filters.search.trim() !== "" ||
+    filters.membership !== "all" ||
+    filters.hostsContains !== null;
 
   return (
     <div className="animate-fade-in">
@@ -66,7 +123,9 @@ export function ClustersPage() {
                 Clusters
               </span>
               <span className="text-base text-default-400 font-mono tabular-nums">
-                {String(count).padStart(2, "0")}
+                {isFiltered
+                  ? `${String(visibleCount).padStart(2, "0")} / ${String(totalCount).padStart(2, "0")}`
+                  : String(totalCount).padStart(2, "0")}
               </span>
             </h1>
             <p className="text-sm text-default-500 mt-2 leading-relaxed">
@@ -117,12 +176,33 @@ export function ClustersPage() {
           }}
         />
       ) : (
-        <ClustersGrid
-          clusters={clusters}
-          hosts={hosts}
-          vips={vips}
-          onEdit={openDetail}
-        />
+        <>
+          <ClustersFilterBar
+            value={filters}
+            onChange={setFilters}
+            hosts={hosts}
+          />
+
+          {filteredClusters.length === 0 ? (
+            <EmptyState
+              icon={<Boxes size={24} />}
+              title="No clusters match these filters"
+              description="Try adjusting your search, or clear the filters to see all clusters."
+              action={{
+                label: "Clear filters",
+                icon: <FilterX size={14} />,
+                onClick: () => setFilters(emptyClustersFilters),
+              }}
+            />
+          ) : (
+            <ClustersGrid
+              clusters={filteredClusters}
+              hosts={hosts}
+              vips={vips}
+              onEdit={openDetail}
+            />
+          )}
+        </>
       )}
 
       <ClusterFormModal
