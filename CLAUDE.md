@@ -26,7 +26,7 @@ Project context for Claude Code working on **IPMaze** — a lightweight IPAM (IP
 ## Local dev quick reference
 
 - Backend: `cd backend && uv sync && uv run fastapi dev main.py` (auto-reload, :8000).
-- Frontend: `cd frontend && npm install && npm run dev` (Vite on :5173).
+- Frontend: `cd frontend && ./start-dev.sh` — wrapper that verifies node/npm, probes the backend `/health` (warns if it's not up yet), runs `npm install` on first run, then starts Vite on :5173. Manual flow if you prefer: `npm install && npm run dev`.
 - Reset DB: `rm backend/database.db` and restart backend (Alembic recreates schema).
 - Build prod-like: `docker compose build && docker compose up -d`.
 
