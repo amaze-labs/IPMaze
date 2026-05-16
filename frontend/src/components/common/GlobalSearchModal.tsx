@@ -421,7 +421,7 @@ export function GlobalSearchModal({ isOpen, onClose }: GlobalSearchModalProps) {
         </div>
 
         {/* Footer hint strip */}
-        <div className="flex items-center justify-between gap-3 px-5 py-2 border-t border-foreground/[0.06] bg-foreground/[0.02]">
+        <div className="flex items-center justify-between gap-3 px-5 py-2 pb-safe-bottom border-t border-foreground/[0.06] bg-foreground/[0.02]">
           <div className="flex items-center gap-3 text-[10px] text-default-500 font-medium">
             <span className="inline-flex items-center gap-1">
               <kbd className="inline-flex items-center justify-center h-5 px-1.5 rounded bg-foreground/[0.06] border border-foreground/[0.10] font-mono">

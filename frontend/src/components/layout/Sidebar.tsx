@@ -249,7 +249,7 @@ export function Sidebar({
         {/* Panel */}
         <aside
           className={cn(
-            "absolute top-0 left-0 h-dvh w-[280px] max-w-[85vw] flex flex-col bg-content1/95 backdrop-blur-2xl border-r border-foreground/[0.08] px-3 py-5 transition-transform duration-200 ease-out",
+            "absolute top-0 left-0 h-dvh w-[280px] max-w-[85vw] flex flex-col bg-content1/95 backdrop-blur-2xl border-r border-foreground/[0.08] px-3 py-5 pb-safe-bottom transition-transform duration-200 ease-out",
             isMobileOpen ? "translate-x-0" : "-translate-x-full"
           )}
         >

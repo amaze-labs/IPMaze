@@ -1076,7 +1076,7 @@ export function SettingsModal({
               </Tabs>
             </ModalBody>
 
-            <ModalFooter className="pt-3 flex justify-between gap-2">
+            <ModalFooter className="pt-3 pb-safe-bottom flex justify-between gap-2">
               <Button
                 variant="light"
                 color="danger"
