@@ -122,7 +122,13 @@ export type LabelUpdate = z.infer<typeof LabelUpdateSchema>;
 // =====================================================================
 
 export const WIFI_BANDS = ["2.4 Ghz", "5 Ghz", "6 Ghz"] as const;
-export const WIFI_SECURITY = ["WEP", "WPA", "WPA2", "WPA3"] as const;
+export const WIFI_SECURITY = [
+  "WEP",
+  "WPA",
+  "WPA2",
+  "WPA3",
+  "WPA2/WPA3",
+] as const;
 
 export type WifiBand = (typeof WIFI_BANDS)[number];
 export type WifiSecurity = (typeof WIFI_SECURITY)[number];

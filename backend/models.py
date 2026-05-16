@@ -18,7 +18,7 @@ from db_types import UtcDateTime
 # =====================================================================
 
 ALLOWED_BANDS = {"2.4 Ghz", "5 Ghz", "6 Ghz"}
-ALLOWED_SECURITY = {"WEP", "WPA", "WPA2", "WPA3"}
+ALLOWED_SECURITY = {"WEP", "WPA", "WPA2", "WPA3", "WPA2/WPA3"}
 # Host categories:
 #   physical → bare-metal machine
 #   virtual  → VM / container running on a hypervisor
