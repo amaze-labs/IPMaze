@@ -1,15 +1,21 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import { Button, Spinner } from "@heroui/react";
-import { Waypoints, Plus, RefreshCw } from "lucide-react";
+import { FilterX, Waypoints, Plus, RefreshCw } from "lucide-react";
 
 import { listVips } from "@/api/endpoints/vips";
 import { listNetworks } from "@/api/endpoints/networks";
 import { listClusters } from "@/api/endpoints/clusters";
+import { listSites } from "@/api/endpoints/sites";
 import { Vip } from "@/api/schemas";
 import { VipsGrid } from "@/components/vips/VipsGrid";
 import { VipFormModal } from "@/components/vips/VipFormModal";
+import {
+  VipsFilterBar,
+  VipsFilters,
+  emptyVipsFilters,
+} from "@/components/vips/VipsFilterBar";
 import { EmptyState } from "@/components/common/EmptyState";
 
 export function VipsPage() {
@@ -19,6 +25,7 @@ export function VipsPage() {
   // browser behaviour (deep links, middle-click in new tab) with the
   // other resource types.
   const [createModalOpen, setCreateModalOpen] = useState(false);
+  const [filters, setFilters] = useState<VipsFilters>(emptyVipsFilters);
 
   const vipsQuery = useQuery({
     queryKey: ["vips"],
@@ -32,22 +39,70 @@ export function VipsPage() {
     queryKey: ["clusters"],
     queryFn: listClusters,
   });
+  const sitesQuery = useQuery({
+    queryKey: ["sites"],
+    queryFn: listSites,
+  });
 
   const vips = vipsQuery.data ?? [];
   const networks = networksQuery.data ?? [];
   const clusters = clustersQuery.data ?? [];
+  const sites = sitesQuery.data ?? [];
 
   const isLoading =
-    vipsQuery.isLoading || networksQuery.isLoading || clustersQuery.isLoading;
+    vipsQuery.isLoading ||
+    networksQuery.isLoading ||
+    clustersQuery.isLoading ||
+    sitesQuery.isLoading;
   const isError =
-    vipsQuery.isError || networksQuery.isError || clustersQuery.isError;
+    vipsQuery.isError ||
+    networksQuery.isError ||
+    clustersQuery.isError ||
+    sitesQuery.isError;
   const error =
-    vipsQuery.error ?? networksQuery.error ?? clustersQuery.error;
+    vipsQuery.error ??
+    networksQuery.error ??
+    clustersQuery.error ??
+    sitesQuery.error;
 
   const openCreate = () => setCreateModalOpen(true);
   const openDetail = (vip: Vip) => navigate(`/vips/${vip.id}`);
 
-  const count = vips.length;
+  const networksById = useMemo(() => {
+    const m = new Map<string, (typeof networks)[number]>();
+    for (const n of networks) m.set(n.id, n);
+    return m;
+  }, [networks]);
+
+  const filteredVips = useMemo(() => {
+    const q = filters.search.trim().toLowerCase();
+    return vips.filter((v) => {
+      if (filters.networkId && v.network_id !== filters.networkId) return false;
+      if (filters.clusterId && v.cluster_id !== filters.clusterId) return false;
+      if (filters.siteId) {
+        const net = networksById.get(v.network_id);
+        if (!net || net.site_id !== filters.siteId) return false;
+      }
+      if (q) {
+        const matches =
+          v.hostname.toLowerCase().includes(q) ||
+          v.ip.toLowerCase().includes(q) ||
+          (v.description?.toLowerCase().includes(q) ?? false) ||
+          (v.mac?.toLowerCase().includes(q) ?? false);
+        if (!matches) return false;
+      }
+      return true;
+    });
+  }, [vips, filters, networksById]);
+
+  const totalCount = vips.length;
+  const visibleCount = filteredVips.length;
+  const isFiltered =
+    filters.search.trim() !== "" ||
+    filters.siteId !== null ||
+    filters.networkId !== null ||
+    filters.clusterId !== null;
+
   const noNetworks = !networksQuery.isLoading && networks.length === 0;
 
   return (
@@ -67,7 +122,9 @@ export function VipsPage() {
                 VIPs
               </span>
               <span className="text-base text-default-400 font-mono tabular-nums">
-                {String(count).padStart(2, "0")}
+                {isFiltered
+                  ? `${String(visibleCount).padStart(2, "0")} / ${String(totalCount).padStart(2, "0")}`
+                  : String(totalCount).padStart(2, "0")}
               </span>
             </h1>
             <p className="text-sm text-default-500 mt-2 leading-relaxed">
@@ -103,6 +160,8 @@ export function VipsPage() {
             onClick: () => {
               vipsQuery.refetch();
               networksQuery.refetch();
+              clustersQuery.refetch();
+              sitesQuery.refetch();
             },
           }}
         />
@@ -124,7 +183,30 @@ export function VipsPage() {
           }}
         />
       ) : (
-        <VipsGrid vips={vips} networks={networks} onEdit={openDetail} />
+        <>
+          <VipsFilterBar
+            value={filters}
+            onChange={setFilters}
+            sites={sites}
+            networks={networks}
+            clusters={clusters}
+          />
+
+          {filteredVips.length === 0 ? (
+            <EmptyState
+              icon={<Waypoints size={24} />}
+              title="No VIPs match these filters"
+              description="Try adjusting your search, or clear the filters to see all VIPs."
+              action={{
+                label: "Clear filters",
+                icon: <FilterX size={14} />,
+                onClick: () => setFilters(emptyVipsFilters),
+              }}
+            />
+          ) : (
+            <VipsGrid vips={filteredVips} networks={networks} onEdit={openDetail} />
+          )}
+        </>
       )}
 
       {/* Create flow only — read-only details and editing live on the
