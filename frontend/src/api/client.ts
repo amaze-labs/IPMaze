@@ -12,6 +12,12 @@ export class ApiError extends Error {
 type FetchOpts = Omit<RequestInit, "body"> & {
   json?: unknown;
   query?: Record<string, string | number | boolean | undefined>;
+  // `true` for endpoints that don't require auth (e.g. /api/auth/config,
+  // /api/version). Without this flag a 401 from any request fires
+  // `ipmaze:unauthorized`, which clears the user out of AuthContext —
+  // not what we want when the SPA is just probing public metadata
+  // before the user has even logged in.
+  skipAuthEvent?: boolean;
 };
 
 export async function apiFetch<T>(path: string, opts: FetchOpts = {}): Promise<T> {
@@ -37,7 +43,9 @@ export async function apiFetch<T>(path: string, opts: FetchOpts = {}): Promise<T
   });
 
   if (res.status === 401) {
-    window.dispatchEvent(new CustomEvent("ipmaze:unauthorized"));
+    if (!opts.skipAuthEvent) {
+      window.dispatchEvent(new CustomEvent("ipmaze:unauthorized"));
+    }
     throw new ApiError(401, "Unauthorized");
   }
 

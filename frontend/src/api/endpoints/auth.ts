@@ -16,7 +16,11 @@ const AuthConfigSchema = z.object({
 export type AuthConfig = z.infer<typeof AuthConfigSchema>;
 
 export async function getAuthConfig(): Promise<AuthConfig> {
-  const data = await apiFetch<unknown>("/api/auth/config");
+  // `skipAuthEvent`: this endpoint is public and pre-login. A 401 here
+  // (e.g. proxy hiccup) must not nuke the AuthContext user.
+  const data = await apiFetch<unknown>("/api/auth/config", {
+    skipAuthEvent: true,
+  });
   return AuthConfigSchema.parse(data);
 }
 
@@ -29,7 +33,10 @@ export interface PasswordPolicy {
 }
 
 export async function getPasswordPolicy(): Promise<PasswordPolicy> {
-  return apiFetch<PasswordPolicy>("/api/auth/password-policy");
+  // Public endpoint (no `Depends(verify_jwt)` in the backend route).
+  return apiFetch<PasswordPolicy>("/api/auth/password-policy", {
+    skipAuthEvent: true,
+  });
 }
 
 // `/api/version` — returns the image version baked in via the
@@ -40,5 +47,6 @@ export interface AppVersion {
 }
 
 export async function getAppVersion(): Promise<AppVersion> {
-  return apiFetch<AppVersion>("/api/version");
+  // Public — same rationale as `getAuthConfig`.
+  return apiFetch<AppVersion>("/api/version", { skipAuthEvent: true });
 }
