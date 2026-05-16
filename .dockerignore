@@ -35,8 +35,10 @@ backend/database.db-journal
 backend/*.db
 backend/*.sqlite*
 
-# Sample exports / dumps
-ipmaze-sample-export.json
+# Dev-only scripts and their generated artefacts (sample export, etc.)
+scripts/
+
+# Sample exports / dumps that happen to land at the repo root
 ipmaze-*-export.json
 *.dump
 

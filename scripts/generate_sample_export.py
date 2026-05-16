@@ -344,7 +344,7 @@ for iface in interfaces:
 # ============================================================
 #  WRITE OUTPUT
 # ============================================================
-out_path = Path(__file__).resolve().parents[1] / "ipmaze-sample-export.json"
+out_path = Path(__file__).resolve().parent / "ipmaze-sample-export.json"
 out_path.write_text(json.dumps(document, indent=2, ensure_ascii=False), encoding="utf-8")
 
 print(f"Wrote {out_path}")
