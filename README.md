@@ -81,9 +81,12 @@ file containing the authenticated user's entire workspace (no real IDs,
 tagged `$schema: ipmaze-export-v1`). Safe to share or move between
 accounts.
 
-**API testing:** the backend ships `ipmaze.api-collection.json` (Postman v2.1 format) —
-import it into any HTTP client (Postman, Insomnia, Bruno, …) and set the `token` collection variable
-from the login response.
+**API documentation:** the backend auto-generates an OpenAPI 3.x spec from
+the code. Two entry points:
+- Interactive UI: `http://localhost:8000/docs` (Swagger UI, with built-in
+  "Authorize" button for the Bearer JWT).
+- Raw spec for import: `http://localhost:8000/openapi.json` — importable
+  into Bruno, Insomnia, Postman, Hoppscotch, or any other HTTP client.
 
 ## Configuration
 
