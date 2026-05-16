@@ -7,8 +7,6 @@ import {
   ArrowDown,
   ArrowUp,
   Boxes,
-  Check,
-  Copy,
   Globe,
   MapPin,
   Network as NetworkIcon,
@@ -48,7 +46,7 @@ import { EmptyState } from "@/components/common/EmptyState";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { SiteFormModal } from "@/components/sites/SiteFormModal";
 import { MiniMap } from "@/components/map/MiniMap";
-import { copyToClipboard, formatBandwidth } from "@/lib/utils";
+import { formatBandwidth } from "@/lib/utils";
 
 export function SiteDetailsPage() {
   const { siteId } = useParams<{ siteId: string }>();
@@ -259,7 +257,6 @@ export function SiteDetailsPage() {
 
         {/* Connectivity (speedtest agent) ---------------------------- */}
         <ConnectivitySection
-          siteId={site.id}
           publicIp={site.current_public_ip}
           publicIpUpdatedAt={site.public_ip_updated_at}
           latest={speedtestsQuery.data?.[0]}
@@ -468,18 +465,15 @@ function CounterTile({
 
 /**
  * Connectivity section — surfaces what the speedtest sidecar agent
- * reports. Always rendered, even when no report has landed yet: the
- * empty state doubles as onboarding by showing the docker-run snippet
- * the user needs to deploy the agent for this Site.
+ * reports. Empty state points the user at the agent README in the
+ * repo; deployment is documented there, not duplicated per site.
  */
 function ConnectivitySection({
-  siteId,
   publicIp,
   publicIpUpdatedAt,
   latest,
   isLoading,
 }: {
-  siteId: string;
   publicIp?: string | null;
   publicIpUpdatedAt?: string | null;
   latest?: {
@@ -569,26 +563,20 @@ function ConnectivitySection({
           )}
         </div>
       ) : (
-        <p className="text-sm text-default-400/70 italic">
-          No reports yet. Deploy the speedtest agent below to start
-          collecting bandwidth, ping and public-IP history for this site.
+        <p className="text-sm text-default-400/80 italic">
+          No reports yet. Deploy the{" "}
+          <a
+            href="https://github.com/IPMaze/IPMaze/blob/main/agent/README.md"
+            target="_blank"
+            rel="noreferrer"
+            className="text-primary-400 hover:text-primary-300 underline-offset-2 hover:underline"
+          >
+            speedtest agent
+          </a>{" "}
+          on this site's network to start collecting bandwidth, ping
+          and public-IP history.
         </p>
       )}
-
-      <div className="mt-5">
-        <div className="flex items-center gap-1.5 mb-1">
-          <span className="text-[10px] uppercase tracking-[0.18em] text-default-400 font-medium">
-            Run the agent for this site
-          </span>
-        </div>
-        <AgentSnippet siteId={siteId} />
-        <p className="text-[11px] text-default-400/80 leading-relaxed mt-2">
-          Replace <span className="font-mono">YOUR_TOKEN</span> with a
-          token from <span className="font-medium">Settings → API token</span>{" "}
-          and <span className="font-mono">YOUR_IPMAZE_URL</span> with how
-          the agent reaches this instance.
-        </p>
-      </div>
     </DetailsSection>
   );
 }
@@ -705,33 +693,3 @@ function BandwidthHistorySection({
   );
 }
 
-function AgentSnippet({ siteId }: { siteId: string }) {
-  const [copied, setCopied] = useState(false);
-  const snippet =
-    `docker run -d --name ipmaze-agent --restart unless-stopped \\\n` +
-    `  -e IPMAZE_URL=YOUR_IPMAZE_URL \\\n` +
-    `  -e IPMAZE_SITE_ID=${siteId} \\\n` +
-    `  -e IPMAZE_TOKEN=YOUR_TOKEN \\\n` +
-    `  ghcr.io/ipmaze/ipmaze-agent:test-latest`;
-  const onCopy = async () => {
-    const ok = await copyToClipboard(snippet);
-    if (ok) {
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1200);
-    }
-  };
-  return (
-    <div className="relative rounded-2xl border border-foreground/[0.06] bg-content2/40 px-4 py-3 font-mono text-[11px] leading-relaxed text-foreground/90 overflow-x-auto">
-      <button
-        type="button"
-        onClick={onCopy}
-        className="absolute top-2 right-2 inline-flex items-center gap-1 rounded-full bg-content1/80 border border-foreground/[0.06] text-default-400 hover:text-foreground hover:border-primary/40 px-2 py-0.5 text-[10px] uppercase tracking-[0.18em] transition-colors"
-        title={copied ? "Copied" : "Copy"}
-      >
-        {copied ? <Check size={10} /> : <Copy size={10} />}
-        {copied ? "Copied" : "Copy"}
-      </button>
-      <pre className="whitespace-pre m-0">{snippet}</pre>
-    </div>
-  );
-}
