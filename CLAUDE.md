@@ -12,9 +12,9 @@ Project context for Claude Code working on **IPMaze** — a lightweight IPAM (IP
 
 - `backend/` — FastAPI app: `main.py`, `dependencies.py`, `models.py`, `routers/`, `alembic/`. API surface is auto-described by FastAPI at `/openapi.json` (Swagger UI at `/docs`) — no custom collection file to maintain.
 - `frontend/` — Vite SPA: `src/{api,auth,components,pages,theme,lib,styles}/`, `public/`, `scripts/`.
-- `agent/` — speedtest sidecar (Ookla CLI + tiny Python loop). Ships its own Dockerfile + README; published to GHCR as `ipmaze-agent:test-latest` by `.github/workflows/build-agent.yml`. One container per Site, configured via env (`IPMAZE_URL`, `IPMAZE_SITE_ID`, `IPMAZE_TOKEN`).
+- `agent/` — speedtest sidecar (Ookla CLI + tiny Python loop). Ships its own Dockerfile + README; published to GHCR as `ipmaze-agent:test-latest` by `.github/workflows/build-agent-test.yml`. One container per Site, configured via env (`IPMAZE_URL`, `IPMAZE_SITE_ID`, `IPMAZE_TOKEN`).
 - `Dockerfile` + `docker-compose.yml` + `.env.example` (root, for docker) — `backend/.env.example` for dev.
-- `.github/workflows/` — manual multi-arch image builds for the API (`build-test.yml`) and the agent (`build-agent.yml`); both lowercase the GHCR owner so accounts with uppercase letters work.
+- `.github/workflows/` — manual multi-arch image builds for the API (`build-test.yml`) and the agent (`build-agent-test.yml`). Both run a `linux/amd64` job on `ubuntu-latest` and a `linux/arm64` job on GitHub's native `ubuntu-24.04-arm` runner, push by digest, then a `merge` job uses `docker buildx imagetools create` to assemble the manifest list and apply `test-latest`. No QEMU.
 
 ## Operating rules from the user
 

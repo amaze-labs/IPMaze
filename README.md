@@ -75,8 +75,8 @@ notes in [`agent/README.md`](agent/README.md). Server-side retention
 is 30 days, pruned on every report; the default 1-hour cycle leaves
 ~720 rows per Site.
 
-The agent image is published by the **Build agent image** workflow
-(see below) and lives next to the API image:
+The agent image is published by the **Build agent test image**
+workflow (see below) and lives next to the API image:
 
     ghcr.io/<owner>/ipmaze-agent:test-latest
 
@@ -87,10 +87,17 @@ image (`linux/amd64` + `linux/arm64`) on demand and publishes it to GHCR as:
 
     ghcr.io/<owner>/ipmaze:test-latest
 
-A second workflow ("Build agent image") does the same for the
+A second workflow ("Build agent test image") does the same for the
 speedtest sidecar (`agent/`), tagged
 `ghcr.io/<owner>/ipmaze-agent:test-latest` — separate cache scope so
 the two builds don't fight each other.
+
+Both workflows fan out across a matrix: one `linux/amd64` job on
+`ubuntu-latest` and one `linux/arm64` job on GitHub's native
+`ubuntu-24.04-arm` runner. Each job pushes by digest; a final
+`merge` job uses `docker buildx imagetools create` to combine them
+into a multi-arch manifest list and apply the `test-latest` tag.
+No QEMU.
 
 Trigger them from the Actions tab → "Run workflow". The previous
 untagged digest is deleted after each run to stay within the free

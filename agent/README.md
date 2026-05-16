@@ -11,8 +11,9 @@ One container per Site you want to measure.
 ## Run
 
 The published image is `ghcr.io/<owner>/ipmaze-agent:test-latest`
-(built by the **Build agent image** workflow in this repo). Build
-locally with `docker build -t ipmaze-agent ./agent` if you prefer.
+(built by the **Build agent test image** workflow in this repo).
+Build locally with `docker build -t ipmaze-agent ./agent` if you
+prefer.
 
 ```bash
 docker run -d --name ipmaze-agent --restart unless-stopped \
