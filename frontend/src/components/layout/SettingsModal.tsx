@@ -503,9 +503,26 @@ export function SettingsModal({
                     <section>
                       <h3 className={sectionTitle}>Profile</h3>
 
-                      {/* Avatar block — preview + Upload/Remove */}
-                      <div className="flex items-center gap-4 mb-3">
-                        <div className="relative">
+                      {/* Avatar + form fields on one row. The avatar itself
+                          is the upload affordance — hover/focus shows an
+                          "Upload" overlay + a small × badge (when an avatar
+                          exists) to remove. */}
+                      <div className="flex items-start gap-4">
+                        <div
+                          role="button"
+                          tabIndex={0}
+                          aria-label="Change avatar"
+                          onClick={() =>
+                            fileInputAvatarRef.current?.click()
+                          }
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter" || e.key === " ") {
+                              e.preventDefault();
+                              fileInputAvatarRef.current?.click();
+                            }
+                          }}
+                          className="relative shrink-0 group cursor-pointer outline-none rounded-full focus-visible:ring-2 focus-visible:ring-primary/60"
+                        >
                           {avatarSrc(user?.avatar_base64) ? (
                             <img
                               src={avatarSrc(user?.avatar_base64)!}
@@ -517,32 +534,32 @@ export function SettingsModal({
                               {getInitials(user?.full_name ?? user?.username, "??")}
                             </div>
                           )}
-                        </div>
-                        <div className="flex flex-col gap-2">
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="flat"
-                            color="primary"
-                            className="!rounded-xl"
-                            isLoading={avatarMutation.isPending}
-                            onPress={() => fileInputAvatarRef.current?.click()}
-                          >
-                            {user?.avatar_base64 ? "Replace" : "Upload"}
-                          </Button>
+
+                          {/* Hover/focus overlay — same trigger surface as
+                              the wrapper, just the visual cue. */}
+                          <div className="pointer-events-none absolute inset-0 rounded-full bg-background/70 backdrop-blur-sm flex items-center justify-center opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity">
+                            <span className="text-[10px] uppercase tracking-[0.18em] font-semibold text-foreground">
+                              {avatarMutation.isPending ? "…" : "Upload"}
+                            </span>
+                          </div>
+
+                          {/* Remove badge — only when an avatar is set.
+                              stopPropagation so clicking × doesn't open
+                              the file picker right after clearing. */}
                           {user?.avatar_base64 && (
-                            <Button
+                            <button
                               type="button"
-                              size="sm"
-                              variant="light"
-                              color="danger"
-                              className="!rounded-xl"
-                              isDisabled={avatarMutation.isPending}
-                              onPress={() => avatarMutation.mutate(null)}
+                              aria-label="Remove avatar"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                avatarMutation.mutate(null);
+                              }}
+                              className="absolute -top-1 -right-1 w-5 h-5 rounded-full bg-danger text-white text-xs flex items-center justify-center shadow-md opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity hover:bg-danger/90"
                             >
-                              Remove
-                            </Button>
+                              ×
+                            </button>
                           )}
+
                           <input
                             ref={fileInputAvatarRef}
                             type="file"
@@ -551,54 +568,54 @@ export function SettingsModal({
                             onChange={onAvatarChange}
                           />
                         </div>
+
+                        <div className="flex-1 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          <div>
+                            <label
+                              htmlFor="settings-username"
+                              className={fieldLabel}
+                            >
+                              Username
+                            </label>
+                            <Input
+                              id="settings-username"
+                              aria-label="Username"
+                              value={username}
+                              onValueChange={setUsername}
+                              variant="bordered"
+                              radius="md"
+                              size="sm"
+                              autoCapitalize="off"
+                              autoCorrect="off"
+                              spellCheck="false"
+                              classNames={inputClassNames}
+                            />
+                          </div>
+                          <div>
+                            <label
+                              htmlFor="settings-fullname"
+                              className={fieldLabel}
+                            >
+                              Display name
+                            </label>
+                            <Input
+                              id="settings-fullname"
+                              aria-label="Display name"
+                              value={fullName}
+                              onValueChange={setFullName}
+                              variant="bordered"
+                              radius="md"
+                              size="sm"
+                              classNames={inputClassNames}
+                            />
+                          </div>
+                        </div>
                       </div>
                       {avatarError && (
-                        <p className="text-[11px] text-danger mb-2 pl-1">
+                        <p className="text-[11px] text-danger mt-2 pl-1">
                           {avatarError}
                         </p>
                       )}
-
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <div>
-                          <label
-                            htmlFor="settings-username"
-                            className={fieldLabel}
-                          >
-                            Username
-                          </label>
-                          <Input
-                            id="settings-username"
-                            aria-label="Username"
-                            value={username}
-                            onValueChange={setUsername}
-                            variant="bordered"
-                            radius="md"
-                            size="sm"
-                            autoCapitalize="off"
-                            autoCorrect="off"
-                            spellCheck="false"
-                            classNames={inputClassNames}
-                          />
-                        </div>
-                        <div>
-                          <label
-                            htmlFor="settings-fullname"
-                            className={fieldLabel}
-                          >
-                            Display name
-                          </label>
-                          <Input
-                            id="settings-fullname"
-                            aria-label="Display name"
-                            value={fullName}
-                            onValueChange={setFullName}
-                            variant="bordered"
-                            radius="md"
-                            size="sm"
-                            classNames={inputClassNames}
-                          />
-                        </div>
-                      </div>
                       {accountError && (
                         <p className="text-[11px] text-danger mt-2 pl-1">
                           {accountError}
