@@ -64,6 +64,18 @@ export function SiteCard({
   const displayUp = hasSubscribed
     ? site.upload_mbps
     : measured?.upload_mbps ?? null;
+
+  // Public address chip: prefer the subscribed CIDR (`public_subnet`),
+  // otherwise fall back to the egress IP refreshed by the speedtest
+  // agent. The two have different semantics — CIDR vs single IP —
+  // so the data model keeps them distinct; this is purely a display
+  // fallback so a card without a declared subnet still surfaces the
+  // best-available public address.
+  const publicAddress = site.public_subnet
+    ? { value: site.public_subnet, source: "subscribed" as const }
+    : site.current_public_ip
+    ? { value: site.current_public_ip, source: "agent" as const }
+    : null;
   return (
     <div
       className="animate-slide-up"
@@ -118,11 +130,19 @@ export function SiteCard({
             </div>
           )}
 
-          {/* public-subnet floating chip — bottom-right */}
-          {site.public_subnet && (
+          {/* public-address floating chip — bottom-right.
+              Shows the subscribed CIDR when set; otherwise the
+              agent-reported egress IP with a small "egress · agent"
+              suffix so the source is unambiguous. */}
+          {publicAddress && (
             <div className="absolute bottom-3 right-3 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-content1/70 backdrop-blur-md border border-foreground/[0.08] text-[10px] font-mono text-foreground ring-inner-soft">
               <Globe size={10} className="text-primary-400" />
-              {site.public_subnet}
+              {publicAddress.value}
+              {publicAddress.source === "agent" && (
+                <span className="text-[9px] uppercase tracking-[0.18em] text-default-500 font-medium">
+                  egress · agent
+                </span>
+              )}
             </div>
           )}
 

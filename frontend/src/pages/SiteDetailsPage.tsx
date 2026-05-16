@@ -221,7 +221,18 @@ export function SiteDetailsPage() {
             <DetailsField
               label="Public subnet"
               icon={<Globe size={11} />}
-              value={site.public_subnet}
+              value={
+                site.public_subnet
+                  ? site.public_subnet
+                  : site.current_public_ip ? (
+                      <span>
+                        {site.current_public_ip}
+                        <span className="ml-1.5 text-[10px] uppercase tracking-[0.18em] text-default-500 font-medium">
+                          egress · agent
+                        </span>
+                      </span>
+                    ) : null
+              }
               mono
             />
           </div>
