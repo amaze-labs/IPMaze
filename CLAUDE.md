@@ -12,8 +12,9 @@ Project context for Claude Code working on **IPMaze** — a lightweight IPAM (IP
 
 - `backend/` — FastAPI app: `main.py`, `dependencies.py`, `models.py`, `routers/`, `alembic/`. API surface is auto-described by FastAPI at `/openapi.json` (Swagger UI at `/docs`) — no custom collection file to maintain.
 - `frontend/` — Vite SPA: `src/{api,auth,components,pages,theme,lib,styles}/`, `public/`, `scripts/`.
+- `agent/` — speedtest sidecar (Ookla CLI + tiny Python loop). Ships its own Dockerfile + README; published to GHCR as `ipmaze-agent:test-latest` by `.github/workflows/build-agent.yml`. One container per Site, configured via env (`IPMAZE_URL`, `IPMAZE_SITE_ID`, `IPMAZE_TOKEN`).
 - `Dockerfile` + `docker-compose.yml` + `.env.example` (root, for docker) — `backend/.env.example` for dev.
-- `.github/workflows/` — reserved for future CI; not in scope yet.
+- `.github/workflows/` — manual multi-arch image builds for the API (`build-test.yml`) and the agent (`build-agent.yml`); both lowercase the GHCR owner so accounts with uppercase letters work.
 
 ## Operating rules from the user
 
@@ -79,6 +80,13 @@ Keep them in sync.
 - Don't add per-var `${VAR:-default}` lines to `docker-compose.yml`.
 - The OIDC router is mounted only when `AUTH_MODE=oidc`. `auth_config` is materialised at import time → switching mode requires a full process restart.
 - The static API token is stored in cleartext (intentional — UI shows it in Settings). Cap length and entropy in code, but don't hash.
+
+## Speedtest agent (sidecar)
+
+- The agent calls **`POST /api/sites/{site_id}/agent/report`** (writes a `SiteSpeedtest` row + optionally refreshes `Site.current_public_ip` / `public_ip_updated_at`) and **`GET /api/sites/{site_id}/speedtests`** (history, newest-first). Both routes live in `backend/routers/sites.py` and go through the same `verify_jwt` + `user_id` ownership check as every other resource — no separate "agent identity" model, no service tokens.
+- Authentication: the agent reuses the **static API token** path (`ipmz_…`) any user can mint from Settings. Don't add a new auth mode for it; if you change the token format, the agent breaks silently.
+- Retention is server-side and bounded: every report prunes rows older than `SPEEDTEST_RETENTION_DAYS` (30 d) for that site. Don't reintroduce client-side cleanup.
+- Agent payload contract: `download_mbps` and `upload_mbps` are in **Mbit/s** (the CLI returns bytes/s — convert at the agent boundary, not in the API). `public_ip` is optional; when omitted, the API leaves the Site row untouched.
 
 ## When in doubt
 

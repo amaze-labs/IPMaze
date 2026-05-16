@@ -48,6 +48,38 @@ API docs at `/docs`.
 The image already trusts `X-Forwarded-*` headers (`FORWARDED_ALLOW_IPS=*`),
 so the app sees real client IPs and the right scheme out of the box.
 
+### Speedtest agent
+
+A tiny sidecar container (`agent/`) runs Ookla's `speedtest` CLI on
+a schedule, ships the result to
+`POST /api/sites/{id}/agent/report`, and along the way refreshes the
+Site's public IP — the same call updates `Site.current_public_ip` so
+the dashboard shows whether the WAN address has moved. One container
+per Site you want to measure.
+
+```bash
+docker run -d --name ipmaze-agent --restart unless-stopped \
+  -e IPMAZE_URL=https://ipmaze.example.com \
+  -e IPMAZE_SITE_ID=<site uuid> \
+  -e IPMAZE_TOKEN=ipmz_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx \
+  ghcr.io/<owner>/ipmaze-agent:test-latest
+```
+
+The agent authenticates with a static API token minted from
+*Settings → API token* (same `ipmz_…` token format that scripts and
+CI already use; rotatable and revocable from the same panel). The
+Site details page surfaces the latest report (download / upload /
+ping / public IP / last update) plus a copy-paste docker-run snippet
+pre-filled with that Site's UUID. Full env reference and operational
+notes in [`agent/README.md`](agent/README.md). Server-side retention
+is 30 days, pruned on every report; the default 1-hour cycle leaves
+~720 rows per Site.
+
+The agent image is published by the **Build agent image** workflow
+(see below) and lives next to the API image:
+
+    ghcr.io/<owner>/ipmaze-agent:test-latest
+
 ### CI / test builds
 
 A manual GitHub Action ("Build test image") builds a multi-arch Docker
@@ -55,9 +87,14 @@ image (`linux/amd64` + `linux/arm64`) on demand and publishes it to GHCR as:
 
     ghcr.io/<owner>/ipmaze:test-latest
 
-Trigger it from the Actions tab → "Build test image" → "Run workflow".
-The previous untagged digest is deleted after each run to stay within
-the free storage tier. The image carries `APP_VERSION=test-<short-sha>`
+A second workflow ("Build agent image") does the same for the
+speedtest sidecar (`agent/`), tagged
+`ghcr.io/<owner>/ipmaze-agent:test-latest` — separate cache scope so
+the two builds don't fight each other.
+
+Trigger them from the Actions tab → "Run workflow". The previous
+untagged digest is deleted after each run to stay within the free
+storage tier. The API image carries `APP_VERSION=test-<short-sha>`
 so the running container exposes the commit it was built from via
 `/api/version` and in the sidebar.
 
