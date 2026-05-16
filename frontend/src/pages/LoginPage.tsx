@@ -33,14 +33,30 @@ function describeError(code: string | null): string | null {
 export function LoginPage() {
   const { user, login, isLoading: authLoading, config } = useAuth();
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [showPw, setShowPw] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Capture the OIDC error code into a local state ON THE FIRST RENDER,
+  // then strip it from the URL. Without the cleanup the banner would
+  // stick around across an in-app navigation, and a later successful
+  // local login would still show "Sign-in failed".
+  const [oidcError] = useState<string | null>(() =>
+    describeError(searchParams.get("error")),
+  );
 
-  const oidcError = describeError(searchParams.get("error"));
+  useEffect(() => {
+    if (searchParams.get("error")) {
+      const next = new URLSearchParams(searchParams);
+      next.delete("error");
+      setSearchParams(next, { replace: true });
+    }
+    // Only on mount — once the param is captured into local state
+    // there's nothing left for this effect to do.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     if (!authLoading && user) navigate("/", { replace: true });

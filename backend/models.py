@@ -999,6 +999,19 @@ class SiteVpnUpdate(SQLModel):
             return v
         return _normalize_vpn_endpoint(v)
 
+    @model_validator(mode="after")
+    def _check_distinct(self):
+        # Only enforce when both endpoints are present in the same
+        # update — partial updates that touch only one side stay
+        # legal.
+        if (
+            self.site_a_id is not None
+            and self.site_b_id is not None
+            and self.site_a_id == self.site_b_id
+        ):
+            raise ValueError("A VPN must connect two different sites")
+        return self
+
 
 # =====================================================================
 # Cross-resource validation helpers

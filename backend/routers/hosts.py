@@ -206,7 +206,7 @@ def update_host(
         "kind" in update_data
         and update_data["kind"] == "physical"
         and host_db.parent_host_id is not None
-        and update_data.get("parent_host_id", "__missing__") == "__missing__"
+        and "parent_host_id" not in update_data
     ):
         host_db.parent_host_id = None
 
