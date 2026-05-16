@@ -1,0 +1,99 @@
+# IPMaze: scheduled public-IP refresher
+# Updates a Site's egress public IP every 15 minutes without running a
+# full speedtest. Useful for sites with dynamic IPs / CGNAT where you
+# want the dashboard IP to stay fresh between speedtest cycles.
+#
+# Operational notes:
+# - Replace `namespace: ipmaze` with your real namespace.
+# - Replace `ipmz_REPLACE_ME_WITH_YOUR_TOKEN` with the real value
+#   before applying. For production prefer sealed-secrets,
+#   external-secrets or sops; don't commit the cleartext token.
+# - The `curlimages/curl` image is the official one — ~5 MB,
+#   multi-arch (amd64 + arm64). No `apk add` at runtime.
+# - `concurrencyPolicy: Forbid` prevents a slow job from
+#   piling up onto the next schedule.
+# - `securityContext` is already tight: non-root, RuntimeDefault
+#   seccomp profile.
+
+apiVersion: v1
+kind: Secret
+metadata:
+  name: ipmaze-public-ip
+  namespace: ipmaze
+type: Opaque
+stringData:
+  api-token: ipmz_REPLACE_ME_WITH_YOUR_TOKEN
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: ipmaze-public-ip
+  namespace: ipmaze
+data:
+  IPMAZE_URL: "https://ipmaze.example.com"
+  IPMAZE_SITE_ID: "00000000-0000-0000-0000-000000000000"
+  PUBLIC_IP_URL: "https://api.ipify.org"
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: ipmaze-public-ip
+  namespace: ipmaze
+spec:
+  schedule: "*/15 * * * *"          # every 15 minutes
+  concurrencyPolicy: Forbid          # don't pile up if the API is slow
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 5
+  startingDeadlineSeconds: 300
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      ttlSecondsAfterFinished: 3600  # auto-cleanup job objects
+      template:
+        spec:
+          restartPolicy: OnFailure
+          securityContext:
+            runAsUser: 1000
+            runAsGroup: 1000
+            runAsNonRoot: true
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: updater
+              image: curlimages/curl:8.10.0
+              imagePullPolicy: IfNotPresent
+              envFrom:
+                - configMapRef:
+                    name: ipmaze-public-ip
+              env:
+                - name: IPMAZE_TOKEN
+                  valueFrom:
+                    secretKeyRef:
+                      name: ipmaze-public-ip
+                      key: api-token
+              command: ["sh", "-c"]
+              args:
+                - |
+                  set -eu
+                  IP="$(curl -fsSL --max-time 10 "$PUBLIC_IP_URL")"
+                  if [ -z "$IP" ]; then
+                    echo "Empty IP from $PUBLIC_IP_URL" >&2
+                    exit 1
+                  fi
+                  echo "Public IP detected: $IP"
+                  HTTP_CODE=$(curl -fsS --max-time 15 -o /dev/stderr -w "%{http_code}" \
+                    -X PUT "$IPMAZE_URL/api/sites/$IPMAZE_SITE_ID/public-ip" \
+                    -H "Authorization: Bearer $IPMAZE_TOKEN" \
+                    -H "Content-Type: application/json" \
+                    -d "{\"public_ip\":\"$IP\"}")
+                  echo "API returned: $HTTP_CODE"
+                  if [ "$HTTP_CODE" != "204" ]; then
+                    exit 1
+                  fi
+              resources:
+                requests:
+                  cpu: 10m
+                  memory: 16Mi
+                limits:
+                  cpu: 100m
+                  memory: 64Mi

@@ -228,6 +228,10 @@ egress public IP on a schedule, then reports back to the API. Full
 documentation, env reference and deployment instructions live in
 [`agent/README.md`](agent/README.md).
 
+For sites that only need their egress public IP tracked (no bandwidth
+measurement), a lightweight Kubernetes CronJob example lives in
+[`deploy/k8s/cronjob-public-ip.yaml`](deploy/k8s/cronjob-public-ip.yaml).
+
 ## Project layout
 
 Backend (`backend/`):
