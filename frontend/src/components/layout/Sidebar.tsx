@@ -91,7 +91,7 @@ export function Sidebar({
             />
           </div>
           <div className="leading-tight">
-            <p className="text-base font-semibold tracking-tight">IPMaze</p>
+            <p className="text-xl font-semibold tracking-tight">IPMaze</p>
             {appVersion && (
               <p className="text-[9px] uppercase tracking-[0.22em] text-default-400 font-medium mt-0.5">
                 {appVersion}
