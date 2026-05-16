@@ -3,9 +3,12 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Chip, Spinner } from "@heroui/react";
 import {
+  Activity,
   ArrowDown,
   ArrowUp,
   Boxes,
+  Check,
+  Copy,
   Globe,
   MapPin,
   Network as NetworkIcon,
@@ -16,13 +19,17 @@ import {
 } from "lucide-react";
 import { format, formatDistanceToNow } from "date-fns";
 
-import { getSite, deleteSite } from "@/api/endpoints/sites";
+import {
+  getSite,
+  deleteSite,
+  listSiteSpeedtests,
+  listSites,
+} from "@/api/endpoints/sites";
 import { listNetworks } from "@/api/endpoints/networks";
 import { listInterfaces } from "@/api/endpoints/interfaces";
 import { listHosts } from "@/api/endpoints/hosts";
 import { listVips } from "@/api/endpoints/vips";
 import { listSiteVpns } from "@/api/endpoints/siteVpns";
-import { listSites } from "@/api/endpoints/sites";
 import { DetailsLayout } from "@/components/common/DetailsLayout";
 import { DetailsSection } from "@/components/common/DetailsSection";
 import { DetailsField } from "@/components/common/DetailsField";
@@ -30,7 +37,7 @@ import { EmptyState } from "@/components/common/EmptyState";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { SiteFormModal } from "@/components/sites/SiteFormModal";
 import { MiniMap } from "@/components/map/MiniMap";
-import { formatBandwidth } from "@/lib/utils";
+import { copyToClipboard, formatBandwidth } from "@/lib/utils";
 
 export function SiteDetailsPage() {
   const { siteId } = useParams<{ siteId: string }>();
@@ -56,6 +63,15 @@ export function SiteDetailsPage() {
   const vpnsQuery = useQuery({
     queryKey: ["site-vpns"],
     queryFn: () => listSiteVpns(),
+  });
+  const speedtestsQuery = useQuery({
+    queryKey: ["site-speedtests", siteId],
+    queryFn: () => listSiteSpeedtests(siteId as string, { limit: 1 }),
+    enabled: !!siteId,
+    // The agent reports hourly by default — no need to refetch
+    // aggressively from the SPA. A single fetch when the page
+    // mounts (plus the standard react-query staleness) is enough.
+    staleTime: 60_000,
   });
 
   const site = siteQuery.data;
@@ -220,6 +236,15 @@ export function SiteDetailsPage() {
             </div>
           </DetailsSection>
         )}
+
+        {/* Connectivity (speedtest agent) ---------------------------- */}
+        <ConnectivitySection
+          siteId={site.id}
+          publicIp={site.current_public_ip}
+          publicIpUpdatedAt={site.public_ip_updated_at}
+          latest={speedtestsQuery.data?.[0]}
+          isLoading={speedtestsQuery.isLoading}
+        />
 
         {/* Counters strip ------------------------------------------- */}
         <DetailsSection title="At a glance">
@@ -411,6 +436,164 @@ function CounterTile({
         </span>
       </div>
       <div className="text-xl font-mono font-medium tabular-nums">{value}</div>
+    </div>
+  );
+}
+
+/**
+ * Connectivity section — surfaces what the speedtest sidecar agent
+ * reports. Always rendered, even when no report has landed yet: the
+ * empty state doubles as onboarding by showing the docker-run snippet
+ * the user needs to deploy the agent for this Site.
+ */
+function ConnectivitySection({
+  siteId,
+  publicIp,
+  publicIpUpdatedAt,
+  latest,
+  isLoading,
+}: {
+  siteId: string;
+  publicIp?: string | null;
+  publicIpUpdatedAt?: string | null;
+  latest?: {
+    measured_at: string;
+    download_mbps: number;
+    upload_mbps: number;
+    ping_ms?: number | null;
+    server?: string | null;
+    isp?: string | null;
+  };
+  isLoading: boolean;
+}) {
+  const hasData = !!latest || !!publicIp;
+  return (
+    <DetailsSection
+      title="Connectivity"
+      icon={<Activity size={12} />}
+      rightSlot={
+        latest ? (
+          <span
+            className="text-[10px] font-mono text-default-500"
+            title={format(new Date(latest.measured_at), "PPpp")}
+          >
+            {formatDistanceToNow(new Date(latest.measured_at), {
+              addSuffix: true,
+            })}
+          </span>
+        ) : null
+      }
+    >
+      {isLoading ? (
+        <p className="text-sm text-default-400/70 italic">Loading…</p>
+      ) : hasData ? (
+        <div className="space-y-5">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
+            <DetailsField
+              label="Download"
+              icon={<ArrowDown size={11} />}
+              value={
+                latest ? formatBandwidth(latest.download_mbps) : null
+              }
+              mono
+            />
+            <DetailsField
+              label="Upload"
+              icon={<ArrowUp size={11} />}
+              value={
+                latest ? formatBandwidth(latest.upload_mbps) : null
+              }
+              mono
+            />
+            <DetailsField
+              label="Ping"
+              value={
+                latest?.ping_ms != null
+                  ? `${latest.ping_ms.toFixed(1)} ms`
+                  : null
+              }
+              mono
+            />
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+            <DetailsField
+              label="Public IP"
+              icon={<Globe size={11} />}
+              value={publicIp}
+              mono
+            />
+            <DetailsField
+              label="Last update"
+              value={
+                publicIpUpdatedAt ? (
+                  <span title={format(new Date(publicIpUpdatedAt), "PPpp")}>
+                    {formatDistanceToNow(new Date(publicIpUpdatedAt), {
+                      addSuffix: true,
+                    })}
+                  </span>
+                ) : null
+              }
+            />
+          </div>
+          {(latest?.server || latest?.isp) && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+              <DetailsField label="Server" value={latest?.server} />
+              <DetailsField label="ISP" value={latest?.isp} />
+            </div>
+          )}
+        </div>
+      ) : (
+        <p className="text-sm text-default-400/70 italic">
+          No reports yet. Deploy the speedtest agent below to start
+          collecting bandwidth, ping and public-IP history for this site.
+        </p>
+      )}
+
+      <div className="mt-5">
+        <div className="flex items-center gap-1.5 mb-1">
+          <span className="text-[10px] uppercase tracking-[0.18em] text-default-400 font-medium">
+            Run the agent for this site
+          </span>
+        </div>
+        <AgentSnippet siteId={siteId} />
+        <p className="text-[11px] text-default-400/80 leading-relaxed mt-2">
+          Replace <span className="font-mono">YOUR_TOKEN</span> with a
+          token from <span className="font-medium">Settings → API token</span>{" "}
+          and <span className="font-mono">YOUR_IPMAZE_URL</span> with how
+          the agent reaches this instance.
+        </p>
+      </div>
+    </DetailsSection>
+  );
+}
+
+function AgentSnippet({ siteId }: { siteId: string }) {
+  const [copied, setCopied] = useState(false);
+  const snippet =
+    `docker run -d --name ipmaze-agent --restart unless-stopped \\\n` +
+    `  -e IPMAZE_URL=YOUR_IPMAZE_URL \\\n` +
+    `  -e IPMAZE_SITE_ID=${siteId} \\\n` +
+    `  -e IPMAZE_TOKEN=YOUR_TOKEN \\\n` +
+    `  ghcr.io/ipmaze/ipmaze-agent:test-latest`;
+  const onCopy = async () => {
+    const ok = await copyToClipboard(snippet);
+    if (ok) {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1200);
+    }
+  };
+  return (
+    <div className="relative rounded-2xl border border-foreground/[0.06] bg-content2/40 px-4 py-3 font-mono text-[11px] leading-relaxed text-foreground/90 overflow-x-auto">
+      <button
+        type="button"
+        onClick={onCopy}
+        className="absolute top-2 right-2 inline-flex items-center gap-1 rounded-full bg-content1/80 border border-foreground/[0.06] text-default-400 hover:text-foreground hover:border-primary/40 px-2 py-0.5 text-[10px] uppercase tracking-[0.18em] transition-colors"
+        title={copied ? "Copied" : "Copy"}
+      >
+        {copied ? <Check size={10} /> : <Copy size={10} />}
+        {copied ? "Copied" : "Copy"}
+      </button>
+      <pre className="whitespace-pre m-0">{snippet}</pre>
     </div>
   );
 }

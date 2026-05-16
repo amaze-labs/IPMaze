@@ -15,10 +15,27 @@ export const SiteSchema = z.object({
   download_mbps: z.number().min(0).nullable().optional(),
   upload_mbps: z.number().min(0).nullable().optional(),
   public_subnet: z.string().nullable().optional(),
+  // Read-only: refreshed by the speedtest agent on every cycle.
+  current_public_ip: z.string().nullable().optional(),
+  public_ip_updated_at: z.string().nullable().optional(),
   user_id: z.string().uuid(),
   created_at: z.string(),
   updated_at: z.string(),
 });
+
+export const SiteSpeedtestSchema = z.object({
+  id: z.string().uuid(),
+  site_id: z.string().uuid(),
+  user_id: z.string().uuid(),
+  measured_at: z.string(),
+  download_mbps: z.number().min(0),
+  upload_mbps: z.number().min(0),
+  ping_ms: z.number().min(0).nullable().optional(),
+  server: z.string().nullable().optional(),
+  isp: z.string().nullable().optional(),
+});
+
+export type SiteSpeedtest = z.infer<typeof SiteSpeedtestSchema>;
 
 export const SiteCreateSchema = z.object({
   name: z.string().min(1, "Name is required").max(120, "Max 120 characters"),
