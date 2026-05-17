@@ -407,7 +407,17 @@ def verify_jwt(
             ).first()
             if not user:
                 raise HTTPException(status_code=401, detail="Invalid token")
-            return {"user_id": user.id, "username": user.username}
+            result = {"user_id": user.id, "username": user.username}
+            # CLAUDE.md: "verify_jwt return shape MUST stay {user_id,
+            # username}". Downstream call sites unpack it positionally /
+            # by key; sneaking in a third key would silently rebind
+            # `user_data["username"]` elsewhere. Assert so the drift
+            # explodes in dev instead of producing subtle bugs in prod.
+            assert set(result.keys()) == {"user_id", "username"}, (
+                "verify_jwt return shape changed — downstream code "
+                "depends on exactly these two keys"
+            )
+            return result
 
         # Authorization header was set but doesn't carry an `ipmz_` token.
         # The legacy "JWT via Bearer" path is gone; tell the caller
@@ -461,4 +471,9 @@ def verify_jwt(
             # Refresh just gets skipped this cycle.
             pass
 
-    return {"user_id": user_id, "username": username}
+    result = {"user_id": user_id, "username": username}
+    assert set(result.keys()) == {"user_id", "username"}, (
+        "verify_jwt return shape changed — downstream code depends on "
+        "exactly these two keys"
+    )
+    return result
