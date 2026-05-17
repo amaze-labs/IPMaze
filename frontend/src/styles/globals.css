@@ -185,6 +185,25 @@ input[type="number"] {
   }
 }
 
+/* iOS PWA standalone: `apple-mobile-web-app-status-bar-style=black-translucent`
+   leaves the status bar transparent with white icons. In light theme the
+   underlying app surface is too bright to read white icons against, so we
+   overlay a dim strip exactly matching the top safe-area inset. Outside iOS
+   standalone `env(safe-area-inset-top)` is 0 → height is 0 → no-op.
+   ThemeContext toggles `html.light` / `html.dark` (see ThemeContext.tsx),
+   so the selector matches the actual class the runtime applies. */
+html.light::before {
+  content: "";
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: env(safe-area-inset-top, 0);
+  background: rgba(0, 0, 0, 0.55);
+  z-index: 9999;
+  pointer-events: none;
+}
+
 /* react-colorful integration: minimal border + slightly rounder corners */
 .react-colorful {
   gap: 8px;
