@@ -43,9 +43,11 @@ Keep them in sync.
 ## Auth contract (immutable)
 
 - `verify_jwt` in `backend/dependencies.py` is the SINGLE gate. It returns `{"user_id": UUID, "username": str}` — **never add keys to this dict**, downstream callers depend on the shape.
-- Two parallel channels accepted:
-  - `access_token` HttpOnly cookie (primary, used by SPA).
-  - `Authorization: Bearer <token>` header (CLI/Swagger). The header can carry either a JWT or a **static API token** prefixed `ipmz_` (looked up by exact match on `User.api_token`).
+- Two channels (breaking change vs. earlier hybrid Bearer-JWT behaviour):
+  - `access_token` HttpOnly cookie — JWT session (used by the SPA, and by Swagger via same-origin cookie).
+  - `Authorization: Bearer ipmz_<token>` — static long-lived API token (CLI, speedtest agent). NOT a session.
+
+  JWTs passed via `Authorization: Bearer <jwt>` are NO LONGER accepted. The endpoint returns 401 with an explanatory message ("JWT bearer tokens are not accepted. Use the access_token cookie or a static ipmz_ API token.") — `verify_jwt` does NOT silently fall through to the cookie when an `Authorization` header is present.
 - `AUTH_MODE` env: `local` (default) or `oidc`. OIDC flow uses Authorization Code + PKCE; identity is bound to `User.oidc_sub`, never to `username` (users can rename freely).
 - On OIDC username collision at provisioning, **suffix with 8-hex random** (`alice-a3f9c1d2`), don't reject. The user can rename in Settings afterwards.
 - NIST SP 800-63B Rev 4 password policy: **length-only** (15 char min when `PASSWORD_POLICY_ENABLED=true`, which is the default). NO composition rules (no uppercase/digit/symbol obligations). Don't reintroduce them. Optional HIBP breach check via `PASSWORD_BREACH_CHECK_ENABLED` env (default off, fail-open on HIBP downtime — the length policy stays the enforced baseline).

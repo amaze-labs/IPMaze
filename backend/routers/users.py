@@ -120,17 +120,16 @@ def login(
         {"user_id": user.id, "username": user.username}
     )
 
-    # Primary auth channel for the SPA: HttpOnly cookie on same origin.
+    # The HttpOnly cookie is the ONLY channel for the JWT session.
+    # Swagger reaches authenticated endpoints via the same-origin cookie
+    # set here; the legacy "paste the token into Authorize" flow is gone.
+    # CLI / agents use a static `ipmz_…` token (Settings → API token).
     set_access_token_cookie(response, access_token)
 
     log.info("User logged in: %s (id=%s)", user.username, user.id)
-    # Token is also returned in the response body so CLI / Swagger users can
-    # paste it into the Authorize button. The SPA ignores it (uses the cookie).
     return {
         "detail": "Logged in successfully",
         "username": user.username,
-        "access_token": access_token,
-        "token_type": "bearer",
     }
 
 

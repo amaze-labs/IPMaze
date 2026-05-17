@@ -11,7 +11,11 @@ from passlib.context import CryptContext
 import jwt
 from jwt import exceptions as jwt_exceptions
 from fastapi import Depends, HTTPException, Response
-from fastapi.security import APIKeyCookie, OAuth2PasswordBearer
+from fastapi.security import (
+    APIKeyCookie,
+    HTTPAuthorizationCredentials,
+    HTTPBearer,
+)
 from dotenv import load_dotenv
 
 # Load .env if present (no-op if the file doesn't exist)
@@ -326,52 +330,87 @@ def set_access_token_cookie(response: Response, token: str) -> None:
     )
 
 
-# Two parallel security schemes:
-#  - `cookie_scheme`  → primary, used by the SPA (HttpOnly cookie set on login)
-#  - `oauth2_scheme`  → fallback for CLI users / Swagger "Authorize" button
-# Both use auto_error=False so we can choose between them ourselves.
+# Two security schemes, mutually exclusive at the request level:
+#  - `cookie_scheme`        → JWT session, set on login by the backend itself.
+#                              Read from the `access_token` HttpOnly cookie.
+#                              This is the SPA's channel; Swagger also rides
+#                              it via the same-origin cookie set by /api/login.
+#  - `static_token_scheme`  → static long-lived API token, format `ipmz_…`.
+#                              For CLI / agents / cron. Sent as
+#                              `Authorization: Bearer ipmz_<token>`. NOT a
+#                              session — never expires, never refreshes.
+#
+# A JWT presented via `Authorization: Bearer <jwt>` is explicitly rejected
+# with a 401 carrying an explanatory message: the hybrid path was removed,
+# clients still using it must migrate to the cookie or to a static token.
 cookie_scheme = APIKeyCookie(name=ACCESS_TOKEN_COOKIE, auto_error=False)
-oauth2_scheme = OAuth2PasswordBearer(tokenUrl="api/login", auto_error=False)
+static_token_scheme = HTTPBearer(
+    scheme_name="StaticAPIToken",
+    description=(
+        "Static API token (prefix `ipmz_`). Mint one from "
+        "Settings → API token in the SPA. Long-lived; not a session."
+    ),
+    auto_error=False,
+)
 
 
 def verify_jwt(
     cookie_token: Optional[str] = Depends(cookie_scheme),
-    header_token: Optional[str] = Depends(oauth2_scheme),
+    header_creds: Optional[HTTPAuthorizationCredentials] = Depends(
+        static_token_scheme
+    ),
     session: Session = Depends(get_session),
 ) -> dict:
-    """Decode the access token and return {'user_id': UUID, 'username': str}.
+    """Resolve the request to a User and return
+    {'user_id': UUID, 'username': str}.
 
-    The token is read from the `access_token` cookie first, falling back to
-    the `Authorization: Bearer <token>` header (kept for CLI/Swagger use).
+    Two channels, mutually exclusive at the request level:
+    - `Authorization: Bearer ipmz_<token>` → static API token, looked up
+      by exact match on `User.api_token`. The cookie is ignored on this
+      path so a leaked cookie cannot piggyback on a CLI-style call.
+    - `access_token` HttpOnly cookie → JWT session, decoded and verified.
 
-    The header path also accepts a static API token (prefix `ipmz_`):
-    those bypass JWT decoding and resolve directly to a User row via
-    the `api_token` column. Static tokens are honored ONLY via the
-    header — the cookie stays JWT-only so a leaked static token can't
-    be forced into a same-origin browser session.
+    Any `Authorization: Bearer <value>` whose value does NOT start with
+    `ipmz_` is explicitly rejected with a 401 explaining the policy
+    change — we deliberately do not silently fall through to the cookie
+    when the caller chose the header channel.
 
-    Returns 401 for ANY of: missing token, malformed, bad signature, expired,
-    missing user_id claim, or user_id pointing to a non-existent user (e.g.
-    after the user was deleted or the DB was dropped)."""
+    Returns 401 for ANY of: missing token, malformed, bad signature,
+    expired, missing user_id claim, or user_id pointing to a
+    non-existent user (e.g. after the user was deleted or the DB was
+    dropped)."""
     # Lazy import to keep dependencies importable before models is fully loaded.
     from models import User
 
-    # Static API token path — header only. A revoked / unknown token
-    # falls through to a generic 401 (no enumeration leak).
-    if header_token and header_token.startswith(STATIC_TOKEN_PREFIX):
-        user = session.exec(
-            select(User).where(User.api_token == header_token)
-        ).first()
-        if not user:
-            raise HTTPException(status_code=401, detail="Invalid token")
-        return {"user_id": user.id, "username": user.username}
+    if header_creds is not None:
+        token = header_creds.credentials
+        if token.startswith(STATIC_TOKEN_PREFIX):
+            # Static API token path — header only. A revoked / unknown
+            # token falls through to a generic 401 (no enumeration leak).
+            user = session.exec(
+                select(User).where(User.api_token == token)
+            ).first()
+            if not user:
+                raise HTTPException(status_code=401, detail="Invalid token")
+            return {"user_id": user.id, "username": user.username}
 
-    token = cookie_token or header_token
-    if not token:
+        # Authorization header was set but doesn't carry an `ipmz_` token.
+        # The legacy "JWT via Bearer" path is gone; tell the caller
+        # explicitly instead of silently falling back on the cookie.
+        raise HTTPException(
+            status_code=401,
+            detail=(
+                "JWT bearer tokens are not accepted. Use the access_token "
+                "cookie or a static ipmz_ API token."
+            ),
+        )
+
+    # Cookie-only JWT path.
+    if not cookie_token:
         raise HTTPException(status_code=401, detail="Not authenticated")
 
     try:
-        payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
+        payload = jwt.decode(cookie_token, SECRET_KEY, algorithms=[ALGORITHM])
         user_id_str = payload.get("user_id")
         username = payload.get("username")
         if user_id_str is None:
