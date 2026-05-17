@@ -167,6 +167,13 @@ input[type="number"] {
   .pb-safe-modal {
     padding-bottom: max(env(safe-area-inset-bottom, 0px), 0.75rem);
   }
+  /* Absolute-position offset matching the iOS safe-area inset on top.
+     For HeroUI Modal closeButton override on fullscreen mobile modals —
+     the close button is `position: absolute` inside ModalContent and
+     ignores the header's padding, so we push it independently. */
+  .top-safe-modal {
+    top: max(env(safe-area-inset-top, 0px), 0.5rem);
+  }
 }
 
 /* react-colorful integration: minimal border + slightly rounder corners */

@@ -50,12 +50,12 @@ export function NetworkIpMapModal({
       scrollBehavior="inside"
       classNames={{
         base: "sm:!rounded-3xl bg-content1/95 border border-foreground/[0.08] h-dvh sm:h-[85vh] !max-h-dvh sm:!max-h-[85vh] !m-0 sm:my-0 !rounded-none sm:!max-w-[min(96vw,1600px)]",
-        wrapper: "items-stretch sm:items-center !p-0 sm:p-4",
+        wrapper: "items-stretch sm:items-center !p-0 sm:p-4 [&>*]:!max-h-dvh",
         backdrop: "bg-background/70 backdrop-blur-md",
         header: "border-b border-foreground/[0.06] shrink-0 pt-safe-modal sm:!pt-3",
         body: "flex flex-col min-h-0 overflow-hidden !p-0",
         footer: "border-t border-foreground/[0.06] shrink-0 pb-safe-modal sm:!pb-3",
-        closeButton: "hover:bg-foreground/[0.06]",
+        closeButton: "hover:bg-foreground/[0.06] top-safe-modal sm:!top-2",
       }}
     >
       <ModalContent>
