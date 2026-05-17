@@ -85,6 +85,94 @@ export default defineConfig({
   resolve: {
     alias: { "@": srcPath },
   },
+  // Split heavy vendor packages out of the main entry chunk. With
+  // route-level lazy loading already in place (see `App.tsx`), the
+  // main entry still bundles every package any page imports
+  // statically — `@heroui`, TanStack Query, react-hook-form + zod,
+  // recharts, react-router. Without manualChunks the entry stays
+  // >500 kB and trips Vite's chunk-size warning.
+  //
+  // Strategy: extract the npm-package name from each `node_modules`
+  // path and dispatch by *exact* name (not substring). This avoids
+  // the classic substring footgun where `id.includes("react")`
+  // captures `react-dom`, `react-router`, `react-leaflet`,
+  // `@react-aria/*`, etc. all at once.
+  //
+  // We don't precache-exclude any of these chunks: the SW
+  // `globPatterns` already covers `**/*.js`, so every split chunk
+  // ends up in the precache manifest automatically.
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (!id.includes("node_modules")) return;
+          // Extract the package name, scoped or unscoped:
+          //   /node_modules/react/index.js               → "react"
+          //   /node_modules/@heroui/react/dist/x.mjs     → "@heroui/react"
+          //   /node_modules/@heroui/react/node_modules/@react-aria/utils/...
+          //                                              → "@react-aria/utils"
+          //                                              (last node_modules wins)
+          const segments = id.split(/[/\\]node_modules[/\\]/);
+          const tail = segments[segments.length - 1];
+          const parts = tail.split(/[/\\]/);
+          const pkg = parts[0].startsWith("@")
+            ? `${parts[0]}/${parts[1]}`
+            : parts[0];
+
+          // Order matters only between buckets, not within: each
+          // arm tests pkg by exact name or prefix.
+          if (
+            pkg === "leaflet" ||
+            pkg === "react-leaflet" ||
+            pkg.startsWith("@react-leaflet/")
+          ) {
+            return "vendor-leaflet";
+          }
+          if (pkg === "recharts" || pkg.startsWith("d3-") || pkg === "victory-vendor") {
+            return "vendor-charts";
+          }
+          if (
+            pkg === "react-hook-form" ||
+            pkg === "zod" ||
+            pkg.startsWith("@hookform/")
+          ) {
+            return "vendor-forms";
+          }
+          if (
+            pkg.startsWith("@heroui/") ||
+            pkg.startsWith("@react-aria/") ||
+            pkg.startsWith("@react-stately/") ||
+            pkg.startsWith("@react-types/") ||
+            pkg === "framer-motion" ||
+            pkg === "tabbable" ||
+            pkg === "intl-messageformat"
+          ) {
+            return "vendor-heroui";
+          }
+          if (pkg.startsWith("@tanstack/")) return "vendor-tanstack";
+          if (pkg.startsWith("react-router")) return "vendor-router";
+          if (
+            pkg === "react" ||
+            pkg === "react-dom" ||
+            pkg === "scheduler" ||
+            pkg === "react-is"
+          ) {
+            return "vendor-react";
+          }
+          // Catch-all for everything else (lucide-react, date-fns,
+          // qrcode-react, react-colorful, @remix-run/router shared
+          // chunks, workbox-window, …). Keeping a single catch-all
+          // is intentional: peeling these into their own files
+          // bloats the *named* chunks (Rollup inlines shared deps
+          // back into their main consumer when no shared bucket
+          // exists). The catch-all also absorbs React core, which
+          // Rolldown does not surface as a `node_modules/react/…`
+          // module ID in this build — it lives in the shared graph.
+          return "vendor";
+        },
+      },
+    },
+  },
   server: {
     port: 5173,
     proxy: {
