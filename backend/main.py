@@ -1,5 +1,7 @@
 import os
+import re
 import time
+import uuid
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -33,7 +35,12 @@ from routers import (
     wifis,
 )
 from dependencies import auth_config, engine, get_session
-from logging_config import configure_logging, get_logger
+from logging_config import (
+    configure_logging,
+    get_logger,
+    reset_request_id,
+    set_request_id,
+)
 
 # ---------------------------------------------------------------------
 # Logging — configure as early as possible
@@ -41,6 +48,18 @@ from logging_config import configure_logging, get_logger
 configure_logging()
 log = get_logger()
 access_log = get_logger("access")
+
+# Module-level toggle for the access-log middleware. Read once at boot:
+# flipping the env at runtime would require a process restart anyway
+# (uvicorn workers reuse the same module).
+_ACCESS_LOG_ENABLED = os.getenv("LOG_ACCESS_ENABLED", "true").lower() == "true"
+
+# Characters allowed in an incoming `X-Request-ID` header. We accept the
+# header to keep request_id continuity when a reverse proxy injects one,
+# but we slugify it (strip anything not in this charset, cap length) so a
+# misbehaving client can't smuggle control chars / newlines into our log.
+_REQUEST_ID_RE = re.compile(r"[A-Za-z0-9._-]+")
+_REQUEST_ID_MAX = 64
 
 
 # ---------------------------------------------------------------------
@@ -100,21 +119,48 @@ app.add_middleware(
 
 
 # ---------------------------------------------------------------------
-# Request access log middleware
+# Request access log + request-id middleware
 # ---------------------------------------------------------------------
+def _resolve_request_id(request: Request) -> str:
+    """Honor an incoming `X-Request-ID` header when it's well-formed,
+    otherwise mint a fresh 12-char hex id. The sanitisation step matters:
+    the value ends up in our log lines and in the response header, so a
+    raw client-supplied string would let a misbehaving caller smuggle
+    newlines / control chars."""
+    incoming = request.headers.get("x-request-id")
+    if incoming:
+        match = _REQUEST_ID_RE.match(incoming)
+        if match:
+            candidate = match.group(0)[:_REQUEST_ID_MAX]
+            if candidate:
+                return candidate
+    return uuid.uuid4().hex[:12]
+
+
 @app.middleware("http")
 async def log_requests(request: Request, call_next):
+    rid = _resolve_request_id(request)
+    token = set_request_id(rid)
     start = time.perf_counter()
-    response = await call_next(request)
-    duration_ms = (time.perf_counter() - start) * 1000
-    access_log.info(
-        "%s %s -> %d (%.1f ms)",
-        request.method,
-        request.url.path,
-        response.status_code,
-        duration_ms,
-    )
-    return response
+    try:
+        response = await call_next(request)
+        duration_ms = (time.perf_counter() - start) * 1000
+        # Echo the request id back so the client can correlate too. Set
+        # before we (optionally) emit the access line so the same id is
+        # visible to whatever debugger is reading the response.
+        response.headers["X-Request-ID"] = rid
+        if _ACCESS_LOG_ENABLED:
+            access_log.info(
+                "%s %s %d %.1fms client=%s",
+                request.method,
+                request.url.path,
+                response.status_code,
+                duration_ms,
+                request.client.host if request.client else "-",
+            )
+        return response
+    finally:
+        reset_request_id(token)
 
 
 # ---------------------------------------------------------------------

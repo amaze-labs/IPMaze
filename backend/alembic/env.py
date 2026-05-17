@@ -29,9 +29,14 @@ from models import *  # noqa: F401,F403
 config = context.config
 
 # Interpret the config file for Python logging.
-# This line sets up loggers basically.
+# `disable_existing_loggers=False` is critical: the default (True) walks
+# every existing logger and flips `.disabled = True` on anything not
+# declared in alembic.ini, which would silently kill the app's `ipmaze*`
+# loggers configured by `logging_config.configure_logging()` for the
+# rest of the process lifetime — every access-log middleware call would
+# silently produce nothing.
 if config.config_file_name is not None:
-    fileConfig(config.config_file_name)
+    fileConfig(config.config_file_name, disable_existing_loggers=False)
 
 target_metadata = SQLModel.metadata
 

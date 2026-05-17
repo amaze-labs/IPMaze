@@ -7,10 +7,25 @@ Noisy third-party loggers (sqlalchemy.engine, httpx, …) are quieted with
 a level cap; the root logger is left alone so libraries we haven't
 explicitly handled don't accidentally start spamming after some future
 dep upgrade.
+
+Two output formats:
+- `text` (default) — human-readable, one line per record.
+- `json` — one JSON object per record, for Loki / ELK / CloudWatch.
+
+Every record carries a `request_id` field (default `-` outside of an HTTP
+request). The middleware in `main.py` sets it via `set_request_id` at
+the top of each request and resets it in `finally`. A `RequestIdFilter`
+attached to every handler ensures the format string can reference the
+field without a `KeyError` when no request is active.
 """
+from __future__ import annotations
+
+import json
 import logging
 import os
 import sys
+from contextvars import ContextVar, Token
+from datetime import datetime, timezone
 
 APP_LOGGER_NAME = "ipmaze"
 
@@ -27,16 +42,106 @@ _THIRD_PARTY_LOGGERS = (
     "urllib3",
 )
 
+# Request-scoped correlation id. Default `-` so logs emitted outside of
+# an HTTP request (startup, migrations, …) still format cleanly.
+request_id_var: ContextVar[str] = ContextVar("request_id", default="-")
+
+# Fields stdlib's LogRecord populates that we don't want re-emitted as
+# `extra` entries in JsonFormatter output. Anything not in this set and
+# not in the explicit JSON skeleton is a caller-supplied `extra={}` kwarg
+# and gets surfaced.
+_LOGRECORD_BUILTINS = frozenset(
+    {
+        "name", "msg", "args", "levelname", "levelno", "pathname", "filename",
+        "module", "exc_info", "exc_text", "stack_info", "lineno", "funcName",
+        "created", "msecs", "relativeCreated", "thread", "threadName",
+        "processName", "process", "taskName", "request_id", "message",
+        "asctime",
+    }
+)
+
+
+def set_request_id(value: str) -> Token:
+    """Set the current request's correlation id. Returns the contextvars
+    Token that must be passed to `reset_request_id` at end of scope."""
+    return request_id_var.set(value)
+
+
+def reset_request_id(token: Token) -> None:
+    """Restore the previous request_id value (typically `-`). Pair with
+    `set_request_id` in a try/finally inside the access-log middleware."""
+    request_id_var.reset(token)
+
+
+class RequestIdFilter(logging.Filter):
+    """Stamps every record with the contextvar's current `request_id`.
+
+    Required because every handler's formatter references
+    `%(request_id)s` (in text mode) / emits `request_id` (in JSON mode).
+    Without this filter, records produced by callers that don't know
+    about the field would explode with a KeyError on format. The
+    contextvar default (`-`) means non-HTTP records still format
+    cleanly.
+    """
+
+    def filter(self, record: logging.LogRecord) -> bool:  # noqa: D401
+        record.request_id = request_id_var.get()
+        return True
+
+
+class JsonFormatter(logging.Formatter):
+    """One JSON object per record. Stdlib only — no python-json-logger.
+
+    Skeleton fields: `ts` (ISO 8601 UTC, milliseconds), `level`, `logger`,
+    `request_id`, `message`. Extra kwargs supplied via
+    `logger.info(..., extra={"foo": "bar"})` are merged in. Exceptions
+    add `exc_type`, `exc_message`, `traceback`.
+    """
+
+    def format(self, record: logging.LogRecord) -> str:
+        # `record.message` is what we want — formatted with args.
+        record.message = record.getMessage()
+        payload: dict[str, object] = {
+            "ts": datetime.fromtimestamp(record.created, tz=timezone.utc)
+            .isoformat(timespec="milliseconds")
+            .replace("+00:00", "Z"),
+            "level": record.levelname,
+            "logger": record.name,
+            "request_id": getattr(record, "request_id", "-"),
+            "message": record.message,
+        }
+        # Caller-supplied extras: anything attached to the record that
+        # isn't a stdlib LogRecord built-in is fair game.
+        for key, value in record.__dict__.items():
+            if key in _LOGRECORD_BUILTINS or key.startswith("_"):
+                continue
+            payload[key] = value
+        if record.exc_info:
+            exc_type, exc_value, _ = record.exc_info
+            payload["exc_type"] = exc_type.__name__ if exc_type else None
+            payload["exc_message"] = str(exc_value) if exc_value else None
+            payload["traceback"] = self.formatException(record.exc_info)
+        return json.dumps(payload, default=str)
+
+
+def _build_formatter() -> logging.Formatter:
+    """Pick text or json based on LOG_FORMAT. Read at every call so
+    repeated `configure_logging()` calls honor env changes."""
+    fmt = os.getenv("LOG_FORMAT", "text").strip().lower()
+    if fmt == "json":
+        return JsonFormatter()
+    formatter = logging.Formatter(
+        fmt="%(asctime)s [%(levelname)s] %(name)s req=%(request_id)s: %(message)s",
+        datefmt="%Y-%m-%dT%H:%M:%S%z",
+    )
+    return formatter
+
 
 def _build_handler() -> logging.Handler:
-    """Stdout handler with the unified text formatter."""
+    """Stdout handler with the unified formatter + RequestIdFilter."""
     handler = logging.StreamHandler(sys.stdout)
-    handler.setFormatter(
-        logging.Formatter(
-            fmt="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
-            datefmt="%Y-%m-%dT%H:%M:%S%z",
-        )
-    )
+    handler.setFormatter(_build_formatter())
+    handler.addFilter(RequestIdFilter())
     return handler
 
 
