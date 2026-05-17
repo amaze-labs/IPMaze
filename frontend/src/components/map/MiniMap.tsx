@@ -1,6 +1,9 @@
 import { useEffect, useMemo } from "react";
 import { MapContainer, Marker, TileLayer, useMap } from "react-leaflet";
 import L from "leaflet";
+// Leaflet's CSS lives in the lazy MiniMap chunk so it doesn't ship to
+// users who never open a page that mounts the map.
+import "leaflet/dist/leaflet.css";
 
 import { useTheme } from "@/theme/ThemeContext";
 

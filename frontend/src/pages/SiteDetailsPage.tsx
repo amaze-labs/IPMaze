@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { Suspense, lazy, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Chip, Spinner } from "@heroui/react";
@@ -45,7 +45,11 @@ import { DetailsField } from "@/components/common/DetailsField";
 import { EmptyState } from "@/components/common/EmptyState";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { SiteFormModal } from "@/components/sites/SiteFormModal";
-import { MiniMap } from "@/components/map/MiniMap";
+// MiniMap is code-split: react-leaflet + leaflet (+ their CSS) only
+// ships once a page that mounts a map renders.
+const MiniMap = lazy(() =>
+  import("@/components/map/MiniMap").then((m) => ({ default: m.MiniMap }))
+);
 import { formatBandwidth } from "@/lib/utils";
 
 export function SiteDetailsPage() {
@@ -205,7 +209,11 @@ export function SiteDetailsPage() {
         {/* Location -------------------------------------------------- */}
         <DetailsSection title="Location" icon={<MapPin size={12} />} padded={false}>
           <div className="aspect-[16/6] w-full bg-content2">
-            <MiniMap latitude={site.latitude} longitude={site.longitude} />
+            <Suspense
+              fallback={<div className="h-full w-full bg-content2/40 animate-pulse" />}
+            >
+              <MiniMap latitude={site.latitude} longitude={site.longitude} />
+            </Suspense>
           </div>
           <div className="px-5 sm:px-6 py-5 grid grid-cols-1 sm:grid-cols-3 gap-5">
             <DetailsField

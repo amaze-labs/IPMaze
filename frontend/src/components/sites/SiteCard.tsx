@@ -1,3 +1,4 @@
+import { Suspense, lazy } from "react";
 import { Card, CardBody } from "@heroui/react";
 import {
   ArrowDown,
@@ -13,7 +14,10 @@ import {
 import { formatDistanceToNow } from "date-fns";
 
 import { Site, SiteVpn } from "@/api/schemas";
-import { MiniMap } from "@/components/map/MiniMap";
+// MiniMap is code-split: see SiteDetailsPage for rationale.
+const MiniMap = lazy(() =>
+  import("@/components/map/MiniMap").then((m) => ({ default: m.MiniMap }))
+);
 import { formatBandwidth } from "@/lib/utils";
 
 interface SiteCardProps {
@@ -92,7 +96,11 @@ export function SiteCard({
       >
         {/* Map */}
         <div className="aspect-[16/9] w-full overflow-hidden relative bg-content2">
-          <MiniMap latitude={site.latitude} longitude={site.longitude} />
+          <Suspense
+            fallback={<div className="h-full w-full bg-content2/40 animate-pulse" />}
+          >
+            <MiniMap latitude={site.latitude} longitude={site.longitude} />
+          </Suspense>
 
           {/* coords floating chip — top-left, content1/foreground tokens so it
               flips automatically between dark and light mode */}
