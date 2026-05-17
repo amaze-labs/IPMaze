@@ -175,9 +175,18 @@ def agent_report(
     # Prune > retention. Bounds the table at ~720 rows per site on a
     # 1-hour interval — enough for a month of trend graphs, small
     # enough that the SQLite file doesn't grow unbounded.
+    #
+    # Ownership has already been enforced on the parent `site` row a
+    # few lines above; adding the explicit `user_id` filter on the
+    # DELETE doesn't change the result set (site_id implies user_id
+    # via the foreign-key chain) but makes the statement
+    # self-contained and aligns with every other protected query in
+    # the project — `Every protected query MUST filter by user_id`
+    # per CLAUDE.md.
     cutoff = now - timedelta(days=SPEEDTEST_RETENTION_DAYS)
     session.exec(
         sql_delete(SiteSpeedtest).where(
+            SiteSpeedtest.user_id == user_data["user_id"],
             SiteSpeedtest.site_id == site.id,
             SiteSpeedtest.measured_at < cutoff,
         )
