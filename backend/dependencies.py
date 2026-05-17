@@ -68,6 +68,20 @@ if not SECRET_KEY:
 ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_SECONDS = int(os.getenv("ACCESS_TOKEN_EXPIRE_SECONDS", "3600"))
 
+# Sliding-session refresh: when a cookie-authenticated request lands and
+# more than `SESSION_SLIDING_REFRESH_THRESHOLD` of the token's lifetime has
+# already elapsed, `verify_jwt` re-issues a fresh cookie with
+# `exp = now + ACCESS_TOKEN_EXPIRE_SECONDS`. So `ACCESS_TOKEN_EXPIRE_SECONDS`
+# behaves as an inactivity timeout while the user keeps clicking; an idle
+# session still expires at the original `exp`. Refresh is cookie-only —
+# static `ipmz_` tokens never have an expiry, never get rewritten.
+SESSION_SLIDING_ENABLED = (
+    os.getenv("SESSION_SLIDING_ENABLED", "true").lower() == "true"
+)
+# Rewrite the cookie only when more than this fraction of the token lifetime
+# has elapsed, to avoid emitting Set-Cookie on every single request.
+SESSION_SLIDING_REFRESH_THRESHOLD = 0.5
+
 # Cookie name used to carry the access token in browsers.
 ACCESS_TOKEN_COOKIE = "access_token"
 
@@ -355,6 +369,7 @@ static_token_scheme = HTTPBearer(
 
 
 def verify_jwt(
+    response: Response,
     cookie_token: Optional[str] = Depends(cookie_scheme),
     header_creds: Optional[HTTPAuthorizationCredentials] = Depends(
         static_token_scheme
@@ -413,6 +428,7 @@ def verify_jwt(
         payload = jwt.decode(cookie_token, SECRET_KEY, algorithms=[ALGORITHM])
         user_id_str = payload.get("user_id")
         username = payload.get("username")
+        exp = payload.get("exp")
         if user_id_str is None:
             raise HTTPException(status_code=401, detail="Invalid token")
         user_id = UUID(user_id_str)
@@ -421,5 +437,28 @@ def verify_jwt(
 
     if not session.get(User, user_id):
         raise HTTPException(status_code=401, detail="Invalid token")
+
+    # Sliding-session refresh — cookie path only. If more than half the
+    # token lifetime has elapsed, mint a fresh JWT and rewrite the
+    # cookie so the session extends as long as the user keeps using it.
+    # The return shape stays {'user_id', 'username'}; this is a pure
+    # side-effect on the outbound response.
+    if SESSION_SLIDING_ENABLED and exp is not None:
+        try:
+            now = datetime.now(timezone.utc)
+            exp_dt = datetime.fromtimestamp(exp, tz=timezone.utc)
+            remaining = (exp_dt - now).total_seconds()
+            if remaining < (
+                ACCESS_TOKEN_EXPIRE_SECONDS * SESSION_SLIDING_REFRESH_THRESHOLD
+            ):
+                new_token = create_access_token(
+                    {"user_id": user_id, "username": username}
+                )
+                set_access_token_cookie(response, new_token)
+        except (OSError, OverflowError, ValueError):
+            # Defensive: a malformed `exp` shouldn't kill the request —
+            # the JWT already verified above, so the user is legitimate.
+            # Refresh just gets skipped this cycle.
+            pass
 
     return {"user_id": user_id, "username": username}
