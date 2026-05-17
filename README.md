@@ -129,7 +129,11 @@ development; tighten the ones called out under *Notes* for production.
 | `SESSION_SLIDING_ENABLED` | no | `true` | When `true`, every cookie-authenticated request refreshes the `access_token` cookie if more than half its lifetime has elapsed. Set to `false` for fixed-lifetime sessions (re-login required at exact expiry). |
 | `CORS_ALLOWED_ORIGINS` | no | `http://localhost:5173,http://localhost:3000` | Comma-separated allowlist. Leave empty when the SPA is served by FastAPI (same-origin). |
 | `DATABASE_FILE` | no | `database.db` (local) / `/data/database.db` (Docker) | SQLite file path. |
-| `LOG_LEVEL` | no | `INFO` | `DEBUG` / `INFO` / `WARNING` / `ERROR`. |
+| `LOG_LEVEL` | no | `INFO` | Level of the `ipmaze.*` application logger. `DEBUG` / `INFO` / `WARNING` / `ERROR`. |
+| `LOG_FORMAT` | no | `text` | Output format. `text` (human-readable, one line per record) or `json` (one JSON object per record, for Loki/ELK/CloudWatch). |
+| `LOG_ACCESS_ENABLED` | no | `true` | Set to `false` behind a reverse proxy that already logs HTTP traffic to silence the per-request access log line. |
+| `LOG_UVICORN_LEVEL` | no | `INFO` | Level for `uvicorn` / `uvicorn.error` server logs. `uvicorn.access` is always silenced when `LOG_ACCESS_ENABLED=true` (the in-app middleware logs requests instead). |
+| `LOG_THIRD_PARTY_LEVEL` | no | `WARNING` | Level cap for noisy third parties (`sqlalchemy.engine`, `httpx`, `httpcore`, `passlib`, `python_multipart`, `urllib3`). |
 | `COOKIE_SECURE` | no | `false` | Sets the `Secure` flag on the auth cookie. Must be `true` on HTTPS. |
 | `COOKIE_SAMESITE` | no | `strict` | `strict` / `lax` / `none`. Use `lax` only when the SPA and API live on different origins. |
 | `AUTH_MODE` | no | `local` | `local` (username/password) or `oidc` (SSO). Mutually exclusive. |
@@ -252,6 +256,35 @@ the header are rejected with a 401. They stay valid in either
   ```bash
   docker run -e APP_VERSION=v1.2.3 ipmaze:latest
   ```
+
+## Logging
+
+Every backend channel — the application code, uvicorn, sqlalchemy,
+httpx — flows through a single text formatter producing lines like:
+
+    2026-05-17T12:34:56+0200 [INFO] ipmaze.users req=ab3f1c2d4e09: User logged in: alice
+
+Sub-loggers are created via `get_logger("<name>")` from
+`logging_config.py`. Their parent `ipmaze` logger handles formatting,
+output to stdout, and isolation from the root logger.
+
+The middleware in `main.py` emits one access log line per request and
+honors an inbound `X-Request-ID` header (slugified, max 64 chars,
+fallback to a random 12-hex id). The same id is echoed in the
+response header and stamped on every log record produced while the
+request is being handled, via a `contextvars.ContextVar`. So a single
+HTTP call surfaces in the log with a consistent `req=…` across app
+log, error trace, and access line.
+
+Set `LOG_FORMAT=json` to switch the formatter to one JSON object per
+record (keys: `ts`, `level`, `logger`, `request_id`, `message`, plus
+`exc_type` / `exc_message` / `traceback` for tracebacks). Stdlib only,
+no `python-json-logger`. Pipe directly to Loki / ELK / CloudWatch.
+
+Tune verbosity per channel with `LOG_LEVEL` (app), `LOG_UVICORN_LEVEL`
+(server), `LOG_THIRD_PARTY_LEVEL` (sqlalchemy / httpx / passlib /
+multipart / urllib3). Disable the access log middleware entirely
+with `LOG_ACCESS_ENABLED=false` when a reverse proxy already covers it.
 
 ## Speedtest agent
 
