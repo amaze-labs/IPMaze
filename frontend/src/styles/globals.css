@@ -147,7 +147,7 @@ input[type="number"] {
  */
 @layer utilities {
   .pt-safe-top {
-    padding-top: max(env(safe-area-inset-top, 0px), 0.75rem);
+    padding-top: max(env(safe-area-inset-top, 0px), 1rem);
   }
   .pb-safe-bottom {
     padding-bottom: max(env(safe-area-inset-bottom, 0px), 1rem);
@@ -157,6 +157,15 @@ input[type="number"] {
   }
   .pr-safe-right {
     padding-right: max(env(safe-area-inset-right, 0px), 0px);
+  }
+  /* Modal/drawer top inset on iOS PWA. Same as pt-safe-top but with a
+     smaller floor to avoid double-padding when the underlying header
+     already supplies its own vertical spacing. */
+  .pt-safe-modal {
+    padding-top: max(env(safe-area-inset-top, 0px), 0.75rem);
+  }
+  .pb-safe-modal {
+    padding-bottom: max(env(safe-area-inset-bottom, 0px), 0.75rem);
   }
 }
 
