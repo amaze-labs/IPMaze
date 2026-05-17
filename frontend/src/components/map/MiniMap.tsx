@@ -14,8 +14,8 @@ const PIN_SVG = `
 <svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 40 40">
   <defs>
     <linearGradient id="pinGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#A78BFA"/>
-      <stop offset="100%" stop-color="#06B6D4"/>
+      <stop offset="0%" stop-color="var(--accent-300, #A78BFA)"/>
+      <stop offset="100%" stop-color="var(--accent-500, #6D28D9)"/>
     </linearGradient>
     <filter id="pinGlow" x="-50%" y="-50%" width="200%" height="200%">
       <feGaussianBlur stdDeviation="3"/>
