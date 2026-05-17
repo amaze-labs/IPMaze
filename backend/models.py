@@ -1,4 +1,5 @@
 import base64 as _base64
+import binascii
 from typing import Optional, List
 from datetime import datetime, timezone
 from uuid import UUID, uuid4
@@ -134,8 +135,13 @@ def _normalize_avatar_base64(v):
         )
     try:
         _base64.b64decode(v, validate=True)
-    except Exception:
-        raise ValueError("Avatar must be valid base64")
+    except (binascii.Error, ValueError) as exc:
+        # `binascii.Error` is what `b64decode(..., validate=True)` raises
+        # for bad alphabet / bad padding; `ValueError` covers the rare
+        # case where the input isn't bytes-like. Anything else escapes
+        # — a `MemoryError` here should not be silently turned into a
+        # "validation failure" hiding the actual condition.
+        raise ValueError("Avatar must be valid base64") from exc
     return v
 
 
