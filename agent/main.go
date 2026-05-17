@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"math"
 	"net"
 	"net/http"
 	"os"
@@ -127,15 +128,18 @@ type agentPayload struct {
 	PublicIP     string   `json:"public_ip,omitempty"`
 }
 
+// roundTo rounds v to the given number of decimal places using
+// half-away-from-zero semantics. `math.Round` implements exactly
+// that contract, replacing the previous sign-split manual offset
+// (`int64(v*p+0.5)` for non-negative, `int64(v*p-0.5)` for
+// negative) — easier to read, no `int64` overflow at the extremes,
+// and matches the intent of "round to N decimals" precisely.
 func roundTo(v float64, decimals int) float64 {
 	p := 1.0
 	for i := 0; i < decimals; i++ {
 		p *= 10
 	}
-	if v < 0 {
-		return float64(int64(v*p-0.5)) / p
-	}
-	return float64(int64(v*p+0.5)) / p
+	return math.Round(v*p) / p
 }
 
 func toMbps(bytesPerSec float64) float64 {
