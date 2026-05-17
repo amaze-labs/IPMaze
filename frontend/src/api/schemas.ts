@@ -130,9 +130,6 @@ export const WIFI_SECURITY = [
   "WPA2/WPA3",
 ] as const;
 
-export type WifiBand = (typeof WIFI_BANDS)[number];
-export type WifiSecurity = (typeof WIFI_SECURITY)[number];
-
 export const WifiSchema = z.object({
   id: z.string().uuid(),
   ssid: z.string(),
