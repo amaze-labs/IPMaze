@@ -125,7 +125,8 @@ development; tighten the ones called out under *Notes* for production.
 | Variable | Required | Default | Notes |
 | --- | --- | --- | --- |
 | `SECRET_KEY` | **yes** | — | HMAC secret used to sign JWTs and the OIDC state cookie. Generate with `python -c 'import secrets; print(secrets.token_hex(32))'`. The app refuses to boot when empty. |
-| `ACCESS_TOKEN_EXPIRE_SECONDS` | no | `3600` | JWT lifetime in seconds. |
+| `ACCESS_TOKEN_EXPIRE_SECONDS` | no | `3600` | JWT lifetime in seconds. With sliding sessions enabled (default) this is an **inactivity timeout**: every authenticated request past the 50% mark of the token lifetime triggers a fresh cookie. Set to e.g. `2592000` (30 days) for long-lived sessions that only expire after real inactivity. |
+| `SESSION_SLIDING_ENABLED` | no | `true` | When `true`, every cookie-authenticated request refreshes the `access_token` cookie if more than half its lifetime has elapsed. Set to `false` for fixed-lifetime sessions (re-login required at exact expiry). |
 | `CORS_ALLOWED_ORIGINS` | no | `http://localhost:5173,http://localhost:3000` | Comma-separated allowlist. Leave empty when the SPA is served by FastAPI (same-origin). |
 | `DATABASE_FILE` | no | `database.db` (local) / `/data/database.db` (Docker) | SQLite file path. |
 | `LOG_LEVEL` | no | `INFO` | `DEBUG` / `INFO` / `WARNING` / `ERROR`. |
@@ -182,6 +183,29 @@ Same pattern for Keycloak (`OIDC_ISSUER=https://keycloak.example.com/realms/<rea
 or Google (`OIDC_ISSUER=https://accounts.google.com`) — only the issuer
 URL and the credentials change. For Google, set `OIDC_ALLOWED_EMAILS`
 unless you intend to accept any Google account on the planet.
+
+### Sessions
+
+The SPA logs in by hitting `POST /api/login`, which sets an HttpOnly
+`access_token` cookie carrying a short-lived JWT. The cookie is the
+**only** way to obtain a session; the login response no longer returns
+the token in its body and `Authorization: Bearer <jwt>` is no longer
+accepted (the endpoint returns 401 with an explanatory message). Use a
+static `ipmz_` token for any non-browser client.
+
+Sessions slide by default: every authenticated request past the 50%
+mark of `ACCESS_TOKEN_EXPIRE_SECONDS` triggers a fresh `Set-Cookie`
+with a new `exp`. `ACCESS_TOKEN_EXPIRE_SECONDS` therefore behaves as an
+inactivity timeout — an active user is never logged out mid-session;
+an idle one expires at the cookie's original `exp`. Turn this off
+with `SESSION_SLIDING_ENABLED=false` for fixed-lifetime sessions.
+
+Example: 30-day inactivity timeout for a homelab:
+
+```bash
+ACCESS_TOKEN_EXPIRE_SECONDS=2592000
+SESSION_SLIDING_ENABLED=true
+```
 
 ### Static API tokens
 
