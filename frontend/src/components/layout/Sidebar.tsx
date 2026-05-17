@@ -58,8 +58,13 @@ export function Sidebar({
   const versionQuery = useQuery({
     queryKey: ["app-version"],
     queryFn: getAppVersion,
-    // Doesn't change for the lifetime of a session.
-    staleTime: 60 * 60 * 1000,
+    // The version is baked at image build time (`APP_VERSION` env →
+    // /api/version). It can't change during a session; mark the
+    // query as never stale and never GC'd so we don't waste any
+    // refetches or memory reclaims on a value that's immutable until
+    // the page is reloaded.
+    staleTime: Infinity,
+    gcTime: Infinity,
     retry: false,
   });
   const appVersion = versionQuery.data?.version ?? null;
