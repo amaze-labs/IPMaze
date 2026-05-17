@@ -1152,12 +1152,6 @@ class LoginRequest(BaseModel):
     password: str
 
 
-class TokenResponse(BaseModel):
-    detail: str
-    access_token: str
-    token_type: str = "bearer"
-
-
 class PasswordChangeRequest(BaseModel):
     old_password: str
     new_password: str
