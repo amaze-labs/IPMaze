@@ -1,0 +1,23 @@
+# Dependabot keeps the SHA-pinned `uses:` lines in
+# `.github/workflows/*.yml` in sync with upstream releases. Without
+# this, pinning to a commit SHA freezes the actions at the moment
+# they were pinned — no CVE updates, no bug fixes.
+#
+# The ecosystem rewrites the SHA on PR and updates the trailing
+# `# vN.M.K` comment so the version is still human-readable. Weekly
+# is enough for the cadence of action releases; the open-PR cap
+# prevents the queue from drowning the repo if several actions ship
+# at once.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: ci
+      include: scope
+    labels:
+      - dependencies
+      - github-actions
