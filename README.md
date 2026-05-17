@@ -5,10 +5,11 @@ and small networks. It catalogues sites, networks, Wi-Fi SSIDs, hosts
 (physical + virtual), interfaces, VIPs, clusters, labels and site-to-site
 VPNs.
 
-**Stack:** FastAPI + SQLModel + SQLite (Alembic migrations) + JWT/HttpOnly
-cookie auth on the backend; React + Vite + HeroUI + TanStack Query on the
-frontend. The SPA ships inside the same Docker image as the API
-(same-origin, no CORS).
+**Stack:** FastAPI + SQLModel + SQLite (Alembic migrations) on the backend;
+React + Vite + HeroUI + TanStack Query on the frontend. Auth via HttpOnly
+cookie session (JWT) for the SPA, plus optional static `ipmz_` Bearer
+tokens for scripts and the speedtest agent. The SPA ships inside the same
+Docker image as the API (same-origin, no CORS).
 
 ## Quick start (Docker)
 
@@ -108,8 +109,11 @@ accounts.
 
 **API documentation:** the backend auto-generates an OpenAPI 3.x spec from
 the code. Two entry points:
-- Interactive UI: `http://localhost:8000/docs` (Swagger UI, with built-in
-  "Authorize" button for the Bearer JWT).
+- Interactive UI: `http://localhost:8000/docs` (Swagger UI). When you're
+  logged into the SPA in the same browser, Swagger picks up the
+  same-origin cookie automatically — no manual step. For other accounts
+  or scripted exploration, click *Authorize* and paste a static `ipmz_`
+  token minted from *Settings → API token*.
 - Raw spec for import: `http://localhost:8000/openapi.json` — importable
   into Bruno, Insomnia, Postman, Hoppscotch, or any other HTTP client.
 
@@ -182,10 +186,13 @@ unless you intend to accept any Google account on the planet.
 ### Static API tokens
 
 A user can mint a personal static Bearer token from *Settings → API
-token* and paste it into scripts / cron / CI. The token is prefixed
-`ipmz_` so `verify_jwt` routes it past the JWT path. Reset and Revoke
-both live in the same panel. Static tokens stay valid in either auth
-mode.
+token* and paste it into scripts, cron, CI, or the speedtest agent.
+The token is prefixed `ipmz_` so `verify_jwt` resolves it via a
+direct DB lookup instead of JWT decoding, and it has no expiry —
+revoke or rotate it from the same panel. Static tokens are the
+**only** form of `Authorization: Bearer` accepted; opaque JWTs in
+the header are rejected with a 401. They stay valid in either
+`AUTH_MODE`.
 
 ## Operations
 
