@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"net"
 	"net/http"
 	"os"
 	"os/exec"
@@ -167,6 +168,23 @@ func runSpeedtest(ctx context.Context) (*speedtestResult, error) {
 	return &r, nil
 }
 
+// validIPv4 returns the canonical dotted-quad form of s if it parses
+// as an IPv4 address, or "" otherwise. We reject anything that isn't
+// IPv4 because the server-side Site.current_public_ip column stores
+// an IPv4 string (IPv6 support would need a schema change) and we'd
+// rather drop the field than send a value the API will reject.
+func validIPv4(s string) string {
+	ip := net.ParseIP(strings.TrimSpace(s))
+	if ip == nil {
+		return ""
+	}
+	v4 := ip.To4()
+	if v4 == nil {
+		return ""
+	}
+	return v4.String()
+}
+
 func fetchPublicIP(ctx context.Context) string {
 	if !reportPublicIP || publicIPURL == "" {
 		return ""
@@ -193,20 +211,40 @@ func fetchPublicIP(ctx context.Context) string {
 		slog.Warn("public IP read failed", "error", err)
 		return ""
 	}
+	// `raw` holds whatever the service returned (after light JSON
+	// unwrap); `validIPv4` is the gate that decides whether it ships.
+	// Anything else — HTML error page, IPv6, junk — is logged and
+	// dropped so we never POST a garbage `public_ip` string to the API.
+	var raw string
 	if strings.Contains(resp.Header.Get("Content-Type"), "json") {
 		var data map[string]any
 		if err := json.Unmarshal(body, &data); err == nil {
 			for _, k := range []string{"ip", "origin", "address"} {
 				if v, ok := data[k].(string); ok {
 					if t := strings.TrimSpace(v); t != "" {
-						return t
+						raw = t
+						break
 					}
 				}
 			}
-			return ""
 		}
 	}
-	return strings.TrimSpace(string(body))
+	if raw == "" {
+		raw = strings.TrimSpace(string(body))
+	}
+	ip := validIPv4(raw)
+	if ip == "" {
+		// Truncate the logged payload so an HTML error page from a
+		// captive portal or a misconfigured endpoint doesn't blow up
+		// the agent log.
+		head := raw
+		if len(head) > 80 {
+			head = head[:80]
+		}
+		slog.Warn("public IP response is not a valid IPv4, dropping", "value", head)
+		return ""
+	}
+	return ip
 }
 
 func buildPayload(ctx context.Context, st *speedtestResult) agentPayload {
