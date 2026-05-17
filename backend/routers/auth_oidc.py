@@ -61,8 +61,20 @@ _jwks_cache: Optional[Dict[str, Any]] = None
 
 
 class _OidcError(Exception):
-    """Internal sentinel — surfaces as a generic redirect-to-/login?error=...
-    so we never leak token contents, secrets, or tracebacks into the URL."""
+    """Internal sentinel — surfaces as a redirect to `/login?oidc_error=…`
+    so we never leak token contents, secrets, or tracebacks into the
+    URL.
+
+    Carries a server-controlled `code` slug that the SPA maps to a
+    human-readable line. The slug is always one of a closed
+    enumeration (see the `code=` arguments at each raise site below
+    and the matching switch in `LoginPage.tsx`); never a free-form
+    string sourced from a caller or the IdP.
+    """
+
+    def __init__(self, message: str, code: str = "oidc_callback_failed"):
+        super().__init__(message)
+        self.code = code
 
 
 # ---------------------------------------------------------------------
@@ -87,7 +99,10 @@ async def _get_jwks() -> Dict[str, Any]:
         discovery = await _get_discovery()
         jwks_uri = discovery.get("jwks_uri")
         if not jwks_uri:
-            raise _OidcError("discovery document is missing jwks_uri")
+            raise _OidcError(
+                "discovery document is missing jwks_uri",
+                code="discovery_failed",
+            )
         async with httpx.AsyncClient(timeout=10.0) as client:
             resp = await client.get(jwks_uri)
         resp.raise_for_status()
@@ -146,7 +161,10 @@ def _resolve_username(claims: Dict[str, Any]) -> str:
         value = claims.get(key)
         if isinstance(value, str) and value.strip():
             return value.strip()
-    raise _OidcError("could not derive a username from the ID token claims")
+    raise _OidcError(
+        "could not derive a username from the ID token claims",
+        code="missing_username_claim",
+    )
 
 
 def _resolve_full_name(claims: Dict[str, Any]) -> Optional[str]:
@@ -190,7 +208,8 @@ def _disambiguate_username(session: Session, base: str) -> str:
         if existing is None:
             return candidate
     raise _OidcError(
-        f"could not find a free username derived from {base!r}"
+        f"could not find a free username derived from {base!r}",
+        code="provisioning_failed",
     )
 
 
@@ -221,14 +240,17 @@ async def _validate_id_token(
         # validate() checks exp/iat/nbf plus the essential iss/aud above.
         claims_registry.validate(token.claims)
     except (JoseError, ValueError) as exc:
-        raise _OidcError(f"ID token validation failed: {exc}")
+        raise _OidcError(
+            f"ID token validation failed: {exc}",
+            code="id_token_invalid",
+        )
 
     claims = token.claims
     # `nonce` is OIDC-specific and not part of the JWT claims registry,
     # so we still compare it manually against the value we issued in
     # the login redirect.
     if claims.get("nonce") != expected_nonce:
-        raise _OidcError("nonce mismatch in ID token")
+        raise _OidcError("nonce mismatch in ID token", code="nonce_mismatch")
 
     return dict(claims)
 
@@ -238,9 +260,16 @@ async def _validate_id_token(
 # ---------------------------------------------------------------------
 
 def _redirect_with_error(error_code: str) -> RedirectResponse:
-    """Redirect back to the SPA login with a stable error code in ?error=.
-    The state cookie is always cleared on error paths."""
-    resp = RedirectResponse(f"/login?error={error_code}", status_code=302)
+    """Redirect back to the SPA login with a stable error slug in
+    `?oidc_error=…`. The state cookie is always cleared on error paths.
+
+    `error_code` MUST be a member of the closed enumeration agreed with
+    the SPA (`LoginPage.tsx::describeError`). Unknown codes degrade to
+    a generic line on the SPA side; never echo a free-form string.
+    """
+    resp = RedirectResponse(
+        f"/login?oidc_error={error_code}", status_code=302
+    )
     resp.delete_cookie(OIDC_STATE_COOKIE, path="/")
     return resp
 
@@ -265,11 +294,11 @@ async def oidc_login() -> RedirectResponse:
         discovery = await _get_discovery()
     except Exception:
         log.exception("OIDC discovery fetch failed")
-        return _redirect_with_error("oidc_callback_failed")
+        return _redirect_with_error("discovery_failed")
     authorize_endpoint = discovery.get("authorization_endpoint")
     if not authorize_endpoint:
         log.error("OIDC discovery is missing authorization_endpoint")
-        return _redirect_with_error("oidc_callback_failed")
+        return _redirect_with_error("discovery_failed")
 
     params = urlencode(
         {
@@ -309,13 +338,14 @@ async def oidc_callback(
     session: Session = Depends(get_session),
 ) -> RedirectResponse:
     """Receive the auth code, swap for tokens, validate, provision the local
-    user, set the IPMaze auth cookie. Failures collapse to a generic
-    /login?error=oidc_callback_failed redirect."""
+    user, set the IPMaze auth cookie. Failures collapse to a
+    /login?oidc_error=<slug> redirect, where the slug identifies the
+    specific failure (see `_OidcError.code` and `LoginPage.tsx`)."""
     try:
         return await _oidc_callback_impl(request, code, state, error, session)
     except _OidcError as exc:
-        log.warning("OIDC callback failed: %s", exc)
-        return _redirect_with_error("oidc_callback_failed")
+        log.warning("OIDC callback failed (%s): %s", exc.code, exc)
+        return _redirect_with_error(exc.code)
     except Exception:
         log.exception("Unhandled OIDC callback error")
         return _redirect_with_error("oidc_callback_failed")
@@ -330,30 +360,42 @@ async def _oidc_callback_impl(
 ) -> RedirectResponse:
     assert auth_config.oidc is not None
     if error:
-        raise _OidcError(f"IdP returned error={error!r}")
+        raise _OidcError(f"IdP returned error={error!r}", code="idp_error")
     if not code or not state:
-        raise _OidcError("missing code or state in callback")
+        raise _OidcError(
+            "missing code or state in callback", code="invalid_state_cookie"
+        )
 
     cookie_value = request.cookies.get(OIDC_STATE_COOKIE)
     if not cookie_value:
-        raise _OidcError("missing oidc_state cookie")
+        raise _OidcError(
+            "missing oidc_state cookie", code="missing_state_cookie"
+        )
     try:
         state_payload = _decode_state_cookie(cookie_value)
     except pyjwt.PyJWTError as exc:
-        raise _OidcError(f"invalid oidc_state cookie: {exc}")
+        raise _OidcError(
+            f"invalid oidc_state cookie: {exc}", code="invalid_state_cookie"
+        )
 
     if state_payload.get("state") != state:
-        raise _OidcError("state mismatch")
+        raise _OidcError("state mismatch", code="state_mismatch")
     code_verifier = state_payload.get("code_verifier")
     nonce = state_payload.get("nonce")
     if not code_verifier or not nonce:
-        raise _OidcError("oidc_state cookie missing code_verifier or nonce")
+        raise _OidcError(
+            "oidc_state cookie missing code_verifier or nonce",
+            code="invalid_state_cookie",
+        )
 
     # ---- token exchange
     discovery = await _get_discovery()
     token_endpoint = discovery.get("token_endpoint")
     if not token_endpoint:
-        raise _OidcError("discovery document is missing token_endpoint")
+        raise _OidcError(
+            "discovery document is missing token_endpoint",
+            code="discovery_failed",
+        )
 
     async with httpx.AsyncClient(timeout=10.0) as client:
         token_resp = await client.post(
@@ -370,19 +412,24 @@ async def _oidc_callback_impl(
         )
     if token_resp.status_code != 200:
         raise _OidcError(
-            f"token endpoint returned {token_resp.status_code}"
+            f"token endpoint returned {token_resp.status_code}",
+            code="token_exchange_failed",
         )
     tokens = token_resp.json()
     id_token = tokens.get("id_token")
     if not id_token:
-        raise _OidcError("token response missing id_token")
+        raise _OidcError(
+            "token response missing id_token", code="token_exchange_failed"
+        )
 
     claims = await _validate_id_token(id_token, nonce)
 
     sub = claims.get("sub")
     email = claims.get("email")
     if not isinstance(sub, str) or not sub:
-        raise _OidcError("ID token missing sub claim")
+        raise _OidcError(
+            "ID token missing sub claim", code="id_token_invalid"
+        )
 
     # ---- email allowlist
     if auth_config.oidc.allowed_emails:
@@ -452,7 +499,8 @@ async def _oidc_callback_impl(
             )
             if attempt == 1:
                 raise _OidcError(
-                    "could not provision OIDC user after retry"
+                    "could not provision OIDC user after retry",
+                    code="provisioning_failed",
                 )
             continue
         break

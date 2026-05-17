@@ -17,7 +17,10 @@ const inputClassNames = {
 };
 
 // Friendly copy for the error codes the backend redirects us to from the
-// OIDC callback. Anything we don't recognise falls back to a generic line.
+// OIDC callback. The slug enumeration is a closed set agreed with
+// `backend/routers/auth_oidc.py::_OidcError`; anything we don't
+// recognise falls back to a generic line so a future backend slug never
+// surfaces a blank banner.
 function describeError(code: string | null): string | null {
   if (!code) return null;
   switch (code) {
@@ -25,6 +28,24 @@ function describeError(code: string | null): string | null {
       return "Sign-in failed. Please try again or contact your administrator.";
     case "email_not_allowed":
       return "Your email is not authorised to access this instance.";
+    case "state_mismatch":
+    case "invalid_state_cookie":
+    case "missing_state_cookie":
+      return "Your sign-in session expired or was tampered with. Please try again.";
+    case "nonce_mismatch":
+      return "Sign-in could not be verified. Please try again.";
+    case "idp_error":
+      return "Your identity provider reported an error. Please try again or contact your administrator.";
+    case "id_token_invalid":
+      return "The identity provider returned an invalid token. Contact your administrator.";
+    case "token_exchange_failed":
+      return "Could not complete sign-in with your identity provider. Please try again.";
+    case "discovery_failed":
+      return "Could not reach your identity provider. Please try again later.";
+    case "missing_username_claim":
+      return "Your identity provider did not return a username. Contact your administrator.";
+    case "provisioning_failed":
+      return "Could not provision your account. Please try again or contact your administrator.";
     default:
       return "Sign-in failed.";
   }
@@ -44,13 +65,13 @@ export function LoginPage() {
   // stick around across an in-app navigation, and a later successful
   // local login would still show "Sign-in failed".
   const [oidcError] = useState<string | null>(() =>
-    describeError(searchParams.get("error")),
+    describeError(searchParams.get("oidc_error")),
   );
 
   useEffect(() => {
-    if (searchParams.get("error")) {
+    if (searchParams.get("oidc_error")) {
       const next = new URLSearchParams(searchParams);
-      next.delete("error");
+      next.delete("oidc_error");
       setSearchParams(next, { replace: true });
     }
     // Only on mount — once the param is captured into local state
