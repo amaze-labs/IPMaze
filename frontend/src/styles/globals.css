@@ -61,9 +61,14 @@ body {
   background: rgba(255, 255, 255, 0.18);
 }
 
-/* Selection */
+/* Selection — drive the highlight from the user-picked accent.
+   `--heroui-primary-500` is the raw HSL triplet ("H S% L%", no hsl()
+   wrapper) that ThemeContext writes whenever the accent changes; we
+   wrap it locally with an alpha for the translucent selection band.
+   The fallback triplet is the original hardcoded violet so the
+   selector still renders before ThemeContext has hydrated. */
 ::selection {
-  background: rgba(139, 92, 246, 0.35);
+  background: hsl(var(--heroui-primary-500, 258 90% 66%) / 0.35);
   color: #fafafa;
 }
 
