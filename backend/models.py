@@ -1142,19 +1142,25 @@ def _refresh_updated_at(session, _flush_context, _instances):
 # =====================================================================
 
 class RegisterRequest(BaseModel):
-    username: str
-    password: str
-    full_name: Optional[str] = None
+    # Length caps mirror the `User` table (USERNAME_MAX / PASSWORD_MAX /
+    # NAME_MAX) so a multi-megabyte body short-circuits at Pydantic
+    # validation instead of riding through `assert_password_compliant`
+    # and the argon2 hasher. `min_length=1` rejects empty strings up
+    # front so the duplicate-username SELECT and the policy check stay
+    # cheap.
+    username: str = Field(min_length=1, max_length=USERNAME_MAX)
+    password: str = Field(min_length=1, max_length=PASSWORD_MAX)
+    full_name: Optional[str] = Field(default=None, max_length=NAME_MAX)
 
 
 class LoginRequest(BaseModel):
-    username: str
-    password: str
+    username: str = Field(min_length=1, max_length=USERNAME_MAX)
+    password: str = Field(min_length=1, max_length=PASSWORD_MAX)
 
 
 class PasswordChangeRequest(BaseModel):
-    old_password: str
-    new_password: str
+    old_password: str = Field(min_length=1, max_length=PASSWORD_MAX)
+    new_password: str = Field(min_length=1, max_length=PASSWORD_MAX)
 
 
 class ApiTokenResponse(BaseModel):
