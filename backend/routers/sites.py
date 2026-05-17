@@ -245,7 +245,18 @@ def list_speedtests(
     if not site or site.user_id != user_data["user_id"]:
         raise HTTPException(status_code=404, detail="Site not found")
 
-    stmt = select(SiteSpeedtest).where(SiteSpeedtest.site_id == site_id)
+    # Ownership of `site` was enforced 3 lines above, so the filtered
+    # row set is already tenant-scoped — but the SELECT itself doesn't
+    # say so. Adding the explicit `user_id` predicate aligns this
+    # statement with the rest of the project (CLAUDE.md: every
+    # protected query MUST filter by `user_id`) and matches the
+    # tightening applied to the DELETE in `agent_report` (commit
+    # `e3dd31f`).
+    stmt = (
+        select(SiteSpeedtest)
+        .where(SiteSpeedtest.user_id == user_data["user_id"])
+        .where(SiteSpeedtest.site_id == site_id)
+    )
     if since is not None:
         stmt = stmt.where(SiteSpeedtest.measured_at >= since)
     stmt = stmt.order_by(SiteSpeedtest.measured_at.desc()).limit(limit)
