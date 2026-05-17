@@ -218,6 +218,7 @@ export function WifiFormModal({ isOpen, onClose, wifi }: WifiFormModalProps) {
                           aria-label="SSID"
                           variant="bordered"
                           radius="md"
+                          isRequired
                           isInvalid={!!errors.ssid}
                           errorMessage={errors.ssid?.message}
                           classNames={inputClassNames}

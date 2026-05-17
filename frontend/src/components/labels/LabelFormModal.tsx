@@ -152,6 +152,7 @@ export function LabelFormModal({ isOpen, onClose, label }: LabelFormModalProps) 
                           aria-label="Name"
                           variant="bordered"
                           radius="md"
+                          isRequired
                           isInvalid={!!errors.name}
                           errorMessage={errors.name?.message}
                           classNames={inputClassNames}

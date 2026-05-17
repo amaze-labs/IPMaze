@@ -203,6 +203,7 @@ export function InterfaceFormModal({
                         aria-label="Name"
                         variant="bordered"
                         radius="md"
+                        isRequired
                         isInvalid={!!errors.name}
                         errorMessage={errors.name?.message}
                         classNames={inputClassNames}
@@ -282,6 +283,7 @@ export function InterfaceFormModal({
                           aria-label="IP address"
                           variant="bordered"
                           radius="md"
+                          isRequired
                           isInvalid={!!errors.ip}
                           errorMessage={errors.ip?.message}
                           classNames={inputClassNames}

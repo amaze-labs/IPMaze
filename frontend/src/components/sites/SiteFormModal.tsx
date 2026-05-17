@@ -159,6 +159,7 @@ export function SiteFormModal({ isOpen, onClose, site }: SiteFormModalProps) {
                         aria-label="Name"
                         variant="bordered"
                         radius="md"
+                        isRequired
                         isInvalid={!!errors.name}
                         errorMessage={errors.name?.message}
                         classNames={inputClassNames}
@@ -219,6 +220,7 @@ export function SiteFormModal({ isOpen, onClose, site }: SiteFormModalProps) {
                           step="any"
                           variant="bordered"
                           radius="md"
+                          isRequired
                           isInvalid={!!errors.latitude}
                           errorMessage={errors.latitude?.message}
                           classNames={inputClassNames}
@@ -250,6 +252,7 @@ export function SiteFormModal({ isOpen, onClose, site }: SiteFormModalProps) {
                           step="any"
                           variant="bordered"
                           radius="md"
+                          isRequired
                           isInvalid={!!errors.longitude}
                           errorMessage={errors.longitude?.message}
                           classNames={inputClassNames}

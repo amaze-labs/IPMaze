@@ -222,6 +222,7 @@ export function VipFormModal({
                           aria-label="Hostname"
                           variant="bordered"
                           radius="md"
+                          isRequired
                           isInvalid={!!errors.hostname}
                           errorMessage={errors.hostname?.message}
                           classNames={inputClassNames}
@@ -326,6 +327,7 @@ export function VipFormModal({
                             aria-label="IP address"
                             variant="bordered"
                             radius="md"
+                            isRequired
                             isInvalid={!!errors.ip}
                             errorMessage={errors.ip?.message}
                             classNames={inputClassNames}

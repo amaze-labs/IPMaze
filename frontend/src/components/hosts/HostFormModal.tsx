@@ -297,6 +297,7 @@ export function HostFormModal({
                           aria-label="Hostname"
                           variant="bordered"
                           radius="md"
+                          isRequired
                           isInvalid={!!errors.hostname}
                           errorMessage={errors.hostname?.message}
                           classNames={inputClassNames}

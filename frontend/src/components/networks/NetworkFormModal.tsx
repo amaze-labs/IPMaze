@@ -235,6 +235,7 @@ export function NetworkFormModal({
                           aria-label="Subnet"
                           variant="bordered"
                           radius="md"
+                          isRequired
                           isInvalid={!!errors.subnet}
                           errorMessage={errors.subnet?.message}
                           classNames={inputClassNames}
