@@ -68,6 +68,16 @@ Keep them in sync.
 - Apply: automatic on app startup. Manual: `cd backend && uv run alembic upgrade head`.
 - The DB has a single user model (`User`) plus per-user-owned resources (sites, networks, hosts, vips, clusters, wifis, labels, interfaces, site_vpns). Every protected query MUST filter by `user_id == user_data["user_id"]`.
 
+## Logging
+
+- App logger is `ipmaze.*` — get sub-loggers via `get_logger("name")` from `logging_config`.
+- A single text formatter feeds every backend channel: `ipmaze`, `uvicorn`, `uvicorn.error`, `uvicorn.access`. Output shape is `YYYY-MM-DDTHH:MM:SS[+ZZZZ] [LEVEL] name req=<id>: msg`. Set `LOG_FORMAT=json` for one JSON object per line (Loki/ELK/CloudWatch).
+- `request_id` is propagated via a `ContextVar` in `logging_config.py` (`request_id_var`). A `RequestIdFilter` stamps every record so the formatter never `KeyError`s. Default `-` outside of HTTP requests (startup, migrations, …).
+- The access log is the FastAPI middleware in `main.py`, not `uvicorn.access` — the latter is silenced (level `WARNING`) by `configure_logging()` when `LOG_ACCESS_ENABLED=true` (the default) so we don't emit two lines per request. Disable the middleware itself with `LOG_ACCESS_ENABLED=false` when a reverse proxy already logs HTTP traffic.
+- The middleware honors an inbound `X-Request-ID` header (slugified to `[A-Za-z0-9._-]{1,64}`, otherwise replaced with a fresh `uuid4().hex[:12]`) and echoes it back as `X-Request-ID` on the response.
+- Noisy third parties (`sqlalchemy.engine`, `httpx`, `httpcore`, `passlib`, `python_multipart`, `urllib3`) are capped at `LOG_THIRD_PARTY_LEVEL` (default `WARNING`). The root logger is intentionally left unconfigured.
+- `backend/alembic/env.py` MUST call `fileConfig(..., disable_existing_loggers=False)`. The stdlib default (`True`) silently flips `Logger.disabled = True` on every existing logger not declared in `alembic.ini` — including `ipmaze.*` — which kills the access log for the rest of the process lifetime. Don't reintroduce the default.
+
 ## Output discipline
 
 - **No exported UUIDs**: `/api/export` serializes resources with local `_ref` strings (`s_0`, `n_3`, ...). The importer maps them to fresh UUIDs owned by the importing user. Any `id`/`user_id`/`created_at` field in the import payload is silently dropped (`extra="ignore"`).
