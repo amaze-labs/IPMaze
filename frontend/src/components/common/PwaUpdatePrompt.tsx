@@ -29,7 +29,7 @@ export function PwaUpdatePrompt() {
   if (!available || dismissed) return null;
 
   return (
-    <div className="fixed top-0 inset-x-0 z-[80] bg-content2/95 backdrop-blur-md border-b border-primary/40 px-4 py-2 flex items-center justify-between gap-3 shadow-lg">
+    <div className="fixed top-0 inset-x-0 z-[80] bg-content2/95 backdrop-blur-md border-b border-primary/40 px-4 pt-safe-modal pb-2 flex items-center justify-between gap-3 shadow-lg">
       <div className="flex items-center gap-2 text-sm">
         <Download size={14} className="text-primary-400" />
         <span>A new version of IPMaze is available.</span>
