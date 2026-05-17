@@ -9,6 +9,15 @@ export class ApiError extends Error {
   }
 }
 
+// Narrowing helper: returns `detail.detail` only when the JSON body is a
+// plain object with a string `detail` field. Replaces a pair of `as any`
+// casts that bypassed the `unknown` typing on the parsed body.
+function extractDetailString(detail: unknown): string | null {
+  if (typeof detail !== "object" || detail === null) return null;
+  const candidate = (detail as Record<string, unknown>).detail;
+  return typeof candidate === "string" ? candidate : null;
+}
+
 type FetchOpts = Omit<RequestInit, "body"> & {
   json?: unknown;
   query?: Record<string, string | number | boolean | undefined>;
@@ -56,10 +65,12 @@ export async function apiFetch<T>(path: string, opts: FetchOpts = {}): Promise<T
     } catch {
       // ignore parse errors
     }
-    const detailMsg =
-      typeof (detail as any)?.detail === "string"
-        ? (detail as any).detail
-        : `Request failed with status ${res.status}`;
+    // FastAPI's standard error shape is `{ "detail": "<string>" }` for
+    // HTTPException and `{ "detail": [{...}, ...] }` for validation
+    // errors. Pull out the string form when present; anything else
+    // (array, missing, non-object) falls through to the generic
+    // status-based message.
+    const detailMsg = extractDetailString(detail) ?? `Request failed with status ${res.status}`;
     throw new ApiError(res.status, detailMsg, detail);
   }
 
