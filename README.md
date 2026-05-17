@@ -49,6 +49,43 @@ API docs at `/docs`.
 The image already trusts `X-Forwarded-*` headers (`FORWARDED_ALLOW_IPS=*`),
 so the app sees real client IPs and the right scheme out of the box.
 
+### Deployment hardening
+
+For any deployment reachable from the public internet IPMaze **expects**
+a reverse proxy (Caddy / Traefik / nginx) or an edge service
+(Cloudflare, BunkerWeb, …) in front. That layer is responsible for:
+
+- **TLS termination.** IPMaze itself serves plain HTTP on `:8000`. Flip
+  `COOKIE_SECURE=true` once HTTPS is wired so the session cookie carries
+  the `Secure` flag.
+- **Rate limiting on `/api/login`.** IPMaze does not implement
+  in-process rate-limiting or per-user lockout. Password verification
+  uses argon2 (slow by design, ~50–200 ms per attempt depending on
+  CPU), which raises the per-attempt cost but does not cap concurrent
+  attempts. A proxy-level limit — e.g. `5 req / minute / IP`,
+  optionally paired with fail2ban watching the access log — is the
+  expected control. The same applies to `/api/auth/oidc/callback` if
+  you run OIDC behind an IdP that rate-limits its own token endpoint.
+- **Security headers.** IPMaze does not emit `Content-Security-Policy`,
+  `Strict-Transport-Security`, `X-Content-Type-Options` or
+  `Referrer-Policy` from the application layer. Set them on the proxy.
+  A minimal starting set:
+
+  ```
+  Strict-Transport-Security: max-age=31536000; includeSubDomains
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: same-origin
+  Content-Security-Policy: default-src 'self'; img-src 'self' data: https:; style-src 'self' 'unsafe-inline'; script-src 'self'
+  ```
+
+  HeroUI injects inline styles at runtime, so a `style-src` strict
+  enough to drop `'unsafe-inline'` will break the SPA. The other
+  directives can usually be tightened further.
+- **Network exposure.** Drop the `ports: 8000:8000` block from
+  `docker-compose.yml` once the proxy is on the same docker network —
+  the container shouldn't be reachable from `0.0.0.0` once the proxy
+  fronts it.
+
 ### CI / test builds
 
 A manual GitHub Action ("Build test image") builds a multi-arch Docker
