@@ -46,7 +46,7 @@ FROM python:3.12-slim-bookworm AS backend-builder
 
 # uv is a fast, drop-in pip replacement that reads pyproject.toml + uv.lock
 # directly. Installed once at the image level.
-RUN pip install --no-cache-dir uv==0.5.* \
+RUN pip install --no-cache-dir uv==0.11.14 \
  && apt-get update \
  && apt-get install -y --no-install-recommends build-essential \
  && rm -rf /var/lib/apt/lists/*
