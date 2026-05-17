@@ -13,6 +13,7 @@ import { registerSW } from "virtual:pwa-register";
 import App from "./App";
 import { AuthProvider } from "./auth/AuthContext";
 import { ThemeProvider } from "./theme/ThemeContext";
+import { ErrorBoundary } from "./components/common/ErrorBoundary";
 
 // Service worker registration. `autoUpdate` is set in vite.config.ts:
 // a newer build of the SPA is fetched in the background. We turn off
@@ -53,13 +54,15 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
     <ThemeProvider>
       <HeroUIProvider>
-        <QueryClientProvider client={queryClient}>
-          <BrowserRouter>
-            <AuthProvider>
-              <App />
-            </AuthProvider>
-          </BrowserRouter>
-        </QueryClientProvider>
+        <ErrorBoundary>
+          <QueryClientProvider client={queryClient}>
+            <BrowserRouter>
+              <AuthProvider>
+                <App />
+              </AuthProvider>
+            </BrowserRouter>
+          </QueryClientProvider>
+        </ErrorBoundary>
       </HeroUIProvider>
     </ThemeProvider>
   </React.StrictMode>

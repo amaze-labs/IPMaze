@@ -1,0 +1,73 @@
+import { Component, ReactNode } from "react";
+import { Button } from "@heroui/react";
+import { AlertTriangle, RotateCcw } from "lucide-react";
+
+type Props = { children: ReactNode };
+type State = { error: Error | null };
+
+/**
+ * Root-level error boundary. React's class component contract is still the
+ * only way to catch render-time errors in React 19 — there's no hooks
+ * equivalent for `componentDidCatch` / `getDerivedStateFromError`. We wrap
+ * the entire app once in `main.tsx` so a crash in any page renders a
+ * recoverable fallback instead of a blank screen.
+ *
+ * `reset()` clears the captured error so the user can retry without a full
+ * reload (useful when the underlying query / state has been corrected).
+ * The Reload button is the escape hatch for cases where the in-memory
+ * state itself is the cause.
+ */
+export class ErrorBoundary extends Component<Props, State> {
+  state: State = { error: null };
+
+  static getDerivedStateFromError(error: Error): State {
+    return { error };
+  }
+
+  componentDidCatch(error: Error, info: { componentStack?: string | null }) {
+    // eslint-disable-next-line no-console
+    console.error("[ErrorBoundary]", error, info);
+  }
+
+  reset = () => this.setState({ error: null });
+
+  render() {
+    if (!this.state.error) return this.props.children;
+    return (
+      <div className="min-h-dvh flex items-center justify-center p-6 bg-background">
+        <div className="max-w-md w-full bg-content1/60 border border-foreground/[0.08] rounded-2xl p-6 flex flex-col gap-3">
+          <div className="flex items-center gap-2 text-danger">
+            <AlertTriangle size={18} />
+            <span className="font-mono text-sm uppercase tracking-[0.18em]">
+              Something went wrong
+            </span>
+          </div>
+          <p className="text-sm text-default-500">
+            The page crashed. You can retry, or reload IPMaze entirely if the
+            error keeps appearing.
+          </p>
+          <pre className="text-[11px] font-mono text-default-400 bg-foreground/[0.04] rounded-lg p-3 overflow-x-auto">
+            {this.state.error.message}
+          </pre>
+          <div className="flex gap-2 pt-1">
+            <Button
+              size="sm"
+              variant="flat"
+              startContent={<RotateCcw size={14} />}
+              onPress={this.reset}
+            >
+              Retry
+            </Button>
+            <Button
+              size="sm"
+              color="primary"
+              onPress={() => window.location.reload()}
+            >
+              Reload
+            </Button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+}
