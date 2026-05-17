@@ -3,6 +3,15 @@
 @tailwind utilities;
 
 html,
+body {
+  /* In PWA standalone (iOS / Android) il bounce verticale dell'overscroll
+     non ha senso: non c'è URL bar da rivelare. Contienilo al solo elemento
+     che lo origina così pagine interne con scroll non producono un effetto
+     globale "rubber band" sull'intera app. */
+  overscroll-behavior-y: contain;
+}
+
+html,
 body,
 #root {
   height: 100%;
