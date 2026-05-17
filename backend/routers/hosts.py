@@ -133,7 +133,21 @@ def _replace_host_labels(
         session.add(HostLabel(host_id=host_id, label_id=lid))
 
 
-def _serialize_host(session: Session, host: Host) -> dict:
+def _serialize_host(
+    session: Session,
+    host: Host,
+    labels_by_host: dict[UUID, list[UUID]] | None = None,
+) -> dict:
+    """Serialize a single host. The list endpoint pre-fetches every
+    host_label row in a single query and passes the resulting
+    `host_id -> [label_id, ...]` map via `labels_by_host`. Single-host
+    endpoints (`GET /api/hosts/{id}`, create / update return paths)
+    don't bother and fall back to the per-host query — exactly one
+    query each, so no N+1."""
+    if labels_by_host is not None:
+        label_ids = labels_by_host.get(host.id, [])
+    else:
+        label_ids = _label_ids_for_host(session, host.id)
     return {
         "id": host.id,
         "hostname": host.hostname,
@@ -142,10 +156,26 @@ def _serialize_host(session: Session, host: Host) -> dict:
         "cluster_id": host.cluster_id,
         "parent_host_id": host.parent_host_id,
         "user_id": host.user_id,
-        "label_ids": _label_ids_for_host(session, host.id),
+        "label_ids": label_ids,
         "created_at": host.created_at,
         "updated_at": host.updated_at,
     }
+
+
+def _labels_by_host(
+    session: Session, host_ids: list[UUID]
+) -> dict[UUID, list[UUID]]:
+    """Batched variant of `_label_ids_for_host` for the list endpoint.
+    One IN-query, group in Python. Empty input → empty dict."""
+    if not host_ids:
+        return {}
+    rows = session.exec(
+        select(HostLabel).where(HostLabel.host_id.in_(host_ids))
+    ).all()
+    out: dict[UUID, list[UUID]] = {hid: [] for hid in host_ids}
+    for r in rows:
+        out[r.host_id].append(r.label_id)
+    return out
 
 
 @router.post("/api/hosts", response_model=HostRead, tags=["hosts"])
@@ -253,7 +283,8 @@ def read_hosts(
 ):
     statement = select(Host).where(Host.user_id == user_data["user_id"])
     hosts = session.exec(statement).all()
-    return [_serialize_host(session, h) for h in hosts]
+    labels_by_host = _labels_by_host(session, [h.id for h in hosts])
+    return [_serialize_host(session, h, labels_by_host) for h in hosts]
 
 
 @router.get("/api/hosts/{host_id}", response_model=HostRead, tags=["hosts"])
