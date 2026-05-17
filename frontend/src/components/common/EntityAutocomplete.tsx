@@ -52,6 +52,13 @@ interface EntityAutocompleteProps<T extends object> {
   isInvalid?: boolean;
   errorMessage?: string;
   isDisabled?: boolean;
+  /**
+   * Marks the underlying HeroUI Autocomplete as required — surfaces both
+   * the visible asterisk and `aria-required="true"` on the form control.
+   * Matches the prop the form modals already pass to plain `<Input>` /
+   * `<Select>` siblings (commit 46ec6b0).
+   */
+  isRequired?: boolean;
   /** Whether the user can clear the selection. Default: true. */
   isClearable?: boolean;
   id?: string;
@@ -96,6 +103,7 @@ export function EntityAutocomplete<T extends object>({
   isInvalid,
   errorMessage,
   isDisabled,
+  isRequired,
   isClearable = true,
   id,
   ariaLabel,
@@ -126,6 +134,7 @@ export function EntityAutocomplete<T extends object>({
       variant="bordered"
       radius="md"
       isDisabled={isDisabled ?? disabledFromEmpty}
+      isRequired={isRequired}
       isInvalid={isInvalid}
       errorMessage={errorMessage}
       isClearable={isClearable}

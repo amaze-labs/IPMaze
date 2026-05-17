@@ -228,6 +228,7 @@ export function InterfaceFormModal({
                       <EntityAutocomplete<Network>
                         id="iface-network"
                         ariaLabel="Network"
+                        isRequired
                         items={networks}
                         value={field.value}
                         onChange={(id) => field.onChange(id ?? "")}

@@ -272,6 +272,7 @@ export function VipFormModal({
                         <EntityAutocomplete<Network>
                           id="vip-network"
                           ariaLabel="Network"
+                          isRequired
                           items={networks}
                           value={field.value}
                           onChange={(id) => field.onChange(id ?? "")}

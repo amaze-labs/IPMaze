@@ -404,6 +404,7 @@ export function NetworkFormModal({
                           <EntityAutocomplete<Site>
                             id="net-site"
                             ariaLabel="Site"
+                            isRequired
                             items={sites}
                             value={field.value}
                             onChange={(id) => field.onChange(id ?? "")}
