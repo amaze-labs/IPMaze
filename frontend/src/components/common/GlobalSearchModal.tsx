@@ -318,7 +318,7 @@ export function GlobalSearchModal({ isOpen, onClose }: GlobalSearchModalProps) {
       {/* Panel */}
       <div className="relative w-full max-w-[640px] rounded-3xl bg-content1/95 border border-foreground/[0.08] shadow-2xl shadow-primary/10 ring-inner-soft overflow-hidden flex flex-col max-h-[calc(80vh-20px)]">
         {/* Input row */}
-        <div className="flex items-center gap-3 px-5 pt-4 pb-3 border-b border-foreground/[0.06]">
+        <div className="flex items-center gap-3 px-5 pt-safe-modal sm:!pt-4 pb-3 border-b border-foreground/[0.06]">
           <Search size={18} className="text-default-400 shrink-0" />
           <input
             ref={inputRef}
@@ -421,7 +421,7 @@ export function GlobalSearchModal({ isOpen, onClose }: GlobalSearchModalProps) {
         </div>
 
         {/* Footer hint strip */}
-        <div className="flex items-center justify-between gap-3 px-5 py-2 pb-safe-bottom border-t border-foreground/[0.06] bg-foreground/[0.02]">
+        <div className="flex items-center justify-between gap-3 px-5 py-2 pb-safe-modal sm:!pb-2 border-t border-foreground/[0.06] bg-foreground/[0.02]">
           <div className="flex items-center gap-3 text-[10px] text-default-500 font-medium">
             <span className="inline-flex items-center gap-1">
               <kbd className="inline-flex items-center justify-center h-5 px-1.5 rounded bg-foreground/[0.06] border border-foreground/[0.10] font-mono">

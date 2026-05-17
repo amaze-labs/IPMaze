@@ -185,8 +185,8 @@ export function NetworkFormModal({
           base: "sm:!rounded-3xl !rounded-none !m-0 sm:my-0 h-dvh sm:h-auto !max-h-dvh sm:!max-h-[calc(100dvh-2rem)] bg-content1/95 border border-foreground/[0.08]",
           wrapper: "items-stretch sm:items-center !p-0 sm:p-4",
           backdrop: "bg-background/70 backdrop-blur-md",
-          header: "border-b border-foreground/[0.06]",
-          footer: "border-t border-foreground/[0.06]",
+          header: "border-b border-foreground/[0.06] pt-safe-modal sm:!pt-3",
+          footer: "border-t border-foreground/[0.06] pb-safe-modal sm:!pb-3",
           closeButton: "hover:bg-foreground/[0.06]",
         }}
       >
