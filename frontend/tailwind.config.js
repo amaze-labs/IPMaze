@@ -10,6 +10,17 @@ export default {
     "./node_modules/@heroui/**/dist/**/*.{js,ts,jsx,tsx,mjs}",
   ],
   darkMode: "class",
+  // `hoverOnlyWhenSupported` compiles every `hover:*` utility under
+  // `@media (hover: hover) and (pointer: fine) { … }`. On touch
+  // devices (iOS Safari, Android Chrome in mobile mode), the `:hover`
+  // pseudo-class sticks AFTER a tap until the user taps somewhere
+  // else — so a card stays "lit up" the entire time the finger is
+  // scrolling the page. With this flag the hover styles simply do
+  // not apply on `hover: none` devices, eliminating the stuck-hover
+  // class of bugs without per-component refactors.
+  future: {
+    hoverOnlyWhenSupported: true,
+  },
   theme: {
     extend: {
       fontFamily: {

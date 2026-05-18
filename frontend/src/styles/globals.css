@@ -9,6 +9,11 @@ html {
      in the viewport meta tag (see `index.html`), the PWA stops zooming
      entirely when installed as a standalone app on iOS. */
   touch-action: manipulation;
+  /* Kill the default grey flash iOS draws on top of any tapped element
+     (links, buttons, role=button surfaces). HeroUI / Tailwind already
+     own the focus + hover treatment; the iOS overlay just stacks an
+     unwanted grey wash on top of our own styles. */
+  -webkit-tap-highlight-color: transparent;
 }
 
 html,

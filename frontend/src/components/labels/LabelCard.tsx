@@ -33,7 +33,7 @@ export function LabelCard({
         isPressable
         disableRipple
         onPress={() => onEdit(label)}
-        className="group !rounded-2xl bg-content1/60 border border-foreground/[0.06] hover:border-primary/40 transition-[border-color,box-shadow] duration-300 ease-out overflow-hidden shadow-none hover:shadow-glow-sm w-full ring-inner-soft"
+        className="touch-pan-y group !rounded-2xl bg-content1/60 border border-foreground/[0.06] hover:border-primary/40 transition-[border-color,box-shadow] duration-300 ease-out overflow-hidden shadow-none hover:shadow-glow-sm w-full ring-inner-soft"
       >
         <CardBody className="p-3.5">
           <div className="flex items-center gap-3">

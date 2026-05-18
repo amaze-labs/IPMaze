@@ -23,7 +23,7 @@ export function VipCard({ vip, network, onEdit, index = 0 }: VipCardProps) {
         isPressable
         disableRipple
         onPress={() => onEdit(vip)}
-        className="group !rounded-[28px] bg-content1/60 border border-foreground/[0.06] hover:border-primary/40 transition-[border-color,box-shadow] duration-300 ease-out overflow-hidden shadow-none hover:shadow-glow-sm w-full ring-inner-soft"
+        className="touch-pan-y group !rounded-[28px] bg-content1/60 border border-foreground/[0.06] hover:border-primary/40 transition-[border-color,box-shadow] duration-300 ease-out overflow-hidden shadow-none hover:shadow-glow-sm w-full ring-inner-soft"
       >
         <CardBody className="p-5 space-y-4">
           {/* Header: icon + hostname + IP chip */}

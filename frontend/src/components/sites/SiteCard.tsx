@@ -92,7 +92,7 @@ export function SiteCard({
         isPressable
         disableRipple
         onPress={() => onEdit(site)}
-        className="group !rounded-[28px] bg-content1/60 border border-foreground/[0.06] hover:border-primary/40 transition-[border-color,box-shadow] duration-300 ease-out overflow-hidden shadow-none hover:shadow-glow-sm w-full ring-inner-soft"
+        className="touch-pan-y group !rounded-[28px] bg-content1/60 border border-foreground/[0.06] hover:border-primary/40 transition-[border-color,box-shadow] duration-300 ease-out overflow-hidden shadow-none hover:shadow-glow-sm w-full ring-inner-soft"
       >
         {/* Map */}
         <div className="aspect-[16/9] w-full overflow-hidden relative bg-content2">
