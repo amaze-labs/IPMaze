@@ -11,7 +11,6 @@ import {
   Wifi,
   Tag,
   Settings,
-  X,
 } from "lucide-react";
 
 import { cn, getInitials } from "@/lib/utils";
@@ -78,42 +77,35 @@ export function Sidebar({
     if (isMobileOpen) onMobileClose?.();
   };
 
-  // Inner sidebar content reused by both desktop aside and mobile drawer
-  const content = (showCloseButton: boolean) => (
+  // Inner sidebar content reused by both desktop aside and mobile drawer.
+  // The mobile drawer's dismiss UX is fully delegated to the backdrop
+  // (tap anywhere outside the panel — see the <button> backdrop below
+  // in the JSX) and to the NavLink click handler (`handleNavClick`).
+  // The explicit X close button was redundant with both and stole real
+  // estate from the brand row on small viewports.
+  const content = (
     <>
       {/* right edge gradient seam (desktop only — drawer has its own border) */}
       <div className="pointer-events-none absolute top-0 bottom-0 right-0 w-px bg-gradient-to-b from-transparent via-primary/25 to-transparent hidden md:block" />
 
-      {/* Brand + (mobile) close button */}
-      <div className="flex items-center justify-between gap-3 px-2 py-1 mb-9">
-        <div className="flex items-center gap-3">
-          <div className="relative">
-            <div className="absolute inset-0 rounded-xl bg-gradient-primary blur-md opacity-60 animate-pulse-glow" />
-            <img
-              src="/logo.jpg"
-              alt="IPMaze logo"
-              className="relative w-10 h-10 rounded-xl object-cover shadow-lg shadow-primary/40 ring-inner-soft"
-            />
-          </div>
-          <div className="leading-tight">
-            <p className="text-xl font-semibold tracking-tight">IPMaze</p>
-            {appVersion && (
-              <p className="text-[9px] uppercase tracking-[0.22em] text-default-400 font-medium mt-0.5">
-                {appVersion}
-              </p>
-            )}
-          </div>
+      {/* Brand */}
+      <div className="flex items-center gap-3 px-2 py-1 mb-9">
+        <div className="relative">
+          <div className="absolute inset-0 rounded-xl bg-gradient-primary blur-md opacity-60 animate-pulse-glow" />
+          <img
+            src="/logo.jpg"
+            alt="IPMaze logo"
+            className="relative w-10 h-10 rounded-xl object-cover shadow-lg shadow-primary/40 ring-inner-soft"
+          />
         </div>
-        {showCloseButton && (
-          <button
-            type="button"
-            onClick={onMobileClose}
-            aria-label="Close menu"
-            className="w-9 h-9 rounded-xl flex items-center justify-center text-default-500 hover:text-foreground hover:bg-foreground/[0.06] transition-colors"
-          >
-            <X size={18} />
-          </button>
-        )}
+        <div className="leading-tight">
+          <p className="text-xl font-semibold tracking-tight">IPMaze</p>
+          {appVersion && (
+            <p className="text-[9px] uppercase tracking-[0.22em] text-default-400 font-medium mt-0.5">
+              {appVersion}
+            </p>
+          )}
+        </div>
       </div>
 
       {/* Global search trigger — clicking opens the search palette;
@@ -230,7 +222,7 @@ export function Sidebar({
           the main column scrolls; without this the Settings button and the
           user card slide off the screen on long pages. */}
       <aside className="hidden md:flex shrink-0 w-[260px] sticky top-0 self-start h-dvh max-h-dvh overflow-y-auto flex-col bg-content1/40 backdrop-blur-2xl border-r border-foreground/[0.06] px-3 py-5 relative z-10">
-        {content(false)}
+        {content}
       </aside>
 
       {/* Mobile drawer — backdrop + sliding panel */}
@@ -258,7 +250,7 @@ export function Sidebar({
             isMobileOpen ? "translate-x-0" : "-translate-x-full"
           )}
         >
-          {content(true)}
+          {content}
         </aside>
       </div>
 
