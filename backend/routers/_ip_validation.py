@@ -2,26 +2,56 @@
 
 Both routers used to carry an identical `_validate_ip_in_network` that
 only checked CIDR containment. The check is now consolidated here and
-extended with a gateway rejection: a Network's `gateway` IP is already
-in use by the router itself and must not be reassigned to a host
-interface or a VIP, regardless of whether the IP falls inside the
-subnet (it always does).
+extended with three rejections for IPs that are never legitimately
+assignable to a host interface or a VIP, regardless of whether they
+technically fall inside the subnet:
 
-The helper raises FastAPI `HTTPException(422)` for both classes of
+  - The `gateway` of the network (already in use by the router).
+  - The network address (the subnet identifier itself).
+  - The broadcast address (the last address of the subnet).
+
+The helper raises FastAPI `HTTPException(422)` for every class of
 failure, matching the previous behaviour of `_validate_ip_in_network`
 in `vips.py` / `interfaces.py` — caller-visible status codes do not
 change with the consolidation.
 """
+
+from ipaddress import ip_address, ip_network
 
 from fastapi import HTTPException, status
 
 from models import Network, assert_ip_in_subnet
 
 
+def _reserved_endpoints(subnet: str) -> tuple[str, str] | None:
+    """Return `(network_addr, broadcast_addr)` for `subnet`, both as
+    canonical strings, OR `None` when the subnet has no reserved
+    endpoints to enforce.
+
+    Exemptions:
+      - IPv4 `/31` (RFC 3021 — two-host point-to-point links) and
+        `/32` (single-host route): both addresses are usable, so we
+        do NOT reject the network or broadcast address.
+      - IPv6 `/127` (point-to-point) and `/128` (single host):
+        likewise. IPv6 has no broadcast in the classical sense — the
+        last address is the subnet-router anycast / reserved range
+        — so blocking it on a `/127` is still a net win for hosts,
+        but on a `/128` there is only one address to begin with.
+
+    Returning `None` short-circuits both checks in `validate_ip_in_network`.
+    """
+    net = ip_network(subnet, strict=False)
+    if net.version == 4 and net.prefixlen >= 31:
+        return None
+    if net.version == 6 and net.prefixlen >= 127:
+        return None
+    return str(net.network_address), str(net.broadcast_address)
+
+
 def validate_ip_in_network(ip: str, network: Network) -> None:
     """Reject the IP if it does not belong on this Network.
 
-    Two checks, in order:
+    Four checks, in order:
       1. CIDR containment — the IP must fall inside `network.subnet`.
          Delegates to `assert_ip_in_subnet` (models.py) so the IP /
          CIDR parsing rules stay in one place.
@@ -30,10 +60,21 @@ def validate_ip_in_network(ip: str, network: Network) -> None:
          to a host interface or a VIP would create an obvious
          layer-3 collision that the UI can't visualise after the
          fact.
+      3. Network-address equality — the IP must NOT be the subnet
+         identifier (e.g. `10.0.0.0` on `10.0.0.0/24`). This address
+         is reserved by definition.
+      4. Broadcast-address equality — the IP must NOT be the last
+         address of the subnet (e.g. `10.0.0.255` on `10.0.0.0/24`).
+         For IPv6 this is the subnet-router anycast / reserved
+         range; same treatment.
 
-    Both classes of failure surface as a 422 with a human-readable
-    `detail`. The frontend's `formatApiError` helpers render the
-    `detail` verbatim, so the message has to be self-contained.
+    Checks 3 and 4 are skipped on RFC-3021-style `/31` and on `/32`
+    (and `/127`, `/128` for IPv6) where both endpoints are
+    legitimately usable host addresses. See `_reserved_endpoints`.
+
+    Every failure surfaces as a 422 with a human-readable `detail`.
+    The frontend's `formatApiError` helpers render the `detail`
+    verbatim, so the message has to be self-contained.
     """
     try:
         assert_ip_in_subnet(ip, network.subnet)
@@ -48,6 +89,45 @@ def validate_ip_in_network(ip: str, network: Network) -> None:
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail=(
                 f"IP {ip} is the gateway of network {network.subnet} "
+                "and cannot be reassigned to a host or VIP"
+            ),
+        )
+
+    endpoints = _reserved_endpoints(network.subnet)
+    if endpoints is None:
+        # /31, /32, /127, /128 — no reserved endpoints to enforce.
+        return
+
+    # Normalise the candidate IP to its canonical string form before
+    # comparing. `ipaddress` guarantees the same canonical form on
+    # both sides ("10.0.0.0", not "10.000.0.000"; "2001:db8::" not
+    # "2001:0db8:0:0:0:0:0:0"), so a literal `==` is enough — no
+    # `hmac.compare_digest` needed here, these aren't secrets.
+    try:
+        canonical = str(ip_address(ip))
+    except ValueError as exc:
+        # Should not happen: `assert_ip_in_subnet` above already
+        # parsed `ip` successfully. Surface as 422 anyway so the
+        # caller never sees a 500 from this path.
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=str(exc),
+        ) from exc
+
+    network_addr, broadcast_addr = endpoints
+    if canonical == network_addr:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=(
+                f"IP {ip} is the network address of {network.subnet} "
+                "and cannot be reassigned to a host or VIP"
+            ),
+        )
+    if canonical == broadcast_addr:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=(
+                f"IP {ip} is the broadcast address of {network.subnet} "
                 "and cannot be reassigned to a host or VIP"
             ),
         )
