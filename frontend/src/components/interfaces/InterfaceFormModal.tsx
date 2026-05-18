@@ -9,7 +9,7 @@ import {
   ModalHeader,
   Switch,
 } from "@heroui/react";
-import { useForm, Controller } from "react-hook-form";
+import { useForm, useWatch, Controller } from "react-hook-form";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { Interface, InterfaceCreate, Network } from "@/api/schemas";
@@ -20,6 +20,7 @@ import {
 import { listSites } from "@/api/endpoints/sites";
 import { ApiError } from "@/api/client";
 import { EntityAutocomplete } from "@/components/common/EntityAutocomplete";
+import { ipInCidr, looksLikeIp } from "@/lib/ip";
 
 interface InterfaceFormModalProps {
   isOpen: boolean;
@@ -109,6 +110,25 @@ export function InterfaceFormModal({
     reset,
     formState: { errors, isSubmitting },
   } = useForm<FormValues>({ defaultValues: emptyForm() });
+
+  // Live-read the IP field so the network selector can narrow itself
+  // to the subnets that actually contain the IP the user is typing.
+  // `useWatch` triggers a re-render on every keystroke in the IP
+  // input but only this component cares.
+  const ipWatch = useWatch({ control, name: "ip" }) ?? "";
+  const { networkItems, ipOutsideAllNetworks } = useMemo(() => {
+    if (!looksLikeIp(ipWatch)) {
+      return { networkItems: networks, ipOutsideAllNetworks: false };
+    }
+    const subset = networks.filter((n) => ipInCidr(ipWatch, n.subnet));
+    // No-match → keep the full list so the user can still pick a
+    // network (the IP might be the typo, not the subnet). The
+    // warning hint below the selector tells them why.
+    if (subset.length === 0) {
+      return { networkItems: networks, ipOutsideAllNetworks: true };
+    }
+    return { networkItems: subset, ipOutsideAllNetworks: false };
+  }, [ipWatch, networks]);
 
   useEffect(() => {
     if (isOpen) {
@@ -229,7 +249,7 @@ export function InterfaceFormModal({
                         id="iface-network"
                         ariaLabel="Network"
                         isRequired
-                        items={networks}
+                        items={networkItems}
                         value={field.value}
                         onChange={(id) => field.onChange(id ?? "")}
                         getKey={(n) => n.id}
@@ -259,6 +279,11 @@ export function InterfaceFormModal({
                       />
                     )}
                   />
+                  {ipOutsideAllNetworks && (
+                    <p className="text-xs text-warning mt-1 pl-1">
+                      The IP doesn't fit inside any existing network.
+                    </p>
+                  )}
                 </div>
 
                 {/* IP + MAC */}
