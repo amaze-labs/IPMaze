@@ -172,8 +172,8 @@ export function VipFormModal({
         placement="center"
         scrollBehavior="inside"
         classNames={{
-          base: "sm:!rounded-3xl !rounded-none !m-0 sm:my-0 h-dvh sm:h-auto !max-h-dvh sm:!max-h-[calc(100dvh-2rem)] bg-content1/95 border border-foreground/[0.08]",
-          wrapper: "items-stretch sm:items-center !p-0 sm:p-4 [&>*]:!max-h-dvh",
+          base: "my-0 sm:my-8 rounded-none sm:rounded-large h-[100dvh] sm:h-auto max-h-[100dvh] sm:max-h-[85vh] bg-content1/95 border border-foreground/[0.08]",
+          wrapper: "items-end sm:items-center !p-0 sm:p-4",
           backdrop: "bg-background/70 backdrop-blur-md",
           header: "border-b border-foreground/[0.06] pt-safe-modal sm:!pt-3",
           footer: "border-t border-foreground/[0.06] pb-safe-modal sm:!pb-3",
