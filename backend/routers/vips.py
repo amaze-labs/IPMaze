@@ -21,9 +21,9 @@ from models import (
     VipCreate,
     VipRead,
     VipUpdate,
-    assert_ip_in_subnet,
     find_ip_collision_in_network,
 )
+from routers._ip_validation import validate_ip_in_network
 
 router = APIRouter(dependencies=[Depends(verify_jwt)])
 
@@ -49,13 +49,6 @@ def _check_cluster_ownership(
         raise HTTPException(status_code=403, detail="Forbidden")
 
 
-def _validate_ip_in_network(ip: str, network: Network) -> None:
-    try:
-        assert_ip_in_subnet(ip, network.subnet)
-    except ValueError as e:
-        raise HTTPException(status_code=422, detail=str(e))
-
-
 @router.post("/api/vips", response_model=VipRead, tags=["vips"])
 def create_vip(
     vip: VipCreate,
@@ -64,7 +57,7 @@ def create_vip(
 ):
     user_id = user_data["user_id"]
     network = _get_owned_network(session, vip.network_id, user_id)
-    _validate_ip_in_network(vip.ip, network)
+    validate_ip_in_network(vip.ip, network)
     collision = find_ip_collision_in_network(session, vip.network_id, vip.ip)
     if collision:
         raise HTTPException(status_code=409, detail=collision)
@@ -97,7 +90,7 @@ def update_vip(
     final_network_id = update_data.get("network_id", vip_db.network_id)
     final_ip = update_data.get("ip", vip_db.ip)
     network = _get_owned_network(session, final_network_id, user_id)
-    _validate_ip_in_network(final_ip, network)
+    validate_ip_in_network(final_ip, network)
     if final_network_id != vip_db.network_id or final_ip != vip_db.ip:
         collision = find_ip_collision_in_network(
             session,

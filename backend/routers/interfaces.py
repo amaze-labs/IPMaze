@@ -10,10 +10,10 @@ from models import (
     InterfaceUpdate,
     Network,
     Host,
-    assert_ip_in_subnet,
     find_ip_collision_in_network,
 )
 from dependencies import get_session, verify_jwt
+from routers._ip_validation import validate_ip_in_network
 
 router = APIRouter(dependencies=[Depends(verify_jwt)])
 
@@ -36,13 +36,6 @@ def _get_owned_host(session: Session, host_id: UUID, user_id: UUID) -> Host:
     return host_db
 
 
-def _validate_ip_in_network(ip: str, network: Network) -> None:
-    try:
-        assert_ip_in_subnet(ip, network.subnet)
-    except ValueError as e:
-        raise HTTPException(status_code=422, detail=str(e))
-
-
 @router.post("/api/interfaces", response_model=InterfaceRead, tags=["interfaces"])
 def create_interface(
     interface: InterfaceCreate,
@@ -52,7 +45,7 @@ def create_interface(
     user_id = user_data["user_id"]
     network = _get_owned_network(session, interface.network_id, user_id)
     _get_owned_host(session, interface.host_id, user_id)
-    _validate_ip_in_network(interface.ip, network)
+    validate_ip_in_network(interface.ip, network)
     # Cross-table uniqueness: the IP must be free against BOTH the
     # interface table (DB-level constraint catches same-table collisions)
     # AND the vip table (no DB constraint can span tables).
@@ -91,7 +84,7 @@ def update_interface(
     final_network_id = update_data.get("network_id", interface_db.network_id)
     final_ip = update_data.get("ip", interface_db.ip)
     network = _get_owned_network(session, final_network_id, user_id)
-    _validate_ip_in_network(final_ip, network)
+    validate_ip_in_network(final_ip, network)
     # Re-check cross-table uniqueness on the resulting (network, ip) pair,
     # excluding the row we are about to update.
     if (
