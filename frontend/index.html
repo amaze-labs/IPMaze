@@ -2,7 +2,12 @@
 <html lang="en" class="dark">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
+    <!-- maximum-scale=1.0 + user-scalable=no: PWA installed as standalone app
+         should not pinch-zoom (matches native iOS app behavior). Browser users
+         can still use system-level zoom (Cmd/Ctrl +). iOS Safari ignores
+         user-scalable=no on its own from iOS 10 onward — maximum-scale=1.0
+         is required to actually block the gesture. -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content" />
     <meta name="description" content="Lightweight IPAM for homelabs and small networks." />
     <meta name="theme-color" content="#000000" />
 

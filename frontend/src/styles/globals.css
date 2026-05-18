@@ -2,6 +2,15 @@
 @tailwind components;
 @tailwind utilities;
 
+html {
+  /* `touch-action: manipulation` keeps native scroll + pinch (where
+     pinch is allowed) but kills the 300 ms double-tap-to-zoom delay
+     on iOS Safari. Combined with `maximum-scale=1.0 + user-scalable=no`
+     in the viewport meta tag (see `index.html`), the PWA stops zooming
+     entirely when installed as a standalone app on iOS. */
+  touch-action: manipulation;
+}
+
 html,
 body {
   /* In PWA standalone (iOS / Android) il bounce verticale dell'overscroll
