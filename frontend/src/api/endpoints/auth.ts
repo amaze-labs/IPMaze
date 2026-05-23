@@ -9,6 +9,7 @@ const AuthConfigSchema = z.object({
   oidc: z
     .object({
       button_label: z.string(),
+      profile_editing_enabled: z.boolean(),
     })
     .optional(),
 });

@@ -50,7 +50,7 @@ import { exportAll, importAll } from "@/api/endpoints/transfer";
 import { ApiError } from "@/api/client";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { ACCENT_PRESETS, useTheme } from "@/theme/ThemeContext";
-import { avatarSrc, fileToResizedAvatar } from "@/lib/avatar";
+import { fileToResizedAvatar, profileAvatarSrc } from "@/lib/avatar";
 import { getInitials } from "@/lib/utils";
 
 interface SettingsModalProps {
@@ -82,9 +82,15 @@ export function SettingsModal({
 }: SettingsModalProps) {
   const { user, refresh, logout, config } = useAuth();
   const { accent, setAccent } = useTheme();
-  // In OIDC mode the IdP owns passwords — the change-password sub-block is
-  // dropped. The rest of the Account tab (profile + API token) stays.
+  // In OIDC mode the IdP always owns passwords, and may also own
+  // username / display name / email / avatar based on backend policy.
   const showPasswordSection = config?.mode !== "oidc";
+  const profileEditingEnabled =
+    config?.mode === "oidc"
+      ? config.oidc?.profile_editing_enabled === true
+      : true;
+  const showManagedProfileNotice =
+    config?.mode === "oidc" && !profileEditingEnabled;
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 
@@ -94,6 +100,7 @@ export function SettingsModal({
   // Account state
   const [username, setUsername] = useState(user?.username ?? "");
   const [fullName, setFullName] = useState(user?.full_name ?? "");
+  const [email, setEmail] = useState(user?.email ?? "");
   const [accountError, setAccountError] = useState<string | null>(null);
   // Brief flash on the button after a successful save (1.5s) — replaces
   // the old persistent green banner.
@@ -104,6 +111,10 @@ export function SettingsModal({
   // ""`) in onAvatarChange lets the user re-pick the same file.
   const fileInputAvatarRef = useRef<HTMLInputElement | null>(null);
   const [avatarError, setAvatarError] = useState<string | null>(null);
+  const avatarImageSrc = profileAvatarSrc(
+    user?.avatar_base64,
+    user?.gravatar_url,
+  );
 
   // Password state
   const [oldPassword, setOldPassword] = useState("");
@@ -143,6 +154,7 @@ export function SettingsModal({
       setSelectedTab("account");
       setUsername(user.username);
       setFullName(user.full_name ?? "");
+      setEmail(user.email ?? "");
       setAccountError(null);
       setAccountSaved(false);
       setAvatarError(null);
@@ -196,7 +208,9 @@ export function SettingsModal({
       queryClient.setQueryData(["api-token"], { token: null });
     },
     onError: (err) => {
-      setTokenError(err instanceof Error ? err.message : "Token revoke failed.");
+      setTokenError(
+        err instanceof Error ? err.message : "Token revoke failed.",
+      );
     },
   });
 
@@ -215,13 +229,21 @@ export function SettingsModal({
   // ---- Account update ------------------------------------------------
   const accountMutation = useMutation({
     mutationFn: async () => {
-      if (!user) return;
-      const updates: { username?: string; full_name?: string | null } = {};
+      if (!user || !profileEditingEnabled) return;
+      const updates: {
+        username?: string;
+        full_name?: string | null;
+        email?: string | null;
+      } = {};
       const trimmedUsername = username.trim();
       const trimmedName = fullName.trim();
+      const trimmedEmail = email.trim();
       if (trimmedUsername !== user.username) updates.username = trimmedUsername;
       if (trimmedName !== (user.full_name ?? "")) {
         updates.full_name = trimmedName === "" ? null : trimmedName;
+      }
+      if (trimmedEmail !== (user.email ?? "")) {
+        updates.email = trimmedEmail === "" ? null : trimmedEmail;
       }
       if (Object.keys(updates).length === 0) {
         return;
@@ -238,6 +260,12 @@ export function SettingsModal({
       setAccountSaved(false);
       if (err instanceof ApiError && err.status === 409) {
         setAccountError("Username already taken.");
+      } else if (err instanceof ApiError && err.status === 422) {
+        setAccountError("Enter a valid email address.");
+      } else if (err instanceof ApiError && err.status === 403) {
+        setAccountError(
+          "Profile changes are managed by your identity provider.",
+        );
       } else {
         setAccountError(err instanceof Error ? err.message : "Update failed.");
       }
@@ -250,14 +278,20 @@ export function SettingsModal({
   // AuthContext so Sidebar and Settings re-render together.
   const avatarMutation = useMutation({
     mutationFn: async (next: string | null) => {
-      if (!user) return;
+      if (!user || !profileEditingEnabled) return;
       await updateUser(user.id, { avatar_base64: next });
     },
     onSuccess: () => refresh(),
     onError: (err) => {
-      setAvatarError(
-        err instanceof Error ? err.message : "Avatar update failed.",
-      );
+      if (err instanceof ApiError && err.status === 403) {
+        setAvatarError(
+          "Profile changes are managed by your identity provider.",
+        );
+      } else {
+        setAvatarError(
+          err instanceof Error ? err.message : "Avatar update failed.",
+        );
+      }
     },
   });
 
@@ -267,6 +301,7 @@ export function SettingsModal({
     // Reset so re-picking the same file fires onChange again.
     e.target.value = "";
     if (!file) return;
+    if (!profileEditingEnabled) return;
     if (!file.type.startsWith("image/")) {
       setAvatarError("Pick an image file.");
       return;
@@ -320,16 +355,13 @@ export function SettingsModal({
       } else if (err instanceof ApiError && err.status === 400) {
         // Policy rejection: backend returns
         // {detail: {message, errors: [...]}}
-        const inner = (err.detail as { detail?: unknown } | undefined)
-          ?.detail;
+        const inner = (err.detail as { detail?: unknown } | undefined)?.detail;
         if (
           inner &&
           typeof inner === "object" &&
           Array.isArray((inner as { errors?: unknown }).errors)
         ) {
-          setPasswordError(
-            ((inner as { errors: string[] }).errors).join(". "),
-          );
+          setPasswordError((inner as { errors: string[] }).errors.join(". "));
         } else {
           setPasswordError(
             err instanceof Error ? err.message : "Password change failed.",
@@ -437,7 +469,8 @@ export function SettingsModal({
   const accountChanged =
     user !== null &&
     (username.trim() !== user.username ||
-      fullName.trim() !== (user.full_name ?? ""));
+      fullName.trim() !== (user.full_name ?? "") ||
+      email.trim() !== (user.email ?? ""));
 
   const onSignOut = async () => {
     await logout();
@@ -462,8 +495,7 @@ export function SettingsModal({
         header: "border-b border-foreground/[0.06] pt-safe-modal sm:!pt-3",
         footer: "border-t border-foreground/[0.06] pb-safe-modal sm:!pb-3",
         closeButton: "hover:bg-foreground/[0.06] top-safe-modal sm:!top-2",
-      }}
-    >
+      }}>
       <ModalContent>
         {(close) => (
           <>
@@ -483,15 +515,13 @@ export function SettingsModal({
                 aria-label="Settings tabs"
                 classNames={{
                   base: "w-full",
-                  tabList:
-                    "gap-4 p-0 border-b border-foreground/[0.06] -mt-1",
+                  tabList: "gap-4 p-0 border-b border-foreground/[0.06] -mt-1",
                   cursor: "bg-primary",
                   tab: "px-2 h-9 data-[selected=true]:font-medium",
                   tabContent:
                     "text-default-400 group-data-[selected=true]:text-foreground",
                   panel: "pt-4 px-0",
-                }}
-              >
+                }}>
                 {/* ============================ ACCOUNT ============================ */}
                 <Tab
                   key="account"
@@ -500,8 +530,7 @@ export function SettingsModal({
                       <UserIcon size={14} strokeWidth={1.75} />
                       Account
                     </span>
-                  }
-                >
+                  }>
                   <div>
                     {/* Profile -------------------------------------------- */}
                     <section>
@@ -514,43 +543,53 @@ export function SettingsModal({
                       <div className="flex items-center gap-4">
                         <div
                           role="button"
-                          tabIndex={0}
+                          tabIndex={profileEditingEnabled ? 0 : -1}
                           aria-label="Change avatar"
-                          onClick={() =>
-                            fileInputAvatarRef.current?.click()
-                          }
+                          aria-disabled={!profileEditingEnabled}
+                          onClick={() => {
+                            if (profileEditingEnabled) {
+                              fileInputAvatarRef.current?.click();
+                            }
+                          }}
                           onKeyDown={(e) => {
+                            if (!profileEditingEnabled) return;
                             if (e.key === "Enter" || e.key === " ") {
                               e.preventDefault();
                               fileInputAvatarRef.current?.click();
                             }
                           }}
-                          className="relative shrink-0 group cursor-pointer outline-none rounded-full focus-visible:ring-2 focus-visible:ring-primary/60"
-                        >
-                          {avatarSrc(user?.avatar_base64) ? (
+                          className={`relative shrink-0 group outline-none rounded-full focus-visible:ring-2 focus-visible:ring-primary/60 ${
+                            profileEditingEnabled
+                              ? "cursor-pointer"
+                              : "cursor-default opacity-70"
+                          }`}>
+                          {avatarImageSrc ? (
                             <img
-                              src={avatarSrc(user?.avatar_base64)!}
+                              src={avatarImageSrc}
                               alt=""
                               className="w-16 h-16 rounded-full object-cover ring-1 ring-foreground/10"
                             />
                           ) : (
                             <div className="w-16 h-16 rounded-full bg-gradient-primary-vivid flex items-center justify-center text-white text-lg font-semibold ring-1 ring-foreground/10">
-                              {getInitials(user?.full_name ?? user?.username, "??")}
+                              {getInitials(
+                                user?.full_name ?? user?.username,
+                                "??",
+                              )}
                             </div>
                           )}
 
-                          {/* Hover/focus overlay — same trigger surface as
-                              the wrapper, just the visual cue. */}
-                          <div className="pointer-events-none absolute inset-0 rounded-full bg-background/70 backdrop-blur-sm flex items-center justify-center opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity">
-                            <span className="text-[10px] uppercase tracking-[0.18em] font-semibold text-foreground">
-                              {avatarMutation.isPending ? "…" : "Upload"}
-                            </span>
-                          </div>
+                          {profileEditingEnabled && (
+                            <div className="pointer-events-none absolute inset-0 rounded-full bg-background/70 backdrop-blur-sm flex items-center justify-center opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity">
+                              <span className="text-[10px] uppercase tracking-[0.18em] font-semibold text-foreground">
+                                {avatarMutation.isPending ? "…" : "Upload"}
+                              </span>
+                            </div>
+                          )}
 
                           {/* Remove badge — only when an avatar is set.
                               stopPropagation so clicking × doesn't open
                               the file picker right after clearing. */}
-                          {user?.avatar_base64 && (
+                          {user?.avatar_base64 && profileEditingEnabled && (
                             <button
                               type="button"
                               aria-label="Remove avatar"
@@ -558,8 +597,7 @@ export function SettingsModal({
                                 e.stopPropagation();
                                 avatarMutation.mutate(null);
                               }}
-                              className="absolute -top-1 -right-1 w-5 h-5 rounded-full bg-danger text-white text-xs flex items-center justify-center shadow-md opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity hover:bg-danger/90"
-                            >
+                              className="absolute -top-1 -right-1 w-5 h-5 rounded-full bg-danger text-white text-xs flex items-center justify-center shadow-md opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity hover:bg-danger/90">
                               ×
                             </button>
                           )}
@@ -569,6 +607,7 @@ export function SettingsModal({
                             type="file"
                             accept="image/*"
                             hidden
+                            disabled={!profileEditingEnabled}
                             onChange={onAvatarChange}
                           />
                         </div>
@@ -577,8 +616,7 @@ export function SettingsModal({
                           <div>
                             <label
                               htmlFor="settings-username"
-                              className={fieldLabel}
-                            >
+                              className={fieldLabel}>
                               Username
                             </label>
                             <Input
@@ -586,6 +624,7 @@ export function SettingsModal({
                               aria-label="Username"
                               value={username}
                               onValueChange={setUsername}
+                              isDisabled={!profileEditingEnabled}
                               variant="bordered"
                               radius="md"
                               size="sm"
@@ -598,8 +637,7 @@ export function SettingsModal({
                           <div>
                             <label
                               htmlFor="settings-fullname"
-                              className={fieldLabel}
-                            >
+                              className={fieldLabel}>
                               Display name
                             </label>
                             <Input
@@ -607,14 +645,44 @@ export function SettingsModal({
                               aria-label="Display name"
                               value={fullName}
                               onValueChange={setFullName}
+                              isDisabled={!profileEditingEnabled}
                               variant="bordered"
                               radius="md"
                               size="sm"
                               classNames={inputClassNames}
                             />
                           </div>
+                          <div>
+                            <label
+                              htmlFor="settings-email"
+                              className={fieldLabel}>
+                              Email
+                            </label>
+                            <Input
+                              id="settings-email"
+                              aria-label="Email"
+                              type="email"
+                              value={email}
+                              onValueChange={setEmail}
+                              isDisabled={!profileEditingEnabled}
+                              variant="bordered"
+                              radius="md"
+                              size="sm"
+                              autoCapitalize="off"
+                              autoCorrect="off"
+                              spellCheck="false"
+                              classNames={inputClassNames}
+                              description="Used for Gravatar when no custom avatar is uploaded."
+                            />
+                          </div>
                         </div>
                       </div>
+                      {showManagedProfileNotice && (
+                        <p className="text-[11px] text-default-500 mt-2 pl-1">
+                          Profile changes, including email and Gravatar
+                          fallback, are managed by your identity provider.
+                        </p>
+                      )}
                       {avatarError && (
                         <p className="text-[11px] text-danger mt-2 pl-1">
                           {avatarError}
@@ -625,21 +693,22 @@ export function SettingsModal({
                           {accountError}
                         </p>
                       )}
-                      <div className="flex justify-end mt-3">
-                        <Button
-                          color="primary"
-                          size="sm"
-                          className="!rounded-2xl font-medium"
-                          isLoading={accountMutation.isPending}
-                          isDisabled={!accountChanged}
-                          onPress={() => accountMutation.mutate()}
-                          startContent={
-                            accountSaved ? <Check size={14} /> : undefined
-                          }
-                        >
-                          {accountSaved ? "Saved" : "Save changes"}
-                        </Button>
-                      </div>
+                      {profileEditingEnabled && (
+                        <div className="flex justify-end mt-3">
+                          <Button
+                            color="primary"
+                            size="sm"
+                            className="!rounded-2xl font-medium"
+                            isLoading={accountMutation.isPending}
+                            isDisabled={!accountChanged}
+                            onPress={() => accountMutation.mutate()}
+                            startContent={
+                              accountSaved ? <Check size={14} /> : undefined
+                            }>
+                            {accountSaved ? "Saved" : "Save changes"}
+                          </Button>
+                        </div>
+                      )}
                     </section>
 
                     {/* Change password (hidden in OIDC mode) -------------- */}
@@ -648,13 +717,11 @@ export function SettingsModal({
                         <h3 className={sectionTitle}>Change password</h3>
                         <form
                           onSubmit={onPasswordSubmit}
-                          className="space-y-2.5"
-                        >
+                          className="space-y-2.5">
                           <div>
                             <label
                               htmlFor="old-password"
-                              className={fieldLabel}
-                            >
+                              className={fieldLabel}>
                               Current password
                             </label>
                             <Input
@@ -673,8 +740,7 @@ export function SettingsModal({
                                   className="text-default-400 hover:text-default-200 transition-colors"
                                   aria-label={
                                     showPw ? "Hide password" : "Show password"
-                                  }
-                                >
+                                  }>
                                   {showPw ? (
                                     <EyeOff size={16} />
                                   ) : (
@@ -688,8 +754,7 @@ export function SettingsModal({
                           <div>
                             <label
                               htmlFor="new-password"
-                              className={fieldLabel}
-                            >
+                              className={fieldLabel}>
                               New password
                             </label>
                             <Input
@@ -706,15 +771,13 @@ export function SettingsModal({
                             {policyChecks.length > 0 && (
                               <ul
                                 className="mt-1.5 space-y-0.5 pl-1"
-                                aria-label="Password requirements"
-                              >
+                                aria-label="Password requirements">
                                 {policyChecks.map((c) => (
                                   <li
                                     key={c.label}
                                     className={`flex items-center gap-1.5 text-[11px] transition-colors ${
                                       c.ok ? "text-success" : "text-default-500"
-                                    }`}
-                                  >
+                                    }`}>
                                     {c.ok ? (
                                       <Check size={12} strokeWidth={2.5} />
                                     ) : (
@@ -727,15 +790,15 @@ export function SettingsModal({
                             )}
                             {policyQuery.data?.breach_check_enabled && (
                               <p className="text-[10px] text-default-500 italic mt-1.5 pl-1">
-                                Passwords are also checked against known data breaches on submit.
+                                Passwords are also checked against known data
+                                breaches on submit.
                               </p>
                             )}
                           </div>
                           <div>
                             <label
                               htmlFor="confirm-password"
-                              className={fieldLabel}
-                            >
+                              className={fieldLabel}>
                               Confirm new password
                             </label>
                             <Input
@@ -769,11 +832,8 @@ export function SettingsModal({
                                 !policySatisfied
                               }
                               startContent={
-                                passwordSaved ? (
-                                  <Check size={14} />
-                                ) : undefined
-                              }
-                            >
+                                passwordSaved ? <Check size={14} /> : undefined
+                              }>
                               {passwordSaved ? "Updated" : "Update password"}
                             </Button>
                           </div>
@@ -824,8 +884,7 @@ export function SettingsModal({
                                 className="text-default-400 hover:text-default-200 transition-colors"
                                 aria-label={
                                   showToken ? "Hide token" : "Show token"
-                                }
-                              >
+                                }>
                                 {showToken ? (
                                   <EyeOff size={14} />
                                 ) : (
@@ -847,8 +906,7 @@ export function SettingsModal({
                                 <Copy size={16} />
                               )
                             }
-                            onPress={onCopyToken}
-                          >
+                            onPress={onCopyToken}>
                             {tokenCopied ? "Copied!" : "Copy token"}
                           </Button>
 
@@ -861,8 +919,7 @@ export function SettingsModal({
                               startContent={<RotateCw size={12} />}
                               className="!rounded-2xl font-medium"
                               isLoading={resetTokenMutation.isPending}
-                              onPress={() => setShowResetTokenConfirm(true)}
-                            >
+                              onPress={() => setShowResetTokenConfirm(true)}>
                               Reset
                             </Button>
                             <Button
@@ -873,8 +930,7 @@ export function SettingsModal({
                               startContent={<Trash2 size={12} />}
                               className="!rounded-2xl font-medium"
                               isLoading={revokeTokenMutation.isPending}
-                              onPress={() => setShowRevokeTokenConfirm(true)}
-                            >
+                              onPress={() => setShowRevokeTokenConfirm(true)}>
                               Revoke
                             </Button>
                           </div>
@@ -892,8 +948,7 @@ export function SettingsModal({
                             startContent={<Key size={14} />}
                             className="!rounded-2xl font-medium"
                             isLoading={resetTokenMutation.isPending}
-                            onPress={() => resetTokenMutation.mutate()}
-                          >
+                            onPress={() => resetTokenMutation.mutate()}>
                             Generate token
                           </Button>
                         </div>
@@ -910,8 +965,7 @@ export function SettingsModal({
                       <Palette size={14} strokeWidth={1.75} />
                       Appearance
                     </span>
-                  }
-                >
+                  }>
                   <div className="space-y-4">
                     {/* Theme ---------------------------------------------- */}
                     <div className="flex items-center justify-between gap-4">
@@ -982,8 +1036,7 @@ export function SettingsModal({
                           classNames={{
                             content:
                               "bg-content2/95 border border-foreground/[0.08] backdrop-blur-xl p-3",
-                          }}
-                        >
+                          }}>
                           <PopoverTrigger>
                             <button
                               type="button"
@@ -1041,8 +1094,7 @@ export function SettingsModal({
                       <Database size={14} strokeWidth={1.75} />
                       Data
                     </span>
-                  }
-                >
+                  }>
                   <div className="space-y-3">
                     <div className="flex items-start gap-3">
                       <div className="w-9 h-9 rounded-xl bg-foreground/[0.04] border border-foreground/[0.06] flex items-center justify-center text-default-500 shrink-0">
@@ -1082,8 +1134,7 @@ export function SettingsModal({
                         startContent={<Download size={14} />}
                         className="!rounded-2xl font-medium"
                         isLoading={isExporting}
-                        onPress={onExport}
-                      >
+                        onPress={onExport}>
                         Export to JSON
                       </Button>
                       <Button
@@ -1093,8 +1144,7 @@ export function SettingsModal({
                         startContent={<Upload size={14} />}
                         className="!rounded-2xl font-medium"
                         isDisabled={importMutation.isPending}
-                        onPress={() => fileInputRef.current?.click()}
-                      >
+                        onPress={() => fileInputRef.current?.click()}>
                         Import from JSON…
                       </Button>
                       <input
@@ -1117,16 +1167,14 @@ export function SettingsModal({
                 size="sm"
                 className="!rounded-2xl"
                 startContent={<LogOut size={14} />}
-                onPress={onSignOut}
-              >
+                onPress={onSignOut}>
                 Sign out
               </Button>
               <Button
                 variant="light"
                 size="sm"
                 className="!rounded-2xl"
-                onPress={close}
-              >
+                onPress={close}>
                 Done
               </Button>
             </ModalFooter>
@@ -1164,8 +1212,8 @@ export function SettingsModal({
         title="Reset API token?"
         description={
           <>
-            Any scripts using the current token will stop working as soon as
-            the new one is issued. This cannot be undone.
+            Any scripts using the current token will stop working as soon as the
+            new one is issued. This cannot be undone.
           </>
         }
         confirmLabel="Reset token"

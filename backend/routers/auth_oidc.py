@@ -43,7 +43,7 @@ from dependencies import (
     set_access_token_cookie,
 )
 from logging_config import get_logger
-from models import USERNAME_MAX, User
+from models import USERNAME_MAX, User, normalize_email_address
 
 log = get_logger("auth_oidc")
 
@@ -181,6 +181,54 @@ def _resolve_full_name(claims: Dict[str, Any]) -> Optional[str]:
     if parts:
         return " ".join(parts)
     return None
+
+
+def _resolve_email(claims: Dict[str, Any]) -> Optional[str]:
+    value = claims.get("email")
+    if not isinstance(value, str) or not value.strip():
+        return None
+    try:
+        return normalize_email_address(value)
+    except ValueError:
+        log.warning("OIDC ID token returned an invalid email claim: %r", value)
+        return None
+
+
+def _sync_oidc_profile(
+    session: Session,
+    user: User,
+    username: str,
+    full_name: Optional[str],
+    email: Optional[str],
+) -> None:
+    assert auth_config.oidc is not None
+
+    if auth_config.oidc.profile_editing_enabled:
+        if full_name and not user.full_name:
+            user.full_name = full_name
+        if email and not user.email:
+            user.email = email
+        return
+
+    if username != user.username:
+        existing = session.exec(select(User).where(User.username == username)).first()
+        if existing is None or existing.id == user.id:
+            user.username = username
+        else:
+            unique_username = _disambiguate_username(session, username)
+            if unique_username != username:
+                log.info(
+                    "OIDC username sync collision: %r -> %r (sub=%s)",
+                    username,
+                    unique_username,
+                    user.oidc_sub,
+                )
+            user.username = unique_username
+
+    if full_name is not None:
+        user.full_name = full_name
+    if email is not None:
+        user.email = email
 
 
 def _disambiguate_username(session: Session, base: str) -> str:
@@ -425,7 +473,7 @@ async def _oidc_callback_impl(
     claims = await _validate_id_token(id_token, nonce)
 
     sub = claims.get("sub")
-    email = claims.get("email")
+    email = _resolve_email(claims)
     if not isinstance(sub, str) or not sub:
         raise _OidcError(
             "ID token missing sub claim", code="id_token_invalid"
@@ -464,8 +512,6 @@ async def _oidc_callback_impl(
             if existing is not None and existing.oidc_sub is None:
                 # Claim a previously-local account with the same username.
                 existing.oidc_sub = sub
-                if full_name and not existing.full_name:
-                    existing.full_name = full_name
                 user = existing
             else:
                 # Either no collision, or collision against a *different*
@@ -484,10 +530,16 @@ async def _oidc_callback_impl(
                 user = User(
                     username=unique_username,
                     full_name=full_name,
+                    email=email,
                     password_hash=None,
                     oidc_sub=sub,
                 )
                 session.add(user)
+        else:
+            _sync_oidc_profile(session, user, username, full_name, email)
+
+        if user is not None and user.oidc_sub is not None and user.password_hash is not None:
+            _sync_oidc_profile(session, user, username, full_name, email)
         try:
             session.commit()
         except IntegrityError:

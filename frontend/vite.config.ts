@@ -34,9 +34,8 @@ export default defineConfig({
         // later can't break the contract.
         runtimeCaching: [
           {
-            urlPattern: ({ url }) =>
-              url.pathname.startsWith("/api/") ||
-              url.pathname === "/health",
+            urlPattern: ({ url }: { url: URL }) =>
+              url.pathname.startsWith("/api/") || url.pathname === "/health",
             handler: "NetworkOnly",
           },
         ],
@@ -88,7 +87,11 @@ export default defineConfig({
   server: {
     port: 5173,
     proxy: {
-      "/api": { target: "http://localhost:8000", changeOrigin: true, secure: false },
+      "/api": {
+        target: "http://localhost:8000",
+        changeOrigin: true,
+        secure: false,
+      },
       "/health": "http://localhost:8000",
       "/docs": "http://localhost:8000",
       "/openapi.json": "http://localhost:8000",

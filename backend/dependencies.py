@@ -131,6 +131,7 @@ class OIDCConfig:
     scopes: str            # space-separated, e.g. "openid email profile"
     username_claim: str    # preferred claim used to derive `User.username`
     button_label: str      # shown on the SPA login button
+    profile_editing_enabled: bool  # false => IdP owns username/name/email/avatar
     # Empty tuple means "anyone the IdP authenticates is allowed".
     allowed_emails: Tuple[str, ...]
 
@@ -174,6 +175,10 @@ def _load_auth_config() -> AuthConfig:
     button_label = (
         os.getenv("OIDC_BUTTON_LABEL") or "Sign in with SSO"
     ).strip()
+    profile_editing_enabled = (
+        os.getenv("OIDC_PROFILE_EDITING_ENABLED", "true").strip().lower()
+        == "true"
+    )
 
     raw_allow = os.getenv("OIDC_ALLOWED_EMAILS", "")
     allowed_emails = tuple(
@@ -190,6 +195,7 @@ def _load_auth_config() -> AuthConfig:
             scopes=scopes,
             username_claim=username_claim,
             button_label=button_label,
+            profile_editing_enabled=profile_editing_enabled,
             allowed_emails=allowed_emails,
         ),
     )

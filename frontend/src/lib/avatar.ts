@@ -53,3 +53,11 @@ export function avatarSrc(
   if (!base64) return null;
   return `data:image/jpeg;base64,${base64}`;
 }
+
+/** Prefer the uploaded avatar, otherwise fall back to the backend-provided Gravatar URL. */
+export function profileAvatarSrc(
+  base64: string | null | undefined,
+  gravatarUrl: string | null | undefined,
+): string | null {
+  return avatarSrc(base64) ?? gravatarUrl ?? null;
+}

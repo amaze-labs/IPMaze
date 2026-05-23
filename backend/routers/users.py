@@ -12,6 +12,7 @@ from models import (
     LoginRequest,
     PasswordChangeRequest,
     ApiTokenResponse,
+    build_gravatar_url,
 )
 from dependencies import (
     get_session,
@@ -30,6 +31,13 @@ from logging_config import get_logger
 
 log = get_logger("users")
 
+OIDC_PROVIDER_MANAGED_USER_FIELDS = {
+    "username",
+    "full_name",
+    "email",
+    "avatar_base64",
+}
+
 # Public endpoints (register/login) must NOT require a JWT.
 router = APIRouter()
 
@@ -39,6 +47,38 @@ def _reject_in_oidc_mode(detail: str) -> None:
     at the top so they're a no-op when the IdP owns identity."""
     if auth_config.mode == "oidc":
         raise HTTPException(status_code=403, detail=detail)
+
+
+def _reject_oidc_managed_profile_changes(user_db: User, update_data: dict) -> None:
+    if auth_config.mode != "oidc":
+        return
+    assert auth_config.oidc is not None
+    if auth_config.oidc.profile_editing_enabled:
+        return
+
+    changed_fields = [
+        field
+        for field in OIDC_PROVIDER_MANAGED_USER_FIELDS
+        if field in update_data and update_data[field] != getattr(user_db, field)
+    ]
+    if changed_fields:
+        raise HTTPException(
+            status_code=403,
+            detail="Profile changes are disabled (managed by your identity provider)",
+        )
+
+
+def _to_user_read(user: User) -> UserRead:
+    return UserRead(
+        id=user.id,
+        username=user.username,
+        full_name=user.full_name,
+        email=user.email,
+        avatar_base64=user.avatar_base64,
+        gravatar_url=build_gravatar_url(user.email),
+        created_at=user.created_at,
+        updated_at=user.updated_at,
+    )
 
 
 @router.get("/api/auth/password-policy", tags=["auth"])
@@ -60,15 +100,26 @@ def auth_config_endpoint() -> dict:
     """Public — tells the SPA which login UI to render. Returns:
 
         { "mode": "local" }
-        { "mode": "oidc", "oidc": { "button_label": "..." } }
+        {
+          "mode": "oidc",
+          "oidc": {
+            "button_label": "...",
+            "profile_editing_enabled": true
+          }
+        }
 
     No auth required. Safe to expose: it carries no secrets, only the
-    OIDC button label and the active mode."""
+    OIDC button label, the profile-editing policy and the active mode."""
     if auth_config.mode == "oidc":
         assert auth_config.oidc is not None
         return {
             "mode": "oidc",
-            "oidc": {"button_label": auth_config.oidc.button_label},
+            "oidc": {
+                "button_label": auth_config.oidc.button_label,
+                "profile_editing_enabled": (
+                    auth_config.oidc.profile_editing_enabled
+                ),
+            },
         }
     return {"mode": "local"}
 
@@ -87,6 +138,7 @@ def register(request: RegisterRequest, session: Session = Depends(get_session)) 
         username=request.username,
         password_hash=get_password_hash(request.password),
         full_name=request.full_name,
+        email=request.email,
     )
     session.add(user)
     session.commit()
@@ -155,6 +207,7 @@ def update_user(
         raise HTTPException(status_code=403, detail="Forbidden")
 
     update_data = user.model_dump(exclude_unset=True)
+    _reject_oidc_managed_profile_changes(user_db, update_data)
 
     # If the username is being changed, verify it's not already taken.
     new_username = update_data.get("username")
@@ -172,7 +225,7 @@ def update_user(
     session.commit()
     session.refresh(user_db)
     log.info("User updated: id=%s", user_db.id)
-    return user_db
+    return _to_user_read(user_db)
 
 
 @router.get("/api/users/me", response_model=UserRead, tags=["users"])
@@ -183,7 +236,7 @@ def read_me(
     user = session.get(User, user_data["user_id"])
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
-    return user
+    return _to_user_read(user)
 
 
 @router.post("/api/users/me/password", tags=["users"])

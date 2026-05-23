@@ -86,7 +86,9 @@ export const UserSchema = z.object({
   id: z.string().uuid(),
   username: z.string(),
   full_name: z.string().nullable().optional(),
+  email: z.string().email().nullable().optional(),
   avatar_base64: z.string().nullable().optional(),
+  gravatar_url: z.string().url().nullable().optional(),
   created_at: z.string(),
   updated_at: z.string(),
 });

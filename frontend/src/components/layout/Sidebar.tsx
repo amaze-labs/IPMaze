@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 
 import { cn, getInitials } from "@/lib/utils";
-import { avatarSrc } from "@/lib/avatar";
+import { profileAvatarSrc } from "@/lib/avatar";
 import { useBodyScrollLock } from "@/lib/useBodyScrollLock";
 import { useAuth } from "@/auth/AuthContext";
 import { useTheme } from "@/theme/ThemeContext";
@@ -50,6 +50,10 @@ export function Sidebar({
   const [settingsOpen, setSettingsOpen] = useState(false);
 
   const initials = getInitials(user?.full_name ?? user?.username, "??");
+  const avatarImageSrc = profileAvatarSrc(
+    user?.avatar_base64,
+    user?.gravatar_url,
+  );
 
   // App version baked in at Docker build time (via the APP_VERSION
   // env). `null` in dev → the version line under the brand simply
@@ -138,10 +142,9 @@ export function Sidebar({
                 "group relative flex items-center gap-3 px-3 py-2 rounded-xl transition-all duration-200",
                 isActive
                   ? "bg-foreground/[0.06] text-foreground"
-                  : "text-default-500 hover:bg-foreground/[0.03] hover:text-foreground"
+                  : "text-default-500 hover:bg-foreground/[0.03] hover:text-foreground",
               )
-            }
-          >
+            }>
             {({ isActive }) => (
               <>
                 {isActive && (
@@ -175,8 +178,7 @@ export function Sidebar({
             setSettingsOpen(true);
             handleNavClick();
           }}
-          className="w-full flex items-center gap-3 px-3 py-2 rounded-xl text-default-500 hover:bg-foreground/[0.03] hover:text-foreground transition-colors"
-        >
+          className="w-full flex items-center gap-3 px-3 py-2 rounded-xl text-default-500 hover:bg-foreground/[0.03] hover:text-foreground transition-colors">
           <Settings size={17} strokeWidth={1.75} />
           <span className="text-sm font-medium tracking-tight">Settings</span>
         </button>
@@ -186,9 +188,9 @@ export function Sidebar({
       <div className="flex items-center gap-3 p-2.5 rounded-2xl bg-foreground/[0.03] border border-foreground/[0.06]">
         <div className="relative">
           <div className="absolute inset-0 rounded-full bg-gradient-primary blur-md opacity-50" />
-          {user?.avatar_base64 ? (
+          {avatarImageSrc ? (
             <img
-              src={avatarSrc(user.avatar_base64)!}
+              src={avatarImageSrc}
               alt=""
               className="relative w-9 h-9 rounded-full object-cover ring-1 ring-foreground/10"
             />

@@ -1,5 +1,6 @@
 import base64 as _base64
 import binascii
+import hashlib
 from typing import Optional, List
 from datetime import datetime, timezone
 from uuid import UUID, uuid4
@@ -9,7 +10,7 @@ import re
 from sqlalchemy import Column, JSON, UniqueConstraint, event
 from sqlalchemy.orm import Session as _SASession
 from sqlmodel import Field, SQLModel
-from pydantic import BaseModel, field_validator, model_validator
+from pydantic import BaseModel, EmailStr, TypeAdapter, field_validator, model_validator
 
 from db_types import UtcDateTime
 
@@ -58,6 +59,9 @@ SUBNET_MAX = 49        # supports CIDR notation up to IPv6
 MAC_MAX = 17           # XX:XX:XX:XX:XX:XX
 SECURITY_MAX = 10
 BAND_MAX = 64
+EMAIL_MAX = 320
+
+_EMAIL_ADAPTER = TypeAdapter(EmailStr)
 
 
 # =====================================================================
@@ -145,6 +149,36 @@ def _normalize_avatar_base64(v):
     return v
 
 
+def normalize_email_address(v):
+    """Validate + normalize an email address for storage.
+
+    Accepts None / empty and returns None so callers can treat a blank form
+    field as "clear the email" without extra branching.
+    """
+    if v is None:
+        return None
+    if not isinstance(v, str):
+        raise ValueError("Email must be a string")
+    v = v.strip()
+    if not v:
+        return None
+    normalized = str(_EMAIL_ADAPTER.validate_python(v))
+    if len(normalized) > EMAIL_MAX:
+        raise ValueError(f"Email exceeds {EMAIL_MAX} characters")
+    return normalized.lower()
+
+
+def build_gravatar_url(email: Optional[str], size: int = 128) -> Optional[str]:
+    try:
+        normalized = normalize_email_address(email)
+    except ValueError:
+        return None
+    if normalized is None:
+        return None
+    digest = hashlib.md5(normalized.encode("utf-8")).hexdigest()
+    return f"https://www.gravatar.com/avatar/{digest}?s={size}&d=identicon"
+
+
 # =====================================================================
 # USER
 # =====================================================================
@@ -152,7 +186,13 @@ def _normalize_avatar_base64(v):
 class UserBase(SQLModel):
     username: str = Field(unique=True, index=True, max_length=USERNAME_MAX)
     full_name: Optional[str] = Field(default=None, max_length=NAME_MAX)
+    email: Optional[str] = Field(default=None, max_length=EMAIL_MAX)
     avatar_base64: Optional[str] = None
+
+    @field_validator("email")
+    @classmethod
+    def _validate_email(cls, v):
+        return normalize_email_address(v)
 
     @field_validator("avatar_base64")
     @classmethod
@@ -184,6 +224,7 @@ class User(UserBase, table=True):
 
 class UserRead(UserBase):
     id: UUID
+    gravatar_url: Optional[str] = None
     created_at: datetime
     updated_at: datetime
 
@@ -191,7 +232,13 @@ class UserRead(UserBase):
 class UserUpdate(SQLModel):
     username: Optional[str] = Field(default=None, max_length=USERNAME_MAX)
     full_name: Optional[str] = Field(default=None, max_length=NAME_MAX)
+    email: Optional[str] = Field(default=None, max_length=EMAIL_MAX)
     avatar_base64: Optional[str] = None
+
+    @field_validator("email")
+    @classmethod
+    def _validate_email(cls, v):
+        return normalize_email_address(v)
 
     @field_validator("avatar_base64")
     @classmethod
@@ -1157,6 +1204,12 @@ class RegisterRequest(BaseModel):
     username: str = Field(min_length=1, max_length=USERNAME_MAX)
     password: str = Field(min_length=1, max_length=PASSWORD_MAX)
     full_name: Optional[str] = Field(default=None, max_length=NAME_MAX)
+    email: Optional[str] = Field(default=None, max_length=EMAIL_MAX)
+
+    @field_validator("email")
+    @classmethod
+    def _validate_email(cls, v):
+        return normalize_email_address(v)
 
 
 class LoginRequest(BaseModel):

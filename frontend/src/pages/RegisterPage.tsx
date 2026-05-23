@@ -24,6 +24,7 @@ export function RegisterPage() {
   const navigate = useNavigate();
   const [username, setUsername] = useState("");
   const [fullName, setFullName] = useState("");
+  const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [showPw, setShowPw] = useState(false);
@@ -54,7 +55,12 @@ export function RegisterPage() {
     }
     setSubmitting(true);
     try {
-      await register(username, password, fullName || undefined);
+      await register(
+        username,
+        password,
+        fullName || undefined,
+        email.trim() || undefined,
+      );
       navigate("/", { replace: true });
     } catch (err) {
       if (err instanceof ApiError && err.status === 400) {
@@ -62,19 +68,18 @@ export function RegisterPage() {
         // or a password-policy rejection (detail: {message, errors:[]}).
         // The presence of an `errors` array on the inner detail
         // distinguishes the two.
-        const inner = (err.detail as { detail?: unknown } | undefined)
-          ?.detail;
+        const inner = (err.detail as { detail?: unknown } | undefined)?.detail;
         if (
           inner &&
           typeof inner === "object" &&
           Array.isArray((inner as { errors?: unknown }).errors)
         ) {
-          setError(
-            ((inner as { errors: string[] }).errors).join(". "),
-          );
+          setError((inner as { errors: string[] }).errors.join(". "));
         } else {
           setError("Username already taken.");
         }
+      } else if (err instanceof ApiError && err.status === 422) {
+        setError("Enter a valid email address.");
       } else {
         setError(err instanceof Error ? err.message : "Registration failed.");
       }
@@ -160,8 +165,7 @@ export function RegisterPage() {
 
         <form
           onSubmit={onSubmit}
-          className="rounded-2xl bg-content1/70 border border-foreground/[0.08] backdrop-blur-2xl p-6 shadow-2xl shadow-background/40 ring-inner-soft"
-        >
+          className="rounded-2xl bg-content1/70 border border-foreground/[0.08] backdrop-blur-2xl p-6 shadow-2xl shadow-background/40 ring-inner-soft">
           <div className="space-y-5">
             <div>
               <label htmlFor="reg-username" className={fieldLabel}>
@@ -184,7 +188,10 @@ export function RegisterPage() {
 
             <div>
               <label htmlFor="reg-fullname" className={fieldLabel}>
-                Full name <span className="text-default-500 normal-case tracking-normal">(optional)</span>
+                Full name{" "}
+                <span className="text-default-500 normal-case tracking-normal">
+                  (optional)
+                </span>
               </label>
               <Input
                 id="reg-fullname"
@@ -193,6 +200,28 @@ export function RegisterPage() {
                 onValueChange={setFullName}
                 variant="bordered"
                 radius="md"
+                classNames={inputClassNames}
+              />
+            </div>
+
+            <div>
+              <label htmlFor="reg-email" className={fieldLabel}>
+                Email{" "}
+                <span className="text-default-500 normal-case tracking-normal">
+                  (optional, used for Gravatar)
+                </span>
+              </label>
+              <Input
+                id="reg-email"
+                aria-label="Email"
+                type="email"
+                value={email}
+                onValueChange={setEmail}
+                variant="bordered"
+                radius="md"
+                autoCapitalize="off"
+                autoCorrect="off"
+                spellCheck="false"
                 classNames={inputClassNames}
               />
             </div>
@@ -215,8 +244,7 @@ export function RegisterPage() {
                     type="button"
                     onClick={() => setShowPw((v) => !v)}
                     className="text-default-400 hover:text-default-200 transition-colors"
-                    aria-label={showPw ? "Hide password" : "Show password"}
-                  >
+                    aria-label={showPw ? "Hide password" : "Show password"}>
                     {showPw ? <EyeOff size={16} /> : <Eye size={16} />}
                   </button>
                 }
@@ -225,15 +253,13 @@ export function RegisterPage() {
               {policyChecks.length > 0 && (
                 <ul
                   className="mt-2 space-y-1 pl-1"
-                  aria-label="Password requirements"
-                >
+                  aria-label="Password requirements">
                   {policyChecks.map((c) => (
                     <li
                       key={c.label}
                       className={`flex items-center gap-1.5 text-[11px] transition-colors ${
                         c.ok ? "text-success" : "text-default-500"
-                      }`}
-                    >
+                      }`}>
                       {c.ok ? (
                         <Check size={12} strokeWidth={2.5} />
                       ) : (
@@ -246,7 +272,8 @@ export function RegisterPage() {
               )}
               {policyQuery.data?.breach_check_enabled && (
                 <p className="text-[10px] text-default-500 italic mt-1.5 pl-1">
-                  Passwords are also checked against known data breaches on submit.
+                  Passwords are also checked against known data breaches on
+                  submit.
                 </p>
               )}
             </div>
@@ -282,8 +309,7 @@ export function RegisterPage() {
               className="!rounded-2xl !h-[52px] shadow-glow font-semibold text-[15px]"
               isLoading={submitting}
               isDisabled={!policySatisfied}
-              endContent={!submitting && <ArrowRight size={16} />}
-            >
+              endContent={!submitting && <ArrowRight size={16} />}>
               Create account
             </Button>
           </div>
@@ -293,8 +319,7 @@ export function RegisterPage() {
           Already have an account?{" "}
           <Link
             to="/login"
-            className="text-primary-300 hover:text-primary-200 font-medium transition-colors"
-          >
+            className="text-primary-300 hover:text-primary-200 font-medium transition-colors">
             Sign in
           </Link>
         </p>

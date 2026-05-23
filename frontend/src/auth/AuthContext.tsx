@@ -20,7 +20,12 @@ type AuthState = {
   refresh: () => Promise<void>;
   login: (username: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
-  register: (username: string, password: string, fullName?: string) => Promise<void>;
+  register: (
+    username: string,
+    password: string,
+    fullName?: string,
+    email?: string,
+  ) => Promise<void>;
 };
 
 const AuthContext = createContext<AuthState | null>(null);
@@ -90,17 +95,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const register = useCallback(
-    async (username: string, password: string, fullName?: string) => {
+    async (
+      username: string,
+      password: string,
+      fullName?: string,
+      email?: string,
+    ) => {
       if (config?.mode === "oidc") {
         throw new Error("Registration is not available in OIDC mode");
       }
       await apiFetch("/api/register", {
         method: "POST",
-        json: { username, password, full_name: fullName },
+        json: { username, password, full_name: fullName, email },
       });
       await login(username, password);
     },
-    [login, config]
+    [login, config],
   );
 
   const logout = useCallback(async () => {
