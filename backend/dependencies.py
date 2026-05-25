@@ -131,7 +131,7 @@ class OIDCConfig:
     scopes: str            # space-separated, e.g. "openid email profile"
     username_claim: str    # preferred claim used to derive `User.username`
     button_label: str      # shown on the SPA login button
-    profile_editing_enabled: bool  # false => IdP owns username/name/email/avatar
+    profile_editing_enabled: bool  # true => org owns username/name/email/avatar
     # Empty tuple means "anyone the IdP authenticates is allowed".
     allowed_emails: Tuple[str, ...]
 

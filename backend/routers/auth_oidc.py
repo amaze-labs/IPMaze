@@ -203,7 +203,7 @@ def _sync_oidc_profile(
 ) -> None:
     assert auth_config.oidc is not None
 
-    if auth_config.oidc.profile_editing_enabled:
+    if not auth_config.oidc.profile_editing_enabled:
         if full_name and not user.full_name:
             user.full_name = full_name
         if email and not user.email:

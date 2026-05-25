@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   Button,
@@ -14,6 +14,7 @@ import {
   Switch,
   Tab,
   Tabs,
+  Tooltip,
 } from "@heroui/react";
 import { HexColorInput, HexColorPicker } from "react-colorful";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -85,14 +86,34 @@ export function SettingsModal({
   // In OIDC mode the IdP always owns passwords, and may also own
   // username / display name / email / avatar based on backend policy.
   const showPasswordSection = config?.mode !== "oidc";
-  const profileEditingEnabled =
+  const profileManagedByOrganization =
     config?.mode === "oidc"
       ? config.oidc?.profile_editing_enabled === true
-      : true;
-  const showManagedProfileNotice =
-    config?.mode === "oidc" && !profileEditingEnabled;
+      : false;
+  const profileEditingAllowed = !profileManagedByOrganization;
+  const showManagedProfileNotice = profileManagedByOrganization;
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const managedSettingTooltip = "This setting is managed by your organization";
+
+  const withManagedTooltip = (content: ReactNode) => {
+    if (!profileManagedByOrganization) {
+      return content;
+    }
+    return (
+      <Tooltip
+        content={managedSettingTooltip}
+        delay={300}
+        radius="md"
+        placement="top"
+        classNames={{
+          content: "bg-content1/95 border border-foreground/[0.08]",
+        }}
+      >
+        <div className="block cursor-not-allowed">{content}</div>
+      </Tooltip>
+    );
+  };
 
   // Active tab
   const [selectedTab, setSelectedTab] = useState<string>("account");
@@ -229,7 +250,7 @@ export function SettingsModal({
   // ---- Account update ------------------------------------------------
   const accountMutation = useMutation({
     mutationFn: async () => {
-      if (!user || !profileEditingEnabled) return;
+      if (!user || !profileEditingAllowed) return;
       const updates: {
         username?: string;
         full_name?: string | null;
@@ -263,9 +284,7 @@ export function SettingsModal({
       } else if (err instanceof ApiError && err.status === 422) {
         setAccountError("Enter a valid email address.");
       } else if (err instanceof ApiError && err.status === 403) {
-        setAccountError(
-          "Profile changes are managed by your identity provider.",
-        );
+        setAccountError(managedSettingTooltip);
       } else {
         setAccountError(err instanceof Error ? err.message : "Update failed.");
       }
@@ -278,15 +297,13 @@ export function SettingsModal({
   // AuthContext so Sidebar and Settings re-render together.
   const avatarMutation = useMutation({
     mutationFn: async (next: string | null) => {
-      if (!user || !profileEditingEnabled) return;
+      if (!user || !profileEditingAllowed) return;
       await updateUser(user.id, { avatar_base64: next });
     },
     onSuccess: () => refresh(),
     onError: (err) => {
       if (err instanceof ApiError && err.status === 403) {
-        setAvatarError(
-          "Profile changes are managed by your identity provider.",
-        );
+        setAvatarError(managedSettingTooltip);
       } else {
         setAvatarError(
           err instanceof Error ? err.message : "Avatar update failed.",
@@ -301,7 +318,7 @@ export function SettingsModal({
     // Reset so re-picking the same file fires onChange again.
     e.target.value = "";
     if (!file) return;
-    if (!profileEditingEnabled) return;
+    if (!profileEditingAllowed) return;
     if (!file.type.startsWith("image/")) {
       setAvatarError("Pick an image file.");
       return;
@@ -541,98 +558,104 @@ export function SettingsModal({
                           "Upload" overlay + a small × badge (when an avatar
                           exists) to remove. */}
                       <div className="flex items-center gap-4">
-                        <div
-                          role="button"
-                          tabIndex={profileEditingEnabled ? 0 : -1}
-                          aria-label="Change avatar"
-                          aria-disabled={!profileEditingEnabled}
-                          onClick={() => {
-                            if (profileEditingEnabled) {
-                              fileInputAvatarRef.current?.click();
-                            }
-                          }}
-                          onKeyDown={(e) => {
-                            if (!profileEditingEnabled) return;
-                            if (e.key === "Enter" || e.key === " ") {
-                              e.preventDefault();
-                              fileInputAvatarRef.current?.click();
-                            }
-                          }}
-                          className={`relative shrink-0 group outline-none rounded-full focus-visible:ring-2 focus-visible:ring-primary/60 ${
-                            profileEditingEnabled
-                              ? "cursor-pointer"
-                              : "cursor-default opacity-70"
-                          }`}>
-                          {avatarImageSrc ? (
-                            <img
-                              src={avatarImageSrc}
-                              alt=""
-                              className="w-16 h-16 rounded-full object-cover ring-1 ring-foreground/10"
+                        {withManagedTooltip(
+                          <div
+                            role="button"
+                            tabIndex={profileEditingAllowed ? 0 : -1}
+                            aria-label="Change avatar"
+                            aria-disabled={!profileEditingAllowed}
+                            onClick={() => {
+                              if (profileEditingAllowed) {
+                                fileInputAvatarRef.current?.click();
+                              }
+                            }}
+                            onKeyDown={(e) => {
+                              if (!profileEditingAllowed) return;
+                              if (e.key === "Enter" || e.key === " ") {
+                                e.preventDefault();
+                                fileInputAvatarRef.current?.click();
+                              }
+                            }}
+                            className={`relative shrink-0 group outline-none rounded-full focus-visible:ring-2 focus-visible:ring-primary/60 ${
+                              profileEditingAllowed
+                                ? "cursor-pointer"
+                                : "cursor-default opacity-70"
+                            }`}
+                          >
+                            {avatarImageSrc ? (
+                              <img
+                                src={avatarImageSrc}
+                                alt=""
+                                className="object-cover w-16 h-16 rounded-full ring-1 ring-foreground/10"
+                              />
+                            ) : (
+                              <div className="flex items-center justify-center w-16 h-16 text-lg font-semibold text-white rounded-full bg-gradient-primary-vivid ring-1 ring-foreground/10">
+                                {getInitials(
+                                  user?.full_name ?? user?.username,
+                                  "??",
+                                )}
+                              </div>
+                            )}
+
+                            {profileEditingAllowed && (
+                              <div className="absolute inset-0 flex items-center justify-center transition-opacity rounded-full opacity-0 pointer-events-none bg-background/70 backdrop-blur-sm group-hover:opacity-100 group-focus-within:opacity-100">
+                                <span className="text-[10px] uppercase tracking-[0.18em] font-semibold text-foreground">
+                                  {avatarMutation.isPending ? "…" : "Upload"}
+                                </span>
+                              </div>
+                            )}
+
+                            {/* Remove badge — only when an avatar is set.
+                                stopPropagation so clicking × doesn't open
+                                the file picker right after clearing. */}
+                            {user?.avatar_base64 && profileEditingAllowed && (
+                              <button
+                                type="button"
+                                aria-label="Remove avatar"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  avatarMutation.mutate(null);
+                                }}
+                                className="absolute flex items-center justify-center w-5 h-5 text-xs text-white transition-opacity rounded-full shadow-md opacity-0 -top-1 -right-1 bg-danger group-hover:opacity-100 group-focus-within:opacity-100 hover:bg-danger/90"
+                              >
+                                ×
+                              </button>
+                            )}
+
+                            <input
+                              ref={fileInputAvatarRef}
+                              type="file"
+                              accept="image/*"
+                              hidden
+                              disabled={!profileEditingAllowed}
+                              onChange={onAvatarChange}
                             />
-                          ) : (
-                            <div className="w-16 h-16 rounded-full bg-gradient-primary-vivid flex items-center justify-center text-white text-lg font-semibold ring-1 ring-foreground/10">
-                              {getInitials(
-                                user?.full_name ?? user?.username,
-                                "??",
-                              )}
-                            </div>
-                          )}
+                          </div>,
+                        )}
 
-                          {profileEditingEnabled && (
-                            <div className="pointer-events-none absolute inset-0 rounded-full bg-background/70 backdrop-blur-sm flex items-center justify-center opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity">
-                              <span className="text-[10px] uppercase tracking-[0.18em] font-semibold text-foreground">
-                                {avatarMutation.isPending ? "…" : "Upload"}
-                              </span>
-                            </div>
-                          )}
-
-                          {/* Remove badge — only when an avatar is set.
-                              stopPropagation so clicking × doesn't open
-                              the file picker right after clearing. */}
-                          {user?.avatar_base64 && profileEditingEnabled && (
-                            <button
-                              type="button"
-                              aria-label="Remove avatar"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                avatarMutation.mutate(null);
-                              }}
-                              className="absolute -top-1 -right-1 w-5 h-5 rounded-full bg-danger text-white text-xs flex items-center justify-center shadow-md opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity hover:bg-danger/90">
-                              ×
-                            </button>
-                          )}
-
-                          <input
-                            ref={fileInputAvatarRef}
-                            type="file"
-                            accept="image/*"
-                            hidden
-                            disabled={!profileEditingEnabled}
-                            onChange={onAvatarChange}
-                          />
-                        </div>
-
-                        <div className="flex-1 flex flex-col gap-3 min-w-0">
+                        <div className="flex flex-col flex-1 min-w-0 gap-3">
                           <div>
                             <label
                               htmlFor="settings-username"
                               className={fieldLabel}>
                               Username
                             </label>
-                            <Input
-                              id="settings-username"
-                              aria-label="Username"
-                              value={username}
-                              onValueChange={setUsername}
-                              isDisabled={!profileEditingEnabled}
-                              variant="bordered"
-                              radius="md"
-                              size="sm"
-                              autoCapitalize="off"
-                              autoCorrect="off"
-                              spellCheck="false"
-                              classNames={inputClassNames}
-                            />
+                            {withManagedTooltip(
+                              <Input
+                                id="settings-username"
+                                aria-label="Username"
+                                value={username}
+                                onValueChange={setUsername}
+                                isDisabled={!profileEditingAllowed}
+                                variant="bordered"
+                                radius="md"
+                                size="sm"
+                                autoCapitalize="off"
+                                autoCorrect="off"
+                                spellCheck="false"
+                                classNames={inputClassNames}
+                              />,
+                            )}
                           </div>
                           <div>
                             <label
@@ -640,17 +663,19 @@ export function SettingsModal({
                               className={fieldLabel}>
                               Display name
                             </label>
-                            <Input
-                              id="settings-fullname"
-                              aria-label="Display name"
-                              value={fullName}
-                              onValueChange={setFullName}
-                              isDisabled={!profileEditingEnabled}
-                              variant="bordered"
-                              radius="md"
-                              size="sm"
-                              classNames={inputClassNames}
-                            />
+                            {withManagedTooltip(
+                              <Input
+                                id="settings-fullname"
+                                aria-label="Display name"
+                                value={fullName}
+                                onValueChange={setFullName}
+                                isDisabled={!profileEditingAllowed}
+                                variant="bordered"
+                                radius="md"
+                                size="sm"
+                                classNames={inputClassNames}
+                              />,
+                            )}
                           </div>
                           <div>
                             <label
@@ -658,29 +683,30 @@ export function SettingsModal({
                               className={fieldLabel}>
                               Email
                             </label>
-                            <Input
-                              id="settings-email"
-                              aria-label="Email"
-                              type="email"
-                              value={email}
-                              onValueChange={setEmail}
-                              isDisabled={!profileEditingEnabled}
-                              variant="bordered"
-                              radius="md"
-                              size="sm"
-                              autoCapitalize="off"
-                              autoCorrect="off"
-                              spellCheck="false"
-                              classNames={inputClassNames}
-                              description="Used for Gravatar when no custom avatar is uploaded."
-                            />
+                            {withManagedTooltip(
+                              <Input
+                                id="settings-email"
+                                aria-label="Email"
+                                type="email"
+                                value={email}
+                                onValueChange={setEmail}
+                                isDisabled={!profileEditingAllowed}
+                                variant="bordered"
+                                radius="md"
+                                size="sm"
+                                autoCapitalize="off"
+                                autoCorrect="off"
+                                spellCheck="false"
+                                classNames={inputClassNames}
+                                description="Used for Gravatar when no custom avatar is uploaded."
+                              />,
+                            )}
                           </div>
                         </div>
                       </div>
                       {showManagedProfileNotice && (
                         <p className="text-[11px] text-default-500 mt-2 pl-1">
-                          Profile changes, including email and Gravatar
-                          fallback, are managed by your identity provider.
+                          This setting is managed by your organization.
                         </p>
                       )}
                       {avatarError && (
@@ -693,7 +719,7 @@ export function SettingsModal({
                           {accountError}
                         </p>
                       )}
-                      {profileEditingEnabled && (
+                      {profileEditingAllowed && (
                         <div className="flex justify-end mt-3">
                           <Button
                             color="primary"
@@ -737,7 +763,7 @@ export function SettingsModal({
                                 <button
                                   type="button"
                                   onClick={() => setShowPw((v) => !v)}
-                                  className="text-default-400 hover:text-default-200 transition-colors"
+                                  className="transition-colors text-default-400 hover:text-default-200"
                                   aria-label={
                                     showPw ? "Hide password" : "Show password"
                                   }>
@@ -844,7 +870,7 @@ export function SettingsModal({
                     {/* API token ------------------------------------------ */}
                     <section className={dividerSection}>
                       <h3 className={sectionTitle}>API token</h3>
-                      <p className="text-xs text-default-500 leading-relaxed mb-3 pl-1">
+                      <p className="pl-1 mb-3 text-xs leading-relaxed text-default-500">
                         Use this token in the{" "}
                         <code className="font-mono text-default-400">
                           Authorization: Bearer
@@ -859,7 +885,7 @@ export function SettingsModal({
                       )}
 
                       {tokenQuery.isLoading ? (
-                        <p className="text-xs text-default-500 italic">
+                        <p className="text-xs italic text-default-500">
                           Loading token…
                         </p>
                       ) : tokenQuery.data?.token ? (
@@ -881,7 +907,7 @@ export function SettingsModal({
                               <button
                                 type="button"
                                 onClick={() => setShowToken((v) => !v)}
-                                className="text-default-400 hover:text-default-200 transition-colors"
+                                className="transition-colors text-default-400 hover:text-default-200"
                                 aria-label={
                                   showToken ? "Hide token" : "Show token"
                                 }>
@@ -936,8 +962,8 @@ export function SettingsModal({
                           </div>
                         </div>
                       ) : (
-                        <div className="flex flex-col sm:flex-row sm:items-center gap-3">
-                          <p className="text-xs text-default-500 italic">
+                        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+                          <p className="text-xs italic text-default-500">
                             No token generated yet.
                           </p>
                           <Button
@@ -1001,7 +1027,7 @@ export function SettingsModal({
 
                     {/* Accent --------------------------------------------- */}
                     <div className={dividerSection}>
-                      <div className="leading-tight mb-3">
+                      <div className="mb-3 leading-tight">
                         <p className="text-sm font-medium">Accent</p>
                         <p className="text-xs text-default-500 mt-0.5 leading-relaxed">
                           Pick a base color. The app generates a matching
@@ -1042,7 +1068,7 @@ export function SettingsModal({
                               type="button"
                               aria-label="Custom color"
                               title="Custom"
-                              className="w-8 h-8 rounded-full ring-1 ring-foreground/10 hover:scale-110 transition-transform"
+                              className="w-8 h-8 transition-transform rounded-full ring-1 ring-foreground/10 hover:scale-110"
                               style={{
                                 background:
                                   "conic-gradient(from 0deg, #ef4444, #f59e0b, #10b981, #06b6d4, #6366f1, #ec4899, #ef4444)",
@@ -1100,7 +1126,7 @@ export function SettingsModal({
                       <div className="w-9 h-9 rounded-xl bg-foreground/[0.04] border border-foreground/[0.06] flex items-center justify-center text-default-500 shrink-0">
                         <Database size={16} strokeWidth={1.75} />
                       </div>
-                      <p className="text-xs text-default-500 leading-relaxed">
+                      <p className="text-xs leading-relaxed text-default-500">
                         Export a JSON snapshot of every site, network, Wi-Fi,
                         host, interface and label you own. Importing{" "}
                         <span className="text-danger">replaces everything</span>{" "}
@@ -1160,7 +1186,7 @@ export function SettingsModal({
               </Tabs>
             </ModalBody>
 
-            <ModalFooter className="pt-3 flex justify-between gap-2">
+            <ModalFooter className="flex justify-between gap-2 pt-3">
               <Button
                 variant="light"
                 color="danger"
@@ -1190,7 +1216,7 @@ export function SettingsModal({
         description={
           <>
             This will{" "}
-            <span className="text-foreground font-medium">
+            <span className="font-medium text-foreground">
               permanently delete
             </span>{" "}
             every site, network, Wi-Fi, host, interface and label you currently

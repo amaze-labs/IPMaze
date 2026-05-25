@@ -184,7 +184,7 @@ development; tighten the ones called out under *Notes* for production.
 | `OIDC_SCOPES` | no | `openid email profile` | Space-separated. |
 | `OIDC_USERNAME_CLAIM` | no | `preferred_username` | Fallback chain: configured claim → `preferred_username` → `email` → `sub`. |
 | `OIDC_BUTTON_LABEL` | no | `Sign in with SSO` | Label rendered on the SPA's SSO button. |
-| `OIDC_PROFILE_EDITING_ENABLED` | no | `true` | When `true`, OIDC users can still edit username, display name, email and avatar in Settings. Set `false` to make those fields read-only and managed only by the IdP. |
+| `OIDC_PROFILE_EDITING_ENABLED` | no | `true` | When `true`, username, display name, email and avatar are read-only in Settings and managed by your organization. Set `false` to let OIDC users edit those fields inside IPMaze. |
 | `OIDC_ALLOWED_EMAILS` | no | empty (allow all) | Comma-separated allowlist; users whose `email` claim isn't listed get 403. |
 | `OIDC_STATE_TTL_SECONDS` | no | `600` | TTL of the `oidc_state` cookie that carries state / nonce / PKCE verifier across the IdP round-trip. Bump it if MFA prompts at your IdP are slow. |
 
@@ -205,9 +205,10 @@ also bakes `STATIC_DIR=/app/static` (SPA mount point) and
   password policy (above) gates registration and password changes.
 - **`oidc`** — `register` / `login` / change-password return 403; the SPA
   swaps the form for a single SSO button and hides the change-password
-  section in Settings. Profile fields in Settings stay editable by default,
-  or become read-only when `OIDC_PROFILE_EDITING_ENABLED=false`, in which
-  case username / display name / email are refreshed from the IdP on login.
+  section in Settings. Profile fields in Settings are read-only by default,
+  or become editable when `OIDC_PROFILE_EDITING_ENABLED=false`. When the
+  flag stays true, username / display name / email are refreshed from the
+  IdP on login.
   If no custom avatar is uploaded, the SPA falls back to Gravatar using the
   stored email address. On first sign-in a local `User` row is provisioned
   and tied to the IdP by the `sub` claim. A pre-existing local user with the
@@ -223,7 +224,7 @@ OIDC_CLIENT_ID=ipmaze
 OIDC_CLIENT_SECRET=<from Authentik>
 OIDC_REDIRECT_URI=https://ipmaze.example.com/api/auth/oidc/callback
 OIDC_BUTTON_LABEL="Sign in with Authentik"
-OIDC_PROFILE_EDITING_ENABLED=false
+OIDC_PROFILE_EDITING_ENABLED=true
 ```
 
 Same pattern for Keycloak (`OIDC_ISSUER=https://keycloak.example.com/realms/<realm>`)

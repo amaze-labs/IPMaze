@@ -53,7 +53,7 @@ def _reject_oidc_managed_profile_changes(user_db: User, update_data: dict) -> No
     if auth_config.mode != "oidc":
         return
     assert auth_config.oidc is not None
-    if auth_config.oidc.profile_editing_enabled:
+    if not auth_config.oidc.profile_editing_enabled:
         return
 
     changed_fields = [
@@ -64,7 +64,7 @@ def _reject_oidc_managed_profile_changes(user_db: User, update_data: dict) -> No
     if changed_fields:
         raise HTTPException(
             status_code=403,
-            detail="Profile changes are disabled (managed by your identity provider)",
+            detail="Profile changes are disabled (managed by your organization)",
         )
 
 
