@@ -88,7 +88,7 @@ export function SettingsModal({
   const showPasswordSection = config?.mode !== "oidc";
   const profileManagedByOrganization =
     config?.mode === "oidc"
-      ? config.oidc?.profile_editing_enabled === true
+      ? config.oidc?.profile_editing_enabled === false
       : false;
   const profileEditingAllowed = !profileManagedByOrganization;
   const showManagedProfileNotice = profileManagedByOrganization;

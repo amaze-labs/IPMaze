@@ -110,6 +110,36 @@ async def _get_jwks() -> Dict[str, Any]:
     return _jwks_cache
 
 
+async def _get_userinfo(access_token: str) -> Dict[str, Any]:
+    discovery = await _get_discovery()
+    userinfo_endpoint = discovery.get("userinfo_endpoint")
+    if not userinfo_endpoint:
+        return {}
+
+    async with httpx.AsyncClient(timeout=10.0) as client:
+        resp = await client.get(
+            userinfo_endpoint,
+            headers={
+                "Accept": "application/json",
+                "Authorization": f"Bearer {access_token}",
+            },
+        )
+    if resp.status_code != 200:
+        log.warning(
+            "OIDC userinfo endpoint returned %s",
+            resp.status_code,
+        )
+        return {}
+
+    try:
+        data = resp.json()
+    except ValueError:
+        log.warning("OIDC userinfo endpoint returned non-JSON payload")
+        return {}
+
+    return data if isinstance(data, dict) else {}
+
+
 # ---------------------------------------------------------------------
 # PKCE + state cookie helpers
 # ---------------------------------------------------------------------
@@ -203,7 +233,7 @@ def _sync_oidc_profile(
 ) -> None:
     assert auth_config.oidc is not None
 
-    if not auth_config.oidc.profile_editing_enabled:
+    if auth_config.oidc.profile_editing_enabled:
         if full_name and not user.full_name:
             user.full_name = full_name
         if email and not user.email:
@@ -473,11 +503,26 @@ async def _oidc_callback_impl(
     claims = await _validate_id_token(id_token, nonce)
 
     sub = claims.get("sub")
-    email = _resolve_email(claims)
     if not isinstance(sub, str) or not sub:
         raise _OidcError(
             "ID token missing sub claim", code="id_token_invalid"
         )
+
+    access_token = tokens.get("access_token")
+    userinfo_claims: Dict[str, Any] = {}
+    if isinstance(access_token, str) and access_token:
+        userinfo_claims = await _get_userinfo(access_token)
+        userinfo_sub = userinfo_claims.get("sub")
+        if userinfo_sub and userinfo_sub != sub:
+            log.warning(
+                "OIDC userinfo sub mismatch: id_token=%r userinfo=%r",
+                sub,
+                userinfo_sub,
+            )
+            userinfo_claims = {}
+
+    identity_claims = {**userinfo_claims, **claims}
+    email = _resolve_email(identity_claims)
 
     # ---- email allowlist
     if auth_config.oidc.allowed_emails:
@@ -492,8 +537,8 @@ async def _oidc_callback_impl(
             )
             return _redirect_with_error("email_not_allowed")
 
-    username = _resolve_username(claims)
-    full_name = _resolve_full_name(claims)
+    username = _resolve_username(identity_claims)
+    full_name = _resolve_full_name(identity_claims)
 
     # ---- provision-or-find
     #

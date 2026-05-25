@@ -53,7 +53,7 @@ def _reject_oidc_managed_profile_changes(user_db: User, update_data: dict) -> No
     if auth_config.mode != "oidc":
         return
     assert auth_config.oidc is not None
-    if not auth_config.oidc.profile_editing_enabled:
+    if auth_config.oidc.profile_editing_enabled:
         return
 
     changed_fields = [
