@@ -29,6 +29,7 @@ from routers import (
     networks,
     site_vpns,
     sites,
+    tenants,
     transfer,
     users,
     vips,
@@ -237,6 +238,7 @@ app.include_router(labels.router)
 app.include_router(networks.router)
 app.include_router(site_vpns.router)
 app.include_router(sites.router)
+app.include_router(tenants.router)
 app.include_router(transfer.router)
 app.include_router(users.router)
 app.include_router(vips.router)
