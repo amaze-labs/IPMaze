@@ -20,6 +20,8 @@ import { Site, SiteCreate, SiteCreateSchema } from "@/api/schemas";
 import { createSite, updateSite, deleteSite } from "@/api/endpoints/sites";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { UuidChip } from "@/components/common/UuidChip";
+import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
+import { useTenant } from "@/auth/TenantContext";
 import { SiteVpnSection } from "./SiteVpnSection";
 
 interface SiteFormModalProps {
@@ -39,6 +41,7 @@ const inputClassNames = {
 
 export function SiteFormModal({ isOpen, onClose, site }: SiteFormModalProps) {
   const queryClient = useQueryClient();
+  const { canWrite } = useTenant();
   const isEdit = !!site;
 
   const {
@@ -431,32 +434,38 @@ export function SiteFormModal({ isOpen, onClose, site }: SiteFormModalProps) {
             <ModalFooter className="pt-4 flex items-center justify-between">
               <div>
                 {isEdit && (
-                  <Button
-                    type="button"
-                    variant="light"
-                    color="danger"
-                    className="!rounded-2xl"
-                    startContent={<Trash2 size={14} />}
-                    isLoading={deleteMutation.isPending}
-                    onPress={onDeleteClick}
-                  >
-                    Delete
-                  </Button>
+                  <ReadOnlyTooltip show={!canWrite}>
+                    <Button
+                      type="button"
+                      variant="light"
+                      color="danger"
+                      className="!rounded-2xl"
+                      startContent={<Trash2 size={14} />}
+                      isLoading={deleteMutation.isPending}
+                      isDisabled={!canWrite}
+                      onPress={onDeleteClick}
+                    >
+                      Delete
+                    </Button>
+                  </ReadOnlyTooltip>
                 )}
               </div>
               <div className="flex items-center gap-2">
                 <Button variant="light" className="!rounded-2xl" onPress={close}>
                   Cancel
                 </Button>
-                <Button
-                  type="submit"
-                  form="site-form"
-                  color="primary"
-                  className="!rounded-2xl shadow-glow-sm font-medium"
-                  isLoading={isSubmitting || mutation.isPending}
-                >
-                  {isEdit ? "Save changes" : "Create site"}
-                </Button>
+                <ReadOnlyTooltip show={!canWrite}>
+                  <Button
+                    type="submit"
+                    form="site-form"
+                    color="primary"
+                    className="!rounded-2xl shadow-glow-sm font-medium"
+                    isLoading={isSubmitting || mutation.isPending}
+                    isDisabled={!canWrite}
+                  >
+                    {isEdit ? "Save changes" : "Create site"}
+                  </Button>
+                </ReadOnlyTooltip>
               </div>
             </ModalFooter>
           </>

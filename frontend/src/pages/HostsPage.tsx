@@ -19,9 +19,12 @@ import {
   emptyHostsFilters,
 } from "@/components/hosts/HostsFilterBar";
 import { EmptyState } from "@/components/common/EmptyState";
+import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
+import { useTenant } from "@/auth/TenantContext";
 
 export function HostsPage() {
   const navigate = useNavigate();
+  const { canWrite } = useTenant();
   // Two separate modal-driven states:
   //   - `createModalOpen` is for the New-host flow at the top of the
   //     page.
@@ -189,14 +192,17 @@ export function HostsPage() {
             </p>
           </div>
 
-          <Button
-            color="primary"
-            startContent={<Plus size={16} />}
-            className="!rounded-full shadow-glow-sm font-medium w-full sm:w-auto"
-            onPress={openCreate}
-          >
-            New host
-          </Button>
+          <ReadOnlyTooltip show={!canWrite}>
+            <Button
+              color="primary"
+              startContent={<Plus size={16} />}
+              className="!rounded-full shadow-glow-sm font-medium w-full sm:w-auto"
+              isDisabled={!canWrite}
+              onPress={openCreate}
+            >
+              New host
+            </Button>
+          </ReadOnlyTooltip>
         </div>
       </header>
 
@@ -226,11 +232,15 @@ export function HostsPage() {
           icon={<Server size={24} />}
           title="No hosts yet"
           description="Add your first host to start tracking devices, servers and virtual machines on your infrastructure."
-          action={{
-            label: "Create your first host",
-            icon: <Plus size={14} />,
-            onClick: openCreate,
-          }}
+          action={
+            canWrite
+              ? {
+                  label: "Create your first host",
+                  icon: <Plus size={14} />,
+                  onClick: openCreate,
+                }
+              : undefined
+          }
         />
       ) : (
         <>

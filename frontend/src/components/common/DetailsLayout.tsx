@@ -4,6 +4,8 @@ import { ArrowLeft, Pencil, Trash2 } from "lucide-react";
 import { Link } from "react-router-dom";
 
 import { UuidChip } from "@/components/common/UuidChip";
+import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
+import { useTenant } from "@/auth/TenantContext";
 
 /**
  * Read-only "Details" page chrome shared by every resource detail
@@ -48,6 +50,7 @@ export function DetailsLayout({
   extraActions,
   children,
 }: DetailsLayoutProps) {
+  const { canWrite } = useTenant();
   return (
     <div className="animate-fade-in pb-12">
       <header className="flex flex-col gap-5 pb-6 sm:pb-8">
@@ -83,26 +86,32 @@ export function DetailsLayout({
           {/* Actions — top-right on desktop, full-width below on mobile */}
           <div className="flex flex-row sm:items-start gap-2 shrink-0">
             {extraActions}
-            <Button
-              size="sm"
-              variant="flat"
-              className="!rounded-full"
-              startContent={<Pencil size={14} />}
-              onPress={onEdit}
-            >
-              Edit
-            </Button>
-            <Button
-              size="sm"
-              variant="light"
-              color="danger"
-              className="!rounded-full"
-              startContent={<Trash2 size={14} />}
-              isLoading={isDeleting}
-              onPress={onDelete}
-            >
-              Delete
-            </Button>
+            <ReadOnlyTooltip show={!canWrite}>
+              <Button
+                size="sm"
+                variant="flat"
+                className="!rounded-full"
+                startContent={<Pencil size={14} />}
+                isDisabled={!canWrite}
+                onPress={onEdit}
+              >
+                Edit
+              </Button>
+            </ReadOnlyTooltip>
+            <ReadOnlyTooltip show={!canWrite}>
+              <Button
+                size="sm"
+                variant="light"
+                color="danger"
+                className="!rounded-full"
+                startContent={<Trash2 size={14} />}
+                isLoading={isDeleting}
+                isDisabled={!canWrite}
+                onPress={onDelete}
+              >
+                Delete
+              </Button>
+            </ReadOnlyTooltip>
           </div>
         </div>
       </header>

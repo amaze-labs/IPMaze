@@ -11,8 +11,10 @@ import {
   Check,
   ChevronsUpDown,
   Plus,
+  Settings2,
   User as UserIcon,
 } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 
 import { useTenant } from "@/auth/TenantContext";
 import { TenantRole } from "@/api/schemas";
@@ -27,9 +29,10 @@ const ROLE_LABEL: Record<TenantRole, string> = {
 // these can never collide with a tenant.
 const PERSONAL_KEY = "__personal__";
 const CREATE_KEY = "__create__";
+const MANAGE_KEY = "__manage__";
 
 interface TenantSwitcherProps {
-  /** Fired when the "Create tenant" item is picked (modal wired next commit). */
+  /** Fired when the "Create tenant" item is picked. */
   onCreate?: () => void;
   /** Fired after any selection — used to close the mobile drawer. */
   onSelect?: () => void;
@@ -37,12 +40,18 @@ interface TenantSwitcherProps {
 
 export function TenantSwitcher({ onCreate, onSelect }: TenantSwitcherProps) {
   const { tenants, activeTenantId, setActiveTenant } = useTenant();
+  const navigate = useNavigate();
   const active = tenants.find((t) => t.id === activeTenantId) ?? null;
 
   const handleAction = (key: React.Key) => {
     const k = String(key);
     if (k === CREATE_KEY) {
       onCreate?.();
+      return;
+    }
+    if (k === MANAGE_KEY) {
+      if (active) navigate(`/tenants/${active.id}/settings`);
+      onSelect?.();
       return;
     }
     setActiveTenant(k === PERSONAL_KEY ? null : k);
@@ -117,13 +126,26 @@ export function TenantSwitcher({ onCreate, onSelect }: TenantSwitcherProps) {
         </DropdownSection>
 
         <DropdownSection>
-          <DropdownItem
-            key={CREATE_KEY}
-            startContent={<Plus size={16} className="text-primary" />}
-            className="text-primary data-[hover=true]:text-primary"
-          >
-            Create tenant
-          </DropdownItem>
+          {[
+            // "Manage tenant" only makes sense inside a tenant.
+            active ? (
+              <DropdownItem
+                key={MANAGE_KEY}
+                startContent={
+                  <Settings2 size={16} className="text-default-500" />
+                }
+              >
+                Manage tenant
+              </DropdownItem>
+            ) : null,
+            <DropdownItem
+              key={CREATE_KEY}
+              startContent={<Plus size={16} className="text-primary" />}
+              className="text-primary data-[hover=true]:text-primary"
+            >
+              Create tenant
+            </DropdownItem>,
+          ].filter(Boolean)}
         </DropdownSection>
       </DropdownMenu>
     </Dropdown>

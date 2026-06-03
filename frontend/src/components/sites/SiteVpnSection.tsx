@@ -16,6 +16,7 @@ import {
   updateSiteVpn,
 } from "@/api/endpoints/siteVpns";
 import { listSites } from "@/api/endpoints/sites";
+import { useTenant } from "@/auth/TenantContext";
 
 interface SiteVpnSectionProps {
   /** The site we are viewing — used to pick the "this side" of every tunnel. */
@@ -77,6 +78,7 @@ const compactAutocompleteItemBaseClass = [
  */
 export function SiteVpnSection({ siteId }: SiteVpnSectionProps) {
   const queryClient = useQueryClient();
+  const { canWrite } = useTenant();
 
   const vpnsQuery = useQuery({
     queryKey: ["site-vpns", siteId],
@@ -208,6 +210,7 @@ export function SiteVpnSection({ siteId }: SiteVpnSectionProps) {
                   isLoading={
                     swapMutation.isPending && swapMutation.variables?.id === vpn.id
                   }
+                  isDisabled={!canWrite}
                   title="Swap sides"
                 >
                   <ArrowLeftRight size={13} className="text-default-400" />
@@ -223,6 +226,7 @@ export function SiteVpnSection({ siteId }: SiteVpnSectionProps) {
                     deleteMutation.isPending &&
                     deleteMutation.variables === vpn.id
                   }
+                  isDisabled={!canWrite}
                   title="Remove tunnel"
                 >
                   <Trash2 size={13} />
@@ -235,7 +239,9 @@ export function SiteVpnSection({ siteId }: SiteVpnSectionProps) {
 
       {/* Add new tunnel — same pill shape as an existing tunnel row, but
           dashed to flag "draft" state. Field order mirrors how the saved
-          row reads: thisIp ↔ peer · peerIp, then the Add icon button. */}
+          row reads: thisIp ↔ peer · peerIp, then the Add icon button.
+          Hidden entirely in a read-only (viewer) scope. */}
+      {canWrite && (
       <div className="flex items-center gap-2 rounded-xl bg-foreground/[0.02] border border-dashed border-foreground/[0.15] px-2 py-1.5">
         <div className="flex-1 min-w-0 flex items-center gap-1.5">
           <Input
@@ -327,6 +333,7 @@ export function SiteVpnSection({ siteId }: SiteVpnSectionProps) {
           <Plus size={14} />
         </Button>
       </div>
+      )}
 
       {errorMsg && (
         <div className="text-[11px] text-danger px-1">{errorMsg}</div>

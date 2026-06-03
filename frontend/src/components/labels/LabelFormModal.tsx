@@ -20,6 +20,8 @@ import { Label, LabelCreate, LabelCreateSchema } from "@/api/schemas";
 import { createLabel, updateLabel, deleteLabel } from "@/api/endpoints/labels";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { UuidChip } from "@/components/common/UuidChip";
+import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
+import { useTenant } from "@/auth/TenantContext";
 
 interface LabelFormModalProps {
   isOpen: boolean;
@@ -38,6 +40,7 @@ const inputClassNames = {
 
 export function LabelFormModal({ isOpen, onClose, label }: LabelFormModalProps) {
   const queryClient = useQueryClient();
+  const { canWrite } = useTenant();
   const isEdit = !!label;
 
   const {
@@ -244,32 +247,38 @@ export function LabelFormModal({ isOpen, onClose, label }: LabelFormModalProps) 
               <ModalFooter className="pt-4 flex items-center justify-between">
                 <div>
                   {isEdit && (
-                    <Button
-                      type="button"
-                      variant="light"
-                      color="danger"
-                      className="!rounded-2xl"
-                      startContent={<Trash2 size={14} />}
-                      isLoading={deleteMutation.isPending}
-                      onPress={onDeleteClick}
-                    >
-                      Delete
-                    </Button>
+                    <ReadOnlyTooltip show={!canWrite}>
+                      <Button
+                        type="button"
+                        variant="light"
+                        color="danger"
+                        className="!rounded-2xl"
+                        startContent={<Trash2 size={14} />}
+                        isLoading={deleteMutation.isPending}
+                        isDisabled={!canWrite}
+                        onPress={onDeleteClick}
+                      >
+                        Delete
+                      </Button>
+                    </ReadOnlyTooltip>
                   )}
                 </div>
                 <div className="flex items-center gap-2">
                   <Button variant="light" className="!rounded-2xl" onPress={close}>
                     Cancel
                   </Button>
-                  <Button
-                    type="submit"
-                    form="label-form"
-                    color="primary"
-                    className="!rounded-2xl shadow-glow-sm font-medium"
-                    isLoading={isSubmitting || mutation.isPending}
-                  >
-                    {isEdit ? "Save changes" : "Create label"}
-                  </Button>
+                  <ReadOnlyTooltip show={!canWrite}>
+                    <Button
+                      type="submit"
+                      form="label-form"
+                      color="primary"
+                      className="!rounded-2xl shadow-glow-sm font-medium"
+                      isLoading={isSubmitting || mutation.isPending}
+                      isDisabled={!canWrite}
+                    >
+                      {isEdit ? "Save changes" : "Create label"}
+                    </Button>
+                  </ReadOnlyTooltip>
                 </div>
               </ModalFooter>
             </>

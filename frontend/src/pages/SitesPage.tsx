@@ -14,9 +14,12 @@ import { Site } from "@/api/schemas";
 import { SitesGrid } from "@/components/sites/SitesGrid";
 import { SiteFormModal } from "@/components/sites/SiteFormModal";
 import { EmptyState } from "@/components/common/EmptyState";
+import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
+import { useTenant } from "@/auth/TenantContext";
 
 export function SitesPage() {
   const navigate = useNavigate();
+  const { canWrite } = useTenant();
   // Modal is now only for "Create site" — clicking an existing card
   // routes to its detail page, where editing is gated behind the
   // explicit Edit button.
@@ -85,14 +88,17 @@ export function SitesPage() {
             </p>
           </div>
 
-          <Button
-            color="primary"
-            startContent={<Plus size={16} />}
-            className="!rounded-full shadow-glow-sm font-medium w-full sm:w-auto"
-            onPress={openCreate}
-          >
-            New site
-          </Button>
+          <ReadOnlyTooltip show={!canWrite}>
+            <Button
+              color="primary"
+              startContent={<Plus size={16} />}
+              className="!rounded-full shadow-glow-sm font-medium w-full sm:w-auto"
+              isDisabled={!canWrite}
+              onPress={openCreate}
+            >
+              New site
+            </Button>
+          </ReadOnlyTooltip>
         </div>
       </header>
 
@@ -117,11 +123,15 @@ export function SitesPage() {
           icon={<MapPin size={24} />}
           title="No sites yet"
           description="Add your first physical location to start mapping your network infrastructure."
-          action={{
-            label: "Create your first site",
-            icon: <Plus size={14} />,
-            onClick: openCreate,
-          }}
+          action={
+            canWrite
+              ? {
+                  label: "Create your first site",
+                  icon: <Plus size={14} />,
+                  onClick: openCreate,
+                }
+              : undefined
+          }
         />
       ) : (
         <SitesGrid

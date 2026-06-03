@@ -35,6 +35,8 @@ import { listSites } from "@/api/endpoints/sites";
 import { ApiError } from "@/api/client";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { UuidChip } from "@/components/common/UuidChip";
+import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
+import { useTenant } from "@/auth/TenantContext";
 import { EntityMultiPicker } from "@/components/common/EntityMultiPicker";
 
 interface ClusterFormModalProps {
@@ -107,6 +109,7 @@ export function ClusterFormModal({
   vips,
 }: ClusterFormModalProps) {
   const queryClient = useQueryClient();
+  const { canWrite } = useTenant();
   const isEdit = !!cluster;
 
   const {
@@ -551,17 +554,20 @@ export function ClusterFormModal({
               <ModalFooter className="pt-4 flex items-center justify-between">
                 <div>
                   {isEdit && (
-                    <Button
-                      type="button"
-                      variant="light"
-                      color="danger"
-                      className="!rounded-2xl"
-                      startContent={<Trash2 size={14} />}
-                      isLoading={deleteMutation.isPending}
-                      onPress={() => setConfirmDeleteOpen(true)}
-                    >
-                      Delete
-                    </Button>
+                    <ReadOnlyTooltip show={!canWrite}>
+                      <Button
+                        type="button"
+                        variant="light"
+                        color="danger"
+                        className="!rounded-2xl"
+                        startContent={<Trash2 size={14} />}
+                        isLoading={deleteMutation.isPending}
+                        isDisabled={!canWrite}
+                        onPress={() => setConfirmDeleteOpen(true)}
+                      >
+                        Delete
+                      </Button>
+                    </ReadOnlyTooltip>
                   )}
                 </div>
                 <div className="flex items-center gap-2">
@@ -572,15 +578,18 @@ export function ClusterFormModal({
                   >
                     Cancel
                   </Button>
-                  <Button
-                    type="submit"
-                    form="cluster-form"
-                    color="primary"
-                    className="!rounded-2xl shadow-glow-sm font-medium"
-                    isLoading={isSubmitting || mutation.isPending}
-                  >
-                    {isEdit ? "Save changes" : "Create cluster"}
-                  </Button>
+                  <ReadOnlyTooltip show={!canWrite}>
+                    <Button
+                      type="submit"
+                      form="cluster-form"
+                      color="primary"
+                      className="!rounded-2xl shadow-glow-sm font-medium"
+                      isLoading={isSubmitting || mutation.isPending}
+                      isDisabled={!canWrite}
+                    >
+                      {isEdit ? "Save changes" : "Create cluster"}
+                    </Button>
+                  </ReadOnlyTooltip>
                 </div>
               </ModalFooter>
             </>

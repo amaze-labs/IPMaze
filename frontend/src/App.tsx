@@ -14,6 +14,7 @@ import { ClustersPage } from "@/pages/ClustersPage";
 import { ClusterDetailsPage } from "@/pages/ClusterDetailsPage";
 import { WifisPage } from "@/pages/WifisPage";
 import { LabelsPage } from "@/pages/LabelsPage";
+import { TenantSettingsPage } from "@/pages/TenantSettingsPage";
 import { ProtectedRoute } from "@/auth/ProtectedRoute";
 import { AppShell } from "@/components/layout/AppShell";
 import { PwaUpdatePrompt } from "@/components/common/PwaUpdatePrompt";
@@ -39,6 +40,10 @@ export default function App() {
         <Route path="/clusters/:clusterId" element={<ClusterDetailsPage />} />
         <Route path="/wifis" element={<WifisPage />} />
         <Route path="/labels" element={<LabelsPage />} />
+        <Route
+          path="/tenants/:tenantId/settings"
+          element={<TenantSettingsPage />}
+        />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

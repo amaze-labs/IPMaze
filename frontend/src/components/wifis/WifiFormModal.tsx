@@ -27,6 +27,8 @@ import { createWifi, updateWifi, deleteWifi } from "@/api/endpoints/wifis";
 import { ApiError } from "@/api/client";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { UuidChip } from "@/components/common/UuidChip";
+import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
+import { useTenant } from "@/auth/TenantContext";
 import { copyToClipboard } from "@/lib/utils";
 
 interface WifiFormModalProps {
@@ -108,6 +110,7 @@ function formatApiError(err: unknown): string {
 
 export function WifiFormModal({ isOpen, onClose, wifi }: WifiFormModalProps) {
   const queryClient = useQueryClient();
+  const { canWrite } = useTenant();
   const isEdit = !!wifi;
 
   const {
@@ -434,17 +437,20 @@ export function WifiFormModal({ isOpen, onClose, wifi }: WifiFormModalProps) {
               <ModalFooter className="pt-4 flex items-center justify-between">
                 <div>
                   {isEdit && (
-                    <Button
-                      type="button"
-                      variant="light"
-                      color="danger"
-                      className="!rounded-2xl"
-                      startContent={<Trash2 size={14} />}
-                      isLoading={deleteMutation.isPending}
-                      onPress={onDeleteClick}
-                    >
-                      Delete
-                    </Button>
+                    <ReadOnlyTooltip show={!canWrite}>
+                      <Button
+                        type="button"
+                        variant="light"
+                        color="danger"
+                        className="!rounded-2xl"
+                        startContent={<Trash2 size={14} />}
+                        isLoading={deleteMutation.isPending}
+                        isDisabled={!canWrite}
+                        onPress={onDeleteClick}
+                      >
+                        Delete
+                      </Button>
+                    </ReadOnlyTooltip>
                   )}
                 </div>
                 <div className="flex items-center gap-2">
@@ -455,15 +461,18 @@ export function WifiFormModal({ isOpen, onClose, wifi }: WifiFormModalProps) {
                   >
                     Cancel
                   </Button>
-                  <Button
-                    type="submit"
-                    form="wifi-form"
-                    color="primary"
-                    className="!rounded-2xl shadow-glow-sm font-medium"
-                    isLoading={isSubmitting || mutation.isPending}
-                  >
-                    {isEdit ? "Save changes" : "Create Wi-Fi"}
-                  </Button>
+                  <ReadOnlyTooltip show={!canWrite}>
+                    <Button
+                      type="submit"
+                      form="wifi-form"
+                      color="primary"
+                      className="!rounded-2xl shadow-glow-sm font-medium"
+                      isLoading={isSubmitting || mutation.isPending}
+                      isDisabled={!canWrite}
+                    >
+                      {isEdit ? "Save changes" : "Create Wi-Fi"}
+                    </Button>
+                  </ReadOnlyTooltip>
                 </div>
               </ModalFooter>
             </>

@@ -16,9 +16,12 @@ import {
   emptyClustersFilters,
 } from "@/components/clusters/ClustersFilterBar";
 import { EmptyState } from "@/components/common/EmptyState";
+import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
+import { useTenant } from "@/auth/TenantContext";
 
 export function ClustersPage() {
   const navigate = useNavigate();
+  const { canWrite } = useTenant();
   // Modal is now only for "Create cluster"; clicking an existing
   // cluster navigates to its detail page.
   const [createModalOpen, setCreateModalOpen] = useState(false);
@@ -134,14 +137,17 @@ export function ClustersPage() {
             </p>
           </div>
 
-          <Button
-            color="primary"
-            startContent={<Plus size={16} />}
-            className="!rounded-full shadow-glow-sm font-medium w-full sm:w-auto"
-            onPress={openCreate}
-          >
-            New cluster
-          </Button>
+          <ReadOnlyTooltip show={!canWrite}>
+            <Button
+              color="primary"
+              startContent={<Plus size={16} />}
+              className="!rounded-full shadow-glow-sm font-medium w-full sm:w-auto"
+              isDisabled={!canWrite}
+              onPress={openCreate}
+            >
+              New cluster
+            </Button>
+          </ReadOnlyTooltip>
         </div>
       </header>
 
@@ -169,11 +175,15 @@ export function ClustersPage() {
           icon={<Boxes size={24} />}
           title="No clusters yet"
           description="Group your hosts and VIPs into clusters: Proxmox nodes, k8s nodes, VRRP pairs, DB replica sets."
-          action={{
-            label: "Create your first cluster",
-            icon: <Plus size={14} />,
-            onClick: openCreate,
-          }}
+          action={
+            canWrite
+              ? {
+                  label: "Create your first cluster",
+                  icon: <Plus size={14} />,
+                  onClick: openCreate,
+                }
+              : undefined
+          }
         />
       ) : (
         <>

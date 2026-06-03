@@ -22,6 +22,7 @@ import { getAppVersion } from "@/api/endpoints/auth";
 import { SearchTrigger } from "@/components/common/SearchTrigger";
 import { SettingsModal } from "./SettingsModal";
 import { TenantSwitcher } from "./TenantSwitcher";
+import { CreateTenantModal } from "./CreateTenantModal";
 
 const NAV_ITEMS = [
   { path: "/sites", label: "Sites", icon: MapPin },
@@ -49,6 +50,7 @@ export function Sidebar({
   const { user } = useAuth();
   const { isDark, setTheme } = useTheme();
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [createTenantOpen, setCreateTenantOpen] = useState(false);
 
   const initials = getInitials(user?.full_name ?? user?.username, "??");
   const avatarImageSrc = profileAvatarSrc(
@@ -118,7 +120,13 @@ export function Sidebar({
           all pages. "Create tenant" is wired to its modal in a later
           commit. */}
       <div className="mb-3">
-        <TenantSwitcher onSelect={handleNavClick} />
+        <TenantSwitcher
+          onSelect={handleNavClick}
+          onCreate={() => {
+            setCreateTenantOpen(true);
+            handleNavClick();
+          }}
+        />
       </div>
 
       {/* Global search trigger — clicking opens the search palette;
@@ -270,6 +278,11 @@ export function Sidebar({
         onClose={() => setSettingsOpen(false)}
         isDark={isDark}
         onThemeChange={(d) => setTheme(d ? "dark" : "light")}
+      />
+
+      <CreateTenantModal
+        isOpen={createTenantOpen}
+        onClose={() => setCreateTenantOpen(false)}
       />
     </>
   );

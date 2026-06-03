@@ -20,6 +20,8 @@ import {
 import { listSites } from "@/api/endpoints/sites";
 import { ApiError } from "@/api/client";
 import { EntityAutocomplete } from "@/components/common/EntityAutocomplete";
+import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
+import { useTenant } from "@/auth/TenantContext";
 import { ipInCidr, looksLikeIp } from "@/lib/ip";
 
 interface InterfaceFormModalProps {
@@ -102,6 +104,7 @@ export function InterfaceFormModal({
   networks,
 }: InterfaceFormModalProps) {
   const queryClient = useQueryClient();
+  const { canWrite } = useTenant();
   const isEdit = !!iface;
 
   const {
@@ -386,15 +389,18 @@ export function InterfaceFormModal({
               <Button variant="light" className="!rounded-2xl" onPress={close}>
                 Cancel
               </Button>
-              <Button
-                type="submit"
-                form="interface-form"
-                color="primary"
-                className="!rounded-2xl shadow-glow-sm font-medium"
-                isLoading={isSubmitting || mutation.isPending}
-              >
-                {isEdit ? "Save changes" : "Create interface"}
-              </Button>
+              <ReadOnlyTooltip show={!canWrite}>
+                <Button
+                  type="submit"
+                  form="interface-form"
+                  color="primary"
+                  className="!rounded-2xl shadow-glow-sm font-medium"
+                  isLoading={isSubmitting || mutation.isPending}
+                  isDisabled={!canWrite}
+                >
+                  {isEdit ? "Save changes" : "Create interface"}
+                </Button>
+              </ReadOnlyTooltip>
             </ModalFooter>
           </>
         )}

@@ -17,9 +17,12 @@ import {
   emptyVipsFilters,
 } from "@/components/vips/VipsFilterBar";
 import { EmptyState } from "@/components/common/EmptyState";
+import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
+import { useTenant } from "@/auth/TenantContext";
 
 export function VipsPage() {
   const navigate = useNavigate();
+  const { canWrite } = useTenant();
   // VIPs now have a dedicated `/vips/:vipId` route — clicking a card
   // navigates there instead of opening a modal. This gives uniform
   // browser behaviour (deep links, middle-click in new tab) with the
@@ -133,15 +136,17 @@ export function VipsPage() {
             </p>
           </div>
 
-          <Button
-            color="primary"
-            startContent={<Plus size={16} />}
-            className="!rounded-full shadow-glow-sm font-medium w-full sm:w-auto"
-            onPress={openCreate}
-            isDisabled={noNetworks}
-          >
-            New VIP
-          </Button>
+          <ReadOnlyTooltip show={!canWrite}>
+            <Button
+              color="primary"
+              startContent={<Plus size={16} />}
+              className="!rounded-full shadow-glow-sm font-medium w-full sm:w-auto"
+              onPress={openCreate}
+              isDisabled={!canWrite || noNetworks}
+            >
+              New VIP
+            </Button>
+          </ReadOnlyTooltip>
         </div>
       </header>
 
@@ -176,11 +181,15 @@ export function VipsPage() {
           icon={<Waypoints size={24} />}
           title="No VIPs yet"
           description="Add your first virtual IP — a kube LoadBalancer endpoint, a VRRP floating IP, a Proxmox HA cluster IP, an anycast service."
-          action={{
-            label: "Create your first VIP",
-            icon: <Plus size={14} />,
-            onClick: openCreate,
-          }}
+          action={
+            canWrite
+              ? {
+                  label: "Create your first VIP",
+                  icon: <Plus size={14} />,
+                  onClick: openCreate,
+                }
+              : undefined
+          }
         />
       ) : (
         <>

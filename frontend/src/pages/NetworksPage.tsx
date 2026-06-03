@@ -18,9 +18,12 @@ import {
   emptyNetworksFilters,
 } from "@/components/networks/NetworksFilterBar";
 import { EmptyState } from "@/components/common/EmptyState";
+import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
+import { useTenant } from "@/auth/TenantContext";
 
 export function NetworksPage() {
   const navigate = useNavigate();
+  const { canWrite } = useTenant();
   // Modal is now used ONLY for "Create network" — clicking an existing
   // network navigates to its dedicated details page where the full
   // IP map is embedded inline, so we no longer need a per-card "IP
@@ -136,15 +139,17 @@ export function NetworksPage() {
             </p>
           </div>
 
-          <Button
-            color="primary"
-            startContent={<Plus size={16} />}
-            className="!rounded-full shadow-glow-sm font-medium w-full sm:w-auto"
-            onPress={openCreate}
-            isDisabled={noSites}
-          >
-            New network
-          </Button>
+          <ReadOnlyTooltip show={!canWrite}>
+            <Button
+              color="primary"
+              startContent={<Plus size={16} />}
+              className="!rounded-full shadow-glow-sm font-medium w-full sm:w-auto"
+              onPress={openCreate}
+              isDisabled={!canWrite || noSites}
+            >
+              New network
+            </Button>
+          </ReadOnlyTooltip>
         </div>
       </header>
 
@@ -180,11 +185,15 @@ export function NetworksPage() {
           icon={<NetworkIcon size={24} />}
           title="No networks yet"
           description="Add your first subnet to start mapping your IP space. Set VLAN, gateway and DHCP scope at creation."
-          action={{
-            label: "Create your first network",
-            icon: <Plus size={14} />,
-            onClick: openCreate,
-          }}
+          action={
+            canWrite
+              ? {
+                  label: "Create your first network",
+                  icon: <Plus size={14} />,
+                  onClick: openCreate,
+                }
+              : undefined
+          }
         />
       ) : (
         <>

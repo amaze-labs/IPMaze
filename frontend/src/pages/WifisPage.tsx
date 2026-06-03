@@ -14,8 +14,11 @@ import {
   emptyWifisFilters,
 } from "@/components/wifis/WifisFilterBar";
 import { EmptyState } from "@/components/common/EmptyState";
+import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
+import { useTenant } from "@/auth/TenantContext";
 
 export function WifisPage() {
+  const { canWrite } = useTenant();
   const [editing, setEditing] = useState<Wifi | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
   const [filters, setFilters] = useState<WifisFilters>(emptyWifisFilters);
@@ -112,14 +115,17 @@ export function WifisPage() {
             </p>
           </div>
 
-          <Button
-            color="primary"
-            startContent={<Plus size={16} />}
-            className="!rounded-full shadow-glow-sm font-medium w-full sm:w-auto"
-            onPress={openCreate}
-          >
-            New Wi-Fi
-          </Button>
+          <ReadOnlyTooltip show={!canWrite}>
+            <Button
+              color="primary"
+              startContent={<Plus size={16} />}
+              className="!rounded-full shadow-glow-sm font-medium w-full sm:w-auto"
+              isDisabled={!canWrite}
+              onPress={openCreate}
+            >
+              New Wi-Fi
+            </Button>
+          </ReadOnlyTooltip>
         </div>
       </header>
 
@@ -143,11 +149,15 @@ export function WifisPage() {
           icon={<WifiIcon size={24} />}
           title="No Wi-Fi networks yet"
           description="Add your first SSID to associate it later with one or more networks."
-          action={{
-            label: "Create your first Wi-Fi",
-            icon: <Plus size={14} />,
-            onClick: openCreate,
-          }}
+          action={
+            canWrite
+              ? {
+                  label: "Create your first Wi-Fi",
+                  icon: <Plus size={14} />,
+                  onClick: openCreate,
+                }
+              : undefined
+          }
         />
       ) : (
         <>

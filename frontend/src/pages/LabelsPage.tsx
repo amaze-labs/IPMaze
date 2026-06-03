@@ -9,8 +9,11 @@ import { Label } from "@/api/schemas";
 import { LabelsGrid } from "@/components/labels/LabelsGrid";
 import { LabelFormModal } from "@/components/labels/LabelFormModal";
 import { EmptyState } from "@/components/common/EmptyState";
+import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
+import { useTenant } from "@/auth/TenantContext";
 
 export function LabelsPage() {
+  const { canWrite } = useTenant();
   const [editing, setEditing] = useState<Label | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
 
@@ -62,14 +65,17 @@ export function LabelsPage() {
             </p>
           </div>
 
-          <Button
-            color="primary"
-            startContent={<Plus size={16} />}
-            className="!rounded-full shadow-glow-sm font-medium w-full sm:w-auto"
-            onPress={openCreate}
-          >
-            New label
-          </Button>
+          <ReadOnlyTooltip show={!canWrite}>
+            <Button
+              color="primary"
+              startContent={<Plus size={16} />}
+              className="!rounded-full shadow-glow-sm font-medium w-full sm:w-auto"
+              isDisabled={!canWrite}
+              onPress={openCreate}
+            >
+              New label
+            </Button>
+          </ReadOnlyTooltip>
         </div>
       </header>
 
@@ -93,11 +99,15 @@ export function LabelsPage() {
           icon={<Tag size={24} />}
           title="No labels yet"
           description="Create labels to categorize and quickly identify your hosts. Labels are reusable across your infrastructure."
-          action={{
-            label: "Create your first label",
-            icon: <Plus size={14} />,
-            onClick: openCreate,
-          }}
+          action={
+            canWrite
+              ? {
+                  label: "Create your first label",
+                  icon: <Plus size={14} />,
+                  onClick: openCreate,
+                }
+              : undefined
+          }
         />
       ) : (
         <LabelsGrid labels={labels} hosts={hosts} onEdit={openEdit} />

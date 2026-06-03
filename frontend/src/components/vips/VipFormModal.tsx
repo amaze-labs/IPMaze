@@ -21,6 +21,8 @@ import { listSites } from "@/api/endpoints/sites";
 import { ApiError } from "@/api/client";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { UuidChip } from "@/components/common/UuidChip";
+import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
+import { useTenant } from "@/auth/TenantContext";
 import { EntityAutocomplete } from "@/components/common/EntityAutocomplete";
 import { ipInCidr, looksLikeIp } from "@/lib/ip";
 
@@ -109,6 +111,7 @@ export function VipFormModal({
   clusters,
 }: VipFormModalProps) {
   const queryClient = useQueryClient();
+  const { canWrite } = useTenant();
   const isEdit = !!vip;
 
   const {
@@ -484,17 +487,20 @@ export function VipFormModal({
               <ModalFooter className="pt-4 flex items-center justify-between">
                 <div>
                   {isEdit && (
-                    <Button
-                      type="button"
-                      variant="light"
-                      color="danger"
-                      className="!rounded-2xl"
-                      startContent={<Trash2 size={14} />}
-                      isLoading={deleteMutation.isPending}
-                      onPress={() => setConfirmDeleteOpen(true)}
-                    >
-                      Delete
-                    </Button>
+                    <ReadOnlyTooltip show={!canWrite}>
+                      <Button
+                        type="button"
+                        variant="light"
+                        color="danger"
+                        className="!rounded-2xl"
+                        startContent={<Trash2 size={14} />}
+                        isLoading={deleteMutation.isPending}
+                        isDisabled={!canWrite}
+                        onPress={() => setConfirmDeleteOpen(true)}
+                      >
+                        Delete
+                      </Button>
+                    </ReadOnlyTooltip>
                   )}
                 </div>
                 <div className="flex items-center gap-2">
@@ -505,15 +511,18 @@ export function VipFormModal({
                   >
                     Cancel
                   </Button>
-                  <Button
-                    type="submit"
-                    form="vip-form"
-                    color="primary"
-                    className="!rounded-2xl shadow-glow-sm font-medium"
-                    isLoading={isSubmitting || mutation.isPending}
-                  >
-                    {isEdit ? "Save changes" : "Create VIP"}
-                  </Button>
+                  <ReadOnlyTooltip show={!canWrite}>
+                    <Button
+                      type="submit"
+                      form="vip-form"
+                      color="primary"
+                      className="!rounded-2xl shadow-glow-sm font-medium"
+                      isLoading={isSubmitting || mutation.isPending}
+                      isDisabled={!canWrite}
+                    >
+                      {isEdit ? "Save changes" : "Create VIP"}
+                    </Button>
+                  </ReadOnlyTooltip>
                 </div>
               </ModalFooter>
             </>

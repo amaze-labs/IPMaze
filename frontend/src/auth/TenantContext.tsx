@@ -3,6 +3,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useRef,
   useState,
   ReactNode,
 } from "react";
@@ -24,6 +25,11 @@ type TenantState = {
   // null === Personal scope (no X-Tenant-ID header).
   activeTenantId: string | null;
   activeRole: TenantRole | null;
+  // True when the current scope permits mutations: Personal (role null) and
+  // tenant admin/manager can write; tenant viewer is read-only. Mirrors the
+  // backend's `ctx_can_write` — the server still enforces 403, this only
+  // drives the UI affordances.
+  canWrite: boolean;
   isLoading: boolean;
   refreshTenants: () => Promise<void>;
   setActiveTenant: (id: string | null) => void;
@@ -49,10 +55,20 @@ function writePersisted(id: string | null) {
 }
 
 export function TenantProvider({ children }: { children: ReactNode }) {
-  const { user } = useAuth();
+  const { user, isLoading: authLoading } = useAuth();
   const queryClient = useQueryClient();
 
   const [tenants, setTenants] = useState<TenantWithRole[]>([]);
+  // Mirror of `tenants` that updates synchronously. setActiveTenant /
+  // refreshTenants need the freshest list the instant after a fetch, before
+  // React commits the state update — e.g. switching into a tenant the user
+  // JUST created. Reading the `tenants` state closure there would be stale
+  // and collapse the brand-new tenant to Personal.
+  const tenantsRef = useRef<TenantWithRole[]>([]);
+  const commitTenants = useCallback((list: TenantWithRole[]) => {
+    tenantsRef.current = list;
+    setTenants(list);
+  }, []);
   const [activeTenantId, setActiveTenantIdState] = useState<string | null>(null);
   const [activeRole, setActiveRole] = useState<TenantRole | null>(null);
   const [isLoading, setIsLoading] = useState(false);
@@ -82,26 +98,33 @@ export function TenantProvider({ children }: { children: ReactNode }) {
     setIsLoading(true);
     try {
       const list = await listTenants();
-      setTenants(list);
+      commitTenants(list);
       applyScope(readPersisted(), list);
     } catch {
       // Transient failure → behave as Personal so the app stays usable.
-      setTenants([]);
+      commitTenants([]);
       applyScope(null, []);
     } finally {
       setIsLoading(false);
       setReconciled(true);
     }
-  }, [applyScope]);
+  }, [applyScope, commitTenants]);
 
   // React to auth identity changes (login / logout / user switch).
   useEffect(() => {
+    // While the auth refresh is still in flight, `user` is transiently null
+    // even though a valid session cookie may exist. Doing ANYTHING here in
+    // that window (especially clearing the persisted tenant) would drop the
+    // saved selection on every reload. Wait for auth to settle first.
+    if (authLoading) return;
+
     if (!user) {
-      // Logged out → reset to Personal and drop the persisted selection.
+      // Genuinely logged out → reset to Personal and drop the persisted
+      // selection.
       setActiveTenantId(null);
       setActiveTenantIdState(null);
       setActiveRole(null);
-      setTenants([]);
+      commitTenants([]);
       writePersisted(null);
       setIsLoading(false);
       setReconciled(true); // nothing to reconcile; let the login UI render
@@ -111,12 +134,12 @@ export function TenantProvider({ children }: { children: ReactNode }) {
     loadAndReconcile();
     // user.id is the identity that matters; loadAndReconcile is stable.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user?.id, loadAndReconcile]);
+  }, [authLoading, user?.id, loadAndReconcile]);
 
   const refreshTenants = useCallback(async () => {
     try {
       const list = await listTenants();
-      setTenants(list);
+      commitTenants(list);
       const resolved = applyScope(activeTenantId, list);
       // If the active tenant disappeared, scope just flipped to Personal —
       // every cached list is now wrong-scope, so refetch.
@@ -126,16 +149,18 @@ export function TenantProvider({ children }: { children: ReactNode }) {
     } catch {
       /* keep current state on transient failure */
     }
-  }, [activeTenantId, applyScope, queryClient]);
+  }, [activeTenantId, applyScope, commitTenants, queryClient]);
 
   const setActiveTenant = useCallback(
     (id: string | null) => {
-      applyScope(id, tenants);
+      // Validate against the freshest list (ref), not the state closure, so
+      // a just-created tenant resolves correctly.
+      applyScope(id, tenantsRef.current);
       // New scope → every cached list/detail is stale. Invalidate ALL so
       // every page refetches under the new tenant.
       queryClient.invalidateQueries();
     },
-    [applyScope, tenants, queryClient],
+    [applyScope, queryClient],
   );
 
   // Hold back children (and thus their first queries) until reconciled, to
@@ -148,12 +173,18 @@ export function TenantProvider({ children }: { children: ReactNode }) {
     );
   }
 
+  // Personal scope (activeRole null) is always writable; in a tenant only
+  // admin/manager may write.
+  const canWrite =
+    activeRole === null || activeRole === "admin" || activeRole === "manager";
+
   return (
     <TenantContext.Provider
       value={{
         tenants,
         activeTenantId,
         activeRole,
+        canWrite,
         isLoading,
         refreshTenants,
         setActiveTenant,
