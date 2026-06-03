@@ -26,7 +26,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field
 from sqlmodel import Session, select
 
-from dependencies import get_session, verify_jwt
+from dependencies import get_session, verify_jwt, get_context, require_write, RequestContext
 from models import (
     Cluster,
     Host,
@@ -42,6 +42,7 @@ from models import (
     assert_network_coherent,
     find_ip_collision_in_network,
 )
+from routers._scope import scope_list
 
 router = APIRouter(dependencies=[Depends(verify_jwt)], tags=["transfer"])
 
@@ -188,48 +189,41 @@ def _iso_utc_now() -> str:
 @router.get("/api/export")
 def export_all(
     session: Session = Depends(get_session),
-    user_data: dict = Depends(verify_jwt),
+    ctx: RequestContext = Depends(get_context),
 ):
-    """Dump everything the authenticated user owns as a JSON document.
+    """Dump everything in the caller's CURRENT scope as a JSON document.
 
-    The document contains NO database IDs: relationships are encoded via
-    local `_ref` strings (prefixed by entity type) that are only meaningful
-    inside the document. Re-importing the document creates fresh entities
-    with fresh UUIDs."""
-    user_id = user_data["user_id"]
-
+    Personal scope exports the caller's personal (tenant_id NULL) data;
+    tenant scope exports that tenant's data. The document contains NO
+    database IDs: relationships are encoded via local `_ref` strings
+    (prefixed by entity type) that are only meaningful inside the document.
+    Re-importing the document creates fresh entities with fresh UUIDs."""
     sites = session.exec(
-        select(Site).where(Site.user_id == user_id).order_by(Site.created_at)
+        scope_list(select(Site), Site, ctx).order_by(Site.created_at)
     ).all()
     wifis = session.exec(
-        select(Wifi).where(Wifi.user_id == user_id).order_by(Wifi.created_at)
+        scope_list(select(Wifi), Wifi, ctx).order_by(Wifi.created_at)
     ).all()
     labels = session.exec(
-        select(Label).where(Label.user_id == user_id).order_by(Label.created_at)
+        scope_list(select(Label), Label, ctx).order_by(Label.created_at)
     ).all()
     clusters = session.exec(
-        select(Cluster)
-        .where(Cluster.user_id == user_id)
-        .order_by(Cluster.created_at)
+        scope_list(select(Cluster), Cluster, ctx).order_by(Cluster.created_at)
     ).all()
     networks = session.exec(
-        select(Network).where(Network.user_id == user_id).order_by(Network.created_at)
+        scope_list(select(Network), Network, ctx).order_by(Network.created_at)
     ).all()
     hosts = session.exec(
-        select(Host).where(Host.user_id == user_id).order_by(Host.created_at)
+        scope_list(select(Host), Host, ctx).order_by(Host.created_at)
     ).all()
     interfaces = session.exec(
-        select(Interface)
-        .where(Interface.user_id == user_id)
-        .order_by(Interface.created_at)
+        scope_list(select(Interface), Interface, ctx).order_by(Interface.created_at)
     ).all()
     vips = session.exec(
-        select(Vip).where(Vip.user_id == user_id).order_by(Vip.created_at)
+        scope_list(select(Vip), Vip, ctx).order_by(Vip.created_at)
     ).all()
     site_vpns = session.exec(
-        select(SiteVpn)
-        .where(SiteVpn.user_id == user_id)
-        .order_by(SiteVpn.created_at)
+        scope_list(select(SiteVpn), SiteVpn, ctx).order_by(SiteVpn.created_at)
     ).all()
 
     # Real-UUID -> document-local ref map, per entity type.
@@ -254,7 +248,7 @@ def export_all(
     return {
         "$schema": SCHEMA_ID,
         "exported_at": _iso_utc_now(),
-        "exported_by": user_data.get("username"),
+        "exported_by": ctx.username,
         "sites": [
             {
                 "_ref": site_ref[s.id],
@@ -375,13 +369,14 @@ def import_all(
         ),
     ),
     session: Session = Depends(get_session),
-    user_data: dict = Depends(verify_jwt),
+    ctx: RequestContext = Depends(get_context),
 ):
     """Import a document previously produced by `GET /api/export`.
 
-    The `user_id` of every created record is taken from the JWT. Any `id`,
-    `user_id`, `created_at`, `updated_at` field present in the payload is
-    silently ignored.
+    Created records land in the caller's CURRENT scope: `user_id` is the
+    caller and `tenant_id` is the active tenant (NULL in personal scope).
+    Any `id`, `user_id`, `tenant_id`, `created_at`, `updated_at` field
+    present in the payload is silently ignored (Pydantic `extra="ignore"`).
 
     Validation runs in 3 stages, all under one transaction:
 
@@ -392,13 +387,16 @@ def import_all(
       3. Insert in dependency order; FK + unique constraints catch the rest.
 
     Any failure → rollback, no partial state."""
+    require_write(ctx)
+
     if payload.schema_id != SCHEMA_ID:
         raise HTTPException(
             status_code=422,
             detail=f"Unsupported $schema '{payload.schema_id}', expected '{SCHEMA_ID}'",
         )
 
-    user_id = user_data["user_id"]
+    user_id = ctx.user_id
+    tenant_id = ctx.tenant_id
 
     # --------------------------------------------------------------
     # 1. Cross-ref validation (pure in-memory, no DB calls yet)
@@ -589,15 +587,15 @@ def import_all(
         #   Wifi → sets Network.wifi_id to NULL (irrelevant since networks
         #          will already be gone via Site cascade)
         #   Cluster → sets Host.cluster_id and Vip.cluster_id to NULL (same)
-        for h in session.exec(select(Host).where(Host.user_id == user_id)).all():
+        for h in session.exec(scope_list(select(Host), Host, ctx)).all():
             session.delete(h)
-        for s in session.exec(select(Site).where(Site.user_id == user_id)).all():
+        for s in session.exec(scope_list(select(Site), Site, ctx)).all():
             session.delete(s)
-        for l in session.exec(select(Label).where(Label.user_id == user_id)).all():
+        for l in session.exec(scope_list(select(Label), Label, ctx)).all():
             session.delete(l)
-        for w in session.exec(select(Wifi).where(Wifi.user_id == user_id)).all():
+        for w in session.exec(scope_list(select(Wifi), Wifi, ctx)).all():
             session.delete(w)
-        for c in session.exec(select(Cluster).where(Cluster.user_id == user_id)).all():
+        for c in session.exec(scope_list(select(Cluster), Cluster, ctx)).all():
             session.delete(c)
         session.flush()
     else:
@@ -606,7 +604,7 @@ def import_all(
         # five parent tables is enough.
         for table in (Site, Wifi, Label, Host, Cluster):
             existing = session.exec(
-                select(table).where(table.user_id == user_id)
+                scope_list(select(table), table, ctx)
             ).first()
             if existing:
                 raise HTTPException(
@@ -630,6 +628,7 @@ def import_all(
     for s in payload.sites:
         row = Site(
             user_id=user_id,
+            tenant_id=tenant_id,
             name=s.name,
             description=s.description,
             latitude=s.latitude,
@@ -646,6 +645,7 @@ def import_all(
     for w in payload.wifis:
         row = Wifi(
             user_id=user_id,
+            tenant_id=tenant_id,
             ssid=w.ssid,
             description=w.description,
             password=w.password,
@@ -659,6 +659,7 @@ def import_all(
     for l in payload.labels:
         row = Label(
             user_id=user_id,
+            tenant_id=tenant_id,
             name=l.name,
             description=l.description,
         )
@@ -669,6 +670,7 @@ def import_all(
     for c in payload.clusters:
         row = Cluster(
             user_id=user_id,
+            tenant_id=tenant_id,
             name=c.name,
             description=c.description,
         )
@@ -679,6 +681,7 @@ def import_all(
     for n in payload.networks:
         row = Network(
             user_id=user_id,
+            tenant_id=tenant_id,
             subnet=n.subnet,
             description=n.description,
             gateway=n.gateway,
@@ -698,6 +701,7 @@ def import_all(
     for h in payload.hosts:
         row = Host(
             user_id=user_id,
+            tenant_id=tenant_id,
             hostname=h.hostname,
             description=h.description,
             kind=h.kind,
@@ -719,6 +723,7 @@ def import_all(
     for iface in payload.interfaces:
         row = Interface(
             user_id=user_id,
+            tenant_id=tenant_id,
             name=iface.name,
             ip=iface.ip,
             mac=iface.mac,
@@ -731,6 +736,7 @@ def import_all(
     for v in payload.vips:
         row = Vip(
             user_id=user_id,
+            tenant_id=tenant_id,
             hostname=v.hostname,
             description=v.description,
             ip=v.ip,
@@ -743,6 +749,7 @@ def import_all(
     for t in payload.site_vpns:
         row = SiteVpn(
             user_id=user_id,
+            tenant_id=tenant_id,
             site_a_id=site_uuid[t.site_a_ref],
             site_b_id=site_uuid[t.site_b_ref],
             ip_a=t.ip_a,

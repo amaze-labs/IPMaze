@@ -13,7 +13,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException
 from sqlmodel import Session, select
 
-from dependencies import get_session, verify_jwt
+from dependencies import get_session, verify_jwt, get_context, require_write, RequestContext
 from models import (
     Cluster,
     Network,
@@ -24,47 +24,29 @@ from models import (
     find_ip_collision_in_network,
 )
 from routers._ip_validation import validate_ip_in_network
+from routers._scope import scope_list, scoped_get
 
 router = APIRouter(dependencies=[Depends(verify_jwt)])
-
-
-def _get_owned_network(session: Session, network_id: UUID, user_id: UUID) -> Network:
-    network_db = session.get(Network, network_id)
-    if not network_db:
-        raise HTTPException(status_code=404, detail="Network not found")
-    if network_db.user_id != user_id:
-        raise HTTPException(status_code=403, detail="Forbidden")
-    return network_db
-
-
-def _check_cluster_ownership(
-    session: Session, cluster_id: UUID, user_id: UUID
-) -> None:
-    cluster_db = session.get(Cluster, cluster_id)
-    if not cluster_db:
-        raise HTTPException(
-            status_code=404, detail=f"Cluster {cluster_id} not found"
-        )
-    if cluster_db.user_id != user_id:
-        raise HTTPException(status_code=403, detail="Forbidden")
 
 
 @router.post("/api/vips", response_model=VipRead, tags=["vips"])
 def create_vip(
     vip: VipCreate,
     session: Session = Depends(get_session),
-    user_data: dict = Depends(verify_jwt),
+    ctx: RequestContext = Depends(get_context),
 ):
-    user_id = user_data["user_id"]
-    network = _get_owned_network(session, vip.network_id, user_id)
+    require_write(ctx)
+    network = scoped_get(session, Network, vip.network_id, ctx, "Network not found")
     validate_ip_in_network(vip.ip, network)
     collision = find_ip_collision_in_network(session, vip.network_id, vip.ip)
     if collision:
         raise HTTPException(status_code=409, detail=collision)
     if vip.cluster_id is not None:
-        _check_cluster_ownership(session, vip.cluster_id, user_id)
+        scoped_get(session, Cluster, vip.cluster_id, ctx, f"Cluster {vip.cluster_id} not found")
 
-    db_vip = Vip(**vip.model_dump(), user_id=user_id)
+    db_vip = Vip(
+        **vip.model_dump(), user_id=ctx.user_id, tenant_id=ctx.tenant_id
+    )
     session.add(db_vip)
     session.commit()
     session.refresh(db_vip)
@@ -76,20 +58,16 @@ def update_vip(
     vip_id: UUID,
     vip: VipUpdate,
     session: Session = Depends(get_session),
-    user_data: dict = Depends(verify_jwt),
+    ctx: RequestContext = Depends(get_context),
 ):
-    user_id = user_data["user_id"]
-    vip_db = session.get(Vip, vip_id)
-    if not vip_db:
-        raise HTTPException(status_code=404, detail="VIP not found")
-    if vip_db.user_id != user_id:
-        raise HTTPException(status_code=403, detail="Forbidden")
+    require_write(ctx)
+    vip_db = scoped_get(session, Vip, vip_id, ctx, "VIP not found")
 
     update_data = vip.model_dump(exclude_unset=True)
 
     final_network_id = update_data.get("network_id", vip_db.network_id)
     final_ip = update_data.get("ip", vip_db.ip)
-    network = _get_owned_network(session, final_network_id, user_id)
+    network = scoped_get(session, Network, final_network_id, ctx, "Network not found")
     validate_ip_in_network(final_ip, network)
     if final_network_id != vip_db.network_id or final_ip != vip_db.ip:
         collision = find_ip_collision_in_network(
@@ -105,7 +83,10 @@ def update_vip(
         "cluster_id" in update_data
         and update_data["cluster_id"] is not None
     ):
-        _check_cluster_ownership(session, update_data["cluster_id"], user_id)
+        scoped_get(
+            session, Cluster, update_data["cluster_id"], ctx,
+            f"Cluster {update_data['cluster_id']} not found",
+        )
 
     for key, value in update_data.items():
         setattr(vip_db, key, value)
@@ -119,9 +100,9 @@ def update_vip(
 @router.get("/api/vips", response_model=list[VipRead], tags=["vips"])
 def read_vips(
     session: Session = Depends(get_session),
-    user_data: dict = Depends(verify_jwt),
+    ctx: RequestContext = Depends(get_context),
 ):
-    statement = select(Vip).where(Vip.user_id == user_data["user_id"])
+    statement = scope_list(select(Vip), Vip, ctx)
     return session.exec(statement).all()
 
 
@@ -129,27 +110,19 @@ def read_vips(
 def read_vip(
     vip_id: UUID,
     session: Session = Depends(get_session),
-    user_data: dict = Depends(verify_jwt),
+    ctx: RequestContext = Depends(get_context),
 ):
-    vip_db = session.get(Vip, vip_id)
-    if not vip_db:
-        raise HTTPException(status_code=404, detail="VIP not found")
-    if vip_db.user_id != user_data["user_id"]:
-        raise HTTPException(status_code=403, detail="Forbidden")
-    return vip_db
+    return scoped_get(session, Vip, vip_id, ctx, "VIP not found")
 
 
 @router.delete("/api/vips/{vip_id}", tags=["vips"])
 def delete_vip(
     vip_id: UUID,
     session: Session = Depends(get_session),
-    user_data: dict = Depends(verify_jwt),
+    ctx: RequestContext = Depends(get_context),
 ):
-    vip_db = session.get(Vip, vip_id)
-    if not vip_db:
-        raise HTTPException(status_code=404, detail="VIP not found")
-    if vip_db.user_id != user_data["user_id"]:
-        raise HTTPException(status_code=403, detail="Forbidden")
+    require_write(ctx)
+    vip_db = scoped_get(session, Vip, vip_id, ctx, "VIP not found")
 
     session.delete(vip_db)
     session.commit()

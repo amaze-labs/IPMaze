@@ -15,21 +15,59 @@ from models import (
     SiteSpeedtest,
     SiteSpeedtestRead,
     SiteUpdate,
+    TenantMembership,
 )
-from dependencies import get_session, verify_jwt
+from dependencies import get_session, verify_jwt, get_context, require_write, RequestContext
+from routers._scope import scope_list, scoped_get
 
 SPEEDTEST_RETENTION_DAYS = 30
 
 router = APIRouter(dependencies=[Depends(verify_jwt)])
 
 
+# ---------------------------------------------------------------------
+# Agent-path access control
+# ---------------------------------------------------------------------
+# The three agent endpoints below are called with a static `ipmz_` token
+# and NO `X-Tenant-ID` header (the agent has no concept of tenants), so
+# they CANNOT go through `get_context`. Instead they resolve the site by
+# id and check accessibility directly: the caller may touch the site if
+# they own it personally OR they are a member of the tenant that owns it.
+# This keeps the agent working after a site is moved into a tenant.
+def site_accessible_to_user(session: Session, site: Site, user_id: UUID) -> bool:
+    if site.tenant_id is None:
+        return site.user_id == user_id
+    membership = session.exec(
+        select(TenantMembership).where(
+            TenantMembership.tenant_id == site.tenant_id,
+            TenantMembership.user_id == user_id,
+        )
+    ).first()
+    return membership is not None
+
+
+def _scope_speedtests_to_site(stmt, site: Site):
+    """Constrain a SiteSpeedtest query/delete to one site AND that site's
+    tenant scope. Speedtest rows always share the parent site's tenant_id,
+    so we filter on (site_id, the site's tenant_id) rather than the
+    caller's user_id — the agent token's user may not be the site's
+    original owner once the site lives in a tenant."""
+    stmt = stmt.where(SiteSpeedtest.site_id == site.id)
+    if site.tenant_id is None:
+        return stmt.where(SiteSpeedtest.tenant_id.is_(None))
+    return stmt.where(SiteSpeedtest.tenant_id == site.tenant_id)
+
+
 @router.post("/api/sites", response_model=SiteRead, tags=["sites"])
 def create_site(
     site: SiteCreate,
     session: Session = Depends(get_session),
-    user_data: dict = Depends(verify_jwt),
+    ctx: RequestContext = Depends(get_context),
 ):
-    db_site = Site(**site.model_dump(), user_id=user_data["user_id"])
+    require_write(ctx)
+    db_site = Site(
+        **site.model_dump(), user_id=ctx.user_id, tenant_id=ctx.tenant_id
+    )
     session.add(db_site)
     session.commit()
     session.refresh(db_site)
@@ -41,13 +79,10 @@ def update_site(
     site_id: UUID,
     site: SiteUpdate,
     session: Session = Depends(get_session),
-    user_data: dict = Depends(verify_jwt),
+    ctx: RequestContext = Depends(get_context),
 ):
-    site_db = session.get(Site, site_id)
-    if not site_db:
-        raise HTTPException(status_code=404, detail="Site not found")
-    if site_db.user_id != user_data["user_id"]:
-        raise HTTPException(status_code=403, detail="Forbidden")
+    require_write(ctx)
+    site_db = scoped_get(session, Site, site_id, ctx, "Site not found")
 
     for key, value in site.model_dump(exclude_unset=True).items():
         setattr(site_db, key, value)
@@ -59,19 +94,19 @@ def update_site(
 
 
 def _latest_speedtests_by_site(
-    session: Session, user_id: UUID, site_ids: list[UUID]
+    session: Session, ctx: RequestContext, site_ids: list[UUID]
 ) -> dict[UUID, SiteSpeedtest]:
-    """Single query that returns the most recent SiteSpeedtest per site.
-    Sorted by (site_id, measured_at DESC) so the first row seen for each
-    site_id is the latest."""
+    """Single query that returns the most recent SiteSpeedtest per site,
+    scoped the same way as the parent sites. Sorted by (site_id,
+    measured_at DESC) so the first row seen for each site_id is the latest."""
     if not site_ids:
         return {}
-    rows = session.exec(
-        select(SiteSpeedtest)
-        .where(SiteSpeedtest.user_id == user_id)
+    stmt = (
+        scope_list(select(SiteSpeedtest), SiteSpeedtest, ctx)
         .where(SiteSpeedtest.site_id.in_(site_ids))
         .order_by(SiteSpeedtest.site_id, SiteSpeedtest.measured_at.desc())
-    ).all()
+    )
+    rows = session.exec(stmt).all()
     latest: dict[UUID, SiteSpeedtest] = {}
     for st in rows:
         if st.site_id not in latest:
@@ -82,14 +117,11 @@ def _latest_speedtests_by_site(
 @router.get("/api/sites", response_model=list[SiteRead], tags=["sites"])
 def read_sites(
     session: Session = Depends(get_session),
-    user_data: dict = Depends(verify_jwt),
+    ctx: RequestContext = Depends(get_context),
 ):
-    user_id = user_data["user_id"]
-    sites = session.exec(
-        select(Site).where(Site.user_id == user_id)
-    ).all()
+    sites = session.exec(scope_list(select(Site), Site, ctx)).all()
     latest_by_site = _latest_speedtests_by_site(
-        session, user_id, [s.id for s in sites]
+        session, ctx, [s.id for s in sites]
     )
     return [
         {**site.model_dump(), "latest_speedtest": latest_by_site.get(site.id)}
@@ -101,16 +133,10 @@ def read_sites(
 def read_site(
     site_id: UUID,
     session: Session = Depends(get_session),
-    user_data: dict = Depends(verify_jwt),
+    ctx: RequestContext = Depends(get_context),
 ):
-    site_db = session.get(Site, site_id)
-    if not site_db:
-        raise HTTPException(status_code=404, detail="Site not found")
-    if site_db.user_id != user_data["user_id"]:
-        raise HTTPException(status_code=403, detail="Forbidden")
-    latest = _latest_speedtests_by_site(
-        session, site_db.user_id, [site_db.id]
-    ).get(site_db.id)
+    site_db = scoped_get(session, Site, site_id, ctx, "Site not found")
+    latest = _latest_speedtests_by_site(session, ctx, [site_db.id]).get(site_db.id)
     return {**site_db.model_dump(), "latest_speedtest": latest}
 
 
@@ -118,14 +144,11 @@ def read_site(
 def delete_site(
     site_id: UUID,
     session: Session = Depends(get_session),
-    user_data: dict = Depends(verify_jwt),
+    ctx: RequestContext = Depends(get_context),
 ):
     """DB-level cascade removes all child Networks and (transitively) Interfaces."""
-    site_db = session.get(Site, site_id)
-    if not site_db:
-        raise HTTPException(status_code=404, detail="Site not found")
-    if site_db.user_id != user_data["user_id"]:
-        raise HTTPException(status_code=403, detail="Forbidden")
+    require_write(ctx)
+    site_db = scoped_get(session, Site, site_id, ctx, "Site not found")
 
     session.delete(site_db)
     session.commit()
@@ -146,17 +169,22 @@ def agent_report(
     """Single atomic call from the speedtest agent:
     - appends a new SiteSpeedtest row,
     - updates Site.current_public_ip + public_ip_updated_at (if provided),
-    - prunes history older than SPEEDTEST_RETENTION_DAYS days."""
+    - prunes history older than SPEEDTEST_RETENTION_DAYS days.
+
+    Called with a static `ipmz_` token and no tenant header, so access is
+    resolved via `site_accessible_to_user` rather than `get_context`."""
     site = session.get(Site, site_id)
-    if not site or site.user_id != user_data["user_id"]:
+    if not site or not site_accessible_to_user(session, site, user_data["user_id"]):
         raise HTTPException(status_code=404, detail="Site not found")
 
     now = datetime.now(timezone.utc)
 
-    # Append history
+    # Append history. The row inherits the site's tenant_id so it stays in
+    # the same scope as its parent site.
     row = SiteSpeedtest(
         site_id=site.id,
         user_id=site.user_id,
+        tenant_id=site.tenant_id,
         measured_at=now,
         download_mbps=report.download_mbps,
         upload_mbps=report.upload_mbps,
@@ -173,24 +201,13 @@ def agent_report(
         session.add(site)
 
     # Prune > retention. Bounds the table at ~720 rows per site on a
-    # 1-hour interval — enough for a month of trend graphs, small
-    # enough that the SQLite file doesn't grow unbounded.
-    #
-    # Ownership has already been enforced on the parent `site` row a
-    # few lines above; adding the explicit `user_id` filter on the
-    # DELETE doesn't change the result set (site_id implies user_id
-    # via the foreign-key chain) but makes the statement
-    # self-contained and aligns with every other protected query in
-    # the project — `Every protected query MUST filter by user_id`
-    # per CLAUDE.md.
+    # 1-hour interval. Scoped by site_id + the site's tenant_id (NOT the
+    # caller's user_id) so it works regardless of who minted the token.
     cutoff = now - timedelta(days=SPEEDTEST_RETENTION_DAYS)
-    session.exec(
-        sql_delete(SiteSpeedtest).where(
-            SiteSpeedtest.user_id == user_data["user_id"],
-            SiteSpeedtest.site_id == site.id,
-            SiteSpeedtest.measured_at < cutoff,
-        )
+    prune = _scope_speedtests_to_site(sql_delete(SiteSpeedtest), site).where(
+        SiteSpeedtest.measured_at < cutoff
     )
+    session.exec(prune)
 
     session.commit()
     session.refresh(row)
@@ -211,9 +228,9 @@ def update_site_public_ip(
     """Update only the site's current egress public IP. Lighter than
     /agent/report — doesn't touch the speedtest history. Designed for
     scheduled probes (cron / k8s CronJob) that only need to track IP
-    changes."""
+    changes. Uses the same static-token access path as /agent/report."""
     site = session.get(Site, site_id)
-    if not site or site.user_id != user_data["user_id"]:
+    if not site or not site_accessible_to_user(session, site, user_data["user_id"]):
         raise HTTPException(status_code=404, detail="Site not found")
 
     try:
@@ -240,23 +257,14 @@ def list_speedtests(
     session: Session = Depends(get_session),
     user_data: dict = Depends(verify_jwt),
 ):
-    """Returns the speedtest history for a site, newest first."""
+    """Returns the speedtest history for a site, newest first. Uses the
+    same static-token access path as /agent/report."""
     site = session.get(Site, site_id)
-    if not site or site.user_id != user_data["user_id"]:
+    if not site or not site_accessible_to_user(session, site, user_data["user_id"]):
         raise HTTPException(status_code=404, detail="Site not found")
 
-    # Ownership of `site` was enforced 3 lines above, so the filtered
-    # row set is already tenant-scoped — but the SELECT itself doesn't
-    # say so. Adding the explicit `user_id` predicate aligns this
-    # statement with the rest of the project (CLAUDE.md: every
-    # protected query MUST filter by `user_id`) and matches the
-    # tightening applied to the DELETE in `agent_report` (commit
-    # `e3dd31f`).
-    stmt = (
-        select(SiteSpeedtest)
-        .where(SiteSpeedtest.user_id == user_data["user_id"])
-        .where(SiteSpeedtest.site_id == site_id)
-    )
+    # Scoped by site_id + the site's tenant_id (see _scope_speedtests_to_site).
+    stmt = _scope_speedtests_to_site(select(SiteSpeedtest), site)
     if since is not None:
         stmt = stmt.where(SiteSpeedtest.measured_at >= since)
     stmt = stmt.order_by(SiteSpeedtest.measured_at.desc()).limit(limit)

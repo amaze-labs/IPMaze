@@ -17,25 +17,11 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlmodel import Session, select
 from sqlalchemy import or_
 
-from dependencies import get_session, verify_jwt
+from dependencies import get_session, verify_jwt, get_context, require_write, RequestContext
 from models import Site, SiteVpn, SiteVpnCreate, SiteVpnRead, SiteVpnUpdate
+from routers._scope import scope_list, scoped_get
 
 router = APIRouter(dependencies=[Depends(verify_jwt)])
-
-
-# ---------------------------------------------------------------------------
-#  Helpers
-# ---------------------------------------------------------------------------
-
-def _check_site_ownership(
-    session: Session, site_id: UUID, user_id: UUID
-) -> None:
-    """Confirm the site exists and belongs to the calling user."""
-    site = session.get(Site, site_id)
-    if not site:
-        raise HTTPException(status_code=404, detail=f"Site {site_id} not found")
-    if site.user_id != user_id:
-        raise HTTPException(status_code=403, detail="Forbidden")
 
 
 # ---------------------------------------------------------------------------
@@ -48,14 +34,15 @@ def _check_site_ownership(
 def create_site_vpn(
     vpn: SiteVpnCreate,
     session: Session = Depends(get_session),
-    user_data: dict = Depends(verify_jwt),
+    ctx: RequestContext = Depends(get_context),
 ):
-    user_id = user_data["user_id"]
-    _check_site_ownership(session, vpn.site_a_id, user_id)
-    _check_site_ownership(session, vpn.site_b_id, user_id)
+    require_write(ctx)
+    scoped_get(session, Site, vpn.site_a_id, ctx, f"Site {vpn.site_a_id} not found")
+    scoped_get(session, Site, vpn.site_b_id, ctx, f"Site {vpn.site_b_id} not found")
 
     row = SiteVpn(
-        user_id=user_id,
+        user_id=ctx.user_id,
+        tenant_id=ctx.tenant_id,
         site_a_id=vpn.site_a_id,
         site_b_id=vpn.site_b_id,
         ip_a=vpn.ip_a,
@@ -76,18 +63,14 @@ def update_site_vpn(
     vpn_id: UUID,
     vpn: SiteVpnUpdate,
     session: Session = Depends(get_session),
-    user_data: dict = Depends(verify_jwt),
+    ctx: RequestContext = Depends(get_context),
 ):
-    user_id = user_data["user_id"]
-    row = session.get(SiteVpn, vpn_id)
-    if not row:
-        raise HTTPException(status_code=404, detail="VPN not found")
-    if row.user_id != user_id:
-        raise HTTPException(status_code=403, detail="Forbidden")
+    require_write(ctx)
+    row = scoped_get(session, SiteVpn, vpn_id, ctx, "VPN not found")
 
     update_data = vpn.model_dump(exclude_unset=True)
 
-    # If either side is being changed, re-validate ownership and the
+    # If either side is being changed, re-validate scope and the
     # "two distinct sites" invariant on the resulting pair.
     new_a = update_data.get("site_a_id", row.site_a_id)
     new_b = update_data.get("site_b_id", row.site_b_id)
@@ -97,9 +80,9 @@ def update_site_vpn(
             detail="A VPN must connect two different sites",
         )
     if "site_a_id" in update_data:
-        _check_site_ownership(session, new_a, user_id)
+        scoped_get(session, Site, new_a, ctx, f"Site {new_a} not found")
     if "site_b_id" in update_data:
-        _check_site_ownership(session, new_b, user_id)
+        scoped_get(session, Site, new_b, ctx, f"Site {new_b} not found")
 
     for key, value in update_data.items():
         setattr(row, key, value)
@@ -116,12 +99,11 @@ def update_site_vpn(
 def read_site_vpns(
     site_id: UUID | None = None,
     session: Session = Depends(get_session),
-    user_data: dict = Depends(verify_jwt),
+    ctx: RequestContext = Depends(get_context),
 ):
     """List VPNs. When `site_id` is provided, return only tunnels where
     that site is either end (A or B)."""
-    user_id = user_data["user_id"]
-    stmt = select(SiteVpn).where(SiteVpn.user_id == user_id)
+    stmt = scope_list(select(SiteVpn), SiteVpn, ctx)
     if site_id is not None:
         stmt = stmt.where(
             or_(SiteVpn.site_a_id == site_id, SiteVpn.site_b_id == site_id)
@@ -137,27 +119,19 @@ def read_site_vpns(
 def read_site_vpn(
     vpn_id: UUID,
     session: Session = Depends(get_session),
-    user_data: dict = Depends(verify_jwt),
+    ctx: RequestContext = Depends(get_context),
 ):
-    row = session.get(SiteVpn, vpn_id)
-    if not row:
-        raise HTTPException(status_code=404, detail="VPN not found")
-    if row.user_id != user_data["user_id"]:
-        raise HTTPException(status_code=403, detail="Forbidden")
-    return row
+    return scoped_get(session, SiteVpn, vpn_id, ctx, "VPN not found")
 
 
 @router.delete("/api/site-vpns/{vpn_id}", tags=["site-vpns"])
 def delete_site_vpn(
     vpn_id: UUID,
     session: Session = Depends(get_session),
-    user_data: dict = Depends(verify_jwt),
+    ctx: RequestContext = Depends(get_context),
 ):
-    row = session.get(SiteVpn, vpn_id)
-    if not row:
-        raise HTTPException(status_code=404, detail="VPN not found")
-    if row.user_id != user_data["user_id"]:
-        raise HTTPException(status_code=403, detail="Forbidden")
+    require_write(ctx)
+    row = scoped_get(session, SiteVpn, vpn_id, ctx, "VPN not found")
 
     session.delete(row)
     session.commit()

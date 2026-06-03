@@ -17,7 +17,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException
 from sqlmodel import Session, select
 
-from dependencies import get_session, verify_jwt
+from dependencies import get_session, verify_jwt, get_context, require_write, RequestContext
 from models import (
     Cluster,
     ClusterCreate,
@@ -26,6 +26,7 @@ from models import (
     Host,
     Vip,
 )
+from routers._scope import scope_list, scoped_get
 
 router = APIRouter(dependencies=[Depends(verify_jwt)])
 
@@ -37,20 +38,15 @@ router = APIRouter(dependencies=[Depends(verify_jwt)])
 def _sync_host_membership(
     session: Session,
     cluster_id: UUID,
-    user_id: UUID,
+    ctx: RequestContext,
     target_host_ids: list[UUID],
 ) -> None:
     """Make `target_host_ids` be the exact set of hosts belonging to this
-    cluster. Validates ownership of every host in the target list."""
+    cluster. Validates every target host is in the caller's scope (so you
+    can't pull another scope's host into this cluster)."""
     target_set: set[UUID] = set(target_host_ids)
     for hid in target_set:
-        host = session.get(Host, hid)
-        if not host:
-            raise HTTPException(
-                status_code=404, detail=f"Host {hid} not found"
-            )
-        if host.user_id != user_id:
-            raise HTTPException(status_code=403, detail="Forbidden")
+        scoped_get(session, Host, hid, ctx, f"Host {hid} not found")
 
     # Detach hosts currently in this cluster but not in the new set.
     current_members = session.exec(
@@ -70,18 +66,12 @@ def _sync_host_membership(
 def _sync_vip_membership(
     session: Session,
     cluster_id: UUID,
-    user_id: UUID,
+    ctx: RequestContext,
     target_vip_ids: list[UUID],
 ) -> None:
     target_set: set[UUID] = set(target_vip_ids)
     for vid in target_set:
-        vip = session.get(Vip, vid)
-        if not vip:
-            raise HTTPException(
-                status_code=404, detail=f"VIP {vid} not found"
-            )
-        if vip.user_id != user_id:
-            raise HTTPException(status_code=403, detail="Forbidden")
+        scoped_get(session, Vip, vid, ctx, f"VIP {vid} not found")
 
     current_members = session.exec(
         select(Vip).where(Vip.cluster_id == cluster_id)
@@ -104,21 +94,21 @@ def _sync_vip_membership(
 def create_cluster(
     cluster: ClusterCreate,
     session: Session = Depends(get_session),
-    user_data: dict = Depends(verify_jwt),
+    ctx: RequestContext = Depends(get_context),
 ):
-    user_id = user_data["user_id"]
+    require_write(ctx)
     payload = cluster.model_dump()
     host_ids = payload.pop("host_ids", None)
     vip_ids = payload.pop("vip_ids", None)
 
-    db_cluster = Cluster(**payload, user_id=user_id)
+    db_cluster = Cluster(**payload, user_id=ctx.user_id, tenant_id=ctx.tenant_id)
     session.add(db_cluster)
     session.flush()  # populate id
 
     if host_ids is not None:
-        _sync_host_membership(session, db_cluster.id, user_id, host_ids)
+        _sync_host_membership(session, db_cluster.id, ctx, host_ids)
     if vip_ids is not None:
-        _sync_vip_membership(session, db_cluster.id, user_id, vip_ids)
+        _sync_vip_membership(session, db_cluster.id, ctx, vip_ids)
 
     session.commit()
     session.refresh(db_cluster)
@@ -132,14 +122,10 @@ def update_cluster(
     cluster_id: UUID,
     cluster: ClusterUpdate,
     session: Session = Depends(get_session),
-    user_data: dict = Depends(verify_jwt),
+    ctx: RequestContext = Depends(get_context),
 ):
-    user_id = user_data["user_id"]
-    cluster_db = session.get(Cluster, cluster_id)
-    if not cluster_db:
-        raise HTTPException(status_code=404, detail="Cluster not found")
-    if cluster_db.user_id != user_id:
-        raise HTTPException(status_code=403, detail="Forbidden")
+    require_write(ctx)
+    cluster_db = scoped_get(session, Cluster, cluster_id, ctx, "Cluster not found")
 
     update_data = cluster.model_dump(exclude_unset=True)
     new_host_ids = update_data.pop("host_ids", None)
@@ -149,9 +135,9 @@ def update_cluster(
         setattr(cluster_db, key, value)
 
     if new_host_ids is not None:
-        _sync_host_membership(session, cluster_id, user_id, new_host_ids)
+        _sync_host_membership(session, cluster_id, ctx, new_host_ids)
     if new_vip_ids is not None:
-        _sync_vip_membership(session, cluster_id, user_id, new_vip_ids)
+        _sync_vip_membership(session, cluster_id, ctx, new_vip_ids)
 
     session.add(cluster_db)
     session.commit()
@@ -162,9 +148,9 @@ def update_cluster(
 @router.get("/api/clusters", response_model=list[ClusterRead], tags=["clusters"])
 def read_clusters(
     session: Session = Depends(get_session),
-    user_data: dict = Depends(verify_jwt),
+    ctx: RequestContext = Depends(get_context),
 ):
-    statement = select(Cluster).where(Cluster.user_id == user_data["user_id"])
+    statement = scope_list(select(Cluster), Cluster, ctx)
     return session.exec(statement).all()
 
 
@@ -174,29 +160,21 @@ def read_clusters(
 def read_cluster(
     cluster_id: UUID,
     session: Session = Depends(get_session),
-    user_data: dict = Depends(verify_jwt),
+    ctx: RequestContext = Depends(get_context),
 ):
-    cluster_db = session.get(Cluster, cluster_id)
-    if not cluster_db:
-        raise HTTPException(status_code=404, detail="Cluster not found")
-    if cluster_db.user_id != user_data["user_id"]:
-        raise HTTPException(status_code=403, detail="Forbidden")
-    return cluster_db
+    return scoped_get(session, Cluster, cluster_id, ctx, "Cluster not found")
 
 
 @router.delete("/api/clusters/{cluster_id}", tags=["clusters"])
 def delete_cluster(
     cluster_id: UUID,
     session: Session = Depends(get_session),
-    user_data: dict = Depends(verify_jwt),
+    ctx: RequestContext = Depends(get_context),
 ):
     """DB-level `ondelete=SET NULL` clears `cluster_id` on every Host and
     Vip that was a member, without deleting them."""
-    cluster_db = session.get(Cluster, cluster_id)
-    if not cluster_db:
-        raise HTTPException(status_code=404, detail="Cluster not found")
-    if cluster_db.user_id != user_data["user_id"]:
-        raise HTTPException(status_code=403, detail="Forbidden")
+    require_write(ctx)
+    cluster_db = scoped_get(session, Cluster, cluster_id, ctx, "Cluster not found")
 
     session.delete(cluster_db)
     session.commit()

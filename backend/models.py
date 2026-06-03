@@ -433,6 +433,13 @@ class SiteBase(SQLModel):
 
 
 class Site(SiteBase, table=True):
+    # NOTE: tenancy — these uniqueness constraints are still keyed on
+    # ("user_id", "name") and are NOT yet tenant-aware. Per-tenant name
+    # uniqueness (e.g. UNIQUE(tenant_id, name) when tenant_id IS NOT NULL)
+    # is NOT DB-enforced yet; two members of the same tenant can currently
+    # create two sites with the same name. Deferred on purpose — do not fix
+    # here. The same applies to the analogous constraints on Wifi, Network,
+    # Vip, Host, Label and Cluster below.
     __table_args__ = (
         UniqueConstraint("user_id", "name", name="uq_site_user_name"),
     )

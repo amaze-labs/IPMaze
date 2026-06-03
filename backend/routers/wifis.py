@@ -4,7 +4,8 @@ from fastapi import APIRouter, HTTPException, Depends
 from sqlmodel import Session, select
 
 from models import Wifi, WifiCreate, WifiRead, WifiUpdate
-from dependencies import get_session, verify_jwt
+from dependencies import get_session, verify_jwt, get_context, require_write, RequestContext
+from routers._scope import scope_list, scoped_get
 
 router = APIRouter(dependencies=[Depends(verify_jwt)])
 
@@ -13,9 +14,12 @@ router = APIRouter(dependencies=[Depends(verify_jwt)])
 def create_wifi(
     wifi: WifiCreate,
     session: Session = Depends(get_session),
-    user_data: dict = Depends(verify_jwt),
+    ctx: RequestContext = Depends(get_context),
 ):
-    db_wifi = Wifi(**wifi.model_dump(), user_id=user_data["user_id"])
+    require_write(ctx)
+    db_wifi = Wifi(
+        **wifi.model_dump(), user_id=ctx.user_id, tenant_id=ctx.tenant_id
+    )
     session.add(db_wifi)
     session.commit()
     session.refresh(db_wifi)
@@ -27,13 +31,10 @@ def update_wifi(
     wifi_id: UUID,
     wifi: WifiUpdate,
     session: Session = Depends(get_session),
-    user_data: dict = Depends(verify_jwt),
+    ctx: RequestContext = Depends(get_context),
 ):
-    wifi_db = session.get(Wifi, wifi_id)
-    if not wifi_db:
-        raise HTTPException(status_code=404, detail="Wifi not found")
-    if wifi_db.user_id != user_data["user_id"]:
-        raise HTTPException(status_code=403, detail="Forbidden")
+    require_write(ctx)
+    wifi_db = scoped_get(session, Wifi, wifi_id, ctx, "Wifi not found")
 
     for key, value in wifi.model_dump(exclude_unset=True).items():
         setattr(wifi_db, key, value)
@@ -47,9 +48,9 @@ def update_wifi(
 @router.get("/api/wifis", response_model=list[WifiRead], tags=["wifis"])
 def read_wifis(
     session: Session = Depends(get_session),
-    user_data: dict = Depends(verify_jwt),
+    ctx: RequestContext = Depends(get_context),
 ):
-    statement = select(Wifi).where(Wifi.user_id == user_data["user_id"])
+    statement = scope_list(select(Wifi), Wifi, ctx)
     return session.exec(statement).all()
 
 
@@ -57,29 +58,21 @@ def read_wifis(
 def read_wifi(
     wifi_id: UUID,
     session: Session = Depends(get_session),
-    user_data: dict = Depends(verify_jwt),
+    ctx: RequestContext = Depends(get_context),
 ):
-    wifi_db = session.get(Wifi, wifi_id)
-    if not wifi_db:
-        raise HTTPException(status_code=404, detail="Wifi not found")
-    if wifi_db.user_id != user_data["user_id"]:
-        raise HTTPException(status_code=403, detail="Forbidden")
-    return wifi_db
+    return scoped_get(session, Wifi, wifi_id, ctx, "Wifi not found")
 
 
 @router.delete("/api/wifis/{wifi_id}", tags=["wifis"])
 def delete_wifi(
     wifi_id: UUID,
     session: Session = Depends(get_session),
-    user_data: dict = Depends(verify_jwt),
+    ctx: RequestContext = Depends(get_context),
 ):
     """DB-level FK action: any Network referencing this Wifi has its
     `wifi_id` reset to NULL. No 409 anymore."""
-    wifi_db = session.get(Wifi, wifi_id)
-    if not wifi_db:
-        raise HTTPException(status_code=404, detail="Wifi not found")
-    if wifi_db.user_id != user_data["user_id"]:
-        raise HTTPException(status_code=403, detail="Forbidden")
+    require_write(ctx)
+    wifi_db = scoped_get(session, Wifi, wifi_id, ctx, "Wifi not found")
 
     session.delete(wifi_db)
     session.commit()

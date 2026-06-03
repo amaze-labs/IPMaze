@@ -12,50 +12,40 @@ from models import (
     Host,
     find_ip_collision_in_network,
 )
-from dependencies import get_session, verify_jwt
+from dependencies import get_session, verify_jwt, get_context, require_write, RequestContext
 from routers._ip_validation import validate_ip_in_network
+from routers._scope import scope_list, scoped_get
 
 router = APIRouter(dependencies=[Depends(verify_jwt)])
-
-
-def _get_owned_network(session: Session, network_id: UUID, user_id: UUID) -> Network:
-    network_db = session.get(Network, network_id)
-    if not network_db:
-        raise HTTPException(status_code=404, detail="Network not found")
-    if network_db.user_id != user_id:
-        raise HTTPException(status_code=403, detail="Forbidden")
-    return network_db
-
-
-def _get_owned_host(session: Session, host_id: UUID, user_id: UUID) -> Host:
-    host_db = session.get(Host, host_id)
-    if not host_db:
-        raise HTTPException(status_code=404, detail="Host not found")
-    if host_db.user_id != user_id:
-        raise HTTPException(status_code=403, detail="Forbidden")
-    return host_db
 
 
 @router.post("/api/interfaces", response_model=InterfaceRead, tags=["interfaces"])
 def create_interface(
     interface: InterfaceCreate,
     session: Session = Depends(get_session),
-    user_data: dict = Depends(verify_jwt),
+    ctx: RequestContext = Depends(get_context),
 ):
-    user_id = user_data["user_id"]
-    network = _get_owned_network(session, interface.network_id, user_id)
-    _get_owned_host(session, interface.host_id, user_id)
+    require_write(ctx)
+    # Both the network and the host must live in the caller's current scope.
+    network = scoped_get(
+        session, Network, interface.network_id, ctx, "Network not found"
+    )
+    scoped_get(session, Host, interface.host_id, ctx, "Host not found")
     validate_ip_in_network(interface.ip, network)
     # Cross-table uniqueness: the IP must be free against BOTH the
     # interface table (DB-level constraint catches same-table collisions)
-    # AND the vip table (no DB constraint can span tables).
+    # AND the vip table (no DB constraint can span tables). The lookup is
+    # keyed on network_id, which is already scope-verified above, so it
+    # only ever sees rows from this scope.
     collision = find_ip_collision_in_network(
         session, interface.network_id, interface.ip
     )
     if collision:
         raise HTTPException(status_code=409, detail=collision)
 
-    db_interface = Interface(**interface.model_dump(), user_id=user_id)
+    db_interface = Interface(
+        **interface.model_dump(), user_id=ctx.user_id, tenant_id=ctx.tenant_id
+    )
     session.add(db_interface)
     session.commit()
     session.refresh(db_interface)
@@ -67,23 +57,21 @@ def update_interface(
     interface_id: UUID,
     interface: InterfaceUpdate,
     session: Session = Depends(get_session),
-    user_data: dict = Depends(verify_jwt),
+    ctx: RequestContext = Depends(get_context),
 ):
-    user_id = user_data["user_id"]
-    interface_db = session.get(Interface, interface_id)
-    if not interface_db:
-        raise HTTPException(status_code=404, detail="Interface not found")
-    if interface_db.user_id != user_id:
-        raise HTTPException(status_code=403, detail="Forbidden")
+    require_write(ctx)
+    interface_db = scoped_get(
+        session, Interface, interface_id, ctx, "Interface not found"
+    )
 
     update_data = interface.model_dump(exclude_unset=True)
 
     if "host_id" in update_data:
-        _get_owned_host(session, update_data["host_id"], user_id)
+        scoped_get(session, Host, update_data["host_id"], ctx, "Host not found")
 
     final_network_id = update_data.get("network_id", interface_db.network_id)
     final_ip = update_data.get("ip", interface_db.ip)
-    network = _get_owned_network(session, final_network_id, user_id)
+    network = scoped_get(session, Network, final_network_id, ctx, "Network not found")
     validate_ip_in_network(final_ip, network)
     # Re-check cross-table uniqueness on the resulting (network, ip) pair,
     # excluding the row we are about to update.
@@ -112,9 +100,9 @@ def update_interface(
 @router.get("/api/interfaces", response_model=list[InterfaceRead], tags=["interfaces"])
 def read_interfaces(
     session: Session = Depends(get_session),
-    user_data: dict = Depends(verify_jwt),
+    ctx: RequestContext = Depends(get_context),
 ):
-    statement = select(Interface).where(Interface.user_id == user_data["user_id"])
+    statement = scope_list(select(Interface), Interface, ctx)
     return session.exec(statement).all()
 
 
@@ -122,27 +110,21 @@ def read_interfaces(
 def read_interface(
     interface_id: UUID,
     session: Session = Depends(get_session),
-    user_data: dict = Depends(verify_jwt),
+    ctx: RequestContext = Depends(get_context),
 ):
-    interface_db = session.get(Interface, interface_id)
-    if not interface_db:
-        raise HTTPException(status_code=404, detail="Interface not found")
-    if interface_db.user_id != user_data["user_id"]:
-        raise HTTPException(status_code=403, detail="Forbidden")
-    return interface_db
+    return scoped_get(session, Interface, interface_id, ctx, "Interface not found")
 
 
 @router.delete("/api/interfaces/{interface_id}", tags=["interfaces"])
 def delete_interface(
     interface_id: UUID,
     session: Session = Depends(get_session),
-    user_data: dict = Depends(verify_jwt),
+    ctx: RequestContext = Depends(get_context),
 ):
-    interface_db = session.get(Interface, interface_id)
-    if not interface_db:
-        raise HTTPException(status_code=404, detail="Interface not found")
-    if interface_db.user_id != user_data["user_id"]:
-        raise HTTPException(status_code=403, detail="Forbidden")
+    require_write(ctx)
+    interface_db = scoped_get(
+        session, Interface, interface_id, ctx, "Interface not found"
+    )
 
     session.delete(interface_db)
     session.commit()

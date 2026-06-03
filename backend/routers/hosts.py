@@ -12,31 +12,10 @@ from models import (
     HostUpdate,
     Label,
 )
-from dependencies import get_session, verify_jwt
+from dependencies import get_session, verify_jwt, get_context, require_write, RequestContext
+from routers._scope import scope_list, scoped_get
 
 router = APIRouter(dependencies=[Depends(verify_jwt)])
-
-
-def _check_label_ownership(session: Session, label_id: UUID, user_id: UUID):
-    label_db = session.get(Label, label_id)
-    if not label_db:
-        raise HTTPException(
-            status_code=404, detail=f"Label {label_id} not found"
-        )
-    if label_db.user_id != user_id:
-        raise HTTPException(status_code=403, detail="Forbidden")
-
-
-def _check_cluster_ownership(
-    session: Session, cluster_id: UUID, user_id: UUID
-):
-    cluster_db = session.get(Cluster, cluster_id)
-    if not cluster_db:
-        raise HTTPException(
-            status_code=404, detail=f"Cluster {cluster_id} not found"
-        )
-    if cluster_db.user_id != user_id:
-        raise HTTPException(status_code=403, detail="Forbidden")
 
 
 def _validate_parent_host(
@@ -44,12 +23,12 @@ def _validate_parent_host(
     parent_host_id: UUID | None,
     self_kind: str,
     self_id: UUID | None,
-    user_id: UUID,
+    ctx: RequestContext,
 ) -> None:
     """Validate `parent_host_id` against the invariants:
 
       - Only a host with kind == "virtual" may have a parent.
-      - The parent must exist, belong to the same user, and be kind == "physical".
+      - The parent must exist, be in the same scope, and be kind == "physical".
       - A host cannot be its own parent.
     """
     if parent_host_id is None:
@@ -64,14 +43,10 @@ def _validate_parent_host(
             status_code=422,
             detail="A host cannot be its own parent",
         )
-    parent_db = session.get(Host, parent_host_id)
-    if not parent_db:
-        raise HTTPException(
-            status_code=404,
-            detail=f"Parent host {parent_host_id} not found",
-        )
-    if parent_db.user_id != user_id:
-        raise HTTPException(status_code=403, detail="Forbidden")
+    parent_db = scoped_get(
+        session, Host, parent_host_id, ctx,
+        f"Parent host {parent_host_id} not found",
+    )
     if parent_db.kind != "physical":
         raise HTTPException(
             status_code=422,
@@ -116,12 +91,12 @@ def _label_ids_for_host(session: Session, host_id: UUID) -> list[UUID]:
 def _replace_host_labels(
     session: Session,
     host_id: UUID,
-    user_id: UUID,
+    ctx: RequestContext,
     label_ids: list[UUID],
 ):
-    # Validate ownership of every label first.
+    # Validate every label is in the caller's scope first.
     for lid in set(label_ids):
-        _check_label_ownership(session, lid, user_id)
+        scoped_get(session, Label, lid, ctx, f"Label {lid} not found")
     # Remove existing associations.
     existing = session.exec(
         select(HostLabel).where(HostLabel.host_id == host_id)
@@ -156,6 +131,7 @@ def _serialize_host(
         "cluster_id": host.cluster_id,
         "parent_host_id": host.parent_host_id,
         "user_id": host.user_id,
+        "tenant_id": host.tenant_id,
         "label_ids": label_ids,
         "created_at": host.created_at,
         "updated_at": host.updated_at,
@@ -182,17 +158,17 @@ def _labels_by_host(
 def create_host(
     host: HostCreate,
     session: Session = Depends(get_session),
-    user_data: dict = Depends(verify_jwt),
+    ctx: RequestContext = Depends(get_context),
 ):
-    user_id = user_data["user_id"]
+    require_write(ctx)
 
-    # Verify all labels exist and belong to the user before inserting anything.
+    # Verify all labels exist and are in scope before inserting anything.
     for lid in set(host.label_ids):
-        _check_label_ownership(session, lid, user_id)
+        scoped_get(session, Label, lid, ctx, f"Label {lid} not found")
     if host.cluster_id is not None:
-        _check_cluster_ownership(session, host.cluster_id, user_id)
+        scoped_get(session, Cluster, host.cluster_id, ctx, f"Cluster {host.cluster_id} not found")
     _validate_parent_host(
-        session, host.parent_host_id, host.kind, None, user_id
+        session, host.parent_host_id, host.kind, None, ctx
     )
 
     db_host = Host(
@@ -201,7 +177,8 @@ def create_host(
         kind=host.kind,
         cluster_id=host.cluster_id,
         parent_host_id=host.parent_host_id,
-        user_id=user_id,
+        user_id=ctx.user_id,
+        tenant_id=ctx.tenant_id,
     )
     session.add(db_host)
     session.flush()  # populate db_host.id
@@ -219,27 +196,26 @@ def update_host(
     host_id: UUID,
     host: HostUpdate,
     session: Session = Depends(get_session),
-    user_data: dict = Depends(verify_jwt),
+    ctx: RequestContext = Depends(get_context),
 ):
-    user_id = user_data["user_id"]
-    host_db = session.get(Host, host_id)
-    if not host_db:
-        raise HTTPException(status_code=404, detail="Host not found")
-    if host_db.user_id != user_id:
-        raise HTTPException(status_code=403, detail="Forbidden")
+    require_write(ctx)
+    host_db = scoped_get(session, Host, host_id, ctx, "Host not found")
 
     update_data = host.model_dump(exclude_unset=True)
     new_label_ids = update_data.pop("label_ids", None)
 
     # If client sent label_ids (even empty list), replace associations.
     if new_label_ids is not None:
-        _replace_host_labels(session, host_id, user_id, new_label_ids)
+        _replace_host_labels(session, host_id, ctx, new_label_ids)
 
-    # If client sent cluster_id (including None to clear), validate ownership
+    # If client sent cluster_id (including None to clear), validate scope
     # when it's a real UUID. We need the `in update_data` check (not `is not
     # None`) because `null` means "detach from current cluster".
     if "cluster_id" in update_data and update_data["cluster_id"] is not None:
-        _check_cluster_ownership(session, update_data["cluster_id"], user_id)
+        scoped_get(
+            session, Cluster, update_data["cluster_id"], ctx,
+            f"Cluster {update_data['cluster_id']} not found",
+        )
 
     # Same pattern for parent_host_id. We validate against the EFFECTIVE
     # kind: if the client sent a new kind in the same request, use that;
@@ -253,7 +229,7 @@ def update_host(
             update_data["parent_host_id"],
             effective_kind,
             host_db.id,
-            user_id,
+            ctx,
         )
 
     # If the host is being flipped from virtual → physical and it had a
@@ -279,9 +255,9 @@ def update_host(
 @router.get("/api/hosts", response_model=list[HostRead], tags=["hosts"])
 def read_hosts(
     session: Session = Depends(get_session),
-    user_data: dict = Depends(verify_jwt),
+    ctx: RequestContext = Depends(get_context),
 ):
-    statement = select(Host).where(Host.user_id == user_data["user_id"])
+    statement = scope_list(select(Host), Host, ctx)
     hosts = session.exec(statement).all()
     labels_by_host = _labels_by_host(session, [h.id for h in hosts])
     return [_serialize_host(session, h, labels_by_host) for h in hosts]
@@ -291,13 +267,9 @@ def read_hosts(
 def read_host(
     host_id: UUID,
     session: Session = Depends(get_session),
-    user_data: dict = Depends(verify_jwt),
+    ctx: RequestContext = Depends(get_context),
 ):
-    host_db = session.get(Host, host_id)
-    if not host_db:
-        raise HTTPException(status_code=404, detail="Host not found")
-    if host_db.user_id != user_data["user_id"]:
-        raise HTTPException(status_code=403, detail="Forbidden")
+    host_db = scoped_get(session, Host, host_id, ctx, "Host not found")
     return _serialize_host(session, host_db)
 
 
@@ -305,14 +277,11 @@ def read_host(
 def delete_host(
     host_id: UUID,
     session: Session = Depends(get_session),
-    user_data: dict = Depends(verify_jwt),
+    ctx: RequestContext = Depends(get_context),
 ):
     """DB-level cascade removes all child Interfaces and HostLabel rows."""
-    host_db = session.get(Host, host_id)
-    if not host_db:
-        raise HTTPException(status_code=404, detail="Host not found")
-    if host_db.user_id != user_data["user_id"]:
-        raise HTTPException(status_code=403, detail="Forbidden")
+    require_write(ctx)
+    host_db = scoped_get(session, Host, host_id, ctx, "Host not found")
 
     session.delete(host_db)
     session.commit()

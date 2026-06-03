@@ -4,7 +4,8 @@ from fastapi import APIRouter, HTTPException, Depends
 from sqlmodel import Session, select
 
 from models import Label, LabelCreate, LabelRead, LabelUpdate
-from dependencies import get_session, verify_jwt
+from dependencies import get_session, verify_jwt, get_context, require_write, RequestContext
+from routers._scope import scope_list, scoped_get
 
 router = APIRouter(dependencies=[Depends(verify_jwt)])
 
@@ -13,9 +14,12 @@ router = APIRouter(dependencies=[Depends(verify_jwt)])
 def create_label(
     label: LabelCreate,
     session: Session = Depends(get_session),
-    user_data: dict = Depends(verify_jwt),
+    ctx: RequestContext = Depends(get_context),
 ):
-    db_label = Label(**label.model_dump(), user_id=user_data["user_id"])
+    require_write(ctx)
+    db_label = Label(
+        **label.model_dump(), user_id=ctx.user_id, tenant_id=ctx.tenant_id
+    )
     session.add(db_label)
     session.commit()
     session.refresh(db_label)
@@ -27,13 +31,10 @@ def update_label(
     label_id: UUID,
     label: LabelUpdate,
     session: Session = Depends(get_session),
-    user_data: dict = Depends(verify_jwt),
+    ctx: RequestContext = Depends(get_context),
 ):
-    label_db = session.get(Label, label_id)
-    if not label_db:
-        raise HTTPException(status_code=404, detail="Label not found")
-    if label_db.user_id != user_data["user_id"]:
-        raise HTTPException(status_code=403, detail="Forbidden")
+    require_write(ctx)
+    label_db = scoped_get(session, Label, label_id, ctx, "Label not found")
 
     for key, value in label.model_dump(exclude_unset=True).items():
         setattr(label_db, key, value)
@@ -47,9 +48,9 @@ def update_label(
 @router.get("/api/labels", response_model=list[LabelRead], tags=["labels"])
 def read_labels(
     session: Session = Depends(get_session),
-    user_data: dict = Depends(verify_jwt),
+    ctx: RequestContext = Depends(get_context),
 ):
-    statement = select(Label).where(Label.user_id == user_data["user_id"])
+    statement = scope_list(select(Label), Label, ctx)
     return session.exec(statement).all()
 
 
@@ -57,29 +58,21 @@ def read_labels(
 def read_label(
     label_id: UUID,
     session: Session = Depends(get_session),
-    user_data: dict = Depends(verify_jwt),
+    ctx: RequestContext = Depends(get_context),
 ):
-    label_db = session.get(Label, label_id)
-    if not label_db:
-        raise HTTPException(status_code=404, detail="Label not found")
-    if label_db.user_id != user_data["user_id"]:
-        raise HTTPException(status_code=403, detail="Forbidden")
-    return label_db
+    return scoped_get(session, Label, label_id, ctx, "Label not found")
 
 
 @router.delete("/api/labels/{label_id}", tags=["labels"])
 def delete_label(
     label_id: UUID,
     session: Session = Depends(get_session),
-    user_data: dict = Depends(verify_jwt),
+    ctx: RequestContext = Depends(get_context),
 ):
     """DB-level FK action: any Host referencing this Label has its
     `label_id` reset to NULL. No 409 anymore."""
-    label_db = session.get(Label, label_id)
-    if not label_db:
-        raise HTTPException(status_code=404, detail="Label not found")
-    if label_db.user_id != user_data["user_id"]:
-        raise HTTPException(status_code=403, detail="Forbidden")
+    require_write(ctx)
+    label_db = scoped_get(session, Label, label_id, ctx, "Label not found")
 
     session.delete(label_db)
     session.commit()
