@@ -446,6 +446,24 @@ class TenantTokenRead(BaseModel):
     created_at: datetime
 
 
+class TenantTokenUpdate(BaseModel):
+    """Partial update: rename and/or switch role (manager<->viewer). The
+    token value itself is immutable — rotate by deleting + re-minting."""
+    name: Optional[str] = Field(default=None, min_length=1, max_length=NAME_MAX)
+    role: Optional[str] = None
+
+    @field_validator("role")
+    @classmethod
+    def _validate_role(cls, v):
+        if v is None:
+            return v
+        if v not in ALLOWED_TOKEN_ROLES:
+            raise ValueError(
+                f"role must be one of {sorted(ALLOWED_TOKEN_ROLES)}"
+            )
+        return v
+
+
 # =====================================================================
 # SITE
 # =====================================================================

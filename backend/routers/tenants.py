@@ -12,12 +12,16 @@ from models import (
     TenantMembership,
     TenantMemberRead,
     TenantWithRoleRead,
+    TenantToken,
+    TenantTokenCreate,
+    TenantTokenRead,
+    TenantTokenUpdate,
     MemberAddRequest,
     MemberRoleUpdate,
     User,
     normalize_email_address,
 )
-from dependencies import get_session, verify_jwt
+from dependencies import get_session, verify_jwt, generate_tenant_token
 
 # Every endpoint requires an authenticated caller. Note: tenant-management
 # routes resolve the tenant from the URL PATH and explicitly do NOT consult
@@ -344,3 +348,126 @@ def remove_member(
     session.delete(membership)
     session.commit()
     return {"message": "Member removed"}
+
+
+# ---------------------------------------------------------------------
+# Service-account tokens
+# ---------------------------------------------------------------------
+# All token routes are admin-only and gated by `verify_jwt` (the router
+# default), so an `ipmzt_` service-account token can never reach them:
+# tokens cannot mint, list, or revoke tokens. The tenant comes from the URL
+# path, like every other route in this file.
+def _load_token(
+    session: Session, tenant_id: UUID, token_id: UUID
+) -> TenantToken | None:
+    """Return the token row IFF it exists AND belongs to `tenant_id`.
+    Cross-tenant ids resolve to None (treated as 404 by callers) so a token
+    in tenant A can't be touched via tenant B's URL."""
+    token = session.get(TenantToken, token_id)
+    if token is None or token.tenant_id != tenant_id:
+        return None
+    return token
+
+
+@router.post(
+    "/api/tenants/{tenant_id}/tokens",
+    response_model=TenantTokenRead,
+    tags=["tenants"],
+)
+def create_token(
+    tenant_id: UUID,
+    payload: TenantTokenCreate,
+    session: Session = Depends(get_session),
+    user_data: dict = Depends(verify_jwt),
+):
+    """Admin-only. Mint a new service-account token for this tenant. The
+    role is manager|viewer (model-validated; admin is rejected). The
+    cleartext token is returned ONCE here and also remains readable via the
+    list endpoint (by design — same as the per-user static API token)."""
+    _require_admin(session, tenant_id, user_data["user_id"])
+
+    token = TenantToken(
+        tenant_id=tenant_id,
+        name=payload.name,
+        role=payload.role,
+        token=generate_tenant_token(),
+        created_by=user_data["user_id"],
+    )
+    session.add(token)
+    session.commit()
+    session.refresh(token)
+    return token
+
+
+@router.get(
+    "/api/tenants/{tenant_id}/tokens",
+    response_model=list[TenantTokenRead],
+    tags=["tenants"],
+)
+def list_tokens(
+    tenant_id: UUID,
+    session: Session = Depends(get_session),
+    user_data: dict = Depends(verify_jwt),
+):
+    """Admin-only. List this tenant's service-account tokens. Cleartext
+    token values are included, consistent with the design (stored in the
+    clear; the UI shows them so an admin can copy them into automation)."""
+    _require_admin(session, tenant_id, user_data["user_id"])
+    return session.exec(
+        select(TenantToken)
+        .where(TenantToken.tenant_id == tenant_id)
+        .order_by(TenantToken.created_at)
+    ).all()
+
+
+@router.patch(
+    "/api/tenants/{tenant_id}/tokens/{token_id}",
+    response_model=TenantTokenRead,
+    tags=["tenants"],
+)
+def update_token(
+    tenant_id: UUID,
+    token_id: UUID,
+    payload: TenantTokenUpdate,
+    session: Session = Depends(get_session),
+    user_data: dict = Depends(verify_jwt),
+):
+    """Admin-only. Rename and/or switch the role (manager<->viewer). The
+    token value itself is immutable. 404 if the token is missing or belongs
+    to another tenant."""
+    _require_admin(session, tenant_id, user_data["user_id"])
+
+    token = _load_token(session, tenant_id, token_id)
+    if token is None:
+        raise HTTPException(status_code=404, detail="Token not found")
+
+    for key, value in payload.model_dump(exclude_unset=True).items():
+        setattr(token, key, value)
+    session.add(token)
+    session.commit()
+    session.refresh(token)
+    return token
+
+
+@router.delete(
+    "/api/tenants/{tenant_id}/tokens/{token_id}", tags=["tenants"]
+)
+def revoke_token(
+    tenant_id: UUID,
+    token_id: UUID,
+    session: Session = Depends(get_session),
+    user_data: dict = Depends(verify_jwt),
+):
+    """Admin-only. Revoke (delete) a service-account token. Rows the token
+    created survive — the DB-level `ondelete=SET NULL` on
+    `created_by_token_id` just clears the audit pointer. 404 if the token is
+    missing or belongs to another tenant."""
+    _require_admin(session, tenant_id, user_data["user_id"])
+
+    token = _load_token(session, tenant_id, token_id)
+    if token is None:
+        raise HTTPException(status_code=404, detail="Token not found")
+
+    session.delete(token)
+    session.commit()
+    return {"message": "Token revoked"}

@@ -17,7 +17,7 @@ from models import (
     SiteUpdate,
     TenantMembership,
 )
-from dependencies import get_session, verify_jwt, get_context, require_write, RequestContext
+from dependencies import get_session, get_context, require_write, RequestContext
 from routers._scope import owner_fields, scope_list, scoped_get
 
 SPEEDTEST_RETENTION_DAYS = 30
@@ -28,19 +28,25 @@ router = APIRouter(dependencies=[Depends(get_context)])
 # ---------------------------------------------------------------------
 # Agent-path access control
 # ---------------------------------------------------------------------
-# The three agent endpoints below are called with a static `ipmz_` token
-# and NO `X-Tenant-ID` header (the agent has no concept of tenants), so
-# they CANNOT go through `get_context`. Instead they resolve the site by
-# id and check accessibility directly: the caller may touch the site if
-# they own it personally OR they are a member of the tenant that owns it.
-# This keeps the agent working after a site is moved into a tenant.
-def site_accessible_to_user(session: Session, site: Site, user_id: UUID) -> bool:
+# The three agent endpoints below resolve the site from the URL and check
+# accessibility against the caller's RequestContext directly, rather than
+# via the header-driven `scoped_get`. The agent has no concept of tenants
+# and never sends `X-Tenant-ID`, so a user-token caller is matched by
+# ownership/membership; a service-account (ipmzt_) caller is matched by its
+# bound tenant. This keeps the agent working after a site is moved into a
+# tenant, and lets a tenant token report for that tenant's sites.
+def site_accessible(session: Session, site: Site, ctx: RequestContext) -> bool:
+    # Service-account token: scoped to exactly its tenant's sites.
+    if ctx.service_account_id is not None:
+        return site.tenant_id is not None and site.tenant_id == ctx.tenant_id
+    # User caller: a personal site they own, OR a site in a tenant they
+    # belong to (independent of any active X-Tenant-ID header).
     if site.tenant_id is None:
-        return site.user_id == user_id
+        return site.user_id == ctx.user_id
     membership = session.exec(
         select(TenantMembership).where(
             TenantMembership.tenant_id == site.tenant_id,
-            TenantMembership.user_id == user_id,
+            TenantMembership.user_id == ctx.user_id,
         )
     ).first()
     return membership is not None
@@ -164,27 +170,32 @@ def agent_report(
     site_id: UUID,
     report: AgentReport,
     session: Session = Depends(get_session),
-    user_data: dict = Depends(verify_jwt),
+    ctx: RequestContext = Depends(get_context),
 ):
     """Single atomic call from the speedtest agent:
     - appends a new SiteSpeedtest row,
     - updates Site.current_public_ip + public_ip_updated_at (if provided),
     - prunes history older than SPEEDTEST_RETENTION_DAYS days.
 
-    Called with a static `ipmz_` token and no tenant header, so access is
-    resolved via `site_accessible_to_user` rather than `get_context`."""
+    Writes a SiteSpeedtest row, so it requires write access: a viewer
+    tenant token is rejected by `require_write`. Access to the specific
+    site is resolved via `site_accessible` (ownership / membership / the
+    service account's bound tenant)."""
+    require_write(ctx)
     site = session.get(Site, site_id)
-    if not site or not site_accessible_to_user(session, site, user_data["user_id"]):
+    if not site or not site_accessible(session, site, ctx):
         raise HTTPException(status_code=404, detail="Site not found")
 
     now = datetime.now(timezone.utc)
 
     # Append history. The row inherits the site's tenant_id so it stays in
-    # the same scope as its parent site.
+    # the same scope as its parent site, and records the service-account
+    # token that wrote it (NULL when a user reported).
     row = SiteSpeedtest(
         site_id=site.id,
         user_id=site.user_id,
         tenant_id=site.tenant_id,
+        created_by_token_id=ctx.service_account_id,
         measured_at=now,
         download_mbps=report.download_mbps,
         upload_mbps=report.upload_mbps,
@@ -223,14 +234,16 @@ def update_site_public_ip(
     site_id: UUID,
     payload: SitePublicIpUpdate,
     session: Session = Depends(get_session),
-    user_data: dict = Depends(verify_jwt),
+    ctx: RequestContext = Depends(get_context),
 ):
     """Update only the site's current egress public IP. Lighter than
     /agent/report — doesn't touch the speedtest history. Designed for
     scheduled probes (cron / k8s CronJob) that only need to track IP
-    changes. Uses the same static-token access path as /agent/report."""
+    changes. Mutates the site, so it requires write access (viewer tenant
+    token rejected); same `site_accessible` check as /agent/report."""
+    require_write(ctx)
     site = session.get(Site, site_id)
-    if not site or not site_accessible_to_user(session, site, user_data["user_id"]):
+    if not site or not site_accessible(session, site, ctx):
         raise HTTPException(status_code=404, detail="Site not found")
 
     try:
@@ -255,12 +268,13 @@ def list_speedtests(
     limit: int = Query(default=500, ge=1, le=5000),
     since: Optional[datetime] = Query(default=None),
     session: Session = Depends(get_session),
-    user_data: dict = Depends(verify_jwt),
+    ctx: RequestContext = Depends(get_context),
 ):
-    """Returns the speedtest history for a site, newest first. Uses the
-    same static-token access path as /agent/report."""
+    """Returns the speedtest history for a site, newest first. Read-only,
+    so any role (including a viewer tenant token) may call it; access to
+    the site is resolved via `site_accessible`."""
     site = session.get(Site, site_id)
-    if not site or not site_accessible_to_user(session, site, user_data["user_id"]):
+    if not site or not site_accessible(session, site, ctx):
         raise HTTPException(status_code=404, detail="Site not found")
 
     # Scoped by site_id + the site's tenant_id (see _scope_speedtests_to_site).

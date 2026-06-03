@@ -9,10 +9,13 @@ every report).
 Image: `ghcr.io/ipmaze/ipmaze-agent:test-latest`, built by the
 **Build agent test image** workflow in this repo. Configure with the
 env vars below; a ready-to-fill template lives in
-[`.env.example`](.env.example). `IPMAZE_TOKEN` is a static `ipmz_…`
-token minted from *Settings → API token* in the SPA — those work in
-both `local` and `oidc` auth modes and can be rotated or revoked from
-the same panel.
+[`.env.example`](.env.example). `IPMAZE_TOKEN` is either a per-user
+static `ipmz_…` token minted from *Settings → API token* in the SPA, or
+a tenant service-account `ipmzt_…` token minted by a tenant admin from
+the tenant's token panel. Both work in `local` and `oidc` auth modes and
+can be rotated or revoked from their respective panels. A tenant token
+must have the **manager** role to report (the agent writes a speedtest
+row); a `viewer` token is read-only and the report call returns 403.
 
 ## Environment variables
 
@@ -20,7 +23,7 @@ the same panel.
 | --------------------------------- | -------- | ------------------------------------ | ------------------------------------------------------------------------------------------- |
 | `IPMAZE_URL`                      | yes      | —                                    | Base URL of your IPMaze deployment, no trailing slash.                                      |
 | `IPMAZE_SITE_ID`                  | yes      | —                                    | UUID of the Site to report under. From the URL on the Site details page.                   |
-| `IPMAZE_TOKEN`                    | yes      | —                                    | Static API token (`ipmz_…`). Mint or rotate from Settings → API token.                      |
+| `IPMAZE_TOKEN`                    | yes      | —                                    | User static API token (`ipmz_…`, Settings → API token) OR tenant service-account token (`ipmzt_…`, manager role). |
 | `AGENT_INTERVAL_SECONDS`          | no       | `3600`                               | Seconds between cycles. Minimum 60.                                                          |
 | `AGENT_SPEEDTEST_SERVER_ID`       | no       | (empty)                              | Pin Ookla to a specific server (`speedtest -L` to list). Empty = auto-pick the closest one. |
 | `AGENT_SPEEDTEST_TIMEOUT_SECONDS` | no       | `180`                                | Hard cap on a single CLI invocation.                                                         |
