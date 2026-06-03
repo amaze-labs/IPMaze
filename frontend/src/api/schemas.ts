@@ -47,6 +47,29 @@ export const MemberRoleUpdateSchema = z.object({
   role: z.enum(TENANT_ROLES),
 });
 
+// Roles a service-account token may carry — manager/viewer only. `admin`
+// is intentionally excluded (tokens are data-plane only). Mirrors the
+// backend's ALLOWED_TOKEN_ROLES.
+export const TOKEN_ROLES = ["manager", "viewer"] as const;
+export type TokenRole = (typeof TOKEN_ROLES)[number];
+
+// A tenant service-account token. `token` is the cleartext secret — stored
+// in the clear server-side, so it stays re-viewable in the UI.
+export const TenantTokenSchema = z.object({
+  id: z.string().uuid(),
+  tenant_id: z.string().uuid(),
+  name: z.string(),
+  role: z.enum(TOKEN_ROLES),
+  token: z.string(),
+  created_by: z.string().uuid().nullable().optional(),
+  created_at: z.string(),
+});
+
+export const TenantTokenCreateSchema = z.object({
+  name: z.string().min(1, "Name is required").max(120, "Max 120 characters"),
+  role: z.enum(TOKEN_ROLES),
+});
+
 export type Tenant = z.infer<typeof TenantSchema>;
 export type TenantWithRole = z.infer<typeof TenantWithRoleSchema>;
 export type TenantMember = z.infer<typeof TenantMemberSchema>;
@@ -54,6 +77,8 @@ export type TenantCreate = z.infer<typeof TenantCreateSchema>;
 export type TenantUpdate = z.infer<typeof TenantUpdateSchema>;
 export type MemberAdd = z.infer<typeof MemberAddSchema>;
 export type MemberRoleUpdate = z.infer<typeof MemberRoleUpdateSchema>;
+export type TenantToken = z.infer<typeof TenantTokenSchema>;
+export type TenantTokenCreate = z.infer<typeof TenantTokenCreateSchema>;
 
 // Shared shape for the nullable tenant_id every owned resource now returns.
 // `null` (or absent) means the row is in Personal scope.

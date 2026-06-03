@@ -43,6 +43,7 @@ import { useAuth } from "@/auth/AuthContext";
 import { useTenant } from "@/auth/TenantContext";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { EmptyState } from "@/components/common/EmptyState";
+import { TenantTokensSection } from "@/components/tenants/TenantTokensSection";
 import { getInitials } from "@/lib/utils";
 
 const ROLE_LABEL: Record<TenantRole, string> = {
@@ -514,6 +515,11 @@ export function TenantSettingsPage() {
           </ul>
         )}
       </section>
+
+      {/* ---- Service accounts / API tokens (admin only) ---- */}
+      {isAdmin && (
+        <TenantTokensSection tenantId={tenantId} onError={onMutationError} />
+      )}
 
       {/* ---- Danger zone ---- */}
       <section className="rounded-2xl bg-danger/[0.04] border border-danger/15 p-5 sm:p-6">

@@ -10,6 +10,9 @@ import {
   TenantCreate,
   TenantUpdate,
   TenantRole,
+  TenantToken,
+  TenantTokenSchema,
+  TenantTokenCreate,
 } from "@/api/schemas";
 
 // GET /api/tenants — tenants the caller belongs to (with their role).
@@ -89,6 +92,40 @@ export async function removeTenantMember(
   userId: string,
 ): Promise<void> {
   await apiFetch(`/api/tenants/${tenantId}/members/${userId}`, {
+    method: "DELETE",
+  });
+}
+
+// ---------------------------------------------------------------------
+// Service-account tokens — all admin-only, path-addressed (no X-Tenant-ID).
+// ---------------------------------------------------------------------
+
+// GET /api/tenants/{id}/tokens — admin-only. Cleartext tokens included.
+export async function listTenantTokens(
+  tenantId: string,
+): Promise<TenantToken[]> {
+  const data = await apiFetch<unknown>(`/api/tenants/${tenantId}/tokens`);
+  return z.array(TenantTokenSchema).parse(data);
+}
+
+// POST /api/tenants/{id}/tokens — admin-only. Mint a manager/viewer token.
+export async function createTenantToken(
+  tenantId: string,
+  input: TenantTokenCreate,
+): Promise<TenantToken> {
+  const data = await apiFetch<unknown>(`/api/tenants/${tenantId}/tokens`, {
+    method: "POST",
+    json: input,
+  });
+  return TenantTokenSchema.parse(data);
+}
+
+// DELETE /api/tenants/{id}/tokens/{tokenId} — admin-only. Revoke a token.
+export async function deleteTenantToken(
+  tenantId: string,
+  tokenId: string,
+): Promise<void> {
+  await apiFetch(`/api/tenants/${tenantId}/tokens/${tokenId}`, {
     method: "DELETE",
   });
 }
