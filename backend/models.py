@@ -19,6 +19,18 @@ from db_types import UtcDateTime
 # Constants
 # =====================================================================
 
+# Tenant membership roles. A tenant is a shared workspace; every member
+# holds exactly one role per tenant:
+#   admin   → full control, including membership management
+#   manager → read + write on resources, but cannot manage membership
+#   viewer  → read-only
+# Personal scope (no tenant) has no role and is always full-access for the
+# owning user.
+ROLE_ADMIN = "admin"
+ROLE_MANAGER = "manager"
+ROLE_VIEWER = "viewer"
+ALLOWED_TENANT_ROLES = {ROLE_ADMIN, ROLE_MANAGER, ROLE_VIEWER}
+
 ALLOWED_BANDS = {"2.4 Ghz", "5 Ghz", "6 Ghz"}
 ALLOWED_SECURITY = {"WEP", "WPA", "WPA2", "WPA3", "WPA2/WPA3"}
 # Host categories:
@@ -247,6 +259,125 @@ class UserUpdate(SQLModel):
 
 
 # =====================================================================
+# TENANT — a shared workspace. Resources owned by a tenant are visible to
+# every member according to their role (see ALLOWED_TENANT_ROLES). A user
+# can belong to many tenants; membership + role live in TenantMembership.
+#
+# Resources with `tenant_id IS NULL` are "personal scope": private to their
+# owning user, exactly as before multi-tenancy existed.
+# =====================================================================
+
+class TenantBase(SQLModel):
+    name: str = Field(max_length=NAME_MAX)
+    description: Optional[str] = Field(default=None, max_length=DESCRIPTION_MAX)
+
+
+class Tenant(TenantBase, table=True):
+    id: UUID = Field(default_factory=uuid4, primary_key=True)
+    created_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
+    updated_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
+
+
+class TenantCreate(TenantBase):
+    pass
+
+
+class TenantRead(TenantBase):
+    id: UUID
+    created_at: datetime
+    updated_at: datetime
+
+
+class TenantUpdate(SQLModel):
+    name: Optional[str] = Field(default=None, max_length=NAME_MAX)
+    description: Optional[str] = Field(default=None, max_length=DESCRIPTION_MAX)
+
+
+class TenantMembership(SQLModel, table=True):
+    """A user's membership of a tenant, with their role in that tenant.
+    Unique on (tenant_id, user_id): a user holds at most one role per
+    tenant."""
+    __tablename__ = "tenant_membership"
+    __table_args__ = (
+        UniqueConstraint(
+            "tenant_id", "user_id", name="uq_membership_tenant_user"
+        ),
+    )
+    id: UUID = Field(default_factory=uuid4, primary_key=True)
+    tenant_id: UUID = Field(
+        foreign_key="tenant.id", index=True, ondelete="CASCADE"
+    )
+    user_id: UUID = Field(
+        foreign_key="user.id", index=True, ondelete="CASCADE"
+    )
+    role: str = Field(max_length=10)
+    created_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
+    updated_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
+
+    @field_validator("role")
+    @classmethod
+    def _validate_role(cls, v):
+        if v not in ALLOWED_TENANT_ROLES:
+            raise ValueError(
+                f"role must be one of {sorted(ALLOWED_TENANT_ROLES)}"
+            )
+        return v
+
+
+class TenantMembershipRead(SQLModel):
+    id: UUID
+    tenant_id: UUID
+    user_id: UUID
+    role: str
+    created_at: datetime
+    updated_at: datetime
+
+
+class TenantMemberRead(BaseModel):
+    """A row for the tenant "members" UI: the membership role joined with
+    the member's identity fields."""
+    user_id: UUID
+    username: str
+    full_name: Optional[str] = None
+    email: Optional[str] = None
+    role: str
+
+
+class TenantWithRoleRead(TenantRead):
+    """A tenant the caller belongs to, annotated with the caller's role.
+    Used by the "list my tenants" endpoint."""
+    role: str
+
+
+class MemberAddRequest(BaseModel):
+    """Add a member by username OR email, with an initial role."""
+    identifier: str = Field(min_length=1, max_length=EMAIL_MAX)
+    role: str
+
+    @field_validator("role")
+    @classmethod
+    def _validate_role(cls, v):
+        if v not in ALLOWED_TENANT_ROLES:
+            raise ValueError(
+                f"role must be one of {sorted(ALLOWED_TENANT_ROLES)}"
+            )
+        return v
+
+
+class MemberRoleUpdate(BaseModel):
+    role: str
+
+    @field_validator("role")
+    @classmethod
+    def _validate_role(cls, v):
+        if v not in ALLOWED_TENANT_ROLES:
+            raise ValueError(
+                f"role must be one of {sorted(ALLOWED_TENANT_ROLES)}"
+            )
+        return v
+
+
+# =====================================================================
 # SITE
 # =====================================================================
 
@@ -309,6 +440,9 @@ class Site(SiteBase, table=True):
     user_id: UUID = Field(
         foreign_key="user.id", index=True, ondelete="CASCADE"
     )
+    tenant_id: Optional[UUID] = Field(
+        default=None, foreign_key="tenant.id", index=True, ondelete="CASCADE"
+    )
     # Last public IP reported by the speedtest agent for this site.
     # Updated server-side via `POST /api/sites/{id}/agent/report`; NOT
     # exposed on SiteBase / SiteCreate / SiteUpdate so a regular PUT
@@ -328,6 +462,7 @@ class SiteCreate(SiteBase):
 class SiteRead(SiteBase):
     id: UUID
     user_id: UUID
+    tenant_id: Optional[UUID] = None
     # Read-only mirrors of the Site table fields above — surfaced on
     # the wire so the SPA can render the "Current public IP" row, but
     # not present on SiteBase/SiteCreate/SiteUpdate, so PUT can't
@@ -443,6 +578,9 @@ class Wifi(WifiBase, table=True):
     user_id: UUID = Field(
         foreign_key="user.id", index=True, ondelete="CASCADE"
     )
+    tenant_id: Optional[UUID] = Field(
+        default=None, foreign_key="tenant.id", index=True, ondelete="CASCADE"
+    )
     created_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
     updated_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
 
@@ -454,6 +592,7 @@ class WifiCreate(WifiBase):
 class WifiRead(WifiBase):
     id: UUID
     user_id: UUID
+    tenant_id: Optional[UUID] = None
     created_at: datetime
     updated_at: datetime
 
@@ -579,6 +718,9 @@ class Network(NetworkBase, table=True):
     user_id: UUID = Field(
         foreign_key="user.id", index=True, ondelete="CASCADE"
     )
+    tenant_id: Optional[UUID] = Field(
+        default=None, foreign_key="tenant.id", index=True, ondelete="CASCADE"
+    )
     created_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
     updated_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
 
@@ -593,6 +735,7 @@ class NetworkRead(NetworkBase):
     site_id: UUID
     wifi_id: Optional[UUID] = None
     user_id: UUID
+    tenant_id: Optional[UUID] = None
     created_at: datetime
     updated_at: datetime
 
@@ -689,6 +832,9 @@ class Interface(InterfaceBase, table=True):
     user_id: UUID = Field(
         foreign_key="user.id", index=True, ondelete="CASCADE"
     )
+    tenant_id: Optional[UUID] = Field(
+        default=None, foreign_key="tenant.id", index=True, ondelete="CASCADE"
+    )
     created_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
     updated_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
 
@@ -703,6 +849,7 @@ class InterfaceRead(InterfaceBase):
     network_id: UUID
     host_id: UUID
     user_id: UUID
+    tenant_id: Optional[UUID] = None
     created_at: datetime
     updated_at: datetime
 
@@ -781,6 +928,9 @@ class Vip(VipBase, table=True):
     user_id: UUID = Field(
         foreign_key="user.id", index=True, ondelete="CASCADE"
     )
+    tenant_id: Optional[UUID] = Field(
+        default=None, foreign_key="tenant.id", index=True, ondelete="CASCADE"
+    )
     created_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
     updated_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
 
@@ -793,6 +943,7 @@ class VipRead(VipBase):
     id: UUID
     network_id: UUID
     user_id: UUID
+    tenant_id: Optional[UUID] = None
     created_at: datetime
     updated_at: datetime
 
@@ -875,6 +1026,9 @@ class Host(HostBase, table=True):
     user_id: UUID = Field(
         foreign_key="user.id", index=True, ondelete="CASCADE"
     )
+    tenant_id: Optional[UUID] = Field(
+        default=None, foreign_key="tenant.id", index=True, ondelete="CASCADE"
+    )
     created_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
     updated_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
 
@@ -898,6 +1052,7 @@ class HostCreate(HostBase):
 class HostRead(HostBase):
     id: UUID
     user_id: UUID
+    tenant_id: Optional[UUID] = None
     label_ids: List[UUID] = []
     created_at: datetime
     updated_at: datetime
@@ -943,6 +1098,9 @@ class Label(LabelBase, table=True):
     user_id: UUID = Field(
         foreign_key="user.id", index=True, ondelete="CASCADE"
     )
+    tenant_id: Optional[UUID] = Field(
+        default=None, foreign_key="tenant.id", index=True, ondelete="CASCADE"
+    )
     created_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
     updated_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
 
@@ -954,6 +1112,7 @@ class LabelCreate(LabelBase):
 class LabelRead(LabelBase):
     id: UUID
     user_id: UUID
+    tenant_id: Optional[UUID] = None
     created_at: datetime
     updated_at: datetime
 
@@ -986,6 +1145,9 @@ class Cluster(ClusterBase, table=True):
     user_id: UUID = Field(
         foreign_key="user.id", index=True, ondelete="CASCADE"
     )
+    tenant_id: Optional[UUID] = Field(
+        default=None, foreign_key="tenant.id", index=True, ondelete="CASCADE"
+    )
     created_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
     updated_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
 
@@ -1000,6 +1162,7 @@ class ClusterCreate(ClusterBase):
 class ClusterRead(ClusterBase):
     id: UUID
     user_id: UUID
+    tenant_id: Optional[UUID] = None
     created_at: datetime
     updated_at: datetime
 
@@ -1057,6 +1220,9 @@ class SiteVpn(SiteVpnBase, table=True):
     user_id: UUID = Field(
         foreign_key="user.id", index=True, ondelete="CASCADE"
     )
+    tenant_id: Optional[UUID] = Field(
+        default=None, foreign_key="tenant.id", index=True, ondelete="CASCADE"
+    )
     created_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
     updated_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
 
@@ -1077,6 +1243,7 @@ class SiteVpnRead(SiteVpnBase):
     site_a_id: UUID
     site_b_id: UUID
     user_id: UUID
+    tenant_id: Optional[UUID] = None
     created_at: datetime
     updated_at: datetime
 
@@ -1247,6 +1414,9 @@ class SiteSpeedtest(SiteSpeedtestBase, table=True):
     user_id: UUID = Field(
         foreign_key="user.id", index=True, ondelete="CASCADE"
     )
+    tenant_id: Optional[UUID] = Field(
+        default=None, foreign_key="tenant.id", index=True, ondelete="CASCADE"
+    )
     measured_at: datetime = Field(
         default_factory=_now_utc, nullable=False, index=True, sa_type=UtcDateTime
     )
@@ -1256,6 +1426,7 @@ class SiteSpeedtestRead(SiteSpeedtestBase):
     id: UUID
     site_id: UUID
     user_id: UUID
+    tenant_id: Optional[UUID] = None
     measured_at: datetime
 
 

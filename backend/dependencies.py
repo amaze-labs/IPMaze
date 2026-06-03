@@ -10,7 +10,7 @@ from sqlmodel import Session, SQLModel, create_engine, select
 from passlib.context import CryptContext
 import jwt
 from jwt import exceptions as jwt_exceptions
-from fastapi import Depends, HTTPException, Response
+from fastapi import Depends, Header, HTTPException, Response
 from fastapi.security import (
     APIKeyCookie,
     HTTPAuthorizationCredentials,
@@ -483,3 +483,113 @@ def verify_jwt(
         "exactly these two keys"
     )
     return result
+
+
+# ---------------------------------------------------------------------
+# Request context — tenant scoping layer
+# ---------------------------------------------------------------------
+# Resolves the authenticated caller PLUS the optional tenant scope into a
+# single immutable value the routers can lean on. This sits ON TOP of
+# `verify_jwt` and never touches its return shape: identity stays owned by
+# verify_jwt, scope is layered here.
+#
+# Scope is chosen by the `X-Tenant-ID` request header:
+#   - absent  → personal scope: tenant_id=None, role=None. Behaves exactly
+#               like the pre-tenancy app (the caller owns their own rows).
+#   - present → tenant scope: the header must be a UUID the caller is a
+#               member of, otherwise 400 (bad UUID) / 403 (not a member).
+#               The caller's role in that tenant is carried on the context.
+
+
+@dataclass(frozen=True)
+class RequestContext:
+    """Authenticated caller + the scope this request operates in.
+
+    `tenant_id`/`role` are both None in personal scope, both set in tenant
+    scope. The pair never disagrees."""
+    user_id: UUID
+    username: str
+    tenant_id: Optional[UUID]
+    role: Optional[str]
+
+
+def get_context(
+    x_tenant_id: Optional[str] = Header(default=None, alias="X-Tenant-ID"),
+    user_data: dict = Depends(verify_jwt),
+    session: Session = Depends(get_session),
+) -> RequestContext:
+    """FastAPI dependency: resolve identity + tenant scope.
+
+    No `X-Tenant-ID` header → personal scope. With the header, the value
+    must be a UUID (400 otherwise) naming a tenant the caller is a member
+    of (403 otherwise); the caller's role in that tenant is returned."""
+    user_id: UUID = user_data["user_id"]
+    username: str = user_data["username"]
+
+    if x_tenant_id is None:
+        return RequestContext(
+            user_id=user_id, username=username, tenant_id=None, role=None
+        )
+
+    try:
+        tenant_id = UUID(x_tenant_id)
+    except (ValueError, AttributeError):
+        raise HTTPException(
+            status_code=400, detail="X-Tenant-ID must be a valid UUID"
+        )
+
+    # Lazy import keeps this module importable before models is fully loaded
+    # (same pattern as verify_jwt).
+    from models import TenantMembership
+
+    membership = session.exec(
+        select(TenantMembership).where(
+            TenantMembership.tenant_id == tenant_id,
+            TenantMembership.user_id == user_id,
+        )
+    ).first()
+    if membership is None:
+        raise HTTPException(
+            status_code=403, detail="You are not a member of this tenant"
+        )
+
+    return RequestContext(
+        user_id=user_id,
+        username=username,
+        tenant_id=tenant_id,
+        role=membership.role,
+    )
+
+
+def ctx_can_write(ctx: RequestContext) -> bool:
+    """True when the caller may mutate resources in this scope.
+
+    Personal scope is always writable (the owner). Tenant scope is writable
+    for every role except `viewer` (read-only)."""
+    from models import ROLE_VIEWER
+
+    if ctx.tenant_id is None:
+        return True
+    return ctx.role != ROLE_VIEWER
+
+
+def require_write(ctx: RequestContext) -> None:
+    """Raise 403 unless the caller may write in this scope."""
+    if not ctx_can_write(ctx):
+        raise HTTPException(
+            status_code=403,
+            detail="Your role in this tenant is read-only",
+        )
+
+
+def require_admin(ctx: RequestContext) -> None:
+    """Raise 403 unless this is tenant scope and the caller is an admin.
+    Personal scope has no admin concept and is always rejected here —
+    membership management only exists for tenants."""
+    from models import ROLE_ADMIN
+
+    if ctx.tenant_id is None or ctx.role != ROLE_ADMIN:
+        raise HTTPException(
+            status_code=403,
+            detail="This action requires the tenant admin role",
+        )
