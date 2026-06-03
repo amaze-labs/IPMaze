@@ -13,6 +13,7 @@ import { registerSW } from "virtual:pwa-register";
 
 import App from "./App";
 import { AuthProvider } from "./auth/AuthContext";
+import { TenantProvider } from "./auth/TenantContext";
 import { ThemeProvider } from "./theme/ThemeContext";
 import { ErrorBoundary } from "./components/common/ErrorBoundary";
 
@@ -59,7 +60,9 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
           <QueryClientProvider client={queryClient}>
             <BrowserRouter>
               <AuthProvider>
-                <App />
+                <TenantProvider>
+                  <App />
+                </TenantProvider>
               </AuthProvider>
             </BrowserRouter>
           </QueryClientProvider>

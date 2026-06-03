@@ -1,5 +1,64 @@
 import { z } from "zod";
 
+// =====================================================================
+// TENANT
+// =====================================================================
+
+export const TENANT_ROLES = ["admin", "manager", "viewer"] as const;
+export type TenantRole = (typeof TENANT_ROLES)[number];
+
+export const TenantSchema = z.object({
+  id: z.string().uuid(),
+  name: z.string().min(1).max(120),
+  description: z.string().max(500).nullable().optional(),
+  created_at: z.string(),
+  updated_at: z.string(),
+});
+
+// A tenant the caller belongs to, annotated with the caller's role.
+// Returned by GET /api/tenants (feeds the switcher).
+export const TenantWithRoleSchema = TenantSchema.extend({
+  role: z.enum(TENANT_ROLES),
+});
+
+// A member row for the tenant members UI (role + identity).
+export const TenantMemberSchema = z.object({
+  user_id: z.string().uuid(),
+  username: z.string(),
+  full_name: z.string().nullable().optional(),
+  email: z.string().nullable().optional(),
+  role: z.enum(TENANT_ROLES),
+});
+
+export const TenantCreateSchema = z.object({
+  name: z.string().min(1, "Name is required").max(120, "Max 120 characters"),
+  description: z.string().max(500).optional().nullable(),
+});
+
+export const TenantUpdateSchema = TenantCreateSchema.partial();
+
+// POST /api/tenants/{id}/members — add by username OR email.
+export const MemberAddSchema = z.object({
+  identifier: z.string().min(1, "Username or email is required"),
+  role: z.enum(TENANT_ROLES),
+});
+
+export const MemberRoleUpdateSchema = z.object({
+  role: z.enum(TENANT_ROLES),
+});
+
+export type Tenant = z.infer<typeof TenantSchema>;
+export type TenantWithRole = z.infer<typeof TenantWithRoleSchema>;
+export type TenantMember = z.infer<typeof TenantMemberSchema>;
+export type TenantCreate = z.infer<typeof TenantCreateSchema>;
+export type TenantUpdate = z.infer<typeof TenantUpdateSchema>;
+export type MemberAdd = z.infer<typeof MemberAddSchema>;
+export type MemberRoleUpdate = z.infer<typeof MemberRoleUpdateSchema>;
+
+// Shared shape for the nullable tenant_id every owned resource now returns.
+// `null` (or absent) means the row is in Personal scope.
+const tenantIdField = z.string().uuid().nullable().optional();
+
 // Re-used by both Site.public_subnet and Network.subnet. Loose regex —
 // the backend re-validates with `ipaddress` so the truth is server-side;
 // the regex here is just to catch obvious typos in the form.
@@ -35,6 +94,7 @@ export const SiteSchema = z.object({
     .nullable()
     .optional(),
   user_id: z.string().uuid(),
+  tenant_id: tenantIdField,
   created_at: z.string(),
   updated_at: z.string(),
 });
@@ -43,6 +103,7 @@ export const SiteSpeedtestSchema = z.object({
   id: z.string().uuid(),
   site_id: z.string().uuid(),
   user_id: z.string().uuid(),
+  tenant_id: tenantIdField,
   measured_at: z.string(),
   download_mbps: z.number().min(0),
   upload_mbps: z.number().min(0),
@@ -104,6 +165,7 @@ export const LabelSchema = z.object({
   name: z.string().min(1).max(120),
   description: z.string().max(500).nullable().optional(),
   user_id: z.string().uuid(),
+  tenant_id: tenantIdField,
   created_at: z.string(),
   updated_at: z.string(),
 });
@@ -140,6 +202,7 @@ export const WifiSchema = z.object({
   band: z.string().nullable().optional(),
   security: z.string().nullable().optional(),
   user_id: z.string().uuid(),
+  tenant_id: tenantIdField,
   created_at: z.string(),
   updated_at: z.string(),
 });
@@ -183,6 +246,7 @@ export const NetworkSchema = z.object({
   site_id: z.string().uuid(),
   wifi_id: z.string().uuid().nullable().optional(),
   user_id: z.string().uuid(),
+  tenant_id: tenantIdField,
   created_at: z.string(),
   updated_at: z.string(),
 });
@@ -248,6 +312,7 @@ export const HostSchema = z.object({
   // specific node).
   parent_host_id: z.string().uuid().nullable().optional(),
   user_id: z.string().uuid(),
+  tenant_id: tenantIdField,
   created_at: z.string(),
   updated_at: z.string(),
 });
@@ -286,6 +351,7 @@ export const InterfaceSchema = z.object({
   network_id: z.string().uuid(),
   host_id: z.string().uuid(),
   user_id: z.string().uuid(),
+  tenant_id: tenantIdField,
   created_at: z.string(),
   updated_at: z.string(),
 });
@@ -327,6 +393,7 @@ export const VipSchema = z.object({
   network_id: z.string().uuid(),
   cluster_id: z.string().uuid().nullable().optional(),
   user_id: z.string().uuid(),
+  tenant_id: tenantIdField,
   created_at: z.string(),
   updated_at: z.string(),
 });
@@ -367,6 +434,7 @@ export const ClusterSchema = z.object({
   name: z.string().min(1).max(120),
   description: z.string().max(500).nullable().optional(),
   user_id: z.string().uuid(),
+  tenant_id: tenantIdField,
   created_at: z.string(),
   updated_at: z.string(),
 });
@@ -405,6 +473,7 @@ export const SiteVpnSchema = z.object({
   ip_a: z.string(),
   ip_b: z.string(),
   user_id: z.string().uuid(),
+  tenant_id: tenantIdField,
   created_at: z.string(),
   updated_at: z.string(),
 });

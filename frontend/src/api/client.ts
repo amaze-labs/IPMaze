@@ -1,3 +1,14 @@
+// Active tenant scope for the whole SPA. `null` means "Personal" scope
+// (no header sent — the backend falls back to personal, tenant_id IS NULL).
+// Owned by TenantContext, which is the single writer via setActiveTenantId;
+// apiFetch reads it on every request so a scope switch instantly applies to
+// all subsequent calls without threading the id through every call site.
+let activeTenantId: string | null = null;
+
+export function setActiveTenantId(id: string | null) {
+  activeTenantId = id;
+}
+
 export class ApiError extends Error {
   status: number;
   detail?: unknown;
@@ -43,6 +54,10 @@ export async function apiFetch<T>(path: string, opts: FetchOpts = {}): Promise<T
     headers.set("Content-Type", "application/json");
     body = JSON.stringify(opts.json);
   }
+
+  // Scope every request to the active tenant. Omitted entirely in Personal
+  // scope so the backend keeps its personal-scope behaviour.
+  if (activeTenantId) headers.set("X-Tenant-ID", activeTenantId);
 
   const res = await fetch(url, {
     ...opts,

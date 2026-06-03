@@ -21,6 +21,7 @@ import { useTheme } from "@/theme/ThemeContext";
 import { getAppVersion } from "@/api/endpoints/auth";
 import { SearchTrigger } from "@/components/common/SearchTrigger";
 import { SettingsModal } from "./SettingsModal";
+import { TenantSwitcher } from "./TenantSwitcher";
 
 const NAV_ITEMS = [
   { path: "/sites", label: "Sites", icon: MapPin },
@@ -110,6 +111,14 @@ export function Sidebar({
             </p>
           )}
         </div>
+      </div>
+
+      {/* Workspace switcher — Personal + every tenant the user belongs to.
+          Selecting re-scopes every API call (X-Tenant-ID) and refetches
+          all pages. "Create tenant" is wired to its modal in a later
+          commit. */}
+      <div className="mb-3">
+        <TenantSwitcher onSelect={handleNavClick} />
       </div>
 
       {/* Global search trigger — clicking opens the search palette;
