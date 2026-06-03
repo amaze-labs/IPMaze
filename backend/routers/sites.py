@@ -18,11 +18,11 @@ from models import (
     TenantMembership,
 )
 from dependencies import get_session, verify_jwt, get_context, require_write, RequestContext
-from routers._scope import scope_list, scoped_get
+from routers._scope import owner_fields, scope_list, scoped_get
 
 SPEEDTEST_RETENTION_DAYS = 30
 
-router = APIRouter(dependencies=[Depends(verify_jwt)])
+router = APIRouter(dependencies=[Depends(get_context)])
 
 
 # ---------------------------------------------------------------------
@@ -66,7 +66,7 @@ def create_site(
 ):
     require_write(ctx)
     db_site = Site(
-        **site.model_dump(), user_id=ctx.user_id, tenant_id=ctx.tenant_id
+        **site.model_dump(), tenant_id=ctx.tenant_id, **owner_fields(ctx)
     )
     session.add(db_site)
     session.commit()

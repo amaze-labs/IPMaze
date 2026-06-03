@@ -12,11 +12,11 @@ from models import (
     Host,
     find_ip_collision_in_network,
 )
-from dependencies import get_session, verify_jwt, get_context, require_write, RequestContext
+from dependencies import get_session, get_context, require_write, RequestContext
 from routers._ip_validation import validate_ip_in_network
-from routers._scope import scope_list, scoped_get
+from routers._scope import owner_fields, scope_list, scoped_get
 
-router = APIRouter(dependencies=[Depends(verify_jwt)])
+router = APIRouter(dependencies=[Depends(get_context)])
 
 
 @router.post("/api/interfaces", response_model=InterfaceRead, tags=["interfaces"])
@@ -44,7 +44,7 @@ def create_interface(
         raise HTTPException(status_code=409, detail=collision)
 
     db_interface = Interface(
-        **interface.model_dump(), user_id=ctx.user_id, tenant_id=ctx.tenant_id
+        **interface.model_dump(), tenant_id=ctx.tenant_id, **owner_fields(ctx)
     )
     session.add(db_interface)
     session.commit()

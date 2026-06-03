@@ -12,10 +12,10 @@ from models import (
     Wifi,
     assert_network_coherent,
 )
-from dependencies import get_session, verify_jwt, get_context, require_write, RequestContext
-from routers._scope import scope_list, scoped_get
+from dependencies import get_session, get_context, require_write, RequestContext
+from routers._scope import owner_fields, scope_list, scoped_get
 
-router = APIRouter(dependencies=[Depends(verify_jwt)])
+router = APIRouter(dependencies=[Depends(get_context)])
 
 
 @router.post("/api/networks", response_model=NetworkRead, tags=["networks"])
@@ -32,7 +32,7 @@ def create_network(
         scoped_get(session, Wifi, network.wifi_id, ctx, "Wifi not found")
 
     db_network = Network(
-        **network.model_dump(), user_id=ctx.user_id, tenant_id=ctx.tenant_id
+        **network.model_dump(), tenant_id=ctx.tenant_id, **owner_fields(ctx)
     )
     session.add(db_network)
     session.commit()

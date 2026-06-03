@@ -17,7 +17,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException
 from sqlmodel import Session, select
 
-from dependencies import get_session, verify_jwt, get_context, require_write, RequestContext
+from dependencies import get_session, get_context, require_write, RequestContext
 from models import (
     Cluster,
     ClusterCreate,
@@ -26,9 +26,9 @@ from models import (
     Host,
     Vip,
 )
-from routers._scope import scope_list, scoped_get
+from routers._scope import owner_fields, scope_list, scoped_get
 
-router = APIRouter(dependencies=[Depends(verify_jwt)])
+router = APIRouter(dependencies=[Depends(get_context)])
 
 
 # ---------------------------------------------------------------------------
@@ -101,7 +101,7 @@ def create_cluster(
     host_ids = payload.pop("host_ids", None)
     vip_ids = payload.pop("vip_ids", None)
 
-    db_cluster = Cluster(**payload, user_id=ctx.user_id, tenant_id=ctx.tenant_id)
+    db_cluster = Cluster(**payload, tenant_id=ctx.tenant_id, **owner_fields(ctx))
     session.add(db_cluster)
     session.flush()  # populate id
 

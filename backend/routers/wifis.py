@@ -4,10 +4,10 @@ from fastapi import APIRouter, HTTPException, Depends
 from sqlmodel import Session, select
 
 from models import Wifi, WifiCreate, WifiRead, WifiUpdate
-from dependencies import get_session, verify_jwt, get_context, require_write, RequestContext
-from routers._scope import scope_list, scoped_get
+from dependencies import get_session, get_context, require_write, RequestContext
+from routers._scope import owner_fields, scope_list, scoped_get
 
-router = APIRouter(dependencies=[Depends(verify_jwt)])
+router = APIRouter(dependencies=[Depends(get_context)])
 
 
 @router.post("/api/wifis", response_model=WifiRead, tags=["wifis"])
@@ -18,7 +18,7 @@ def create_wifi(
 ):
     require_write(ctx)
     db_wifi = Wifi(
-        **wifi.model_dump(), user_id=ctx.user_id, tenant_id=ctx.tenant_id
+        **wifi.model_dump(), tenant_id=ctx.tenant_id, **owner_fields(ctx)
     )
     session.add(db_wifi)
     session.commit()

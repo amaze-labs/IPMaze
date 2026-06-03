@@ -4,10 +4,10 @@ from fastapi import APIRouter, HTTPException, Depends
 from sqlmodel import Session, select
 
 from models import Label, LabelCreate, LabelRead, LabelUpdate
-from dependencies import get_session, verify_jwt, get_context, require_write, RequestContext
-from routers._scope import scope_list, scoped_get
+from dependencies import get_session, get_context, require_write, RequestContext
+from routers._scope import owner_fields, scope_list, scoped_get
 
-router = APIRouter(dependencies=[Depends(verify_jwt)])
+router = APIRouter(dependencies=[Depends(get_context)])
 
 
 @router.post("/api/labels", response_model=LabelRead, tags=["labels"])
@@ -18,7 +18,7 @@ def create_label(
 ):
     require_write(ctx)
     db_label = Label(
-        **label.model_dump(), user_id=ctx.user_id, tenant_id=ctx.tenant_id
+        **label.model_dump(), tenant_id=ctx.tenant_id, **owner_fields(ctx)
     )
     session.add(db_label)
     session.commit()

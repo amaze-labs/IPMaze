@@ -26,7 +26,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field
 from sqlmodel import Session, select
 
-from dependencies import get_session, verify_jwt, get_context, require_write, RequestContext
+from dependencies import get_session, get_context, require_write, RequestContext
 from models import (
     Cluster,
     Host,
@@ -42,9 +42,9 @@ from models import (
     assert_network_coherent,
     find_ip_collision_in_network,
 )
-from routers._scope import scope_list
+from routers._scope import owner_fields, scope_list
 
-router = APIRouter(dependencies=[Depends(verify_jwt)], tags=["transfer"])
+router = APIRouter(dependencies=[Depends(get_context)], tags=["transfer"])
 
 SCHEMA_ID = "ipmaze-export-v1"
 
@@ -395,7 +395,7 @@ def import_all(
             detail=f"Unsupported $schema '{payload.schema_id}', expected '{SCHEMA_ID}'",
         )
 
-    user_id = ctx.user_id
+    owner = owner_fields(ctx)
     tenant_id = ctx.tenant_id
 
     # --------------------------------------------------------------
@@ -627,8 +627,8 @@ def import_all(
 
     for s in payload.sites:
         row = Site(
-            user_id=user_id,
             tenant_id=tenant_id,
+            **owner,
             name=s.name,
             description=s.description,
             latitude=s.latitude,
@@ -644,8 +644,8 @@ def import_all(
 
     for w in payload.wifis:
         row = Wifi(
-            user_id=user_id,
             tenant_id=tenant_id,
+            **owner,
             ssid=w.ssid,
             description=w.description,
             password=w.password,
@@ -658,8 +658,8 @@ def import_all(
 
     for l in payload.labels:
         row = Label(
-            user_id=user_id,
             tenant_id=tenant_id,
+            **owner,
             name=l.name,
             description=l.description,
         )
@@ -669,8 +669,8 @@ def import_all(
 
     for c in payload.clusters:
         row = Cluster(
-            user_id=user_id,
             tenant_id=tenant_id,
+            **owner,
             name=c.name,
             description=c.description,
         )
@@ -680,8 +680,8 @@ def import_all(
 
     for n in payload.networks:
         row = Network(
-            user_id=user_id,
             tenant_id=tenant_id,
+            **owner,
             subnet=n.subnet,
             description=n.description,
             gateway=n.gateway,
@@ -700,8 +700,8 @@ def import_all(
     # every host before any inter-host FK is set, regardless of order).
     for h in payload.hosts:
         row = Host(
-            user_id=user_id,
             tenant_id=tenant_id,
+            **owner,
             hostname=h.hostname,
             description=h.description,
             kind=h.kind,
@@ -722,8 +722,8 @@ def import_all(
 
     for iface in payload.interfaces:
         row = Interface(
-            user_id=user_id,
             tenant_id=tenant_id,
+            **owner,
             name=iface.name,
             ip=iface.ip,
             mac=iface.mac,
@@ -735,8 +735,8 @@ def import_all(
 
     for v in payload.vips:
         row = Vip(
-            user_id=user_id,
             tenant_id=tenant_id,
+            **owner,
             hostname=v.hostname,
             description=v.description,
             ip=v.ip,
@@ -748,8 +748,8 @@ def import_all(
 
     for t in payload.site_vpns:
         row = SiteVpn(
-            user_id=user_id,
             tenant_id=tenant_id,
+            **owner,
             site_a_id=site_uuid[t.site_a_ref],
             site_b_id=site_uuid[t.site_b_ref],
             ip_a=t.ip_a,

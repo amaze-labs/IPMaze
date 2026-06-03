@@ -13,7 +13,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException
 from sqlmodel import Session, select
 
-from dependencies import get_session, verify_jwt, get_context, require_write, RequestContext
+from dependencies import get_session, get_context, require_write, RequestContext
 from models import (
     Cluster,
     Network,
@@ -24,9 +24,9 @@ from models import (
     find_ip_collision_in_network,
 )
 from routers._ip_validation import validate_ip_in_network
-from routers._scope import scope_list, scoped_get
+from routers._scope import owner_fields, scope_list, scoped_get
 
-router = APIRouter(dependencies=[Depends(verify_jwt)])
+router = APIRouter(dependencies=[Depends(get_context)])
 
 
 @router.post("/api/vips", response_model=VipRead, tags=["vips"])
@@ -45,7 +45,7 @@ def create_vip(
         scoped_get(session, Cluster, vip.cluster_id, ctx, f"Cluster {vip.cluster_id} not found")
 
     db_vip = Vip(
-        **vip.model_dump(), user_id=ctx.user_id, tenant_id=ctx.tenant_id
+        **vip.model_dump(), tenant_id=ctx.tenant_id, **owner_fields(ctx)
     )
     session.add(db_vip)
     session.commit()

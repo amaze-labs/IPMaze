@@ -17,11 +17,11 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlmodel import Session, select
 from sqlalchemy import or_
 
-from dependencies import get_session, verify_jwt, get_context, require_write, RequestContext
+from dependencies import get_session, get_context, require_write, RequestContext
 from models import Site, SiteVpn, SiteVpnCreate, SiteVpnRead, SiteVpnUpdate
-from routers._scope import scope_list, scoped_get
+from routers._scope import owner_fields, scope_list, scoped_get
 
-router = APIRouter(dependencies=[Depends(verify_jwt)])
+router = APIRouter(dependencies=[Depends(get_context)])
 
 
 # ---------------------------------------------------------------------------
@@ -41,8 +41,8 @@ def create_site_vpn(
     scoped_get(session, Site, vpn.site_b_id, ctx, f"Site {vpn.site_b_id} not found")
 
     row = SiteVpn(
-        user_id=ctx.user_id,
         tenant_id=ctx.tenant_id,
+        **owner_fields(ctx),
         site_a_id=vpn.site_a_id,
         site_b_id=vpn.site_b_id,
         ip_a=vpn.ip_a,

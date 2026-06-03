@@ -20,6 +20,19 @@ from sqlmodel import Session
 from dependencies import RequestContext
 
 
+def owner_fields(ctx: RequestContext) -> dict:
+    """Ownership/audit columns for a row created in the caller's scope.
+
+    A tenant service account (ipmzt_ token) has no owning user: the row gets
+    `user_id=None` and is attributed to the token via `created_by_token_id`.
+    A real user (cookie / ipmz_ token) sets `user_id` and leaves the audit
+    pointer NULL. `tenant_id` is set separately by the caller (always
+    `ctx.tenant_id`)."""
+    if ctx.service_account_id is not None:
+        return {"user_id": None, "created_by_token_id": ctx.service_account_id}
+    return {"user_id": ctx.user_id, "created_by_token_id": None}
+
+
 def scope_list(stmt, model, ctx: RequestContext):
     """Add the scope predicate to a list/collection SELECT.
 

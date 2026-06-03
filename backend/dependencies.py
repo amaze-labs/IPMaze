@@ -90,6 +90,14 @@ ACCESS_TOKEN_COOKIE = "access_token"
 # without a stray base64 decode on every request.
 STATIC_TOKEN_PREFIX = "ipmz_"
 
+# Prefix that marks an Authorization header value as a tenant service-account
+# token (format `ipmzt_…`). Resolved by `get_context`, NOT by `verify_jwt`:
+# these tokens belong to a tenant, not a user, so they never produce a
+# verify_jwt identity. Note `ipmzt_` does NOT start with `ipmz_` (the user
+# static-token prefix has a trailing underscore), so the two channels never
+# overlap.
+TENANT_TOKEN_PREFIX = "ipmzt_"
+
 # TTL of the `oidc_state` HttpOnly cookie that carries the
 # state / nonce / PKCE verifier across the IdP round-trip. Default is
 # 10 minutes; increase if your IdP triggers slow MFA prompts.
@@ -100,6 +108,13 @@ def generate_api_token() -> str:
     """Build a fresh static API token. 32 bytes of urlsafe entropy ≈
     256 bits — collision-free at any plausible user count."""
     return STATIC_TOKEN_PREFIX + secrets.token_urlsafe(32)
+
+
+def generate_tenant_token() -> str:
+    """Build a fresh tenant service-account token. Same entropy as a user
+    static token (~256 bits), distinct `ipmzt_` prefix so `get_context` can
+    route it without a DB hit."""
+    return TENANT_TOKEN_PREFIX + secrets.token_urlsafe(32)
 
 # Whether to set the `Secure` flag on the auth cookie. Required (true) in
 # production over HTTPS, must be false on http://localhost during dev.
@@ -505,24 +520,69 @@ def verify_jwt(
 class RequestContext:
     """Authenticated caller + the scope this request operates in.
 
+    Two kinds of caller:
+      - a real user (`user_id` set, `service_account_id` None) — via cookie
+        session or `ipmz_` static token,
+      - a tenant service account (`user_id` None, `service_account_id` set,
+        `username` is `svc:<token name>`) — via an `ipmzt_` token. Always
+        tenant-scoped.
+
     `tenant_id`/`role` are both None in personal scope, both set in tenant
-    scope. The pair never disagrees."""
-    user_id: UUID
+    scope (and always set for a service account). The pair never disagrees."""
+    user_id: Optional[UUID]
     username: str
     tenant_id: Optional[UUID]
     role: Optional[str]
+    service_account_id: Optional[UUID] = None
 
 
 def get_context(
+    response: Response,
     x_tenant_id: Optional[str] = Header(default=None, alias="X-Tenant-ID"),
-    user_data: dict = Depends(verify_jwt),
+    cookie_token: Optional[str] = Depends(cookie_scheme),
+    header_creds: Optional[HTTPAuthorizationCredentials] = Depends(
+        static_token_scheme
+    ),
     session: Session = Depends(get_session),
 ) -> RequestContext:
     """FastAPI dependency: resolve identity + tenant scope.
 
-    No `X-Tenant-ID` header → personal scope. With the header, the value
-    must be a UUID (400 otherwise) naming a tenant the caller is a member
-    of (403 otherwise); the caller's role in that tenant is returned."""
+    This does NOT take `verify_jwt` as a dependency, because `verify_jwt`
+    401s on any non-`ipmz_` Authorization header — including our `ipmzt_`
+    tenant tokens. Instead it inspects the header first:
+
+      - `Authorization: Bearer ipmzt_<token>` → tenant service account. The
+        token names its tenant and role; no user, no membership lookup. 401
+        if the token is unknown.
+      - anything else → delegate to `verify_jwt` (cookie session or `ipmz_`
+        user token), then apply the `X-Tenant-ID` membership logic exactly
+        as before: no header = personal scope; header present must be a UUID
+        (400) naming a tenant the caller belongs to (403 otherwise)."""
+    # ---- Tenant service-account token path (ipmzt_) ----
+    if header_creds is not None and header_creds.credentials.startswith(
+        TENANT_TOKEN_PREFIX
+    ):
+        # Lazy import keeps this module importable before models is fully
+        # loaded (same pattern as verify_jwt).
+        from models import TenantToken
+
+        tok = session.exec(
+            select(TenantToken).where(
+                TenantToken.token == header_creds.credentials
+            )
+        ).first()
+        if tok is None:
+            raise HTTPException(status_code=401, detail="Invalid token")
+        return RequestContext(
+            user_id=None,
+            username=f"svc:{tok.name}",
+            tenant_id=tok.tenant_id,
+            role=tok.role,
+            service_account_id=tok.id,
+        )
+
+    # ---- User path (cookie session or ipmz_ token), unchanged ----
+    user_data = verify_jwt(response, cookie_token, header_creds, session)
     user_id: UUID = user_data["user_id"]
     username: str = user_data["username"]
 

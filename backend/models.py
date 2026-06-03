@@ -30,6 +30,11 @@ ROLE_ADMIN = "admin"
 ROLE_MANAGER = "manager"
 ROLE_VIEWER = "viewer"
 ALLOWED_TENANT_ROLES = {ROLE_ADMIN, ROLE_MANAGER, ROLE_VIEWER}
+# Roles a tenant service-account token may carry. `admin` is intentionally
+# excluded: tokens are data-plane only (CRUD on resources), never control
+# plane (membership / token management). The widest a token can go is
+# `manager` (read + write); `viewer` is read-only.
+ALLOWED_TOKEN_ROLES = {ROLE_MANAGER, ROLE_VIEWER}
 
 ALLOWED_BANDS = {"2.4 Ghz", "5 Ghz", "6 Ghz"}
 ALLOWED_SECURITY = {"WEP", "WPA", "WPA2", "WPA3", "WPA2/WPA3"}
@@ -378,6 +383,70 @@ class MemberRoleUpdate(BaseModel):
 
 
 # =====================================================================
+# TENANT SERVICE-ACCOUNT TOKEN — a long-lived `ipmzt_` credential scoped to
+# a single tenant, carrying a fixed data-plane role (manager or viewer).
+# Lets automation (CI, scripts, agents) act inside a tenant without a user
+# account. Resources created via a token have `user_id IS NULL` and an audit
+# pointer (`created_by_token_id`) back to the token row. Stored in cleartext
+# on purpose, exactly like `User.api_token` — the UI shows it once and lets
+# the admin copy it.
+# =====================================================================
+
+class TenantToken(SQLModel, table=True):
+    __tablename__ = "tenant_token"
+    id: UUID = Field(default_factory=uuid4, primary_key=True)
+    tenant_id: UUID = Field(
+        foreign_key="tenant.id", index=True, ondelete="CASCADE"
+    )
+    name: str = Field(max_length=NAME_MAX)
+    role: str = Field(max_length=10)
+    # Cleartext static token, format `ipmzt_…`. Indexed + unique so a lookup
+    # by header value is O(1) and two tenants can never collide.
+    token: str = Field(index=True, unique=True, max_length=64)
+    # Who minted the token. SET NULL if that user is later deleted — the
+    # token keeps working; we just lose the "created by" attribution.
+    created_by: Optional[UUID] = Field(
+        default=None, foreign_key="user.id", index=True, ondelete="SET NULL"
+    )
+    created_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
+    updated_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
+
+    @field_validator("role")
+    @classmethod
+    def _validate_role(cls, v):
+        if v not in ALLOWED_TOKEN_ROLES:
+            raise ValueError(
+                f"role must be one of {sorted(ALLOWED_TOKEN_ROLES)}"
+            )
+        return v
+
+
+class TenantTokenCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=NAME_MAX)
+    role: str
+
+    @field_validator("role")
+    @classmethod
+    def _validate_role(cls, v):
+        if v not in ALLOWED_TOKEN_ROLES:
+            raise ValueError(
+                f"role must be one of {sorted(ALLOWED_TOKEN_ROLES)}"
+            )
+        return v
+
+
+class TenantTokenRead(BaseModel):
+    id: UUID
+    tenant_id: UUID
+    name: str
+    role: str
+    # Cleartext — the API surfaces it so the admin can copy it into scripts.
+    token: str
+    created_by: Optional[UUID] = None
+    created_at: datetime
+
+
+# =====================================================================
 # SITE
 # =====================================================================
 
@@ -444,11 +513,21 @@ class Site(SiteBase, table=True):
         UniqueConstraint("user_id", "name", name="uq_site_user_name"),
     )
     id: UUID = Field(default_factory=uuid4, primary_key=True)
-    user_id: UUID = Field(
-        foreign_key="user.id", index=True, ondelete="CASCADE"
+    # NULLABLE since tenant service-account tokens: a row created by an
+    # `ipmzt_` token has no owning user (user_id IS NULL) and is attributed
+    # to the token via `created_by_token_id`. Personal- and member-created
+    # rows still set user_id.
+    user_id: Optional[UUID] = Field(
+        default=None, foreign_key="user.id", index=True, ondelete="CASCADE"
     )
     tenant_id: Optional[UUID] = Field(
         default=None, foreign_key="tenant.id", index=True, ondelete="CASCADE"
+    )
+    # Audit link to the tenant service-account token that created this row,
+    # if any. NULL for rows created by a real user. SET NULL on token delete
+    # so the row survives, just loses the provenance pointer.
+    created_by_token_id: Optional[UUID] = Field(
+        default=None, foreign_key="tenant_token.id", index=True, ondelete="SET NULL"
     )
     # Last public IP reported by the speedtest agent for this site.
     # Updated server-side via `POST /api/sites/{id}/agent/report`; NOT
@@ -468,8 +547,9 @@ class SiteCreate(SiteBase):
 
 class SiteRead(SiteBase):
     id: UUID
-    user_id: UUID
+    user_id: Optional[UUID] = None
     tenant_id: Optional[UUID] = None
+    created_by_token_id: Optional[UUID] = None
     # Read-only mirrors of the Site table fields above — surfaced on
     # the wire so the SPA can render the "Current public IP" row, but
     # not present on SiteBase/SiteCreate/SiteUpdate, so PUT can't
@@ -582,11 +662,21 @@ class WifiBase(SQLModel):
 
 class Wifi(WifiBase, table=True):
     id: UUID = Field(default_factory=uuid4, primary_key=True)
-    user_id: UUID = Field(
-        foreign_key="user.id", index=True, ondelete="CASCADE"
+    # NULLABLE since tenant service-account tokens: a row created by an
+    # `ipmzt_` token has no owning user (user_id IS NULL) and is attributed
+    # to the token via `created_by_token_id`. Personal- and member-created
+    # rows still set user_id.
+    user_id: Optional[UUID] = Field(
+        default=None, foreign_key="user.id", index=True, ondelete="CASCADE"
     )
     tenant_id: Optional[UUID] = Field(
         default=None, foreign_key="tenant.id", index=True, ondelete="CASCADE"
+    )
+    # Audit link to the tenant service-account token that created this row,
+    # if any. NULL for rows created by a real user. SET NULL on token delete
+    # so the row survives, just loses the provenance pointer.
+    created_by_token_id: Optional[UUID] = Field(
+        default=None, foreign_key="tenant_token.id", index=True, ondelete="SET NULL"
     )
     created_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
     updated_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
@@ -598,8 +688,9 @@ class WifiCreate(WifiBase):
 
 class WifiRead(WifiBase):
     id: UUID
-    user_id: UUID
+    user_id: Optional[UUID] = None
     tenant_id: Optional[UUID] = None
+    created_by_token_id: Optional[UUID] = None
     created_at: datetime
     updated_at: datetime
 
@@ -722,11 +813,21 @@ class Network(NetworkBase, table=True):
     wifi_id: Optional[UUID] = Field(
         default=None, foreign_key="wifi.id", index=True, ondelete="SET NULL"
     )
-    user_id: UUID = Field(
-        foreign_key="user.id", index=True, ondelete="CASCADE"
+    # NULLABLE since tenant service-account tokens: a row created by an
+    # `ipmzt_` token has no owning user (user_id IS NULL) and is attributed
+    # to the token via `created_by_token_id`. Personal- and member-created
+    # rows still set user_id.
+    user_id: Optional[UUID] = Field(
+        default=None, foreign_key="user.id", index=True, ondelete="CASCADE"
     )
     tenant_id: Optional[UUID] = Field(
         default=None, foreign_key="tenant.id", index=True, ondelete="CASCADE"
+    )
+    # Audit link to the tenant service-account token that created this row,
+    # if any. NULL for rows created by a real user. SET NULL on token delete
+    # so the row survives, just loses the provenance pointer.
+    created_by_token_id: Optional[UUID] = Field(
+        default=None, foreign_key="tenant_token.id", index=True, ondelete="SET NULL"
     )
     created_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
     updated_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
@@ -741,8 +842,9 @@ class NetworkRead(NetworkBase):
     id: UUID
     site_id: UUID
     wifi_id: Optional[UUID] = None
-    user_id: UUID
+    user_id: Optional[UUID] = None
     tenant_id: Optional[UUID] = None
+    created_by_token_id: Optional[UUID] = None
     created_at: datetime
     updated_at: datetime
 
@@ -836,11 +938,21 @@ class Interface(InterfaceBase, table=True):
     host_id: UUID = Field(
         foreign_key="host.id", index=True, ondelete="CASCADE"
     )
-    user_id: UUID = Field(
-        foreign_key="user.id", index=True, ondelete="CASCADE"
+    # NULLABLE since tenant service-account tokens: a row created by an
+    # `ipmzt_` token has no owning user (user_id IS NULL) and is attributed
+    # to the token via `created_by_token_id`. Personal- and member-created
+    # rows still set user_id.
+    user_id: Optional[UUID] = Field(
+        default=None, foreign_key="user.id", index=True, ondelete="CASCADE"
     )
     tenant_id: Optional[UUID] = Field(
         default=None, foreign_key="tenant.id", index=True, ondelete="CASCADE"
+    )
+    # Audit link to the tenant service-account token that created this row,
+    # if any. NULL for rows created by a real user. SET NULL on token delete
+    # so the row survives, just loses the provenance pointer.
+    created_by_token_id: Optional[UUID] = Field(
+        default=None, foreign_key="tenant_token.id", index=True, ondelete="SET NULL"
     )
     created_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
     updated_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
@@ -855,8 +967,9 @@ class InterfaceRead(InterfaceBase):
     id: UUID
     network_id: UUID
     host_id: UUID
-    user_id: UUID
+    user_id: Optional[UUID] = None
     tenant_id: Optional[UUID] = None
+    created_by_token_id: Optional[UUID] = None
     created_at: datetime
     updated_at: datetime
 
@@ -932,11 +1045,21 @@ class Vip(VipBase, table=True):
     network_id: UUID = Field(
         foreign_key="network.id", index=True, ondelete="CASCADE"
     )
-    user_id: UUID = Field(
-        foreign_key="user.id", index=True, ondelete="CASCADE"
+    # NULLABLE since tenant service-account tokens: a row created by an
+    # `ipmzt_` token has no owning user (user_id IS NULL) and is attributed
+    # to the token via `created_by_token_id`. Personal- and member-created
+    # rows still set user_id.
+    user_id: Optional[UUID] = Field(
+        default=None, foreign_key="user.id", index=True, ondelete="CASCADE"
     )
     tenant_id: Optional[UUID] = Field(
         default=None, foreign_key="tenant.id", index=True, ondelete="CASCADE"
+    )
+    # Audit link to the tenant service-account token that created this row,
+    # if any. NULL for rows created by a real user. SET NULL on token delete
+    # so the row survives, just loses the provenance pointer.
+    created_by_token_id: Optional[UUID] = Field(
+        default=None, foreign_key="tenant_token.id", index=True, ondelete="SET NULL"
     )
     created_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
     updated_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
@@ -949,8 +1072,9 @@ class VipCreate(VipBase):
 class VipRead(VipBase):
     id: UUID
     network_id: UUID
-    user_id: UUID
+    user_id: Optional[UUID] = None
     tenant_id: Optional[UUID] = None
+    created_by_token_id: Optional[UUID] = None
     created_at: datetime
     updated_at: datetime
 
@@ -1030,11 +1154,21 @@ class Host(HostBase, table=True):
         UniqueConstraint("user_id", "hostname", name="uq_host_user_hostname"),
     )
     id: UUID = Field(default_factory=uuid4, primary_key=True)
-    user_id: UUID = Field(
-        foreign_key="user.id", index=True, ondelete="CASCADE"
+    # NULLABLE since tenant service-account tokens: a row created by an
+    # `ipmzt_` token has no owning user (user_id IS NULL) and is attributed
+    # to the token via `created_by_token_id`. Personal- and member-created
+    # rows still set user_id.
+    user_id: Optional[UUID] = Field(
+        default=None, foreign_key="user.id", index=True, ondelete="CASCADE"
     )
     tenant_id: Optional[UUID] = Field(
         default=None, foreign_key="tenant.id", index=True, ondelete="CASCADE"
+    )
+    # Audit link to the tenant service-account token that created this row,
+    # if any. NULL for rows created by a real user. SET NULL on token delete
+    # so the row survives, just loses the provenance pointer.
+    created_by_token_id: Optional[UUID] = Field(
+        default=None, foreign_key="tenant_token.id", index=True, ondelete="SET NULL"
     )
     created_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
     updated_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
@@ -1058,8 +1192,9 @@ class HostCreate(HostBase):
 
 class HostRead(HostBase):
     id: UUID
-    user_id: UUID
+    user_id: Optional[UUID] = None
     tenant_id: Optional[UUID] = None
+    created_by_token_id: Optional[UUID] = None
     label_ids: List[UUID] = []
     created_at: datetime
     updated_at: datetime
@@ -1102,11 +1237,21 @@ class Label(LabelBase, table=True):
         UniqueConstraint("user_id", "name", name="uq_label_user_name"),
     )
     id: UUID = Field(default_factory=uuid4, primary_key=True)
-    user_id: UUID = Field(
-        foreign_key="user.id", index=True, ondelete="CASCADE"
+    # NULLABLE since tenant service-account tokens: a row created by an
+    # `ipmzt_` token has no owning user (user_id IS NULL) and is attributed
+    # to the token via `created_by_token_id`. Personal- and member-created
+    # rows still set user_id.
+    user_id: Optional[UUID] = Field(
+        default=None, foreign_key="user.id", index=True, ondelete="CASCADE"
     )
     tenant_id: Optional[UUID] = Field(
         default=None, foreign_key="tenant.id", index=True, ondelete="CASCADE"
+    )
+    # Audit link to the tenant service-account token that created this row,
+    # if any. NULL for rows created by a real user. SET NULL on token delete
+    # so the row survives, just loses the provenance pointer.
+    created_by_token_id: Optional[UUID] = Field(
+        default=None, foreign_key="tenant_token.id", index=True, ondelete="SET NULL"
     )
     created_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
     updated_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
@@ -1118,8 +1263,9 @@ class LabelCreate(LabelBase):
 
 class LabelRead(LabelBase):
     id: UUID
-    user_id: UUID
+    user_id: Optional[UUID] = None
     tenant_id: Optional[UUID] = None
+    created_by_token_id: Optional[UUID] = None
     created_at: datetime
     updated_at: datetime
 
@@ -1149,11 +1295,21 @@ class Cluster(ClusterBase, table=True):
         UniqueConstraint("user_id", "name", name="uq_cluster_user_name"),
     )
     id: UUID = Field(default_factory=uuid4, primary_key=True)
-    user_id: UUID = Field(
-        foreign_key="user.id", index=True, ondelete="CASCADE"
+    # NULLABLE since tenant service-account tokens: a row created by an
+    # `ipmzt_` token has no owning user (user_id IS NULL) and is attributed
+    # to the token via `created_by_token_id`. Personal- and member-created
+    # rows still set user_id.
+    user_id: Optional[UUID] = Field(
+        default=None, foreign_key="user.id", index=True, ondelete="CASCADE"
     )
     tenant_id: Optional[UUID] = Field(
         default=None, foreign_key="tenant.id", index=True, ondelete="CASCADE"
+    )
+    # Audit link to the tenant service-account token that created this row,
+    # if any. NULL for rows created by a real user. SET NULL on token delete
+    # so the row survives, just loses the provenance pointer.
+    created_by_token_id: Optional[UUID] = Field(
+        default=None, foreign_key="tenant_token.id", index=True, ondelete="SET NULL"
     )
     created_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
     updated_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
@@ -1168,8 +1324,9 @@ class ClusterCreate(ClusterBase):
 
 class ClusterRead(ClusterBase):
     id: UUID
-    user_id: UUID
+    user_id: Optional[UUID] = None
     tenant_id: Optional[UUID] = None
+    created_by_token_id: Optional[UUID] = None
     created_at: datetime
     updated_at: datetime
 
@@ -1224,11 +1381,21 @@ class SiteVpn(SiteVpnBase, table=True):
     site_b_id: UUID = Field(
         foreign_key="site.id", index=True, ondelete="CASCADE"
     )
-    user_id: UUID = Field(
-        foreign_key="user.id", index=True, ondelete="CASCADE"
+    # NULLABLE since tenant service-account tokens: a row created by an
+    # `ipmzt_` token has no owning user (user_id IS NULL) and is attributed
+    # to the token via `created_by_token_id`. Personal- and member-created
+    # rows still set user_id.
+    user_id: Optional[UUID] = Field(
+        default=None, foreign_key="user.id", index=True, ondelete="CASCADE"
     )
     tenant_id: Optional[UUID] = Field(
         default=None, foreign_key="tenant.id", index=True, ondelete="CASCADE"
+    )
+    # Audit link to the tenant service-account token that created this row,
+    # if any. NULL for rows created by a real user. SET NULL on token delete
+    # so the row survives, just loses the provenance pointer.
+    created_by_token_id: Optional[UUID] = Field(
+        default=None, foreign_key="tenant_token.id", index=True, ondelete="SET NULL"
     )
     created_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
     updated_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
@@ -1249,8 +1416,9 @@ class SiteVpnRead(SiteVpnBase):
     id: UUID
     site_a_id: UUID
     site_b_id: UUID
-    user_id: UUID
+    user_id: Optional[UUID] = None
     tenant_id: Optional[UUID] = None
+    created_by_token_id: Optional[UUID] = None
     created_at: datetime
     updated_at: datetime
 
@@ -1418,11 +1586,21 @@ class SiteSpeedtest(SiteSpeedtestBase, table=True):
     site_id: UUID = Field(
         foreign_key="site.id", index=True, ondelete="CASCADE"
     )
-    user_id: UUID = Field(
-        foreign_key="user.id", index=True, ondelete="CASCADE"
+    # NULLABLE since tenant service-account tokens: a row created by an
+    # `ipmzt_` token has no owning user (user_id IS NULL) and is attributed
+    # to the token via `created_by_token_id`. Personal- and member-created
+    # rows still set user_id.
+    user_id: Optional[UUID] = Field(
+        default=None, foreign_key="user.id", index=True, ondelete="CASCADE"
     )
     tenant_id: Optional[UUID] = Field(
         default=None, foreign_key="tenant.id", index=True, ondelete="CASCADE"
+    )
+    # Audit link to the tenant service-account token that created this row,
+    # if any. NULL for rows created by a real user. SET NULL on token delete
+    # so the row survives, just loses the provenance pointer.
+    created_by_token_id: Optional[UUID] = Field(
+        default=None, foreign_key="tenant_token.id", index=True, ondelete="SET NULL"
     )
     measured_at: datetime = Field(
         default_factory=_now_utc, nullable=False, index=True, sa_type=UtcDateTime
@@ -1432,8 +1610,9 @@ class SiteSpeedtest(SiteSpeedtestBase, table=True):
 class SiteSpeedtestRead(SiteSpeedtestBase):
     id: UUID
     site_id: UUID
-    user_id: UUID
+    user_id: Optional[UUID] = None
     tenant_id: Optional[UUID] = None
+    created_by_token_id: Optional[UUID] = None
     measured_at: datetime
 
 
