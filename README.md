@@ -18,7 +18,7 @@ Recommended. Single image bundling API + built SPA on port 8000.
 **Prerequisites:** Docker 20.10+ with the Compose plugin.
 
 ```bash
-git clone https://github.com/<your-account>/IPMaze.git
+git clone https://github.com/IPMaze/IPMaze.git
 cd IPMaze
 
 # 1. Generate a secret
