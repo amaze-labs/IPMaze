@@ -21,7 +21,6 @@ import {
 import { Cluster, Host, HostKind, Interface, Label } from "@/api/schemas";
 import { clusterColor } from "@/lib/clusterColor";
 import { labelColor } from "@/lib/labelColor";
-import { UuidChip } from "@/components/common/UuidChip";
 
 /**
  * Visual presentation per host kind:
@@ -348,7 +347,6 @@ export function HostsTable({
         >
           <TableHeader>
             <TableColumn key="hostname">Hostname</TableColumn>
-            <TableColumn key="uuid">ID</TableColumn>
             <TableColumn key="type">Type</TableColumn>
             <TableColumn key="cluster">Cluster</TableColumn>
             <TableColumn key="parent">Parent host</TableColumn>
@@ -397,10 +395,6 @@ export function HostsTable({
                         {host.hostname}
                       </span>
                     </div>
-                  </TableCell>
-
-                  <TableCell>
-                    <UuidChip value={host.id} truncate={false} />
                   </TableCell>
 
                   <TableCell>
