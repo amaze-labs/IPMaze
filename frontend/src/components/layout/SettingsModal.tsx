@@ -2,6 +2,7 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   Button,
+  Chip,
   Input,
   Modal,
   ModalBody,
@@ -11,6 +12,8 @@ import {
   Popover,
   PopoverContent,
   PopoverTrigger,
+  Select,
+  SelectItem,
   Switch,
   Tab,
   Tabs,
@@ -38,6 +41,7 @@ import {
 } from "lucide-react";
 
 import { useAuth } from "@/auth/AuthContext";
+import { useTenant } from "@/auth/TenantContext";
 import {
   changePassword,
   getApiToken,
@@ -75,6 +79,12 @@ const sectionTitle =
 
 const dividerSection = "pt-4 mt-4 border-t border-foreground/[0.06]";
 
+const WORKSPACE_ROLE_LABEL: Record<string, string> = {
+  admin: "Admin",
+  manager: "Manager",
+  viewer: "Viewer",
+};
+
 export function SettingsModal({
   isOpen,
   onClose,
@@ -82,6 +92,7 @@ export function SettingsModal({
   onThemeChange,
 }: SettingsModalProps) {
   const { user, refresh, logout, config } = useAuth();
+  const { tenants } = useTenant();
   const { accent, setAccent } = useTheme();
   // In OIDC mode the IdP always owns passwords, and may also own
   // username / display name / email / avatar based on backend policy.
@@ -126,6 +137,8 @@ export function SettingsModal({
   // Brief flash on the button after a successful save (1.5s) — replaces
   // the old persistent green banner.
   const [accountSaved, setAccountSaved] = useState(false);
+  // Default-workspace save error (e.g. 422 if membership was revoked).
+  const [workspaceError, setWorkspaceError] = useState<string | null>(null);
 
   // Avatar state. The file input is owned by this section and used both
   // for first-upload and "Replace" — the input reset (`e.target.value =
@@ -178,6 +191,7 @@ export function SettingsModal({
       setEmail(user.email ?? "");
       setAccountError(null);
       setAccountSaved(false);
+      setWorkspaceError(null);
       setAvatarError(null);
       setOldPassword("");
       setNewPassword("");
@@ -290,6 +304,38 @@ export function SettingsModal({
       }
     },
   });
+
+  // ---- Default workspace --------------------------------------------
+  // Saves immediately on selection. `null` = Personal. refresh() pulls the
+  // new value into AuthContext; the scope only actually switches on the next
+  // login/reload (TenantContext reads default_tenant_id during reconcile).
+  const defaultWorkspaceMutation = useMutation({
+    mutationFn: async (value: string | null) => {
+      if (!user) return;
+      await updateUser(user.id, { default_tenant_id: value });
+    },
+    onSuccess: async () => {
+      await refresh();
+      setWorkspaceError(null);
+    },
+    onError: (err) => {
+      setWorkspaceError(
+        err instanceof ApiError && err.status === 422
+          ? "You're no longer a member of that workspace."
+          : err instanceof Error
+            ? err.message
+            : "Update failed.",
+      );
+    },
+  });
+
+  // The currently-selected key for the Select. A stale default (membership
+  // revoked) isn't in `tenants`, so it gracefully shows "Personal".
+  const defaultWorkspaceKey =
+    user?.default_tenant_id &&
+    tenants.some((t) => t.id === user.default_tenant_id)
+      ? user.default_tenant_id
+      : "personal";
 
   // ---- Avatar (upload / remove) --------------------------------------
   // Updates run as a one-off PUT on /api/users/{id} with the resized
@@ -734,6 +780,61 @@ export function SettingsModal({
                             {accountSaved ? "Saved" : "Save changes"}
                           </Button>
                         </div>
+                      )}
+                    </section>
+
+                    {/* Default workspace --------------------------------- */}
+                    <section className={dividerSection}>
+                      <h3 className={sectionTitle}>Default workspace</h3>
+                      <p className="pl-1 mb-3 text-xs leading-relaxed text-default-500">
+                        The workspace you land in when you sign in. Changes
+                        apply on your next login.
+                      </p>
+                      <Select
+                        aria-label="Default workspace"
+                        variant="bordered"
+                        radius="md"
+                        size="sm"
+                        selectedKeys={[defaultWorkspaceKey]}
+                        disallowEmptySelection
+                        isDisabled={defaultWorkspaceMutation.isPending}
+                        onChange={(e) => {
+                          const v = e.target.value;
+                          if (!v) return;
+                          const next = v === "personal" ? null : v;
+                          if (next === (user?.default_tenant_id ?? null)) return;
+                          defaultWorkspaceMutation.mutate(next);
+                        }}
+                        classNames={{ trigger: inputClassNames.inputWrapper }}>
+                        {[
+                          <SelectItem key="personal" textValue="Personal">
+                            Personal
+                          </SelectItem>,
+                          ...tenants.map((t) => (
+                            <SelectItem
+                              key={t.id}
+                              textValue={t.name}
+                              endContent={
+                                <Chip
+                                  size="sm"
+                                  radius="full"
+                                  variant="flat"
+                                  color={t.role === "viewer" ? "default" : "primary"}
+                                  classNames={{
+                                    content: "text-[10px] font-medium",
+                                  }}>
+                                  {WORKSPACE_ROLE_LABEL[t.role] ?? t.role}
+                                </Chip>
+                              }>
+                              {t.name}
+                            </SelectItem>
+                          )),
+                        ]}
+                      </Select>
+                      {workspaceError && (
+                        <p className="text-[11px] text-danger mt-2 pl-1">
+                          {workspaceError}
+                        </p>
                       )}
                     </section>
 

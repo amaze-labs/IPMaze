@@ -175,6 +175,8 @@ export const UserSchema = z.object({
   email: z.string().email().nullable().optional(),
   avatar_base64: z.string().nullable().optional(),
   gravatar_url: z.string().url().nullable().optional(),
+  // Default workspace shown on login: null = Personal, else a tenant id.
+  default_tenant_id: z.string().uuid().nullable().optional(),
   created_at: z.string(),
   updated_at: z.string(),
 });

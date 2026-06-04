@@ -15,10 +15,11 @@ import { TenantWithRole, TenantRole } from "@/api/schemas";
 import { listTenants } from "@/api/endpoints/tenants";
 import { useAuth } from "@/auth/AuthContext";
 
-// localStorage key that survives reloads so the user lands back in the same
-// workspace. Validated against the live membership list on every load — a
-// stale id (membership revoked) silently falls back to Personal.
-const STORAGE_KEY = "ipmaze:activeTenant";
+// Initial scope on login/reload is the server-side `user.default_tenant_id`
+// (null = Personal), validated against the live membership list. This used to
+// be persisted per-browser in localStorage; the per-user server default now
+// owns that decision, so there's no client-side persistence — switching scope
+// mid-session via the switcher is intentionally not remembered across reloads.
 
 type TenantState = {
   tenants: TenantWithRole[];
@@ -37,26 +38,14 @@ type TenantState = {
 
 const TenantContext = createContext<TenantState | null>(null);
 
-function readPersisted(): string | null {
-  try {
-    return localStorage.getItem(STORAGE_KEY);
-  } catch {
-    return null;
-  }
-}
-
-function writePersisted(id: string | null) {
-  try {
-    if (id) localStorage.setItem(STORAGE_KEY, id);
-    else localStorage.removeItem(STORAGE_KEY);
-  } catch {
-    /* private mode / disabled storage — selection just won't persist */
-  }
-}
-
 export function TenantProvider({ children }: { children: ReactNode }) {
   const { user, isLoading: authLoading } = useAuth();
   const queryClient = useQueryClient();
+
+  // Freshest `user` for reads inside stable callbacks (loadAndReconcile).
+  // Assigned during render so it's current before any effect fires.
+  const userRef = useRef(user);
+  userRef.current = user;
 
   const [tenants, setTenants] = useState<TenantWithRole[]>([]);
   // Mirror of `tenants` that updates synchronously. setActiveTenant /
@@ -77,10 +66,10 @@ export function TenantProvider({ children }: { children: ReactNode }) {
   // very first resource fetch already carries the right scope.
   const [reconciled, setReconciled] = useState(false);
 
-  // Push a scope into the API client + local state + persistence. Returns
-  // the RESOLVED id (a stale/unknown id collapses to Personal). Does NOT
-  // invalidate queries — shared by the initial reconcile (nothing fetched
-  // yet) and by setActiveTenant (which invalidates on top).
+  // Push a scope into the API client + local state. Returns the RESOLVED id
+  // (a stale/unknown id collapses to Personal). Does NOT invalidate queries —
+  // shared by the initial reconcile (nothing fetched yet) and by
+  // setActiveTenant (which invalidates on top).
   const applyScope = useCallback(
     (id: string | null, list: TenantWithRole[]): string | null => {
       const match = id ? list.find((t) => t.id === id) ?? null : null;
@@ -88,7 +77,6 @@ export function TenantProvider({ children }: { children: ReactNode }) {
       setActiveTenantId(resolvedId); // api/client holder → header on next call
       setActiveTenantIdState(resolvedId);
       setActiveRole(match ? match.role : null);
-      writePersisted(resolvedId);
       return resolvedId;
     },
     [],
@@ -99,7 +87,17 @@ export function TenantProvider({ children }: { children: ReactNode }) {
     try {
       const list = await listTenants();
       commitTenants(list);
-      applyScope(readPersisted(), list);
+      // Authoritative initial scope = the user's server-side default
+      // (null = Personal). applyScope validates it against the live list, so
+      // a default pointing at a tenant the user is no longer a member of
+      // collapses to Personal.
+      //
+      // Read the default via the ref so this callback stays stable: it must
+      // only run on login (user.id change), NOT every time the user edits
+      // their default in Settings — that would flash the reconcile spinner
+      // and switch scope mid-session.
+      const initialId = userRef.current?.default_tenant_id ?? null;
+      applyScope(initialId, list);
     } catch {
       // Transient failure → behave as Personal so the app stays usable.
       commitTenants([]);
@@ -119,13 +117,11 @@ export function TenantProvider({ children }: { children: ReactNode }) {
     if (authLoading) return;
 
     if (!user) {
-      // Genuinely logged out → reset to Personal and drop the persisted
-      // selection.
+      // Genuinely logged out → reset to Personal.
       setActiveTenantId(null);
       setActiveTenantIdState(null);
       setActiveRole(null);
       commitTenants([]);
-      writePersisted(null);
       setIsLoading(false);
       setReconciled(true); // nothing to reconcile; let the login UI render
       return;

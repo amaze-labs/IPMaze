@@ -8,6 +8,7 @@ from models import (
     User,
     UserRead,
     UserUpdate,
+    TenantMembership,
     RegisterRequest,
     LoginRequest,
     PasswordChangeRequest,
@@ -76,6 +77,7 @@ def _to_user_read(user: User) -> UserRead:
         email=user.email,
         avatar_base64=user.avatar_base64,
         gravatar_url=build_gravatar_url(user.email),
+        default_tenant_id=user.default_tenant_id,
         created_at=user.created_at,
         updated_at=user.updated_at,
     )
@@ -208,6 +210,23 @@ def update_user(
 
     update_data = user.model_dump(exclude_unset=True)
     _reject_oidc_managed_profile_changes(user_db, update_data)
+
+    # Default workspace: None clears it (Personal); a non-null id must name a
+    # tenant the caller currently belongs to. We check membership rather than
+    # mere existence so a user can't pin a workspace they can't actually see.
+    if "default_tenant_id" in update_data:
+        new_default = update_data["default_tenant_id"]
+        if new_default is not None:
+            membership = session.exec(
+                select(TenantMembership).where(
+                    TenantMembership.tenant_id == new_default,
+                    TenantMembership.user_id == user_db.id,
+                )
+            ).first()
+            if membership is None:
+                raise HTTPException(
+                    status_code=422, detail="Not a member of that tenant"
+                )
 
     # If the username is being changed, verify it's not already taken.
     new_username = update_data.get("username")

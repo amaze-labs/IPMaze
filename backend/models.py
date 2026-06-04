@@ -235,6 +235,15 @@ class User(UserBase, table=True):
     api_token: Optional[str] = Field(
         default=None, index=True, unique=True, max_length=64
     )
+    # The workspace the user lands in on login: NULL = Personal scope, else a
+    # tenant they belong to. Validated at write time (must be a current
+    # membership); `ondelete=SET NULL` means a deleted tenant — or a revoked
+    # membership followed by tenant deletion — silently reverts to Personal.
+    # A membership revoked while the tenant survives is caught on login by the
+    # frontend reconciling this id against the live membership list.
+    default_tenant_id: Optional[UUID] = Field(
+        default=None, foreign_key="tenant.id", index=True, ondelete="SET NULL"
+    )
     created_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
     updated_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
 
@@ -242,6 +251,7 @@ class User(UserBase, table=True):
 class UserRead(UserBase):
     id: UUID
     gravatar_url: Optional[str] = None
+    default_tenant_id: Optional[UUID] = None
     created_at: datetime
     updated_at: datetime
 
@@ -251,6 +261,7 @@ class UserUpdate(SQLModel):
     full_name: Optional[str] = Field(default=None, max_length=NAME_MAX)
     email: Optional[str] = Field(default=None, max_length=EMAIL_MAX)
     avatar_base64: Optional[str] = None
+    default_tenant_id: Optional[UUID] = None
 
     @field_validator("email")
     @classmethod

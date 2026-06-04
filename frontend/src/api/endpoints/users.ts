@@ -8,6 +8,9 @@ export interface UserUpdateInput {
   full_name?: string | null;
   email?: string | null;
   avatar_base64?: string | null;
+  // Default workspace shown on login: `null` = Personal, else a tenant id
+  // the caller is a member of (the backend 422s otherwise).
+  default_tenant_id?: string | null;
 }
 
 export interface PasswordChangeInput {
