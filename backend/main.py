@@ -34,6 +34,7 @@ from routers import (
     users,
     vips,
     wifis,
+    workspace,
 )
 from dependencies import auth_config, engine, get_session
 from logging_config import (
@@ -243,6 +244,7 @@ app.include_router(transfer.router)
 app.include_router(users.router)
 app.include_router(vips.router)
 app.include_router(wifis.router)
+app.include_router(workspace.router)
 
 # OIDC routes are only mounted when AUTH_MODE=oidc. In local mode the
 # /api/auth/oidc/* URLs return a natural 404, so the frontend can probe

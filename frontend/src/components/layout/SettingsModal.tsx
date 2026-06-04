@@ -52,6 +52,7 @@ import {
 import { getPasswordPolicy } from "@/api/endpoints/auth";
 import { allOk, checkPassword } from "@/auth/passwordPolicy";
 import { exportAll, importAll } from "@/api/endpoints/transfer";
+import { deletePersonalWorkspace } from "@/api/endpoints/workspace";
 import { ApiError } from "@/api/client";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { ACCENT_PRESETS, useTheme } from "@/theme/ThemeContext";
@@ -174,6 +175,10 @@ export function SettingsModal({
   } | null>(null);
   // Parsed-but-not-yet-confirmed import doc.
   const [pendingImport, setPendingImport] = useState<unknown>(null);
+  // Delete-personal-workspace confirm + brief success flash.
+  const [showDeletePersonalConfirm, setShowDeletePersonalConfirm] =
+    useState(false);
+  const [personalDeleted, setPersonalDeleted] = useState(false);
 
   // API token state
   const [showToken, setShowToken] = useState(false);
@@ -201,6 +206,8 @@ export function SettingsModal({
       setDataError(null);
       setImportResult(null);
       setPendingImport(null);
+      setShowDeletePersonalConfirm(false);
+      setPersonalDeleted(false);
       setShowToken(false);
       setTokenCopied(false);
       setTokenError(null);
@@ -516,6 +523,27 @@ export function SettingsModal({
       } else {
         setDataError("Import failed.");
       }
+    },
+  });
+
+  // ---- Delete personal workspace ------------------------------------
+  const deletePersonalMutation = useMutation({
+    mutationFn: deletePersonalWorkspace,
+    onSuccess: () => {
+      setShowDeletePersonalConfirm(false);
+      setDataError(null);
+      setImportResult(null);
+      setPersonalDeleted(true);
+      setTimeout(() => setPersonalDeleted(false), 2500);
+      // Personal data is gone — every cached list/detail is stale.
+      queryClient.invalidateQueries();
+    },
+    onError: (err) => {
+      setShowDeletePersonalConfirm(false);
+      setPersonalDeleted(false);
+      setDataError(
+        err instanceof Error ? err.message : "Delete failed.",
+      );
     },
   });
 
@@ -1291,6 +1319,38 @@ export function SettingsModal({
                         onChange={onFileSelected}
                       />
                     </div>
+
+                    {/* Danger zone — delete personal workspace ---------- */}
+                    <section className={dividerSection}>
+                      <h3 className={`${sectionTitle} text-danger`}>
+                        Danger zone
+                      </h3>
+                      <p className="pl-1 mb-3 text-xs leading-relaxed text-default-500">
+                        Permanently delete every site, network, Wi-Fi, host,
+                        interface, label and cluster in{" "}
+                        <span className="text-foreground font-medium">
+                          your personal workspace
+                        </span>
+                        . Your account stays active and any tenant workspaces
+                        you belong to are unaffected. This cannot be undone.
+                      </p>
+                      {personalDeleted && (
+                        <p className="text-[11px] text-success mb-2 pl-1">
+                          Personal workspace deleted.
+                        </p>
+                      )}
+                      <Button
+                        type="button"
+                        color="danger"
+                        variant="flat"
+                        size="sm"
+                        startContent={<Trash2 size={14} />}
+                        className="!rounded-2xl font-medium"
+                        isLoading={deletePersonalMutation.isPending}
+                        onPress={() => setShowDeletePersonalConfirm(true)}>
+                        Delete personal workspace
+                      </Button>
+                    </section>
                   </div>
                 </Tab>
               </Tabs>
@@ -1375,6 +1435,29 @@ export function SettingsModal({
         variant="danger"
         icon={<Trash2 size={18} strokeWidth={2} />}
         isLoading={revokeTokenMutation.isPending}
+      />
+
+      <ConfirmDialog
+        isOpen={showDeletePersonalConfirm}
+        onClose={() => setShowDeletePersonalConfirm(false)}
+        onConfirm={() => deletePersonalMutation.mutate()}
+        title="Delete personal workspace?"
+        description={
+          <>
+            This permanently removes{" "}
+            <span className="text-foreground font-medium">
+              every personal site, network, Wi-Fi, host, interface, label and
+              cluster
+            </span>{" "}
+            you own. Your account stays active and any tenant workspaces you
+            belong to are unaffected. This cannot be undone.
+          </>
+        }
+        confirmLabel="Delete everything"
+        cancelLabel="Cancel"
+        variant="danger"
+        icon={<Trash2 size={18} strokeWidth={2} />}
+        isLoading={deletePersonalMutation.isPending}
       />
     </Modal>
   );
