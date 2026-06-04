@@ -7,7 +7,7 @@ from uuid import UUID, uuid4
 from ipaddress import IPv4Address, IPv4Network, ip_address, ip_network
 import re
 
-from sqlalchemy import Column, JSON, UniqueConstraint, event
+from sqlalchemy import Column, Index, JSON, UniqueConstraint, event, text
 from sqlalchemy.orm import Session as _SASession
 from sqlmodel import Field, SQLModel
 from pydantic import BaseModel, EmailStr, TypeAdapter, field_validator, model_validator
@@ -531,15 +531,21 @@ class SiteBase(SQLModel):
 
 
 class Site(SiteBase, table=True):
-    # NOTE: tenancy — these uniqueness constraints are still keyed on
-    # ("user_id", "name") and are NOT yet tenant-aware. Per-tenant name
-    # uniqueness (e.g. UNIQUE(tenant_id, name) when tenant_id IS NOT NULL)
-    # is NOT DB-enforced yet; two members of the same tenant can currently
-    # create two sites with the same name. Deferred on purpose — do not fix
-    # here. The same applies to the analogous constraints on Wifi, Network,
-    # Vip, Host, Label and Cluster below.
+    # Uniqueness is per OWNING SCOPE via two partial unique indexes: per-user
+    # for personal rows (tenant_id IS NULL) and per-tenant for tenant rows
+    # (tenant_id IS NOT NULL). A tenant therefore can't hold two same-named
+    # sites even when created by different members, while personal and tenant
+    # namespaces stay independent. Same pattern on Host, Vip, Label, Cluster;
+    # Network has only the personal index (see its note).
     __table_args__ = (
-        UniqueConstraint("user_id", "name", name="uq_site_user_name"),
+        Index(
+            "uq_site_personal_name", "user_id", "name",
+            unique=True, sqlite_where=text("tenant_id IS NULL"),
+        ),
+        Index(
+            "uq_site_tenant_name", "tenant_id", "name",
+            unique=True, sqlite_where=text("tenant_id IS NOT NULL"),
+        ),
     )
     id: UUID = Field(default_factory=uuid4, primary_key=True)
     # NULLABLE since tenant service-account tokens: a row created by an
@@ -828,8 +834,16 @@ class NetworkBase(SQLModel):
 
 
 class Network(NetworkBase, table=True):
+    # Personal scope only gets a DB-enforced partial unique index. Tenant
+    # subnet uniqueness is enforced in the router instead: a CIDR can't be
+    # auto-renamed, so a hard tenant index could break the data migration on
+    # legacy duplicate subnets. See networks.py and the convert-to-personal
+    # subnet pre-scan in workspace.py.
     __table_args__ = (
-        UniqueConstraint("user_id", "subnet", name="uq_network_user_subnet"),
+        Index(
+            "uq_network_personal_subnet", "user_id", "subnet",
+            unique=True, sqlite_where=text("tenant_id IS NULL"),
+        ),
     )
     id: UUID = Field(default_factory=uuid4, primary_key=True)
     # Override dhcp_dns to use a JSON column type for storage.
@@ -1067,7 +1081,14 @@ class VipBase(SQLModel):
 
 class Vip(VipBase, table=True):
     __table_args__ = (
-        UniqueConstraint("user_id", "hostname", name="uq_vip_user_hostname"),
+        Index(
+            "uq_vip_personal_hostname", "user_id", "hostname",
+            unique=True, sqlite_where=text("tenant_id IS NULL"),
+        ),
+        Index(
+            "uq_vip_tenant_hostname", "tenant_id", "hostname",
+            unique=True, sqlite_where=text("tenant_id IS NOT NULL"),
+        ),
         UniqueConstraint("network_id", "ip", name="uq_vip_network_ip"),
     )
     id: UUID = Field(default_factory=uuid4, primary_key=True)
@@ -1180,7 +1201,14 @@ class HostBase(SQLModel):
 
 class Host(HostBase, table=True):
     __table_args__ = (
-        UniqueConstraint("user_id", "hostname", name="uq_host_user_hostname"),
+        Index(
+            "uq_host_personal_hostname", "user_id", "hostname",
+            unique=True, sqlite_where=text("tenant_id IS NULL"),
+        ),
+        Index(
+            "uq_host_tenant_hostname", "tenant_id", "hostname",
+            unique=True, sqlite_where=text("tenant_id IS NOT NULL"),
+        ),
     )
     id: UUID = Field(default_factory=uuid4, primary_key=True)
     # NULLABLE since tenant service-account tokens: a row created by an
@@ -1263,7 +1291,14 @@ class LabelBase(SQLModel):
 
 class Label(LabelBase, table=True):
     __table_args__ = (
-        UniqueConstraint("user_id", "name", name="uq_label_user_name"),
+        Index(
+            "uq_label_personal_name", "user_id", "name",
+            unique=True, sqlite_where=text("tenant_id IS NULL"),
+        ),
+        Index(
+            "uq_label_tenant_name", "tenant_id", "name",
+            unique=True, sqlite_where=text("tenant_id IS NOT NULL"),
+        ),
     )
     id: UUID = Field(default_factory=uuid4, primary_key=True)
     # NULLABLE since tenant service-account tokens: a row created by an
@@ -1321,7 +1356,14 @@ class ClusterBase(SQLModel):
 
 class Cluster(ClusterBase, table=True):
     __table_args__ = (
-        UniqueConstraint("user_id", "name", name="uq_cluster_user_name"),
+        Index(
+            "uq_cluster_personal_name", "user_id", "name",
+            unique=True, sqlite_where=text("tenant_id IS NULL"),
+        ),
+        Index(
+            "uq_cluster_tenant_name", "tenant_id", "name",
+            unique=True, sqlite_where=text("tenant_id IS NOT NULL"),
+        ),
     )
     id: UUID = Field(default_factory=uuid4, primary_key=True)
     # NULLABLE since tenant service-account tokens: a row created by an

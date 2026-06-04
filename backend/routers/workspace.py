@@ -155,11 +155,12 @@ def convert_tenant_to_personal(
     NULL), then delete all the tenant's tokens, all its memberships, and the
     tenant itself.
 
-    KNOWN RISK (v1): when a tenant had multiple members, their rows all
-    collapse to user_id = caller. Per-user unique constraints
-    (uq_*_user_*, e.g. two members each with a site named "home") can then
-    collide, surfacing as a 409 from the global IntegrityError handler. We do
-    NOT attempt rename-on-collision here — that's out of scope for v1.
+    Name/hostname/label collisions can no longer occur: per-scope uniqueness
+    guarantees the tenant has no internal duplicates, and the empty-personal
+    guard means nothing is there to clash with. The one case the DB can't
+    rename is subnets (a CIDR isn't auto-renamable and has no tenant index),
+    so we pre-scan for in-tenant duplicate subnets (legacy data) and refuse
+    with a clear 409 rather than failing mid-transaction.
     """
     user_id: UUID = user_data["user_id"]
 
@@ -192,9 +193,27 @@ def convert_tenant_to_personal(
                 detail="Empty your personal workspace before converting",
             )
 
-    # Reassign every tenant row to the caller's personal scope. The
-    # IntegrityError this may raise (cross-member unique collisions) is
-    # translated to 409 by the global handler; the transaction rolls back.
+    # Subnet pre-scan: tenant subnet uniqueness is NOT DB-enforced (a CIDR
+    # can't be auto-renamed), so legacy data may hold in-tenant duplicate
+    # subnets. Collapsed into personal scope they'd hit
+    # uq_network_personal_subnet. Detect up front and refuse with a clear
+    # message instead of a generic mid-transaction 409.
+    subnets = session.exec(
+        select(Network.subnet).where(Network.tenant_id == tenant_id)
+    ).all()
+    dup_subnets = sorted({s for s in subnets if subnets.count(s) > 1})
+    if dup_subnets:
+        raise HTTPException(
+            status_code=409,
+            detail=(
+                "This tenant has duplicate subnets that can't be merged into "
+                "your personal workspace. Resolve them first: "
+                + ", ".join(dup_subnets)
+            ),
+        )
+
+    # Reassign every tenant row to the caller's personal scope. With the
+    # guards above, no per-scope unique index can be violated here.
     for model in OWNED_MODELS:
         session.exec(
             sql_update(model)

@@ -31,6 +31,20 @@ def create_network(
     if network.wifi_id is not None:
         scoped_get(session, Wifi, network.wifi_id, ctx, "Wifi not found")
 
+    # Tenant subnet uniqueness is enforced here (no DB partial index for it —
+    # a CIDR can't be auto-renamed at migration time). Personal scope is
+    # covered by the uq_network_personal_subnet partial index.
+    if ctx.tenant_id is not None:
+        dup = session.exec(
+            scope_list(select(Network), Network, ctx).where(
+                Network.subnet == network.subnet
+            )
+        ).first()
+        if dup is not None:
+            raise HTTPException(
+                status_code=409, detail="Subnet already exists in this tenant"
+            )
+
     db_network = Network(
         **network.model_dump(), tenant_id=ctx.tenant_id, **owner_fields(ctx)
     )
@@ -56,6 +70,24 @@ def update_network(
         scoped_get(session, Site, update_data["site_id"], ctx, "Site not found")
     if "wifi_id" in update_data and update_data["wifi_id"] is not None:
         scoped_get(session, Wifi, update_data["wifi_id"], ctx, "Wifi not found")
+
+    # Tenant subnet uniqueness (see create_network) — only when the subnet is
+    # actually changing. Personal scope is handled by the DB partial index.
+    if (
+        ctx.tenant_id is not None
+        and "subnet" in update_data
+        and update_data["subnet"] != network_db.subnet
+    ):
+        dup = session.exec(
+            scope_list(select(Network), Network, ctx).where(
+                Network.subnet == update_data["subnet"],
+                Network.id != network_db.id,
+            )
+        ).first()
+        if dup is not None:
+            raise HTTPException(
+                status_code=409, detail="Subnet already exists in this tenant"
+            )
 
     # Re-run cross-field consistency on the merged values.
     final_subnet = update_data.get("subnet", network_db.subnet)
