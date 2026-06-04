@@ -17,6 +17,7 @@ import {
   Building2,
   LogOut,
   Trash2,
+  UserMinus,
   UserPlus,
   Users,
 } from "lucide-react";
@@ -45,6 +46,7 @@ import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { EmptyState } from "@/components/common/EmptyState";
 import { TenantTokensSection } from "@/components/tenants/TenantTokensSection";
 import { TenantBackupSection } from "@/components/tenants/TenantBackupSection";
+import { convertTenantToPersonal } from "@/api/endpoints/workspace";
 import { getInitials } from "@/lib/utils";
 
 const ROLE_LABEL: Record<TenantRole, string> = {
@@ -176,6 +178,7 @@ export function TenantSettingsPage() {
   // ---- leave / delete (post-action: drop the tenant + go Personal) ----
   const [confirmLeave, setConfirmLeave] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [confirmConvert, setConfirmConvert] = useState(false);
   const [removingUserId, setRemovingUserId] = useState<string | null>(null);
 
   const leaveMutation = useMutation({
@@ -203,6 +206,22 @@ export function TenantSettingsPage() {
     onError: (err) => {
       setConfirmDelete(false);
       onMutationError(err);
+    },
+  });
+
+  // ---- convert tenant -> personal (admin-only) ----
+  const convertMutation = useMutation({
+    mutationFn: () => convertTenantToPersonal(tenantId),
+    onSuccess: async () => {
+      setConfirmConvert(false);
+      await refreshTenants();
+      setActiveTenant(null); // land in Personal, where the data now lives
+      queryClient.invalidateQueries();
+      navigate("/sites");
+    },
+    onError: (err) => {
+      setConfirmConvert(false);
+      onMutationError(err); // 409 "Empty your personal workspace…" surfaces here
     },
   });
 
@@ -560,6 +579,28 @@ export function TenantSettingsPage() {
         {isAdmin && (
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mt-5 pt-5 border-t border-danger/10">
             <div>
+              <p className="text-sm font-medium">Convert to personal workspace</p>
+              <p className="text-xs text-default-500 mt-0.5">
+                Moves all data into your personal workspace and dissolves the
+                tenant. Requires an empty personal workspace.
+              </p>
+            </div>
+            <Button
+              variant="flat"
+              color="danger"
+              className="!rounded-2xl shrink-0 font-medium"
+              startContent={<UserMinus size={15} />}
+              isLoading={convertMutation.isPending}
+              onPress={() => setConfirmConvert(true)}
+            >
+              Convert to personal
+            </Button>
+          </div>
+        )}
+
+        {isAdmin && (
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mt-5 pt-5 border-t border-danger/10">
+            <div>
               <p className="text-sm font-medium">Delete this tenant</p>
               <p className="text-xs text-default-500 mt-0.5">
                 Permanently removes the tenant and every resource in it.
@@ -609,6 +650,32 @@ export function TenantSettingsPage() {
         variant="danger"
         icon={<Trash2 size={18} strokeWidth={2} />}
         isLoading={deleteMutation.isPending}
+      />
+
+      <ConfirmDialog
+        isOpen={confirmConvert}
+        onClose={() => setConfirmConvert(false)}
+        onConfirm={() => convertMutation.mutate()}
+        title={`Convert "${tenant.name}" to personal?`}
+        description={
+          <>
+            All of this tenant's data moves into{" "}
+            <span className="text-foreground font-medium">
+              your personal workspace
+            </span>
+            , then the tenant is dissolved:{" "}
+            <span className="text-foreground font-medium">
+              every other member is removed and all service-account tokens are
+              deleted
+            </span>
+            . Your personal workspace must be empty first. This cannot be undone.
+          </>
+        }
+        confirmLabel="Convert to personal"
+        cancelLabel="Cancel"
+        variant="danger"
+        icon={<UserMinus size={18} strokeWidth={2} />}
+        isLoading={convertMutation.isPending}
       />
     </div>
   );

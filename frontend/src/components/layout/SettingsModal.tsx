@@ -22,6 +22,7 @@ import {
 import { HexColorInput, HexColorPicker } from "react-colorful";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  Building2,
   Check,
   Copy,
   Database,
@@ -53,6 +54,7 @@ import { getPasswordPolicy } from "@/api/endpoints/auth";
 import { allOk, checkPassword } from "@/auth/passwordPolicy";
 import { exportAll, importAll } from "@/api/endpoints/transfer";
 import { deletePersonalWorkspace } from "@/api/endpoints/workspace";
+import { ConvertToTenantModal } from "@/components/layout/ConvertToTenantModal";
 import { ApiError } from "@/api/client";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { ACCENT_PRESETS, useTheme } from "@/theme/ThemeContext";
@@ -93,7 +95,7 @@ export function SettingsModal({
   onThemeChange,
 }: SettingsModalProps) {
   const { user, refresh, logout, config } = useAuth();
-  const { tenants } = useTenant();
+  const { tenants, activeTenantId } = useTenant();
   const { accent, setAccent } = useTheme();
   // In OIDC mode the IdP always owns passwords, and may also own
   // username / display name / email / avatar based on backend policy.
@@ -179,6 +181,8 @@ export function SettingsModal({
   const [showDeletePersonalConfirm, setShowDeletePersonalConfirm] =
     useState(false);
   const [personalDeleted, setPersonalDeleted] = useState(false);
+  // Convert-personal-to-tenant modal.
+  const [showConvertToTenant, setShowConvertToTenant] = useState(false);
 
   // API token state
   const [showToken, setShowToken] = useState(false);
@@ -208,6 +212,7 @@ export function SettingsModal({
       setPendingImport(null);
       setShowDeletePersonalConfirm(false);
       setPersonalDeleted(false);
+      setShowConvertToTenant(false);
       setShowToken(false);
       setTokenCopied(false);
       setTokenError(null);
@@ -1320,6 +1325,29 @@ export function SettingsModal({
                       />
                     </div>
 
+                    {/* Convert to tenant (personal scope only) ---------- */}
+                    {activeTenantId === null && (
+                      <section className={dividerSection}>
+                        <h3 className={sectionTitle}>Convert to tenant</h3>
+                        <p className="pl-1 mb-3 text-xs leading-relaxed text-default-500">
+                          Move everything in your personal workspace into a new
+                          shared tenant where you'll be the admin — useful when
+                          a side project grows into something you want to share.
+                          Your personal workspace ends up empty.
+                        </p>
+                        <Button
+                          type="button"
+                          color="primary"
+                          variant="flat"
+                          size="sm"
+                          startContent={<Building2 size={14} />}
+                          className="!rounded-2xl font-medium"
+                          onPress={() => setShowConvertToTenant(true)}>
+                          Convert to tenant…
+                        </Button>
+                      </section>
+                    )}
+
                     {/* Danger zone — delete personal workspace ---------- */}
                     <section className={dividerSection}>
                       <h3 className={`${sectionTitle} text-danger`}>
@@ -1458,6 +1486,12 @@ export function SettingsModal({
         variant="danger"
         icon={<Trash2 size={18} strokeWidth={2} />}
         isLoading={deletePersonalMutation.isPending}
+      />
+
+      <ConvertToTenantModal
+        isOpen={showConvertToTenant}
+        onClose={() => setShowConvertToTenant(false)}
+        onConverted={onClose}
       />
     </Modal>
   );
