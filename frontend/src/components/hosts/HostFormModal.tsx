@@ -40,6 +40,7 @@ import {
   listHosts,
 } from "@/api/endpoints/hosts";
 import {
+  createInterface,
   deleteInterface,
   listInterfaces,
 } from "@/api/endpoints/interfaces";
@@ -49,7 +50,10 @@ import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { UuidChip } from "@/components/common/UuidChip";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { useTenant } from "@/auth/TenantContext";
-import { InterfaceFormModal } from "@/components/interfaces/InterfaceFormModal";
+import {
+  InterfaceFormModal,
+  StagedInterfaceValues,
+} from "@/components/interfaces/InterfaceFormModal";
 import { EntityAutocomplete } from "@/components/common/EntityAutocomplete";
 import { EntityMultiPicker } from "@/components/common/EntityMultiPicker";
 
@@ -69,6 +73,18 @@ interface FormValues {
   cluster_id: string; // "" means "no cluster"
   parent_host_id: string; // "" means "no parent host" (or N/A for physical)
 }
+
+// An interface staged locally while CREATING a host. It has no real id yet
+// (the host doesn't exist), so we track it by a client-side `tmpId` and
+// persist the batch right after the host is created.
+type StagedIface = {
+  tmpId: string;
+  name: string;
+  ip: string;
+  mac: string | null;
+  network_id: string;
+  tagged: boolean;
+};
 
 const fieldLabel =
   "block text-[10px] uppercase tracking-[0.18em] text-default-500 font-medium pl-1 mb-1.5";
@@ -160,23 +176,29 @@ export function HostFormModal({
 
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
 
-  // Interface management state (only used in edit mode)
+  // Interface management state. `editingIface` is a persisted interface (edit
+  // mode); `editingStaged` is a not-yet-saved one (create mode).
   const [ifaceModalOpen, setIfaceModalOpen] = useState(false);
   const [editingIface, setEditingIface] = useState<Interface | null>(null);
+  const [editingStaged, setEditingStaged] = useState<StagedIface | null>(null);
   const [confirmDeleteIface, setConfirmDeleteIface] = useState<Interface | null>(
     null
   );
+  // Interfaces staged during host creation (persisted after createHost).
+  const [staged, setStaged] = useState<StagedIface[]>([]);
 
-  // Load interfaces + networks only when editing an existing host
+  // Persisted interfaces are only relevant when editing an existing host.
   const interfacesQuery = useQuery({
     queryKey: ["interfaces"],
     queryFn: listInterfaces,
     enabled: isEdit && isOpen,
   });
+  // Networks are needed in BOTH modes now — the create flow stages interfaces
+  // too, and each interface picks a network.
   const networksQuery = useQuery({
     queryKey: ["networks"],
     queryFn: listNetworks,
-    enabled: isEdit && isOpen,
+    enabled: isOpen,
   });
   // We need the full host list to populate the "Parent host" picker
   // with PHYSICAL hosts only. Loaded whenever the modal is open
@@ -209,18 +231,88 @@ export function HostFormModal({
       reset(host ? fromHost(host) : emptyForm());
       setIfaceModalOpen(false);
       setEditingIface(null);
+      setEditingStaged(null);
       setConfirmDeleteIface(null);
+      setStaged([]);
     }
   }, [isOpen, host, reset]);
+
+  // Append a freshly staged interface, or replace the one being edited.
+  const handleStage = (values: StagedInterfaceValues) => {
+    setStaged((prev) =>
+      editingStaged
+        ? prev.map((s) =>
+            s.tmpId === editingStaged.tmpId ? { ...s, ...values } : s
+          )
+        : [...prev, { tmpId: crypto.randomUUID(), ...values }]
+    );
+  };
+
+  const closeIfaceModal = () => {
+    setIfaceModalOpen(false);
+    setEditingIface(null);
+    setEditingStaged(null);
+  };
+
+  // Normalized rows for the interfaces list — persisted (edit) or staged
+  // (create) — so the list renders once regardless of mode.
+  const displayIfaces = isEdit
+    ? hostInterfaces.map((i) => ({
+        key: i.id,
+        name: i.name,
+        ip: i.ip,
+        tagged: !!i.tagged,
+        network_id: i.network_id,
+        onEdit: () => {
+          setEditingStaged(null);
+          setEditingIface(i);
+          setIfaceModalOpen(true);
+        },
+        onDelete: () => setConfirmDeleteIface(i),
+      }))
+    : staged.map((s) => ({
+        key: s.tmpId,
+        name: s.name,
+        ip: s.ip,
+        tagged: s.tagged,
+        network_id: s.network_id,
+        onEdit: () => {
+          setEditingIface(null);
+          setEditingStaged(s);
+          setIfaceModalOpen(true);
+        },
+        onDelete: () =>
+          setStaged((prev) => prev.filter((x) => x.tmpId !== s.tmpId)),
+      }));
 
   const mutation = useMutation({
     mutationFn: async (values: FormValues) => {
       const payload = buildPayload(values);
-      return isEdit ? updateHost(host!.id, payload) : createHost(payload);
+      if (isEdit) {
+        return updateHost(host!.id, payload);
+      }
+      // Create the host first, then persist each staged interface against the
+      // new host id, sequentially. On the first interface failure we stop and
+      // throw (the host already exists); onSettled still refreshes both lists.
+      const newHost = await createHost(payload);
+      for (const s of staged) {
+        await createInterface({
+          name: s.name,
+          ip: s.ip,
+          mac: s.mac,
+          network_id: s.network_id,
+          tagged: s.tagged,
+          host_id: newHost.id,
+        });
+      }
+      return newHost;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["hosts"] });
       onClose();
+    },
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: ["hosts"] });
+      queryClient.invalidateQueries({ queryKey: ["interfaces"] });
     },
   });
 
@@ -511,14 +603,16 @@ export function HostFormModal({
                     />
                   </div>
 
-                  {/* Interfaces (edit mode only) */}
-                  {isEdit && host && (
+                  {/* Interfaces — managed in BOTH modes. In edit mode these
+                      are persisted interfaces; in create mode they're staged
+                      locally and saved right after the host is created. */}
+                  {(!isEdit || host) && (
                     <div className="pt-5 mt-1 border-t border-foreground/[0.05] space-y-3">
                       <div className="flex items-center justify-between">
                         <h3 className="text-[10px] uppercase tracking-[0.18em] text-default-500 font-medium pl-1">
                           Interfaces{" "}
                           <span className="text-default-400 font-mono normal-case tracking-normal">
-                            ({hostInterfaces.length})
+                            ({displayIfaces.length})
                           </span>
                         </h3>
                         <Button
@@ -529,6 +623,7 @@ export function HostFormModal({
                           className="!rounded-full bg-foreground/[0.04] border border-foreground/[0.06] text-default-400 hover:text-foreground hover:bg-foreground/[0.07]"
                           onPress={() => {
                             setEditingIface(null);
+                            setEditingStaged(null);
                             setIfaceModalOpen(true);
                           }}
                           isDisabled={networks.length === 0 || !canWrite}
@@ -541,21 +636,23 @@ export function HostFormModal({
                         <div className="rounded-2xl bg-foreground/[0.02] border border-foreground/[0.06] p-4 text-center text-xs text-default-500">
                           Create a network first to add interfaces.
                         </div>
-                      ) : interfacesQuery.isLoading ? (
+                      ) : isEdit && interfacesQuery.isLoading ? (
                         <div className="rounded-2xl bg-foreground/[0.02] border border-foreground/[0.06] p-4 text-center text-xs text-default-500">
                           Loading interfaces…
                         </div>
-                      ) : hostInterfaces.length === 0 ? (
+                      ) : displayIfaces.length === 0 ? (
                         <div className="rounded-2xl bg-foreground/[0.02] border border-foreground/[0.06] p-4 text-center text-xs text-default-500">
-                          No interfaces yet on this host
+                          {isEdit
+                            ? "No interfaces yet on this host"
+                            : "No interfaces added yet"}
                         </div>
                       ) : (
                         <div className="rounded-2xl bg-foreground/[0.02] border border-foreground/[0.06] divide-y divide-foreground/[0.05] overflow-hidden">
-                          {hostInterfaces.map((iface) => {
-                            const network = networksById.get(iface.network_id);
+                          {displayIfaces.map((row) => {
+                            const network = networksById.get(row.network_id);
                             return (
                               <div
-                                key={iface.id}
+                                key={row.key}
                                 className="px-4 py-3 flex items-start gap-3 hover:bg-foreground/[0.025] transition-colors group"
                               >
                                 <div className="flex-1 min-w-0 flex flex-col gap-1.5">
@@ -567,13 +664,13 @@ export function HostFormModal({
                                         className="text-default-400 shrink-0"
                                       />
                                       <span className="font-mono text-xs font-medium">
-                                        {iface.name}
+                                        {row.name}
                                       </span>
                                     </div>
                                     <span className="font-mono text-xs text-foreground/90">
-                                      {iface.ip}
+                                      {row.ip}
                                     </span>
-                                    {iface.tagged && (
+                                    {row.tagged && (
                                       <span className="text-[9px] uppercase tracking-wider text-warning font-medium px-1.5 py-0.5 rounded-full bg-warning/15 border border-warning/30">
                                         tagged
                                       </span>
@@ -599,11 +696,8 @@ export function HostFormModal({
                                     variant="light"
                                     className="h-7 w-7 min-w-7 text-default-400 hover:text-foreground"
                                     isDisabled={!canWrite}
-                                    onPress={() => {
-                                      setEditingIface(iface);
-                                      setIfaceModalOpen(true);
-                                    }}
-                                    aria-label={`Edit ${iface.name}`}
+                                    onPress={row.onEdit}
+                                    aria-label={`Edit ${row.name}`}
                                   >
                                     <Pencil size={13} />
                                   </Button>
@@ -616,8 +710,8 @@ export function HostFormModal({
                                     color="danger"
                                     className="h-7 w-7 min-w-7"
                                     isDisabled={!canWrite}
-                                    onPress={() => setConfirmDeleteIface(iface)}
-                                    aria-label={`Delete ${iface.name}`}
+                                    onPress={row.onDelete}
+                                    aria-label={`Delete ${row.name}`}
                                   >
                                     <Trash2 size={13} />
                                   </Button>
@@ -748,16 +842,22 @@ export function HostFormModal({
         isLoading={deleteMutation.isPending}
       />
 
-      {/* Interface CRUD sub-modals (only meaningful in edit mode) */}
-      {host && (
+      {/* Interface sub-modal. Edit mode persists via the API against the
+          existing host; create mode stages into local state (no host_id). */}
+      {isEdit && host ? (
         <InterfaceFormModal
           isOpen={ifaceModalOpen}
-          onClose={() => {
-            setIfaceModalOpen(false);
-            setEditingIface(null);
-          }}
+          onClose={closeIfaceModal}
           hostId={host.id}
           iface={editingIface}
+          networks={networks}
+        />
+      ) : (
+        <InterfaceFormModal
+          isOpen={ifaceModalOpen}
+          onClose={closeIfaceModal}
+          onStage={handleStage}
+          stagedValues={editingStaged}
           networks={networks}
         />
       )}

@@ -24,12 +24,28 @@ import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { useTenant } from "@/auth/TenantContext";
 import { ipInCidr, looksLikeIp } from "@/lib/ip";
 
+// The normalized values handed back when STAGING an interface during host
+// creation (no host_id yet). Mirrors the persisted payload minus host_id.
+export interface StagedInterfaceValues {
+  name: string;
+  ip: string;
+  mac: string | null;
+  network_id: string;
+  tagged: boolean;
+}
+
 interface InterfaceFormModalProps {
   isOpen: boolean;
   onClose: () => void;
-  hostId: string;
+  // Optional: absent in "staging" mode (host doesn't exist yet).
+  hostId?: string;
   iface?: Interface | null;
   networks: Network[];
+  // When provided, the modal does NOT hit the API on submit — it hands the
+  // validated values back to the caller to stage in local state, then closes.
+  onStage?: (values: StagedInterfaceValues) => void;
+  // Prefill when editing a not-yet-saved (staged) interface.
+  stagedValues?: StagedInterfaceValues | null;
 }
 
 interface FormValues {
@@ -64,6 +80,22 @@ const fromInterface = (i: Interface): FormValues => ({
   mac: i.mac ?? "",
   network_id: i.network_id,
   tagged: !!i.tagged,
+});
+
+const fromStaged = (s: StagedInterfaceValues): FormValues => ({
+  name: s.name,
+  ip: s.ip,
+  mac: s.mac ?? "",
+  network_id: s.network_id,
+  tagged: !!s.tagged,
+});
+
+const toStaged = (values: FormValues): StagedInterfaceValues => ({
+  name: values.name.trim(),
+  ip: values.ip.trim(),
+  mac: values.mac.trim() || null,
+  network_id: values.network_id,
+  tagged: values.tagged,
 });
 
 function buildPayload(values: FormValues, hostId: string): InterfaceCreate {
@@ -102,10 +134,13 @@ export function InterfaceFormModal({
   hostId,
   iface,
   networks,
+  onStage,
+  stagedValues,
 }: InterfaceFormModalProps) {
   const queryClient = useQueryClient();
   const { canWrite } = useTenant();
-  const isEdit = !!iface;
+  // "Edit" covers both a persisted interface and a staged (not-yet-saved) one.
+  const isEdit = !!iface || !!stagedValues;
 
   const {
     control,
@@ -135,12 +170,21 @@ export function InterfaceFormModal({
 
   useEffect(() => {
     if (isOpen) {
-      reset(iface ? fromInterface(iface) : emptyForm());
+      // Prefill order: persisted edit → staged edit → empty.
+      reset(
+        iface
+          ? fromInterface(iface)
+          : stagedValues
+            ? fromStaged(stagedValues)
+            : emptyForm()
+      );
     }
-  }, [isOpen, iface, reset]);
+  }, [isOpen, iface, stagedValues, reset]);
 
   const mutation = useMutation({
     mutationFn: async (values: FormValues) => {
+      // Only reached in persisted (non-staging) mode, where hostId is set.
+      if (!hostId) throw new Error("hostId is required to save an interface");
       const payload = buildPayload(values, hostId);
       return isEdit
         ? updateInterface(iface!.id, payload)
@@ -197,14 +241,25 @@ export function InterfaceFormModal({
                 {isEdit ? "Edit interface" : "New interface"}
               </span>
               <span className="text-xl font-semibold tracking-tight font-mono leading-tight">
-                {isEdit ? iface!.name : "Add a new interface"}
+                {isEdit
+                  ? iface?.name ?? stagedValues?.name ?? "Edit interface"
+                  : "Add a new interface"}
               </span>
             </ModalHeader>
 
             <ModalBody className="py-5">
               <form
                 id="interface-form"
-                onSubmit={handleSubmit((values) => mutation.mutate(values))}
+                onSubmit={handleSubmit((values) => {
+                  // Staging mode: hand validated values back, don't touch the
+                  // API (the host doesn't exist yet).
+                  if (onStage) {
+                    onStage(toStaged(values));
+                    onClose();
+                    return;
+                  }
+                  mutation.mutate(values);
+                })}
                 className="space-y-5"
               >
                 {/* Name */}
