@@ -28,6 +28,7 @@ from sqlmodel import Session, select
 
 from dependencies import get_session, get_context, require_write, RequestContext
 from models import (
+    ROLE_ADMIN,
     Cluster,
     Host,
     HostLabel,
@@ -198,6 +199,15 @@ def export_all(
     database IDs: relationships are encoded via local `_ref` strings
     (prefixed by entity type) that are only meaningful inside the document.
     Re-importing the document creates fresh entities with fresh UUIDs."""
+    # Tenant scope: full backup is an admin-only operation. This also blocks
+    # service-account (manager/viewer) tokens, which never hold ROLE_ADMIN.
+    # Personal scope (tenant_id None) stays open to the owning user.
+    if ctx.tenant_id is not None and ctx.role != ROLE_ADMIN:
+        raise HTTPException(
+            status_code=403,
+            detail="Only tenant admins can export/import the tenant dataset",
+        )
+
     sites = session.exec(
         scope_list(select(Site), Site, ctx).order_by(Site.created_at)
     ).all()
@@ -387,6 +397,14 @@ def import_all(
       3. Insert in dependency order; FK + unique constraints catch the rest.
 
     Any failure → rollback, no partial state."""
+    # Tenant scope: full restore is an admin-only operation (also blocks
+    # service-account manager/viewer tokens, which never hold ROLE_ADMIN).
+    # Personal scope (tenant_id None) stays open to the owning user.
+    if ctx.tenant_id is not None and ctx.role != ROLE_ADMIN:
+        raise HTTPException(
+            status_code=403,
+            detail="Only tenant admins can export/import the tenant dataset",
+        )
     require_write(ctx)
 
     if payload.schema_id != SCHEMA_ID:

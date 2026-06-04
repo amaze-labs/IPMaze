@@ -444,7 +444,10 @@ export function SettingsModal({
     setImportResult(null);
     setIsExporting(true);
     try {
-      const doc = await exportAll();
+      // Personal-only: always export Personal scope regardless of which
+      // tenant the user is currently viewing. Tenant backup lives in the
+      // tenant settings page (admin-only).
+      const doc = await exportAll({ tenant: null });
       const date = new Date().toISOString().slice(0, 10);
       const blob = new Blob([JSON.stringify(doc, null, 2)], {
         type: "application/json",
@@ -496,7 +499,8 @@ export function SettingsModal({
   const importMutation = useMutation({
     mutationFn: async () => {
       if (!pendingImport) throw new Error("No import staged.");
-      return importAll(pendingImport, true);
+      // Personal-only — see onExport.
+      return importAll(pendingImport, true, { tenant: null });
     },
     onSuccess: (summary) => {
       setImportResult(summary.imported);
@@ -1229,10 +1233,15 @@ export function SettingsModal({
                       </div>
                       <p className="text-xs leading-relaxed text-default-500">
                         Export a JSON snapshot of every site, network, Wi-Fi,
-                        host, interface and label you own. Importing{" "}
+                        host, interface and label in{" "}
+                        <span className="text-foreground font-medium">
+                          your personal workspace
+                        </span>{" "}
+                        (tenant workspaces are backed up from their own
+                        settings). Importing{" "}
                         <span className="text-danger">replaces everything</span>{" "}
-                        — the file holds no real IDs, so it's safe to share or
-                        move between accounts.
+                        in your personal workspace — the file holds no real IDs,
+                        so it's safe to share or move between accounts.
                       </p>
                     </div>
 

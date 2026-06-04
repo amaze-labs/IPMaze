@@ -27,17 +27,25 @@ export interface ImportSummary {
   };
 }
 
-export async function exportAll(): Promise<ExportDocument> {
-  return apiFetch<ExportDocument>("/api/export");
+// `opts.tenant` targets a specific scope regardless of the active workspace:
+// a string => that tenant, `null` => Personal. Omit to use the active scope.
+export async function exportAll(opts?: {
+  tenant?: string | null;
+}): Promise<ExportDocument> {
+  return apiFetch<ExportDocument>("/api/export", {
+    ...(opts && "tenant" in opts ? { tenant: opts.tenant } : {}),
+  });
 }
 
 export async function importAll(
   document: unknown,
-  replace = true
+  replace = true,
+  opts?: { tenant?: string | null }
 ): Promise<ImportSummary> {
   return apiFetch<ImportSummary>("/api/import", {
     method: "POST",
     json: document,
     query: { replace },
+    ...(opts && "tenant" in opts ? { tenant: opts.tenant } : {}),
   });
 }

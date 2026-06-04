@@ -38,6 +38,12 @@ type FetchOpts = Omit<RequestInit, "body"> & {
   // not what we want when the SPA is just probing public metadata
   // before the user has even logged in.
   skipAuthEvent?: boolean;
+  // Per-call scope override. When the property is PRESENT it wins over the
+  // module-level activeTenantId: a string sets `X-Tenant-ID`, `null` omits
+  // the header (forces Personal scope). When ABSENT, the active tenant
+  // applies. Lets backup/restore target a specific scope regardless of the
+  // workspace the user is currently viewing.
+  tenant?: string | null;
 };
 
 export async function apiFetch<T>(path: string, opts: FetchOpts = {}): Promise<T> {
@@ -55,9 +61,12 @@ export async function apiFetch<T>(path: string, opts: FetchOpts = {}): Promise<T
     body = JSON.stringify(opts.json);
   }
 
-  // Scope every request to the active tenant. Omitted entirely in Personal
-  // scope so the backend keeps its personal-scope behaviour.
-  if (activeTenantId) headers.set("X-Tenant-ID", activeTenantId);
+  // Scope the request. A per-call `tenant` override (when the property is
+  // present) wins over the module-level active tenant; otherwise fall back
+  // to the active scope. Either way the header is omitted for Personal scope
+  // so the backend keeps its personal-scope behaviour.
+  const scope = "tenant" in opts ? opts.tenant : activeTenantId;
+  if (scope) headers.set("X-Tenant-ID", scope);
 
   const res = await fetch(url, {
     ...opts,
