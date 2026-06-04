@@ -357,6 +357,10 @@ class TenantMemberRead(BaseModel):
     full_name: Optional[str] = None
     email: Optional[str] = None
     role: str
+    # Surfaced so the members UI can render the same avatar treatment as the
+    # rest of the app (uploaded avatar → Gravatar → initials).
+    avatar_base64: Optional[str] = None
+    gravatar_url: Optional[str] = None
 
 
 class TenantWithRoleRead(TenantRead):

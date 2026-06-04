@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { NavLink } from "react-router-dom";
-import { Avatar } from "@heroui/react";
 import { useQuery } from "@tanstack/react-query";
 import {
   Boxes,
@@ -13,8 +12,8 @@ import {
   Settings,
 } from "lucide-react";
 
-import { cn, getInitials } from "@/lib/utils";
-import { profileAvatarSrc } from "@/lib/avatar";
+import { cn } from "@/lib/utils";
+import { UserAvatar } from "@/components/common/UserAvatar";
 import { useBodyScrollLock } from "@/lib/useBodyScrollLock";
 import { useAuth } from "@/auth/AuthContext";
 import { useTheme } from "@/theme/ThemeContext";
@@ -51,12 +50,6 @@ export function Sidebar({
   const { isDark, setTheme } = useTheme();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [createTenantOpen, setCreateTenantOpen] = useState(false);
-
-  const initials = getInitials(user?.full_name ?? user?.username, "??");
-  const avatarImageSrc = profileAvatarSrc(
-    user?.avatar_base64,
-    user?.gravatar_url,
-  );
 
   // App version baked in at Docker build time (via the APP_VERSION
   // env). `null` in dev → the version line under the brand simply
@@ -203,25 +196,11 @@ export function Sidebar({
 
       {/* User card */}
       <div className="flex items-center gap-3 p-2.5 rounded-2xl bg-foreground/[0.03] border border-foreground/[0.06]">
-        <div className="relative">
-          <div className="absolute inset-0 rounded-full bg-gradient-primary blur-md opacity-50" />
-          {avatarImageSrc ? (
-            <img
-              src={avatarImageSrc}
-              alt=""
-              className="relative w-9 h-9 rounded-full object-cover ring-1 ring-foreground/10"
-            />
-          ) : (
-            <Avatar
-              name={initials}
-              size="sm"
-              classNames={{
-                base: "relative w-9 h-9 bg-gradient-primary-vivid",
-                name: "text-white text-xs font-semibold",
-              }}
-            />
-          )}
-        </div>
+        <UserAvatar
+          avatarBase64={user?.avatar_base64}
+          gravatarUrl={user?.gravatar_url}
+          name={user?.full_name ?? user?.username}
+        />
         <div className="flex-1 min-w-0">
           <p className="text-sm font-semibold truncate tracking-tight">
             {user?.full_name ?? user?.username ?? "—"}

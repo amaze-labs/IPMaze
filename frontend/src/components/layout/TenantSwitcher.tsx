@@ -12,11 +12,12 @@ import {
   ChevronsUpDown,
   Plus,
   Settings2,
-  User as UserIcon,
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
 import { useTenant } from "@/auth/TenantContext";
+import { useAuth } from "@/auth/AuthContext";
+import { UserAvatar } from "@/components/common/UserAvatar";
 import { TenantRole } from "@/api/schemas";
 
 const ROLE_LABEL: Record<TenantRole, string> = {
@@ -40,6 +41,7 @@ interface TenantSwitcherProps {
 
 export function TenantSwitcher({ onCreate, onSelect }: TenantSwitcherProps) {
   const { tenants, activeTenantId, setActiveTenant } = useTenant();
+  const { user } = useAuth();
   const navigate = useNavigate();
   const active = tenants.find((t) => t.id === activeTenantId) ?? null;
 
@@ -65,13 +67,18 @@ export function TenantSwitcher({ onCreate, onSelect }: TenantSwitcherProps) {
           type="button"
           className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl bg-foreground/[0.03] border border-foreground/[0.06] hover:bg-foreground/[0.05] transition-colors text-left outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
         >
-          <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-primary text-white shrink-0 shadow-sm shadow-primary/40">
-            {active ? (
+          {active ? (
+            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-primary text-white shrink-0 shadow-sm shadow-primary/40">
               <Building2 size={15} strokeWidth={2} />
-            ) : (
-              <UserIcon size={15} strokeWidth={2} />
-            )}
-          </span>
+            </span>
+          ) : (
+            <UserAvatar
+              size="sm"
+              avatarBase64={user?.avatar_base64}
+              gravatarUrl={user?.gravatar_url}
+              name={user?.full_name ?? user?.username}
+            />
+          )}
           <span className="flex-1 min-w-0">
             <span className="block text-sm font-medium truncate text-foreground tracking-tight">
               {active ? active.name : "Personal"}
@@ -93,7 +100,14 @@ export function TenantSwitcher({ onCreate, onSelect }: TenantSwitcherProps) {
           {[
             <DropdownItem
               key={PERSONAL_KEY}
-              startContent={<UserIcon size={16} className="text-default-500" />}
+              startContent={
+                <UserAvatar
+                  size="sm"
+                  avatarBase64={user?.avatar_base64}
+                  gravatarUrl={user?.gravatar_url}
+                  name={user?.full_name ?? user?.username}
+                />
+              }
               endContent={
                 activeTenantId === null ? (
                   <Check size={16} className="text-primary" />

@@ -7,7 +7,6 @@ import {
   Select,
   SelectItem,
   Spinner,
-  Avatar,
 } from "@heroui/react";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -44,10 +43,10 @@ import { useAuth } from "@/auth/AuthContext";
 import { useTenant } from "@/auth/TenantContext";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { EmptyState } from "@/components/common/EmptyState";
+import { UserAvatar } from "@/components/common/UserAvatar";
 import { TenantTokensSection } from "@/components/tenants/TenantTokensSection";
 import { TenantBackupSection } from "@/components/tenants/TenantBackupSection";
 import { convertTenantToPersonal } from "@/api/endpoints/workspace";
-import { getInitials } from "@/lib/utils";
 
 const ROLE_LABEL: Record<TenantRole, string> = {
   admin: "Admin",
@@ -456,13 +455,11 @@ export function TenantSettingsPage() {
                   key={m.user_id}
                   className="flex items-center gap-3 py-3 first:pt-0"
                 >
-                  <Avatar
-                    name={getInitials(m.full_name ?? m.username, "??")}
+                  <UserAvatar
+                    avatarBase64={m.avatar_base64}
+                    gravatarUrl={m.gravatar_url}
+                    name={m.full_name ?? m.username}
                     size="sm"
-                    classNames={{
-                      base: "bg-gradient-primary-vivid shrink-0",
-                      name: "text-white text-xs font-semibold",
-                    }}
                   />
                   <div className="flex-1 min-w-0">
                     <p className="text-sm font-medium truncate">

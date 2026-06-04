@@ -19,6 +19,7 @@ from models import (
     MemberAddRequest,
     MemberRoleUpdate,
     User,
+    build_gravatar_url,
     normalize_email_address,
 )
 from dependencies import get_session, verify_jwt, generate_tenant_token
@@ -214,6 +215,8 @@ def list_members(
             full_name=user.full_name,
             email=user.email,
             role=role,
+            avatar_base64=user.avatar_base64,
+            gravatar_url=build_gravatar_url(user.email),
         )
         for user, role in rows
     ]
@@ -268,6 +271,8 @@ def add_member(
         full_name=user.full_name,
         email=user.email,
         role=payload.role,
+        avatar_base64=user.avatar_base64,
+        gravatar_url=build_gravatar_url(user.email),
     )
 
 
@@ -313,6 +318,8 @@ def update_member_role(
         full_name=user.full_name,
         email=user.email,
         role=membership.role,
+        avatar_base64=user.avatar_base64,
+        gravatar_url=build_gravatar_url(user.email),
     )
 
 

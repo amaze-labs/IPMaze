@@ -28,6 +28,8 @@ export const TenantMemberSchema = z.object({
   full_name: z.string().nullable().optional(),
   email: z.string().nullable().optional(),
   role: z.enum(TENANT_ROLES),
+  avatar_base64: z.string().nullable().optional(),
+  gravatar_url: z.string().nullable().optional(),
 });
 
 export const TenantCreateSchema = z.object({
