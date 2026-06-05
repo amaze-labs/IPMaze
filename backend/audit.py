@@ -19,9 +19,21 @@ from uuid import UUID
 
 from sqlmodel import Session, delete as sql_delete
 
-from logging_config import get_logger
+from logging_config import get_logger, request_id_var
 
 log = get_logger("audit")
+
+
+def request_fields(request) -> dict:
+    """Best-effort request context for an explicit `record_audit` call:
+    {method, path, ip, request_id}. `request_id` comes from the contextvar
+    the access-log middleware set for this request."""
+    return {
+        "method": request.method,
+        "path": request.url.path,
+        "ip": request.client.host if request.client else None,
+        "request_id": request_id_var.get(),
+    }
 
 # Days of audit history to keep. Pruned opportunistically (see below).
 AUDIT_RETENTION_DAYS = int(os.getenv("AUDIT_RETENTION_DAYS", "90"))

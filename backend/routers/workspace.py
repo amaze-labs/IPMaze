@@ -9,7 +9,7 @@ is currently active. Tenant data is never touched here.
 
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlmodel import Session, select, update as sql_update
 
 from models import (
@@ -31,6 +31,7 @@ from models import (
     Wifi,
 )
 from dependencies import get_session, verify_jwt
+from audit import record_audit, request_fields
 from logging_config import get_logger
 
 log = get_logger("workspace")
@@ -55,6 +56,7 @@ router = APIRouter(dependencies=[Depends(verify_jwt)], tags=["workspace"])
 
 @router.delete("/api/personal")
 def delete_personal_workspace(
+    request: Request,
     session: Session = Depends(get_session),
     user_data: dict = Depends(verify_jwt),
 ):
@@ -86,6 +88,18 @@ def delete_personal_workspace(
         for row in rows:
             session.delete(row)
 
+    # Account-level security event (tenant_id NULL).
+    record_audit(
+        session,
+        category="security",
+        action="personal.delete",
+        tenant_id=None,
+        actor_user_id=user_id,
+        actor_label=user_data["username"],
+        **request_fields(request),
+    )
+    request.state.audit_handled = True
+
     session.commit()
     log.info("Personal workspace wiped for user_id=%s", user_id)
     return {"status": "ok", "deleted_scope": "personal"}
@@ -94,6 +108,7 @@ def delete_personal_workspace(
 @router.post("/api/personal/convert-to-tenant", response_model=TenantRead)
 def convert_personal_to_tenant(
     payload: TenantCreate,
+    request: Request,
     session: Session = Depends(get_session),
     user_data: dict = Depends(verify_jwt),
 ):
@@ -127,6 +142,21 @@ def convert_personal_to_tenant(
             .values(tenant_id=tenant.id)
         )
 
+    # Security event scoped to the NEW tenant.
+    record_audit(
+        session,
+        category="security",
+        action="workspace.convert_to_tenant",
+        tenant_id=tenant.id,
+        actor_user_id=user_id,
+        actor_label=user_data["username"],
+        target_type="tenant",
+        target_id=str(tenant.id),
+        target_label=tenant.name,
+        **request_fields(request),
+    )
+    request.state.audit_handled = True
+
     session.commit()
     session.refresh(tenant)
     log.info(
@@ -140,6 +170,7 @@ def convert_personal_to_tenant(
 @router.post("/api/tenants/{tenant_id}/convert-to-personal")
 def convert_tenant_to_personal(
     tenant_id: UUID,
+    request: Request,
     session: Session = Depends(get_session),
     user_data: dict = Depends(verify_jwt),
 ):
@@ -220,6 +251,24 @@ def convert_tenant_to_personal(
             .where(model.tenant_id == tenant_id)
             .values(tenant_id=None, user_id=user_id, created_by_token_id=None)
         )
+
+    # Security event scoped to the tenant being dissolved. (The tenant row is
+    # deleted in this same transaction; the CASCADE on audit_event.tenant_id
+    # means this row is best-effort — recorded for symmetry with the other
+    # lifecycle events.)
+    record_audit(
+        session,
+        category="security",
+        action="tenant.convert_to_personal",
+        tenant_id=tenant_id,
+        actor_user_id=user_id,
+        actor_label=user_data["username"],
+        target_type="tenant",
+        target_id=str(tenant_id),
+        target_label=tenant.name,
+        **request_fields(request),
+    )
+    request.state.audit_handled = True
 
     # Tear down the tenant: tokens, memberships, then the tenant row itself.
     for token in session.exec(

@@ -10,7 +10,7 @@ from sqlmodel import Session, SQLModel, create_engine, select
 from passlib.context import CryptContext
 import jwt
 from jwt import exceptions as jwt_exceptions
-from fastapi import Depends, Header, HTTPException, Response
+from fastapi import Depends, Header, HTTPException, Request, Response
 from fastapi.security import (
     APIKeyCookie,
     HTTPAuthorizationCredentials,
@@ -537,6 +537,7 @@ class RequestContext:
 
 
 def get_context(
+    request: Request,
     response: Response,
     x_tenant_id: Optional[str] = Header(default=None, alias="X-Tenant-ID"),
     cookie_token: Optional[str] = Depends(cookie_scheme),
@@ -573,13 +574,17 @@ def get_context(
         ).first()
         if tok is None:
             raise HTTPException(status_code=401, detail="Invalid token")
-        return RequestContext(
+        ctx = RequestContext(
             user_id=None,
             username=f"svc:{tok.name}",
             tenant_id=tok.tenant_id,
             role=tok.role,
             service_account_id=tok.id,
         )
+        # Stash the resolved context so the post-response audit middleware
+        # knows the actor + tenant without redoing auth.
+        request.state.audit_ctx = ctx
+        return ctx
 
     # ---- User path (cookie session or ipmz_ token), unchanged ----
     user_data = verify_jwt(response, cookie_token, header_creds, session)
@@ -587,9 +592,11 @@ def get_context(
     username: str = user_data["username"]
 
     if x_tenant_id is None:
-        return RequestContext(
+        ctx = RequestContext(
             user_id=user_id, username=username, tenant_id=None, role=None
         )
+        request.state.audit_ctx = ctx
+        return ctx
 
     try:
         tenant_id = UUID(x_tenant_id)
@@ -613,12 +620,14 @@ def get_context(
             status_code=403, detail="You are not a member of this tenant"
         )
 
-    return RequestContext(
+    ctx = RequestContext(
         user_id=user_id,
         username=username,
         tenant_id=tenant_id,
         role=membership.role,
     )
+    request.state.audit_ctx = ctx
+    return ctx
 
 
 def ctx_can_write(ctx: RequestContext) -> bool:

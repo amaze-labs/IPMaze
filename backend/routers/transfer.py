@@ -22,11 +22,12 @@ from datetime import datetime, timezone
 from typing import List, Optional
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, ConfigDict, Field
 from sqlmodel import Session, select
 
 from dependencies import get_session, get_context, require_write, RequestContext
+from audit import record_audit, actor_from_ctx, request_fields
 from models import (
     ROLE_ADMIN,
     ApplianceLink,
@@ -234,6 +235,7 @@ def _iso_utc_now() -> str:
 
 @router.get("/api/export")
 def export_all(
+    request: Request,
     session: Session = Depends(get_session),
     ctx: RequestContext = Depends(get_context),
 ):
@@ -331,7 +333,7 @@ def export_all(
             if r.host_id in host_label_refs and r.label_id in label_ref:
                 host_label_refs[r.host_id].append(label_ref[r.label_id])
 
-    return {
+    result = {
         "$schema": SCHEMA_ID,
         "exported_at": _iso_utc_now(),
         "exported_by": ctx.username,
@@ -481,6 +483,32 @@ def export_all(
         ],
     }
 
+    # Tenant-scope exports are audited (security event; counts in metadata).
+    # Personal-scope exports are not audited. GET has no commit of its own, so
+    # we commit the lone audit row explicitly.
+    if ctx.tenant_id is not None:
+        actor_user_id, actor_token_id, actor_label = actor_from_ctx(ctx)
+        record_audit(
+            session,
+            category="security",
+            action="data.export",
+            tenant_id=ctx.tenant_id,
+            actor_user_id=actor_user_id,
+            actor_token_id=actor_token_id,
+            actor_label=actor_label,
+            metadata={
+                "sites": len(sites),
+                "networks": len(networks),
+                "hosts": len(hosts),
+                "appliances": len(appliances),
+            },
+            **request_fields(request),
+        )
+        request.state.audit_handled = True
+        session.commit()
+
+    return result
+
 
 # =====================================================================
 #  IMPORT
@@ -489,6 +517,7 @@ def export_all(
 @router.post("/api/import")
 def import_all(
     payload: ImportPayload,
+    request: Request,
     replace: bool = Query(
         True,
         description=(
@@ -1045,23 +1074,43 @@ def import_all(
         )
         session.add(row)
 
+    imported = {
+        "sites": len(payload.sites),
+        "wifis": len(payload.wifis),
+        "labels": len(payload.labels),
+        "clusters": len(payload.clusters),
+        "networks": len(payload.networks),
+        "hosts": len(payload.hosts),
+        "interfaces": len(payload.interfaces),
+        "vips": len(payload.vips),
+        "site_vpns": len(payload.site_vpns),
+        "appliances": len(payload.appliances),
+        "appliance_ports": len(payload.appliance_ports),
+        "appliance_links": len(payload.appliance_links),
+    }
+
+    # Tenant-scope imports are audited (security event; counts + replace in
+    # metadata). Personal-scope imports are not. Staged in this same
+    # transaction so it commits atomically with the imported rows.
+    if ctx.tenant_id is not None:
+        actor_user_id, actor_token_id, actor_label = actor_from_ctx(ctx)
+        record_audit(
+            session,
+            category="security",
+            action="data.import",
+            tenant_id=ctx.tenant_id,
+            actor_user_id=actor_user_id,
+            actor_token_id=actor_token_id,
+            actor_label=actor_label,
+            metadata={"replaced": replace, **imported},
+            **request_fields(request),
+        )
+        request.state.audit_handled = True
+
     session.commit()
 
     return {
         "status": "ok",
         "replaced": replace,
-        "imported": {
-            "sites": len(payload.sites),
-            "wifis": len(payload.wifis),
-            "labels": len(payload.labels),
-            "clusters": len(payload.clusters),
-            "networks": len(payload.networks),
-            "hosts": len(payload.hosts),
-            "interfaces": len(payload.interfaces),
-            "vips": len(payload.vips),
-            "site_vpns": len(payload.site_vpns),
-            "appliances": len(payload.appliances),
-            "appliance_ports": len(payload.appliance_ports),
-            "appliance_links": len(payload.appliance_links),
-        },
+        "imported": imported,
     }

@@ -38,6 +38,7 @@ from routers import (
     workspace,
 )
 from dependencies import auth_config, engine, get_session
+from audit import record_audit, actor_from_ctx
 from logging_config import (
     configure_logging,
     get_logger,
@@ -164,6 +165,82 @@ async def log_requests(request: Request, call_next):
         return response
     finally:
         reset_request_id(token)
+
+
+# ---------------------------------------------------------------------
+# Application-event audit middleware
+# ---------------------------------------------------------------------
+# Registered AFTER the access-log middleware, so it's the OUTERMOST layer:
+# on the way out it runs last, once `X-Request-ID` is on the response and the
+# status is known. It records a generic audit row for tenant-scoped mutating
+# requests that weren't already covered by an explicit `record_audit` call
+# (those set `request.state.audit_handled = True`). Personal-scope mutations
+# (tenant_id None) are deliberately not audited.
+_AUDIT_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
+_AUDIT_VERB = {"POST": "create", "PUT": "update", "PATCH": "update", "DELETE": "delete"}
+
+
+def _looks_like_uuid(s: str) -> bool:
+    try:
+        uuid.UUID(s)
+        return True
+    except (ValueError, AttributeError):
+        return False
+
+
+def _derive_audit_action(method: str, path: str) -> tuple[str, str, str | None]:
+    """Return (target_type, verb, target_id) from an /api/<resource>[/<id>...]
+    path. `target_type` is the leading resource segment singularised by
+    dropping a trailing 's'; `target_id` is a trailing UUID if present."""
+    rest = path[len("/api/"):] if path.startswith("/api/") else path
+    segs = [s for s in rest.split("/") if s]
+    resource = segs[0] if segs else "resource"
+    singular = resource[:-1] if resource.endswith("s") else resource
+    target_id = segs[-1] if segs and _looks_like_uuid(segs[-1]) else None
+    return singular, _AUDIT_VERB.get(method, "update"), target_id
+
+
+@app.middleware("http")
+async def audit_application_events(request: Request, call_next):
+    response = await call_next(request)
+    try:
+        method = request.method
+        path = request.url.path
+        if (
+            method in _AUDIT_METHODS
+            and path.startswith("/api/")
+            and "/audit" not in path
+            and not getattr(request.state, "audit_handled", False)
+        ):
+            ctx = getattr(request.state, "audit_ctx", None)
+            # Only tenant-scope mutations are audited here.
+            if ctx is not None and ctx.tenant_id is not None:
+                status = response.status_code
+                target_type, verb, target_id = _derive_audit_action(method, path)
+                denied = status in (401, 403)
+                actor_user_id, actor_token_id, actor_label = actor_from_ctx(ctx)
+                with Session(engine) as audit_session:
+                    record_audit(
+                        audit_session,
+                        category="security" if denied else "application",
+                        action="access.denied" if denied else f"{target_type}.{verb}",
+                        tenant_id=ctx.tenant_id,
+                        actor_user_id=actor_user_id,
+                        actor_token_id=actor_token_id,
+                        actor_label=actor_label,
+                        target_type=target_type,
+                        target_id=target_id,
+                        status=status,
+                        method=method,
+                        path=path,
+                        ip=request.client.host if request.client else None,
+                        request_id=response.headers.get("X-Request-ID"),
+                    )
+                    audit_session.commit()
+    except Exception:
+        # Auditing must never break the response.
+        log.warning("Audit middleware failed", exc_info=True)
+    return response
 
 
 # ---------------------------------------------------------------------

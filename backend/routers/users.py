@@ -1,7 +1,8 @@
 from typing import Optional
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Response
+import jwt
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from sqlmodel import Session, select
 
 from models import (
@@ -27,7 +28,10 @@ from dependencies import (
     assert_password_compliant,
     generate_api_token,
     ACCESS_TOKEN_COOKIE,
+    SECRET_KEY,
+    ALGORITHM,
 )
+from audit import record_audit, request_fields
 from logging_config import get_logger
 
 log = get_logger("users")
@@ -81,6 +85,30 @@ def _to_user_read(user: User) -> UserRead:
         created_at=user.created_at,
         updated_at=user.updated_at,
     )
+
+
+def _audit_account(
+    http_request: Request,
+    session: Session,
+    *,
+    action: str,
+    actor_user_id: Optional[UUID],
+    actor_label: str,
+    metadata: Optional[dict] = None,
+) -> None:
+    """Stage an account-level security audit row (tenant_id NULL) and mark
+    the request handled. Caller commits the session."""
+    record_audit(
+        session,
+        category="security",
+        action=action,
+        tenant_id=None,
+        actor_user_id=actor_user_id,
+        actor_label=actor_label,
+        metadata=metadata,
+        **request_fields(http_request),
+    )
+    http_request.state.audit_handled = True
 
 
 @router.get("/api/auth/password-policy", tags=["auth"])
@@ -153,6 +181,7 @@ def register(request: RegisterRequest, session: Session = Depends(get_session)) 
 def login(
     request: LoginRequest,
     response: Response,
+    http_request: Request,
     session: Session = Depends(get_session),
 ) -> dict:
     _reject_in_oidc_mode(
@@ -168,11 +197,28 @@ def login(
         or not verify_password(request.password, user.password_hash)
     ):
         log.warning("Failed login attempt for username=%r", request.username)
+        # Audit the failure: no actor_user_id (may not exist); persist the
+        # attempted username + ip. Committed before the 401 is raised.
+        _audit_account(
+            http_request, session,
+            action="auth.login.failed",
+            actor_user_id=None,
+            actor_label=request.username,
+            metadata={"ip": http_request.client.host if http_request.client else None},
+        )
+        session.commit()
         raise HTTPException(status_code=401, detail="User not found or incorrect password")
 
     access_token = create_access_token(
         {"user_id": user.id, "username": user.username}
     )
+    _audit_account(
+        http_request, session,
+        action="auth.login.success",
+        actor_user_id=user.id,
+        actor_label=user.username,
+    )
+    session.commit()
 
     # The HttpOnly cookie is the ONLY channel for the JWT session.
     # Swagger reaches authenticated endpoints via the same-origin cookie
@@ -188,10 +234,35 @@ def login(
 
 
 @router.post("/api/logout", tags=["users"])
-def logout(response: Response) -> dict:
+def logout(
+    response: Response,
+    http_request: Request,
+    session: Session = Depends(get_session),
+) -> dict:
     """Clear the auth cookie. CLI users using the Authorization header
     simply discard their token client-side; this endpoint is a no-op for them."""
     response.delete_cookie(key=ACCESS_TOKEN_COOKIE, path="/")
+
+    # Best-effort actor: decode the (about-to-be-cleared) session cookie. We
+    # don't require a valid session — logout stays idempotent — so a missing
+    # or expired cookie just logs "anonymous".
+    actor_user_id: Optional[UUID] = None
+    actor_label = "anonymous"
+    token = http_request.cookies.get(ACCESS_TOKEN_COOKIE)
+    if token:
+        try:
+            payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
+            actor_user_id = UUID(payload["user_id"])
+            actor_label = payload.get("username") or "anonymous"
+        except Exception:
+            pass
+    _audit_account(
+        http_request, session,
+        action="auth.logout",
+        actor_user_id=actor_user_id,
+        actor_label=actor_label,
+    )
+    session.commit()
     return {"detail": "Logged out"}
 
 
@@ -261,6 +332,7 @@ def read_me(
 @router.post("/api/users/me/password", tags=["users"])
 def change_my_password(
     request: PasswordChangeRequest,
+    http_request: Request,
     session: Session = Depends(get_session),
     user_data: dict = Depends(verify_jwt),
 ):
@@ -286,6 +358,12 @@ def change_my_password(
 
     user_db.password_hash = get_password_hash(request.new_password)
     session.add(user_db)
+    _audit_account(
+        http_request, session,
+        action="auth.password_change",
+        actor_user_id=user_db.id,
+        actor_label=user_db.username,
+    )
     session.commit()
     log.info("Password changed for user_id=%s", user_db.id)
     return {"detail": "Password updated"}
@@ -315,6 +393,7 @@ def get_my_api_token(
     tags=["users"],
 )
 def reset_my_api_token(
+    http_request: Request,
     session: Session = Depends(get_session),
     user_data: dict = Depends(verify_jwt),
 ):
@@ -349,6 +428,12 @@ def reset_my_api_token(
 
     user_db.api_token = candidate
     session.add(user_db)
+    _audit_account(
+        http_request, session,
+        action="user.api_token.reset",
+        actor_user_id=user_db.id,
+        actor_label=user_db.username,
+    )
     session.commit()
     log.info("API token reset for user_id=%s", user_db.id)
     return ApiTokenResponse(token=candidate)
@@ -356,6 +441,7 @@ def reset_my_api_token(
 
 @router.delete("/api/users/me/api-token", tags=["users"])
 def revoke_my_api_token(
+    http_request: Request,
     session: Session = Depends(get_session),
     user_data: dict = Depends(verify_jwt),
 ):
@@ -366,6 +452,12 @@ def revoke_my_api_token(
         raise HTTPException(status_code=404, detail="User not found")
     user_db.api_token = None
     session.add(user_db)
+    _audit_account(
+        http_request, session,
+        action="user.api_token.revoke",
+        actor_user_id=user_db.id,
+        actor_label=user_db.username,
+    )
     session.commit()
     log.info("API token revoked for user_id=%s", user_db.id)
     return {"detail": "API token revoked"}

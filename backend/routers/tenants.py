@@ -1,10 +1,15 @@
+from datetime import datetime
+from typing import Optional
 from uuid import UUID
 
-from fastapi import APIRouter, HTTPException, Depends
+from fastapi import APIRouter, HTTPException, Depends, Query, Request
+from sqlalchemy import and_, or_
 from sqlmodel import Session, select, func
 
 from models import (
     ROLE_ADMIN,
+    AuditEvent,
+    AuditEventRead,
     Tenant,
     TenantCreate,
     TenantRead,
@@ -23,6 +28,7 @@ from models import (
     normalize_email_address,
 )
 from dependencies import get_session, verify_jwt, generate_tenant_token
+from audit import record_audit, request_fields
 
 # Every endpoint requires an authenticated caller. Note: tenant-management
 # routes resolve the tenant from the URL PATH and explicitly do NOT consult
@@ -85,6 +91,38 @@ def _count_admins(session: Session, tenant_id: UUID) -> int:
             TenantMembership.role == ROLE_ADMIN,
         )
     ).one()
+
+
+def _audit_tenant_event(
+    request: Request,
+    session: Session,
+    user_data: dict,
+    *,
+    action: str,
+    tenant_id: UUID,
+    category: str = "security",
+    target_type: Optional[str] = None,
+    target_id: Optional[str] = None,
+    target_label: Optional[str] = None,
+    metadata: Optional[dict] = None,
+) -> None:
+    """Stage an explicit audit row (same session/transaction as the change)
+    and mark the request handled so the generic middleware skips it. These
+    routes are verify_jwt-gated, so the actor is always a real user."""
+    record_audit(
+        session,
+        category=category,
+        action=action,
+        tenant_id=tenant_id,
+        actor_user_id=user_data["user_id"],
+        actor_label=user_data["username"],
+        target_type=target_type,
+        target_id=target_id,
+        target_label=target_label,
+        metadata=metadata,
+        **request_fields(request),
+    )
+    request.state.audit_handled = True
 
 
 # ---------------------------------------------------------------------
@@ -159,15 +197,23 @@ def read_tenant(
 def update_tenant(
     tenant_id: UUID,
     update: TenantUpdate,
+    request: Request,
     session: Session = Depends(get_session),
     user_data: dict = Depends(verify_jwt),
 ):
     """Admin-only for this tenant. Update name/description."""
     _require_admin(session, tenant_id, user_data["user_id"])
     tenant = session.get(Tenant, tenant_id)
-    for key, value in update.model_dump(exclude_unset=True).items():
+    changes = update.model_dump(exclude_unset=True)
+    for key, value in changes.items():
         setattr(tenant, key, value)
     session.add(tenant)
+    _audit_tenant_event(
+        request, session, user_data,
+        action="tenant.update", tenant_id=tenant_id,
+        target_type="tenant", target_id=str(tenant_id),
+        target_label=tenant.name, metadata={"changed": sorted(changes.keys())},
+    )
     session.commit()
     session.refresh(tenant)
     return tenant
@@ -176,6 +222,7 @@ def update_tenant(
 @router.delete("/api/tenants/{tenant_id}", tags=["tenants"])
 def delete_tenant(
     tenant_id: UUID,
+    request: Request,
     session: Session = Depends(get_session),
     user_data: dict = Depends(verify_jwt),
 ):
@@ -183,6 +230,11 @@ def delete_tenant(
     every membership and every resource owned by this tenant."""
     _require_admin(session, tenant_id, user_data["user_id"])
     tenant = session.get(Tenant, tenant_id)
+    _audit_tenant_event(
+        request, session, user_data,
+        action="tenant.delete", tenant_id=tenant_id,
+        target_type="tenant", target_id=str(tenant_id), target_label=tenant.name,
+    )
     session.delete(tenant)
     session.commit()
     return {"message": "Tenant deleted"}
@@ -230,6 +282,7 @@ def list_members(
 def add_member(
     tenant_id: UUID,
     payload: MemberAddRequest,
+    request: Request,
     session: Session = Depends(get_session),
     user_data: dict = Depends(verify_jwt),
 ):
@@ -264,6 +317,12 @@ def add_member(
         tenant_id=tenant_id, user_id=user.id, role=payload.role
     )
     session.add(membership)
+    _audit_tenant_event(
+        request, session, user_data,
+        action="member.add", tenant_id=tenant_id,
+        target_type="user", target_id=str(user.id), target_label=user.username,
+        metadata={"role": payload.role},
+    )
     session.commit()
     return TenantMemberRead(
         user_id=user.id,
@@ -285,6 +344,7 @@ def update_member_role(
     tenant_id: UUID,
     member_user_id: UUID,
     payload: MemberRoleUpdate,
+    request: Request,
     session: Session = Depends(get_session),
     user_data: dict = Depends(verify_jwt),
 ):
@@ -306,12 +366,21 @@ def update_member_role(
             detail="A tenant must keep at least one admin",
         )
 
+    old_role = membership.role
     membership.role = payload.role
     session.add(membership)
-    session.commit()
-    session.refresh(membership)
 
     user = session.get(User, member_user_id)
+    _audit_tenant_event(
+        request, session, user_data,
+        action="member.role_change", tenant_id=tenant_id,
+        target_type="user", target_id=str(member_user_id),
+        target_label=user.username if user else None,
+        metadata={"old_role": old_role, "new_role": payload.role},
+    )
+
+    session.commit()
+    session.refresh(membership)
     return TenantMemberRead(
         user_id=user.id,
         username=user.username,
@@ -329,6 +398,7 @@ def update_member_role(
 def remove_member(
     tenant_id: UUID,
     member_user_id: UUID,
+    request: Request,
     session: Session = Depends(get_session),
     user_data: dict = Depends(verify_jwt),
 ):
@@ -352,7 +422,16 @@ def remove_member(
             detail="A tenant must keep at least one admin",
         )
 
+    removed_role = membership.role
+    removed_user = session.get(User, member_user_id)
     session.delete(membership)
+    _audit_tenant_event(
+        request, session, user_data,
+        action="member.remove", tenant_id=tenant_id,
+        target_type="user", target_id=str(member_user_id),
+        target_label=removed_user.username if removed_user else None,
+        metadata={"role": removed_role, "self": is_self},
+    )
     session.commit()
     return {"message": "Member removed"}
 
@@ -384,6 +463,7 @@ def _load_token(
 def create_token(
     tenant_id: UUID,
     payload: TenantTokenCreate,
+    request: Request,
     session: Session = Depends(get_session),
     user_data: dict = Depends(verify_jwt),
 ):
@@ -401,6 +481,13 @@ def create_token(
         created_by=user_data["user_id"],
     )
     session.add(token)
+    session.flush()  # populate token.id for the audit row
+    _audit_tenant_event(
+        request, session, user_data,
+        action="tenant_token.create", tenant_id=tenant_id,
+        target_type="tenant_token", target_id=str(token.id),
+        target_label=token.name, metadata={"role": token.role},
+    )
     session.commit()
     session.refresh(token)
     return token
@@ -462,6 +549,7 @@ def update_token(
 def revoke_token(
     tenant_id: UUID,
     token_id: UUID,
+    request: Request,
     session: Session = Depends(get_session),
     user_data: dict = Depends(verify_jwt),
 ):
@@ -475,6 +563,97 @@ def revoke_token(
     if token is None:
         raise HTTPException(status_code=404, detail="Token not found")
 
+    _audit_tenant_event(
+        request, session, user_data,
+        action="tenant_token.revoke", tenant_id=tenant_id,
+        target_type="tenant_token", target_id=str(token_id),
+        target_label=token.name,
+    )
     session.delete(token)
     session.commit()
     return {"message": "Token revoked"}
+
+
+# ---------------------------------------------------------------------
+# Audit log (read-only, admin-only)
+# ---------------------------------------------------------------------
+# verify_jwt-gated like every route here, so an `ipmzt_` service token can't
+# read it. Returns this tenant's events PLUS account-level events
+# (tenant_id NULL) authored by one of the tenant's members — so an admin can
+# see, e.g., a member's login from inside the tenant.
+def _audit_scope(session: Session, tenant_id: UUID):
+    member_ids = session.exec(
+        select(TenantMembership.user_id).where(
+            TenantMembership.tenant_id == tenant_id
+        )
+    ).all()
+    return or_(
+        AuditEvent.tenant_id == tenant_id,
+        and_(
+            AuditEvent.tenant_id.is_(None),
+            AuditEvent.actor_user_id.in_(member_ids),
+        ),
+    )
+
+
+@router.get("/api/tenants/{tenant_id}/audit", tags=["tenants"])
+def list_audit(
+    tenant_id: UUID,
+    category: Optional[str] = Query(default=None),
+    action: Optional[str] = Query(default=None),
+    actor_user_id: Optional[UUID] = Query(default=None),
+    since: Optional[datetime] = Query(default=None),
+    until: Optional[datetime] = Query(default=None),
+    limit: int = Query(default=50, ge=1, le=200),
+    offset: int = Query(default=0, ge=0),
+    session: Session = Depends(get_session),
+    user_data: dict = Depends(verify_jwt),
+) -> dict:
+    """Admin-only audit log for this tenant. Newest-first, paginated."""
+    _require_admin(session, tenant_id, user_data["user_id"])
+
+    conds = [_audit_scope(session, tenant_id)]
+    if category is not None:
+        conds.append(AuditEvent.category == category)
+    if action is not None:
+        conds.append(AuditEvent.action == action)
+    if actor_user_id is not None:
+        conds.append(AuditEvent.actor_user_id == actor_user_id)
+    if since is not None:
+        conds.append(AuditEvent.created_at >= since)
+    if until is not None:
+        conds.append(AuditEvent.created_at <= until)
+
+    total = session.exec(
+        select(func.count()).select_from(AuditEvent).where(*conds)
+    ).one()
+    rows = session.exec(
+        select(AuditEvent)
+        .where(*conds)
+        .order_by(AuditEvent.created_at.desc())
+        .limit(limit)
+        .offset(offset)
+    ).all()
+    return {
+        "items": [
+            AuditEventRead.model_validate(e, from_attributes=True) for e in rows
+        ],
+        "total": total,
+    }
+
+
+@router.get("/api/tenants/{tenant_id}/audit/actions", tags=["tenants"])
+def list_audit_actions(
+    tenant_id: UUID,
+    session: Session = Depends(get_session),
+    user_data: dict = Depends(verify_jwt),
+) -> list[str]:
+    """Distinct `action` values in this tenant's audit scope — feeds the
+    filter dropdown."""
+    _require_admin(session, tenant_id, user_data["user_id"])
+    rows = session.exec(
+        select(AuditEvent.action)
+        .where(_audit_scope(session, tenant_id))
+        .distinct()
+    ).all()
+    return sorted(rows)
