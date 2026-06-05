@@ -29,12 +29,16 @@ from sqlmodel import Session, select
 from dependencies import get_session, get_context, require_write, RequestContext
 from models import (
     ROLE_ADMIN,
+    ApplianceLink,
+    AppliancePort,
+    ApplianceWifi,
     Cluster,
     Host,
     HostLabel,
     Interface,
     Label,
     Network,
+    NetworkAppliance,
     Site,
     SiteVpn,
     Vip,
@@ -132,6 +136,9 @@ class HostIn(BaseModel):
 
 class InterfaceIn(BaseModel):
     model_config = _COMMON_CFG
+    # Optional `_ref` so an interface can be the target of an appliance link.
+    # Older documents have none; such interfaces simply aren't link-able.
+    ref: Optional[str] = Field(default=None, alias="_ref")
     name: str
     ip: str
     mac: Optional[str] = None
@@ -163,6 +170,41 @@ class SiteVpnIn(BaseModel):
     ip_b: str
 
 
+class ApplianceIn(BaseModel):
+    model_config = _COMMON_CFG
+    ref: str = Field(alias="_ref")
+    kind: str
+    name: str
+    model: Optional[str] = None
+    description: Optional[str] = None
+    site_ref: str
+    management_ip: Optional[str] = None
+    management_mac: Optional[str] = None
+    management_network_ref: Optional[str] = None
+    # AP only — the Wifis it broadcasts.
+    wifi_refs: List[str] = Field(default_factory=list)
+
+
+class AppliancePortIn(BaseModel):
+    model_config = _COMMON_CFG
+    ref: str = Field(alias="_ref")
+    appliance_ref: str
+    number: int
+    label: Optional[str] = None
+    speed: Optional[str] = None
+    media: Optional[str] = None
+    poe: bool = False
+    role: str = "access"
+
+
+class ApplianceLinkIn(BaseModel):
+    model_config = _COMMON_CFG
+    # No `_ref` — links are leaf records. Exactly one peer (validated below).
+    port_ref: str
+    peer_port_ref: Optional[str] = None
+    peer_interface_ref: Optional[str] = None
+
+
 class ImportPayload(BaseModel):
     model_config = _COMMON_CFG
     schema_id: str = Field(alias="$schema")
@@ -177,6 +219,9 @@ class ImportPayload(BaseModel):
     interfaces: List[InterfaceIn] = Field(default_factory=list)
     vips: List[VipIn] = Field(default_factory=list)
     site_vpns: List[SiteVpnIn] = Field(default_factory=list)
+    appliances: List[ApplianceIn] = Field(default_factory=list)
+    appliance_ports: List[AppliancePortIn] = Field(default_factory=list)
+    appliance_links: List[ApplianceLinkIn] = Field(default_factory=list)
 
 
 # =====================================================================
@@ -235,6 +280,21 @@ def export_all(
     site_vpns = session.exec(
         scope_list(select(SiteVpn), SiteVpn, ctx).order_by(SiteVpn.created_at)
     ).all()
+    appliances = session.exec(
+        scope_list(select(NetworkAppliance), NetworkAppliance, ctx).order_by(
+            NetworkAppliance.created_at
+        )
+    ).all()
+    ports = session.exec(
+        scope_list(select(AppliancePort), AppliancePort, ctx).order_by(
+            AppliancePort.created_at
+        )
+    ).all()
+    links = session.exec(
+        scope_list(select(ApplianceLink), ApplianceLink, ctx).order_by(
+            ApplianceLink.created_at
+        )
+    ).all()
 
     # Real-UUID -> document-local ref map, per entity type.
     site_ref = {s.id: f"s_{i}" for i, s in enumerate(sites)}
@@ -243,6 +303,22 @@ def export_all(
     cluster_ref = {c.id: f"c_{i}" for i, c in enumerate(clusters)}
     network_ref = {n.id: f"n_{i}" for i, n in enumerate(networks)}
     host_ref = {h.id: f"h_{i}" for i, h in enumerate(hosts)}
+    # Interfaces gain a ref so appliance links can target them.
+    interface_ref = {iface.id: f"if_{i}" for i, iface in enumerate(interfaces)}
+    appliance_ref = {a.id: f"ap_{i}" for i, a in enumerate(appliances)}
+    port_ref = {p.id: f"port_{i}" for i, p in enumerate(ports)}
+
+    # Pre-fetch all ApplianceWifi rows in one go (mirrors host_label_refs).
+    appliance_wifi_refs: dict[UUID, list[str]] = {a.id: [] for a in appliances}
+    if appliances:
+        aw_rows = session.exec(
+            select(ApplianceWifi).where(
+                ApplianceWifi.appliance_id.in_([a.id for a in appliances])
+            )
+        ).all()
+        for r in aw_rows:
+            if r.appliance_id in appliance_wifi_refs and r.wifi_id in wifi_ref:
+                appliance_wifi_refs[r.appliance_id].append(wifi_ref[r.wifi_id])
 
     # Pre-fetch all HostLabel rows in one go.
     host_label_refs: dict[UUID, list[str]] = {h.id: [] for h in hosts}
@@ -331,6 +407,7 @@ def export_all(
         ],
         "interfaces": [
             {
+                "_ref": interface_ref[i.id],
                 "name": i.name,
                 "ip": i.ip,
                 "mac": i.mac,
@@ -359,6 +436,48 @@ def export_all(
                 "ip_b": t.ip_b,
             }
             for t in site_vpns
+        ],
+        "appliances": [
+            {
+                "_ref": appliance_ref[a.id],
+                "kind": a.kind,
+                "name": a.name,
+                "model": a.model,
+                "description": a.description,
+                "site_ref": site_ref.get(a.site_id),
+                "management_ip": a.management_ip,
+                "management_mac": a.management_mac,
+                "management_network_ref": network_ref.get(a.management_network_id)
+                if a.management_network_id
+                else None,
+                "wifi_refs": sorted(appliance_wifi_refs.get(a.id, [])),
+            }
+            for a in appliances
+        ],
+        "appliance_ports": [
+            {
+                "_ref": port_ref[p.id],
+                "appliance_ref": appliance_ref.get(p.appliance_id),
+                "number": p.number,
+                "label": p.label,
+                "speed": p.speed,
+                "media": p.media,
+                "poe": bool(p.poe),
+                "role": p.role,
+            }
+            for p in ports
+        ],
+        "appliance_links": [
+            {
+                "port_ref": port_ref.get(l.port_id),
+                "peer_port_ref": port_ref.get(l.peer_port_id)
+                if l.peer_port_id
+                else None,
+                "peer_interface_ref": interface_ref.get(l.peer_interface_id)
+                if l.peer_interface_id
+                else None,
+            }
+            for l in links
         ],
     }
 
@@ -537,6 +656,84 @@ def import_all(
                 detail=f"SiteVpn #{idx}: site_a and site_b must differ",
             )
 
+    # ---- Appliances / ports / links cross-refs ----
+    _check_unique([a.ref for a in payload.appliances], "appliance")
+    _check_unique([p.ref for p in payload.appliance_ports], "appliance port")
+    # Interface refs are optional; only the present ones must be unique and
+    # are eligible as link targets.
+    interface_refs = [
+        iface.ref for iface in payload.interfaces if iface.ref is not None
+    ]
+    _check_unique(interface_refs, "interface")
+    interface_ref_set = set(interface_refs)
+
+    appliance_refs = {a.ref for a in payload.appliances}
+    port_refs = {p.ref for p in payload.appliance_ports}
+
+    for a in payload.appliances:
+        if a.site_ref not in site_refs:
+            raise HTTPException(
+                status_code=422,
+                detail=f"Appliance '{a.name}': site_ref '{a.site_ref}' does not match any site",
+            )
+        if (
+            a.management_network_ref is not None
+            and a.management_network_ref not in network_refs
+        ):
+            raise HTTPException(
+                status_code=422,
+                detail=f"Appliance '{a.name}': management_network_ref '{a.management_network_ref}' does not match any network",
+            )
+        for wref in a.wifi_refs:
+            if wref not in wifi_refs:
+                raise HTTPException(
+                    status_code=422,
+                    detail=f"Appliance '{a.name}': wifi_ref '{wref}' does not match any wifi",
+                )
+        if a.wifi_refs and a.kind != "ap":
+            raise HTTPException(
+                status_code=422,
+                detail=f"Appliance '{a.name}': only access points (kind=ap) can broadcast Wi-Fi",
+            )
+
+    for p in payload.appliance_ports:
+        if p.appliance_ref not in appliance_refs:
+            raise HTTPException(
+                status_code=422,
+                detail=f"Port '{p.ref}': appliance_ref '{p.appliance_ref}' does not match any appliance",
+            )
+
+    for idx, lk in enumerate(payload.appliance_links):
+        if lk.port_ref not in port_refs:
+            raise HTTPException(
+                status_code=422,
+                detail=f"Link #{idx}: port_ref '{lk.port_ref}' does not match any port",
+            )
+        has_port = lk.peer_port_ref is not None
+        has_iface = lk.peer_interface_ref is not None
+        if has_port == has_iface:
+            raise HTTPException(
+                status_code=422,
+                detail=f"Link #{idx}: exactly one of peer_port_ref or peer_interface_ref must be set",
+            )
+        if has_port:
+            if lk.peer_port_ref not in port_refs:
+                raise HTTPException(
+                    status_code=422,
+                    detail=f"Link #{idx}: peer_port_ref '{lk.peer_port_ref}' does not match any port",
+                )
+            if lk.peer_port_ref == lk.port_ref:
+                raise HTTPException(
+                    status_code=422,
+                    detail=f"Link #{idx}: a port cannot be linked to itself",
+                )
+        else:
+            if lk.peer_interface_ref not in interface_ref_set:
+                raise HTTPException(
+                    status_code=422,
+                    detail=f"Link #{idx}: peer_interface_ref '{lk.peer_interface_ref}' does not match any interface",
+                )
+
     # Document-level IP-in-network uniqueness: an IP can appear at most
     # once per (network_ref) across BOTH interfaces and vips. This catches
     # a malformed payload before we even touch the DB.
@@ -605,6 +802,13 @@ def import_all(
         #   Wifi → sets Network.wifi_id to NULL (irrelevant since networks
         #          will already be gone via Site cascade)
         #   Cluster → sets Host.cluster_id and Vip.cluster_id to NULL (same)
+        #   NetworkAppliance → cascades to its ports → links, and clears
+        #          appliance_wifi (deleted explicitly so it goes regardless of
+        #          the Site cascade order).
+        for ap in session.exec(
+            scope_list(select(NetworkAppliance), NetworkAppliance, ctx)
+        ).all():
+            session.delete(ap)
         for h in session.exec(scope_list(select(Host), Host, ctx)).all():
             session.delete(h)
         for s in session.exec(scope_list(select(Site), Site, ctx)).all():
@@ -642,6 +846,9 @@ def import_all(
     cluster_uuid: dict[str, UUID] = {}
     network_uuid: dict[str, UUID] = {}
     host_uuid: dict[str, UUID] = {}
+    interface_uuid: dict[str, UUID] = {}
+    appliance_uuid: dict[str, UUID] = {}
+    port_uuid: dict[str, UUID] = {}
 
     for s in payload.sites:
         row = Site(
@@ -750,6 +957,10 @@ def import_all(
             network_id=network_uuid[iface.network_ref],
         )
         session.add(row)
+        # Record the id (set by default_factory at construction) so appliance
+        # links can target this interface. Only refs that were present.
+        if iface.ref is not None:
+            interface_uuid[iface.ref] = row.id
 
     for v in payload.vips:
         row = Vip(
@@ -775,6 +986,65 @@ def import_all(
         )
         session.add(row)
 
+    # Appliances → ports → appliance_wifi (inline) → links. Inserted after
+    # interfaces so links can target host interfaces by their fresh UUIDs.
+    for a in payload.appliances:
+        row = NetworkAppliance(
+            tenant_id=tenant_id,
+            **owner,
+            kind=a.kind,
+            name=a.name,
+            model=a.model,
+            description=a.description,
+            site_id=site_uuid[a.site_ref],
+            management_ip=a.management_ip,
+            management_mac=a.management_mac,
+            management_network_id=(
+                network_uuid[a.management_network_ref]
+                if a.management_network_ref
+                else None
+            ),
+        )
+        session.add(row)
+        session.flush()
+        appliance_uuid[a.ref] = row.id
+        for wref in set(a.wifi_refs):
+            session.add(
+                ApplianceWifi(appliance_id=row.id, wifi_id=wifi_uuid[wref])
+            )
+
+    for p in payload.appliance_ports:
+        row = AppliancePort(
+            tenant_id=tenant_id,
+            **owner,
+            appliance_id=appliance_uuid[p.appliance_ref],
+            number=p.number,
+            label=p.label,
+            speed=p.speed,
+            media=p.media,
+            poe=p.poe,
+            role=p.role,
+        )
+        session.add(row)
+        session.flush()
+        port_uuid[p.ref] = row.id
+
+    for lk in payload.appliance_links:
+        row = ApplianceLink(
+            tenant_id=tenant_id,
+            **owner,
+            port_id=port_uuid[lk.port_ref],
+            peer_port_id=(
+                port_uuid[lk.peer_port_ref] if lk.peer_port_ref else None
+            ),
+            peer_interface_id=(
+                interface_uuid[lk.peer_interface_ref]
+                if lk.peer_interface_ref
+                else None
+            ),
+        )
+        session.add(row)
+
     session.commit()
 
     return {
@@ -790,5 +1060,8 @@ def import_all(
             "interfaces": len(payload.interfaces),
             "vips": len(payload.vips),
             "site_vpns": len(payload.site_vpns),
+            "appliances": len(payload.appliances),
+            "appliance_ports": len(payload.appliance_ports),
+            "appliance_links": len(payload.appliance_links),
         },
     }
