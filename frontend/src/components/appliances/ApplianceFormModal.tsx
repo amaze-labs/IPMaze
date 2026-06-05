@@ -14,13 +14,26 @@ import {
 } from "@heroui/react";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Network as NetworkIcon, Router, Trash2, Wifi as WifiIcon } from "lucide-react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  ArrowRight,
+  Cable,
+  Network as NetworkIcon,
+  Pencil,
+  Plus,
+  Router,
+  Trash2,
+  Unplug,
+  Wifi as WifiIcon,
+} from "lucide-react";
 import { z } from "zod";
 
 import {
   APPLIANCE_KINDS,
   ApplianceKind,
+  AppliancePort,
+  Host,
+  Interface,
   NetworkAppliance,
   Network,
   PortMedia,
@@ -34,12 +47,21 @@ import {
   createAppliance,
   updateAppliance,
   deleteAppliance,
+  deleteAppliancePort,
+  getAppliance,
+  listAppliances,
+  listApplianceLinks,
+  unlinkPort,
 } from "@/api/endpoints/appliances";
+import { listInterfaces } from "@/api/endpoints/interfaces";
+import { listHosts } from "@/api/endpoints/hosts";
 import { ApiError } from "@/api/client";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { EntityAutocomplete } from "@/components/common/EntityAutocomplete";
 import { EntityMultiPicker } from "@/components/common/EntityMultiPicker";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
+import { AppliancePortFormModal } from "@/components/appliances/AppliancePortFormModal";
+import { ConnectPortModal } from "@/components/appliances/ConnectPortModal";
 import { useTenant } from "@/auth/TenantContext";
 
 interface ApplianceFormModalProps {
@@ -247,6 +269,166 @@ export function ApplianceFormModal({
       queryClient.invalidateQueries({ queryKey: ["appliances"] });
       setConfirmDeleteOpen(false);
       onClose();
+    },
+  });
+
+  // ---- Edit-mode port & connection management -----------------------
+  const applianceId = appliance?.id ?? "";
+  const editEnabled = isOpen && isEdit;
+
+  const [portModalOpen, setPortModalOpen] = useState(false);
+  const [editingPort, setEditingPort] = useState<AppliancePort | null>(null);
+  const [connectingPort, setConnectingPort] = useState<AppliancePort | null>(
+    null,
+  );
+  const [confirmDeletePort, setConfirmDeletePort] =
+    useState<AppliancePort | null>(null);
+
+  useEffect(() => {
+    if (isOpen) {
+      setPortModalOpen(false);
+      setEditingPort(null);
+      setConnectingPort(null);
+      setConfirmDeletePort(null);
+    }
+  }, [isOpen]);
+
+  // Fresh copy of THIS appliance (ports + its links), refetched after edits.
+  const detailQuery = useQuery({
+    queryKey: ["appliance", applianceId],
+    queryFn: () => getAppliance(applianceId),
+    enabled: editEnabled && !!applianceId,
+  });
+  // Everything else needed to resolve / pick connection peers.
+  const allAppliancesQuery = useQuery({
+    queryKey: ["appliances"],
+    queryFn: listAppliances,
+    enabled: editEnabled,
+  });
+  const interfacesQuery = useQuery({
+    queryKey: ["interfaces"],
+    queryFn: listInterfaces,
+    enabled: editEnabled,
+  });
+  const hostsQuery = useQuery({
+    queryKey: ["hosts"],
+    queryFn: listHosts,
+    enabled: editEnabled,
+  });
+  const allLinksQuery = useQuery({
+    queryKey: ["appliance-links"],
+    queryFn: listApplianceLinks,
+    enabled: editEnabled,
+  });
+
+  const detail = detailQuery.data ?? appliance ?? null;
+  const ports = [...(detail?.ports ?? [])].sort((a, b) => a.number - b.number);
+  const myLinks = detail?.links ?? [];
+  const allAppliances = allAppliancesQuery.data ?? [];
+  const allInterfaces = interfacesQuery.data ?? [];
+  const allHosts = hostsQuery.data ?? [];
+  const allLinks = allLinksQuery.data ?? [];
+
+  // port_id -> { applianceName, number, label } across every appliance.
+  const portInfoById = new Map<
+    string,
+    { applianceName: string; number: number; label: string | null }
+  >();
+  for (const a of allAppliances) {
+    for (const p of a.ports) {
+      portInfoById.set(p.id, {
+        applianceName: a.name,
+        number: p.number,
+        label: p.label ?? null,
+      });
+    }
+  }
+  const interfaceById = new Map(allInterfaces.map((i) => [i.id, i]));
+  const hostById = new Map(allHosts.map((h) => [h.id, h]));
+  const networkById = new Map(networks.map((n) => [n.id, n]));
+
+  // Endpoints already cabled anywhere — used to hide them in the picker.
+  const connectedInterfaceIds = new Set<string>();
+  const connectedPortIds = new Set<string>();
+  for (const l of allLinks) {
+    if (l.peer_interface_id) connectedInterfaceIds.add(l.peer_interface_id);
+    connectedPortIds.add(l.port_id);
+    if (l.peer_port_id) connectedPortIds.add(l.peer_port_id);
+  }
+
+  // The link (if any) for a given port of THIS appliance, plus the peer.
+  const connectionFor = (port: AppliancePort) => {
+    const link = myLinks.find(
+      (l) => l.port_id === port.id || l.peer_port_id === port.id,
+    );
+    if (!link) return null;
+    // Resolve the OTHER endpoint relative to `port`.
+    if (link.port_id === port.id) {
+      if (link.peer_interface_id) {
+        return { kind: "iface" as const, id: link.peer_interface_id };
+      }
+      return { kind: "port" as const, id: link.peer_port_id! };
+    }
+    return { kind: "port" as const, id: link.port_id };
+  };
+
+  const renderConnection = (port: AppliancePort) => {
+    const conn = connectionFor(port);
+    if (!conn) {
+      return (
+        <span className="text-default-400/60 italic text-[11px]">
+          Not connected
+        </span>
+      );
+    }
+    if (conn.kind === "iface") {
+      const iface = interfaceById.get(conn.id);
+      if (!iface) {
+        return (
+          <span className="text-default-400 text-[11px]">→ interface</span>
+        );
+      }
+      const host = hostById.get(iface.host_id);
+      const net = networkById.get(iface.network_id);
+      return (
+        <span className="inline-flex items-center gap-1.5 text-[11px] text-foreground/80">
+          <ArrowRight size={11} className="text-primary shrink-0" />
+          <span className="font-mono">
+            {host?.hostname ?? "host"} · {iface.name} ({iface.ip}
+            {net ? ` · ${net.subnet}` : ""})
+          </span>
+        </span>
+      );
+    }
+    const info = portInfoById.get(conn.id);
+    return (
+      <span className="inline-flex items-center gap-1.5 text-[11px] text-foreground/80">
+        <ArrowRight size={11} className="text-primary shrink-0" />
+        <span className="font-mono">
+          {info ? `${info.applianceName} · port ${info.number}` : "appliance port"}
+        </span>
+      </span>
+    );
+  };
+
+  const portDeleteMutation = useMutation({
+    mutationFn: async (portId: string) =>
+      deleteAppliancePort(applianceId, portId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["appliances"] });
+      queryClient.invalidateQueries({ queryKey: ["appliance", applianceId] });
+      queryClient.invalidateQueries({ queryKey: ["appliance-links"] });
+      setConfirmDeletePort(null);
+    },
+  });
+
+  const unlinkMutation = useMutation({
+    mutationFn: async (portId: string) => unlinkPort(applianceId, portId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["appliances"] });
+      queryClient.invalidateQueries({ queryKey: ["appliance", applianceId] });
+      queryClient.invalidateQueries({ queryKey: ["appliance-links"] });
+      queryClient.invalidateQueries({ queryKey: ["interfaces"] });
     },
   });
 
@@ -686,6 +868,160 @@ export function ApplianceFormModal({
                     </div>
                   )}
 
+                  {/* Ports + connections (edit mode) */}
+                  {isEdit && (
+                    <div className="pt-5 mt-1 border-t border-foreground/[0.05] space-y-3">
+                      <div className="flex items-center justify-between">
+                        <h3 className="text-[10px] uppercase tracking-[0.18em] text-default-500 font-medium pl-1">
+                          Ports{" "}
+                          <span className="text-default-400 font-mono normal-case tracking-normal">
+                            ({ports.length})
+                          </span>
+                        </h3>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="flat"
+                          startContent={<Plus size={14} />}
+                          className="!rounded-full bg-foreground/[0.04] border border-foreground/[0.06] text-default-400 hover:text-foreground hover:bg-foreground/[0.07]"
+                          onPress={() => {
+                            setEditingPort(null);
+                            setPortModalOpen(true);
+                          }}
+                          isDisabled={!canWrite}
+                        >
+                          Add port
+                        </Button>
+                      </div>
+
+                      {detailQuery.isLoading ? (
+                        <div className="rounded-2xl bg-foreground/[0.02] border border-foreground/[0.06] p-4 text-center text-xs text-default-500">
+                          Loading ports…
+                        </div>
+                      ) : ports.length === 0 ? (
+                        <div className="rounded-2xl bg-foreground/[0.02] border border-foreground/[0.06] p-4 text-center text-xs text-default-500">
+                          No ports yet — add one above.
+                        </div>
+                      ) : (
+                        <div className="rounded-2xl bg-foreground/[0.02] border border-foreground/[0.06] divide-y divide-foreground/[0.05] overflow-hidden">
+                          {ports.map((port) => {
+                            const conn = connectionFor(port);
+                            return (
+                              <div
+                                key={port.id}
+                                className="px-4 py-3 flex items-start gap-3 hover:bg-foreground/[0.025] transition-colors group"
+                              >
+                                <div className="flex-1 min-w-0 flex flex-col gap-1.5">
+                                  {/* Row 1: number/label + chips */}
+                                  <div className="flex items-center gap-2 flex-wrap">
+                                    <span className="font-mono text-xs font-medium">
+                                      Port {port.number}
+                                      {port.label ? ` · ${port.label}` : ""}
+                                    </span>
+                                    {port.role === "uplink" && (
+                                      <span className="text-[9px] uppercase tracking-wider text-primary font-medium px-1.5 py-0.5 rounded-full bg-primary/15 border border-primary/30">
+                                        uplink
+                                      </span>
+                                    )}
+                                    {(port.speed || port.media) && (
+                                      <span className="text-[10px] font-mono text-default-400">
+                                        {[port.speed, port.media]
+                                          .filter(Boolean)
+                                          .join(" · ")}
+                                      </span>
+                                    )}
+                                    {port.poe && (
+                                      <span className="text-[9px] uppercase tracking-wider text-warning font-medium px-1.5 py-0.5 rounded-full bg-warning/15 border border-warning/30">
+                                        PoE
+                                      </span>
+                                    )}
+                                  </div>
+                                  {/* Row 2: connection */}
+                                  <div className="pl-0.5">
+                                    {renderConnection(port)}
+                                  </div>
+                                </div>
+                                <div className="flex items-center gap-1 shrink-0">
+                                  {conn ? (
+                                    <ReadOnlyTooltip show={!canWrite}>
+                                      <Button
+                                        type="button"
+                                        size="sm"
+                                        variant="light"
+                                        radius="full"
+                                        className="h-7 px-2 min-w-0 text-default-400 hover:text-danger"
+                                        isDisabled={!canWrite}
+                                        isLoading={
+                                          unlinkMutation.isPending &&
+                                          unlinkMutation.variables === port.id
+                                        }
+                                        onPress={() =>
+                                          unlinkMutation.mutate(port.id)
+                                        }
+                                        startContent={<Unplug size={13} />}
+                                      >
+                                        <span className="text-[11px]">
+                                          Disconnect
+                                        </span>
+                                      </Button>
+                                    </ReadOnlyTooltip>
+                                  ) : (
+                                    <ReadOnlyTooltip show={!canWrite}>
+                                      <Button
+                                        type="button"
+                                        size="sm"
+                                        variant="light"
+                                        radius="full"
+                                        className="h-7 px-2 min-w-0 text-default-400 hover:text-primary"
+                                        isDisabled={!canWrite}
+                                        onPress={() => setConnectingPort(port)}
+                                        startContent={<Cable size={13} />}
+                                      >
+                                        <span className="text-[11px]">
+                                          Connect
+                                        </span>
+                                      </Button>
+                                    </ReadOnlyTooltip>
+                                  )}
+                                  <Button
+                                    type="button"
+                                    isIconOnly
+                                    size="sm"
+                                    radius="full"
+                                    variant="light"
+                                    className="h-7 w-7 min-w-7 text-default-400 hover:text-foreground"
+                                    isDisabled={!canWrite}
+                                    onPress={() => {
+                                      setEditingPort(port);
+                                      setPortModalOpen(true);
+                                    }}
+                                    aria-label={`Edit port ${port.number}`}
+                                  >
+                                    <Pencil size={13} />
+                                  </Button>
+                                  <Button
+                                    type="button"
+                                    isIconOnly
+                                    size="sm"
+                                    radius="full"
+                                    variant="light"
+                                    color="danger"
+                                    className="h-7 w-7 min-w-7"
+                                    isDisabled={!canWrite}
+                                    onPress={() => setConfirmDeletePort(port)}
+                                    aria-label={`Delete port ${port.number}`}
+                                  >
+                                    <Trash2 size={13} />
+                                  </Button>
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
                   {mutation.isError && (
                     <div className="rounded-lg bg-danger/10 border border-danger/20 px-3 py-2 text-xs text-danger">
                       {formatApiError(mutation.error)}
@@ -757,6 +1093,61 @@ export function ApplianceFormModal({
         variant="danger"
         icon={<Trash2 size={18} strokeWidth={2} />}
         isLoading={deleteMutation.isPending}
+      />
+
+      {/* Port add / edit (edit mode only — needs a real appliance id) */}
+      {isEdit && appliance && (
+        <AppliancePortFormModal
+          isOpen={portModalOpen}
+          onClose={() => {
+            setPortModalOpen(false);
+            setEditingPort(null);
+          }}
+          applianceId={appliance.id}
+          port={editingPort}
+        />
+      )}
+
+      {/* Connect a port to a host interface or another appliance port */}
+      {isEdit && appliance && (
+        <ConnectPortModal
+          isOpen={!!connectingPort}
+          onClose={() => setConnectingPort(null)}
+          applianceId={appliance.id}
+          port={connectingPort}
+          interfaces={allInterfaces}
+          hosts={allHosts}
+          networks={networks}
+          appliances={allAppliances}
+          connectedInterfaceIds={connectedInterfaceIds}
+          connectedPortIds={connectedPortIds}
+        />
+      )}
+
+      <ConfirmDialog
+        isOpen={!!confirmDeletePort}
+        onClose={() => setConfirmDeletePort(null)}
+        onConfirm={() => {
+          if (confirmDeletePort) {
+            portDeleteMutation.mutate(confirmDeletePort.id);
+          }
+        }}
+        title={
+          confirmDeletePort
+            ? `Delete port ${confirmDeletePort.number}?`
+            : "Delete port?"
+        }
+        description={
+          <>
+            The port and any connection on it will be permanently removed. This
+            action cannot be undone.
+          </>
+        }
+        confirmLabel="Delete port"
+        cancelLabel="Cancel"
+        variant="danger"
+        icon={<Trash2 size={18} strokeWidth={2} />}
+        isLoading={portDeleteMutation.isPending}
       />
     </>
   );
