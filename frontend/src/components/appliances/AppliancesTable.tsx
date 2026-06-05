@@ -1,7 +1,8 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import {
   Button,
   Chip,
+  SortDescriptor,
   Table,
   TableBody,
   TableCell,
@@ -12,6 +13,7 @@ import {
 import { Network as NetworkIcon, Pencil, Router, Wifi as WifiIcon } from "lucide-react";
 
 import { ApplianceKind, NetworkAppliance, Site } from "@/api/schemas";
+import { ipToInt } from "@/lib/subnet";
 
 const KIND_PRESENTATION: Record<
   ApplianceKind,
@@ -59,11 +61,43 @@ export function AppliancesTable({
   const siteName = (a: NetworkAppliance) =>
     sitesById.get(a.site_id)?.name ?? "—";
 
+  const [sortDescriptor, setSortDescriptor] = useState<SortDescriptor>({
+    column: "name",
+    direction: "ascending",
+  });
+
+  const sorted = useMemo(() => {
+    const { column, direction } = sortDescriptor;
+    const mul = direction === "descending" ? -1 : 1;
+    const byName = (a: NetworkAppliance, b: NetworkAppliance) =>
+      a.name.localeCompare(b.name, undefined, { sensitivity: "base" });
+    return [...appliances].sort((a, b) => {
+      if (column === "mgmt") {
+        // Numeric IP order; blank management IPs always sort last,
+        // regardless of direction.
+        const ai = a.management_ip ? ipToInt(a.management_ip) : NaN;
+        const bi = b.management_ip ? ipToInt(b.management_ip) : NaN;
+        const aNull = Number.isNaN(ai);
+        const bNull = Number.isNaN(bi);
+        if (aNull && bNull) return byName(a, b);
+        if (aNull) return 1;
+        if (bNull) return -1;
+        return ai !== bi ? mul * (ai - bi) : byName(a, b);
+      }
+      if (column === "kind") {
+        const r = a.kind.localeCompare(b.kind);
+        return r !== 0 ? mul * r : byName(a, b);
+      }
+      // Default: name.
+      return mul * byName(a, b);
+    });
+  }, [appliances, sortDescriptor]);
+
   return (
     <>
       {/* Mobile: card list */}
       <ul className="md:hidden flex flex-col gap-2">
-        {appliances.map((a) => {
+        {sorted.map((a) => {
           const kp = KIND_PRESENTATION[a.kind];
           const KindIcon = kp.icon;
           return (
@@ -107,6 +141,8 @@ export function AppliancesTable({
         <Table
           aria-label="Appliances"
           removeWrapper
+          sortDescriptor={sortDescriptor}
+          onSortChange={setSortDescriptor}
           onRowAction={(key) => {
             const a = appliances.find((x) => x.id === String(key));
             if (a) onEdit(a);
@@ -122,16 +158,22 @@ export function AppliancesTable({
           }}
         >
           <TableHeader>
-            <TableColumn key="name">Name</TableColumn>
-            <TableColumn key="kind">Type</TableColumn>
+            <TableColumn key="name" allowsSorting>
+              Name
+            </TableColumn>
+            <TableColumn key="kind" allowsSorting>
+              Type
+            </TableColumn>
             <TableColumn key="site">Site</TableColumn>
             <TableColumn key="ports">Ports</TableColumn>
-            <TableColumn key="mgmt">Management IP</TableColumn>
+            <TableColumn key="mgmt" allowsSorting>
+              Management IP
+            </TableColumn>
             <TableColumn key="actions" align="end">
               <span className="sr-only">Actions</span>
             </TableColumn>
           </TableHeader>
-          <TableBody items={appliances}>
+          <TableBody items={sorted}>
             {(a) => {
               const kp = KIND_PRESENTATION[a.kind];
               const KindIcon = kp.icon;
