@@ -33,6 +33,7 @@ from models import (
     ApplianceLink,
     AppliancePort,
     ApplianceWifi,
+    Bond,
     Cluster,
     Host,
     HostLabel,
@@ -206,6 +207,18 @@ class ApplianceLinkIn(BaseModel):
     peer_interface_ref: Optional[str] = None
 
 
+class BondIn(BaseModel):
+    model_config = _COMMON_CFG
+    ref: str = Field(alias="_ref")
+    name: str
+    mode: str = "lacp"
+    # Exactly one parent (validated below). Members are port_refs (appliance
+    # bond) or interface_refs (host bond), matching the parent.
+    appliance_ref: Optional[str] = None
+    host_ref: Optional[str] = None
+    member_refs: List[str] = Field(default_factory=list)
+
+
 class ImportPayload(BaseModel):
     model_config = _COMMON_CFG
     schema_id: str = Field(alias="$schema")
@@ -223,6 +236,7 @@ class ImportPayload(BaseModel):
     appliances: List[ApplianceIn] = Field(default_factory=list)
     appliance_ports: List[AppliancePortIn] = Field(default_factory=list)
     appliance_links: List[ApplianceLinkIn] = Field(default_factory=list)
+    bonds: List[BondIn] = Field(default_factory=list)
 
 
 # =====================================================================
@@ -297,6 +311,9 @@ def export_all(
             ApplianceLink.created_at
         )
     ).all()
+    bonds = session.exec(
+        scope_list(select(Bond), Bond, ctx).order_by(Bond.created_at)
+    ).all()
 
     # Real-UUID -> document-local ref map, per entity type.
     site_ref = {s.id: f"s_{i}" for i, s in enumerate(sites)}
@@ -309,6 +326,29 @@ def export_all(
     interface_ref = {iface.id: f"if_{i}" for i, iface in enumerate(interfaces)}
     appliance_ref = {a.id: f"ap_{i}" for i, a in enumerate(appliances)}
     port_ref = {p.id: f"port_{i}" for i, p in enumerate(ports)}
+    bond_ref = {b.id: f"b_{i}" for i, b in enumerate(bonds)}
+
+    # Member refs per bond: appliance ports (ordered by number) or host
+    # interfaces (ordered by name, ip), resolved to their doc-local refs.
+    bond_member_refs: dict[UUID, list[str]] = {b.id: [] for b in bonds}
+    appliance_bond_ids = [b.id for b in bonds if b.appliance_id is not None]
+    host_bond_ids = [b.id for b in bonds if b.host_id is not None]
+    if appliance_bond_ids:
+        for p in session.exec(
+            select(AppliancePort)
+            .where(AppliancePort.bond_id.in_(appliance_bond_ids))
+            .order_by(AppliancePort.number)
+        ).all():
+            if p.bond_id in bond_member_refs and p.id in port_ref:
+                bond_member_refs[p.bond_id].append(port_ref[p.id])
+    if host_bond_ids:
+        for iface in session.exec(
+            select(Interface)
+            .where(Interface.bond_id.in_(host_bond_ids))
+            .order_by(Interface.name, Interface.ip)
+        ).all():
+            if iface.bond_id in bond_member_refs and iface.id in interface_ref:
+                bond_member_refs[iface.bond_id].append(interface_ref[iface.id])
 
     # Pre-fetch all ApplianceWifi rows in one go (mirrors host_label_refs).
     appliance_wifi_refs: dict[UUID, list[str]] = {a.id: [] for a in appliances}
@@ -480,6 +520,19 @@ def export_all(
                 else None,
             }
             for l in links
+        ],
+        "bonds": [
+            {
+                "_ref": bond_ref[b.id],
+                "name": b.name,
+                "mode": b.mode,
+                "appliance_ref": appliance_ref.get(b.appliance_id)
+                if b.appliance_id
+                else None,
+                "host_ref": host_ref.get(b.host_id) if b.host_id else None,
+                "member_refs": bond_member_refs.get(b.id, []),
+            }
+            for b in bonds
         ],
     }
 
@@ -763,6 +816,56 @@ def import_all(
                     detail=f"Link #{idx}: peer_interface_ref '{lk.peer_interface_ref}' does not match any interface",
                 )
 
+    # ---- Bonds cross-refs ----
+    _check_unique([b.ref for b in payload.bonds], "bond")
+    # member ref -> its parent ref, to verify a bond's members share its parent.
+    port_parent_ref = {p.ref: p.appliance_ref for p in payload.appliance_ports}
+    iface_parent_ref = {
+        iface.ref: iface.host_ref
+        for iface in payload.interfaces
+        if iface.ref is not None
+    }
+    for b in payload.bonds:
+        if (b.appliance_ref is None) == (b.host_ref is None):
+            raise HTTPException(
+                status_code=422,
+                detail=f"Bond '{b.name}': exactly one of appliance_ref or host_ref must be set",
+            )
+        if b.appliance_ref is not None:
+            if b.appliance_ref not in appliance_refs:
+                raise HTTPException(
+                    status_code=422,
+                    detail=f"Bond '{b.name}': appliance_ref '{b.appliance_ref}' does not match any appliance",
+                )
+            for mref in b.member_refs:
+                if mref not in port_refs:
+                    raise HTTPException(
+                        status_code=422,
+                        detail=f"Bond '{b.name}': member '{mref}' is not a port",
+                    )
+                if port_parent_ref.get(mref) != b.appliance_ref:
+                    raise HTTPException(
+                        status_code=422,
+                        detail=f"Bond '{b.name}': member '{mref}' belongs to a different appliance",
+                    )
+        else:
+            if b.host_ref not in host_refs:
+                raise HTTPException(
+                    status_code=422,
+                    detail=f"Bond '{b.name}': host_ref '{b.host_ref}' does not match any host",
+                )
+            for mref in b.member_refs:
+                if mref not in interface_ref_set:
+                    raise HTTPException(
+                        status_code=422,
+                        detail=f"Bond '{b.name}': member '{mref}' is not an interface",
+                    )
+                if iface_parent_ref.get(mref) != b.host_ref:
+                    raise HTTPException(
+                        status_code=422,
+                        detail=f"Bond '{b.name}': member '{mref}' belongs to a different host",
+                    )
+
     # Document-level IP-in-network uniqueness: an IP can appear at most
     # once per (network_ref) across BOTH interfaces and vips. This catches
     # a malformed payload before we even touch the DB.
@@ -834,6 +937,10 @@ def import_all(
         #   NetworkAppliance → cascades to its ports → links, and clears
         #          appliance_wifi (deleted explicitly so it goes regardless of
         #          the Site cascade order).
+        #   Bond → deleted explicitly (SET NULL on members); also cascades
+        #          from its appliance/host, but we don't rely on order.
+        for b in session.exec(scope_list(select(Bond), Bond, ctx)).all():
+            session.delete(b)
         for ap in session.exec(
             scope_list(select(NetworkAppliance), NetworkAppliance, ctx)
         ).all():
@@ -1074,6 +1181,30 @@ def import_all(
         )
         session.add(row)
 
+    # Bonds — after appliances/ports and interfaces, so member ids exist.
+    # Membership is set by stamping bond_id on each member row.
+    for bd in payload.bonds:
+        row = Bond(
+            tenant_id=tenant_id,
+            **owner,
+            name=bd.name,
+            mode=bd.mode,
+            appliance_id=(
+                appliance_uuid[bd.appliance_ref] if bd.appliance_ref else None
+            ),
+            host_id=host_uuid[bd.host_ref] if bd.host_ref else None,
+        )
+        session.add(row)
+        session.flush()
+        for mref in bd.member_refs:
+            if bd.appliance_ref is not None:
+                member = session.get(AppliancePort, port_uuid[mref])
+            else:
+                member = session.get(Interface, interface_uuid[mref])
+            if member is not None:
+                member.bond_id = row.id
+                session.add(member)
+
     imported = {
         "sites": len(payload.sites),
         "wifis": len(payload.wifis),
@@ -1087,6 +1218,7 @@ def import_all(
         "appliances": len(payload.appliances),
         "appliance_ports": len(payload.appliance_ports),
         "appliance_links": len(payload.appliance_links),
+        "bonds": len(payload.bonds),
     }
 
     # Tenant-scope imports are audited (security event; counts + replace in
