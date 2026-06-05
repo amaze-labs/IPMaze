@@ -1,0 +1,575 @@
+"""
+CRUD for network appliances (router / switch / access point), their physical
+ports, the cabling between ports (and to host interfaces), and the Wifis an AP
+broadcasts.
+
+Scope & ownership follow the same rules as every other resource router
+(see routers/_scope.py): reads go through `scope_list`, single rows through
+`scoped_get` / `ctx_owns`, writes call `require_write(ctx)` and stamp
+ownership via `owner_fields(ctx)` + `tenant_id`.
+
+Cross-resource uniqueness:
+  - A management IP may not collide with an interface / VIP / other appliance
+    in the same network (`find_ip_collision_in_network`).
+  - A port (or host interface) is cabled at most once. The DB has unique
+    backstops on each endpoint column; the broader "a port can't be both
+    `port_id` and `peer_port_id` across rows" rule is enforced here.
+"""
+
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy import or_
+from sqlmodel import Session, select
+
+from dependencies import get_session, get_context, require_write, RequestContext
+from models import (
+    ApplianceLink,
+    ApplianceLinkCreate,
+    ApplianceLinkRead,
+    AppliancePort,
+    AppliancePortCreate,
+    AppliancePortRead,
+    AppliancePortUpdate,
+    ApplianceRead,
+    ApplianceWifi,
+    Interface,
+    Network,
+    NetworkAppliance,
+    NetworkApplianceCreate,
+    ApplianceUpdate,
+    Site,
+    Wifi,
+    assert_ip_in_subnet,
+    find_ip_collision_in_network,
+)
+from routers._scope import owner_fields, scope_list, scoped_get
+
+router = APIRouter(dependencies=[Depends(get_context)])
+
+
+# ---------------------------------------------------------------------
+# Helpers
+# ---------------------------------------------------------------------
+
+def _assert_mgmt_ip_in_subnet(ip: str, subnet: str) -> None:
+    """A management IP only has to fall inside its network. Unlike host
+    interfaces / VIPs we do NOT reject the gateway / network / broadcast
+    address — an appliance often IS the gateway."""
+    try:
+        assert_ip_in_subnet(ip, subnet)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+def _validate_mgmt_ip(
+    session: Session,
+    ctx: RequestContext,
+    ip,
+    network_id,
+    exclude_appliance_id=None,
+) -> None:
+    """When BOTH a management IP and network are set, ensure the IP is inside
+    the network's subnet (in scope) and free of collisions."""
+    if ip is None or network_id is None:
+        return
+    net = scoped_get(session, Network, network_id, ctx, "Management network not found")
+    _assert_mgmt_ip_in_subnet(ip, net.subnet)
+    collision = find_ip_collision_in_network(
+        session, network_id, ip, exclude_appliance_id=exclude_appliance_id
+    )
+    if collision:
+        raise HTTPException(status_code=409, detail=collision)
+
+
+def _ports_for_appliance(session: Session, appliance_id: UUID) -> list[AppliancePort]:
+    return session.exec(
+        select(AppliancePort)
+        .where(AppliancePort.appliance_id == appliance_id)
+        .order_by(AppliancePort.number)
+    ).all()
+
+
+def _wifi_ids_for_appliance(session: Session, appliance_id: UUID) -> list[UUID]:
+    return list(
+        session.exec(
+            select(ApplianceWifi.wifi_id).where(
+                ApplianceWifi.appliance_id == appliance_id
+            )
+        ).all()
+    )
+
+
+def _links_for_ports(
+    session: Session, port_ids: list[UUID]
+) -> list[ApplianceLink]:
+    """Every link with one of `port_ids` on EITHER endpoint."""
+    if not port_ids:
+        return []
+    return session.exec(
+        select(ApplianceLink).where(
+            or_(
+                ApplianceLink.port_id.in_(port_ids),
+                ApplianceLink.peer_port_id.in_(port_ids),
+            )
+        )
+    ).all()
+
+
+def _serialize_appliance(session: Session, a: NetworkAppliance) -> dict:
+    """Build the ApplianceRead payload, attaching ports, links and wifi_ids
+    server-side (no ORM relationships — mirrors how sites attach
+    latest_speedtest)."""
+    ports = _ports_for_appliance(session, a.id)
+    links = _links_for_ports(session, [p.id for p in ports])
+    return {
+        "id": a.id,
+        "kind": a.kind,
+        "name": a.name,
+        "model": a.model,
+        "description": a.description,
+        "management_ip": a.management_ip,
+        "management_mac": a.management_mac,
+        "management_network_id": a.management_network_id,
+        "site_id": a.site_id,
+        "user_id": a.user_id,
+        "tenant_id": a.tenant_id,
+        "created_by_token_id": a.created_by_token_id,
+        "created_at": a.created_at,
+        "updated_at": a.updated_at,
+        "wifi_ids": _wifi_ids_for_appliance(session, a.id),
+        "ports": [AppliancePortRead.model_validate(p, from_attributes=True) for p in ports],
+        "links": [ApplianceLinkRead.model_validate(l, from_attributes=True) for l in links],
+    }
+
+
+def _replace_appliance_wifis(
+    session: Session, appliance_id: UUID, wifi_ids: list[UUID]
+) -> None:
+    for r in session.exec(
+        select(ApplianceWifi).where(ApplianceWifi.appliance_id == appliance_id)
+    ).all():
+        session.delete(r)
+    for wid in set(wifi_ids):
+        session.add(ApplianceWifi(appliance_id=appliance_id, wifi_id=wid))
+
+
+def _scoped_port_of_appliance(
+    session: Session, appliance: NetworkAppliance, port_id: UUID
+) -> AppliancePort:
+    """Resolve a port that MUST belong to `appliance`. 404 otherwise. The
+    appliance itself is already scope-checked by the caller, so a port that
+    belongs to it is implicitly in scope."""
+    port = session.get(AppliancePort, port_id)
+    if port is None or port.appliance_id != appliance.id:
+        raise HTTPException(status_code=404, detail="Port not found")
+    return port
+
+
+def _port_is_linked(
+    session: Session, port_id: UUID, exclude_link_id: UUID | None = None
+) -> bool:
+    """True if `port_id` is cabled — as either endpoint of any link."""
+    stmt = select(ApplianceLink).where(
+        or_(
+            ApplianceLink.port_id == port_id,
+            ApplianceLink.peer_port_id == port_id,
+        )
+    )
+    if exclude_link_id is not None:
+        stmt = stmt.where(ApplianceLink.id != exclude_link_id)
+    return session.exec(stmt).first() is not None
+
+
+def _interface_is_linked(session: Session, interface_id: UUID) -> bool:
+    return (
+        session.exec(
+            select(ApplianceLink).where(
+                ApplianceLink.peer_interface_id == interface_id
+            )
+        ).first()
+        is not None
+    )
+
+
+# ---------------------------------------------------------------------
+# Appliance CRUD
+# ---------------------------------------------------------------------
+
+@router.post("/api/appliances", response_model=ApplianceRead, tags=["appliances"])
+def create_appliance(
+    payload: NetworkApplianceCreate,
+    session: Session = Depends(get_session),
+    ctx: RequestContext = Depends(get_context),
+):
+    require_write(ctx)
+    scoped_get(session, Site, payload.site_id, ctx, "Site not found")
+
+    if payload.kind != "ap" and payload.wifi_ids:
+        raise HTTPException(
+            status_code=422, detail="Only access points can broadcast Wi-Fi"
+        )
+    for wid in set(payload.wifi_ids):
+        scoped_get(session, Wifi, wid, ctx, f"Wifi {wid} not found")
+
+    _validate_mgmt_ip(
+        session, ctx, payload.management_ip, payload.management_network_id
+    )
+
+    db = NetworkAppliance(
+        kind=payload.kind,
+        name=payload.name,
+        model=payload.model,
+        description=payload.description,
+        management_ip=payload.management_ip,
+        management_mac=payload.management_mac,
+        management_network_id=payload.management_network_id,
+        site_id=payload.site_id,
+        tenant_id=ctx.tenant_id,
+        **owner_fields(ctx),
+    )
+    session.add(db)
+    session.flush()  # populate db.id
+
+    # Bulk-create ports 1..port_count with the supplied defaults.
+    if payload.port_count:
+        d = payload.port_defaults
+        for n in range(1, payload.port_count + 1):
+            session.add(
+                AppliancePort(
+                    appliance_id=db.id,
+                    number=n,
+                    speed=d.speed if d else None,
+                    media=d.media if d else None,
+                    poe=bool(d.poe) if (d and d.poe is not None) else False,
+                    tenant_id=ctx.tenant_id,
+                    **owner_fields(ctx),
+                )
+            )
+
+    for wid in set(payload.wifi_ids):
+        session.add(ApplianceWifi(appliance_id=db.id, wifi_id=wid))
+
+    session.commit()
+    session.refresh(db)
+    return _serialize_appliance(session, db)
+
+
+@router.get("/api/appliances", response_model=list[ApplianceRead], tags=["appliances"])
+def read_appliances(
+    session: Session = Depends(get_session),
+    ctx: RequestContext = Depends(get_context),
+):
+    appliances = session.exec(
+        scope_list(select(NetworkAppliance), NetworkAppliance, ctx)
+    ).all()
+    return [_serialize_appliance(session, a) for a in appliances]
+
+
+@router.get(
+    "/api/appliances/{appliance_id}",
+    response_model=ApplianceRead,
+    tags=["appliances"],
+)
+def read_appliance(
+    appliance_id: UUID,
+    session: Session = Depends(get_session),
+    ctx: RequestContext = Depends(get_context),
+):
+    a = scoped_get(session, NetworkAppliance, appliance_id, ctx, "Appliance not found")
+    return _serialize_appliance(session, a)
+
+
+@router.put(
+    "/api/appliances/{appliance_id}",
+    response_model=ApplianceRead,
+    tags=["appliances"],
+)
+def update_appliance(
+    appliance_id: UUID,
+    payload: ApplianceUpdate,
+    session: Session = Depends(get_session),
+    ctx: RequestContext = Depends(get_context),
+):
+    require_write(ctx)
+    a = scoped_get(session, NetworkAppliance, appliance_id, ctx, "Appliance not found")
+
+    data = payload.model_dump(exclude_unset=True)
+    new_wifi_ids = data.pop("wifi_ids", None)
+
+    if "site_id" in data and data["site_id"] is not None:
+        scoped_get(session, Site, data["site_id"], ctx, "Site not found")
+
+    # Re-validate the management IP whenever the IP or its network changes,
+    # using the merged (effective) values.
+    if "management_ip" in data or "management_network_id" in data:
+        eff_ip = data.get("management_ip", a.management_ip)
+        eff_net = data.get("management_network_id", a.management_network_id)
+        _validate_mgmt_ip(
+            session, ctx, eff_ip, eff_net, exclude_appliance_id=a.id
+        )
+
+    # Replace the AP's Wifi set (kind is immutable, so check the row's kind).
+    if new_wifi_ids is not None:
+        if a.kind != "ap" and new_wifi_ids:
+            raise HTTPException(
+                status_code=422,
+                detail="Only access points can broadcast Wi-Fi",
+            )
+        for wid in set(new_wifi_ids):
+            scoped_get(session, Wifi, wid, ctx, f"Wifi {wid} not found")
+        _replace_appliance_wifis(session, a.id, new_wifi_ids)
+
+    for key, value in data.items():
+        setattr(a, key, value)
+
+    session.add(a)
+    session.commit()
+    session.refresh(a)
+    return _serialize_appliance(session, a)
+
+
+@router.delete("/api/appliances/{appliance_id}", tags=["appliances"])
+def delete_appliance(
+    appliance_id: UUID,
+    session: Session = Depends(get_session),
+    ctx: RequestContext = Depends(get_context),
+):
+    """DB cascade removes the appliance's ports (and their links) plus its
+    appliance_wifi rows."""
+    require_write(ctx)
+    a = scoped_get(session, NetworkAppliance, appliance_id, ctx, "Appliance not found")
+    session.delete(a)
+    session.commit()
+    return {"message": "Appliance deleted"}
+
+
+# ---------------------------------------------------------------------
+# Ports (nested under an appliance)
+# ---------------------------------------------------------------------
+
+@router.get(
+    "/api/appliances/{appliance_id}/ports",
+    response_model=list[AppliancePortRead],
+    tags=["appliances"],
+)
+def read_ports(
+    appliance_id: UUID,
+    session: Session = Depends(get_session),
+    ctx: RequestContext = Depends(get_context),
+):
+    a = scoped_get(session, NetworkAppliance, appliance_id, ctx, "Appliance not found")
+    return _ports_for_appliance(session, a.id)
+
+
+@router.post(
+    "/api/appliances/{appliance_id}/ports",
+    response_model=AppliancePortRead,
+    tags=["appliances"],
+)
+def create_port(
+    appliance_id: UUID,
+    payload: AppliancePortCreate,
+    session: Session = Depends(get_session),
+    ctx: RequestContext = Depends(get_context),
+):
+    require_write(ctx)
+    a = scoped_get(session, NetworkAppliance, appliance_id, ctx, "Appliance not found")
+
+    existing = session.exec(
+        select(AppliancePort).where(
+            AppliancePort.appliance_id == a.id,
+            AppliancePort.number == payload.number,
+        )
+    ).first()
+    if existing is not None:
+        raise HTTPException(
+            status_code=409,
+            detail=f"Port number {payload.number} already exists on this appliance",
+        )
+
+    port = AppliancePort(
+        **payload.model_dump(),
+        appliance_id=a.id,
+        tenant_id=ctx.tenant_id,
+        **owner_fields(ctx),
+    )
+    session.add(port)
+    session.commit()
+    session.refresh(port)
+    return port
+
+
+@router.put(
+    "/api/appliances/{appliance_id}/ports/{port_id}",
+    response_model=AppliancePortRead,
+    tags=["appliances"],
+)
+def update_port(
+    appliance_id: UUID,
+    port_id: UUID,
+    payload: AppliancePortUpdate,
+    session: Session = Depends(get_session),
+    ctx: RequestContext = Depends(get_context),
+):
+    require_write(ctx)
+    a = scoped_get(session, NetworkAppliance, appliance_id, ctx, "Appliance not found")
+    port = _scoped_port_of_appliance(session, a, port_id)
+
+    data = payload.model_dump(exclude_unset=True)
+
+    # Enforce per-appliance number uniqueness when the number changes.
+    if "number" in data and data["number"] != port.number:
+        clash = session.exec(
+            select(AppliancePort).where(
+                AppliancePort.appliance_id == a.id,
+                AppliancePort.number == data["number"],
+                AppliancePort.id != port.id,
+            )
+        ).first()
+        if clash is not None:
+            raise HTTPException(
+                status_code=409,
+                detail=f"Port number {data['number']} already exists on this appliance",
+            )
+
+    for key, value in data.items():
+        setattr(port, key, value)
+
+    session.add(port)
+    session.commit()
+    session.refresh(port)
+    return port
+
+
+@router.delete(
+    "/api/appliances/{appliance_id}/ports/{port_id}",
+    tags=["appliances"],
+)
+def delete_port(
+    appliance_id: UUID,
+    port_id: UUID,
+    session: Session = Depends(get_session),
+    ctx: RequestContext = Depends(get_context),
+):
+    """DB cascade removes any link this port is an endpoint of."""
+    require_write(ctx)
+    a = scoped_get(session, NetworkAppliance, appliance_id, ctx, "Appliance not found")
+    port = _scoped_port_of_appliance(session, a, port_id)
+    session.delete(port)
+    session.commit()
+    return {"message": "Port deleted"}
+
+
+# ---------------------------------------------------------------------
+# Links / connections
+# ---------------------------------------------------------------------
+
+@router.post(
+    "/api/appliances/{appliance_id}/ports/{port_id}/link",
+    response_model=ApplianceLinkRead,
+    tags=["appliances"],
+)
+def create_link(
+    appliance_id: UUID,
+    port_id: UUID,
+    payload: ApplianceLinkCreate,
+    session: Session = Depends(get_session),
+    ctx: RequestContext = Depends(get_context),
+):
+    """Cable `port_id` to EITHER another appliance port OR a host interface
+    (the model enforces exactly one peer). Each endpoint is cabled at most
+    once."""
+    require_write(ctx)
+    a = scoped_get(session, NetworkAppliance, appliance_id, ctx, "Appliance not found")
+    port = _scoped_port_of_appliance(session, a, port_id)
+
+    if _port_is_linked(session, port.id):
+        raise HTTPException(
+            status_code=409, detail="This port is already connected"
+        )
+
+    if payload.peer_port_id is not None:
+        if payload.peer_port_id == port.id:
+            raise HTTPException(
+                status_code=422, detail="A port cannot be linked to itself"
+            )
+        peer = scoped_get(
+            session, AppliancePort, payload.peer_port_id, ctx, "Peer port not found"
+        )
+        if _port_is_linked(session, peer.id):
+            raise HTTPException(
+                status_code=409, detail="The peer port is already connected"
+            )
+    else:
+        peer_iface = scoped_get(
+            session,
+            Interface,
+            payload.peer_interface_id,
+            ctx,
+            "Peer interface not found",
+        )
+        if _interface_is_linked(session, peer_iface.id):
+            raise HTTPException(
+                status_code=409,
+                detail="The peer interface is already connected",
+            )
+
+    link = ApplianceLink(
+        port_id=port.id,
+        peer_port_id=payload.peer_port_id,
+        peer_interface_id=payload.peer_interface_id,
+        tenant_id=ctx.tenant_id,
+        **owner_fields(ctx),
+    )
+    session.add(link)
+    session.commit()
+    session.refresh(link)
+    return link
+
+
+@router.delete(
+    "/api/appliances/{appliance_id}/ports/{port_id}/link",
+    tags=["appliances"],
+)
+def delete_link(
+    appliance_id: UUID,
+    port_id: UUID,
+    session: Session = Depends(get_session),
+    ctx: RequestContext = Depends(get_context),
+):
+    """Remove the link where this port is an endpoint (port_id OR
+    peer_port_id)."""
+    require_write(ctx)
+    a = scoped_get(session, NetworkAppliance, appliance_id, ctx, "Appliance not found")
+    port = _scoped_port_of_appliance(session, a, port_id)
+
+    link = session.exec(
+        select(ApplianceLink).where(
+            or_(
+                ApplianceLink.port_id == port.id,
+                ApplianceLink.peer_port_id == port.id,
+            )
+        )
+    ).first()
+    if link is None:
+        raise HTTPException(status_code=404, detail="This port is not connected")
+
+    session.delete(link)
+    session.commit()
+    return {"message": "Link removed"}
+
+
+@router.get(
+    "/api/appliance-links",
+    response_model=list[ApplianceLinkRead],
+    tags=["appliances"],
+)
+def read_links(
+    session: Session = Depends(get_session),
+    ctx: RequestContext = Depends(get_context),
+):
+    """Flat list of every link in scope — handy for the topology diagram."""
+    return session.exec(
+        scope_list(select(ApplianceLink), ApplianceLink, ctx)
+    ).all()

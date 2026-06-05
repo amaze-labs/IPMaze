@@ -21,6 +21,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session
 
 from routers import (
+    appliances,
     auth_oidc,
     clusters,
     hosts,
@@ -232,6 +233,7 @@ def get_version() -> dict:
 # ---------------------------------------------------------------------
 # Routers
 # ---------------------------------------------------------------------
+app.include_router(appliances.router)
 app.include_router(clusters.router)
 app.include_router(hosts.router)
 app.include_router(interfaces.router)
