@@ -6,6 +6,7 @@ import {
   CornerDownLeft,
   MapPin,
   Network as NetworkIcon,
+  Router,
   Search,
   Server,
   Tag,
@@ -17,6 +18,7 @@ import {
 import { listSites } from "@/api/endpoints/sites";
 import { listNetworks } from "@/api/endpoints/networks";
 import { listHosts } from "@/api/endpoints/hosts";
+import { listAppliances } from "@/api/endpoints/appliances";
 import { listVips } from "@/api/endpoints/vips";
 import { listClusters } from "@/api/endpoints/clusters";
 import { listWifis } from "@/api/endpoints/wifis";
@@ -39,7 +41,15 @@ interface GlobalSearchModalProps {
   onClose: () => void;
 }
 
-type Kind = "site" | "network" | "host" | "vip" | "cluster" | "wifi" | "label";
+type Kind =
+  | "site"
+  | "network"
+  | "host"
+  | "appliance"
+  | "vip"
+  | "cluster"
+  | "wifi"
+  | "label";
 
 interface SearchHit {
   kind: Kind;
@@ -59,6 +69,7 @@ const KIND_META: Record<
   site: { label: "Sites", icon: MapPin, tint: "text-primary-300" },
   network: { label: "Networks", icon: NetworkIcon, tint: "text-primary-300" },
   host: { label: "Hosts", icon: Server, tint: "text-default-500" },
+  appliance: { label: "Appliances", icon: Router, tint: "text-primary-300" },
   vip: { label: "VIPs", icon: Waypoints, tint: "text-pink-400" },
   cluster: { label: "Clusters", icon: Boxes, tint: "text-secondary" },
   wifi: { label: "Wi-Fis", icon: WifiIcon, tint: "text-success" },
@@ -70,6 +81,7 @@ const KIND_ORDER: Kind[] = [
   "site",
   "network",
   "host",
+  "appliance",
   "vip",
   "cluster",
   "wifi",
@@ -102,6 +114,11 @@ export function GlobalSearchModal({ isOpen, onClose }: GlobalSearchModalProps) {
   const hostsQuery = useQuery({
     queryKey: ["hosts"],
     queryFn: listHosts,
+    enabled: isOpen,
+  });
+  const appliancesQuery = useQuery({
+    queryKey: ["appliances"],
+    queryFn: listAppliances,
     enabled: isOpen,
   });
   const vipsQuery = useQuery({
@@ -149,6 +166,7 @@ export function GlobalSearchModal({ isOpen, onClose }: GlobalSearchModalProps) {
       site: [],
       network: [],
       host: [],
+      appliance: [],
       vip: [],
       cluster: [],
       wifi: [],
@@ -190,6 +208,18 @@ export function GlobalSearchModal({ isOpen, onClose }: GlobalSearchModalProps) {
           primary: h.hostname,
           secondary: h.description ?? h.kind,
           to: `/hosts/${h.id}`,
+        });
+      }
+    }
+    for (const a of appliancesQuery.data ?? []) {
+      if (matches([a.name, a.model, a.management_ip, a.kind])) {
+        out.appliance.push({
+          kind: "appliance",
+          id: a.id,
+          primary: a.name,
+          secondary: `${a.kind} · ${a.management_ip ?? a.model ?? "—"}`,
+          // No appliance detail route yet — jump to the list view.
+          to: `/appliances`,
         });
       }
     }
@@ -251,6 +281,7 @@ export function GlobalSearchModal({ isOpen, onClose }: GlobalSearchModalProps) {
     sitesQuery.data,
     networksQuery.data,
     hostsQuery.data,
+    appliancesQuery.data,
     vipsQuery.data,
     clustersQuery.data,
     wifisQuery.data,
@@ -325,7 +356,7 @@ export function GlobalSearchModal({ isOpen, onClose }: GlobalSearchModalProps) {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={onKeyDown}
-            placeholder="Search sites, networks, hosts, VIPs, clusters…"
+            placeholder="Search sites, networks, hosts, appliances, VIPs…"
             className="flex-1 bg-transparent outline-none text-base text-foreground placeholder:text-default-500"
             autoCapitalize="off"
             autoCorrect="off"
