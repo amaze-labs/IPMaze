@@ -18,6 +18,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowRight,
   Cable,
+  ChevronDown,
+  ChevronRight,
   Layers,
   Network as NetworkIcon,
   Pencil,
@@ -68,6 +70,11 @@ import { ConnectPortModal } from "@/components/appliances/ConnectPortModal";
 import { BondFormModal } from "@/components/bonds/BondFormModal";
 import { ConnectBondModal } from "@/components/bonds/ConnectBondModal";
 import { invalidateWiring } from "@/components/bonds/wiring";
+import {
+  ConnectionPreview,
+  PreviewBond,
+  PreviewMember,
+} from "@/components/appliances/ConnectionPreview";
 import { useTenant } from "@/auth/TenantContext";
 
 interface ApplianceFormModalProps {
@@ -298,6 +305,7 @@ export function ApplianceFormModal({
   const [editingBond, setEditingBond] = useState<Bond | null>(null);
   const [connectingBond, setConnectingBond] = useState<Bond | null>(null);
   const [confirmDeleteBond, setConfirmDeleteBond] = useState<Bond | null>(null);
+  const [previewOpen, setPreviewOpen] = useState(true);
 
   useEffect(() => {
     if (isOpen) {
@@ -310,6 +318,7 @@ export function ApplianceFormModal({
       setEditingBond(null);
       setConnectingBond(null);
       setConfirmDeleteBond(null);
+      setPreviewOpen(true);
     }
   }, [isOpen]);
 
@@ -415,6 +424,47 @@ export function ApplianceFormModal({
     }
     return { kind: "port" as const, id: link.port_id };
   };
+
+  // ---- Live connection-preview model (reflects cached + just-applied edits) -
+  const previewMembers: PreviewMember[] = ports.map((p) => {
+    const conn = connectionFor(p);
+    let peer: PreviewMember["peer"] = null;
+    if (conn?.kind === "iface") {
+      const iface = interfaceById.get(conn.id);
+      const h = iface ? hostById.get(iface.host_id) : undefined;
+      peer = iface
+        ? { deviceName: h?.hostname ?? "host", portLabel: iface.name }
+        : null;
+    } else if (conn?.kind === "port") {
+      const info = portInfoById.get(conn.id);
+      peer = info
+        ? { deviceName: info.applianceName, portLabel: `port ${info.number}` }
+        : null;
+    }
+    return {
+      id: p.id,
+      label: `Port ${p.number}`,
+      bondId: p.bond_id,
+      peer,
+    };
+  });
+  const previewBonds: PreviewBond[] = myBonds.map((b) => {
+    let peerDeviceName: string | null = null;
+    for (const mid of b.member_ids) {
+      const m = previewMembers.find((x) => x.id === mid);
+      if (m?.peer) {
+        peerDeviceName = m.peer.deviceName;
+        break;
+      }
+    }
+    return {
+      id: b.id,
+      name: b.name,
+      mode: b.mode,
+      memberIds: b.member_ids,
+      peerDeviceName,
+    };
+  });
 
   const renderConnection = (port: AppliancePort) => {
     const conn = connectionFor(port);
@@ -1173,6 +1223,32 @@ export function ApplianceFormModal({
                           </div>
                         ))}
                       </div>
+                    </div>
+                  )}
+
+                  {/* Live connection preview (read-only) */}
+                  {isEdit && (
+                    <div className="pt-5 mt-1 border-t border-foreground/[0.05] space-y-3">
+                      <button
+                        type="button"
+                        onClick={() => setPreviewOpen((v) => !v)}
+                        className="flex items-center gap-1.5 text-[10px] uppercase tracking-[0.18em] text-default-500 font-medium pl-1 hover:text-foreground transition-colors"
+                      >
+                        {previewOpen ? (
+                          <ChevronDown size={12} />
+                        ) : (
+                          <ChevronRight size={12} />
+                        )}
+                        Preview
+                      </button>
+                      {previewOpen && (
+                        <ConnectionPreview
+                          focalName={detail?.name ?? appliance?.name ?? ""}
+                          focalKind="appliance"
+                          members={previewMembers}
+                          bonds={previewBonds}
+                        />
+                      )}
                     </div>
                   )}
 

@@ -16,6 +16,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowRight,
   Cable,
+  ChevronDown,
+  ChevronRight,
   Cpu,
   HardDrive,
   Layers,
@@ -67,6 +69,11 @@ import { BondFormModal } from "@/components/bonds/BondFormModal";
 import { ConnectBondModal } from "@/components/bonds/ConnectBondModal";
 import { ConnectInterfaceModal } from "@/components/bonds/ConnectInterfaceModal";
 import { invalidateWiring } from "@/components/bonds/wiring";
+import {
+  ConnectionPreview,
+  PreviewBond,
+  PreviewMember,
+} from "@/components/appliances/ConnectionPreview";
 import { EntityAutocomplete } from "@/components/common/EntityAutocomplete";
 import { EntityMultiPicker } from "@/components/common/EntityMultiPicker";
 
@@ -211,6 +218,7 @@ export function HostFormModal({
   const [editingBond, setEditingBond] = useState<Bond | null>(null);
   const [connectingBond, setConnectingBond] = useState<Bond | null>(null);
   const [confirmDeleteBond, setConfirmDeleteBond] = useState<Bond | null>(null);
+  const [previewOpen, setPreviewOpen] = useState(true);
 
   const toggleIface = (id: string) =>
     setSelectedIfaceIds((prev) => {
@@ -311,6 +319,37 @@ export function HostFormModal({
     return `${host?.hostname ?? "host"} · ${b.name}`;
   };
 
+  // ---- Live connection-preview model (host side) --------------------
+  const previewMembers: PreviewMember[] = hostInterfaces.map((iface) => {
+    const link = linkByInterface.get(iface.id);
+    const info = link ? portInfo.get(link.port_id) : undefined;
+    return {
+      id: iface.id,
+      label: iface.name,
+      bondId: iface.bond_id,
+      peer: info
+        ? { deviceName: info.applianceName, portLabel: `port ${info.number}` }
+        : null,
+    };
+  });
+  const previewBonds: PreviewBond[] = myBonds.map((b) => {
+    let peerDeviceName: string | null = null;
+    for (const mid of b.member_ids) {
+      const m = previewMembers.find((x) => x.id === mid);
+      if (m?.peer) {
+        peerDeviceName = m.peer.deviceName;
+        break;
+      }
+    }
+    return {
+      id: b.id,
+      name: b.name,
+      mode: b.mode,
+      memberIds: b.member_ids,
+      peerDeviceName,
+    };
+  });
+
   const ifaceDeleteMutation = useMutation({
     mutationFn: async (id: string) => deleteInterface(id),
     onSuccess: () => {
@@ -353,6 +392,7 @@ export function HostFormModal({
       setEditingBond(null);
       setConnectingBond(null);
       setConfirmDeleteBond(null);
+      setPreviewOpen(true);
     }
   }, [isOpen, host, reset]);
 
@@ -1026,6 +1066,32 @@ export function HostFormModal({
                           </div>
                         ))}
                       </div>
+                    </div>
+                  )}
+
+                  {/* Live connection preview (read-only) */}
+                  {isEdit && host && (
+                    <div className="pt-5 mt-1 border-t border-foreground/[0.05] space-y-3">
+                      <button
+                        type="button"
+                        onClick={() => setPreviewOpen((v) => !v)}
+                        className="flex items-center gap-1.5 text-[10px] uppercase tracking-[0.18em] text-default-500 font-medium pl-1 hover:text-foreground transition-colors"
+                      >
+                        {previewOpen ? (
+                          <ChevronDown size={12} />
+                        ) : (
+                          <ChevronRight size={12} />
+                        )}
+                        Preview
+                      </button>
+                      {previewOpen && (
+                        <ConnectionPreview
+                          focalName={host.hostname}
+                          focalKind="host"
+                          members={previewMembers}
+                          bonds={previewBonds}
+                        />
+                      )}
                     </div>
                   )}
 

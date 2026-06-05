@@ -1,0 +1,283 @@
+/**
+ * Live 1-hop connection preview for the wiring editor.
+ *
+ * A small, self-contained SVG mini-diagram: the focal device (the appliance or
+ * host being edited) in the center, with an edge to each connected neighbor
+ * (labeled with the remote port/interface). Bonds render as a grouped cluster
+ * with a single labeled aggregate edge when the whole bond is connected.
+ *
+ * The component is purely presentational and theme-aware: it draws with
+ * `currentColor` inside `text-foreground` / `text-primary` / `text-default-400`
+ * groups, so it follows the accent + dark/light theme with no hardcoded hex.
+ * It's intentionally data-shape-agnostic (a normalized model) so the future
+ * full Infrastructure diagram can reuse the same primitives.
+ */
+
+export interface PreviewMember {
+  id: string;
+  /** e.g. "Port 5" or "eth0". */
+  label: string;
+  bondId?: string | null;
+  /** The 1-hop neighbor this member is cabled to, if any. */
+  peer?: { deviceName: string; portLabel: string } | null;
+}
+
+export interface PreviewBond {
+  id: string;
+  name: string;
+  mode: string;
+  memberIds: string[];
+  /** Set when the whole bond is cabled to one peer device (aggregate edge). */
+  peerDeviceName?: string | null;
+}
+
+export interface ConnectionPreviewProps {
+  focalName: string;
+  focalKind: "appliance" | "host";
+  members: PreviewMember[];
+  bonds: PreviewBond[];
+}
+
+// A normalized left-side row + its (optional) edge to a neighbor.
+interface Row {
+  key: string;
+  label: string;
+  indent: boolean;
+  muted: boolean;
+  edgeTo?: string; // neighbor device name
+  edgeLabel?: string; // remote port/interface, or "LAG"
+}
+
+const VIEW_W = 520;
+const FOCAL_X = 8;
+const FOCAL_W = 196;
+const NEIGH_W = 196;
+const NEIGH_X = VIEW_W - NEIGH_W - 8;
+const HEADER_H = 26;
+const ROW_H = 17;
+const TOP = 8;
+const NEIGH_H = 34;
+const NEIGH_GAP = 10;
+
+export function ConnectionPreview({
+  focalName,
+  focalKind,
+  members,
+  bonds,
+}: ConnectionPreviewProps) {
+  const memberById = new Map(members.map((m) => [m.id, m]));
+
+  // Build the left-side rows (bonds + their members first, then standalone
+  // connected members) and collect edges.
+  const rows: Row[] = [];
+
+  for (const bond of bonds) {
+    const aggregate = !!bond.peerDeviceName;
+    rows.push({
+      key: `bond-${bond.id}`,
+      label: `${bond.name} · ${bond.mode}`,
+      indent: false,
+      muted: false,
+      edgeTo: bond.peerDeviceName ?? undefined,
+      edgeLabel: aggregate ? "LAG" : undefined,
+    });
+    for (const mid of bond.memberIds) {
+      const m = memberById.get(mid);
+      if (!m) continue;
+      rows.push({
+        key: `m-${m.id}`,
+        label: m.label,
+        indent: true,
+        muted: true,
+        // If the bond isn't aggregate-connected, surface any individual cable.
+        edgeTo: aggregate ? undefined : m.peer?.deviceName,
+        edgeLabel: aggregate ? undefined : m.peer?.portLabel,
+      });
+    }
+  }
+
+  // Standalone members (not in a bond) that are connected.
+  for (const m of members) {
+    if (m.bondId) continue;
+    if (!m.peer) continue;
+    rows.push({
+      key: `m-${m.id}`,
+      label: m.label,
+      indent: false,
+      muted: false,
+      edgeTo: m.peer.deviceName,
+      edgeLabel: m.peer.portLabel,
+    });
+  }
+
+  // Distinct neighbor devices, in first-seen order.
+  const neighbors: string[] = [];
+  for (const r of rows) {
+    if (r.edgeTo && !neighbors.includes(r.edgeTo)) neighbors.push(r.edgeTo);
+  }
+
+  const connectedMemberCount = members.filter(
+    (m) => m.peer || m.bondId,
+  ).length;
+  const otherCount = members.length - connectedMemberCount;
+
+  if (rows.length === 0) {
+    return (
+      <div className="rounded-2xl bg-foreground/[0.02] border border-foreground/[0.06] p-6 text-center text-xs text-default-500">
+        No connections yet. Cable a {focalKind === "host" ? "interface" : "port"}{" "}
+        or create a bond to see the preview.
+      </div>
+    );
+  }
+
+  const focalH = HEADER_H + rows.length * ROW_H + 8;
+  const neighborsH =
+    neighbors.length * NEIGH_H + Math.max(0, neighbors.length - 1) * NEIGH_GAP;
+  const height = Math.max(focalH, neighborsH + TOP * 2, 60);
+
+  const rowY = (i: number) => TOP + HEADER_H + i * ROW_H + ROW_H / 2;
+  const neighborY = (j: number) =>
+    TOP + j * (NEIGH_H + NEIGH_GAP) + NEIGH_H / 2;
+  const neighborIndex = (name: string) => neighbors.indexOf(name);
+
+  return (
+    <div className="rounded-2xl bg-foreground/[0.02] border border-foreground/[0.06] p-2">
+      <svg
+        viewBox={`0 0 ${VIEW_W} ${height}`}
+        width="100%"
+        role="img"
+        aria-label="Connection preview"
+        className="block"
+      >
+        {/* Edges (behind nodes) */}
+        <g className="text-primary">
+          {rows.map((r, i) => {
+            if (!r.edgeTo) return null;
+            const j = neighborIndex(r.edgeTo);
+            if (j < 0) return null;
+            const x1 = FOCAL_X + FOCAL_W;
+            const y1 = rowY(i);
+            const x2 = NEIGH_X;
+            const y2 = neighborY(j);
+            const mx = (x1 + x2) / 2;
+            const aggregate = r.edgeLabel === "LAG";
+            return (
+              <g key={`edge-${r.key}`}>
+                <path
+                  d={`M ${x1} ${y1} C ${mx} ${y1}, ${mx} ${y2}, ${x2} ${y2}`}
+                  fill="none"
+                  stroke="currentColor"
+                  strokeOpacity={0.55}
+                  strokeWidth={aggregate ? 2.5 : 1.25}
+                />
+                {r.edgeLabel && (
+                  <text
+                    x={mx}
+                    y={(y1 + y2) / 2 - 3}
+                    textAnchor="middle"
+                    fill="currentColor"
+                    fillOpacity={0.85}
+                    style={{ fontSize: 8 }}
+                  >
+                    {r.edgeLabel}
+                  </text>
+                )}
+              </g>
+            );
+          })}
+        </g>
+
+        {/* Focal node */}
+        <g className="text-foreground">
+          <rect
+            x={FOCAL_X}
+            y={TOP}
+            width={FOCAL_W}
+            height={focalH}
+            rx={10}
+            fill="currentColor"
+            fillOpacity={0.04}
+            stroke="currentColor"
+            strokeOpacity={0.18}
+          />
+          <text
+            x={FOCAL_X + 12}
+            y={TOP + 17}
+            fill="currentColor"
+            style={{ fontSize: 11, fontWeight: 600 }}
+          >
+            {focalName}
+          </text>
+          <text
+            x={FOCAL_X + FOCAL_W - 12}
+            y={TOP + 17}
+            textAnchor="end"
+            fill="currentColor"
+            fillOpacity={0.45}
+            style={{ fontSize: 8 }}
+          >
+            {focalKind}
+          </text>
+          {rows.map((r, i) => {
+            const isBond = r.key.startsWith("bond-");
+            return (
+              <text
+                key={`row-${r.key}`}
+                x={FOCAL_X + 12 + (r.indent ? 12 : 0)}
+                y={rowY(i) + 3}
+                fill="currentColor"
+                fillOpacity={r.muted ? 0.5 : 0.9}
+                style={{
+                  fontSize: 9.5,
+                  fontFamily: isBond ? undefined : "var(--font-mono, monospace)",
+                  fontWeight: isBond ? 600 : 400,
+                }}
+                className={isBond ? "text-secondary" : undefined}
+              >
+                {r.indent ? "↳ " : ""}
+                {r.label}
+              </text>
+            );
+          })}
+        </g>
+
+        {/* Neighbor nodes */}
+        {neighbors.map((name, j) => {
+          const y = TOP + j * (NEIGH_H + NEIGH_GAP);
+          return (
+            <g key={`n-${name}`} className="text-foreground">
+              <rect
+                x={NEIGH_X}
+                y={y}
+                width={NEIGH_W}
+                height={NEIGH_H}
+                rx={9}
+                fill="currentColor"
+                fillOpacity={0.04}
+                stroke="currentColor"
+                strokeOpacity={0.18}
+              />
+              <text
+                x={NEIGH_X + 12}
+                y={y + NEIGH_H / 2 + 3.5}
+                fill="currentColor"
+                fillOpacity={0.9}
+                style={{ fontSize: 10, fontWeight: 500 }}
+              >
+                {name}
+              </text>
+            </g>
+          );
+        })}
+      </svg>
+
+      {otherCount > 0 && (
+        <p className="text-[10px] text-default-400 text-center pt-1">
+          + {otherCount} other{" "}
+          {focalKind === "host" ? "interface" : "port"}
+          {otherCount === 1 ? "" : "s"} (not connected)
+        </p>
+      )}
+    </div>
+  );
+}
