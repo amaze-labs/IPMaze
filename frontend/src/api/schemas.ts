@@ -535,3 +535,123 @@ export const SiteVpnUpdateSchema = z.object({
 export type SiteVpn = z.infer<typeof SiteVpnSchema>;
 export type SiteVpnCreate = z.infer<typeof SiteVpnCreateSchema>;
 export type SiteVpnUpdate = z.infer<typeof SiteVpnUpdateSchema>;
+
+// =====================================================================
+// NETWORK APPLIANCE (router / switch / access point) + ports + links
+// =====================================================================
+
+export const APPLIANCE_KINDS = ["router", "switch", "ap"] as const;
+export type ApplianceKind = (typeof APPLIANCE_KINDS)[number];
+
+export const PORT_SPEEDS = [
+  "10M",
+  "100M",
+  "1G",
+  "2.5G",
+  "5G",
+  "10G",
+  "25G",
+  "40G",
+  "100G",
+] as const;
+export type PortSpeed = (typeof PORT_SPEEDS)[number];
+
+export const PORT_MEDIA = [
+  "RJ45",
+  "SFP",
+  "SFP+",
+  "SFP28",
+  "QSFP",
+  "QSFP28",
+] as const;
+export type PortMedia = (typeof PORT_MEDIA)[number];
+
+export const PORT_ROLES = ["access", "uplink"] as const;
+export type PortRole = (typeof PORT_ROLES)[number];
+
+export const AppliancePortSchema = z.object({
+  id: z.string().uuid(),
+  appliance_id: z.string().uuid(),
+  number: z.number().int(),
+  label: z.string().nullable().optional(),
+  speed: z.enum(PORT_SPEEDS).nullable().optional(),
+  media: z.enum(PORT_MEDIA).nullable().optional(),
+  poe: z.boolean().default(false),
+  role: z.enum(PORT_ROLES).default("access"),
+  user_id: z.string().uuid().nullable().optional(),
+  tenant_id: tenantIdField,
+  created_at: z.string(),
+  updated_at: z.string(),
+});
+
+export const ApplianceLinkSchema = z.object({
+  id: z.string().uuid(),
+  port_id: z.string().uuid(),
+  peer_port_id: z.string().uuid().nullable().optional(),
+  peer_interface_id: z.string().uuid().nullable().optional(),
+});
+
+export const NetworkApplianceSchema = z.object({
+  id: z.string().uuid(),
+  kind: z.enum(APPLIANCE_KINDS),
+  name: z.string(),
+  model: z.string().nullable().optional(),
+  description: z.string().nullable().optional(),
+  management_ip: z.string().nullable().optional(),
+  management_mac: z.string().nullable().optional(),
+  management_network_id: z.string().uuid().nullable().optional(),
+  site_id: z.string().uuid(),
+  user_id: z.string().uuid().nullable().optional(),
+  tenant_id: tenantIdField,
+  wifi_ids: z.array(z.string().uuid()).default([]),
+  ports: z.array(AppliancePortSchema).default([]),
+  links: z.array(ApplianceLinkSchema).default([]),
+  created_at: z.string(),
+  updated_at: z.string(),
+});
+
+export const AppliancePortDefaultsSchema = z.object({
+  speed: z.enum(PORT_SPEEDS).optional().nullable(),
+  media: z.enum(PORT_MEDIA).optional().nullable(),
+  poe: z.boolean().optional().nullable(),
+});
+
+export const ApplianceCreateSchema = z.object({
+  kind: z.enum(APPLIANCE_KINDS),
+  name: z.string().min(1, "Name is required").max(120, "Max 120 characters"),
+  model: z.string().max(120, "Max 120 characters").optional().nullable(),
+  description: z.string().max(500, "Max 500 characters").optional().nullable(),
+  // v4/v6 accepted server-side; keep the client lenient and let the backend
+  // surface a precise 422 if it's malformed.
+  management_ip: z.string().max(45).optional().nullable(),
+  management_mac: z
+    .union([z.string().regex(macRegex, "Must be a valid MAC"), z.literal("")])
+    .optional()
+    .nullable(),
+  management_network_id: z.string().uuid().optional().nullable(),
+  site_id: z.string().uuid("Site is required"),
+  wifi_ids: z.array(z.string().uuid()).default([]),
+  port_count: z.number().int().min(1).max(1024).optional().nullable(),
+  port_defaults: AppliancePortDefaultsSchema.optional().nullable(),
+});
+
+export const ApplianceUpdateSchema = z.object({
+  name: z.string().min(1).max(120).optional(),
+  model: z.string().max(120).optional().nullable(),
+  description: z.string().max(500).optional().nullable(),
+  site_id: z.string().uuid().optional(),
+  management_ip: z.string().max(45).optional().nullable(),
+  management_mac: z
+    .union([z.string().regex(macRegex, "Must be a valid MAC"), z.literal("")])
+    .optional()
+    .nullable(),
+  management_network_id: z.string().uuid().optional().nullable(),
+  wifi_ids: z.array(z.string().uuid()).optional(),
+});
+
+export type NetworkAppliance = z.infer<typeof NetworkApplianceSchema>;
+export type AppliancePort = z.infer<typeof AppliancePortSchema>;
+export type ApplianceLink = z.infer<typeof ApplianceLinkSchema>;
+export type AppliancePortDefaults = z.infer<typeof AppliancePortDefaultsSchema>;
+export type ApplianceCreate = z.infer<typeof ApplianceCreateSchema>;
+export type ApplianceUpdate = z.infer<typeof ApplianceUpdateSchema>;

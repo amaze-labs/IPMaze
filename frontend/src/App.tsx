@@ -8,6 +8,7 @@ import { NetworksPage } from "@/pages/NetworksPage";
 import { NetworkDetailsPage } from "@/pages/NetworkDetailsPage";
 import { HostsPage } from "@/pages/HostsPage";
 import { HostDetailsPage } from "@/pages/HostDetailsPage";
+import { AppliancesPage } from "@/pages/AppliancesPage";
 import { VipsPage } from "@/pages/VipsPage";
 import { VipDetailsPage } from "@/pages/VipDetailsPage";
 import { ClustersPage } from "@/pages/ClustersPage";
@@ -34,6 +35,7 @@ export default function App() {
         <Route path="/networks/:networkId" element={<NetworkDetailsPage />} />
         <Route path="/hosts" element={<HostsPage />} />
         <Route path="/hosts/:hostId" element={<HostDetailsPage />} />
+        <Route path="/appliances" element={<AppliancesPage />} />
         <Route path="/vips" element={<VipsPage />} />
         <Route path="/vips/:vipId" element={<VipDetailsPage />} />
         <Route path="/clusters" element={<ClustersPage />} />
