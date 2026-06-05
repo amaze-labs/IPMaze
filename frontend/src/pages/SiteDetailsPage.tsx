@@ -11,9 +11,11 @@ import {
   MapPin,
   Network as NetworkIcon,
   RefreshCw,
+  Router,
   Server,
   Trash2,
   Waypoints,
+  Wifi as WifiIcon,
 } from "lucide-react";
 import { format, formatDistanceToNow } from "date-fns";
 import {
@@ -39,6 +41,8 @@ import { listInterfaces } from "@/api/endpoints/interfaces";
 import { listHosts } from "@/api/endpoints/hosts";
 import { listVips } from "@/api/endpoints/vips";
 import { listSiteVpns } from "@/api/endpoints/siteVpns";
+import { listAppliances } from "@/api/endpoints/appliances";
+import { ApplianceKind } from "@/api/schemas";
 import { DetailsLayout } from "@/components/common/DetailsLayout";
 import { DetailsSection } from "@/components/common/DetailsSection";
 import { DetailsField } from "@/components/common/DetailsField";
@@ -51,6 +55,32 @@ const MiniMap = lazy(() =>
   import("@/components/map/MiniMap").then((m) => ({ default: m.MiniMap }))
 );
 import { formatBandwidth } from "@/lib/utils";
+
+// Appliance kind → list-row presentation. Colours come from the
+// semantic/accent palette (no hardcoded hex), matching AppliancesTable.
+const APPLIANCE_KIND_UI: Record<
+  ApplianceKind,
+  { label: string; icon: typeof Router; base: string; text: string }
+> = {
+  router: {
+    label: "Router",
+    icon: Router,
+    base: "bg-primary/15 border border-primary/30",
+    text: "text-primary-300",
+  },
+  switch: {
+    label: "Switch",
+    icon: NetworkIcon,
+    base: "bg-secondary/15 border border-secondary/30",
+    text: "text-secondary",
+  },
+  ap: {
+    label: "AP",
+    icon: WifiIcon,
+    base: "bg-warning/15 border border-warning/30",
+    text: "text-warning",
+  },
+};
 
 export function SiteDetailsPage() {
   const { siteId } = useParams<{ siteId: string }>();
@@ -76,6 +106,10 @@ export function SiteDetailsPage() {
   const vpnsQuery = useQuery({
     queryKey: ["site-vpns"],
     queryFn: () => listSiteVpns(),
+  });
+  const appliancesQuery = useQuery({
+    queryKey: ["appliances"],
+    queryFn: listAppliances,
   });
   const speedtestsQuery = useQuery({
     queryKey: ["site-speedtests", siteId],
@@ -103,6 +137,7 @@ export function SiteDetailsPage() {
   const allVips = vipsQuery.data ?? [];
   const allSites = sitesQuery.data ?? [];
   const allVpns = vpnsQuery.data ?? [];
+  const allAppliances = appliancesQuery.data ?? [];
 
   // ---- derived per-site -----------------------------------------
   const networksHere = useMemo(
@@ -143,6 +178,17 @@ export function SiteDetailsPage() {
   const sitesById = useMemo(
     () => new Map(allSites.map((s) => [s.id, s])),
     [allSites]
+  );
+  const appliancesHere = useMemo(
+    () =>
+      site
+        ? [...allAppliances]
+            .filter((a) => a.site_id === site.id)
+            .sort((a, b) =>
+              a.name.localeCompare(b.name, undefined, { sensitivity: "base" })
+            )
+        : [],
+    [site, allAppliances]
   );
 
   const [editOpen, setEditOpen] = useState(false);
@@ -359,6 +405,64 @@ export function SiteDetailsPage() {
                   </Link>
                 </li>
               ))}
+            </ul>
+          )}
+        </DetailsSection>
+
+        {/* Appliances here ------------------------------------------ */}
+        <DetailsSection
+          title="Appliances"
+          icon={<Router size={12} />}
+          rightSlot={
+            <span className="text-[10px] font-mono text-default-500">
+              {appliancesHere.length}
+            </span>
+          }
+        >
+          {appliancesHere.length === 0 ? (
+            <p className="text-sm text-default-400/70 italic">
+              No appliances defined for this site yet.
+            </p>
+          ) : (
+            <ul className="divide-y divide-foreground/[0.05] -mx-2">
+              {appliancesHere.map((a) => {
+                const ui = APPLIANCE_KIND_UI[a.kind];
+                const KindIcon = ui.icon;
+                return (
+                  <li key={a.id}>
+                    <Link
+                      to="/appliances"
+                      className="w-full text-left px-3 py-3 flex items-center gap-3 hover:bg-foreground/[0.03] rounded-lg transition-colors"
+                    >
+                      <KindIcon
+                        size={14}
+                        className="text-default-400 shrink-0"
+                      />
+                      <span className="font-mono font-medium text-sm flex-1 truncate">
+                        {a.name}
+                      </span>
+                      {a.management_ip && (
+                        <span className="font-mono text-[11px] text-default-500 hidden sm:inline">
+                          {a.management_ip}
+                        </span>
+                      )}
+                      <span className="text-[11px] text-default-500 tabular-nums">
+                        {a.ports.length} {a.ports.length === 1 ? "port" : "ports"}
+                      </span>
+                      <Chip
+                        size="sm"
+                        variant="flat"
+                        classNames={{
+                          base: `h-5 ${ui.base}`,
+                          content: `text-[10px] font-mono uppercase tracking-wider px-1.5 ${ui.text}`,
+                        }}
+                      >
+                        {ui.label}
+                      </Chip>
+                    </Link>
+                  </li>
+                );
+              })}
             </ul>
           )}
         </DetailsSection>
