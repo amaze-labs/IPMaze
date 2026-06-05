@@ -14,7 +14,14 @@ import {
   Sparkles,
 } from "lucide-react";
 
-import { Cluster, Host, Interface, Network, Vip } from "@/api/schemas";
+import {
+  Cluster,
+  Host,
+  Interface,
+  Network,
+  NetworkAppliance,
+  Vip,
+} from "@/api/schemas";
 import { clusterColor } from "@/lib/clusterColor";
 import { intToIp, ipToInt, parseSubnet } from "@/lib/subnet";
 
@@ -46,6 +53,8 @@ function hostKindIcon(kind: string | undefined | null) {
 function rowLinkTarget(row: IpRow): string | null {
   if (row.host) return `/hosts/${row.host.id}`;
   if (row.vip) return `/vips/${row.vip.id}`;
+  // No appliance detail route yet — link to the appliances list.
+  if (row.appliance) return `/appliances`;
   return null;
 }
 
@@ -55,6 +64,7 @@ export type IpStatus =
   | "gateway"
   | "used"
   | "vip"
+  | "appliance"
   | "dhcp"
   | "free";
 
@@ -74,6 +84,7 @@ interface IpRow {
   iface?: Interface;
   host?: Host;
   vip?: Vip;
+  appliance?: NetworkAppliance;
 }
 
 /**
@@ -115,6 +126,12 @@ const statusMeta: Record<
     text: "text-pink-400",
     icon: Waypoints,
   },
+  appliance: {
+    label: "Appliance",
+    chip: "bg-primary/15 border-primary/30",
+    text: "text-primary",
+    icon: Router,
+  },
   dhcp: {
     label: "DHCP",
     chip: "bg-secondary/15 border-secondary/30",
@@ -147,6 +164,8 @@ interface NetworkIpMapProps {
   hosts: Host[];
   vips: Vip[];
   clusters: Cluster[];
+  /** Appliances; their management IP on this network shows as used. */
+  appliances?: NetworkAppliance[];
   /**
    * When `true` the body uses the available height of its parent (i.e.
    * the modal body). When `false` (default for embedded use in the
@@ -168,6 +187,7 @@ export function NetworkIpMap({
   hosts,
   vips,
   clusters,
+  appliances = [],
   fillParent = false,
   showStats = true,
 }: NetworkIpMapProps) {
@@ -199,6 +219,21 @@ export function NetworkIpMap({
     for (const v of networkVips) m.set(v.ip, v);
     return m;
   }, [networkVips]);
+  // Appliances whose management IP lives on THIS network, keyed by that IP.
+  const networkAppliances = useMemo(
+    () =>
+      appliances.filter(
+        (a) => a.management_network_id === network.id && !!a.management_ip,
+      ),
+    [appliances, network.id]
+  );
+  const appliancesByIp = useMemo(() => {
+    const m = new Map<string, NetworkAppliance>();
+    for (const a of networkAppliances) {
+      if (a.management_ip) m.set(a.management_ip, a);
+    }
+    return m;
+  }, [networkAppliances]);
   const hostsById = useMemo(
     () => new Map(hosts.map((h) => [h.id, h])),
     [hosts]
@@ -225,6 +260,7 @@ export function NetworkIpMap({
       const ip = intToIp(ipInt);
       const iface = interfacesByIp.get(ip);
       const vip = vipsByIp.get(ip);
+      const appliance = appliancesByIp.get(ip);
       const host = iface ? hostsById.get(iface.host_id) : undefined;
       const isDhcp =
         dhcpStartInt !== null &&
@@ -244,13 +280,25 @@ export function NetworkIpMap({
         status = "used";
       } else if (vip) {
         status = "vip";
+      } else if (appliance) {
+        status = "appliance";
       } else if (isGateway) {
         status = "gateway";
       } else if (isDhcp) {
         status = "dhcp";
       }
 
-      return { ipInt, ip, status, isDhcp, isGateway, iface, vip, host };
+      return {
+        ipInt,
+        ip,
+        status,
+        isDhcp,
+        isGateway,
+        iface,
+        vip,
+        appliance,
+        host,
+      };
     };
 
     if (!tooLarge) {
@@ -274,6 +322,10 @@ export function NetworkIpMap({
       const n = ipToInt(v.ip);
       if (!Number.isNaN(n)) interesting.add(n);
     }
+    for (const a of networkAppliances) {
+      const n = a.management_ip ? ipToInt(a.management_ip) : NaN;
+      if (!Number.isNaN(n)) interesting.add(n);
+    }
 
     const sorted = Array.from(interesting)
       .filter((n) => n >= parsed.startInt && n <= parsed.endInt)
@@ -286,6 +338,8 @@ export function NetworkIpMap({
     networkInterfaces,
     vipsByIp,
     networkVips,
+    appliancesByIp,
+    networkAppliances,
     hostsById,
     dhcpStartInt,
     dhcpEndInt,
@@ -299,6 +353,7 @@ export function NetworkIpMap({
         total: 0,
         used: 0,
         vips: 0,
+        appliances: 0,
         dhcp: 0,
         free: 0,
         reserved: 0,
@@ -306,6 +361,7 @@ export function NetworkIpMap({
       };
     const used = networkInterfaces.length;
     const vipsCount = networkVips.length;
+    const appliancesCount = networkAppliances.length;
     const reserved =
       (parsed.hasNetworkAddress ? 1 : 0) +
       (parsed.hasBroadcastAddress ? 1 : 0);
@@ -316,12 +372,18 @@ export function NetworkIpMap({
         : 0;
     const freeApprox = Math.max(
       0,
-      parsed.totalIps - used - vipsCount - reserved - (gateway ? 1 : 0)
+      parsed.totalIps -
+        used -
+        vipsCount -
+        appliancesCount -
+        reserved -
+        (gateway ? 1 : 0)
     );
     return {
       total: parsed.totalIps,
       used,
       vips: vipsCount,
+      appliances: appliancesCount,
       dhcp: dhcpRange,
       free: freeApprox,
       reserved,
@@ -331,6 +393,7 @@ export function NetworkIpMap({
     parsed,
     networkInterfaces.length,
     networkVips.length,
+    networkAppliances.length,
     gatewayInt,
     dhcpStartInt,
     dhcpEndInt,
@@ -372,6 +435,9 @@ export function NetworkIpMap({
           row.vip?.hostname,
           row.vip?.description,
           row.vip?.mac,
+          row.appliance?.name,
+          row.appliance?.model,
+          row.appliance?.management_mac,
         ]
           .filter(Boolean)
           .join(" ")
@@ -413,6 +479,13 @@ export function NetworkIpMap({
           <StatChip label="Used" value={stats.used} tone="success" />
           {stats.vips > 0 && (
             <StatChip label="VIPs" value={stats.vips} tone="pink" />
+          )}
+          {stats.appliances > 0 && (
+            <StatChip
+              label="Appliances"
+              value={stats.appliances}
+              tone="primary"
+            />
           )}
           {stats.gateway > 0 && (
             <StatChip label="Gateway" value={1} tone="violet" />
@@ -556,7 +629,14 @@ export function NetworkIpMap({
 interface StatChipProps {
   label: string;
   value: number;
-  tone: "default" | "violet" | "secondary" | "success" | "warning" | "pink";
+  tone:
+    | "default"
+    | "violet"
+    | "secondary"
+    | "success"
+    | "warning"
+    | "pink"
+    | "primary";
 }
 
 export function StatChip({ label, value, tone }: StatChipProps) {
@@ -569,6 +649,8 @@ export function StatChip({ label, value, tone }: StatChipProps) {
     success: "bg-success/10 border-success/25 text-success",
     warning: "bg-warning/10 border-warning/25 text-warning",
     pink: "bg-pink-500/10 border-pink-500/25 text-pink-400",
+    // `primary` follows the user's accent — used for appliances.
+    primary: "bg-primary/10 border-primary/25 text-primary",
   }[tone];
 
   return (
@@ -622,8 +704,10 @@ const MobileIpRow = memo(function MobileIpRow({
   const flagDhcp = row.status !== "dhcp" && row.isDhcp;
   const flagTagged = !!row.iface?.tagged;
   const description =
-    row.host?.description?.trim() || row.vip?.description?.trim();
-  const mac = row.iface?.mac ?? row.vip?.mac;
+    row.host?.description?.trim() ||
+    row.vip?.description?.trim() ||
+    row.appliance?.description?.trim();
+  const mac = row.iface?.mac ?? row.vip?.mac ?? row.appliance?.management_mac;
   const clusterId = row.host?.cluster_id ?? row.vip?.cluster_id ?? null;
   const mobileCluster = clusterId ? clustersById.get(clusterId) : undefined;
   const mobileClusterColor = mobileCluster
@@ -651,7 +735,7 @@ const MobileIpRow = memo(function MobileIpRow({
           {meta.label}
         </Chip>
       </div>
-      {(row.host || row.vip || row.iface) && (
+      {(row.host || row.vip || row.iface || row.appliance) && (
         <div className="flex items-center gap-2 text-[11px] text-default-500 min-w-0">
           {row.host && (
             <span className="inline-flex items-center gap-1 min-w-0">
@@ -672,6 +756,14 @@ const MobileIpRow = memo(function MobileIpRow({
               />
               <span className="font-mono truncate text-foreground/80">
                 {row.vip.hostname}
+              </span>
+            </span>
+          )}
+          {row.appliance && !row.host && !row.vip && (
+            <span className="inline-flex items-center gap-1 min-w-0">
+              <Router size={11} className="text-default-400 shrink-0" />
+              <span className="font-mono truncate text-foreground/80">
+                {row.appliance.name}
               </span>
             </span>
           )}
@@ -745,10 +837,13 @@ const IpMapRow = memo(function IpMapRow({
   const flagDhcp = row.status !== "dhcp" && row.isDhcp;
   const flagTagged = !!row.iface?.tagged;
   const description =
-    row.host?.description?.trim() || row.vip?.description?.trim();
+    row.host?.description?.trim() ||
+    row.vip?.description?.trim() ||
+    row.appliance?.description?.trim();
   const hasAnyDetail = !!description || flagGateway || flagDhcp || flagTagged;
-  const ownerName = row.host?.hostname || row.vip?.hostname;
-  const ownerIcon = row.vip ? Waypoints : HostIcon;
+  const ownerName =
+    row.host?.hostname || row.vip?.hostname || row.appliance?.name;
+  const ownerIcon = row.vip ? Waypoints : row.appliance ? Router : HostIcon;
   const clusterId = row.host?.cluster_id ?? row.vip?.cluster_id ?? null;
   const cluster = clusterId ? clustersById.get(clusterId) : undefined;
   const linkTo = rowLinkTarget(row);
@@ -850,9 +945,9 @@ const IpMapRow = memo(function IpMapRow({
         )}
       </td>
       <td className="py-2.5 px-3">
-        {row.iface?.mac || row.vip?.mac ? (
+        {row.iface?.mac || row.vip?.mac || row.appliance?.management_mac ? (
           <span className="font-mono text-xs text-default-500 uppercase tracking-wider tabular-nums">
-            {row.iface?.mac ?? row.vip?.mac}
+            {row.iface?.mac ?? row.vip?.mac ?? row.appliance?.management_mac}
           </span>
         ) : (
           <span className="text-default-400/60 italic text-xs">—</span>

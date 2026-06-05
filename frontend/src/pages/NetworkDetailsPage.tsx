@@ -19,6 +19,7 @@ import { listInterfaces } from "@/api/endpoints/interfaces";
 import { listHosts } from "@/api/endpoints/hosts";
 import { listVips } from "@/api/endpoints/vips";
 import { listClusters } from "@/api/endpoints/clusters";
+import { listAppliances } from "@/api/endpoints/appliances";
 import { DetailsLayout } from "@/components/common/DetailsLayout";
 import { DetailsSection } from "@/components/common/DetailsSection";
 import { DetailsField } from "@/components/common/DetailsField";
@@ -50,6 +51,10 @@ export function NetworkDetailsPage() {
     queryKey: ["clusters"],
     queryFn: listClusters,
   });
+  const appliancesQuery = useQuery({
+    queryKey: ["appliances"],
+    queryFn: listAppliances,
+  });
 
   const network = networkQuery.data;
   const sites = sitesQuery.data ?? [];
@@ -58,6 +63,7 @@ export function NetworkDetailsPage() {
   const hosts = hostsQuery.data ?? [];
   const vips = vipsQuery.data ?? [];
   const clusters = clustersQuery.data ?? [];
+  const appliances = appliancesQuery.data ?? [];
 
   // ---- derived per-network views -----------------------------------
   const site = useMemo(
@@ -234,6 +240,7 @@ export function NetworkDetailsPage() {
             hosts={hosts}
             vips={vips}
             clusters={clusters}
+            appliances={appliances}
           />
         </DetailsSection>
 

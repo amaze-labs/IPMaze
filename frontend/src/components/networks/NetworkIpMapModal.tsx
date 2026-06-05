@@ -8,7 +8,14 @@ import {
   ModalHeader,
 } from "@heroui/react";
 
-import { Cluster, Host, Interface, Network, Vip } from "@/api/schemas";
+import {
+  Cluster,
+  Host,
+  Interface,
+  Network,
+  NetworkAppliance,
+  Vip,
+} from "@/api/schemas";
 import { NetworkIpMap } from "./NetworkIpMap";
 
 /**
@@ -27,6 +34,7 @@ interface NetworkIpMapModalProps {
   hosts: Host[];
   vips: Vip[];
   clusters: Cluster[];
+  appliances?: NetworkAppliance[];
 }
 
 export function NetworkIpMapModal({
@@ -37,6 +45,7 @@ export function NetworkIpMapModal({
   hosts,
   vips,
   clusters,
+  appliances = [],
 }: NetworkIpMapModalProps) {
   return (
     <Modal
@@ -92,6 +101,7 @@ export function NetworkIpMapModal({
                 hosts={hosts}
                 vips={vips}
                 clusters={clusters}
+                appliances={appliances}
                 fillParent
               />
             </ModalBody>
