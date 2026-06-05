@@ -655,3 +655,33 @@ export type ApplianceLink = z.infer<typeof ApplianceLinkSchema>;
 export type AppliancePortDefaults = z.infer<typeof AppliancePortDefaultsSchema>;
 export type ApplianceCreate = z.infer<typeof ApplianceCreateSchema>;
 export type ApplianceUpdate = z.infer<typeof ApplianceUpdateSchema>;
+
+// =====================================================================
+// AUDIT EVENT (read-only) — mirrors backend AuditEventRead
+// =====================================================================
+
+export const AUDIT_CATEGORIES = ["security", "application"] as const;
+export type AuditCategory = (typeof AUDIT_CATEGORIES)[number];
+
+export const AuditEventSchema = z.object({
+  id: z.string().uuid(),
+  created_at: z.string(),
+  category: z.string(),
+  action: z.string(),
+  tenant_id: z.string().uuid().nullable().optional(),
+  actor_user_id: z.string().uuid().nullable().optional(),
+  actor_token_id: z.string().uuid().nullable().optional(),
+  actor_label: z.string(),
+  target_type: z.string().nullable().optional(),
+  target_id: z.string().nullable().optional(),
+  target_label: z.string().nullable().optional(),
+  status: z.number().int().nullable().optional(),
+  method: z.string().nullable().optional(),
+  path: z.string().nullable().optional(),
+  ip: z.string().nullable().optional(),
+  request_id: z.string().nullable().optional(),
+  // Free-form structured extras; passthrough (we only display it).
+  event_metadata: z.record(z.unknown()).nullable().optional(),
+});
+
+export type AuditEvent = z.infer<typeof AuditEventSchema>;

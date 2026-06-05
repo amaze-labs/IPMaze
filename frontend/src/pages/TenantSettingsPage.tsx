@@ -46,6 +46,7 @@ import { EmptyState } from "@/components/common/EmptyState";
 import { UserAvatar } from "@/components/common/UserAvatar";
 import { TenantTokensSection } from "@/components/tenants/TenantTokensSection";
 import { TenantBackupSection } from "@/components/tenants/TenantBackupSection";
+import { AuditLogSection } from "@/components/tenants/AuditLogSection";
 import { convertTenantToPersonal } from "@/api/endpoints/workspace";
 
 const ROLE_LABEL: Record<TenantRole, string> = {
@@ -546,6 +547,9 @@ export function TenantSettingsPage() {
           onError={onMutationError}
         />
       )}
+
+      {/* ---- Audit log (admin only) ---- */}
+      {isAdmin && <AuditLogSection tenantId={tenantId} />}
 
       {/* ---- Danger zone ---- */}
       <section className="rounded-2xl bg-danger/[0.04] border border-danger/15 p-5 sm:p-6">
