@@ -59,6 +59,11 @@ ALLOWED_PORT_MEDIA = {"RJ45", "SFP", "SFP+", "SFP28", "QSFP", "QSFP28"}
 ALLOWED_PORT_ROLES = {"access", "uplink"}
 PORT_ROLE_DEFAULT = "access"
 
+# Audit-event categories. `security` covers auth + access-control events
+# (login, membership/role/token changes); `application` covers ordinary
+# resource CRUD.
+ALLOWED_AUDIT_CATEGORIES = {"security", "application"}
+
 _MAC_HEX = re.compile(r"^[0-9A-F]{12}$")
 # Endpoint string for site-to-site VPNs: accepts a valid IP (IPv4/IPv6) or
 # a hostname/FQDN (DDNS is common for IPSec setups, and WireGuard often
@@ -2136,3 +2141,91 @@ class AgentReport(BaseModel):
 # Resolve the forward reference on SiteRead.latest_speedtest now that
 # SiteSpeedtestRead is defined.
 SiteRead.model_rebuild()
+
+
+# =====================================================================
+# AUDIT EVENT — append-only activity log. NOT an owned resource: there's
+# no per-user ownership column; reads are admin-gated and tenant-filtered
+# (a tenant admin sees their tenant's events; account-level events have
+# tenant_id NULL). Rows are written by `backend/audit.py` and never updated.
+# =====================================================================
+
+class AuditEvent(SQLModel, table=True):
+    __tablename__ = "audit_event"
+    __table_args__ = (
+        Index("ix_audit_tenant_created", "tenant_id", "created_at"),
+        Index("ix_audit_actor_created", "actor_user_id", "created_at"),
+        Index("ix_audit_action", "action"),
+    )
+    id: UUID = Field(default_factory=uuid4, primary_key=True)
+    created_at: datetime = Field(
+        default_factory=_now_utc, nullable=False, index=True, sa_type=UtcDateTime
+    )
+    # See ALLOWED_AUDIT_CATEGORIES.
+    category: str = Field(max_length=16)
+    # Convention: "<resource>.<verb>" — e.g. "host.create",
+    # "member.role_change", "auth.login.failed".
+    action: str = Field(max_length=64)
+    # NULL for account-level events (login, registration); set for events
+    # scoped to a tenant. CASCADE so deleting a tenant drops its log.
+    tenant_id: Optional[UUID] = Field(
+        default=None, foreign_key="tenant.id", index=True, ondelete="CASCADE"
+    )
+    # Who did it. A real user OR a service-account token (mutually exclusive
+    # in practice). Both SET NULL on delete so the row survives with just the
+    # persisted `actor_label`.
+    actor_user_id: Optional[UUID] = Field(
+        default=None, foreign_key="user.id", index=True, ondelete="SET NULL"
+    )
+    actor_token_id: Optional[UUID] = Field(
+        default=None, foreign_key="tenant_token.id", ondelete="SET NULL"
+    )
+    # Human-readable actor at the time of the event: username, "svc:<name>",
+    # the attempted username on a failed login, or "anonymous".
+    actor_label: str = Field(max_length=NAME_MAX)
+    # What was acted on. `target_id` is a UUID-as-string, deliberately NOT a
+    # FK — the target may be deleted, and the log must outlive it.
+    target_type: Optional[str] = Field(default=None, max_length=32)
+    target_id: Optional[str] = Field(default=None, max_length=64)
+    target_label: Optional[str] = Field(default=None, max_length=NAME_MAX)
+    # Request context (best-effort).
+    status: Optional[int] = Field(default=None)
+    method: Optional[str] = Field(default=None, max_length=8)
+    path: Optional[str] = Field(default=None, max_length=255)
+    ip: Optional[str] = Field(default=None, max_length=IP_MAX)
+    request_id: Optional[str] = Field(default=None, max_length=64)
+    # Arbitrary structured extras (e.g. old/new role). JSON column, like
+    # Network.dhcp_dns. Named `event_metadata` because `metadata` is reserved
+    # by SQLAlchemy's declarative base.
+    event_metadata: Optional[dict] = Field(
+        default=None, sa_column=Column("event_metadata", JSON, nullable=True)
+    )
+
+    @field_validator("category")
+    @classmethod
+    def _validate_category(cls, v):
+        if v not in ALLOWED_AUDIT_CATEGORIES:
+            raise ValueError(
+                f"category must be one of {sorted(ALLOWED_AUDIT_CATEGORIES)}"
+            )
+        return v
+
+
+class AuditEventRead(SQLModel):
+    id: UUID
+    created_at: datetime
+    category: str
+    action: str
+    tenant_id: Optional[UUID] = None
+    actor_user_id: Optional[UUID] = None
+    actor_token_id: Optional[UUID] = None
+    actor_label: str
+    target_type: Optional[str] = None
+    target_id: Optional[str] = None
+    target_label: Optional[str] = None
+    status: Optional[int] = None
+    method: Optional[str] = None
+    path: Optional[str] = None
+    ip: Optional[str] = None
+    request_id: Optional[str] = None
+    event_metadata: Optional[dict] = None
