@@ -59,6 +59,10 @@ ALLOWED_PORT_MEDIA = {"RJ45", "SFP", "SFP+", "SFP28", "QSFP", "QSFP28"}
 ALLOWED_PORT_ROLES = {"access", "uplink"}
 PORT_ROLE_DEFAULT = "access"
 
+# Link-aggregation (bond / LAG) modes.
+ALLOWED_BOND_MODES = {"lacp", "static", "active-backup"}
+BOND_MODE_DEFAULT = "lacp"
+
 # Audit-event categories. `security` covers auth + access-control events
 # (login, membership/role/token changes); `application` covers ordinary
 # resource CRUD.
@@ -1018,6 +1022,11 @@ class Interface(InterfaceBase, table=True):
     created_by_token_id: Optional[UUID] = Field(
         default=None, foreign_key="tenant_token.id", index=True, ondelete="SET NULL"
     )
+    # Link-aggregation membership. NULL = not in a bond. Deleting the bond
+    # SET NULLs this (the interface and its cabling survive, just ungrouped).
+    bond_id: Optional[UUID] = Field(
+        default=None, foreign_key="bond.id", index=True, ondelete="SET NULL"
+    )
     created_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
     updated_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
 
@@ -1034,6 +1043,7 @@ class InterfaceRead(InterfaceBase):
     user_id: Optional[UUID] = None
     tenant_id: Optional[UUID] = None
     created_by_token_id: Optional[UUID] = None
+    bond_id: Optional[UUID] = None
     created_at: datetime
     updated_at: datetime
 
@@ -1718,6 +1728,11 @@ class AppliancePort(AppliancePortBase, table=True):
     created_by_token_id: Optional[UUID] = Field(
         default=None, foreign_key="tenant_token.id", index=True, ondelete="SET NULL"
     )
+    # Link-aggregation membership. NULL = not in a bond. Deleting the bond
+    # SET NULLs this (the port and its cabling survive, just ungrouped).
+    bond_id: Optional[UUID] = Field(
+        default=None, foreign_key="bond.id", index=True, ondelete="SET NULL"
+    )
     created_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
     updated_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
 
@@ -1732,6 +1747,7 @@ class AppliancePortRead(AppliancePortBase):
     user_id: Optional[UUID] = None
     tenant_id: Optional[UUID] = None
     created_by_token_id: Optional[UUID] = None
+    bond_id: Optional[UUID] = None
     created_at: datetime
     updated_at: datetime
 
@@ -1774,6 +1790,127 @@ class AppliancePortUpdate(SQLModel):
         if v not in ALLOWED_PORT_ROLES:
             raise ValueError(
                 f"role must be one of {sorted(ALLOWED_PORT_ROLES)}"
+            )
+        return v
+
+
+# ---- Bond (link aggregation / LAG) ----------------------------------
+# Groups members that are EITHER appliance ports (of ONE appliance) OR host
+# interfaces (of ONE host) — never a mix. Membership is a nullable bond_id FK
+# on the member tables (AppliancePort / Interface); cabling stays per-member
+# (ApplianceLink is unchanged). Deleting a bond SET NULLs the members' bond_id
+# (ungroup), leaving the members and their links intact.
+
+class Bond(SQLModel, table=True):
+    __tablename__ = "bond"
+    __table_args__ = (
+        # Name is unique per parent. The parent columns are nullable (exactly
+        # one is set), and SQLite treats NULLs as distinct, so a bond on an
+        # appliance doesn't collide with a host bond of the same name.
+        UniqueConstraint("appliance_id", "name", name="uq_bond_appliance_name"),
+        UniqueConstraint("host_id", "name", name="uq_bond_host_name"),
+    )
+    id: UUID = Field(default_factory=uuid4, primary_key=True)
+    name: str = Field(max_length=NAME_MAX)
+    mode: str = Field(default=BOND_MODE_DEFAULT, max_length=16)
+    # Exactly one parent (validated below). CASCADE: deleting the appliance
+    # or host removes its bonds (the members go via their own cascade).
+    appliance_id: Optional[UUID] = Field(
+        default=None,
+        foreign_key="network_appliance.id",
+        index=True,
+        ondelete="CASCADE",
+    )
+    host_id: Optional[UUID] = Field(
+        default=None, foreign_key="host.id", index=True, ondelete="CASCADE"
+    )
+    user_id: Optional[UUID] = Field(
+        default=None, foreign_key="user.id", index=True, ondelete="CASCADE"
+    )
+    tenant_id: Optional[UUID] = Field(
+        default=None, foreign_key="tenant.id", index=True, ondelete="CASCADE"
+    )
+    created_by_token_id: Optional[UUID] = Field(
+        default=None, foreign_key="tenant_token.id", index=True, ondelete="SET NULL"
+    )
+    created_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
+    updated_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
+
+    @field_validator("mode")
+    @classmethod
+    def _validate_mode(cls, v):
+        if v not in ALLOWED_BOND_MODES:
+            raise ValueError(
+                f"mode must be one of {sorted(ALLOWED_BOND_MODES)}"
+            )
+        return v
+
+    @model_validator(mode="after")
+    def _check_parent(self):
+        if (self.appliance_id is None) == (self.host_id is None):
+            raise ValueError(
+                "Exactly one of appliance_id or host_id must be set"
+            )
+        return self
+
+
+class BondCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=NAME_MAX)
+    mode: str = BOND_MODE_DEFAULT
+    appliance_id: Optional[UUID] = None
+    host_id: Optional[UUID] = None
+    # Initial members — appliance ports OR host interfaces, matching the
+    # bond's parent. Validated/applied by the router.
+    member_ids: List[UUID] = []
+
+    @field_validator("mode")
+    @classmethod
+    def _validate_mode(cls, v):
+        if v not in ALLOWED_BOND_MODES:
+            raise ValueError(
+                f"mode must be one of {sorted(ALLOWED_BOND_MODES)}"
+            )
+        return v
+
+    @model_validator(mode="after")
+    def _check_parent(self):
+        if (self.appliance_id is None) == (self.host_id is None):
+            raise ValueError(
+                "Exactly one of appliance_id or host_id must be set"
+            )
+        return self
+
+
+class BondRead(BaseModel):
+    id: UUID
+    name: str
+    mode: str
+    appliance_id: Optional[UUID] = None
+    host_id: Optional[UUID] = None
+    user_id: Optional[UUID] = None
+    tenant_id: Optional[UUID] = None
+    created_by_token_id: Optional[UUID] = None
+    # Member ids (port or interface ids), populated by the router.
+    member_ids: List[UUID] = []
+    created_at: datetime
+    updated_at: datetime
+
+
+class BondUpdate(BaseModel):
+    name: Optional[str] = Field(default=None, min_length=1, max_length=NAME_MAX)
+    mode: Optional[str] = None
+    # Replace semantics (like HostUpdate.label_ids): None = leave untouched,
+    # [] = clear all members, [...] = set exactly these.
+    member_ids: Optional[List[UUID]] = None
+
+    @field_validator("mode")
+    @classmethod
+    def _validate_mode(cls, v):
+        if v is None:
+            return v
+        if v not in ALLOWED_BOND_MODES:
+            raise ValueError(
+                f"mode must be one of {sorted(ALLOWED_BOND_MODES)}"
             )
         return v
 
