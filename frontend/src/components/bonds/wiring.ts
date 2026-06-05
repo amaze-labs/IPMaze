@@ -1,0 +1,20 @@
+import { QueryClient } from "@tanstack/react-query";
+
+/**
+ * Invalidate every query touched by a bond/link change, so both the appliance
+ * editor and the host editor refresh after any wiring operation.
+ * `["appliance"]` is a prefix of `["appliance", id]`, so a single invalidate
+ * covers all per-appliance detail queries.
+ */
+export function invalidateWiring(qc: QueryClient): void {
+  for (const key of [
+    ["appliances"],
+    ["appliance"],
+    ["appliance-links"],
+    ["hosts"],
+    ["interfaces"],
+    ["bonds"],
+  ]) {
+    qc.invalidateQueries({ queryKey: key });
+  }
+}

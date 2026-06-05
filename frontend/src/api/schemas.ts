@@ -379,6 +379,8 @@ export const InterfaceSchema = z.object({
   tagged: z.boolean().default(false),
   network_id: z.string().uuid(),
   host_id: z.string().uuid(),
+  // Link-aggregation membership — null = not in a bond.
+  bond_id: z.string().uuid().nullable().optional(),
   user_id: z.string().uuid(),
   tenant_id: tenantIdField,
   created_at: z.string(),
@@ -578,6 +580,8 @@ export const AppliancePortSchema = z.object({
   media: z.enum(PORT_MEDIA).nullable().optional(),
   poe: z.boolean().default(false),
   role: z.enum(PORT_ROLES).default("access"),
+  // Link-aggregation membership — null = not in a bond.
+  bond_id: z.string().uuid().nullable().optional(),
   user_id: z.string().uuid().nullable().optional(),
   tenant_id: tenantIdField,
   created_at: z.string(),
@@ -655,6 +659,44 @@ export type ApplianceLink = z.infer<typeof ApplianceLinkSchema>;
 export type AppliancePortDefaults = z.infer<typeof AppliancePortDefaultsSchema>;
 export type ApplianceCreate = z.infer<typeof ApplianceCreateSchema>;
 export type ApplianceUpdate = z.infer<typeof ApplianceUpdateSchema>;
+
+// =====================================================================
+// BOND (link aggregation / LAG)
+// =====================================================================
+
+export const BOND_MODES = ["lacp", "static", "active-backup"] as const;
+export type BondMode = (typeof BOND_MODES)[number];
+
+export const BondSchema = z.object({
+  id: z.string().uuid(),
+  name: z.string(),
+  mode: z.enum(BOND_MODES),
+  appliance_id: z.string().uuid().nullable().optional(),
+  host_id: z.string().uuid().nullable().optional(),
+  user_id: z.string().uuid().nullable().optional(),
+  tenant_id: tenantIdField,
+  member_ids: z.array(z.string().uuid()).default([]),
+  created_at: z.string(),
+  updated_at: z.string(),
+});
+
+export const BondCreateSchema = z.object({
+  name: z.string().min(1, "Name is required").max(120, "Max 120 characters"),
+  mode: z.enum(BOND_MODES),
+  appliance_id: z.string().uuid().optional().nullable(),
+  host_id: z.string().uuid().optional().nullable(),
+  member_ids: z.array(z.string().uuid()).default([]),
+});
+
+export const BondUpdateSchema = z.object({
+  name: z.string().min(1).max(120).optional(),
+  mode: z.enum(BOND_MODES).optional(),
+  member_ids: z.array(z.string().uuid()).optional(),
+});
+
+export type Bond = z.infer<typeof BondSchema>;
+export type BondCreate = z.infer<typeof BondCreateSchema>;
+export type BondUpdate = z.infer<typeof BondUpdateSchema>;
 
 // =====================================================================
 // AUDIT EVENT (read-only) — mirrors backend AuditEventRead

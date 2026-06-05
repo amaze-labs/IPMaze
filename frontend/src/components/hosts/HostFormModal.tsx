@@ -18,13 +18,16 @@ import {
   Cable,
   Cpu,
   HardDrive,
+  Layers,
   Pencil,
   Plus,
   Trash2,
+  Unplug,
 } from "lucide-react";
 import { format, formatDistanceToNow } from "date-fns";
 
 import {
+  Bond,
   Cluster,
   Host,
   HostCreate,
@@ -44,6 +47,12 @@ import {
   deleteInterface,
   listInterfaces,
 } from "@/api/endpoints/interfaces";
+import {
+  listAppliances,
+  listApplianceLinks,
+  unlinkPort,
+} from "@/api/endpoints/appliances";
+import { listBonds, deleteBond } from "@/api/endpoints/bonds";
 import { listNetworks } from "@/api/endpoints/networks";
 import { ApiError } from "@/api/client";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
@@ -54,6 +63,10 @@ import {
   InterfaceFormModal,
   StagedInterfaceValues,
 } from "@/components/interfaces/InterfaceFormModal";
+import { BondFormModal } from "@/components/bonds/BondFormModal";
+import { ConnectBondModal } from "@/components/bonds/ConnectBondModal";
+import { ConnectInterfaceModal } from "@/components/bonds/ConnectInterfaceModal";
+import { invalidateWiring } from "@/components/bonds/wiring";
 import { EntityAutocomplete } from "@/components/common/EntityAutocomplete";
 import { EntityMultiPicker } from "@/components/common/EntityMultiPicker";
 
@@ -187,6 +200,26 @@ export function HostFormModal({
   // Interfaces staged during host creation (persisted after createHost).
   const [staged, setStaged] = useState<StagedIface[]>([]);
 
+  // Wiring / bond state (edit mode).
+  const [connectingInterfaceId, setConnectingInterfaceId] = useState<
+    string | null
+  >(null);
+  const [selectedIfaceIds, setSelectedIfaceIds] = useState<Set<string>>(
+    new Set(),
+  );
+  const [bondCreateOpen, setBondCreateOpen] = useState(false);
+  const [editingBond, setEditingBond] = useState<Bond | null>(null);
+  const [connectingBond, setConnectingBond] = useState<Bond | null>(null);
+  const [confirmDeleteBond, setConfirmDeleteBond] = useState<Bond | null>(null);
+
+  const toggleIface = (id: string) =>
+    setSelectedIfaceIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+
   // Persisted interfaces are only relevant when editing an existing host.
   const interfacesQuery = useQuery({
     queryKey: ["interfaces"],
@@ -210,19 +243,99 @@ export function HostFormModal({
     enabled: isOpen,
   });
 
+  // Wiring data (edit mode only): appliances + links to resolve/disconnect
+  // an interface's cable, and bonds to group interfaces host-side.
+  const appliancesQuery = useQuery({
+    queryKey: ["appliances"],
+    queryFn: listAppliances,
+    enabled: isEdit && isOpen,
+  });
+  const linksQuery = useQuery({
+    queryKey: ["appliance-links"],
+    queryFn: listApplianceLinks,
+    enabled: isEdit && isOpen,
+  });
+  const bondsQuery = useQuery({
+    queryKey: ["bonds"],
+    queryFn: () => listBonds(),
+    enabled: isEdit && isOpen,
+  });
+
   const allInterfaces = interfacesQuery.data ?? [];
   const networks = networksQuery.data ?? [];
   const networksById = new Map(networks.map((n) => [n.id, n]));
+  const appliances = appliancesQuery.data ?? [];
+  const allLinks = linksQuery.data ?? [];
+  const allBonds = bondsQuery.data ?? [];
+  const bondById = new Map(allBonds.map((b) => [b.id, b]));
+  const myBonds = host
+    ? allBonds.filter((b) => b.host_id === host.id)
+    : [];
 
   const hostInterfaces = host
     ? allInterfaces.filter((i) => i.host_id === host.id)
     : [];
 
+  // port id -> { applianceName, number } and appliance id, for connection
+  // display + finding which appliance owns a cabled port (to disconnect).
+  const portInfo = new Map<
+    string,
+    { applianceName: string; number: number; applianceId: string }
+  >();
+  for (const a of appliances) {
+    for (const p of a.ports) {
+      portInfo.set(p.id, {
+        applianceName: a.name,
+        number: p.number,
+        applianceId: a.id,
+      });
+    }
+  }
+  const connectedPortIds = new Set<string>();
+  for (const l of allLinks) {
+    connectedPortIds.add(l.port_id);
+    if (l.peer_port_id) connectedPortIds.add(l.peer_port_id);
+  }
+  // interface id -> the link that cables it (peer_interface_id), if any.
+  const linkByInterface = new Map(
+    allLinks
+      .filter((l) => l.peer_interface_id)
+      .map((l) => [l.peer_interface_id as string, l]),
+  );
+
+  const bondPeerLabel = (b: Bond) => {
+    if (b.appliance_id) {
+      const a = appliances.find((x) => x.id === b.appliance_id);
+      return `${a?.name ?? "appliance"} · ${b.name}`;
+    }
+    return `${host?.hostname ?? "host"} · ${b.name}`;
+  };
+
   const ifaceDeleteMutation = useMutation({
     mutationFn: async (id: string) => deleteInterface(id),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["interfaces"] });
+      invalidateWiring(queryClient);
       setConfirmDeleteIface(null);
+    },
+  });
+
+  // Disconnect an interface: delete the link via the owning appliance/port.
+  const ifaceUnlinkMutation = useMutation({
+    mutationFn: async (interfaceId: string) => {
+      const link = linkByInterface.get(interfaceId);
+      if (!link) return;
+      const info = portInfo.get(link.port_id);
+      if (!info) return;
+      await unlinkPort(info.applianceId, link.port_id);
+    },
+    onSuccess: () => invalidateWiring(queryClient),
+  });
+
+  const bondDeleteMutation = useMutation({
+    mutationFn: async (bondId: string) => deleteBond(bondId),
+    onSuccess: () => {
+      invalidateWiring(queryClient);
+      setConfirmDeleteBond(null);
     },
   });
 
@@ -234,6 +347,12 @@ export function HostFormModal({
       setEditingStaged(null);
       setConfirmDeleteIface(null);
       setStaged([]);
+      setConnectingInterfaceId(null);
+      setSelectedIfaceIds(new Set());
+      setBondCreateOpen(false);
+      setEditingBond(null);
+      setConnectingBond(null);
+      setConfirmDeleteBond(null);
     }
   }, [isOpen, host, reset]);
 
@@ -615,21 +734,36 @@ export function HostFormModal({
                             ({displayIfaces.length})
                           </span>
                         </h3>
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="flat"
-                          startContent={<Plus size={14} />}
-                          className="!rounded-full bg-foreground/[0.04] border border-foreground/[0.06] text-default-400 hover:text-foreground hover:bg-foreground/[0.07]"
-                          onPress={() => {
-                            setEditingIface(null);
-                            setEditingStaged(null);
-                            setIfaceModalOpen(true);
-                          }}
-                          isDisabled={networks.length === 0 || !canWrite}
-                        >
-                          Add interface
-                        </Button>
+                        <div className="flex items-center gap-2">
+                          {isEdit && selectedIfaceIds.size >= 2 && canWrite && (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="flat"
+                              color="primary"
+                              startContent={<Layers size={14} />}
+                              className="!rounded-full font-medium"
+                              onPress={() => setBondCreateOpen(true)}
+                            >
+                              Bond {selectedIfaceIds.size}
+                            </Button>
+                          )}
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="flat"
+                            startContent={<Plus size={14} />}
+                            className="!rounded-full bg-foreground/[0.04] border border-foreground/[0.06] text-default-400 hover:text-foreground hover:bg-foreground/[0.07]"
+                            onPress={() => {
+                              setEditingIface(null);
+                              setEditingStaged(null);
+                              setIfaceModalOpen(true);
+                            }}
+                            isDisabled={networks.length === 0 || !canWrite}
+                          >
+                            Add interface
+                          </Button>
+                        </div>
                       </div>
 
                       {networks.length === 0 ? (
@@ -650,11 +784,37 @@ export function HostFormModal({
                         <div className="rounded-2xl bg-foreground/[0.02] border border-foreground/[0.06] divide-y divide-foreground/[0.05] overflow-hidden">
                           {displayIfaces.map((row) => {
                             const network = networksById.get(row.network_id);
+                            // Edit-mode extras: bond grouping + cabling.
+                            const iface = isEdit
+                              ? hostInterfaces.find((i) => i.id === row.key)
+                              : null;
+                            const ifaceBond = iface?.bond_id
+                              ? bondById.get(iface.bond_id)
+                              : null;
+                            const link = iface
+                              ? linkByInterface.get(iface.id)
+                              : undefined;
+                            const linkPortInfo = link
+                              ? portInfo.get(link.port_id)
+                              : undefined;
                             return (
                               <div
                                 key={row.key}
                                 className="px-4 py-3 flex items-start gap-3 hover:bg-foreground/[0.025] transition-colors group"
                               >
+                                {isEdit && canWrite && !ifaceBond && (
+                                  <input
+                                    type="checkbox"
+                                    className="mt-1 accent-primary shrink-0"
+                                    checked={
+                                      iface ? selectedIfaceIds.has(iface.id) : false
+                                    }
+                                    onChange={() =>
+                                      iface && toggleIface(iface.id)
+                                    }
+                                    aria-label={`Select ${row.name}`}
+                                  />
+                                )}
                                 <div className="flex-1 min-w-0 flex flex-col gap-1.5">
                                   {/* Row 1: name + IP + tagged */}
                                   <div className="flex items-center gap-2 flex-wrap">
@@ -675,19 +835,89 @@ export function HostFormModal({
                                         tagged
                                       </span>
                                     )}
+                                    {ifaceBond && (
+                                      <span className="inline-flex items-center gap-1 text-[9px] uppercase tracking-wider text-secondary font-medium px-1.5 py-0.5 rounded-full bg-secondary/15 border border-secondary/30">
+                                        <Layers size={9} />
+                                        {ifaceBond.name} · {ifaceBond.mode}
+                                      </span>
+                                    )}
                                   </div>
-                                  {/* Row 2: arrow + network subnet (full, wraps if needed) */}
+                                  {/* Row 2: network subnet */}
                                   <div className="flex items-center gap-1.5 text-default-400 pl-[18px]">
-                                    <ArrowRight
-                                      size={11}
-                                      className="shrink-0"
-                                    />
+                                    <ArrowRight size={11} className="shrink-0" />
                                     <span className="font-mono text-xs break-all">
                                       {network?.subnet ?? "Unknown network"}
                                     </span>
                                   </div>
+                                  {/* Row 3 (edit): current cabling */}
+                                  {isEdit && (
+                                    <div className="pl-[18px]">
+                                      {linkPortInfo ? (
+                                        <span className="inline-flex items-center gap-1.5 text-[11px] text-foreground/80">
+                                          <ArrowRight
+                                            size={11}
+                                            className="text-primary shrink-0"
+                                          />
+                                          <span className="font-mono">
+                                            {linkPortInfo.applianceName} · port{" "}
+                                            {linkPortInfo.number}
+                                          </span>
+                                        </span>
+                                      ) : (
+                                        <span className="text-default-400/60 italic text-[11px]">
+                                          Not connected
+                                        </span>
+                                      )}
+                                    </div>
+                                  )}
                                 </div>
-                                <div className="flex items-center gap-1 shrink-0 opacity-0 group-hover:opacity-100 transition-opacity">
+                                <div className="flex items-center gap-1 shrink-0">
+                                  {isEdit &&
+                                    iface &&
+                                    (link ? (
+                                      <ReadOnlyTooltip show={!canWrite}>
+                                        <Button
+                                          type="button"
+                                          size="sm"
+                                          variant="light"
+                                          radius="full"
+                                          className="h-7 px-2 min-w-0 text-default-400 hover:text-danger"
+                                          isDisabled={!canWrite}
+                                          isLoading={
+                                            ifaceUnlinkMutation.isPending &&
+                                            ifaceUnlinkMutation.variables ===
+                                              iface.id
+                                          }
+                                          onPress={() =>
+                                            ifaceUnlinkMutation.mutate(iface.id)
+                                          }
+                                          startContent={<Unplug size={13} />}
+                                        >
+                                          <span className="text-[11px]">
+                                            Disconnect
+                                          </span>
+                                        </Button>
+                                      </ReadOnlyTooltip>
+                                    ) : (
+                                      <ReadOnlyTooltip show={!canWrite}>
+                                        <Button
+                                          type="button"
+                                          size="sm"
+                                          variant="light"
+                                          radius="full"
+                                          className="h-7 px-2 min-w-0 text-default-400 hover:text-primary"
+                                          isDisabled={!canWrite}
+                                          onPress={() =>
+                                            setConnectingInterfaceId(iface.id)
+                                          }
+                                          startContent={<Cable size={13} />}
+                                        >
+                                          <span className="text-[11px]">
+                                            Connect
+                                          </span>
+                                        </Button>
+                                      </ReadOnlyTooltip>
+                                    ))}
                                   <Button
                                     type="button"
                                     isIconOnly
@@ -721,6 +951,81 @@ export function HostFormModal({
                           })}
                         </div>
                       )}
+                    </div>
+                  )}
+
+                  {/* Bonds (edit mode) */}
+                  {isEdit && myBonds.length > 0 && (
+                    <div className="pt-5 mt-1 border-t border-foreground/[0.05] space-y-3">
+                      <h3 className="text-[10px] uppercase tracking-[0.18em] text-default-500 font-medium pl-1 inline-flex items-center gap-1.5">
+                        <Layers size={12} /> Bonds{" "}
+                        <span className="text-default-400 font-mono normal-case tracking-normal">
+                          ({myBonds.length})
+                        </span>
+                      </h3>
+                      <div className="rounded-2xl bg-foreground/[0.02] border border-foreground/[0.06] divide-y divide-foreground/[0.05] overflow-hidden">
+                        {myBonds.map((bond) => (
+                          <div
+                            key={bond.id}
+                            className="px-4 py-3 flex items-center gap-3"
+                          >
+                            <div className="flex-1 min-w-0">
+                              <p className="text-xs font-mono font-medium truncate">
+                                {bond.name}{" "}
+                                <span className="text-secondary">
+                                  · {bond.mode}
+                                </span>
+                              </p>
+                              <p className="text-[11px] text-default-500">
+                                {bond.member_ids.length} interfaces
+                              </p>
+                            </div>
+                            <div className="flex items-center gap-1 shrink-0">
+                              <ReadOnlyTooltip show={!canWrite}>
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="light"
+                                  radius="full"
+                                  className="h-7 px-2 min-w-0 text-default-400 hover:text-primary"
+                                  isDisabled={!canWrite}
+                                  onPress={() => setConnectingBond(bond)}
+                                  startContent={<Cable size={13} />}
+                                >
+                                  <span className="text-[11px]">Connect</span>
+                                </Button>
+                              </ReadOnlyTooltip>
+                              <Button
+                                type="button"
+                                isIconOnly
+                                size="sm"
+                                radius="full"
+                                variant="light"
+                                className="h-7 w-7 min-w-7 text-default-400 hover:text-foreground"
+                                isDisabled={!canWrite}
+                                onPress={() => setEditingBond(bond)}
+                                aria-label={`Edit bond ${bond.name}`}
+                              >
+                                <Pencil size={13} />
+                              </Button>
+                              <Button
+                                type="button"
+                                isIconOnly
+                                size="sm"
+                                radius="full"
+                                variant="light"
+                                color="danger"
+                                className="h-7 w-7 min-w-7"
+                                isDisabled={!canWrite}
+                                onPress={() => setConfirmDeleteBond(bond)}
+                                aria-label={`Remove bond ${bond.name}`}
+                              >
+                                <Trash2 size={13} />
+                              </Button>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
                     </div>
                   )}
 
@@ -891,6 +1196,67 @@ export function HostFormModal({
         variant="danger"
         icon={<Trash2 size={18} strokeWidth={2} />}
         isLoading={ifaceDeleteMutation.isPending}
+      />
+
+      {/* Connect a single interface to an appliance port (edit mode) */}
+      {isEdit && host && (
+        <ConnectInterfaceModal
+          isOpen={!!connectingInterfaceId}
+          onClose={() => setConnectingInterfaceId(null)}
+          interfaceId={connectingInterfaceId}
+          appliances={appliances}
+          connectedPortIds={connectedPortIds}
+        />
+      )}
+
+      {/* Bond selected interfaces */}
+      {isEdit && host && (
+        <BondFormModal
+          isOpen={bondCreateOpen}
+          onClose={() => setBondCreateOpen(false)}
+          parent={{ host_id: host.id }}
+          memberIds={[...selectedIfaceIds]}
+          onDone={() => setSelectedIfaceIds(new Set())}
+        />
+      )}
+
+      <BondFormModal
+        isOpen={!!editingBond}
+        onClose={() => setEditingBond(null)}
+        bond={editingBond}
+      />
+
+      {/* Connect a host bond to an appliance bond */}
+      <ConnectBondModal
+        isOpen={!!connectingBond}
+        onClose={() => setConnectingBond(null)}
+        bond={connectingBond}
+        peers={allBonds.filter((b) => b.appliance_id)}
+        peerLabel={bondPeerLabel}
+      />
+
+      <ConfirmDialog
+        isOpen={!!confirmDeleteBond}
+        onClose={() => setConfirmDeleteBond(null)}
+        onConfirm={() => {
+          if (confirmDeleteBond) bondDeleteMutation.mutate(confirmDeleteBond.id);
+        }}
+        title={
+          confirmDeleteBond
+            ? `Remove bond "${confirmDeleteBond.name}"?`
+            : "Remove bond?"
+        }
+        description={
+          <>
+            The bond is removed and its interfaces are ungrouped. Any cables on
+            those interfaces are kept.
+          </>
+        }
+        confirmLabel="Remove bond"
+        cancelLabel="Cancel"
+        variant="danger"
+        icon={<Trash2 size={18} strokeWidth={2} />}
+        isLoading={bondDeleteMutation.isPending}
       />
     </>
   );
