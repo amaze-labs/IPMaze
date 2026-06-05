@@ -39,9 +39,11 @@ from dependencies import (
     SECRET_KEY,
     auth_config,
     create_access_token,
+    engine,
     get_session,
     set_access_token_cookie,
 )
+from audit import record_audit, request_fields
 from logging_config import get_logger
 from models import USERNAME_MAX, User, normalize_email_address
 
@@ -337,6 +339,45 @@ async def _validate_id_token(
 # Helpers
 # ---------------------------------------------------------------------
 
+# `_OidcError.code` slugs that represent a real authentication attempt
+# (a verifiable identity context was present) rather than a transport /
+# protocol hiccup. Only these get an `auth.login.failed` audit row in the
+# callback's exception handler. `email_not_allowed` is audited at its own
+# raise site (where the email/sub are still in scope), so it is *not*
+# listed here to avoid double-recording.
+_AUDITABLE_FAILURE_CODES = {"id_token_invalid", "nonce_mismatch"}
+
+
+def _audit_oidc_login_failed(
+    request: Request, *, reason: str, actor_label: str
+) -> None:
+    """Best-effort account-level (`tenant_id` NULL, category "security")
+    audit of a failed SSO login.
+
+    Uses a *fresh* session because failure paths may run after the request
+    session was rolled back (e.g. provisioning IntegrityError). Never raises
+    — auditing must not break the redirect back to the SPA."""
+    try:
+        with Session(engine) as audit_session:
+            record_audit(
+                audit_session,
+                category="security",
+                action="auth.login.failed",
+                tenant_id=None,
+                actor_user_id=None,
+                actor_label=actor_label,
+                metadata={"method": "oidc", "reason": reason},
+                **request_fields(request),
+            )
+            audit_session.commit()
+    except Exception:
+        log.warning(
+            "Failed to record OIDC login-failed audit (reason=%s)",
+            reason,
+            exc_info=True,
+        )
+
+
 def _redirect_with_error(error_code: str) -> RedirectResponse:
     """Redirect back to the SPA login with a stable error slug in
     `?oidc_error=…`. The state cookie is always cleared on error paths.
@@ -423,6 +464,10 @@ async def oidc_callback(
         return await _oidc_callback_impl(request, code, state, error, session)
     except _OidcError as exc:
         log.warning("OIDC callback failed (%s): %s", exc.code, exc)
+        if exc.code in _AUDITABLE_FAILURE_CODES:
+            _audit_oidc_login_failed(
+                request, reason=exc.code, actor_label="oidc"
+            )
         return _redirect_with_error(exc.code)
     except Exception:
         log.exception("Unhandled OIDC callback error")
@@ -535,6 +580,11 @@ async def _oidc_callback_impl(
                 email,
                 sub,
             )
+            _audit_oidc_login_failed(
+                request,
+                reason="email_not_allowed",
+                actor_label=email or sub or "oidc",
+            )
             return _redirect_with_error("email_not_allowed")
 
     username = _resolve_username(identity_claims)
@@ -603,6 +653,29 @@ async def _oidc_callback_impl(
         break
     session.refresh(user)
     log.info("OIDC login: user=%s id=%s", user.username, user.id)
+
+    # Account-level (tenant_id NULL, category "security") audit — surfaces to
+    # admins of every tenant the user belongs to. Best-effort: record_audit
+    # never raises, but guard the commit so a failure can't break the login.
+    record_audit(
+        session,
+        category="security",
+        action="auth.login.success",
+        tenant_id=None,
+        actor_user_id=user.id,
+        actor_label=user.username,
+        metadata={"method": "oidc"},
+        **request_fields(request),
+    )
+    try:
+        session.commit()
+    except Exception:
+        session.rollback()
+        log.warning(
+            "Failed to commit OIDC login-success audit (user=%s)",
+            user.username,
+            exc_info=True,
+        )
 
     access_token = create_access_token(
         {"user_id": user.id, "username": user.username}
