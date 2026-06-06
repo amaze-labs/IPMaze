@@ -30,6 +30,14 @@ type AuthState = {
 
 const AuthContext = createContext<AuthState | null>(null);
 
+// Per-tab guard for the OIDC auto-login redirect (see LoginPage). Stored in
+// sessionStorage so it survives the full-page redirect to the IdP and back,
+// but resets when the tab closes. It is SET before we initiate an auto-login
+// (so a failed attempt can't loop) and on explicit logout (so signing out
+// doesn't immediately bounce the user back in); it is CLEARED once a session
+// is successfully established, so a later session expiry can auto-login again.
+export const OIDC_AUTOLOGIN_FLAG = "ipmaze.oidc.autologin_attempted";
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -39,6 +47,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       const data = await apiFetch<unknown>("/api/users/me");
       setUser(UserSchema.parse(data));
+      // A session is live — let a future expiry trigger a fresh single
+      // auto-login attempt (and clear any suppression left by a prior logout).
+      try {
+        sessionStorage.removeItem(OIDC_AUTOLOGIN_FLAG);
+      } catch {
+        /* sessionStorage unavailable (private mode / SSR) — ignore */
+      }
     } catch (err) {
       setUser(null);
       if (!(err instanceof ApiError) || err.status !== 401) {
@@ -114,6 +129,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const logout = useCallback(async () => {
+    // Suppress OIDC auto-login after an explicit sign-out, so the user lands
+    // on the login screen instead of being bounced straight back in.
+    try {
+      sessionStorage.setItem(OIDC_AUTOLOGIN_FLAG, "1");
+    } catch {
+      /* sessionStorage unavailable — ignore */
+    }
     try {
       await apiFetch("/api/logout", { method: "POST" });
     } catch {
