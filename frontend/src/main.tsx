@@ -1,5 +1,6 @@
 import "@fontsource-variable/inter";
 import "@fontsource-variable/jetbrains-mono";
+import "@xyflow/react/dist/style.css";
 // leaflet's CSS now lives in MiniMap.tsx so it ships with the lazy
 // chunk, not the main bundle.
 import "./styles/globals.css";

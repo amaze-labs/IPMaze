@@ -727,3 +727,63 @@ export const AuditEventSchema = z.object({
 });
 
 export type AuditEvent = z.infer<typeof AuditEventSchema>;
+
+// =====================================================================
+// TOPOLOGY (read-only graph: GET /api/topology)
+// =====================================================================
+
+export const TOPO_NODE_TYPES = [
+  "site",
+  "network",
+  "appliance",
+  "host",
+  "vip",
+] as const;
+export type TopoNodeType = (typeof TOPO_NODE_TYPES)[number];
+
+export const TOPO_EDGE_LAYERS = ["physical", "logical", "site"] as const;
+export type TopoEdgeLayer = (typeof TOPO_EDGE_LAYERS)[number];
+
+export const TOPO_EDGE_KINDS = [
+  "cable",
+  "membership",
+  "containment",
+  "vpn",
+] as const;
+export type TopoEdgeKind = (typeof TOPO_EDGE_KINDS)[number];
+
+// `data` is a loosely-typed bag whose shape depends on the node/edge type
+// (documented server-side in routers/topology.py). We only read from it for
+// display, so a passthrough record keeps the client resilient to additive
+// changes without a schema bump.
+export const TopoNodeSchema = z.object({
+  id: z.string(),
+  type: z.enum(TOPO_NODE_TYPES),
+  label: z.string(),
+  // Grouping hint — raw site UUID (string), or null when none/ambiguous.
+  site_id: z.string().nullable().optional(),
+  data: z.record(z.unknown()).default({}),
+});
+
+export const TopoEdgeSchema = z.object({
+  id: z.string(),
+  source: z.string(),
+  target: z.string(),
+  layer: z.enum(TOPO_EDGE_LAYERS),
+  kind: z.enum(TOPO_EDGE_KINDS),
+  data: z.record(z.unknown()).default({}),
+});
+
+export const TopologyResponseSchema = z.object({
+  meta: z.object({
+    scope: z.enum(["all", "site", "network"]),
+    site_id: z.string().nullable().optional(),
+    network_id: z.string().nullable().optional(),
+  }),
+  nodes: z.array(TopoNodeSchema),
+  edges: z.array(TopoEdgeSchema),
+});
+
+export type TopoNode = z.infer<typeof TopoNodeSchema>;
+export type TopoEdge = z.infer<typeof TopoEdgeSchema>;
+export type TopologyResponse = z.infer<typeof TopologyResponseSchema>;

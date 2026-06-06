@@ -8,6 +8,7 @@ import {
   Network,
   Router,
   Server,
+  Share2,
   Wifi,
   Tag,
   Settings,
@@ -33,6 +34,7 @@ const NAV_ITEMS = [
   { path: "/clusters", label: "Clusters", icon: Boxes },
   { path: "/wifis", label: "Wi-Fi", icon: Wifi },
   { path: "/labels", label: "Labels", icon: Tag },
+  { path: "/infrastructure", label: "Infrastructure", icon: Share2 },
 ];
 
 interface SidebarProps {

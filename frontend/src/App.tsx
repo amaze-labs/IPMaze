@@ -1,4 +1,6 @@
+import { Suspense, lazy } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
+import { Spinner } from "@heroui/react";
 
 import { LoginPage } from "@/pages/LoginPage";
 import { RegisterPage } from "@/pages/RegisterPage";
@@ -16,6 +18,13 @@ import { ClusterDetailsPage } from "@/pages/ClusterDetailsPage";
 import { WifisPage } from "@/pages/WifisPage";
 import { LabelsPage } from "@/pages/LabelsPage";
 import { TenantSettingsPage } from "@/pages/TenantSettingsPage";
+// Code-split: React Flow + elkjs are heavy and only this page needs them,
+// so they ship in their own chunk instead of bloating the main bundle.
+const InfrastructurePage = lazy(() =>
+  import("@/pages/InfrastructurePage").then((m) => ({
+    default: m.InfrastructurePage,
+  }))
+);
 import { ProtectedRoute } from "@/auth/ProtectedRoute";
 import { AppShell } from "@/components/layout/AppShell";
 import { PwaUpdatePrompt } from "@/components/common/PwaUpdatePrompt";
@@ -42,6 +51,20 @@ export default function App() {
         <Route path="/clusters/:clusterId" element={<ClusterDetailsPage />} />
         <Route path="/wifis" element={<WifisPage />} />
         <Route path="/labels" element={<LabelsPage />} />
+        <Route
+          path="/infrastructure"
+          element={
+            <Suspense
+              fallback={
+                <div className="flex items-center justify-center py-24">
+                  <Spinner color="primary" size="lg" />
+                </div>
+              }
+            >
+              <InfrastructurePage />
+            </Suspense>
+          }
+        />
         <Route
           path="/tenants/:tenantId/settings"
           element={<TenantSettingsPage />}
