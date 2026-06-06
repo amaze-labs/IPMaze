@@ -34,7 +34,7 @@ import time
 from typing import Any, Optional
 
 import httpx
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import AliasChoices, BaseModel, ConfigDict, Field
 from tenacity import (
     retry,
     retry_if_exception_type,
@@ -80,6 +80,22 @@ class OmadaNetwork(BaseModel):
     # Some firmwares return a ready-made "ip/prefix" string.
     subnet: Optional[str] = Field(default=None, alias="subnet")
     dhcp_enabled: Optional[bool] = Field(default=None, alias="dhcpEnable")
+    # DHCP pool / DNS — surfaced "where available"; field names vary by
+    # firmware, so accept the common spellings and ignore the rest.
+    dhcp_start: Optional[str] = Field(
+        default=None,
+        validation_alias=AliasChoices("dhcpRangeStart", "startIp", "dhcpStart"),
+    )
+    dhcp_end: Optional[str] = Field(
+        default=None,
+        validation_alias=AliasChoices("dhcpRangeEnd", "endIp", "dhcpEnd"),
+    )
+    # Controllers return DNS as a list, a comma string, or dns1/dns2 fields;
+    # the mapper normalizes whatever lands here.
+    dhcp_dns: Optional[Any] = Field(
+        default=None,
+        validation_alias=AliasChoices("dhcpDns", "dns", "dnsServer"),
+    )
 
 
 class OmadaDevicePort(BaseModel):
@@ -112,6 +128,17 @@ class OmadaClient(BaseModel):
     network_name: Optional[str] = Field(default=None, alias="networkName")
     # True when connected over Wi-Fi; controller exposes `wireless`.
     wireless: Optional[bool] = Field(default=None, alias="wireless")
+    # OPTIONAL client→switch-port topology. Present only for some wired
+    # clients on some firmwares; used best-effort to cable a host interface
+    # to the switch port. Absent → we never fabricate a link.
+    switch_mac: Optional[str] = Field(
+        default=None,
+        validation_alias=AliasChoices("switchMac", "uplinkDeviceMac"),
+    )
+    switch_port: Optional[int] = Field(
+        default=None,
+        validation_alias=AliasChoices("switchPort", "port"),
+    )
 
 
 # ---------------------------------------------------------------------

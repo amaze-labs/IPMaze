@@ -172,6 +172,32 @@ class IPMazeClient:
             "DELETE", f"/api/appliances/{appliance_id}/ports/{port_id}"
         )
 
+    # ---- appliance links (cabling) ----
+
+    def link_port_to_interface(
+        self, appliance_id: str, port_id: str, interface_id: str
+    ) -> bool:
+        """Cable a switch port to a host interface. Returns True if a link was
+        created, False if the endpoint was already cabled (HTTP 409) — which we
+        treat as "already in the desired state", not an error."""
+        resp = self._http.post(
+            f"/api/appliances/{appliance_id}/ports/{port_id}/link",
+            json={"peer_interface_id": interface_id},
+        )
+        if resp.status_code in (401, 403):
+            raise IPMazeAuthError(
+                f"IPMaze rejected the token ({resp.status_code}) creating a "
+                f"link. The token must have write access."
+            )
+        if resp.status_code == 409:
+            return False
+        if resp.status_code >= 400:
+            raise IPMazeError(
+                f"IPMaze link create failed: HTTP {resp.status_code} "
+                f"{_safe_detail(resp)}"
+            )
+        return True
+
 
 def _es(external_source: Optional[str]) -> Optional[dict]:
     return {"external_source": external_source} if external_source else None

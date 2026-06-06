@@ -7,12 +7,10 @@ exactly like the speedtest [`agent/`](../../agent). **One container per IPMaze
 Site.**
 
 Every row the sync creates in IPMaze is tagged with `external_source`
-(default `omada`). The integration only ever lists / updates / deletes rows
-carrying that tag, so **manually-created IPMaze data is never touched**.
-
-> **Status:** this is the scaffold + API clients only. Mapping / reconcile is
-> not implemented yet. Use `--check` to validate configuration and
-> connectivity to both ends.
+(default `omada`) and a stable `external_id`. The integration only ever
+lists / updates / deletes rows carrying its own `external_source`, so
+**manually-created IPMaze data is never touched** (see
+[Manual rows are protected](#manual-rows-are-protected)).
 
 Image: `ghcr.io/ipmaze/ipmaze-omada:test-latest`, built by the **Build omada
 test image** workflow in this repo.
@@ -21,8 +19,18 @@ test image** workflow in this repo.
 
 ```bash
 cp .env.example omada.env       # then edit omada.env
+
+# 1) Pre-flight: validate config + auth to both ends, write nothing.
 docker run --rm --env-file omada.env \
   ghcr.io/ipmaze/ipmaze-omada:test-latest --check
+
+# 2) Preview the first sync without touching IPMaze.
+docker run --rm --env-file omada.env -e DRY_RUN=true -e RUN_ONCE=true \
+  ghcr.io/ipmaze/ipmaze-omada:test-latest
+
+# 3) Run the sync loop for real (full mirror every SYNC_INTERVAL_SECONDS).
+docker run -d --name ipmaze-omada --env-file omada.env --restart unless-stopped \
+  ghcr.io/ipmaze/ipmaze-omada:test-latest
 ```
 
 `--check` validates the config, authenticates to Omada (acquires an access
@@ -30,13 +38,26 @@ token and resolves the configured site), and probes IPMaze (`/health`,
 `/api/version`, and a scoped network list to prove the token is accepted).
 It exits `0` on success, `1` on a runtime/auth failure, `2` on a config error.
 
+The default (no `--check`) runs a **full mirror** of the Omada site into the
+IPMaze Site every `SYNC_INTERVAL_SECONDS`. Set `RUN_ONCE=true` for a single
+cycle (cron / Kubernetes `CronJob`). Each cycle logs a per-type summary:
+
+```
+Sync applied — networks: +1 ~0 -0 (skipped 0) | appliances: +2 ~0 -0 ... | hosts: +1 ...
+```
+
+(`+` created · `~` updated · `-` deleted). A transient error (network blip,
+Omada hiccup) is logged and retried next cycle — the loop never crashes; only
+a fatal auth (401/403) or config error exits non-zero.
+
 Local (no Docker):
 
 ```bash
 cd integrations/omada
 pip install -e .
 set -a && source omada.env && set +a
-python -m omada_sync --check
+python -m omada_sync --check     # or: python -m omada_sync
+python -m unittest discover -s tests   # run the reconcile tests
 ```
 
 ## Omada Open API app registration
@@ -95,12 +116,72 @@ Site:
 | `RUN_ONCE`             | no       | `false`                  | Run one cycle and exit (cron-style) instead of looping.                                         |
 | `LOG_LEVEL`            | no       | `INFO`                   | `DEBUG` / `INFO` / `WARN` / `ERROR`.                                                            |
 
+## What it mirrors
+
+Reconcile runs in dependency order: **networks → appliances (+ ports) →
+hosts (+ interfaces) → links**. Every created/updated row is scoped to
+`IPMAZE_SITE_ID` and tagged `external_source=EXTERNAL_SOURCE`.
+
+| Omada object              | IPMaze resource        | Key fields mirrored                                                                                                  | `external_id`     |
+| ------------------------- | ---------------------- | ------------------------------------------------------------------------------------------------------------------- | ----------------- |
+| LAN / VLAN network        | **Network**            | `subnet` (from gateway IP + mask, or CIDR), `vlan`, `gateway`, `dhcp_start`/`dhcp_end`/`dhcp_dns` *where available*  | Omada network id  |
+| Device — gateway          | **NetworkAppliance** `router` | `name`, `model`, `management_ip`/`management_mac`, `management_network_id` (matched to the synced network containing the mgmt IP) | device MAC |
+| Device — switch           | **NetworkAppliance** `switch` | …as above, **plus** one **AppliancePort** per Omada port (number, label, PoE)                                | device MAC        |
+| Device — AP               | **NetworkAppliance** `ap`     | …as above                                                                                                    | device MAC        |
+| Client (wired + wireless) | **Host** `physical`    | `hostname` (name → hostname → MAC), one **Interface** `{ip, mac, name "omada", network_id}` matched to a network by subnet | client MAC |
+| Client → switch port      | **ApplianceLink**      | cable from the switch port to the host interface — **best-effort, only if the controller exposes the topology**       | (n/a)             |
+
+Notes & deliberate skips:
+
+- A network with no parseable subnet, or a device of an unrecognized kind, is
+  skipped (we never guess).
+- A client without a usable IP **and** MAC is skipped; so is one whose IP
+  falls in no synced network (its interface couldn't be placed).
+- Children IPMaze doesn't tag are matched under their managed parent:
+  **ports by number**, **interfaces by MAC**.
+- Links are created **only** when Omada reports the client's switch + port.
+  No topology → no link is fabricated. Re-linking an already-cabled endpoint
+  is a no-op.
+- Port `speed`/`media` are left unset — Omada's enums don't map cleanly onto
+  IPMaze's, and a wrong value is worse than none.
+
+## Delete behavior
+
+With `SYNC_DELETE=true` (the default), a row this integration previously
+created is **deleted** once its `external_id` is gone from Omada (e.g. a
+client disconnected, a VLAN was removed). Deleting an appliance or host
+cascades its ports / interfaces server-side. Set `SYNC_DELETE=false` to only
+ever create and update — vanished rows are then left in place.
+
+Delete only ever considers rows the sync owns (fetched with
+`?external_source=EXTERNAL_SOURCE`); see below.
+
+## Manual rows are protected
+
+The sync **only** reads its own rows — every list call is filtered by
+`?external_source=EXTERNAL_SOURCE`. Rows you created by hand (no
+`external_source`, or a different one) are invisible to it and are therefore
+**never updated or deleted**, even by the delete pass. The same holds for the
+children of a manual parent: ports/interfaces are only reconciled under
+appliances/hosts the sync manages.
+
+Corollary: don't reuse one `EXTERNAL_SOURCE` value across two integrations
+pointed at the same workspace, and don't change it after a first sync — doing
+so orphans the previously-mirrored rows (they keep the old tag and the sync
+stops recognizing them).
+
 ## Dry run
 
-Set `DRY_RUN=true` to have the (future) reconcile compute and log every
-create / update / delete it *would* perform without sending a single write to
-IPMaze — the safe way to preview a first sync. Combine with `RUN_ONCE=true`
-for a one-shot preview that exits.
+Set `DRY_RUN=true` to compute and **log** every create / update / delete the
+sync *would* perform without sending a single write to IPMaze — the safe way
+to preview a first run. Combine with `RUN_ONCE=true` for a one-shot preview
+that exits. Lines look like:
+
+```
+DRY-RUN would create network: 10.0.0.0/24
+DRY-RUN would create appliance: sw1
+DRY-RUN would create host: laptop
+```
 
 ## How it fits together
 
@@ -112,5 +193,8 @@ Omada Controller ──(Open API, AccessToken)──► omada_sync ──(Bearer
 
 `config.py` fails fast on a bad environment (listing every problem at once),
 `omada_client.py` speaks the Open API (token + refresh, paginated reads,
-typed models), and `ipmaze_client.py` speaks the IPMaze API (CRUD with
-`?external_source=` filtering; a 401/403 is fatal).
+typed models), `ipmaze_client.py` speaks the IPMaze API (CRUD with
+`?external_source=` filtering; a 401/403 is fatal), `mapping.py` turns Omada
+models into the desired IPMaze state (pure, no I/O), and `reconcile.py`
+diffs that against what IPMaze already owns and applies the create / update /
+delete set. `tests/` exercises reconcile against an in-memory IPMaze.
