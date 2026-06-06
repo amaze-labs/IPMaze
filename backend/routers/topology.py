@@ -18,8 +18,9 @@ tenant. Three focus modes, selected by query params:
 `site_id` and `network_id` are mutually exclusive (both → 422).
 
 Bonds are not a node or edge type: link-aggregation membership is surfaced
-as a denormalised `bond_id` on each port / interface (in node `data`) and
-as `source_bond_id` / `target_bond_id` on cable edges. There is therefore
+as a denormalised `bond_id` (+ `bond_name`) on each port / interface (in
+node `data`) and as `source_bond_id` / `target_bond_id` (+ matching
+`*_bond_name`) on cable edges. There is therefore
 no separate bonds collection in the response — the `bond_id` references
 carry the same information without an extra round of joins.
 
@@ -39,6 +40,7 @@ from dependencies import get_session, get_context, RequestContext
 from models import (
     ApplianceLink,
     AppliancePort,
+    Bond,
     Host,
     Interface,
     Network,
@@ -128,12 +130,19 @@ def get_topology(
     ports = _all(session, AppliancePort, ctx)
     links = _all(session, ApplianceLink, ctx)
     vpns = _all(session, SiteVpn, ctx)
+    bonds = _all(session, Bond, ctx)
 
     sites_by_id = {s.id: s for s in sites}
     networks_by_id = {n.id: n for n in networks}
     hosts_by_id = {h.id: h for h in hosts}
     ports_by_id = {p.id: p for p in ports}
     ifaces_by_id = {i.id: i for i in interfaces}
+    # Bonds are not nodes/edges; we only surface their name alongside each
+    # denormalised bond_id so the UI can label aggregated (LAG) links.
+    bond_name_by_id = {b.id: b.name for b in bonds}
+
+    def _bond_name(bid) -> Optional[str]:
+        return bond_name_by_id.get(bid) if bid is not None else None
 
     # ---- decide which entities are in focus for the requested scope ----
     if site_id is not None:
@@ -286,6 +295,7 @@ def get_topology(
                         "media": p.media,
                         "role": p.role,
                         "bond_id": str(p.bond_id) if p.bond_id else None,
+                        "bond_name": _bond_name(p.bond_id),
                     }
                     for p in sorted(
                         ports_by_appliance.get(a.id, []),
@@ -309,6 +319,7 @@ def get_topology(
                         "ip": i.ip,
                         "network_id": str(i.network_id),
                         "bond_id": str(i.bond_id) if i.bond_id else None,
+                        "bond_name": _bond_name(i.bond_id),
                     }
                     for i in ifaces_by_host.get(h.id, [])
                 ],
@@ -388,6 +399,7 @@ def get_topology(
             "source_bond_id": (
                 str(src_port.bond_id) if src_port.bond_id else None
             ),
+            "source_bond_name": _bond_name(src_port.bond_id),
         }
         if ln.peer_port_id is not None:
             peer_port = ports_by_id[ln.peer_port_id]
@@ -396,6 +408,7 @@ def get_topology(
             data["target_bond_id"] = (
                 str(peer_port.bond_id) if peer_port.bond_id else None
             )
+            data["target_bond_name"] = _bond_name(peer_port.bond_id)
         else:
             peer_iface = ifaces_by_id[ln.peer_interface_id]
             tgt = _nid("host", peer_iface.host_id)
@@ -403,6 +416,7 @@ def get_topology(
             data["target_bond_id"] = (
                 str(peer_iface.bond_id) if peer_iface.bond_id else None
             )
+            data["target_bond_name"] = _bond_name(peer_iface.bond_id)
         _add_edge(
             TopoEdge(
                 id=f"cable:{ln.id}",

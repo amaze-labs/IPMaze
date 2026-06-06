@@ -1,8 +1,16 @@
 import ELK, { ElkNode } from "elkjs/lib/elk.bundled.js";
 import { Node } from "@xyflow/react";
 
-import { TopoNode, TopoEdge } from "@/api/schemas";
+import { TopoNode } from "@/api/schemas";
 import { NODE_SIZES, GROUP_PADDING } from "./TopoNodes";
+
+// Minimal edge shape ELK needs — both TopoEdge and the page's EdgeSpec satisfy
+// it, so layout doesn't care which it's handed.
+interface LayoutEdge {
+  id: string;
+  source: string;
+  target: string;
+}
 
 const elk = new ELK();
 
@@ -31,7 +39,8 @@ const LEAF_TYPES = new Set(["network", "appliance", "host", "vip"]);
  */
 export async function layoutTopology(
   topoNodes: TopoNode[],
-  edges: TopoEdge[],
+  edges: LayoutEdge[],
+  sizes: Record<string, { width: number; height: number }> = {},
 ): Promise<Node[]> {
   const byId = new Map(topoNodes.map((n) => [n.id, n]));
 
@@ -57,8 +66,8 @@ export async function layoutTopology(
 
   const leafElk = (n: TopoNode): ElkNode => ({
     id: n.id,
-    width: NODE_SIZES[n.type].width,
-    height: NODE_SIZES[n.type].height,
+    width: sizes[n.id]?.width ?? NODE_SIZES[n.type].width,
+    height: sizes[n.id]?.height ?? NODE_SIZES[n.type].height,
   });
 
   const groupElk = (id: string): ElkNode => {
