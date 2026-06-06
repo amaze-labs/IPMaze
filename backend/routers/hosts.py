@@ -1,6 +1,7 @@
+from typing import Optional
 from uuid import UUID
 
-from fastapi import APIRouter, HTTPException, Depends
+from fastapi import APIRouter, HTTPException, Depends, Query
 from sqlmodel import Session, select
 
 from models import (
@@ -177,6 +178,8 @@ def create_host(
         kind=host.kind,
         cluster_id=host.cluster_id,
         parent_host_id=host.parent_host_id,
+        external_source=host.external_source,
+        external_id=host.external_id,
         tenant_id=ctx.tenant_id,
         **owner_fields(ctx),
     )
@@ -256,8 +259,11 @@ def update_host(
 def read_hosts(
     session: Session = Depends(get_session),
     ctx: RequestContext = Depends(get_context),
+    external_source: Optional[str] = Query(default=None),
 ):
     statement = scope_list(select(Host), Host, ctx)
+    if external_source is not None:
+        statement = statement.where(Host.external_source == external_source)
     hosts = session.exec(statement).all()
     labels_by_host = _labels_by_host(session, [h.id for h in hosts])
     return [_serialize_host(session, h, labels_by_host) for h in hosts]

@@ -800,6 +800,15 @@ class NetworkBase(SQLModel):
     dhcp_end: Optional[str] = Field(default=None, max_length=IP_MAX)
     dhcp_dns: Optional[List[str]] = None
     vlan: Optional[int] = None
+    # Generic external-ownership tag. Lets an external integration (e.g.
+    # "omada") mirror this resource idempotently: it claims the rows it
+    # created via (external_source, external_id) and never touches
+    # manually-created rows (external_source IS NULL). Not part of name
+    # uniqueness.
+    external_source: Optional[str] = Field(
+        default=None, max_length=32, index=True
+    )
+    external_id: Optional[str] = Field(default=None, max_length=128)
 
     @field_validator("subnet")
     @classmethod
@@ -869,6 +878,7 @@ class Network(NetworkBase, table=True):
             "uq_network_personal_subnet", "user_id", "subnet",
             unique=True, sqlite_where=text("tenant_id IS NULL"),
         ),
+        Index("ix_network_external", "external_source", "external_id"),
     )
     id: UUID = Field(default_factory=uuid4, primary_key=True)
     # Override dhcp_dns to use a JSON column type for storage.
@@ -927,6 +937,10 @@ class NetworkUpdate(SQLModel):
     vlan: Optional[int] = None
     site_id: Optional[UUID] = None
     wifi_id: Optional[UUID] = None
+    # External-ownership tag (see NetworkBase). exclude_unset semantics: omit
+    # to leave untouched, send null to clear.
+    external_source: Optional[str] = Field(default=None, max_length=32)
+    external_id: Optional[str] = Field(default=None, max_length=128)
 
     @field_validator("subnet")
     @classmethod
@@ -1219,6 +1233,15 @@ class HostBase(SQLModel):
         index=True,
         ondelete="SET NULL",
     )
+    # Generic external-ownership tag. Lets an external integration (e.g.
+    # "omada") mirror this resource idempotently: it claims the rows it
+    # created via (external_source, external_id) and never touches
+    # manually-created rows (external_source IS NULL). Not part of name
+    # uniqueness.
+    external_source: Optional[str] = Field(
+        default=None, max_length=32, index=True
+    )
+    external_id: Optional[str] = Field(default=None, max_length=128)
 
     @field_validator("kind")
     @classmethod
@@ -1240,6 +1263,7 @@ class Host(HostBase, table=True):
             "uq_host_tenant_hostname", "tenant_id", "hostname",
             unique=True, sqlite_where=text("tenant_id IS NOT NULL"),
         ),
+        Index("ix_host_external", "external_source", "external_id"),
     )
     id: UUID = Field(default_factory=uuid4, primary_key=True)
     # NULLABLE since tenant service-account tokens: a row created by an
@@ -1298,6 +1322,10 @@ class HostUpdate(SQLModel):
     cluster_id: Optional[UUID] = None
     # Same exclude_unset semantics for the hypervisor pointer.
     parent_host_id: Optional[UUID] = None
+    # External-ownership tag (see HostBase). exclude_unset semantics: omit to
+    # leave untouched, send null to clear.
+    external_source: Optional[str] = Field(default=None, max_length=32)
+    external_id: Optional[str] = Field(default=None, max_length=128)
 
     @field_validator("kind")
     @classmethod
@@ -1605,6 +1633,15 @@ class NetworkApplianceBase(SQLModel):
     management_network_id: Optional[UUID] = Field(
         default=None, foreign_key="network.id", index=True, ondelete="SET NULL"
     )
+    # Generic external-ownership tag. Lets an external integration (e.g.
+    # "omada") mirror this resource idempotently: it claims the rows it
+    # created via (external_source, external_id) and never touches
+    # manually-created rows (external_source IS NULL). Not part of name
+    # uniqueness.
+    external_source: Optional[str] = Field(
+        default=None, max_length=32, index=True
+    )
+    external_id: Optional[str] = Field(default=None, max_length=128)
 
     @field_validator("kind")
     @classmethod
@@ -1643,6 +1680,9 @@ class NetworkAppliance(NetworkApplianceBase, table=True):
         Index(
             "uq_appliance_tenant_name", "tenant_id", "name",
             unique=True, sqlite_where=text("tenant_id IS NOT NULL"),
+        ),
+        Index(
+            "ix_network_appliance_external", "external_source", "external_id"
         ),
     )
     id: UUID = Field(default_factory=uuid4, primary_key=True)
@@ -2054,6 +2094,10 @@ class ApplianceUpdate(SQLModel):
     # Replace semantics (like HostUpdate.label_ids): None = leave untouched,
     # [] = clear all, [...] = set exactly these.
     wifi_ids: Optional[List[UUID]] = None
+    # External-ownership tag (see NetworkApplianceBase). exclude_unset
+    # semantics: omit to leave untouched, send null to clear.
+    external_source: Optional[str] = Field(default=None, max_length=32)
+    external_id: Optional[str] = Field(default=None, max_length=128)
 
     @field_validator("management_ip")
     @classmethod

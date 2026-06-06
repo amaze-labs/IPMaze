@@ -1,6 +1,7 @@
+from typing import Optional
 from uuid import UUID
 
-from fastapi import APIRouter, HTTPException, Depends
+from fastapi import APIRouter, HTTPException, Depends, Query
 from sqlmodel import Session, select
 
 from models import (
@@ -114,8 +115,11 @@ def update_network(
 def read_networks(
     session: Session = Depends(get_session),
     ctx: RequestContext = Depends(get_context),
+    external_source: Optional[str] = Query(default=None),
 ):
     statement = scope_list(select(Network), Network, ctx)
+    if external_source is not None:
+        statement = statement.where(Network.external_source == external_source)
     return session.exec(statement).all()
 
 

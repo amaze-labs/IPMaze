@@ -18,7 +18,9 @@ Cross-resource uniqueness:
 
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException
+from typing import Optional
+
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import or_
 from sqlmodel import Session, select
 
@@ -225,6 +227,8 @@ def create_appliance(
         management_mac=payload.management_mac,
         management_network_id=payload.management_network_id,
         site_id=payload.site_id,
+        external_source=payload.external_source,
+        external_id=payload.external_id,
         tenant_id=ctx.tenant_id,
         **owner_fields(ctx),
     )
@@ -259,10 +263,14 @@ def create_appliance(
 def read_appliances(
     session: Session = Depends(get_session),
     ctx: RequestContext = Depends(get_context),
+    external_source: Optional[str] = Query(default=None),
 ):
-    appliances = session.exec(
-        scope_list(select(NetworkAppliance), NetworkAppliance, ctx)
-    ).all()
+    statement = scope_list(select(NetworkAppliance), NetworkAppliance, ctx)
+    if external_source is not None:
+        statement = statement.where(
+            NetworkAppliance.external_source == external_source
+        )
+    appliances = session.exec(statement).all()
     return [_serialize_appliance(session, a) for a in appliances]
 
 

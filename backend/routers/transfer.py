@@ -117,6 +117,10 @@ class NetworkIn(BaseModel):
     vlan: Optional[int] = None
     site_ref: str
     wifi_ref: Optional[str] = None
+    # Generic external-ownership tag (round-tripped verbatim so a mirrored
+    # backup re-imports as still-owned by its integration).
+    external_source: Optional[str] = None
+    external_id: Optional[str] = None
 
 
 class HostIn(BaseModel):
@@ -134,6 +138,9 @@ class HostIn(BaseModel):
     # host must have kind == "physical". Validated cross-doc in the
     # import pass below.
     parent_host_ref: Optional[str] = None
+    # Generic external-ownership tag (round-tripped verbatim).
+    external_source: Optional[str] = None
+    external_id: Optional[str] = None
 
 
 class InterfaceIn(BaseModel):
@@ -185,6 +192,9 @@ class ApplianceIn(BaseModel):
     management_network_ref: Optional[str] = None
     # AP only — the Wifis it broadcasts.
     wifi_refs: List[str] = Field(default_factory=list)
+    # Generic external-ownership tag (round-tripped verbatim).
+    external_source: Optional[str] = None
+    external_id: Optional[str] = None
 
 
 class AppliancePortIn(BaseModel):
@@ -430,6 +440,8 @@ def export_all(
                 "vlan": n.vlan,
                 "site_ref": site_ref.get(n.site_id),
                 "wifi_ref": wifi_ref.get(n.wifi_id) if n.wifi_id else None,
+                "external_source": n.external_source,
+                "external_id": n.external_id,
             }
             for n in networks
         ],
@@ -444,6 +456,8 @@ def export_all(
                 "parent_host_ref": host_ref.get(h.parent_host_id)
                 if h.parent_host_id
                 else None,
+                "external_source": h.external_source,
+                "external_id": h.external_id,
             }
             for h in hosts
         ],
@@ -493,6 +507,8 @@ def export_all(
                 if a.management_network_id
                 else None,
                 "wifi_refs": sorted(appliance_wifi_refs.get(a.id, [])),
+                "external_source": a.external_source,
+                "external_id": a.external_id,
             }
             for a in appliances
         ],
@@ -1052,6 +1068,8 @@ def import_all(
             vlan=n.vlan,
             site_id=site_uuid[n.site_ref],
             wifi_id=wifi_uuid[n.wifi_ref] if n.wifi_ref else None,
+            external_source=n.external_source,
+            external_id=n.external_id,
         )
         session.add(row)
         session.flush()
@@ -1067,6 +1085,8 @@ def import_all(
             description=h.description,
             kind=h.kind,
             cluster_id=cluster_uuid[h.cluster_ref] if h.cluster_ref else None,
+            external_source=h.external_source,
+            external_id=h.external_id,
         )
         session.add(row)
         session.flush()
@@ -1140,6 +1160,8 @@ def import_all(
                 if a.management_network_ref
                 else None
             ),
+            external_source=a.external_source,
+            external_id=a.external_id,
         )
         session.add(row)
         session.flush()
