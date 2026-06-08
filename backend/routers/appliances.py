@@ -35,6 +35,7 @@ from models import (
     AppliancePortUpdate,
     ApplianceRead,
     ApplianceWifi,
+    HostLink,
     Interface,
     Network,
     NetworkAppliance,
@@ -193,10 +194,26 @@ def _port_is_linked(
 
 
 def _interface_is_linked(session: Session, interface_id: UUID) -> bool:
-    return (
+    """True if `interface_id` is cabled by EITHER an appliance link (as the
+    host peer) OR a host-to-host link. The "cabled at most once" rule spans
+    both tables (#74)."""
+    appliance_cabled = (
         session.exec(
             select(ApplianceLink).where(
                 ApplianceLink.peer_interface_id == interface_id
+            )
+        ).first()
+        is not None
+    )
+    if appliance_cabled:
+        return True
+    return (
+        session.exec(
+            select(HostLink).where(
+                or_(
+                    HostLink.interface_a_id == interface_id,
+                    HostLink.interface_b_id == interface_id,
+                )
             )
         ).first()
         is not None

@@ -2060,6 +2060,64 @@ class ApplianceLinkRead(BaseModel):
     peer_interface_id: Optional[UUID] = None
 
 
+# ---- Host links (host-to-host cabling) ------------------------------
+
+class HostLink(SQLModel, table=True):
+    """A physical cable directly between two host interfaces (no appliance
+    in the path) — e.g. a Ceph replication link or a hypervisor uplink.
+    Each interface is cabled at most once; that rule spans appliance_link
+    and host_link and is enforced in the router."""
+    __tablename__ = "host_link"
+    __table_args__ = (
+        # Canonical ordering (a<b) + a unique pair backstop; plus each
+        # endpoint unique on its own column. SQLite NULLs N/A here (both
+        # NOT NULL).
+        UniqueConstraint("interface_a_id", "interface_b_id", name="uq_host_link_pair"),
+        Index("uq_host_link_iface_a", "interface_a_id", unique=True),
+        Index("uq_host_link_iface_b", "interface_b_id", unique=True),
+    )
+    id: UUID = Field(default_factory=uuid4, primary_key=True)
+    interface_a_id: UUID = Field(
+        foreign_key="interface.id", index=True, ondelete="CASCADE"
+    )
+    interface_b_id: UUID = Field(
+        foreign_key="interface.id", index=True, ondelete="CASCADE"
+    )
+    user_id: Optional[UUID] = Field(
+        default=None, foreign_key="user.id", index=True, ondelete="CASCADE"
+    )
+    tenant_id: Optional[UUID] = Field(
+        default=None, foreign_key="tenant.id", index=True, ondelete="CASCADE"
+    )
+    created_by_token_id: Optional[UUID] = Field(
+        default=None, foreign_key="tenant_token.id", index=True, ondelete="SET NULL"
+    )
+    created_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
+    updated_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
+
+    @model_validator(mode="after")
+    def _check(self):
+        if self.interface_a_id == self.interface_b_id:
+            raise ValueError("An interface cannot be linked to itself")
+        return self
+
+
+class HostLinkCreate(BaseModel):
+    """`interface_id` comes from the URL path; the body carries the peer."""
+    peer_interface_id: UUID
+
+
+class HostLinkRead(BaseModel):
+    id: UUID
+    interface_a_id: UUID
+    interface_b_id: UUID
+    user_id: Optional[UUID] = None
+    tenant_id: Optional[UUID] = None
+    created_by_token_id: Optional[UUID] = None
+    created_at: datetime
+    updated_at: datetime
+
+
 # ---- Appliance create / read / update -------------------------------
 
 class NetworkApplianceCreate(NetworkApplianceBase):

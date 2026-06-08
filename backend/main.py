@@ -27,6 +27,7 @@ from routers import (
     bonds,
     auth_oidc,
     clusters,
+    host_links,
     hosts,
     interfaces,
     labels,
@@ -344,6 +345,7 @@ def get_version() -> dict:
 app.include_router(appliances.router)
 app.include_router(bonds.router)
 app.include_router(clusters.router)
+app.include_router(host_links.router)
 app.include_router(hosts.router)
 app.include_router(interfaces.router)
 app.include_router(labels.router)
