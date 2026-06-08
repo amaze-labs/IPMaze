@@ -99,10 +99,11 @@ function edgeStyle(
   layer: TopoEdgeLayer,
   aggregated?: boolean,
 ): React.CSSProperties {
-  const style = EDGE_LAYER_STYLES[layer];
+  const { stroke, strokeWidth, strokeDasharray } = EDGE_LAYER_STYLES[layer];
   return {
-    ...style,
-    strokeWidth: layer === "physical" && aggregated ? 3.5 : style.strokeWidth,
+    stroke,
+    strokeDasharray,
+    strokeWidth: layer === "physical" && aggregated ? 3.5 : strokeWidth,
   };
 }
 
