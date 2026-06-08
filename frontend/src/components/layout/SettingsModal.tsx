@@ -716,7 +716,7 @@ export function SettingsModal({
                           </div>,
                         )}
 
-                        <div className="flex flex-col flex-1 min-w-0 gap-3">
+                        <div className="grid flex-1 min-w-0 grid-cols-1 sm:grid-cols-2 gap-3">
                           <div>
                             <label
                               htmlFor="settings-username"
@@ -760,7 +760,7 @@ export function SettingsModal({
                               />,
                             )}
                           </div>
-                          <div>
+                          <div className="sm:col-span-2">
                             <label
                               htmlFor="settings-email"
                               className={fieldLabel}>
@@ -829,6 +829,7 @@ export function SettingsModal({
                       </p>
                       <Select
                         aria-label="Default workspace"
+                        className="max-w-sm"
                         variant="bordered"
                         radius="md"
                         size="sm"
@@ -915,68 +916,70 @@ export function SettingsModal({
                               classNames={inputClassNames}
                             />
                           </div>
-                          <div>
-                            <label
-                              htmlFor="new-password"
-                              className={fieldLabel}>
-                              New password
-                            </label>
-                            <Input
-                              id="new-password"
-                              type={showPw ? "text" : "password"}
-                              value={newPassword}
-                              onValueChange={setNewPassword}
-                              variant="bordered"
-                              radius="md"
-                              size="sm"
-                              autoComplete="new-password"
-                              classNames={inputClassNames}
-                            />
-                            {policyChecks.length > 0 && (
-                              <ul
-                                className="mt-1.5 space-y-0.5 pl-1"
-                                aria-label="Password requirements">
-                                {policyChecks.map((c) => (
-                                  <li
-                                    key={c.label}
-                                    className={`flex items-center gap-1.5 text-[11px] transition-colors ${
-                                      c.ok ? "text-success" : "text-default-500"
-                                    }`}>
-                                    {c.ok ? (
-                                      <Check size={12} strokeWidth={2.5} />
-                                    ) : (
-                                      <X size={12} strokeWidth={2.5} />
-                                    )}
-                                    <span>{c.label}</span>
-                                  </li>
-                                ))}
-                              </ul>
-                            )}
-                            {policyQuery.data?.breach_check_enabled && (
-                              <p className="text-[10px] text-default-500 italic mt-1.5 pl-1">
-                                Passwords are also checked against known data
-                                breaches on submit.
-                              </p>
-                            )}
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                            <div>
+                              <label
+                                htmlFor="new-password"
+                                className={fieldLabel}>
+                                New password
+                              </label>
+                              <Input
+                                id="new-password"
+                                type={showPw ? "text" : "password"}
+                                value={newPassword}
+                                onValueChange={setNewPassword}
+                                variant="bordered"
+                                radius="md"
+                                size="sm"
+                                autoComplete="new-password"
+                                classNames={inputClassNames}
+                              />
+                            </div>
+                            <div>
+                              <label
+                                htmlFor="confirm-password"
+                                className={fieldLabel}>
+                                Confirm new password
+                              </label>
+                              <Input
+                                id="confirm-password"
+                                type={showPw ? "text" : "password"}
+                                value={confirmPassword}
+                                onValueChange={setConfirmPassword}
+                                variant="bordered"
+                                radius="md"
+                                size="sm"
+                                autoComplete="new-password"
+                                classNames={inputClassNames}
+                              />
+                            </div>
                           </div>
-                          <div>
-                            <label
-                              htmlFor="confirm-password"
-                              className={fieldLabel}>
-                              Confirm new password
-                            </label>
-                            <Input
-                              id="confirm-password"
-                              type={showPw ? "text" : "password"}
-                              value={confirmPassword}
-                              onValueChange={setConfirmPassword}
-                              variant="bordered"
-                              radius="md"
-                              size="sm"
-                              autoComplete="new-password"
-                              classNames={inputClassNames}
-                            />
-                          </div>
+                          {policyChecks.length > 0 && (
+                            <ul
+                              className="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-0.5 pl-1"
+                              aria-label="Password requirements">
+                              {policyChecks.map((c) => (
+                                <li
+                                  key={c.label}
+                                  className={`flex items-center gap-1.5 text-[11px] transition-colors ${
+                                    c.ok ? "text-success" : "text-default-500"
+                                  }`}>
+                                  {c.ok ? (
+                                    <Check size={12} strokeWidth={2.5} />
+                                  ) : (
+                                    <X size={12} strokeWidth={2.5} />
+                                  )}
+                                  <span>{c.label}</span>
+                                </li>
+                              ))}
+                            </ul>
+                          )}
+                          {policyQuery.data?.breach_check_enabled && (
+                            <p className="text-[10px] text-default-500 italic mt-1.5 pl-1">
+                              Passwords are also checked against known data
+                              breaches on submit.
+                            </p>
+                          )}
                           {passwordError && (
                             <p className="text-[11px] text-danger pl-1">
                               {passwordError}
@@ -1130,7 +1133,7 @@ export function SettingsModal({
                       Appearance
                     </span>
                   }>
-                  <div className="space-y-4">
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
                     {/* Theme ---------------------------------------------- */}
                     <div className="flex items-center justify-between gap-4">
                       <div className="flex items-center gap-3">
@@ -1164,7 +1167,7 @@ export function SettingsModal({
                     </div>
 
                     {/* Accent --------------------------------------------- */}
-                    <div className={dividerSection}>
+                    <div>
                       <div className="mb-3 leading-tight">
                         <p className="text-sm font-medium">Accent</p>
                         <p className="text-xs text-default-500 mt-0.5 leading-relaxed">
@@ -1325,60 +1328,63 @@ export function SettingsModal({
                       />
                     </div>
 
-                    {/* Convert to tenant (personal scope only) ---------- */}
-                    {activeTenantId === null && (
-                      <section className={dividerSection}>
-                        <h3 className={sectionTitle}>Convert to tenant</h3>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-1">
+                      {/* Convert to tenant (personal scope only) -------- */}
+                      {activeTenantId === null && (
+                        <section>
+                          <h3 className={sectionTitle}>Convert to tenant</h3>
+                          <p className="pl-1 mb-3 text-xs leading-relaxed text-default-500">
+                            Move everything in your personal workspace into a
+                            new shared tenant where you'll be the admin —
+                            useful when a side project grows into something you
+                            want to share. Your personal workspace ends up
+                            empty.
+                          </p>
+                          <Button
+                            type="button"
+                            color="primary"
+                            variant="flat"
+                            size="sm"
+                            startContent={<Building2 size={14} />}
+                            className="!rounded-2xl font-medium"
+                            onPress={() => setShowConvertToTenant(true)}>
+                            Convert to tenant…
+                          </Button>
+                        </section>
+                      )}
+
+                      {/* Danger zone — delete personal workspace -------- */}
+                      <section>
+                        <h3 className={`${sectionTitle} text-danger`}>
+                          Danger zone
+                        </h3>
                         <p className="pl-1 mb-3 text-xs leading-relaxed text-default-500">
-                          Move everything in your personal workspace into a new
-                          shared tenant where you'll be the admin — useful when
-                          a side project grows into something you want to share.
-                          Your personal workspace ends up empty.
+                          Permanently delete every site, network, Wi-Fi, host,
+                          interface, label and cluster in{" "}
+                          <span className="text-foreground font-medium">
+                            your personal workspace
+                          </span>
+                          . Your account stays active and any tenant workspaces
+                          you belong to are unaffected. This cannot be undone.
                         </p>
+                        {personalDeleted && (
+                          <p className="text-[11px] text-success mb-2 pl-1">
+                            Personal workspace deleted.
+                          </p>
+                        )}
                         <Button
                           type="button"
-                          color="primary"
+                          color="danger"
                           variant="flat"
                           size="sm"
-                          startContent={<Building2 size={14} />}
+                          startContent={<Trash2 size={14} />}
                           className="!rounded-2xl font-medium"
-                          onPress={() => setShowConvertToTenant(true)}>
-                          Convert to tenant…
+                          isLoading={deletePersonalMutation.isPending}
+                          onPress={() => setShowDeletePersonalConfirm(true)}>
+                          Delete personal workspace
                         </Button>
                       </section>
-                    )}
-
-                    {/* Danger zone — delete personal workspace ---------- */}
-                    <section className={dividerSection}>
-                      <h3 className={`${sectionTitle} text-danger`}>
-                        Danger zone
-                      </h3>
-                      <p className="pl-1 mb-3 text-xs leading-relaxed text-default-500">
-                        Permanently delete every site, network, Wi-Fi, host,
-                        interface, label and cluster in{" "}
-                        <span className="text-foreground font-medium">
-                          your personal workspace
-                        </span>
-                        . Your account stays active and any tenant workspaces
-                        you belong to are unaffected. This cannot be undone.
-                      </p>
-                      {personalDeleted && (
-                        <p className="text-[11px] text-success mb-2 pl-1">
-                          Personal workspace deleted.
-                        </p>
-                      )}
-                      <Button
-                        type="button"
-                        color="danger"
-                        variant="flat"
-                        size="sm"
-                        startContent={<Trash2 size={14} />}
-                        className="!rounded-2xl font-medium"
-                        isLoading={deletePersonalMutation.isPending}
-                        onPress={() => setShowDeletePersonalConfirm(true)}>
-                        Delete personal workspace
-                      </Button>
-                    </section>
+                    </div>
                   </div>
                 </Tab>
               </Tabs>
