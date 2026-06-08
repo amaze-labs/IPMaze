@@ -113,7 +113,7 @@ export function AuditLogSection({ tenantId }: AuditLogSectionProps) {
   const canNext = offset + pageSize < total;
 
   return (
-    <section className="rounded-2xl bg-content1/40 border border-foreground/[0.06] p-5 sm:p-6 mb-6">
+    <section className="rounded-2xl bg-content1/40 border border-foreground/[0.06] p-5 sm:p-6">
       <div className="flex items-center gap-2 mb-1">
         <ScrollText size={16} className="text-primary" />
         <h2 className="text-sm font-semibold tracking-tight">

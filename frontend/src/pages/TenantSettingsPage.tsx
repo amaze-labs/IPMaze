@@ -250,7 +250,7 @@ export function TenantSettingsPage() {
   const tenant = tenantQuery.data!;
 
   return (
-    <div className="animate-fade-in pb-12 max-w-3xl">
+<div className="animate-fade-in pb-12 w-full max-w-6xl mx-auto">
       <header className="flex flex-col gap-5 pb-6 sm:pb-8">
         <Link
           to="/sites"
@@ -293,8 +293,13 @@ export function TenantSettingsPage() {
         </div>
       )}
 
-      {/* ---- Details (inline edit, admin only) ---- */}
-      <section className="rounded-2xl bg-content1/40 border border-foreground/[0.06] p-5 sm:p-6 mb-6">
+      {/* Settings groups laid out in two columns on wide screens so the page
+          uses the available horizontal space; collapses to one column below
+          xl. Wide, table-like sections (Audit log) and the Danger zone span
+          the full width. */}
+      <div className="grid grid-cols-1 xl:grid-cols-2 gap-6 items-start">
+        {/* ---- Details (inline edit, admin only) ---- */}
+        <section className="rounded-2xl bg-content1/40 border border-foreground/[0.06] p-5 sm:p-6">
         <h2 className="text-sm font-semibold tracking-tight mb-4">Details</h2>
         {isAdmin ? (
           <form
@@ -377,7 +382,7 @@ export function TenantSettingsPage() {
       </section>
 
       {/* ---- Members ---- */}
-      <section className="rounded-2xl bg-content1/40 border border-foreground/[0.06] p-5 sm:p-6 mb-6">
+      <section className="rounded-2xl bg-content1/40 border border-foreground/[0.06] p-5 sm:p-6">
         <div className="flex items-center gap-2 mb-4">
           <Users size={16} className="text-primary" />
           <h2 className="text-sm font-semibold tracking-tight">
@@ -563,11 +568,15 @@ export function TenantSettingsPage() {
         />
       )}
 
-      {/* ---- Audit log (admin only) ---- */}
-      {isAdmin && <AuditLogSection tenantId={tenantId} />}
+      {/* ---- Audit log (admin only) — full width for the event table ---- */}
+      {isAdmin && (
+        <div className="xl:col-span-2">
+          <AuditLogSection tenantId={tenantId} />
+        </div>
+      )}
 
       {/* ---- Danger zone ---- */}
-      <section className="rounded-2xl bg-danger/[0.04] border border-danger/15 p-5 sm:p-6">
+      <section className="xl:col-span-2 rounded-2xl bg-danger/[0.04] border border-danger/15 p-5 sm:p-6">
         <h2 className="text-sm font-semibold tracking-tight text-danger mb-1">
           Danger zone
         </h2>
@@ -633,6 +642,7 @@ export function TenantSettingsPage() {
           </div>
         )}
       </section>
+      </div>
 
       <ConfirmDialog
         isOpen={confirmLeave}
