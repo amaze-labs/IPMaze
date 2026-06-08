@@ -63,27 +63,46 @@ function loadPrefs(): Partial<Prefs> {
 
 // Per-layer (+ aggregated) edge styling via accent / semantic CSS variables so
 // it stays theme-aware (light + dark) and follows the user's accent.
+const EDGE_LAYER_STYLES: Record<
+  TopoEdgeLayer,
+  {
+    stroke: string;
+    strokeWidth: number;
+    strokeDasharray?: string;
+    legendLabel: string;
+    legendDash: boolean;
+  }
+> = {
+  physical: {
+    stroke: "hsl(var(--heroui-primary-500, 258 90% 66%))",
+    strokeWidth: 2,
+    legendLabel: "Physical cabling",
+    legendDash: false,
+  },
+  logical: {
+    stroke: "hsl(var(--heroui-default-400, 0 0% 56%))",
+    strokeWidth: 1.5,
+    strokeDasharray: "6 4",
+    legendLabel: "Logical network",
+    legendDash: true,
+  },
+  site: {
+    stroke: "hsl(var(--heroui-secondary-500, 280 60% 58%))",
+    strokeWidth: 2,
+    strokeDasharray: "2 5",
+    legendLabel: "Site-to-site VPN",
+    legendDash: true,
+  },
+};
+
 function edgeStyle(
   layer: TopoEdgeLayer,
   aggregated?: boolean,
 ): React.CSSProperties {
-  if (layer === "physical") {
-    return {
-      stroke: "hsl(var(--heroui-primary-500, 258 90% 66%))",
-      strokeWidth: aggregated ? 3.5 : 2,
-    };
-  }
-  if (layer === "logical") {
-    return {
-      stroke: "hsl(var(--heroui-default-400, 0 0% 56%))",
-      strokeWidth: 1.5,
-      strokeDasharray: "6 4",
-    };
-  }
+  const style = EDGE_LAYER_STYLES[layer];
   return {
-    stroke: "hsl(var(--heroui-secondary-500, 280 60% 58%))",
-    strokeWidth: 2,
-    strokeDasharray: "2 5",
+    ...style,
+    strokeWidth: layer === "physical" && aggregated ? 3.5 : style.strokeWidth,
   };
 }
 
@@ -539,9 +558,9 @@ export function InfrastructurePage() {
 
         {/* Legend */}
         <div className="absolute bottom-3 left-3 z-10 flex flex-col gap-1.5 rounded-xl bg-content1/85 backdrop-blur-md border border-foreground/[0.08] px-3 py-2 text-[10px]">
-          <LegendRow color="text-primary" dash={false} label="Physical cabling" />
-          <LegendRow color="text-default-400" dash label="Logical network" />
-          <LegendRow color="text-secondary" dash label="Site-to-site VPN" />
+          <LegendRow layer="physical" />
+          <LegendRow layer="logical" />
+          <LegendRow layer="site" />
         </div>
       </div>
     </div>
@@ -576,23 +595,20 @@ function LayerToggle({
 }
 
 function LegendRow({
-  color,
-  dash,
-  label,
+  layer,
 }: {
-  color: string;
-  dash: boolean;
-  label: string;
+  layer: TopoEdgeLayer;
 }) {
+  const style = EDGE_LAYER_STYLES[layer];
   return (
     <div className={`flex items-center gap-2 text-default-500`}>
       <span
-        className={`inline-block w-6 border-t-2 ${color} ${
-          dash ? "border-dashed" : "border-solid"
+        className={`inline-block w-6 border-t-2 ${
+          style.legendDash ? "border-dashed" : "border-solid"
         }`}
-        style={{ borderColor: "currentColor", height: 0 }}
+        style={{ borderColor: style.stroke, height: 0 }}
       />
-      {label}
+      {style.legendLabel}
     </div>
   );
 }
