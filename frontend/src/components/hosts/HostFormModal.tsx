@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   Button,
   Input,
@@ -23,6 +23,7 @@ import {
   Layers,
   Pencil,
   Plus,
+  Star,
   Trash2,
   Unplug,
 } from "lucide-react";
@@ -91,7 +92,8 @@ interface FormValues {
   label_ids: string[];
   kind: HostKind;
   cluster_id: string; // "" means "no cluster"
-  parent_host_id: string; // "" means "no parent host" (or N/A for physical)
+  parent_host_id: string; // PRIMARY node ("" = none); always within parent_host_ids
+  parent_host_ids: string[]; // eligible HA placement set (#69)
 }
 
 // An interface staged locally while CREATING a host. It has no real id yet
@@ -124,6 +126,7 @@ const emptyForm = (): FormValues => ({
   kind: "physical",
   cluster_id: "",
   parent_host_id: "",
+  parent_host_ids: [],
 });
 
 const fromHost = (h: Host): FormValues => ({
@@ -133,20 +136,22 @@ const fromHost = (h: Host): FormValues => ({
   kind: h.kind ?? "physical",
   cluster_id: h.cluster_id ?? "",
   parent_host_id: h.parent_host_id ?? "",
+  parent_host_ids: h.parent_host_ids ?? [],
 });
 
 function buildPayload(values: FormValues): HostCreate {
+  // Parent nodes are only valid for VMs. If the user flipped a VM back to
+  // physical, drop both the set and the primary so we don't send an
+  // inconsistent payload.
+  const isVm = values.kind === "virtual";
   return {
     hostname: values.hostname.trim(),
     description: values.description.trim() || null,
     label_ids: values.label_ids,
     kind: values.kind,
     cluster_id: values.cluster_id || null,
-    // Parent host is only valid for VMs. If the user has flipped a VM
-    // back to physical, drop any stale parent reference so we don't
-    // send an inconsistent payload to the backend.
-    parent_host_id:
-      values.kind === "virtual" ? values.parent_host_id || null : null,
+    parent_host_ids: isVm ? values.parent_host_ids : [],
+    parent_host_id: isVm ? values.parent_host_id || null : null,
   };
 }
 
@@ -188,12 +193,18 @@ export function HostFormModal({
     handleSubmit,
     reset,
     watch,
+    setValue,
     formState: { errors, isSubmitting },
   } = useForm<FormValues>({ defaultValues: emptyForm() });
 
   // Track the live value of `kind` so we can show/hide the parent host
   // picker. Parent host is only meaningful for VMs.
   const watchedKind = watch("kind");
+  // Parent nodes are cluster-bound (#69): candidates are physical hosts in the
+  // selected cluster, and the picker only shows once a cluster is chosen.
+  const watchedClusterId = watch("cluster_id");
+  const watchedParentIds = watch("parent_host_ids");
+  const watchedPrimary = watch("parent_host_id");
 
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
 
@@ -251,6 +262,31 @@ export function HostFormModal({
     queryFn: listHosts,
     enabled: isOpen,
   });
+
+  const parentCandidates = useMemo(() => {
+    const all = hostsQuery.data ?? [];
+    if (!watchedClusterId) return [];
+    return all.filter(
+      (h) =>
+        h.kind === "physical" &&
+        h.cluster_id === watchedClusterId &&
+        (!host || h.id !== host.id)
+    );
+  }, [hostsQuery.data, watchedClusterId, host]);
+
+  // When the cluster changes, prune any chosen parents that no longer belong
+  // to it, and reset the primary if it was pruned.
+  useEffect(() => {
+    const eligible = new Set(parentCandidates.map((h) => h.id));
+    const pruned = watchedParentIds.filter((id) => eligible.has(id));
+    if (pruned.length !== watchedParentIds.length) {
+      setValue("parent_host_ids", pruned, { shouldDirty: true });
+    }
+    if (watchedPrimary && !eligible.has(watchedPrimary)) {
+      setValue("parent_host_id", pruned[0] ?? "", { shouldDirty: true });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [watchedClusterId, parentCandidates]);
 
   // Wiring data (edit mode only): appliances + links to resolve/disconnect
   // an interface's cable, and bonds to group interfaces host-side.
@@ -662,58 +698,117 @@ export function HostFormModal({
                     />
                   </div>
 
-                  {/* Parent host (single-select, only for VMs) — the
-                      hypervisor the VM is pinned to. Independent from
-                      cluster_id: a Proxmox HA VM has both (belongs to
-                      a cluster AND currently runs on a specific
-                      node). Hidden entirely when the host is physical
-                      because the concept doesn't apply. */}
+                  {/* Eligible HA placement nodes (#69) — only for VMs and only
+                      once a cluster is chosen, since parents are cluster-bound.
+                      The VM may have several eligible physical nodes; exactly
+                      one is the primary/current node (the star). */}
                   {watchedKind === "virtual" && (
                     <div>
-                      <label htmlFor="host-parent" className={fieldLabel}>
-                        Parent host{" "}
+                      <label htmlFor="host-parents" className={fieldLabel}>
+                        Placement nodes{" "}
                         <span className="text-default-500 normal-case tracking-normal">
-                          (optional, physical host)
+                          (optional, eligible HA nodes)
                         </span>
                       </label>
-                      <Controller
-                        control={control}
-                        name="parent_host_id"
-                        render={({ field }) => {
-                          const allHosts = hostsQuery.data ?? [];
-                          // Only physical hosts qualify, and never offer
-                          // the host itself (a host can't be its own
-                          // parent). For a new host (no `host` prop yet)
-                          // there's nothing to exclude.
-                          const physicalHosts = allHosts.filter(
-                            (h) =>
-                              h.kind === "physical" &&
-                              (!host || h.id !== host.id)
-                          );
-                          return (
-                            <EntityAutocomplete<Host>
-                              id="host-parent"
-                              ariaLabel="Parent host"
-                              items={physicalHosts}
-                              value={field.value}
-                              onChange={(id) => field.onChange(id ?? "")}
-                              getKey={(h) => h.id}
-                              searchText={(h) => h.hostname}
-                              sortBy={(a, b) =>
-                                a.hostname.localeCompare(b.hostname, undefined, {
-                                  sensitivity: "base",
-                                })
-                              }
-                              getTitle={(h) => h.hostname}
-                              getDescription={(h) =>
-                                h.description ?? undefined
-                              }
-                              placeholder="No parent"
-                              emptyPlaceholder="No physical hosts yet"
-                            />
-                          );
-                        }}
-                      />
+                      {!watchedClusterId ? (
+                        <p className="text-xs text-default-500/80 italic pl-1 py-2">
+                          Select a cluster to choose eligible placement nodes.
+                        </p>
+                      ) : (
+                        <Controller
+                          control={control}
+                          name="parent_host_ids"
+                          render={({ field }) => (
+                            <>
+                              <EntityMultiPicker<Host>
+                                id="host-parents"
+                                ariaLabel="Placement nodes"
+                                items={parentCandidates}
+                                selectedIds={field.value}
+                                onChange={(ids) => {
+                                  field.onChange(ids);
+                                  // Keep a valid primary: default to the first
+                                  // chosen node; clear if none remain.
+                                  if (
+                                    !watchedPrimary ||
+                                    !ids.includes(watchedPrimary)
+                                  ) {
+                                    setValue(
+                                      "parent_host_id",
+                                      ids[0] ?? "",
+                                      { shouldDirty: true }
+                                    );
+                                  }
+                                }}
+                                getKey={(h) => h.id}
+                                searchText={(h) => h.hostname}
+                                sortBy={(a, b) =>
+                                  a.hostname.localeCompare(
+                                    b.hostname,
+                                    undefined,
+                                    { sensitivity: "base" }
+                                  )
+                                }
+                                getTitle={(h) => h.hostname}
+                                getDescription={(h) =>
+                                  h.description ?? undefined
+                                }
+                                renderChip={(h) => h.hostname}
+                                placeholder="Add a placement node…"
+                                emptyPlaceholder="No physical hosts in this cluster"
+                              />
+                              {field.value.length > 0 && (
+                                <div className="mt-2 flex flex-col gap-1">
+                                  <span className="text-[10px] uppercase tracking-[0.18em] text-default-500 pl-1">
+                                    Primary node
+                                  </span>
+                                  {field.value.map((pid) => {
+                                    const h = parentCandidates.find(
+                                      (x) => x.id === pid
+                                    );
+                                    const isPrimary = watchedPrimary === pid;
+                                    return (
+                                      <button
+                                        key={pid}
+                                        type="button"
+                                        onClick={() =>
+                                          setValue("parent_host_id", pid, {
+                                            shouldDirty: true,
+                                          })
+                                        }
+                                        className={
+                                          "flex items-center gap-2 rounded-lg border px-2.5 py-1.5 text-left text-sm transition-colors " +
+                                          (isPrimary
+                                            ? "border-primary/50 bg-primary/10 text-foreground"
+                                            : "border-foreground/[0.08] bg-foreground/[0.02] text-default-500 hover:text-foreground hover:bg-foreground/[0.04]")
+                                        }
+                                        aria-pressed={isPrimary}
+                                      >
+                                        <Star
+                                          size={13}
+                                          className={
+                                            isPrimary
+                                              ? "text-primary fill-primary"
+                                              : "text-default-400"
+                                          }
+                                        />
+                                        <span className="font-mono">
+                                          {h?.hostname ?? pid}
+                                        </span>
+                                        {isPrimary && (
+                                          <span className="ml-auto text-[10px] uppercase tracking-wider text-primary">
+                                            Primary
+                                          </span>
+                                        )}
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              )}
+                            </>
+                          )}
+                        />
+                      )}
                     </div>
                   )}
 

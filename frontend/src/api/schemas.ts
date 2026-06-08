@@ -340,6 +340,9 @@ export const HostSchema = z.object({
   // both: belongs to a cluster AND is currently pinned/running on a
   // specific node).
   parent_host_id: z.string().uuid().nullable().optional(),
+  // The full eligible HA placement set (#69), including the primary
+  // (parent_host_id). Single-parent VMs get a 1-element set.
+  parent_host_ids: z.array(z.string().uuid()).default([]),
   user_id: z.string().uuid(),
   tenant_id: tenantIdField,
   created_at: z.string(),
@@ -356,6 +359,7 @@ export const HostCreateSchema = z.object({
   kind: z.enum(HOST_KINDS).default("physical"),
   cluster_id: z.string().uuid().optional().nullable(),
   parent_host_id: z.string().uuid().optional().nullable(),
+  parent_host_ids: z.array(z.string().uuid()).optional(),
 });
 
 export const HostUpdateSchema = HostCreateSchema.partial();
