@@ -1317,11 +1317,40 @@ class HostParent(SQLModel, table=True):
     created_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
 
 
+class HostParentInterface(SQLModel, table=True):
+    """Per-parent-node interface mapping for an HA VM: the interface(s) on a
+    given parent (hypervisor) node the VM should use if it runs there.
+    interface_id MUST belong to parent_host_id; (vm_host_id, parent_host_id)
+    MUST be an eligible parent (a host_parent row). Cascades on delete of the
+    VM, the parent host, or the interface."""
+    __tablename__ = "host_parent_interface"
+    vm_host_id: UUID = Field(
+        foreign_key="host.id", primary_key=True, index=True, ondelete="CASCADE"
+    )
+    parent_host_id: UUID = Field(
+        foreign_key="host.id", primary_key=True, index=True, ondelete="CASCADE"
+    )
+    interface_id: UUID = Field(
+        foreign_key="interface.id", primary_key=True, index=True, ondelete="CASCADE"
+    )
+    created_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
+
+
+class ParentInterfaceMap(BaseModel):
+    """One node's interface selection: the interfaces (on `parent_host_id`)
+    the VM should use when running on that parent."""
+    parent_host_id: UUID
+    interface_ids: List[UUID]
+
+
 class HostCreate(HostBase):
     label_ids: List[UUID] = []
     # The full eligible HA placement set (including the primary). When omitted
     # but `parent_host_id` is set, the set defaults to [parent_host_id].
     parent_host_ids: List[UUID] = []
+    # Per-parent interface mappings (#75). Each entry's parent_host_id must be
+    # in the eligible set; each interface must live on that parent.
+    parent_interfaces: List[ParentInterfaceMap] = []
 
 
 class HostRead(HostBase):
@@ -1331,6 +1360,7 @@ class HostRead(HostBase):
     created_by_token_id: Optional[UUID] = None
     label_ids: List[UUID] = []
     parent_host_ids: List[UUID] = []
+    parent_interfaces: List[ParentInterfaceMap] = []
     created_at: datetime
     updated_at: datetime
 
@@ -1347,6 +1377,8 @@ class HostUpdate(SQLModel):
     parent_host_id: Optional[UUID] = None
     # The eligible HA placement set. None = leave untouched; [] = clear.
     parent_host_ids: Optional[List[UUID]] = None
+    # Per-parent interface mappings (#75). None = leave untouched; [] = clear.
+    parent_interfaces: Optional[List[ParentInterfaceMap]] = None
     # External-ownership tag (see HostBase). exclude_unset semantics: omit to
     # leave untouched, send null to clear.
     external_source: Optional[str] = Field(default=None, max_length=32)
