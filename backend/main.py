@@ -92,7 +92,8 @@ class _ImmutableStaticFiles(StaticFiles):
         self, path: str, scope: StarletteScope
     ) -> StarletteResponse:
         response = await super().get_response(path, scope)
-        response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+        if response.status_code < 400:
+            response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
         return response
 
 
