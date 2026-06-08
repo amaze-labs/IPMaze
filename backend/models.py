@@ -1018,8 +1018,11 @@ class Interface(InterfaceBase, table=True):
         UniqueConstraint("network_id", "ip", name="uq_interface_network_ip"),
     )
     id: UUID = Field(default_factory=uuid4, primary_key=True)
-    network_id: UUID = Field(
-        foreign_key="network.id", index=True, ondelete="CASCADE"
+    # Optional (#75-era change): an interface need not be on a network. Keep
+    # ondelete=CASCADE — deleting a network still removes its interfaces, which
+    # avoids ever leaving an ip-without-network row ("no network ⇒ no IP").
+    network_id: Optional[UUID] = Field(
+        default=None, foreign_key="network.id", index=True, ondelete="CASCADE"
     )
     host_id: UUID = Field(
         foreign_key="host.id", index=True, ondelete="CASCADE"
@@ -1050,14 +1053,22 @@ class Interface(InterfaceBase, table=True):
 
 
 class InterfaceCreate(InterfaceBase):
-    network_id: UUID
+    network_id: Optional[UUID] = None
     host_id: UUID
+
+    @model_validator(mode="after")
+    def _ip_requires_network(self):
+        # An IP only makes sense inside a network (there's nothing to validate
+        # or de-duplicate against otherwise). #67 already allows network + no-ip.
+        if self.ip is not None and self.network_id is None:
+            raise ValueError("An IP requires a network")
+        return self
 
 
 class InterfaceRead(InterfaceBase):
     id: UUID
     ip: Optional[str] = None
-    network_id: UUID
+    network_id: Optional[UUID] = None
     host_id: UUID
     user_id: Optional[UUID] = None
     tenant_id: Optional[UUID] = None
