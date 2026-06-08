@@ -113,7 +113,7 @@ export function LoginPage() {
     }
     if (attempted) return;
     setAutoRedirecting(true);
-    window.location.assign(OIDC_LOGIN_URL);
+window.location.replace(OIDC_LOGIN_URL);
   }, [authLoading, user, config, oidcError]);
 
   async function onSubmit(e: React.FormEvent) {
