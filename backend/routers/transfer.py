@@ -29,6 +29,7 @@ from sqlmodel import Session, select
 from dependencies import get_session, get_context, require_write, RequestContext
 from audit import record_audit, actor_from_ctx, request_fields
 from models import (
+    ALLOWED_PORT_ROLES,
     ROLE_ADMIN,
     ApplianceLink,
     AppliancePort,
@@ -804,11 +805,27 @@ def import_all(
                 detail=f"Appliance '{a.name}': only access points (kind=ap) can broadcast Wi-Fi",
             )
 
+    appliance_kind_by_ref = {a.ref: a.kind for a in payload.appliances}
     for p in payload.appliance_ports:
         if p.appliance_ref not in appliance_refs:
             raise HTTPException(
                 status_code=422,
                 detail=f"Port '{p.ref}': appliance_ref '{p.appliance_ref}' does not match any appliance",
+            )
+        # `role` is unvalidated on the wire — reject unknown values here.
+        if p.role not in ALLOWED_PORT_ROLES:
+            raise HTTPException(
+                status_code=422,
+                detail=f"Appliance port (appliance '{p.appliance_ref}'): invalid role '{p.role}'",
+            )
+        # Mirror the API rule: WAN ports only on routers.
+        if (
+            p.role == "wan"
+            and appliance_kind_by_ref.get(p.appliance_ref) != "router"
+        ):
+            raise HTTPException(
+                status_code=422,
+                detail=f"Appliance port (appliance '{p.appliance_ref}'): only routers can have WAN ports",
             )
 
     for idx, lk in enumerate(payload.appliance_links):

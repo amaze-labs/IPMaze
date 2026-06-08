@@ -1052,6 +1052,11 @@ export function ApplianceFormModal({
                                         uplink
                                       </span>
                                     )}
+                                    {port.role === "wan" && (
+                                      <span className="text-[9px] uppercase tracking-wider text-warning font-medium px-1.5 py-0.5 rounded-full bg-warning/15 border border-warning/30">
+                                        wan
+                                      </span>
+                                    )}
                                     {(port.speed || port.media) && (
                                       <span className="text-[10px] font-mono text-default-400">
                                         {[port.speed, port.media]
@@ -1334,6 +1339,7 @@ export function ApplianceFormModal({
             setEditingPort(null);
           }}
           applianceId={appliance.id}
+          applianceKind={appliance.kind}
           port={editingPort}
         />
       )}

@@ -50,13 +50,15 @@ HOST_KIND_DEFAULT = "physical"
 
 # Network appliances (router / switch / access point) and their physical
 # ports. Speeds/media mirror common SFP & copper options; a port plays an
-# `access` or `uplink` role.
+# `access`, `uplink`, or `wan` role. `wan` is an external-facing port and is
+# only valid on a router (enforced in the appliances router / importer, not
+# in the per-field validator which has no access to the parent appliance).
 ALLOWED_APPLIANCE_KINDS = {"router", "switch", "ap"}
 ALLOWED_PORT_SPEEDS = {
     "10M", "100M", "1G", "2.5G", "5G", "10G", "25G", "40G", "100G",
 }
 ALLOWED_PORT_MEDIA = {"RJ45", "SFP", "SFP+", "SFP28", "QSFP", "QSFP28"}
-ALLOWED_PORT_ROLES = {"access", "uplink"}
+ALLOWED_PORT_ROLES = {"access", "uplink", "wan"}
 PORT_ROLE_DEFAULT = "access"
 
 # Link-aggregation (bond / LAG) modes.

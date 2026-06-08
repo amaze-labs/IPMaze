@@ -568,7 +568,7 @@ export const PORT_MEDIA = [
 ] as const;
 export type PortMedia = (typeof PORT_MEDIA)[number];
 
-export const PORT_ROLES = ["access", "uplink"] as const;
+export const PORT_ROLES = ["access", "uplink", "wan"] as const;
 export type PortRole = (typeof PORT_ROLES)[number];
 
 export const AppliancePortSchema = z.object({

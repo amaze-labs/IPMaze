@@ -168,6 +168,15 @@ def _scoped_port_of_appliance(
     return port
 
 
+def _assert_wan_allowed(appliance: NetworkAppliance, role: str | None) -> None:
+    """Only routers may have WAN ports."""
+    if role == "wan" and appliance.kind != "router":
+        raise HTTPException(
+            status_code=422,
+            detail="Only routers can have WAN ports",
+        )
+
+
 def _port_is_linked(
     session: Session, port_id: UUID, exclude_link_id: UUID | None = None
 ) -> bool:
@@ -383,6 +392,7 @@ def create_port(
 ):
     require_write(ctx)
     a = scoped_get(session, NetworkAppliance, appliance_id, ctx, "Appliance not found")
+    _assert_wan_allowed(a, payload.role)
 
     existing = session.exec(
         select(AppliancePort).where(
@@ -425,6 +435,7 @@ def update_port(
     port = _scoped_port_of_appliance(session, a, port_id)
 
     data = payload.model_dump(exclude_unset=True)
+    _assert_wan_allowed(a, data.get("role", port.role))
 
     # Enforce per-appliance number uniqueness when the number changes.
     if "number" in data and data["number"] != port.number:

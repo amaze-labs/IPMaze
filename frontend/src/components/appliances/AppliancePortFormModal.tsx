@@ -37,6 +37,8 @@ interface AppliancePortFormModalProps {
   isOpen: boolean;
   onClose: () => void;
   applianceId: string;
+  // Parent appliance kind — gates the "WAN" role, which only routers may use.
+  applianceKind: string;
   port?: AppliancePort | null;
 }
 
@@ -54,6 +56,7 @@ const triggerClassNames = { trigger: inputClassNames.inputWrapper };
 const ROLE_LABEL: Record<PortRole, string> = {
   access: "Access",
   uplink: "Uplink",
+  wan: "WAN",
 };
 
 const FormSchema = z.object({
@@ -100,11 +103,19 @@ export function AppliancePortFormModal({
   isOpen,
   onClose,
   applianceId,
+  applianceKind,
   port,
 }: AppliancePortFormModalProps) {
   const queryClient = useQueryClient();
   const { canWrite } = useTenant();
   const isEdit = !!port;
+
+  // WAN is router-only (matches the backend 422). Keep the current value in
+  // the list when editing a port that is already WAN, so the Select can't end
+  // up empty even in the unexpected case of a WAN port on a non-router.
+  const roleOptions = PORT_ROLES.filter(
+    (r) => r !== "wan" || applianceKind === "router" || port?.role === "wan",
+  );
 
   const {
     control,
@@ -289,7 +300,7 @@ export function AppliancePortFormModal({
                           disallowEmptySelection
                           classNames={triggerClassNames}
                         >
-                          {PORT_ROLES.map((r) => (
+                          {roleOptions.map((r) => (
                             <SelectItem key={r}>{ROLE_LABEL[r]}</SelectItem>
                           ))}
                         </Select>
