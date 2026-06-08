@@ -2,7 +2,7 @@
 // edge descriptors React Flow renders. Kept side-effect-free and memoizable:
 // the page calls this inside useMemo so toggles/filters/hover don't re-run ELK
 // unnecessarily.
-import { TopologyResponse, TopoNode, TopoEdgeLayer } from "@/api/schemas";
+import type { TopologyResponse, TopoNode, TopoEdgeLayer } from "@/api/schemas";
 
 export type NodeTypeKey = "appliance" | "host" | "vip" | "network";
 
@@ -38,9 +38,12 @@ export interface NodeEndpoints {
 // `data` bag).
 export interface AugmentedTopoNode extends TopoNode {
   __endpoints?: NodeEndpoints;
-  __hostCount?: number; // networks only, when host-collapse is active
-  __expanded?: boolean; // networks only: are this net's hosts shown
-  __onToggleNet?: (networkNodeId: string) => void; // injected by the page
+  // Host COPIES only. A multi-homed host is duplicated into one copy per
+  // network it has an interface on (#76). `__parentNetworkId` is the network
+  // node id this copy nests inside; `__netIp` is the host's IP on THAT network
+  // (joined when several, null when none — IP is optional per #67).
+  __parentNetworkId?: string;
+  __netIp?: string | null;
 }
 
 export interface EdgeSpec {
@@ -60,8 +63,6 @@ export interface TransformOptions {
   data: TopologyResponse;
   layers: Layers;
   hiddenTypes: Set<NodeTypeKey>;
-  collapseHosts: boolean;
-  expandedNets: Set<string>; // network node ids whose hosts are shown
   expandedBonds: Set<string>; // aggregated-edge ids expanded (click) → members only
   previewBonds?: Set<string>; // aggregated-edge ids hovered → show members too
 }
@@ -106,9 +107,22 @@ interface RawPort {
 interface RawIface {
   id: string;
   name?: string;
+  ip?: string | null;
+  network_id?: string;
   bond_id?: string | null;
   bond_name?: string | null;
 }
+
+interface IfaceLocation {
+  hostNodeId: string;
+  networkNodeId: string;
+}
+
+// Host-copy node id: one per (host, network) pair so multi-homed hosts split
+// into a card per network and every interface (and its React Flow handle id)
+// lives on exactly one copy.
+const hostCopyId = (hostNodeId: string, networkNodeId: string) =>
+  `${hostNodeId}@${networkNodeId}`;
 interface RawCable {
   source_port_id?: string;
   target_port_id?: string;
@@ -136,80 +150,134 @@ function ifaceEndpoint(i: RawIface): Endpoint {
   };
 }
 
+// Group the "relevant" endpoints (cabled or bonded) of one node into bonded
+// sub-clusters + loose rows.
+function endpointsPlan(relevant: Endpoint[]): NodeEndpoints {
+  const clustersMap = new Map<string, BondCluster>();
+  const loose: Endpoint[] = [];
+  for (const e of relevant) {
+    if (e.bondId) {
+      const c = clustersMap.get(e.bondId) ?? {
+        bondId: e.bondId,
+        bondName: e.bondName || "bond",
+        members: [],
+      };
+      c.members.push(e);
+      clustersMap.set(e.bondId, c);
+    } else {
+      loose.push(e);
+    }
+  }
+  return { clusters: [...clustersMap.values()], loose };
+}
+
+// Height of a host/appliance card from its rendered port/interface rows.
+function plannedHeight(plan: NodeEndpoints, type: "host" | "appliance"): number {
+  let h = HEADER_H;
+  for (const c of plan.clusters)
+    h += CLUSTER_LABEL_H + c.members.length * ROW_H + CLUSTER_PAD + SECTION_GAP;
+  if (plan.loose.length) h += plan.loose.length * ROW_H + SECTION_GAP;
+  h += 8;
+  return Math.max(h, BASE_HEIGHT[type]);
+}
+
 export function transformTopology(opts: TransformOptions): TransformResult {
-  const {
-    data,
-    layers,
-    hiddenTypes,
-    collapseHosts,
-    expandedNets,
-    expandedBonds,
-    previewBonds,
-  } = opts;
+  const { data, layers, hiddenTypes, expandedBonds, previewBonds } = opts;
 
   // ---- index every endpoint (for labels + relevance) ----
+  // Appliance ports keep a node-keyed list; host interfaces are read raw so we
+  // can split a host into per-network copies below.
   const endpointById = new Map<string, Endpoint>();
-  const endpointsByNode = new Map<string, Endpoint[]>();
+  const appliancePorts = new Map<string, Endpoint[]>();
+  const hostIfaces = new Map<string, RawIface[]>();
   for (const n of data.nodes) {
     if (n.type === "appliance") {
       const ports = ((n.data as { ports?: RawPort[] }).ports ?? []).map(
         portEndpoint,
       );
-      endpointsByNode.set(n.id, ports);
+      appliancePorts.set(n.id, ports);
       for (const e of ports) endpointById.set(e.id, e);
     } else if (n.type === "host") {
-      const ifaces = (
-        (n.data as { interfaces?: RawIface[] }).interfaces ?? []
-      ).map(ifaceEndpoint);
-      endpointsByNode.set(n.id, ifaces);
-      for (const e of ifaces) endpointById.set(e.id, e);
+      const ifaces = (n.data as { interfaces?: RawIface[] }).interfaces ?? [];
+      hostIfaces.set(n.id, ifaces);
+      for (const i of ifaces) endpointById.set(i.id, ifaceEndpoint(i));
     }
   }
 
-  // ---- host ↔ network membership (from raw edges, layer-independent) ----
-  const hostNetworks = new Map<string, Set<string>>();
-  const hostCountByNet = new Map<string, number>();
-  for (const e of data.edges) {
-    if (e.kind !== "membership") continue;
-    if (e.source.startsWith("host:") && e.target.startsWith("network:")) {
-      const set = hostNetworks.get(e.source) ?? new Set<string>();
-      set.add(e.target);
-      hostNetworks.set(e.source, set);
-    }
-  }
-  for (const [, nets] of hostNetworks) {
-    for (const net of nets) {
-      hostCountByNet.set(net, (hostCountByNet.get(net) ?? 0) + 1);
-    }
-  }
-
-  // ---- decide node visibility (type filters + host collapse) ----
-  const collapseActive = collapseHosts && !hiddenTypes.has("host");
-  const hiddenNodeIds = new Set<string>();
-  for (const n of data.nodes) {
-    if (n.type !== "site" && hiddenTypes.has(n.type as NodeTypeKey)) {
-      hiddenNodeIds.add(n.id);
-      continue;
-    }
-    if (collapseActive && n.type === "host") {
-      const nets = hostNetworks.get(n.id);
-      // Collapsible only if it belongs to ≥1 network and none are expanded.
-      if (nets && nets.size > 0) {
-        const anyExpanded = [...nets].some((net) => expandedNets.has(net));
-        if (!anyExpanded) hiddenNodeIds.add(n.id);
+  // ---- interface → its (host, network) location, for remapping cables to the
+  // right host copy and for grouping interfaces per network ----
+  const ifaceLoc = new Map<string, IfaceLocation>();
+  for (const [hostNodeId, ifaces] of hostIfaces) {
+    for (const i of ifaces) {
+      if (i.network_id) {
+        ifaceLoc.set(i.id, {
+          hostNodeId,
+          networkNodeId: `network:${i.network_id}`,
+        });
       }
     }
   }
 
-  const visibleNodes = data.nodes.filter((n) => !hiddenNodeIds.has(n.id));
-  const visibleIds = new Set(visibleNodes.map((n) => n.id));
+  // ---- type-filter visibility ----
+  const typeHidden = (n: TopoNode) =>
+    n.type !== "site" && hiddenTypes.has(n.type as NodeTypeKey);
+
+  // Networks the host actually touches (deduped network node ids), in stable
+  // first-seen order. Empty → the host has no networked interface.
+  const hostNetworkIds = (hostNodeId: string): string[] => {
+    const seen = new Set<string>();
+    const out: string[] = [];
+    for (const i of hostIfaces.get(hostNodeId) ?? []) {
+      if (!i.network_id) continue;
+      const netId = `network:${i.network_id}`;
+      if (!seen.has(netId)) {
+        seen.add(netId);
+        out.push(netId);
+      }
+    }
+    return out;
+  };
+
+  // ---- the set of node ids that actually render (drives edge relevance) ----
+  // Host copies replace the original host id; an interface-less host keeps its
+  // original id and stays site-level.
+  const visibleIds = new Set<string>();
+  for (const n of data.nodes) {
+    if (n.type === "site") {
+      visibleIds.add(n.id);
+      continue;
+    }
+    if (typeHidden(n)) continue;
+    if (n.type === "host") {
+      const netIds = hostNetworkIds(n.id);
+      if (netIds.length === 0) {
+        visibleIds.add(n.id);
+      } else {
+        for (const netId of netIds) visibleIds.add(hostCopyId(n.id, netId));
+      }
+    } else {
+      visibleIds.add(n.id);
+    }
+  }
+
+  // A cable's host endpoint moves from `host:<uuid>` to the copy that owns the
+  // target interface; everything else keeps its id.
+  const cableTarget = (e: { target: string; data: unknown }): string => {
+    const d = e.data as RawCable;
+    if (d.target_interface_id) {
+      const loc = ifaceLoc.get(d.target_interface_id);
+      if (loc) return hostCopyId(loc.hostNodeId, loc.networkNodeId);
+    }
+    return e.target;
+  };
 
   // ---- which endpoints are "relevant" (cabled-visible or bonded) ----
   const cabledEndpoints = new Set<string>();
   if (layers.physical) {
     for (const e of data.edges) {
       if (e.kind !== "cable") continue;
-      if (!visibleIds.has(e.source) || !visibleIds.has(e.target)) continue;
+      const tgt = cableTarget(e);
+      if (!visibleIds.has(e.source) || !visibleIds.has(tgt)) continue;
       const d = e.data as RawCable;
       if (d.source_port_id) cabledEndpoints.add(d.source_port_id);
       if (d.target_port_id) cabledEndpoints.add(d.target_port_id);
@@ -221,56 +289,75 @@ export function transformTopology(opts: TransformOptions): TransformResult {
   const nodes: AugmentedTopoNode[] = [];
   const sizes: Record<string, { width: number; height: number }> = {};
 
-  for (const n of visibleNodes) {
-    const aug: AugmentedTopoNode = { ...n };
+  for (const n of data.nodes) {
+    if (n.type === "site") {
+      nodes.push({ ...n }); // groups; layout computes their size
+      continue;
+    }
+    if (typeHidden(n)) continue;
 
-    if (n.type === "appliance" || n.type === "host") {
-      const all = endpointsByNode.get(n.id) ?? [];
+    if (n.type === "appliance") {
+      const all = appliancePorts.get(n.id) ?? [];
       const relevant = all.filter(
         (e) => e.bondId !== null || cabledEndpoints.has(e.id),
       );
-      const clustersMap = new Map<string, BondCluster>();
-      const loose: Endpoint[] = [];
-      for (const e of relevant) {
-        if (e.bondId) {
-          const c = clustersMap.get(e.bondId) ?? {
-            bondId: e.bondId,
-            bondName: e.bondName || "bond",
-            members: [],
-          };
-          c.members.push(e);
-          clustersMap.set(e.bondId, c);
-        } else {
-          loose.push(e);
-        }
-      }
-      const clusters = [...clustersMap.values()];
-      aug.__endpoints = { clusters, loose };
+      const plan = endpointsPlan(relevant);
+      nodes.push({ ...n, __endpoints: plan });
+      sizes[n.id] = {
+        width: BASE_WIDTH.appliance,
+        height: plannedHeight(plan, "appliance"),
+      };
+    } else if (n.type === "host") {
+      const ifaces = hostIfaces.get(n.id) ?? [];
+      const netIds = hostNetworkIds(n.id);
 
-      // size from rendered rows
-      let h = HEADER_H;
-      for (const c of clusters)
-        h += CLUSTER_LABEL_H + c.members.length * ROW_H + CLUSTER_PAD + SECTION_GAP;
-      if (loose.length) h += loose.length * ROW_H + SECTION_GAP;
-      h += 8;
-      sizes[n.id] = {
-        width: BASE_WIDTH[n.type],
-        height: Math.max(h, BASE_HEIGHT[n.type]),
-      };
-    } else if (n.type === "network") {
-      if (collapseActive) {
-        aug.__hostCount = hostCountByNet.get(n.id) ?? 0;
-        aug.__expanded = expandedNets.has(n.id);
+      if (netIds.length === 0) {
+        // No networked interface → a normal site-level host card.
+        const relevant = ifaces
+          .map(ifaceEndpoint)
+          .filter((e) => e.bondId !== null || cabledEndpoints.has(e.id));
+        const plan = endpointsPlan(relevant);
+        nodes.push({ ...n, __endpoints: plan });
+        sizes[n.id] = {
+          width: BASE_WIDTH.host,
+          height: plannedHeight(plan, "host"),
+        };
+        continue;
       }
-      sizes[n.id] = {
-        width: BASE_WIDTH.network,
-        height: BASE_HEIGHT.network,
-      };
+
+      // One copy per network this host touches, each carrying only that
+      // network's interfaces and the host's IP there.
+      for (const netId of netIds) {
+        const here = ifaces.filter((i) => `network:${i.network_id}` === netId);
+        const relevant = here
+          .map(ifaceEndpoint)
+          .filter((e) => e.bondId !== null || cabledEndpoints.has(e.id));
+        const plan = endpointsPlan(relevant);
+        const ips = here
+          .map((i) => i.ip)
+          .filter((x): x is string => !!x);
+        const copyId = hostCopyId(n.id, netId);
+        nodes.push({
+          ...n,
+          id: copyId,
+          __parentNetworkId: netId,
+          __netIp: ips.length ? ips.join(", ") : null,
+          __endpoints: plan,
+        });
+        sizes[copyId] = {
+          width: BASE_WIDTH.host,
+          height: plannedHeight(plan, "host"),
+        };
+      }
+    } else if (n.type === "network") {
+      // Container node — base size is only used when it has no host children;
+      // layout computes the real size otherwise.
+      nodes.push({ ...n });
+      sizes[n.id] = { width: BASE_WIDTH.network, height: BASE_HEIGHT.network };
     } else if (n.type === "vip") {
+      nodes.push({ ...n });
       sizes[n.id] = { width: BASE_WIDTH.vip, height: BASE_HEIGHT.vip };
     }
-
-    nodes.push(aug);
   }
 
   // ---- edges ----
@@ -280,6 +367,10 @@ export function transformTopology(opts: TransformOptions): TransformResult {
   for (const e of data.edges) {
     if (!visibleIds.has(e.source) || !visibleIds.has(e.target)) continue;
     if (e.kind === "membership" && layers.logical) {
+      // Host↔network membership is now expressed by containment (the host copy
+      // nests inside its network), so drawing a line to its own parent would be
+      // redundant. Keep appliance↔network and vip↔network memberships.
+      if (e.source.startsWith("host:")) continue;
       edges.push({
         id: e.id,
         source: e.source,
@@ -318,7 +409,9 @@ export function transformTopology(opts: TransformOptions): TransformResult {
 
     for (const e of data.edges) {
       if (e.kind !== "cable") continue;
-      if (!visibleIds.has(e.source) || !visibleIds.has(e.target)) continue;
+      // Host endpoint cables attach to the copy that owns the target interface.
+      const target = cableTarget(e);
+      if (!visibleIds.has(e.source) || !visibleIds.has(target)) continue;
       const d = e.data as RawCable;
       const srcHandle = d.source_port_id;
       const tgtHandle = d.target_port_id || d.target_interface_id;
@@ -327,7 +420,7 @@ export function transformTopology(opts: TransformOptions): TransformResult {
       const spec: EdgeSpec = {
         id: e.id,
         source: e.source,
-        target: e.target,
+        target,
         sourceHandle: srcHandle,
         targetHandle: tgtHandle,
         layer: "physical",
@@ -337,11 +430,11 @@ export function transformTopology(opts: TransformOptions): TransformResult {
       };
 
       if (d.source_bond_id && d.target_bond_id) {
-        const key = `${e.source}|${d.source_bond_id}->${e.target}|${d.target_bond_id}`;
+        const key = `${e.source}|${d.source_bond_id}->${target}|${d.target_bond_id}`;
         const g = bondGroups.get(key) ?? {
           key,
           source: e.source,
-          target: e.target,
+          target,
           srcBond: d.source_bond_id,
           tgtBond: d.target_bond_id,
           bondName: d.source_bond_name || d.target_bond_name || "bond",

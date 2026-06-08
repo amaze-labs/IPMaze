@@ -129,11 +129,6 @@ export function InfrastructurePage() {
     new Set(prefs.hiddenTypes ?? []),
   );
 
-  // Host-collapse (large graphs). Auto-managed unless the user toggles it.
-  const [collapseHosts, setCollapseHosts] = useState(false);
-  const userTouchedCollapse = useRef(false);
-  const [expandedNets, setExpandedNets] = useState<Set<string>>(new Set());
-
   // Bond aggregation: click toggles persistent expansion; hover previews.
   const [expandedBonds, setExpandedBonds] = useState<Set<string>>(new Set());
   const [hoveredBond, setHoveredBond] = useState<string | null>(null);
@@ -181,12 +176,6 @@ export function InfrastructurePage() {
   const nodeCount = data?.nodes.length ?? 0;
   const isLarge = nodeCount > LARGE_GRAPH_THRESHOLD;
 
-  // Auto-collapse hosts on large graphs (until the user takes over).
-  useEffect(() => {
-    if (!data || userTouchedCollapse.current) return;
-    setCollapseHosts(data.nodes.length > LARGE_GRAPH_THRESHOLD);
-  }, [data]);
-
   // ---- structural transform (drives nodes + ELK; stable across hover) ----
   const structural = useMemo(() => {
     if (!data) return { nodes: [], edges: [], sizes: {} };
@@ -194,11 +183,9 @@ export function InfrastructurePage() {
       data,
       layers,
       hiddenTypes,
-      collapseHosts,
-      expandedNets,
       expandedBonds: EMPTY_SET, // node sizes/positions don't depend on this
     });
-  }, [data, layers, hiddenTypes, collapseHosts, expandedNets]);
+  }, [data, layers, hiddenTypes]);
 
   // ---- rendered edges (depend on bond expand/hover; no relayout) ----
   const renderEdgeSpecs: EdgeSpec[] = useMemo(() => {
@@ -207,20 +194,10 @@ export function InfrastructurePage() {
       data,
       layers,
       hiddenTypes,
-      collapseHosts,
-      expandedNets,
       expandedBonds,
       previewBonds: hoveredBond ? new Set([hoveredBond]) : EMPTY_SET,
     }).edges;
-  }, [
-    data,
-    layers,
-    hiddenTypes,
-    collapseHosts,
-    expandedNets,
-    expandedBonds,
-    hoveredBond,
-  ]);
+  }, [data, layers, hiddenTypes, expandedBonds, hoveredBond]);
 
   // ---- run ELK (debounced) when structure changes ----
   const [rfNodes, setRfNodes] = useState<Node[]>([]);
@@ -288,16 +265,7 @@ export function InfrastructurePage() {
     return { litNodes: ln, litEdges: le };
   }, [hoveredNode, rfEdges]);
 
-  const toggleNet = useCallback((networkNodeId: string) => {
-    setExpandedNets((prev) => {
-      const next = new Set(prev);
-      if (next.has(networkNodeId)) next.delete(networkNodeId);
-      else next.add(networkNodeId);
-      return next;
-    });
-  }, []);
-
-  // ---- display nodes: inject expand callback + dim non-neighbours ----
+  // ---- display nodes: dim non-neighbours on hover ----
   const displayNodes: Node[] = useMemo(
     () =>
       rfNodes.map((node) => {
@@ -306,11 +274,10 @@ export function InfrastructurePage() {
           litNodes && !isGroup && !litNodes.has(node.id) ? 0.28 : 1;
         return {
           ...node,
-          data: { ...node.data, __onToggleNet: toggleNet },
           style: { ...node.style, opacity: dim },
         };
       }),
-    [rfNodes, litNodes, toggleNet],
+    [rfNodes, litNodes],
   );
 
   const displayEdges: Edge[] = useMemo(
@@ -342,7 +309,9 @@ export function InfrastructurePage() {
         navigate(`/networks/${id}`);
         break;
       case "host":
-        navigate(`/hosts/${id}`);
+        // Host copies carry a `@network:<uuid>` suffix (#76) — strip it back to
+        // the real host id for navigation.
+        navigate(`/hosts/${id.split("@")[0]}`);
         break;
       case "vip":
         navigate(`/vips/${id}`);
@@ -469,7 +438,7 @@ export function InfrastructurePage() {
           </div>
         </div>
 
-        {/* Node-type filter chips + collapse toggle ------------------ */}
+        {/* Node-type filter chips ------------------------------------ */}
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-[10px] uppercase tracking-[0.18em] text-default-400 mr-1">
             Show
@@ -493,25 +462,13 @@ export function InfrastructurePage() {
               </button>
             );
           })}
-          <label className="ml-2 flex items-center gap-1.5 cursor-pointer select-none">
-            <Switch
-              size="sm"
-              isSelected={collapseHosts}
-              onValueChange={(v) => {
-                userTouchedCollapse.current = true;
-                setCollapseHosts(v);
-              }}
-              aria-label="Collapse hosts"
-            />
-            <span className="text-xs text-default-500">Collapse hosts</span>
-          </label>
         </div>
 
         {isLarge && (
           <div className="flex items-center gap-2 text-xs text-warning bg-warning/10 border border-warning/30 rounded-xl px-3 py-2">
             <AlertTriangle size={14} className="shrink-0" />
-            Large graph ({nodeCount} nodes) — hosts are collapsed by default.
-            Expand a network or narrow the scope to see more.
+            Large graph ({nodeCount} nodes) — narrow the scope to a single Site
+            or Network above for a faster, clearer view.
           </div>
         )}
       </header>

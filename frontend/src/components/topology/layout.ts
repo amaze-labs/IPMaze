@@ -1,8 +1,8 @@
 import ELK, { ElkNode } from "elkjs/lib/elk.bundled.js";
 import { Node } from "@xyflow/react";
 
-import { TopoNode } from "@/api/schemas";
-import { NODE_SIZES, GROUP_PADDING } from "./TopoNodes";
+import { AugmentedTopoNode } from "./transform";
+import { NODE_SIZES, GROUP_PADDING, NETWORK_GROUP_PADDING } from "./TopoNodes";
 
 // Minimal edge shape ELK needs — both TopoEdge and the page's EdgeSpec satisfy
 // it, so layout doesn't care which it's handed.
@@ -28,34 +28,63 @@ const ROOT_OPTIONS: Record<string, string> = {
   "elk.padding": "[top=24,left=24,bottom=24,right=24]",
 };
 
-const LEAF_TYPES = new Set(["network", "appliance", "host", "vip"]);
-
 /**
- * Run ELK ('layered', DOWN) over the topology, grouping leaves under their
- * site (parent) nodes and dropping site-less leaves into an "Unscoped" lane.
- * Returns React Flow nodes with absolute group positions and parent-relative
- * child positions. `edges` are used only to inform the layout — the page
+ * Run ELK ('layered', DOWN) over the topology. Three nesting levels:
+ *   root → site groups → { network groups → host copies | leaves }
+ * A network that has ≥1 nested host copy (per #76) becomes an ELK sub-group
+ * inside its site; otherwise it's a normal leaf. Site-less leaves drop into an
+ * "Unscoped" lane. Returns React Flow nodes with absolute group positions and
+ * parent-relative child positions. `edges` only inform the layout — the page
  * builds the rendered React Flow edges itself (with per-layer styling).
  */
 export async function layoutTopology(
-  topoNodes: TopoNode[],
+  topoNodes: AugmentedTopoNode[],
   edges: LayoutEdge[],
   sizes: Record<string, { width: number; height: number }> = {},
 ): Promise<Node[]> {
   const byId = new Map(topoNodes.map((n) => [n.id, n]));
 
   const siteNodes = topoNodes.filter((n) => n.type === "site");
-  const leaves = topoNodes.filter((n) => LEAF_TYPES.has(n.type));
 
-  // raw site UUID (leaf.site_id) → site NODE id ("site:<uuid>")
+  // raw site UUID (node.site_id) → site NODE id ("site:<uuid>")
   const groupIdByRawSite = new Map<string, string>();
   for (const s of siteNodes) {
     if (s.site_id) groupIdByRawSite.set(s.site_id, s.id);
   }
 
-  const childrenByGroup = new Map<string, TopoNode[]>();
+  // Host copies nest inside their network — but only if that network node is
+  // actually present (e.g. not type-filtered out). A copy whose network is
+  // gone falls back to site-level grouping so it still renders.
+  const isCopyNested = (n: AugmentedTopoNode) =>
+    n.type === "host" &&
+    n.__parentNetworkId != null &&
+    byId.has(n.__parentNetworkId);
+
+  const hostCopiesByNet = new Map<string, AugmentedTopoNode[]>();
+  for (const n of topoNodes) {
+    if (isCopyNested(n)) {
+      const netId = n.__parentNetworkId!;
+      const arr = hostCopiesByNet.get(netId) ?? [];
+      arr.push(n);
+      hostCopiesByNet.set(netId, arr);
+    }
+  }
+  const isNetworkGroup = (netId: string) =>
+    (hostCopiesByNet.get(netId)?.length ?? 0) > 0;
+
+  // Site-level children: networks, appliances, vips, and any host NOT nested in
+  // a network (interface-less hosts, or copies whose network was filtered out).
+  const siteLevel = topoNodes.filter(
+    (n) =>
+      n.type === "network" ||
+      n.type === "appliance" ||
+      n.type === "vip" ||
+      (n.type === "host" && !isCopyNested(n)),
+  );
+
+  const childrenByGroup = new Map<string, AugmentedTopoNode[]>();
   let hasUnscoped = false;
-  for (const leaf of leaves) {
+  for (const leaf of siteLevel) {
     const group =
       (leaf.site_id && groupIdByRawSite.get(leaf.site_id)) || UNSCOPED_GROUP_ID;
     if (group === UNSCOPED_GROUP_ID) hasUnscoped = true;
@@ -64,13 +93,23 @@ export async function layoutTopology(
     childrenByGroup.set(group, arr);
   }
 
-  const leafElk = (n: TopoNode): ElkNode => ({
+  const leafElk = (n: AugmentedTopoNode): ElkNode => ({
     id: n.id,
     width: sizes[n.id]?.width ?? NODE_SIZES[n.type].width,
     height: sizes[n.id]?.height ?? NODE_SIZES[n.type].height,
   });
 
-  const groupElk = (id: string): ElkNode => {
+  // A network with nested hosts → an ELK group holding its host copies.
+  const networkGroupElk = (netNode: AugmentedTopoNode): ElkNode => ({
+    id: netNode.id,
+    layoutOptions: {
+      "elk.padding": NETWORK_GROUP_PADDING,
+      "elk.spacing.nodeNode": "24",
+    },
+    children: (hostCopiesByNet.get(netNode.id) ?? []).map(leafElk),
+  });
+
+  const siteGroupElk = (id: string): ElkNode => {
     const kids = childrenByGroup.get(id) ?? [];
     if (kids.length === 0) {
       // Empty group: give it a stable footprint instead of collapsing.
@@ -82,12 +121,16 @@ export async function layoutTopology(
         "elk.padding": GROUP_PADDING,
         "elk.spacing.nodeNode": "30",
       },
-      children: kids.map(leafElk),
+      children: kids.map((k) =>
+        k.type === "network" && isNetworkGroup(k.id)
+          ? networkGroupElk(k)
+          : leafElk(k),
+      ),
     };
   };
 
-  const groupChildren: ElkNode[] = siteNodes.map((s) => groupElk(s.id));
-  if (hasUnscoped) groupChildren.push(groupElk(UNSCOPED_GROUP_ID));
+  const groupChildren: ElkNode[] = siteNodes.map((s) => siteGroupElk(s.id));
+  if (hasUnscoped) groupChildren.push(siteGroupElk(UNSCOPED_GROUP_ID));
 
   const elkEdges = edges
     .filter((e) => byId.has(e.source) && byId.has(e.target))
@@ -103,6 +146,8 @@ export async function layoutTopology(
   const res = await elk.layout(graph);
 
   const rfNodes: Node[] = [];
+  // React Flow needs parents before children: site, then its network groups
+  // (each immediately followed by its host copies), then plain leaves.
   for (const g of res.children ?? []) {
     const isUnscoped = g.id === UNSCOPED_GROUP_ID;
     const topo = byId.get(g.id);
@@ -118,18 +163,48 @@ export async function layoutTopology(
       selectable: false,
     });
     for (const c of g.children ?? []) {
-      const leaf = byId.get(c.id);
-      if (!leaf) continue;
-      rfNodes.push({
-        id: c.id,
-        type: leaf.type,
-        parentId: g.id,
-        extent: "parent",
-        position: { x: c.x ?? 0, y: c.y ?? 0 },
-        data: leaf as unknown as Record<string, unknown>,
-        style: { width: c.width, height: c.height },
-        draggable: false,
-      });
+      const node = byId.get(c.id);
+      if (!node) continue;
+      if (node.type === "network" && isNetworkGroup(c.id)) {
+        // Network container — its host copies are positioned relative to it.
+        rfNodes.push({
+          id: c.id,
+          type: "network",
+          parentId: g.id,
+          extent: "parent",
+          position: { x: c.x ?? 0, y: c.y ?? 0 },
+          data: node as unknown as Record<string, unknown>,
+          style: { width: c.width, height: c.height },
+          selectable: true,
+          draggable: false,
+        });
+        for (const cc of c.children ?? []) {
+          const copy = byId.get(cc.id);
+          if (!copy) continue;
+          rfNodes.push({
+            id: cc.id,
+            type: "host",
+            parentId: c.id,
+            extent: "parent",
+            position: { x: cc.x ?? 0, y: cc.y ?? 0 },
+            data: copy as unknown as Record<string, unknown>,
+            style: { width: cc.width, height: cc.height },
+            selectable: true,
+            draggable: false,
+          });
+        }
+      } else {
+        rfNodes.push({
+          id: c.id,
+          type: node.type,
+          parentId: g.id,
+          extent: "parent",
+          position: { x: c.x ?? 0, y: c.y ?? 0 },
+          data: node as unknown as Record<string, unknown>,
+          style: { width: c.width, height: c.height },
+          draggable: false,
+        });
+      }
     }
   }
   return rfNodes;

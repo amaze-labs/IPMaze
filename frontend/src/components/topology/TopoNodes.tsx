@@ -2,8 +2,6 @@ import { memo } from "react";
 import { Handle, Position, NodeProps } from "@xyflow/react";
 import {
   Cable,
-  ChevronDown,
-  ChevronRight,
   Cpu,
   MapPin,
   Network as NetworkIcon,
@@ -34,6 +32,10 @@ export const NODE_SIZES: Record<string, { width: number; height: number }> = {
 
 // Padding ELK leaves inside a group so children clear the title bar.
 export const GROUP_PADDING = "[top=46,left=18,bottom=18,right=18]";
+
+// Padding ELK leaves inside a NETWORK container so nested host copies clear the
+// network's header bar (~38px) plus a little breathing room.
+export const NETWORK_GROUP_PADDING = "[top=42,left=14,bottom=14,right=14]";
 
 function asNode(data: NodeProps["data"]): AugmentedTopoNode {
   return data as unknown as AugmentedTopoNode;
@@ -154,43 +156,25 @@ function PortsArea({
   );
 }
 
+// Network = a React Flow container. Its nested host copies (#76) are
+// positioned absolutely on top of the body by React Flow, below the header bar
+// (which is kept clear via NETWORK_GROUP_PADDING). When a network has no host
+// children it lays out at NODE_SIZES.network and the body is simply empty.
 function NetworkNodeImpl({ data }: NodeProps) {
   const n = asNode(data);
   const vlan = (n.data as { vlan?: number | null }).vlan;
-  const hostCount = n.__hostCount;
   return (
-    <div className={`${cardBase} border-primary/30`}>
+    <div className="h-full w-full rounded-2xl border border-primary/30 bg-primary/[0.03] transition-colors hover:bg-primary/[0.06] cursor-pointer select-none">
       <NodeHandles />
-      <div className={headerRow}>
-        <IconBadge tone="bg-primary/15 text-primary">
-          <NetworkIcon size={15} />
-        </IconBadge>
-        <div className="min-w-0">
-          <p className="font-mono text-xs font-medium truncate text-foreground">
-            {n.label}
-          </p>
-          <p className="text-[10px] uppercase tracking-[0.14em] text-default-400">
-            Network{vlan != null ? ` · VLAN ${vlan}` : ""}
-          </p>
-        </div>
+      <div className="absolute top-0 left-0 right-0 h-[38px] px-3 flex items-center gap-2 rounded-t-2xl bg-primary/[0.07] border-b border-primary/20">
+        <NetworkIcon size={13} className="text-primary shrink-0" />
+        <span className="font-mono text-[11px] font-medium truncate text-foreground">
+          {n.label}
+        </span>
+        <span className="ml-auto text-[9px] uppercase tracking-[0.16em] text-default-400 whitespace-nowrap">
+          Network{vlan != null ? ` · VLAN ${vlan}` : ""}
+        </span>
       </div>
-      {hostCount != null && hostCount > 0 && (
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            n.__onToggleNet?.(n.id);
-          }}
-          className="mx-2 mb-2 flex items-center justify-center gap-1 rounded-md bg-foreground/[0.05] hover:bg-foreground/[0.1] text-[10px] text-default-500 py-1 transition-colors"
-        >
-          {n.__expanded ? (
-            <ChevronDown size={11} />
-          ) : (
-            <ChevronRight size={11} />
-          )}
-          {hostCount} host{hostCount === 1 ? "" : "s"}
-        </button>
-      )}
     </div>
   );
 }
@@ -239,6 +223,9 @@ function HostNodeImpl({ data }: NodeProps) {
   const n = asNode(data);
   const d = n.data as { kind?: string; interfaces?: unknown[] };
   const ifCount = Array.isArray(d.interfaces) ? d.interfaces.length : 0;
+  // Host copies (#76) are distinguished by the host's IP on THAT network; the
+  // "KIND · N ifaces" line is the fallback when there's no IP (or no network).
+  const netIp = n.__netIp;
   return (
     <div className={`${cardBase} border-success/30`}>
       <NodeHandles />
@@ -250,10 +237,16 @@ function HostNodeImpl({ data }: NodeProps) {
           <p className="text-xs font-medium truncate text-foreground">
             {n.label}
           </p>
-          <p className="text-[10px] text-default-400 truncate">
-            {(d.kind ?? "host").toUpperCase()} · {ifCount} iface
-            {ifCount === 1 ? "" : "s"}
-          </p>
+          {netIp ? (
+            <p className="font-mono text-[10px] text-default-400 truncate">
+              {netIp}
+            </p>
+          ) : (
+            <p className="text-[10px] text-default-400 truncate">
+              {(d.kind ?? "host").toUpperCase()} · {ifCount} iface
+              {ifCount === 1 ? "" : "s"}
+            </p>
+          )}
         </div>
       </div>
       <PortsArea node={n} dot="!bg-success" />
