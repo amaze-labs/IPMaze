@@ -1303,8 +1303,25 @@ class HostLabel(SQLModel, table=True):
     created_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
 
 
+class HostParent(SQLModel, table=True):
+    """Eligible HA placement nodes for a VM. Contains the full candidate
+    set INCLUDING the primary (host.parent_host_id designates which member
+    is primary/current). Each row: the VM and one physical parent host."""
+    __tablename__ = "host_parent"
+    vm_host_id: UUID = Field(
+        foreign_key="host.id", primary_key=True, index=True, ondelete="CASCADE"
+    )
+    parent_host_id: UUID = Field(
+        foreign_key="host.id", primary_key=True, index=True, ondelete="CASCADE"
+    )
+    created_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
+
+
 class HostCreate(HostBase):
     label_ids: List[UUID] = []
+    # The full eligible HA placement set (including the primary). When omitted
+    # but `parent_host_id` is set, the set defaults to [parent_host_id].
+    parent_host_ids: List[UUID] = []
 
 
 class HostRead(HostBase):
@@ -1313,6 +1330,7 @@ class HostRead(HostBase):
     tenant_id: Optional[UUID] = None
     created_by_token_id: Optional[UUID] = None
     label_ids: List[UUID] = []
+    parent_host_ids: List[UUID] = []
     created_at: datetime
     updated_at: datetime
 
@@ -1327,6 +1345,8 @@ class HostUpdate(SQLModel):
     cluster_id: Optional[UUID] = None
     # Same exclude_unset semantics for the hypervisor pointer.
     parent_host_id: Optional[UUID] = None
+    # The eligible HA placement set. None = leave untouched; [] = clear.
+    parent_host_ids: Optional[List[UUID]] = None
     # External-ownership tag (see HostBase). exclude_unset semantics: omit to
     # leave untouched, send null to clear.
     external_source: Optional[str] = Field(default=None, max_length=32)
