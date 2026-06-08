@@ -392,53 +392,68 @@ export function TenantSettingsPage() {
         {isAdmin && (
           <form
             onSubmit={addForm.handleSubmit((data) => addMutation.mutate(data))}
-            className="flex flex-col sm:flex-row gap-2 mb-5"
+            className="mb-5"
           >
-            <Controller
-              control={addForm.control}
-              name="identifier"
-              render={({ field }) => (
-                <Input
-                  {...field}
-                  aria-label="Username or email"
-                  placeholder="Username or email"
-                  variant="bordered"
-                  radius="md"
-                  className="flex-1"
-                  isInvalid={!!addForm.formState.errors.identifier}
-                  errorMessage={addForm.formState.errors.identifier?.message}
-                  classNames={inputClassNames}
-                />
-              )}
-            />
-            <Controller
-              control={addForm.control}
-              name="role"
-              render={({ field }) => (
-                <Select
-                  aria-label="Role"
-                  variant="bordered"
-                  radius="md"
-                  className="sm:w-40"
-                  selectedKeys={[field.value]}
-                  onChange={(e) => field.onChange(e.target.value)}
-                  disallowEmptySelection
-                >
-                  {TENANT_ROLES.map((r) => (
-                    <SelectItem key={r}>{ROLE_LABEL[r]}</SelectItem>
-                  ))}
-                </Select>
-              )}
-            />
-            <Button
-              type="submit"
-              color="primary"
-              className="!rounded-2xl font-medium"
-              startContent={<UserPlus size={15} />}
-              isLoading={addMutation.isPending}
+            {/* Input, role and button share one top-aligned row. The
+                validation message lives in a fixed-height slot BELOW the row
+                (not inside the input), so an error never stretches the
+                controls or shifts the layout. */}
+            <div className="flex flex-col sm:flex-row sm:items-start gap-2">
+              <Controller
+                control={addForm.control}
+                name="identifier"
+                render={({ field }) => (
+                  <Input
+                    {...field}
+                    aria-label="Username or email"
+                    placeholder="Username or email"
+                    variant="bordered"
+                    radius="md"
+                    className="flex-1"
+                    // Red border only — message is rendered in the slot below
+                    // to keep the row height stable.
+                    isInvalid={!!addForm.formState.errors.identifier}
+                    classNames={inputClassNames}
+                  />
+                )}
+              />
+              <Controller
+                control={addForm.control}
+                name="role"
+                render={({ field }) => (
+                  <Select
+                    aria-label="Role"
+                    variant="bordered"
+                    radius="md"
+                    className="sm:w-40 sm:shrink-0"
+                    selectedKeys={[field.value]}
+                    onChange={(e) => field.onChange(e.target.value)}
+                    disallowEmptySelection
+                  >
+                    {TENANT_ROLES.map((r) => (
+                      <SelectItem key={r}>{ROLE_LABEL[r]}</SelectItem>
+                    ))}
+                  </Select>
+                )}
+              />
+              <Button
+                type="submit"
+                color="primary"
+                className="!rounded-2xl font-medium sm:shrink-0"
+                startContent={<UserPlus size={15} />}
+                isLoading={addMutation.isPending}
+              >
+                Add
+              </Button>
+            </div>
+            {/* Reserved height = no layout shift when the error toggles. */}
+            <p
+              className="min-h-[1.125rem] mt-1.5 pl-1 text-[11px] text-danger"
+              role="alert"
+              aria-live="polite"
             >
-              Add
-            </Button>
+              {addForm.formState.errors.identifier?.message ?? ""}
+            </p>
           </form>
         )}
 
