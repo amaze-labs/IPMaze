@@ -58,6 +58,7 @@ import {
   unlinkPort,
 } from "@/api/endpoints/appliances";
 import { listInterfaces } from "@/api/endpoints/interfaces";
+import { listHostLinks } from "@/api/endpoints/hostLinks";
 import { listHosts } from "@/api/endpoints/hosts";
 import { listBonds, deleteBond } from "@/api/endpoints/bonds";
 import { ApiError } from "@/api/client";
@@ -349,6 +350,11 @@ export function ApplianceFormModal({
     queryFn: listApplianceLinks,
     enabled: editEnabled,
   });
+  const hostLinksQuery = useQuery({
+    queryKey: ["host-links"],
+    queryFn: listHostLinks,
+    enabled: editEnabled,
+  });
   const bondsQuery = useQuery({
     queryKey: ["bonds"],
     queryFn: () => listBonds(),
@@ -400,13 +406,20 @@ export function ApplianceFormModal({
   const hostById = new Map(allHosts.map((h) => [h.id, h]));
   const networkById = new Map(networks.map((n) => [n.id, n]));
 
-  // Endpoints already cabled anywhere — used to hide them in the picker.
+  // Endpoints already cabled anywhere — used to hide them in the picker. The
+  // "cabled once" rule spans appliance_link AND host_link (#74), so an
+  // interface cabled host-to-host must also be filtered out here.
+  const allHostLinks = hostLinksQuery.data ?? [];
   const connectedInterfaceIds = new Set<string>();
   const connectedPortIds = new Set<string>();
   for (const l of allLinks) {
     if (l.peer_interface_id) connectedInterfaceIds.add(l.peer_interface_id);
     connectedPortIds.add(l.port_id);
     if (l.peer_port_id) connectedPortIds.add(l.peer_port_id);
+  }
+  for (const hl of allHostLinks) {
+    connectedInterfaceIds.add(hl.interface_a_id);
+    connectedInterfaceIds.add(hl.interface_b_id);
   }
 
   // The link (if any) for a given port of THIS appliance, plus the peer.

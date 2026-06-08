@@ -1,0 +1,202 @@
+import { useEffect, useMemo, useState } from "react";
+import {
+  Button,
+  Modal,
+  ModalBody,
+  ModalContent,
+  ModalFooter,
+  ModalHeader,
+} from "@heroui/react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { Cable } from "lucide-react";
+
+import { Host, Interface, Network } from "@/api/schemas";
+import { linkInterface } from "@/api/endpoints/hostLinks";
+import { ApiError } from "@/api/client";
+import { EntityAutocomplete } from "@/components/common/EntityAutocomplete";
+import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
+import { useTenant } from "@/auth/TenantContext";
+
+interface ConnectInterfaceLinkModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  /** The host interface being cabled (the link's source endpoint). */
+  sourceInterface: Interface | null;
+  interfaces: Interface[];
+  hosts: Host[];
+  networks: Network[];
+  /** Interface ids already cabled anywhere — filtered out of the picker. */
+  connectedInterfaceIds: Set<string>;
+}
+
+const fieldLabel =
+  "block text-[10px] uppercase tracking-[0.18em] text-default-500 font-medium pl-1 mb-1.5";
+
+function formatApiError(err: unknown): string {
+  if (err instanceof ApiError && err.status === 409) {
+    return err.message || "That interface is already connected.";
+  }
+  if (err instanceof Error) return err.message;
+  return "Unknown error";
+}
+
+export function ConnectInterfaceLinkModal({
+  isOpen,
+  onClose,
+  sourceInterface,
+  interfaces,
+  hosts,
+  networks,
+  connectedInterfaceIds,
+}: ConnectInterfaceLinkModalProps) {
+  const queryClient = useQueryClient();
+  const { canWrite } = useTenant();
+
+  const [peerId, setPeerId] = useState<string>("");
+
+  useEffect(() => {
+    if (isOpen) setPeerId("");
+  }, [isOpen]);
+
+  const hostsById = useMemo(
+    () => new Map(hosts.map((h) => [h.id, h])),
+    [hosts],
+  );
+  const networksById = useMemo(
+    () => new Map(networks.map((n) => [n.id, n])),
+    [networks],
+  );
+
+  // Candidate peers: every interface EXCEPT the source itself, interfaces on
+  // the same host (cabling a host to itself is pointless), and any already
+  // cabled interface (appliance or host link).
+  const candidates = useMemo(
+    () =>
+      interfaces.filter(
+        (i) =>
+          i.id !== sourceInterface?.id &&
+          i.host_id !== sourceInterface?.host_id &&
+          !connectedInterfaceIds.has(i.id),
+      ),
+    [interfaces, sourceInterface, connectedInterfaceIds],
+  );
+
+  const ifaceLabel = (i: Interface) => {
+    const host = hostsById.get(i.host_id);
+    return `${host?.hostname ?? "host"} · ${i.name}`;
+  };
+  const ifaceDesc = (i: Interface) => {
+    const net = networksById.get(i.network_id);
+    return [i.ip, net?.subnet].filter(Boolean).join("  ·  ");
+  };
+
+  const mutation = useMutation({
+    mutationFn: async () => {
+      if (!sourceInterface) throw new Error("No interface selected");
+      return linkInterface(sourceInterface.id, peerId);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["host-links"] });
+      queryClient.invalidateQueries({ queryKey: ["interfaces"] });
+      queryClient.invalidateQueries({ queryKey: ["topology"] });
+      onClose();
+    },
+  });
+
+  return (
+    <Modal
+      isOpen={isOpen}
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+      backdrop="blur"
+      size="lg"
+      placement="center"
+      scrollBehavior="inside"
+      classNames={{
+        base: "my-0 sm:my-8 rounded-none sm:rounded-large h-[100dvh] sm:h-auto max-h-[100dvh] sm:max-h-[85vh] bg-content1/95 border border-foreground/[0.08]",
+        wrapper: "items-end sm:items-center !p-0 sm:p-4",
+        backdrop: "bg-background/70 backdrop-blur-md",
+        header: "border-b border-foreground/[0.06] pt-safe-modal sm:!pt-3",
+        footer: "border-t border-foreground/[0.06] pb-safe-modal sm:!pb-3",
+        closeButton: "hover:bg-foreground/[0.06] top-safe-modal sm:!top-2",
+      }}
+    >
+      <ModalContent>
+        {(close) => (
+          <>
+            <ModalHeader className="flex flex-col gap-0.5 pb-4">
+              <span className="text-[10px] uppercase tracking-[0.22em] text-primary-300 font-medium">
+                Connect interface
+              </span>
+              <span className="text-xl font-semibold tracking-tight font-mono leading-tight">
+                {sourceInterface ? sourceInterface.name : "Connect"}
+              </span>
+            </ModalHeader>
+
+            <ModalBody className="py-5">
+              <div className="space-y-5">
+                <div>
+                  <label htmlFor="connect-peer-iface" className={fieldLabel}>
+                    Peer host interface
+                  </label>
+                  <EntityAutocomplete<Interface>
+                    id="connect-peer-iface"
+                    ariaLabel="Peer host interface"
+                    items={candidates}
+                    value={peerId}
+                    onChange={(id) => setPeerId(id ?? "")}
+                    getKey={(i) => i.id}
+                    searchText={(i) => `${ifaceLabel(i)} ${ifaceDesc(i)}`}
+                    sortBy={(a, b) =>
+                      ifaceLabel(a).localeCompare(ifaceLabel(b), undefined, {
+                        sensitivity: "base",
+                      })
+                    }
+                    getTitle={(i) => ifaceLabel(i)}
+                    getDescription={(i) => (
+                      <span className="font-mono">{ifaceDesc(i)}</span>
+                    )}
+                    placeholder="Select a host interface"
+                    emptyPlaceholder="No free interfaces on other hosts"
+                  />
+                </div>
+
+                <p className="text-[11px] text-default-500 pl-1 inline-flex items-center gap-1.5">
+                  <Cable size={12} />
+                  Interfaces on this host and already-connected interfaces are
+                  hidden.
+                </p>
+
+                {mutation.isError && (
+                  <div className="rounded-lg bg-danger/10 border border-danger/20 px-3 py-2 text-xs text-danger">
+                    {formatApiError(mutation.error)}
+                  </div>
+                )}
+              </div>
+            </ModalBody>
+
+            <ModalFooter className="pt-4">
+              <Button variant="light" className="!rounded-2xl" onPress={close}>
+                Cancel
+              </Button>
+              <ReadOnlyTooltip show={!canWrite}>
+                <Button
+                  type="button"
+                  color="primary"
+                  className="!rounded-2xl shadow-glow-sm font-medium"
+                  isLoading={mutation.isPending}
+                  isDisabled={!canWrite || !peerId}
+                  onPress={() => mutation.mutate()}
+                  startContent={<Cable size={15} />}
+                >
+                  Connect
+                </Button>
+              </ReadOnlyTooltip>
+            </ModalFooter>
+          </>
+        )}
+      </ModalContent>
+    </Modal>
+  );
+}

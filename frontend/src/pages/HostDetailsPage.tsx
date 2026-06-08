@@ -1,22 +1,27 @@
 import { useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Chip, Spinner } from "@heroui/react";
+import { Button, Chip, Spinner } from "@heroui/react";
 import {
   Boxes,
   Cable,
   Cpu,
   HardDrive,
+  Plug,
   RefreshCw,
   Server,
   Tag,
   Trash2,
+  Unplug,
 } from "lucide-react";
 import { format, formatDistanceToNow } from "date-fns";
 
+import { Interface } from "@/api/schemas";
 import { getHost, deleteHost } from "@/api/endpoints/hosts";
 import { listHosts } from "@/api/endpoints/hosts";
 import { listInterfaces } from "@/api/endpoints/interfaces";
+import { listAppliances, listApplianceLinks } from "@/api/endpoints/appliances";
+import { listHostLinks, unlinkInterface } from "@/api/endpoints/hostLinks";
 import { listNetworks } from "@/api/endpoints/networks";
 import { listSites } from "@/api/endpoints/sites";
 import { listLabels } from "@/api/endpoints/labels";
@@ -29,6 +34,7 @@ import { DetailsField } from "@/components/common/DetailsField";
 import { EmptyState } from "@/components/common/EmptyState";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { HostFormModal } from "@/components/hosts/HostFormModal";
+import { ConnectInterfaceLinkModal } from "@/components/hosts/ConnectInterfaceLinkModal";
 
 export function HostDetailsPage() {
   const { hostId } = useParams<{ hostId: string }>();
@@ -54,6 +60,18 @@ export function HostDetailsPage() {
   const clustersQuery = useQuery({
     queryKey: ["clusters"],
     queryFn: listClusters,
+  });
+  const appliancesQuery = useQuery({
+    queryKey: ["appliances"],
+    queryFn: listAppliances,
+  });
+  const applianceLinksQuery = useQuery({
+    queryKey: ["appliance-links"],
+    queryFn: listApplianceLinks,
+  });
+  const hostLinksQuery = useQuery({
+    queryKey: ["host-links"],
+    queryFn: listHostLinks,
   });
 
   const host = hostQuery.data;
@@ -98,8 +116,69 @@ export function HostDetailsPage() {
     [host, allLabels]
   );
 
+  // ---- per-interface connection state (#74) ----
+  const allInterfacesById = useMemo(
+    () => new Map(allInterfaces.map((i) => [i.id, i])),
+    [allInterfaces]
+  );
+  const hostById = useMemo(
+    () => new Map(allHosts.map((h) => [h.id, h])),
+    [allHosts]
+  );
+  // port id -> "<appliance> · Port N" for showing an appliance-link peer.
+  const portInfoById = useMemo(() => {
+    const m = new Map<string, string>();
+    for (const a of appliancesQuery.data ?? []) {
+      for (const p of a.ports) {
+        m.set(p.id, `${a.name} · Port ${p.number}`);
+      }
+    }
+    return m;
+  }, [appliancesQuery.data]);
+
+  // interface id -> the appliance-link that cables it (as the host peer).
+  const applianceLinkByIface = useMemo(() => {
+    const m = new Map<string, { portId: string }>();
+    for (const l of applianceLinksQuery.data ?? []) {
+      if (l.peer_interface_id) m.set(l.peer_interface_id, { portId: l.port_id });
+    }
+    return m;
+  }, [applianceLinksQuery.data]);
+
+  // interface id -> the host-link peer interface id (either endpoint).
+  const hostLinkPeerByIface = useMemo(() => {
+    const m = new Map<string, string>();
+    for (const hl of hostLinksQuery.data ?? []) {
+      m.set(hl.interface_a_id, hl.interface_b_id);
+      m.set(hl.interface_b_id, hl.interface_a_id);
+    }
+    return m;
+  }, [hostLinksQuery.data]);
+
+  // Every cabled interface (appliance OR host link) — the connect picker's
+  // exclusion set, spanning both tables.
+  const connectedInterfaceIds = useMemo(() => {
+    const s = new Set<string>();
+    for (const l of applianceLinksQuery.data ?? []) {
+      if (l.peer_interface_id) s.add(l.peer_interface_id);
+    }
+    for (const hl of hostLinksQuery.data ?? []) {
+      s.add(hl.interface_a_id);
+      s.add(hl.interface_b_id);
+    }
+    return s;
+  }, [applianceLinksQuery.data, hostLinksQuery.data]);
+
+  const ifacePeerLabel = (peerIfaceId: string) => {
+    const peer = allInterfacesById.get(peerIfaceId);
+    if (!peer) return "another host";
+    const peerHost = hostById.get(peer.host_id);
+    return `${peerHost?.hostname ?? "host"} · ${peer.name}`;
+  };
+
   const [editOpen, setEditOpen] = useState(false);
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
+  const [connectIface, setConnectIface] = useState<Interface | null>(null);
 
   const deleteMutation = useMutation({
     mutationFn: async () => deleteHost(hostId as string),
@@ -107,6 +186,15 @@ export function HostDetailsPage() {
       queryClient.invalidateQueries({ queryKey: ["hosts"] });
       queryClient.invalidateQueries({ queryKey: ["interfaces"] });
       navigate("/hosts");
+    },
+  });
+
+  const unlinkMutation = useMutation({
+    mutationFn: async (interfaceId: string) => unlinkInterface(interfaceId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["host-links"] });
+      queryClient.invalidateQueries({ queryKey: ["interfaces"] });
+      queryClient.invalidateQueries({ queryKey: ["topology"] });
     },
   });
 
@@ -265,9 +353,11 @@ export function HostDetailsPage() {
               {myInterfaces.map((iface) => {
                 const net = networkById.get(iface.network_id);
                 const site = net ? siteById.get(net.site_id) : undefined;
+                const hostPeer = hostLinkPeerByIface.get(iface.id);
+                const appliancePort = applianceLinkByIface.get(iface.id);
                 return (
                   <li key={iface.id}>
-                    <div className="px-3 py-3 grid grid-cols-1 sm:grid-cols-[1fr_auto_auto] gap-2 sm:items-center">
+                    <div className="px-3 py-3 grid grid-cols-1 sm:grid-cols-[1fr_auto_auto_auto] gap-2 sm:items-center">
                       <div className="flex items-center gap-2 min-w-0">
                         <Cable
                           size={13}
@@ -336,6 +426,71 @@ export function HostDetailsPage() {
                           )}
                         </Link>
                       )}
+                      {/* Connection (#74): host-host links are editable here;
+                          appliance links are shown read-only (managed from the
+                          appliance side). */}
+                      <div className="flex items-center gap-1.5 justify-start sm:justify-end">
+                        {hostPeer ? (
+                          <>
+                            <Chip
+                              size="sm"
+                              variant="flat"
+                              startContent={<Cable size={10} className="ml-1" />}
+                              classNames={{
+                                base: "h-6 bg-primary/10 border border-primary/25 max-w-[200px]",
+                                content:
+                                  "text-[10px] tracking-wider px-1.5 text-primary truncate",
+                              }}
+                              title={ifacePeerLabel(hostPeer)}
+                            >
+                              {ifacePeerLabel(hostPeer)}
+                            </Chip>
+                            <Button
+                              size="sm"
+                              variant="light"
+                              isIconOnly
+                              aria-label="Disconnect"
+                              title="Disconnect"
+                              className="!h-6 !w-6 !min-w-6 text-default-400 hover:text-danger"
+                              isLoading={
+                                unlinkMutation.isPending &&
+                                unlinkMutation.variables === iface.id
+                              }
+                              onPress={() => unlinkMutation.mutate(iface.id)}
+                            >
+                              <Unplug size={13} />
+                            </Button>
+                          </>
+                        ) : appliancePort ? (
+                          <Chip
+                            size="sm"
+                            variant="flat"
+                            startContent={<Cable size={10} className="ml-1" />}
+                            classNames={{
+                              base: "h-6 bg-secondary/10 border border-secondary/25 max-w-[220px]",
+                              content:
+                                "text-[10px] tracking-wider px-1.5 text-secondary truncate",
+                            }}
+                            title={
+                              portInfoById.get(appliancePort.portId) ??
+                              "Appliance"
+                            }
+                          >
+                            {portInfoById.get(appliancePort.portId) ??
+                              "Appliance"}
+                          </Chip>
+                        ) : (
+                          <Button
+                            size="sm"
+                            variant="flat"
+                            startContent={<Plug size={12} />}
+                            className="!h-6 !rounded-lg text-[11px] bg-foreground/[0.04] border border-foreground/[0.08] text-default-500 hover:text-foreground"
+                            onPress={() => setConnectIface(iface)}
+                          >
+                            Connect
+                          </Button>
+                        )}
+                      </div>
                     </div>
                   </li>
                 );
@@ -377,6 +532,16 @@ export function HostDetailsPage() {
         host={host}
         labels={allLabels}
         clusters={allClusters}
+      />
+
+      <ConnectInterfaceLinkModal
+        isOpen={connectIface !== null}
+        onClose={() => setConnectIface(null)}
+        sourceInterface={connectIface}
+        interfaces={allInterfaces}
+        hosts={allHosts}
+        networks={allNetworks}
+        connectedInterfaceIds={connectedInterfaceIds}
       />
 
       <ConfirmDialog

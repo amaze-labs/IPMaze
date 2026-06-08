@@ -595,6 +595,22 @@ export const ApplianceLinkSchema = z.object({
   peer_interface_id: z.string().uuid().nullable().optional(),
 });
 
+// Host-to-host physical link: a cable directly between two host interfaces.
+export const HostLinkSchema = z.object({
+  id: z.string().uuid(),
+  interface_a_id: z.string().uuid(),
+  interface_b_id: z.string().uuid(),
+  user_id: z.string().uuid().nullable().optional(),
+  tenant_id: tenantIdField,
+  created_by_token_id: z.string().uuid().nullable().optional(),
+  created_at: z.string(),
+  updated_at: z.string(),
+});
+
+export const HostLinkCreateSchema = z.object({
+  peer_interface_id: z.string().uuid(),
+});
+
 export const NetworkApplianceSchema = z.object({
   id: z.string().uuid(),
   kind: z.enum(APPLIANCE_KINDS),
@@ -656,6 +672,8 @@ export const ApplianceUpdateSchema = z.object({
 export type NetworkAppliance = z.infer<typeof NetworkApplianceSchema>;
 export type AppliancePort = z.infer<typeof AppliancePortSchema>;
 export type ApplianceLink = z.infer<typeof ApplianceLinkSchema>;
+export type HostLink = z.infer<typeof HostLinkSchema>;
+export type HostLinkCreate = z.infer<typeof HostLinkCreateSchema>;
 export type AppliancePortDefaults = z.infer<typeof AppliancePortDefaultsSchema>;
 export type ApplianceCreate = z.infer<typeof ApplianceCreateSchema>;
 export type ApplianceUpdate = z.infer<typeof ApplianceUpdateSchema>;

@@ -125,6 +125,9 @@ const hostCopyId = (hostNodeId: string, networkNodeId: string) =>
   `${hostNodeId}@${networkNodeId}`;
 interface RawCable {
   source_port_id?: string;
+  // Host-to-host cables (#74) carry a source interface; appliance cables only
+  // set source_port_id.
+  source_interface_id?: string;
   target_port_id?: string;
   target_interface_id?: string;
   source_bond_id?: string | null;
@@ -261,7 +264,9 @@ export function transformTopology(opts: TransformOptions): TransformResult {
   }
 
   // A cable's host endpoint moves from `host:<uuid>` to the copy that owns the
-  // target interface; everything else keeps its id.
+  // relevant interface; everything else keeps its id. Targets use
+  // target_interface_id; host-to-host cables (#74) also have a host SOURCE via
+  // source_interface_id, so the source remaps the same way.
   const cableTarget = (e: { target: string; data: unknown }): string => {
     const d = e.data as RawCable;
     if (d.target_interface_id) {
@@ -270,16 +275,26 @@ export function transformTopology(opts: TransformOptions): TransformResult {
     }
     return e.target;
   };
+  const cableSource = (e: { source: string; data: unknown }): string => {
+    const d = e.data as RawCable;
+    if (d.source_interface_id) {
+      const loc = ifaceLoc.get(d.source_interface_id);
+      if (loc) return hostCopyId(loc.hostNodeId, loc.networkNodeId);
+    }
+    return e.source;
+  };
 
   // ---- which endpoints are "relevant" (cabled-visible or bonded) ----
   const cabledEndpoints = new Set<string>();
   if (layers.physical) {
     for (const e of data.edges) {
       if (e.kind !== "cable") continue;
+      const src = cableSource(e);
       const tgt = cableTarget(e);
-      if (!visibleIds.has(e.source) || !visibleIds.has(tgt)) continue;
+      if (!visibleIds.has(src) || !visibleIds.has(tgt)) continue;
       const d = e.data as RawCable;
       if (d.source_port_id) cabledEndpoints.add(d.source_port_id);
+      if (d.source_interface_id) cabledEndpoints.add(d.source_interface_id);
       if (d.target_port_id) cabledEndpoints.add(d.target_port_id);
       if (d.target_interface_id) cabledEndpoints.add(d.target_interface_id);
     }
@@ -409,17 +424,20 @@ export function transformTopology(opts: TransformOptions): TransformResult {
 
     for (const e of data.edges) {
       if (e.kind !== "cable") continue;
-      // Host endpoint cables attach to the copy that owns the target interface.
+      // Both host endpoints attach to the copy that owns their interface. The
+      // appliance side (source_port_id) is never remapped (appliances aren't
+      // duplicated).
+      const source = cableSource(e);
       const target = cableTarget(e);
-      if (!visibleIds.has(e.source) || !visibleIds.has(target)) continue;
+      if (!visibleIds.has(source) || !visibleIds.has(target)) continue;
       const d = e.data as RawCable;
-      const srcHandle = d.source_port_id;
+      const srcHandle = d.source_port_id || d.source_interface_id;
       const tgtHandle = d.target_port_id || d.target_interface_id;
       const srcLabel = srcHandle ? endpointById.get(srcHandle)?.label : null;
       const tgtLabel = tgtHandle ? endpointById.get(tgtHandle)?.label : null;
       const spec: EdgeSpec = {
         id: e.id,
-        source: e.source,
+        source,
         target,
         sourceHandle: srcHandle,
         targetHandle: tgtHandle,
@@ -430,10 +448,10 @@ export function transformTopology(opts: TransformOptions): TransformResult {
       };
 
       if (d.source_bond_id && d.target_bond_id) {
-        const key = `${e.source}|${d.source_bond_id}->${target}|${d.target_bond_id}`;
+        const key = `${source}|${d.source_bond_id}->${target}|${d.target_bond_id}`;
         const g = bondGroups.get(key) ?? {
           key,
-          source: e.source,
+          source,
           target,
           srcBond: d.source_bond_id,
           tgtBond: d.target_bond_id,
