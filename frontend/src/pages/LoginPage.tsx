@@ -3,9 +3,11 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Button, Input } from "@heroui/react";
 import { Eye, EyeOff, ArrowRight, KeyRound } from "lucide-react";
 
-import { useAuth } from "@/auth/AuthContext";
+import { useAuth, OIDC_AUTOLOGIN_FLAG } from "@/auth/AuthContext";
 import { ApiError } from "@/api/client";
 import { AuroraBackground } from "@/components/common/AuroraBackground";
+
+const OIDC_LOGIN_URL = "/api/auth/oidc/login";
 
 const fieldLabel =
   "block text-[10px] uppercase tracking-[0.18em] text-default-400 font-medium pl-1 mb-1.5";
@@ -67,6 +69,10 @@ export function LoginPage() {
   const [oidcError] = useState<string | null>(() =>
     describeError(searchParams.get("oidc_error")),
   );
+  // True once we've decided to silently re-authenticate via the IdP, so the
+  // OIDC card renders a "Signing you in…" state instead of flashing the
+  // button right before the full-page redirect.
+  const [autoRedirecting, setAutoRedirecting] = useState(false);
 
   useEffect(() => {
     if (searchParams.get("oidc_error")) {
@@ -82,6 +88,33 @@ export function LoginPage() {
   useEffect(() => {
     if (!authLoading && user) navigate("/", { replace: true });
   }, [user, authLoading, navigate]);
+
+  // OIDC auto-login: when an unauthenticated user reaches the login page on an
+  // OIDC instance, bounce straight to the IdP. If their SSO session is still
+  // valid they return signed-in without touching the button ("auto-login on
+  // return visits"); otherwise they get the IdP's own login. Guards:
+  //   - only in OIDC mode, once auth state is known and there's no session
+  //   - never after a failed attempt (oidc_error in the URL) — that would loop
+  //   - at most once per tab, and not right after an explicit logout
+  //     (both enforced via the sessionStorage flag, set here and on logout,
+  //     cleared on a successful session in AuthContext)
+  useEffect(() => {
+    if (authLoading || user) return;
+    if (config?.mode !== "oidc") return;
+    if (oidcError) return;
+    let attempted = false;
+    try {
+      attempted = !!sessionStorage.getItem(OIDC_AUTOLOGIN_FLAG);
+      if (!attempted) sessionStorage.setItem(OIDC_AUTOLOGIN_FLAG, "1");
+    } catch {
+      // No sessionStorage (private mode): fall back to showing the button
+      // rather than risking a redirect loop we can't guard.
+      return;
+    }
+    if (attempted) return;
+    setAutoRedirecting(true);
+window.location.replace(OIDC_LOGIN_URL);
+  }, [authLoading, user, config, oidcError]);
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -145,6 +178,22 @@ export function LoginPage() {
 
   if (config.mode === "oidc") {
     const label = config.oidc?.button_label ?? "Sign in with SSO";
+    // Silent re-auth in flight — show a connecting state, not the button.
+    if (autoRedirecting) {
+      return (
+        <div className="relative min-h-dvh flex items-center justify-center px-4 overflow-hidden">
+          <AuroraBackground />
+          <div className="relative w-full max-w-sm animate-fade-in">
+            <div className="rounded-2xl bg-content1/70 border border-foreground/[0.08] backdrop-blur-2xl p-6 shadow-2xl shadow-background/40 ring-inner-soft h-[260px] flex flex-col items-center justify-center gap-3">
+              <div className="h-8 w-8 rounded-full border-2 border-default-300 border-t-primary animate-spin" />
+              <span className="text-xs text-default-500 uppercase tracking-[0.18em]">
+                Signing you in…
+              </span>
+            </div>
+          </div>
+        </div>
+      );
+    }
     return (
       <div className="relative min-h-dvh flex items-center justify-center px-4 overflow-hidden">
         <AuroraBackground />
@@ -162,7 +211,7 @@ export function LoginPage() {
             )}
             <Button
               as="a"
-              href="/api/auth/oidc/login"
+              href={OIDC_LOGIN_URL}
               color="primary"
               size="lg"
               fullWidth
