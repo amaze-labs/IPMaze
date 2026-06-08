@@ -250,7 +250,7 @@ export function TenantSettingsPage() {
   const tenant = tenantQuery.data!;
 
   return (
-    <div className="animate-fade-in pb-12 max-w-6xl">
+<div className="animate-fade-in pb-12 w-full max-w-6xl mx-auto">
       <header className="flex flex-col gap-5 pb-6 sm:pb-8">
         <Link
           to="/sites"
