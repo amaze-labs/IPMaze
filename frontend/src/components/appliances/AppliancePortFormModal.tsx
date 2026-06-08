@@ -216,7 +216,7 @@ export function AppliancePortFormModal({
                   </div>
                   <div>
                     <label htmlFor="port-label" className={fieldLabel}>
-                      Label{" "}
+                      Name{" "}
                       <span className="text-default-500 normal-case tracking-normal">
                         (optional)
                       </span>
@@ -228,7 +228,7 @@ export function AppliancePortFormModal({
                         <Input
                           {...field}
                           id="port-label"
-                          aria-label="Label"
+                          aria-label="Name"
                           variant="bordered"
                           radius="md"
                           isInvalid={!!errors.label}
