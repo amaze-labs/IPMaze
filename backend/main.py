@@ -16,6 +16,8 @@ from fastapi import FastAPI, HTTPException, Request, Depends
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.responses import Response as StarletteResponse
+from starlette.types import Scope as StarletteScope
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session
@@ -66,6 +68,32 @@ _ACCESS_LOG_ENABLED = os.getenv("LOG_ACCESS_ENABLED", "true").lower() == "true"
 # misbehaving client can't smuggle control chars / newlines into our log.
 _REQUEST_ID_RE = re.compile(r"[A-Za-z0-9._-]+")
 _REQUEST_ID_MAX = 64
+
+# Filenames that must never be browser-cached: the service worker script(s)
+# and the PWA manifest must always be re-validated on every request so the
+# browser picks up new builds without a manual cache clear.
+_NO_CACHE_FILENAMES: frozenset[str] = frozenset(
+    {"sw.js", "registerSW.js", "manifest.webmanifest"}
+)
+
+
+class _ImmutableStaticFiles(StaticFiles):
+    """StaticFiles subclass for Vite's hashed ``/assets/*`` bundles.
+
+    Vite names every output file with a content-hash suffix
+    (e.g. ``index-8f3a1c.js``), so two files with the same name always
+    have identical content. It is safe—and desirable—to let browsers
+    cache them forever. This subclass appends
+    ``Cache-Control: public, max-age=31536000, immutable``
+    to every response, overriding Starlette's default ETag-only strategy.
+    """
+
+    async def get_response(
+        self, path: str, scope: StarletteScope
+    ) -> StarletteResponse:
+        response = await super().get_response(path, scope)
+        response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+        return response
 
 
 # ---------------------------------------------------------------------
@@ -356,11 +384,14 @@ if _STATIC_DIR:
         # Vite emits hashed assets under `assets/`. We mount that
         # subdirectory directly so HeroUI/font/leaflet bundles get
         # streamed with the right `Content-Type` and cache headers.
+        # `_ImmutableStaticFiles` adds `Cache-Control: public,
+        # max-age=31536000, immutable` because every file under
+        # `assets/` carries a content-hash in its name.
         assets_path = static_path / "assets"
         if assets_path.is_dir():
             app.mount(
                 "/assets",
-                StaticFiles(directory=str(assets_path)),
+                _ImmutableStaticFiles(directory=str(assets_path)),
                 name="assets",
             )
 
@@ -394,7 +425,7 @@ if _STATIC_DIR:
             # falling back to the SPA index. Without this, every
             # root-level public asset would receive index.html as
             # response body. /assets/* still goes through the
-            # StaticFiles mount above and never reaches here.
+            # _ImmutableStaticFiles mount above and never reaches here.
             if full_path:
                 candidate = (static_path / full_path).resolve()
                 try:
@@ -403,11 +434,29 @@ if _STATIC_DIR:
                     # Path traversal attempt → deny.
                     raise HTTPException(status_code=404)
                 if candidate.is_file():
+                    # Service-worker script, registerSW shim, and the PWA
+                    # manifest must never be served from a stale cache:
+                    # browsers detect SW updates by byte-comparing the
+                    # fetched script, which only works if the fetch goes
+                    # to the network.  The manifest is read on every install
+                    # / update check and must also stay fresh.
+                    if candidate.name in _NO_CACHE_FILENAMES:
+                        return FileResponse(
+                            candidate,
+                            headers={
+                                "Cache-Control": "no-cache, no-store, must-revalidate"
+                            },
+                        )
                     return FileResponse(candidate)
 
             if not index_html.is_file():
                 raise HTTPException(status_code=500, detail="SPA bundle missing")
-            return FileResponse(index_html)
+            # `index.html` is never hashed and must always be fresh so that
+            # a new build is discovered on the next page load / navigation.
+            return FileResponse(
+                index_html,
+                headers={"Cache-Control": "no-cache, no-store, must-revalidate"},
+            )
 
         log.info("Serving frontend SPA from %s", static_path)
     else:
