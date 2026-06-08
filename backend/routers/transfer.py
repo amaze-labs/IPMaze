@@ -39,6 +39,7 @@ from models import (
     Host,
     HostLabel,
     HostLink,
+    HostParent,
     Interface,
     Label,
     Network,
@@ -135,11 +136,14 @@ class HostIn(BaseModel):
     kind: str = "physical"
     label_refs: List[str] = Field(default_factory=list)
     cluster_ref: Optional[str] = None
-    # Optional pointer at another host in the SAME document (the
-    # hypervisor). Only valid when kind == "virtual"; the referenced
-    # host must have kind == "physical". Validated cross-doc in the
-    # import pass below.
+    # Optional pointer at another host in the SAME document (the PRIMARY/current
+    # hypervisor). Only valid when kind == "virtual"; the referenced host must
+    # have kind == "physical". Validated cross-doc in the import pass below.
     parent_host_ref: Optional[str] = None
+    # The full eligible HA placement set (#69), refs of every parent host. The
+    # primary (`parent_host_ref`) is one of these. A legacy doc with only
+    # `parent_host_ref` → set = [parent_host_ref].
+    parent_host_refs: List[str] = Field(default_factory=list)
     # Generic external-ownership tag (round-tripped verbatim).
     external_source: Optional[str] = None
     external_id: Optional[str] = None
@@ -406,6 +410,16 @@ def export_all(
             if r.host_id in host_label_refs and r.label_id in label_ref:
                 host_label_refs[r.host_id].append(label_ref[r.label_id])
 
+    # Pre-fetch the eligible HA parent set per VM (#69), as host refs.
+    host_parent_refs: dict[UUID, list[str]] = {h.id: [] for h in hosts}
+    if hosts:
+        hp_rows = session.exec(
+            select(HostParent).where(HostParent.vm_host_id.in_(host_ids))
+        ).all()
+        for r in hp_rows:
+            if r.vm_host_id in host_parent_refs and r.parent_host_id in host_ref:
+                host_parent_refs[r.vm_host_id].append(host_ref[r.parent_host_id])
+
     result = {
         "$schema": SCHEMA_ID,
         "exported_at": _iso_utc_now(),
@@ -479,6 +493,7 @@ def export_all(
                 "parent_host_ref": host_ref.get(h.parent_host_id)
                 if h.parent_host_id
                 else None,
+                "parent_host_refs": sorted(host_parent_refs.get(h.id, [])),
                 "external_source": h.external_source,
                 "external_id": h.external_id,
             }
@@ -707,10 +722,11 @@ def import_all(
                 detail=f"Network '{n.subnet}': wifi_ref '{n.wifi_ref}' does not match any wifi",
             )
 
-    # Build a hostname -> kind map so we can validate parent_host_ref
-    # invariants (parent must be physical, host with a parent must be
-    # virtual) without a second iteration.
+    # Build ref -> kind / cluster maps so we can validate the eligible-parent
+    # set invariants (parents must be physical and share the VM's cluster; a
+    # host with parents must be virtual) without a second iteration.
     host_kind_by_ref = {h.ref: h.kind for h in payload.hosts}
+    host_cluster_by_ref = {h.ref: h.cluster_ref for h in payload.hosts}
 
     for h in payload.hosts:
         for lref in h.label_refs:
@@ -724,27 +740,52 @@ def import_all(
                 status_code=422,
                 detail=f"Host '{h.hostname}': cluster_ref '{h.cluster_ref}' does not match any cluster",
             )
-        if h.parent_host_ref is not None:
-            if h.parent_host_ref == h.ref:
-                raise HTTPException(
-                    status_code=422,
-                    detail=f"Host '{h.hostname}': parent_host_ref cannot be self",
-                )
-            if h.parent_host_ref not in host_kind_by_ref:
-                raise HTTPException(
-                    status_code=422,
-                    detail=f"Host '{h.hostname}': parent_host_ref '{h.parent_host_ref}' does not match any host",
-                )
+        # Effective eligible set: the explicit list wins, else the lone primary
+        # (legacy single-parent doc). The primary must be a member when both
+        # are present.
+        eff_parent_refs = h.parent_host_refs or (
+            [h.parent_host_ref] if h.parent_host_ref else []
+        )
+        if eff_parent_refs:
             if h.kind != "virtual":
                 raise HTTPException(
                     status_code=422,
-                    detail=f"Host '{h.hostname}': only virtual hosts may have a parent_host_ref",
+                    detail=f"Host '{h.hostname}': only virtual hosts may have parent nodes",
                 )
-            if host_kind_by_ref[h.parent_host_ref] != "physical":
+            if h.cluster_ref is None:
                 raise HTTPException(
                     status_code=422,
-                    detail=f"Host '{h.hostname}': parent host must be physical",
+                    detail=f"Host '{h.hostname}': a VM with parent nodes must reference a cluster",
                 )
+            if (
+                h.parent_host_ref is not None
+                and h.parent_host_ref not in eff_parent_refs
+            ):
+                raise HTTPException(
+                    status_code=422,
+                    detail=f"Host '{h.hostname}': the primary parent must be one of the eligible nodes",
+                )
+            for pref in eff_parent_refs:
+                if pref == h.ref:
+                    raise HTTPException(
+                        status_code=422,
+                        detail=f"Host '{h.hostname}': a parent node cannot be self",
+                    )
+                if pref not in host_kind_by_ref:
+                    raise HTTPException(
+                        status_code=422,
+                        detail=f"Host '{h.hostname}': parent_host_ref '{pref}' does not match any host",
+                    )
+                if host_kind_by_ref[pref] != "physical":
+                    raise HTTPException(
+                        status_code=422,
+                        detail=f"Host '{h.hostname}': parent host must be physical",
+                    )
+                if host_cluster_by_ref.get(pref) != h.cluster_ref:
+                    raise HTTPException(
+                        status_code=422,
+                        detail=f"Host '{h.hostname}': parent nodes must belong to the VM's cluster",
+                    )
 
     subnet_by_network_ref = {n.ref: n.subnet for n in payload.networks}
     for idx, iface in enumerate(payload.interfaces):
@@ -1031,7 +1072,7 @@ def import_all(
     if replace:
         # DB-level cascades take care of the rest:
         #   Site → Network → Interface, Vip
-        #   Host → Interface, HostLabel
+        #   Host → Interface, HostLabel, HostParent (as VM or as parent)
         #   Interface → host_link (both endpoints CASCADE), so host-host links
         #          go when their interfaces do (via the Host cascade above)
         #   Label → HostLabel
@@ -1182,12 +1223,32 @@ def import_all(
         for lref in set(h.label_refs):
             session.add(HostLabel(host_id=row.id, label_id=label_uuid[lref]))
 
-    # Pass 2: resolve parent_host_ref → real UUID and apply.
+    # Pass 2: resolve the eligible HA parent set + primary → real UUIDs (#69).
+    # Insert HostParent rows for every member, and set parent_host_id to the
+    # primary (explicit when present and in the set, else the first member).
+    # Legacy docs with only parent_host_ref → set = [parent_host_ref].
     for h in payload.hosts:
-        if h.parent_host_ref:
-            row = session.get(Host, host_uuid[h.ref])
-            if row is not None:
-                row.parent_host_id = host_uuid[h.parent_host_ref]
+        eff_parent_refs = h.parent_host_refs or (
+            [h.parent_host_ref] if h.parent_host_ref else []
+        )
+        if not eff_parent_refs:
+            continue
+        deduped = list(dict.fromkeys(eff_parent_refs))
+        row = session.get(Host, host_uuid[h.ref])
+        if row is None:
+            continue
+        for pref in deduped:
+            session.add(
+                HostParent(
+                    vm_host_id=row.id,
+                    parent_host_id=host_uuid[pref],
+                )
+            )
+        if h.parent_host_ref and h.parent_host_ref in deduped:
+            primary_ref = h.parent_host_ref
+        else:
+            primary_ref = deduped[0]
+        row.parent_host_id = host_uuid[primary_ref]
 
     for iface in payload.interfaces:
         row = Interface(

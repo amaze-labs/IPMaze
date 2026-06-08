@@ -9,6 +9,7 @@ from models import (
     Host,
     HostCreate,
     HostLabel,
+    HostParent,
     HostRead,
     HostUpdate,
     Label,
@@ -25,12 +26,15 @@ def _validate_parent_host(
     self_kind: str,
     self_id: UUID | None,
     ctx: RequestContext,
+    effective_cluster_id: UUID | None,
 ) -> None:
-    """Validate `parent_host_id` against the invariants:
+    """Validate one `parent_host_id` against the invariants:
 
       - Only a host with kind == "virtual" may have a parent.
       - The parent must exist, be in the same scope, and be kind == "physical".
       - A host cannot be its own parent.
+      - The VM must have a cluster, and the parent must belong to that same
+        cluster (HA placement is cluster-bound, #69).
     """
     if parent_host_id is None:
         return
@@ -44,6 +48,11 @@ def _validate_parent_host(
             status_code=422,
             detail="A host cannot be its own parent",
         )
+    if effective_cluster_id is None:
+        raise HTTPException(
+            status_code=422,
+            detail="Set a cluster before adding parent nodes",
+        )
     parent_db = scoped_get(
         session, Host, parent_host_id, ctx,
         f"Parent host {parent_host_id} not found",
@@ -52,6 +61,11 @@ def _validate_parent_host(
         raise HTTPException(
             status_code=422,
             detail="Parent host must be a physical host",
+        )
+    if parent_db.cluster_id != effective_cluster_id:
+        raise HTTPException(
+            status_code=422,
+            detail="Parent nodes must belong to the VM's cluster",
         )
 
     # Defensive cycle detection. Today's invariants (parents must be
@@ -109,10 +123,59 @@ def _replace_host_labels(
         session.add(HostLabel(host_id=host_id, label_id=lid))
 
 
+def _parent_host_ids_for_host(session: Session, host_id: UUID) -> list[UUID]:
+    rows = session.exec(
+        select(HostParent).where(HostParent.vm_host_id == host_id)
+    ).all()
+    return [r.parent_host_id for r in rows]
+
+
+def _parents_by_host(
+    session: Session, host_ids: list[UUID]
+) -> dict[UUID, list[UUID]]:
+    """Batched variant of `_parent_host_ids_for_host` for the list endpoint."""
+    if not host_ids:
+        return {}
+    rows = session.exec(
+        select(HostParent).where(HostParent.vm_host_id.in_(host_ids))
+    ).all()
+    out: dict[UUID, list[UUID]] = {hid: [] for hid in host_ids}
+    for r in rows:
+        out[r.vm_host_id].append(r.parent_host_id)
+    return out
+
+
+def _replace_host_parents(
+    session: Session,
+    vm_host_id: UUID,
+    ctx: RequestContext,
+    parent_ids: list[UUID],
+    effective_kind: str,
+    effective_cluster_id: UUID | None,
+    self_id: UUID | None,
+):
+    """Validate every parent in the eligible set, then replace the VM's
+    HostParent rows with the deduped set. Order-preserving dedup so the
+    primary-defaulting logic in the callers stays predictable."""
+    deduped = list(dict.fromkeys(parent_ids))
+    for pid in deduped:
+        _validate_parent_host(
+            session, pid, effective_kind, self_id, ctx, effective_cluster_id
+        )
+    existing = session.exec(
+        select(HostParent).where(HostParent.vm_host_id == vm_host_id)
+    ).all()
+    for r in existing:
+        session.delete(r)
+    for pid in deduped:
+        session.add(HostParent(vm_host_id=vm_host_id, parent_host_id=pid))
+
+
 def _serialize_host(
     session: Session,
     host: Host,
     labels_by_host: dict[UUID, list[UUID]] | None = None,
+    parents_by_host: dict[UUID, list[UUID]] | None = None,
 ) -> dict:
     """Serialize a single host. The list endpoint pre-fetches every
     host_label row in a single query and passes the resulting
@@ -124,6 +187,10 @@ def _serialize_host(
         label_ids = labels_by_host.get(host.id, [])
     else:
         label_ids = _label_ids_for_host(session, host.id)
+    if parents_by_host is not None:
+        parent_ids = parents_by_host.get(host.id, [])
+    else:
+        parent_ids = _parent_host_ids_for_host(session, host.id)
     return {
         "id": host.id,
         "hostname": host.hostname,
@@ -134,6 +201,7 @@ def _serialize_host(
         "user_id": host.user_id,
         "tenant_id": host.tenant_id,
         "label_ids": label_ids,
+        "parent_host_ids": parent_ids,
         "created_at": host.created_at,
         "updated_at": host.updated_at,
     }
@@ -168,16 +236,34 @@ def create_host(
         scoped_get(session, Label, lid, ctx, f"Label {lid} not found")
     if host.cluster_id is not None:
         scoped_get(session, Cluster, host.cluster_id, ctx, f"Cluster {host.cluster_id} not found")
-    _validate_parent_host(
-        session, host.parent_host_id, host.kind, None, ctx
-    )
+
+    # Resolve the eligible HA placement set and the primary among it. An
+    # explicit set wins; otherwise a lone parent_host_id is the single-parent
+    # backward-compat path (set = [parent_host_id]).
+    if host.parent_host_ids:
+        eff_set = list(dict.fromkeys(host.parent_host_ids))
+    elif host.parent_host_id is not None:
+        eff_set = [host.parent_host_id]
+    else:
+        eff_set = []
+    if not eff_set:
+        primary = None
+    elif host.parent_host_id is not None:
+        if host.parent_host_id not in eff_set:
+            raise HTTPException(
+                status_code=422,
+                detail="The primary parent must be one of the eligible nodes",
+            )
+        primary = host.parent_host_id
+    else:
+        primary = eff_set[0]
 
     db_host = Host(
         hostname=host.hostname,
         description=host.description,
         kind=host.kind,
         cluster_id=host.cluster_id,
-        parent_host_id=host.parent_host_id,
+        parent_host_id=primary,
         external_source=host.external_source,
         external_id=host.external_id,
         tenant_id=ctx.tenant_id,
@@ -188,6 +274,11 @@ def create_host(
 
     for lid in set(host.label_ids):
         session.add(HostLabel(host_id=db_host.id, label_id=lid))
+
+    # Validates each parent (kind/scope/cluster/cycle) and writes the set.
+    _replace_host_parents(
+        session, db_host.id, ctx, eff_set, host.kind, host.cluster_id, db_host.id
+    )
 
     session.commit()
     session.refresh(db_host)
@@ -206,6 +297,8 @@ def update_host(
 
     update_data = host.model_dump(exclude_unset=True)
     new_label_ids = update_data.pop("label_ids", None)
+    # `parent_host_ids` is not a Host column — pull it out. None = not sent.
+    new_parent_ids = update_data.pop("parent_host_ids", None)
 
     # If client sent label_ids (even empty list), replace associations.
     if new_label_ids is not None:
@@ -220,31 +313,59 @@ def update_host(
             f"Cluster {update_data['cluster_id']} not found",
         )
 
-    # Same pattern for parent_host_id. We validate against the EFFECTIVE
-    # kind: if the client sent a new kind in the same request, use that;
-    # otherwise use the kind already on the row. This handles the case
-    # where a host is being flipped from physical → virtual at the same
-    # time as being assigned a parent.
-    if "parent_host_id" in update_data and update_data["parent_host_id"] is not None:
-        effective_kind = update_data.get("kind", host_db.kind)
-        _validate_parent_host(
-            session,
-            update_data["parent_host_id"],
-            effective_kind,
-            host_db.id,
-            ctx,
+    # The eligible-parent set and primary are validated against the EFFECTIVE
+    # kind AND cluster (use a value sent in this same request, else the row's),
+    # since a host can flip kind / change cluster and gain parents at once.
+    effective_kind = update_data.get("kind", host_db.kind)
+    effective_cluster_id = (
+        update_data["cluster_id"]
+        if "cluster_id" in update_data
+        else host_db.cluster_id
+    )
+
+    if new_parent_ids is not None:
+        # Explicit set replaces the eligible nodes; resolve the primary.
+        eff_set = list(dict.fromkeys(new_parent_ids))
+        explicit_primary = update_data.get("parent_host_id")
+        if not eff_set:
+            primary = None
+        elif "parent_host_id" in update_data and explicit_primary is not None:
+            if explicit_primary not in eff_set:
+                raise HTTPException(
+                    status_code=422,
+                    detail="The primary parent must be one of the eligible nodes",
+                )
+            primary = explicit_primary
+        elif host_db.parent_host_id in eff_set:
+            primary = host_db.parent_host_id
+        else:
+            primary = eff_set[0]
+        _replace_host_parents(
+            session, host_db.id, ctx, eff_set,
+            effective_kind, effective_cluster_id, host_db.id,
+        )
+        update_data["parent_host_id"] = primary  # applied by the setattr loop
+    elif "parent_host_id" in update_data:
+        # Single-parent backward-compat: the eligible set mirrors the primary.
+        p = update_data["parent_host_id"]
+        _replace_host_parents(
+            session, host_db.id, ctx, [p] if p is not None else [],
+            effective_kind, effective_cluster_id, host_db.id,
         )
 
-    # If the host is being flipped from virtual → physical and it had a
-    # parent_host_id set, that's now incoherent. Auto-clear the parent
-    # to keep the data model consistent.
+    # Flipping virtual → physical with no explicit parents in this request is
+    # now incoherent — clear BOTH the primary and the whole eligible set.
     if (
         "kind" in update_data
         and update_data["kind"] == "physical"
-        and host_db.parent_host_id is not None
+        and new_parent_ids is None
         and "parent_host_id" not in update_data
     ):
         host_db.parent_host_id = None
+        for r in session.exec(
+            select(HostParent).where(HostParent.vm_host_id == host_db.id)
+        ).all():
+            session.delete(r)
 
     for key, value in update_data.items():
         setattr(host_db, key, value)
@@ -265,8 +386,13 @@ def read_hosts(
     if external_source is not None:
         statement = statement.where(Host.external_source == external_source)
     hosts = session.exec(statement).all()
-    labels_by_host = _labels_by_host(session, [h.id for h in hosts])
-    return [_serialize_host(session, h, labels_by_host) for h in hosts]
+    host_ids = [h.id for h in hosts]
+    labels_by_host = _labels_by_host(session, host_ids)
+    parents_by_host = _parents_by_host(session, host_ids)
+    return [
+        _serialize_host(session, h, labels_by_host, parents_by_host)
+        for h in hosts
+    ]
 
 
 @router.get("/api/hosts/{host_id}", response_model=HostRead, tags=["hosts"])
@@ -285,7 +411,9 @@ def delete_host(
     session: Session = Depends(get_session),
     ctx: RequestContext = Depends(get_context),
 ):
-    """DB-level cascade removes all child Interfaces and HostLabel rows."""
+    """DB-level cascade removes all child Interfaces, HostLabel and HostParent
+    rows (as the VM or as a parent); a deleted parent also SET NULLs any VM's
+    primary parent_host_id."""
     require_write(ctx)
     host_db = scoped_get(session, Host, host_id, ctx, "Host not found")
 
