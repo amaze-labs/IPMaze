@@ -604,7 +604,7 @@ function LegendRow({
     <div className={`flex items-center gap-2 text-default-500`}>
       <span
         className={`inline-block w-6 border-t-2 ${
-          style.legendDash ? "border-dashed" : "border-solid"
+          style.strokeDasharray ? "border-dashed" : "border-solid"
         }`}
         style={{ borderColor: style.stroke, height: 0 }}
       />
