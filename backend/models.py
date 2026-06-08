@@ -988,14 +988,16 @@ class NetworkUpdate(SQLModel):
 # =====================================================================
 
 class InterfaceBase(SQLModel):
-    ip: str = Field(max_length=IP_MAX)
+    ip: Optional[str] = Field(default=None, max_length=IP_MAX)
     mac: Optional[str] = Field(default=None, max_length=MAC_MAX)
     name: str = Field(max_length=NAME_MAX)
     tagged: bool = False
 
     @field_validator("ip")
     @classmethod
-    def _validate_ip(cls, v: str) -> str:
+    def _validate_ip(cls, v):
+        if v is None or (isinstance(v, str) and not v.strip()):
+            return None
         try:
             return _normalize_ipv4(v)
         except ValueError:
@@ -1052,6 +1054,7 @@ class InterfaceCreate(InterfaceBase):
 
 class InterfaceRead(InterfaceBase):
     id: UUID
+    ip: Optional[str] = None
     network_id: UUID
     host_id: UUID
     user_id: Optional[UUID] = None
@@ -1073,8 +1076,8 @@ class InterfaceUpdate(SQLModel):
     @field_validator("ip")
     @classmethod
     def _validate_ip(cls, v):
-        if v is None:
-            return v
+        if v is None or (isinstance(v, str) and not v.strip()):
+            return None
         try:
             return _normalize_ipv4(v)
         except ValueError:

@@ -146,7 +146,7 @@ export function HostsPage() {
           (host.description?.toLowerCase().includes(q) ?? false) ||
           hostIfaces.some(
             (i) =>
-              i.ip.toLowerCase().includes(q) ||
+              (i.ip?.toLowerCase().includes(q) ?? false) ||
               i.name.toLowerCase().includes(q)
           );
         if (!matches) return false;

@@ -23,7 +23,7 @@ from typing import List, Optional
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlmodel import Session, select
 
 from dependencies import get_session, get_context, require_write, RequestContext
@@ -149,11 +149,21 @@ class InterfaceIn(BaseModel):
     # Older documents have none; such interfaces simply aren't link-able.
     ref: Optional[str] = Field(default=None, alias="_ref")
     name: str
-    ip: str
+    ip: Optional[str] = None
     mac: Optional[str] = None
     tagged: bool = False
     host_ref: str
     network_ref: str
+
+    @field_validator("ip")
+    @classmethod
+    def _empty_ip_to_none(cls, v):
+        # Mirror the model validator: a hand-edited document with ip:"" (or
+        # whitespace) must collapse to None so it doesn't collide on the
+        # network_id/ip unique constraint ("" is not NULL-distinct in SQLite).
+        if v is None or (isinstance(v, str) and not v.strip()):
+            return None
+        return v
 
 
 class VipIn(BaseModel):
@@ -887,6 +897,10 @@ def import_all(
     # a malformed payload before we even touch the DB.
     seen_ips_per_net: dict[str, set[str]] = {}
     for iface in payload.interfaces:
+        # IP-less interfaces (NULL ip) never collide — SQLite treats NULL as
+        # distinct, so skip them entirely.
+        if iface.ip is None:
+            continue
         bucket = seen_ips_per_net.setdefault(iface.network_ref, set())
         if iface.ip in bucket:
             raise HTTPException(
@@ -920,6 +934,8 @@ def import_all(
             )
 
     for idx, iface in enumerate(payload.interfaces):
+        if iface.ip is None:
+            continue
         try:
             assert_ip_in_subnet(
                 iface.ip, subnet_by_network_ref[iface.network_ref]

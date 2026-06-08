@@ -99,8 +99,10 @@ export function HostsTable({
       else map.set(iface.host_id, [iface]);
     }
     for (const list of map.values()) {
+      // IP-less interfaces sort last; among themselves they keep insertion
+      // order (localeCompare on "" is stable enough here).
       list.sort((a, b) =>
-        a.ip.localeCompare(b.ip, undefined, { numeric: true })
+        (a.ip ?? "").localeCompare(b.ip ?? "", undefined, { numeric: true })
       );
     }
     return map;
@@ -266,7 +268,7 @@ export function HostsTable({
                               {iface.name}
                             </span>
                             <span className="font-mono text-foreground">
-                              {iface.ip}
+                              {iface.ip || "—"}
                             </span>
                           </div>
                         ))}
@@ -297,7 +299,7 @@ export function HostsTable({
                               "text-[9px] font-mono tracking-wider px-1.5 text-default-500 font-medium whitespace-nowrap",
                           }}
                         >
-                          {iface.ip}
+                          {iface.ip || "—"}
                         </Chip>
                       ))}
                       {hiddenCount > 0 && (
@@ -505,7 +507,7 @@ export function HostsTable({
                                   {iface.name}
                                 </span>
                                 <span className="font-mono text-foreground">
-                                  {iface.ip}
+                                  {iface.ip || "—"}
                                 </span>
                               </div>
                             ))}
@@ -536,7 +538,7 @@ export function HostsTable({
                                   "text-[10px] font-mono tracking-wider px-1.5 text-default-500 font-medium whitespace-nowrap",
                               }}
                             >
-                              {iface.ip}
+                              {iface.ip || "—"}
                             </Chip>
                           ))}
                           {hiddenCount > 0 && (

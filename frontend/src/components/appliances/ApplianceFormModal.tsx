@@ -488,7 +488,7 @@ export function ApplianceFormModal({
         <span className="inline-flex items-center gap-1.5 text-[11px] text-foreground/80">
           <ArrowRight size={11} className="text-primary shrink-0" />
           <span className="font-mono">
-            {host?.hostname ?? "host"} · {iface.name} ({iface.ip}
+            {host?.hostname ?? "host"} · {iface.name} ({iface.ip ?? "no IP"}
             {net ? ` · ${net.subnet}` : ""})
           </span>
         </span>

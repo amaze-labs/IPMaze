@@ -373,7 +373,7 @@ const macRegex =
 
 export const InterfaceSchema = z.object({
   id: z.string().uuid(),
-  ip: z.string(),
+  ip: z.string().nullable().optional(),
   mac: z.string().nullable().optional(),
   name: z.string(),
   tagged: z.boolean().default(false),
@@ -389,9 +389,9 @@ export const InterfaceSchema = z.object({
 
 export const InterfaceCreateSchema = z.object({
   ip: z
-    .string()
-    .min(1, "IP is required")
-    .regex(ipv4Regex, "Must be a valid IPv4 address"),
+    .union([z.string().regex(ipv4Regex, "Must be a valid IPv4 address"), z.literal("")])
+    .optional()
+    .nullable(),
   mac: z
     .union([z.string().regex(macRegex, "Must be a valid MAC address"), z.literal("")])
     .optional()

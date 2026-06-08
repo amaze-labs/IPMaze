@@ -291,17 +291,23 @@ export function HostDetailsPage() {
                         )}
                       </div>
                       <div className="flex flex-wrap gap-1.5">
-                        <Chip
-                          size="sm"
-                          variant="flat"
-                          classNames={{
-                            base: "h-5 bg-foreground/[0.04] border border-foreground/[0.08]",
-                            content:
-                              "text-[10px] font-mono tracking-wider px-1.5 text-default-500",
-                          }}
-                        >
-                          {iface.ip}
-                        </Chip>
+                        {iface.ip ? (
+                          <Chip
+                            size="sm"
+                            variant="flat"
+                            classNames={{
+                              base: "h-5 bg-foreground/[0.04] border border-foreground/[0.08]",
+                              content:
+                                "text-[10px] font-mono tracking-wider px-1.5 text-default-500",
+                            }}
+                          >
+                            {iface.ip}
+                          </Chip>
+                        ) : (
+                          <span className="text-[10px] font-mono tracking-wider px-1.5 text-default-400">
+                            —
+                          </span>
+                        )}
                         {iface.mac && (
                           <Chip
                             size="sm"

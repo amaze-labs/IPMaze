@@ -28,7 +28,9 @@ import { ipInCidr, looksLikeIp } from "@/lib/ip";
 // creation (no host_id yet). Mirrors the persisted payload minus host_id.
 export interface StagedInterfaceValues {
   name: string;
-  ip: string;
+  // null = no IP (e.g. a NIC used only as a bridge/uplink). The form field
+  // itself stays a string; only this outbound value coerces "" → null.
+  ip: string | null;
   mac: string | null;
   network_id: string;
   tagged: boolean;
@@ -76,7 +78,7 @@ const emptyForm = (): FormValues => ({
 
 const fromInterface = (i: Interface): FormValues => ({
   name: i.name,
-  ip: i.ip,
+  ip: i.ip ?? "",
   mac: i.mac ?? "",
   network_id: i.network_id,
   tagged: !!i.tagged,
@@ -84,7 +86,7 @@ const fromInterface = (i: Interface): FormValues => ({
 
 const fromStaged = (s: StagedInterfaceValues): FormValues => ({
   name: s.name,
-  ip: s.ip,
+  ip: s.ip ?? "",
   mac: s.mac ?? "",
   network_id: s.network_id,
   tagged: !!s.tagged,
@@ -92,7 +94,7 @@ const fromStaged = (s: StagedInterfaceValues): FormValues => ({
 
 const toStaged = (values: FormValues): StagedInterfaceValues => ({
   name: values.name.trim(),
-  ip: values.ip.trim(),
+  ip: values.ip.trim() || null,
   mac: values.mac.trim() || null,
   network_id: values.network_id,
   tagged: values.tagged,
@@ -101,7 +103,7 @@ const toStaged = (values: FormValues): StagedInterfaceValues => ({
 function buildPayload(values: FormValues, hostId: string): InterfaceCreate {
   return {
     name: values.name.trim(),
-    ip: values.ip.trim(),
+    ip: values.ip.trim() || null,
     mac: values.mac.trim() || null,
     network_id: values.network_id,
     host_id: hostId,
@@ -348,15 +350,19 @@ export function InterfaceFormModal({
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label htmlFor="iface-ip" className={fieldLabel}>
-                      IP address
+                      IP address{" "}
+                      <span className="text-default-500 normal-case tracking-normal">
+                        (optional)
+                      </span>
                     </label>
                     <Controller
                       control={control}
                       name="ip"
                       rules={{
-                        required: "IP is required",
                         pattern: {
-                          value: /^\d{1,3}(?:\.\d{1,3}){3}$/,
+                          // Allow an empty field; only enforce IPv4 shape when
+                          // a value is present.
+                          value: /^(?:\d{1,3}(?:\.\d{1,3}){3})?$/,
                           message: "Must be a valid IPv4",
                         },
                       }}
@@ -367,7 +373,6 @@ export function InterfaceFormModal({
                           aria-label="IP address"
                           variant="bordered"
                           radius="md"
-                          isRequired
                           isInvalid={!!errors.ip}
                           errorMessage={errors.ip?.message}
                           classNames={inputClassNames}

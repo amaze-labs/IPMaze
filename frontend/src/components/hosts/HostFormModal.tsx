@@ -100,7 +100,8 @@ interface FormValues {
 type StagedIface = {
   tmpId: string;
   name: string;
-  ip: string;
+  // null = no IP (NIC used only as a bridge/uplink).
+  ip: string | null;
   mac: string | null;
   network_id: string;
   tagged: boolean;
@@ -868,7 +869,7 @@ export function HostFormModal({
                                       </span>
                                     </div>
                                     <span className="font-mono text-xs text-foreground/90">
-                                      {row.ip}
+                                      {row.ip || "—"}
                                     </span>
                                     {row.tagged && (
                                       <span className="text-[9px] uppercase tracking-wider text-warning font-medium px-1.5 py-0.5 rounded-full bg-warning/15 border border-warning/30">
@@ -1249,7 +1250,7 @@ export function HostFormModal({
         description={
           <>
             The interface{" "}
-            {confirmDeleteIface && (
+            {confirmDeleteIface?.ip && (
               <span className="text-foreground font-mono font-medium">
                 {confirmDeleteIface.ip}
               </span>

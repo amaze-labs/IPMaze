@@ -184,7 +184,7 @@ export function ClusterDetailsPage() {
                         {h.hostname}
                       </span>
                       <div className="hidden sm:flex items-center gap-2 text-xs text-default-500">
-                        {iface && (
+                        {iface?.ip && (
                           <span className="font-mono">{iface.ip}</span>
                         )}
                         {net && (

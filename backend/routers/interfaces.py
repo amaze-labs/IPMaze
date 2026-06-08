@@ -31,17 +31,21 @@ def create_interface(
         session, Network, interface.network_id, ctx, "Network not found"
     )
     scoped_get(session, Host, interface.host_id, ctx, "Host not found")
-    validate_ip_in_network(interface.ip, network)
-    # Cross-table uniqueness: the IP must be free against BOTH the
-    # interface table (DB-level constraint catches same-table collisions)
-    # AND the vip table (no DB constraint can span tables). The lookup is
-    # keyed on network_id, which is already scope-verified above, so it
-    # only ever sees rows from this scope.
-    collision = find_ip_collision_in_network(
-        session, interface.network_id, interface.ip
-    )
-    if collision:
-        raise HTTPException(status_code=409, detail=collision)
+    # An IP-less interface (e.g. a physical NIC used only as a bridge/uplink)
+    # skips all IP validation and uniqueness checks — SQLite treats NULL ip as
+    # distinct, so multiple IP-less interfaces per network are allowed.
+    if interface.ip is not None:
+        validate_ip_in_network(interface.ip, network)
+        # Cross-table uniqueness: the IP must be free against BOTH the
+        # interface table (DB-level constraint catches same-table collisions)
+        # AND the vip table (no DB constraint can span tables). The lookup is
+        # keyed on network_id, which is already scope-verified above, so it
+        # only ever sees rows from this scope.
+        collision = find_ip_collision_in_network(
+            session, interface.network_id, interface.ip
+        )
+        if collision:
+            raise HTTPException(status_code=409, detail=collision)
 
     db_interface = Interface(
         **interface.model_dump(), tenant_id=ctx.tenant_id, **owner_fields(ctx)
@@ -72,21 +76,25 @@ def update_interface(
     final_network_id = update_data.get("network_id", interface_db.network_id)
     final_ip = update_data.get("ip", interface_db.ip)
     network = scoped_get(session, Network, final_network_id, ctx, "Network not found")
-    validate_ip_in_network(final_ip, network)
-    # Re-check cross-table uniqueness on the resulting (network, ip) pair,
-    # excluding the row we are about to update.
-    if (
-        final_network_id != interface_db.network_id
-        or final_ip != interface_db.ip
-    ):
-        collision = find_ip_collision_in_network(
-            session,
-            final_network_id,
-            final_ip,
-            exclude_interface_id=interface_db.id,
-        )
-        if collision:
-            raise HTTPException(status_code=409, detail=collision)
+    # Only validate / check collisions when the resulting interface actually
+    # has an IP. A None final_ip (cleared, or never set) is always allowed and
+    # must never be passed to find_ip_collision_in_network.
+    if final_ip is not None:
+        validate_ip_in_network(final_ip, network)
+        # Re-check cross-table uniqueness on the resulting (network, ip) pair,
+        # excluding the row we are about to update.
+        if (
+            final_network_id != interface_db.network_id
+            or final_ip != interface_db.ip
+        ):
+            collision = find_ip_collision_in_network(
+                session,
+                final_network_id,
+                final_ip,
+                exclude_interface_id=interface_db.id,
+            )
+            if collision:
+                raise HTTPException(status_code=409, detail=collision)
 
     for key, value in update_data.items():
         setattr(interface_db, key, value)

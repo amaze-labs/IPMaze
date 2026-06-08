@@ -211,7 +211,10 @@ export function NetworkIpMap({
   );
   const interfacesByIp = useMemo(() => {
     const m = new Map<string, Interface>();
-    for (const iface of networkInterfaces) m.set(iface.ip, iface);
+    // IP-less interfaces have no slot on the address grid — skip them.
+    for (const iface of networkInterfaces) {
+      if (iface.ip) m.set(iface.ip, iface);
+    }
     return m;
   }, [networkInterfaces]);
   const vipsByIp = useMemo(() => {
@@ -315,6 +318,7 @@ export function NetworkIpMap({
     if (dhcpStartInt !== null) interesting.add(dhcpStartInt);
     if (dhcpEndInt !== null) interesting.add(dhcpEndInt);
     for (const iface of networkInterfaces) {
+      if (!iface.ip) continue;
       const n = ipToInt(iface.ip);
       if (!Number.isNaN(n)) interesting.add(n);
     }
