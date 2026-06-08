@@ -38,6 +38,7 @@ from models import (
     Cluster,
     Host,
     HostLabel,
+    HostLink,
     Interface,
     Label,
     Network,
@@ -228,6 +229,13 @@ class ApplianceLinkIn(BaseModel):
     peer_interface_ref: Optional[str] = None
 
 
+class HostLinkIn(BaseModel):
+    model_config = _COMMON_CFG
+    # No `_ref` — leaf record. A cable between two host interfaces (#74).
+    interface_a_ref: str
+    interface_b_ref: str
+
+
 class BondIn(BaseModel):
     model_config = _COMMON_CFG
     ref: str = Field(alias="_ref")
@@ -257,6 +265,7 @@ class ImportPayload(BaseModel):
     appliances: List[ApplianceIn] = Field(default_factory=list)
     appliance_ports: List[AppliancePortIn] = Field(default_factory=list)
     appliance_links: List[ApplianceLinkIn] = Field(default_factory=list)
+    host_links: List[HostLinkIn] = Field(default_factory=list)
     bonds: List[BondIn] = Field(default_factory=list)
 
 
@@ -331,6 +340,9 @@ def export_all(
         scope_list(select(ApplianceLink), ApplianceLink, ctx).order_by(
             ApplianceLink.created_at
         )
+    ).all()
+    host_links = session.exec(
+        scope_list(select(HostLink), HostLink, ctx).order_by(HostLink.created_at)
     ).all()
     bonds = session.exec(
         scope_list(select(Bond), Bond, ctx).order_by(Bond.created_at)
@@ -547,6 +559,17 @@ def export_all(
                 else None,
             }
             for l in links
+        ],
+        "host_links": [
+            {
+                "interface_a_ref": interface_ref[hl.interface_a_id],
+                "interface_b_ref": interface_ref[hl.interface_b_id],
+            }
+            for hl in host_links
+            # Only when both endpoints have refs (they always should, since
+            # every interface gets one — guard kept for safety).
+            if hl.interface_a_id in interface_ref
+            and hl.interface_b_id in interface_ref
         ],
         "bonds": [
             {
@@ -859,6 +882,36 @@ def import_all(
                     detail=f"Link #{idx}: peer_interface_ref '{lk.peer_interface_ref}' does not match any interface",
                 )
 
+    # ---- Host-link cross-refs (#74) ----
+    # "Cabled at most once" spans appliance_links + host_links: an interface
+    # used as an appliance-link host peer may not also be a host-link endpoint,
+    # and no interface may appear in two host links.
+    appliance_peer_iface_refs = {
+        lk.peer_interface_ref
+        for lk in payload.appliance_links
+        if lk.peer_interface_ref is not None
+    }
+    seen_hostlink_iface_refs: set[str] = set()
+    for idx, hl in enumerate(payload.host_links):
+        for ref in (hl.interface_a_ref, hl.interface_b_ref):
+            if ref not in interface_ref_set:
+                raise HTTPException(
+                    status_code=422,
+                    detail=f"Host link #{idx}: interface_ref '{ref}' does not match any interface",
+                )
+        if hl.interface_a_ref == hl.interface_b_ref:
+            raise HTTPException(
+                status_code=422,
+                detail=f"Host link #{idx}: an interface cannot be linked to itself",
+            )
+        for ref in (hl.interface_a_ref, hl.interface_b_ref):
+            if ref in appliance_peer_iface_refs or ref in seen_hostlink_iface_refs:
+                raise HTTPException(
+                    status_code=422,
+                    detail=f"Host link #{idx}: interface '{ref}' is already cabled",
+                )
+            seen_hostlink_iface_refs.add(ref)
+
     # ---- Bonds cross-refs ----
     _check_unique([b.ref for b in payload.bonds], "bond")
     # member ref -> its parent ref, to verify a bond's members share its parent.
@@ -979,6 +1032,8 @@ def import_all(
         # DB-level cascades take care of the rest:
         #   Site → Network → Interface, Vip
         #   Host → Interface, HostLabel
+        #   Interface → host_link (both endpoints CASCADE), so host-host links
+        #          go when their interfaces do (via the Host cascade above)
         #   Label → HostLabel
         #   Wifi → sets Network.wifi_id to NULL (irrelevant since networks
         #          will already be gone via Site cascade)
@@ -1151,6 +1206,12 @@ def import_all(
         if iface.ref is not None:
             interface_uuid[iface.ref] = row.id
 
+    # Flush so interface rows exist in the DB before any link (appliance_link
+    # peer_interface_id OR host_link endpoints) references them — otherwise an
+    # import with links but no appliances would hit a FK error, since there'd
+    # be no intervening flush before the link inserts.
+    session.flush()
+
     for v in payload.vips:
         row = Vip(
             tenant_id=tenant_id,
@@ -1236,6 +1297,22 @@ def import_all(
         )
         session.add(row)
 
+    # Host-to-host links — after interfaces exist. Canonicalize ordering so the
+    # pair constraint holds (interface_a_id < interface_b_id as strings).
+    for hl in payload.host_links:
+        a_id = interface_uuid[hl.interface_a_ref]
+        b_id = interface_uuid[hl.interface_b_ref]
+        if str(a_id) >= str(b_id):
+            a_id, b_id = b_id, a_id
+        session.add(
+            HostLink(
+                tenant_id=tenant_id,
+                **owner,
+                interface_a_id=a_id,
+                interface_b_id=b_id,
+            )
+        )
+
     # Bonds — after appliances/ports and interfaces, so member ids exist.
     # Membership is set by stamping bond_id on each member row.
     for bd in payload.bonds:
@@ -1273,6 +1350,7 @@ def import_all(
         "appliances": len(payload.appliances),
         "appliance_ports": len(payload.appliance_ports),
         "appliance_links": len(payload.appliance_links),
+        "host_links": len(payload.host_links),
         "bonds": len(payload.bonds),
     }
 

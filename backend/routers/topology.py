@@ -42,6 +42,7 @@ from models import (
     AppliancePort,
     Bond,
     Host,
+    HostLink,
     Interface,
     Network,
     NetworkAppliance,
@@ -129,6 +130,7 @@ def get_topology(
     interfaces = _all(session, Interface, ctx)
     ports = _all(session, AppliancePort, ctx)
     links = _all(session, ApplianceLink, ctx)
+    host_links = _all(session, HostLink, ctx)
     vpns = _all(session, SiteVpn, ctx)
     bonds = _all(session, Bond, ctx)
 
@@ -240,6 +242,14 @@ def get_topology(
                 and ln.peer_interface_id in inc_interfaces
             )
         )
+    ]
+
+    # Host-to-host links: only when BOTH interfaces are in focus.
+    inc_host_links = [
+        hl
+        for hl in host_links
+        if hl.interface_a_id in inc_interfaces
+        and hl.interface_b_id in inc_interfaces
     ]
 
     # Host → site grouping: derived from the host's *included* interfaces'
@@ -423,6 +433,34 @@ def get_topology(
                 source=src, target=tgt,
                 layer="physical", kind="cable",
                 data=data,
+            )
+        )
+
+    # Physical: one cable per host_link (host interface ↔ host interface).
+    # Both endpoints are interfaces, so the cable carries source_interface_id
+    # AND target_interface_id (appliance cables only set source_port_id).
+    for hl in inc_host_links:
+        iface_a = ifaces_by_id[hl.interface_a_id]
+        iface_b = ifaces_by_id[hl.interface_b_id]
+        src = _nid("host", iface_a.host_id)
+        tgt = _nid("host", iface_b.host_id)
+        _add_edge(
+            TopoEdge(
+                id=f"hcable:{hl.id}",
+                source=src, target=tgt,
+                layer="physical", kind="cable",
+                data={
+                    "source_interface_id": str(hl.interface_a_id),
+                    "target_interface_id": str(hl.interface_b_id),
+                    "source_bond_id": (
+                        str(iface_a.bond_id) if iface_a.bond_id else None
+                    ),
+                    "source_bond_name": _bond_name(iface_a.bond_id),
+                    "target_bond_id": (
+                        str(iface_b.bond_id) if iface_b.bond_id else None
+                    ),
+                    "target_bond_name": _bond_name(iface_b.bond_id),
+                },
             )
         )
 
