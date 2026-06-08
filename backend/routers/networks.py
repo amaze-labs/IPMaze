@@ -1,3 +1,4 @@
+from ipaddress import ip_address, ip_network
 from typing import Optional
 from uuid import UUID
 
@@ -5,15 +6,19 @@ from fastapi import APIRouter, HTTPException, Depends, Query
 from sqlmodel import Session, select
 
 from models import (
+    Interface,
     Network,
+    NetworkAppliance,
     NetworkCreate,
     NetworkRead,
     NetworkUpdate,
     Site,
+    Vip,
     Wifi,
     assert_network_coherent,
 )
 from dependencies import get_session, get_context, require_write, RequestContext
+from routers._ip_validation import _reserved_endpoints
 from routers._scope import owner_fields, scope_list, scoped_get
 
 router = APIRouter(dependencies=[Depends(get_context)])
@@ -130,6 +135,68 @@ def read_network(
     ctx: RequestContext = Depends(get_context),
 ):
     return scoped_get(session, Network, network_id, ctx, "Network not found")
+
+
+@router.get("/api/networks/{network_id}/next-ip", tags=["networks"])
+def next_ip(
+    network_id: UUID,
+    session: Session = Depends(get_session),
+    ctx: RequestContext = Depends(get_context),
+):
+    """The first free, assignable address in this network — the authoritative
+    suggestion the UI auto-fills on network selection. Read-only, scoped, no
+    audit. 409 when the network is full."""
+    net = scoped_get(session, Network, network_id, ctx, "Network not found")
+
+    # USED: every address already claimed by an interface, VIP, or appliance
+    # management IP on this network. Keyed on network_id (scope-verified above),
+    # mirroring find_ip_collision_in_network — these rows share the network's
+    # scope by construction.
+    used: set[str] = set()
+    for ip in session.exec(
+        select(Interface.ip).where(
+            Interface.network_id == net.id, Interface.ip.is_not(None)
+        )
+    ).all():
+        used.add(str(ip_address(ip)))
+    for ip in session.exec(
+        select(Vip.ip).where(Vip.network_id == net.id)
+    ).all():
+        if ip:
+            used.add(str(ip_address(ip)))
+    for ip in session.exec(
+        select(NetworkAppliance.management_ip).where(
+            NetworkAppliance.management_network_id == net.id,
+            NetworkAppliance.management_ip.is_not(None),
+        )
+    ).all():
+        if ip:
+            used.add(str(ip_address(ip)))
+
+    # RESERVED: the gateway plus the network/broadcast addresses (the helper
+    # already exempts /31, /32 and the IPv6 equivalents).
+    reserved: set[str] = set()
+    if net.gateway:
+        reserved.add(str(ip_address(net.gateway)))
+    endpoints = _reserved_endpoints(net.subnet)
+    if endpoints:
+        reserved.update(str(ip_address(e)) for e in endpoints)
+
+    netw = ip_network(net.subnet, strict=False)
+    # On /31, /32 (and IPv6 /127, /128) every address is usable, so iterate the
+    # whole network rather than .hosts() (which would yield nothing there).
+    point_to_point = (netw.version == 4 and netw.prefixlen >= 31) or (
+        netw.version == 6 and netw.prefixlen >= 127
+    )
+    candidates = netw if point_to_point else netw.hosts()
+
+    taken = used | reserved
+    for addr in candidates:
+        s = str(addr)
+        if s not in taken:
+            return {"ip": s}
+
+    raise HTTPException(status_code=409, detail="No free IP in this network")
 
 
 @router.delete("/api/networks/{network_id}", tags=["networks"])
