@@ -130,7 +130,18 @@ async def lifespan(app: FastAPI):
     engine.dispose()
 
 
-app = FastAPI(title="IPMaze API", lifespan=lifespan)
+# Interactive API docs. Default on (handy for homelab users exploring the
+# API); set DOCS_ENABLED=false for public exposure to remove /docs, /redoc
+# and the OpenAPI schema endpoint entirely.
+_DOCS_ENABLED = os.getenv("DOCS_ENABLED", "true").lower() == "true"
+
+app = FastAPI(
+    title="IPMaze API",
+    lifespan=lifespan,
+    docs_url="/docs" if _DOCS_ENABLED else None,
+    redoc_url="/redoc" if _DOCS_ENABLED else None,
+    openapi_url="/openapi.json" if _DOCS_ENABLED else None,
+)
 
 # ---------------------------------------------------------------------
 # CORS
