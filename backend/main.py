@@ -42,7 +42,7 @@ from routers import (
     wifis,
     workspace,
 )
-from dependencies import auth_config, engine, get_session
+from dependencies import COOKIE_SECURE, auth_config, engine, get_session
 from audit import record_audit, actor_from_ctx
 from logging_config import (
     configure_logging,
@@ -152,6 +152,59 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+# ---------------------------------------------------------------------
+# Security response headers
+# ---------------------------------------------------------------------
+_CSP_ENABLED = os.getenv("CSP_ENABLED", "true").lower() == "true"
+
+# Baseline CSP, written against what the SPA actually loads:
+#   - img-src: Carto basemap tiles (MiniMap.tsx) and Gravatar avatars
+#     (build_gravatar_url in models.py); data:/blob: for Leaflet marker
+#     icons, PWA assets and locally-rendered base64 avatars.
+#   - style-src 'unsafe-inline': HeroUI / framer-motion inject style
+#     attributes at runtime; the Vite bundle itself is same-origin.
+#   - no eval, no remote scripts, no embedding (frame-ancestors 'none').
+_CSP_POLICY = "; ".join(
+    [
+        "default-src 'self'",
+        "script-src 'self'",
+        "style-src 'self' 'unsafe-inline'",
+        "img-src 'self' data: blob: "
+        "https://*.basemaps.cartocdn.com https://www.gravatar.com",
+        "font-src 'self' data:",
+        "connect-src 'self'",
+        "worker-src 'self'",
+        "manifest-src 'self'",
+        "object-src 'none'",
+        "frame-ancestors 'none'",
+        "base-uri 'self'",
+        "form-action 'self'",
+    ]
+)
+
+
+@app.middleware("http")
+async def security_headers(request: Request, call_next):
+    response = await call_next(request)
+    headers = response.headers
+    headers.setdefault("X-Content-Type-Options", "nosniff")
+    headers.setdefault("X-Frame-Options", "DENY")
+    headers.setdefault("Referrer-Policy", "same-origin")
+    headers.setdefault(
+        "Permissions-Policy", "camera=(), microphone=(), geolocation=()"
+    )
+    # HSTS only when the deployment says it's on HTTPS — emitting it on a
+    # plain-HTTP lab instance would pin browsers to an https:// origin
+    # that doesn't exist.
+    if COOKIE_SECURE:
+        headers.setdefault(
+            "Strict-Transport-Security", "max-age=31536000"
+        )
+    if _CSP_ENABLED:
+        headers.setdefault("Content-Security-Policy", _CSP_POLICY)
+    return response
 
 
 # ---------------------------------------------------------------------
