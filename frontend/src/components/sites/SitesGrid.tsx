@@ -66,7 +66,9 @@ export function SitesGrid({
     // site_id -> Set<cluster_id> (unique clusters touching this site)
     const clusterSets = new Map<string, Set<string>>();
     for (const iface of interfaces) {
-      const siteId = networkSite.get(iface.network_id);
+      const siteId = iface.network_id
+        ? networkSite.get(iface.network_id)
+        : undefined;
       if (!siteId) continue;
       let hSet = hostSets.get(siteId);
       if (!hSet) {

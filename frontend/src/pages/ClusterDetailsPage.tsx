@@ -168,7 +168,9 @@ export function ClusterDetailsPage() {
               {memberHosts.map((h) => {
                 const KindIcon = h.kind === "virtual" ? Cpu : HardDrive;
                 const iface = interfacesByHost.get(h.id)?.[0];
-                const net = iface ? networkById.get(iface.network_id) : null;
+                const net = iface?.network_id
+                  ? networkById.get(iface.network_id)
+                  : null;
                 const site = net ? siteById.get(net.site_id) : null;
                 return (
                   <li key={h.id}>

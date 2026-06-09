@@ -239,7 +239,9 @@ export function ClusterFormModal({
     const ifaces = interfacesByHost.get(h.id) ?? [];
     const iface = ifaces[0];
     if (!iface) return { ip: null, subnet: null, siteName: null };
-    const net = networkById.get(iface.network_id);
+    const net = iface.network_id
+      ? networkById.get(iface.network_id)
+      : undefined;
     const site = net ? siteById.get(net.site_id) : undefined;
     return {
       ip: iface.ip,

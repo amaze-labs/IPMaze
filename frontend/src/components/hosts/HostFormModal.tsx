@@ -108,7 +108,8 @@ type StagedIface = {
   // null = no IP (NIC used only as a bridge/uplink).
   ip: string | null;
   mac: string | null;
-  network_id: string;
+  // null = not on any network (in which case there is no IP either).
+  network_id: string | null;
   tagged: boolean;
 };
 
@@ -352,6 +353,24 @@ export function HostFormModal({
   const hostInterfaces = host
     ? allInterfaces.filter((i) => i.host_id === host.id)
     : [];
+
+  // The host's site, derived from its existing networked interfaces (edit
+  // mode) or its staged ones (create mode): once an interface is on a network,
+  // the network picker is filtered to that site. null = no networked interface
+  // yet → all networks offered.
+  const hostSiteId = (() => {
+    const networkIds = (
+      host
+        ? hostInterfaces.map((i) => i.network_id)
+        : staged.map((s) => s.network_id)
+    ).filter((id): id is string => !!id);
+    const sites = new Set(
+      networkIds
+        .map((nid) => networksById.get(nid)?.site_id)
+        .filter((s): s is string => !!s)
+    );
+    return sites.size === 1 ? [...sites][0] : null;
+  })();
 
   // port id -> { applianceName, number } and appliance id, for connection
   // display + finding which appliance owns a cabled port (to disconnect).
@@ -1026,7 +1045,9 @@ export function HostFormModal({
                       ) : (
                         <div className="rounded-2xl bg-foreground/[0.02] border border-foreground/[0.06] divide-y divide-foreground/[0.05] overflow-hidden">
                           {displayIfaces.map((row) => {
-                            const network = networksById.get(row.network_id);
+                            const network = row.network_id
+                              ? networksById.get(row.network_id)
+                              : undefined;
                             // Edit-mode extras: bond grouping + cabling.
                             const iface = isEdit
                               ? hostInterfaces.find((i) => i.id === row.key)
@@ -1425,6 +1446,7 @@ export function HostFormModal({
           hostId={host.id}
           iface={editingIface}
           networks={networks}
+          hostSiteId={hostSiteId}
         />
       ) : (
         <InterfaceFormModal
@@ -1433,6 +1455,7 @@ export function HostFormModal({
           onStage={handleStage}
           stagedValues={editingStaged}
           networks={networks}
+          hostSiteId={hostSiteId}
         />
       )}
 

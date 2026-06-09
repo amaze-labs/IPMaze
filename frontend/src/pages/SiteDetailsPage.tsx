@@ -149,7 +149,10 @@ export function SiteDetailsPage() {
     [networksHere]
   );
   const interfacesHere = useMemo(
-    () => allInterfaces.filter((i) => networkIdsHere.has(i.network_id)),
+    () =>
+      allInterfaces.filter(
+        (i) => !!i.network_id && networkIdsHere.has(i.network_id)
+      ),
     [allInterfaces, networkIdsHere]
   );
   const hostsHere = useMemo(() => {

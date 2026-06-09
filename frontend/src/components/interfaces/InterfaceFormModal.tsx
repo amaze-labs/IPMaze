@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   Button,
   Input,
@@ -18,11 +18,11 @@ import {
   updateInterface,
 } from "@/api/endpoints/interfaces";
 import { listSites } from "@/api/endpoints/sites";
+import { getNextIp } from "@/api/endpoints/networks";
 import { ApiError } from "@/api/client";
 import { EntityAutocomplete } from "@/components/common/EntityAutocomplete";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { useTenant } from "@/auth/TenantContext";
-import { ipInCidr, looksLikeIp } from "@/lib/ip";
 
 // The normalized values handed back when STAGING an interface during host
 // creation (no host_id yet). Mirrors the persisted payload minus host_id.
@@ -32,7 +32,8 @@ export interface StagedInterfaceValues {
   // itself stays a string; only this outbound value coerces "" → null.
   ip: string | null;
   mac: string | null;
-  network_id: string;
+  // null = not on any network (in which case there is no IP either).
+  network_id: string | null;
   tagged: boolean;
 }
 
@@ -43,6 +44,10 @@ interface InterfaceFormModalProps {
   hostId?: string;
   iface?: Interface | null;
   networks: Network[];
+  // The host's site (derived by the caller from the host's networked
+  // interfaces). When set, the network picker is filtered to it; null = the
+  // host has no networked interface yet, so all networks are offered.
+  hostSiteId?: string | null;
   // When provided, the modal does NOT hit the API on submit — it hands the
   // validated values back to the caller to stage in local state, then closes.
   onStage?: (values: StagedInterfaceValues) => void;
@@ -80,7 +85,7 @@ const fromInterface = (i: Interface): FormValues => ({
   name: i.name,
   ip: i.ip ?? "",
   mac: i.mac ?? "",
-  network_id: i.network_id,
+  network_id: i.network_id ?? "",
   tagged: !!i.tagged,
 });
 
@@ -88,24 +93,26 @@ const fromStaged = (s: StagedInterfaceValues): FormValues => ({
   name: s.name,
   ip: s.ip ?? "",
   mac: s.mac ?? "",
-  network_id: s.network_id,
+  network_id: s.network_id ?? "",
   tagged: !!s.tagged,
 });
 
+// No network ⇒ no IP. The form keeps network_id/ip as strings; only the
+// outbound value coerces "" → null and forces ip null when there's no network.
 const toStaged = (values: FormValues): StagedInterfaceValues => ({
   name: values.name.trim(),
-  ip: values.ip.trim() || null,
+  ip: values.network_id ? values.ip.trim() || null : null,
   mac: values.mac.trim() || null,
-  network_id: values.network_id,
+  network_id: values.network_id || null,
   tagged: values.tagged,
 });
 
 function buildPayload(values: FormValues, hostId: string): InterfaceCreate {
   return {
     name: values.name.trim(),
-    ip: values.ip.trim() || null,
+    ip: values.network_id ? values.ip.trim() || null : null,
     mac: values.mac.trim() || null,
-    network_id: values.network_id,
+    network_id: values.network_id || null,
     host_id: hostId,
     tagged: values.tagged,
   };
@@ -136,6 +143,7 @@ export function InterfaceFormModal({
   hostId,
   iface,
   networks,
+  hostSiteId,
   onStage,
   stagedValues,
 }: InterfaceFormModalProps) {
@@ -143,35 +151,49 @@ export function InterfaceFormModal({
   const { canWrite } = useTenant();
   // "Edit" covers both a persisted interface and a staged (not-yet-saved) one.
   const isEdit = !!iface || !!stagedValues;
+  // Set when the picked network is full (next-ip returned 409): we leave the IP
+  // empty and let the user type one manually.
+  const [networkFull, setNetworkFull] = useState(false);
 
   const {
     control,
     handleSubmit,
     reset,
+    setValue,
     formState: { errors, isSubmitting },
   } = useForm<FormValues>({ defaultValues: emptyForm() });
 
-  // Live-read the IP field so the network selector can narrow itself
-  // to the subnets that actually contain the IP the user is typing.
-  // `useWatch` triggers a re-render on every keystroke in the IP
-  // input but only this component cares.
-  const ipWatch = useWatch({ control, name: "ip" }) ?? "";
-  const { networkItems, ipOutsideAllNetworks } = useMemo(() => {
-    if (!looksLikeIp(ipWatch)) {
-      return { networkItems: networks, ipOutsideAllNetworks: false };
-    }
-    const subset = networks.filter((n) => ipInCidr(ipWatch, n.subnet));
-    // No-match → keep the full list so the user can still pick a
-    // network (the IP might be the typo, not the subnet). The
-    // warning hint below the selector tells them why.
-    if (subset.length === 0) {
-      return { networkItems: networks, ipOutsideAllNetworks: true };
-    }
-    return { networkItems: subset, ipOutsideAllNetworks: false };
-  }, [ipWatch, networks]);
+  // Once the host is on a site (it has ≥1 networked interface), only that
+  // site's networks are offered; otherwise all networks.
+  const networkItems = useMemo(
+    () =>
+      hostSiteId ? networks.filter((n) => n.site_id === hostSiteId) : networks,
+    [networks, hostSiteId]
+  );
+
+  // The IP field is only meaningful with a network selected.
+  const networkWatch = useWatch({ control, name: "network_id" }) ?? "";
+
+  // Authoritative "next free IP" — auto-fills (overwriting) the IP on every
+  // network selection change. 409 ⇒ network full, leave IP blank for manual
+  // entry.
+  const nextIpMutation = useMutation({
+    mutationFn: (networkId: string) => getNextIp(networkId),
+    onSuccess: (res) => {
+      setNetworkFull(false);
+      setValue("ip", res.ip, { shouldValidate: true });
+    },
+    onError: (err) => {
+      if (err instanceof ApiError && err.status === 409) {
+        setNetworkFull(true);
+        setValue("ip", "", { shouldValidate: true });
+      }
+    },
+  });
 
   useEffect(() => {
     if (isOpen) {
+      setNetworkFull(false);
       // Prefill order: persisted edit → staged edit → empty.
       reset(
         iface
@@ -298,20 +320,33 @@ export function InterfaceFormModal({
                 {/* Network */}
                 <div>
                   <label htmlFor="iface-network" className={fieldLabel}>
-                    Network
+                    Network{" "}
+                    <span className="text-default-500 normal-case tracking-normal">
+                      (optional)
+                    </span>
                   </label>
                   <Controller
                     control={control}
                     name="network_id"
-                    rules={{ required: "Network is required" }}
                     render={({ field }) => (
                       <EntityAutocomplete<Network>
                         id="iface-network"
                         ariaLabel="Network"
-                        isRequired
                         items={networkItems}
                         value={field.value}
-                        onChange={(id) => field.onChange(id ?? "")}
+                        onChange={(id) => {
+                          const nid = id ?? "";
+                          field.onChange(nid);
+                          setNetworkFull(false);
+                          if (nid) {
+                            // Auto-fill (overwrite) the IP with the next free
+                            // address for the chosen network.
+                            nextIpMutation.mutate(nid);
+                          } else {
+                            // No network ⇒ no IP.
+                            setValue("ip", "", { shouldValidate: true });
+                          }
+                        }}
                         getKey={(n) => n.id}
                         searchText={networkSearchText}
                         sortBy={(a, b) =>
@@ -332,18 +367,11 @@ export function InterfaceFormModal({
                             ? parts.join("  ·  ")
                             : undefined;
                         }}
-                        placeholder="Select a network"
+                        placeholder="No network"
                         emptyPlaceholder="No networks yet — create one first"
-                        isInvalid={!!errors.network_id}
-                        errorMessage={errors.network_id?.message}
                       />
                     )}
                   />
-                  {ipOutsideAllNetworks && (
-                    <p className="text-xs text-warning mt-1 pl-1">
-                      The IP doesn't fit inside any existing network.
-                    </p>
-                  )}
                 </div>
 
                 {/* IP + MAC */}
@@ -373,15 +401,25 @@ export function InterfaceFormModal({
                           aria-label="IP address"
                           variant="bordered"
                           radius="md"
+                          // No network ⇒ no IP: disable the field entirely.
+                          isDisabled={!networkWatch}
                           isInvalid={!!errors.ip}
                           errorMessage={errors.ip?.message}
                           classNames={inputClassNames}
                           autoCapitalize="off"
                           autoCorrect="off"
                           spellCheck="false"
+                          placeholder={
+                            networkWatch ? undefined : "Select a network first"
+                          }
                         />
                       )}
                     />
+                    {networkFull && (
+                      <p className="text-xs text-warning mt-1 pl-1">
+                        Network is full — enter an IP manually.
+                      </p>
+                    )}
                   </div>
                   <div>
                     <label htmlFor="iface-mac" className={fieldLabel}>

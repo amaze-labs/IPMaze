@@ -133,7 +133,7 @@ export function HostsPage() {
       // Site (via interfaces → network → site)
       if (filters.siteId) {
         const hasSite = hostIfaces.some((i) => {
-          const net = networksById.get(i.network_id);
+          const net = i.network_id ? networksById.get(i.network_id) : undefined;
           return net?.site_id === filters.siteId;
         });
         if (!hasSite) return false;

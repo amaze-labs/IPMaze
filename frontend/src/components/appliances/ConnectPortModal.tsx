@@ -116,7 +116,7 @@ export function ConnectPortModal({
     return `${host?.hostname ?? "host"} · ${i.name}`;
   };
   const ifaceDesc = (i: Interface) => {
-    const net = networksById.get(i.network_id);
+    const net = i.network_id ? networksById.get(i.network_id) : undefined;
     return [i.ip, net?.subnet].filter(Boolean).join("  ·  ");
   };
 

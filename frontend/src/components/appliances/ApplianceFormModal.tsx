@@ -496,7 +496,9 @@ export function ApplianceFormModal({
         );
       }
       const host = hostById.get(iface.host_id);
-      const net = networkById.get(iface.network_id);
+      const net = iface.network_id
+        ? networkById.get(iface.network_id)
+        : undefined;
       return (
         <span className="inline-flex items-center gap-1.5 text-[11px] text-foreground/80">
           <ArrowRight size={11} className="text-primary shrink-0" />

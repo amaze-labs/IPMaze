@@ -34,6 +34,7 @@ export function NetworksGrid({
   const counts = useMemo(() => {
     const hostSets = new Map<string, Set<string>>();
     for (const iface of interfaces) {
+      if (!iface.network_id) continue; // network-less interface
       let set = hostSets.get(iface.network_id);
       if (!set) {
         set = new Set<string>();

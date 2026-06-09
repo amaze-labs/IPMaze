@@ -39,3 +39,12 @@ export async function updateNetwork(
 export async function deleteNetwork(id: string): Promise<void> {
   await apiFetch(`/api/networks/${id}`, { method: "DELETE" });
 }
+
+const NextIpSchema = z.object({ ip: z.string() });
+
+// The authoritative first-free address in a network (409 when full) — the
+// interface form auto-fills the IP from this on network selection.
+export async function getNextIp(networkId: string): Promise<{ ip: string }> {
+  const data = await apiFetch<unknown>(`/api/networks/${networkId}/next-ip`);
+  return NextIpSchema.parse(data);
+}

@@ -392,7 +392,9 @@ export const InterfaceSchema = z.object({
   mac: z.string().nullable().optional(),
   name: z.string(),
   tagged: z.boolean().default(false),
-  network_id: z.string().uuid(),
+  // The network is optional — an interface need not be on one (and with no
+  // network there is no IP).
+  network_id: z.string().uuid().nullable().optional(),
   host_id: z.string().uuid(),
   // Link-aggregation membership — null = not in a bond.
   bond_id: z.string().uuid().nullable().optional(),
@@ -402,7 +404,7 @@ export const InterfaceSchema = z.object({
   updated_at: z.string(),
 });
 
-export const InterfaceCreateSchema = z.object({
+const InterfaceWriteObject = z.object({
   ip: z
     .union([z.string().regex(ipv4Regex, "Must be a valid IPv4 address"), z.literal("")])
     .optional()
@@ -416,11 +418,24 @@ export const InterfaceCreateSchema = z.object({
     .min(1, "Name is required")
     .max(120, "Max 120 characters"),
   tagged: z.boolean().default(false),
-  network_id: z.string().uuid("Network is required"),
+  // Optional — no network means no IP.
+  network_id: z.string().uuid().optional().nullable(),
   host_id: z.string().uuid(),
 });
 
-export const InterfaceUpdateSchema = InterfaceCreateSchema.partial();
+// An IP only makes sense inside a network (mirrors the backend rule).
+const ipRequiresNetwork = (v: { ip?: string | null; network_id?: string | null }) =>
+  !v.ip || !!v.network_id;
+
+export const InterfaceCreateSchema = InterfaceWriteObject.refine(
+  ipRequiresNetwork,
+  { message: "An IP requires a network", path: ["ip"] },
+);
+
+export const InterfaceUpdateSchema = InterfaceWriteObject.partial().refine(
+  ipRequiresNetwork,
+  { message: "An IP requires a network", path: ["ip"] },
+);
 
 export type Interface = z.infer<typeof InterfaceSchema>;
 export type InterfaceCreate = z.infer<typeof InterfaceCreateSchema>;

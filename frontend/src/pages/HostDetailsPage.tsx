@@ -351,7 +351,9 @@ export function HostDetailsPage() {
           ) : (
             <ul className="divide-y divide-foreground/[0.05] -mx-2">
               {myInterfaces.map((iface) => {
-                const net = networkById.get(iface.network_id);
+                const net = iface.network_id
+                  ? networkById.get(iface.network_id)
+                  : undefined;
                 const site = net ? siteById.get(net.site_id) : undefined;
                 const hostPeer = hostLinkPeerByIface.get(iface.id);
                 const appliancePort = applianceLinkByIface.get(iface.id);
