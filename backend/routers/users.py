@@ -54,6 +54,12 @@ OIDC_PROVIDER_MANAGED_USER_FIELDS = {
 # Public endpoints (register/login) must NOT require a JWT.
 router = APIRouter()
 
+# Precomputed Argon2 hash of a throwaway value, verified against when the
+# requested username doesn't exist (or has no password, e.g. OIDC users) so
+# the 401 takes the same time either way — without this, the fast no-user
+# path lets an attacker enumerate usernames by response timing.
+_DUMMY_PASSWORD_HASH = get_password_hash("ipmaze-timing-equalizer")
+
 
 def _reject_in_oidc_mode(detail: str) -> None:
     """Raise 403 when AUTH_MODE=oidc. Local-auth-only endpoints call this
@@ -214,12 +220,13 @@ def login(
     statement = select(User).where(User.username == request.username)
     user = session.exec(statement).first()
     # Reject password login for OIDC-provisioned users (password_hash is None
-    # on those). Same generic 401 to avoid leaking whether the username exists.
-    if (
-        not user
-        or not user.password_hash
-        or not verify_password(request.password, user.password_hash)
-    ):
+    # on those). Same generic 401 to avoid leaking whether the username
+    # exists — and the same Argon2 work either way (dummy hash) so the
+    # timing doesn't leak it instead.
+    if not verify_password(
+        request.password,
+        user.password_hash if user and user.password_hash else _DUMMY_PASSWORD_HASH,
+    ) or not (user and user.password_hash):
         log.warning("Failed login attempt for username=%r", request.username)
         # Audit the failure: no actor_user_id (may not exist); persist the
         # attempted username + ip. Committed before the 401 is raised.
