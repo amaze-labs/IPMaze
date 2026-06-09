@@ -2499,6 +2499,34 @@ class AgentReport(BaseModel):
 SiteRead.model_rebuild()
 
 
+# Every per-user-owned table that carries (user_id, tenant_id,
+# created_by_token_id). Single source of truth for the workspace scope
+# conversions (routers/workspace.py) and the transfer empty-workspace
+# checks (routers/transfer.py): a model missing here gets ORPHANED by
+# convert-to-tenant (its rows stay personal while their parents move)
+# and silently CASCADE-deleted by convert-to-personal (its rows keep the
+# tenant_id of the tenant being dissolved). Update this tuple whenever a
+# new owned table is added.
+OWNED_MODELS = (
+    Site,
+    Wifi,
+    Network,
+    Interface,
+    Vip,
+    Host,
+    Label,
+    Cluster,
+    SiteVpn,
+    SiteSpeedtest,
+    NetworkAppliance,
+    AppliancePort,
+    ApplianceLink,
+    Bond,
+    HostLink,
+    InterfaceBridge,
+)
+
+
 # =====================================================================
 # AUDIT EVENT — append-only activity log. NOT an owned resource: there's
 # no per-user ownership column; reads are admin-gated and tenant-filtered

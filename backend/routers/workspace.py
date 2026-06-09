@@ -13,21 +13,18 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlmodel import Session, select, update as sql_update
 
 from models import (
+    OWNED_MODELS,
     ROLE_ADMIN,
     Cluster,
     Host,
-    Interface,
     Label,
     Network,
     Site,
-    SiteSpeedtest,
-    SiteVpn,
     Tenant,
     TenantCreate,
     TenantMembership,
     TenantRead,
     TenantToken,
-    Vip,
     Wifi,
 )
 from dependencies import get_session, verify_jwt
@@ -36,20 +33,9 @@ from logging_config import get_logger
 
 log = get_logger("workspace")
 
-# Every per-user-owned table that carries (user_id, tenant_id). Conversion
-# moves a row between personal and tenant scope by flipping `tenant_id`.
-OWNED_MODELS = (
-    Site,
-    Wifi,
-    Network,
-    Interface,
-    Vip,
-    Host,
-    Label,
-    Cluster,
-    SiteVpn,
-    SiteSpeedtest,
-)
+# OWNED_MODELS (defined next to the models themselves) is the full list of
+# per-user-owned tables. Conversion moves a row between personal and tenant
+# scope by flipping `tenant_id` on every one of them.
 
 router = APIRouter(dependencies=[Depends(verify_jwt)], tags=["workspace"])
 

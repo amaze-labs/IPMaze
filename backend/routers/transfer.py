@@ -30,6 +30,7 @@ from dependencies import get_session, get_context, require_write, RequestContext
 from audit import record_audit, actor_from_ctx, request_fields
 from models import (
     ALLOWED_PORT_ROLES,
+    OWNED_MODELS,
     ROLE_ADMIN,
     SITE_IMAGE_MAX_BASE64_CHARS,
     normalize_base64_image,
@@ -1190,9 +1191,10 @@ def import_all(
         session.flush()
     else:
         # Non-destructive mode: only allow import on an empty workspace.
-        # `Vip` belongs to Network which belongs to Site, so checking the
-        # five parent tables is enough.
-        for table in (Site, Wifi, Label, Host, Cluster):
+        # OWNED_MODELS is the shared full list of per-user-owned tables
+        # (models.py) — checking all of them costs a handful of LIMIT 1
+        # queries and can never silently miss a newly added table.
+        for table in OWNED_MODELS:
             existing = session.exec(
                 scope_list(select(table), table, ctx)
             ).first()
