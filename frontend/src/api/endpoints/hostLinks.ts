@@ -1,6 +1,11 @@
 import { z } from "zod";
 import { apiFetch } from "@/api/client";
-import { HostLink, HostLinkSchema } from "@/api/schemas";
+import {
+  HostLink,
+  HostLinkSchema,
+  InterfaceBridge,
+  InterfaceBridgeSchema,
+} from "@/api/schemas";
 
 // Host-to-host physical links (#74): a cable directly between two host
 // interfaces. Created/removed from the interface side; listed flat for the
@@ -24,4 +29,33 @@ export async function unlinkInterface(interfaceId: string): Promise<void> {
 export async function listHostLinks(): Promise<HostLink[]> {
   const data = await apiFetch<unknown>("/api/host-links");
   return z.array(HostLinkSchema).parse(data);
+}
+
+// Interface→bridge attachments (#75): a VM interface attached to a bridge
+// interface on one of its parent nodes. Many-to-many.
+
+export async function attachBridge(
+  vmInterfaceId: string,
+  bridgeInterfaceId: string,
+): Promise<InterfaceBridge> {
+  const data = await apiFetch<unknown>(
+    `/api/interfaces/${vmInterfaceId}/bridge`,
+    { method: "POST", json: { bridge_interface_id: bridgeInterfaceId } },
+  );
+  return InterfaceBridgeSchema.parse(data);
+}
+
+export async function detachBridge(
+  vmInterfaceId: string,
+  bridgeInterfaceId: string,
+): Promise<void> {
+  await apiFetch(
+    `/api/interfaces/${vmInterfaceId}/bridge/${bridgeInterfaceId}`,
+    { method: "DELETE" },
+  );
+}
+
+export async function listInterfaceBridges(): Promise<InterfaceBridge[]> {
+  const data = await apiFetch<unknown>("/api/interface-bridges");
+  return z.array(InterfaceBridgeSchema).parse(data);
 }

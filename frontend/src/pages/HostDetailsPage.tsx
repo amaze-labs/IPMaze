@@ -7,6 +7,7 @@ import {
   Cable,
   Cpu,
   HardDrive,
+  Network as NetworkIcon,
   Plug,
   RefreshCw,
   Server,
@@ -21,7 +22,12 @@ import { getHost, deleteHost } from "@/api/endpoints/hosts";
 import { listHosts } from "@/api/endpoints/hosts";
 import { listInterfaces } from "@/api/endpoints/interfaces";
 import { listAppliances, listApplianceLinks } from "@/api/endpoints/appliances";
-import { listHostLinks, unlinkInterface } from "@/api/endpoints/hostLinks";
+import {
+  listHostLinks,
+  unlinkInterface,
+  listInterfaceBridges,
+  detachBridge,
+} from "@/api/endpoints/hostLinks";
 import { listNetworks } from "@/api/endpoints/networks";
 import { listSites } from "@/api/endpoints/sites";
 import { listLabels } from "@/api/endpoints/labels";
@@ -72,6 +78,10 @@ export function HostDetailsPage() {
   const hostLinksQuery = useQuery({
     queryKey: ["host-links"],
     queryFn: listHostLinks,
+  });
+  const interfaceBridgesQuery = useQuery({
+    queryKey: ["interface-bridges"],
+    queryFn: listInterfaceBridges,
   });
 
   const host = hostQuery.data;
@@ -169,12 +179,28 @@ export function HostDetailsPage() {
     return s;
   }, [applianceLinksQuery.data, hostLinksQuery.data]);
 
+  // vm interface id -> its bridge attachments (#75). Many per VM interface
+  // (one per parent node it's been wired on).
+  const bridgesByVmIface = useMemo(() => {
+    const m = new Map<string, { id: string; bridgeInterfaceId: string }[]>();
+    for (const b of interfaceBridgesQuery.data ?? []) {
+      const arr = m.get(b.vm_interface_id) ?? [];
+      arr.push({ id: b.id, bridgeInterfaceId: b.bridge_interface_id });
+      m.set(b.vm_interface_id, arr);
+    }
+    return m;
+  }, [interfaceBridgesQuery.data]);
+
   const ifacePeerLabel = (peerIfaceId: string) => {
     const peer = allInterfacesById.get(peerIfaceId);
     if (!peer) return "another host";
     const peerHost = hostById.get(peer.host_id);
     return `${peerHost?.hostname ?? "host"} · ${peer.name}`;
   };
+  // Label a bridge as "{node} · {iface}" (the bridge interface lives on the
+  // parent node).
+  const bridgeLabel = (bridgeInterfaceId: string) =>
+    ifacePeerLabel(bridgeInterfaceId);
 
   const [editOpen, setEditOpen] = useState(false);
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
@@ -194,6 +220,15 @@ export function HostDetailsPage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["host-links"] });
       queryClient.invalidateQueries({ queryKey: ["interfaces"] });
+      queryClient.invalidateQueries({ queryKey: ["topology"] });
+    },
+  });
+
+  const detachMutation = useMutation({
+    mutationFn: async (vars: { vmInterfaceId: string; bridgeInterfaceId: string }) =>
+      detachBridge(vars.vmInterfaceId, vars.bridgeInterfaceId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["interface-bridges"] });
       queryClient.invalidateQueries({ queryKey: ["topology"] });
     },
   });
@@ -357,6 +392,10 @@ export function HostDetailsPage() {
                 const site = net ? siteById.get(net.site_id) : undefined;
                 const hostPeer = hostLinkPeerByIface.get(iface.id);
                 const appliancePort = applianceLinkByIface.get(iface.id);
+                // VM interfaces attach to bridges on parent nodes (#75);
+                // physical-host interfaces make point-to-point cables (#74).
+                const isVm = host.kind === "virtual";
+                const bridges = bridgesByVmIface.get(iface.id) ?? [];
                 return (
                   <li key={iface.id}>
                     <div className="px-3 py-3 grid grid-cols-1 sm:grid-cols-[1fr_auto_auto_auto] gap-2 sm:items-center">
@@ -428,11 +467,70 @@ export function HostDetailsPage() {
                           )}
                         </Link>
                       )}
-                      {/* Connection (#74): host-host links are editable here;
-                          appliance links are shown read-only (managed from the
-                          appliance side). */}
-                      <div className="flex items-center gap-1.5 justify-start sm:justify-end">
-                        {hostPeer ? (
+                      {/* Connection. VM interfaces (#75): bridge attachments
+                          to parent nodes, each detachable, plus a "Connect to
+                          bridge" action (many-to-many). Physical hosts (#74):
+                          point-to-point host-host links are editable here;
+                          appliance links show read-only. */}
+                      <div className="flex flex-wrap items-center gap-1.5 justify-start sm:justify-end">
+                        {isVm ? (
+                          <>
+                            {bridges.map((b) => (
+                              <span
+                                key={b.id}
+                                className="inline-flex items-center"
+                              >
+                                <Chip
+                                  size="sm"
+                                  variant="flat"
+                                  startContent={
+                                    <NetworkIcon size={10} className="ml-1" />
+                                  }
+                                  classNames={{
+                                    base: "h-6 bg-success/10 border border-success/25 max-w-[200px]",
+                                    content:
+                                      "text-[10px] tracking-wider px-1.5 text-success truncate",
+                                  }}
+                                  title={`bridge ${bridgeLabel(b.bridgeInterfaceId)}`}
+                                >
+                                  {bridgeLabel(b.bridgeInterfaceId)}
+                                </Chip>
+                                <Button
+                                  size="sm"
+                                  variant="light"
+                                  isIconOnly
+                                  aria-label="Detach bridge"
+                                  title="Detach bridge"
+                                  className="!h-6 !w-6 !min-w-6 text-default-400 hover:text-danger"
+                                  isLoading={
+                                    detachMutation.isPending &&
+                                    detachMutation.variables?.bridgeInterfaceId ===
+                                      b.bridgeInterfaceId &&
+                                    detachMutation.variables?.vmInterfaceId ===
+                                      iface.id
+                                  }
+                                  onPress={() =>
+                                    detachMutation.mutate({
+                                      vmInterfaceId: iface.id,
+                                      bridgeInterfaceId: b.bridgeInterfaceId,
+                                    })
+                                  }
+                                >
+                                  <Unplug size={13} />
+                                </Button>
+                              </span>
+                            ))}
+                            <Button
+                              size="sm"
+                              variant="flat"
+                              startContent={<Plug size={12} />}
+                              className="!h-6 !rounded-lg text-[11px] bg-foreground/[0.04] border border-foreground/[0.08] text-default-500 hover:text-foreground"
+                              onPress={() => setConnectIface(iface)}
+                            >
+                              Connect to bridge
+                            </Button>
+                          </>
+                        ) : hostPeer ? (
                           <>
                             <Chip
                               size="sm"
@@ -540,10 +638,19 @@ export function HostDetailsPage() {
         isOpen={connectIface !== null}
         onClose={() => setConnectIface(null)}
         sourceInterface={connectIface}
+        sourceHost={host}
         interfaces={allInterfaces}
         hosts={allHosts}
         networks={allNetworks}
         connectedInterfaceIds={connectedInterfaceIds}
+        attachedBridgeIds={
+          new Set(
+            (connectIface
+              ? bridgesByVmIface.get(connectIface.id) ?? []
+              : []
+            ).map((b) => b.bridgeInterfaceId)
+          )
+        }
       />
 
       <ConfirmDialog

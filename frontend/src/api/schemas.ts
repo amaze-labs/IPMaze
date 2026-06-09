@@ -630,6 +630,22 @@ export const HostLinkCreateSchema = z.object({
   peer_interface_id: z.string().uuid(),
 });
 
+// A VM interface attached to a bridge interface on a parent node (#75).
+export const InterfaceBridgeSchema = z.object({
+  id: z.string().uuid(),
+  vm_interface_id: z.string().uuid(),
+  bridge_interface_id: z.string().uuid(),
+  user_id: z.string().uuid().nullable().optional(),
+  tenant_id: tenantIdField,
+  created_by_token_id: z.string().uuid().nullable().optional(),
+  created_at: z.string(),
+  updated_at: z.string(),
+});
+
+export const InterfaceBridgeCreateSchema = z.object({
+  bridge_interface_id: z.string().uuid(),
+});
+
 export const NetworkApplianceSchema = z.object({
   id: z.string().uuid(),
   kind: z.enum(APPLIANCE_KINDS),
@@ -693,6 +709,8 @@ export type AppliancePort = z.infer<typeof AppliancePortSchema>;
 export type ApplianceLink = z.infer<typeof ApplianceLinkSchema>;
 export type HostLink = z.infer<typeof HostLinkSchema>;
 export type HostLinkCreate = z.infer<typeof HostLinkCreateSchema>;
+export type InterfaceBridge = z.infer<typeof InterfaceBridgeSchema>;
+export type InterfaceBridgeCreate = z.infer<typeof InterfaceBridgeCreateSchema>;
 export type AppliancePortDefaults = z.infer<typeof AppliancePortDefaultsSchema>;
 export type ApplianceCreate = z.infer<typeof ApplianceCreateSchema>;
 export type ApplianceUpdate = z.infer<typeof ApplianceUpdateSchema>;

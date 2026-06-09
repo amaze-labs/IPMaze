@@ -8,10 +8,10 @@ import {
   ModalHeader,
 } from "@heroui/react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Cable } from "lucide-react";
+import { Cable, Network as NetworkIcon } from "lucide-react";
 
 import { Host, Interface, Network } from "@/api/schemas";
-import { linkInterface } from "@/api/endpoints/hostLinks";
+import { linkInterface, attachBridge } from "@/api/endpoints/hostLinks";
 import { ApiError } from "@/api/client";
 import { EntityAutocomplete } from "@/components/common/EntityAutocomplete";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
@@ -20,21 +20,26 @@ import { useTenant } from "@/auth/TenantContext";
 interface ConnectInterfaceLinkModalProps {
   isOpen: boolean;
   onClose: () => void;
-  /** The host interface being cabled (the link's source endpoint). */
+  /** The host interface being connected (the source endpoint). */
   sourceInterface: Interface | null;
+  /** The source interface's host — its kind picks the connect mode. */
+  sourceHost: Host | null;
   interfaces: Interface[];
   hosts: Host[];
   networks: Network[];
-  /** Interface ids already cabled anywhere — filtered out of the picker. */
+  /** Interface ids already cabled anywhere — filtered out in PHYSICAL mode. */
   connectedInterfaceIds: Set<string>;
+  /** Bridges this source VM interface is already attached to — excluded in
+   *  BRIDGE mode (many-to-many otherwise). */
+  attachedBridgeIds: Set<string>;
 }
 
 const fieldLabel =
   "block text-[10px] uppercase tracking-[0.18em] text-default-500 font-medium pl-1 mb-1.5";
 
 function formatApiError(err: unknown): string {
-  if (err instanceof ApiError && err.status === 409) {
-    return err.message || "That interface is already connected.";
+  if (err instanceof ApiError && (err.status === 409 || err.status === 422)) {
+    return err.message || "That connection isn't allowed.";
   }
   if (err instanceof Error) return err.message;
   return "Unknown error";
@@ -44,10 +49,12 @@ export function ConnectInterfaceLinkModal({
   isOpen,
   onClose,
   sourceInterface,
+  sourceHost,
   interfaces,
   hosts,
   networks,
   connectedInterfaceIds,
+  attachedBridgeIds,
 }: ConnectInterfaceLinkModalProps) {
   const queryClient = useQueryClient();
   const { canWrite } = useTenant();
@@ -58,6 +65,14 @@ export function ConnectInterfaceLinkModal({
     if (isOpen) setPeerId("");
   }, [isOpen]);
 
+  // VM interfaces attach to a "virtual bridge" on a parent node (#75);
+  // physical-host interfaces make a point-to-point cable (#74).
+  const isVm = sourceHost?.kind === "virtual";
+  const parentIds = useMemo(
+    () => new Set(sourceHost?.parent_host_ids ?? []),
+    [sourceHost],
+  );
+
   const hostsById = useMemo(
     () => new Map(hosts.map((h) => [h.id, h])),
     [hosts],
@@ -67,19 +82,36 @@ export function ConnectInterfaceLinkModal({
     [networks],
   );
 
-  // Candidate peers: every interface EXCEPT the source itself, interfaces on
-  // the same host (cabling a host to itself is pointless), and any already
-  // cabled interface (appliance or host link).
-  const candidates = useMemo(
-    () =>
-      interfaces.filter(
+  const candidates = useMemo(() => {
+    if (!sourceInterface) return [];
+    if (isVm) {
+      // Bridge mode: interfaces on the VM's parent nodes, excluding ones this
+      // VM interface is already attached to. Many-to-many → no cabled-once
+      // filter, and the source can already have other attachments.
+      return interfaces.filter(
         (i) =>
-          i.id !== sourceInterface?.id &&
-          i.host_id !== sourceInterface?.host_id &&
-          !connectedInterfaceIds.has(i.id),
-      ),
-    [interfaces, sourceInterface, connectedInterfaceIds],
-  );
+          parentIds.has(i.host_id) &&
+          i.host_id !== sourceHost?.id &&
+          i.id !== sourceInterface.id &&
+          !attachedBridgeIds.has(i.id),
+      );
+    }
+    // Physical mode: any free interface on another host.
+    return interfaces.filter(
+      (i) =>
+        i.id !== sourceInterface.id &&
+        i.host_id !== sourceInterface.host_id &&
+        !connectedInterfaceIds.has(i.id),
+    );
+  }, [
+    interfaces,
+    sourceInterface,
+    sourceHost,
+    isVm,
+    parentIds,
+    attachedBridgeIds,
+    connectedInterfaceIds,
+  ]);
 
   const ifaceLabel = (i: Interface) => {
     const host = hostsById.get(i.host_id);
@@ -93,12 +125,17 @@ export function ConnectInterfaceLinkModal({
   const mutation = useMutation({
     mutationFn: async () => {
       if (!sourceInterface) throw new Error("No interface selected");
+      if (isVm) return attachBridge(sourceInterface.id, peerId);
       return linkInterface(sourceInterface.id, peerId);
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["host-links"] });
       queryClient.invalidateQueries({ queryKey: ["interfaces"] });
       queryClient.invalidateQueries({ queryKey: ["topology"] });
+      if (isVm) {
+        queryClient.invalidateQueries({ queryKey: ["interface-bridges"] });
+      } else {
+        queryClient.invalidateQueries({ queryKey: ["host-links"] });
+      }
       onClose();
     },
   });
@@ -127,7 +164,7 @@ export function ConnectInterfaceLinkModal({
           <>
             <ModalHeader className="flex flex-col gap-0.5 pb-4">
               <span className="text-[10px] uppercase tracking-[0.22em] text-primary-300 font-medium">
-                Connect interface
+                {isVm ? "Connect to bridge" : "Connect interface"}
               </span>
               <span className="text-xl font-semibold tracking-tight font-mono leading-tight">
                 {sourceInterface ? sourceInterface.name : "Connect"}
@@ -138,11 +175,13 @@ export function ConnectInterfaceLinkModal({
               <div className="space-y-5">
                 <div>
                   <label htmlFor="connect-peer-iface" className={fieldLabel}>
-                    Peer host interface
+                    {isVm ? "Bridge on a parent node" : "Peer host interface"}
                   </label>
                   <EntityAutocomplete<Interface>
                     id="connect-peer-iface"
-                    ariaLabel="Peer host interface"
+                    ariaLabel={
+                      isVm ? "Bridge interface" : "Peer host interface"
+                    }
                     items={candidates}
                     value={peerId}
                     onChange={(id) => setPeerId(id ?? "")}
@@ -157,15 +196,26 @@ export function ConnectInterfaceLinkModal({
                     getDescription={(i) => (
                       <span className="font-mono">{ifaceDesc(i)}</span>
                     )}
-                    placeholder="Select a host interface"
-                    emptyPlaceholder="No free interfaces on other hosts"
+                    placeholder={
+                      isVm ? "Select a bridge interface" : "Select a host interface"
+                    }
+                    emptyPlaceholder={
+                      isVm
+                        ? "No bridges on this VM's parent nodes"
+                        : "No free interfaces on other hosts"
+                    }
                   />
                 </div>
 
                 <p className="text-[11px] text-default-500 pl-1 inline-flex items-center gap-1.5">
-                  <Cable size={12} />
-                  Interfaces on this host and already-connected interfaces are
-                  hidden.
+                  {isVm ? (
+                    <NetworkIcon size={12} />
+                  ) : (
+                    <Cable size={12} />
+                  )}
+                  {isVm
+                    ? "Only interfaces on this VM's parent nodes are shown; a VM interface can attach to a bridge on each node."
+                    : "Interfaces on this host and already-connected interfaces are hidden."}
                 </p>
 
                 {mutation.isError && (
@@ -188,9 +238,11 @@ export function ConnectInterfaceLinkModal({
                   isLoading={mutation.isPending}
                   isDisabled={!canWrite || !peerId}
                   onPress={() => mutation.mutate()}
-                  startContent={<Cable size={15} />}
+                  startContent={
+                    isVm ? <NetworkIcon size={15} /> : <Cable size={15} />
+                  }
                 >
-                  Connect
+                  {isVm ? "Attach" : "Connect"}
                 </Button>
               </ReadOnlyTooltip>
             </ModalFooter>
