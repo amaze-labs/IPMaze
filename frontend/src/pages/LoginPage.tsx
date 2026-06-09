@@ -306,15 +306,17 @@ window.location.replace(OIDC_LOGIN_URL);
           </div>
         </form>
 
-        <p className="text-center text-xs text-default-400 mt-7">
-          New to IPMaze?{" "}
-          <Link
-            to="/register"
-            className="text-primary-300 hover:text-primary-200 font-medium transition-colors"
-          >
-            Create an account
-          </Link>
-        </p>
+        {config.registration_enabled && (
+          <p className="text-center text-xs text-default-400 mt-7">
+            New to IPMaze?{" "}
+            <Link
+              to="/register"
+              className="text-primary-300 hover:text-primary-200 font-medium transition-colors"
+            >
+              Create an account
+            </Link>
+          </p>
+        )}
       </div>
     </div>
   );

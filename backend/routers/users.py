@@ -30,6 +30,7 @@ from dependencies import (
     ACCESS_TOKEN_COOKIE,
     SECRET_KEY,
     ALGORITHM,
+    REGISTRATION_ENABLED,
 )
 from audit import record_audit, request_fields
 from logging_config import get_logger
@@ -144,6 +145,9 @@ def auth_config_endpoint() -> dict:
         assert auth_config.oidc is not None
         return {
             "mode": "oidc",
+            # Self-registration never applies in OIDC mode — the IdP owns
+            # provisioning — so the flag is hard false regardless of env.
+            "registration_enabled": False,
             "oidc": {
                 "button_label": auth_config.oidc.button_label,
                 "profile_editing_enabled": (
@@ -151,7 +155,7 @@ def auth_config_endpoint() -> dict:
                 ),
             },
         }
-    return {"mode": "local"}
+    return {"mode": "local", "registration_enabled": REGISTRATION_ENABLED}
 
 
 @router.post("/api/register", tags=["users"])
@@ -159,6 +163,8 @@ def register(request: RegisterRequest, session: Session = Depends(get_session)) 
     _reject_in_oidc_mode(
         "Registration is disabled (managed by your identity provider)"
     )
+    if not REGISTRATION_ENABLED:
+        raise HTTPException(status_code=403, detail="Registration is disabled.")
     assert_password_compliant(request.password)
     statement = select(User).where(User.username == request.username)
     if session.exec(statement).first():

@@ -124,6 +124,14 @@ COOKIE_SECURE = os.getenv("COOKIE_SECURE", "false").lower() == "true"
 # being sent on any cross-site request (best CSRF protection).
 COOKIE_SAMESITE = os.getenv("COOKIE_SAMESITE", "strict").lower()
 
+# Whether POST /api/register accepts new sign-ups (AUTH_MODE=local only —
+# in OIDC mode provisioning is owned by the IdP and register is always 403).
+# Set to false before exposing the instance publicly, otherwise anyone can
+# create an account.
+REGISTRATION_ENABLED = (
+    os.getenv("REGISTRATION_ENABLED", "true").lower() == "true"
+)
+
 
 # ---------------------------------------------------------------------
 # Auth mode (local username/password OR OpenID Connect — mutually exclusive)
