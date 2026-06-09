@@ -296,15 +296,27 @@ def add_member(
     ).first()
     if user is None:
         # Fall back to an email lookup. Normalize first so casing /
-        # whitespace match how emails are stored.
+        # whitespace match how emails are stored. Email is neither
+        # verified nor unique, so an ambiguous match must NOT silently
+        # pick one account — the admin could grant tenant access to a
+        # stranger who registered the same address first.
         try:
             normalized = normalize_email_address(identifier)
         except ValueError:
             normalized = None
         if normalized:
-            user = session.exec(
-                select(User).where(User.email == normalized)
-            ).first()
+            matches = session.exec(
+                select(User).where(User.email == normalized).limit(2)
+            ).all()
+            if len(matches) > 1:
+                raise HTTPException(
+                    status_code=409,
+                    detail=(
+                        "Multiple accounts share this email; "
+                        "use the username."
+                    ),
+                )
+            user = matches[0] if matches else None
     if user is None:
         raise HTTPException(status_code=404, detail="User not found")
 
