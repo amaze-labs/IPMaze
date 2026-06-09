@@ -12,12 +12,20 @@ services:
     container_name: ipmaze
     restart: unless-stopped
     ports:
-      - "8000:8000"
+      # Bound to loopback on purpose: put a TLS reverse proxy (Caddy /
+      # Traefik / nginx) in front and point it at 127.0.0.1:8000. If you
+      # really want the app reachable on the LAN without a proxy, change
+      # this to "8000:8000" knowingly (and set COOKIE_SECURE accordingly).
+      - "127.0.0.1:8000:8000"
     env_file:
       - .env
     environment:
       # Fail fast if SECRET_KEY is missing in .env.
       SECRET_KEY: ${SECRET_KEY:?SECRET_KEY must be set in .env}
+    security_opt:
+      - "no-new-privileges:true"
+    cap_drop:
+      - ALL
     volumes:
       - ipmaze-data:/data
     healthcheck:
