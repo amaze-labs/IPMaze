@@ -31,6 +31,8 @@ from audit import record_audit, actor_from_ctx, request_fields
 from models import (
     ALLOWED_PORT_ROLES,
     ROLE_ADMIN,
+    SITE_IMAGE_MAX_BASE64_CHARS,
+    normalize_base64_image,
     ApplianceLink,
     AppliancePort,
     ApplianceWifi,
@@ -83,6 +85,15 @@ class SiteIn(BaseModel):
     download_mbps: Optional[float] = None
     upload_mbps: Optional[float] = None
     public_subnet: Optional[str] = None
+
+    @field_validator("image_base64")
+    @classmethod
+    def _validate_image(cls, v):
+        # Same normalizer + cap as the CRUD path (SiteBase/SiteUpdate) —
+        # an import must not smuggle in a payload PUT would reject.
+        return normalize_base64_image(
+            v, SITE_IMAGE_MAX_BASE64_CHARS, "Site image"
+        )
 
 
 class WifiIn(BaseModel):
@@ -261,26 +272,32 @@ class BondIn(BaseModel):
     member_refs: List[str] = Field(default_factory=list)
 
 
+# Hard ceiling per resource list in an import document. Far above any real
+# inventory, low enough that a hostile payload can't make the importer
+# allocate without bound.
+_IMPORT_LIST_MAX = 10_000
+
+
 class ImportPayload(BaseModel):
     model_config = _COMMON_CFG
     schema_id: str = Field(alias="$schema")
     exported_at: Optional[str] = None
     exported_by: Optional[str] = None
-    sites: List[SiteIn] = Field(default_factory=list)
-    wifis: List[WifiIn] = Field(default_factory=list)
-    labels: List[LabelIn] = Field(default_factory=list)
-    clusters: List[ClusterIn] = Field(default_factory=list)
-    networks: List[NetworkIn] = Field(default_factory=list)
-    hosts: List[HostIn] = Field(default_factory=list)
-    interfaces: List[InterfaceIn] = Field(default_factory=list)
-    vips: List[VipIn] = Field(default_factory=list)
-    site_vpns: List[SiteVpnIn] = Field(default_factory=list)
-    appliances: List[ApplianceIn] = Field(default_factory=list)
-    appliance_ports: List[AppliancePortIn] = Field(default_factory=list)
-    appliance_links: List[ApplianceLinkIn] = Field(default_factory=list)
-    host_links: List[HostLinkIn] = Field(default_factory=list)
-    interface_bridges: List[InterfaceBridgeIn] = Field(default_factory=list)
-    bonds: List[BondIn] = Field(default_factory=list)
+    sites: List[SiteIn] = Field(default_factory=list, max_length=_IMPORT_LIST_MAX)
+    wifis: List[WifiIn] = Field(default_factory=list, max_length=_IMPORT_LIST_MAX)
+    labels: List[LabelIn] = Field(default_factory=list, max_length=_IMPORT_LIST_MAX)
+    clusters: List[ClusterIn] = Field(default_factory=list, max_length=_IMPORT_LIST_MAX)
+    networks: List[NetworkIn] = Field(default_factory=list, max_length=_IMPORT_LIST_MAX)
+    hosts: List[HostIn] = Field(default_factory=list, max_length=_IMPORT_LIST_MAX)
+    interfaces: List[InterfaceIn] = Field(default_factory=list, max_length=_IMPORT_LIST_MAX)
+    vips: List[VipIn] = Field(default_factory=list, max_length=_IMPORT_LIST_MAX)
+    site_vpns: List[SiteVpnIn] = Field(default_factory=list, max_length=_IMPORT_LIST_MAX)
+    appliances: List[ApplianceIn] = Field(default_factory=list, max_length=_IMPORT_LIST_MAX)
+    appliance_ports: List[AppliancePortIn] = Field(default_factory=list, max_length=_IMPORT_LIST_MAX)
+    appliance_links: List[ApplianceLinkIn] = Field(default_factory=list, max_length=_IMPORT_LIST_MAX)
+    host_links: List[HostLinkIn] = Field(default_factory=list, max_length=_IMPORT_LIST_MAX)
+    interface_bridges: List[InterfaceBridgeIn] = Field(default_factory=list, max_length=_IMPORT_LIST_MAX)
+    bonds: List[BondIn] = Field(default_factory=list, max_length=_IMPORT_LIST_MAX)
 
 
 # =====================================================================

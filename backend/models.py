@@ -88,6 +88,11 @@ _FQDN_RE = re.compile(
 # the user row small.
 AVATAR_MAX_BASE64_CHARS = 100_000
 
+# Upper bound for `Site.image_base64` (site photos are larger than
+# avatars but must not balloon the SQLite row / the export document).
+# ~375 KB of raw image.
+SITE_IMAGE_MAX_BASE64_CHARS = 500_000
+
 NAME_MAX = 120
 HOSTNAME_MAX = 64
 DESCRIPTION_MAX = 500
@@ -161,9 +166,9 @@ def _normalize_vpn_endpoint(v: str) -> str:
     return v
 
 
-def _normalize_avatar_base64(v):
-    """Validate + normalize the avatar payload. Accepts None / empty / a
-    raw base64 string / a `data:image/...;base64,...` URL. Always returns
+def normalize_base64_image(v, max_chars: int, label: str):
+    """Validate + normalize a base64 image payload. Accepts None / empty /
+    a raw base64 string / a `data:image/...;base64,...` URL. Always returns
     raw base64 (no `data:` prefix) or None, so storage stays uniform."""
     if v is None or v == "":
         return None
@@ -173,10 +178,8 @@ def _normalize_avatar_base64(v):
         if comma == -1:
             raise ValueError("Invalid data URL")
         v = v[comma + 1:]
-    if len(v) > AVATAR_MAX_BASE64_CHARS:
-        raise ValueError(
-            f"Avatar payload exceeds {AVATAR_MAX_BASE64_CHARS} characters"
-        )
+    if len(v) > max_chars:
+        raise ValueError(f"{label} payload exceeds {max_chars} characters")
     try:
         _base64.b64decode(v, validate=True)
     except (binascii.Error, ValueError) as exc:
@@ -185,8 +188,16 @@ def _normalize_avatar_base64(v):
         # case where the input isn't bytes-like. Anything else escapes
         # — a `MemoryError` here should not be silently turned into a
         # "validation failure" hiding the actual condition.
-        raise ValueError("Avatar must be valid base64") from exc
+        raise ValueError(f"{label} must be valid base64") from exc
     return v
+
+
+def _normalize_avatar_base64(v):
+    return normalize_base64_image(v, AVATAR_MAX_BASE64_CHARS, "Avatar")
+
+
+def _normalize_site_image_base64(v):
+    return normalize_base64_image(v, SITE_IMAGE_MAX_BASE64_CHARS, "Site image")
 
 
 def normalize_email_address(v):
@@ -519,6 +530,11 @@ class SiteBase(SQLModel):
     # only a dynamic CGNAT address and no public range.
     public_subnet: Optional[str] = Field(default=None, max_length=SUBNET_MAX)
 
+    @field_validator("image_base64")
+    @classmethod
+    def _validate_image(cls, v):
+        return _normalize_site_image_base64(v)
+
     @field_validator("latitude")
     @classmethod
     def _validate_latitude(cls, v: float) -> float:
@@ -637,6 +653,11 @@ class SiteUpdate(SQLModel):
     download_mbps: Optional[float] = None
     upload_mbps: Optional[float] = None
     public_subnet: Optional[str] = Field(default=None, max_length=SUBNET_MAX)
+
+    @field_validator("image_base64")
+    @classmethod
+    def _validate_image(cls, v):
+        return _normalize_site_image_base64(v)
 
     @field_validator("latitude")
     @classmethod

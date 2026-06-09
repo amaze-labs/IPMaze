@@ -155,6 +155,91 @@ app.add_middleware(
 
 
 # ---------------------------------------------------------------------
+# Request body size limit
+# ---------------------------------------------------------------------
+# Reject request bodies above MAX_BODY_BYTES with 413. The biggest
+# legitimate payloads are import documents and site images (capped at
+# ~500k base64 chars each); raise the env if a large export with many
+# site photos needs to round-trip.
+MAX_BODY_BYTES = int(os.getenv("MAX_BODY_BYTES", str(2 * 1024 * 1024)))
+
+
+class BodySizeLimitMiddleware:
+    """Pure-ASGI middleware: fail fast on a Content-Length above the cap,
+    and count chunked/streamed bodies as they arrive so a client that
+    lies about (or omits) Content-Length is cut off at the same limit."""
+
+    def __init__(self, app, max_bytes: int):
+        self.app = app
+        self.max_bytes = max_bytes
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+
+        for name, value in scope.get("headers", []):
+            if name == b"content-length":
+                try:
+                    declared = int(value)
+                except ValueError:
+                    declared = -1
+                if declared > self.max_bytes:
+                    await self._send_413(send)
+                    return
+                break
+
+        received = 0
+        response_started = False
+
+        async def limited_receive():
+            nonlocal received
+            message = await receive()
+            if message["type"] == "http.request":
+                received += len(message.get("body", b""))
+                if received > self.max_bytes:
+                    raise _BodyTooLarge()
+            return message
+
+        async def tracking_send(message):
+            nonlocal response_started
+            if message["type"] == "http.response.start":
+                response_started = True
+            await send(message)
+
+        try:
+            await self.app(scope, limited_receive, tracking_send)
+        except _BodyTooLarge:
+            # Only answer if the app hadn't started responding yet —
+            # otherwise the connection is already committed and the
+            # server will tear it down.
+            if not response_started:
+                await self._send_413(send)
+
+    @staticmethod
+    async def _send_413(send):
+        body = b'{"detail":"Request body too large"}'
+        await send(
+            {
+                "type": "http.response.start",
+                "status": 413,
+                "headers": [
+                    (b"content-type", b"application/json"),
+                    (b"content-length", str(len(body)).encode()),
+                ],
+            }
+        )
+        await send({"type": "http.response.body", "body": body})
+
+
+class _BodyTooLarge(Exception):
+    pass
+
+
+app.add_middleware(BodySizeLimitMiddleware, max_bytes=MAX_BODY_BYTES)
+
+
+# ---------------------------------------------------------------------
 # Security response headers
 # ---------------------------------------------------------------------
 _CSP_ENABLED = os.getenv("CSP_ENABLED", "true").lower() == "true"
