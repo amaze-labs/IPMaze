@@ -119,10 +119,32 @@ def generate_tenant_token() -> str:
 # Whether to set the `Secure` flag on the auth cookie. Required (true) in
 # production over HTTPS, must be false on http://localhost during dev.
 COOKIE_SECURE = os.getenv("COOKIE_SECURE", "false").lower() == "true"
+if not COOKIE_SECURE:
+    # Import-time so it lands once, right next to the startup banner —
+    # not buried under per-request noise.
+    from logging_config import get_logger as _get_logger
+
+    _get_logger("dependencies").warning(
+        "COOKIE_SECURE=false — the session cookie will be sent over plain "
+        "HTTP. Do NOT expose this instance publicly without TLS "
+        "(set COOKIE_SECURE=true behind HTTPS)."
+    )
 
 # SameSite policy for the auth cookie. "strict" prevents the cookie from
 # being sent on any cross-site request (best CSRF protection).
 COOKIE_SAMESITE = os.getenv("COOKIE_SAMESITE", "strict").lower()
+if COOKIE_SAMESITE not in {"strict", "lax", "none"}:
+    raise RuntimeError(
+        f"COOKIE_SAMESITE={COOKIE_SAMESITE!r} is not valid. "
+        "Allowed values: strict, lax, none."
+    )
+if COOKIE_SAMESITE == "none" and not COOKIE_SECURE:
+    # Browsers reject SameSite=None cookies without the Secure flag, so
+    # this combination silently breaks every login. Fail fast instead.
+    raise RuntimeError(
+        "COOKIE_SAMESITE=none requires COOKIE_SECURE=true "
+        "(browsers refuse SameSite=None cookies without Secure)."
+    )
 
 # Whether POST /api/register accepts new sign-ups (AUTH_MODE=local only —
 # in OIDC mode provisioning is owned by the IdP and register is always 403).
