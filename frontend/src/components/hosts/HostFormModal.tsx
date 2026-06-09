@@ -94,9 +94,6 @@ interface FormValues {
   cluster_id: string; // "" means "no cluster"
   parent_host_id: string; // PRIMARY node ("" = none); always within parent_host_ids
   parent_host_ids: string[]; // eligible HA placement set (#69)
-  // Per-parent interface mapping (#75): parentId -> selected interface ids on
-  // that node. Flattened to the wire shape in buildPayload.
-  parent_interfaces: Record<string, string[]>;
 }
 
 // An interface staged locally while CREATING a host. It has no real id yet
@@ -131,7 +128,6 @@ const emptyForm = (): FormValues => ({
   cluster_id: "",
   parent_host_id: "",
   parent_host_ids: [],
-  parent_interfaces: {},
 });
 
 const fromHost = (h: Host): FormValues => ({
@@ -142,15 +138,12 @@ const fromHost = (h: Host): FormValues => ({
   cluster_id: h.cluster_id ?? "",
   parent_host_id: h.parent_host_id ?? "",
   parent_host_ids: h.parent_host_ids ?? [],
-  parent_interfaces: Object.fromEntries(
-    (h.parent_interfaces ?? []).map((m) => [m.parent_host_id, m.interface_ids])
-  ),
 });
 
 function buildPayload(values: FormValues): HostCreate {
   // Parent nodes are only valid for VMs. If the user flipped a VM back to
-  // physical, drop the set, primary, and per-node mappings so we don't send an
-  // inconsistent payload.
+  // physical, drop the set and primary so we don't send an inconsistent
+  // payload.
   const isVm = values.kind === "virtual";
   return {
     hostname: values.hostname.trim(),
@@ -160,16 +153,6 @@ function buildPayload(values: FormValues): HostCreate {
     cluster_id: values.cluster_id || null,
     parent_host_ids: isVm ? values.parent_host_ids : [],
     parent_host_id: isVm ? values.parent_host_id || null : null,
-    // Only emit a mapping for parents still in the eligible set that have at
-    // least one interface selected.
-    parent_interfaces: isVm
-      ? values.parent_host_ids
-          .filter((pid) => (values.parent_interfaces[pid]?.length ?? 0) > 0)
-          .map((pid) => ({
-            parent_host_id: pid,
-            interface_ids: values.parent_interfaces[pid],
-          }))
-      : [],
   };
 }
 
@@ -212,7 +195,6 @@ export function HostFormModal({
     reset,
     watch,
     setValue,
-    getValues,
     formState: { errors, isSubmitting },
   } = useForm<FormValues>({ defaultValues: emptyForm() });
 
@@ -224,20 +206,6 @@ export function HostFormModal({
   const watchedClusterId = watch("cluster_id");
   const watchedParentIds = watch("parent_host_ids");
   const watchedPrimary = watch("parent_host_id");
-
-  // Drop per-node interface selections (#75) for any parent no longer in the
-  // eligible set (deselected, or pruned by a cluster change in #69).
-  useEffect(() => {
-    const setIds = new Set(watchedParentIds);
-    const current = getValues("parent_interfaces");
-    const stale = Object.keys(current).filter((k) => !setIds.has(k));
-    if (stale.length) {
-      const next = { ...current };
-      for (const k of stale) delete next[k];
-      setValue("parent_interfaces", next, { shouldDirty: true });
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [watchedParentIds]);
 
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
 
@@ -857,81 +825,6 @@ export function HostFormModal({
                                 </div>
                               )}
                             </>
-                          )}
-                        />
-                      )}
-
-                      {/* Per-parent interface mapping (#75): for each chosen
-                          node, pick which of ITS interfaces the VM should use
-                          when running there. */}
-                      {watchedClusterId && watchedParentIds.length > 0 && (
-                        <Controller
-                          control={control}
-                          name="parent_interfaces"
-                          render={({ field }) => (
-                            <div className="mt-3 flex flex-col gap-2.5">
-                              <span className="text-[10px] uppercase tracking-[0.18em] text-default-500 pl-1">
-                                Per-node interfaces{" "}
-                                <span className="text-default-500 normal-case tracking-normal">
-                                  (optional)
-                                </span>
-                              </span>
-                              {watchedParentIds.map((pid) => {
-                                const node = parentCandidates.find(
-                                  (x) => x.id === pid
-                                );
-                                const nodeIfaces = allInterfaces.filter(
-                                  (i) => i.host_id === pid
-                                );
-                                return (
-                                  <div
-                                    key={pid}
-                                    className="rounded-lg border border-foreground/[0.08] bg-foreground/[0.02] p-2.5"
-                                  >
-                                    <span className="block pl-0.5 mb-1.5 text-xs font-mono text-default-500">
-                                      Interfaces on{" "}
-                                      {node?.hostname ?? pid}
-                                    </span>
-                                    {nodeIfaces.length === 0 ? (
-                                      <p className="pl-0.5 text-[11px] text-default-500/70 italic">
-                                        No interfaces on this node yet
-                                      </p>
-                                    ) : (
-                                      <EntityMultiPicker<Interface>
-                                        id={`host-parent-ifaces-${pid}`}
-                                        ariaLabel={`Interfaces on ${node?.hostname ?? pid}`}
-                                        items={nodeIfaces}
-                                        selectedIds={field.value[pid] ?? []}
-                                        onChange={(ids) =>
-                                          field.onChange({
-                                            ...field.value,
-                                            [pid]: ids,
-                                          })
-                                        }
-                                        getKey={(i) => i.id}
-                                        searchText={(i) =>
-                                          `${i.name} ${i.ip ?? ""}`
-                                        }
-                                        sortBy={(a, b) =>
-                                          a.name.localeCompare(
-                                            b.name,
-                                            undefined,
-                                            { sensitivity: "base" }
-                                          )
-                                        }
-                                        getTitle={(i) => i.name}
-                                        getDescription={(i) =>
-                                          i.ip ?? undefined
-                                        }
-                                        renderChip={(i) => i.name}
-                                        placeholder="Add an interface…"
-                                        emptyPlaceholder="No interfaces on this node"
-                                      />
-                                    )}
-                                  </div>
-                                );
-                              })}
-                            </div>
                           )}
                         />
                       )}

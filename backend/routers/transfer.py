@@ -40,7 +40,6 @@ from models import (
     HostLabel,
     HostLink,
     HostParent,
-    HostParentInterface,
     Interface,
     Label,
     Network,
@@ -127,14 +126,6 @@ class NetworkIn(BaseModel):
     external_id: Optional[str] = None
 
 
-class ParentInterfaceMapIn(BaseModel):
-    model_config = _COMMON_CFG
-    # One eligible parent node + the interface refs (on that node) the VM
-    # should use when running there (#75).
-    parent_host_ref: str
-    interface_refs: List[str] = Field(default_factory=list)
-
-
 class HostIn(BaseModel):
     model_config = _COMMON_CFG
     ref: str = Field(alias="_ref")
@@ -153,9 +144,6 @@ class HostIn(BaseModel):
     # primary (`parent_host_ref`) is one of these. A legacy doc with only
     # `parent_host_ref` → set = [parent_host_ref].
     parent_host_refs: List[str] = Field(default_factory=list)
-    # Per-parent interface mappings (#75). Each parent_host_ref must be in
-    # `parent_host_refs`; each interface_ref must live on that parent.
-    parent_interfaces: List[ParentInterfaceMapIn] = Field(default_factory=list)
     # Generic external-ownership tag (round-tripped verbatim).
     external_source: Optional[str] = None
     external_id: Optional[str] = None
@@ -432,27 +420,6 @@ def export_all(
             if r.vm_host_id in host_parent_refs and r.parent_host_id in host_ref:
                 host_parent_refs[r.vm_host_id].append(host_ref[r.parent_host_id])
 
-    # Pre-fetch per-parent interface mappings (#75): vm -> parent_ref ->
-    # [interface_ref, ...]. Only emit refs that resolve on both ends.
-    host_parent_iface_refs: dict[UUID, dict[str, list[str]]] = {
-        h.id: {} for h in hosts
-    }
-    if hosts:
-        hpi_rows = session.exec(
-            select(HostParentInterface).where(
-                HostParentInterface.vm_host_id.in_(host_ids)
-            )
-        ).all()
-        for r in hpi_rows:
-            if (
-                r.vm_host_id in host_parent_iface_refs
-                and r.parent_host_id in host_ref
-                and r.interface_id in interface_ref
-            ):
-                host_parent_iface_refs[r.vm_host_id].setdefault(
-                    host_ref[r.parent_host_id], []
-                ).append(interface_ref[r.interface_id])
-
     result = {
         "$schema": SCHEMA_ID,
         "exported_at": _iso_utc_now(),
@@ -527,15 +494,6 @@ def export_all(
                 if h.parent_host_id
                 else None,
                 "parent_host_refs": sorted(host_parent_refs.get(h.id, [])),
-                "parent_interfaces": [
-                    {
-                        "parent_host_ref": pref,
-                        "interface_refs": sorted(irefs),
-                    }
-                    for pref, irefs in sorted(
-                        host_parent_iface_refs.get(h.id, {}).items()
-                    )
-                ],
                 "external_source": h.external_source,
                 "external_id": h.external_id,
             }
@@ -769,13 +727,6 @@ def import_all(
     # host with parents must be virtual) without a second iteration.
     host_kind_by_ref = {h.ref: h.kind for h in payload.hosts}
     host_cluster_by_ref = {h.ref: h.cluster_ref for h in payload.hosts}
-    # interface ref -> its owning host ref, for the #75 per-parent mapping
-    # ("an interface must belong to the parent node it's mapped under").
-    iface_host_by_ref = {
-        iface.ref: iface.host_ref
-        for iface in payload.interfaces
-        if iface.ref is not None
-    }
 
     for h in payload.hosts:
         for lref in h.label_refs:
@@ -834,26 +785,6 @@ def import_all(
                     raise HTTPException(
                         status_code=422,
                         detail=f"Host '{h.hostname}': parent nodes must belong to the VM's cluster",
-                    )
-
-        # Per-parent interface mappings (#75): the node must be an eligible
-        # parent, and each interface must live on that node.
-        for pmap in h.parent_interfaces:
-            if pmap.parent_host_ref not in eff_parent_refs:
-                raise HTTPException(
-                    status_code=422,
-                    detail=f"Host '{h.hostname}': parent_interfaces references '{pmap.parent_host_ref}' which is not an eligible parent",
-                )
-            for iref in pmap.interface_refs:
-                if iref not in iface_host_by_ref:
-                    raise HTTPException(
-                        status_code=422,
-                        detail=f"Host '{h.hostname}': interface_ref '{iref}' does not match any interface",
-                    )
-                if iface_host_by_ref[iref] != pmap.parent_host_ref:
-                    raise HTTPException(
-                        status_code=422,
-                        detail=f"Host '{h.hostname}': interface '{iref}' does not belong to parent node '{pmap.parent_host_ref}'",
                     )
 
     subnet_by_network_ref = {n.ref: n.subnet for n in payload.networks}
@@ -1141,8 +1072,7 @@ def import_all(
     if replace:
         # DB-level cascades take care of the rest:
         #   Site → Network → Interface, Vip
-        #   Host → Interface, HostLabel, HostParent, HostParentInterface
-        #          (as VM or as parent)
+        #   Host → Interface, HostLabel, HostParent (as VM or as parent)
         #   Interface → host_link (both endpoints CASCADE), so host-host links
         #          go when their interfaces do (via the Host cascade above)
         #   Label → HostLabel
@@ -1342,28 +1272,6 @@ def import_all(
     # import with links but no appliances would hit a FK error, since there'd
     # be no intervening flush before the link inserts.
     session.flush()
-
-    # Pass 3 (#75): per-parent interface mappings — hosts, parents and
-    # interfaces all exist now. Resolve refs → UUIDs and dedupe triples.
-    for h in payload.hosts:
-        if not h.parent_interfaces:
-            continue
-        vm_id = host_uuid[h.ref]
-        seen: set[tuple[UUID, UUID]] = set()
-        for pmap in h.parent_interfaces:
-            parent_id = host_uuid[pmap.parent_host_ref]
-            for iref in pmap.interface_refs:
-                iface_id = interface_uuid[iref]
-                if (parent_id, iface_id) in seen:
-                    continue
-                seen.add((parent_id, iface_id))
-                session.add(
-                    HostParentInterface(
-                        vm_host_id=vm_id,
-                        parent_host_id=parent_id,
-                        interface_id=iface_id,
-                    )
-                )
 
     for v in payload.vips:
         row = Vip(

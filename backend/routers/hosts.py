@@ -10,12 +10,9 @@ from models import (
     HostCreate,
     HostLabel,
     HostParent,
-    HostParentInterface,
     HostRead,
     HostUpdate,
-    Interface,
     Label,
-    ParentInterfaceMap,
 )
 from dependencies import get_session, get_context, require_write, RequestContext
 from routers._scope import owner_fields, scope_list, scoped_get
@@ -174,111 +171,11 @@ def _replace_host_parents(
         session.add(HostParent(vm_host_id=vm_host_id, parent_host_id=pid))
 
 
-def _parent_interfaces_for_host(
-    session: Session, vm_host_id: UUID
-) -> list[ParentInterfaceMap]:
-    """The VM's per-parent interface mappings (#75), grouped by parent node."""
-    rows = session.exec(
-        select(HostParentInterface).where(
-            HostParentInterface.vm_host_id == vm_host_id
-        )
-    ).all()
-    grouped: dict[UUID, list[UUID]] = {}
-    for r in rows:
-        grouped.setdefault(r.parent_host_id, []).append(r.interface_id)
-    return [
-        ParentInterfaceMap(parent_host_id=p, interface_ids=ifaces)
-        for p, ifaces in grouped.items()
-    ]
-
-
-def _parent_interfaces_by_host(
-    session: Session, host_ids: list[UUID]
-) -> dict[UUID, list[ParentInterfaceMap]]:
-    """Batched variant of `_parent_interfaces_for_host` for the list endpoint."""
-    if not host_ids:
-        return {}
-    rows = session.exec(
-        select(HostParentInterface).where(
-            HostParentInterface.vm_host_id.in_(host_ids)
-        )
-    ).all()
-    tmp: dict[UUID, dict[UUID, list[UUID]]] = {hid: {} for hid in host_ids}
-    for r in rows:
-        tmp[r.vm_host_id].setdefault(r.parent_host_id, []).append(r.interface_id)
-    return {
-        hid: [
-            ParentInterfaceMap(parent_host_id=p, interface_ids=ifaces)
-            for p, ifaces in by_parent.items()
-        ]
-        for hid, by_parent in tmp.items()
-    }
-
-
-def _prune_orphan_parent_interfaces(
-    session: Session, vm_host_id: UUID, eligible_parent_ids: set[UUID]
-):
-    """Drop host_parent_interface rows whose parent is no longer in the VM's
-    eligible set (host_parent has no FK to the interface table, so a parent
-    leaving the set is pruned explicitly)."""
-    for r in session.exec(
-        select(HostParentInterface).where(
-            HostParentInterface.vm_host_id == vm_host_id
-        )
-    ).all():
-        if r.parent_host_id not in eligible_parent_ids:
-            session.delete(r)
-
-
-def _replace_host_parent_interfaces(
-    session: Session,
-    vm_host_id: UUID,
-    ctx: RequestContext,
-    maps: list[ParentInterfaceMap],
-    eligible_parent_ids: set[UUID],
-):
-    """Validate every (parent, interface) mapping, then replace the VM's
-    host_parent_interface rows with the deduped set. Selection is otherwise
-    unconstrained — the only rules are membership in the eligible set and that
-    each interface belongs to its parent node."""
-    triples: set[tuple[UUID, UUID]] = set()
-    for m in maps:
-        if m.parent_host_id not in eligible_parent_ids:
-            raise HTTPException(
-                status_code=422,
-                detail="Cannot map interfaces for a node that is not an eligible parent",
-            )
-        for iid in m.interface_ids:
-            iface = scoped_get(
-                session, Interface, iid, ctx, f"Interface {iid} not found"
-            )
-            if iface.host_id != m.parent_host_id:
-                raise HTTPException(
-                    status_code=422,
-                    detail=f"Interface {iid} does not belong to parent node {m.parent_host_id}",
-                )
-            triples.add((m.parent_host_id, iid))
-    existing = session.exec(
-        select(HostParentInterface).where(
-            HostParentInterface.vm_host_id == vm_host_id
-        )
-    ).all()
-    for r in existing:
-        session.delete(r)
-    for pid, iid in triples:
-        session.add(
-            HostParentInterface(
-                vm_host_id=vm_host_id, parent_host_id=pid, interface_id=iid
-            )
-        )
-
-
 def _serialize_host(
     session: Session,
     host: Host,
     labels_by_host: dict[UUID, list[UUID]] | None = None,
     parents_by_host: dict[UUID, list[UUID]] | None = None,
-    parent_interfaces_by_host: dict[UUID, list[ParentInterfaceMap]] | None = None,
 ) -> dict:
     """Serialize a single host. The list endpoint pre-fetches every
     host_label row in a single query and passes the resulting
@@ -294,10 +191,6 @@ def _serialize_host(
         parent_ids = parents_by_host.get(host.id, [])
     else:
         parent_ids = _parent_host_ids_for_host(session, host.id)
-    if parent_interfaces_by_host is not None:
-        parent_interfaces = parent_interfaces_by_host.get(host.id, [])
-    else:
-        parent_interfaces = _parent_interfaces_for_host(session, host.id)
     return {
         "id": host.id,
         "hostname": host.hostname,
@@ -309,7 +202,6 @@ def _serialize_host(
         "tenant_id": host.tenant_id,
         "label_ids": label_ids,
         "parent_host_ids": parent_ids,
-        "parent_interfaces": parent_interfaces,
         "created_at": host.created_at,
         "updated_at": host.updated_at,
     }
@@ -387,10 +279,6 @@ def create_host(
     _replace_host_parents(
         session, db_host.id, ctx, eff_set, host.kind, host.cluster_id, db_host.id
     )
-    # Per-parent interface mappings (#75), validated against the eligible set.
-    _replace_host_parent_interfaces(
-        session, db_host.id, ctx, host.parent_interfaces, set(eff_set)
-    )
 
     session.commit()
     session.refresh(db_host)
@@ -409,13 +297,8 @@ def update_host(
 
     update_data = host.model_dump(exclude_unset=True)
     new_label_ids = update_data.pop("label_ids", None)
-    # `parent_host_ids` / `parent_interfaces` aren't Host columns — pull them
-    # out. None = not sent.
+    # `parent_host_ids` isn't a Host column — pull it out. None = not sent.
     new_parent_ids = update_data.pop("parent_host_ids", None)
-    # Remove the key from update_data (not a Host column); use the TYPED value
-    # off the model. None = not sent / null (untouched); [] = clear.
-    update_data.pop("parent_interfaces", None)
-    new_parent_interfaces = host.parent_interfaces
 
     # If client sent label_ids (even empty list), replace associations.
     if new_label_ids is not None:
@@ -471,8 +354,7 @@ def update_host(
         )
 
     # Flipping virtual → physical with no explicit parents in this request is
-    # now incoherent — clear the primary, the whole eligible set, AND all
-    # per-parent interface mappings.
+    # now incoherent — clear the primary and the whole eligible set.
     flipped_to_physical = (
         "kind" in update_data
         and update_data["kind"] == "physical"
@@ -485,27 +367,6 @@ def update_host(
             select(HostParent).where(HostParent.vm_host_id == host_db.id)
         ).all():
             session.delete(r)
-        for r in session.exec(
-            select(HostParentInterface).where(
-                HostParentInterface.vm_host_id == host_db.id
-            )
-        ).all():
-            session.delete(r)
-    else:
-        # The effective eligible set after any parent-set changes above (the
-        # replace flushes on the next query). Prune interface mappings whose
-        # parent has left the set, then apply an explicit mapping if sent.
-        eligible_parent_ids = set(
-            _parent_host_ids_for_host(session, host_db.id)
-        )
-        _prune_orphan_parent_interfaces(
-            session, host_db.id, eligible_parent_ids
-        )
-        if new_parent_interfaces is not None:
-            _replace_host_parent_interfaces(
-                session, host_db.id, ctx, new_parent_interfaces,
-                eligible_parent_ids,
-            )
 
     for key, value in update_data.items():
         setattr(host_db, key, value)
@@ -529,11 +390,8 @@ def read_hosts(
     host_ids = [h.id for h in hosts]
     labels_by_host = _labels_by_host(session, host_ids)
     parents_by_host = _parents_by_host(session, host_ids)
-    parent_ifaces_by_host = _parent_interfaces_by_host(session, host_ids)
     return [
-        _serialize_host(
-            session, h, labels_by_host, parents_by_host, parent_ifaces_by_host
-        )
+        _serialize_host(session, h, labels_by_host, parents_by_host)
         for h in hosts
     ]
 
@@ -554,9 +412,9 @@ def delete_host(
     session: Session = Depends(get_session),
     ctx: RequestContext = Depends(get_context),
 ):
-    """DB-level cascade removes all child Interfaces, HostLabel, HostParent and
-    HostParentInterface rows (as the VM or as a parent); a deleted parent also
-    SET NULLs any VM's primary parent_host_id."""
+    """DB-level cascade removes all child Interfaces, HostLabel and HostParent
+    rows (as the VM or as a parent); a deleted parent also SET NULLs any VM's
+    primary parent_host_id."""
     require_write(ctx)
     host_db = scoped_get(session, Host, host_id, ctx, "Host not found")
 

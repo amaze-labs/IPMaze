@@ -328,13 +328,6 @@ export type NetworkUpdate = z.infer<typeof NetworkUpdateSchema>;
 export const HOST_KINDS = ["physical", "virtual"] as const;
 export type HostKind = (typeof HOST_KINDS)[number];
 
-// One eligible parent node + the interfaces (on that node) a VM should use
-// when running there (#75).
-export const ParentInterfaceMapSchema = z.object({
-  parent_host_id: z.string().uuid(),
-  interface_ids: z.array(z.string().uuid()).default([]),
-});
-
 export const HostSchema = z.object({
   id: z.string().uuid(),
   hostname: z.string().min(1).max(64),
@@ -350,8 +343,6 @@ export const HostSchema = z.object({
   // The full eligible HA placement set (#69), including the primary
   // (parent_host_id). Single-parent VMs get a 1-element set.
   parent_host_ids: z.array(z.string().uuid()).default([]),
-  // Per-parent interface mappings (#75).
-  parent_interfaces: z.array(ParentInterfaceMapSchema).default([]),
   user_id: z.string().uuid(),
   tenant_id: tenantIdField,
   created_at: z.string(),
@@ -369,12 +360,10 @@ export const HostCreateSchema = z.object({
   cluster_id: z.string().uuid().optional().nullable(),
   parent_host_id: z.string().uuid().optional().nullable(),
   parent_host_ids: z.array(z.string().uuid()).optional(),
-  parent_interfaces: z.array(ParentInterfaceMapSchema).optional(),
 });
 
 export const HostUpdateSchema = HostCreateSchema.partial();
 
-export type ParentInterfaceMap = z.infer<typeof ParentInterfaceMapSchema>;
 export type Host = z.infer<typeof HostSchema>;
 export type HostCreate = z.infer<typeof HostCreateSchema>;
 export type HostUpdate = z.infer<typeof HostUpdateSchema>;
