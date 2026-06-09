@@ -64,6 +64,14 @@ if not SECRET_KEY:
         "Generate one with: "
         "python -c \"import secrets; print(secrets.token_hex(32))\""
     )
+if len(SECRET_KEY) < 32:
+    # HS256 security degrades directly with key entropy — a short key
+    # makes every session cookie brute-forceable offline.
+    raise RuntimeError(
+        "SECRET_KEY must be at least 32 characters long. "
+        "Generate a strong one with: "
+        "python -c \"import secrets; print(secrets.token_urlsafe(48))\""
+    )
 
 ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_SECONDS = int(os.getenv("ACCESS_TOKEN_EXPIRE_SECONDS", "3600"))
