@@ -278,6 +278,12 @@ class User(UserBase, table=True):
     default_tenant_id: Optional[UUID] = Field(
         default=None, foreign_key="tenant.id", index=True, ondelete="SET NULL"
     )
+    # Session revocation epoch. The current value is embedded in every JWT
+    # as the "sv" claim; verify_jwt rejects cookies whose claim doesn't
+    # match the row. Incrementing it (password change, POST
+    # /api/users/me/logout-all) instantly invalidates every outstanding
+    # session cookie. Static `ipmz_` API tokens are unaffected.
+    session_version: int = Field(default=0, nullable=False)
     created_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
     updated_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
 

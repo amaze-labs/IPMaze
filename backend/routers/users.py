@@ -234,7 +234,11 @@ def login(
         raise HTTPException(status_code=401, detail="User not found or incorrect password")
 
     access_token = create_access_token(
-        {"user_id": user.id, "username": user.username}
+        {
+            "user_id": user.id,
+            "username": user.username,
+            "sv": user.session_version,
+        }
     )
     _audit_account(
         http_request, session,
@@ -357,6 +361,7 @@ def read_me(
 def change_my_password(
     request: PasswordChangeRequest,
     http_request: Request,
+    response: Response,
     session: Session = Depends(get_session),
     user_data: dict = Depends(verify_jwt),
 ):
@@ -381,6 +386,11 @@ def change_my_password(
     assert_password_compliant(request.new_password)
 
     user_db.password_hash = get_password_hash(request.new_password)
+    # Revoke every outstanding session cookie (this one included — the
+    # fresh Set-Cookie below re-establishes the current session). A
+    # password change is the canonical "I think someone else has my
+    # credentials" moment.
+    user_db.session_version += 1
     session.add(user_db)
     _audit_account(
         http_request, session,
@@ -389,8 +399,48 @@ def change_my_password(
         actor_label=user_db.username,
     )
     session.commit()
+    # Re-issue the caller's own cookie at the new session version so the
+    # user changing their password isn't logged out by their own action.
+    set_access_token_cookie(
+        response,
+        create_access_token(
+            {
+                "user_id": user_db.id,
+                "username": user_db.username,
+                "sv": user_db.session_version,
+            }
+        ),
+    )
     log.info("Password changed for user_id=%s", user_db.id)
     return {"detail": "Password updated"}
+
+
+@router.post("/api/users/me/logout-all", tags=["users"])
+def logout_all_sessions(
+    http_request: Request,
+    response: Response,
+    session: Session = Depends(get_session),
+    user_data: dict = Depends(verify_jwt),
+):
+    """Revoke every outstanding session cookie for the caller by bumping
+    `session_version` (the JWT "sv" claim stops matching), then clear the
+    cookie on this response too. Static `ipmz_` API tokens are NOT
+    affected — revoke those from Settings → API token."""
+    user_db = session.get(User, user_data["user_id"])
+    if not user_db:
+        raise HTTPException(status_code=404, detail="User not found")
+    user_db.session_version += 1
+    session.add(user_db)
+    _audit_account(
+        http_request, session,
+        action="auth.logout_all",
+        actor_user_id=user_db.id,
+        actor_label=user_db.username,
+    )
+    session.commit()
+    response.delete_cookie(key=ACCESS_TOKEN_COOKIE, path="/")
+    log.info("All sessions revoked for user_id=%s", user_db.id)
+    return {"detail": "All sessions revoked"}
 
 
 @router.get(

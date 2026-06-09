@@ -708,7 +708,11 @@ async def _oidc_callback_impl(
         )
 
     access_token = create_access_token(
-        {"user_id": user.id, "username": user.username}
+        {
+            "user_id": user.id,
+            "username": user.username,
+            "sv": user.session_version,
+        }
     )
     redirect = RedirectResponse("/", status_code=302)
     set_access_token_cookie(redirect, access_token)

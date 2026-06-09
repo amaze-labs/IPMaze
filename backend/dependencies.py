@@ -512,8 +512,15 @@ def verify_jwt(
     except (jwt_exceptions.PyJWTError, ValueError):
         raise HTTPException(status_code=401, detail="Invalid token")
 
-    if not session.get(User, user_id):
+    user = session.get(User, user_id)
+    if not user:
         raise HTTPException(status_code=401, detail="Invalid token")
+
+    # Session revocation epoch: the cookie's "sv" claim must match the
+    # user row. A missing claim counts as 0 so sessions minted before the
+    # claim existed stay valid until the user's first revocation.
+    if payload.get("sv", 0) != user.session_version:
+        raise HTTPException(status_code=401, detail="Session revoked")
 
     # Sliding-session refresh — cookie path only. If more than half the
     # token lifetime has elapsed, mint a fresh JWT and rewrite the
@@ -529,7 +536,11 @@ def verify_jwt(
                 ACCESS_TOKEN_EXPIRE_SECONDS * SESSION_SLIDING_REFRESH_THRESHOLD
             ):
                 new_token = create_access_token(
-                    {"user_id": user_id, "username": username}
+                    {
+                        "user_id": user_id,
+                        "username": username,
+                        "sv": user.session_version,
+                    }
                 )
                 set_access_token_cookie(response, new_token)
         except (OSError, OverflowError, ValueError):
