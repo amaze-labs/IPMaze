@@ -10,7 +10,14 @@ import re
 from sqlalchemy import Column, Index, JSON, UniqueConstraint, event, text
 from sqlalchemy.orm import Session as _SASession
 from sqlmodel import Field, SQLModel
-from pydantic import BaseModel, EmailStr, TypeAdapter, field_validator, model_validator
+from pydantic import (
+    BaseModel,
+    EmailStr,
+    Field as PydanticField,
+    TypeAdapter,
+    field_validator,
+    model_validator,
+)
 
 from db_types import UtcDateTime
 
@@ -2481,12 +2488,16 @@ class SiteSpeedtestRead(SiteSpeedtestBase):
 
 
 class AgentReport(BaseModel):
-    """Payload sent by the speedtest agent."""
-    download_mbps: float
-    upload_mbps: float
-    ping_ms: Optional[float] = None
-    server: Optional[str] = None
-    isp: Optional[str] = None
+    """Payload sent by the speedtest agent. Bounds are deliberate: a
+    stolen ipmz_ token must not be able to persist NaN/Infinity (breaks
+    JSON re-serialization) or megabyte-sized server/isp strings."""
+    download_mbps: float = PydanticField(ge=0, allow_inf_nan=False)
+    upload_mbps: float = PydanticField(ge=0, allow_inf_nan=False)
+    ping_ms: Optional[float] = PydanticField(
+        default=None, ge=0, allow_inf_nan=False
+    )
+    server: Optional[str] = PydanticField(default=None, max_length=200)
+    isp: Optional[str] = PydanticField(default=None, max_length=200)
     public_ip: Optional[str] = None
 
     @field_validator("public_ip")
