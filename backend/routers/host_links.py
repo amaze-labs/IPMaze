@@ -23,10 +23,15 @@ from sqlmodel import Session, select
 from dependencies import get_session, get_context, require_write, RequestContext
 from models import (
     ApplianceLink,
+    Host,
     HostLink,
     HostLinkCreate,
     HostLinkRead,
+    HostParent,
     Interface,
+    InterfaceBridge,
+    InterfaceBridgeCreate,
+    InterfaceBridgeRead,
 )
 from routers._scope import owner_fields, scope_list, scoped_get
 
@@ -163,3 +168,134 @@ def read_host_links(
     """Flat list of every host-to-host link in scope — for the topology view
     and the "cabled" display set in the UI."""
     return session.exec(scope_list(select(HostLink), HostLink, ctx)).all()
+
+
+# =====================================================================
+# Interface→bridge attachments (HA VM placement, #75)
+#
+# A VM interface attaches to a "virtual bridge" — an interface on one of the
+# VM's eligible parent (hypervisor) nodes (#69's host_parent set). MANY-TO-MANY
+# and EXEMPT from the cabled-once rule above: a VM interface attaches to a
+# bridge on each parent node, and a bridge carries many VM interfaces.
+# =====================================================================
+
+
+@router.post(
+    "/api/interfaces/{vm_interface_id}/bridge",
+    response_model=InterfaceBridgeRead,
+    tags=["host-links"],
+)
+def attach_bridge(
+    vm_interface_id: UUID,
+    payload: InterfaceBridgeCreate,
+    session: Session = Depends(get_session),
+    ctx: RequestContext = Depends(get_context),
+):
+    """Attach a VM interface to a bridge interface on one of the VM's parent
+    nodes. Many attachments per interface are allowed (no cabled-once check)."""
+    require_write(ctx)
+    vm_iface = scoped_get(
+        session, Interface, vm_interface_id, ctx, "Interface not found"
+    )
+    bridge_iface = scoped_get(
+        session, Interface, payload.bridge_interface_id, ctx,
+        "Bridge interface not found",
+    )
+
+    if vm_iface.id == bridge_iface.id:
+        raise HTTPException(
+            status_code=422, detail="An interface cannot attach to itself"
+        )
+    if vm_iface.host_id == bridge_iface.host_id:
+        raise HTTPException(
+            status_code=422,
+            detail="The bridge must be on a different (parent) host",
+        )
+
+    vm_host = scoped_get(session, Host, vm_iface.host_id, ctx, "Host not found")
+    if vm_host.kind != "virtual":
+        raise HTTPException(
+            status_code=422,
+            detail="Only VM interfaces can attach to a bridge",
+        )
+
+    # The bridge's host must be one of the VM's eligible parent nodes (#69).
+    is_parent = (
+        session.exec(
+            select(HostParent).where(
+                HostParent.vm_host_id == vm_host.id,
+                HostParent.parent_host_id == bridge_iface.host_id,
+            )
+        ).first()
+        is not None
+    )
+    if not is_parent:
+        raise HTTPException(
+            status_code=422,
+            detail="The bridge must be on one of the VM's parent nodes",
+        )
+
+    # Many-to-many, but the SAME (vm_iface, bridge) pair only once.
+    existing = session.exec(
+        select(InterfaceBridge).where(
+            InterfaceBridge.vm_interface_id == vm_iface.id,
+            InterfaceBridge.bridge_interface_id == bridge_iface.id,
+        )
+    ).first()
+    if existing is not None:
+        raise HTTPException(
+            status_code=409, detail="This interface is already attached to that bridge"
+        )
+
+    bridge = InterfaceBridge(
+        vm_interface_id=vm_iface.id,
+        bridge_interface_id=bridge_iface.id,
+        tenant_id=ctx.tenant_id,
+        **owner_fields(ctx),
+    )
+    session.add(bridge)
+    session.commit()
+    session.refresh(bridge)
+    return bridge
+
+
+@router.delete(
+    "/api/interfaces/{vm_interface_id}/bridge/{bridge_interface_id}",
+    tags=["host-links"],
+)
+def detach_bridge(
+    vm_interface_id: UUID,
+    bridge_interface_id: UUID,
+    session: Session = Depends(get_session),
+    ctx: RequestContext = Depends(get_context),
+):
+    """Remove one VM-interface→bridge attachment."""
+    require_write(ctx)
+    row = session.exec(
+        scope_list(select(InterfaceBridge), InterfaceBridge, ctx).where(
+            InterfaceBridge.vm_interface_id == vm_interface_id,
+            InterfaceBridge.bridge_interface_id == bridge_interface_id,
+        )
+    ).first()
+    if row is None:
+        raise HTTPException(status_code=404, detail="Attachment not found")
+
+    session.delete(row)
+    session.commit()
+    return {"message": "Bridge detached"}
+
+
+@router.get(
+    "/api/interface-bridges",
+    response_model=list[InterfaceBridgeRead],
+    tags=["host-links"],
+)
+def read_interface_bridges(
+    session: Session = Depends(get_session),
+    ctx: RequestContext = Depends(get_context),
+):
+    """Flat list of every interface→bridge attachment in scope — for the
+    topology view and the connect UI."""
+    return session.exec(
+        scope_list(select(InterfaceBridge), InterfaceBridge, ctx)
+    ).all()

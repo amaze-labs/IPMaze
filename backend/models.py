@@ -2149,6 +2149,66 @@ class HostLinkRead(BaseModel):
     updated_at: datetime
 
 
+# ---- Interface→bridge attachments (HA VM placement, #75) -------------
+
+class InterfaceBridge(SQLModel, table=True):
+    """A logical attachment of a VM interface to a 'virtual bridge' — an
+    interface on one of the VM's eligible parent (hypervisor) nodes. So
+    whichever node the VM lands on after HA migration, a usable bridge is
+    pre-mapped. MANY-TO-MANY (a VM interface attaches to a bridge per parent
+    node; a bridge carries many VM interfaces) — NOT subject to the
+    cabled-once rule that governs physical cables."""
+    __tablename__ = "interface_bridge"
+    __table_args__ = (
+        # Only the PAIR is unique; the individual columns are NOT (a VM
+        # interface attaches to several bridges, a bridge carries several VM
+        # interfaces).
+        UniqueConstraint(
+            "vm_interface_id", "bridge_interface_id", name="uq_interface_bridge_pair"
+        ),
+    )
+    id: UUID = Field(default_factory=uuid4, primary_key=True)
+    vm_interface_id: UUID = Field(
+        foreign_key="interface.id", index=True, ondelete="CASCADE"
+    )
+    bridge_interface_id: UUID = Field(
+        foreign_key="interface.id", index=True, ondelete="CASCADE"
+    )
+    user_id: Optional[UUID] = Field(
+        default=None, foreign_key="user.id", index=True, ondelete="CASCADE"
+    )
+    tenant_id: Optional[UUID] = Field(
+        default=None, foreign_key="tenant.id", index=True, ondelete="CASCADE"
+    )
+    created_by_token_id: Optional[UUID] = Field(
+        default=None, foreign_key="tenant_token.id", index=True, ondelete="SET NULL"
+    )
+    created_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
+    updated_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
+
+    @model_validator(mode="after")
+    def _check(self):
+        if self.vm_interface_id == self.bridge_interface_id:
+            raise ValueError("An interface cannot attach to itself")
+        return self
+
+
+class InterfaceBridgeCreate(BaseModel):
+    """`vm_interface_id` comes from the URL path; the body carries the bridge."""
+    bridge_interface_id: UUID
+
+
+class InterfaceBridgeRead(BaseModel):
+    id: UUID
+    vm_interface_id: UUID
+    bridge_interface_id: UUID
+    user_id: Optional[UUID] = None
+    tenant_id: Optional[UUID] = None
+    created_by_token_id: Optional[UUID] = None
+    created_at: datetime
+    updated_at: datetime
+
+
 # ---- Appliance create / read / update -------------------------------
 
 class NetworkApplianceCreate(NetworkApplianceBase):
