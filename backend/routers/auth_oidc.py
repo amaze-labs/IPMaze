@@ -312,13 +312,36 @@ def _disambiguate_username(session: Session, base: str) -> str:
 async def _validate_id_token(
     id_token: str, expected_nonce: str
 ) -> Dict[str, Any]:
+    global _jwks_cache
     assert auth_config.oidc is not None
     discovery = await _get_discovery()
-    jwks_raw = await _get_jwks()
+
+    # Signature verification with a one-shot JWKS refresh: the per-process
+    # JWKS cache lives for the whole process, so an IdP key rotation makes
+    # every login fail with an unknown kid until a restart. On the first
+    # signature/kid error, drop the cache, refetch, and try once more.
+    token = None
+    for attempt in range(2):
+        jwks_raw = await _get_jwks()
+        try:
+            key_set = KeySet.import_key_set(jwks_raw)
+            token = jose_jwt.decode(id_token, key_set)
+            break
+        except (JoseError, ValueError) as exc:
+            if attempt == 0:
+                log.info(
+                    "ID token signature check failed (%s) — refreshing "
+                    "JWKS and retrying once",
+                    exc,
+                )
+                _jwks_cache = None
+                continue
+            raise _OidcError(
+                f"ID token validation failed: {exc}",
+                code="id_token_invalid",
+            )
 
     try:
-        key_set = KeySet.import_key_set(jwks_raw)
-        token = jose_jwt.decode(id_token, key_set)
         claims_registry = JWTClaimsRegistry(
             iss={
                 "essential": True,

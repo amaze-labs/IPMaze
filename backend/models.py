@@ -173,10 +173,23 @@ def _normalize_vpn_endpoint(v: str) -> str:
     return v
 
 
+def _is_supported_image(data: bytes) -> bool:
+    """Magic-byte sniff for the formats the SPA can actually render as an
+    avatar / site photo: PNG, JPEG, WebP."""
+    return (
+        data.startswith(b"\x89PNG\r\n\x1a\n")
+        or data.startswith(b"\xff\xd8\xff")
+        or (len(data) >= 12 and data[:4] == b"RIFF" and data[8:12] == b"WEBP")
+    )
+
+
 def normalize_base64_image(v, max_chars: int, label: str):
     """Validate + normalize a base64 image payload. Accepts None / empty /
     a raw base64 string / a `data:image/...;base64,...` URL. Always returns
-    raw base64 (no `data:` prefix) or None, so storage stays uniform."""
+    raw base64 (no `data:` prefix) or None, so storage stays uniform.
+    The decoded bytes must look like a PNG / JPEG / WebP — the value is
+    rendered back as an <img> data URL, so anything else (SVG with script,
+    HTML, random binary) is rejected at the door."""
     if v is None or v == "":
         return None
     # Strip data-URL prefix if the client sent one.
@@ -188,7 +201,7 @@ def normalize_base64_image(v, max_chars: int, label: str):
     if len(v) > max_chars:
         raise ValueError(f"{label} payload exceeds {max_chars} characters")
     try:
-        _base64.b64decode(v, validate=True)
+        decoded = _base64.b64decode(v, validate=True)
     except (binascii.Error, ValueError) as exc:
         # `binascii.Error` is what `b64decode(..., validate=True)` raises
         # for bad alphabet / bad padding; `ValueError` covers the rare
@@ -196,6 +209,8 @@ def normalize_base64_image(v, max_chars: int, label: str):
         # — a `MemoryError` here should not be silently turned into a
         # "validation failure" hiding the actual condition.
         raise ValueError(f"{label} must be valid base64") from exc
+    if not _is_supported_image(decoded):
+        raise ValueError(f"{label} must be a PNG, JPEG or WebP image")
     return v
 
 
@@ -304,7 +319,9 @@ class UserRead(UserBase):
 
 
 class UserUpdate(SQLModel):
-    username: Optional[str] = Field(default=None, max_length=USERNAME_MAX)
+    username: Optional[str] = Field(
+        default=None, min_length=1, max_length=USERNAME_MAX
+    )
     full_name: Optional[str] = Field(default=None, max_length=NAME_MAX)
     email: Optional[str] = Field(default=None, max_length=EMAIL_MAX)
     avatar_base64: Optional[str] = None
@@ -882,8 +899,9 @@ class NetworkBase(SQLModel):
     def _validate_vlan(cls, v):
         if v is None:
             return v
-        if not 1 <= v <= 4096:
-            raise ValueError("VLAN must be between 1 and 4096")
+        # 4095 is reserved by 802.1Q and 4096 doesn't fit the 12-bit VID.
+        if not 1 <= v <= 4094:
+            raise ValueError("VLAN must be between 1 and 4094")
         return v
 
     @model_validator(mode="after")
@@ -1014,8 +1032,8 @@ class NetworkUpdate(SQLModel):
     @field_validator("vlan")
     @classmethod
     def _validate_vlan(cls, v):
-        if v is not None and not 1 <= v <= 4096:
-            raise ValueError("VLAN must be between 1 and 4096")
+        if v is not None and not 1 <= v <= 4094:
+            raise ValueError("VLAN must be between 1 and 4094")
         return v
 
 
@@ -1779,7 +1797,7 @@ class NetworkAppliance(NetworkApplianceBase, table=True):
 # ---- Appliance ports -------------------------------------------------
 
 class AppliancePortBase(SQLModel):
-    number: int
+    number: int = Field(ge=1, le=65535)
     label: Optional[str] = Field(default=None, max_length=NAME_MAX)
     speed: Optional[str] = Field(default=None, max_length=10)
     media: Optional[str] = Field(default=None, max_length=10)
