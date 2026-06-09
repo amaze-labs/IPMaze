@@ -44,6 +44,7 @@ from models import (
     Host,
     HostLink,
     Interface,
+    InterfaceBridge,
     Network,
     NetworkAppliance,
     Site,
@@ -131,6 +132,7 @@ def get_topology(
     ports = _all(session, AppliancePort, ctx)
     links = _all(session, ApplianceLink, ctx)
     host_links = _all(session, HostLink, ctx)
+    interface_bridges = _all(session, InterfaceBridge, ctx)
     vpns = _all(session, SiteVpn, ctx)
     bonds = _all(session, Bond, ctx)
 
@@ -250,6 +252,14 @@ def get_topology(
         for hl in host_links
         if hl.interface_a_id in inc_interfaces
         and hl.interface_b_id in inc_interfaces
+    ]
+
+    # Interface→bridge attachments (#75): only when BOTH interfaces are in focus.
+    inc_interface_bridges = [
+        ib
+        for ib in interface_bridges
+        if ib.vm_interface_id in inc_interfaces
+        and ib.bridge_interface_id in inc_interfaces
     ]
 
     # Host → site grouping: derived from the host's *included* interfaces'
@@ -460,6 +470,25 @@ def get_topology(
                         str(iface_b.bond_id) if iface_b.bond_id else None
                     ),
                     "target_bond_name": _bond_name(iface_b.bond_id),
+                },
+            )
+        )
+
+    # Interface→bridge attachments (#75): a logical edge from the VM host to the
+    # bridge's (parent) host, carrying both interface ids so the frontend can
+    # anchor it to the right interface rows / host copies.
+    for ib in inc_interface_bridges:
+        vm_iface = ifaces_by_id[ib.vm_interface_id]
+        bridge_iface = ifaces_by_id[ib.bridge_interface_id]
+        _add_edge(
+            TopoEdge(
+                id=f"bridge:{ib.id}",
+                source=_nid("host", vm_iface.host_id),
+                target=_nid("host", bridge_iface.host_id),
+                layer="logical", kind="bridge",
+                data={
+                    "source_interface_id": str(ib.vm_interface_id),
+                    "target_interface_id": str(ib.bridge_interface_id),
                 },
             )
         )

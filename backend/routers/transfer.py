@@ -41,6 +41,7 @@ from models import (
     HostLink,
     HostParent,
     Interface,
+    InterfaceBridge,
     Label,
     Network,
     NetworkAppliance,
@@ -240,6 +241,14 @@ class HostLinkIn(BaseModel):
     interface_b_ref: str
 
 
+class InterfaceBridgeIn(BaseModel):
+    model_config = _COMMON_CFG
+    # No `_ref` — leaf record. A VM interface attached to a bridge interface on
+    # one of its parent nodes (#75).
+    vm_interface_ref: str
+    bridge_interface_ref: str
+
+
 class BondIn(BaseModel):
     model_config = _COMMON_CFG
     ref: str = Field(alias="_ref")
@@ -270,6 +279,7 @@ class ImportPayload(BaseModel):
     appliance_ports: List[AppliancePortIn] = Field(default_factory=list)
     appliance_links: List[ApplianceLinkIn] = Field(default_factory=list)
     host_links: List[HostLinkIn] = Field(default_factory=list)
+    interface_bridges: List[InterfaceBridgeIn] = Field(default_factory=list)
     bonds: List[BondIn] = Field(default_factory=list)
 
 
@@ -347,6 +357,11 @@ def export_all(
     ).all()
     host_links = session.exec(
         scope_list(select(HostLink), HostLink, ctx).order_by(HostLink.created_at)
+    ).all()
+    interface_bridges = session.exec(
+        scope_list(select(InterfaceBridge), InterfaceBridge, ctx).order_by(
+            InterfaceBridge.created_at
+        )
     ).all()
     bonds = session.exec(
         scope_list(select(Bond), Bond, ctx).order_by(Bond.created_at)
@@ -585,6 +600,15 @@ def export_all(
             # every interface gets one — guard kept for safety).
             if hl.interface_a_id in interface_ref
             and hl.interface_b_id in interface_ref
+        ],
+        "interface_bridges": [
+            {
+                "vm_interface_ref": interface_ref[ib.vm_interface_id],
+                "bridge_interface_ref": interface_ref[ib.bridge_interface_id],
+            }
+            for ib in interface_bridges
+            if ib.vm_interface_id in interface_ref
+            and ib.bridge_interface_id in interface_ref
         ],
         "bonds": [
             {
@@ -953,6 +977,51 @@ def import_all(
                 )
             seen_hostlink_iface_refs.add(ref)
 
+    # ---- Interface→bridge cross-refs (#75) ----
+    # The source must be a VM interface; the bridge must be on one of the VM's
+    # eligible parent nodes. Many-to-many — no cabled-once check.
+    iface_host_by_ref = {
+        iface.ref: iface.host_ref
+        for iface in payload.interfaces
+        if iface.ref is not None
+    }
+    parent_refs_by_host = {
+        h.ref: set(
+            h.parent_host_refs
+            or ([h.parent_host_ref] if h.parent_host_ref else [])
+        )
+        for h in payload.hosts
+    }
+    for idx, ib in enumerate(payload.interface_bridges):
+        for ref in (ib.vm_interface_ref, ib.bridge_interface_ref):
+            if ref not in interface_ref_set:
+                raise HTTPException(
+                    status_code=422,
+                    detail=f"Interface bridge #{idx}: interface_ref '{ref}' does not match any interface",
+                )
+        if ib.vm_interface_ref == ib.bridge_interface_ref:
+            raise HTTPException(
+                status_code=422,
+                detail=f"Interface bridge #{idx}: an interface cannot attach to itself",
+            )
+        vm_host_ref = iface_host_by_ref[ib.vm_interface_ref]
+        bridge_host_ref = iface_host_by_ref[ib.bridge_interface_ref]
+        if host_kind_by_ref.get(vm_host_ref) != "virtual":
+            raise HTTPException(
+                status_code=422,
+                detail=f"Interface bridge #{idx}: only VM interfaces can attach to a bridge",
+            )
+        if vm_host_ref == bridge_host_ref:
+            raise HTTPException(
+                status_code=422,
+                detail=f"Interface bridge #{idx}: the bridge must be on a different (parent) host",
+            )
+        if bridge_host_ref not in parent_refs_by_host.get(vm_host_ref, set()):
+            raise HTTPException(
+                status_code=422,
+                detail=f"Interface bridge #{idx}: the bridge must be on one of the VM's parent nodes",
+            )
+
     # ---- Bonds cross-refs ----
     _check_unique([b.ref for b in payload.bonds], "bond")
     # member ref -> its parent ref, to verify a bond's members share its parent.
@@ -1073,8 +1142,9 @@ def import_all(
         # DB-level cascades take care of the rest:
         #   Site → Network → Interface, Vip
         #   Host → Interface, HostLabel, HostParent (as VM or as parent)
-        #   Interface → host_link (both endpoints CASCADE), so host-host links
-        #          go when their interfaces do (via the Host cascade above)
+        #   Interface → host_link, interface_bridge (all endpoints CASCADE), so
+        #          host-host links and bridge attachments go when their
+        #          interfaces do (via the Host cascade above)
         #   Label → HostLabel
         #   Wifi → sets Network.wifi_id to NULL (irrelevant since networks
         #          will already be gone via Site cascade)
@@ -1374,6 +1444,17 @@ def import_all(
             )
         )
 
+    # Interface→bridge attachments (#75) — after interfaces and parents exist.
+    for ib in payload.interface_bridges:
+        session.add(
+            InterfaceBridge(
+                tenant_id=tenant_id,
+                **owner,
+                vm_interface_id=interface_uuid[ib.vm_interface_ref],
+                bridge_interface_id=interface_uuid[ib.bridge_interface_ref],
+            )
+        )
+
     # Bonds — after appliances/ports and interfaces, so member ids exist.
     # Membership is set by stamping bond_id on each member row.
     for bd in payload.bonds:
@@ -1412,6 +1493,7 @@ def import_all(
         "appliance_ports": len(payload.appliance_ports),
         "appliance_links": len(payload.appliance_links),
         "host_links": len(payload.host_links),
+        "interface_bridges": len(payload.interface_bridges),
         "bonds": len(payload.bonds),
     }
 

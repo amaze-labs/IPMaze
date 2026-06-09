@@ -95,10 +95,20 @@ const EDGE_LAYER_STYLES: Record<
   },
 };
 
+// VM-interface → parent-node bridge attachments (#75): a distinct dashed style
+// so they read apart from plain logical-network membership lines.
+const BRIDGE_EDGE_STYLE: React.CSSProperties = {
+  stroke: "hsl(var(--heroui-success-500, 142 71% 45%))",
+  strokeDasharray: "2 4",
+  strokeWidth: 1.75,
+};
+
 function edgeStyle(
   layer: TopoEdgeLayer,
   aggregated?: boolean,
+  kind?: string,
 ): React.CSSProperties {
+  if (kind === "bridge") return BRIDGE_EDGE_STYLE;
   const { stroke, strokeWidth, strokeDasharray } = EDGE_LAYER_STYLES[layer];
   return {
     stroke,
@@ -243,7 +253,7 @@ export function InfrastructurePage() {
         label: e.label,
         labelShowBg: true,
         labelBgPadding: [4, 2] as [number, number],
-        style: edgeStyle(e.layer, e.aggregated),
+        style: edgeStyle(e.layer, e.aggregated, e.kind),
         data: { aggregated: e.aggregated },
       })),
     [renderEdgeSpecs],

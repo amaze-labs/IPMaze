@@ -786,6 +786,7 @@ export const TOPO_EDGE_KINDS = [
   "membership",
   "containment",
   "vpn",
+  "bridge",
 ] as const;
 export type TopoEdgeKind = (typeof TOPO_EDGE_KINDS)[number];
 

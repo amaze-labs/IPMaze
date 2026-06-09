@@ -284,7 +284,8 @@ export function transformTopology(opts: TransformOptions): TransformResult {
     return e.source;
   };
 
-  // ---- which endpoints are "relevant" (cabled-visible or bonded) ----
+  // ---- which endpoints are "relevant" (so their interface/port row renders:
+  // cabled-visible, bridge-attached, or bonded) ----
   const cabledEndpoints = new Set<string>();
   if (layers.physical) {
     for (const e of data.edges) {
@@ -296,6 +297,19 @@ export function transformTopology(opts: TransformOptions): TransformResult {
       if (d.source_port_id) cabledEndpoints.add(d.source_port_id);
       if (d.source_interface_id) cabledEndpoints.add(d.source_interface_id);
       if (d.target_port_id) cabledEndpoints.add(d.target_port_id);
+      if (d.target_interface_id) cabledEndpoints.add(d.target_interface_id);
+    }
+  }
+  // Bridge attachments (#75) are logical: their interface rows must render when
+  // the logical layer is on so the dashed edge can anchor to them.
+  if (layers.logical) {
+    for (const e of data.edges) {
+      if (e.kind !== "bridge") continue;
+      const src = cableSource(e);
+      const tgt = cableTarget(e);
+      if (!visibleIds.has(src) || !visibleIds.has(tgt)) continue;
+      const d = e.data as RawCable;
+      if (d.source_interface_id) cabledEndpoints.add(d.source_interface_id);
       if (d.target_interface_id) cabledEndpoints.add(d.target_interface_id);
     }
   }
@@ -404,6 +418,28 @@ export function transformTopology(opts: TransformOptions): TransformResult {
         targetHandle: NODE_TARGET_HANDLE,
         layer: "site",
         kind: "vpn",
+      });
+    }
+  }
+
+  // VM interface → parent-node bridge (#75). Handled separately from the
+  // membership loop: both endpoints are host interfaces, so they remap to their
+  // per-network copy (#76) — the un-remapped host ids aren't in visibleIds.
+  if (layers.logical) {
+    for (const e of data.edges) {
+      if (e.kind !== "bridge") continue;
+      const source = cableSource(e);
+      const target = cableTarget(e);
+      if (!visibleIds.has(source) || !visibleIds.has(target)) continue;
+      const d = e.data as RawCable;
+      edges.push({
+        id: e.id,
+        source,
+        target,
+        sourceHandle: d.source_interface_id,
+        targetHandle: d.target_interface_id,
+        layer: "logical",
+        kind: "bridge",
       });
     }
   }
