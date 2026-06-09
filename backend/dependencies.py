@@ -397,7 +397,17 @@ static_token_scheme = HTTPBearer(
 )
 
 
+def _throttle_invalid_token(request: Request) -> None:
+    """Count an invalid Authorization-header credential against the
+    caller's IP; raises 429 (Retry-After set) once the budget is gone.
+    Lazy import for the same reason verify_jwt lazy-imports models."""
+    from rate_limit import client_ip, enforce, invalid_token_limiter
+
+    enforce(invalid_token_limiter, f"badtok:{client_ip(request)}")
+
+
 def verify_jwt(
+    request: Request,
     response: Response,
     cookie_token: Optional[str] = Depends(cookie_scheme),
     header_creds: Optional[HTTPAuthorizationCredentials] = Depends(
@@ -435,6 +445,9 @@ def verify_jwt(
                 select(User).where(User.api_token == token)
             ).first()
             if not user:
+                # Throttle token guessing: after too many invalid tokens
+                # from one IP within the window, answer 429 instead of 401.
+                _throttle_invalid_token(request)
                 raise HTTPException(status_code=401, detail="Invalid token")
             result = {"user_id": user.id, "username": user.username}
             # CLAUDE.md: "verify_jwt return shape MUST stay {user_id,
@@ -451,6 +464,9 @@ def verify_jwt(
         # Authorization header was set but doesn't carry an `ipmz_` token.
         # The legacy "JWT via Bearer" path is gone; tell the caller
         # explicitly instead of silently falling back on the cookie.
+        # Same throttling as an invalid static token — it's the same
+        # header channel and the same probing surface.
+        _throttle_invalid_token(request)
         raise HTTPException(
             status_code=401,
             detail=(
@@ -595,7 +611,7 @@ def get_context(
         return ctx
 
     # ---- User path (cookie session or ipmz_ token), unchanged ----
-    user_data = verify_jwt(response, cookie_token, header_creds, session)
+    user_data = verify_jwt(request, response, cookie_token, header_creds, session)
     user_id: UUID = user_data["user_id"]
     username: str = user_data["username"]
 

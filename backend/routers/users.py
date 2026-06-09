@@ -34,6 +34,13 @@ from dependencies import (
 )
 from audit import record_audit, request_fields
 from logging_config import get_logger
+from rate_limit import (
+    client_ip,
+    enforce,
+    login_ip_limiter,
+    login_username_limiter,
+    register_limiter,
+)
 
 log = get_logger("users")
 
@@ -159,12 +166,17 @@ def auth_config_endpoint() -> dict:
 
 
 @router.post("/api/register", tags=["users"])
-def register(request: RegisterRequest, session: Session = Depends(get_session)) -> dict:
+def register(
+    request: RegisterRequest,
+    http_request: Request,
+    session: Session = Depends(get_session),
+) -> dict:
     _reject_in_oidc_mode(
         "Registration is disabled (managed by your identity provider)"
     )
     if not REGISTRATION_ENABLED:
         raise HTTPException(status_code=403, detail="Registration is disabled.")
+    enforce(register_limiter, f"register:ip:{client_ip(http_request)}")
     assert_password_compliant(request.password)
     statement = select(User).where(User.username == request.username)
     if session.exec(statement).first():
@@ -193,6 +205,12 @@ def login(
     _reject_in_oidc_mode(
         "Password login is disabled (use Sign in with SSO)"
     )
+    # Two buckets: per client IP (one box spraying many accounts) and per
+    # username across IPs (a distributed spray against one account). Both
+    # count every attempt, successful or not — 5/min is far above any
+    # human login cadence.
+    enforce(login_ip_limiter, f"login:ip:{client_ip(http_request)}")
+    enforce(login_username_limiter, f"login:user:{request.username[:256]}")
     statement = select(User).where(User.username == request.username)
     user = session.exec(statement).first()
     # Reject password login for OIDC-provisioned users (password_hash is None
