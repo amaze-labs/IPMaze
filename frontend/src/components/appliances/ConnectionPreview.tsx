@@ -18,8 +18,10 @@ export interface PreviewMember {
   /** e.g. "Port 5" or "eth0". */
   label: string;
   bondId?: string | null;
-  /** The 1-hop neighbor this member is cabled to, if any. */
-  peer?: { deviceName: string; portLabel: string } | null;
+  /** The 1-hop neighbor this member is cabled to, if any. `virtual` marks a
+   *  logical connection (bridge attachment / intra-host bridge) — rendered as
+   *  a dashed edge instead of a solid cable. */
+  peer?: { deviceName: string; portLabel: string; virtual?: boolean } | null;
 }
 
 export interface PreviewBond {
@@ -46,6 +48,7 @@ interface Row {
   muted: boolean;
   edgeTo?: string; // neighbor device name
   edgeLabel?: string; // remote port/interface, or "LAG"
+  edgeVirtual?: boolean; // logical (bridge) connection → dashed edge
 }
 
 const VIEW_W = 520;
@@ -92,6 +95,7 @@ export function ConnectionPreview({
         // If the bond isn't aggregate-connected, surface any individual cable.
         edgeTo: aggregate ? undefined : m.peer?.deviceName,
         edgeLabel: aggregate ? undefined : m.peer?.portLabel,
+        edgeVirtual: aggregate ? undefined : m.peer?.virtual,
       });
     }
   }
@@ -107,6 +111,7 @@ export function ConnectionPreview({
       muted: false,
       edgeTo: m.peer.deviceName,
       edgeLabel: m.peer.portLabel,
+      edgeVirtual: m.peer.virtual,
     });
   }
 
@@ -169,6 +174,7 @@ export function ConnectionPreview({
                   stroke="currentColor"
                   strokeOpacity={0.55}
                   strokeWidth={aggregate ? 2.5 : 1.25}
+                  strokeDasharray={r.edgeVirtual ? "4 3" : undefined}
                 />
                 {r.edgeLabel && (
                   <text

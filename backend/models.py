@@ -1048,6 +1048,15 @@ class Interface(InterfaceBase, table=True):
     bond_id: Optional[UUID] = Field(
         default=None, foreign_key="bond.id", index=True, ondelete="SET NULL"
     )
+    # Intra-host virtual stacking (Proxmox-style): the interface this one is
+    # bridged to ON THE SAME HOST — e.g. vmbr0 → vlan69. Combined with a VM's
+    # InterfaceBridge attachment this yields the full chain
+    # device → vmbr0 → vlan69. NULL = not bridged. SET NULL on delete of the
+    # target (the pointing interface survives). Same-host + no-cycle rules are
+    # enforced in the router (a per-field validator can't see the other row).
+    bridged_to_interface_id: Optional[UUID] = Field(
+        default=None, foreign_key="interface.id", index=True, ondelete="SET NULL"
+    )
     created_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
     updated_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
 
@@ -1074,6 +1083,7 @@ class InterfaceRead(InterfaceBase):
     tenant_id: Optional[UUID] = None
     created_by_token_id: Optional[UUID] = None
     bond_id: Optional[UUID] = None
+    bridged_to_interface_id: Optional[UUID] = None
     created_at: datetime
     updated_at: datetime
 
@@ -1085,6 +1095,9 @@ class InterfaceUpdate(SQLModel):
     tagged: Optional[bool] = None
     network_id: Optional[UUID] = None
     host_id: Optional[UUID] = None
+    # Intra-host bridge pointer. exclude_unset semantics: omit to leave
+    # untouched, send null to detach.
+    bridged_to_interface_id: Optional[UUID] = None
 
     @field_validator("ip")
     @classmethod

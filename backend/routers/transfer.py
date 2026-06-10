@@ -160,7 +160,12 @@ class InterfaceIn(BaseModel):
     mac: Optional[str] = None
     tagged: bool = False
     host_ref: str
-    network_ref: str
+    # Optional — an interface need not be on a network (and with no network
+    # there is no IP; validated below).
+    network_ref: Optional[str] = None
+    # Intra-host virtual stacking: the SAME-HOST interface this one is bridged
+    # to (vmbr0 → vlan69). Optional; validated below.
+    bridged_to_ref: Optional[str] = None
 
     @field_validator("ip")
     @classmethod
@@ -523,6 +528,9 @@ def export_all(
                 "tagged": bool(i.tagged),
                 "host_ref": host_ref.get(i.host_id),
                 "network_ref": network_ref.get(i.network_id),
+                "bridged_to_ref": interface_ref.get(i.bridged_to_interface_id)
+                if i.bridged_to_interface_id
+                else None,
             }
             for i in interfaces
         ],
@@ -812,17 +820,68 @@ def import_all(
                     )
 
     subnet_by_network_ref = {n.ref: n.subnet for n in payload.networks}
+    iface_by_ref = {
+        iface.ref: iface for iface in payload.interfaces if iface.ref is not None
+    }
     for idx, iface in enumerate(payload.interfaces):
         if iface.host_ref not in host_refs:
             raise HTTPException(
                 status_code=422,
                 detail=f"Interface #{idx} ({iface.name}): host_ref '{iface.host_ref}' does not match any host",
             )
-        if iface.network_ref not in network_refs:
+        if iface.network_ref is None:
+            # No network ⇒ no IP (nothing to validate/de-duplicate against).
+            if iface.ip is not None:
+                raise HTTPException(
+                    status_code=422,
+                    detail=f"Interface #{idx} ({iface.name}): an IP requires a network",
+                )
+        elif iface.network_ref not in network_refs:
             raise HTTPException(
                 status_code=422,
                 detail=f"Interface #{idx} ({iface.name}): network_ref '{iface.network_ref}' does not match any network",
             )
+        # Intra-host bridge pointer: target must be a referenced interface on
+        # the SAME host, and the document's chain must not loop.
+        if iface.bridged_to_ref is not None:
+            target = iface_by_ref.get(iface.bridged_to_ref)
+            if target is None:
+                raise HTTPException(
+                    status_code=422,
+                    detail=f"Interface #{idx} ({iface.name}): bridged_to_ref '{iface.bridged_to_ref}' does not match any interface",
+                )
+            if iface.ref is not None and iface.bridged_to_ref == iface.ref:
+                raise HTTPException(
+                    status_code=422,
+                    detail=f"Interface #{idx} ({iface.name}): an interface cannot be bridged to itself",
+                )
+            if target.host_ref != iface.host_ref:
+                raise HTTPException(
+                    status_code=422,
+                    detail=f"Interface #{idx} ({iface.name}): bridged_to interface must be on the same host",
+                )
+            # Walk the document chain to reject cycles (A → B → A).
+            visited = {iface.ref} if iface.ref is not None else set()
+            cursor = target
+            for _ in range(32):
+                if cursor.ref is not None:
+                    if cursor.ref in visited:
+                        raise HTTPException(
+                            status_code=422,
+                            detail=f"Interface #{idx} ({iface.name}): bridge chain would form a cycle",
+                        )
+                    visited.add(cursor.ref)
+                if cursor.bridged_to_ref is None:
+                    break
+                nxt = iface_by_ref.get(cursor.bridged_to_ref)
+                if nxt is None:
+                    break  # dangling ref → reported on its own row
+                cursor = nxt
+            else:
+                raise HTTPException(
+                    status_code=422,
+                    detail=f"Interface #{idx} ({iface.name}): bridge chain exceeds 32 hops",
+                )
 
     for idx, v in enumerate(payload.vips):
         if v.network_ref not in network_refs:
@@ -1320,6 +1379,7 @@ def import_all(
             primary_ref = deduped[0]
         row.parent_host_id = host_uuid[primary_ref]
 
+    iface_rows: list[tuple[InterfaceIn, Interface]] = []
     for iface in payload.interfaces:
         row = Interface(
             tenant_id=tenant_id,
@@ -1329,9 +1389,12 @@ def import_all(
             mac=iface.mac,
             tagged=iface.tagged,
             host_id=host_uuid[iface.host_ref],
-            network_id=network_uuid[iface.network_ref],
+            network_id=(
+                network_uuid[iface.network_ref] if iface.network_ref else None
+            ),
         )
         session.add(row)
+        iface_rows.append((iface, row))
         # Record the id (set by default_factory at construction) so appliance
         # links can target this interface. Only refs that were present.
         if iface.ref is not None:
@@ -1342,6 +1405,13 @@ def import_all(
     # import with links but no appliances would hit a FK error, since there'd
     # be no intervening flush before the link inserts.
     session.flush()
+
+    # Second pass: resolve intra-host bridge pointers (vmbr0 → vlan69) now that
+    # every interface has a fresh UUID — the target may appear later in the doc.
+    for iface, row in iface_rows:
+        if iface.bridged_to_ref is not None:
+            row.bridged_to_interface_id = interface_uuid[iface.bridged_to_ref]
+            session.add(row)
 
     for v in payload.vips:
         row = Vip(

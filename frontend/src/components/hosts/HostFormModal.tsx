@@ -49,12 +49,17 @@ import {
   createInterface,
   deleteInterface,
   listInterfaces,
+  updateInterface,
 } from "@/api/endpoints/interfaces";
 import {
   listAppliances,
   listApplianceLinks,
   unlinkPort,
 } from "@/api/endpoints/appliances";
+import {
+  detachBridge,
+  listInterfaceBridges,
+} from "@/api/endpoints/hostLinks";
 import { listBonds, deleteBond } from "@/api/endpoints/bonds";
 import { listNetworks } from "@/api/endpoints/networks";
 import { ApiError } from "@/api/client";
@@ -306,6 +311,12 @@ export function HostFormModal({
     queryFn: () => listBonds(),
     enabled: isEdit && isOpen,
   });
+  // Virtual wiring (#75): a VM interface's bridge attachments on parent nodes.
+  const interfaceBridgesQuery = useQuery({
+    queryKey: ["interface-bridges"],
+    queryFn: listInterfaceBridges,
+    enabled: isEdit && isOpen,
+  });
 
   const allInterfaces = interfacesQuery.data ?? [];
   const networks = networksQuery.data ?? [];
@@ -314,6 +325,16 @@ export function HostFormModal({
   const allLinks = linksQuery.data ?? [];
   const allBonds = bondsQuery.data ?? [];
   const bondById = new Map(allBonds.map((b) => [b.id, b]));
+  const allHosts = hostsQuery.data ?? [];
+  const hostsById = new Map(allHosts.map((h) => [h.id, h]));
+  const ifaceById = new Map(allInterfaces.map((i) => [i.id, i]));
+  // vm interface id -> its bridge attachments (one per parent node).
+  const bridgesByVmIface = new Map<string, string[]>();
+  for (const b of interfaceBridgesQuery.data ?? []) {
+    const arr = bridgesByVmIface.get(b.vm_interface_id) ?? [];
+    arr.push(b.bridge_interface_id);
+    bridgesByVmIface.set(b.vm_interface_id, arr);
+  }
   const myBonds = host
     ? allBonds.filter((b) => b.host_id === host.id)
     : [];
@@ -376,18 +397,57 @@ export function HostFormModal({
   };
 
   // ---- Live connection-preview model (host side) --------------------
-  const previewMembers: PreviewMember[] = hostInterfaces.map((iface) => {
+  // Physical cables stay on the interface's own row; virtual connections
+  // (same-host "bridged to" + a VM's bridge attachments) are emitted as extra
+  // rows with dashed edges, so one interface can show several hops.
+  const previewMembers: PreviewMember[] = [];
+  for (const iface of hostInterfaces) {
     const link = linkByInterface.get(iface.id);
     const info = link ? portInfo.get(link.port_id) : undefined;
-    return {
+    previewMembers.push({
       id: iface.id,
       label: iface.name,
       bondId: iface.bond_id,
       peer: info
         ? { deviceName: info.applianceName, portLabel: `port ${info.number}` }
         : null,
-    };
-  });
+    });
+    // Intra-host bridge pointer: vmbr0 → vlan69.
+    const bridgedTo = iface.bridged_to_interface_id
+      ? ifaceById.get(iface.bridged_to_interface_id)
+      : undefined;
+    if (bridgedTo) {
+      previewMembers.push({
+        id: `${iface.id}:bridged`,
+        label: iface.name,
+        bondId: null,
+        peer: {
+          deviceName: bridgedTo.name,
+          portLabel: "bridged to",
+          virtual: true,
+        },
+      });
+    }
+    // VM bridge attachments (#75): device → vmbr0 (node) [→ vlan69].
+    for (const bridgeIfaceId of bridgesByVmIface.get(iface.id) ?? []) {
+      const bridgeIface = ifaceById.get(bridgeIfaceId);
+      if (!bridgeIface) continue;
+      const node = hostsById.get(bridgeIface.host_id);
+      const chainEnd = bridgeIface.bridged_to_interface_id
+        ? ifaceById.get(bridgeIface.bridged_to_interface_id)
+        : undefined;
+      previewMembers.push({
+        id: `${iface.id}:bridge:${bridgeIfaceId}`,
+        label: iface.name,
+        bondId: null,
+        peer: {
+          deviceName: node?.hostname ?? "node",
+          portLabel: `${bridgeIface.name}${chainEnd ? ` → ${chainEnd.name}` : ""}`,
+          virtual: true,
+        },
+      });
+    }
+  }
   const previewBonds: PreviewBond[] = myBonds.map((b) => {
     let peerDeviceName: string | null = null;
     for (const mid of b.member_ids) {
@@ -431,6 +491,25 @@ export function HostFormModal({
     onSuccess: () => {
       invalidateWiring(queryClient);
       setConfirmDeleteBond(null);
+    },
+  });
+
+  // Clear an interface's intra-host bridge pointer (vmbr0 ↛ vlan69).
+  const unbridgeMutation = useMutation({
+    mutationFn: async (interfaceId: string) =>
+      updateInterface(interfaceId, { bridged_to_interface_id: null }),
+    onSuccess: () => invalidateWiring(queryClient),
+  });
+
+  // Detach one VM-interface → bridge attachment (#75).
+  const detachBridgeMutation = useMutation({
+    mutationFn: async (vars: {
+      vmInterfaceId: string;
+      bridgeInterfaceId: string;
+    }) => detachBridge(vars.vmInterfaceId, vars.bridgeInterfaceId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["interface-bridges"] });
+      invalidateWiring(queryClient);
     },
   });
 
@@ -954,6 +1033,18 @@ export function HostFormModal({
                             const linkPortInfo = link
                               ? portInfo.get(link.port_id)
                               : undefined;
+                            // Virtual wiring: intra-host bridge pointer +
+                            // (VMs) bridge attachments on parent nodes.
+                            const bridgedToIface = iface?.bridged_to_interface_id
+                              ? ifaceById.get(iface.bridged_to_interface_id)
+                              : undefined;
+                            const ifaceBridges = iface
+                              ? (bridgesByVmIface.get(iface.id) ?? [])
+                              : [];
+                            const hasConnection =
+                              !!linkPortInfo ||
+                              !!bridgedToIface ||
+                              ifaceBridges.length > 0;
                             return (
                               <div
                                 key={row.key}
@@ -999,17 +1090,22 @@ export function HostFormModal({
                                       </span>
                                     )}
                                   </div>
-                                  {/* Row 2: network subnet */}
-                                  <div className="flex items-center gap-1.5 text-default-400 pl-[18px]">
-                                    <ArrowRight size={11} className="shrink-0" />
-                                    <span className="font-mono text-xs break-all">
-                                      {network?.subnet ?? "Unknown network"}
-                                    </span>
-                                  </div>
-                                  {/* Row 3 (edit): current cabling */}
+                                  {/* Row 2: network subnet (omitted when the
+                                      interface isn't on a network) */}
+                                  {network && (
+                                    <div className="flex items-center gap-1.5 text-default-400 pl-[18px]">
+                                      <ArrowRight size={11} className="shrink-0" />
+                                      <span className="font-mono text-xs break-all">
+                                        {network.subnet}
+                                      </span>
+                                    </div>
+                                  )}
+                                  {/* Row 3 (edit): connections — the physical
+                                      cable plus the Proxmox-style virtual
+                                      chain (device → vmbr0 → vlan69). */}
                                   {isEdit && (
-                                    <div className="pl-[18px]">
-                                      {linkPortInfo ? (
+                                    <div className="pl-[18px] flex flex-col gap-0.5">
+                                      {linkPortInfo && iface && (
                                         <span className="inline-flex items-center gap-1.5 text-[11px] text-foreground/80">
                                           <ArrowRight
                                             size={11}
@@ -1019,8 +1115,101 @@ export function HostFormModal({
                                             {linkPortInfo.applianceName} · port{" "}
                                             {linkPortInfo.number}
                                           </span>
+                                          {canWrite && (
+                                            <button
+                                              type="button"
+                                              onClick={() =>
+                                                ifaceUnlinkMutation.mutate(
+                                                  iface.id
+                                                )
+                                              }
+                                              className="text-default-400 hover:text-danger transition-colors"
+                                              aria-label="Disconnect cable"
+                                              title="Disconnect cable"
+                                            >
+                                              <Unplug size={11} />
+                                            </button>
+                                          )}
                                         </span>
-                                      ) : (
+                                      )}
+                                      {bridgedToIface && iface && (
+                                        <span className="inline-flex items-center gap-1.5 text-[11px] text-foreground/80">
+                                          <ArrowRight
+                                            size={11}
+                                            className="text-secondary shrink-0"
+                                          />
+                                          <span className="font-mono">
+                                            bridged to {bridgedToIface.name}
+                                          </span>
+                                          {canWrite && (
+                                            <button
+                                              type="button"
+                                              onClick={() =>
+                                                unbridgeMutation.mutate(iface.id)
+                                              }
+                                              className="text-default-400 hover:text-danger transition-colors"
+                                              aria-label="Remove bridge"
+                                              title="Remove bridge"
+                                            >
+                                              <Unplug size={11} />
+                                            </button>
+                                          )}
+                                        </span>
+                                      )}
+                                      {iface &&
+                                        ifaceBridges.map((bridgeIfaceId) => {
+                                          const bridgeIface =
+                                            ifaceById.get(bridgeIfaceId);
+                                          if (!bridgeIface) return null;
+                                          const node = hostsById.get(
+                                            bridgeIface.host_id
+                                          );
+                                          const chainEnd =
+                                            bridgeIface.bridged_to_interface_id
+                                              ? ifaceById.get(
+                                                  bridgeIface.bridged_to_interface_id
+                                                )
+                                              : undefined;
+                                          return (
+                                            <span
+                                              key={bridgeIfaceId}
+                                              className="inline-flex items-center gap-1.5 text-[11px] text-foreground/80"
+                                            >
+                                              <ArrowRight
+                                                size={11}
+                                                className="text-secondary shrink-0"
+                                              />
+                                              <span className="font-mono">
+                                                virtually connected to{" "}
+                                                {bridgeIface.name}
+                                                {node
+                                                  ? ` (${node.hostname})`
+                                                  : ""}
+                                                {chainEnd
+                                                  ? ` → bridged to ${chainEnd.name}`
+                                                  : ""}
+                                              </span>
+                                              {canWrite && (
+                                                <button
+                                                  type="button"
+                                                  onClick={() =>
+                                                    detachBridgeMutation.mutate({
+                                                      vmInterfaceId: iface.id,
+                                                      bridgeInterfaceId:
+                                                        bridgeIfaceId,
+                                                    })
+                                                  }
+                                                  className="text-default-400 hover:text-danger transition-colors"
+                                                  aria-label="Detach bridge"
+                                                  title="Detach bridge"
+                                                >
+                                                  <Unplug size={11} />
+                                                </button>
+                                              )}
+                                            </span>
+                                          );
+                                        })}
+                                      {!hasConnection && (
                                         <span className="text-default-400/60 italic text-[11px]">
                                           Not connected
                                         </span>
@@ -1029,33 +1218,13 @@ export function HostFormModal({
                                   )}
                                 </div>
                                 <div className="flex items-center gap-1 shrink-0">
+                                  {/* Connect stays available even when cabled
+                                      — virtual connections (bridges) coexist
+                                      with the physical cable; each line above
+                                      has its own inline disconnect. */}
                                   {isEdit &&
                                     iface &&
-                                    (link ? (
-                                      <ReadOnlyTooltip show={!canWrite}>
-                                        <Button
-                                          type="button"
-                                          size="sm"
-                                          variant="light"
-                                          radius="full"
-                                          className="h-7 px-2 min-w-0 text-default-400 hover:text-danger"
-                                          isDisabled={!canWrite}
-                                          isLoading={
-                                            ifaceUnlinkMutation.isPending &&
-                                            ifaceUnlinkMutation.variables ===
-                                              iface.id
-                                          }
-                                          onPress={() =>
-                                            ifaceUnlinkMutation.mutate(iface.id)
-                                          }
-                                          startContent={<Unplug size={13} />}
-                                        >
-                                          <span className="text-[11px]">
-                                            Disconnect
-                                          </span>
-                                        </Button>
-                                      </ReadOnlyTooltip>
-                                    ) : (
+                                    (
                                       <ReadOnlyTooltip show={!canWrite}>
                                         <Button
                                           type="button"
@@ -1074,7 +1243,7 @@ export function HostFormModal({
                                           </span>
                                         </Button>
                                       </ReadOnlyTooltip>
-                                    ))}
+                                    )}
                                   <Button
                                     type="button"
                                     isIconOnly
@@ -1383,14 +1552,27 @@ export function HostFormModal({
         isLoading={ifaceDeleteMutation.isPending}
       />
 
-      {/* Connect a single interface to an appliance port (edit mode) */}
+      {/* Connect a single interface: appliance port (cable) and/or a
+          Proxmox-style virtual connection (edit mode) */}
       {isEdit && host && (
         <ConnectInterfaceModal
           isOpen={!!connectingInterfaceId}
           onClose={() => setConnectingInterfaceId(null)}
-          interfaceId={connectingInterfaceId}
+          sourceInterface={
+            hostInterfaces.find((i) => i.id === connectingInterfaceId) ?? null
+          }
+          sourceHost={host}
           appliances={appliances}
+          interfaces={allInterfaces}
+          hosts={allHosts}
           connectedPortIds={connectedPortIds}
+          attachedBridgeIds={
+            new Set(
+              connectingInterfaceId
+                ? bridgesByVmIface.get(connectingInterfaceId) ?? []
+                : []
+            )
+          }
         />
       )}
 

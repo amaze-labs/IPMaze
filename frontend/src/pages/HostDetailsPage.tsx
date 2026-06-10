@@ -198,9 +198,16 @@ export function HostDetailsPage() {
     return `${peerHost?.hostname ?? "host"} · ${peer.name}`;
   };
   // Label a bridge as "{node} · {iface}" (the bridge interface lives on the
-  // parent node).
-  const bridgeLabel = (bridgeInterfaceId: string) =>
-    ifacePeerLabel(bridgeInterfaceId);
+  // parent node), extended with the intra-host chain when the bridge itself
+  // is bridged onward (vmbr0 → vlan69).
+  const bridgeLabel = (bridgeInterfaceId: string) => {
+    const base = ifacePeerLabel(bridgeInterfaceId);
+    const bridge = allInterfacesById.get(bridgeInterfaceId);
+    const chainEnd = bridge?.bridged_to_interface_id
+      ? allInterfacesById.get(bridge.bridged_to_interface_id)
+      : undefined;
+    return chainEnd ? `${base} → ${chainEnd.name}` : base;
+  };
 
   const [editOpen, setEditOpen] = useState(false);
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);

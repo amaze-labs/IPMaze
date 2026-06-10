@@ -387,6 +387,9 @@ export const InterfaceSchema = z.object({
   host_id: z.string().uuid(),
   // Link-aggregation membership — null = not in a bond.
   bond_id: z.string().uuid().nullable().optional(),
+  // Intra-host virtual stacking (Proxmox-style): the SAME-HOST interface this
+  // one is bridged to (vmbr0 → vlan69). null = not bridged.
+  bridged_to_interface_id: z.string().uuid().nullable().optional(),
   user_id: z.string().uuid(),
   tenant_id: tenantIdField,
   created_at: z.string(),
@@ -410,6 +413,8 @@ const InterfaceWriteObject = z.object({
   // Optional — no network means no IP.
   network_id: z.string().uuid().optional().nullable(),
   host_id: z.string().uuid(),
+  // Intra-host bridge pointer; null detaches, omitted leaves untouched.
+  bridged_to_interface_id: z.string().uuid().optional().nullable(),
 });
 
 // An IP only makes sense inside a network (mirrors the backend rule).

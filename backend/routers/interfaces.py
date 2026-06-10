@@ -116,6 +116,67 @@ def update_interface(
                 if collision:
                     raise HTTPException(status_code=409, detail=collision)
 
+    # Intra-host bridge pointer (vmbr0 → vlan69): the target must be another
+    # interface ON THE SAME HOST, and following the chain must not loop back.
+    # Null detaches; omitted leaves the pointer untouched.
+    if (
+        "bridged_to_interface_id" in update_data
+        and update_data["bridged_to_interface_id"] is not None
+    ):
+        target_id = update_data["bridged_to_interface_id"]
+        if target_id == interface_db.id:
+            raise HTTPException(
+                status_code=422,
+                detail="An interface cannot be bridged to itself",
+            )
+        target = scoped_get(
+            session, Interface, target_id, ctx, "Bridge target interface not found"
+        )
+        final_host_id = update_data.get("host_id", interface_db.host_id)
+        if target.host_id != final_host_id:
+            raise HTTPException(
+                status_code=422,
+                detail="An interface can only be bridged to another interface on the same host",
+            )
+        # Cycle walk: the NEW edge is self → target, so start from the target
+        # and follow existing pointers; reaching self (or any visited node)
+        # would close a loop. Also caps absurdly deep chains.
+        visited = {interface_db.id}
+        cursor: Interface | None = target
+        for _ in range(32):
+            if cursor is None:
+                break
+            if cursor.id in visited:
+                raise HTTPException(
+                    status_code=422,
+                    detail="Bridge chain would form a cycle",
+                )
+            visited.add(cursor.id)
+            if cursor.bridged_to_interface_id is None:
+                break
+            cursor = session.get(Interface, cursor.bridged_to_interface_id)
+        else:
+            raise HTTPException(
+                status_code=422, detail="Bridge chain exceeds 32 hops"
+            )
+
+    # Moving the interface to another host invalidates same-host bridge
+    # pointers: clear ours (unless an explicit one was just validated against
+    # the new host above) and detach any interface bridged to this one.
+    if (
+        "host_id" in update_data
+        and update_data["host_id"] != interface_db.host_id
+    ):
+        if "bridged_to_interface_id" not in update_data:
+            interface_db.bridged_to_interface_id = None
+        for r in session.exec(
+            select(Interface).where(
+                Interface.bridged_to_interface_id == interface_db.id
+            )
+        ).all():
+            r.bridged_to_interface_id = None
+            session.add(r)
+
     for key, value in update_data.items():
         setattr(interface_db, key, value)
 
