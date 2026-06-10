@@ -102,11 +102,13 @@ ENV PYTHONUNBUFFERED=1 \
     # Empty allowlist by default — same-origin SPA needs no CORS. Override
     # if you put a reverse proxy on a different hostname.
     CORS_ALLOWED_ORIGINS="" \
-    # Trust X-Forwarded-* from any IP (uvicorn reads this env var). Lets
-    # the app see real client IPs and schemes when behind Caddy /
-    # Traefik / nginx. Override with a CIDR list if you want tighter
-    # trust boundaries.
-    FORWARDED_ALLOW_IPS="*"
+    # Which peers are trusted to set X-Forwarded-* (uvicorn reads this
+    # env var). Default is loopback only: with `*` ANY direct client
+    # could spoof its IP via X-Forwarded-For and bypass IP-keyed rate
+    # limits / pollute the audit log. When running behind a reverse
+    # proxy (Caddy / Traefik / nginx), set this to the proxy's IP or
+    # CIDR so the app sees real client addresses.
+    FORWARDED_ALLOW_IPS="127.0.0.1"
 
 # Bring in the venv first so changes to source code don't bust this layer.
 COPY --from=backend-builder /opt/venv /opt/venv

@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import os
 import secrets
 from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, Optional, Tuple
@@ -54,6 +55,17 @@ router = APIRouter()
 OIDC_STATE_COOKIE = "oidc_state"
 # Cookie TTL is configurable via the OIDC_STATE_TTL_SECONDS env var
 # (default 600s) — imported from dependencies above.
+
+# Legacy opt-in: when true, the first OIDC login whose username matches an
+# existing local account (oidc_sub NULL) silently claims that account —
+# including all its sites/networks/tokens. That lets anyone who controls a
+# matching username at the IdP take over a pre-existing local account, so
+# the default is OFF: the OIDC arrival gets a fresh user instead (8-hex
+# suffix on collision, the normal rule). Every link performed under this
+# flag is recorded as a security audit row (oidc.account_linked).
+OIDC_LINK_LOCAL_BY_USERNAME = (
+    os.getenv("OIDC_LINK_LOCAL_BY_USERNAME", "false").lower() == "true"
+)
 
 # Per-process caches for the IdP discovery doc and its JWKS. Refreshed on
 # process restart; key rotation requires a backend restart, which is fine
@@ -300,13 +312,36 @@ def _disambiguate_username(session: Session, base: str) -> str:
 async def _validate_id_token(
     id_token: str, expected_nonce: str
 ) -> Dict[str, Any]:
+    global _jwks_cache
     assert auth_config.oidc is not None
     discovery = await _get_discovery()
-    jwks_raw = await _get_jwks()
+
+    # Signature verification with a one-shot JWKS refresh: the per-process
+    # JWKS cache lives for the whole process, so an IdP key rotation makes
+    # every login fail with an unknown kid until a restart. On the first
+    # signature/kid error, drop the cache, refetch, and try once more.
+    token = None
+    for attempt in range(2):
+        jwks_raw = await _get_jwks()
+        try:
+            key_set = KeySet.import_key_set(jwks_raw)
+            token = jose_jwt.decode(id_token, key_set)
+            break
+        except (JoseError, ValueError) as exc:
+            if attempt == 0:
+                log.info(
+                    "ID token signature check failed (%s) — refreshing "
+                    "JWKS and retrying once",
+                    exc,
+                )
+                _jwks_cache = None
+                continue
+            raise _OidcError(
+                f"ID token validation failed: {exc}",
+                code="id_token_invalid",
+            )
 
     try:
-        key_set = KeySet.import_key_set(jwks_raw)
-        token = jose_jwt.decode(id_token, key_set)
         claims_registry = JWTClaimsRegistry(
             iss={
                 "essential": True,
@@ -604,14 +639,32 @@ async def _oidc_callback_impl(
             existing = session.exec(
                 select(User).where(User.username == username)
             ).first()
-            if existing is not None and existing.oidc_sub is None:
+            if (
+                existing is not None
+                and existing.oidc_sub is None
+                and OIDC_LINK_LOCAL_BY_USERNAME
+            ):
                 # Claim a previously-local account with the same username.
+                # Only under the explicit opt-in flag — this merges two
+                # identities, so it leaves a security audit trail.
                 existing.oidc_sub = sub
                 user = existing
+                record_audit(
+                    session,
+                    category="security",
+                    action="oidc.account_linked",
+                    tenant_id=None,
+                    actor_user_id=existing.id,
+                    actor_label=existing.username,
+                    metadata={"sub": sub},
+                    **request_fields(request),
+                )
             else:
-                # Either no collision, or collision against a *different*
-                # OIDC identity. In the latter case suffix the new
-                # arrival's username with a random 8-hex token (see
+                # No implicit claim of local accounts: a same-username
+                # local user keeps their account untouched and the OIDC
+                # arrival gets a fresh user. On any collision (local OR
+                # a *different* OIDC identity) the new arrival's username
+                # is suffixed with a random 8-hex token (see
                 # `_disambiguate_username`) so they can still sign in
                 # — they can rename themselves in Settings afterwards.
                 unique_username = _disambiguate_username(session, username)
@@ -678,7 +731,11 @@ async def _oidc_callback_impl(
         )
 
     access_token = create_access_token(
-        {"user_id": user.id, "username": user.username}
+        {
+            "user_id": user.id,
+            "username": user.username,
+            "sv": user.session_version,
+        }
     )
     redirect = RedirectResponse("/", status_code=302)
     set_access_token_cookie(redirect, access_token)

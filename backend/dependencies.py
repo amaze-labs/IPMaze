@@ -64,6 +64,14 @@ if not SECRET_KEY:
         "Generate one with: "
         "python -c \"import secrets; print(secrets.token_hex(32))\""
     )
+if len(SECRET_KEY) < 32:
+    # HS256 security degrades directly with key entropy — a short key
+    # makes every session cookie brute-forceable offline.
+    raise RuntimeError(
+        "SECRET_KEY must be at least 32 characters long. "
+        "Generate a strong one with: "
+        "python -c \"import secrets; print(secrets.token_urlsafe(48))\""
+    )
 
 ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_SECONDS = int(os.getenv("ACCESS_TOKEN_EXPIRE_SECONDS", "3600"))
@@ -119,10 +127,40 @@ def generate_tenant_token() -> str:
 # Whether to set the `Secure` flag on the auth cookie. Required (true) in
 # production over HTTPS, must be false on http://localhost during dev.
 COOKIE_SECURE = os.getenv("COOKIE_SECURE", "false").lower() == "true"
+if not COOKIE_SECURE:
+    # Import-time so it lands once, right next to the startup banner —
+    # not buried under per-request noise.
+    from logging_config import get_logger as _get_logger
+
+    _get_logger("dependencies").warning(
+        "COOKIE_SECURE=false — the session cookie will be sent over plain "
+        "HTTP. Do NOT expose this instance publicly without TLS "
+        "(set COOKIE_SECURE=true behind HTTPS)."
+    )
 
 # SameSite policy for the auth cookie. "strict" prevents the cookie from
 # being sent on any cross-site request (best CSRF protection).
 COOKIE_SAMESITE = os.getenv("COOKIE_SAMESITE", "strict").lower()
+if COOKIE_SAMESITE not in {"strict", "lax", "none"}:
+    raise RuntimeError(
+        f"COOKIE_SAMESITE={COOKIE_SAMESITE!r} is not valid. "
+        "Allowed values: strict, lax, none."
+    )
+if COOKIE_SAMESITE == "none" and not COOKIE_SECURE:
+    # Browsers reject SameSite=None cookies without the Secure flag, so
+    # this combination silently breaks every login. Fail fast instead.
+    raise RuntimeError(
+        "COOKIE_SAMESITE=none requires COOKIE_SECURE=true "
+        "(browsers refuse SameSite=None cookies without Secure)."
+    )
+
+# Whether POST /api/register accepts new sign-ups (AUTH_MODE=local only —
+# in OIDC mode provisioning is owned by the IdP and register is always 403).
+# Set to false before exposing the instance publicly, otherwise anyone can
+# create an account.
+REGISTRATION_ENABLED = (
+    os.getenv("REGISTRATION_ENABLED", "true").lower() == "true"
+)
 
 
 # ---------------------------------------------------------------------
@@ -389,7 +427,17 @@ static_token_scheme = HTTPBearer(
 )
 
 
+def _throttle_invalid_token(request: Request) -> None:
+    """Count an invalid Authorization-header credential against the
+    caller's IP; raises 429 (Retry-After set) once the budget is gone.
+    Lazy import for the same reason verify_jwt lazy-imports models."""
+    from rate_limit import client_ip, enforce, invalid_token_limiter
+
+    enforce(invalid_token_limiter, f"badtok:{client_ip(request)}")
+
+
 def verify_jwt(
+    request: Request,
     response: Response,
     cookie_token: Optional[str] = Depends(cookie_scheme),
     header_creds: Optional[HTTPAuthorizationCredentials] = Depends(
@@ -427,6 +475,9 @@ def verify_jwt(
                 select(User).where(User.api_token == token)
             ).first()
             if not user:
+                # Throttle token guessing: after too many invalid tokens
+                # from one IP within the window, answer 429 instead of 401.
+                _throttle_invalid_token(request)
                 raise HTTPException(status_code=401, detail="Invalid token")
             result = {"user_id": user.id, "username": user.username}
             # CLAUDE.md: "verify_jwt return shape MUST stay {user_id,
@@ -443,6 +494,9 @@ def verify_jwt(
         # Authorization header was set but doesn't carry an `ipmz_` token.
         # The legacy "JWT via Bearer" path is gone; tell the caller
         # explicitly instead of silently falling back on the cookie.
+        # Same throttling as an invalid static token — it's the same
+        # header channel and the same probing surface.
+        _throttle_invalid_token(request)
         raise HTTPException(
             status_code=401,
             detail=(
@@ -466,8 +520,15 @@ def verify_jwt(
     except (jwt_exceptions.PyJWTError, ValueError):
         raise HTTPException(status_code=401, detail="Invalid token")
 
-    if not session.get(User, user_id):
+    user = session.get(User, user_id)
+    if not user:
         raise HTTPException(status_code=401, detail="Invalid token")
+
+    # Session revocation epoch: the cookie's "sv" claim must match the
+    # user row. A missing claim counts as 0 so sessions minted before the
+    # claim existed stay valid until the user's first revocation.
+    if payload.get("sv", 0) != user.session_version:
+        raise HTTPException(status_code=401, detail="Session revoked")
 
     # Sliding-session refresh — cookie path only. If more than half the
     # token lifetime has elapsed, mint a fresh JWT and rewrite the
@@ -483,7 +544,11 @@ def verify_jwt(
                 ACCESS_TOKEN_EXPIRE_SECONDS * SESSION_SLIDING_REFRESH_THRESHOLD
             ):
                 new_token = create_access_token(
-                    {"user_id": user_id, "username": username}
+                    {
+                        "user_id": user_id,
+                        "username": username,
+                        "sv": user.session_version,
+                    }
                 )
                 set_access_token_cookie(response, new_token)
         except (OSError, OverflowError, ValueError):
@@ -587,7 +652,7 @@ def get_context(
         return ctx
 
     # ---- User path (cookie session or ipmz_ token), unchanged ----
-    user_data = verify_jwt(response, cookie_token, header_creds, session)
+    user_data = verify_jwt(request, response, cookie_token, header_creds, session)
     user_id: UUID = user_data["user_id"]
     username: str = user_data["username"]
 

@@ -7,6 +7,7 @@ from fastapi import APIRouter, HTTPException, Depends, Query, Response
 from sqlmodel import Session, select, delete as sql_delete
 
 from models import (
+    ROLE_VIEWER,
     AgentReport,
     Site,
     SiteCreate,
@@ -50,6 +51,47 @@ def site_accessible(session: Session, site: Site, ctx: RequestContext) -> bool:
         )
     ).first()
     return membership is not None
+
+
+def require_site_writable(
+    session: Session, site: Site, ctx: RequestContext
+) -> None:
+    """Write-path companion to `site_accessible` for the agent endpoints.
+
+    `require_write(ctx)` alone is not enough here: the agent never sends
+    `X-Tenant-ID`, so a tenant *viewer* calling with their personal-scope
+    user token has ctx.role None and passes it. This helper resolves the
+    caller's role against the SITE's own tenant instead. Raises 404 when
+    the site isn't visible to the caller at all (same shape as the read
+    path, no existence oracle), 403 when it is visible but the role on
+    that tenant is read-only."""
+    not_found = HTTPException(status_code=404, detail="Site not found")
+    read_only = HTTPException(
+        status_code=403, detail="Your role in this tenant is read-only"
+    )
+    # Service-account token: bound to one tenant; its role rides on ctx.
+    if ctx.service_account_id is not None:
+        if site.tenant_id is None or site.tenant_id != ctx.tenant_id:
+            raise not_found
+        if ctx.role == ROLE_VIEWER:
+            raise read_only
+        return
+    # User caller, personal site: only the owner.
+    if site.tenant_id is None:
+        if site.user_id != ctx.user_id:
+            raise not_found
+        return
+    # User caller, tenant site: membership on THAT tenant, viewer rejected.
+    membership = session.exec(
+        select(TenantMembership).where(
+            TenantMembership.tenant_id == site.tenant_id,
+            TenantMembership.user_id == ctx.user_id,
+        )
+    ).first()
+    if membership is None:
+        raise not_found
+    if membership.role == ROLE_VIEWER:
+        raise read_only
 
 
 def _scope_speedtests_to_site(stmt, site: Site):
@@ -177,14 +219,15 @@ def agent_report(
     - updates Site.current_public_ip + public_ip_updated_at (if provided),
     - prunes history older than SPEEDTEST_RETENTION_DAYS days.
 
-    Writes a SiteSpeedtest row, so it requires write access: a viewer
-    tenant token is rejected by `require_write`. Access to the specific
-    site is resolved via `site_accessible` (ownership / membership / the
-    service account's bound tenant)."""
+    Writes a SiteSpeedtest row, so it requires write access on the site's
+    own tenant: `require_site_writable` resolves the caller's membership
+    there (a viewer is rejected even without an X-Tenant-ID header) on
+    top of the scope-level `require_write`."""
     require_write(ctx)
     site = session.get(Site, site_id)
-    if not site or not site_accessible(session, site, ctx):
+    if not site:
         raise HTTPException(status_code=404, detail="Site not found")
+    require_site_writable(session, site, ctx)
 
     now = datetime.now(timezone.utc)
 
@@ -239,12 +282,13 @@ def update_site_public_ip(
     """Update only the site's current egress public IP. Lighter than
     /agent/report — doesn't touch the speedtest history. Designed for
     scheduled probes (cron / k8s CronJob) that only need to track IP
-    changes. Mutates the site, so it requires write access (viewer tenant
-    token rejected); same `site_accessible` check as /agent/report."""
+    changes. Mutates the site, so it requires write access on the site's
+    own tenant; same `require_site_writable` check as /agent/report."""
     require_write(ctx)
     site = session.get(Site, site_id)
-    if not site or not site_accessible(session, site, ctx):
+    if not site:
         raise HTTPException(status_code=404, detail="Site not found")
+    require_site_writable(session, site, ctx)
 
     try:
         ip = str(IPv4Address(payload.public_ip.strip()))

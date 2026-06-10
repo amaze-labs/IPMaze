@@ -10,7 +10,14 @@ import re
 from sqlalchemy import Column, Index, JSON, UniqueConstraint, event, text
 from sqlalchemy.orm import Session as _SASession
 from sqlmodel import Field, SQLModel
-from pydantic import BaseModel, EmailStr, TypeAdapter, field_validator, model_validator
+from pydantic import (
+    BaseModel,
+    EmailStr,
+    Field as PydanticField,
+    TypeAdapter,
+    field_validator,
+    model_validator,
+)
 
 from db_types import UtcDateTime
 
@@ -88,6 +95,11 @@ _FQDN_RE = re.compile(
 # the user row small.
 AVATAR_MAX_BASE64_CHARS = 100_000
 
+# Upper bound for `Site.image_base64` (site photos are larger than
+# avatars but must not balloon the SQLite row / the export document).
+# ~375 KB of raw image.
+SITE_IMAGE_MAX_BASE64_CHARS = 500_000
+
 NAME_MAX = 120
 HOSTNAME_MAX = 64
 DESCRIPTION_MAX = 500
@@ -161,10 +173,23 @@ def _normalize_vpn_endpoint(v: str) -> str:
     return v
 
 
-def _normalize_avatar_base64(v):
-    """Validate + normalize the avatar payload. Accepts None / empty / a
-    raw base64 string / a `data:image/...;base64,...` URL. Always returns
-    raw base64 (no `data:` prefix) or None, so storage stays uniform."""
+def _is_supported_image(data: bytes) -> bool:
+    """Magic-byte sniff for the formats the SPA can actually render as an
+    avatar / site photo: PNG, JPEG, WebP."""
+    return (
+        data.startswith(b"\x89PNG\r\n\x1a\n")
+        or data.startswith(b"\xff\xd8\xff")
+        or (len(data) >= 12 and data[:4] == b"RIFF" and data[8:12] == b"WEBP")
+    )
+
+
+def normalize_base64_image(v, max_chars: int, label: str):
+    """Validate + normalize a base64 image payload. Accepts None / empty /
+    a raw base64 string / a `data:image/...;base64,...` URL. Always returns
+    raw base64 (no `data:` prefix) or None, so storage stays uniform.
+    The decoded bytes must look like a PNG / JPEG / WebP — the value is
+    rendered back as an <img> data URL, so anything else (SVG with script,
+    HTML, random binary) is rejected at the door."""
     if v is None or v == "":
         return None
     # Strip data-URL prefix if the client sent one.
@@ -173,20 +198,28 @@ def _normalize_avatar_base64(v):
         if comma == -1:
             raise ValueError("Invalid data URL")
         v = v[comma + 1:]
-    if len(v) > AVATAR_MAX_BASE64_CHARS:
-        raise ValueError(
-            f"Avatar payload exceeds {AVATAR_MAX_BASE64_CHARS} characters"
-        )
+    if len(v) > max_chars:
+        raise ValueError(f"{label} payload exceeds {max_chars} characters")
     try:
-        _base64.b64decode(v, validate=True)
+        decoded = _base64.b64decode(v, validate=True)
     except (binascii.Error, ValueError) as exc:
         # `binascii.Error` is what `b64decode(..., validate=True)` raises
         # for bad alphabet / bad padding; `ValueError` covers the rare
         # case where the input isn't bytes-like. Anything else escapes
         # — a `MemoryError` here should not be silently turned into a
         # "validation failure" hiding the actual condition.
-        raise ValueError("Avatar must be valid base64") from exc
+        raise ValueError(f"{label} must be valid base64") from exc
+    if not _is_supported_image(decoded):
+        raise ValueError(f"{label} must be a PNG, JPEG or WebP image")
     return v
+
+
+def _normalize_avatar_base64(v):
+    return normalize_base64_image(v, AVATAR_MAX_BASE64_CHARS, "Avatar")
+
+
+def _normalize_site_image_base64(v):
+    return normalize_base64_image(v, SITE_IMAGE_MAX_BASE64_CHARS, "Site image")
 
 
 def normalize_email_address(v):
@@ -267,6 +300,12 @@ class User(UserBase, table=True):
     default_tenant_id: Optional[UUID] = Field(
         default=None, foreign_key="tenant.id", index=True, ondelete="SET NULL"
     )
+    # Session revocation epoch. The current value is embedded in every JWT
+    # as the "sv" claim; verify_jwt rejects cookies whose claim doesn't
+    # match the row. Incrementing it (password change, POST
+    # /api/users/me/logout-all) instantly invalidates every outstanding
+    # session cookie. Static `ipmz_` API tokens are unaffected.
+    session_version: int = Field(default=0, nullable=False)
     created_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
     updated_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
 
@@ -280,7 +319,9 @@ class UserRead(UserBase):
 
 
 class UserUpdate(SQLModel):
-    username: Optional[str] = Field(default=None, max_length=USERNAME_MAX)
+    username: Optional[str] = Field(
+        default=None, min_length=1, max_length=USERNAME_MAX
+    )
     full_name: Optional[str] = Field(default=None, max_length=NAME_MAX)
     email: Optional[str] = Field(default=None, max_length=EMAIL_MAX)
     avatar_base64: Optional[str] = None
@@ -519,6 +560,11 @@ class SiteBase(SQLModel):
     # only a dynamic CGNAT address and no public range.
     public_subnet: Optional[str] = Field(default=None, max_length=SUBNET_MAX)
 
+    @field_validator("image_base64")
+    @classmethod
+    def _validate_image(cls, v):
+        return _normalize_site_image_base64(v)
+
     @field_validator("latitude")
     @classmethod
     def _validate_latitude(cls, v: float) -> float:
@@ -637,6 +683,11 @@ class SiteUpdate(SQLModel):
     download_mbps: Optional[float] = None
     upload_mbps: Optional[float] = None
     public_subnet: Optional[str] = Field(default=None, max_length=SUBNET_MAX)
+
+    @field_validator("image_base64")
+    @classmethod
+    def _validate_image(cls, v):
+        return _normalize_site_image_base64(v)
 
     @field_validator("latitude")
     @classmethod
@@ -848,8 +899,9 @@ class NetworkBase(SQLModel):
     def _validate_vlan(cls, v):
         if v is None:
             return v
-        if not 1 <= v <= 4096:
-            raise ValueError("VLAN must be between 1 and 4096")
+        # 4095 is reserved by 802.1Q and 4096 doesn't fit the 12-bit VID.
+        if not 1 <= v <= 4094:
+            raise ValueError("VLAN must be between 1 and 4094")
         return v
 
     @model_validator(mode="after")
@@ -980,8 +1032,8 @@ class NetworkUpdate(SQLModel):
     @field_validator("vlan")
     @classmethod
     def _validate_vlan(cls, v):
-        if v is not None and not 1 <= v <= 4096:
-            raise ValueError("VLAN must be between 1 and 4096")
+        if v is not None and not 1 <= v <= 4094:
+            raise ValueError("VLAN must be between 1 and 4094")
         return v
 
 
@@ -1758,7 +1810,7 @@ class NetworkAppliance(NetworkApplianceBase, table=True):
 # ---- Appliance ports -------------------------------------------------
 
 class AppliancePortBase(SQLModel):
-    number: int
+    number: int = Field(ge=1, le=65535)
     label: Optional[str] = Field(default=None, max_length=NAME_MAX)
     speed: Optional[str] = Field(default=None, max_length=10)
     media: Optional[str] = Field(default=None, max_length=10)
@@ -2467,12 +2519,16 @@ class SiteSpeedtestRead(SiteSpeedtestBase):
 
 
 class AgentReport(BaseModel):
-    """Payload sent by the speedtest agent."""
-    download_mbps: float
-    upload_mbps: float
-    ping_ms: Optional[float] = None
-    server: Optional[str] = None
-    isp: Optional[str] = None
+    """Payload sent by the speedtest agent. Bounds are deliberate: a
+    stolen ipmz_ token must not be able to persist NaN/Infinity (breaks
+    JSON re-serialization) or megabyte-sized server/isp strings."""
+    download_mbps: float = PydanticField(ge=0, allow_inf_nan=False)
+    upload_mbps: float = PydanticField(ge=0, allow_inf_nan=False)
+    ping_ms: Optional[float] = PydanticField(
+        default=None, ge=0, allow_inf_nan=False
+    )
+    server: Optional[str] = PydanticField(default=None, max_length=200)
+    isp: Optional[str] = PydanticField(default=None, max_length=200)
     public_ip: Optional[str] = None
 
     @field_validator("public_ip")
@@ -2489,6 +2545,34 @@ class AgentReport(BaseModel):
 # Resolve the forward reference on SiteRead.latest_speedtest now that
 # SiteSpeedtestRead is defined.
 SiteRead.model_rebuild()
+
+
+# Every per-user-owned table that carries (user_id, tenant_id,
+# created_by_token_id). Single source of truth for the workspace scope
+# conversions (routers/workspace.py) and the transfer empty-workspace
+# checks (routers/transfer.py): a model missing here gets ORPHANED by
+# convert-to-tenant (its rows stay personal while their parents move)
+# and silently CASCADE-deleted by convert-to-personal (its rows keep the
+# tenant_id of the tenant being dissolved). Update this tuple whenever a
+# new owned table is added.
+OWNED_MODELS = (
+    Site,
+    Wifi,
+    Network,
+    Interface,
+    Vip,
+    Host,
+    Label,
+    Cluster,
+    SiteVpn,
+    SiteSpeedtest,
+    NetworkAppliance,
+    AppliancePort,
+    ApplianceLink,
+    Bond,
+    HostLink,
+    InterfaceBridge,
+)
 
 
 # =====================================================================

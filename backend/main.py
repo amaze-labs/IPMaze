@@ -42,7 +42,7 @@ from routers import (
     wifis,
     workspace,
 )
-from dependencies import auth_config, engine, get_session
+from dependencies import COOKIE_SECURE, auth_config, engine, get_session
 from audit import record_audit, actor_from_ctx
 from logging_config import (
     configure_logging,
@@ -130,7 +130,18 @@ async def lifespan(app: FastAPI):
     engine.dispose()
 
 
-app = FastAPI(title="IPMaze API", lifespan=lifespan)
+# Interactive API docs. Default on (handy for homelab users exploring the
+# API); set DOCS_ENABLED=false for public exposure to remove /docs, /redoc
+# and the OpenAPI schema endpoint entirely.
+_DOCS_ENABLED = os.getenv("DOCS_ENABLED", "true").lower() == "true"
+
+app = FastAPI(
+    title="IPMaze API",
+    lifespan=lifespan,
+    docs_url="/docs" if _DOCS_ENABLED else None,
+    redoc_url="/redoc" if _DOCS_ENABLED else None,
+    openapi_url="/openapi.json" if _DOCS_ENABLED else None,
+)
 
 # ---------------------------------------------------------------------
 # CORS
@@ -152,6 +163,144 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+# ---------------------------------------------------------------------
+# Request body size limit
+# ---------------------------------------------------------------------
+# Reject request bodies above MAX_BODY_BYTES with 413. The biggest
+# legitimate payloads are import documents and site images (capped at
+# ~500k base64 chars each); raise the env if a large export with many
+# site photos needs to round-trip.
+MAX_BODY_BYTES = int(os.getenv("MAX_BODY_BYTES", str(2 * 1024 * 1024)))
+
+
+class BodySizeLimitMiddleware:
+    """Pure-ASGI middleware: fail fast on a Content-Length above the cap,
+    and count chunked/streamed bodies as they arrive so a client that
+    lies about (or omits) Content-Length is cut off at the same limit."""
+
+    def __init__(self, app, max_bytes: int):
+        self.app = app
+        self.max_bytes = max_bytes
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+
+        for name, value in scope.get("headers", []):
+            if name == b"content-length":
+                try:
+                    declared = int(value)
+                except ValueError:
+                    declared = -1
+                if declared > self.max_bytes:
+                    await self._send_413(send)
+                    return
+                break
+
+        received = 0
+        response_started = False
+
+        async def limited_receive():
+            nonlocal received
+            message = await receive()
+            if message["type"] == "http.request":
+                received += len(message.get("body", b""))
+                if received > self.max_bytes:
+                    raise _BodyTooLarge()
+            return message
+
+        async def tracking_send(message):
+            nonlocal response_started
+            if message["type"] == "http.response.start":
+                response_started = True
+            await send(message)
+
+        try:
+            await self.app(scope, limited_receive, tracking_send)
+        except _BodyTooLarge:
+            # Only answer if the app hadn't started responding yet —
+            # otherwise the connection is already committed and the
+            # server will tear it down.
+            if not response_started:
+                await self._send_413(send)
+
+    @staticmethod
+    async def _send_413(send):
+        body = b'{"detail":"Request body too large"}'
+        await send(
+            {
+                "type": "http.response.start",
+                "status": 413,
+                "headers": [
+                    (b"content-type", b"application/json"),
+                    (b"content-length", str(len(body)).encode()),
+                ],
+            }
+        )
+        await send({"type": "http.response.body", "body": body})
+
+
+class _BodyTooLarge(Exception):
+    pass
+
+
+app.add_middleware(BodySizeLimitMiddleware, max_bytes=MAX_BODY_BYTES)
+
+
+# ---------------------------------------------------------------------
+# Security response headers
+# ---------------------------------------------------------------------
+_CSP_ENABLED = os.getenv("CSP_ENABLED", "true").lower() == "true"
+
+# Baseline CSP, written against what the SPA actually loads:
+#   - img-src: Carto basemap tiles (MiniMap.tsx) and Gravatar avatars
+#     (build_gravatar_url in models.py); data:/blob: for Leaflet marker
+#     icons, PWA assets and locally-rendered base64 avatars.
+#   - style-src 'unsafe-inline': HeroUI / framer-motion inject style
+#     attributes at runtime; the Vite bundle itself is same-origin.
+#   - no eval, no remote scripts, no embedding (frame-ancestors 'none').
+_CSP_POLICY = "; ".join(
+    [
+        "default-src 'self'",
+        "script-src 'self'",
+        "style-src 'self' 'unsafe-inline'",
+        "img-src 'self' data: blob: "
+        "https://*.basemaps.cartocdn.com https://www.gravatar.com",
+        "font-src 'self' data:",
+        "connect-src 'self'",
+        "worker-src 'self'",
+        "manifest-src 'self'",
+        "object-src 'none'",
+        "frame-ancestors 'none'",
+        "base-uri 'self'",
+        "form-action 'self'",
+    ]
+)
+
+
+@app.middleware("http")
+async def security_headers(request: Request, call_next):
+    response = await call_next(request)
+    headers = response.headers
+    headers.setdefault("X-Content-Type-Options", "nosniff")
+    headers.setdefault("X-Frame-Options", "DENY")
+    headers.setdefault("Referrer-Policy", "same-origin")
+    headers.setdefault(
+        "Permissions-Policy", "camera=(), microphone=(), geolocation=()"
+    )
+    # HSTS only when the deployment says it's on HTTPS — emitting it on a
+    # plain-HTTP lab instance would pin browsers to an https:// origin
+    # that doesn't exist.
+    if COOKIE_SECURE:
+        headers.setdefault(
+            "Strict-Transport-Security", "max-age=31536000"
+        )
+    if _CSP_ENABLED:
+        headers.setdefault("Content-Security-Policy", _CSP_POLICY)
+    return response
 
 
 # ---------------------------------------------------------------------

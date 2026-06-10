@@ -30,9 +30,17 @@ from dependencies import (
     ACCESS_TOKEN_COOKIE,
     SECRET_KEY,
     ALGORITHM,
+    REGISTRATION_ENABLED,
 )
 from audit import record_audit, request_fields
 from logging_config import get_logger
+from rate_limit import (
+    client_ip,
+    enforce,
+    login_ip_limiter,
+    login_username_limiter,
+    register_limiter,
+)
 
 log = get_logger("users")
 
@@ -45,6 +53,12 @@ OIDC_PROVIDER_MANAGED_USER_FIELDS = {
 
 # Public endpoints (register/login) must NOT require a JWT.
 router = APIRouter()
+
+# Precomputed Argon2 hash of a throwaway value, verified against when the
+# requested username doesn't exist (or has no password, e.g. OIDC users) so
+# the 401 takes the same time either way — without this, the fast no-user
+# path lets an attacker enumerate usernames by response timing.
+_DUMMY_PASSWORD_HASH = get_password_hash("ipmaze-timing-equalizer")
 
 
 def _reject_in_oidc_mode(detail: str) -> None:
@@ -144,6 +158,9 @@ def auth_config_endpoint() -> dict:
         assert auth_config.oidc is not None
         return {
             "mode": "oidc",
+            # Self-registration never applies in OIDC mode — the IdP owns
+            # provisioning — so the flag is hard false regardless of env.
+            "registration_enabled": False,
             "oidc": {
                 "button_label": auth_config.oidc.button_label,
                 "profile_editing_enabled": (
@@ -151,14 +168,21 @@ def auth_config_endpoint() -> dict:
                 ),
             },
         }
-    return {"mode": "local"}
+    return {"mode": "local", "registration_enabled": REGISTRATION_ENABLED}
 
 
 @router.post("/api/register", tags=["users"])
-def register(request: RegisterRequest, session: Session = Depends(get_session)) -> dict:
+def register(
+    request: RegisterRequest,
+    http_request: Request,
+    session: Session = Depends(get_session),
+) -> dict:
     _reject_in_oidc_mode(
         "Registration is disabled (managed by your identity provider)"
     )
+    if not REGISTRATION_ENABLED:
+        raise HTTPException(status_code=403, detail="Registration is disabled.")
+    enforce(register_limiter, f"register:ip:{client_ip(http_request)}")
     assert_password_compliant(request.password)
     statement = select(User).where(User.username == request.username)
     if session.exec(statement).first():
@@ -187,15 +211,22 @@ def login(
     _reject_in_oidc_mode(
         "Password login is disabled (use Sign in with SSO)"
     )
+    # Two buckets: per client IP (one box spraying many accounts) and per
+    # username across IPs (a distributed spray against one account). Both
+    # count every attempt, successful or not — 5/min is far above any
+    # human login cadence.
+    enforce(login_ip_limiter, f"login:ip:{client_ip(http_request)}")
+    enforce(login_username_limiter, f"login:user:{request.username[:256]}")
     statement = select(User).where(User.username == request.username)
     user = session.exec(statement).first()
     # Reject password login for OIDC-provisioned users (password_hash is None
-    # on those). Same generic 401 to avoid leaking whether the username exists.
-    if (
-        not user
-        or not user.password_hash
-        or not verify_password(request.password, user.password_hash)
-    ):
+    # on those). Same generic 401 to avoid leaking whether the username
+    # exists — and the same Argon2 work either way (dummy hash) so the
+    # timing doesn't leak it instead.
+    if not verify_password(
+        request.password,
+        user.password_hash if user and user.password_hash else _DUMMY_PASSWORD_HASH,
+    ) or not (user and user.password_hash):
         log.warning("Failed login attempt for username=%r", request.username)
         # Audit the failure: no actor_user_id (may not exist); persist the
         # attempted username + ip. Committed before the 401 is raised.
@@ -210,7 +241,11 @@ def login(
         raise HTTPException(status_code=401, detail="User not found or incorrect password")
 
     access_token = create_access_token(
-        {"user_id": user.id, "username": user.username}
+        {
+            "user_id": user.id,
+            "username": user.username,
+            "sv": user.session_version,
+        }
     )
     _audit_account(
         http_request, session,
@@ -333,6 +368,7 @@ def read_me(
 def change_my_password(
     request: PasswordChangeRequest,
     http_request: Request,
+    response: Response,
     session: Session = Depends(get_session),
     user_data: dict = Depends(verify_jwt),
 ):
@@ -357,6 +393,11 @@ def change_my_password(
     assert_password_compliant(request.new_password)
 
     user_db.password_hash = get_password_hash(request.new_password)
+    # Revoke every outstanding session cookie (this one included — the
+    # fresh Set-Cookie below re-establishes the current session). A
+    # password change is the canonical "I think someone else has my
+    # credentials" moment.
+    user_db.session_version += 1
     session.add(user_db)
     _audit_account(
         http_request, session,
@@ -365,8 +406,48 @@ def change_my_password(
         actor_label=user_db.username,
     )
     session.commit()
+    # Re-issue the caller's own cookie at the new session version so the
+    # user changing their password isn't logged out by their own action.
+    set_access_token_cookie(
+        response,
+        create_access_token(
+            {
+                "user_id": user_db.id,
+                "username": user_db.username,
+                "sv": user_db.session_version,
+            }
+        ),
+    )
     log.info("Password changed for user_id=%s", user_db.id)
     return {"detail": "Password updated"}
+
+
+@router.post("/api/users/me/logout-all", tags=["users"])
+def logout_all_sessions(
+    http_request: Request,
+    response: Response,
+    session: Session = Depends(get_session),
+    user_data: dict = Depends(verify_jwt),
+):
+    """Revoke every outstanding session cookie for the caller by bumping
+    `session_version` (the JWT "sv" claim stops matching), then clear the
+    cookie on this response too. Static `ipmz_` API tokens are NOT
+    affected — revoke those from Settings → API token."""
+    user_db = session.get(User, user_data["user_id"])
+    if not user_db:
+        raise HTTPException(status_code=404, detail="User not found")
+    user_db.session_version += 1
+    session.add(user_db)
+    _audit_account(
+        http_request, session,
+        action="auth.logout_all",
+        actor_user_id=user_db.id,
+        actor_label=user_db.username,
+    )
+    session.commit()
+    response.delete_cookie(key=ACCESS_TOKEN_COOKIE, path="/")
+    log.info("All sessions revoked for user_id=%s", user_db.id)
+    return {"detail": "All sessions revoked"}
 
 
 @router.get(

@@ -311,7 +311,7 @@ export function NetworkFormModal({
                             id="net-vlan"
                             type="number"
                             min={1}
-                            max={4096}
+                            max={4094}
                             aria-label="VLAN"
                             variant="bordered"
                             radius="md"

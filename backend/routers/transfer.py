@@ -23,32 +23,48 @@ from typing import List, Optional
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 from sqlmodel import Session, select
 
 from dependencies import get_session, get_context, require_write, RequestContext
 from audit import record_audit, actor_from_ctx, request_fields
 from models import (
+    ALLOWED_BOND_MODES,
     ALLOWED_PORT_ROLES,
+    NAME_MAX,
+    OWNED_MODELS,
     ROLE_ADMIN,
+    SITE_IMAGE_MAX_BASE64_CHARS,
+    normalize_base64_image,
     ApplianceLink,
     AppliancePort,
+    AppliancePortBase,
     ApplianceWifi,
     Bond,
     Cluster,
+    ClusterBase,
     Host,
+    HostBase,
     HostLabel,
     HostLink,
     HostParent,
     Interface,
+    InterfaceBase,
     InterfaceBridge,
     Label,
+    LabelBase,
     Network,
     NetworkAppliance,
+    NetworkApplianceBase,
+    NetworkBase,
     Site,
+    SiteBase,
     SiteVpn,
+    SiteVpnBase,
     Vip,
+    VipBase,
     Wifi,
+    WifiBase,
     assert_ip_in_subnet,
     assert_network_coherent,
     find_ip_collision_in_network,
@@ -83,6 +99,15 @@ class SiteIn(BaseModel):
     download_mbps: Optional[float] = None
     upload_mbps: Optional[float] = None
     public_subnet: Optional[str] = None
+
+    @field_validator("image_base64")
+    @classmethod
+    def _validate_image(cls, v):
+        # Same normalizer + cap as the CRUD path (SiteBase/SiteUpdate) —
+        # an import must not smuggle in a payload PUT would reject.
+        return normalize_base64_image(
+            v, SITE_IMAGE_MAX_BASE64_CHARS, "Site image"
+        )
 
 
 class WifiIn(BaseModel):
@@ -161,7 +186,7 @@ class InterfaceIn(BaseModel):
     tagged: bool = False
     host_ref: str
     # Optional — an interface need not be on a network (and with no network
-    # there is no IP; validated below).
+    # there is no IP; both validated below, mirroring InterfaceCreate).
     network_ref: Optional[str] = None
     # Intra-host virtual stacking: the SAME-HOST interface this one is bridged
     # to (vmbr0 → vlan69). Optional; validated below.
@@ -266,26 +291,32 @@ class BondIn(BaseModel):
     member_refs: List[str] = Field(default_factory=list)
 
 
+# Hard ceiling per resource list in an import document. Far above any real
+# inventory, low enough that a hostile payload can't make the importer
+# allocate without bound.
+_IMPORT_LIST_MAX = 10_000
+
+
 class ImportPayload(BaseModel):
     model_config = _COMMON_CFG
     schema_id: str = Field(alias="$schema")
     exported_at: Optional[str] = None
     exported_by: Optional[str] = None
-    sites: List[SiteIn] = Field(default_factory=list)
-    wifis: List[WifiIn] = Field(default_factory=list)
-    labels: List[LabelIn] = Field(default_factory=list)
-    clusters: List[ClusterIn] = Field(default_factory=list)
-    networks: List[NetworkIn] = Field(default_factory=list)
-    hosts: List[HostIn] = Field(default_factory=list)
-    interfaces: List[InterfaceIn] = Field(default_factory=list)
-    vips: List[VipIn] = Field(default_factory=list)
-    site_vpns: List[SiteVpnIn] = Field(default_factory=list)
-    appliances: List[ApplianceIn] = Field(default_factory=list)
-    appliance_ports: List[AppliancePortIn] = Field(default_factory=list)
-    appliance_links: List[ApplianceLinkIn] = Field(default_factory=list)
-    host_links: List[HostLinkIn] = Field(default_factory=list)
-    interface_bridges: List[InterfaceBridgeIn] = Field(default_factory=list)
-    bonds: List[BondIn] = Field(default_factory=list)
+    sites: List[SiteIn] = Field(default_factory=list, max_length=_IMPORT_LIST_MAX)
+    wifis: List[WifiIn] = Field(default_factory=list, max_length=_IMPORT_LIST_MAX)
+    labels: List[LabelIn] = Field(default_factory=list, max_length=_IMPORT_LIST_MAX)
+    clusters: List[ClusterIn] = Field(default_factory=list, max_length=_IMPORT_LIST_MAX)
+    networks: List[NetworkIn] = Field(default_factory=list, max_length=_IMPORT_LIST_MAX)
+    hosts: List[HostIn] = Field(default_factory=list, max_length=_IMPORT_LIST_MAX)
+    interfaces: List[InterfaceIn] = Field(default_factory=list, max_length=_IMPORT_LIST_MAX)
+    vips: List[VipIn] = Field(default_factory=list, max_length=_IMPORT_LIST_MAX)
+    site_vpns: List[SiteVpnIn] = Field(default_factory=list, max_length=_IMPORT_LIST_MAX)
+    appliances: List[ApplianceIn] = Field(default_factory=list, max_length=_IMPORT_LIST_MAX)
+    appliance_ports: List[AppliancePortIn] = Field(default_factory=list, max_length=_IMPORT_LIST_MAX)
+    appliance_links: List[ApplianceLinkIn] = Field(default_factory=list, max_length=_IMPORT_LIST_MAX)
+    host_links: List[HostLinkIn] = Field(default_factory=list, max_length=_IMPORT_LIST_MAX)
+    interface_bridges: List[InterfaceBridgeIn] = Field(default_factory=list, max_length=_IMPORT_LIST_MAX)
+    bonds: List[BondIn] = Field(default_factory=list, max_length=_IMPORT_LIST_MAX)
 
 
 # =====================================================================
@@ -715,6 +746,149 @@ def import_all(
     tenant_id = ctx.tenant_id
 
     # --------------------------------------------------------------
+    # 0. CRUD-grade field validation
+    #
+    # The table SQLModels do NOT run field validators on construction, so
+    # everything inserted below would otherwise bypass the normalizers the
+    # CRUD endpoints enforce (enum values, IP/MAC formats, lat/long
+    # ranges, string lengths). Run every imported item through the same
+    # *Base schema its CRUD path uses and write the normalized values
+    # back, so inserts and the document-level duplicate checks operate on
+    # canonical forms. A document that fails here would also have been
+    # rejected by the equivalent POST/PUT.
+    # --------------------------------------------------------------
+    def _crud_validate(schema_cls, item, fields: dict, label: str):
+        try:
+            validated = schema_cls.model_validate(fields)
+        except ValidationError as e:
+            err = e.errors()[0]
+            loc = ".".join(str(x) for x in err["loc"])
+            msg = f"{loc}: {err['msg']}" if loc else err["msg"]
+            raise HTTPException(status_code=422, detail=f"{label}: {msg}")
+        for name in fields:
+            setattr(item, name, getattr(validated, name))
+
+    for s in payload.sites:
+        _crud_validate(
+            SiteBase, s,
+            {
+                "name": s.name, "description": s.description,
+                "latitude": s.latitude, "longitude": s.longitude,
+                "image_base64": s.image_base64,
+                "download_mbps": s.download_mbps,
+                "upload_mbps": s.upload_mbps,
+                "public_subnet": s.public_subnet,
+            },
+            f"Site '{s.name}'",
+        )
+    for w in payload.wifis:
+        _crud_validate(
+            WifiBase, w,
+            {
+                "ssid": w.ssid, "description": w.description,
+                "password": w.password, "band": w.band,
+                "security": w.security,
+            },
+            f"Wifi '{w.ssid}'",
+        )
+    for l in payload.labels:
+        _crud_validate(
+            LabelBase, l,
+            {"name": l.name, "description": l.description},
+            f"Label '{l.name}'",
+        )
+    for c in payload.clusters:
+        _crud_validate(
+            ClusterBase, c,
+            {"name": c.name, "description": c.description},
+            f"Cluster '{c.name}'",
+        )
+    for n in payload.networks:
+        _crud_validate(
+            NetworkBase, n,
+            {
+                "subnet": n.subnet, "description": n.description,
+                "gateway": n.gateway, "dhcp_start": n.dhcp_start,
+                "dhcp_end": n.dhcp_end, "dhcp_dns": n.dhcp_dns,
+                "vlan": n.vlan, "external_source": n.external_source,
+                "external_id": n.external_id,
+            },
+            f"Network '{n.subnet}'",
+        )
+    for h in payload.hosts:
+        _crud_validate(
+            HostBase, h,
+            {
+                "hostname": h.hostname, "description": h.description,
+                "kind": h.kind, "external_source": h.external_source,
+                "external_id": h.external_id,
+            },
+            f"Host '{h.hostname}'",
+        )
+    for idx, iface in enumerate(payload.interfaces):
+        _crud_validate(
+            InterfaceBase, iface,
+            {
+                "name": iface.name, "ip": iface.ip,
+                "mac": iface.mac, "tagged": iface.tagged,
+            },
+            f"Interface #{idx} ({iface.name})",
+        )
+    for idx, v in enumerate(payload.vips):
+        _crud_validate(
+            VipBase, v,
+            {
+                "hostname": v.hostname, "description": v.description,
+                "ip": v.ip, "mac": v.mac,
+            },
+            f"VIP #{idx} ({v.hostname})",
+        )
+    for idx, t in enumerate(payload.site_vpns):
+        _crud_validate(
+            SiteVpnBase, t,
+            {"ip_a": t.ip_a, "ip_b": t.ip_b},
+            f"SiteVpn #{idx}",
+        )
+    for a in payload.appliances:
+        _crud_validate(
+            NetworkApplianceBase, a,
+            {
+                "kind": a.kind, "name": a.name, "model": a.model,
+                "description": a.description,
+                "management_ip": a.management_ip,
+                "management_mac": a.management_mac,
+                "external_source": a.external_source,
+                "external_id": a.external_id,
+            },
+            f"Appliance '{a.name}'",
+        )
+    for p in payload.appliance_ports:
+        _crud_validate(
+            AppliancePortBase, p,
+            {
+                "number": p.number, "label": p.label, "speed": p.speed,
+                "media": p.media, "poe": p.poe, "role": p.role,
+            },
+            f"Appliance port '{p.ref}'",
+        )
+    for bd in payload.bonds:
+        # Bond has no non-table base schema (BondCreate wants member
+        # UUIDs we don't have yet), so mirror its two field rules here.
+        if bd.mode not in ALLOWED_BOND_MODES:
+            raise HTTPException(
+                status_code=422,
+                detail=(
+                    f"Bond '{bd.name}': mode must be one of "
+                    f"{sorted(ALLOWED_BOND_MODES)}"
+                ),
+            )
+        if not bd.name or len(bd.name) > NAME_MAX:
+            raise HTTPException(
+                status_code=422,
+                detail=f"Bond '{bd.name[:80]}': name must be 1-{NAME_MAX} characters",
+            )
+
+    # --------------------------------------------------------------
     # 1. Cross-ref validation (pure in-memory, no DB calls yet)
     # --------------------------------------------------------------
 
@@ -1137,8 +1311,9 @@ def import_all(
     seen_ips_per_net: dict[str, set[str]] = {}
     for iface in payload.interfaces:
         # IP-less interfaces (NULL ip) never collide — SQLite treats NULL as
-        # distinct, so skip them entirely.
-        if iface.ip is None:
+        # distinct, so skip them entirely. Network-less interfaces have no
+        # IP either (enforced above).
+        if iface.ip is None or iface.network_ref is None:
             continue
         bucket = seen_ips_per_net.setdefault(iface.network_ref, set())
         if iface.ip in bucket:
@@ -1155,6 +1330,22 @@ def import_all(
                 detail=f"Duplicate IP '{v.ip}' in network '{v.network_ref}' (vip vs interface or other vip)",
             )
         bucket.add(v.ip)
+    # Appliance management IPs participate in the same per-network
+    # uniqueness pool (mirrors find_ip_collision_in_network on the CRUD
+    # path, which checks interfaces + vips + management IPs).
+    for a in payload.appliances:
+        if a.management_ip is None or a.management_network_ref is None:
+            continue
+        bucket = seen_ips_per_net.setdefault(a.management_network_ref, set())
+        if a.management_ip in bucket:
+            raise HTTPException(
+                status_code=422,
+                detail=(
+                    f"Duplicate IP '{a.management_ip}' in network "
+                    f"'{a.management_network_ref}' (appliance management IP)"
+                ),
+            )
+        bucket.add(a.management_ip)
 
     # --------------------------------------------------------------
     # 2. Cross-field validation (re-uses the same helpers as the
@@ -1173,7 +1364,7 @@ def import_all(
             )
 
     for idx, iface in enumerate(payload.interfaces):
-        if iface.ip is None:
+        if iface.ip is None or iface.network_ref is None:
             continue
         try:
             assert_ip_in_subnet(
@@ -1192,6 +1383,25 @@ def import_all(
             raise HTTPException(
                 status_code=422,
                 detail=f"VIP #{idx} ({v.hostname}): {e}",
+            )
+
+    # Management IP inside its network's subnet — same rule as the
+    # appliances router (`_validate_mgmt_ip`): only checked when BOTH the
+    # IP and the network are set; gateway/broadcast are NOT rejected (an
+    # appliance often IS the gateway). Collisions were handled above in
+    # the per-network uniqueness pool.
+    for a in payload.appliances:
+        if a.management_ip is None or a.management_network_ref is None:
+            continue
+        try:
+            assert_ip_in_subnet(
+                a.management_ip,
+                subnet_by_network_ref[a.management_network_ref],
+            )
+        except ValueError as e:
+            raise HTTPException(
+                status_code=422,
+                detail=f"Appliance '{a.name}': {e}",
             )
 
     # --------------------------------------------------------------
@@ -1232,9 +1442,10 @@ def import_all(
         session.flush()
     else:
         # Non-destructive mode: only allow import on an empty workspace.
-        # `Vip` belongs to Network which belongs to Site, so checking the
-        # five parent tables is enough.
-        for table in (Site, Wifi, Label, Host, Cluster):
+        # OWNED_MODELS is the shared full list of per-user-owned tables
+        # (models.py) — checking all of them costs a handful of LIMIT 1
+        # queries and can never silently miss a newly added table.
+        for table in OWNED_MODELS:
             existing = session.exec(
                 scope_list(select(table), table, ctx)
             ).first()

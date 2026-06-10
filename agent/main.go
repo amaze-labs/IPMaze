@@ -93,6 +93,11 @@ func loadConfig() {
 	ipmazeURL = strings.TrimRight(mustEnv("IPMAZE_URL"), "/")
 	siteID = mustEnv("IPMAZE_SITE_ID")
 	token = mustEnv("IPMAZE_TOKEN")
+	if !strings.HasPrefix(ipmazeURL, "https://") {
+		slog.Warn("IPMAZE_URL is not https:// — the API token travels in " +
+			"cleartext on every report; anyone on the path can read it. " +
+			"Use HTTPS for anything beyond a trusted local network.")
+	}
 
 	intervalSeconds = envInt("AGENT_INTERVAL_SECONDS", 3600, 60)
 	speedtestTimeoutSeconds = envInt("AGENT_SPEEDTEST_TIMEOUT_SECONDS", 180, 30)
@@ -100,6 +105,21 @@ func loadConfig() {
 	speedtestServerID = envOr("AGENT_SPEEDTEST_SERVER_ID", "")
 	publicIPURL = envOr("AGENT_PUBLIC_IP_URL", "https://api.ipify.org?format=json")
 	reportPublicIP = envBool("AGENT_REPORT_PUBLIC_IP", true)
+}
+
+// Hard cap on any HTTP response body the agent reads. Both peers
+// (the IPMaze API and the public-IP service) answer with a few hundred
+// bytes; anything bigger is a misconfigured endpoint or an attack.
+const maxResponseBytes = 64 << 10
+
+// reportClient carries the Bearer token, so it must never follow a
+// redirect: Go re-sends the Authorization header to same-host targets
+// (and a permissive proxy chain can still bounce the request elsewhere).
+// ErrUseLastResponse surfaces the 3xx itself as the final response.
+var reportClient = &http.Client{
+	CheckRedirect: func(req *http.Request, via []*http.Request) error {
+		return http.ErrUseLastResponse
+	},
 }
 
 type speedtestResult struct {
@@ -210,7 +230,7 @@ func fetchPublicIP(ctx context.Context) string {
 		slog.Warn("public IP lookup non-2xx", "status", resp.StatusCode)
 		return ""
 	}
-	body, err := io.ReadAll(resp.Body)
+	body, err := io.ReadAll(io.LimitReader(resp.Body, maxResponseBytes))
 	if err != nil {
 		slog.Warn("public IP read failed", "error", err)
 		return ""
@@ -297,13 +317,13 @@ func postReport(ctx context.Context, p agentPayload) error {
 		"upload_mbps", p.UploadMbps,
 		"ping_ms", p.PingMs,
 	)
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := reportClient.Do(req)
 	if err != nil {
 		return err
 	}
 	defer resp.Body.Close()
-	if resp.StatusCode >= 400 {
-		respBody, _ := io.ReadAll(resp.Body)
+	if resp.StatusCode >= 300 {
+		respBody, _ := io.ReadAll(io.LimitReader(resp.Body, maxResponseBytes))
 		head := string(respBody)
 		if len(head) > 500 {
 			head = head[:500]

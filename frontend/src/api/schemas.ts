@@ -271,7 +271,7 @@ export const NetworkSchema = z.object({
   dhcp_start: z.string().nullable().optional(),
   dhcp_end: z.string().nullable().optional(),
   dhcp_dns: z.array(z.string()).nullable().optional(),
-  vlan: z.number().int().min(1).max(4096).nullable().optional(),
+  vlan: z.number().int().min(1).max(4094).nullable().optional(),
   site_id: z.string().uuid(),
   wifi_id: z.string().uuid().nullable().optional(),
   user_id: z.string().uuid(),
@@ -303,7 +303,7 @@ export const NetworkCreateSchema = z.object({
     .number({ invalid_type_error: "VLAN must be a number" })
     .int()
     .min(1, "Min 1")
-    .max(4096, "Max 4096")
+    .max(4094, "Max 4094")
     .optional()
     .nullable(),
   site_id: z.string().uuid("Site is required"),

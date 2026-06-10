@@ -6,6 +6,10 @@ import { apiFetch } from "@/api/client";
 // callers can `if (config.mode === "oidc")` and narrow safely.
 const AuthConfigSchema = z.object({
   mode: z.enum(["local", "oidc"]),
+  // Hard false in OIDC mode (the IdP owns provisioning); in local mode it
+  // mirrors the backend REGISTRATION_ENABLED env. `catch` keeps an older
+  // backend (no flag in the payload) rendering the signup link as before.
+  registration_enabled: z.boolean().catch(true),
   oidc: z
     .object({
       button_label: z.string(),

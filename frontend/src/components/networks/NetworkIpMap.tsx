@@ -861,7 +861,7 @@ const IpMapRow = memo(function IpMapRow({
     if (!linkTo) return;
     if (e.ctrlKey || e.metaKey) {
       e.preventDefault();
-      window.open(linkTo, "_blank");
+      window.open(linkTo, "_blank", "noopener,noreferrer");
       return;
     }
     navigate(linkTo);
@@ -870,7 +870,7 @@ const IpMapRow = memo(function IpMapRow({
     if (!linkTo) return;
     if (e.button === 1) {
       e.preventDefault();
-      window.open(linkTo, "_blank");
+      window.open(linkTo, "_blank", "noopener,noreferrer");
     }
   };
 

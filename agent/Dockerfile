@@ -5,7 +5,7 @@
 # Build: docker build -t ipmaze-agent ./agent
 # =============================================================================
 
-FROM --platform=$BUILDPLATFORM golang:1.22-alpine AS builder
+FROM --platform=$BUILDPLATFORM golang:1.24-alpine AS builder
 WORKDIR /src
 COPY go.mod ./
 COPY main.go ./
@@ -14,7 +14,7 @@ ARG TARGETARCH
 RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH \
     go build -ldflags="-s -w" -trimpath -o /out/ipmaze-agent .
 
-FROM alpine:3.20
+FROM alpine:3.22
 ARG TARGETARCH
 # Pin the Ookla speedtest CLI version and verify its SHA-256. Without
 # the checksum the build silently picks up whatever bytes are at the

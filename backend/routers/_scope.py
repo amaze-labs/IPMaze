@@ -57,17 +57,16 @@ def scoped_get(session: Session, model, obj_id, ctx: RequestContext, not_found: 
     """`session.get` + scope enforcement for single-row GET/PUT/DELETE and
     for cross-resource reference checks.
 
-    - missing row                  -> 404 `not_found`
-    - found but out of scope:
-        - personal scope           -> 403 Forbidden (matches legacy behavior)
-        - tenant scope             -> 404 `not_found` (no cross-tenant
-                                       existence leak)
+    - missing row              -> 404 `not_found`
+    - found but out of scope   -> 404 `not_found`, in BOTH personal and
+                                  tenant scope. The personal branch used
+                                  to answer 403, which told the caller
+                                  the UUID exists and belongs to someone
+                                  else — an existence oracle.
     """
     obj = session.get(model, obj_id)
     if obj is None:
         raise HTTPException(status_code=404, detail=not_found)
     if not ctx_owns(obj, ctx):
-        if ctx.tenant_id is None:
-            raise HTTPException(status_code=403, detail="Forbidden")
         raise HTTPException(status_code=404, detail=not_found)
     return obj

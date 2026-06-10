@@ -14,6 +14,7 @@ from typing import Optional
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel
 from sqlalchemy import or_
 from sqlmodel import Session, select
 
@@ -261,10 +262,18 @@ def delete_bond(
 # Bond-to-bond wiring helper
 # ---------------------------------------------------------------------
 
+class BondConnectRequest(BaseModel):
+    """Body of POST /api/bonds/{id}/connect. A typed model (instead of a
+    raw dict) so FastAPI documents and validates the field — unknown keys
+    are rejected at the schema layer, a malformed UUID 422s before the
+    handler runs."""
+    peer_bond_id: UUID
+
+
 @router.post("/api/bonds/{bond_id}/connect", tags=["bonds"])
 def connect_bonds(
     bond_id: UUID,
-    payload: dict,
+    payload: BondConnectRequest,
     session: Session = Depends(get_session),
     ctx: RequestContext = Depends(get_context),
 ):
@@ -276,13 +285,7 @@ def connect_bonds(
     Returns { created: [ApplianceLinkRead], skipped: [...] }."""
     require_write(ctx)
 
-    peer_raw = payload.get("peer_bond_id")
-    if not peer_raw:
-        raise HTTPException(status_code=422, detail="peer_bond_id is required")
-    try:
-        peer_id = UUID(str(peer_raw))
-    except (ValueError, AttributeError):
-        raise HTTPException(status_code=422, detail="peer_bond_id must be a UUID")
+    peer_id = payload.peer_bond_id
     if peer_id == bond_id:
         raise HTTPException(status_code=422, detail="A bond can't connect to itself")
 

@@ -129,7 +129,7 @@ export function RegisterPage() {
     );
   }
 
-  if (config.mode === "oidc") {
+  if (config.mode === "oidc" || !config.registration_enabled) {
     return (
       <div className="relative min-h-dvh flex items-center justify-center px-4 py-10 overflow-hidden">
         <AuroraBackground />
@@ -137,8 +137,9 @@ export function RegisterPage() {
           {heading}
           <div className="rounded-2xl bg-content1/70 border border-foreground/[0.08] backdrop-blur-2xl p-6 shadow-2xl shadow-background/40 ring-inner-soft space-y-5">
             <p className="text-sm text-default-300 leading-relaxed text-center">
-              Account creation is managed by your identity provider — sign in
-              instead.
+              {config.mode === "oidc"
+                ? "Account creation is managed by your identity provider — sign in instead."
+                : "Registration is disabled on this instance — contact your administrator."}
             </p>
             <Button
               as={Link}
