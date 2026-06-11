@@ -40,7 +40,7 @@ import { DetailsField } from "@/components/common/DetailsField";
 import { EmptyState } from "@/components/common/EmptyState";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { HostFormModal } from "@/components/hosts/HostFormModal";
-import { ConnectInterfaceLinkModal } from "@/components/hosts/ConnectInterfaceLinkModal";
+import { ConnectInterfaceModal } from "@/components/bonds/ConnectInterfaceModal";
 
 export function HostDetailsPage() {
   const { hostId } = useParams<{ hostId: string }>();
@@ -178,6 +178,17 @@ export function HostDetailsPage() {
     }
     return s;
   }, [applianceLinksQuery.data, hostLinksQuery.data]);
+
+  const appliances = appliancesQuery.data ?? [];
+  // Appliance ports already cabled — hidden in the connect modal's port picker.
+  const connectedPortIds = useMemo(() => {
+    const s = new Set<string>();
+    for (const l of applianceLinksQuery.data ?? []) {
+      s.add(l.port_id);
+      if (l.peer_port_id) s.add(l.peer_port_id);
+    }
+    return s;
+  }, [applianceLinksQuery.data]);
 
   // vm interface id -> its bridge attachments (#75). Many per VM interface
   // (one per parent node it's been wired on).
@@ -534,7 +545,7 @@ export function HostDetailsPage() {
                               className="!h-6 !rounded-lg text-[11px] bg-foreground/[0.04] border border-foreground/[0.08] text-default-500 hover:text-foreground"
                               onPress={() => setConnectIface(iface)}
                             >
-                              Connect to bridge
+                              Connect
                             </Button>
                           </>
                         ) : hostPeer ? (
@@ -641,14 +652,15 @@ export function HostDetailsPage() {
         clusters={allClusters}
       />
 
-      <ConnectInterfaceLinkModal
+      <ConnectInterfaceModal
         isOpen={connectIface !== null}
         onClose={() => setConnectIface(null)}
         sourceInterface={connectIface}
         sourceHost={host}
+        appliances={appliances}
         interfaces={allInterfaces}
         hosts={allHosts}
-        networks={allNetworks}
+        connectedPortIds={connectedPortIds}
         connectedInterfaceIds={connectedInterfaceIds}
         attachedBridgeIds={
           new Set(

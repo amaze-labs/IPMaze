@@ -58,6 +58,7 @@ import {
 } from "@/api/endpoints/appliances";
 import {
   detachBridge,
+  listHostLinks,
   listInterfaceBridges,
 } from "@/api/endpoints/hostLinks";
 import { listBonds, deleteBond } from "@/api/endpoints/bonds";
@@ -317,6 +318,12 @@ export function HostFormModal({
     queryFn: listInterfaceBridges,
     enabled: isEdit && isOpen,
   });
+  // Host-to-host cables (#74) — for the connect modal's cabled-once filtering.
+  const hostLinksQuery = useQuery({
+    queryKey: ["host-links"],
+    queryFn: listHostLinks,
+    enabled: isEdit && isOpen,
+  });
 
   const allInterfaces = interfacesQuery.data ?? [];
   const networks = networksQuery.data ?? [];
@@ -387,6 +394,17 @@ export function HostFormModal({
       .filter((l) => l.peer_interface_id)
       .map((l) => [l.peer_interface_id as string, l]),
   );
+  // Interfaces already cabled point-to-point (appliance peer OR host link) —
+  // the cabled-once set the connect modal uses for host-to-host mode.
+  const allHostLinks = hostLinksQuery.data ?? [];
+  const connectedInterfaceIds = new Set<string>();
+  for (const l of allLinks) {
+    if (l.peer_interface_id) connectedInterfaceIds.add(l.peer_interface_id);
+  }
+  for (const hl of allHostLinks) {
+    connectedInterfaceIds.add(hl.interface_a_id);
+    connectedInterfaceIds.add(hl.interface_b_id);
+  }
 
   const bondPeerLabel = (b: Bond) => {
     if (b.appliance_id) {
@@ -1566,6 +1584,7 @@ export function HostFormModal({
           interfaces={allInterfaces}
           hosts={allHosts}
           connectedPortIds={connectedPortIds}
+          connectedInterfaceIds={connectedInterfaceIds}
           attachedBridgeIds={
             new Set(
               connectingInterfaceId
