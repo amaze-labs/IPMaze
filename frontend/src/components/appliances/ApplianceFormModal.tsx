@@ -77,6 +77,11 @@ import {
   PreviewMember,
 } from "@/components/appliances/ConnectionPreview";
 import { useTenant } from "@/auth/TenantContext";
+import {
+  ShowAllSitesToggle,
+  SiteMigrationConfirm,
+  useSiteScopeGuard,
+} from "@/lib/siteScope";
 
 interface ApplianceFormModalProps {
   isOpen: boolean;
@@ -210,6 +215,7 @@ export function ApplianceFormModal({
     handleSubmit,
     reset,
     watch,
+    setValue,
     formState: { errors, isSubmitting },
   } = useForm<FormValues>({
     resolver: zodResolver(FormSchema),
@@ -218,6 +224,47 @@ export function ApplianceFormModal({
 
   const watchedKind = watch("kind");
   const watchedPortCount = watch("port_count");
+  const watchedSiteId = watch("site_id");
+  const watchedMgmtNet = watch("management_network_id");
+
+  // Scope the management-network picker to the appliance's site (escape hatch:
+  // the "Show all sites" toggle). Wi-Fi is cross-site, so it's never scoped.
+  const [showAllSites, setShowAllSites] = useState(false);
+  const siteGuard = useSiteScopeGuard();
+  const networkById = new Map(networks.map((n) => [n.id, n]));
+  const siteNameById = new Map(sites.map((s) => [s.id, s.name]));
+  const scopeSiteId = showAllSites ? "" : watchedSiteId;
+  const scopedNetworks = (() => {
+    if (!scopeSiteId) return networks;
+    const subset = networks.filter((n) => n.site_id === scopeSiteId);
+    // Keep an already-selected cross-site network visible so it isn't silently
+    // hidden from its own picker once the toggle goes back off.
+    if (watchedMgmtNet && !subset.some((n) => n.id === watchedMgmtNet)) {
+      const sel = networkById.get(watchedMgmtNet);
+      if (sel) return [...subset, sel];
+    }
+    return subset;
+  })();
+
+  // Intercept a site change: if the chosen management network belongs to the
+  // old site, defer behind a confirmation that clears it.
+  const handleSiteChange = (newSiteId: string) => {
+    const lost: string[] = [];
+    if (newSiteId && watchedMgmtNet) {
+      const net = networkById.get(watchedMgmtNet);
+      if (net && net.site_id !== newSiteId) {
+        lost.push(`Management network · ${net.subnet}`);
+      }
+    }
+    siteGuard.request({
+      siteName: sites.find((s) => s.id === newSiteId)?.name,
+      lostItems: lost,
+      apply: () => {
+        setValue("site_id", newSiteId, { shouldValidate: true });
+        if (lost.length) setValue("management_network_id", "");
+      },
+    });
+  };
 
   useEffect(() => {
     if (isOpen) {
@@ -404,7 +451,6 @@ export function ApplianceFormModal({
   }
   const interfaceById = new Map(allInterfaces.map((i) => [i.id, i]));
   const hostById = new Map(allHosts.map((h) => [h.id, h]));
-  const networkById = new Map(networks.map((n) => [n.id, n]));
 
   // Endpoints already cabled anywhere — used to hide them in the picker. The
   // "cabled once" rule spans appliance_link AND host_link (#74), so an
@@ -715,7 +761,7 @@ export function ApplianceFormModal({
                           isRequired
                           items={sites}
                           value={field.value}
-                          onChange={(id) => field.onChange(id ?? "")}
+                          onChange={(id) => handleSiteChange(id ?? "")}
                           getKey={(s) => s.id}
                           searchText={(s) => s.name}
                           sortBy={(a, b) =>
@@ -793,12 +839,21 @@ export function ApplianceFormModal({
 
                   {/* Management network */}
                   <div>
-                    <label htmlFor="appliance-network" className={fieldLabel}>
-                      Management network{" "}
-                      <span className="text-default-500 normal-case tracking-normal">
-                        (optional)
-                      </span>
-                    </label>
+                    <div className="flex items-center justify-between gap-2 mb-1.5">
+                      <label
+                        htmlFor="appliance-network"
+                        className={`${fieldLabel} mb-0`}
+                      >
+                        Management network{" "}
+                        <span className="text-default-500 normal-case tracking-normal">
+                          (optional)
+                        </span>
+                      </label>
+                      <ShowAllSitesToggle
+                        isSelected={showAllSites}
+                        onValueChange={setShowAllSites}
+                      />
+                    </div>
                     <Controller
                       control={control}
                       name="management_network_id"
@@ -806,7 +861,7 @@ export function ApplianceFormModal({
                         <EntityAutocomplete<Network>
                           id="appliance-network"
                           ariaLabel="Management network"
-                          items={networks}
+                          items={scopedNetworks}
                           value={field.value}
                           onChange={(id) => field.onChange(id ?? "")}
                           getKey={(n) => n.id}
@@ -819,6 +874,11 @@ export function ApplianceFormModal({
                           getTitle={(n) => (
                             <span className="font-mono">{n.subnet}</span>
                           )}
+                          getDescription={(n) =>
+                            showAllSites
+                              ? siteNameById.get(n.site_id) ?? undefined
+                              : undefined
+                          }
                           placeholder="No management network"
                           emptyPlaceholder="No networks yet"
                         />
@@ -1325,6 +1385,12 @@ export function ApplianceFormModal({
           )}
         </ModalContent>
       </Modal>
+
+      <SiteMigrationConfirm
+        pending={siteGuard.pending}
+        onConfirm={siteGuard.confirm}
+        onClose={siteGuard.cancel}
+      />
 
       <ConfirmDialog
         isOpen={confirmDeleteOpen}
