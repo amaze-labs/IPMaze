@@ -18,12 +18,15 @@ import { format, formatDistanceToNow } from "date-fns";
 import { Cluster, Network, Vip, VipCreate } from "@/api/schemas";
 import { createVip, updateVip, deleteVip } from "@/api/endpoints/vips";
 import { listSites } from "@/api/endpoints/sites";
+import { listWifis } from "@/api/endpoints/wifis";
 import { ApiError } from "@/api/client";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { UuidChip } from "@/components/common/UuidChip";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { useTenant } from "@/auth/TenantContext";
 import { EntityAutocomplete } from "@/components/common/EntityAutocomplete";
+import { NetworkFormModal } from "@/components/networks/NetworkFormModal";
+import { ClusterFormModal } from "@/components/clusters/ClusterFormModal";
 import { ipInCidr, looksLikeIp } from "@/lib/ip";
 
 interface VipFormModalProps {
@@ -118,10 +121,28 @@ export function VipFormModal({
     control,
     handleSubmit,
     reset,
+    setValue,
     formState: { errors, isSubmitting },
-  } = useForm<FormValues>({ defaultValues: emptyForm() });
+  } = useForm<FormValues>({ defaultValues: emptyForm(), mode: "onChange" });
 
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
+
+  // Inline-created networks/clusters merged into the picker lists so a freshly
+  // created entity is selectable immediately (before the refetch lands).
+  const [networkModalOpen, setNetworkModalOpen] = useState(false);
+  const [clusterModalOpen, setClusterModalOpen] = useState(false);
+  const [localNetworks, setLocalNetworks] = useState<Network[]>([]);
+  const [localClusters, setLocalClusters] = useState<Cluster[]>([]);
+  const allNetworks = useMemo(() => {
+    const byId = new Map(networks.map((n) => [n.id, n]));
+    for (const n of localNetworks) if (!byId.has(n.id)) byId.set(n.id, n);
+    return Array.from(byId.values());
+  }, [networks, localNetworks]);
+  const allClusters = useMemo(() => {
+    const byId = new Map(clusters.map((c) => [c.id, c]));
+    for (const c of localClusters) if (!byId.has(c.id)) byId.set(c.id, c);
+    return Array.from(byId.values());
+  }, [clusters, localClusters]);
 
   // Live-read the IP field so the network selector can narrow itself
   // to the subnets that actually contain the IP the user is typing.
@@ -131,22 +152,26 @@ export function VipFormModal({
   const ipWatch = useWatch({ control, name: "ip" }) ?? "";
   const { networkItems, ipOutsideAllNetworks } = useMemo(() => {
     if (!looksLikeIp(ipWatch)) {
-      return { networkItems: networks, ipOutsideAllNetworks: false };
+      return { networkItems: allNetworks, ipOutsideAllNetworks: false };
     }
-    const subset = networks.filter((n) => ipInCidr(ipWatch, n.subnet));
+    const subset = allNetworks.filter((n) => ipInCidr(ipWatch, n.subnet));
     // No-match → keep the full list so the user can still pick a
     // network (their IP might be the typo, not the subnet). The
     // warning hint below the selector tells them why.
     if (subset.length === 0) {
-      return { networkItems: networks, ipOutsideAllNetworks: true };
+      return { networkItems: allNetworks, ipOutsideAllNetworks: true };
     }
     return { networkItems: subset, ipOutsideAllNetworks: false };
-  }, [ipWatch, networks]);
+  }, [ipWatch, allNetworks]);
 
   useEffect(() => {
     if (isOpen) {
       reset(vip ? fromVip(vip) : emptyForm());
       setConfirmDeleteOpen(false);
+      setNetworkModalOpen(false);
+      setClusterModalOpen(false);
+      setLocalNetworks([]);
+      setLocalClusters([]);
     }
   }, [isOpen, vip, reset]);
 
@@ -175,6 +200,12 @@ export function VipFormModal({
   const sitesQuery = useQuery({
     queryKey: ["sites"],
     queryFn: listSites,
+  });
+  // Needed only to feed the inline "create network" sub-modal.
+  const wifisQuery = useQuery({
+    queryKey: ["wifis"],
+    queryFn: listWifis,
+    enabled: isOpen,
   });
   const siteNameById = useMemo(() => {
     const m = new Map<string, string>();
@@ -300,6 +331,10 @@ export function VipFormModal({
                           items={networkItems}
                           value={field.value}
                           onChange={(id) => field.onChange(id ?? "")}
+                          onCreateNew={
+                            canWrite ? () => setNetworkModalOpen(true) : undefined
+                          }
+                          createLabel="Create new network"
                           getKey={(n) => n.id}
                           searchText={networkSearchText}
                           sortBy={(a, b) =>
@@ -412,9 +447,13 @@ export function VipFormModal({
                         <EntityAutocomplete<Cluster>
                           id="vip-cluster"
                           ariaLabel="Cluster"
-                          items={clusters}
+                          items={allClusters}
                           value={field.value}
                           onChange={(id) => field.onChange(id ?? "")}
+                          onCreateNew={
+                            canWrite ? () => setClusterModalOpen(true) : undefined
+                          }
+                          createLabel="Create new cluster"
                           getKey={(c) => c.id}
                           searchText={(c) => c.name}
                           sortBy={(a, b) =>
@@ -541,6 +580,35 @@ export function VipFormModal({
         variant="danger"
         icon={<Trash2 size={18} strokeWidth={2} />}
         isLoading={deleteMutation.isPending}
+      />
+
+      <NetworkFormModal
+        isOpen={networkModalOpen}
+        onClose={() => setNetworkModalOpen(false)}
+        sites={sitesQuery.data ?? []}
+        wifis={wifisQuery.data ?? []}
+        onCreated={(createdNetwork) => {
+          queryClient.invalidateQueries({ queryKey: ["networks"] });
+          setLocalNetworks((prev) => [...prev, createdNetwork]);
+          setValue("network_id", createdNetwork.id, {
+            shouldValidate: true,
+            shouldDirty: true,
+          });
+          setNetworkModalOpen(false);
+        }}
+      />
+
+      <ClusterFormModal
+        isOpen={clusterModalOpen}
+        onClose={() => setClusterModalOpen(false)}
+        hosts={[]}
+        vips={[]}
+        onCreated={(createdCluster) => {
+          queryClient.invalidateQueries({ queryKey: ["clusters"] });
+          setLocalClusters((prev) => [...prev, createdCluster]);
+          setValue("cluster_id", createdCluster.id, { shouldDirty: true });
+          setClusterModalOpen(false);
+        }}
       />
     </>
   );

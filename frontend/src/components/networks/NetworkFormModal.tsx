@@ -38,6 +38,8 @@ interface NetworkFormModalProps {
   network?: Network | null;
   sites: Site[];
   wifis: Wifi[];
+  /** Fired with the freshly created network after a successful CREATE only. */
+  onCreated?: (network: Network) => void;
 }
 
 interface FormValues {
@@ -228,6 +230,7 @@ export function NetworkFormModal({
   network,
   sites,
   wifis,
+  onCreated,
 }: NetworkFormModalProps) {
   const queryClient = useQueryClient();
   const { canWrite } = useTenant();
@@ -295,8 +298,9 @@ export function NetworkFormModal({
         ? updateNetwork(network!.id, payload)
         : createNetwork(payload);
     },
-    onSuccess: () => {
+    onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: ["networks"] });
+      if (!isEdit) onCreated?.(data);
       onClose();
     },
   });
