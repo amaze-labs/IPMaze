@@ -62,7 +62,8 @@ import {
   listInterfaceBridges,
 } from "@/api/endpoints/hostLinks";
 import { listBonds, deleteBond } from "@/api/endpoints/bonds";
-import { listNetworks } from "@/api/endpoints/networks";
+import { listNetworks, getNextIp } from "@/api/endpoints/networks";
+import { listSites } from "@/api/endpoints/sites";
 import { ApiError } from "@/api/client";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { UuidChip } from "@/components/common/UuidChip";
@@ -184,6 +185,192 @@ function formatApiError(err: unknown): string {
   return "Unknown error";
 }
 
+function blankStaged(): StagedIface {
+  return {
+    tmpId: crypto.randomUUID(),
+    name: "",
+    ip: null,
+    mac: null,
+    network_id: null,
+    tagged: false,
+  };
+}
+
+// A staged interface counts as "real" (worth persisting) once it has any
+// content. Pre-added blank rows the user never touched are dropped on save.
+const stagedHasContent = (s: StagedIface) =>
+  !!(s.name.trim() || s.network_id || s.ip || s.mac);
+
+/**
+ * Inline editor for ONE staged interface during host creation. Replaces the
+ * old modal-on-modal flow: the row is edited in place, and selecting a network
+ * fetches the next free IP (auto-filled when the IP is still empty, otherwise
+ * offered as a one-click "next free" hint).
+ */
+function InlineInterfaceRow({
+  row,
+  index,
+  networkItems,
+  siteNameById,
+  canWrite,
+  onChange,
+  onRemove,
+}: {
+  row: StagedIface;
+  index: number;
+  networkItems: Network[];
+  siteNameById: Map<string, string>;
+  canWrite: boolean;
+  onChange: (patch: Partial<StagedIface>) => void;
+  onRemove: () => void;
+}) {
+  const [suggestedIp, setSuggestedIp] = useState<string | null>(null);
+  const [networkFull, setNetworkFull] = useState(false);
+
+  const nextIp = useMutation({
+    mutationFn: (networkId: string) => getNextIp(networkId),
+    onSuccess: (res) => {
+      setNetworkFull(false);
+      setSuggestedIp(res.ip);
+      if (!row.ip) onChange({ ip: res.ip });
+    },
+    onError: (err) => {
+      if (err instanceof ApiError && err.status === 409) {
+        setNetworkFull(true);
+        setSuggestedIp(null);
+      }
+    },
+  });
+
+  return (
+    <div className="rounded-2xl bg-foreground/[0.02] border border-foreground/[0.06] p-3 space-y-3">
+      <div className="flex items-center gap-2">
+        <Input
+          value={row.name}
+          onChange={(e) => onChange({ name: e.target.value })}
+          isDisabled={!canWrite}
+          placeholder="Interface name (e.g. eth0)"
+          aria-label={`Interface ${index + 1} name`}
+          variant="bordered"
+          radius="md"
+          size="sm"
+          classNames={inputClassNames}
+          autoCapitalize="off"
+          autoCorrect="off"
+          spellCheck="false"
+        />
+        <Button
+          type="button"
+          isIconOnly
+          size="sm"
+          radius="full"
+          variant="light"
+          color="danger"
+          className="h-8 w-8 min-w-8 shrink-0"
+          isDisabled={!canWrite}
+          onPress={onRemove}
+          aria-label={`Remove interface ${index + 1}`}
+        >
+          <Trash2 size={14} />
+        </Button>
+      </div>
+
+      <EntityAutocomplete<Network>
+        ariaLabel={`Interface ${index + 1} network`}
+        items={networkItems}
+        value={row.network_id}
+        onChange={(id) => {
+          const nid = id ?? "";
+          onChange({ network_id: nid || null, ip: nid ? row.ip : null });
+          setNetworkFull(false);
+          setSuggestedIp(null);
+          if (nid) nextIp.mutate(nid);
+        }}
+        getKey={(n) => n.id}
+        searchText={(n) => n.subnet}
+        sortBy={(a, b) =>
+          a.subnet.localeCompare(b.subnet, undefined, { sensitivity: "base" })
+        }
+        getTitle={(n) => <span className="font-mono">{n.subnet}</span>}
+        getDescription={(n) => {
+          const parts = [
+            siteNameById.get(n.site_id),
+            n.vlan != null ? `VLAN ${n.vlan}` : null,
+          ].filter(Boolean) as string[];
+          return parts.length > 0 ? parts.join("  ·  ") : undefined;
+        }}
+        placeholder="No network"
+        emptyPlaceholder="No networks yet"
+        isDisabled={!canWrite}
+      />
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+        <div>
+          <Input
+            value={row.ip ?? ""}
+            onChange={(e) => onChange({ ip: e.target.value || null })}
+            isDisabled={!canWrite || !row.network_id}
+            placeholder={row.network_id ? "IP address" : "Select a network first"}
+            aria-label={`Interface ${index + 1} IP`}
+            variant="bordered"
+            radius="md"
+            size="sm"
+            classNames={inputClassNames}
+            autoCapitalize="off"
+            autoCorrect="off"
+            spellCheck="false"
+          />
+          {networkFull && (
+            <p className="text-[11px] text-warning mt-1 pl-1">
+              Network is full — enter an IP manually.
+            </p>
+          )}
+          {!networkFull && suggestedIp && row.ip !== suggestedIp && (
+            <button
+              type="button"
+              onClick={() => onChange({ ip: suggestedIp })}
+              className="text-[11px] text-primary-400 hover:text-primary-300 mt-1 pl-1 transition-colors"
+            >
+              next free: {suggestedIp}
+            </button>
+          )}
+        </div>
+        <Input
+          value={row.mac ?? ""}
+          onChange={(e) => onChange({ mac: e.target.value || null })}
+          isDisabled={!canWrite}
+          placeholder="MAC (optional)"
+          aria-label={`Interface ${index + 1} MAC`}
+          variant="bordered"
+          radius="md"
+          size="sm"
+          classNames={inputClassNames}
+          autoCapitalize="off"
+          autoCorrect="off"
+          spellCheck="false"
+        />
+      </div>
+
+      <div className="flex items-center justify-between gap-3 px-1">
+        <div className="leading-tight">
+          <span className="text-xs font-medium">Tagged</span>
+          <span className="text-[11px] text-default-500 ml-2">
+            VLAN-tagged (802.1Q)
+          </span>
+        </div>
+        <Switch
+          size="sm"
+          color="primary"
+          isSelected={row.tagged}
+          onValueChange={(v) => onChange({ tagged: v })}
+          isDisabled={!canWrite}
+          aria-label={`Interface ${index + 1} tagged`}
+        />
+      </div>
+    </div>
+  );
+}
+
 export function HostFormModal({
   isOpen,
   onClose,
@@ -225,6 +412,15 @@ export function HostFormModal({
   );
   // Interfaces staged during host creation (persisted after createHost).
   const [staged, setStaged] = useState<StagedIface[]>([]);
+  // Inline create-mode validation error for the staged interfaces.
+  const [stagedError, setStagedError] = useState<string | null>(null);
+
+  const updateStaged = (tmpId: string, patch: Partial<StagedIface>) =>
+    setStaged((prev) =>
+      prev.map((s) => (s.tmpId === tmpId ? { ...s, ...patch } : s))
+    );
+  const removeStaged = (tmpId: string) =>
+    setStaged((prev) => prev.filter((s) => s.tmpId !== tmpId));
 
   // Wiring / bond state (edit mode).
   const [connectingInterfaceId, setConnectingInterfaceId] = useState<
@@ -258,6 +454,12 @@ export function HostFormModal({
   const networksQuery = useQuery({
     queryKey: ["networks"],
     queryFn: listNetworks,
+    enabled: isOpen,
+  });
+  // Site names enrich the inline interface network picker's option rows.
+  const sitesQuery = useQuery({
+    queryKey: ["sites"],
+    queryFn: listSites,
     enabled: isOpen,
   });
   // We need the full host list to populate the "Parent host" picker
@@ -328,6 +530,9 @@ export function HostFormModal({
   const allInterfaces = interfacesQuery.data ?? [];
   const networks = networksQuery.data ?? [];
   const networksById = new Map(networks.map((n) => [n.id, n]));
+  const siteNameById = new Map(
+    (sitesQuery.data ?? []).map((s) => [s.id, s.name])
+  );
   const appliances = appliancesQuery.data ?? [];
   const allLinks = linksQuery.data ?? [];
   const allBonds = bondsQuery.data ?? [];
@@ -538,7 +743,10 @@ export function HostFormModal({
       setEditingIface(null);
       setEditingStaged(null);
       setConfirmDeleteIface(null);
-      setStaged([]);
+      // Create mode starts with one blank interface row so the common
+      // single-NIC path is obvious; edit mode pulls interfaces from the API.
+      setStaged(host ? [] : [blankStaged()]);
+      setStagedError(null);
       setConnectingInterfaceId(null);
       setSelectedIfaceIds(new Set());
       setBondCreateOpen(false);
@@ -607,11 +815,12 @@ export function HostFormModal({
       // new host id, sequentially. On the first interface failure we stop and
       // throw (the host already exists); onSettled still refreshes both lists.
       const newHost = await createHost(payload);
-      for (const s of staged) {
+      for (const s of staged.filter(stagedHasContent)) {
         await createInterface({
-          name: s.name,
-          ip: s.ip,
-          mac: s.mac,
+          name: s.name.trim(),
+          // No network ⇒ no IP (mirrors the staging contract).
+          ip: s.network_id ? s.ip?.trim() || null : null,
+          mac: s.mac?.trim() || null,
           network_id: s.network_id,
           tagged: s.tagged,
           host_id: newHost.id,
@@ -682,7 +891,20 @@ export function HostFormModal({
               <ModalBody className="py-5">
                 <form
                   id="host-form"
-                  onSubmit={handleSubmit((values) => mutation.mutate(values))}
+                  onSubmit={handleSubmit((values) => {
+                    if (!isEdit) {
+                      // Every staged interface that carries data needs a name.
+                      const unnamed = staged
+                        .filter(stagedHasContent)
+                        .some((s) => !s.name.trim());
+                      if (unnamed) {
+                        setStagedError("Each interface needs a name.");
+                        return;
+                      }
+                      setStagedError(null);
+                    }
+                    mutation.mutate(values);
+                  })}
                   className="space-y-5"
                 >
                   {/* Hostname */}
@@ -1007,9 +1229,16 @@ export function HostFormModal({
                             startContent={<Plus size={14} />}
                             className="!rounded-full bg-foreground/[0.04] border border-foreground/[0.06] text-default-400 hover:text-foreground hover:bg-foreground/[0.07]"
                             onPress={() => {
-                              setEditingIface(null);
-                              setEditingStaged(null);
-                              setIfaceModalOpen(true);
+                              if (isEdit) {
+                                // Edit mode keeps the rich sub-modal (it also
+                                // wires cabling/bridges against a real id).
+                                setEditingIface(null);
+                                setEditingStaged(null);
+                                setIfaceModalOpen(true);
+                              } else {
+                                // Create mode edits interfaces inline.
+                                setStaged((prev) => [...prev, blankStaged()]);
+                              }
                             }}
                             isDisabled={networks.length === 0 || !canWrite}
                           >
@@ -1022,7 +1251,41 @@ export function HostFormModal({
                         <div className="rounded-2xl bg-foreground/[0.02] border border-foreground/[0.06] p-4 text-center text-xs text-default-500">
                           Create a network first to add interfaces.
                         </div>
-                      ) : isEdit && interfacesQuery.isLoading ? (
+                      ) : !isEdit ? (
+                        <div className="space-y-3">
+                          {staged.map((row, i) => (
+                            <InlineInterfaceRow
+                              key={row.tmpId}
+                              row={row}
+                              index={i}
+                              networkItems={
+                                hostSiteId
+                                  ? networks.filter(
+                                      (n) => n.site_id === hostSiteId
+                                    )
+                                  : networks
+                              }
+                              siteNameById={siteNameById}
+                              canWrite={canWrite}
+                              onChange={(patch) =>
+                                updateStaged(row.tmpId, patch)
+                              }
+                              onRemove={() => removeStaged(row.tmpId)}
+                            />
+                          ))}
+                          {staged.length === 0 && (
+                            <div className="rounded-2xl bg-foreground/[0.02] border border-foreground/[0.06] p-4 text-center text-xs text-default-500">
+                              No interfaces yet — add one to attach this host to
+                              a network.
+                            </div>
+                          )}
+                          {stagedError && (
+                            <div className="rounded-lg bg-danger/10 border border-danger/20 px-3 py-2 text-xs text-danger">
+                              {stagedError}
+                            </div>
+                          )}
+                        </div>
+                      ) : interfacesQuery.isLoading ? (
                         <div className="rounded-2xl bg-foreground/[0.02] border border-foreground/[0.06] p-4 text-center text-xs text-default-500">
                           Loading interfaces…
                         </div>
@@ -1517,23 +1780,15 @@ export function HostFormModal({
         isLoading={deleteMutation.isPending}
       />
 
-      {/* Interface sub-modal. Edit mode persists via the API against the
-          existing host; create mode stages into local state (no host_id). */}
-      {isEdit && host ? (
+      {/* Interface sub-modal — EDIT mode only. It persists via the API and
+          also wires cabling/bridges against the real host id. Create mode
+          edits interfaces inline (see InlineInterfaceRow above). */}
+      {isEdit && host && (
         <InterfaceFormModal
           isOpen={ifaceModalOpen}
           onClose={closeIfaceModal}
           hostId={host.id}
           iface={editingIface}
-          networks={networks}
-          hostSiteId={hostSiteId}
-        />
-      ) : (
-        <InterfaceFormModal
-          isOpen={ifaceModalOpen}
-          onClose={closeIfaceModal}
-          onStage={handleStage}
-          stagedValues={editingStaged}
           networks={networks}
           hostSiteId={hostSiteId}
         />
