@@ -35,6 +35,8 @@ interface WifiFormModalProps {
   isOpen: boolean;
   onClose: () => void;
   wifi?: Wifi | null;
+  /** Fired with the freshly created Wi-Fi after a successful CREATE only. */
+  onCreated?: (wifi: Wifi) => void;
 }
 
 interface FormValues {
@@ -108,7 +110,12 @@ function formatApiError(err: unknown): string {
   return "Unknown error";
 }
 
-export function WifiFormModal({ isOpen, onClose, wifi }: WifiFormModalProps) {
+export function WifiFormModal({
+  isOpen,
+  onClose,
+  wifi,
+  onCreated,
+}: WifiFormModalProps) {
   const queryClient = useQueryClient();
   const { canWrite } = useTenant();
   const isEdit = !!wifi;
@@ -137,8 +144,9 @@ export function WifiFormModal({ isOpen, onClose, wifi }: WifiFormModalProps) {
       const payload = buildPayload(values);
       return isEdit ? updateWifi(wifi!.id, payload) : createWifi(payload);
     },
-    onSuccess: () => {
+    onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: ["wifis"] });
+      if (!isEdit) onCreated?.(data);
       onClose();
     },
   });

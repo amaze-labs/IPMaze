@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   Button,
+  Chip,
   Input,
   Modal,
   ModalBody,
@@ -10,7 +11,7 @@ import {
   Textarea,
   Tooltip,
 } from "@heroui/react";
-import { useForm, Controller } from "react-hook-form";
+import { useForm, Controller, useWatch } from "react-hook-form";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Trash2 } from "lucide-react";
 import { format, formatDistanceToNow } from "date-fns";
@@ -28,6 +29,8 @@ import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { useTenant } from "@/auth/TenantContext";
 import { EntityAutocomplete } from "@/components/common/EntityAutocomplete";
 import { SiteFormModal } from "@/components/sites/SiteFormModal";
+import { WifiFormModal } from "@/components/wifis/WifiFormModal";
+import { isValidIPv4, isValidCidr, nthHost, lastHost } from "@/lib/net";
 
 interface NetworkFormModalProps {
   isOpen: boolean;
@@ -43,7 +46,7 @@ interface FormValues {
   gateway: string;
   dhcp_start: string;
   dhcp_end: string;
-  dhcp_dns_raw: string;
+  dhcp_dns: string[];
   vlan: string; // input type=number gives string; parse on submit
   site_id: string;
   wifi_id: string;
@@ -65,7 +68,7 @@ const emptyForm = (): FormValues => ({
   gateway: "",
   dhcp_start: "",
   dhcp_end: "",
-  dhcp_dns_raw: "",
+  dhcp_dns: [],
   vlan: "",
   site_id: "",
   wifi_id: "",
@@ -77,25 +80,20 @@ const fromNetwork = (n: Network): FormValues => ({
   gateway: n.gateway ?? "",
   dhcp_start: n.dhcp_start ?? "",
   dhcp_end: n.dhcp_end ?? "",
-  dhcp_dns_raw: (n.dhcp_dns ?? []).join(", "),
+  dhcp_dns: n.dhcp_dns ?? [],
   vlan: n.vlan != null ? String(n.vlan) : "",
   site_id: n.site_id,
   wifi_id: n.wifi_id ?? "",
 });
 
 function buildPayload(values: FormValues): NetworkCreate {
-  const dnsArray = values.dhcp_dns_raw
-    .split(/[,\s]+/)
-    .map((s) => s.trim())
-    .filter((s) => s.length > 0);
-
   const payload: NetworkCreate = {
     subnet: values.subnet.trim(),
     description: values.description.trim() || null,
     gateway: values.gateway.trim() || null,
     dhcp_start: values.dhcp_start.trim() || null,
     dhcp_end: values.dhcp_end.trim() || null,
-    dhcp_dns: dnsArray.length > 0 ? dnsArray : null,
+    dhcp_dns: values.dhcp_dns.length > 0 ? values.dhcp_dns : null,
     vlan: values.vlan === "" ? null : Number(values.vlan),
     site_id: values.site_id,
     wifi_id: values.wifi_id || null,
@@ -119,6 +117,111 @@ function formatApiError(err: unknown): string {
   return "Unknown error";
 }
 
+const DNS_PRESETS = ["1.1.1.1", "8.8.8.8", "9.9.9.9"];
+
+/**
+ * Chip-based DNS server editor. Each server is a removable chip; typing an
+ * IPv4 and pressing Enter (or comma) adds it. Invalid entries surface an
+ * inline error instead of being silently accepted. Common public resolvers
+ * are offered as one-click presets.
+ */
+function DnsChipsField({
+  value,
+  onChange,
+  disabled,
+}: {
+  value: string[];
+  onChange: (next: string[]) => void;
+  disabled?: boolean;
+}) {
+  const [draft, setDraft] = useState("");
+  const [error, setError] = useState<string | null>(null);
+
+  const add = (raw: string) => {
+    const ip = raw.trim();
+    if (!ip) return;
+    if (!isValidIPv4(ip)) {
+      setError(`"${ip}" is not a valid IPv4 address`);
+      return;
+    }
+    if (!value.includes(ip)) onChange([...value, ip]);
+    setDraft("");
+    setError(null);
+  };
+  const remove = (ip: string) => onChange(value.filter((v) => v !== ip));
+
+  const presets = DNS_PRESETS.filter((p) => !value.includes(p));
+
+  return (
+    <div className="space-y-2">
+      {value.length > 0 && (
+        <div className="flex flex-wrap gap-1.5">
+          {value.map((ip) => (
+            <Chip
+              key={ip}
+              size="sm"
+              variant="flat"
+              onClose={disabled ? undefined : () => remove(ip)}
+              classNames={{
+                base: "h-7 bg-primary/15 border border-primary/30",
+                content:
+                  "text-[11px] font-medium tracking-wide text-primary-300 pl-1",
+                closeButton:
+                  "text-primary-300 hover:text-primary-200 opacity-70 hover:opacity-100",
+              }}
+            >
+              {ip}
+            </Chip>
+          ))}
+        </div>
+      )}
+
+      <Input
+        value={draft}
+        onChange={(e) => {
+          setDraft(e.target.value);
+          if (error) setError(null);
+        }}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === ",") {
+            e.preventDefault();
+            add(draft);
+          }
+        }}
+        onBlur={() => {
+          if (draft.trim()) add(draft);
+        }}
+        isDisabled={disabled}
+        placeholder="Add a DNS server and press Enter"
+        aria-label="Add DNS server"
+        variant="bordered"
+        radius="md"
+        isInvalid={!!error}
+        errorMessage={error ?? undefined}
+        classNames={inputClassNames}
+        autoCapitalize="off"
+        autoCorrect="off"
+        spellCheck="false"
+      />
+
+      {!disabled && presets.length > 0 && (
+        <div className="flex flex-wrap gap-1.5">
+          {presets.map((p) => (
+            <button
+              key={p}
+              type="button"
+              onClick={() => add(p)}
+              className="inline-flex items-center gap-1 rounded-full border border-foreground/[0.12] px-2.5 py-1 text-[11px] font-medium text-default-400 hover:text-primary-300 hover:border-primary/40 transition-colors"
+            >
+              + {p}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function NetworkFormModal({
   isOpen,
   onClose,
@@ -135,6 +238,7 @@ export function NetworkFormModal({
     handleSubmit,
     reset,
     setValue,
+    getValues,
     formState: { errors, isSubmitting },
   } = useForm<FormValues>({
     defaultValues: emptyForm(),
@@ -145,19 +249,44 @@ export function NetworkFormModal({
     if (isOpen) {
       reset(network ? fromNetwork(network) : emptyForm());
       setLocallyCreatedSites([]);
+      setLocallyCreatedWifis([]);
     }
   }, [isOpen, network, reset]);
 
-  // Sites created inline from this form. Merged into the picker list so the
-  // freshly created site is selectable immediately, before the ["sites"]
-  // refetch propagates a new `sites` prop from the parent.
+  // Inline-created entities merged into the picker lists so a freshly created
+  // site/Wi-Fi is selectable immediately, before the refetch propagates a new
+  // prop from the parent.
   const [siteModalOpen, setSiteModalOpen] = useState(false);
+  const [wifiModalOpen, setWifiModalOpen] = useState(false);
   const [locallyCreatedSites, setLocallyCreatedSites] = useState<Site[]>([]);
+  const [locallyCreatedWifis, setLocallyCreatedWifis] = useState<Wifi[]>([]);
   const allSites = useMemo(() => {
     const byId = new Map(sites.map((s) => [s.id, s]));
     for (const s of locallyCreatedSites) if (!byId.has(s.id)) byId.set(s.id, s);
     return Array.from(byId.values());
   }, [sites, locallyCreatedSites]);
+  const allWifis = useMemo(() => {
+    const byId = new Map(wifis.map((w) => [w.id, w]));
+    for (const w of locallyCreatedWifis) if (!byId.has(w.id)) byId.set(w.id, w);
+    return Array.from(byId.values());
+  }, [wifis, locallyCreatedWifis]);
+
+  // Smart defaults: when the subnet becomes a valid CIDR, propose a gateway
+  // and DHCP range — but only into fields the user has left empty, so we never
+  // clobber a value they typed (or an existing network's values in edit mode).
+  const subnetValue = useWatch({ control, name: "subnet" });
+  useEffect(() => {
+    if (!subnetValue || !isValidCidr(subnetValue)) return;
+    const suggest = (name: "gateway" | "dhcp_start" | "dhcp_end", v: string | null) => {
+      if (!v) return;
+      const current = getValues(name);
+      if (current && current.trim() !== "") return;
+      setValue(name, v, { shouldValidate: true });
+    };
+    suggest("gateway", nthHost(subnetValue, 1));
+    suggest("dhcp_start", nthHost(subnetValue, 100) ?? nthHost(subnetValue, 1));
+    suggest("dhcp_end", nthHost(subnetValue, 200) ?? lastHost(subnetValue));
+  }, [subnetValue, getValues, setValue]);
 
   const mutation = useMutation({
     mutationFn: async (values: FormValues) => {
@@ -383,26 +512,20 @@ export function NetworkFormModal({
 
                   {/* DNS */}
                   <div>
-                    <label htmlFor="net-dns" className={fieldLabel}>
+                    <label className={fieldLabel}>
                       DNS servers{" "}
                       <span className="text-default-500 normal-case tracking-normal">
-                        (comma-separated)
+                        (optional)
                       </span>
                     </label>
                     <Controller
                       control={control}
-                      name="dhcp_dns_raw"
+                      name="dhcp_dns"
                       render={({ field }) => (
-                        <Input
-                          {...field}
-                          id="net-dns"
-                          aria-label="DNS servers"
-                          variant="bordered"
-                          radius="md"
-                          classNames={inputClassNames}
-                          autoCapitalize="off"
-                          autoCorrect="off"
-                          spellCheck="false"
+                        <DnsChipsField
+                          value={field.value}
+                          onChange={field.onChange}
+                          disabled={!canWrite}
                         />
                       )}
                     />
@@ -477,9 +600,13 @@ export function NetworkFormModal({
                           <EntityAutocomplete<Wifi>
                             id="net-wifi"
                             ariaLabel="Wi-Fi"
-                            items={wifis}
+                            items={allWifis}
                             value={field.value}
                             onChange={(id) => field.onChange(id ?? "")}
+                            onCreateNew={
+                              canWrite ? () => setWifiModalOpen(true) : undefined
+                            }
+                            createLabel="Create new Wi-Fi"
                             getKey={(w) => w.id}
                             searchText={(w) => w.ssid}
                             sortBy={(a, b) =>
@@ -629,6 +756,20 @@ export function NetworkFormModal({
             shouldDirty: true,
           });
           setSiteModalOpen(false);
+        }}
+      />
+
+      <WifiFormModal
+        isOpen={wifiModalOpen}
+        onClose={() => setWifiModalOpen(false)}
+        onCreated={(createdWifi) => {
+          queryClient.invalidateQueries({ queryKey: ["wifis"] });
+          setLocallyCreatedWifis((prev) => [...prev, createdWifi]);
+          setValue("wifi_id", createdWifi.id, {
+            shouldValidate: true,
+            shouldDirty: true,
+          });
+          setWifiModalOpen(false);
         }}
       />
     </>
