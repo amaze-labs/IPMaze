@@ -45,6 +45,8 @@ interface ClusterFormModalProps {
   cluster?: Cluster | null;
   hosts: Host[];
   vips: Vip[];
+  /** Fired with the freshly created cluster after a successful CREATE only. */
+  onCreated?: (cluster: Cluster) => void;
 }
 
 interface FormValues {
@@ -107,6 +109,7 @@ export function ClusterFormModal({
   cluster,
   hosts,
   vips,
+  onCreated,
 }: ClusterFormModalProps) {
   const queryClient = useQueryClient();
   const { canWrite } = useTenant();
@@ -158,8 +161,9 @@ export function ClusterFormModal({
         ? updateCluster(cluster!.id, payload)
         : createCluster(payload);
     },
-    onSuccess: () => {
+    onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: ["clusters"] });
+      if (!isEdit) onCreated?.(data);
       // Membership sync changed host.cluster_id / vip.cluster_id, so
       // hosts and vips lists must be refetched too.
       queryClient.invalidateQueries({ queryKey: ["hosts"] });

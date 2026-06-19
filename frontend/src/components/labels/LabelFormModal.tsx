@@ -27,6 +27,8 @@ interface LabelFormModalProps {
   isOpen: boolean;
   onClose: () => void;
   label?: Label | null;
+  /** Fired with the freshly created label after a successful CREATE only. */
+  onCreated?: (label: Label) => void;
 }
 
 const fieldLabel =
@@ -38,7 +40,12 @@ const inputClassNames = {
   input: "text-sm placeholder:text-default-500",
 };
 
-export function LabelFormModal({ isOpen, onClose, label }: LabelFormModalProps) {
+export function LabelFormModal({
+  isOpen,
+  onClose,
+  label,
+  onCreated,
+}: LabelFormModalProps) {
   const queryClient = useQueryClient();
   const { canWrite } = useTenant();
   const isEdit = !!label;
@@ -75,8 +82,9 @@ export function LabelFormModal({ isOpen, onClose, label }: LabelFormModalProps) 
   const mutation = useMutation({
     mutationFn: async (input: LabelCreate) =>
       isEdit ? updateLabel(label!.id, input) : createLabel(input),
-    onSuccess: () => {
+    onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: ["labels"] });
+      if (!isEdit) onCreated?.(data);
       onClose();
     },
   });

@@ -83,6 +83,8 @@ import {
 } from "@/components/appliances/ConnectionPreview";
 import { EntityAutocomplete } from "@/components/common/EntityAutocomplete";
 import { EntityMultiPicker } from "@/components/common/EntityMultiPicker";
+import { ClusterFormModal } from "@/components/clusters/ClusterFormModal";
+import { LabelFormModal } from "@/components/labels/LabelFormModal";
 
 interface HostFormModalProps {
   isOpen: boolean;
@@ -387,8 +389,27 @@ export function HostFormModal({
     reset,
     watch,
     setValue,
+    getValues,
     formState: { errors, isSubmitting },
   } = useForm<FormValues>({ defaultValues: emptyForm() });
+
+  // Inline-created clusters/labels, merged into the picker lists so a freshly
+  // created entity is selectable immediately (before the refetch propagates a
+  // new prop from the parent page).
+  const [clusterModalOpen, setClusterModalOpen] = useState(false);
+  const [labelModalOpen, setLabelModalOpen] = useState(false);
+  const [localClusters, setLocalClusters] = useState<Cluster[]>([]);
+  const [localLabels, setLocalLabels] = useState<Label[]>([]);
+  const allClusters = useMemo(() => {
+    const byId = new Map(clusters.map((c) => [c.id, c]));
+    for (const c of localClusters) if (!byId.has(c.id)) byId.set(c.id, c);
+    return Array.from(byId.values());
+  }, [clusters, localClusters]);
+  const allLabels = useMemo(() => {
+    const byId = new Map(labels.map((l) => [l.id, l]));
+    for (const l of localLabels) if (!byId.has(l.id)) byId.set(l.id, l);
+    return Array.from(byId.values());
+  }, [labels, localLabels]);
 
   // Track the live value of `kind` so we can show/hide the parent host
   // picker. Parent host is only meaningful for VMs.
@@ -746,6 +767,10 @@ export function HostFormModal({
       // single-NIC path is obvious; edit mode pulls interfaces from the API.
       setStaged(host ? [] : [blankStaged()]);
       setStagedError(null);
+      setClusterModalOpen(false);
+      setLabelModalOpen(false);
+      setLocalClusters([]);
+      setLocalLabels([]);
       setConnectingInterfaceId(null);
       setSelectedIfaceIds(new Set());
       setBondCreateOpen(false);
@@ -977,9 +1002,13 @@ export function HostFormModal({
                         <EntityMultiPicker<Label>
                           id="host-labels"
                           ariaLabel="Labels"
-                          items={labels}
+                          items={allLabels}
                           selectedIds={field.value}
                           onChange={field.onChange}
+                          onCreateNew={
+                            canWrite ? () => setLabelModalOpen(true) : undefined
+                          }
+                          createLabel="Create new label"
                           getKey={(l) => l.id}
                           searchText={(l) =>
                             [l.name, l.description ?? ""]
@@ -1016,9 +1045,13 @@ export function HostFormModal({
                         <EntityAutocomplete<Cluster>
                           id="host-cluster"
                           ariaLabel="Cluster"
-                          items={clusters}
+                          items={allClusters}
                           value={field.value}
                           onChange={(id) => field.onChange(id ?? "")}
+                          onCreateNew={
+                            canWrite ? () => setClusterModalOpen(true) : undefined
+                          }
+                          createLabel="Create new cluster"
                           getKey={(c) => c.id}
                           searchText={(c) => c.name}
                           sortBy={(a, b) =>
@@ -1910,6 +1943,36 @@ export function HostFormModal({
         variant="danger"
         icon={<Trash2 size={18} strokeWidth={2} />}
         isLoading={bondDeleteMutation.isPending}
+      />
+
+      {/* Inline create: cluster + label, mirroring the network form's site
+          inline-create. The new entity is merged locally and selected. */}
+      <ClusterFormModal
+        isOpen={clusterModalOpen}
+        onClose={() => setClusterModalOpen(false)}
+        hosts={allHosts}
+        vips={[]}
+        onCreated={(createdCluster) => {
+          queryClient.invalidateQueries({ queryKey: ["clusters"] });
+          setLocalClusters((prev) => [...prev, createdCluster]);
+          setValue("cluster_id", createdCluster.id, { shouldDirty: true });
+          setClusterModalOpen(false);
+        }}
+      />
+
+      <LabelFormModal
+        isOpen={labelModalOpen}
+        onClose={() => setLabelModalOpen(false)}
+        onCreated={(createdLabel) => {
+          queryClient.invalidateQueries({ queryKey: ["labels"] });
+          setLocalLabels((prev) => [...prev, createdLabel]);
+          setValue(
+            "label_ids",
+            [...(getValues("label_ids") ?? []), createdLabel.id],
+            { shouldDirty: true }
+          );
+          setLabelModalOpen(false);
+        }}
       />
     </>
   );
