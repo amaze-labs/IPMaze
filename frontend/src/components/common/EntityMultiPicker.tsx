@@ -1,5 +1,6 @@
 import { ReactNode, useMemo, useState } from "react";
 import { Autocomplete, AutocompleteItem, Chip } from "@heroui/react";
+import { Plus } from "lucide-react";
 
 /**
  * Searchable multi-select picker.
@@ -58,6 +59,16 @@ interface EntityMultiPickerProps<T extends object> {
   ariaLabel?: string;
   /** Optional `(a, b) => number` to control option order. */
   sortBy?: (a: T, b: T) => number;
+
+  /**
+   * When provided, renders a small "+ {createLabel}" action below the field
+   * that opens an inline create flow. The parent opens the relevant create
+   * modal and, on success, appends the new entity to the selection. Pass
+   * `undefined` for read-only users. Hidden when `isDisabled` is set.
+   */
+  onCreateNew?: () => void;
+  /** Label for the inline create action, e.g. "Create new label". */
+  createLabel?: string;
 }
 
 const inputWrapperBase =
@@ -98,8 +109,12 @@ export function EntityMultiPicker<T extends object>({
   id,
   ariaLabel,
   sortBy,
+  onCreateNew,
+  createLabel,
 }: EntityMultiPickerProps<T>) {
   const [inputValue, setInputValue] = useState("");
+  // Surface inline-create even with an empty list; hide only when disabled.
+  const showCreate = !!onCreateNew && !isDisabled;
 
   const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds]);
 
@@ -223,6 +238,17 @@ export function EntityMultiPicker<T extends object>({
           );
         }}
       </Autocomplete>
+
+      {showCreate && (
+        <button
+          type="button"
+          onClick={onCreateNew}
+          className="inline-flex items-center gap-1 pl-1 text-xs font-medium text-primary-400 hover:text-primary-300 transition-colors"
+        >
+          <Plus size={13} strokeWidth={2.5} />
+          {createLabel ?? "Create new"}
+        </button>
+      )}
     </div>
   );
 }

@@ -1,5 +1,6 @@
 import { ReactNode } from "react";
 import { Autocomplete, AutocompleteItem } from "@heroui/react";
+import { Plus } from "lucide-react";
 
 /**
  * Searchable single-select picker over a list of entities.
@@ -65,6 +66,18 @@ interface EntityAutocompleteProps<T extends object> {
   ariaLabel?: string;
   /** Optional `(a, b) => number` to control option order. */
   sortBy?: (a: T, b: T) => number;
+
+  /**
+   * When provided, renders a small "+ {createLabel}" action below the field
+   * that opens an inline create flow. The parent is responsible for opening
+   * the relevant create modal and, on success, selecting the new entity.
+   * Pass `undefined` for read-only users so the affordance never appears.
+   * Note: shown even when `items` is empty (the empty state is the prime
+   * use case for inline creation), but hidden when `isDisabled` is set.
+   */
+  onCreateNew?: () => void;
+  /** Label for the inline create action, e.g. "Create new site". */
+  createLabel?: string;
 }
 
 const inputWrapperBase =
@@ -108,11 +121,16 @@ export function EntityAutocomplete<T extends object>({
   id,
   ariaLabel,
   sortBy,
+  onCreateNew,
+  createLabel,
 }: EntityAutocompleteProps<T>) {
   const sorted = sortBy ? [...items].sort(sortBy) : items;
   const disabledFromEmpty = items.length === 0;
+  // Surface inline-create even when the list is empty (no items yet is the
+  // prime reason to create one); only hide it when explicitly disabled.
+  const showCreate = !!onCreateNew && !isDisabled;
 
-  return (
+  const picker = (
     <Autocomplete
       id={id}
       aria-label={ariaLabel}
@@ -165,5 +183,21 @@ export function EntityAutocomplete<T extends object>({
         );
       }}
     </Autocomplete>
+  );
+
+  if (!showCreate) return picker;
+
+  return (
+    <div>
+      {picker}
+      <button
+        type="button"
+        onClick={onCreateNew}
+        className="mt-1.5 inline-flex items-center gap-1 pl-1 text-xs font-medium text-primary-400 hover:text-primary-300 transition-colors"
+      >
+        <Plus size={13} strokeWidth={2.5} />
+        {createLabel ?? "Create new"}
+      </button>
+    </div>
   );
 }
