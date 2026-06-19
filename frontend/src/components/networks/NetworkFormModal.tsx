@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   Button,
   Input,
@@ -27,6 +27,7 @@ import { UuidChip } from "@/components/common/UuidChip";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { useTenant } from "@/auth/TenantContext";
 import { EntityAutocomplete } from "@/components/common/EntityAutocomplete";
+import { SiteFormModal } from "@/components/sites/SiteFormModal";
 
 interface NetworkFormModalProps {
   isOpen: boolean;
@@ -133,16 +134,30 @@ export function NetworkFormModal({
     control,
     handleSubmit,
     reset,
+    setValue,
     formState: { errors, isSubmitting },
   } = useForm<FormValues>({
     defaultValues: emptyForm(),
+    mode: "onChange",
   });
 
   useEffect(() => {
     if (isOpen) {
       reset(network ? fromNetwork(network) : emptyForm());
+      setLocallyCreatedSites([]);
     }
   }, [isOpen, network, reset]);
+
+  // Sites created inline from this form. Merged into the picker list so the
+  // freshly created site is selectable immediately, before the ["sites"]
+  // refetch propagates a new `sites` prop from the parent.
+  const [siteModalOpen, setSiteModalOpen] = useState(false);
+  const [locallyCreatedSites, setLocallyCreatedSites] = useState<Site[]>([]);
+  const allSites = useMemo(() => {
+    const byId = new Map(sites.map((s) => [s.id, s]));
+    for (const s of locallyCreatedSites) if (!byId.has(s.id)) byId.set(s.id, s);
+    return Array.from(byId.values());
+  }, [sites, locallyCreatedSites]);
 
   const mutation = useMutation({
     mutationFn: async (values: FormValues) => {
@@ -408,9 +423,13 @@ export function NetworkFormModal({
                             id="net-site"
                             ariaLabel="Site"
                             isRequired
-                            items={sites}
+                            items={allSites}
                             value={field.value}
                             onChange={(id) => field.onChange(id ?? "")}
+                            onCreateNew={
+                              canWrite ? () => setSiteModalOpen(true) : undefined
+                            }
+                            createLabel="Create new site"
                             getKey={(s) => s.id}
                             // Kept clean — extra context (public_subnet,
                             // coords) lives in the dropdown row's
@@ -597,6 +616,20 @@ export function NetworkFormModal({
         variant="danger"
         icon={<Trash2 size={18} strokeWidth={2} />}
         isLoading={deleteMutation.isPending}
+      />
+
+      <SiteFormModal
+        isOpen={siteModalOpen}
+        onClose={() => setSiteModalOpen(false)}
+        onCreated={(createdSite) => {
+          queryClient.invalidateQueries({ queryKey: ["sites"] });
+          setLocallyCreatedSites((prev) => [...prev, createdSite]);
+          setValue("site_id", createdSite.id, {
+            shouldValidate: true,
+            shouldDirty: true,
+          });
+          setSiteModalOpen(false);
+        }}
       />
     </>
   );

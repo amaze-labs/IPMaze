@@ -28,6 +28,11 @@ interface SiteFormModalProps {
   isOpen: boolean;
   onClose: () => void;
   site?: Site | null;
+  /**
+   * Fired with the freshly created site after a successful CREATE (never on
+   * update). Lets a parent form select a site it just created inline.
+   */
+  onCreated?: (site: Site) => void;
 }
 
 const fieldLabel =
@@ -39,7 +44,12 @@ const inputClassNames = {
   input: "text-sm placeholder:text-default-500",
 };
 
-export function SiteFormModal({ isOpen, onClose, site }: SiteFormModalProps) {
+export function SiteFormModal({
+  isOpen,
+  onClose,
+  site,
+  onCreated,
+}: SiteFormModalProps) {
   const queryClient = useQueryClient();
   const { canWrite } = useTenant();
   const isEdit = !!site;
@@ -84,8 +94,9 @@ export function SiteFormModal({ isOpen, onClose, site }: SiteFormModalProps) {
   const mutation = useMutation({
     mutationFn: async (input: SiteCreate) =>
       isEdit ? updateSite(site!.id, input) : createSite(input),
-    onSuccess: () => {
+    onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: ["sites"] });
+      if (!isEdit) onCreated?.(data);
       onClose();
     },
   });
