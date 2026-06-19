@@ -85,6 +85,11 @@ import { EntityAutocomplete } from "@/components/common/EntityAutocomplete";
 import { EntityMultiPicker } from "@/components/common/EntityMultiPicker";
 import { ClusterFormModal } from "@/components/clusters/ClusterFormModal";
 import { LabelFormModal } from "@/components/labels/LabelFormModal";
+import {
+  ShowAllSitesToggle,
+  SiteMigrationConfirm,
+  useSiteScopeGuard,
+} from "@/lib/siteScope";
 
 interface HostFormModalProps {
   isOpen: boolean;
@@ -592,6 +597,54 @@ export function HostFormModal({
     );
     return sites.size === 1 ? [...sites][0] : null;
   })();
+
+  // Escape hatch: bypass the derived-site filter and offer every network. The
+  // toggle is only worth showing when networks actually span multiple sites.
+  const [showAllSites, setShowAllSites] = useState(false);
+  const siteGuard = useSiteScopeGuard();
+  const multiSiteNetworks =
+    new Set(networks.map((n) => n.site_id)).size > 1;
+  const effectiveHostSiteId = showAllSites ? null : hostSiteId;
+
+  // Picking a staged interface's network on a site different from the one the
+  // host's other staged interfaces already sit on "moves" the host: confirm,
+  // then detach those other interfaces from their (now cross-site) networks.
+  const handleStagedChange = (tmpId: string, patch: Partial<StagedIface>) => {
+    if (patch.network_id) {
+      const newNet = networksById.get(patch.network_id);
+      const otherSites = new Set(
+        staged
+          .filter((s) => s.tmpId !== tmpId && s.network_id)
+          .map((s) => networksById.get(s.network_id as string)?.site_id)
+          .filter((x): x is string => !!x)
+      );
+      const otherSiteId = otherSites.size === 1 ? [...otherSites][0] : null;
+      if (newNet && otherSiteId && newNet.site_id !== otherSiteId) {
+        const lostCount = staged.filter(
+          (s) => s.tmpId !== tmpId && s.network_id
+        ).length;
+        siteGuard.request({
+          siteName: siteNameById.get(newNet.site_id),
+          lostItems: [
+            `${lostCount} other interface${
+              lostCount === 1 ? "" : "s"
+            } will be detached from their network`,
+          ],
+          apply: () =>
+            setStaged((prev) =>
+              prev.map((s) => {
+                if (s.tmpId === tmpId) return { ...s, ...patch };
+                return s.network_id
+                  ? { ...s, network_id: null, ip: null }
+                  : s;
+              })
+            ),
+        });
+        return;
+      }
+    }
+    updateStaged(tmpId, patch);
+  };
 
   // port id -> { applianceName, number } and appliance id, for connection
   // display + finding which appliance owns a cabled port (to disconnect).
@@ -1254,6 +1307,13 @@ export function HostFormModal({
                           </span>
                         </h3>
                         <div className="flex items-center gap-2">
+                          {multiSiteNetworks && hostSiteId && (
+                            <ShowAllSitesToggle
+                              isSelected={showAllSites}
+                              onValueChange={setShowAllSites}
+                              isDisabled={!canWrite}
+                            />
+                          )}
                           {isEdit && selectedIfaceIds.size >= 2 && canWrite && (
                             <Button
                               type="button"
@@ -1304,16 +1364,16 @@ export function HostFormModal({
                               row={row}
                               index={i}
                               networkItems={
-                                hostSiteId
+                                effectiveHostSiteId
                                   ? networks.filter(
-                                      (n) => n.site_id === hostSiteId
+                                      (n) => n.site_id === effectiveHostSiteId
                                     )
                                   : networks
                               }
                               siteNameById={siteNameById}
                               canWrite={canWrite}
                               onChange={(patch) =>
-                                updateStaged(row.tmpId, patch)
+                                handleStagedChange(row.tmpId, patch)
                               }
                               onRemove={() => removeStaged(row.tmpId)}
                             />
@@ -1806,6 +1866,12 @@ export function HostFormModal({
         </ModalContent>
       </Modal>
 
+      <SiteMigrationConfirm
+        pending={siteGuard.pending}
+        onConfirm={siteGuard.confirm}
+        onClose={siteGuard.cancel}
+      />
+
       <ConfirmDialog
         isOpen={confirmDeleteOpen}
         onClose={() => setConfirmDeleteOpen(false)}
@@ -1835,7 +1901,7 @@ export function HostFormModal({
           hostId={host.id}
           iface={editingIface}
           networks={networks}
-          hostSiteId={hostSiteId}
+          hostSiteId={effectiveHostSiteId}
         />
       )}
 
