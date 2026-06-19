@@ -23,7 +23,6 @@ import {
   Layers,
   Pencil,
   Plus,
-  Star,
   Trash2,
   Unplug,
 } from "lucide-react";
@@ -1096,10 +1095,18 @@ export function HostFormModal({
                                 emptyPlaceholder="No physical hosts in this cluster"
                               />
                               {field.value.length > 0 && (
-                                <div className="mt-2 flex flex-col gap-1">
+                                <div
+                                  className="mt-3 flex flex-col gap-1.5"
+                                  role="radiogroup"
+                                  aria-label="Primary node"
+                                >
                                   <span className="text-[10px] uppercase tracking-[0.18em] text-default-500 pl-1">
                                     Primary node
                                   </span>
+                                  <p className="text-[11px] text-default-500/80 pl-1 -mt-0.5">
+                                    The node this VM currently runs on; the
+                                    others are failover candidates.
+                                  </p>
                                   {field.value.map((pid) => {
                                     const h = parentCandidates.find(
                                       (x) => x.id === pid
@@ -1109,27 +1116,32 @@ export function HostFormModal({
                                       <button
                                         key={pid}
                                         type="button"
+                                        role="radio"
+                                        aria-checked={isPrimary}
                                         onClick={() =>
                                           setValue("parent_host_id", pid, {
                                             shouldDirty: true,
                                           })
                                         }
                                         className={
-                                          "flex items-center gap-2 rounded-lg border px-2.5 py-1.5 text-left text-sm transition-colors " +
+                                          "flex items-center gap-2.5 rounded-lg border px-2.5 py-2 text-left text-sm transition-colors " +
                                           (isPrimary
                                             ? "border-primary/50 bg-primary/10 text-foreground"
                                             : "border-foreground/[0.08] bg-foreground/[0.02] text-default-500 hover:text-foreground hover:bg-foreground/[0.04]")
                                         }
-                                        aria-pressed={isPrimary}
                                       >
-                                        <Star
-                                          size={13}
+                                        <span
                                           className={
-                                            isPrimary
-                                              ? "text-primary fill-primary"
-                                              : "text-default-400"
+                                            "flex h-4 w-4 shrink-0 items-center justify-center rounded-full border transition-colors " +
+                                            (isPrimary
+                                              ? "border-primary"
+                                              : "border-default-400")
                                           }
-                                        />
+                                        >
+                                          {isPrimary && (
+                                            <span className="h-2 w-2 rounded-full bg-primary" />
+                                          )}
+                                        </span>
                                         <span className="font-mono">
                                           {h?.hostname ?? pid}
                                         </span>
