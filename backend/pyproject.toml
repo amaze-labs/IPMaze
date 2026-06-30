@@ -13,7 +13,7 @@ dependencies = [
     "python-dotenv>=1.0",
     # OIDC client (ID token validation via JWKS). Only used when
     # AUTH_MODE=oidc.
-    "joserfc>=1.0",
+    "joserfc>=1.6.7",
     # DB schema migrations. Runs `alembic upgrade head` at app startup and
     # is also used at dev time via the `alembic` CLI.
     "alembic>=1.13",
