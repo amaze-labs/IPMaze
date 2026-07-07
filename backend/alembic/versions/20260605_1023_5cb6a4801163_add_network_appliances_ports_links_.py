@@ -52,8 +52,8 @@ def upgrade() -> None:
         batch_op.create_index(batch_op.f('ix_network_appliance_site_id'), ['site_id'], unique=False)
         batch_op.create_index(batch_op.f('ix_network_appliance_tenant_id'), ['tenant_id'], unique=False)
         batch_op.create_index(batch_op.f('ix_network_appliance_user_id'), ['user_id'], unique=False)
-        batch_op.create_index('uq_appliance_personal_name', ['user_id', 'name'], unique=True, sqlite_where=sa.text('tenant_id IS NULL'))
-        batch_op.create_index('uq_appliance_tenant_name', ['tenant_id', 'name'], unique=True, sqlite_where=sa.text('tenant_id IS NOT NULL'))
+        batch_op.create_index('uq_appliance_personal_name', ['user_id', 'name'], unique=True, sqlite_where=sa.text('tenant_id IS NULL'), postgresql_where=sa.text('tenant_id IS NULL'))
+        batch_op.create_index('uq_appliance_tenant_name', ['tenant_id', 'name'], unique=True, sqlite_where=sa.text('tenant_id IS NOT NULL'), postgresql_where=sa.text('tenant_id IS NOT NULL'))
 
     op.create_table('appliance_port',
     sa.Column('number', sa.Integer(), nullable=False),
@@ -153,8 +153,8 @@ def downgrade() -> None:
 
     op.drop_table('appliance_port')
     with op.batch_alter_table('network_appliance', schema=None) as batch_op:
-        batch_op.drop_index('uq_appliance_tenant_name', sqlite_where=sa.text('tenant_id IS NOT NULL'))
-        batch_op.drop_index('uq_appliance_personal_name', sqlite_where=sa.text('tenant_id IS NULL'))
+        batch_op.drop_index('uq_appliance_tenant_name', sqlite_where=sa.text('tenant_id IS NOT NULL'), postgresql_where=sa.text('tenant_id IS NOT NULL'))
+        batch_op.drop_index('uq_appliance_personal_name', sqlite_where=sa.text('tenant_id IS NULL'), postgresql_where=sa.text('tenant_id IS NULL'))
         batch_op.drop_index(batch_op.f('ix_network_appliance_user_id'))
         batch_op.drop_index(batch_op.f('ix_network_appliance_tenant_id'))
         batch_op.drop_index(batch_op.f('ix_network_appliance_site_id'))

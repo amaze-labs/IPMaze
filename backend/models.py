@@ -614,10 +614,12 @@ class Site(SiteBase, table=True):
         Index(
             "uq_site_personal_name", "user_id", "name",
             unique=True, sqlite_where=text("tenant_id IS NULL"),
+            postgresql_where=text("tenant_id IS NULL"),
         ),
         Index(
             "uq_site_tenant_name", "tenant_id", "name",
             unique=True, sqlite_where=text("tenant_id IS NOT NULL"),
+            postgresql_where=text("tenant_id IS NOT NULL"),
         ),
     )
     id: UUID = Field(default_factory=uuid4, primary_key=True)
@@ -931,6 +933,7 @@ class Network(NetworkBase, table=True):
         Index(
             "uq_network_personal_subnet", "user_id", "subnet",
             unique=True, sqlite_where=text("tenant_id IS NULL"),
+            postgresql_where=text("tenant_id IS NULL"),
         ),
         Index("ix_network_external", "external_source", "external_id"),
     )
@@ -1210,10 +1213,12 @@ class Vip(VipBase, table=True):
         Index(
             "uq_vip_personal_hostname", "user_id", "hostname",
             unique=True, sqlite_where=text("tenant_id IS NULL"),
+            postgresql_where=text("tenant_id IS NULL"),
         ),
         Index(
             "uq_vip_tenant_hostname", "tenant_id", "hostname",
             unique=True, sqlite_where=text("tenant_id IS NOT NULL"),
+            postgresql_where=text("tenant_id IS NOT NULL"),
         ),
         UniqueConstraint("network_id", "ip", name="uq_vip_network_ip"),
     )
@@ -1339,10 +1344,12 @@ class Host(HostBase, table=True):
         Index(
             "uq_host_personal_hostname", "user_id", "hostname",
             unique=True, sqlite_where=text("tenant_id IS NULL"),
+            postgresql_where=text("tenant_id IS NULL"),
         ),
         Index(
             "uq_host_tenant_hostname", "tenant_id", "hostname",
             unique=True, sqlite_where=text("tenant_id IS NOT NULL"),
+            postgresql_where=text("tenant_id IS NOT NULL"),
         ),
         Index("ix_host_external", "external_source", "external_id"),
     )
@@ -1454,10 +1461,12 @@ class Label(LabelBase, table=True):
         Index(
             "uq_label_personal_name", "user_id", "name",
             unique=True, sqlite_where=text("tenant_id IS NULL"),
+            postgresql_where=text("tenant_id IS NULL"),
         ),
         Index(
             "uq_label_tenant_name", "tenant_id", "name",
             unique=True, sqlite_where=text("tenant_id IS NOT NULL"),
+            postgresql_where=text("tenant_id IS NOT NULL"),
         ),
     )
     id: UUID = Field(default_factory=uuid4, primary_key=True)
@@ -1519,10 +1528,12 @@ class Cluster(ClusterBase, table=True):
         Index(
             "uq_cluster_personal_name", "user_id", "name",
             unique=True, sqlite_where=text("tenant_id IS NULL"),
+            postgresql_where=text("tenant_id IS NULL"),
         ),
         Index(
             "uq_cluster_tenant_name", "tenant_id", "name",
             unique=True, sqlite_where=text("tenant_id IS NOT NULL"),
+            postgresql_where=text("tenant_id IS NOT NULL"),
         ),
     )
     id: UUID = Field(default_factory=uuid4, primary_key=True)
@@ -1777,10 +1788,12 @@ class NetworkAppliance(NetworkApplianceBase, table=True):
         Index(
             "uq_appliance_personal_name", "user_id", "name",
             unique=True, sqlite_where=text("tenant_id IS NULL"),
+            postgresql_where=text("tenant_id IS NULL"),
         ),
         Index(
             "uq_appliance_tenant_name", "tenant_id", "name",
             unique=True, sqlite_where=text("tenant_id IS NOT NULL"),
+            postgresql_where=text("tenant_id IS NOT NULL"),
         ),
         Index(
             "ix_network_appliance_external", "external_source", "external_id"

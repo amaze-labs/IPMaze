@@ -121,11 +121,13 @@ def upgrade() -> None:
         op.create_index(
             name, table, cols, unique=True,
             sqlite_where=text("tenant_id IS NULL"),
+            postgresql_where=text("tenant_id IS NULL"),
         )
     for name, table, cols in _TENANT:
         op.create_index(
             name, table, cols, unique=True,
             sqlite_where=text("tenant_id IS NOT NULL"),
+            postgresql_where=text("tenant_id IS NOT NULL"),
         )
 
 
