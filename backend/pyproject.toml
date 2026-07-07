@@ -17,6 +17,10 @@ dependencies = [
     # DB schema migrations. Runs `alembic upgrade head` at app startup and
     # is also used at dev time via the `alembic` CLI.
     "alembic>=1.13",
+    # PostgreSQL driver (psycopg 3). Only used when DATABASE_URL points at
+    # Postgres; SQLite (the default) needs no external driver. The `[binary]`
+    # extra ships prebuilt wheels so no libpq/compiler is needed at install.
+    "psycopg[binary]>=3.1",
 ]
 
 [dependency-groups]

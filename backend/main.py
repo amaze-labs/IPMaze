@@ -116,12 +116,49 @@ def _run_migrations() -> None:
     command.upgrade(cfg, "head")
 
 
+# Bounded startup wait for an external database (Postgres). A SQLite file is
+# always locally available, so this only runs for non-sqlite dialects — e.g.
+# under docker compose where the `db` service may still be booting when the
+# API container starts. Retries a trivial `SELECT 1` with linear backoff,
+# then raises a clear error instead of letting `alembic upgrade` explode with
+# a raw connection-refused traceback.
+_DB_CONNECT_MAX_ATTEMPTS = 10
+_DB_CONNECT_BACKOFF_SECONDS = 2
+
+
+def _wait_for_database() -> None:
+    if engine.dialect.name == "sqlite":
+        return
+    last_exc: Exception | None = None
+    for attempt in range(1, _DB_CONNECT_MAX_ATTEMPTS + 1):
+        try:
+            with engine.connect() as conn:
+                conn.execute(text("SELECT 1"))
+            log.info("Database reachable (attempt %d)", attempt)
+            return
+        except Exception as exc:  # noqa: BLE001 — any driver error means "not ready yet"
+            last_exc = exc
+            log.warning(
+                "Database not ready (attempt %d/%d): %s",
+                attempt,
+                _DB_CONNECT_MAX_ATTEMPTS,
+                exc,
+            )
+            if attempt < _DB_CONNECT_MAX_ATTEMPTS:
+                time.sleep(_DB_CONNECT_BACKOFF_SECONDS * attempt)
+    raise RuntimeError(
+        f"Database unreachable after {_DB_CONNECT_MAX_ATTEMPTS} attempts. "
+        "Check DATABASE_URL and that the database is running."
+    ) from last_exc
+
+
 # ---------------------------------------------------------------------
 # Lifespan: replaces the deprecated @app.on_event("startup"/"shutdown")
 # ---------------------------------------------------------------------
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     log.info("Starting IPMaze API")
+    _wait_for_database()
     log.info("Running database migrations")
     _run_migrations()
     log.info("Database up to date")

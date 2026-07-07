@@ -6,8 +6,11 @@
 #   3) Ispeziona la migration generata in alembic/versions/
 #   4) uv run alembic upgrade head  (oppure riavvia l'app: lo fa allo startup)
 #
-# SQLite usa render_as_batch=True: Alembic ricrea le tabelle per
-# ogni ALTER, è normale.
+# render_as_batch è condizionale al dialect (vedi sotto):
+#   - SQLite  -> render_as_batch=True. SQLite non sa fare ALTER COLUMN in
+#     place, quindi Alembic ricrea le tabelle per ogni ALTER: è normale.
+#   - Postgres -> render_as_batch=False. Batch mode è inutile su PG (ha
+#     ALTER TABLE nativo) e produce autogenerate peggiori.
 
 from logging.config import fileConfig
 
@@ -40,6 +43,10 @@ if config.config_file_name is not None:
 
 target_metadata = SQLModel.metadata
 
+# Batch mode is required for SQLite (table-rebuild for every ALTER) but
+# counterproductive on Postgres, which has native ALTER TABLE.
+_render_as_batch = engine.dialect.name == "sqlite"
+
 
 def run_migrations_offline() -> None:
     """Run migrations in 'offline' mode.
@@ -52,9 +59,10 @@ def run_migrations_offline() -> None:
         target_metadata=target_metadata,
         literal_binds=True,
         dialect_opts={"paramstyle": "named"},
-        # MUST be true for SQLite — every ALTER goes through batch mode
-        # (table-rebuild) because SQLite cannot ALTER COLUMN in place.
-        render_as_batch=True,
+        # True only for SQLite — every ALTER goes through batch mode
+        # (table-rebuild) because SQLite cannot ALTER COLUMN in place. On
+        # Postgres batch mode is off (native ALTER TABLE).
+        render_as_batch=_render_as_batch,
         compare_type=True,
         compare_server_default=True,
     )
@@ -69,8 +77,9 @@ def run_migrations_online() -> None:
         context.configure(
             connection=connection,
             target_metadata=target_metadata,
-            # OBBLIGATORIO per SQLite (vedi note in cima al file).
-            render_as_batch=True,
+            # True solo su SQLite (vedi note in cima al file); su Postgres
+            # è disattivato perché il batch mode non serve.
+            render_as_batch=_render_as_batch,
             compare_type=True,
             compare_server_default=True,
         )

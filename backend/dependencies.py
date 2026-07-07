@@ -24,11 +24,40 @@ load_dotenv()
 # ---------------------------------------------------------------------
 # Database
 # ---------------------------------------------------------------------
-sqlite_file_name = os.getenv("DATABASE_FILE", "database.db")
-sqlite_url = f"sqlite:///{sqlite_file_name}"
+# Two backends, SQLite is the default. If DATABASE_URL is set it wins and is
+# used verbatim (aside from a psycopg-3 scheme normalisation); otherwise we
+# fall back to a local SQLite file named by DATABASE_FILE.
+#
+#   - unset            -> sqlite:///{DATABASE_FILE}  (default, homelab)
+#   - postgresql://... -> normalised to postgresql+psycopg://... (psycopg 3)
+#   - any other URL    -> passed through as-is
+#
+# DATABASE_FILE is SQLite-only and ignored when DATABASE_URL is set.
+_database_url_env = os.getenv("DATABASE_URL", "").strip()
 
-connect_args = {"check_same_thread": False}
-engine = create_engine(sqlite_url, connect_args=connect_args)
+if _database_url_env:
+    database_url = _database_url_env
+    # SQLAlchemy defaults `postgresql://` to the psycopg2 driver. We want
+    # psycopg 3 (`psycopg[binary]`), so rewrite the bare scheme. URLs that
+    # already name a driver (postgresql+psycopg://, postgresql+asyncpg://)
+    # are left untouched.
+    if database_url.startswith("postgresql://"):
+        database_url = "postgresql+psycopg://" + database_url[len("postgresql://"):]
+else:
+    sqlite_file_name = os.getenv("DATABASE_FILE", "database.db")
+    database_url = f"sqlite:///{sqlite_file_name}"
+
+_is_sqlite = database_url.startswith("sqlite")
+
+# `check_same_thread` is a SQLite-only pysqlite arg; passing it to psycopg
+# would raise. Postgres instead gets `pool_pre_ping` so a stale pooled
+# connection (idle timeout, DB restart) is transparently recycled.
+if _is_sqlite:
+    engine = create_engine(
+        database_url, connect_args={"check_same_thread": False}
+    )
+else:
+    engine = create_engine(database_url, pool_pre_ping=True)
 
 
 # Enforce foreign-key constraints on SQLite (off by default).
