@@ -35,5 +35,39 @@ services:
       retries: 3
       start_period: 10s
 
+# -----------------------------------------------------------------------------
+# Optional: PostgreSQL backend
+# -----------------------------------------------------------------------------
+# SQLite (default) needs nothing here. To run against PostgreSQL instead:
+#   1. Uncomment the `db` service and the `postgres-data` volume below.
+#   2. Set DATABASE_URL in .env (NOT here — per project convention no
+#      per-var defaults live in compose; DATABASE_URL flows in via env_file):
+#        DATABASE_URL=postgresql://ipmaze:password@db:5432/ipmaze
+#      Match the user/password/db to the POSTGRES_* values below.
+#   3. Add this to the `ipmaze` service so it waits for a healthy DB:
+#        depends_on:
+#          db:
+#            condition: service_healthy
+#   No SQLite→PG data migration is provided: a PG instance starts empty.
+#
+#   db:
+#     image: postgres:17-alpine
+#     container_name: ipmaze-db
+#     restart: unless-stopped
+#     environment:
+#       POSTGRES_USER: ipmaze
+#       POSTGRES_PASSWORD: password   # change me
+#       POSTGRES_DB: ipmaze
+#     volumes:
+#       - postgres-data:/var/lib/postgresql/data
+#     healthcheck:
+#       test: ["CMD-SHELL", "pg_isready -U ipmaze -d ipmaze"]
+#       interval: 10s
+#       timeout: 5s
+#       retries: 5
+#       start_period: 10s
+
 volumes:
   ipmaze-data:
+  # Uncomment when using the PostgreSQL `db` service above.
+  # postgres-data:

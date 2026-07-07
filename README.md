@@ -165,7 +165,8 @@ development; tighten the ones called out under *Notes* for production.
 | `ACCESS_TOKEN_EXPIRE_SECONDS` | no | `3600` | JWT lifetime in seconds. With sliding sessions enabled (default) this is an **inactivity timeout**: every authenticated request past the 50% mark of the token lifetime triggers a fresh cookie. Set to e.g. `2592000` (30 days) for long-lived sessions that only expire after real inactivity. |
 | `SESSION_SLIDING_ENABLED` | no | `true` | When `true`, every cookie-authenticated request refreshes the `access_token` cookie if more than half its lifetime has elapsed. Set to `false` for fixed-lifetime sessions (re-login required at exact expiry). |
 | `CORS_ALLOWED_ORIGINS` | no | `http://localhost:5173,http://localhost:3000` | Comma-separated allowlist. Leave empty when the SPA is served by FastAPI (same-origin). |
-| `DATABASE_FILE` | no | `database.db` (local) / `/data/database.db` (Docker) | SQLite file path. |
+| `DATABASE_URL` | no | empty (→ SQLite) | Full SQLAlchemy database URL. Empty (default) uses SQLite at `DATABASE_FILE`. Set to a PostgreSQL URL to use Postgres instead — a bare `postgresql://` scheme is normalised to `postgresql+psycopg://` (psycopg 3). No SQLite→PG data migration is provided; a PG instance starts from an empty DB. |
+| `DATABASE_FILE` | no | `database.db` (local) / `/data/database.db` (Docker) | SQLite file path. **SQLite only** — ignored when `DATABASE_URL` is set. |
 | `LOG_LEVEL` | no | `INFO` | Level of the `ipmaze.*` application logger. `DEBUG` / `INFO` / `WARNING` / `ERROR`. |
 | `LOG_FORMAT` | no | `text` | Output format. `text` (human-readable, one line per record) or `json` (one JSON object per record, for Loki/ELK/CloudWatch). |
 | `LOG_ACCESS_ENABLED` | no | `true` | Set to `false` behind a reverse proxy that already logs HTTP traffic to silence the per-request access log line. |
