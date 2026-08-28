@@ -369,6 +369,34 @@ Frontend (`frontend/src/`):
 - `components/` — UI grouped by domain (`sites/`, `networks/`, …) plus
   `common/` for shared primitives and `layout/` for the shell.
 
+## Map basemap
+
+Site coordinates are rendered by a Leaflet `MiniMap` whose basemap comes
+from [OpenFreeMap](https://openfreemap.org/) — MapLibre vector tiles,
+no API key, no rate-limit signup, commercial use allowed. The theme
+picks the style at render time:
+
+| Theme | Style URL |
+| --- | --- |
+| light | `https://tiles.openfreemap.org/styles/positron` |
+| dark  | `https://tiles.openfreemap.org/styles/dark` |
+
+Tiles, glyphs, sprites and the Natural Earth raster underlay are all
+served from `tiles.openfreemap.org`, which is why that host appears in
+both `img-src` and `connect-src` of the baseline CSP. MapLibre also
+spawns its render workers from `blob:` URLs, hence `worker-src 'self'
+blob:`.
+
+**Attribution is mandatory.** The map renders a static
+`© OpenMapTiles © OpenStreetMap` credit in the bottom-right corner
+(`MiniMap.tsx`); Leaflet's and MapLibre's own attribution controls are
+disabled so it can't be panned out of view. Do not remove it — the
+underlying ODbL data and the OpenMapTiles schema both require the
+credit. Linking back to OpenFreeMap is optional.
+
+Styles are pinned in `frontend/src/components/map/MiniMap.tsx`; the
+Leaflet↔MapLibre bridge lives in `MapLibreTileLayer.tsx`.
+
 ## PWA / Install
 
 IPMaze is an installable PWA. On **Android Chrome** an "Add to Home

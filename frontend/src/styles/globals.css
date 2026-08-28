@@ -97,13 +97,6 @@ body {
   isolation: isolate;
   z-index: 0;
 }
-/* OSM standard tiles are light-only. In dark mode we invert + rotate hue
-   so the basemap matches the theme without a paid dark tile provider.
-   Scope this to .leaflet-tile-pane ONLY — on the container it would also
-   invert the .ipmaze-marker pin and the attribution overlay. */
-.ipmaze-map-dark .leaflet-tile-pane {
-  filter: invert(1) hue-rotate(180deg) brightness(0.92) contrast(0.9) saturate(0.7);
-}
 .leaflet-control-attribution,
 .leaflet-control-zoom {
   display: none !important;
@@ -119,6 +112,17 @@ body {
 .leaflet-bottom,
 .leaflet-control {
   z-index: 1 !important;
+}
+/* The flattening above collapses Leaflet's internal pane order, which the
+   MapLibre GL basemap relies on: it mounts its WebGL canvas into tilePane,
+   and a composited canvas at the same z-index can paint over the marker.
+   Lift the panes that must stay above it. `.leaflet-container` isolates its
+   own stacking context, so this stays confined below modals and dropdowns. */
+.leaflet-marker-pane,
+.leaflet-shadow-pane,
+.leaflet-tooltip-pane,
+.leaflet-popup-pane {
+  z-index: 2 !important;
 }
 
 /* Subtle inner ring for elevated surfaces */

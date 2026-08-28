@@ -1,9 +1,11 @@
 import { useEffect, useMemo } from "react";
-import { MapContainer, Marker, TileLayer, useMap } from "react-leaflet";
+import { MapContainer, Marker, useMap } from "react-leaflet";
 import L from "leaflet";
 // Leaflet's CSS lives in the lazy MiniMap chunk so it doesn't ship to
 // users who never open a page that mounts the map.
 import "leaflet/dist/leaflet.css";
+
+import { MapLibreTileLayer } from "./MapLibreTileLayer";
 
 import { useTheme } from "@/theme/ThemeContext";
 
@@ -29,6 +31,9 @@ const PIN_SVG = `
   <circle cx="20" cy="20" r="3.2" fill="white"/>
 </svg>
 `;
+
+const LIGHT_STYLE = "https://tiles.openfreemap.org/styles/positron";
+const DARK_STYLE = "https://tiles.openfreemap.org/styles/dark";
 
 /**
  * Recenters the Leaflet map whenever the lat/lng/zoom props change.
@@ -75,22 +80,19 @@ export function MiniMap({ latitude, longitude, zoom = 11 }: MiniMapProps) {
         scrollWheelZoom={false}
         touchZoom={false}
         attributionControl={false}
-        className={`h-full w-full ${isDark ? "ipmaze-map-dark" : ""}`}
+        className="h-full w-full"
       >
-        {/* OSM standard tiles need no API key. The dark variant is produced by a
-            CSS filter on the tile pane (see .ipmaze-map-dark in globals.css), so
-            `key` only exists to force a clean remount on theme switch. */}
-        <TileLayer
-          key={isDark ? "dark" : "light"}
-          url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
-          maxZoom={19}
-        />
+        {/* OpenFreeMap vector tiles: no API key, commercial use allowed, and
+            `positron` / `dark` are native light and dark styles — no CSS
+            filter hack needed to follow the theme. */}
+        <MapLibreTileLayer styleUrl={isDark ? DARK_STYLE : LIGHT_STYLE} />
         <MapRecenterer latitude={latitude} longitude={longitude} zoom={zoom} />
         <Marker position={[latitude, longitude]} icon={icon} />
       </MapContainer>
-      {/* attributionControl is off, but OSM tiles require credit. */}
+      {/* attributionControl is off on both Leaflet and MapLibre, so the
+          required OpenMapTiles / OpenStreetMap credit is rendered here. */}
       <span className="pointer-events-none absolute bottom-0.5 right-1 z-[400] select-none text-[9px] text-foreground-400/70">
-        © OpenStreetMap
+        © OpenMapTiles © OpenStreetMap
       </span>
     </div>
   );
