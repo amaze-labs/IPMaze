@@ -82,11 +82,15 @@ a reverse proxy (Caddy / Traefik / nginx) or an edge service
   enough to drop `'unsafe-inline'` will break the SPA. The other
   directives can usually be tightened further.
 
-  Do **not** set `Referrer-Policy: same-origin` on the proxy: it strips
-  the `Referer` on cross-origin requests, and the OpenStreetMap tile
-  server then rejects the basemap with `403 Referer is required by tile
-  usage policy`. `strict-origin-when-cross-origin` sends only
-  scheme+host, never the path or query.
+  If you override the CSP at the proxy, keep the basemap's origins or
+  the map goes blank: `img-src` and `connect-src` both need
+  `https://tiles.openfreemap.org`, and MapLibre's render workers need
+  `worker-src 'self' blob:`. See [Map basemap](#map-basemap).
+
+  `Referrer-Policy: same-origin` is safe for IPMaze itself but strips the
+  `Referer` on every cross-origin request, which some tile providers
+  reject. `strict-origin-when-cross-origin` sends only scheme+host, never
+  the path or query.
 - **Network exposure.** Drop the `ports: 8000:8000` block from
   `docker-compose.yml` once the proxy is on the same docker network —
   the container shouldn't be reachable from `0.0.0.0` once the proxy

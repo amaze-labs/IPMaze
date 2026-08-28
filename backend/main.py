@@ -293,9 +293,15 @@ app.add_middleware(BodySizeLimitMiddleware, max_bytes=MAX_BODY_BYTES)
 _CSP_ENABLED = os.getenv("CSP_ENABLED", "true").lower() == "true"
 
 # Baseline CSP, written against what the SPA actually loads:
-#   - img-src: OpenStreetMap basemap tiles (MiniMap.tsx) and Gravatar avatars
-#     (build_gravatar_url in models.py); data:/blob: for Leaflet marker
-#     icons, PWA assets and locally-rendered base64 avatars.
+#   - img-src: OpenFreeMap sprites and the Natural Earth raster underlay of
+#     the basemap (MiniMap.tsx), plus Gravatar avatars (build_gravatar_url
+#     in models.py); data:/blob: for Leaflet marker icons, PWA assets and
+#     locally-rendered base64 avatars.
+#   - connect-src: MapLibre pulls vector tiles and glyph ranges from
+#     tiles.openfreemap.org over fetch/XHR, not as <img>.
+#   - worker-src / child-src blob:: MapLibre spawns its render workers from
+#     a blob URL. child-src is the fallback for browsers predating
+#     worker-src. script-src stays 'self' — MapLibre uses no eval.
 #   - style-src 'unsafe-inline': HeroUI / framer-motion inject style
 #     attributes at runtime; the Vite bundle itself is same-origin.
 #   - no eval, no remote scripts, no embedding (frame-ancestors 'none').
@@ -305,10 +311,11 @@ _CSP_POLICY = "; ".join(
         "script-src 'self'",
         "style-src 'self' 'unsafe-inline'",
         "img-src 'self' data: blob: "
-        "https://tile.openstreetmap.org https://www.gravatar.com",
+        "https://tiles.openfreemap.org https://www.gravatar.com",
         "font-src 'self' data:",
-        "connect-src 'self'",
-        "worker-src 'self'",
+        "connect-src 'self' https://tiles.openfreemap.org",
+        "worker-src 'self' blob:",
+        "child-src blob:",
         "manifest-src 'self'",
         "object-src 'none'",
         "frame-ancestors 'none'",
@@ -324,11 +331,10 @@ async def security_headers(request: Request, call_next):
     headers = response.headers
     headers.setdefault("X-Content-Type-Options", "nosniff")
     headers.setdefault("X-Frame-Options", "DENY")
-    # `same-origin` strips the Referer from every cross-origin request,
-    # which makes the OSM tile server answer 403 "Referer is required by
-    # tile usage policy" (see MiniMap.tsx). `strict-origin-when-cross-origin`
-    # is the modern browser default: it leaks only scheme+host — never the
-    # path or query — and sends nothing at all on an HTTPS→HTTP downgrade.
+    # `strict-origin-when-cross-origin` is the modern browser default: it
+    # leaks only scheme+host — never the path or query — and sends nothing
+    # at all on an HTTPS→HTTP downgrade. Kept in preference to `same-origin`
+    # because tile providers commonly gate on a valid Referer.
     headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
     headers.setdefault(
         "Permissions-Policy", "camera=(), microphone=(), geolocation=()"
