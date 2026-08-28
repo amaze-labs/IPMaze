@@ -261,7 +261,11 @@ export function SiteDetailsPage() {
             <Suspense
               fallback={<div className="h-full w-full bg-content2/40 animate-pulse" />}
             >
-              <MiniMap latitude={site.latitude} longitude={site.longitude} />
+              <MiniMap
+                latitude={site.latitude}
+                longitude={site.longitude}
+                showAttribution
+              />
             </Suspense>
           </div>
           <div className="px-5 sm:px-6 py-5 grid grid-cols-1 sm:grid-cols-3 gap-5">

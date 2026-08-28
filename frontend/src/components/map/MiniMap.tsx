@@ -13,6 +13,22 @@ interface MiniMapProps {
   latitude: number;
   longitude: number;
   zoom?: number;
+  /**
+   * Render the basemap credit over the map. Off by default.
+   *
+   * Every MiniMap is a static thumbnail — dragging, zooming and touch are
+   * all disabled — which is what the OSMF Attribution Guidelines carve out
+   * as the "small thumbnails/icons" exception, where the credit may be
+   * omitted. Turn it ON for the one map that is the page's primary,
+   * browsable view (the site detail map); leave it OFF for the list-card
+   * thumbnails, where a credit per card is both noise and redundant.
+   *
+   * Do not flip the default: dropping the credit on a map a user can
+   * actually explore would put us out of compliance with both the OSMF
+   * guidelines and the OpenMapTiles terms.
+   * https://osmfoundation.org/wiki/Licence/Attribution_Guidelines
+   */
+  showAttribution?: boolean;
 }
 
 const PIN_SVG = `
@@ -55,7 +71,12 @@ function MapRecenterer({
   return null;
 }
 
-export function MiniMap({ latitude, longitude, zoom = 11 }: MiniMapProps) {
+export function MiniMap({
+  latitude,
+  longitude,
+  zoom = 11,
+  showAttribution = false,
+}: MiniMapProps) {
   const { isDark } = useTheme();
 
   const icon = useMemo(
@@ -90,10 +111,28 @@ export function MiniMap({ latitude, longitude, zoom = 11 }: MiniMapProps) {
         <Marker position={[latitude, longitude]} icon={icon} />
       </MapContainer>
       {/* attributionControl is off on both Leaflet and MapLibre, so the
-          required OpenMapTiles / OpenStreetMap credit is rendered here. */}
-      <span className="pointer-events-none absolute bottom-0.5 right-1 z-[400] select-none text-[9px] text-foreground-400/70">
-        © OpenMapTiles © OpenStreetMap
-      </span>
+          credit is rendered here instead — bottom-LEFT, because the site
+          card floats its public-address chip at bottom-right. */}
+      {showAttribution && (
+        <span className="absolute bottom-0.5 left-1 z-[400] select-none text-[9px] text-foreground-500">
+          <a
+            href="https://www.openmaptiles.org/"
+            target="_blank"
+            rel="noreferrer"
+            className="underline-offset-2 hover:underline"
+          >
+            © OpenMapTiles
+          </a>{" "}
+          <a
+            href="https://www.openstreetmap.org/copyright"
+            target="_blank"
+            rel="noreferrer"
+            className="underline-offset-2 hover:underline"
+          >
+            © OpenStreetMap
+          </a>
+        </span>
+      )}
     </div>
   );
 }
