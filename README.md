@@ -31,6 +31,11 @@ docker compose up -d --build
 Open `http://localhost:8000`, register the first user, you're in. Interactive
 API docs at `/docs`.
 
+Registration is open by default, which is what makes that first account
+possible. If you close it with `REGISTRATION_ENABLED=false` before creating
+one, there is no CLI or seed to fall back on — reopen it, register, then
+close it again.
+
 - **Data:** SQLite lives in the named volume `ipmaze-data` (mounted at
   `/data` in the container). Swap for a host bind mount in
   `docker-compose.yml` to pin it to a specific path.
@@ -80,9 +85,10 @@ and what it leaves to that layer:
   `X-Frame-Options: DENY`,
   `Referrer-Policy: strict-origin-when-cross-origin`,
   `Permissions-Policy` with camera / microphone / geolocation disabled,
-  and `Strict-Transport-Security` **only** when `COOKIE_SECURE=true`
-  (emitting HSTS on a plain-HTTP lab instance would pin browsers to an
-  https:// origin that doesn't exist).
+  and `Strict-Transport-Security`
+  **only** when `COOKIE_SECURE=true` (emitting HSTS on a plain-HTTP lab
+  instance would pin browsers to an https:// origin that doesn't
+  exist).
 
   Each one is set with `setdefault`, so anything your proxy already
   sends wins and nothing is duplicated. You only need to configure them
@@ -203,6 +209,12 @@ development; tighten the ones called out under *Notes* for production.
 | `COOKIE_SECURE` | no | `false` | Sets the `Secure` flag on the auth cookie. Must be `true` on HTTPS. |
 | `COOKIE_SAMESITE` | no | `strict` | `strict` / `lax` / `none`. Use `lax` only when the SPA and API live on different origins. |
 | `AUTH_MODE` | no | `local` | `local` (username/password) or `oidc` (SSO). Mutually exclusive. |
+| `REGISTRATION_ENABLED` | no | `true` | Gates `POST /api/register`. Set `false` to close public sign-up: the SPA replaces the form with a "contact your administrator" notice and the endpoint returns 403 regardless. **There is no other way to create a local user** — on a fresh instance leave it `true`, register the first account, then set it to `false` and restart. Always `false` in effect when `AUTH_MODE=oidc` (the IdP owns provisioning). |
+| `RATE_LIMIT_ENABLED` | no | `true` | In-process throttling on login (5/min per IP and per username), register (3/min per IP) and invalid `ipmz_` tokens (20/min per IP). Over-limit requests get 429 + `Retry-After`. Buckets are per-process and reset on restart. Set `false` only when a proxy already throttles these paths. |
+| `DOCS_ENABLED` | no | `true` | Serves Swagger UI at `/docs`, ReDoc at `/redoc` and the schema at `/openapi.json`. Set `false` for public exposure to remove all three endpoints entirely (not merely hide them). |
+| `CSP_ENABLED` | no | `true` | Emits the baseline `Content-Security-Policy` (see *Deployment hardening*). Set `false` only to debug a policy violation or to serve extra third-party assets — the other security headers are unaffected. |
+| `MAX_BODY_BYTES` | no | `2097152` (2 MB) | Request bodies above this get 413, for both declared `Content-Length` and chunked transfers. Raise it if an export with many site images fails to import. |
+| `AUDIT_RETENTION_DAYS` | no | `90` | Days of audit history kept. Pruning is opportunistic — roughly 1 insert in 50 also triggers a delete — so retention is enforced without paying a DELETE on every audited request. |
 | `PASSWORD_POLICY_ENABLED` | no | `true` | NIST SP 800-63B Rev 4 length-only check (min 15 chars, no composition rules). Set `false` to disable in dev/lab. |
 | `PASSWORD_BREACH_CHECK_ENABLED` | no | `false` | Screen new passwords against HaveIBeenPwned (k-anonymity). Requires outbound HTTPS to api.pwnedpasswords.com. Fails open on network errors. |
 | `APP_VERSION` | no | empty | Image version returned by `GET /api/version` and shown in the sidebar under the brand. Baked in via the Dockerfile `ARG`. Empty in dev → the SPA hides the tag. |
@@ -215,6 +227,7 @@ development; tighten the ones called out under *Notes* for production.
 | `OIDC_BUTTON_LABEL` | no | `Sign in with SSO` | Label rendered on the SPA's SSO button. |
 | `OIDC_PROFILE_EDITING_ENABLED` | no | `true` | When `true`, OIDC users may edit username, display name, email and avatar in Settings. Set `false` to make those fields read-only and managed by your organization. |
 | `OIDC_ALLOWED_EMAILS` | no | empty (allow all) | Comma-separated allowlist; users whose `email` claim isn't listed get 403. |
+| `OIDC_LINK_LOCAL_BY_USERNAME` | no | `false` | When `true`, an OIDC identity whose username matches an existing local account (with no `oidc_sub`) claims that account, inheriting all its sites / networks / tokens. Off by default because anyone who controls a matching username at the IdP could take the account over; the default instead provisions a fresh user with an 8-hex suffix. Every link made under this flag is written to the audit log as `oidc.account_linked`. |
 | `OIDC_STATE_TTL_SECONDS` | no | `600` | TTL of the `oidc_state` cookie that carries state / nonce / PKCE verifier across the IdP round-trip. Bump it if MFA prompts at your IdP are slow. |
 
 **Compose extras:** `docker-compose.yml` loads `.env` via `env_file`,
@@ -231,7 +244,10 @@ also bakes `STATIC_DIR=/app/static` (SPA mount point) and
 
 - **`local`** *(default)* — `POST /api/register` + `POST /api/login` work
   as expected. The SPA shows the standard username/password form. The
-  password policy (above) gates registration and password changes.
+  password policy (above) gates registration and password changes, and
+  `REGISTRATION_ENABLED=false` closes sign-up entirely — mind the
+  bootstrap order, since registration is the only way to create the
+  first account.
 - **`oidc`** — `register` / `login` / change-password return 403; the SPA
   swaps the form for a single SSO button and hides the change-password
   section in Settings. Profile fields in Settings are editable by default,
