@@ -53,23 +53,41 @@ so the app sees real client IPs and the right scheme out of the box.
 
 For any deployment reachable from the public internet IPMaze **expects**
 a reverse proxy (Caddy / Traefik / nginx) or an edge service
-(Cloudflare, BunkerWeb, …) in front. That layer is responsible for:
+(Cloudflare, BunkerWeb, …) in front. Below, what IPMaze handles itself
+and what it leaves to that layer:
 
 - **TLS termination.** IPMaze itself serves plain HTTP on `:8000`. Flip
   `COOKIE_SECURE=true` once HTTPS is wired so the session cookie carries
   the `Secure` flag.
-- **Rate limiting on `/api/login`.** IPMaze does not implement
-  in-process rate-limiting or per-user lockout. Password verification
-  uses argon2 (slow by design, ~50–200 ms per attempt depending on
-  CPU), which raises the per-attempt cost but does not cap concurrent
-  attempts. A proxy-level limit — e.g. `5 req / minute / IP`,
-  optionally paired with fail2ban watching the access log — is the
-  expected control. The same applies to `/api/auth/oidc/callback` if
-  you run OIDC behind an IdP that rate-limits its own token endpoint.
-- **Security headers.** IPMaze does not emit `Content-Security-Policy`,
-  `Strict-Transport-Security`, `X-Content-Type-Options` or
-  `Referrer-Policy` from the application layer. Set them on the proxy.
-  A minimal starting set:
+- **Rate limiting.** IPMaze *does* throttle the auth-sensitive
+  endpoints in-process, on by default (`RATE_LIMIT_ENABLED=true`):
+  login at 5/min per client IP **and** 5/min per username (so a spray
+  distributed across IPs against one account is still capped), register
+  at 3/min per IP, and invalid `ipmz_` tokens at 20/min per IP before
+  `verify_jwt` starts answering 429 instead of 401. Over-limit requests
+  get `429` with a `Retry-After` header. Password verification is argon2
+  on top of that (~50–200 ms per attempt).
+
+  The buckets live in process memory, so they reset on restart and are
+  not shared across replicas. A proxy-level limit — optionally paired
+  with fail2ban watching the access log — is still worth adding as a
+  second layer, and is the only option if you run more than one
+  instance. `/api/auth/oidc/callback` is *not* rate-limited in-process;
+  cover it at the proxy if your IdP doesn't.
+- **Security headers.** IPMaze emits these from the application layer
+  already: `Content-Security-Policy` (baseline policy, toggle with
+  `CSP_ENABLED`), `X-Content-Type-Options: nosniff`,
+  `X-Frame-Options: DENY`,
+  `Referrer-Policy: strict-origin-when-cross-origin`,
+  `Permissions-Policy` with camera / microphone / geolocation disabled,
+  and `Strict-Transport-Security` **only** when `COOKIE_SECURE=true`
+  (emitting HSTS on a plain-HTTP lab instance would pin browsers to an
+  https:// origin that doesn't exist).
+
+  Each one is set with `setdefault`, so anything your proxy already
+  sends wins and nothing is duplicated. You only need to configure them
+  at the proxy if you want values other than the defaults — a starting
+  set:
 
   ```
   Strict-Transport-Security: max-age=31536000; includeSubDomains
