@@ -22,6 +22,19 @@ export default defineConfig({
       // routes (e.g. /sites/<uuid>) keep working offline. The deny
       // list keeps API / docs / health out of the SPA fallback so
       // they still talk to the backend.
+      //
+      // It also has to keep out the paths that belong to OTHER apps on
+      // the same origin. In production app.ipmaze.net is one origin
+      // fronted by Caddy: /admin, /plan, /metrics and /ready are routed
+      // to the admin proxy container, everything else to IPMaze. A
+      // navigate-fallback is resolved entirely inside the SW, so without
+      // these entries an installed SW answers /admin/login from the
+      // precache with the IPMaze shell and the request never reaches
+      // Caddy at all — which is why the bug showed on Firefox (SW
+      // installed) but not Safari (SW evicted by ITP). The `(\/|$)`
+      // tail anchors each prefix to a full path segment, so /admin and
+      // /admin/login are excluded while a future SPA route that merely
+      // starts with those letters is not.
       workbox: {
         globPatterns: [
           "**/*.{js,mjs,css,html,svg,png,jpg,jpeg,webp,ico,woff2}",
@@ -32,6 +45,11 @@ export default defineConfig({
           /^\/health$/,
           /^\/docs/,
           /^\/openapi\.json$/,
+          // Served by the admin proxy, not by IPMaze — see above.
+          /^\/admin(\/|$)/,
+          /^\/plan(\/|$)/,
+          /^\/metrics$/,
+          /^\/ready$/,
         ],
         cleanupOutdatedCaches: true,
         // Belt-and-suspenders: any future runtime-caching rule could
