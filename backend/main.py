@@ -305,7 +305,7 @@ _CSP_POLICY = "; ".join(
         "script-src 'self'",
         "style-src 'self' 'unsafe-inline'",
         "img-src 'self' data: blob: "
-        "https://*.basemaps.cartocdn.com https://www.gravatar.com",
+        "https://tile.openstreetmap.org https://www.gravatar.com",
         "font-src 'self' data:",
         "connect-src 'self'",
         "worker-src 'self'",

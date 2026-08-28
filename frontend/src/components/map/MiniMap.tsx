@@ -64,32 +64,34 @@ export function MiniMap({ latitude, longitude, zoom = 11 }: MiniMapProps) {
     []
   );
 
-  // CartoDB tile style: `dark_all` and `light_all` are symmetric basemaps with
-  // English labels and good contrast. `key` on TileLayer forces a remount when
-  // the URL changes so the tiles refresh cleanly instead of layering.
-  const tileUrl = isDark
-    ? "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}@2x.png"
-    : "https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}@2x.png";
-
   return (
-    <MapContainer
-      center={[latitude, longitude]}
-      zoom={zoom}
-      zoomControl={false}
-      dragging={false}
-      doubleClickZoom={false}
-      scrollWheelZoom={false}
-      touchZoom={false}
-      attributionControl={false}
-      className="h-full w-full"
-    >
-      <TileLayer
-        key={isDark ? "dark" : "light"}
-        url={tileUrl}
-        subdomains={["a", "b", "c", "d"]}
-      />
-      <MapRecenterer latitude={latitude} longitude={longitude} zoom={zoom} />
-      <Marker position={[latitude, longitude]} icon={icon} />
-    </MapContainer>
+    <div className="relative h-full w-full">
+      <MapContainer
+        center={[latitude, longitude]}
+        zoom={zoom}
+        zoomControl={false}
+        dragging={false}
+        doubleClickZoom={false}
+        scrollWheelZoom={false}
+        touchZoom={false}
+        attributionControl={false}
+        className={`h-full w-full ${isDark ? "ipmaze-map-dark" : ""}`}
+      >
+        {/* OSM standard tiles need no API key. The dark variant is produced by a
+            CSS filter on the tile pane (see .ipmaze-map-dark in globals.css), so
+            `key` only exists to force a clean remount on theme switch. */}
+        <TileLayer
+          key={isDark ? "dark" : "light"}
+          url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+          maxZoom={19}
+        />
+        <MapRecenterer latitude={latitude} longitude={longitude} zoom={zoom} />
+        <Marker position={[latitude, longitude]} icon={icon} />
+      </MapContainer>
+      {/* attributionControl is off, but OSM tiles require credit. */}
+      <span className="pointer-events-none absolute bottom-0.5 right-1 z-[400] select-none text-[9px] text-foreground-400/70">
+        © OpenStreetMap
+      </span>
+    </div>
   );
 }

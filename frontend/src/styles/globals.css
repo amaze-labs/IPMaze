@@ -97,6 +97,13 @@ body {
   isolation: isolate;
   z-index: 0;
 }
+/* OSM standard tiles are light-only. In dark mode we invert + rotate hue
+   so the basemap matches the theme without a paid dark tile provider.
+   Scope this to .leaflet-tile-pane ONLY — on the container it would also
+   invert the .ipmaze-marker pin and the attribution overlay. */
+.ipmaze-map-dark .leaflet-tile-pane {
+  filter: invert(1) hue-rotate(180deg) brightness(0.92) contrast(0.9) saturate(0.7);
+}
 .leaflet-control-attribution,
 .leaflet-control-zoom {
   display: none !important;
