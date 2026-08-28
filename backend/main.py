@@ -293,7 +293,7 @@ app.add_middleware(BodySizeLimitMiddleware, max_bytes=MAX_BODY_BYTES)
 _CSP_ENABLED = os.getenv("CSP_ENABLED", "true").lower() == "true"
 
 # Baseline CSP, written against what the SPA actually loads:
-#   - img-src: Carto basemap tiles (MiniMap.tsx) and Gravatar avatars
+#   - img-src: OpenStreetMap basemap tiles (MiniMap.tsx) and Gravatar avatars
 #     (build_gravatar_url in models.py); data:/blob: for Leaflet marker
 #     icons, PWA assets and locally-rendered base64 avatars.
 #   - style-src 'unsafe-inline': HeroUI / framer-motion inject style
@@ -324,7 +324,12 @@ async def security_headers(request: Request, call_next):
     headers = response.headers
     headers.setdefault("X-Content-Type-Options", "nosniff")
     headers.setdefault("X-Frame-Options", "DENY")
-    headers.setdefault("Referrer-Policy", "same-origin")
+    # `same-origin` strips the Referer from every cross-origin request,
+    # which makes the OSM tile server answer 403 "Referer is required by
+    # tile usage policy" (see MiniMap.tsx). `strict-origin-when-cross-origin`
+    # is the modern browser default: it leaks only scheme+host — never the
+    # path or query — and sends nothing at all on an HTTPS→HTTP downgrade.
+    headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
     headers.setdefault(
         "Permissions-Policy", "camera=(), microphone=(), geolocation=()"
     )

@@ -74,13 +74,19 @@ a reverse proxy (Caddy / Traefik / nginx) or an edge service
   ```
   Strict-Transport-Security: max-age=31536000; includeSubDomains
   X-Content-Type-Options: nosniff
-  Referrer-Policy: same-origin
+  Referrer-Policy: strict-origin-when-cross-origin
   Content-Security-Policy: default-src 'self'; img-src 'self' data: https:; style-src 'self' 'unsafe-inline'; script-src 'self'
   ```
 
   HeroUI injects inline styles at runtime, so a `style-src` strict
   enough to drop `'unsafe-inline'` will break the SPA. The other
   directives can usually be tightened further.
+
+  Do **not** set `Referrer-Policy: same-origin` on the proxy: it strips
+  the `Referer` on cross-origin requests, and the OpenStreetMap tile
+  server then rejects the basemap with `403 Referer is required by tile
+  usage policy`. `strict-origin-when-cross-origin` sends only
+  scheme+host, never the path or query.
 - **Network exposure.** Drop the `ports: 8000:8000` block from
   `docker-compose.yml` once the proxy is on the same docker network —
   the container shouldn't be reachable from `0.0.0.0` once the proxy
