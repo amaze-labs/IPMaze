@@ -9,6 +9,10 @@ import { VitePWA } from "vite-plugin-pwa";
 const srcPath = new URL("./src/", import.meta.url).pathname;
 
 export default defineConfig({
+  // MapLibre spawns its worker with `{ type: "module" }`, so the worker
+  // chunk Vite emits for `?worker&url` has to be an ES module too — the
+  // default "iife" output would fail to parse as a module script.
+  worker: { format: "es" },
   plugins: [
     react(),
     VitePWA({
@@ -19,7 +23,9 @@ export default defineConfig({
       // list keeps API / docs / health out of the SPA fallback so
       // they still talk to the backend.
       workbox: {
-        globPatterns: ["**/*.{js,css,html,svg,png,jpg,jpeg,webp,ico,woff2}"],
+        globPatterns: [
+          "**/*.{js,mjs,css,html,svg,png,jpg,jpeg,webp,ico,woff2}",
+        ],
         navigateFallback: "/index.html",
         navigateFallbackDenylist: [
           /^\/api\//,
