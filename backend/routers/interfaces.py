@@ -4,16 +4,15 @@ from fastapi import APIRouter, HTTPException, Depends
 from sqlmodel import Session, select
 
 from models import (
+    Bond,
     Interface,
     InterfaceCreate,
     InterfaceRead,
     InterfaceUpdate,
-    Network,
     Host,
-    find_ip_collision_in_network,
 )
 from dependencies import get_session, get_context, require_write, RequestContext
-from routers._ip_validation import validate_ip_in_network
+from routers._ip_validation import validate_interface_placement
 from routers._scope import owner_fields, scope_list, scoped_get
 
 router = APIRouter(dependencies=[Depends(get_context)])
@@ -28,34 +27,10 @@ def create_interface(
     require_write(ctx)
     scoped_get(session, Host, interface.host_id, ctx, "Host not found")
 
-    # The network is optional. With no network there is no subnet to validate
-    # or de-duplicate against, so an IP is meaningless — reject it (422).
-    if interface.network_id is None:
-        if interface.ip is not None:
-            raise HTTPException(
-                status_code=422, detail="An IP requires a network"
-            )
-    else:
-        # The network must live in the caller's current scope.
-        network = scoped_get(
-            session, Network, interface.network_id, ctx, "Network not found"
-        )
-        # An IP-less interface (e.g. a physical NIC used only as a
-        # bridge/uplink) skips all IP validation and uniqueness checks —
-        # SQLite treats NULL ip as distinct, so multiple IP-less interfaces
-        # per network are allowed.
-        if interface.ip is not None:
-            validate_ip_in_network(interface.ip, network)
-            # Cross-table uniqueness: the IP must be free against BOTH the
-            # interface table (DB-level constraint catches same-table
-            # collisions) AND the vip table (no DB constraint can span
-            # tables). The lookup is keyed on network_id, which is already
-            # scope-verified above, so it only ever sees rows from this scope.
-            collision = find_ip_collision_in_network(
-                session, interface.network_id, interface.ip
-            )
-            if collision:
-                raise HTTPException(status_code=409, detail=collision)
+    # Network optional; no network ⇒ no IP; with an IP: subnet + reserved
+    # address checks and cross-table uniqueness. Shared with the bonds
+    # router (a bond's device interface obeys the same rules).
+    validate_interface_placement(session, ctx, interface.network_id, interface.ip)
 
     db_interface = Interface(
         **interface.model_dump(), tenant_id=ctx.tenant_id, **owner_fields(ctx)
@@ -83,38 +58,32 @@ def update_interface(
     if "host_id" in update_data:
         scoped_get(session, Host, update_data["host_id"], ctx, "Host not found")
 
+    # A bond's device interface (bond0) stays on the bond's host, and its
+    # name IS the bond's name — renaming one renames the other so the pair
+    # never drifts apart.
+    if interface_db.represents_bond_id is not None:
+        if (
+            "host_id" in update_data
+            and update_data["host_id"] != interface_db.host_id
+        ):
+            raise HTTPException(
+                status_code=422,
+                detail="This interface is a bond's device and stays on the bond's host",
+            )
+        if "name" in update_data and update_data["name"] != interface_db.name:
+            bond = session.get(Bond, interface_db.represents_bond_id)
+            if bond is not None:
+                bond.name = update_data["name"]
+                session.add(bond)
+
     final_network_id = update_data.get("network_id", interface_db.network_id)
     final_ip = update_data.get("ip", interface_db.ip)
-
-    if final_network_id is None:
-        # No network ⇒ no IP. There's nothing to validate against.
-        if final_ip is not None:
-            raise HTTPException(
-                status_code=422, detail="An IP requires a network"
-            )
-    else:
-        network = scoped_get(
-            session, Network, final_network_id, ctx, "Network not found"
-        )
-        # Only validate / check collisions when the resulting interface
-        # actually has an IP. A None final_ip (cleared, or never set) is
-        # always allowed and must never be passed to find_ip_collision.
-        if final_ip is not None:
-            validate_ip_in_network(final_ip, network)
-            # Re-check cross-table uniqueness on the resulting (network, ip)
-            # pair, excluding the row we are about to update.
-            if (
-                final_network_id != interface_db.network_id
-                or final_ip != interface_db.ip
-            ):
-                collision = find_ip_collision_in_network(
-                    session,
-                    final_network_id,
-                    final_ip,
-                    exclude_interface_id=interface_db.id,
-                )
-                if collision:
-                    raise HTTPException(status_code=409, detail=collision)
+    # Same rules as create, excluding this row from the collision check so
+    # an unchanged (network, ip) never collides with itself.
+    validate_interface_placement(
+        session, ctx, final_network_id, final_ip,
+        exclude_interface_id=interface_db.id,
+    )
 
     # Intra-host bridge pointer (vmbr0 → vlan69): the target must be another
     # interface ON THE SAME HOST, and following the chain must not loop back.
@@ -214,6 +183,12 @@ def delete_interface(
     interface_db = scoped_get(
         session, Interface, interface_id, ctx, "Interface not found"
     )
+    # The device row of a bond lives and dies with the bond.
+    if interface_db.represents_bond_id is not None:
+        raise HTTPException(
+            status_code=409,
+            detail="This interface is a bond's device — remove the bond instead",
+        )
 
     session.delete(interface_db)
     session.commit()

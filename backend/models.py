@@ -1122,6 +1122,21 @@ class Interface(InterfaceBase, table=True):
     bridged_to_interface_id: Optional[UUID] = Field(
         default=None, foreign_key="interface.id", index=True, ondelete="SET NULL"
     )
+    # The bond this interface IS the device of — `bond0` as seen by the OS,
+    # the row that carries the bond's network + IP and can be a bridge
+    # target (vmbr0 → bond0). Not to be confused with `bond_id` (the bond
+    # this interface is a MEMBER of): a device row is never a member of any
+    # bond (enforced in the bonds router). One device per bond (unique);
+    # CASCADE so the device goes with its bond. Host bonds only — appliance
+    # bonds group ports, which carry no IP. Managed by the bonds router;
+    # direct DELETE of a device row is refused (remove the bond instead).
+    represents_bond_id: Optional[UUID] = Field(
+        default=None,
+        foreign_key="bond.id",
+        index=True,
+        unique=True,
+        ondelete="CASCADE",
+    )
     created_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
     updated_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
 
@@ -1149,6 +1164,7 @@ class InterfaceRead(InterfaceBase):
     created_by_token_id: Optional[UUID] = None
     bond_id: Optional[UUID] = None
     bridged_to_interface_id: Optional[UUID] = None
+    represents_bond_id: Optional[UUID] = None
     created_at: datetime
     updated_at: datetime
 
@@ -2031,6 +2047,12 @@ class BondCreate(BaseModel):
     # Initial members — appliance ports OR host interfaces, matching the
     # bond's parent. Validated/applied by the router.
     member_ids: List[UUID] = []
+    # Host bonds only: network + IP of the bond's own device interface
+    # (`Interface.represents_bond_id`). 422 on an appliance bond. Same
+    # rules as an interface: an IP needs a network, must fall inside it
+    # and be free (409 on collision).
+    network_id: Optional[UUID] = None
+    ip: Optional[str] = Field(default=None, max_length=IP_MAX)
 
     @field_validator("mode")
     @classmethod
@@ -2040,6 +2062,16 @@ class BondCreate(BaseModel):
                 f"mode must be one of {sorted(ALLOWED_BOND_MODES)}"
             )
         return v
+
+    @field_validator("ip")
+    @classmethod
+    def _validate_ip(cls, v):
+        if v is None or (isinstance(v, str) and not v.strip()):
+            return None
+        try:
+            return _normalize_ipv4(v)
+        except ValueError:
+            raise ValueError("Must be a valid IPv4 address")
 
     @model_validator(mode="after")
     def _check_parent(self):
@@ -2059,8 +2091,15 @@ class BondRead(BaseModel):
     user_id: Optional[UUID] = None
     tenant_id: Optional[UUID] = None
     created_by_token_id: Optional[UUID] = None
-    # Member ids (port or interface ids), populated by the router.
+    # Member ids (port or interface ids) in bond order, populated by the
+    # router.
     member_ids: List[UUID] = []
+    # Host bonds: the device interface (`bond0`) and, denormalised from it,
+    # its network + IP. All None on appliance bonds (and on host bonds
+    # created before the device row existed, until their next update).
+    interface_id: Optional[UUID] = None
+    network_id: Optional[UUID] = None
+    ip: Optional[str] = None
     created_at: datetime
     updated_at: datetime
 
@@ -2071,6 +2110,20 @@ class BondUpdate(BaseModel):
     # Replace semantics (like HostUpdate.label_ids): None = leave untouched,
     # [] = clear all members, [...] = set exactly these.
     member_ids: Optional[List[UUID]] = None
+    # Host bonds only — see BondCreate. exclude_unset semantics: omit to
+    # leave the device's network/IP untouched, send null to clear.
+    network_id: Optional[UUID] = None
+    ip: Optional[str] = Field(default=None, max_length=IP_MAX)
+
+    @field_validator("ip")
+    @classmethod
+    def _validate_ip(cls, v):
+        if v is None or (isinstance(v, str) and not v.strip()):
+            return None
+        try:
+            return _normalize_ipv4(v)
+        except ValueError:
+            raise ValueError("Must be a valid IPv4 address")
 
     @field_validator("mode")
     @classmethod

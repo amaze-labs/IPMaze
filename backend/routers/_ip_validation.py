@@ -18,7 +18,7 @@ change with the consolidation.
 
 from ipaddress import ip_address, ip_network
 
-from fastapi import HTTPException, status
+from fastapi import HTTPException
 
 from models import Network, assert_ip_in_subnet
 
@@ -80,13 +80,13 @@ def validate_ip_in_network(ip: str, network: Network) -> None:
         assert_ip_in_subnet(ip, network.subnet)
     except ValueError as exc:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=422,
             detail=str(exc),
         ) from exc
 
     if network.gateway and ip == network.gateway:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=422,
             detail=(
                 f"IP {ip} is the gateway of network {network.subnet} "
                 "and cannot be reassigned to a host or VIP"
@@ -110,14 +110,14 @@ def validate_ip_in_network(ip: str, network: Network) -> None:
         # parsed `ip` successfully. Surface as 422 anyway so the
         # caller never sees a 500 from this path.
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=422,
             detail=str(exc),
         ) from exc
 
     network_addr, broadcast_addr = endpoints
     if canonical == network_addr:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=422,
             detail=(
                 f"IP {ip} is the network address of {network.subnet} "
                 "and cannot be reassigned to a host or VIP"
@@ -125,9 +125,56 @@ def validate_ip_in_network(ip: str, network: Network) -> None:
         )
     if canonical == broadcast_addr:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=422,
             detail=(
                 f"IP {ip} is the broadcast address of {network.subnet} "
                 "and cannot be reassigned to a host or VIP"
             ),
         )
+
+
+def validate_interface_placement(
+    session,
+    ctx,
+    network_id,
+    ip: str | None,
+    *,
+    exclude_interface_id=None,
+) -> None:
+    """Everything an interface-shaped row (a host interface, or a bond's
+    device interface) must satisfy before it lands on `(network_id, ip)`.
+    Shared by the interfaces and bonds routers so the rules never drift:
+
+      - no network ⇒ no IP (422): there is nothing to validate or
+        de-duplicate against;
+      - the network must exist in the caller's scope (404 otherwise);
+      - with an IP: subnet / gateway / reserved-address checks (422, see
+        `validate_ip_in_network`) and cross-table uniqueness against
+        interfaces, VIPs and appliance management IPs (409). Pass
+        `exclude_interface_id` on update so the row doesn't collide with
+        itself.
+
+    An IP-less row on a network is always fine — SQLite/Postgres treat a
+    NULL ip as distinct, so many IP-less interfaces per network coexist.
+    """
+    # Local imports keep this module's top-level dependency on models.py
+    # minimal (it is imported by every router).
+    from models import find_ip_collision_in_network
+    from routers._scope import scoped_get
+
+    if network_id is None:
+        if ip is not None:
+            raise HTTPException(
+                status_code=422,
+                detail="An IP requires a network",
+            )
+        return
+    network = scoped_get(session, Network, network_id, ctx, "Network not found")
+    if ip is None:
+        return
+    validate_ip_in_network(ip, network)
+    collision = find_ip_collision_in_network(
+        session, network_id, ip, exclude_interface_id=exclude_interface_id
+    )
+    if collision:
+        raise HTTPException(status_code=409, detail=collision)

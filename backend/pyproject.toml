@@ -46,6 +46,6 @@ filterwarnings = [
     # Third-party deprecations we can't act on (starlette's httpx shim,
     # passlib's argon2 version probe). Keep the run output pristine so a
     # NEW warning is visible.
-    "ignore:Using `httpx` with `starlette.testclient` is deprecated:DeprecationWarning",
+    "ignore:Using `httpx` with `starlette.testclient` is deprecated",
     "ignore:Accessing argon2.__version__ is deprecated:DeprecationWarning",
 ]

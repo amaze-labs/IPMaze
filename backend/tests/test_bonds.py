@@ -105,3 +105,224 @@ def test_export_import_round_trip_preserves_member_order(api, make_client):
     assert len(bonds) == 1
     ifaces = {i["id"]: i["name"] for i in other.get("/api/interfaces").json()}
     assert [ifaces[m] for m in bonds[0]["member_ids"]] == ["eth1", "eth2", "eth0"]
+
+
+# ---------------------------------------------------------------------
+# Host bonds carry network + IP through a logical interface ("bond0")
+# ---------------------------------------------------------------------
+
+@pytest.fixture
+def lan(api):
+    """A site + /24 network + host with two IP-less NICs."""
+    site = api.site()
+    net = api.network(site["id"], "10.0.0.0/24")
+    host = api.host("pve1")
+    eth0 = api.interface(host["id"], "eth0")
+    eth1 = api.interface(host["id"], "eth1")
+    return {"site": site, "net": net, "host": host, "eth0": eth0, "eth1": eth1}
+
+
+def _iface(api, iface_id):
+    r = api.c.get(f"/api/interfaces/{iface_id}")
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+def test_host_bond_creates_its_logical_interface_with_ip(api, lan):
+    bond = api.bond(
+        name="bond0", host_id=lan["host"]["id"],
+        member_ids=[lan["eth0"]["id"], lan["eth1"]["id"]],
+        network_id=lan["net"]["id"], ip="10.0.0.5",
+    )
+    assert bond["ip"] == "10.0.0.5"
+    assert bond["network_id"] == lan["net"]["id"]
+    assert bond["interface_id"]
+    dev = _iface(api, bond["interface_id"])
+    assert dev["name"] == "bond0"
+    assert dev["host_id"] == lan["host"]["id"]
+    assert dev["ip"] == "10.0.0.5"
+    assert dev["represents_bond_id"] == bond["id"]
+    # The device is NOT a member of its own bond.
+    assert dev["bond_id"] is None
+    assert bond["interface_id"] not in bond["member_ids"]
+
+
+def test_host_bond_without_ip_still_gets_a_logical_interface(api, lan):
+    bond = api.bond(name="bond0", host_id=lan["host"]["id"], member_ids=[lan["eth0"]["id"]])
+    assert bond["ip"] is None and bond["network_id"] is None
+    dev = _iface(api, bond["interface_id"])
+    assert dev["name"] == "bond0" and dev["ip"] is None
+
+
+def test_bond_ip_collision_is_409(api, lan):
+    api.interface(lan["host"]["id"], "eth9", network_id=lan["net"]["id"], ip="10.0.0.5")
+    r = api.c.post("/api/bonds", json={
+        "name": "bond0", "host_id": lan["host"]["id"],
+        "network_id": lan["net"]["id"], "ip": "10.0.0.5",
+    })
+    assert r.status_code == 409, r.text
+    # Nothing half-created: no bond, no dangling bond0 interface.
+    assert api.c.get("/api/bonds").json() == []
+    assert [i["name"] for i in api.c.get("/api/interfaces").json()] == ["eth0", "eth1", "eth9"]
+
+
+def test_bond_ip_outside_subnet_is_422(api, lan):
+    r = api.c.post("/api/bonds", json={
+        "name": "bond0", "host_id": lan["host"]["id"],
+        "network_id": lan["net"]["id"], "ip": "192.168.1.5",
+    })
+    assert r.status_code == 422, r.text
+
+
+def test_bond_ip_requires_network(api, lan):
+    r = api.c.post("/api/bonds", json={
+        "name": "bond0", "host_id": lan["host"]["id"], "ip": "10.0.0.5",
+    })
+    assert r.status_code == 422, r.text
+
+
+def test_appliance_bond_rejects_network_and_ip(api, lan):
+    sw = api.appliance(lan["site"]["id"], ports=2)
+    r = api.c.post("/api/bonds", json={
+        "name": "lag1", "appliance_id": sw["id"],
+        "network_id": lan["net"]["id"], "ip": "10.0.0.5",
+    })
+    assert r.status_code == 422, r.text
+    bond = api.bond(name="lag1", appliance_id=sw["id"])
+    assert bond["interface_id"] is None
+
+
+def test_renaming_bond_renames_its_interface(api, lan):
+    bond = api.bond(name="bond0", host_id=lan["host"]["id"])
+    r = api.c.put(f"/api/bonds/{bond['id']}", json={"name": "bond1"})
+    assert r.status_code == 200, r.text
+    assert _iface(api, bond["interface_id"])["name"] == "bond1"
+
+
+def test_updating_bond_ip_updates_its_interface(api, lan):
+    bond = api.bond(name="bond0", host_id=lan["host"]["id"])
+    r = api.c.put(
+        f"/api/bonds/{bond['id']}",
+        json={"network_id": lan["net"]["id"], "ip": "10.0.0.7"},
+    )
+    assert r.status_code == 200, r.text
+    assert r.json()["ip"] == "10.0.0.7"
+    assert _iface(api, bond["interface_id"])["ip"] == "10.0.0.7"
+    # Clear it again.
+    r = api.c.put(f"/api/bonds/{bond['id']}", json={"network_id": None, "ip": None})
+    assert r.status_code == 200, r.text
+    assert _iface(api, bond["interface_id"])["ip"] is None
+    assert _iface(api, bond["interface_id"])["network_id"] is None
+
+
+def test_bond_interface_cannot_be_a_member_of_any_bond(api, lan):
+    a = api.bond(name="bond0", host_id=lan["host"]["id"], member_ids=[lan["eth0"]["id"]])
+    # ...of another bond
+    r = api.c.post("/api/bonds", json={
+        "name": "bond1", "host_id": lan["host"]["id"], "member_ids": [a["interface_id"]],
+    })
+    assert r.status_code == 422, r.text
+    # ...or of itself
+    r = api.c.put(f"/api/bonds/{a['id']}", json={"member_ids": [a["interface_id"]]})
+    assert r.status_code == 422, r.text
+
+
+def test_deleting_bond_deletes_its_interface(api, lan):
+    bond = api.bond(name="bond0", host_id=lan["host"]["id"], member_ids=[lan["eth0"]["id"]])
+    r = api.c.delete(f"/api/bonds/{bond['id']}")
+    assert r.status_code == 200
+    assert api.c.get(f"/api/interfaces/{bond['interface_id']}").status_code == 404
+    # Members survive, ungrouped.
+    assert _iface(api, lan["eth0"]["id"])["bond_id"] is None
+
+
+def test_deleting_bond_interface_directly_is_409(api, lan):
+    bond = api.bond(name="bond0", host_id=lan["host"]["id"])
+    r = api.c.delete(f"/api/interfaces/{bond['interface_id']}")
+    assert r.status_code == 409, r.text
+    assert api.c.get(f"/api/bonds/{bond['id']}").status_code == 200
+
+
+def test_renaming_bond_interface_renames_the_bond(api, lan):
+    bond = api.bond(name="bond0", host_id=lan["host"]["id"])
+    r = api.c.put(f"/api/interfaces/{bond['interface_id']}", json={"name": "bond7"})
+    assert r.status_code == 200, r.text
+    assert api.c.get(f"/api/bonds/{bond['id']}").json()["name"] == "bond7"
+
+
+def test_bond_interface_cannot_move_to_another_host(api, lan):
+    bond = api.bond(name="bond0", host_id=lan["host"]["id"])
+    other = api.host("pve2")
+    r = api.c.put(
+        f"/api/interfaces/{bond['interface_id']}", json={"host_id": other["id"]}
+    )
+    assert r.status_code == 422, r.text
+
+
+def test_bond_interface_can_be_a_bridge_target(api, lan):
+    """The Proxmox shape: vmbr0 (IP) bridged to bond0 (no IP)."""
+    bond = api.bond(name="bond0", host_id=lan["host"]["id"], member_ids=[lan["eth0"]["id"]])
+    vmbr0 = api.interface(
+        lan["host"]["id"], "vmbr0", network_id=lan["net"]["id"], ip="10.0.0.2"
+    )
+    r = api.c.put(
+        f"/api/interfaces/{vmbr0['id']}",
+        json={"bridged_to_interface_id": bond["interface_id"]},
+    )
+    assert r.status_code == 200, r.text
+    assert r.json()["bridged_to_interface_id"] == bond["interface_id"]
+
+
+def test_legacy_host_bond_gets_an_interface_on_next_update(api, lan):
+    """Bonds created before this feature have no device row. The first PUT
+    materialises one so they can take an IP without being recreated."""
+    from uuid import UUID
+
+    from sqlmodel import Session, select
+
+    from dependencies import engine
+    from models import Interface
+
+    bond = api.bond(name="bond0", host_id=lan["host"]["id"], member_ids=[lan["eth0"]["id"]])
+    # Simulate the pre-migration state: drop the device row.
+    with Session(engine) as s:
+        dev = s.exec(
+            select(Interface).where(Interface.represents_bond_id == UUID(bond["id"]))
+        ).one()
+        s.delete(dev)
+        s.commit()
+    assert api.c.get(f"/api/bonds/{bond['id']}").json()["interface_id"] is None
+
+    r = api.c.put(
+        f"/api/bonds/{bond['id']}",
+        json={"network_id": lan["net"]["id"], "ip": "10.0.0.9"},
+    )
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["interface_id"] and body["ip"] == "10.0.0.9"
+    assert _iface(api, body["interface_id"])["name"] == "bond0"
+
+
+def test_export_import_round_trip_keeps_bond_interface_and_ip(api, lan, make_client):
+    from tests.conftest import register, login
+
+    api.bond(
+        name="bond0", host_id=lan["host"]["id"],
+        member_ids=[lan["eth0"]["id"], lan["eth1"]["id"]],
+        network_id=lan["net"]["id"], ip="10.0.0.5",
+    )
+    doc = api.c.get("/api/export").json()
+
+    other = make_client()
+    register(other, "carol")
+    login(other, "carol")
+    r = other.post("/api/import", json=doc)
+    assert r.status_code == 200, r.text
+    [bond] = other.get("/api/bonds").json()
+    assert bond["ip"] == "10.0.0.5"
+    dev = other.get(f"/api/interfaces/{bond['interface_id']}").json()
+    assert dev["name"] == "bond0" and dev["represents_bond_id"] == bond["id"]
+    # Exactly one bond0 on the imported host — the importer linked the
+    # exported device row instead of creating a second one.
+    names = [i["name"] for i in other.get("/api/interfaces").json()]
+    assert sorted(names) == ["bond0", "eth0", "eth1"]

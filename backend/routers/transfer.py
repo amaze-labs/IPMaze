@@ -289,6 +289,11 @@ class BondIn(BaseModel):
     appliance_ref: Optional[str] = None
     host_ref: Optional[str] = None
     member_refs: List[str] = Field(default_factory=list)
+    # Host bonds: the `_ref` of the bond's device interface (`bond0`, the
+    # row carrying the bond's network + IP), exported as an ordinary
+    # interface. Optional — documents from before the device row existed
+    # have none, and the importer then creates an IP-less one.
+    interface_ref: Optional[str] = None
 
 
 # Hard ceiling per resource list in an import document. Far above any real
@@ -445,6 +450,15 @@ def export_all(
         ).all():
             if iface.bond_id in bond_member_refs and iface.id in interface_ref:
                 bond_member_refs[iface.bond_id].append(interface_ref[iface.id])
+
+    # Device interface per host bond (`represents_bond_id`), as its doc ref.
+    bond_device_ref: dict[UUID, str] = {}
+    if host_bond_ids:
+        for iface in session.exec(
+            select(Interface).where(Interface.represents_bond_id.in_(host_bond_ids))
+        ).all():
+            if iface.id in interface_ref:
+                bond_device_ref[iface.represents_bond_id] = interface_ref[iface.id]
 
     # Pre-fetch all ApplianceWifi rows in one go (mirrors host_label_refs).
     appliance_wifi_refs: dict[UUID, list[str]] = {a.id: [] for a in appliances}
@@ -667,6 +681,7 @@ def export_all(
                 else None,
                 "host_ref": host_ref.get(b.host_id) if b.host_id else None,
                 "member_refs": bond_member_refs.get(b.id, []),
+                "interface_ref": bond_device_ref.get(b.id),
             }
             for b in bonds
         ],
@@ -1312,6 +1327,40 @@ def import_all(
                         status_code=422,
                         detail=f"Bond '{b.name}': member '{mref}' belongs to a different host",
                     )
+        if b.interface_ref is not None:
+            if b.appliance_ref is not None:
+                raise HTTPException(
+                    status_code=422,
+                    detail=f"Bond '{b.name}': only host bonds have a device interface",
+                )
+            if b.interface_ref not in interface_ref_set:
+                raise HTTPException(
+                    status_code=422,
+                    detail=f"Bond '{b.name}': interface_ref '{b.interface_ref}' is not an interface",
+                )
+            if iface_parent_ref.get(b.interface_ref) != b.host_ref:
+                raise HTTPException(
+                    status_code=422,
+                    detail=f"Bond '{b.name}': device interface '{b.interface_ref}' belongs to a different host",
+                )
+            if b.interface_ref in b.member_refs:
+                raise HTTPException(
+                    status_code=422,
+                    detail=f"Bond '{b.name}': device interface '{b.interface_ref}' can't also be a member",
+                )
+    device_refs = [b.interface_ref for b in payload.bonds if b.interface_ref]
+    if len(set(device_refs)) != len(device_refs):
+        raise HTTPException(
+            status_code=422,
+            detail="An interface can be the device of at most one bond",
+        )
+    member_refs_all = {m for b in payload.bonds for m in b.member_refs}
+    for dref in device_refs:
+        if dref in member_refs_all:
+            raise HTTPException(
+                status_code=422,
+                detail=f"Interface '{dref}' is a bond's device and can't be a member of a bond",
+            )
 
     # Document-level IP-in-network uniqueness: an IP can appear at most
     # once per (network_ref) across BOTH interfaces and vips. This catches
@@ -1759,6 +1808,25 @@ def import_all(
         )
         session.add(row)
         session.flush()
+        # Host bonds: the device interface. Link the exported row when the
+        # document names one; otherwise (pre-device documents) create an
+        # IP-less `bond0` so the invariant "every host bond has a device"
+        # holds for imported data too.
+        if bd.host_ref is not None:
+            dev = (
+                session.get(Interface, interface_uuid[bd.interface_ref])
+                if bd.interface_ref is not None
+                else None
+            )
+            if dev is None:
+                dev = Interface(
+                    tenant_id=tenant_id,
+                    **owner,
+                    name=bd.name,
+                    host_id=row.host_id,
+                )
+            dev.represents_bond_id = row.id
+            session.add(dev)
         # `member_refs` is in bond order (the export emits it that way);
         # the position is the member's bond_order.
         for position, mref in enumerate(bd.member_refs):

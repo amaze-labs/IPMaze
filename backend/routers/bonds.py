@@ -31,6 +31,7 @@ from models import (
     Interface,
     NetworkAppliance,
 )
+from routers._ip_validation import validate_interface_placement
 from routers._scope import ctx_owns, owner_fields, scope_list, scoped_get
 
 router = APIRouter(dependencies=[Depends(get_context)])
@@ -85,7 +86,66 @@ def _unset_member(session: Session, m) -> None:
     session.add(m)
 
 
+def _device(session: Session, bond: Bond) -> Optional[Interface]:
+    """The bond's device interface (`bond0`) — the Interface row with
+    `represents_bond_id == bond.id`. None for appliance bonds and for host
+    bonds created before the device row existed (materialised on their
+    next update, see `_ensure_device`)."""
+    if bond.host_id is None:
+        return None
+    return session.exec(
+        select(Interface).where(Interface.represents_bond_id == bond.id)
+    ).first()
+
+
+def _ensure_device(
+    session: Session,
+    ctx: RequestContext,
+    bond: Bond,
+    network_id: Optional[UUID],
+    ip: Optional[str],
+) -> Interface:
+    """Create-or-update the device interface of a HOST bond so it carries
+    `(network_id, ip)` and the bond's name. Placement rules are the same
+    as for any interface (no network ⇒ no IP, subnet/reserved checks,
+    cross-table uniqueness) via the shared helper — the device is excluded
+    from the collision check so an unchanged IP never collides with
+    itself. Validation runs BEFORE any row is touched."""
+    dev = _device(session, bond)
+    validate_interface_placement(
+        session, ctx, network_id, ip,
+        exclude_interface_id=dev.id if dev is not None else None,
+    )
+    if dev is None:
+        dev = Interface(
+            name=bond.name,
+            host_id=bond.host_id,
+            network_id=network_id,
+            ip=ip,
+            represents_bond_id=bond.id,
+            tenant_id=ctx.tenant_id,
+            **owner_fields(ctx),
+        )
+    else:
+        dev.name = bond.name
+        dev.network_id = network_id
+        dev.ip = ip
+    session.add(dev)
+    return dev
+
+
+def _reject_ip_on_appliance_bond(bond_or_payload, data: dict) -> None:
+    if bond_or_payload.appliance_id is not None and (
+        data.get("network_id") is not None or data.get("ip") is not None
+    ):
+        raise HTTPException(
+            status_code=422,
+            detail="Only host bonds carry a network / IP (appliance ports have none)",
+        )
+
+
 def _serialize_bond(session: Session, bond: Bond) -> dict:
+    dev = _device(session, bond)
     return {
         "id": bond.id,
         "name": bond.name,
@@ -96,6 +156,9 @@ def _serialize_bond(session: Session, bond: Bond) -> dict:
         "tenant_id": bond.tenant_id,
         "created_by_token_id": bond.created_by_token_id,
         "member_ids": [m.id for m in _members(session, bond)],
+        "interface_id": dev.id if dev is not None else None,
+        "network_id": dev.network_id if dev is not None else None,
+        "ip": dev.ip if dev is not None else None,
         "created_at": bond.created_at,
         "updated_at": bond.updated_at,
     }
@@ -126,6 +189,11 @@ def _collect_members(
         if not ctx_owns(m, ctx):
             raise HTTPException(
                 status_code=422, detail=f"Member {mid} is not in scope"
+            )
+        if getattr(m, "represents_bond_id", None) is not None:
+            raise HTTPException(
+                status_code=422,
+                detail=f"Member {mid} is a bond's own interface and can't be bonded",
             )
         objs.append(m)
     return objs
@@ -180,6 +248,10 @@ def create_bond(
         scoped_get(session, NetworkAppliance, payload.appliance_id, ctx, "Appliance not found")
     else:
         scoped_get(session, Host, payload.host_id, ctx, "Host not found")
+    _reject_ip_on_appliance_bond(payload, {"network_id": payload.network_id, "ip": payload.ip})
+    # Fail on a bad / taken IP before anything is written.
+    if payload.host_id is not None:
+        validate_interface_placement(session, ctx, payload.network_id, payload.ip)
 
     bond = Bond(
         name=payload.name,
@@ -191,6 +263,11 @@ def create_bond(
     )
     session.add(bond)
     session.flush()  # populate bond.id
+
+    # A host bond always gets its device interface — even with no IP, so it
+    # can be the target of a bridge (vmbr0 → bond0) straight away.
+    if bond.host_id is not None:
+        _ensure_device(session, ctx, bond, payload.network_id, payload.ip)
 
     members = _collect_members(session, ctx, bond, payload.member_ids)
     _set_members(session, bond, members)
@@ -238,11 +315,25 @@ def update_bond(
 
     data = payload.model_dump(exclude_unset=True)
     new_member_ids = data.pop("member_ids", None)
+    _reject_ip_on_appliance_bond(bond, data)
 
     if "name" in data:
         bond.name = data["name"]
     if "mode" in data:
         bond.mode = data["mode"]
+
+    # Host bonds: keep the device interface in step. Touching network/ip
+    # rewrites it; a rename propagates; and a bond from before the device
+    # row existed gets one on its first update (with whatever was sent).
+    if bond.host_id is not None:
+        dev = _device(session, bond)
+        touches_device = dev is None or "name" in data or "network_id" in data or "ip" in data
+        if touches_device:
+            final_network_id = data.get(
+                "network_id", dev.network_id if dev is not None else None
+            )
+            final_ip = data.get("ip", dev.ip if dev is not None else None)
+            _ensure_device(session, ctx, bond, final_network_id, final_ip)
 
     # Replace membership: detach the removed, (re)attach the new list in the
     # given order — a PUT with member_ids is also how a bond is reordered.
@@ -266,12 +357,20 @@ def delete_bond(
     session: Session = Depends(get_session),
     ctx: RequestContext = Depends(get_context),
 ):
-    """Ungroup members (clear bond_id) then delete the bond. Physical links on
-    those members are untouched."""
+    """Ungroup members (clear bond_id), drop the bond's device interface
+    (host bonds), then delete the bond. Physical links on the members are
+    untouched."""
     require_write(ctx)
     bond = scoped_get(session, Bond, bond_id, ctx, "Bond not found")
     for m in _members(session, bond):
         _unset_member(session, m)
+    dev = _device(session, bond)
+    if dev is not None:
+        session.delete(dev)
+        # Flush now so the device DELETE runs before the bond's — otherwise
+        # the FK cascade removes the row first and SQLAlchemy's own DELETE
+        # matches nothing (SAWarning "expected to delete 1 row").
+        session.flush()
     session.delete(bond)
     session.commit()
     return {"message": "Bond deleted"}
