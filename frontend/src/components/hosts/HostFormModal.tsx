@@ -1688,8 +1688,18 @@ export function HostFormModal({
                                   · {bond.mode}
                                 </span>
                               </p>
-                              <p className="text-[11px] text-default-500">
+                              <p className="text-[11px] text-default-500 truncate">
                                 {bond.member_ids.length} interfaces
+                                {bond.mode === "active-backup" &&
+                                  bond.member_ids[0] && (
+                                    <>
+                                      {" · primary "}
+                                      <span className="font-mono text-foreground/80">
+                                        {ifaceById.get(bond.member_ids[0])?.name ??
+                                          "?"}
+                                      </span>
+                                    </>
+                                  )}
                               </p>
                             </div>
                             <div className="flex items-center gap-1 shrink-0">
@@ -1967,7 +1977,10 @@ export function HostFormModal({
           isOpen={bondCreateOpen}
           onClose={() => setBondCreateOpen(false)}
           parent={{ host_id: host.id }}
-          memberIds={[...selectedIfaceIds]}
+          members={[...selectedIfaceIds].map((id) => ({
+            id,
+            label: ifaceById.get(id)?.name ?? id,
+          }))}
           onDone={() => setSelectedIfaceIds(new Set())}
         />
       )}
@@ -1976,6 +1989,10 @@ export function HostFormModal({
         isOpen={!!editingBond}
         onClose={() => setEditingBond(null)}
         bond={editingBond}
+        members={editingBond?.member_ids.map((id) => ({
+          id,
+          label: ifaceById.get(id)?.name ?? id,
+        }))}
       />
 
       {/* Connect a host bond to an appliance bond */}

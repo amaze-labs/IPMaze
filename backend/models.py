@@ -305,7 +305,12 @@ class User(UserBase, table=True):
     # match the row. Incrementing it (password change, POST
     # /api/users/me/logout-all) instantly invalidates every outstanding
     # session cookie. Static `ipmz_` API tokens are unaffected.
-    session_version: int = Field(default=0, nullable=False)
+    # server_default mirrors the migration that added the column (existing
+    # rows needed a value for the NOT NULL ALTER). Declaring it here keeps
+    # autogenerate from proposing to drop it on every new revision.
+    session_version: int = Field(
+        default=0, nullable=False, sa_column_kwargs={"server_default": "0"}
+    )
     created_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
     updated_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
 
@@ -1103,6 +1108,11 @@ class Interface(InterfaceBase, table=True):
     bond_id: Optional[UUID] = Field(
         default=None, foreign_key="bond.id", index=True, ondelete="SET NULL"
     )
+    # Position inside the bond (0 = first). Set together with bond_id by the
+    # bonds router; NULL when not bonded. For active-backup the first member
+    # is the primary and the rest are the failover order; for every mode it
+    # also makes bond-to-bond cabling (/connect) pair members deterministically.
+    bond_order: Optional[int] = Field(default=None)
     # Intra-host virtual stacking (Proxmox-style): the interface this one is
     # bridged to ON THE SAME HOST — e.g. vmbr0 → vlan69. Combined with a VM's
     # InterfaceBridge attachment this yields the full chain
@@ -1887,6 +1897,11 @@ class AppliancePort(AppliancePortBase, table=True):
     bond_id: Optional[UUID] = Field(
         default=None, foreign_key="bond.id", index=True, ondelete="SET NULL"
     )
+    # Position inside the bond (0 = first). Set together with bond_id by the
+    # bonds router; NULL when not bonded. For active-backup the first member
+    # is the primary and the rest are the failover order; for every mode it
+    # also makes bond-to-bond cabling (/connect) pair members deterministically.
+    bond_order: Optional[int] = Field(default=None)
     created_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
     updated_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
 

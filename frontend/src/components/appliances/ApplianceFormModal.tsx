@@ -417,6 +417,13 @@ export function ApplianceFormModal({
   const allBonds = bondsQuery.data ?? [];
   const bondById = new Map(allBonds.map((b) => [b.id, b]));
   const myBonds = allBonds.filter((b) => b.appliance_id === applianceId);
+  // "Port 3" / "Port 3 · uplink" — how a member is named in the bond form
+  // and in the bond rows below.
+  const portMemberLabel = (portId: string) => {
+    const p = ports.find((x) => x.id === portId);
+    if (!p) return portId;
+    return p.label ? `Port ${p.number} · ${p.label}` : `Port ${p.number}`;
+  };
   // Peer label for the connect-bond picker: "<parent> · <bond name>".
   const bondPeerLabel = (b: Bond) => {
     if (b.appliance_id) {
@@ -1253,8 +1260,17 @@ export function ApplianceFormModal({
                                   · {bond.mode}
                                 </span>
                               </p>
-                              <p className="text-[11px] text-default-500">
+                              <p className="text-[11px] text-default-500 truncate">
                                 {bond.member_ids.length} ports
+                                {bond.mode === "active-backup" &&
+                                  bond.member_ids[0] && (
+                                    <>
+                                      {" · primary "}
+                                      <span className="font-mono text-foreground/80">
+                                        {portMemberLabel(bond.member_ids[0])}
+                                      </span>
+                                    </>
+                                  )}
                               </p>
                             </div>
                             <div className="flex items-center gap-1 shrink-0">
@@ -1473,16 +1489,23 @@ export function ApplianceFormModal({
           isOpen={bondCreateOpen}
           onClose={() => setBondCreateOpen(false)}
           parent={{ appliance_id: appliance.id }}
-          memberIds={[...selectedPortIds]}
+          members={[...selectedPortIds].map((id) => ({
+            id,
+            label: portMemberLabel(id),
+          }))}
           onDone={() => setSelectedPortIds(new Set())}
         />
       )}
 
-      {/* Edit an existing bond (name / mode) */}
+      {/* Edit an existing bond (name / mode / member order) */}
       <BondFormModal
         isOpen={!!editingBond}
         onClose={() => setEditingBond(null)}
         bond={editingBond}
+        members={editingBond?.member_ids.map((id) => ({
+          id,
+          label: portMemberLabel(id),
+        }))}
       />
 
       {/* Connect this bond to a peer bond */}

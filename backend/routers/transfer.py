@@ -416,8 +416,9 @@ def export_all(
     port_ref = {p.id: f"port_{i}" for i, p in enumerate(ports)}
     bond_ref = {b.id: f"b_{i}" for i, b in enumerate(bonds)}
 
-    # Member refs per bond: appliance ports (ordered by number) or host
-    # interfaces (ordered by name, ip), resolved to their doc-local refs.
+    # Member refs per bond, in BOND ORDER (bond_order, NULLs — rows bonded
+    # before the column existed — last, then port number / name, ip), so the
+    # importer can restore positions from list index alone.
     bond_member_refs: dict[UUID, list[str]] = {b.id: [] for b in bonds}
     appliance_bond_ids = [b.id for b in bonds if b.appliance_id is not None]
     host_bond_ids = [b.id for b in bonds if b.host_id is not None]
@@ -425,7 +426,10 @@ def export_all(
         for p in session.exec(
             select(AppliancePort)
             .where(AppliancePort.bond_id.in_(appliance_bond_ids))
-            .order_by(AppliancePort.number)
+            .order_by(
+                AppliancePort.bond_order.asc().nulls_last(),
+                AppliancePort.number,
+            )
         ).all():
             if p.bond_id in bond_member_refs and p.id in port_ref:
                 bond_member_refs[p.bond_id].append(port_ref[p.id])
@@ -433,7 +437,11 @@ def export_all(
         for iface in session.exec(
             select(Interface)
             .where(Interface.bond_id.in_(host_bond_ids))
-            .order_by(Interface.name, Interface.ip)
+            .order_by(
+                Interface.bond_order.asc().nulls_last(),
+                Interface.name,
+                Interface.ip,
+            )
         ).all():
             if iface.bond_id in bond_member_refs and iface.id in interface_ref:
                 bond_member_refs[iface.bond_id].append(interface_ref[iface.id])
@@ -1751,13 +1759,16 @@ def import_all(
         )
         session.add(row)
         session.flush()
-        for mref in bd.member_refs:
+        # `member_refs` is in bond order (the export emits it that way);
+        # the position is the member's bond_order.
+        for position, mref in enumerate(bd.member_refs):
             if bd.appliance_ref is not None:
                 member = session.get(AppliancePort, port_uuid[mref])
             else:
                 member = session.get(Interface, interface_uuid[mref])
             if member is not None:
                 member.bond_id = row.id
+                member.bond_order = position
                 session.add(member)
 
     imported = {

@@ -41,24 +41,48 @@ router = APIRouter(dependencies=[Depends(get_context)])
 # ---------------------------------------------------------------------
 
 def _members(session: Session, bond: Bond) -> list:
-    """Ordered member rows of a bond — appliance ports by number, host
-    interfaces by (name, ip). The order drives deterministic pairing in
-    /connect and the member_ids shown in BondRead."""
+    """Member rows of a bond in BOND ORDER: the `bond_order` position stamped
+    at create/update (0 = first; for active-backup that's the primary, the
+    rest is the failover order). Rows bonded before the column existed have
+    NULL and sort last, by port number / (name, ip) as before. The order
+    drives the member_ids in BondRead and deterministic pairing in /connect."""
     if bond.appliance_id is not None:
         return list(
             session.exec(
                 select(AppliancePort)
                 .where(AppliancePort.bond_id == bond.id)
-                .order_by(AppliancePort.number)
+                .order_by(
+                    AppliancePort.bond_order.asc().nulls_last(),
+                    AppliancePort.number,
+                )
             ).all()
         )
     return list(
         session.exec(
             select(Interface)
             .where(Interface.bond_id == bond.id)
-            .order_by(Interface.name, Interface.ip)
+            .order_by(
+                Interface.bond_order.asc().nulls_last(),
+                Interface.name,
+                Interface.ip,
+            )
         ).all()
     )
+
+
+def _set_members(session: Session, bond: Bond, members: list) -> None:
+    """Attach `members` to `bond` in list order (position = bond_order)."""
+    for i, m in enumerate(members):
+        m.bond_id = bond.id
+        m.bond_order = i
+        session.add(m)
+
+
+def _unset_member(session: Session, m) -> None:
+    """Detach a member: clear both the FK and its position."""
+    m.bond_id = None
+    m.bond_order = None
+    session.add(m)
 
 
 def _serialize_bond(session: Session, bond: Bond) -> dict:
@@ -169,9 +193,7 @@ def create_bond(
     session.flush()  # populate bond.id
 
     members = _collect_members(session, ctx, bond, payload.member_ids)
-    for m in members:
-        m.bond_id = bond.id
-        session.add(m)
+    _set_members(session, bond, members)
 
     session.commit()
     session.refresh(bond)
@@ -222,17 +244,15 @@ def update_bond(
     if "mode" in data:
         bond.mode = data["mode"]
 
-    # Replace membership: clear bond_id on removed, set on the new set.
+    # Replace membership: detach the removed, (re)attach the new list in the
+    # given order — a PUT with member_ids is also how a bond is reordered.
     if new_member_ids is not None:
         new_objs = _collect_members(session, ctx, bond, new_member_ids)
         keep = {m.id for m in new_objs}
         for m in _members(session, bond):
             if m.id not in keep:
-                m.bond_id = None
-                session.add(m)
-        for m in new_objs:
-            m.bond_id = bond.id
-            session.add(m)
+                _unset_member(session, m)
+        _set_members(session, bond, new_objs)
 
     session.add(bond)
     session.commit()
@@ -251,8 +271,7 @@ def delete_bond(
     require_write(ctx)
     bond = scoped_get(session, Bond, bond_id, ctx, "Bond not found")
     for m in _members(session, bond):
-        m.bond_id = None
-        session.add(m)
+        _unset_member(session, m)
     session.delete(bond)
     session.commit()
     return {"message": "Bond deleted"}
