@@ -1,0 +1,158 @@
+"""Shared pytest fixtures for the IPMaze backend.
+
+Design:
+  * Environment is pinned BEFORE `main` / `dependencies` are imported —
+    both build their engine / auth config at import time from env, and
+    `load_dotenv()` in dependencies.py would otherwise let a developer's
+    backend/.env leak into the test run.
+  * One temp SQLite file per test session. The app lifespan runs once
+    (session-scoped `TestClient`) so the REAL Alembic chain is applied —
+    every test therefore also exercises the migrations.
+  * Isolation is by truncation: an autouse fixture empties every SQLModel
+    table after each test (reverse dependency order, FK pragma on).
+  * `TestClient(app)` WITHOUT the context manager gives a fresh cookie jar
+    per test (no lifespan re-run).
+"""
+
+from __future__ import annotations
+
+import os
+import pathlib
+import tempfile
+from typing import Any, Callable
+
+import pytest
+
+# ---------------------------------------------------------------------
+# Environment — must precede any app import (see module docstring).
+# ---------------------------------------------------------------------
+_TMP_DIR = tempfile.mkdtemp(prefix="ipmaze-tests-")
+os.environ["DATABASE_FILE"] = str(pathlib.Path(_TMP_DIR) / "test.db")
+os.environ.pop("DATABASE_URL", None)
+os.environ["SECRET_KEY"] = "ipmaze-test-secret-key-" + "0123456789abcdef" * 3
+os.environ["AUTH_MODE"] = "local"
+os.environ["COOKIE_SECURE"] = "false"
+os.environ["COOKIE_SAMESITE"] = "lax"
+os.environ["REGISTRATION_ENABLED"] = "true"
+os.environ["PASSWORD_POLICY_ENABLED"] = "true"
+os.environ["PASSWORD_BREACH_CHECK_ENABLED"] = "false"
+# Tests log in many times per second; per-test opt-in via monkeypatch.
+os.environ["RATE_LIMIT_ENABLED"] = "false"
+os.environ["LOG_ACCESS_ENABLED"] = "false"
+os.environ["LOG_LEVEL"] = "WARNING"
+
+from fastapi.testclient import TestClient  # noqa: E402
+
+# 28 chars — clears the NIST length-only policy (15) with room to spare.
+PASSWORD = "correct horse battery staple"
+
+
+@pytest.fixture(scope="session")
+def app():
+    from main import app as _app
+
+    return _app
+
+
+@pytest.fixture(scope="session")
+def _server(app):
+    """Runs the lifespan once: `alembic upgrade head` on the temp DB."""
+    with TestClient(app) as c:
+        yield c
+
+
+@pytest.fixture(autouse=True)
+def _clean_db(_server):
+    """Empty every table after each test (schema + alembic_version stay)."""
+    yield
+    from sqlmodel import SQLModel
+
+    from dependencies import engine
+
+    with engine.begin() as conn:
+        for table in reversed(SQLModel.metadata.sorted_tables):
+            conn.execute(table.delete())
+
+
+@pytest.fixture
+def make_client(app, _server) -> Callable[[], TestClient]:
+    """Factory: a client with its own cookie jar (no lifespan re-run)."""
+
+    def _make() -> TestClient:
+        return TestClient(app)
+
+    return _make
+
+
+@pytest.fixture
+def client(make_client) -> TestClient:
+    return make_client()
+
+
+def register(client: TestClient, username: str, password: str = PASSWORD) -> None:
+    r = client.post(
+        "/api/register", json={"username": username, "password": password}
+    )
+    assert r.status_code == 200, r.text
+
+
+def login(client: TestClient, username: str, password: str = PASSWORD) -> dict:
+    r = client.post(
+        "/api/login", json={"username": username, "password": password}
+    )
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+@pytest.fixture
+def user_client(client) -> TestClient:
+    """A client registered + logged in as `alice` (cookie session)."""
+    register(client, "alice")
+    login(client, "alice")
+    return client
+
+
+class Api:
+    """Thin factory helpers over the public API. Every method asserts the
+    create succeeded and returns the response JSON."""
+
+    def __init__(self, client: TestClient):
+        self.c = client
+
+    def _post(self, path: str, json: dict[str, Any]) -> dict:
+        r = self.c.post(path, json=json)
+        assert r.status_code == 200, f"{path}: {r.status_code} {r.text}"
+        return r.json()
+
+    def site(self, name: str = "Home", **kw) -> dict:
+        return self._post(
+            "/api/sites",
+            {"name": name, "latitude": 45.0, "longitude": 9.0, **kw},
+        )
+
+    def network(self, site_id: str, subnet: str = "10.0.0.0/24", **kw) -> dict:
+        return self._post(
+            "/api/networks", {"site_id": site_id, "subnet": subnet, **kw}
+        )
+
+    def host(self, hostname: str = "pve1", **kw) -> dict:
+        return self._post("/api/hosts", {"hostname": hostname, **kw})
+
+    def interface(self, host_id: str, name: str, **kw) -> dict:
+        return self._post("/api/interfaces", {"host_id": host_id, "name": name, **kw})
+
+    def appliance(
+        self, site_id: str, name: str = "sw1", kind: str = "switch", ports: int = 4
+    ) -> dict:
+        return self._post(
+            "/api/appliances",
+            {"site_id": site_id, "name": name, "kind": kind, "port_count": ports},
+        )
+
+    def bond(self, **kw) -> dict:
+        return self._post("/api/bonds", kw)
+
+
+@pytest.fixture
+def api(user_client) -> Api:
+    return Api(user_client)

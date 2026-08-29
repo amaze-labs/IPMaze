@@ -24,7 +24,7 @@ dependencies = [
 ]
 
 [dependency-groups]
-# Reserved for the upcoming pytest test suite.
+# Test suite: `uv run pytest` (see [tool.pytest.ini_options] below).
 # Install with: uv sync --group dev
 # httpx (used by FastAPI's TestClient) is already provided by fastapi[standard].
 dev = [
@@ -34,3 +34,18 @@ dev = [
 [tool.uv]
 # This is an application, not a library to be packaged/distributed.
 package = false
+
+[tool.pytest.ini_options]
+# `pythonpath = ["."]` makes `main`, `dependencies`, `models`, `routers`
+# importable exactly as the app imports them (top-level modules from
+# backend/). Run with: cd backend && uv run pytest
+pythonpath = ["."]
+testpaths = ["tests"]
+addopts = "-q"
+filterwarnings = [
+    # Third-party deprecations we can't act on (starlette's httpx shim,
+    # passlib's argon2 version probe). Keep the run output pristine so a
+    # NEW warning is visible.
+    "ignore:Using `httpx` with `starlette.testclient` is deprecated:DeprecationWarning",
+    "ignore:Accessing argon2.__version__ is deprecated:DeprecationWarning",
+]
