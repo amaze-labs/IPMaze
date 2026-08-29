@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   Button,
   Input,
@@ -10,12 +10,15 @@ import {
   Select,
   SelectItem,
 } from "@heroui/react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronDown, ChevronUp } from "lucide-react";
 
-import { Bond, BOND_MODES, BondMode } from "@/api/schemas";
+import { Bond, BOND_MODES, BondMode, Network } from "@/api/schemas";
 import { createBond, updateBond } from "@/api/endpoints/bonds";
+import { getNextIp } from "@/api/endpoints/networks";
+import { listSites } from "@/api/endpoints/sites";
 import { ApiError } from "@/api/client";
+import { EntityAutocomplete } from "@/components/common/EntityAutocomplete";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { useTenant } from "@/auth/TenantContext";
 import { invalidateWiring } from "@/components/bonds/wiring";
@@ -38,6 +41,12 @@ interface BondFormModalProps {
   members?: BondMember[];
   /** Edit: rename / change mode / reorder an existing bond. */
   bond?: Bond | null;
+  /** Host bonds: networks offered for the bond's own IP (`bond0`). Omit for
+   *  appliance bonds — ports carry no IP, so no picker is shown. */
+  networks?: Network[];
+  /** Host bonds: the host's site (from its networked interfaces). When set
+   *  the picker is filtered to that site; null/undefined = all networks. */
+  hostSiteId?: string | null;
   /** Called after a successful create/edit (e.g. to clear a selection). */
   onDone?: () => void;
 }
@@ -59,11 +68,20 @@ const MODE_LABEL: Record<BondMode, string> = {
 
 function formatApiError(err: unknown): string {
   if (err instanceof ApiError && err.status === 409) {
+    // 409 is either the name (unique per host / appliance) or the bond's
+    // IP colliding — the backend's detail tells which.
+    const detail = (err.detail as { detail?: unknown } | undefined)?.detail;
+    if (typeof detail === "string" && /IP .* already used/i.test(detail)) {
+      return detail;
+    }
     return "A bond with this name already exists here.";
   }
   if (err instanceof Error) return err.message;
   return "Unknown error";
 }
+
+// Only enforce IPv4 shape when a value is present (empty = no IP).
+const IPV4_RE = /^(?:\d{1,3}(?:\.\d{1,3}){3})?$/;
 
 /** Move the item at `from` to `to`, returning a new array. */
 function moveItem<T>(arr: T[], from: number, to: number): T[] {
@@ -80,6 +98,8 @@ export function BondFormModal({
   parent,
   members,
   bond,
+  networks,
+  hostSiteId,
   onDone,
 }: BondFormModalProps) {
   const queryClient = useQueryClient();
@@ -91,21 +111,74 @@ export function BondFormModal({
   // Member order as it will be saved. Reset from `members` on every open so
   // a cancelled reorder doesn't leak into the next session of the modal.
   const [ordered, setOrdered] = useState<BondMember[]>([]);
+  // Host bonds: where the bond's device interface (bond0) sits. Strings so
+  // the inputs stay controlled; "" = none.
+  const [networkId, setNetworkId] = useState("");
+  const [ip, setIp] = useState("");
+  // The picked network is full (next-ip 409): leave the IP for manual entry.
+  const [networkFull, setNetworkFull] = useState(false);
 
   useEffect(() => {
     if (isOpen) {
       setName(bond?.name ?? "");
       setMode((bond?.mode as BondMode) ?? "lacp");
       setOrdered(members ?? []);
+      setNetworkId(bond?.network_id ?? "");
+      setIp(bond?.ip ?? "");
+      setNetworkFull(false);
     }
     // `members` is rebuilt by the parent on every render; keying the reset
     // on the modal opening (and the bond) is what we want.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, bond]);
 
+  const isHostBond = !!(parent?.host_id ?? bond?.host_id);
+  // The IP block only exists for host bonds whose parent handed us networks.
+  const showPlacement = isHostBond && !!networks;
+  const networkItems = useMemo(
+    () =>
+      hostSiteId
+        ? (networks ?? []).filter((n) => n.site_id === hostSiteId)
+        : networks ?? [],
+    [networks, hostSiteId],
+  );
+  const sitesQuery = useQuery({
+    queryKey: ["sites"],
+    queryFn: listSites,
+    enabled: showPlacement && isOpen,
+  });
+  const siteNameById = useMemo(() => {
+    const m = new Map<string, string>();
+    for (const s of sitesQuery.data ?? []) m.set(s.id, s.name);
+    return m;
+  }, [sitesQuery.data]);
+  // Authoritative next free IP, auto-filled on every network change.
+  const nextIpMutation = useMutation({
+    mutationFn: (nid: string) => getNextIp(nid),
+    onSuccess: (res) => {
+      setNetworkFull(false);
+      setIp(res.ip);
+    },
+    onError: (err) => {
+      if (err instanceof ApiError && err.status === 409) {
+        setNetworkFull(true);
+        setIp("");
+      }
+    },
+  });
+  const ipInvalid = !!networkId && ip.trim() !== "" && !IPV4_RE.test(ip.trim());
+
   const mutation = useMutation({
     mutationFn: async () => {
       const member_ids = ordered.map((m) => m.id);
+      // No network ⇒ no IP. Always sent for host bonds so clearing works
+      // (the API's exclude_unset semantics treat "omitted" as untouched).
+      const placement = showPlacement
+        ? {
+            network_id: networkId || null,
+            ip: networkId ? ip.trim() || null : null,
+          }
+        : {};
       if (isEdit) {
         return updateBond(bond!.id, {
           name: name.trim(),
@@ -113,6 +186,7 @@ export function BondFormModal({
           // Only send the order when the parent gave us the members —
           // otherwise leave membership untouched (legacy callers).
           ...(members ? { member_ids } : {}),
+          ...placement,
         });
       }
       return createBond({
@@ -121,6 +195,7 @@ export function BondFormModal({
         appliance_id: parent?.appliance_id,
         host_id: parent?.host_id,
         member_ids,
+        ...placement,
       });
     },
     onSuccess: () => {
@@ -131,7 +206,6 @@ export function BondFormModal({
   });
 
   const memberCount = ordered.length || bond?.member_ids.length || 0;
-  const isHostBond = !!(parent?.host_id ?? bond?.host_id);
   const memberNoun = isHostBond ? "interfaces" : "ports";
   const isActiveBackup = mode === "active-backup";
 
@@ -203,6 +277,85 @@ export function BondFormModal({
                     ))}
                   </Select>
                 </div>
+
+                {/* Host bonds: the bond's own address. It lives on the
+                    bond's device interface (bond0) — a real interface on
+                    the host that can be bridged to, so no IP is a valid
+                    state (Proxmox: vmbr0 carries the IP, bond0 doesn't). */}
+                {showPlacement && (
+                  <div className="space-y-3">
+                    <div>
+                      <label htmlFor="bond-network" className={fieldLabel}>
+                        Network{" "}
+                        <span className="text-default-500 normal-case tracking-normal">
+                          (optional)
+                        </span>
+                      </label>
+                      <EntityAutocomplete<Network>
+                        id="bond-network"
+                        ariaLabel="Bond network"
+                        items={networkItems}
+                        value={networkId}
+                        onChange={(id) => {
+                          const nid = id ?? "";
+                          setNetworkId(nid);
+                          setNetworkFull(false);
+                          if (nid) nextIpMutation.mutate(nid);
+                          else setIp("");
+                        }}
+                        getKey={(n) => n.id}
+                        searchText={(n) => n.subnet}
+                        sortBy={(a, b) =>
+                          a.subnet.localeCompare(b.subnet, undefined, {
+                            sensitivity: "base",
+                          })
+                        }
+                        getTitle={(n) => (
+                          <span className="font-mono">{n.subnet}</span>
+                        )}
+                        getDescription={(n) => {
+                          const parts = [
+                            siteNameById.get(n.site_id),
+                            n.vlan != null ? `VLAN ${n.vlan}` : null,
+                          ].filter(Boolean) as string[];
+                          return parts.length > 0 ? parts.join("  ·  ") : undefined;
+                        }}
+                        placeholder="No network"
+                        emptyPlaceholder="No networks yet — create one first"
+                        isDisabled={!canWrite}
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor="bond-ip" className={fieldLabel}>
+                        IP address{" "}
+                        <span className="text-default-500 normal-case tracking-normal">
+                          (optional)
+                        </span>
+                      </label>
+                      <Input
+                        id="bond-ip"
+                        aria-label="Bond IP address"
+                        value={ip}
+                        onValueChange={setIp}
+                        variant="bordered"
+                        radius="md"
+                        isDisabled={!canWrite || !networkId}
+                        isInvalid={ipInvalid}
+                        errorMessage={ipInvalid ? "Must be a valid IPv4" : undefined}
+                        placeholder={networkId ? undefined : "Select a network first"}
+                        classNames={inputClassNames}
+                        autoCapitalize="off"
+                        autoCorrect="off"
+                        spellCheck="false"
+                      />
+                      {networkFull && (
+                        <p className="text-xs text-warning mt-1 pl-1">
+                          Network is full — enter an IP manually.
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                )}
 
                 {/* Ordered members. For active-backup the first entry is the
                     primary and the rest is the failover order; for every mode
@@ -310,7 +463,7 @@ export function BondFormModal({
                   color="primary"
                   className="!rounded-2xl shadow-glow-sm font-medium"
                   isLoading={mutation.isPending}
-                  isDisabled={!canWrite || name.trim() === ""}
+                  isDisabled={!canWrite || name.trim() === "" || ipInvalid}
                   onPress={() => mutation.mutate()}
                 >
                   {isEdit ? "Save changes" : "Create bond"}

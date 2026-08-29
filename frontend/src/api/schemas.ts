@@ -390,6 +390,10 @@ export const InterfaceSchema = z.object({
   // Intra-host virtual stacking (Proxmox-style): the SAME-HOST interface this
   // one is bridged to (vmbr0 → vlan69). null = not bridged.
   bridged_to_interface_id: z.string().uuid().nullable().optional(),
+  // Set when this interface IS a bond's device (`bond0`, the row carrying
+  // the bond's network + IP) — managed through the bond, never a member of
+  // one, and not deletable on its own. Distinct from `bond_id` (member of).
+  represents_bond_id: z.string().uuid().nullable().optional(),
   user_id: z.string().uuid(),
   tenant_id: tenantIdField,
   created_at: z.string(),
@@ -735,10 +739,24 @@ export const BondSchema = z.object({
   host_id: z.string().uuid().nullable().optional(),
   user_id: z.string().uuid().nullable().optional(),
   tenant_id: tenantIdField,
+  // In bond order: first = primary (active-backup) / first to pair when
+  // cabling bond to bond.
   member_ids: z.array(z.string().uuid()).default([]),
+  // Host bonds: the device interface (`bond0`) and its network + IP,
+  // denormalised from it. All null on appliance bonds.
+  interface_id: z.string().uuid().nullable().optional(),
+  network_id: z.string().uuid().nullable().optional(),
+  ip: z.string().nullable().optional(),
   created_at: z.string(),
   updated_at: z.string(),
 });
+
+// Host bonds only (422 on an appliance bond): where the bond's device
+// interface sits. Same rules as an interface: an IP needs a network.
+const bondPlacementFields = {
+  network_id: z.string().uuid().nullable().optional(),
+  ip: z.string().nullable().optional(),
+};
 
 export const BondCreateSchema = z.object({
   name: z.string().min(1, "Name is required").max(120, "Max 120 characters"),
@@ -746,12 +764,14 @@ export const BondCreateSchema = z.object({
   appliance_id: z.string().uuid().optional().nullable(),
   host_id: z.string().uuid().optional().nullable(),
   member_ids: z.array(z.string().uuid()).default([]),
+  ...bondPlacementFields,
 });
 
 export const BondUpdateSchema = z.object({
   name: z.string().min(1).max(120).optional(),
   mode: z.enum(BOND_MODES).optional(),
   member_ids: z.array(z.string().uuid()).optional(),
+  ...bondPlacementFields,
 });
 
 export type Bond = z.infer<typeof BondSchema>;

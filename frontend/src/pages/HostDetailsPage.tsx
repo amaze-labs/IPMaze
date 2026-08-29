@@ -438,6 +438,20 @@ export function HostDetailsPage() {
                             Tagged
                           </Chip>
                         )}
+                        {iface.represents_bond_id && (
+                          <Chip
+                            size="sm"
+                            variant="flat"
+                            title="This interface is the bond itself (its IP is set on the bond)"
+                            classNames={{
+                              base: "h-4 bg-primary/15 border border-primary/30",
+                              content:
+                                "text-[9px] uppercase tracking-wider px-1.5 text-primary",
+                            }}
+                          >
+                            Bond
+                          </Chip>
+                        )}
                       </div>
                       <div className="flex flex-wrap gap-1.5">
                         {iface.ip ? (

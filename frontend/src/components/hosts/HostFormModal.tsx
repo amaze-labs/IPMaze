@@ -1436,7 +1436,10 @@ export function HostFormModal({
                                 key={row.key}
                                 className="px-4 py-3 flex items-start gap-3 hover:bg-foreground/[0.025] transition-colors group"
                               >
-                                {isEdit && canWrite && !ifaceBond && (
+                                {isEdit &&
+                                  canWrite &&
+                                  !ifaceBond &&
+                                  !iface?.represents_bond_id && (
                                   <input
                                     type="checkbox"
                                     className="mt-1 accent-primary shrink-0"
@@ -1473,6 +1476,15 @@ export function HostFormModal({
                                       <span className="inline-flex items-center gap-1 text-[9px] uppercase tracking-wider text-secondary font-medium px-1.5 py-0.5 rounded-full bg-secondary/15 border border-secondary/30">
                                         <Layers size={9} />
                                         {ifaceBond.name} · {ifaceBond.mode}
+                                      </span>
+                                    )}
+                                    {iface?.represents_bond_id && (
+                                      <span
+                                        className="inline-flex items-center gap-1 text-[9px] uppercase tracking-wider text-primary font-medium px-1.5 py-0.5 rounded-full bg-primary/15 border border-primary/30"
+                                        title="This interface is the bond itself — its IP is set on the bond; remove the bond to remove it."
+                                      >
+                                        <Layers size={9} />
+                                        bond
                                       </span>
                                     )}
                                   </div>
@@ -1643,20 +1655,22 @@ export function HostFormModal({
                                   >
                                     <Pencil size={13} />
                                   </Button>
-                                  <Button
-                                    type="button"
-                                    isIconOnly
-                                    size="sm"
-                                    radius="full"
-                                    variant="light"
-                                    color="danger"
-                                    className="h-7 w-7 min-w-7"
-                                    isDisabled={!canWrite}
-                                    onPress={row.onDelete}
-                                    aria-label={`Delete ${row.name}`}
-                                  >
-                                    <Trash2 size={13} />
-                                  </Button>
+                                  {!iface?.represents_bond_id && (
+                                    <Button
+                                      type="button"
+                                      isIconOnly
+                                      size="sm"
+                                      radius="full"
+                                      variant="light"
+                                      color="danger"
+                                      className="h-7 w-7 min-w-7"
+                                      isDisabled={!canWrite}
+                                      onPress={row.onDelete}
+                                      aria-label={`Delete ${row.name}`}
+                                    >
+                                      <Trash2 size={13} />
+                                    </Button>
+                                  )}
                                 </div>
                               </div>
                             );
@@ -1689,6 +1703,14 @@ export function HostFormModal({
                                 </span>
                               </p>
                               <p className="text-[11px] text-default-500 truncate">
+                                {bond.ip && (
+                                  <>
+                                    <span className="font-mono text-foreground/90">
+                                      {bond.ip}
+                                    </span>
+                                    {" · "}
+                                  </>
+                                )}
                                 {bond.member_ids.length} interfaces
                                 {bond.mode === "active-backup" &&
                                   bond.member_ids[0] && (
@@ -1981,6 +2003,8 @@ export function HostFormModal({
             id,
             label: ifaceById.get(id)?.name ?? id,
           }))}
+          networks={networks}
+          hostSiteId={hostSiteId}
           onDone={() => setSelectedIfaceIds(new Set())}
         />
       )}
@@ -1993,6 +2017,8 @@ export function HostFormModal({
           id,
           label: ifaceById.get(id)?.name ?? id,
         }))}
+        networks={networks}
+        hostSiteId={hostSiteId}
       />
 
       {/* Connect a host bond to an appliance bond */}
