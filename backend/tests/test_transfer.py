@@ -25,6 +25,79 @@ def _host(api, host_id):
     return r.json()
 
 
+def _reimport(api, make_client, username="carol"):
+    from tests.conftest import login, register
+
+    doc = api.c.get("/api/export").json()
+    other = make_client()
+    register(other, username)
+    login(other, username)
+    return other, other.post("/api/import", json=doc)
+
+
+# ---------------------------------------------------------------------
+# The reported bug: a backup taken after the cluster went away
+# ---------------------------------------------------------------------
+
+def _import_as_new_user(make_client, doc, username="carol"):
+    from tests.conftest import login, register
+
+    other = make_client()
+    register(other, username)
+    login(other, username)
+    return other, other.post("/api/import", json=doc)
+
+
+def test_import_survives_a_vm_whose_cluster_was_deleted(api, make_client, ha_vm):
+    """A backup from before cluster deletion cleaned up HA placement: the
+    cluster is gone from the document, the VM still lists its parent nodes.
+    That document must import — dropping the orphaned placement, and saying
+    so — instead of failing with "must reference a cluster"."""
+    doc = api.c.get("/api/export").json()
+    doc["clusters"] = []
+    for h in doc["hosts"]:
+        h["cluster_ref"] = None
+    assert any(h["parent_host_refs"] for h in doc["hosts"])  # links still there
+
+    other, r = _import_as_new_user(make_client, doc)
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["imported"]["hosts"] == 2
+    assert len(body["warnings"]) == 1 and "vm1" in body["warnings"][0], body
+    vm = next(h for h in other.get("/api/hosts").json() if h["hostname"] == "vm1")
+    assert vm["parent_host_ids"] == [] and vm["parent_host_id"] is None
+
+
+def test_import_drops_a_parent_node_outside_the_vm_cluster(api, make_client, ha_vm):
+    """Same drift, other shape: the parent node moved to another cluster."""
+    doc = api.c.get("/api/export").json()
+    other_cluster = {**doc["clusters"][0], "_ref": "c_other", "name": "other"}
+    doc["clusters"].append(other_cluster)
+    node = next(h for h in doc["hosts"] if h["hostname"] == "node1")
+    node["cluster_ref"] = "c_other"
+
+    other, r = _import_as_new_user(make_client, doc)
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert len(body["warnings"]) == 1
+    assert "vm1" in body["warnings"][0] and "node1" in body["warnings"][0], body
+    hosts = {h["hostname"]: h for h in other.get("/api/hosts").json()}
+    assert hosts["vm1"]["cluster_id"] is not None          # keeps its cluster
+    assert hosts["vm1"]["parent_host_ids"] == []
+    assert hosts["vm1"]["parent_host_id"] is None
+
+
+def test_import_still_rejects_structurally_broken_placements(api, make_client, ha_vm):
+    """Dropping is only for the cluster rule — a physical host with parents
+    is a malformed document and stays a 422."""
+    doc = api.c.get("/api/export").json()
+    vm = next(h for h in doc["hosts"] if h["hostname"] == "vm1")
+    vm["kind"] = "physical"
+    _, r = _import_as_new_user(make_client, doc)
+    assert r.status_code == 422
+    assert "only virtual hosts may have parent nodes" in r.json()["detail"]
+
+
 # ---------------------------------------------------------------------
 # Keep the invariant when the cluster relationship changes
 # ---------------------------------------------------------------------
@@ -74,3 +147,9 @@ def test_moving_the_vm_to_another_cluster_clears_its_placement(api, ha_vm):
     assert vm["cluster_id"] == other["id"]
     assert vm["parent_host_ids"] == [] and vm["parent_host_id"] is None
 
+
+def test_export_import_round_trip_after_cluster_delete_is_clean(api, make_client, ha_vm):
+    api.c.delete(f"/api/clusters/{ha_vm['cluster']['id']}")
+    other, r = _reimport(api, make_client)
+    assert r.status_code == 200, r.text
+    assert r.json()["warnings"] == []

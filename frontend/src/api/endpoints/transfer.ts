@@ -25,6 +25,9 @@ export interface ImportSummary {
     interfaces: number;
     vips: number;
   };
+  // Non-fatal findings (e.g. an HA placement that had to be dropped because
+  // its cluster no longer existed). Absent on older backends.
+  warnings?: string[];
 }
 
 // `opts.tenant` targets a specific scope regardless of the active workspace:

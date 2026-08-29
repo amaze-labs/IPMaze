@@ -175,6 +175,7 @@ export function SettingsModal({
     hosts: number;
     interfaces: number;
     vips: number;
+    warnings: string[];
   } | null>(null);
   // Parsed-but-not-yet-confirmed import doc.
   const [pendingImport, setPendingImport] = useState<unknown>(null);
@@ -516,7 +517,7 @@ export function SettingsModal({
       return importAll(pendingImport, true, { tenant: null });
     },
     onSuccess: (summary) => {
-      setImportResult(summary.imported);
+      setImportResult({ ...summary.imported, warnings: summary.warnings ?? [] });
       setPendingImport(null);
       queryClient.invalidateQueries();
     },
@@ -1300,6 +1301,16 @@ export function SettingsModal({
                         hosts, {importResult.interfaces} interfaces,{" "}
                         {importResult.vips} VIPs.
                       </p>
+                    )}
+                    {importResult && importResult.warnings.length > 0 && (
+                      <ul
+                        aria-label="Import warnings"
+                        className="rounded-lg bg-warning/10 border border-warning/25 px-3 py-2 text-[11px] text-warning space-y-1"
+                      >
+                        {importResult.warnings.map((w) => (
+                          <li key={w}>{w}</li>
+                        ))}
+                      </ul>
                     )}
 
                     <div className="flex flex-wrap gap-2">

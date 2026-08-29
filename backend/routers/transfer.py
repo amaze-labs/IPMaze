@@ -956,6 +956,16 @@ def import_all(
     # host with parents must be virtual) without a second iteration.
     host_kind_by_ref = {h.ref: h.kind for h in payload.hosts}
     host_cluster_by_ref = {h.ref: h.cluster_ref for h in payload.hosts}
+    host_name_by_ref = {h.ref: h.hostname for h in payload.hosts}
+    # Non-fatal findings, returned to the caller as `warnings`. Today: HA
+    # placements that break the cluster-bound rule (a VM with parent nodes
+    # but no cluster, or a parent outside the VM's cluster). Older releases
+    # let the database drift into that state (deleting a cluster kept the
+    # parent links) and their exports carry it; refusing the whole backup
+    # for it made restores impossible. The API itself would not hold such a
+    # placement, so the links are dropped — and said so.
+    warnings: list[str] = []
+    dropped_parent_refs: dict[str, set[str]] = {}
 
     for h in payload.hosts:
         for lref in h.label_refs:
@@ -982,10 +992,12 @@ def import_all(
                     detail=f"Host '{h.hostname}': only virtual hosts may have parent nodes",
                 )
             if h.cluster_ref is None:
-                raise HTTPException(
-                    status_code=422,
-                    detail=f"Host '{h.hostname}': a VM with parent nodes must reference a cluster",
+                warnings.append(
+                    f"Host '{h.hostname}': parent nodes dropped — a VM's HA "
+                    "placement is bound to a cluster and this VM has none "
+                    "(was its cluster deleted?)"
                 )
+                dropped_parent_refs[h.ref] = set(eff_parent_refs)
             if (
                 h.parent_host_ref is not None
                 and h.parent_host_ref not in eff_parent_refs
@@ -1010,11 +1022,16 @@ def import_all(
                         status_code=422,
                         detail=f"Host '{h.hostname}': parent host must be physical",
                     )
-                if host_cluster_by_ref.get(pref) != h.cluster_ref:
-                    raise HTTPException(
-                        status_code=422,
-                        detail=f"Host '{h.hostname}': parent nodes must belong to the VM's cluster",
+                if (
+                    h.cluster_ref is not None
+                    and host_cluster_by_ref.get(pref) != h.cluster_ref
+                ):
+                    warnings.append(
+                        f"Host '{h.hostname}': parent node "
+                        f"'{host_name_by_ref.get(pref, pref)}' dropped — it is "
+                        "not in the VM's cluster"
                     )
+                    dropped_parent_refs.setdefault(h.ref, set()).add(pref)
 
     subnet_by_network_ref = {n.ref: n.subnet for n in payload.networks}
     iface_by_ref = {
@@ -1630,7 +1647,11 @@ def import_all(
         )
         if not eff_parent_refs:
             continue
-        deduped = list(dict.fromkeys(eff_parent_refs))
+        # Minus the links the cross-ref pass dropped (see `warnings`).
+        dropped = dropped_parent_refs.get(h.ref, set())
+        deduped = [p for p in dict.fromkeys(eff_parent_refs) if p not in dropped]
+        if not deduped:
+            continue
         row = session.get(Host, host_uuid[h.ref])
         if row is None:
             continue
@@ -1881,4 +1902,5 @@ def import_all(
         "status": "ok",
         "replaced": replace,
         "imported": imported,
+        "warnings": warnings,
     }
