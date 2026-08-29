@@ -29,6 +29,8 @@ Project context for Claude Code working on **IPMaze** — a lightweight IPAM (IP
 - Backend: `cd backend && uv sync && uv run fastapi dev main.py` (auto-reload, :8000).
 - Frontend: `cd frontend && ./start-dev.sh` — wrapper that verifies node/npm, probes the backend `/health` (warns if it's not up yet), runs `npm install` on first run, then starts Vite on :5173. Manual flow if you prefer: `npm install && npm run dev`.
 - Reset DB: `rm backend/database.db` and restart backend (Alembic recreates schema).
+- Backend tests: `cd backend && uv sync --group dev && uv run pytest`. The harness (`backend/tests/conftest.py`) pins env before importing the app, migrates a temp SQLite through the real Alembic chain once per session and truncates every table between tests — so a new migration is exercised by every run. No frontend test runner yet: `npm run typecheck` + a browser walk-through.
+- New migration: autogenerate against a freshly migrated scratch DB (`DATABASE_FILE=/tmp/x.db SECRET_KEY=<32+ chars> uv run alembic upgrade head && uv run alembic revision --autogenerate -m "..."`), review it (name FKs like `fk_<table>_<col>_<reftable>`; add `import db_types` when a `UtcDateTime` column is involved — the template doesn't), then `uv run alembic check` must say "No new upgrade operations detected".
 - Build prod-like: `docker compose build && docker compose up -d`.
 
 ## Configuration single source of truth
@@ -49,6 +51,7 @@ Keep them in sync.
 
   JWTs passed via `Authorization: Bearer <jwt>` are NO LONGER accepted. The endpoint returns 401 with an explanatory message ("JWT bearer tokens are not accepted. Use the access_token cookie or a static ipmz_ API token.") — `verify_jwt` does NOT silently fall through to the cookie when an `Authorization` header is present.
 - Sliding sessions on the cookie path: when `SESSION_SLIDING_ENABLED=true` (default), every authenticated request past the 50% mark of the JWT's lifetime triggers a fresh `Set-Cookie` with `exp = now + ACCESS_TOKEN_EXPIRE_SECONDS`. So `ACCESS_TOKEN_EXPIRE_SECONDS` behaves as an inactivity timeout — an active user is never logged out mid-session; an idle one still expires at the original `exp`. Cookie-only — static `ipmz_` tokens never have an expiry and never get rewritten. Disable for fixed-lifetime sessions with `SESSION_SLIDING_ENABLED=false`.
+- **MFA (local users, opt-in)**: TOTP + recovery codes, helpers in `backend/mfa.py`, routes in `backend/routers/mfa.py`. `POST /api/login` on an enrolled user sets NO session: it returns `{"mfa_required": true}` and an `mfa_pending` cookie (HttpOnly, `Path=/api/login`, 5 min, JWT with `purpose: "mfa"`); `POST /api/login/mfa {code}` completes it. `verify_jwt` refuses ANY token carrying a `purpose` claim — keep it that way, it's what stops the challenge from being used as a session. The management routes (`/api/users/me/mfa*`) are cookie-session only (403 for `ipmz_` tokens, 403 in OIDC mode). `ipmz_` tokens bypass MFA by design. Enabling bumps `session_version`. Spec: `docs/superpowers/specs/2026-08-29-mfa-totp-design.md`.
 - `AUTH_MODE` env: `local` (default) or `oidc`. OIDC flow uses Authorization Code + PKCE; identity is bound to `User.oidc_sub`, never to `username` (users can rename freely).
 - On OIDC username collision at provisioning, **suffix with 8-hex random** (`alice-a3f9c1d2`), don't reject. The user can rename in Settings afterwards.
 - NIST SP 800-63B Rev 4 password policy: **length-only** (15 char min when `PASSWORD_POLICY_ENABLED=true`, which is the default). NO composition rules (no uppercase/digit/symbol obligations). Don't reintroduce them. Optional HIBP breach check via `PASSWORD_BREACH_CHECK_ENABLED` env (default off, fail-open on HIBP downtime — the length policy stays the enforced baseline).
@@ -93,6 +96,8 @@ Keep them in sync.
 - Don't add per-var `${VAR:-default}` lines to `docker-compose.yml`.
 - The OIDC router is mounted only when `AUTH_MODE=oidc`. `auth_config` is materialised at import time → switching mode requires a full process restart.
 - The static API token is stored in cleartext (intentional — UI shows it in Settings). Cap length and entropy in code, but don't hash.
+- The TOTP secret (`User.mfa_secret`) is cleartext too, on purpose: encrypting it under `SECRET_KEY` would turn a key rotation into a lockout of every enrolled user. Recovery codes ARE hashed (SHA-256 — 50-bit codes, no argon2).
+- Bonds: members are ordered (`bond_order` on `interface` / `appliance_port`; `member_ids` IS the order, first = primary for active-backup). A HOST bond owns a device `Interface` row (`Interface.represents_bond_id`, unique FK → bond, CASCADE) — the `bond0` that carries the bond's network/IP and can be a bridge target. It is never a member of any bond, is created with the bond (always, even IP-less), renames with it, and can't be deleted on its own (409). Don't add `ip`/`network_id` columns to `Bond`; go through the device row so the IP uniqueness / next-ip / topology / export paths keep working unchanged.
 
 ## Speedtest agent (sidecar)
 

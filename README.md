@@ -300,6 +300,36 @@ ACCESS_TOKEN_EXPIRE_SECONDS=2592000
 SESSION_SLIDING_ENABLED=true
 ```
 
+### Two-factor authentication (local mode)
+
+Any local user can add a second sign-in step from **Settings → Account →
+Two-factor authentication**: scan a QR code with an authenticator app
+(Google Authenticator, Authy, 1Password, Bitwarden — anything that speaks
+TOTP, RFC 6238), confirm one code, and save the ten one-time **recovery
+codes** shown once. From then on `POST /api/login` answers
+`{"mfa_required": true}` without a session and sets a 5-minute
+`mfa_pending` cookie (HttpOnly, `Path=/api/login`); the SPA asks for the
+6-digit code — or a recovery code — and completes the sign-in through
+`POST /api/login/mfa`. Codes are single-use (a TOTP can't be replayed
+within its window, a recovery code is consumed), the code step is limited
+to 5 attempts/min per IP and per user, and every step is in the audit log
+(`auth.login.mfa_pending`, `auth.login.mfa_failed`, `auth.mfa.*`).
+
+Turning it on drops every other session of that account; turning it off
+or regenerating recovery codes needs the password and/or a current code.
+It is per-user and opt-in — there is no instance-wide switch and no
+environment variable. Things to know:
+
+- **Static `ipmz_` API tokens bypass MFA** by design: they're for scripts
+  and the speedtest agent and never carry a session. Revoke the token in
+  Settings if that isn't what you want.
+- Under `AUTH_MODE=oidc` the identity provider owns MFA; IPMaze's own
+  two-factor settings are disabled (403).
+- The TOTP secret is stored in cleartext (same posture as the API token);
+  recovery codes are stored hashed. If a user loses both the
+  authenticator and the recovery codes, clear the `mfa_*` columns on their
+  `user` row from a database shell.
+
 ### Static API tokens
 
 A user can mint a personal static Bearer token from *Settings → API
