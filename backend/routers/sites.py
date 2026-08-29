@@ -106,7 +106,7 @@ def _scope_speedtests_to_site(stmt, site: Site):
     return stmt.where(SiteSpeedtest.tenant_id == site.tenant_id)
 
 
-@router.post("/api/sites", response_model=SiteRead, tags=["sites"])
+@router.post("/api/sites", status_code=201, response_model=SiteRead, tags=["sites"])
 def create_site(
     site: SiteCreate,
     session: Session = Depends(get_session),

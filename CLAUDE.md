@@ -81,6 +81,10 @@ Keep them in sync.
 - Noisy third parties (`sqlalchemy.engine`, `httpx`, `httpcore`, `passlib`, `python_multipart`, `urllib3`) are capped at `LOG_THIRD_PARTY_LEVEL` (default `WARNING`). The root logger is intentionally left unconfigured.
 - `backend/alembic/env.py` MUST call `fileConfig(..., disable_existing_loggers=False)`. The stdlib default (`True`) silently flips `Logger.disabled = True` on every existing logger not declared in `alembic.ini` — including `ipmaze.*` — which kills the access log for the rest of the process lifetime. Don't reintroduce the default.
 
+## HTTP status discipline
+
+- Endpoints that **create a resource** answer `201 Created` (`status_code=201` on the `@router.post`): sites, wifis, networks, interfaces, hosts, vips, clusters, labels, bonds, appliances, ports, site-vpns, links, bridges, tenants, convert-to-tenant, members, tokens. Everything else — actions (login, connect, agent report, import), edits, deletes — answers `200`. `tests/test_status_codes.py` pins the exact set from `/openapi.json`; keep it in step when adding a create.
+
 ## Output discipline
 
 - **No exported UUIDs**: `/api/export` serializes resources with local `_ref` strings (`s_0`, `n_3`, ...). The importer maps them to fresh UUIDs owned by the importing user. Any `id`/`user_id`/`created_at` field in the import payload is silently dropped (`extra="ignore"`).

@@ -128,7 +128,7 @@ def _audit_tenant_event(
 # ---------------------------------------------------------------------
 # Tenant CRUD
 # ---------------------------------------------------------------------
-@router.post("/api/tenants", response_model=TenantRead, tags=["tenants"])
+@router.post("/api/tenants", status_code=201, response_model=TenantRead, tags=["tenants"])
 def create_tenant(
     tenant: TenantCreate,
     session: Session = Depends(get_session),
@@ -275,7 +275,7 @@ def list_members(
 
 
 @router.post(
-    "/api/tenants/{tenant_id}/members",
+    "/api/tenants/{tenant_id}/members", status_code=201,
     response_model=TenantMemberRead,
     tags=["tenants"],
 )
@@ -468,7 +468,7 @@ def _load_token(
 
 
 @router.post(
-    "/api/tenants/{tenant_id}/tokens",
+    "/api/tenants/{tenant_id}/tokens", status_code=201,
     response_model=TenantTokenRead,
     tags=["tenants"],
 )

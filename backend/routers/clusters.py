@@ -97,7 +97,7 @@ def _sync_vip_membership(
 #  CRUD
 # ---------------------------------------------------------------------------
 
-@router.post("/api/clusters", response_model=ClusterRead, tags=["clusters"])
+@router.post("/api/clusters", status_code=201, response_model=ClusterRead, tags=["clusters"])
 def create_cluster(
     cluster: ClusterCreate,
     session: Session = Depends(get_session),

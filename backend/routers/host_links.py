@@ -76,7 +76,7 @@ def _canonical_pair(x: UUID, y: UUID) -> tuple[UUID, UUID]:
 
 
 @router.post(
-    "/api/interfaces/{interface_id}/link",
+    "/api/interfaces/{interface_id}/link", status_code=201,
     response_model=HostLinkRead,
     tags=["host-links"],
 )
@@ -181,7 +181,7 @@ def read_host_links(
 
 
 @router.post(
-    "/api/interfaces/{vm_interface_id}/bridge",
+    "/api/interfaces/{vm_interface_id}/bridge", status_code=201,
     response_model=InterfaceBridgeRead,
     tags=["host-links"],
 )

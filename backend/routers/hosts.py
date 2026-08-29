@@ -224,7 +224,7 @@ def _labels_by_host(
     return out
 
 
-@router.post("/api/hosts", response_model=HostRead, tags=["hosts"])
+@router.post("/api/hosts", status_code=201, response_model=HostRead, tags=["hosts"])
 def create_host(
     host: HostCreate,
     session: Session = Depends(get_session),

@@ -121,7 +121,8 @@ class Api:
 
     def _post(self, path: str, json: dict[str, Any]) -> dict:
         r = self.c.post(path, json=json)
-        assert r.status_code == 200, f"{path}: {r.status_code} {r.text}"
+        # Creates answer 201, actions 200 — both are a successful POST here.
+        assert r.status_code in (200, 201), f"{path}: {r.status_code} {r.text}"
         return r.json()
 
     def site(self, name: str = "Home", **kw) -> dict:

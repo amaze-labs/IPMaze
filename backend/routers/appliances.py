@@ -224,7 +224,7 @@ def _interface_is_linked(session: Session, interface_id: UUID) -> bool:
 # Appliance CRUD
 # ---------------------------------------------------------------------
 
-@router.post("/api/appliances", response_model=ApplianceRead, tags=["appliances"])
+@router.post("/api/appliances", status_code=201, response_model=ApplianceRead, tags=["appliances"])
 def create_appliance(
     payload: NetworkApplianceCreate,
     session: Session = Depends(get_session),
@@ -397,7 +397,7 @@ def read_ports(
 
 
 @router.post(
-    "/api/appliances/{appliance_id}/ports",
+    "/api/appliances/{appliance_id}/ports", status_code=201,
     response_model=AppliancePortRead,
     tags=["appliances"],
 )
@@ -502,7 +502,7 @@ def delete_port(
 # ---------------------------------------------------------------------
 
 @router.post(
-    "/api/appliances/{appliance_id}/ports/{port_id}/link",
+    "/api/appliances/{appliance_id}/ports/{port_id}/link", status_code=201,
     response_model=ApplianceLinkRead,
     tags=["appliances"],
 )

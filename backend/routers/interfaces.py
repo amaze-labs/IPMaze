@@ -18,7 +18,7 @@ from routers._scope import owner_fields, scope_list, scoped_get
 router = APIRouter(dependencies=[Depends(get_context)])
 
 
-@router.post("/api/interfaces", response_model=InterfaceRead, tags=["interfaces"])
+@router.post("/api/interfaces", status_code=201, response_model=InterfaceRead, tags=["interfaces"])
 def create_interface(
     interface: InterfaceCreate,
     session: Session = Depends(get_session),

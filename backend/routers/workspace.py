@@ -91,7 +91,7 @@ def delete_personal_workspace(
     return {"status": "ok", "deleted_scope": "personal"}
 
 
-@router.post("/api/personal/convert-to-tenant", response_model=TenantRead)
+@router.post("/api/personal/convert-to-tenant", status_code=201, response_model=TenantRead)
 def convert_personal_to_tenant(
     payload: TenantCreate,
     request: Request,

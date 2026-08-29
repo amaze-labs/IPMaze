@@ -24,7 +24,7 @@ from routers._scope import owner_fields, scope_list, scoped_get
 router = APIRouter(dependencies=[Depends(get_context)])
 
 
-@router.post("/api/networks", response_model=NetworkRead, tags=["networks"])
+@router.post("/api/networks", status_code=201, response_model=NetworkRead, tags=["networks"])
 def create_network(
     network: NetworkCreate,
     session: Session = Depends(get_session),

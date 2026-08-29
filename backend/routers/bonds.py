@@ -266,7 +266,7 @@ def _member_is_linked(session: Session, member, kind: str) -> bool:
 # Bond CRUD
 # ---------------------------------------------------------------------
 
-@router.post("/api/bonds", response_model=BondRead, tags=["bonds"])
+@router.post("/api/bonds", status_code=201, response_model=BondRead, tags=["bonds"])
 def create_bond(
     payload: BondCreate,
     session: Session = Depends(get_session),

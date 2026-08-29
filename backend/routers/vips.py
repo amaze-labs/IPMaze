@@ -29,7 +29,7 @@ from routers._scope import owner_fields, scope_list, scoped_get
 router = APIRouter(dependencies=[Depends(get_context)])
 
 
-@router.post("/api/vips", response_model=VipRead, tags=["vips"])
+@router.post("/api/vips", status_code=201, response_model=VipRead, tags=["vips"])
 def create_vip(
     vip: VipCreate,
     session: Session = Depends(get_session),

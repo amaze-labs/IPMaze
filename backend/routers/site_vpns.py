@@ -29,7 +29,7 @@ router = APIRouter(dependencies=[Depends(get_context)])
 # ---------------------------------------------------------------------------
 
 @router.post(
-    "/api/site-vpns", response_model=SiteVpnRead, tags=["site-vpns"]
+    "/api/site-vpns", status_code=201, response_model=SiteVpnRead, tags=["site-vpns"]
 )
 def create_site_vpn(
     vpn: SiteVpnCreate,

@@ -10,7 +10,7 @@ from routers._scope import owner_fields, scope_list, scoped_get
 router = APIRouter(dependencies=[Depends(get_context)])
 
 
-@router.post("/api/wifis", response_model=WifiRead, tags=["wifis"])
+@router.post("/api/wifis", status_code=201, response_model=WifiRead, tags=["wifis"])
 def create_wifi(
     wifi: WifiCreate,
     session: Session = Depends(get_session),
