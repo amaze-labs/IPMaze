@@ -38,7 +38,10 @@ from dependencies import (
 )
 from logging_config import get_logger
 from mfa import (
+    MFA_PENDING_COOKIE,
+    clear_pending_cookie,
     consume_recovery_code,
+    decode_pending_token,
     generate_recovery_codes,
     generate_secret,
     hash_recovery_code,
@@ -49,13 +52,20 @@ from mfa import (
     verify_totp,
 )
 from models import MfaCodeRequest, MfaDisableRequest, MfaSetupRequest, User
-from rate_limit import enforce, mfa_manage_limiter
+from rate_limit import (
+    client_ip,
+    enforce,
+    mfa_login_ip_limiter,
+    mfa_login_user_limiter,
+    mfa_manage_limiter,
+)
 
 log = get_logger("mfa")
 
 router = APIRouter()
 
 INVALID_CODE = "Invalid code"
+MFA_CHALLENGE_EXPIRED = "MFA challenge expired — sign in again"
 
 
 # ---------------------------------------------------------------------
@@ -282,3 +292,77 @@ def mfa_regenerate_recovery_codes(
     )
     session.commit()
     return {"recovery_codes": codes}
+
+
+# ---------------------------------------------------------------------
+# Login, step 2
+# ---------------------------------------------------------------------
+
+@router.post("/api/login/mfa", tags=["users"])
+def login_mfa(
+    request: MfaCodeRequest,
+    response: Response,
+    http_request: Request,
+    session: Session = Depends(get_session),
+) -> dict:
+    """Complete a login that /api/login left pending. Reads the
+    `mfa_pending` cookie, verifies a TOTP (replay-guarded) or a recovery
+    code (consumed), then mints the real session cookie and clears the
+    challenge. A wrong code keeps the challenge so the user can retry
+    within its 5-minute window; both limiters count every attempt."""
+    enforce(mfa_login_ip_limiter, f"mfa:ip:{client_ip(http_request)}")
+
+    token = http_request.cookies.get(MFA_PENDING_COOKIE)
+    payload = decode_pending_token(token) if token else None
+    if payload is None:
+        raise HTTPException(status_code=401, detail=MFA_CHALLENGE_EXPIRED)
+    enforce(mfa_login_user_limiter, f"mfa:user:{payload['user_id']}")
+
+    try:
+        user = session.get(User, UUID(payload["user_id"]))
+    except ValueError:
+        user = None
+    # A challenge outlives its usefulness when MFA was turned off or every
+    # session was revoked (sv changed) in the meantime.
+    if (
+        user is None
+        or not user.mfa_enabled
+        or payload.get("sv") != user.session_version
+    ):
+        raise HTTPException(status_code=401, detail=MFA_CHALLENGE_EXPIRED)
+
+    method = _verify_any(user, request.code)
+    if method is None:
+        log.warning("Failed MFA code for user_id=%s", user.id)
+        record_account_event(
+            http_request, session, action="auth.login.mfa_failed",
+            actor_user_id=user.id, actor_label=user.username,
+        )
+        session.commit()
+        raise HTTPException(status_code=401, detail=INVALID_CODE)
+
+    session.add(user)  # last-used step / consumed recovery code
+    record_account_event(
+        http_request, session, action="auth.login.success",
+        actor_user_id=user.id, actor_label=user.username,
+        metadata={"mfa": method},
+    )
+    session.commit()
+
+    set_access_token_cookie(
+        response,
+        create_access_token(
+            {"user_id": user.id, "username": user.username, "sv": user.session_version}
+        ),
+    )
+    clear_pending_cookie(response)
+    log.info("User logged in (mfa=%s): %s (id=%s)", method, user.username, user.id)
+    return {
+        "detail": "Logged in successfully",
+        "username": user.username,
+        "recovery_codes_remaining": (
+            len(load_recovery_hashes(user.mfa_recovery_codes))
+            if method == "recovery_code"
+            else None
+        ),
+    }

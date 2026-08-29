@@ -220,3 +220,95 @@ def test_mfa_routes_are_403_in_oidc_mode(user_client, monkeypatch):
     monkeypatch.setattr(m, "auth_config", SimpleNamespace(mode="oidc"))
     assert user_client.get("/api/users/me/mfa").status_code == 403
 
+# ---------------------------------------------------------------------
+# Two-step login
+# ---------------------------------------------------------------------
+
+def _password_step(client, username="alice"):
+    from tests.conftest import PASSWORD
+
+    r = client.post("/api/login", json={"username": username, "password": PASSWORD})
+    assert r.status_code == 200, r.text
+    return r
+
+
+def test_login_with_mfa_is_two_step(user_client, make_client):
+    secret, _ = _enrol(user_client)
+    c = make_client()
+    r = _password_step(c)
+    assert r.json()["mfa_required"] is True
+    assert "access_token" not in c.cookies
+    assert "mfa_pending" in c.cookies
+    assert c.get("/api/users/me").status_code == 401
+    r = c.post("/api/login/mfa", json={"code": _code_for(secret, 1)})
+    assert r.status_code == 200, r.text
+    assert r.json()["recovery_codes_remaining"] is None
+    assert "access_token" in c.cookies
+    assert c.get("/api/users/me").json()["username"] == "alice"
+
+
+def test_totp_code_cannot_be_replayed(user_client, make_client):
+    secret, _ = _enrol(user_client)
+    code = _code_for(secret, 1)
+    a = make_client()
+    _password_step(a)
+    assert a.post("/api/login/mfa", json={"code": code}).status_code == 200
+    b = make_client()
+    _password_step(b)
+    assert b.post("/api/login/mfa", json={"code": code}).status_code == 401
+
+
+def test_wrong_code_keeps_the_challenge(user_client, make_client):
+    secret, _ = _enrol(user_client)
+    c = make_client()
+    _password_step(c)
+    assert c.post("/api/login/mfa", json={"code": "000000"}).status_code == 401
+    assert "mfa_pending" in c.cookies
+    assert c.post("/api/login/mfa", json={"code": _code_for(secret, 1)}).status_code == 200
+
+
+def test_recovery_code_logs_in_once_and_decrements(user_client, make_client):
+    _, codes = _enrol(user_client)
+    c = make_client()
+    _password_step(c)
+    r = c.post("/api/login/mfa", json={"code": codes[0]})
+    assert r.status_code == 200, r.text
+    assert r.json()["recovery_codes_remaining"] == 9
+    d = make_client()
+    _password_step(d)
+    assert d.post("/api/login/mfa", json={"code": codes[0]}).status_code == 401
+    assert user_client.get("/api/users/me/mfa").json()["recovery_codes_remaining"] == 9
+
+
+def test_mfa_step_without_challenge_is_401(client):
+    assert client.post("/api/login/mfa", json={"code": "123456"}).status_code == 401
+
+
+def test_after_disable_login_is_single_step(user_client, make_client):
+    from tests.conftest import PASSWORD
+
+    secret, _ = _enrol(user_client)
+    r = user_client.post(
+        "/api/users/me/mfa/disable",
+        json={"password": PASSWORD, "code": _code_for(secret, 1)},
+    )
+    assert r.status_code == 200, r.text
+    c = make_client()
+    r = _password_step(c)
+    assert "mfa_required" not in r.json()
+    assert "access_token" in c.cookies
+
+
+def test_mfa_step_is_rate_limited(user_client, make_client, monkeypatch):
+    import rate_limit
+
+    monkeypatch.setattr(rate_limit, "RATE_LIMIT_ENABLED", True)
+    _enrol(user_client)
+    c = make_client()
+    _password_step(c)
+    statuses = [
+        c.post("/api/login/mfa", json={"code": "000000"}).status_code
+        for _ in range(6)
+    ]
+    assert statuses[:5] == [401] * 5
+    assert statuses[5] == 429

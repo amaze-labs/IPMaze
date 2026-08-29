@@ -34,6 +34,7 @@ from dependencies import (
 )
 from audit import record_audit, request_fields
 from logging_config import get_logger
+from mfa import create_pending_token, set_pending_cookie
 from rate_limit import (
     client_ip,
     enforce,
@@ -240,6 +241,25 @@ def login(
         )
         session.commit()
         raise HTTPException(status_code=401, detail="User not found or incorrect password")
+
+    if user.mfa_enabled:
+        # Password accepted, second factor still due: NO session yet. The
+        # short-lived `mfa_pending` cookie (Path=/api/login, purpose-bound,
+        # never accepted by verify_jwt) is what POST /api/login/mfa verifies.
+        _audit_account(
+            http_request, session,
+            action="auth.login.mfa_pending",
+            actor_user_id=user.id,
+            actor_label=user.username,
+        )
+        session.commit()
+        set_pending_cookie(response, create_pending_token(user))
+        log.info("MFA challenge issued for user %s (id=%s)", user.username, user.id)
+        return {
+            "detail": "MFA required",
+            "mfa_required": True,
+            "username": user.username,
+        }
 
     access_token = create_access_token(
         {
