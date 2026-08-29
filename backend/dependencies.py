@@ -540,6 +540,11 @@ def verify_jwt(
 
     try:
         payload = jwt.decode(cookie_token, SECRET_KEY, algorithms=[ALGORITHM])
+        # Purpose-bound tokens (the MFA pending challenge, `purpose: "mfa"`)
+        # are signed with the same key but are never sessions — refuse them
+        # here so moving one into the access_token cookie buys nothing.
+        if payload.get("purpose") is not None:
+            raise HTTPException(status_code=401, detail="Invalid token")
         user_id_str = payload.get("user_id")
         username = payload.get("username")
         exp = payload.get("exp")

@@ -1,0 +1,284 @@
+"""Two-factor authentication (TOTP + recovery codes) for LOCAL users.
+
+Management routes (Settings → Account), all under /api/users/me/mfa:
+    GET  /                → status
+    POST /setup           → {password}        → {secret, otpauth_uri}
+    POST /enable          → {code}            → {recovery_codes}
+    POST /disable         → {password, code}  → {detail}
+    POST /recovery-codes  → {code}            → {recovery_codes}
+
+Rules shared by every management route (`_manageable_user`):
+  - 403 in AUTH_MODE=oidc (the IdP owns MFA) and for OIDC-provisioned
+    users (no password_hash) in local mode;
+  - cookie session only: a request authenticated with an `ipmz_` API token
+    is refused (403) — a leaked script token must not be able to change the
+    second factor;
+  - password re-auth on setup and disable; TOTP-only for regenerating
+    recovery codes (a recovery code can't mint more recovery codes).
+
+The login-side half (`POST /api/login/mfa`) lives here too; the `/api/login`
+branch that issues the pending challenge is in routers/users.py.
+"""
+
+from datetime import datetime, timezone
+from typing import Optional
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from sqlmodel import Session
+
+from audit import record_account_event
+from dependencies import (
+    auth_config,
+    create_access_token,
+    get_session,
+    set_access_token_cookie,
+    verify_jwt,
+    verify_password,
+)
+from logging_config import get_logger
+from mfa import (
+    consume_recovery_code,
+    generate_recovery_codes,
+    generate_secret,
+    hash_recovery_code,
+    load_recovery_hashes,
+    looks_like_totp,
+    provisioning_uri,
+    serialize_recovery_hashes,
+    verify_totp,
+)
+from models import MfaCodeRequest, MfaDisableRequest, MfaSetupRequest, User
+from rate_limit import enforce, mfa_manage_limiter
+
+log = get_logger("mfa")
+
+router = APIRouter()
+
+INVALID_CODE = "Invalid code"
+
+
+# ---------------------------------------------------------------------
+# Helpers
+# ---------------------------------------------------------------------
+
+def _manageable_user(
+    http_request: Request, session: Session, user_data: dict
+) -> User:
+    """The caller's User row, or 403 when MFA can't be managed here."""
+    if auth_config.mode == "oidc":
+        raise HTTPException(
+            status_code=403,
+            detail="Two-factor authentication is managed by your identity provider",
+        )
+    # verify_jwt only ever accepts an Authorization header carrying an
+    # `ipmz_` token, so "header present + authenticated" ⇒ API token.
+    if http_request.headers.get("authorization"):
+        raise HTTPException(
+            status_code=403,
+            detail="Two-factor settings require a browser session, not an API token",
+        )
+    user = session.get(User, user_data["user_id"])
+    if user is None:
+        raise HTTPException(status_code=404, detail="User not found")
+    if not user.password_hash:
+        raise HTTPException(
+            status_code=403,
+            detail="Two-factor authentication is only available for local accounts",
+        )
+    return user
+
+
+def _throttle_manage(user: User) -> None:
+    enforce(mfa_manage_limiter, f"mfa:manage:{user.id}")
+
+
+def _require_password(user: User, password: str) -> None:
+    if not verify_password(password, user.password_hash):
+        raise HTTPException(status_code=401, detail="Password is incorrect")
+
+
+def _verify_any(user: User, code: str) -> Optional[str]:
+    """Check `code` as a TOTP (replay-guarded) or a recovery code (consumed).
+    Mutates `user` on success and returns "totp" | "recovery_code"; None
+    on failure (nothing changed)."""
+    if looks_like_totp(code):
+        step = verify_totp(user.mfa_secret, code, user.mfa_last_used_step)
+        if step is None:
+            return None
+        user.mfa_last_used_step = step
+        return "totp"
+    remaining = consume_recovery_code(user.mfa_recovery_codes, code)
+    if remaining is None:
+        return None
+    user.mfa_recovery_codes = remaining
+    return "recovery_code"
+
+
+def _issue_recovery_codes(user: User) -> list[str]:
+    codes = generate_recovery_codes()
+    user.mfa_recovery_codes = serialize_recovery_hashes(
+        [hash_recovery_code(c) for c in codes]
+    )
+    return codes
+
+
+def _status(user: User) -> dict:
+    return {
+        "enabled": user.mfa_enabled,
+        "enabled_at": user.mfa_enabled_at if user.mfa_enabled else None,
+        "recovery_codes_remaining": (
+            len(load_recovery_hashes(user.mfa_recovery_codes))
+            if user.mfa_enabled
+            else None
+        ),
+    }
+
+
+# ---------------------------------------------------------------------
+# Management routes
+# ---------------------------------------------------------------------
+
+@router.get("/api/users/me/mfa", tags=["users"])
+def mfa_status(
+    http_request: Request,
+    session: Session = Depends(get_session),
+    user_data: dict = Depends(verify_jwt),
+) -> dict:
+    user = _manageable_user(http_request, session, user_data)
+    return _status(user)
+
+
+@router.post("/api/users/me/mfa/setup", tags=["users"])
+def mfa_setup(
+    request: MfaSetupRequest,
+    http_request: Request,
+    session: Session = Depends(get_session),
+    user_data: dict = Depends(verify_jwt),
+) -> dict:
+    """Start enrolment: mint a secret and hand back the otpauth:// URI for
+    the QR. Nothing is enforced until /enable confirms a code. Calling it
+    again replaces the pending secret."""
+    user = _manageable_user(http_request, session, user_data)
+    _throttle_manage(user)
+    if user.mfa_enabled:
+        raise HTTPException(
+            status_code=409,
+            detail="Two-factor authentication is already enabled — turn it off first",
+        )
+    _require_password(user, request.password)
+    user.mfa_secret = generate_secret()
+    session.add(user)
+    session.commit()
+    return {
+        "secret": user.mfa_secret,
+        "otpauth_uri": provisioning_uri(user.mfa_secret, user.username),
+    }
+
+
+@router.post("/api/users/me/mfa/enable", tags=["users"])
+def mfa_enable(
+    request: MfaCodeRequest,
+    http_request: Request,
+    response: Response,
+    session: Session = Depends(get_session),
+    user_data: dict = Depends(verify_jwt),
+) -> dict:
+    """Confirm the pending secret with a first code, switch MFA on, and
+    return the recovery codes — shown once, stored hashed."""
+    user = _manageable_user(http_request, session, user_data)
+    _throttle_manage(user)
+    if user.mfa_enabled:
+        raise HTTPException(
+            status_code=409, detail="Two-factor authentication is already enabled"
+        )
+    if not user.mfa_secret:
+        raise HTTPException(
+            status_code=400, detail="Start with /api/users/me/mfa/setup"
+        )
+    step = verify_totp(user.mfa_secret, request.code, None)
+    if step is None:
+        raise HTTPException(status_code=401, detail=INVALID_CODE)
+
+    user.mfa_enabled = True
+    user.mfa_enabled_at = datetime.now(timezone.utc)
+    user.mfa_last_used_step = step
+    codes = _issue_recovery_codes(user)
+    # Sessions opened before the second factor existed are dropped; the
+    # caller's own cookie is re-issued below (same pattern as a password
+    # change).
+    user.session_version += 1
+    session.add(user)
+    record_account_event(
+        http_request, session, action="auth.mfa.enabled",
+        actor_user_id=user.id, actor_label=user.username,
+    )
+    session.commit()
+    set_access_token_cookie(
+        response,
+        create_access_token(
+            {"user_id": user.id, "username": user.username, "sv": user.session_version}
+        ),
+    )
+    log.info("MFA enabled for user_id=%s", user.id)
+    return {"recovery_codes": codes}
+
+
+@router.post("/api/users/me/mfa/disable", tags=["users"])
+def mfa_disable(
+    request: MfaDisableRequest,
+    http_request: Request,
+    session: Session = Depends(get_session),
+    user_data: dict = Depends(verify_jwt),
+) -> dict:
+    user = _manageable_user(http_request, session, user_data)
+    _throttle_manage(user)
+    if not user.mfa_enabled:
+        raise HTTPException(
+            status_code=409, detail="Two-factor authentication is not enabled"
+        )
+    _require_password(user, request.password)
+    if _verify_any(user, request.code) is None:
+        raise HTTPException(status_code=401, detail=INVALID_CODE)
+    user.mfa_enabled = False
+    user.mfa_enabled_at = None
+    user.mfa_secret = None
+    user.mfa_recovery_codes = None
+    user.mfa_last_used_step = None
+    session.add(user)
+    record_account_event(
+        http_request, session, action="auth.mfa.disabled",
+        actor_user_id=user.id, actor_label=user.username,
+    )
+    session.commit()
+    log.info("MFA disabled for user_id=%s", user.id)
+    return {"detail": "Two-factor authentication disabled"}
+
+
+@router.post("/api/users/me/mfa/recovery-codes", tags=["users"])
+def mfa_regenerate_recovery_codes(
+    request: MfaCodeRequest,
+    http_request: Request,
+    session: Session = Depends(get_session),
+    user_data: dict = Depends(verify_jwt),
+) -> dict:
+    """Replace the recovery-code set. TOTP only — a recovery code must not
+    be able to mint a fresh set of recovery codes."""
+    user = _manageable_user(http_request, session, user_data)
+    _throttle_manage(user)
+    if not user.mfa_enabled:
+        raise HTTPException(
+            status_code=409, detail="Two-factor authentication is not enabled"
+        )
+    step = verify_totp(user.mfa_secret, request.code, user.mfa_last_used_step)
+    if step is None:
+        raise HTTPException(status_code=401, detail=INVALID_CODE)
+    user.mfa_last_used_step = step
+    codes = _issue_recovery_codes(user)
+    session.add(user)
+    record_account_event(
+        http_request, session, action="auth.mfa.recovery_codes_regenerated",
+        actor_user_id=user.id, actor_label=user.username,
+    )
+    session.commit()
+    return {"recovery_codes": codes}

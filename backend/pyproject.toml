@@ -21,6 +21,8 @@ dependencies = [
     # Postgres; SQLite (the default) needs no external driver. The `[binary]`
     # extra ships prebuilt wheels so no libpq/compiler is needed at install.
     "psycopg[binary]>=3.1",
+    # TOTP (RFC 6238) for local-user two-factor authentication.
+    "pyotp>=2.9",
 ]
 
 [dependency-groups]

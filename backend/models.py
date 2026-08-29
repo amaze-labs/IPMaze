@@ -311,6 +311,20 @@ class User(UserBase, table=True):
     session_version: int = Field(
         default=0, nullable=False, sa_column_kwargs={"server_default": "0"}
     )
+    # ---- Two-factor authentication (local users only; see mfa.py) ----
+    # base32 TOTP secret. Cleartext on purpose — same posture as api_token:
+    # encrypting it under SECRET_KEY would turn a key rotation into a
+    # lockout of every enrolled user. Set with mfa_enabled=False means the
+    # enrolment is pending (QR shown, code not yet confirmed).
+    mfa_secret: Optional[str] = Field(default=None, max_length=64)
+    mfa_enabled: bool = Field(
+        default=False, nullable=False, sa_column_kwargs={"server_default": "0"}
+    )
+    mfa_enabled_at: Optional[datetime] = Field(default=None, sa_type=UtcDateTime)
+    # JSON list of SHA-256 hex digests of the UNUSED recovery codes.
+    mfa_recovery_codes: Optional[str] = Field(default=None)
+    # TOTP time-step of the last accepted code — replay guard.
+    mfa_last_used_step: Optional[int] = Field(default=None)
     created_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
     updated_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
 
@@ -319,6 +333,7 @@ class UserRead(UserBase):
     id: UUID
     gravatar_url: Optional[str] = None
     default_tenant_id: Optional[UUID] = None
+    mfa_enabled: bool = False
     created_at: datetime
     updated_at: datetime
 
@@ -2545,6 +2560,23 @@ class LoginRequest(BaseModel):
 class PasswordChangeRequest(BaseModel):
     old_password: str = Field(min_length=1, max_length=PASSWORD_MAX)
     new_password: str = Field(min_length=1, max_length=PASSWORD_MAX)
+
+
+class MfaSetupRequest(BaseModel):
+    # Password re-auth: a hijacked session must not be able to enrol its
+    # own authenticator.
+    password: str = Field(min_length=1, max_length=PASSWORD_MAX)
+
+
+class MfaCodeRequest(BaseModel):
+    # A 6-digit TOTP or a recovery code (xxxxx-xxxxx); the router tells
+    # them apart by shape.
+    code: str = Field(min_length=1, max_length=32)
+
+
+class MfaDisableRequest(BaseModel):
+    password: str = Field(min_length=1, max_length=PASSWORD_MAX)
+    code: str = Field(min_length=1, max_length=32)
 
 
 class ApiTokenResponse(BaseModel):

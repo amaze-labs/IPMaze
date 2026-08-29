@@ -96,6 +96,7 @@ def _to_user_read(user: User) -> UserRead:
         avatar_base64=user.avatar_base64,
         gravatar_url=build_gravatar_url(user.email),
         default_tenant_id=user.default_tenant_id,
+        mfa_enabled=user.mfa_enabled,
         created_at=user.created_at,
         updated_at=user.updated_at,
     )

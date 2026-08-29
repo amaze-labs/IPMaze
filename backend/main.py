@@ -24,13 +24,14 @@ from sqlmodel import Session
 
 from routers import (
     appliances,
-    bonds,
     auth_oidc,
+    bonds,
     clusters,
     host_links,
     hosts,
     interfaces,
     labels,
+    mfa,
     networks,
     site_vpns,
     sites,
@@ -553,6 +554,7 @@ app.include_router(tenants.router)
 app.include_router(topology.router)
 app.include_router(transfer.router)
 app.include_router(users.router)
+app.include_router(mfa.router)
 app.include_router(vips.router)
 app.include_router(wifis.router)
 app.include_router(workspace.router)

@@ -1,0 +1,179 @@
+"""TOTP + recovery-code helpers for local-user two-factor authentication.
+
+Pure functions over primitive values — no FastAPI routing, no DB access.
+The routers (routers/mfa.py and the /api/login branch in routers/users.py)
+call these. `_now()` is the single clock, so tests can freeze it.
+
+Storage contract (columns on `User`, see models.py):
+  - `mfa_secret`          base32 TOTP secret (cleartext — same posture as
+                          api_token; encrypting under SECRET_KEY would turn
+                          a key rotation into a lockout of every user).
+                          Set with mfa_enabled=False ⇒ enrolment pending.
+  - `mfa_recovery_codes`  JSON list of SHA-256 hex digests of the UNUSED
+                          recovery codes. Codes are 50 bits of entropy, so
+                          a fast hash is fine (argon2 would make each login
+                          attempt hash up to ten candidates).
+  - `mfa_last_used_step`  the TOTP time-step of the last accepted code —
+                          a code at or before it is refused (replay guard).
+"""
+
+from __future__ import annotations
+
+import hashlib
+import hmac
+import json
+import re
+import secrets
+import time
+from datetime import datetime, timedelta, timezone
+from typing import Optional
+
+import jwt
+import pyotp
+from fastapi import Response
+
+from dependencies import ALGORITHM, COOKIE_SAMESITE, COOKIE_SECURE, SECRET_KEY
+
+MFA_ISSUER = "IPMaze"
+TOTP_DIGITS = 6
+TOTP_STEP_SECONDS = 30
+# Accept the previous and the next 30 s step as well (phone clock skew).
+TOTP_VALID_WINDOW = 1
+RECOVERY_CODE_COUNT = 10
+# No 0/O/1/I/L — recovery codes get read off paper.
+_RECOVERY_ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789"
+_TOTP_RE = re.compile(r"^\d{6}$")
+
+# The challenge between the password step and the code step.
+MFA_PENDING_COOKIE = "mfa_pending"
+# Only ever sent to /api/login and /api/login/mfa — nowhere else.
+MFA_PENDING_PATH = "/api/login"
+MFA_PENDING_TTL_SECONDS = 300
+
+
+def _now() -> float:
+    return time.time()
+
+
+# ---------------------------------------------------------------------
+# TOTP
+# ---------------------------------------------------------------------
+
+def generate_secret() -> str:
+    return pyotp.random_base32(length=32)  # 160 bits
+
+
+def provisioning_uri(secret: str, username: str) -> str:
+    """The otpauth:// URI an authenticator app enrols from (QR payload)."""
+    return pyotp.TOTP(
+        secret, digits=TOTP_DIGITS, interval=TOTP_STEP_SECONDS
+    ).provisioning_uri(name=username, issuer_name=MFA_ISSUER)
+
+
+def looks_like_totp(code: str) -> bool:
+    return bool(_TOTP_RE.match(code.strip()))
+
+
+def verify_totp(
+    secret: str, code: str, last_used_step: Optional[int]
+) -> Optional[int]:
+    """Return the accepted time-step, or None.
+
+    Checks the current step ± TOTP_VALID_WINDOW. A step at or before
+    `last_used_step` is refused, so every code works exactly once even
+    inside the acceptance window. The caller stores the returned step."""
+    code = code.strip()
+    if not _TOTP_RE.match(code):
+        return None
+    totp = pyotp.TOTP(secret, digits=TOTP_DIGITS, interval=TOTP_STEP_SECONDS)
+    now_step = int(_now() // TOTP_STEP_SECONDS)
+    for offset in range(-TOTP_VALID_WINDOW, TOTP_VALID_WINDOW + 1):
+        step = now_step + offset
+        if last_used_step is not None and step <= last_used_step:
+            continue
+        if hmac.compare_digest(totp.at(step * TOTP_STEP_SECONDS), code):
+            return step
+    return None
+
+
+# ---------------------------------------------------------------------
+# Recovery codes
+# ---------------------------------------------------------------------
+
+def generate_recovery_codes() -> list[str]:
+    def chunk() -> str:
+        return "".join(secrets.choice(_RECOVERY_ALPHABET) for _ in range(5))
+
+    return [f"{chunk()}-{chunk()}" for _ in range(RECOVERY_CODE_COUNT)]
+
+
+def _normalize_recovery_code(code: str) -> str:
+    return code.strip().lower().replace("-", "").replace(" ", "")
+
+
+def hash_recovery_code(code: str) -> str:
+    return hashlib.sha256(_normalize_recovery_code(code).encode()).hexdigest()
+
+
+def serialize_recovery_hashes(hashes: list[str]) -> str:
+    return json.dumps(hashes)
+
+
+def load_recovery_hashes(raw: Optional[str]) -> list[str]:
+    return json.loads(raw) if raw else []
+
+
+def consume_recovery_code(raw_hashes: Optional[str], code: str) -> Optional[str]:
+    """If `code` matches one of the stored digests, return the serialized
+    list WITHOUT it (the caller stores that back); otherwise None."""
+    digest = hash_recovery_code(code)
+    hashes = load_recovery_hashes(raw_hashes)
+    for i, h in enumerate(hashes):
+        if hmac.compare_digest(h, digest):
+            return serialize_recovery_hashes(hashes[:i] + hashes[i + 1:])
+    return None
+
+
+# ---------------------------------------------------------------------
+# Pending challenge (password accepted, code still due)
+# ---------------------------------------------------------------------
+
+def create_pending_token(user) -> str:
+    """Short-lived, purpose-bound JWT carried by the `mfa_pending` cookie.
+    `verify_jwt` refuses any token with a `purpose` claim, so this can
+    never be used as a session even if someone moves it into the
+    `access_token` cookie. `sv` pins it to the current session epoch."""
+    payload = {
+        "user_id": str(user.id),
+        "sv": user.session_version,
+        "purpose": "mfa",
+        "exp": datetime.now(timezone.utc)
+        + timedelta(seconds=MFA_PENDING_TTL_SECONDS),
+    }
+    return jwt.encode(payload, SECRET_KEY, algorithm=ALGORITHM)
+
+
+def decode_pending_token(token: str) -> Optional[dict]:
+    try:
+        payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
+    except jwt.PyJWTError:
+        return None
+    if payload.get("purpose") != "mfa" or not payload.get("user_id"):
+        return None
+    return payload
+
+
+def set_pending_cookie(response: Response, token: str) -> None:
+    response.set_cookie(
+        key=MFA_PENDING_COOKIE,
+        value=token,
+        max_age=MFA_PENDING_TTL_SECONDS,
+        httponly=True,
+        secure=COOKIE_SECURE,
+        samesite=COOKIE_SAMESITE,
+        path=MFA_PENDING_PATH,
+    )
+
+
+def clear_pending_cookie(response: Response) -> None:
+    response.delete_cookie(key=MFA_PENDING_COOKIE, path=MFA_PENDING_PATH)

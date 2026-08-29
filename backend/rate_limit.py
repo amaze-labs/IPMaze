@@ -93,6 +93,15 @@ register_limiter = RateLimiter(capacity=3, window_seconds=60.0)
 # before verify_jwt starts answering 429 instead of 401.
 invalid_token_limiter = RateLimiter(capacity=20, window_seconds=60.0)
 
+# MFA. The code step: 5/min per client IP and 5/min per pending user — a
+# 6-digit TOTP has a million combinations, so the limiter is what makes it a
+# real second factor. The Settings routes (setup / enable / disable /
+# regenerate): 10/min per user, against wrong-code guessing from a live
+# session.
+mfa_login_ip_limiter = RateLimiter(capacity=5, window_seconds=60.0)
+mfa_login_user_limiter = RateLimiter(capacity=5, window_seconds=60.0)
+mfa_manage_limiter = RateLimiter(capacity=10, window_seconds=60.0)
+
 
 def client_ip(request: Request) -> str:
     return request.client.host if request.client else "unknown"

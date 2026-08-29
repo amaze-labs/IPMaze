@@ -96,6 +96,31 @@ def record_audit(
         log.warning("Failed to record audit event %r", action, exc_info=True)
 
 
+def record_account_event(
+    http_request,
+    session: Session,
+    *,
+    action: str,
+    actor_user_id: Optional[UUID],
+    actor_label: str,
+    metadata: Optional[dict] = None,
+) -> None:
+    """Account-level security event (tenant_id NULL) — login, MFA, password
+    and token changes. Also marks the request as audited so the access
+    middleware doesn't log it a second time. The caller commits."""
+    record_audit(
+        session,
+        category="security",
+        action=action,
+        tenant_id=None,
+        actor_user_id=actor_user_id,
+        actor_label=actor_label,
+        metadata=metadata,
+        **request_fields(http_request),
+    )
+    http_request.state.audit_handled = True
+
+
 def prune_audit(
     session: Session, retention_days: int = AUDIT_RETENTION_DAYS
 ) -> None:
