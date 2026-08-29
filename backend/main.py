@@ -163,6 +163,13 @@ async def lifespan(app: FastAPI):
     log.info("Running database migrations")
     _run_migrations()
     log.info("Database up to date")
+    # Data invariants that a schema migration can't express: every host
+    # bond has a device interface (bonds from before that existed get one
+    # here, so they're bridge targets right away). Idempotent + cheap.
+    with Session(engine) as session:
+        created = bonds.backfill_bond_devices(session)
+    if created:
+        log.info("Backfilled device interfaces for %d host bond(s)", created)
     yield
     log.info("Shutting down IPMaze API")
     engine.dispose()

@@ -134,6 +134,36 @@ def _ensure_device(
     return dev
 
 
+def backfill_bond_devices(session: Session) -> int:
+    """Give every HOST bond that has no device interface one (IP-less, named
+    after the bond, owned like the bond). Runs at startup, after migrations,
+    so bonds created before device interfaces existed become bridge targets
+    (vmbr1 → bond0) immediately — not on their next edit. Idempotent;
+    returns how many rows were created."""
+    with_device = select(Interface.represents_bond_id).where(
+        Interface.represents_bond_id.is_not(None)
+    )
+    orphans = session.exec(
+        select(Bond).where(
+            Bond.host_id.is_not(None), Bond.id.not_in(with_device)
+        )
+    ).all()
+    for bond in orphans:
+        session.add(
+            Interface(
+                name=bond.name,
+                host_id=bond.host_id,
+                represents_bond_id=bond.id,
+                user_id=bond.user_id,
+                tenant_id=bond.tenant_id,
+                created_by_token_id=bond.created_by_token_id,
+            )
+        )
+    if orphans:
+        session.commit()
+    return len(orphans)
+
+
 def _reject_ip_on_appliance_bond(bond_or_payload, data: dict) -> None:
     if bond_or_payload.appliance_id is not None and (
         data.get("network_id") is not None or data.get("ip") is not None

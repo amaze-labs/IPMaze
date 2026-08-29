@@ -326,3 +326,52 @@ def test_export_import_round_trip_keeps_bond_interface_and_ip(api, lan, make_cli
     # exported device row instead of creating a second one.
     names = [i["name"] for i in other.get("/api/interfaces").json()]
     assert sorted(names) == ["bond0", "eth0", "eth1"]
+
+
+def _drop_device_row(bond_id: str) -> None:
+    """Simulate a bond from before device interfaces existed."""
+    from uuid import UUID
+
+    from sqlmodel import Session, select
+
+    from dependencies import engine
+    from models import Interface
+
+    with Session(engine) as s:
+        dev = s.exec(
+            select(Interface).where(Interface.represents_bond_id == UUID(bond_id))
+        ).one()
+        s.delete(dev)
+        s.commit()
+
+
+def test_startup_backfill_gives_legacy_host_bonds_a_device(api, lan):
+    """Bonds created before the device interface existed must get one when
+    the app starts, not on their next edit — otherwise `vmbr1 → bond0`
+    can't be set up until the user happens to re-save the bond."""
+    from sqlmodel import Session
+
+    from dependencies import engine
+    from routers.bonds import backfill_bond_devices
+
+    bond = api.bond(name="bond0", host_id=lan["host"]["id"], member_ids=[lan["eth0"]["id"]])
+    _drop_device_row(bond["id"])
+    assert api.c.get(f"/api/bonds/{bond['id']}").json()["interface_id"] is None
+
+    with Session(engine) as s:
+        assert backfill_bond_devices(s) == 1
+        assert backfill_bond_devices(s) == 0   # idempotent
+
+    body = api.c.get(f"/api/bonds/{bond['id']}").json()
+    assert body["interface_id"]
+    dev = _iface(api, body["interface_id"])
+    assert dev["name"] == "bond0" and dev["host_id"] == lan["host"]["id"]
+    assert dev["user_id"] == bond["user_id"]          # same owner as the bond
+    assert dev["represents_bond_id"] == bond["id"]
+    # And it is a valid bridge target now.
+    vmbr1 = api.interface(lan["host"]["id"], "vmbr1", network_id=lan["net"]["id"], ip="10.0.0.4")
+    r = api.c.put(
+        f"/api/interfaces/{vmbr1['id']}",
+        json={"bridged_to_interface_id": body["interface_id"]},
+    )
+    assert r.status_code == 200, r.text
