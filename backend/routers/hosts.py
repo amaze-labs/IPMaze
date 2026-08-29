@@ -15,6 +15,7 @@ from models import (
     Label,
 )
 from dependencies import get_session, get_context, require_write, RequestContext
+from routers._ha import host_left_cluster
 from routers._scope import owner_fields, scope_list, scoped_get
 
 router = APIRouter(dependencies=[Depends(get_context)])
@@ -352,6 +353,22 @@ def update_host(
             session, host_db.id, ctx, [p] if p is not None else [],
             effective_kind, effective_cluster_id, host_db.id,
         )
+
+    # HA placement is cluster-bound. Leaving or changing the cluster without
+    # re-stating the parents in the same request drops the placement (VM) or
+    # the node's parent role (physical) — otherwise the row would hold
+    # parents the API itself refuses to create, and the export/import of
+    # that state fails ("a VM with parent nodes must reference a cluster").
+    cluster_changes = (
+        "cluster_id" in update_data
+        and update_data["cluster_id"] != host_db.cluster_id
+    )
+    if (
+        cluster_changes
+        and new_parent_ids is None
+        and "parent_host_id" not in update_data
+    ):
+        host_left_cluster(session, host_db)
 
     # Flipping virtual → physical with no explicit parents in this request is
     # now incoherent — clear the primary and the whole eligible set.
