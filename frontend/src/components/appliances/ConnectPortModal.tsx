@@ -23,6 +23,7 @@ import { ApiError } from "@/api/client";
 import { EntityAutocomplete } from "@/components/common/EntityAutocomplete";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { useTenant } from "@/auth/TenantContext";
+import { portName } from "@/lib/ports";
 
 interface ConnectPortModalProps {
   isOpen: boolean;
@@ -168,7 +169,7 @@ export function ConnectPortModal({
               </span>
               <span className="text-xl font-semibold tracking-tight font-mono leading-tight">
                 {port
-                  ? `Port ${port.number}${port.label ? ` · ${port.label}` : ""}`
+                  ? portName(port, { withLabel: true })
                   : "Connect"}
               </span>
             </ModalHeader>
@@ -276,7 +277,7 @@ export function ConnectPortModal({
                           onChange={(id) => setPeerPortId(id ?? "")}
                           getKey={(p) => p.id}
                           searchText={(p) =>
-                            `Port ${p.number} ${p.label ?? ""} ${p.role}`
+                            `${portName(p)} ${p.label ?? ""} ${p.role}`
                           }
                           sortBy={(a, b) => a.number - b.number}
                           getTitle={(p) => (

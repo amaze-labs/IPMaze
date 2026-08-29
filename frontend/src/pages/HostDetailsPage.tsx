@@ -41,6 +41,7 @@ import { EmptyState } from "@/components/common/EmptyState";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { HostFormModal } from "@/components/hosts/HostFormModal";
 import { ConnectInterfaceModal } from "@/components/bonds/ConnectInterfaceModal";
+import { portName } from "@/lib/ports";
 
 export function HostDetailsPage() {
   const { hostId } = useParams<{ hostId: string }>();
@@ -140,7 +141,7 @@ export function HostDetailsPage() {
     const m = new Map<string, string>();
     for (const a of appliancesQuery.data ?? []) {
       for (const p of a.ports) {
-        m.set(p.id, `${a.name} · Port ${p.number}`);
+        m.set(p.id, `${a.name} · ${portName(p)}`);
       }
     }
     return m;

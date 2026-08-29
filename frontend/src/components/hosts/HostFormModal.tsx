@@ -76,6 +76,7 @@ import { BondFormModal } from "@/components/bonds/BondFormModal";
 import { ConnectBondModal } from "@/components/bonds/ConnectBondModal";
 import { ConnectInterfaceModal } from "@/components/bonds/ConnectInterfaceModal";
 import { invalidateWiring } from "@/components/bonds/wiring";
+import { portName } from "@/lib/ports";
 import {
   ConnectionPreview,
   PreviewBond,
@@ -650,11 +651,12 @@ export function HostFormModal({
   // display + finding which appliance owns a cabled port (to disconnect).
   const portInfo = new Map<
     string,
-    { applianceName: string; number: number; applianceId: string }
+    { applianceName: string; number: number; portName: string; applianceId: string }
   >();
   for (const a of appliances) {
     for (const p of a.ports) {
       portInfo.set(p.id, {
+        portName: portName(p),
         applianceName: a.name,
         number: p.number,
         applianceId: a.id,
@@ -705,7 +707,7 @@ export function HostFormModal({
       label: iface.name,
       bondId: iface.bond_id,
       peer: info
-        ? { deviceName: info.applianceName, portLabel: `port ${info.number}` }
+        ? { deviceName: info.applianceName, portLabel: info.portName }
         : null,
     });
     // Intra-host bridge pointer: vmbr0 → vlan69.

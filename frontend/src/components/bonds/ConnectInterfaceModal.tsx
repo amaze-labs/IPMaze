@@ -26,6 +26,7 @@ import { EntityAutocomplete } from "@/components/common/EntityAutocomplete";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { useTenant } from "@/auth/TenantContext";
 import { invalidateWiring } from "@/components/bonds/wiring";
+import { portName } from "@/lib/ports";
 
 // The three ways an interface can be connected. The first two are real
 // (point-to-point) cables; the third is a logical Proxmox-style bridge.
@@ -323,7 +324,7 @@ export function ConnectInterfaceModal({
                           onChange={(id) => setPortId(id ?? "")}
                           getKey={(p) => p.id}
                           searchText={(p) =>
-                            `Port ${p.number} ${p.label ?? ""} ${p.role}`
+                            `${portName(p)} ${p.label ?? ""} ${p.role}`
                           }
                           sortBy={(a, b) => a.number - b.number}
                           getTitle={(p) => (

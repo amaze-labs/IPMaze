@@ -32,6 +32,7 @@ import {
 import { ApiError } from "@/api/client";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { useTenant } from "@/auth/TenantContext";
+import { isIntrinsicUplink, portName } from "@/lib/ports";
 
 interface AppliancePortFormModalProps {
   isOpen: boolean;
@@ -63,7 +64,7 @@ const FormSchema = z.object({
   number: z
     .string()
     .min(1, "Port number is required")
-    .refine((v) => /^\d+$/.test(v) && +v >= 1, "Must be a positive number"),
+    .refine((v) => /^\d+$/.test(v), "Must be a whole number"),
   label: z.string().max(120, "Max 120 characters"),
   speed: z.string(),
   media: z.string(),
@@ -109,6 +110,9 @@ export function AppliancePortFormModal({
   const queryClient = useQueryClient();
   const { canWrite } = useTenant();
   const isEdit = !!port;
+  // The AP's built-in uplink keeps port 0 / role uplink (the API refuses a
+  // change); the rest of the fields stay editable.
+  const isIntrinsic = !!port && isIntrinsicUplink(port);
 
   // WAN is router-only (matches the backend 422). Keep the current value in
   // the list when editing a port that is already WAN, so the Select can't end
@@ -179,7 +183,7 @@ export function AppliancePortFormModal({
                 {isEdit ? "Edit port" : "New port"}
               </span>
               <span className="text-xl font-semibold tracking-tight font-mono leading-tight">
-                {isEdit ? `Port ${port!.number}` : "Add a port"}
+                {isEdit ? portName(port!) : "Add a port"}
               </span>
             </ModalHeader>
 
@@ -201,6 +205,7 @@ export function AppliancePortFormModal({
                         <Input
                           {...field}
                           id="port-number"
+                          isDisabled={isIntrinsic}
                           aria-label="Port number"
                           type="number"
                           min={1}
@@ -292,6 +297,7 @@ export function AppliancePortFormModal({
                       name="role"
                       render={({ field }) => (
                         <Select
+                          isDisabled={isIntrinsic}
                           aria-label="Role"
                           variant="bordered"
                           radius="md"
