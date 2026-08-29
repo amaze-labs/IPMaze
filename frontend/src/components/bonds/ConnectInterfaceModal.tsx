@@ -145,6 +145,9 @@ export function ConnectInterfaceModal({
     return interfaces.filter((i) => {
       if (i.id === sourceInterface.id) return false;
       if (i.host_id === sourceInterface.host_id) {
+        // A bond MEMBER is enslaved to its bond and can't be a bridge port —
+        // the bond's own interface (bond0) is the thing to bridge to.
+        if (i.bond_id) return false;
         return i.id !== sourceInterface.bridged_to_interface_id;
       }
       return isVm && parentIds.has(i.host_id) && !attachedBridgeIds.has(i.id);
