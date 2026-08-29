@@ -9,6 +9,7 @@ import {
 import { apiFetch, ApiError } from "@/api/client";
 import { User, UserSchema } from "@/api/schemas";
 import { AuthConfig, getAuthConfig } from "@/api/endpoints/auth";
+import { verifyMfaLogin } from "@/api/endpoints/mfa";
 
 type AuthState = {
   user: User | null;
@@ -18,7 +19,15 @@ type AuthState = {
   // and not render mode-specific UI yet.
   config: AuthConfig | null;
   refresh: () => Promise<void>;
-  login: (username: string, password: string) => Promise<void>;
+  // Resolves with `mfaRequired: true` when the password was accepted but a
+  // second factor is still due — no session exists yet; call `verifyMfa`.
+  login: (
+    username: string,
+    password: string,
+  ) => Promise<{ mfaRequired: boolean }>;
+  // Step 2 of a two-factor login: completes the pending challenge and
+  // establishes the session.
+  verifyMfa: (code: string) => Promise<void>;
   logout: () => Promise<void>;
   register: (
     username: string,
@@ -100,13 +109,27 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (config?.mode === "oidc") {
         throw new Error("Password login is not available in OIDC mode");
       }
-      await apiFetch("/api/login", {
+      const res = await apiFetch<{ mfa_required?: boolean }>("/api/login", {
         method: "POST",
         json: { username, password },
       });
+      if (res?.mfa_required) {
+        // Password step passed; the backend set the `mfa_pending` cookie
+        // instead of a session. Nothing to refresh yet.
+        return { mfaRequired: true };
+      }
       await refresh();
+      return { mfaRequired: false };
     },
     [refresh, config]
+  );
+
+  const verifyMfa = useCallback(
+    async (code: string) => {
+      await verifyMfaLogin(code);
+      await refresh();
+    },
+    [refresh],
   );
 
   const register = useCallback(
@@ -147,7 +170,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   return (
     <AuthContext.Provider
-      value={{ user, isLoading, config, refresh, login, logout, register }}
+      value={{
+        user,
+        isLoading,
+        config,
+        refresh,
+        login,
+        verifyMfa,
+        logout,
+        register,
+      }}
     >
       {children}
     </AuthContext.Provider>

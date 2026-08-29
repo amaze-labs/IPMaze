@@ -179,6 +179,9 @@ export const UserSchema = z.object({
   gravatar_url: z.string().url().nullable().optional(),
   // Default workspace shown on login: null = Personal, else a tenant id.
   default_tenant_id: z.string().uuid().nullable().optional(),
+  // Two-factor authentication (local users). `catch` keeps an older
+  // backend (no flag in the payload) parsing.
+  mfa_enabled: z.boolean().catch(false),
   created_at: z.string(),
   updated_at: z.string(),
 });

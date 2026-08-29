@@ -1,7 +1,14 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Button, Input } from "@heroui/react";
-import { Eye, EyeOff, ArrowRight, KeyRound } from "lucide-react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  Eye,
+  EyeOff,
+  KeyRound,
+  ShieldCheck,
+} from "lucide-react";
 
 import { useAuth, OIDC_AUTOLOGIN_FLAG } from "@/auth/AuthContext";
 import { ApiError } from "@/api/client";
@@ -54,7 +61,7 @@ function describeError(code: string | null): string | null {
 }
 
 export function LoginPage() {
-  const { user, login, isLoading: authLoading, config } = useAuth();
+  const { user, login, verifyMfa, isLoading: authLoading, config } = useAuth();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const [username, setUsername] = useState("");
@@ -62,6 +69,12 @@ export function LoginPage() {
   const [showPw, setShowPw] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Two-factor step: shown after the password was accepted for an account
+  // with MFA on. The backend holds the challenge in a 5-minute cookie.
+  const [step, setStep] = useState<"credentials" | "mfa">("credentials");
+  const [code, setCode] = useState("");
+  const [useRecovery, setUseRecovery] = useState(false);
+  const [mfaError, setMfaError] = useState<string | null>(null);
   // Capture the OIDC error code into a local state ON THE FIRST RENDER,
   // then strip it from the URL. Without the cleanup the banner would
   // stick around across an in-app navigation, and a later successful
@@ -121,7 +134,14 @@ window.location.replace(OIDC_LOGIN_URL);
     setError(null);
     setSubmitting(true);
     try {
-      await login(username, password);
+      const { mfaRequired } = await login(username, password);
+      if (mfaRequired) {
+        setCode("");
+        setUseRecovery(false);
+        setMfaError(null);
+        setStep("mfa");
+        return;
+      }
       navigate("/", { replace: true });
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
@@ -132,6 +152,44 @@ window.location.replace(OIDC_LOGIN_URL);
     } finally {
       setSubmitting(false);
     }
+  }
+
+  async function onMfaSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setMfaError(null);
+    setSubmitting(true);
+    try {
+      await verifyMfa(code.trim());
+      navigate("/", { replace: true });
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401) {
+        if (/expired/i.test(err.message)) {
+          // The 5-minute challenge ran out — back to the password.
+          setStep("credentials");
+          setPassword("");
+          setError("Your sign-in expired. Enter your password again.");
+        } else {
+          setMfaError(
+            useRecovery
+              ? "That recovery code isn't valid (each one works once)."
+              : "That code isn't valid. Codes change every 30 seconds.",
+          );
+        }
+      } else if (err instanceof ApiError && err.status === 429) {
+        setMfaError("Too many attempts. Wait a minute and try again.");
+      } else {
+        setMfaError(err instanceof Error ? err.message : "Verification failed.");
+      }
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  function backToCredentials() {
+    setStep("credentials");
+    setPassword("");
+    setMfaError(null);
+    setError(null);
   }
 
   // While the auth-config probe is in flight (or failed and is being
@@ -221,6 +279,105 @@ window.location.replace(OIDC_LOGIN_URL);
               {label}
             </Button>
           </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (step === "mfa") {
+    return (
+      <div className="relative min-h-dvh flex items-center justify-center px-4 overflow-hidden">
+        <AuroraBackground />
+
+        <div className="relative w-full max-w-sm animate-slide-up">
+          {heading}
+
+          <form
+            onSubmit={onMfaSubmit}
+            className="rounded-2xl bg-content1/70 border border-foreground/[0.08] backdrop-blur-2xl p-6 shadow-2xl shadow-background/40 ring-inner-soft"
+          >
+            <div className="space-y-5">
+              <div className="flex items-start gap-3">
+                <div className="shrink-0 h-9 w-9 rounded-xl bg-primary/15 border border-primary/30 flex items-center justify-center text-primary">
+                  <ShieldCheck size={18} />
+                </div>
+                <div className="leading-tight">
+                  <p className="text-sm font-semibold">Two-factor authentication</p>
+                  <p className="text-xs text-default-400 mt-1">
+                    {useRecovery
+                      ? "Enter one of your recovery codes."
+                      : `Enter the 6-digit code from your authenticator app for ${username}.`}
+                  </p>
+                </div>
+              </div>
+
+              <div>
+                <label htmlFor="login-mfa-code" className={fieldLabel}>
+                  {useRecovery ? "Recovery code" : "Authentication code"}
+                </label>
+                <Input
+                  id="login-mfa-code"
+                  aria-label={useRecovery ? "Recovery code" : "Authentication code"}
+                  value={code}
+                  onValueChange={setCode}
+                  variant="bordered"
+                  radius="md"
+                  isRequired
+                  autoFocus
+                  inputMode={useRecovery ? "text" : "numeric"}
+                  autoComplete="one-time-code"
+                  autoCapitalize="off"
+                  autoCorrect="off"
+                  spellCheck="false"
+                  placeholder={useRecovery ? "xxxxx-xxxxx" : "123456"}
+                  classNames={{
+                    ...inputClassNames,
+                    input: `${inputClassNames.input} font-mono tracking-[0.3em]`,
+                  }}
+                />
+              </div>
+
+              {mfaError && (
+                <div className="rounded-lg bg-danger/10 border border-danger/20 px-3 py-2 text-xs text-danger animate-fade-in">
+                  {mfaError}
+                </div>
+              )}
+
+              <Button
+                type="submit"
+                color="primary"
+                size="lg"
+                fullWidth
+                className="!rounded-2xl !h-[52px] shadow-glow font-semibold text-[15px]"
+                isLoading={submitting}
+                isDisabled={code.trim().length === 0}
+                endContent={!submitting && <ArrowRight size={16} />}
+              >
+                Verify
+              </Button>
+
+              <div className="flex items-center justify-between text-xs">
+                <button
+                  type="button"
+                  onClick={backToCredentials}
+                  className="inline-flex items-center gap-1 text-default-400 hover:text-foreground transition-colors"
+                >
+                  <ArrowLeft size={12} /> Back
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setUseRecovery((v) => !v);
+                    setCode("");
+                    setMfaError(null);
+                  }}
+                  className="text-primary-300 hover:text-primary-200 font-medium transition-colors"
+                >
+                  {useRecovery ? "Use authenticator code" : "Use a recovery code"}
+                </button>
+              </div>
+            </div>
+          </form>
         </div>
       </div>
     );

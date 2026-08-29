@@ -55,6 +55,7 @@ import { allOk, checkPassword } from "@/auth/passwordPolicy";
 import { exportAll, importAll } from "@/api/endpoints/transfer";
 import { deletePersonalWorkspace } from "@/api/endpoints/workspace";
 import { ConvertToTenantModal } from "@/components/layout/ConvertToTenantModal";
+import { MfaSection } from "@/components/settings/MfaSection";
 import { ApiError } from "@/api/client";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { ACCENT_PRESETS, useTheme } from "@/theme/ThemeContext";
@@ -1007,6 +1008,10 @@ export function SettingsModal({
                         </form>
                       </section>
                     )}
+
+                    {/* Two-factor authentication (local accounts only —
+                        the IdP owns it in OIDC mode) ------------------- */}
+                    {showPasswordSection && <MfaSection />}
 
                     {/* API token ------------------------------------------ */}
                     <section className={dividerSection}>

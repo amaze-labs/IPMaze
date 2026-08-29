@@ -79,7 +79,15 @@ export async function apiFetch<T>(path: string, opts: FetchOpts = {}): Promise<T
     if (!opts.skipAuthEvent) {
       window.dispatchEvent(new CustomEvent("ipmaze:unauthorized"));
     }
-    throw new ApiError(401, "Unauthorized");
+    // Surface the backend's `detail` when there is one — the MFA login
+    // step needs to tell "Invalid code" from "MFA challenge expired".
+    let detail: unknown;
+    try {
+      detail = await res.json();
+    } catch {
+      // ignore parse errors
+    }
+    throw new ApiError(401, extractDetailString(detail) ?? "Unauthorized", detail);
   }
 
   if (!res.ok) {
