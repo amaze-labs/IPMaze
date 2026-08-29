@@ -273,6 +273,11 @@ class Reconciler:
             for num, ep in existing_by_num.items():
                 if num in desired_by_num:
                     continue
+                if num == 0:
+                    # An access point's uplink (port 0) is intrinsic in IPMaze:
+                    # created with the AP, not deletable. Omada never lists it
+                    # as a client port, so leave it alone.
+                    continue
                 if self._dry:
                     self._plan_count("delete", "port", f"{d.name}#{num}", self.summary.ports)
                 else:

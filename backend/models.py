@@ -67,6 +67,12 @@ ALLOWED_PORT_SPEEDS = {
 ALLOWED_PORT_MEDIA = {"RJ45", "SFP", "SFP+", "SFP28", "QSFP", "QSFP28"}
 ALLOWED_PORT_ROLES = {"access", "uplink", "wan"}
 PORT_ROLE_DEFAULT = "access"
+# An access point always has one uplink (its PoE-in / backhaul port). It is
+# intrinsic — created with the AP, never counted as a "client port", not
+# deletable — and lives at port number 0 so client ports keep numbering from
+# 1 as on the device. 0 is reserved: it can't be created by hand.
+AP_UPLINK_PORT_NUMBER = 0
+AP_UPLINK_PORT_LABEL = "Uplink"
 
 # Link-aggregation (bond / LAG) modes.
 ALLOWED_BOND_MODES = {"lacp", "static", "active-backup"}
@@ -1864,7 +1870,9 @@ class NetworkAppliance(NetworkApplianceBase, table=True):
 # ---- Appliance ports -------------------------------------------------
 
 class AppliancePortBase(SQLModel):
-    number: int = Field(ge=1, le=65535)
+    # 0 is the intrinsic AP uplink (see AP_UPLINK_PORT_NUMBER); the router
+    # refuses to create it by hand.
+    number: int = Field(ge=0, le=65535)
     label: Optional[str] = Field(default=None, max_length=NAME_MAX)
     speed: Optional[str] = Field(default=None, max_length=10)
     media: Optional[str] = Field(default=None, max_length=10)

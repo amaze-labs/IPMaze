@@ -69,6 +69,8 @@ from models import (
     assert_network_coherent,
     find_ip_collision_in_network,
 )
+from appliance_maintenance import intrinsic_uplink_values
+from models import AP_UPLINK_PORT_NUMBER
 from routers._scope import owner_fields, scope_list
 
 router = APIRouter(dependencies=[Depends(get_context)], tags=["transfer"])
@@ -1770,6 +1772,26 @@ def import_all(
         session.add(row)
         session.flush()
         port_uuid[p.ref] = row.id
+
+    # Every access point has its intrinsic uplink (port 0). Documents from
+    # before it existed carry none — add it, owned like the AP.
+    ap_ids_with_uplink = {
+        p_in.appliance_ref for p_in in payload.appliance_ports
+        if p_in.number == AP_UPLINK_PORT_NUMBER
+    }
+    for a_in in payload.appliances:
+        if a_in.kind == "ap" and a_in.ref not in ap_ids_with_uplink:
+            session.add(
+                AppliancePort(
+                    **intrinsic_uplink_values(
+                        appliance_uuid[a_in.ref],
+                        user_id=owner.get("user_id"),
+                        tenant_id=tenant_id,
+                        created_by_token_id=owner.get("created_by_token_id"),
+                    )
+                )
+            )
+    session.flush()
 
     for lk in payload.appliance_links:
         row = ApplianceLink(

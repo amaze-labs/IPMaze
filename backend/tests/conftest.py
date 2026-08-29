@@ -143,12 +143,13 @@ class Api:
         return self._post("/api/interfaces", {"host_id": host_id, "name": name, **kw})
 
     def appliance(
-        self, site_id: str, name: str = "sw1", kind: str = "switch", ports: int = 4
+        self, site_id: str, name: str = "sw1", kind: str = "switch",
+        ports: int | None = 4,
     ) -> dict:
-        return self._post(
-            "/api/appliances",
-            {"site_id": site_id, "name": name, "kind": kind, "port_count": ports},
-        )
+        body = {"site_id": site_id, "name": name, "kind": kind}
+        if ports is not None:
+            body["port_count"] = ports
+        return self._post("/api/appliances", body)
 
     def bond(self, **kw) -> dict:
         return self._post("/api/bonds", kw)

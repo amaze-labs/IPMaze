@@ -47,6 +47,8 @@ from models import (
     find_ip_collision_in_network,
 )
 from routers._scope import owner_fields, scope_list, scoped_get
+from appliance_maintenance import intrinsic_uplink_values
+from models import AP_UPLINK_PORT_NUMBER
 
 router = APIRouter(dependencies=[Depends(get_context)])
 
@@ -169,6 +171,10 @@ def _scoped_port_of_appliance(
     return port
 
 
+def _is_intrinsic_uplink(appliance: NetworkAppliance, port: AppliancePort) -> bool:
+    return appliance.kind == "ap" and port.number == AP_UPLINK_PORT_NUMBER
+
+
 def _assert_wan_allowed(appliance: NetworkAppliance, role: str | None) -> None:
     """Only routers may have WAN ports."""
     if role == "wan" and appliance.kind != "router":
@@ -261,7 +267,19 @@ def create_appliance(
     session.add(db)
     session.flush()  # populate db.id
 
-    # Bulk-create ports 1..port_count with the supplied defaults.
+    # An access point always has its uplink (port 0): intrinsic to the
+    # device, so it is never part of `port_count` (the client ports).
+    if db.kind == "ap":
+        session.add(
+            AppliancePort(
+                **intrinsic_uplink_values(
+                    db.id, user_id=db.user_id, tenant_id=db.tenant_id,
+                    created_by_token_id=db.created_by_token_id,
+                )
+            )
+        )
+
+    # Bulk-create client ports 1..port_count with the supplied defaults.
     if payload.port_count:
         d = payload.port_defaults
         for n in range(1, payload.port_count + 1):
@@ -410,6 +428,11 @@ def create_port(
     require_write(ctx)
     a = scoped_get(session, NetworkAppliance, appliance_id, ctx, "Appliance not found")
     _assert_wan_allowed(a, payload.role)
+    if payload.number == AP_UPLINK_PORT_NUMBER:
+        raise HTTPException(
+            status_code=422,
+            detail="Port 0 is reserved for an access point's intrinsic uplink",
+        )
 
     existing = session.exec(
         select(AppliancePort).where(
@@ -453,6 +476,21 @@ def update_port(
 
     data = payload.model_dump(exclude_unset=True)
     _assert_wan_allowed(a, data.get("role", port.role))
+    # The intrinsic uplink keeps its identity (number 0, role uplink); speed,
+    # media, PoE and label stay editable like on any port.
+    if _is_intrinsic_uplink(a, port) and (
+        data.get("number", port.number) != port.number
+        or data.get("role", port.role) != "uplink"
+    ):
+        raise HTTPException(
+            status_code=422,
+            detail="An access point's uplink keeps port number 0 and role uplink",
+        )
+    if data.get("number") == AP_UPLINK_PORT_NUMBER and not _is_intrinsic_uplink(a, port):
+        raise HTTPException(
+            status_code=422,
+            detail="Port 0 is reserved for an access point's intrinsic uplink",
+        )
 
     # Enforce per-appliance number uniqueness when the number changes.
     if "number" in data and data["number"] != port.number:
@@ -492,6 +530,11 @@ def delete_port(
     require_write(ctx)
     a = scoped_get(session, NetworkAppliance, appliance_id, ctx, "Appliance not found")
     port = _scoped_port_of_appliance(session, a, port_id)
+    if _is_intrinsic_uplink(a, port):
+        raise HTTPException(
+            status_code=409,
+            detail="An access point's uplink is intrinsic — it goes away with the AP",
+        )
     session.delete(port)
     session.commit()
     return {"message": "Port deleted"}
