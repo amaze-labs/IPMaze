@@ -62,6 +62,7 @@ Keep them in sync.
 - Theme: `ThemeContext` controls dark/light AND accent color. Accent is HSL-generated from a user-picked hex, applied as CSS variables on `:root` (`--heroui-primary-*`, `--accent-*`). Gradients and glow shadows in `tailwind.config.js` reference these vars with hardcoded violet as fallback. **Don't hardcode hex colors in components** — use `text-primary-*`, `bg-primary/*`, or the accent CSS vars.
 - PWA: SW config in `frontend/vite.config.ts`. `runtimeCaching` declares `NetworkOnly` for `/api/*` and `/health`. New-version detection via `onNeedRefresh` callback in `main.tsx` + `PwaUpdatePrompt` banner.
 - Safe-area: utilities `.pt-safe-top` / `.pb-safe-bottom` in `globals.css` use `max(env(safe-area-inset-*), <minimum>)` so they keep a floor padding even outside iOS standalone.
+- Custom sidebar links: `UI_NAV_LINKS` (`Label|href[|icon];…`, parsed in `backend/ui_links.py`, served by `GET /api/ui/links`, authenticated) render as plain `<a>` rows above Settings in `Sidebar.tsx`; icons resolve through the `LINK_ICONS` allowlist there, external hrefs open in a new tab. A path served by something in front of IPMaze must also be in the SW `navigateFallbackDenylist` in `vite.config.ts`, or the service worker answers it with the SPA.
 - Logo: `/logo.jpg` in `public/`. Used in Sidebar, LoginPage, AppShell mobile header. Source for PWA icon generation (`@vite-pwa/assets-generator`).
 
 ## Database / migrations

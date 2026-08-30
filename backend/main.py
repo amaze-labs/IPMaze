@@ -41,6 +41,7 @@ from routers import (
     users,
     vips,
     wifis,
+    ui,
     workspace,
 )
 from dependencies import COOKIE_SECURE, auth_config, engine, get_session
@@ -560,6 +561,7 @@ app.include_router(sites.router)
 app.include_router(tenants.router)
 app.include_router(topology.router)
 app.include_router(transfer.router)
+app.include_router(ui.router)
 app.include_router(users.router)
 app.include_router(mfa.router)
 app.include_router(vips.router)

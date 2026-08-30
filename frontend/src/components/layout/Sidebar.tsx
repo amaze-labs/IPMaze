@@ -2,16 +2,29 @@ import { useState } from "react";
 import { NavLink } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import {
+  Activity,
+  BarChart3,
+  BookOpen,
   Boxes,
-  Waypoints,
+  CreditCard,
+  ExternalLink,
+  Globe,
+  Home,
+  LayoutDashboard,
+  LifeBuoy,
+  Link as LinkIcon,
   MapPin,
   Network,
   Router,
   Server,
-  Share2,
-  Wifi,
-  Tag,
   Settings,
+  Share2,
+  Shield,
+  Tag,
+  Terminal,
+  Waypoints,
+  Wifi,
+  type LucideIcon,
 } from "lucide-react";
 
 import { cn } from "@/lib/utils";
@@ -20,6 +33,7 @@ import { useBodyScrollLock } from "@/lib/useBodyScrollLock";
 import { useAuth } from "@/auth/AuthContext";
 import { useTheme } from "@/theme/ThemeContext";
 import { getAppVersion } from "@/api/endpoints/auth";
+import { getNavLinks } from "@/api/endpoints/ui";
 import { SearchTrigger } from "@/components/common/SearchTrigger";
 import { SettingsModal } from "./SettingsModal";
 import { TenantSwitcher } from "./TenantSwitcher";
@@ -36,6 +50,23 @@ const NAV_ITEMS = [
   { path: "/labels", label: "Labels", icon: Tag },
   { path: "/infrastructure", label: "Infrastructure", icon: Share2 },
 ];
+
+// Icons an operator can name in `UI_NAV_LINKS` (`Label|href|icon`).
+// Anything else falls back to a generic link icon — see below.
+const LINK_ICONS: Record<string, LucideIcon> = {
+  activity: Activity,
+  "bar-chart-3": BarChart3,
+  "book-open": BookOpen,
+  "credit-card": CreditCard,
+  "external-link": ExternalLink,
+  globe: Globe,
+  home: Home,
+  "layout-dashboard": LayoutDashboard,
+  "life-buoy": LifeBuoy,
+  link: LinkIcon,
+  shield: Shield,
+  terminal: Terminal,
+};
 
 interface SidebarProps {
   /** Whether the mobile drawer is open. Desktop sidebar is always visible. */
@@ -71,6 +102,18 @@ export function Sidebar({
     retry: false,
   });
   const appVersion = versionQuery.data?.version ?? null;
+
+  // Operator-configured links (`UI_NAV_LINKS`). Static for the process
+  // lifetime, same caching rationale as the version. Empty → the block
+  // above Settings simply doesn't render.
+  const navLinksQuery = useQuery({
+    queryKey: ["ui-links"],
+    queryFn: getNavLinks,
+    staleTime: Infinity,
+    gcTime: Infinity,
+    retry: false,
+  });
+  const navLinks = navLinksQuery.data ?? [];
 
   // Lock page scroll while the mobile drawer is open. The hook is
   // reference-counted, so nested holders (drawer + modal opened from
@@ -183,6 +226,36 @@ export function Sidebar({
       </nav>
 
       <div className="flex-1" />
+
+      {/* Operator links — plain anchors, not router links: they point
+          outside the SPA (another app on this origin, or an external
+          URL, which opens in a new tab). Paths served by something in
+          front of IPMaze must also be in the service worker's
+          navigateFallbackDenylist, or the SW would answer with the SPA. */}
+      {navLinks.length > 0 && (
+        <nav className="flex flex-col gap-0.5 mb-1">
+          {navLinks.map((link) => {
+            const external = /^https?:\/\//i.test(link.href);
+            const Icon =
+              (link.icon && LINK_ICONS[link.icon]) ||
+              (external ? ExternalLink : LinkIcon);
+            return (
+              <a
+                key={`${link.label}|${link.href}`}
+                href={link.href}
+                target={external ? "_blank" : undefined}
+                rel={external ? "noopener noreferrer" : undefined}
+                onClick={handleNavClick}
+                className="flex items-center gap-3 px-3 py-2 rounded-xl text-default-500 hover:bg-foreground/[0.03] hover:text-foreground transition-colors">
+                <Icon size={17} strokeWidth={1.75} />
+                <span className="text-sm font-medium tracking-tight">
+                  {link.label}
+                </span>
+              </a>
+            );
+          })}
+        </nav>
+      )}
 
       {/* Settings button (opens modal) */}
       <div className="mb-3">

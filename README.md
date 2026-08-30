@@ -218,6 +218,7 @@ development; tighten the ones called out under *Notes* for production.
 | `PASSWORD_POLICY_ENABLED` | no | `true` | NIST SP 800-63B Rev 4 length-only check (min 15 chars, no composition rules). Set `false` to disable in dev/lab. |
 | `PASSWORD_BREACH_CHECK_ENABLED` | no | `false` | Screen new passwords against HaveIBeenPwned (k-anonymity). Requires outbound HTTPS to api.pwnedpasswords.com. Fails open on network errors. |
 | `APP_VERSION` | no | empty | Image version returned by `GET /api/version` and shown in the sidebar under the brand. Baked in via the Dockerfile `ARG`. Empty in dev → the SPA hides the tag. |
+| `UI_NAV_LINKS` | no | empty | Extra links at the bottom of the sidebar, for whatever sits next to IPMaze: entries `Label\|href[\|icon]` separated by `;`, e.g. `Grafana\|https://grafana.lan\|activity;Wiki\|/wiki\|book-open`. `href` is an absolute path on this origin or an http(s) URL (external ones open in a new tab). `icon` is optional, one of `activity`, `bar-chart-3`, `book-open`, `credit-card`, `globe`, `home`, `layout-dashboard`, `life-buoy`, `link`, `shield`, `terminal` — anything else gets a generic link icon. Max 20 links, labels cut at 40 characters. Served by `GET /api/ui/links` (authenticated). |
 | `OIDC_ISSUER` | when oidc | — | IdP base URL, no trailing slash. Discovery: `${ISSUER}/.well-known/openid-configuration`. |
 | `OIDC_CLIENT_ID` | when oidc | — | Client ID registered with the IdP. |
 | `OIDC_CLIENT_SECRET` | when oidc | — | Client secret. Sensitive — keep out of git. |
