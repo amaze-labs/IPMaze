@@ -217,6 +217,13 @@ development; tighten the ones called out under *Notes* for production.
 | `AUDIT_RETENTION_DAYS` | no | `90` | Days of audit history kept. Pruning is opportunistic — roughly 1 insert in 50 also triggers a delete — so retention is enforced without paying a DELETE on every audited request. |
 | `PASSWORD_POLICY_ENABLED` | no | `true` | NIST SP 800-63B Rev 4 length-only check (min 15 chars, no composition rules). Set `false` to disable in dev/lab. |
 | `PASSWORD_BREACH_CHECK_ENABLED` | no | `false` | Screen new passwords against HaveIBeenPwned (k-anonymity). Requires outbound HTTPS to api.pwnedpasswords.com. Fails open on network errors. |
+| `SMTP_HOST` | no | empty | Turns on **password recovery** for local users ("Forgot password?" on the login page, `POST /api/auth/password-reset/{request,confirm}`). Unset = the feature is off and the endpoints answer 404. Local users get a 30-minute, single-use reset link by email; a reset logs out every other session; MFA stays enrolled. The request endpoint never reveals whether an account exists. |
+| `SMTP_PORT` | no | `587` | SMTP port. |
+| `SMTP_USERNAME` / `SMTP_PASSWORD` | no | empty | SMTP credentials, if the relay needs them. |
+| `SMTP_STARTTLS` | no | `true` | Upgrade the connection with STARTTLS (the usual choice on 587). |
+| `SMTP_SSL` | no | `false` | Implicit TLS from the first byte (port 465). Set `SMTP_STARTTLS=false` alongside. |
+| `SMTP_FROM` | no | `IPMaze <noreply@$SMTP_HOST>` | Sender address. Most relays require one they know — set it. |
+| `PUBLIC_BASE_URL` | no | request origin | Where the SPA lives, for links in emails (`https://ipmaze.example.com`). Set it when the app sits behind a proxy that doesn't forward `X-Forwarded-Host/Proto`. |
 | `APP_VERSION` | no | empty | Image version returned by `GET /api/version` and shown in the sidebar under the brand. Baked in via the Dockerfile `ARG`. Empty in dev → the SPA hides the tag. |
 | `UI_NAV_LINKS` | no | empty | Extra links at the bottom of the sidebar, for whatever sits next to IPMaze: entries `Label\|href[\|icon]` separated by `;`, e.g. `Grafana\|https://grafana.lan\|activity;Wiki\|/wiki\|book-open`. `href` is an absolute path on this origin or an http(s) URL (external ones open in a new tab). `icon` is optional, one of `activity`, `bar-chart-3`, `book-open`, `credit-card`, `globe`, `home`, `layout-dashboard`, `life-buoy`, `link`, `shield`, `terminal` — anything else gets a generic link icon. Max 20 links, labels cut at 40 characters. Served by `GET /api/ui/links` (authenticated). |
 | `OIDC_ISSUER` | when oidc | — | IdP base URL, no trailing slash. Discovery: `${ISSUER}/.well-known/openid-configuration`. |

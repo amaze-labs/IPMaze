@@ -32,6 +32,7 @@ from dependencies import (
     ALGORITHM,
     REGISTRATION_ENABLED,
 )
+import mailer
 from audit import record_audit, request_fields
 from logging_config import get_logger
 from mfa import create_pending_token, set_pending_cookie
@@ -163,6 +164,7 @@ def auth_config_endpoint() -> dict:
             # Self-registration never applies in OIDC mode — the IdP owns
             # provisioning — so the flag is hard false regardless of env.
             "registration_enabled": False,
+            "password_reset_enabled": False,
             "oidc": {
                 "button_label": auth_config.oidc.button_label,
                 "profile_editing_enabled": (
@@ -170,7 +172,12 @@ def auth_config_endpoint() -> dict:
                 ),
             },
         }
-    return {"mode": "local", "registration_enabled": REGISTRATION_ENABLED}
+    return {
+        "mode": "local",
+        "registration_enabled": REGISTRATION_ENABLED,
+        # "Forgot password?" needs somewhere to send the link.
+        "password_reset_enabled": mailer.configured(),
+    }
 
 
 @router.post("/api/register", tags=["users"])

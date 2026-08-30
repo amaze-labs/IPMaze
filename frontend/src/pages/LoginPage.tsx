@@ -463,6 +463,17 @@ window.location.replace(OIDC_LOGIN_URL);
           </div>
         </form>
 
+        {config.mode === "local" && config.password_reset_enabled && (
+          <p className="text-center text-xs text-default-400 mt-5">
+            <Link
+              to="/forgot-password"
+              className="text-primary-300 hover:text-primary-200 font-medium transition-colors"
+            >
+              Forgot your password?
+            </Link>
+          </p>
+        )}
+
         {config.registration_enabled && (
           <p className="text-center text-xs text-default-400 mt-7">
             New to IPMaze?{" "}

@@ -10,6 +10,8 @@ const AuthConfigSchema = z.object({
   // mirrors the backend REGISTRATION_ENABLED env. `catch` keeps an older
   // backend (no flag in the payload) rendering the signup link as before.
   registration_enabled: z.boolean().catch(true),
+  // "Forgot password?" is shown only when the backend can send email.
+  password_reset_enabled: z.boolean().catch(false),
   oidc: z
     .object({
       button_label: z.string(),
@@ -59,4 +61,26 @@ export interface AppVersion {
 export async function getAppVersion(): Promise<AppVersion> {
   // Public — same rationale as `getAuthConfig`.
   return apiFetch<AppVersion>("/api/version", { skipAuthEvent: true });
+}
+
+// Password recovery (local auth, SMTP configured). Both are public and
+// deliberately uninformative: the request endpoint answers the same
+// message whether or not an account matched.
+export async function requestPasswordReset(identifier: string): Promise<void> {
+  await apiFetch("/api/auth/password-reset/request", {
+    method: "POST",
+    json: { identifier },
+    skipAuthEvent: true,
+  });
+}
+
+export async function confirmPasswordReset(
+  token: string,
+  newPassword: string,
+): Promise<void> {
+  await apiFetch("/api/auth/password-reset/confirm", {
+    method: "POST",
+    json: { token, new_password: newPassword },
+    skipAuthEvent: true,
+  });
 }

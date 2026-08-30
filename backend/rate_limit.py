@@ -102,6 +102,12 @@ mfa_login_ip_limiter = RateLimiter(capacity=5, window_seconds=60.0)
 mfa_login_user_limiter = RateLimiter(capacity=5, window_seconds=60.0)
 mfa_manage_limiter = RateLimiter(capacity=10, window_seconds=60.0)
 
+# Password recovery. Request: 3/min per IP — each one may send an email.
+# Confirm: 10/min per IP against token guessing (256-bit tokens, but a
+# limiter costs nothing).
+password_reset_request_limiter = RateLimiter(capacity=3, window_seconds=60.0)
+password_reset_confirm_limiter = RateLimiter(capacity=10, window_seconds=60.0)
+
 
 def client_ip(request: Request) -> str:
     return request.client.host if request.client else "unknown"

@@ -331,6 +331,11 @@ class User(UserBase, table=True):
     mfa_recovery_codes: Optional[str] = Field(default=None)
     # TOTP time-step of the last accepted code — replay guard.
     mfa_last_used_step: Optional[int] = Field(default=None)
+    # ---- Password recovery (local users only; see password_reset.py) ----
+    # SHA-256 of the emailed reset token — the token itself is never stored.
+    # Single-use, replaced by every new request, cleared on success.
+    password_reset_token_hash: Optional[str] = Field(default=None, index=True, max_length=64)
+    password_reset_expires_at: Optional[datetime] = Field(default=None, sa_type=UtcDateTime)
     created_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
     updated_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
 

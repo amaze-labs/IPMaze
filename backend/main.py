@@ -33,6 +33,7 @@ from routers import (
     labels,
     mfa,
     networks,
+    password_reset,
     site_vpns,
     sites,
     tenants,
@@ -564,6 +565,7 @@ app.include_router(transfer.router)
 app.include_router(ui.router)
 app.include_router(users.router)
 app.include_router(mfa.router)
+app.include_router(password_reset.router)
 app.include_router(vips.router)
 app.include_router(wifis.router)
 app.include_router(workspace.router)
