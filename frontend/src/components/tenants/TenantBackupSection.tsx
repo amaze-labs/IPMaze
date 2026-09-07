@@ -150,10 +150,9 @@ export function TenantBackupSection({
         <Button
           type="button"
           color="primary"
-          variant="flat"
           size="sm"
           startContent={<Download size={14} />}
-          className="!rounded-2xl font-medium"
+          className="!rounded-2xl shadow-glow-sm font-medium"
           isLoading={isExporting}
           onPress={onExport}
         >

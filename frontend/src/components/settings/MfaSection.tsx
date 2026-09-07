@@ -123,10 +123,9 @@ export function MfaSection() {
           <Button
             type="button"
             color="primary"
-            variant="flat"
             size="sm"
             startContent={<ShieldCheck size={14} />}
-            className="!rounded-2xl font-medium shrink-0"
+            className="!rounded-2xl shadow-glow-sm font-medium shrink-0"
             onPress={() => setSetupOpen(true)}
           >
             Set up

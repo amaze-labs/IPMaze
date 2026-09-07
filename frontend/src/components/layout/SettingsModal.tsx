@@ -51,7 +51,7 @@ import {
   updateUser,
 } from "@/api/endpoints/users";
 import { getPasswordPolicy } from "@/api/endpoints/auth";
-import { allOk, checkPassword } from "@/auth/passwordPolicy";
+import { allOk, checkPassword, type PolicyCheck } from "@/auth/passwordPolicy";
 import { exportAll, importAll } from "@/api/endpoints/transfer";
 import { deletePersonalWorkspace } from "@/api/endpoints/workspace";
 import { ConvertToTenantModal } from "@/components/layout/ConvertToTenantModal";
@@ -408,6 +408,28 @@ export function SettingsModal({
     ? checkPassword(newPassword, policyQuery.data)
     : [];
   const policySatisfied = !policyQuery.data || allOk(policyChecks);
+
+  // The confirm field gates the submit too, but the checklist above only
+  // mirrors the BACKEND policy (length-only, per NIST), so an empty or
+  // mismatched confirm left the button grey with nothing on screen saying
+  // why. Surface it twice: as a checklist row, and as a one-line reason
+  // next to the button that covers every condition the gate looks at —
+  // including the current-password field, which has no row of its own.
+  const passwordsMatch =
+    confirmPassword.length > 0 && newPassword === confirmPassword;
+  const passwordChecks: PolicyCheck[] = [
+    ...policyChecks,
+    { label: "Passwords match", ok: passwordsMatch },
+  ];
+  const passwordBlocker = !oldPassword
+    ? "Enter your current password"
+    : !newPassword || !confirmPassword
+      ? "Fill in the new password twice"
+      : !policySatisfied
+        ? "The new password doesn't meet the requirements"
+        : !passwordsMatch
+          ? "The new passwords don't match"
+          : null;
 
   // ---- Password change -----------------------------------------------
   const passwordMutation = useMutation({
@@ -818,7 +840,7 @@ export function SettingsModal({
                           <Button
                             color="primary"
                             size="sm"
-                            className="!rounded-2xl font-medium"
+                            className="!rounded-2xl shadow-glow-sm font-medium"
                             isLoading={accountMutation.isPending}
                             isDisabled={!accountChanged}
                             onPress={() => accountMutation.mutate()}
@@ -965,11 +987,11 @@ export function SettingsModal({
                               />
                             </div>
                           </div>
-                          {policyChecks.length > 0 && (
+                          {passwordChecks.length > 0 && (
                             <ul
                               className="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-0.5 pl-1"
                               aria-label="Password requirements">
-                              {policyChecks.map((c) => (
+                              {passwordChecks.map((c) => (
                                 <li
                                   key={c.label}
                                   className={`flex items-center gap-1.5 text-[11px] transition-colors ${
@@ -996,18 +1018,24 @@ export function SettingsModal({
                               {passwordError}
                             </p>
                           )}
-                          <div className="flex justify-end pt-1">
+                          <div className="flex items-center justify-end gap-3 pt-1">
+                            {passwordBlocker && (
+                              <span className="text-[11px] text-default-500 text-right">
+                                {passwordBlocker}
+                              </span>
+                            )}
                             <Button
                               type="submit"
                               color="primary"
                               size="sm"
-                              className="!rounded-2xl font-medium"
+                              className="!rounded-2xl shadow-glow-sm font-medium"
                               isLoading={passwordMutation.isPending}
                               isDisabled={
                                 !oldPassword ||
                                 !newPassword ||
                                 !confirmPassword ||
-                                !policySatisfied
+                                !policySatisfied ||
+                                !passwordsMatch
                               }
                               startContent={
                                 passwordSaved ? <Check size={14} /> : undefined
@@ -1080,7 +1108,6 @@ export function SettingsModal({
                             type="button"
                             color="primary"
                             className="!rounded-2xl w-full font-medium"
-                            isDisabled={!tokenQuery.data?.token}
                             startContent={
                               tokenCopied ? (
                                 <Check size={16} />
@@ -1125,10 +1152,9 @@ export function SettingsModal({
                           <Button
                             type="button"
                             color="primary"
-                            variant="flat"
                             size="sm"
                             startContent={<Key size={14} />}
-                            className="!rounded-2xl font-medium"
+                            className="!rounded-2xl shadow-glow-sm font-medium"
                             isLoading={resetTokenMutation.isPending}
                             onPress={() => resetTokenMutation.mutate()}>
                             Generate token
@@ -1326,10 +1352,9 @@ export function SettingsModal({
                       <Button
                         type="button"
                         color="primary"
-                        variant="flat"
                         size="sm"
                         startContent={<Download size={14} />}
-                        className="!rounded-2xl font-medium"
+                        className="!rounded-2xl shadow-glow-sm font-medium"
                         isLoading={isExporting}
                         onPress={onExport}>
                         Export to JSON
@@ -1368,10 +1393,9 @@ export function SettingsModal({
                           <Button
                             type="button"
                             color="primary"
-                            variant="flat"
                             size="sm"
                             startContent={<Building2 size={14} />}
-                            className="!rounded-2xl font-medium"
+                            className="!rounded-2xl shadow-glow-sm font-medium"
                             onPress={() => setShowConvertToTenant(true)}>
                             Convert to tenant…
                           </Button>
