@@ -1,5 +1,7 @@
+import { useMemo } from "react";
 import { Button, Input, Select, SelectItem } from "@heroui/react";
 import {
+  Filter,
   Network as NetworkIcon,
   Search,
   Shield,
@@ -7,7 +9,7 @@ import {
   X,
 } from "lucide-react";
 
-import { WIFI_BANDS, WIFI_SECURITY } from "@/api/schemas";
+import { Site, WIFI_BANDS, WIFI_SECURITY } from "@/api/schemas";
 
 export interface WifisFilters {
   search: string;
@@ -15,6 +17,10 @@ export interface WifisFilters {
   security: string | null;
   // Whether at least one Network has this Wifi as its `wifi_id`.
   assigned: "all" | "yes" | "no";
+  // Site id. A Wifi has no site of its own — it reaches one through the
+  // networks mapped to it and through the APs broadcasting it, so the
+  // page derives the set and this only holds the selection.
+  siteId: string | null;
 }
 
 export const emptyWifisFilters: WifisFilters = {
@@ -22,11 +28,13 @@ export const emptyWifisFilters: WifisFilters = {
   band: null,
   security: null,
   assigned: "all",
+  siteId: null,
 };
 
 interface WifisFilterBarProps {
   value: WifisFilters;
   onChange: (filters: WifisFilters) => void;
+  sites: Site[];
 }
 
 const inputClassNames = {
@@ -43,12 +51,25 @@ const selectClassNames = {
   value: "text-sm",
 };
 
-export function WifisFilterBar({ value, onChange }: WifisFilterBarProps) {
+export function WifisFilterBar({
+  value,
+  onChange,
+  sites,
+}: WifisFilterBarProps) {
+  const sortedSites = useMemo(
+    () =>
+      [...sites].sort((a, b) =>
+        a.name.localeCompare(b.name, undefined, { sensitivity: "base" })
+      ),
+    [sites]
+  );
+
   const isFiltered =
     value.search.trim() !== "" ||
     value.band !== null ||
     value.security !== null ||
-    value.assigned !== "all";
+    value.assigned !== "all" ||
+    value.siteId !== null;
 
   const update = (patch: Partial<WifisFilters>) =>
     onChange({ ...value, ...patch });
@@ -72,6 +93,35 @@ export function WifisFilterBar({ value, onChange }: WifisFilterBarProps) {
         onClear={() => update({ search: "" })}
         className="basis-full sm:basis-0 sm:flex-1 sm:min-w-[220px]"
       />
+
+      {/* Site — same slot and glyph as the other filter bars. An SSID
+          matches when a network mapped to it, or an AP broadcasting it,
+          sits in the site; one broadcast at several sites shows under
+          each of them. */}
+      <Select
+        aria-label="Filter by site"
+        placeholder="Site"
+        selectedKeys={value.siteId ? [value.siteId] : []}
+        onSelectionChange={(keys) => {
+          const k = Array.from(keys)[0];
+          update({ siteId: k ? String(k) : null });
+        }}
+        disallowEmptySelection={false}
+        variant="bordered"
+        radius="md"
+        classNames={selectClassNames}
+        className="basis-full sm:basis-auto sm:w-[140px] sm:shrink-0"
+        isDisabled={sortedSites.length === 0}
+        startContent={
+          <Filter size={14} className="text-default-400 shrink-0" />
+        }
+      >
+        {sortedSites.map((s) => (
+          <SelectItem key={s.id} textValue={s.name}>
+            {s.name}
+          </SelectItem>
+        ))}
+      </Select>
 
       {/* Band */}
       <Select

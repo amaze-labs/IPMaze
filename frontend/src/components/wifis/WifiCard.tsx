@@ -3,6 +3,8 @@ import { Card, CardBody, Chip, Tooltip } from "@heroui/react";
 import {
   Wifi as WifiIcon,
   Lock,
+  MapPin,
+  Router,
   ShieldOff,
   Copy,
   Check,
@@ -15,9 +17,24 @@ import { Wifi } from "@/api/schemas";
 import { copyToClipboard } from "@/lib/utils";
 import { WifiQrModal } from "./WifiQrModal";
 
+/**
+ * A site this SSID reaches, and how. A Wifi row has no site of its own:
+ * it gets one through the networks mapped to it (`Network.wifi_id`) and
+ * through the APs broadcasting it (`NetworkAppliance.wifi_ids`), which
+ * is why both flags are carried — the card shows WHY a site is listed,
+ * otherwise the site filter's result is unexplainable.
+ */
+export interface WifiSiteRef {
+  id: string;
+  name: string;
+  viaNetwork: boolean;
+  viaAp: boolean;
+}
+
 interface WifiCardProps {
   wifi: Wifi;
   networkCount: number;
+  sites: WifiSiteRef[];
   onEdit: (wifi: Wifi) => void;
   index?: number;
 }
@@ -33,6 +50,7 @@ function parseBands(band: string | null | undefined): string[] {
 export function WifiCard({
   wifi,
   networkCount,
+  sites,
   onEdit,
   index = 0,
 }: WifiCardProps) {
@@ -140,6 +158,60 @@ export function WifiCard({
             ) : (
               <span className="text-[10px] uppercase tracking-[0.18em] text-default-400/50 italic font-sans self-center">
                 No band set
+              </span>
+            )}
+          </div>
+
+          {/* Sites — derived, never stored on the Wifi row. The glyph says
+              where the link comes from: a network mapped to this SSID, an
+              AP broadcasting it, or both. Same fixed-height treatment as
+              the bands row so cards stay aligned. */}
+          <div className="flex flex-wrap gap-1.5 min-h-6">
+            {sites.length > 0 ? (
+              sites.map((site) => {
+                const Glyph =
+                  site.viaNetwork && site.viaAp
+                    ? MapPin
+                    : site.viaAp
+                      ? Router
+                      : NetworkIcon;
+                const how =
+                  site.viaNetwork && site.viaAp
+                    ? "Mapped to a network here, and broadcast by an AP here"
+                    : site.viaAp
+                      ? "Broadcast by an AP at this site"
+                      : "Mapped to a network at this site";
+                return (
+                  <Tooltip
+                    key={site.id}
+                    content={how}
+                    delay={400}
+                    radius="md"
+                    classNames={{
+                      content:
+                        "bg-content1/95 border border-foreground/[0.08]",
+                    }}
+                  >
+                    <Chip
+                      size="sm"
+                      variant="flat"
+                      startContent={
+                        <Glyph size={10} className="ml-1 text-default-400" />
+                      }
+                      classNames={{
+                        base: "h-6 bg-foreground/[0.04] border border-foreground/[0.08] max-w-[160px]",
+                        content:
+                          "text-[10px] tracking-wider px-1.5 text-default-500 truncate",
+                      }}
+                    >
+                      {site.name}
+                    </Chip>
+                  </Tooltip>
+                );
+              })
+            ) : (
+              <span className="text-[10px] uppercase tracking-[0.18em] text-default-400/50 italic font-sans self-center">
+                No site
               </span>
             )}
           </div>

@@ -5,7 +5,10 @@ import { FilterX, Plus, Wifi as WifiIcon, RefreshCw } from "lucide-react";
 
 import { listWifis } from "@/api/endpoints/wifis";
 import { listNetworks } from "@/api/endpoints/networks";
+import { listAppliances } from "@/api/endpoints/appliances";
+import { listSites } from "@/api/endpoints/sites";
 import { Wifi } from "@/api/schemas";
+import { WifiSiteRef } from "@/components/wifis/WifiCard";
 import { WifisGrid } from "@/components/wifis/WifisGrid";
 import { WifiFormModal } from "@/components/wifis/WifiFormModal";
 import {
@@ -31,9 +34,48 @@ export function WifisPage() {
     queryKey: ["networks"],
     queryFn: listNetworks,
   });
+  // An SSID reaches a site two ways — through the networks mapped to it
+  // and through the APs broadcasting it — so the appliance list comes
+  // along. `ApplianceRead` already carries `site_id` and `wifi_ids`, so
+  // this is one request, no extra endpoint.
+  const appliancesQuery = useQuery({
+    queryKey: ["appliances"],
+    queryFn: listAppliances,
+  });
+  const sitesQuery = useQuery({
+    queryKey: ["sites"],
+    queryFn: listSites,
+  });
 
   const wifis = wifisQuery.data ?? [];
   const networks = networksQuery.data ?? [];
+  const appliances = appliancesQuery.data ?? [];
+  const sites = sitesQuery.data ?? [];
+
+  // The cards read from all four lists — a card rendered before the
+  // networks/appliances land would flash "No site" and a 0 network
+  // count — so the spinner waits for the whole set.
+  const isLoading =
+    wifisQuery.isLoading ||
+    networksQuery.isLoading ||
+    appliancesQuery.isLoading ||
+    sitesQuery.isLoading;
+  const isError =
+    wifisQuery.isError ||
+    networksQuery.isError ||
+    appliancesQuery.isError ||
+    sitesQuery.isError;
+  const error =
+    wifisQuery.error ??
+    networksQuery.error ??
+    appliancesQuery.error ??
+    sitesQuery.error;
+  const refetchAll = () => {
+    void wifisQuery.refetch();
+    void networksQuery.refetch();
+    void appliancesQuery.refetch();
+    void sitesQuery.refetch();
+  };
 
   const assignedWifiIds = useMemo(() => {
     const s = new Set<string>();
@@ -42,6 +84,54 @@ export function WifisPage() {
     }
     return s;
   }, [networks]);
+
+  // Sites per SSID, with the origin of each link so the card can say why
+  // a site is listed. Union of both paths: a Wifi mapped to networks in
+  // two sites, or broadcast by APs in two sites, belongs to both.
+  const sitesByWifi = useMemo(() => {
+    const siteById = new Map(sites.map((s) => [s.id, s]));
+    const acc = new Map<string, Map<string, WifiSiteRef>>();
+    const touch = (
+      wifiId: string,
+      siteId: string,
+      origin: "network" | "ap"
+    ) => {
+      const site = siteById.get(siteId);
+      if (!site) return;
+      let bySite = acc.get(wifiId);
+      if (!bySite) {
+        bySite = new Map();
+        acc.set(wifiId, bySite);
+      }
+      const ref = bySite.get(siteId) ?? {
+        id: site.id,
+        name: site.name,
+        viaNetwork: false,
+        viaAp: false,
+      };
+      if (origin === "network") ref.viaNetwork = true;
+      else ref.viaAp = true;
+      bySite.set(siteId, ref);
+    };
+
+    for (const n of networks) {
+      if (n.wifi_id) touch(n.wifi_id, n.site_id, "network");
+    }
+    for (const a of appliances) {
+      for (const wifiId of a.wifi_ids) touch(wifiId, a.site_id, "ap");
+    }
+
+    const out = new Map<string, WifiSiteRef[]>();
+    for (const [wifiId, bySite] of acc) {
+      out.set(
+        wifiId,
+        [...bySite.values()].sort((x, y) =>
+          x.name.localeCompare(y.name, undefined, { sensitivity: "base" })
+        )
+      );
+    }
+    return out;
+  }, [networks, appliances, sites]);
 
   const filteredWifis = useMemo(() => {
     const q = filters.search.trim().toLowerCase();
@@ -61,6 +151,14 @@ export function WifisPage() {
       if (filters.assigned === "yes" && !isAssigned) return false;
       if (filters.assigned === "no" && isAssigned) return false;
 
+      // An SSID with no network and no AP reaches no site, so it drops
+      // out as soon as a site is picked.
+      if (
+        filters.siteId &&
+        !sitesByWifi.get(w.id)?.some((s) => s.id === filters.siteId)
+      )
+        return false;
+
       if (q) {
         const matches =
           w.ssid.toLowerCase().includes(q) ||
@@ -69,7 +167,7 @@ export function WifisPage() {
       }
       return true;
     });
-  }, [wifis, filters, assignedWifiIds]);
+  }, [wifis, filters, assignedWifiIds, sitesByWifi]);
 
   const totalCount = wifis.length;
   const visibleCount = filteredWifis.length;
@@ -77,7 +175,8 @@ export function WifisPage() {
     filters.search.trim() !== "" ||
     filters.band !== null ||
     filters.security !== null ||
-    filters.assigned !== "all";
+    filters.assigned !== "all" ||
+    filters.siteId !== null;
 
   const openCreate = () => {
     setEditing(null);
@@ -129,19 +228,19 @@ export function WifisPage() {
         </div>
       </header>
 
-      {wifisQuery.isLoading ? (
+      {isLoading ? (
         <div className="flex items-center justify-center py-24">
           <Spinner color="primary" size="lg" />
         </div>
-      ) : wifisQuery.isError ? (
+      ) : isError ? (
         <EmptyState
           icon={<WifiIcon size={24} />}
           title="Couldn't load Wi-Fi networks"
-          description={(wifisQuery.error as Error).message}
+          description={(error as Error).message}
           action={{
             label: "Retry",
             icon: <RefreshCw size={14} />,
-            onClick: () => wifisQuery.refetch(),
+            onClick: refetchAll,
           }}
         />
       ) : wifis.length === 0 ? (
@@ -161,7 +260,7 @@ export function WifisPage() {
         />
       ) : (
         <>
-          <WifisFilterBar value={filters} onChange={setFilters} />
+          <WifisFilterBar value={filters} onChange={setFilters} sites={sites} />
 
           {filteredWifis.length === 0 ? (
             <EmptyState
@@ -175,7 +274,12 @@ export function WifisPage() {
               }}
             />
           ) : (
-            <WifisGrid wifis={filteredWifis} networks={networks} onEdit={openEdit} />
+            <WifisGrid
+              wifis={filteredWifis}
+              networks={networks}
+              sitesByWifi={sitesByWifi}
+              onEdit={openEdit}
+            />
           )}
         </>
       )}

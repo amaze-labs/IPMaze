@@ -1,15 +1,22 @@
 import { useMemo } from "react";
 
 import { Network, Wifi } from "@/api/schemas";
-import { WifiCard } from "./WifiCard";
+import { WifiCard, WifiSiteRef } from "./WifiCard";
 
 interface WifisGridProps {
   wifis: Wifi[];
   networks: Network[];
+  /** Derived by the page — see `WifiSiteRef`. Missing key = no site. */
+  sitesByWifi: Map<string, WifiSiteRef[]>;
   onEdit: (wifi: Wifi) => void;
 }
 
-export function WifisGrid({ wifis, networks, onEdit }: WifisGridProps) {
+export function WifisGrid({
+  wifis,
+  networks,
+  sitesByWifi,
+  onEdit,
+}: WifisGridProps) {
   const networkCountByWifi = useMemo(() => {
     const m = new Map<string, number>();
     for (const n of networks) {
@@ -25,6 +32,7 @@ export function WifisGrid({ wifis, networks, onEdit }: WifisGridProps) {
           key={wifi.id}
           wifi={wifi}
           networkCount={networkCountByWifi.get(wifi.id) ?? 0}
+          sites={sitesByWifi.get(wifi.id) ?? []}
           onEdit={onEdit}
           index={i}
         />
