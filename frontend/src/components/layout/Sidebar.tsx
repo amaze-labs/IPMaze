@@ -257,36 +257,42 @@ export function Sidebar({
         </nav>
       )}
 
-      {/* Settings button (opens modal) */}
-      <div className="mb-3">
-        <button
-          type="button"
-          onClick={() => {
-            setSettingsOpen(true);
-            handleNavClick();
-          }}
-          className="w-full flex items-center gap-3 px-3 py-2 rounded-xl text-default-500 hover:bg-foreground/[0.03] hover:text-foreground transition-colors">
-          <Settings size={17} strokeWidth={1.75} />
-          <span className="text-sm font-medium tracking-tight">Settings</span>
-        </button>
-      </div>
-
-      {/* User card */}
-      <div className="flex items-center gap-3 p-2.5 rounded-2xl bg-foreground/[0.03] border border-foreground/[0.06]">
+      {/* User card — the one account control in the footer: it opens
+          Settings. The standalone gear row that used to sit above it is
+          gone; both pointed at the same dialog and cost a row of height.
+          Text lives in <span>s, not <p>s: this is a <button> now, and a
+          <p> inside one is invalid. */}
+      <button
+        type="button"
+        onClick={() => {
+          setSettingsOpen(true);
+          handleNavClick();
+        }}
+        aria-label={`Open settings — signed in as ${
+          user?.username ?? "anonymous"
+        }`}
+        className="group mt-2 w-full flex items-center gap-3 p-2.5 rounded-2xl bg-foreground/[0.03] border border-foreground/[0.06] text-left hover:bg-foreground/[0.05] hover:border-foreground/[0.10] transition-colors outline-none focus-visible:ring-2 focus-visible:ring-primary/50">
         <UserAvatar
           avatarBase64={user?.avatar_base64}
           gravatarUrl={user?.gravatar_url}
           name={user?.full_name ?? user?.username}
         />
-        <div className="flex-1 min-w-0">
-          <p className="text-sm font-semibold truncate tracking-tight">
+        <span className="flex-1 min-w-0">
+          <span className="block text-sm font-semibold truncate tracking-tight">
             {user?.full_name ?? user?.username ?? "—"}
-          </p>
-          <p className="text-[11px] text-default-500 truncate font-mono">
+          </span>
+          <span className="block text-[11px] text-default-500 truncate font-mono">
             @{user?.username ?? "anonymous"}
-          </p>
-        </div>
-      </div>
+          </span>
+        </span>
+        {/* Keeps the "this opens Settings" affordance the removed row
+            used to carry. */}
+        <Settings
+          size={15}
+          strokeWidth={1.75}
+          className="shrink-0 text-default-400 group-hover:text-foreground transition-colors"
+        />
+      </button>
     </>
   );
 
