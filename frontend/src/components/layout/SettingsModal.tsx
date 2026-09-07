@@ -591,8 +591,17 @@ export function SettingsModal({
       placement="center"
       scrollBehavior="inside"
       classNames={{
-        base: "sm:!rounded-3xl !rounded-none !m-0 sm:my-0 h-dvh sm:h-auto !max-h-dvh sm:!max-h-[calc(100dvh-2rem)] bg-content1/95 border border-foreground/[0.08]",
-        wrapper: "items-stretch sm:items-center !p-0 sm:p-4 [&>*]:!max-h-dvh",
+        // Desktop: `sm:h-auto` + `sm:!max-h-[85vh]`, the same shape every
+        // form modal uses — the dialog hugs its content and only the body
+        // scrolls (scrollBehavior="inside"), header and footer stay put.
+        // Mobile keeps the full-screen sheet.
+        base: "sm:!rounded-3xl !rounded-none !m-0 sm:my-0 h-dvh sm:h-auto !max-h-dvh sm:!max-h-[85vh] bg-content1/95 border border-foreground/[0.08]",
+        // The dvh clamp on the wrapper's child is a MOBILE guard and has to
+        // stay scoped to it: unscoped it also matches on desktop, where it
+        // wins over the base's own max-height — same specificity, but
+        // Tailwind emits arbitrary-variant utilities after the responsive
+        // ones — and stretches the dialog back to the full viewport.
+        wrapper: "items-stretch sm:items-center !p-0 sm:p-4 max-sm:[&>*]:!max-h-dvh",
         backdrop: "bg-background/70 backdrop-blur-md",
         header: "border-b border-foreground/[0.06] pt-safe-modal sm:!pt-3",
         footer: "border-t border-foreground/[0.06] pb-safe-modal sm:!pb-3",
