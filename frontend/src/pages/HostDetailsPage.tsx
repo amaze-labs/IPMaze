@@ -39,6 +39,7 @@ import { DetailsSection } from "@/components/common/DetailsSection";
 import { DetailsField } from "@/components/common/DetailsField";
 import { EmptyState } from "@/components/common/EmptyState";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
+import { CopyableChip } from "@/components/common/CopyableValue";
 import { HostFormModal } from "@/components/hosts/HostFormModal";
 import { ConnectInterfaceModal } from "@/components/bonds/ConnectInterfaceModal";
 import { portName } from "@/lib/ports";
@@ -456,34 +457,30 @@ export function HostDetailsPage() {
                       </div>
                       <div className="flex flex-wrap gap-1.5">
                         {iface.ip ? (
-                          <Chip
-                            size="sm"
-                            variant="flat"
+                          <CopyableChip
+                            value={iface.ip}
+                            kind="IP"
                             classNames={{
                               base: "h-5 bg-foreground/[0.04] border border-foreground/[0.08]",
                               content:
                                 "text-[10px] font-mono tracking-wider px-1.5 text-default-500",
                             }}
-                          >
-                            {iface.ip}
-                          </Chip>
+                          />
                         ) : (
                           <span className="text-[10px] font-mono tracking-wider px-1.5 text-default-400">
                             —
                           </span>
                         )}
                         {iface.mac && (
-                          <Chip
-                            size="sm"
-                            variant="flat"
+                          <CopyableChip
+                            value={iface.mac}
+                            kind="MAC"
                             classNames={{
                               base: "h-5 bg-foreground/[0.04] border border-foreground/[0.08]",
                               content:
                                 "text-[10px] font-mono tracking-wider px-1.5 text-default-500",
                             }}
-                          >
-                            {iface.mac}
-                          </Chip>
+                          />
                         )}
                       </div>
                       {net && (

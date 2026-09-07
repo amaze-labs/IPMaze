@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 
 import { Cluster, Host, HostKind, Interface, Label } from "@/api/schemas";
+import { CopyableChip } from "@/components/common/CopyableValue";
 import { clusterColor } from "@/lib/clusterColor";
 import { labelColor } from "@/lib/labelColor";
 
@@ -285,23 +286,39 @@ export function HostsTable({
                       onClick={(e) => e.stopPropagation()}
                       className="flex flex-nowrap items-center gap-1.5 pl-12 outline-none focus-visible:ring-1 focus-visible:ring-primary/40 rounded-md"
                     >
-                      {visibleInterfaces.map((iface) => (
-                        <Chip
-                          key={iface.id}
-                          size="sm"
-                          variant="flat"
-                          startContent={
-                            <Network size={10} className="ml-1" />
-                          }
-                          classNames={{
-                            base: "h-5 shrink-0 bg-foreground/[0.04] border border-foreground/[0.08]",
-                            content:
-                              "text-[9px] font-mono tracking-wider px-1.5 text-default-500 font-medium whitespace-nowrap",
-                          }}
-                        >
-                          {iface.ip || "—"}
-                        </Chip>
-                      ))}
+                      {visibleInterfaces.map((iface) =>
+                        iface.ip ? (
+                          <CopyableChip
+                            key={iface.id}
+                            value={iface.ip}
+                            kind="IP"
+                            startContent={
+                              <Network size={10} className="ml-1" />
+                            }
+                            classNames={{
+                              base: "h-5 shrink-0 bg-foreground/[0.04] border border-foreground/[0.08]",
+                              content:
+                                "text-[9px] font-mono tracking-wider px-1.5 text-default-500 font-medium whitespace-nowrap",
+                            }}
+                          />
+                        ) : (
+                          <Chip
+                            key={iface.id}
+                            size="sm"
+                            variant="flat"
+                            startContent={
+                              <Network size={10} className="ml-1" />
+                            }
+                            classNames={{
+                              base: "h-5 shrink-0 bg-foreground/[0.04] border border-foreground/[0.08]",
+                              content:
+                                "text-[9px] font-mono tracking-wider px-1.5 text-default-500 font-medium whitespace-nowrap",
+                            }}
+                          >
+                            —
+                          </Chip>
+                        )
+                      )}
                       {hiddenCount > 0 && (
                         <Chip
                           size="sm"
@@ -524,23 +541,39 @@ export function HostsTable({
                           onClick={(e) => e.stopPropagation()}
                           className="flex flex-nowrap items-center gap-1.5 outline-none focus-visible:ring-1 focus-visible:ring-primary/40 rounded-md"
                         >
-                          {visibleInterfaces.map((iface) => (
-                            <Chip
-                              key={iface.id}
-                              size="sm"
-                              variant="flat"
-                              startContent={
-                                <Network size={10} className="ml-1" />
-                              }
-                              classNames={{
-                                base: "h-6 shrink-0 bg-foreground/[0.04] border border-foreground/[0.08]",
-                                content:
-                                  "text-[10px] font-mono tracking-wider px-1.5 text-default-500 font-medium whitespace-nowrap",
-                              }}
-                            >
-                              {iface.ip || "—"}
-                            </Chip>
-                          ))}
+                          {visibleInterfaces.map((iface) =>
+                            iface.ip ? (
+                              <CopyableChip
+                                key={iface.id}
+                                value={iface.ip}
+                                kind="IP"
+                                startContent={
+                                  <Network size={10} className="ml-1" />
+                                }
+                                classNames={{
+                                  base: "h-6 shrink-0 bg-foreground/[0.04] border border-foreground/[0.08]",
+                                  content:
+                                    "text-[10px] font-mono tracking-wider px-1.5 text-default-500 font-medium whitespace-nowrap",
+                                }}
+                              />
+                            ) : (
+                              <Chip
+                                key={iface.id}
+                                size="sm"
+                                variant="flat"
+                                startContent={
+                                  <Network size={10} className="ml-1" />
+                                }
+                                classNames={{
+                                  base: "h-6 shrink-0 bg-foreground/[0.04] border border-foreground/[0.08]",
+                                  content:
+                                    "text-[10px] font-mono tracking-wider px-1.5 text-default-500 font-medium whitespace-nowrap",
+                                }}
+                              >
+                                —
+                              </Chip>
+                            )
+                          )}
                           {hiddenCount > 0 && (
                             <Chip
                               size="sm"

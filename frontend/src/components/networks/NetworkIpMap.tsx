@@ -22,6 +22,7 @@ import {
   NetworkAppliance,
   Vip,
 } from "@/api/schemas";
+import { CopyableValue } from "@/components/common/CopyableValue";
 import { clusterColor } from "@/lib/clusterColor";
 import { intToIp, ipToInt, parseSubnet } from "@/lib/subnet";
 
@@ -724,9 +725,11 @@ const MobileIpRow = memo(function MobileIpRow({
   const body = (
     <div className="px-3 py-2.5 flex flex-col gap-1.5">
       <div className="flex items-center justify-between gap-2">
-        <span className="font-mono text-foreground tabular-nums text-sm">
-          {row.ip}
-        </span>
+        <CopyableValue
+          value={row.ip}
+          kind="IP"
+          className="font-mono text-foreground tabular-nums text-sm"
+        />
         <Chip
           size="sm"
           variant="flat"
@@ -780,8 +783,12 @@ const MobileIpRow = memo(function MobileIpRow({
         </div>
       )}
       {mac && (
-        <div className="text-[10px] text-default-500 font-mono uppercase tracking-wider leading-snug">
-          {mac}
+        <div className="leading-snug">
+          <CopyableValue
+            value={mac}
+            kind="MAC"
+            className="text-[10px] text-default-500 font-mono uppercase tracking-wider"
+          />
         </div>
       )}
       {description && (
@@ -850,6 +857,7 @@ const IpMapRow = memo(function IpMapRow({
   const ownerIcon = row.vip ? Waypoints : row.appliance ? Router : HostIcon;
   const clusterId = row.host?.cluster_id ?? row.vip?.cluster_id ?? null;
   const cluster = clusterId ? clustersById.get(clusterId) : undefined;
+  const mac = row.iface?.mac ?? row.vip?.mac ?? row.appliance?.management_mac;
   const linkTo = rowLinkTarget(row);
 
   // We can't wrap a <tr> in a <Link> (invalid HTML), so we replicate
@@ -886,9 +894,11 @@ const IpMapRow = memo(function IpMapRow({
       onAuxClick={linkTo ? handleAuxClick : undefined}
     >
       <td className="py-2.5 px-3 pl-5">
-        <span className="font-mono text-foreground tabular-nums">
-          {row.ip}
-        </span>
+        <CopyableValue
+          value={row.ip}
+          kind="IP"
+          className="font-mono text-foreground tabular-nums"
+        />
       </td>
       <td className="py-2.5 px-3">
         <Chip
@@ -949,10 +959,12 @@ const IpMapRow = memo(function IpMapRow({
         )}
       </td>
       <td className="py-2.5 px-3">
-        {row.iface?.mac || row.vip?.mac || row.appliance?.management_mac ? (
-          <span className="font-mono text-xs text-default-500 uppercase tracking-wider tabular-nums">
-            {row.iface?.mac ?? row.vip?.mac ?? row.appliance?.management_mac}
-          </span>
+        {mac ? (
+          <CopyableValue
+            value={mac}
+            kind="MAC"
+            className="font-mono text-xs text-default-500 uppercase tracking-wider tabular-nums"
+          />
         ) : (
           <span className="text-default-400/60 italic text-xs">—</span>
         )}
