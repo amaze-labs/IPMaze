@@ -26,7 +26,7 @@
     "lucide-react": "^0.452.0",
     "maplibre-gl": "^6.6.0",
     "qrcode.react": "^4.1.0",
-    "react": "^18.3.1",
+    "react": "^19.2.8",
     "react-colorful": "^5.7.0",
     "react-dom": "^18.3.1",
     "react-hook-form": "^7.53.0",
@@ -37,7 +37,7 @@
   },
   "devDependencies": {
     "@types/leaflet": "^1.9.14",
-    "@types/react": "^18.3.11",
+    "@types/react": "^19.2.18",
     "@types/react-dom": "^18.3.0",
     "@vite-pwa/assets-generator": "^1.0.2",
     "@vitejs/plugin-react": "^6.0.2",
