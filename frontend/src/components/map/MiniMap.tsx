@@ -91,7 +91,7 @@ export function MiniMap({
   );
 
   return (
-    <div className="relative h-full w-full">
+    <div className="relative z-0 isolate h-full w-full">
       <MapContainer
         center={[latitude, longitude]}
         zoom={zoom}
@@ -112,9 +112,13 @@ export function MiniMap({
       </MapContainer>
       {/* attributionControl is off on both Leaflet and MapLibre, so the
           credit is rendered here instead — bottom-LEFT, because the site
-          card floats its public-address chip at bottom-right. */}
+          card floats its public-address chip at bottom-right. The z-index
+          stays low (2, same as the lifted Leaflet panes): it only has to
+          clear the tile canvas. With a high value the label painted over
+          modal backdrops (HeroUI's overlay sits at z-50), and the wrapper
+          above isolates its own stacking context so it can't leak again. */}
       {showAttribution && (
-        <span className="absolute bottom-0.5 left-1 z-[400] select-none text-[9px] text-foreground-500">
+        <span className="absolute bottom-0.5 left-1 z-[2] select-none text-[9px] text-foreground-500">
           <a
             href="https://www.openmaptiles.org/"
             target="_blank"
