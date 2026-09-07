@@ -239,7 +239,7 @@ export const WifiSchema = z.object({
   updated_at: z.string(),
 });
 
-export const WifiCreateSchema = z.object({
+const WifiFieldsSchema = z.object({
   ssid: z
     .string()
     .min(1, "SSID is required")
@@ -253,7 +253,33 @@ export const WifiCreateSchema = z.object({
   security: z.enum(WIFI_SECURITY).optional().nullable(),
 });
 
-export const WifiUpdateSchema = WifiCreateSchema.partial();
+// Password and security imply each other: a PSK with no scheme is
+// contradictory, a scheme with no PSK describes a network nobody can join
+// from what we store. Mirrors `validate_wifi_password_security` in the
+// backend.
+export const WifiCreateSchema = WifiFieldsSchema.superRefine((v, ctx) => {
+  const hasPassword = !!v.password;
+  const hasSecurity = !!v.security;
+  if (hasPassword && !hasSecurity) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["security"],
+      message: "Pick a security type when a password is set",
+    });
+  }
+  if (hasSecurity && !hasPassword) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["password"],
+      message: "A password is required for this security type",
+    });
+  }
+});
+
+// Partial by definition, so it cannot carry the rule above: a patch that
+// clears one half says nothing about the other. The API checks the merged
+// row instead (`update_wifi`).
+export const WifiUpdateSchema = WifiFieldsSchema.partial();
 
 export type Wifi = z.infer<typeof WifiSchema>;
 export type WifiCreate = z.infer<typeof WifiCreateSchema>;

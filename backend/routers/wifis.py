@@ -3,7 +3,13 @@ from uuid import UUID
 from fastapi import APIRouter, HTTPException, Depends
 from sqlmodel import Session, select
 
-from models import Wifi, WifiCreate, WifiRead, WifiUpdate
+from models import (
+    Wifi,
+    WifiCreate,
+    WifiRead,
+    WifiUpdate,
+    validate_wifi_password_security,
+)
 from dependencies import get_session, get_context, require_write, RequestContext
 from routers._scope import owner_fields, scope_list, scoped_get
 
@@ -38,6 +44,18 @@ def update_wifi(
 
     for key, value in wifi.model_dump(exclude_unset=True).items():
         setattr(wifi_db, key, value)
+
+    # Password/security coherence has to be checked on the MERGED row:
+    # `WifiUpdate` is partial, so clearing one of the two arrives as a
+    # request that says nothing about the other. A row already stored in
+    # the contradictory state therefore fails on its next edit — that is
+    # deliberate, it is the only prompt to fix it (the scheme cannot be
+    # inferred from a stored passphrase).
+    try:
+        validate_wifi_password_security(wifi_db.password, wifi_db.security)
+    except ValueError as exc:
+        session.rollback()
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
     session.add(wifi_db)
     session.commit()

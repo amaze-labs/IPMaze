@@ -12,7 +12,7 @@ import {
   Textarea,
   Tooltip,
 } from "@heroui/react";
-import { useForm, Controller } from "react-hook-form";
+import { useForm, Controller, useWatch } from "react-hook-form";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Check, Copy, Eye, EyeOff, Trash2 } from "lucide-react";
 import { format, formatDistanceToNow } from "date-fns";
@@ -124,8 +124,30 @@ export function WifiFormModal({
     control,
     handleSubmit,
     reset,
+    setValue,
     formState: { errors, isSubmitting },
   } = useForm<FormValues>({ defaultValues: emptyForm() });
+
+  // Password and security imply each other (the API enforces the same
+  // rule on the merged row). Rather than reporting the invalid state
+  // after a submit, the form keeps it unreachable: with a password the
+  // security select is required, and clearing the password clears and
+  // disables it — an open network is the only shape without a scheme.
+  const password = useWatch({ control, name: "password" });
+  const hasPassword = !!password;
+  useEffect(() => {
+    if (!hasPassword) setValue("security", "", { shouldValidate: true });
+  }, [hasPassword, setValue]);
+
+  // A row stored before the rule existed can hold a security type with no
+  // password. The effect above clears it — which is what makes the row
+  // saveable at all — so say it out loud instead of dropping it quietly.
+  const droppedSecurity = !hasPassword && !!wifi?.security ? wifi.security : null;
+  const securityHint = droppedSecurity
+    ? `Saved as ${droppedSecurity} but with no password — saving now stores it as open. Enter the password to keep it.`
+    : hasPassword
+      ? undefined
+      : "Set a password to choose a security type";
 
   const [showPw, setShowPw] = useState(false);
   const [pwCopied, setPwCopied] = useState(false);
@@ -336,11 +358,19 @@ export function WifiFormModal({
                       <Controller
                         control={control}
                         name="security"
+                        rules={{
+                          validate: (v) =>
+                            !hasPassword ||
+                            !!v ||
+                            "Pick a security type when a password is set",
+                        }}
                         render={({ field }) => (
                           <Select
                             id="wifi-security"
                             aria-label="Security"
-                            placeholder="None"
+                            placeholder={
+                              hasPassword ? "Required" : "None (open)"
+                            }
                             selectedKeys={field.value ? [field.value] : []}
                             onSelectionChange={(keys) => {
                               const k = Array.from(keys)[0];
@@ -348,6 +378,11 @@ export function WifiFormModal({
                             }}
                             variant="bordered"
                             radius="md"
+                            isRequired={hasPassword}
+                            isDisabled={!hasPassword}
+                            isInvalid={!!errors.security}
+                            errorMessage={errors.security?.message}
+                            description={securityHint}
                             classNames={selectClassNames}
                           >
                             {WIFI_SECURITY.map((s) => (

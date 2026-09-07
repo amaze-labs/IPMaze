@@ -771,6 +771,34 @@ class SitePublicIpUpdate(BaseModel):
 # WIFI
 # =====================================================================
 
+def validate_wifi_password_security(
+    password: Optional[str], security: Optional[str]
+) -> None:
+    """A Wifi's password and security type imply each other.
+
+    A PSK with no encryption scheme is contradictory (and leaves the join
+    QR code guessing a `T:` value), and a security type with no passphrase
+    describes an encrypted network nobody can join from what we store. So
+    only two shapes are accepted: password + security, or neither.
+
+    Raises ValueError — the callers are a pydantic validator (422) and the
+    PUT route, which checks the MERGED row: `WifiUpdate` is partial and
+    cannot see what the stored row already holds.
+    """
+    has_password = bool(password)
+    has_security = bool(security)
+    if has_password and not has_security:
+        raise ValueError(
+            "Security is required when a password is set: pick one of "
+            f"{sorted(ALLOWED_SECURITY)}"
+        )
+    if has_security and not has_password:
+        raise ValueError(
+            "A password is required when a security type is set (leave "
+            "security empty for an open network)"
+        )
+
+
 class WifiBase(SQLModel):
     ssid: str = Field(max_length=SSID_MAX)
     description: Optional[str] = Field(default=None, max_length=DESCRIPTION_MAX)
@@ -804,6 +832,11 @@ class WifiBase(SQLModel):
         if v not in ALLOWED_SECURITY:
             raise ValueError(f"Security must be one of {sorted(ALLOWED_SECURITY)}")
         return v
+
+    @model_validator(mode="after")
+    def _validate_password_security_coherence(self):
+        validate_wifi_password_security(self.password, self.security)
+        return self
 
 
 class Wifi(WifiBase, table=True):
