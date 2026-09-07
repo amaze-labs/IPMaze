@@ -1,26 +1,32 @@
 import { useMemo } from "react";
 import { Button, Input, Select, SelectItem } from "@heroui/react";
-import { Boxes, Search, Server, X } from "lucide-react";
+import { Boxes, Filter, Search, Server, X } from "lucide-react";
 
-import { Host } from "@/api/schemas";
+import { Host, Site } from "@/api/schemas";
 
 export interface ClustersFilters {
   search: string;
   membership: "all" | "with-members" | "empty";
   // Host id — when set, only clusters that contain this host pass.
   hostsContains: string | null;
+  // Site id — a cluster passes when at least one of its member hosts or
+  // VIPs sits in that site. A cluster has no site of its own (it can be
+  // stretched across several), so the page derives the set per cluster.
+  siteId: string | null;
 }
 
 export const emptyClustersFilters: ClustersFilters = {
   search: "",
   membership: "all",
   hostsContains: null,
+  siteId: null,
 };
 
 interface ClustersFilterBarProps {
   value: ClustersFilters;
   onChange: (filters: ClustersFilters) => void;
   hosts: Host[];
+  sites: Site[];
 }
 
 const inputClassNames = {
@@ -41,6 +47,7 @@ export function ClustersFilterBar({
   value,
   onChange,
   hosts,
+  sites,
 }: ClustersFilterBarProps) {
   const sortedHosts = useMemo(
     () =>
@@ -49,11 +56,19 @@ export function ClustersFilterBar({
       ),
     [hosts]
   );
+  const sortedSites = useMemo(
+    () =>
+      [...sites].sort((a, b) =>
+        a.name.localeCompare(b.name, undefined, { sensitivity: "base" })
+      ),
+    [sites]
+  );
 
   const isFiltered =
     value.search.trim() !== "" ||
     value.membership !== "all" ||
-    value.hostsContains !== null;
+    value.hostsContains !== null ||
+    value.siteId !== null;
 
   const update = (patch: Partial<ClustersFilters>) =>
     onChange({ ...value, ...patch });
@@ -77,6 +92,34 @@ export function ClustersFilterBar({
         onClear={() => update({ search: "" })}
         className="basis-full sm:basis-0 sm:flex-1 sm:min-w-[220px]"
       />
+
+      {/* Site — same slot and glyph as the other filter bars. A cluster
+          matches when any member host or VIP is in the site, so a
+          stretched cluster shows up under each site it touches. */}
+      <Select
+        aria-label="Filter by site"
+        placeholder="Site"
+        selectedKeys={value.siteId ? [value.siteId] : []}
+        onSelectionChange={(keys) => {
+          const k = Array.from(keys)[0];
+          update({ siteId: k ? String(k) : null });
+        }}
+        disallowEmptySelection={false}
+        variant="bordered"
+        radius="md"
+        classNames={selectClassNames}
+        className="basis-full sm:basis-auto sm:w-[140px] sm:shrink-0"
+        isDisabled={sortedSites.length === 0}
+        startContent={
+          <Filter size={14} className="text-default-400 shrink-0" />
+        }
+      >
+        {sortedSites.map((s) => (
+          <SelectItem key={s.id} textValue={s.name}>
+            {s.name}
+          </SelectItem>
+        ))}
+      </Select>
 
       {/* Membership */}
       <Select

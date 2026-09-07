@@ -6,6 +6,9 @@ import { Boxes, FilterX, Plus, RefreshCw } from "lucide-react";
 
 import { listClusters } from "@/api/endpoints/clusters";
 import { listHosts } from "@/api/endpoints/hosts";
+import { listInterfaces } from "@/api/endpoints/interfaces";
+import { listNetworks } from "@/api/endpoints/networks";
+import { listSites } from "@/api/endpoints/sites";
 import { listVips } from "@/api/endpoints/vips";
 import { Cluster, Host, Vip } from "@/api/schemas";
 import { ClustersGrid } from "@/components/clusters/ClustersGrid";
@@ -39,19 +42,49 @@ export function ClustersPage() {
     queryKey: ["vips"],
     queryFn: listVips,
   });
+  // A cluster has no site of its own — the site filter walks
+  // host → interface → network → site, so those three lists come along.
+  const interfacesQuery = useQuery({
+    queryKey: ["interfaces"],
+    queryFn: listInterfaces,
+  });
+  const networksQuery = useQuery({
+    queryKey: ["networks"],
+    queryFn: listNetworks,
+  });
+  const sitesQuery = useQuery({
+    queryKey: ["sites"],
+    queryFn: listSites,
+  });
 
   const clusters = clustersQuery.data ?? [];
   const hosts = hostsQuery.data ?? [];
   const vips = vipsQuery.data ?? [];
+  const interfaces = interfacesQuery.data ?? [];
+  const networks = networksQuery.data ?? [];
+  const sites = sitesQuery.data ?? [];
 
   const isLoading =
     clustersQuery.isLoading ||
     hostsQuery.isLoading ||
-    vipsQuery.isLoading;
+    vipsQuery.isLoading ||
+    interfacesQuery.isLoading ||
+    networksQuery.isLoading ||
+    sitesQuery.isLoading;
   const isError =
-    clustersQuery.isError || hostsQuery.isError || vipsQuery.isError;
+    clustersQuery.isError ||
+    hostsQuery.isError ||
+    vipsQuery.isError ||
+    interfacesQuery.isError ||
+    networksQuery.isError ||
+    sitesQuery.isError;
   const error =
-    clustersQuery.error ?? hostsQuery.error ?? vipsQuery.error;
+    clustersQuery.error ??
+    hostsQuery.error ??
+    vipsQuery.error ??
+    interfacesQuery.error ??
+    networksQuery.error ??
+    sitesQuery.error;
 
   const openCreate = () => setCreateModalOpen(true);
   const openDetail = (c: Cluster) => navigate(`/clusters/${c.id}`);
@@ -77,6 +110,35 @@ export function ClustersPage() {
     return m;
   }, [vips]);
 
+  // Site ids a cluster touches. Same derivation the site details page
+  // uses for its "clusters touching" counter: a host reaches its site
+  // through its interfaces' networks, a VIP through its own network.
+  // Union of both, so a stretched cluster matches every site it spans.
+  const siteIdsByCluster = useMemo(() => {
+    const siteByNetwork = new Map(networks.map((n) => [n.id, n.site_id]));
+    const clusterByHost = new Map<string, string>();
+    for (const h of hosts) {
+      if (h.cluster_id) clusterByHost.set(h.id, h.cluster_id);
+    }
+    const m = new Map<string, Set<string>>();
+    const add = (clusterId: string, siteId: string | undefined) => {
+      if (!siteId) return;
+      const set = m.get(clusterId);
+      if (set) set.add(siteId);
+      else m.set(clusterId, new Set([siteId]));
+    };
+    for (const i of interfaces) {
+      const clusterId = clusterByHost.get(i.host_id);
+      if (!clusterId || !i.network_id) continue;
+      add(clusterId, siteByNetwork.get(i.network_id));
+    }
+    for (const v of vips) {
+      if (!v.cluster_id) continue;
+      add(v.cluster_id, siteByNetwork.get(v.network_id));
+    }
+    return m;
+  }, [hosts, vips, interfaces, networks]);
+
   const filteredClusters = useMemo(() => {
     const q = filters.search.trim().toLowerCase();
     return clusters.filter((c) => {
@@ -92,6 +154,14 @@ export function ClustersPage() {
       )
         return false;
 
+      // A cluster with no members — or whose members have no network —
+      // reaches no site, so it drops out as soon as a site is picked.
+      if (
+        filters.siteId &&
+        !siteIdsByCluster.get(c.id)?.has(filters.siteId)
+      )
+        return false;
+
       if (q) {
         const matches =
           c.name.toLowerCase().includes(q) ||
@@ -100,14 +170,15 @@ export function ClustersPage() {
       }
       return true;
     });
-  }, [clusters, filters, hostsByCluster, vipsByCluster]);
+  }, [clusters, filters, hostsByCluster, vipsByCluster, siteIdsByCluster]);
 
   const totalCount = clusters.length;
   const visibleCount = filteredClusters.length;
   const isFiltered =
     filters.search.trim() !== "" ||
     filters.membership !== "all" ||
-    filters.hostsContains !== null;
+    filters.hostsContains !== null ||
+    filters.siteId !== null;
 
   return (
     <div className="animate-fade-in">
@@ -191,6 +262,7 @@ export function ClustersPage() {
             value={filters}
             onChange={setFilters}
             hosts={hosts}
+            sites={sites}
           />
 
           {filteredClusters.length === 0 ? (
