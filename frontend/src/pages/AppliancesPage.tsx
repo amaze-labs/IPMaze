@@ -18,12 +18,13 @@ import {
 import { EmptyState } from "@/components/common/EmptyState";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { useTenant } from "@/auth/TenantContext";
+import { useSiteScopedFilters } from "@/lib/useSiteScope";
 
 export function AppliancesPage() {
   const { canWrite } = useTenant();
   const [createModalOpen, setCreateModalOpen] = useState(false);
   const [editing, setEditing] = useState<NetworkAppliance | null>(null);
-  const [filters, setFilters] = useState<AppliancesFilters>(
+  const [filters, setFilters] = useSiteScopedFilters<AppliancesFilters>(
     emptyAppliancesFilters,
   );
 

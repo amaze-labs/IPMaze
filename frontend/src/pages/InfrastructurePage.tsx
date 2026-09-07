@@ -29,6 +29,7 @@ import { listNetworks } from "@/api/endpoints/networks";
 import { TopoEdgeLayer } from "@/api/schemas";
 import { EmptyState } from "@/components/common/EmptyState";
 import { useTheme } from "@/theme/ThemeContext";
+import { useConsumeSiteParam } from "@/lib/useSiteScope";
 import { nodeTypes } from "@/components/topology/TopoNodes";
 import { layoutTopology } from "@/components/topology/layout";
 import {
@@ -130,8 +131,18 @@ export function InfrastructurePage() {
   const { isDark } = useTheme();
   const prefs = useRef(loadPrefs()).current;
 
-  const [scope, setScope] = useState<Scope>(prefs.scope ?? "all");
-  const [focusId, setFocusId] = useState<string | null>(prefs.focusId ?? null);
+  // Arriving from the sidebar while working inside a site: `?site=` focuses
+  // the graph on it. The param is consumed and dropped — this page keeps
+  // its scope in its own prefs, so a lingering param would soon describe
+  // something the graph no longer shows.
+  const handedOffSite = useConsumeSiteParam();
+
+  const [scope, setScope] = useState<Scope>(
+    handedOffSite ? "site" : (prefs.scope ?? "all")
+  );
+  const [focusId, setFocusId] = useState<string | null>(
+    handedOffSite ?? prefs.focusId ?? null
+  );
   const [layers, setLayers] = useState<Layers>(
     prefs.layers ?? { physical: true, logical: true, siteVpn: true },
   );

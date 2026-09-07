@@ -46,6 +46,7 @@ import { ApplianceKind } from "@/api/schemas";
 import { DetailsLayout } from "@/components/common/DetailsLayout";
 import { DetailsSection } from "@/components/common/DetailsSection";
 import { DetailsField } from "@/components/common/DetailsField";
+import { SITE_PARAM } from "@/lib/useSiteScope";
 import { EmptyState } from "@/components/common/EmptyState";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { SiteFormModal } from "@/components/sites/SiteFormModal";
@@ -348,21 +349,25 @@ export function SiteDetailsPage() {
               icon={<NetworkIcon size={14} />}
               label="Networks"
               value={networksHere.length}
+              to={`/networks?${SITE_PARAM}=${site.id}`}
             />
             <CounterTile
               icon={<Server size={14} />}
               label="Hosts"
               value={hostsHere.length}
+              to={`/hosts?${SITE_PARAM}=${site.id}`}
             />
             <CounterTile
               icon={<Waypoints size={14} />}
               label="VIPs"
               value={vipsHere.length}
+              to={`/vips?${SITE_PARAM}=${site.id}`}
             />
             <CounterTile
               icon={<Boxes size={14} />}
               label="Clusters touching"
               value={clusterIdsHere.size}
+              to={`/clusters?${SITE_PARAM}=${site.id}`}
             />
           </div>
         </DetailsSection>
@@ -571,17 +576,24 @@ export function SiteDetailsPage() {
   );
 }
 
+/**
+ * One "at a glance" counter. With `to` it becomes a link to that list,
+ * scoped to this site — the shortest path from "12 hosts here" to the
+ * hosts themselves, and the same `?site=` hand-off the sidebar uses.
+ */
 function CounterTile({
   icon,
   label,
   value,
+  to,
 }: {
   icon: React.ReactNode;
   label: string;
   value: number;
+  to?: string;
 }) {
-  return (
-    <div className="rounded-2xl border border-foreground/[0.06] bg-foreground/[0.02] px-4 py-3">
+  const body = (
+    <>
       <div className="flex items-center gap-1.5 text-default-400 mb-1">
         {icon}
         <span className="text-[10px] uppercase tracking-[0.18em] font-medium">
@@ -589,7 +601,19 @@ function CounterTile({
         </span>
       </div>
       <div className="text-xl font-mono font-medium tabular-nums">{value}</div>
-    </div>
+    </>
+  );
+  const base =
+    "block rounded-2xl border border-foreground/[0.06] bg-foreground/[0.02] px-4 py-3";
+
+  if (!to) return <div className={base}>{body}</div>;
+  return (
+    <Link
+      to={to}
+      className={`${base} text-left transition-colors hover:border-primary/40 hover:bg-foreground/[0.04] outline-none focus-visible:ring-1 focus-visible:ring-primary/50`}
+    >
+      {body}
+    </Link>
   );
 }
 

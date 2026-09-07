@@ -19,12 +19,13 @@ import {
 import { EmptyState } from "@/components/common/EmptyState";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { useTenant } from "@/auth/TenantContext";
+import { useSiteScopedFilters } from "@/lib/useSiteScope";
 
 export function WifisPage() {
   const { canWrite } = useTenant();
   const [editing, setEditing] = useState<Wifi | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
-  const [filters, setFilters] = useState<WifisFilters>(emptyWifisFilters);
+  const [filters, setFilters] = useSiteScopedFilters<WifisFilters>(emptyWifisFilters);
 
   const wifisQuery = useQuery({
     queryKey: ["wifis"],

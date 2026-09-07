@@ -20,6 +20,7 @@ import {
 import { EmptyState } from "@/components/common/EmptyState";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { useTenant } from "@/auth/TenantContext";
+import { useSiteScopedFilters } from "@/lib/useSiteScope";
 
 export function NetworksPage() {
   const navigate = useNavigate();
@@ -29,7 +30,7 @@ export function NetworksPage() {
   // IP map is embedded inline, so we no longer need a per-card "IP
   // map" launcher modal.
   const [createModalOpen, setCreateModalOpen] = useState(false);
-  const [filters, setFilters] = useState<NetworksFilters>(emptyNetworksFilters);
+  const [filters, setFilters] = useSiteScopedFilters<NetworksFilters>(emptyNetworksFilters);
 
   const networksQuery = useQuery({
     queryKey: ["networks"],

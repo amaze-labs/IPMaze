@@ -21,6 +21,7 @@ import {
 import { EmptyState } from "@/components/common/EmptyState";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { useTenant } from "@/auth/TenantContext";
+import { useSiteScopedFilters } from "@/lib/useSiteScope";
 
 export function HostsPage() {
   const navigate = useNavigate();
@@ -34,7 +35,7 @@ export function HostsPage() {
   //     the row itself still navigates to the full detail page.
   const [createModalOpen, setCreateModalOpen] = useState(false);
   const [editingHost, setEditingHost] = useState<Host | null>(null);
-  const [filters, setFilters] = useState<HostsFilters>(emptyHostsFilters);
+  const [filters, setFilters] = useSiteScopedFilters<HostsFilters>(emptyHostsFilters);
 
   const hostsQuery = useQuery({
     queryKey: ["hosts"],

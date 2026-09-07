@@ -19,6 +19,7 @@ import {
 import { EmptyState } from "@/components/common/EmptyState";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { useTenant } from "@/auth/TenantContext";
+import { useSiteScopedFilters } from "@/lib/useSiteScope";
 
 export function VipsPage() {
   const navigate = useNavigate();
@@ -28,7 +29,7 @@ export function VipsPage() {
   // browser behaviour (deep links, middle-click in new tab) with the
   // other resource types.
   const [createModalOpen, setCreateModalOpen] = useState(false);
-  const [filters, setFilters] = useState<VipsFilters>(emptyVipsFilters);
+  const [filters, setFilters] = useSiteScopedFilters<VipsFilters>(emptyVipsFilters);
 
   const vipsQuery = useQuery({
     queryKey: ["vips"],

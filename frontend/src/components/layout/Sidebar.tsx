@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { NavLink } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { NavLink, useLocation } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import {
   Activity,
@@ -28,6 +28,7 @@ import {
 } from "lucide-react";
 
 import { cn } from "@/lib/utils";
+import { SITE_PARAM } from "@/lib/useSiteScope";
 import { UserAvatar } from "@/components/common/UserAvatar";
 import { useBodyScrollLock } from "@/lib/useBodyScrollLock";
 import { useAuth } from "@/auth/AuthContext";
@@ -39,17 +40,53 @@ import { SettingsModal } from "./SettingsModal";
 import { TenantSwitcher } from "./TenantSwitcher";
 import { CreateTenantModal } from "./CreateTenantModal";
 
-const NAV_ITEMS = [
+/**
+ * `siteScope` marks the entries whose page can be narrowed to one site,
+ * so the link carries the site the user is currently working in:
+ *
+ *   - "mirror"  — the page keeps `?site=` in step with its filter bar
+ *                 (`useSiteScopedFilters`), so landing there with no
+ *                 param means the user cleared the site: the sidebar
+ *                 drops the scope with it.
+ *   - "handoff" — the page reads the param once and strips it (the
+ *                 topology owns its scope in its own prefs), so its
+ *                 pathname says nothing about the current scope and the
+ *                 rule above must NOT apply.
+ *
+ * Sites and Labels have no site scope: Labels are not site-bound, and
+ * the site list is where you go to pick a different one.
+ */
+const NAV_ITEMS: {
+  path: string;
+  label: string;
+  icon: LucideIcon;
+  siteScope?: "mirror" | "handoff";
+}[] = [
   { path: "/sites", label: "Sites", icon: MapPin },
-  { path: "/networks", label: "Networks", icon: Network },
-  { path: "/hosts", label: "Hosts", icon: Server },
-  { path: "/appliances", label: "Appliances", icon: Router },
-  { path: "/vips", label: "VIPs", icon: Waypoints },
-  { path: "/clusters", label: "Clusters", icon: Boxes },
-  { path: "/wifis", label: "Wi-Fi", icon: Wifi },
+  { path: "/networks", label: "Networks", icon: Network, siteScope: "mirror" },
+  { path: "/hosts", label: "Hosts", icon: Server, siteScope: "mirror" },
+  {
+    path: "/appliances",
+    label: "Appliances",
+    icon: Router,
+    siteScope: "mirror",
+  },
+  { path: "/vips", label: "VIPs", icon: Waypoints, siteScope: "mirror" },
+  { path: "/clusters", label: "Clusters", icon: Boxes, siteScope: "mirror" },
+  { path: "/wifis", label: "Wi-Fi", icon: Wifi, siteScope: "mirror" },
   { path: "/labels", label: "Labels", icon: Tag },
-  { path: "/infrastructure", label: "Infrastructure", icon: Share2 },
+  {
+    path: "/infrastructure",
+    label: "Infrastructure",
+    icon: Share2,
+    siteScope: "handoff",
+  },
 ];
+
+/** Pages that mirror `?site=` — see `siteScope` above. */
+const MIRROR_PATHS = new Set(
+  NAV_ITEMS.filter((i) => i.siteScope === "mirror").map((i) => i.path)
+);
 
 // Icons an operator can name in `UI_NAV_LINKS` (`Label|href|icon`).
 // Anything else falls back to a generic link icon — see below.
@@ -83,8 +120,30 @@ export function Sidebar({
 }: SidebarProps) {
   const { user } = useAuth();
   const { isDark, setTheme } = useTheme();
+  const location = useLocation();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [createTenantOpen, setCreateTenantOpen] = useState(false);
+
+  // The site the user is working in, carried into the entries that can be
+  // narrowed by it. Read from the URL, never stored: opening a site sets
+  // it, a `?site=` on any page keeps it, and clearing the site filter on
+  // a page that mirrors the param drops it. Anything else — Labels, the
+  // site list, a details page — leaves it alone, so a detour does not
+  // lose the context.
+  const [siteScope, setSiteScope] = useState<string | null>(null);
+  useEffect(() => {
+    const onSite = location.pathname.match(/^\/sites\/([^/]+)/);
+    if (onSite) {
+      setSiteScope(onSite[1]);
+      return;
+    }
+    const param = new URLSearchParams(location.search).get(SITE_PARAM);
+    if (param) {
+      setSiteScope(param);
+      return;
+    }
+    if (MIRROR_PATHS.has(location.pathname)) setSiteScope(null);
+  }, [location.pathname, location.search]);
 
   // App version baked in at Docker build time (via the APP_VERSION
   // env). `null` in dev → the version line under the brand simply
@@ -189,10 +248,14 @@ export function Sidebar({
       </p>
 
       <nav className="flex flex-col gap-0.5">
-        {NAV_ITEMS.map(({ path, label, icon: Icon }) => (
+        {NAV_ITEMS.map(({ path, label, icon: Icon, siteScope: scoped }) => (
           <NavLink
             key={path}
-            to={path}
+            to={
+              scoped && siteScope
+                ? { pathname: path, search: `?${SITE_PARAM}=${siteScope}` }
+                : path
+            }
             onClick={handleNavClick}
             className={({ isActive }) =>
               cn(

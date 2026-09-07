@@ -21,6 +21,7 @@ import {
 import { EmptyState } from "@/components/common/EmptyState";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { useTenant } from "@/auth/TenantContext";
+import { useSiteScopedFilters } from "@/lib/useSiteScope";
 
 export function ClustersPage() {
   const navigate = useNavigate();
@@ -28,7 +29,7 @@ export function ClustersPage() {
   // Modal is now only for "Create cluster"; clicking an existing
   // cluster navigates to its detail page.
   const [createModalOpen, setCreateModalOpen] = useState(false);
-  const [filters, setFilters] = useState<ClustersFilters>(emptyClustersFilters);
+  const [filters, setFilters] = useSiteScopedFilters<ClustersFilters>(emptyClustersFilters);
 
   const clustersQuery = useQuery({
     queryKey: ["clusters"],
