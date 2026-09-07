@@ -16,3 +16,44 @@ updates:
         update-types:
           - "minor"
           - "patch"
+
+  # Frontend (Vite SPA). Minor and patch updates land as ONE grouped PR so
+  # the weekly noise stays bounded; majors come in one PR each, on purpose —
+  # they need a `npm run typecheck` + browser walk-through anyway.
+  - package-ecosystem: "npm"
+    directory: "/frontend"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "06:00"
+      timezone: "Europe/Rome"
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "ci"
+      include: "scope"
+    groups:
+      frontend-minor-patch:
+        update-types:
+          - "minor"
+          - "patch"
+
+  # Backend (FastAPI, managed with uv). Watches backend/pyproject.toml and
+  # backend/uv.lock — the manifests that are actually installed. Same
+  # grouping rationale as the frontend; the test suite runs the real Alembic
+  # chain, so a grouped bump is still exercised end to end.
+  - package-ecosystem: "uv"
+    directory: "/backend"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "06:00"
+      timezone: "Europe/Rome"
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "ci"
+      include: "scope"
+    groups:
+      backend-minor-patch:
+        update-types:
+          - "minor"
+          - "patch"
