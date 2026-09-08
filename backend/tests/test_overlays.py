@@ -828,3 +828,124 @@ def test_a_route_matching_nothing_draws_no_network_edge(api):
     _route(api, o["id"], site["id"], m["id"], subnet="172.16.0.0/12")
 
     assert _edges(_topo(api), "overlay-route") == []
+
+
+# ---------------------------------------------------------------------
+# Topology: the site-to-site flow
+# ---------------------------------------------------------------------
+
+def _site_pairs(topo):
+    return {
+        frozenset((e["source"], e["target"]))
+        for e in topo["edges"] if e["kind"] == "overlay"
+    }
+
+
+def _routed_site(api, overlay_id, site_name, subnet, ip, hostname):
+    """A site with a LAN, a router member on it, and a route for it."""
+    site = api.site(site_name)
+    net = api.network(site["id"], subnet=subnet)
+    host = api.host(hostname)
+    api.interface(host["id"], "eth0", network_id=net["id"], ip=ip)
+    m = _member(
+        api, overlay_id, name=hostname, kind="server",
+        host_id=host["id"], is_router=True, connected=True,
+    )
+    _route(api, overlay_id, site["id"], m["id"], subnet=subnet,
+           network_id=net["id"])
+    return site, m
+
+
+def _plain_site(api, overlay_id, site_name, subnet, ip, hostname):
+    """A site whose member is NOT a router — a spoke."""
+    site = api.site(site_name)
+    net = api.network(site["id"], subnet=subnet)
+    host = api.host(hostname)
+    api.interface(host["id"], "eth0", network_id=net["id"], ip=ip)
+    _member(
+        api, overlay_id, name=hostname, kind="server",
+        host_id=host["id"], connected=True,
+    )
+    return site
+
+
+def test_mesh_joins_every_pair_of_participating_sites(api):
+    o = _overlay(api, topology="mesh")
+    a, _ = _routed_site(api, o["id"], "azzate", "10.10.0.0/24", "10.10.0.1", "gw-a")
+    b, _ = _routed_site(api, o["id"], "cerro", "10.20.0.0/24", "10.20.0.1", "gw-b")
+    c, _ = _routed_site(api, o["id"], "habanera", "10.30.0.0/24", "10.30.0.1", "gw-c")
+
+    pairs = _site_pairs(_topo(api))
+    assert len(pairs) == 3
+    assert frozenset((f"site:{a['id']}", f"site:{b['id']}")) in pairs
+    assert frozenset((f"site:{b['id']}", f"site:{c['id']}")) in pairs
+    assert frozenset((f"site:{a['id']}", f"site:{c['id']}")) in pairs
+
+
+def test_hub_spoke_does_not_join_two_spokes(api):
+    o = _overlay(api, topology="hub_spoke")
+    hub, _ = _routed_site(api, o["id"], "hq", "10.10.0.0/24", "10.10.0.1", "hub-gw")
+    s1 = _plain_site(api, o["id"], "branch-a", "10.20.0.0/24", "10.20.0.1", "pc-a")
+    s2 = _plain_site(api, o["id"], "branch-b", "10.30.0.0/24", "10.30.0.1", "pc-b")
+
+    pairs = _site_pairs(_topo(api))
+    assert frozenset((f"site:{hub['id']}", f"site:{s1['id']}")) in pairs
+    assert frozenset((f"site:{hub['id']}", f"site:{s2['id']}")) in pairs
+    assert frozenset((f"site:{s1['id']}", f"site:{s2['id']}")) not in pairs
+    assert len(pairs) == 2
+
+
+def test_the_same_fixture_gives_more_edges_in_mesh_than_hub_spoke(api):
+    """`topology` is what drives it, not the data."""
+    o = _overlay(api, name="as-mesh", topology="mesh")
+    _routed_site(api, o["id"], "hq", "10.10.0.0/24", "10.10.0.1", "hub-gw")
+    _plain_site(api, o["id"], "branch-a", "10.20.0.0/24", "10.20.0.1", "pc-a")
+    _plain_site(api, o["id"], "branch-b", "10.30.0.0/24", "10.30.0.1", "pc-b")
+
+    assert len(_site_pairs(_topo(api))) == 3
+
+
+def test_hub_spoke_with_no_router_has_no_site_edges(api):
+    o = _overlay(api, topology="hub_spoke")
+    _plain_site(api, o["id"], "a", "10.10.0.0/24", "10.10.0.1", "pc-a")
+    _plain_site(api, o["id"], "b", "10.20.0.0/24", "10.20.0.1", "pc-b")
+
+    assert _site_pairs(_topo(api)) == set()
+
+
+def test_site_edge_carries_each_end_subnets(api):
+    o = _overlay(api, topology="mesh")
+    a, _ = _routed_site(api, o["id"], "azzate", "10.10.0.0/24", "10.10.0.1", "gw-a")
+    b, _ = _routed_site(api, o["id"], "cerro", "10.20.0.0/24", "10.20.0.1", "gw-b")
+
+    edge = [e for e in _topo(api)["edges"] if e["kind"] == "overlay"][0]
+    assert edge["layer"] == "site"
+    assert edge["data"]["overlay_name"] == "mesh"
+    assert edge["data"]["topology"] == "mesh"
+    by_site = {
+        edge["source"]: edge["data"]["subnets_at_source"],
+        edge["target"]: edge["data"]["subnets_at_target"],
+    }
+    assert by_site[f"site:{a['id']}"][0]["subnet"] == "10.10.0.0/24"
+    assert by_site[f"site:{a['id']}"][0]["state"] == "up"
+    assert by_site[f"site:{a['id']}"][0]["router_count"] == 1
+    assert by_site[f"site:{b['id']}"][0]["subnet"] == "10.20.0.0/24"
+
+
+def test_a_hostless_member_contributes_no_site(api):
+    o = _overlay(api, topology="mesh")
+    _routed_site(api, o["id"], "azzate", "10.10.0.0/24", "10.10.0.1", "gw-a")
+    _member(api, o["id"], name="andrea-iphone", kind="user_device")
+
+    assert _site_pairs(_topo(api)) == set()
+
+
+def test_site_focus_keeps_the_peer_site(api):
+    o = _overlay(api, topology="mesh")
+    a, _ = _routed_site(api, o["id"], "azzate", "10.10.0.0/24", "10.10.0.1", "gw-a")
+    b, _ = _routed_site(api, o["id"], "cerro", "10.20.0.0/24", "10.20.0.1", "gw-b")
+
+    topo = _topo(api, site_id=a["id"])
+    assert _site_pairs(topo) == {
+        frozenset((f"site:{a['id']}", f"site:{b['id']}"))
+    }

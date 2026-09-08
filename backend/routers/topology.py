@@ -48,6 +48,7 @@ from models import (
     InterfaceBridge,
     Network,
     NetworkAppliance,
+    OVERLAY_TOPOLOGY_HUB_SPOKE,
     Overlay,
     OverlayMember,
     OverlayRoute,
@@ -195,6 +196,32 @@ def get_topology(
                 for peer in (vp.site_a_id, vp.site_b_id):
                     if peer in sites_by_id:
                         inc_sites.add(peer)
+
+        # Same reasoning for overlays: a site edge needs BOTH endpoint
+        # sites present as nodes, so pull in the peers of every overlay
+        # that touches the focused site.
+        focus_overlay_ids = {
+            m.overlay_id for m in overlay_members if m.host_id in inc_hosts
+        } | {
+            r.overlay_id for r in overlay_routes if r.site_id == focus_site.id
+        }
+        for r in overlay_routes:
+            if r.overlay_id in focus_overlay_ids and r.site_id in sites_by_id:
+                inc_sites.add(r.site_id)
+        for m in overlay_members:
+            if m.overlay_id in focus_overlay_ids and m.host_id is not None:
+                if m.host_id not in hosts_by_id:
+                    continue
+                inc_hosts.add(m.host_id)
+                for i in interfaces:
+                    if i.host_id != m.host_id or i.network_id is None:
+                        continue
+                    net = networks_by_id.get(i.network_id)
+                    if net is None:
+                        continue
+                    inc_interfaces.add(i.id)
+                    inc_networks.add(i.network_id)
+                    inc_sites.add(net.site_id)
 
     elif network_id is not None:
         scope = "network"
@@ -731,6 +758,75 @@ def get_topology(
                         "site_id": str(rsite_id),
                         "exact": is_exact,
                         **payload,
+                    },
+                )
+            )
+
+    # ---- overlay site-to-site flow ----
+    # The deliverable: which sites an overlay actually joins. Derived, so
+    # it can never disagree with the members and routes it comes from. A
+    # member with no host contributes no site — a roaming laptop is not a
+    # location.
+    for oid in inc_overlays:
+        o = overlays_by_id[oid]
+
+        member_sites: dict[str, bool] = {}   # site id -> holds a router
+        for m in inc_members:
+            if m.overlay_id != oid or m.host_id is None:
+                continue
+            msite = _host_site(m.host_id)
+            if msite is None:
+                continue
+            member_sites[msite] = member_sites.get(msite, False) or m.is_router
+
+        # A route places a subnet at a site even when the advertising
+        # member's own host has no resolvable site.
+        subnets_by_site: dict[str, list] = {}
+        for (roid, subnet, rsite_id), rows in route_sets.items():
+            if roid != oid:
+                continue
+            rsite = str(rsite_id)
+            member_sites.setdefault(rsite, False)
+            subnets_by_site.setdefault(rsite, []).append(
+                {
+                    "subnet": subnet,
+                    "redundant": len(rows) > 1,
+                    "state": _set_state(rows),
+                    "router_count": len(rows),
+                }
+            )
+
+        participating = sorted(member_sites)
+        if o.topology == OVERLAY_TOPOLOGY_HUB_SPOKE:
+            hubs = [x for x in participating if member_sites[x]]
+            spokes = [x for x in participating if not member_sites[x]]
+            pairs = [(h, sp) for h in hubs for sp in spokes] + [
+                (hubs[i], hubs[j])
+                for i in range(len(hubs))
+                for j in range(i + 1, len(hubs))
+            ]
+        else:
+            pairs = [
+                (participating[i], participating[j])
+                for i in range(len(participating))
+                for j in range(i + 1, len(participating))
+            ]
+
+        for a_site, b_site in pairs:
+            _add_edge(
+                TopoEdge(
+                    id=f"overlay:{oid}:{a_site}:{b_site}",
+                    source=_nid("site", a_site),
+                    target=_nid("site", b_site),
+                    layer="site",
+                    kind="overlay",
+                    data={
+                        "overlay_id": str(oid),
+                        "overlay_name": o.name,
+                        "provider": o.provider,
+                        "topology": o.topology,
+                        "subnets_at_source": subnets_by_site.get(a_site, []),
+                        "subnets_at_target": subnets_by_site.get(b_site, []),
                     },
                 )
             )
