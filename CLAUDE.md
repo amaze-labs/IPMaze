@@ -24,8 +24,9 @@ Project context for Claude Code working on **IPMaze** — a lightweight IPAM (IP
 1. **Always respond with code-block instructions for Claude Code** (the user copies them to apply). Use 4-backtick outer fences when the prompt contains internal 3-backtick blocks.
 2. **Commit messages**: conventional commits, with this co-author trailer:
        Co-authored-by: Claude <noreply@anthropic.com>
-3. **NEVER push**.
+3. **Push when the work is done** — commit on the current branch and push it. (This replaces an earlier "never push" rule.)
 4. **Work on the current branch**.
+5. **Tracked issues close themselves**: reference the issue from every commit that implements it, and make the LAST one `Closes #<n>` so the push closes it. List the full SHAs in the issue too when a close needs explaining.
 
 ## Local dev quick reference
 
