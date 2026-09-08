@@ -61,13 +61,44 @@ def test_the_intrinsic_uplink_keeps_its_number_and_role(api, site):
     assert r.json()["speed"] == "2.5G" and r.json()["number"] == 0
 
 
-def test_port_number_0_is_reserved(api, site):
+def test_port_number_0_is_reserved_on_an_access_point(api, site):
+    """The AP already has one there — its uplink is intrinsic."""
     ap = api.appliance(site["id"], name="ap1", kind="ap", ports=None)
     r = api.c.post(f"/api/appliances/{ap['id']}/ports", json={"number": 0})
     assert r.status_code == 422, r.text
-    sw = api.appliance(site["id"], name="sw1", kind="switch", ports=None)
+
+
+@pytest.mark.parametrize("kind", ["switch", "router"])
+def test_port_number_0_is_an_ordinary_port_elsewhere(api, site, kind):
+    """Vendors number the first port 0 or 1 as they please; refusing 0 made
+    the 0-based half impossible to inventory as labelled (#135)."""
+    a = api.appliance(site["id"], name=f"{kind}01", kind=kind, ports=None)
+    r = api.c.post(
+        f"/api/appliances/{a['id']}/ports",
+        json={"number": 0, "speed": "1G", "media": "RJ45"},
+    )
+    assert r.status_code == 201, r.text
+    assert r.json()["number"] == 0
+
+
+def test_a_switch_port_can_be_renumbered_to_0(api, site):
+    sw = api.appliance(site["id"], name="switch01", kind="switch", ports=2)
+    first = _ports(api, sw["id"])[0]
+    r = api.c.put(
+        f"/api/appliances/{sw['id']}/ports/{first['id']}", json={"number": 0}
+    )
+    assert r.status_code == 200, r.text
+    assert r.json()["number"] == 0
+
+
+def test_a_switch_still_cannot_have_two_port_zeros(api, site):
+    """Scoping the reservation to APs must not weaken per-appliance number
+    uniqueness."""
+    sw = api.appliance(site["id"], name="switch01", kind="switch", ports=None)
     r = api.c.post(f"/api/appliances/{sw['id']}/ports", json={"number": 0})
-    assert r.status_code == 422, r.text
+    assert r.status_code == 201, r.text
+    r = api.c.post(f"/api/appliances/{sw['id']}/ports", json={"number": 0})
+    assert r.status_code == 409, r.text
 
 
 def test_the_uplink_can_be_cabled_to_a_switch(api, site):

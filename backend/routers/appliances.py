@@ -428,7 +428,11 @@ def create_port(
     require_write(ctx)
     a = scoped_get(session, NetworkAppliance, appliance_id, ctx, "Appliance not found")
     _assert_wan_allowed(a, payload.role)
-    if payload.number == AP_UPLINK_PORT_NUMBER:
+    # Only an AP owns port 0: its uplink is intrinsic and lives there. On a
+    # switch or a router port 0 is an ordinary port — plenty of vendors number
+    # their first port 0 rather than 1, and refusing it made those devices
+    # impossible to inventory as labelled (#135).
+    if a.kind == "ap" and payload.number == AP_UPLINK_PORT_NUMBER:
         raise HTTPException(
             status_code=422,
             detail="Port 0 is reserved for an access point's intrinsic uplink",
@@ -486,7 +490,11 @@ def update_port(
             status_code=422,
             detail="An access point's uplink keeps port number 0 and role uplink",
         )
-    if data.get("number") == AP_UPLINK_PORT_NUMBER and not _is_intrinsic_uplink(a, port):
+    if (
+        a.kind == "ap"
+        and data.get("number") == AP_UPLINK_PORT_NUMBER
+        and not _is_intrinsic_uplink(a, port)
+    ):
         raise HTTPException(
             status_code=422,
             detail="Port 0 is reserved for an access point's intrinsic uplink",
