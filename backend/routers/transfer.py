@@ -57,6 +57,12 @@ from models import (
     NetworkAppliance,
     NetworkApplianceBase,
     NetworkBase,
+    Overlay,
+    OverlayBase,
+    OverlayMember,
+    OverlayMemberBase,
+    OverlayRoute,
+    OverlayRouteBase,
     Site,
     SiteBase,
     SiteVpn,
@@ -383,6 +389,19 @@ def export_all(
     site_vpns = session.exec(
         scope_list(select(SiteVpn), SiteVpn, ctx).order_by(SiteVpn.created_at)
     ).all()
+    overlays = session.exec(
+        scope_list(select(Overlay), Overlay, ctx).order_by(Overlay.created_at)
+    ).all()
+    overlay_members = session.exec(
+        scope_list(select(OverlayMember), OverlayMember, ctx).order_by(
+            OverlayMember.created_at
+        )
+    ).all()
+    overlay_routes = session.exec(
+        scope_list(select(OverlayRoute), OverlayRoute, ctx).order_by(
+            OverlayRoute.created_at
+        )
+    ).all()
     appliances = session.exec(
         scope_list(select(NetworkAppliance), NetworkAppliance, ctx).order_by(
             NetworkAppliance.created_at
@@ -417,6 +436,11 @@ def export_all(
     cluster_ref = {c.id: f"c_{i}" for i, c in enumerate(clusters)}
     network_ref = {n.id: f"n_{i}" for i, n in enumerate(networks)}
     host_ref = {h.id: f"h_{i}" for i, h in enumerate(hosts)}
+    overlay_ref = {o.id: f"o_{i}" for i, o in enumerate(overlays)}
+    # Members gain a ref so routes can name their advertising router.
+    overlay_member_ref = {
+        m.id: f"om_{i}" for i, m in enumerate(overlay_members)
+    }
     # Interfaces gain a ref so appliance links can target them.
     interface_ref = {iface.id: f"if_{i}" for i, iface in enumerate(interfaces)}
     appliance_ref = {a.id: f"ap_{i}" for i, a in enumerate(appliances)}
@@ -608,6 +632,53 @@ def export_all(
                 "ip_b": t.ip_b,
             }
             for t in site_vpns
+        ],
+        # `external_source` / `external_id` are deliberately NOT exported:
+        # an import creates rows owned by the importing user, so a
+        # re-imported overlay is a manual copy no integration will claim.
+        "overlays": [
+            {
+                "_ref": overlay_ref[o.id],
+                "name": o.name,
+                "provider": o.provider,
+                "topology": o.topology,
+                "description": o.description,
+                "subnet": o.subnet,
+                "network_ref": network_ref.get(o.network_id)
+                if o.network_id
+                else None,
+            }
+            for o in overlays
+        ],
+        "overlay_members": [
+            {
+                "_ref": overlay_member_ref[m.id],
+                "overlay_ref": overlay_ref[m.overlay_id],
+                "host_ref": host_ref.get(m.host_id) if m.host_id else None,
+                "name": m.name,
+                "kind": m.kind,
+                "overlay_ip": m.overlay_ip,
+                "is_router": m.is_router,
+                "connected": m.connected,
+                "last_seen": m.last_seen.isoformat() if m.last_seen else None,
+                "client_version": m.client_version,
+            }
+            for m in overlay_members
+        ],
+        "overlay_routes": [
+            {
+                "overlay_ref": overlay_ref[r.overlay_id],
+                "subnet": r.subnet,
+                "site_ref": site_ref.get(r.site_id),
+                "network_ref": network_ref.get(r.network_id)
+                if r.network_id
+                else None,
+                "router_member_ref": overlay_member_ref[r.router_member_id],
+                "metric": r.metric,
+                "masquerade": r.masquerade,
+                "enabled": r.enabled,
+            }
+            for r in overlay_routes
         ],
         "appliances": [
             {

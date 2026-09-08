@@ -949,3 +949,52 @@ def test_site_focus_keeps_the_peer_site(api):
     assert _site_pairs(topo) == {
         frozenset((f"site:{a['id']}", f"site:{b['id']}"))
     }
+
+
+# ---------------------------------------------------------------------
+# Export / import
+# ---------------------------------------------------------------------
+
+def _populated_overlay(api):
+    """An overlay worth round-tripping: a linked network, a redundancy
+    set, a hostless user device."""
+    site = api.site("azzate")
+    net = api.network(site["id"], subnet="10.10.100.0/24")
+    o = _overlay(api, name="mesh", provider="netbird", subnet="100.64.0.0/10")
+    m1 = _router_member(api, o["id"], hostname="gw1")
+    m2 = _router_member(api, o["id"], hostname="gw2")
+    _member(api, o["id"], name="andrea-iphone", kind="user_device")
+    _route(api, o["id"], site["id"], m1["id"], subnet="10.10.100.0/24",
+           network_id=net["id"], metric=100)
+    _route(api, o["id"], site["id"], m2["id"], subnet="10.10.100.0/24",
+           network_id=net["id"], metric=200)
+    return o
+
+
+def test_export_includes_overlays_with_refs_not_uuids(api):
+    _populated_overlay(api)
+
+    doc = api.c.get("/api/export").json()
+    assert len(doc["overlays"]) == 1
+    ov = doc["overlays"][0]
+    assert ov["_ref"] == "o_0"
+    assert ov["name"] == "mesh"
+    assert ov["provider"] == "netbird"
+    assert ov["topology"] == "mesh"
+    assert ov["network_ref"] is None
+    assert "id" not in ov and "user_id" not in ov
+
+    members = doc["overlay_members"]
+    assert len(members) == 3
+    assert {m["_ref"] for m in members} == {"om_0", "om_1", "om_2"}
+    phone = next(m for m in members if m["kind"] == "user_device")
+    assert phone["host_ref"] is None
+    assert phone["name"] == "andrea-iphone"
+
+    routes = doc["overlay_routes"]
+    assert len(routes) == 2
+    assert {r["metric"] for r in routes} == {100, 200}
+    assert all(r["overlay_ref"] == "o_0" for r in routes)
+    assert all(r["site_ref"] == "s_0" for r in routes)
+    assert all(r["network_ref"] is not None for r in routes)
+    assert {r["router_member_ref"] for r in routes} <= {"om_0", "om_1", "om_2"}
