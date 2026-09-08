@@ -1,0 +1,71 @@
+name: Verify backend
+
+# Nothing here publishes anything — it proves the API still works before a
+# change lands. Image publishing stays manual (build-test.yml).
+on:
+  pull_request:
+    paths:
+      - "backend/**"
+      - ".github/workflows/verify-backend.yml"
+  push:
+    branches: [main]
+    paths:
+      - "backend/**"
+      - ".github/workflows/verify-backend.yml"
+  workflow_dispatch: {}
+
+concurrency:
+  group: verify-backend-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: "true"
+
+jobs:
+  test:
+    name: Tests and migration drift
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # Installed from Astral's own script rather than a marketplace action:
+      # every action in this repo is pinned by SHA, and the installer needs no
+      # SHA to pin.
+      - name: Install uv
+        run: |
+          curl -LsSf https://astral.sh/uv/install.sh | sh
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Sync dependencies
+        run: uv sync --group dev
+
+      - name: Run tests
+        # The harness migrates a temp SQLite through the REAL Alembic chain
+        # once per session, so this exercises every migration too.
+        run: uv run pytest -q
+
+      - name: Check for migration drift
+        # Fails when models.py has changed without a matching revision — the
+        # single most common way this schema goes out of step. Mirrors the
+        # command documented in CLAUDE.md.
+        env:
+          DATABASE_FILE: /tmp/drift-check.db
+          SECRET_KEY: ci-only-secret-key-0123456789abcdef0123456789abcdef
+        run: |
+          uv run alembic upgrade head
+          output=$(uv run alembic check 2>&1)
+          echo "$output"
+          case "$output" in
+            *"No new upgrade operations detected"*)
+              echo "Schema and models agree." ;;
+            *)
+              echo "::error::models.py has changes with no Alembic revision — run: uv run alembic revision --autogenerate"
+              exit 1 ;;
+          esac

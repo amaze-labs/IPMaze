@@ -1,0 +1,55 @@
+name: Verify frontend
+
+# Publishes nothing. The SPA ships inside the API image, so this is the only
+# place a type error or a broken build gets caught before that image is built.
+on:
+  pull_request:
+    paths:
+      - "frontend/**"
+      - ".github/workflows/verify-frontend.yml"
+  push:
+    branches: [main]
+    paths:
+      - "frontend/**"
+      - ".github/workflows/verify-frontend.yml"
+  workflow_dispatch: {}
+
+concurrency:
+  group: verify-frontend-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: "true"
+
+jobs:
+  verify:
+    name: Typecheck and build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # No setup-node: ubuntu-latest preinstalls a Node well above Vite's
+      # floor, and every action in this repo is pinned by SHA — this needs no
+      # SHA to pin.
+      - name: Show toolchain
+        run: node --version && npm --version
+
+      - name: Install dependencies
+        # `ci` not `install`: fails on a package-lock.json that has drifted
+        # from package.json, instead of quietly resolving something else.
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Build
+        # Catches what typecheck cannot: a bad import path, a Vite/PWA config
+        # error, a missing asset.
+        run: npm run build

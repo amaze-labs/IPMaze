@@ -1,0 +1,79 @@
+name: Verify speedtest agent
+
+# Publishes nothing (build-agent-test.yml does that, manually). This proves
+# the Go agent still vets and that its image still builds — including the
+# pinned Ookla CLI download, whose checksum is the thing most likely to break
+# on a version bump.
+on:
+  pull_request:
+    paths:
+      - "integrations/speedtest/**"
+      - ".github/workflows/verify-speedtest.yml"
+  push:
+    branches: [main]
+    paths:
+      - "integrations/speedtest/**"
+      - ".github/workflows/verify-speedtest.yml"
+  workflow_dispatch: {}
+
+concurrency:
+  group: verify-speedtest-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: "true"
+
+jobs:
+  verify:
+    name: Vet and build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Vet
+        # Run inside the SAME toolchain image the Dockerfile builds with, so
+        # the Go version is pinned by the Dockerfile rather than by whatever
+        # the runner happens to preinstall — and no marketplace action needs
+        # a SHA.
+        run: |
+          docker run --rm -v "$PWD/integrations/speedtest:/src" -w /src \
+            golang:1.24-alpine go vet ./...
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@37fe631027851001ddb9b187196cc803df7f5f0e # v4.3.0
+
+      - name: Build (no push)
+        uses: docker/build-push-action@53b7df96c91f9c12dcc8a07bcb9ccacbed38856a # v7.3.0
+        with:
+          context: ./integrations/speedtest
+          platforms: linux/amd64
+          push: false
+          load: true
+          tags: ipmaze-agent:ci
+          cache-from: type=gha,scope=speedtest-verify
+          cache-to: type=gha,mode=max,scope=speedtest-verify
+          provenance: false
+          sbom: false
+
+      - name: Smoke-test the image
+        # With no configuration the agent must fail fast with exit code 2 and
+        # name the variable it wants. Proves the static binary actually runs
+        # in the runtime image — a mismatch between the build and runtime
+        # stages would only show up here.
+        run: |
+          set +e
+          output=$(docker run --rm ipmaze-agent:ci 2>&1)
+          status=$?
+          echo "$output"
+          if [ "$status" -ne 2 ]; then
+            echo "::error::expected exit code 2 (configuration error), got $status"
+            exit 1
+          fi
+          case "$output" in
+            *IPMAZE_URL*) echo "Agent starts and reports its requirements." ;;
+            *) echo "::error::config error did not mention IPMAZE_URL"; exit 1 ;;
+          esac
