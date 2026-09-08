@@ -49,7 +49,6 @@ interface InterfaceFormModalProps {
   // The host's site (derived by the caller from the host's networked
   // interfaces). When set, the network picker is filtered to it; null = the
   // host has no networked interface yet, so all networks are offered.
-  hostSiteId?: string | null;
   // When provided, the modal does NOT hit the API on submit — it hands the
   // validated values back to the caller to stage in local state, then closes.
   onStage?: (values: StagedInterfaceValues) => void;
@@ -168,7 +167,6 @@ export function InterfaceFormModal({
   hostId,
   iface,
   networks,
-  hostSiteId,
   onStage,
   stagedValues,
 }: InterfaceFormModalProps) {
@@ -188,13 +186,9 @@ export function InterfaceFormModal({
     formState: { errors, isSubmitting },
   } = useForm<FormValues>({ defaultValues: emptyForm() });
 
-  // Once the host is on a site (it has ≥1 networked interface), only that
-  // site's networks are offered; otherwise all networks.
-  const networkItems = useMemo(
-    () =>
-      hostSiteId ? networks.filter((n) => n.site_id === hostSiteId) : networks,
-    [networks, hostSiteId]
-  );
+  // Every network, whatever site it belongs to (#138): a silent filter whose
+  // only visible trace was an escape hatch made the list look arbitrary.
+  const networkItems = networks;
 
   // The IP field is only meaningful with a network selected AND a static
   // assignment — a DHCP lease is not ours to write down.

@@ -88,7 +88,6 @@ import { EntityMultiPicker } from "@/components/common/EntityMultiPicker";
 import { ClusterFormModal } from "@/components/clusters/ClusterFormModal";
 import { LabelFormModal } from "@/components/labels/LabelFormModal";
 import {
-  ShowAllSitesToggle,
   SiteMigrationConfirm,
   useSiteScopeGuard,
 } from "@/lib/siteScope";
@@ -640,31 +639,13 @@ export function HostFormModal({
     ? allInterfaces.filter((i) => i.host_id === host.id)
     : [];
 
-  // The host's site, derived from its existing networked interfaces (edit
-  // mode) or its staged ones (create mode): once an interface is on a network,
-  // the network picker is filtered to that site. null = no networked interface
-  // yet → all networks offered.
-  const hostSiteId = (() => {
-    const networkIds = (
-      host
-        ? hostInterfaces.map((i) => i.network_id)
-        : staged.map((s) => s.network_id)
-    ).filter((id): id is string => !!id);
-    const sites = new Set(
-      networkIds
-        .map((nid) => networksById.get(nid)?.site_id)
-        .filter((s): s is string => !!s)
-    );
-    return sites.size === 1 ? [...sites][0] : null;
-  })();
-
-  // Escape hatch: bypass the derived-site filter and offer every network. The
-  // toggle is only worth showing when networks actually span multiple sites.
-  const [showAllSites, setShowAllSites] = useState(false);
+  // Network pickers in this form are NOT scoped to the host's site (#138).
+  // The site was derived from the interfaces already on a network, the picker
+  // was filtered to it silently, and the only thing on screen was the escape
+  // hatch — a "Show all sites" switch that appeared out of nowhere. Every
+  // network is offered now; `siteGuard` catches a genuinely cross-site choice,
+  // and only then.
   const siteGuard = useSiteScopeGuard();
-  const multiSiteNetworks =
-    new Set(networks.map((n) => n.site_id)).size > 1;
-  const effectiveHostSiteId = showAllSites ? null : hostSiteId;
 
   // Picking a staged interface's network on a site different from the one the
   // host's other staged interfaces already sit on "moves" the host: confirm,
@@ -1420,13 +1401,6 @@ export function HostFormModal({
                           </span>
                         </h3>
                         <div className="flex items-center gap-2">
-                          {multiSiteNetworks && hostSiteId && (
-                            <ShowAllSitesToggle
-                              isSelected={showAllSites}
-                              onValueChange={setShowAllSites}
-                              isDisabled={!canWrite}
-                            />
-                          )}
                           {isEdit && selectedIfaceIds.size >= 2 && canWrite && (
                             <Button
                               type="button"
@@ -1476,13 +1450,7 @@ export function HostFormModal({
                               key={row.tmpId}
                               row={row}
                               index={i}
-                              networkItems={
-                                effectiveHostSiteId
-                                  ? networks.filter(
-                                      (n) => n.site_id === effectiveHostSiteId
-                                    )
-                                  : networks
-                              }
+                              networkItems={networks}
                               siteNameById={siteNameById}
                               canWrite={canWrite}
                               onChange={(patch) =>
@@ -2049,7 +2017,6 @@ export function HostFormModal({
           hostId={host.id}
           iface={editingIface}
           networks={networks}
-          hostSiteId={effectiveHostSiteId}
         />
       )}
 
@@ -2120,8 +2087,7 @@ export function HostFormModal({
             label: ifaceById.get(id)?.name ?? id,
           }))}
           networks={networks}
-          hostSiteId={hostSiteId}
-          onDone={() => setSelectedIfaceIds(new Set())}
+            onDone={() => setSelectedIfaceIds(new Set())}
         />
       )}
 
@@ -2134,7 +2100,6 @@ export function HostFormModal({
           label: ifaceById.get(id)?.name ?? id,
         }))}
         networks={networks}
-        hostSiteId={hostSiteId}
       />
 
       {/* Connect a host bond to an appliance bond */}

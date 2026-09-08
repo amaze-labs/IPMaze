@@ -46,7 +46,6 @@ interface BondFormModalProps {
   networks?: Network[];
   /** Host bonds: the host's site (from its networked interfaces). When set
    *  the picker is filtered to that site; null/undefined = all networks. */
-  hostSiteId?: string | null;
   /** Called after a successful create/edit (e.g. to clear a selection). */
   onDone?: () => void;
 }
@@ -99,7 +98,6 @@ export function BondFormModal({
   members,
   bond,
   networks,
-  hostSiteId,
   onDone,
 }: BondFormModalProps) {
   const queryClient = useQueryClient();
@@ -135,13 +133,10 @@ export function BondFormModal({
   const isHostBond = !!(parent?.host_id ?? bond?.host_id);
   // The IP block only exists for host bonds whose parent handed us networks.
   const showPlacement = isHostBond && !!networks;
-  const networkItems = useMemo(
-    () =>
-      hostSiteId
-        ? (networks ?? []).filter((n) => n.site_id === hostSiteId)
-        : networks ?? [],
-    [networks, hostSiteId],
-  );
+  // Every network, like the host form's own picker (#138). This one was
+  // filtered to the host's derived site with no way out at all — not even the
+  // "Show all sites" switch, which never reached this modal.
+  const networkItems = networks ?? [];
   const sitesQuery = useQuery({
     queryKey: ["sites"],
     queryFn: listSites,
