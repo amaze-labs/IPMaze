@@ -322,3 +322,242 @@ def test_deleting_the_host_removes_the_member(api):
 
     assert api.c.delete(f"/api/hosts/{host['id']}").status_code == 200
     assert api.c.get(f"/api/overlays/{o['id']}/members").json() == []
+
+
+# ---------------------------------------------------------------------
+# Routes
+# ---------------------------------------------------------------------
+
+def _router_member(api, overlay_id, hostname="gw", name=None):
+    host = api.host(hostname)
+    return _member(
+        api, overlay_id, name=name or hostname, kind="server",
+        host_id=host["id"], is_router=True,
+    )
+
+
+def _route(api, overlay_id, site_id, member_id, subnet="10.10.0.0/16", **kw):
+    body = {
+        "subnet": subnet,
+        "site_id": site_id,
+        "router_member_id": member_id,
+        **kw,
+    }
+    r = api.c.post(f"/api/overlays/{overlay_id}/routes", json=body)
+    assert r.status_code == 201, r.text
+    return r.json()
+
+
+def test_route_for_a_supernet_has_no_network(api):
+    """The azzate case: /16 advertised, only /24s modelled in IPMaze."""
+    site = api.site("azzate")
+    api.network(site["id"], subnet="10.10.100.0/24")
+    o = _overlay(api)
+    m = _router_member(api, o["id"])
+
+    route = _route(api, o["id"], site["id"], m["id"], subnet="10.10.0.0/16")
+    assert route["subnet"] == "10.10.0.0/16"
+    assert route["network_id"] is None
+    assert route["metric"] == 9999
+    assert route["enabled"] is True
+
+
+def test_route_links_an_exactly_matching_network(api):
+    site = api.site("azzate")
+    net = api.network(site["id"], subnet="10.10.100.0/24")
+    o = _overlay(api)
+    m = _router_member(api, o["id"])
+
+    route = _route(
+        api, o["id"], site["id"], m["id"],
+        subnet="10.10.100.0/24", network_id=net["id"],
+    )
+    assert route["network_id"] == net["id"]
+
+
+def test_route_rejects_a_network_whose_subnet_differs(api):
+    site = api.site("azzate")
+    net = api.network(site["id"], subnet="10.10.100.0/24")
+    o = _overlay(api)
+    m = _router_member(api, o["id"])
+
+    r = api.c.post(
+        f"/api/overlays/{o['id']}/routes",
+        json={
+            "subnet": "10.10.0.0/16",
+            "site_id": site["id"],
+            "router_member_id": m["id"],
+            "network_id": net["id"],
+        },
+    )
+    assert r.status_code == 422, r.text
+
+
+def test_route_rejects_a_network_at_another_site(api):
+    site_a = api.site("azzate")
+    site_b = api.site("cerro")
+    net_b = api.network(site_b["id"], subnet="10.20.0.0/24")
+    o = _overlay(api)
+    m = _router_member(api, o["id"])
+
+    r = api.c.post(
+        f"/api/overlays/{o['id']}/routes",
+        json={
+            "subnet": "10.20.0.0/24",
+            "site_id": site_a["id"],
+            "router_member_id": m["id"],
+            "network_id": net_b["id"],
+        },
+    )
+    assert r.status_code == 422, r.text
+
+
+def test_route_requires_a_router_member(api):
+    site = api.site()
+    o = _overlay(api)
+    host = api.host("nas")
+    plain = _member(api, o["id"], name="nas", host_id=host["id"])
+
+    r = api.c.post(
+        f"/api/overlays/{o['id']}/routes",
+        json={
+            "subnet": "10.10.0.0/16",
+            "site_id": site["id"],
+            "router_member_id": plain["id"],
+        },
+    )
+    assert r.status_code == 422, r.text
+
+
+def test_route_rejects_a_member_from_another_overlay(api):
+    site = api.site()
+    o1 = _overlay(api, name="o1")
+    o2 = _overlay(api, name="o2")
+    m2 = _router_member(api, o2["id"])
+
+    r = api.c.post(
+        f"/api/overlays/{o1['id']}/routes",
+        json={
+            "subnet": "10.10.0.0/16",
+            "site_id": site["id"],
+            "router_member_id": m2["id"],
+        },
+    )
+    assert r.status_code == 422, r.text
+
+
+def test_two_routers_may_advertise_the_same_subnet(api):
+    """Redundancy is N rows, not a flag (D7)."""
+    site = api.site("azzate")
+    o = _overlay(api)
+    m1 = _router_member(api, o["id"], hostname="gw1")
+    m2 = _router_member(api, o["id"], hostname="gw2")
+
+    _route(api, o["id"], site["id"], m1["id"], metric=100)
+    _route(api, o["id"], site["id"], m2["id"], metric=200)
+
+    r = api.c.get(f"/api/overlays/{o['id']}/routes")
+    assert len(r.json()) == 2
+
+
+def test_the_same_router_cannot_advertise_a_subnet_twice(api):
+    site = api.site()
+    o = _overlay(api)
+    m = _router_member(api, o["id"])
+    _route(api, o["id"], site["id"], m["id"])
+
+    r = api.c.post(
+        f"/api/overlays/{o['id']}/routes",
+        json={
+            "subnet": "10.10.0.0/16",
+            "site_id": site["id"],
+            "router_member_id": m["id"],
+        },
+    )
+    assert r.status_code == 409, r.text
+
+
+def test_route_list_filters_by_site(api):
+    site_a = api.site("azzate")
+    site_b = api.site("cerro")
+    o = _overlay(api)
+    m = _router_member(api, o["id"])
+    _route(api, o["id"], site_a["id"], m["id"], subnet="10.10.0.0/16")
+    _route(api, o["id"], site_b["id"], m["id"], subnet="10.20.0.0/16")
+
+    r = api.c.get(f"/api/overlays/{o['id']}/routes?site_id={site_a['id']}")
+    assert [x["subnet"] for x in r.json()] == ["10.10.0.0/16"]
+
+
+def test_route_update_and_delete(api):
+    site = api.site()
+    o = _overlay(api)
+    m = _router_member(api, o["id"])
+    route = _route(api, o["id"], site["id"], m["id"])
+
+    r = api.c.put(
+        f"/api/overlays/{o['id']}/routes/{route['id']}",
+        json={"metric": 50, "enabled": False},
+    )
+    assert r.status_code == 200
+    assert r.json()["metric"] == 50
+    assert r.json()["enabled"] is False
+
+    assert api.c.delete(
+        f"/api/overlays/{o['id']}/routes/{route['id']}"
+    ).status_code == 200
+    assert api.c.get(f"/api/overlays/{o['id']}/routes").json() == []
+
+
+def test_deleting_the_router_member_removes_its_routes(api):
+    site = api.site()
+    o = _overlay(api)
+    m = _router_member(api, o["id"])
+    _route(api, o["id"], site["id"], m["id"])
+
+    assert api.c.delete(
+        f"/api/overlays/{o['id']}/members/{m['id']}"
+    ).status_code == 200
+    assert api.c.get(f"/api/overlays/{o['id']}/routes").json() == []
+
+
+def test_deleting_the_linked_network_keeps_the_route(api):
+    site = api.site()
+    net = api.network(site["id"], subnet="10.10.100.0/24")
+    o = _overlay(api)
+    m = _router_member(api, o["id"])
+    route = _route(
+        api, o["id"], site["id"], m["id"],
+        subnet="10.10.100.0/24", network_id=net["id"],
+    )
+
+    assert api.c.delete(f"/api/networks/{net['id']}").status_code == 200
+    r = api.c.get(f"/api/overlays/{o['id']}/routes")
+    assert len(r.json()) == 1
+    assert r.json()[0]["network_id"] is None
+
+
+def test_route_cannot_reference_another_users_site(make_client, api):
+    from tests.conftest import login, register
+
+    site = api.site("alices-site")
+
+    bob = make_client()
+    register(bob, "bob")
+    login(bob, "bob")
+    o = bob.post("/api/overlays", json={"name": "bobs", "provider": "p"}).json()
+    host = bob.post("/api/hosts", json={"hostname": "bobs-gw"}).json()
+    m = bob.post(
+        f"/api/overlays/{o['id']}/members",
+        json={"name": "gw", "host_id": host["id"], "is_router": True},
+    ).json()
+
+    r = bob.post(
+        f"/api/overlays/{o['id']}/routes",
+        json={
+            "subnet": "10.10.0.0/16",
+            "site_id": site["id"],
+            "router_member_id": m["id"],
+        },
+    )
+    assert r.status_code == 404, r.text

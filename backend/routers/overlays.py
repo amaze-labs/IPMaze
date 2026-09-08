@@ -32,7 +32,12 @@ from models import (
     OverlayMemberRead,
     OverlayMemberUpdate,
     OverlayRead,
+    OverlayRoute,
+    OverlayRouteCreate,
+    OverlayRouteRead,
+    OverlayRouteUpdate,
     OverlayUpdate,
+    Site,
 )
 from routers._scope import owner_fields, scope_list, scoped_get
 
@@ -304,3 +309,170 @@ def delete_member(
     session.delete(row)
     session.commit()
     return {"message": "Member deleted"}
+
+
+# ---------------------------------------------------------------------
+#  Routes
+# ---------------------------------------------------------------------
+
+def _route(
+    session: Session, overlay_id: UUID, route_id: UUID, ctx: RequestContext
+) -> OverlayRoute:
+    _overlay(session, overlay_id, ctx)
+    row = scoped_get(session, OverlayRoute, route_id, ctx, "Route not found")
+    if row.overlay_id != overlay_id:
+        raise HTTPException(status_code=404, detail="Route not found")
+    return row
+
+
+def _validate_route(
+    session: Session,
+    overlay_id: UUID,
+    subnet: str,
+    site_id: UUID,
+    network_id: Optional[UUID],
+    router_member_id: UUID,
+    ctx: RequestContext,
+):
+    """Invariants shared by route create and update.
+
+    `network_id` is optional and means ONE thing: an in-scope Network at
+    this Site whose CIDR is exactly the advertised one. An advertised
+    supernet (the common case — routers summarise) leaves it NULL and is
+    matched to real networks by containment at read time. Enforcing the
+    exact match here is what keeps that meaning true in the database
+    rather than by convention."""
+    scoped_get(session, Site, site_id, ctx, f"Site {site_id} not found")
+
+    member = scoped_get(
+        session, OverlayMember, router_member_id, ctx,
+        f"Member {router_member_id} not found",
+    )
+    if member.overlay_id != overlay_id:
+        raise HTTPException(
+            status_code=422,
+            detail="router_member_id must be a member of this overlay",
+        )
+    if not member.is_router:
+        raise HTTPException(
+            status_code=422,
+            detail="router_member_id must reference a member with is_router set",
+        )
+
+    if network_id is not None:
+        network = scoped_get(
+            session, Network, network_id, ctx, f"Network {network_id} not found"
+        )
+        if network.subnet != subnet:
+            raise HTTPException(
+                status_code=422,
+                detail=(
+                    f"network_id must be a network whose subnet is exactly "
+                    f"{subnet}; leave it null for a summary route"
+                ),
+            )
+        if network.site_id != site_id:
+            raise HTTPException(
+                status_code=422,
+                detail="network_id must be a network at the route's site",
+            )
+
+
+@router.post(
+    "/api/overlays/{overlay_id}/routes",
+    status_code=201,
+    response_model=OverlayRouteRead,
+    tags=["overlays"],
+)
+def create_route(
+    overlay_id: UUID,
+    route: OverlayRouteCreate,
+    session: Session = Depends(get_session),
+    ctx: RequestContext = Depends(get_context),
+):
+    require_write(ctx)
+    _overlay(session, overlay_id, ctx)
+    _validate_route(
+        session, overlay_id, route.subnet, route.site_id,
+        route.network_id, route.router_member_id, ctx,
+    )
+
+    row = OverlayRoute(
+        overlay_id=overlay_id,
+        tenant_id=ctx.tenant_id,
+        **owner_fields(ctx),
+        **route.model_dump(),
+    )
+    return _commit(
+        session, row, "That member already advertises this subnet in this overlay"
+    )
+
+
+@router.get(
+    "/api/overlays/{overlay_id}/routes",
+    response_model=list[OverlayRouteRead],
+    tags=["overlays"],
+)
+def read_routes(
+    overlay_id: UUID,
+    site_id: Optional[UUID] = None,
+    session: Session = Depends(get_session),
+    ctx: RequestContext = Depends(get_context),
+):
+    _overlay(session, overlay_id, ctx)
+    stmt = scope_list(select(OverlayRoute), OverlayRoute, ctx).where(
+        OverlayRoute.overlay_id == overlay_id
+    )
+    if site_id is not None:
+        stmt = stmt.where(OverlayRoute.site_id == site_id)
+    return session.exec(stmt).all()
+
+
+@router.put(
+    "/api/overlays/{overlay_id}/routes/{route_id}",
+    response_model=OverlayRouteRead,
+    tags=["overlays"],
+)
+def update_route(
+    overlay_id: UUID,
+    route_id: UUID,
+    route: OverlayRouteUpdate,
+    session: Session = Depends(get_session),
+    ctx: RequestContext = Depends(get_context),
+):
+    require_write(ctx)
+    row = _route(session, overlay_id, route_id, ctx)
+
+    data = route.model_dump(exclude_unset=True)
+    _validate_route(
+        session,
+        overlay_id,
+        data.get("subnet", row.subnet),
+        data.get("site_id", row.site_id),
+        data.get("network_id", row.network_id),
+        data.get("router_member_id", row.router_member_id),
+        ctx,
+    )
+
+    for key, value in data.items():
+        setattr(row, key, value)
+
+    return _commit(
+        session, row, "That member already advertises this subnet in this overlay"
+    )
+
+
+@router.delete(
+    "/api/overlays/{overlay_id}/routes/{route_id}", tags=["overlays"]
+)
+def delete_route(
+    overlay_id: UUID,
+    route_id: UUID,
+    session: Session = Depends(get_session),
+    ctx: RequestContext = Depends(get_context),
+):
+    require_write(ctx)
+    row = _route(session, overlay_id, route_id, ctx)
+    session.delete(row)
+    session.commit()
+    return {"message": "Route deleted"}

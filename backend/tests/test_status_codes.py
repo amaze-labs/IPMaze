@@ -25,6 +25,7 @@ CREATES = {
     ("post", "/api/tenants/{tenant_id}/tokens"),
     ("post", "/api/overlays"),
     ("post", "/api/overlays/{overlay_id}/members"),
+    ("post", "/api/overlays/{overlay_id}/routes"),
 }
 
 
