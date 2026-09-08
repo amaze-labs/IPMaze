@@ -67,3 +67,112 @@ def test_route_metric_bounds():
         OverlayRouteBase(subnet="10.10.0.0/16", metric=0)
     with pytest.raises(ValidationError):
         OverlayRouteBase(subnet="10.10.0.0/16", metric=10000)
+
+
+# ---------------------------------------------------------------------
+# Overlay CRUD
+# ---------------------------------------------------------------------
+
+def _overlay(api, **kw):
+    body = {"name": "mesh", "provider": "netbird", **kw}
+    r = api.c.post("/api/overlays", json=body)
+    assert r.status_code == 201, r.text
+    return r.json()
+
+
+def test_create_overlay_returns_201_and_defaults(api):
+    o = _overlay(api, name="home-mesh", provider="wireguard")
+    assert o["name"] == "home-mesh"
+    assert o["provider"] == "wireguard"
+    assert o["topology"] == "mesh"
+    assert o["network_id"] is None
+    assert o["external_source"] is None
+
+
+def test_overlay_accepts_an_unknown_provider(api):
+    """D8: core must not gatekeep which technologies exist."""
+    o = _overlay(api, provider="a-vpn-invented-tomorrow")
+    assert o["provider"] == "a-vpn-invented-tomorrow"
+
+
+def test_overlay_rejects_unknown_topology(api):
+    r = api.c.post(
+        "/api/overlays",
+        json={"name": "m", "provider": "p", "topology": "star"},
+    )
+    assert r.status_code == 422, r.text
+
+
+def test_overlay_links_a_network(api):
+    site = api.site()
+    net = api.network(site["id"], subnet="100.64.0.0/10")
+    o = _overlay(api, network_id=net["id"], subnet="100.64.0.0/10")
+    assert o["network_id"] == net["id"]
+
+
+def test_overlay_list_update_delete(api):
+    o = _overlay(api, name="m1")
+    _overlay(api, name="m2", provider="tailscale")
+
+    r = api.c.get("/api/overlays")
+    assert r.status_code == 200
+    assert {x["name"] for x in r.json()} == {"m1", "m2"}
+
+    r = api.c.get("/api/overlays?provider=tailscale")
+    assert [x["name"] for x in r.json()] == ["m2"]
+
+    r = api.c.put(f"/api/overlays/{o['id']}", json={"description": "lab"})
+    assert r.status_code == 200
+    assert r.json()["description"] == "lab"
+    assert r.json()["name"] == "m1"
+
+    r = api.c.delete(f"/api/overlays/{o['id']}")
+    assert r.status_code == 200
+    assert api.c.get(f"/api/overlays/{o['id']}").status_code == 404
+
+
+def test_overlay_name_is_unique_per_owner(api):
+    _overlay(api, name="dup")
+    r = api.c.post("/api/overlays", json={"name": "dup", "provider": "p"})
+    assert r.status_code == 409, r.text
+
+
+def test_overlay_is_invisible_to_another_user(make_client, api):
+    from tests.conftest import login, register
+
+    o = _overlay(api, name="alices-mesh")
+
+    bob = make_client()
+    register(bob, "bob")
+    login(bob, "bob")
+
+    assert bob.get("/api/overlays").json() == []
+    # 404, never 403 — a 403 would confirm the UUID exists.
+    assert bob.get(f"/api/overlays/{o['id']}").status_code == 404
+    assert bob.put(f"/api/overlays/{o['id']}", json={"name": "x"}).status_code == 404
+    assert bob.delete(f"/api/overlays/{o['id']}").status_code == 404
+
+
+def test_overlay_cannot_link_another_users_network(make_client, api):
+    from tests.conftest import login, register
+
+    site = api.site()
+    net = api.network(site["id"], subnet="10.9.0.0/24")
+
+    bob = make_client()
+    register(bob, "bob")
+    login(bob, "bob")
+    r = bob.post(
+        "/api/overlays",
+        json={"name": "m", "provider": "p", "network_id": net["id"]},
+    )
+    assert r.status_code == 404, r.text
+
+
+def test_deleting_an_overlay_leaves_its_network(api):
+    site = api.site()
+    net = api.network(site["id"], subnet="100.64.0.0/10")
+    o = _overlay(api, network_id=net["id"])
+
+    assert api.c.delete(f"/api/overlays/{o['id']}").status_code == 200
+    assert api.c.get(f"/api/networks/{net['id']}").status_code == 200
