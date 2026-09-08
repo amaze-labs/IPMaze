@@ -234,6 +234,50 @@ class SiteVpnIn(BaseModel):
     ip_b: str
 
 
+class OverlayIn(BaseModel):
+    model_config = _COMMON_CFG
+    ref: str = Field(alias="_ref")
+    name: str
+    provider: str
+    # Defaults so a document written before the field existed still
+    # imports cleanly, exactly as HostIn.kind does.
+    topology: str = "mesh"
+    description: Optional[str] = None
+    subnet: Optional[str] = None
+    network_ref: Optional[str] = None
+
+
+class OverlayMemberIn(BaseModel):
+    model_config = _COMMON_CFG
+    # A `_ref` because routes name their advertising router.
+    ref: str = Field(alias="_ref")
+    overlay_ref: str
+    # Null for a personal device that is not in the host inventory.
+    host_ref: Optional[str] = None
+    name: str
+    kind: str = "unknown"
+    overlay_ip: Optional[str] = None
+    is_router: bool = False
+    connected: bool = False
+    last_seen: Optional[str] = None
+    client_version: Optional[str] = None
+
+
+class OverlayRouteIn(BaseModel):
+    model_config = _COMMON_CFG
+    # No `_ref` — routes are leaf records.
+    overlay_ref: str
+    subnet: str
+    site_ref: str
+    # Null for a summary route (the advertised CIDR is a supernet of the
+    # site's real networks rather than one of them).
+    network_ref: Optional[str] = None
+    router_member_ref: str
+    metric: int = 9999
+    masquerade: bool = True
+    enabled: bool = True
+
+
 class ApplianceIn(BaseModel):
     model_config = _COMMON_CFG
     ref: str = Field(alias="_ref")
@@ -330,6 +374,9 @@ class ImportPayload(BaseModel):
     host_links: List[HostLinkIn] = Field(default_factory=list, max_length=_IMPORT_LIST_MAX)
     interface_bridges: List[InterfaceBridgeIn] = Field(default_factory=list, max_length=_IMPORT_LIST_MAX)
     bonds: List[BondIn] = Field(default_factory=list, max_length=_IMPORT_LIST_MAX)
+    overlays: List[OverlayIn] = Field(default_factory=list, max_length=_IMPORT_LIST_MAX)
+    overlay_members: List[OverlayMemberIn] = Field(default_factory=list, max_length=_IMPORT_LIST_MAX)
+    overlay_routes: List[OverlayRouteIn] = Field(default_factory=list, max_length=_IMPORT_LIST_MAX)
 
 
 # =====================================================================
@@ -945,6 +992,35 @@ def import_all(
             {"ip_a": t.ip_a, "ip_b": t.ip_b},
             f"SiteVpn #{idx}",
         )
+    for o in payload.overlays:
+        _crud_validate(
+            OverlayBase, o,
+            {
+                "name": o.name, "provider": o.provider,
+                "topology": o.topology, "description": o.description,
+                "subnet": o.subnet,
+            },
+            f"Overlay '{o.name}'",
+        )
+    for m in payload.overlay_members:
+        _crud_validate(
+            OverlayMemberBase, m,
+            {
+                "name": m.name, "kind": m.kind,
+                "overlay_ip": m.overlay_ip, "is_router": m.is_router,
+                "connected": m.connected, "client_version": m.client_version,
+            },
+            f"Overlay member '{m.name}'",
+        )
+    for idx, r in enumerate(payload.overlay_routes):
+        _crud_validate(
+            OverlayRouteBase, r,
+            {
+                "subnet": r.subnet, "metric": r.metric,
+                "masquerade": r.masquerade, "enabled": r.enabled,
+            },
+            f"Overlay route #{idx} ({r.subnet})",
+        )
     for a in payload.appliances:
         _crud_validate(
             NetworkApplianceBase, a,
@@ -1011,6 +1087,51 @@ def import_all(
     cluster_refs = {c.ref for c in payload.clusters}
     network_refs = {n.ref for n in payload.networks}
     host_refs = {h.ref for h in payload.hosts}
+
+    _check_unique([o.ref for o in payload.overlays], "overlay")
+    _check_unique([m.ref for m in payload.overlay_members], "overlay member")
+    overlay_refs = {o.ref for o in payload.overlays}
+    overlay_member_refs = {m.ref for m in payload.overlay_members}
+
+    for o in payload.overlays:
+        if o.network_ref is not None and o.network_ref not in network_refs:
+            raise HTTPException(
+                status_code=422,
+                detail=f"Overlay '{o.name}': network_ref '{o.network_ref}' does not match any network",
+            )
+    for m in payload.overlay_members:
+        if m.overlay_ref not in overlay_refs:
+            raise HTTPException(
+                status_code=422,
+                detail=f"Overlay member '{m.name}': overlay_ref '{m.overlay_ref}' does not match any overlay",
+            )
+        if m.host_ref is not None and m.host_ref not in host_refs:
+            raise HTTPException(
+                status_code=422,
+                detail=f"Overlay member '{m.name}': host_ref '{m.host_ref}' does not match any host",
+            )
+    for idx, r in enumerate(payload.overlay_routes):
+        label = f"Overlay route #{idx} ({r.subnet})"
+        if r.overlay_ref not in overlay_refs:
+            raise HTTPException(
+                status_code=422,
+                detail=f"{label}: overlay_ref '{r.overlay_ref}' does not match any overlay",
+            )
+        if r.site_ref not in site_refs:
+            raise HTTPException(
+                status_code=422,
+                detail=f"{label}: site_ref '{r.site_ref}' does not match any site",
+            )
+        if r.network_ref is not None and r.network_ref not in network_refs:
+            raise HTTPException(
+                status_code=422,
+                detail=f"{label}: network_ref '{r.network_ref}' does not match any network",
+            )
+        if r.router_member_ref not in overlay_member_refs:
+            raise HTTPException(
+                status_code=422,
+                detail=f"{label}: router_member_ref '{r.router_member_ref}' does not match any overlay member",
+            )
 
     for n in payload.networks:
         if n.site_ref not in site_refs:
@@ -1953,6 +2074,58 @@ def import_all(
                 member.bond_order = position
                 session.add(member)
 
+    # ---- overlays: last, so every host / network / site FK target exists
+    overlay_uuid: dict[str, UUID] = {}
+    for o in payload.overlays:
+        row = Overlay(
+            tenant_id=tenant_id,
+            **owner,
+            name=o.name,
+            provider=o.provider,
+            topology=o.topology,
+            description=o.description,
+            subnet=o.subnet,
+            network_id=network_uuid[o.network_ref] if o.network_ref else None,
+        )
+        session.add(row)
+        session.flush()
+        overlay_uuid[o.ref] = row.id
+
+    overlay_member_uuid: dict[str, UUID] = {}
+    for m in payload.overlay_members:
+        row = OverlayMember(
+            tenant_id=tenant_id,
+            **owner,
+            overlay_id=overlay_uuid[m.overlay_ref],
+            host_id=host_uuid[m.host_ref] if m.host_ref else None,
+            name=m.name,
+            kind=m.kind,
+            overlay_ip=m.overlay_ip,
+            is_router=m.is_router,
+            connected=m.connected,
+            last_seen=datetime.fromisoformat(m.last_seen) if m.last_seen else None,
+            client_version=m.client_version,
+        )
+        session.add(row)
+        session.flush()
+        overlay_member_uuid[m.ref] = row.id
+
+    for r in payload.overlay_routes:
+        session.add(
+            OverlayRoute(
+                tenant_id=tenant_id,
+                **owner,
+                overlay_id=overlay_uuid[r.overlay_ref],
+                subnet=r.subnet,
+                site_id=site_uuid[r.site_ref],
+                network_id=network_uuid[r.network_ref] if r.network_ref else None,
+                router_member_id=overlay_member_uuid[r.router_member_ref],
+                metric=r.metric,
+                masquerade=r.masquerade,
+                enabled=r.enabled,
+            )
+        )
+
     imported = {
         "sites": len(payload.sites),
         "wifis": len(payload.wifis),
@@ -1969,6 +2142,9 @@ def import_all(
         "host_links": len(payload.host_links),
         "interface_bridges": len(payload.interface_bridges),
         "bonds": len(payload.bonds),
+        "overlays": len(payload.overlays),
+        "overlay_members": len(payload.overlay_members),
+        "overlay_routes": len(payload.overlay_routes),
     }
 
     # Tenant-scope imports are audited (security event; counts + replace in

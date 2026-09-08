@@ -998,3 +998,61 @@ def test_export_includes_overlays_with_refs_not_uuids(api):
     assert all(r["site_ref"] == "s_0" for r in routes)
     assert all(r["network_ref"] is not None for r in routes)
     assert {r["router_member_ref"] for r in routes} <= {"om_0", "om_1", "om_2"}
+
+
+def test_overlay_round_trips_through_import(make_client, api):
+    from tests.conftest import login, register
+
+    _populated_overlay(api)
+    doc = api.c.get("/api/export").json()
+
+    bob = make_client()
+    register(bob, "bob")
+    login(bob, "bob")
+    r = bob.post("/api/import", json=doc)
+    assert r.status_code == 200, r.text
+
+    overlays = bob.get("/api/overlays").json()
+    assert len(overlays) == 1
+    o = overlays[0]
+    assert o["name"] == "mesh"
+    assert o["provider"] == "netbird"
+    assert o["subnet"] == "100.64.0.0/10"
+    # Not exported, so not restored: the copy is the importer's own.
+    assert o["external_source"] is None
+
+    members = bob.get(f"/api/overlays/{o['id']}/members").json()
+    assert len(members) == 3
+    assert sum(1 for m in members if m["host_id"] is None) == 1
+    assert sum(1 for m in members if m["is_router"]) == 2
+
+    routes = bob.get(f"/api/overlays/{o['id']}/routes").json()
+    assert len(routes) == 2
+    assert {r["metric"] for r in routes} == {100, 200}
+    assert all(r["network_id"] is not None for r in routes)
+
+    # The redundancy set survived as a set: still one collapsed edge.
+    topo = bob.get("/api/topology").json()
+    route_edges = [e for e in topo["edges"] if e["kind"] == "overlay-route"]
+    assert len(route_edges) == 1
+    assert route_edges[0]["data"]["redundant"] is True
+
+
+def test_import_rejects_a_dangling_overlay_ref(user_client):
+    doc = {
+        "$schema": "ipmaze-export-v1",
+        "overlays": [
+            {"_ref": "o_0", "name": "m", "provider": "p", "topology": "mesh"}
+        ],
+        "overlay_members": [
+            {
+                "_ref": "om_0",
+                "overlay_ref": "o_NOPE",
+                "name": "x",
+                "kind": "unknown",
+            }
+        ],
+    }
+    r = user_client.post("/api/import", json=doc)
+    assert r.status_code == 422, r.text
+    assert "o_NOPE" in r.json()["detail"]
