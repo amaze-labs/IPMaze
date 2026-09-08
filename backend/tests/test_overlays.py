@@ -688,3 +688,143 @@ def test_member_address_comes_from_the_interface_when_there_is_a_network(api):
 
     topo = _topo(api)
     assert _edges(topo, "overlay-member")[0]["data"]["overlay_ip"] == "100.64.0.7"
+
+
+# ---------------------------------------------------------------------
+# Topology: route edges, containment and redundancy
+# ---------------------------------------------------------------------
+
+def test_a_supernet_route_fans_out_to_the_networks_inside_it(api):
+    """The azzate case end to end: /16 advertised, /24s drawn."""
+    site = api.site("azzate")
+    n1 = api.network(site["id"], subnet="10.10.100.0/24")
+    n2 = api.network(site["id"], subnet="10.10.200.0/24")
+    api.network(site["id"], subnet="192.168.5.0/24")  # outside the /16
+    o = _overlay(api)
+    m = _router_member(api, o["id"])
+    _route(api, o["id"], site["id"], m["id"], subnet="10.10.0.0/16")
+
+    topo = _topo(api)
+    edges = _edges(topo, "overlay-route")
+    assert {e["target"] for e in edges} == {
+        f"network:{n1['id']}", f"network:{n2['id']}"
+    }
+    assert all(e["source"] == f"overlay:{o['id']}" for e in edges)
+    assert all(e["data"]["exact"] is False for e in edges)
+    assert all(e["data"]["subnet"] == "10.10.0.0/16" for e in edges)
+
+
+def test_an_exact_route_is_marked_exact(api):
+    site = api.site("azzate")
+    net = api.network(site["id"], subnet="10.10.100.0/24")
+    o = _overlay(api)
+    m = _router_member(api, o["id"])
+    _route(
+        api, o["id"], site["id"], m["id"],
+        subnet="10.10.100.0/24", network_id=net["id"],
+    )
+
+    topo = _topo(api)
+    edges = _edges(topo, "overlay-route")
+    assert len(edges) == 1
+    assert edges[0]["data"]["exact"] is True
+    assert edges[0]["data"]["redundant"] is False
+
+
+def test_two_routers_collapse_into_one_edge(api):
+    """D7: redundancy is one edge carrying both routers, not two edges."""
+    site = api.site("azzate")
+    net = api.network(site["id"], subnet="10.10.100.0/24")
+    o = _overlay(api)
+    m1 = _router_member(api, o["id"], hostname="gw1")
+    m2 = _router_member(api, o["id"], hostname="gw2")
+    api.c.put(
+        f"/api/overlays/{o['id']}/members/{m1['id']}", json={"connected": True}
+    )
+    api.c.put(
+        f"/api/overlays/{o['id']}/members/{m2['id']}", json={"connected": True}
+    )
+    _route(api, o["id"], site["id"], m1["id"], subnet="10.10.100.0/24",
+           network_id=net["id"], metric=100)
+    _route(api, o["id"], site["id"], m2["id"], subnet="10.10.100.0/24",
+           network_id=net["id"], metric=200)
+
+    topo = _topo(api)
+    edges = _edges(topo, "overlay-route")
+    assert len(edges) == 1
+    data = edges[0]["data"]
+    assert data["redundant"] is True
+    assert data["state"] == "up"
+    assert [r["metric"] for r in data["routers"]] == [100, 200]
+    assert data["active_router_member_id"] == m1["id"]
+
+
+def test_a_disconnected_router_degrades_the_set(api):
+    site = api.site("azzate")
+    net = api.network(site["id"], subnet="10.10.100.0/24")
+    o = _overlay(api)
+    m1 = _router_member(api, o["id"], hostname="gw1")
+    m2 = _router_member(api, o["id"], hostname="gw2")
+    api.c.put(
+        f"/api/overlays/{o['id']}/members/{m2['id']}", json={"connected": True}
+    )
+    _route(api, o["id"], site["id"], m1["id"], subnet="10.10.100.0/24",
+           network_id=net["id"], metric=100)
+    _route(api, o["id"], site["id"], m2["id"], subnet="10.10.100.0/24",
+           network_id=net["id"], metric=200)
+
+    data = _edges(_topo(api), "overlay-route")[0]["data"]
+    assert data["state"] == "degraded"
+    # m1 has the better metric but is disconnected — m2 carries the traffic.
+    assert data["active_router_member_id"] == m2["id"]
+
+
+def test_a_set_with_nothing_usable_is_down(api):
+    site = api.site("azzate")
+    net = api.network(site["id"], subnet="10.10.100.0/24")
+    o = _overlay(api)
+    m = _router_member(api, o["id"])
+    _route(api, o["id"], site["id"], m["id"], subnet="10.10.100.0/24",
+           network_id=net["id"])
+
+    data = _edges(_topo(api), "overlay-route")[0]["data"]
+    assert data["state"] == "down"
+    assert data["active_router_member_id"] is None
+
+
+def test_the_same_cidr_at_two_sites_stays_two_sets(api):
+    """Site is part of the group key, so one advertised CIDR reaching two
+    sites is two independent sets — and each fans out only to its OWN
+    site's networks.
+
+    (A Network cannot be duplicated across sites: uq_network_personal_subnet
+    is unique on (user_id, subnet). So the two ends hold different networks
+    inside the same advertised supernet, which is the realistic shape.)"""
+    a = api.site("azzate")
+    b = api.site("cerro")
+    net_a = api.network(a["id"], subnet="10.1.0.0/24")
+    net_b = api.network(b["id"], subnet="10.2.0.0/24")
+    o = _overlay(api)
+    m1 = _router_member(api, o["id"], hostname="gw-a")
+    m2 = _router_member(api, o["id"], hostname="gw-b")
+    _route(api, o["id"], a["id"], m1["id"], subnet="10.0.0.0/8")
+    _route(api, o["id"], b["id"], m2["id"], subnet="10.0.0.0/8")
+
+    edges = _edges(_topo(api), "overlay-route")
+    assert len(edges) == 2
+    assert all(e["data"]["redundant"] is False for e in edges)
+    assert all(e["data"]["subnet"] == "10.0.0.0/8" for e in edges)
+    # Each set reached its own site's network, never the other's.
+    by_target = {e["target"]: e["data"]["site_id"] for e in edges}
+    assert by_target[f"network:{net_a['id']}"] == a["id"]
+    assert by_target[f"network:{net_b['id']}"] == b["id"]
+
+
+def test_a_route_matching_nothing_draws_no_network_edge(api):
+    site = api.site("azzate")
+    api.network(site["id"], subnet="192.168.5.0/24")
+    o = _overlay(api)
+    m = _router_member(api, o["id"])
+    _route(api, o["id"], site["id"], m["id"], subnet="172.16.0.0/12")
+
+    assert _edges(_topo(api), "overlay-route") == []

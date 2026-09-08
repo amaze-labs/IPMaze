@@ -29,6 +29,7 @@ so there is no N+1. It is a scoped GET, so the Phase 7 audit middleware
 (which only records mutating requests) never touches it.
 """
 
+from ipaddress import ip_network
 from typing import Optional
 from uuid import UUID
 
@@ -645,6 +646,94 @@ def get_topology(
                 },
             )
         )
+
+    # ---- overlay routes ----
+    # Rows are grouped by (overlay, subnet, site): several members
+    # advertising the same subnet at the same site is redundancy, and the
+    # group is what the operator thinks of as "the route". Nothing about
+    # the group is stored — a failover only moves a member's `connected`
+    # flag, and every answer below follows from that.
+    route_sets: dict[tuple, list] = {}
+    for r in inc_routes:
+        route_sets.setdefault((r.overlay_id, r.subnet, r.site_id), []).append(r)
+
+    def _usable(r) -> bool:
+        m = members_by_id.get(r.router_member_id)
+        return bool(r.enabled and m is not None and m.connected)
+
+    def _set_state(rows: list) -> str:
+        usable = [r for r in rows if _usable(r)]
+        if not usable:
+            return "down"
+        return "up" if len(usable) == len(rows) else "degraded"
+
+    def _set_payload(rows: list) -> dict:
+        # Deterministic order: metric first, then member id, so two
+        # readers of the same data always agree on the representative.
+        ordered = sorted(rows, key=lambda r: (r.metric, str(r.router_member_id)))
+        usable = [r for r in ordered if _usable(r)]
+
+        def _host_of(r):
+            m = members_by_id.get(r.router_member_id)
+            return str(m.host_id) if m is not None and m.host_id else None
+
+        return {
+            "redundant": len(rows) > 1,
+            "state": _set_state(rows),
+            "active_router_member_id": (
+                str(usable[0].router_member_id) if usable else None
+            ),
+            "routers": [
+                {
+                    "member_id": str(r.router_member_id),
+                    "host_id": _host_of(r),
+                    "metric": r.metric,
+                    "masquerade": r.masquerade,
+                    "enabled": r.enabled,
+                    "connected": bool(
+                        members_by_id.get(r.router_member_id)
+                        and members_by_id[r.router_member_id].connected
+                    ),
+                }
+                for r in ordered
+            ],
+        }
+
+    for (oid, subnet, rsite_id), rows in route_sets.items():
+        onid = _nid("overlay", oid)
+        payload = _set_payload(rows)
+        advertised = ip_network(subnet, strict=False)
+
+        # An exactly-matched Network when one of the rows names it, plus
+        # every in-scope Network at this Site that falls INSIDE the
+        # advertised range. Containment is recomputed here rather than
+        # stored, so a /24 added tomorrow appears under its /16 with no
+        # resync.
+        exact_ids = {r.network_id for r in rows if r.network_id is not None}
+        targets: dict[UUID, bool] = {nid_: True for nid_ in exact_ids}
+        for nid_ in inc_networks:
+            net = networks_by_id[nid_]
+            if net.site_id != rsite_id or nid_ in targets:
+                continue
+            if ip_network(net.subnet, strict=False).subnet_of(advertised):
+                targets[nid_] = False
+
+        for target_id, is_exact in targets.items():
+            _add_edge(
+                TopoEdge(
+                    id=f"overlay-route:{oid}:{subnet}:{rsite_id}:{target_id}",
+                    source=onid,
+                    target=_nid("network", target_id),
+                    layer="logical",
+                    kind="overlay-route",
+                    data={
+                        "subnet": subnet,
+                        "site_id": str(rsite_id),
+                        "exact": is_exact,
+                        **payload,
+                    },
+                )
+            )
 
     meta = TopoMeta(
         scope=scope,
