@@ -55,6 +55,30 @@ ALLOWED_SECURITY = {"WEP", "WPA", "WPA2", "WPA3", "WPA2/WPA3"}
 ALLOWED_HOST_KINDS = {"physical", "virtual"}
 HOST_KIND_DEFAULT = "physical"
 
+# Overlay shape. `mesh` = any-to-any (every WireGuard-derived overlay);
+# `hub_spoke` = members reach each other only through a router (classic
+# IPsec branch networks). It is a CLOSED set because topology.py branches
+# on it when deriving site-to-site edges.
+OVERLAY_TOPOLOGY_MESH = "mesh"
+OVERLAY_TOPOLOGY_HUB_SPOKE = "hub_spoke"
+ALLOWED_OVERLAY_TOPOLOGIES = {OVERLAY_TOPOLOGY_MESH, OVERLAY_TOPOLOGY_HUB_SPOKE}
+OVERLAY_TOPOLOGY_DEFAULT = OVERLAY_TOPOLOGY_MESH
+
+# What a node in an overlay IS, so servers and personal devices can be told
+# apart. `server` = infrastructure, normally already a Host; `user_device` =
+# a laptop/phone that joins the overlay without entering the inventory;
+# `unknown` = the control plane cannot tell, or nobody said. NOT a vendor
+# taxonomy - an integration maps its own notion onto these three.
+OVERLAY_MEMBER_KIND_SERVER = "server"
+OVERLAY_MEMBER_KIND_USER_DEVICE = "user_device"
+OVERLAY_MEMBER_KIND_UNKNOWN = "unknown"
+ALLOWED_OVERLAY_MEMBER_KINDS = {
+    OVERLAY_MEMBER_KIND_SERVER,
+    OVERLAY_MEMBER_KIND_USER_DEVICE,
+    OVERLAY_MEMBER_KIND_UNKNOWN,
+}
+OVERLAY_MEMBER_KIND_DEFAULT = OVERLAY_MEMBER_KIND_UNKNOWN
+
 # Network appliances (router / switch / access point) and their physical
 # ports. Speeds/media mirror common SFP & copper options; a port plays an
 # `access`, `uplink`, or `wan` role. `wan` is an external-facing port and is
@@ -1775,6 +1799,385 @@ class SiteVpnUpdate(SQLModel):
         ):
             raise ValueError("A VPN must connect two different sites")
         return self
+
+
+# =====================================================================
+# OVERLAY — a virtual network laid over the physical one (WireGuard,
+# Tailscale, NetBird, ZeroTier, an IPsec hub-and-spoke, an SD-WAN...).
+#
+# Deliberately provider-agnostic: `provider` is a free string and NOTHING
+# in the backend branches on it. An overlay records three things — the
+# overlay itself, the nodes in it (members), and which nodes advertise
+# which subnets for which Site (routes). Everything derived from those
+# (redundancy state, subnet containment, site-to-site edges) is computed
+# at read time in routers/topology.py and never stored.
+#
+# Design: docs/superpowers/specs/2026-09-08-overlay-model-design.md
+# =====================================================================
+
+class OverlayBase(SQLModel):
+    name: str = Field(max_length=NAME_MAX)
+    # Free string by design (D8). An allowlist here would have to be
+    # extended in core for every new technology — exactly the coupling
+    # this model exists to avoid.
+    provider: str = Field(max_length=32)
+    # CLOSED set, unlike `provider`: topology.py branches on it.
+    topology: str = Field(default=OVERLAY_TOPOLOGY_DEFAULT, max_length=16)
+    description: Optional[str] = Field(default=None, max_length=DESCRIPTION_MAX)
+    # The overlay's own address range. Informational — it exists so the UI
+    # can label the overlay; it is not required to match anything.
+    subnet: Optional[str] = Field(default=None, max_length=SUBNET_MAX)
+    external_source: Optional[str] = Field(
+        default=None, max_length=32, index=True
+    )
+    external_id: Optional[str] = Field(default=None, max_length=128)
+
+    @field_validator("topology")
+    @classmethod
+    def _validate_topology(cls, v):
+        if v not in ALLOWED_OVERLAY_TOPOLOGIES:
+            raise ValueError(
+                f"topology must be one of {sorted(ALLOWED_OVERLAY_TOPOLOGIES)}"
+            )
+        return v
+
+    @field_validator("subnet")
+    @classmethod
+    def _validate_subnet(cls, v):
+        if v is None or (isinstance(v, str) and not v.strip()):
+            return None
+        try:
+            return _normalize_ipv4_subnet(v)
+        except ValueError:
+            raise ValueError("Must be a valid IPv4 CIDR")
+
+
+class Overlay(OverlayBase, table=True):
+    __table_args__ = (
+        Index(
+            "uq_overlay_personal_name", "user_id", "name",
+            unique=True, sqlite_where=text("tenant_id IS NULL"),
+            postgresql_where=text("tenant_id IS NULL"),
+        ),
+        Index(
+            "uq_overlay_tenant_name", "tenant_id", "name",
+            unique=True, sqlite_where=text("tenant_id IS NOT NULL"),
+            postgresql_where=text("tenant_id IS NOT NULL"),
+        ),
+        Index("ix_overlay_external", "external_source", "external_id"),
+    )
+    id: UUID = Field(default_factory=uuid4, primary_key=True)
+    # The Network carrying member addresses, when the operator models the
+    # overlay's range at all. SET NULL: deleting that Network must not take
+    # the overlay with it. topology.py also reads this to keep an overlay
+    # Network out of a host's Site derivation.
+    network_id: Optional[UUID] = Field(
+        default=None, foreign_key="network.id", index=True, ondelete="SET NULL"
+    )
+    # NULLABLE since tenant service-account tokens: a row created by an
+    # `ipmzt_` token has no owning user (user_id IS NULL) and is attributed
+    # to the token via `created_by_token_id`.
+    user_id: Optional[UUID] = Field(
+        default=None, foreign_key="user.id", index=True, ondelete="CASCADE"
+    )
+    tenant_id: Optional[UUID] = Field(
+        default=None, foreign_key="tenant.id", index=True, ondelete="CASCADE"
+    )
+    created_by_token_id: Optional[UUID] = Field(
+        default=None, foreign_key="tenant_token.id", index=True, ondelete="SET NULL"
+    )
+    created_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
+    updated_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
+
+
+class OverlayCreate(OverlayBase):
+    network_id: Optional[UUID] = None
+
+
+class OverlayRead(OverlayBase):
+    id: UUID
+    network_id: Optional[UUID] = None
+    user_id: Optional[UUID] = None
+    tenant_id: Optional[UUID] = None
+    created_by_token_id: Optional[UUID] = None
+    created_at: datetime
+    updated_at: datetime
+
+
+class OverlayUpdate(SQLModel):
+    name: Optional[str] = Field(default=None, max_length=NAME_MAX)
+    provider: Optional[str] = Field(default=None, max_length=32)
+    topology: Optional[str] = Field(default=None, max_length=16)
+    description: Optional[str] = Field(default=None, max_length=DESCRIPTION_MAX)
+    subnet: Optional[str] = Field(default=None, max_length=SUBNET_MAX)
+    network_id: Optional[UUID] = None
+    external_source: Optional[str] = Field(default=None, max_length=32)
+    external_id: Optional[str] = Field(default=None, max_length=128)
+
+    @field_validator("topology")
+    @classmethod
+    def _validate_topology(cls, v):
+        if v is None:
+            return v
+        if v not in ALLOWED_OVERLAY_TOPOLOGIES:
+            raise ValueError(
+                f"topology must be one of {sorted(ALLOWED_OVERLAY_TOPOLOGIES)}"
+            )
+        return v
+
+    @field_validator("subnet")
+    @classmethod
+    def _validate_subnet(cls, v):
+        if v is None or (isinstance(v, str) and not v.strip()):
+            return None
+        try:
+            return _normalize_ipv4_subnet(v)
+        except ValueError:
+            raise ValueError("Must be a valid IPv4 CIDR")
+
+
+class OverlayMemberBase(SQLModel):
+    name: str = Field(max_length=NAME_MAX)
+    kind: str = Field(default=OVERLAY_MEMBER_KIND_DEFAULT, max_length=16)
+    # The node's address IN the overlay. Only legal when the overlay owns no
+    # Network — when it does, the address lives on a normal Interface there
+    # and this stays NULL (enforced in routers/overlays.py). Informational
+    # either way: never unique-checked, never feeds next-ip.
+    overlay_ip: Optional[str] = Field(default=None, max_length=IP_MAX)
+    is_router: bool = False
+    connected: bool = False
+    last_seen: Optional[datetime] = Field(default=None, sa_type=UtcDateTime)
+    client_version: Optional[str] = Field(default=None, max_length=32)
+    external_source: Optional[str] = Field(
+        default=None, max_length=32, index=True
+    )
+    external_id: Optional[str] = Field(default=None, max_length=128)
+
+    @field_validator("kind")
+    @classmethod
+    def _validate_kind(cls, v):
+        if v not in ALLOWED_OVERLAY_MEMBER_KINDS:
+            raise ValueError(
+                f"kind must be one of {sorted(ALLOWED_OVERLAY_MEMBER_KINDS)}"
+            )
+        return v
+
+    @field_validator("overlay_ip")
+    @classmethod
+    def _validate_overlay_ip(cls, v):
+        if v is None or (isinstance(v, str) and not v.strip()):
+            return None
+        try:
+            return _normalize_ipv4(v)
+        except ValueError:
+            raise ValueError("Must be a valid IPv4 address")
+
+
+class OverlayMember(OverlayMemberBase, table=True):
+    __tablename__ = "overlay_member"
+    __table_args__ = (
+        # PARTIAL: a Host joins a given overlay once, while any number of
+        # hostless members (personal devices) coexist in it.
+        Index(
+            "uq_overlay_member_host", "overlay_id", "host_id",
+            unique=True, sqlite_where=text("host_id IS NOT NULL"),
+            postgresql_where=text("host_id IS NOT NULL"),
+        ),
+        Index("ix_overlay_member_external", "external_source", "external_id"),
+    )
+    id: UUID = Field(default_factory=uuid4, primary_key=True)
+    overlay_id: UUID = Field(
+        foreign_key="overlay.id", index=True, ondelete="CASCADE"
+    )
+    # NULLABLE: a laptop or phone is a node in the overlay without being
+    # infrastructure. A member WITH a host inherits its Site.
+    host_id: Optional[UUID] = Field(
+        default=None, foreign_key="host.id", index=True, ondelete="CASCADE"
+    )
+    user_id: Optional[UUID] = Field(
+        default=None, foreign_key="user.id", index=True, ondelete="CASCADE"
+    )
+    tenant_id: Optional[UUID] = Field(
+        default=None, foreign_key="tenant.id", index=True, ondelete="CASCADE"
+    )
+    created_by_token_id: Optional[UUID] = Field(
+        default=None, foreign_key="tenant_token.id", index=True, ondelete="SET NULL"
+    )
+    created_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
+    updated_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
+
+
+class OverlayMemberCreate(OverlayMemberBase):
+    host_id: Optional[UUID] = None
+
+
+class OverlayMemberRead(OverlayMemberBase):
+    id: UUID
+    overlay_id: UUID
+    host_id: Optional[UUID] = None
+    user_id: Optional[UUID] = None
+    tenant_id: Optional[UUID] = None
+    created_by_token_id: Optional[UUID] = None
+    created_at: datetime
+    updated_at: datetime
+
+
+class OverlayMemberUpdate(SQLModel):
+    name: Optional[str] = Field(default=None, max_length=NAME_MAX)
+    kind: Optional[str] = Field(default=None, max_length=16)
+    host_id: Optional[UUID] = None
+    overlay_ip: Optional[str] = Field(default=None, max_length=IP_MAX)
+    is_router: Optional[bool] = None
+    connected: Optional[bool] = None
+    last_seen: Optional[datetime] = None
+    client_version: Optional[str] = Field(default=None, max_length=32)
+    external_source: Optional[str] = Field(default=None, max_length=32)
+    external_id: Optional[str] = Field(default=None, max_length=128)
+
+    @field_validator("kind")
+    @classmethod
+    def _validate_kind(cls, v):
+        if v is None:
+            return v
+        if v not in ALLOWED_OVERLAY_MEMBER_KINDS:
+            raise ValueError(
+                f"kind must be one of {sorted(ALLOWED_OVERLAY_MEMBER_KINDS)}"
+            )
+        return v
+
+    @field_validator("overlay_ip")
+    @classmethod
+    def _validate_overlay_ip(cls, v):
+        if v is None or (isinstance(v, str) and not v.strip()):
+            return None
+        try:
+            return _normalize_ipv4(v)
+        except ValueError:
+            raise ValueError("Must be a valid IPv4 address")
+
+
+class OverlayRouteBase(SQLModel):
+    # The advertised CIDR. Usually a SITE SUPERNET (10.10.0.0/16) that
+    # contains several IPMaze Networks rather than equalling one — which is
+    # why this is a string and `network_id` is optional.
+    subnet: str = Field(max_length=SUBNET_MAX)
+    metric: int = Field(default=9999)
+    masquerade: bool = True
+    enabled: bool = True
+    external_source: Optional[str] = Field(
+        default=None, max_length=32, index=True
+    )
+    external_id: Optional[str] = Field(default=None, max_length=128)
+
+    @field_validator("subnet")
+    @classmethod
+    def _validate_subnet(cls, v: str) -> str:
+        try:
+            return _normalize_ipv4_subnet(v)
+        except ValueError:
+            raise ValueError("Must be a valid IPv4 CIDR")
+
+    @field_validator("metric")
+    @classmethod
+    def _validate_metric(cls, v: int) -> int:
+        if not 1 <= v <= 9999:
+            raise ValueError("metric must be between 1 and 9999")
+        return v
+
+
+class OverlayRoute(OverlayRouteBase, table=True):
+    __tablename__ = "overlay_route"
+    __table_args__ = (
+        # One row per (subnet, advertising member). Several members
+        # advertising the SAME subnet is not a conflict — it is redundancy,
+        # and the set of such rows is what topology.py collapses into one
+        # edge with an up/degraded/down state.
+        UniqueConstraint(
+            "overlay_id", "subnet", "router_member_id",
+            name="uq_overlay_route",
+        ),
+        Index("ix_overlay_route_external", "external_source", "external_id"),
+    )
+    id: UUID = Field(default_factory=uuid4, primary_key=True)
+    overlay_id: UUID = Field(
+        foreign_key="overlay.id", index=True, ondelete="CASCADE"
+    )
+    # Where the advertised subnet physically lives. Required: it is what
+    # makes the site-to-site view possible. Resolving a control plane's
+    # location label to this UUID is the integration's job, never core's.
+    site_id: UUID = Field(
+        foreign_key="site.id", index=True, ondelete="CASCADE"
+    )
+    # Set ONLY when an in-scope Network at `site_id` has exactly this CIDR.
+    # A supernet leaves it NULL and is matched to real networks by
+    # containment at read time.
+    network_id: Optional[UUID] = Field(
+        default=None, foreign_key="network.id", index=True, ondelete="SET NULL"
+    )
+    router_member_id: UUID = Field(
+        foreign_key="overlay_member.id", index=True, ondelete="CASCADE"
+    )
+    user_id: Optional[UUID] = Field(
+        default=None, foreign_key="user.id", index=True, ondelete="CASCADE"
+    )
+    tenant_id: Optional[UUID] = Field(
+        default=None, foreign_key="tenant.id", index=True, ondelete="CASCADE"
+    )
+    created_by_token_id: Optional[UUID] = Field(
+        default=None, foreign_key="tenant_token.id", index=True, ondelete="SET NULL"
+    )
+    created_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
+    updated_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
+
+
+class OverlayRouteCreate(OverlayRouteBase):
+    site_id: UUID
+    router_member_id: UUID
+    network_id: Optional[UUID] = None
+
+
+class OverlayRouteRead(OverlayRouteBase):
+    id: UUID
+    overlay_id: UUID
+    site_id: UUID
+    network_id: Optional[UUID] = None
+    router_member_id: UUID
+    user_id: Optional[UUID] = None
+    tenant_id: Optional[UUID] = None
+    created_by_token_id: Optional[UUID] = None
+    created_at: datetime
+    updated_at: datetime
+
+
+class OverlayRouteUpdate(SQLModel):
+    subnet: Optional[str] = Field(default=None, max_length=SUBNET_MAX)
+    site_id: Optional[UUID] = None
+    network_id: Optional[UUID] = None
+    router_member_id: Optional[UUID] = None
+    metric: Optional[int] = None
+    masquerade: Optional[bool] = None
+    enabled: Optional[bool] = None
+    external_source: Optional[str] = Field(default=None, max_length=32)
+    external_id: Optional[str] = Field(default=None, max_length=128)
+
+    @field_validator("subnet")
+    @classmethod
+    def _validate_subnet(cls, v):
+        if v is None:
+            return v
+        try:
+            return _normalize_ipv4_subnet(v)
+        except ValueError:
+            raise ValueError("Must be a valid IPv4 CIDR")
+
+    @field_validator("metric")
+    @classmethod
+    def _validate_metric(cls, v):
+        if v is None:
+            return v
+        if not 1 <= v <= 9999:
+            raise ValueError("metric must be between 1 and 9999")
+        return v
 
 
 # =====================================================================
