@@ -3499,5 +3499,5 @@ After Task 11, all of these must hold:
 - [ ] `cd backend && uv run pytest` — full suite green.
 - [ ] `cd backend && DATABASE_FILE=/tmp/x.db SECRET_KEY=0123456789abcdef0123456789abcdef uv run alembic upgrade head && DATABASE_FILE=/tmp/x.db SECRET_KEY=0123456789abcdef0123456789abcdef uv run alembic check` — "No new upgrade operations detected".
 - [ ] `grep -rn "netbird\|tailscale\|wireguard\|wt0" backend/ --include="*.py" | grep -v tests/` returns **nothing**. Any hit is a D8 violation.
-- [ ] `grep -rn "provider ==" backend/ --include="*.py"` returns nothing.
+- [ ] `grep -rn "if .*provider" backend/ --include="*.py" | grep -v tests/` returns nothing. (Do NOT grep for `provider ==` — the `?provider=` list filter is a legitimate SQL comparison, not a behavioural branch, so that pattern only produces false positives.)
 - [ ] `git log --oneline` shows 11 commits, each with a passing suite.

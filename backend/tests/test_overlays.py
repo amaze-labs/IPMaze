@@ -1056,3 +1056,123 @@ def test_import_rejects_a_dangling_overlay_ref(user_client):
     r = user_client.post("/api/import", json=doc)
     assert r.status_code == 422, r.text
     assert "o_NOPE" in r.json()["detail"]
+
+
+# ---------------------------------------------------------------------
+# Tenant scope and service-account ownership
+# ---------------------------------------------------------------------
+
+def test_tenant_scope_and_service_account_ownership(api, make_client):
+    tenant = api.c.post("/api/tenants", json={"name": "acme"}).json()
+    hdrs = {"X-Tenant-ID": tenant["id"]}
+
+    # A tenant-scope overlay created by the human admin.
+    r = api.c.post(
+        "/api/overlays", json={"name": "human-mesh", "provider": "p"}, headers=hdrs
+    )
+    assert r.status_code == 201, r.text
+    assert r.json()["tenant_id"] == tenant["id"]
+    assert r.json()["user_id"] is not None
+
+    # A service account creates rows attributed to the TOKEN, not a user.
+    tok = api.c.post(
+        f"/api/tenants/{tenant['id']}/tokens",
+        json={"name": "agent", "role": "manager"},
+    ).json()
+    svc = make_client()
+    auth = {"Authorization": f"Bearer {tok['token']}"}
+
+    r = svc.post(
+        "/api/overlays", json={"name": "agent-mesh", "provider": "p"}, headers=auth
+    )
+    assert r.status_code == 201, r.text
+    row = r.json()
+    assert row["tenant_id"] == tenant["id"]
+    assert row["user_id"] is None
+    assert row["created_by_token_id"] == tok["id"]
+
+    # Every member of the tenant sees every row in it, whoever made it.
+    assert {o["name"] for o in api.c.get("/api/overlays", headers=hdrs).json()} == {
+        "human-mesh", "agent-mesh"
+    }
+    assert {o["name"] for o in svc.get("/api/overlays", headers=auth).json()} == {
+        "human-mesh", "agent-mesh"
+    }
+
+    # Personal scope never mixes with tenant scope.
+    assert api.c.get("/api/overlays").json() == []
+
+
+def test_a_viewer_token_cannot_write_overlays(api, make_client):
+    tenant = api.c.post("/api/tenants", json={"name": "acme"}).json()
+    tok = api.c.post(
+        f"/api/tenants/{tenant['id']}/tokens",
+        json={"name": "ro", "role": "viewer"},
+    ).json()
+    svc = make_client()
+    auth = {"Authorization": f"Bearer {tok['token']}"}
+
+    r = svc.post("/api/overlays", json={"name": "m", "provider": "p"}, headers=auth)
+    assert r.status_code == 403, r.text
+    assert svc.get("/api/overlays", headers=auth).status_code == 200
+
+
+# ---------------------------------------------------------------------
+# The hand-built overlay (D10): no integration, no Network, no liveness
+# ---------------------------------------------------------------------
+
+def test_a_hand_built_overlay_produces_the_whole_view(api):
+    """An operator running WireGuard from hand-written configs gets the
+    same site-to-site view an integration would produce."""
+    a = api.site("azzate")
+    b = api.site("cerro")
+    lan_a = api.network(a["id"], subnet="10.10.100.0/24")
+    lan_b = api.network(b["id"], subnet="10.20.100.0/24")
+
+    gw_a = api.host("gw-a")
+    gw_b = api.host("gw-b")
+    api.interface(gw_a["id"], "eth0", network_id=lan_a["id"], ip="10.10.100.1")
+    api.interface(gw_b["id"], "eth0", network_id=lan_b["id"], ip="10.20.100.1")
+
+    o = _overlay(api, name="wg", provider="wireguard")
+    assert o["network_id"] is None
+    assert o["external_source"] is None
+
+    m_a = _member(
+        api, o["id"], name="gw-a", kind="server",
+        host_id=gw_a["id"], is_router=True, overlay_ip="10.99.0.1",
+    )
+    m_b = _member(
+        api, o["id"], name="gw-b", kind="server",
+        host_id=gw_b["id"], is_router=True, overlay_ip="10.99.0.2",
+    )
+    _member(api, o["id"], name="thinkpad", kind="user_device")
+
+    _route(api, o["id"], a["id"], m_a["id"], subnet="10.10.100.0/24",
+           network_id=lan_a["id"])
+    _route(api, o["id"], b["id"], m_b["id"], subnet="10.20.100.0/24",
+           network_id=lan_b["id"])
+
+    topo = _topo(api)
+
+    # Member edges exist, with the addresses the operator typed.
+    member_edges = _edges(topo, "overlay-member")
+    assert len(member_edges) == 3
+    assert {e["data"]["overlay_ip"] for e in member_edges} == {
+        "10.99.0.1", "10.99.0.2", None
+    }
+
+    # Nobody maintains `connected`, so every path reads as down — and the
+    # routes and site edges are there all the same.
+    route_edges = _edges(topo, "overlay-route")
+    assert len(route_edges) == 2
+    assert all(e["data"]["state"] == "down" for e in route_edges)
+
+    assert _site_pairs(topo) == {
+        frozenset((f"site:{a['id']}", f"site:{b['id']}"))
+    }
+
+    # Both gateways keep their real Site — no overlay Network to confuse
+    # the derivation.
+    assert _node(topo, f"host:{gw_a['id']}")["site_id"] == a["id"]
+    assert _node(topo, f"host:{gw_b['id']}")["site_id"] == b["id"]
