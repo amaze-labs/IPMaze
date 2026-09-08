@@ -128,15 +128,14 @@ image (`linux/amd64` + `linux/arm64`) on demand and publishes it to GHCR as:
     ghcr.io/<owner>/ipmaze:dev
 
 One further workflow per integration does the same for each sidecar —
-`ipmaze-speedtest:dev`, `ipmaze-netbird:test-latest` and
-`ipmaze-omada:test-latest` — each with its own cache scope so the builds
-don't fight each other.
+`ipmaze-speedtest:dev`, `ipmaze-netbird:dev` and `ipmaze-omada:dev` —
+each with its own cache scope so the builds don't fight each other.
 
 Every build workflow fans out across a matrix: one `linux/amd64` job on
 `ubuntu-latest` and one `linux/arm64` job on GitHub's native
 `ubuntu-24.04-arm` runner. Each job pushes by digest; a final
 `merge` job uses `docker buildx imagetools create` to combine them
-into a multi-arch manifest list and apply the `test-latest` tag.
+into a multi-arch manifest list and apply the `dev` tag.
 No QEMU.
 
 Trigger them from the Actions tab → "Run workflow". The previous

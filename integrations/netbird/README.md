@@ -17,7 +17,7 @@ a stable `external_id`. It only ever updates or deletes rows carrying its own
 `external_source`, so **manually-created IPMaze data is never touched** — see
 [What it will never do](#what-it-will-never-do).
 
-Image: `ghcr.io/ipmaze/ipmaze-netbird:test-latest`, built by the **Build
+Image: `ghcr.io/ipmaze/ipmaze-netbird:dev`, built by the **Build
 netbird test image** workflow in this repo.
 
 ## Quick start
@@ -27,16 +27,16 @@ cp .env.example netbird.env       # then edit netbird.env
 
 # 1) Pre-flight: validate config + auth to both ends, write nothing.
 docker run --rm --env-file netbird.env \
-  ghcr.io/ipmaze/ipmaze-netbird:test-latest --check
+  ghcr.io/ipmaze/ipmaze-netbird:dev --check
 
 # 2) Preview the first sync without touching IPMaze.
 docker run --rm --env-file netbird.env -e DRY_RUN=true -e RUN_ONCE=true \
-  ghcr.io/ipmaze/ipmaze-netbird:test-latest
+  ghcr.io/ipmaze/ipmaze-netbird:dev
 
 # 3) Run the sync loop for real.
 docker run -d --name ipmaze-netbird --env-file netbird.env \
   --restart unless-stopped \
-  ghcr.io/ipmaze/ipmaze-netbird:test-latest
+  ghcr.io/ipmaze/ipmaze-netbird:dev
 ```
 
 `--check` validates the config, authenticates to NetBird (peers, groups and
