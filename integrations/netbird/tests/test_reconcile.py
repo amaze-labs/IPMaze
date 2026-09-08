@@ -1,0 +1,358 @@
+"""Reconciliation — idempotence, ownership, and the two rules that matter:
+never duplicate a Host, never create a summary supernet.
+"""
+from __future__ import annotations
+
+import unittest
+
+from netbird_sync.config import load_config
+from netbird_sync.mapping import build_desired_state
+from netbird_sync.netbird_client import (
+    NetBirdNetwork,
+    NetBirdPeer,
+    NetBirdResource,
+    NetBirdRouter,
+)
+from netbird_sync.reconcile import Reconciler
+from tests.fake_ipmaze import FakeIPMaze
+
+BASE_ENV = {
+    "IPMAZE_URL": "https://ipmaze.example.com",
+    "IPMAZE_TOKEN": "ipmz_abc",
+    "NETBIRD_TOKEN": "nbtok",
+}
+
+
+def peer(pid, name, hostname=None, ip="100.64.0.1", user_id=None, groups=("azzate",)):
+    return NetBirdPeer(
+        id=pid,
+        name=name,
+        hostname=hostname if hostname is not None else name,
+        ip=ip,
+        connected=True,
+        last_seen="2026-09-08T10:00:00Z",
+        version="0.30.1",
+        os="Linux",
+        user_id=user_id,
+        group_names=tuple(groups),
+        group_ids=(),
+    )
+
+
+def network(cidr="10.10.0.0/16", routers=(("r1", "p1"),), name="azzate-net", enabled=True):
+    return NetBirdNetwork(
+        id="net1",
+        name=name,
+        description=None,
+        resources=[NetBirdResource("res1", "lan", "subnet", cidr, enabled)],
+        routers=[
+            NetBirdRouter(rid, pid, (), 100, True, True) for rid, pid in routers
+        ],
+    )
+
+
+class ReconcileCase(unittest.TestCase):
+    def setUp(self):
+        self.fake = FakeIPMaze()
+        self.site_id = self.fake.seed_site("azzate")
+
+    def sync(self, peers, networks, env=None, groups=None):
+        cfg = load_config({**BASE_ENV, **(env or {})})
+        state = build_desired_state(
+            cfg, peers, networks, groups or {}, list(self.fake.sites)
+        )
+        return Reconciler(self.fake, cfg).run(state), cfg
+
+
+class TestFirstCycleAndIdempotence(ReconcileCase):
+    def test_first_cycle_creates_the_graph(self):
+        summary, _ = self.sync([peer("p1", "gw1")], [network()])
+
+        self.assertEqual(len(self.fake.overlays), 1)
+        overlay = next(iter(self.fake.overlays.values()))
+        self.assertEqual(overlay["provider"], "netbird")
+        self.assertEqual(overlay["topology"], "mesh")
+        self.assertEqual(overlay["external_source"], "netbird")
+
+        self.assertEqual(len(self.fake.hosts), 1)
+        self.assertEqual(len(self.fake.members), 1)
+        member = next(iter(self.fake.members.values()))
+        self.assertEqual(member["kind"], "server")
+        self.assertTrue(member["is_router"])
+        self.assertEqual(member["overlay_ip"], "100.64.0.1")
+        self.assertEqual(member["external_id"], "p1")
+
+        self.assertEqual(len(self.fake.routes), 1)
+        route = next(iter(self.fake.routes.values()))
+        self.assertEqual(route["subnet"], "10.10.0.0/16")
+        self.assertEqual(route["site_id"], self.site_id)
+        self.assertEqual(summary.routes.created, 1)
+
+    def test_second_cycle_is_a_no_op(self):
+        self.sync([peer("p1", "gw1")], [network()])
+        self.fake.writes.clear()
+
+        summary, _ = self.sync([peer("p1", "gw1")], [network()])
+        self.assertEqual(self.fake.writes, [])
+        self.assertEqual(summary.members.created, 0)
+        self.assertEqual(summary.members.updated, 0)
+        self.assertEqual(summary.routes.created, 0)
+        self.assertEqual(summary.routes.updated, 0)
+
+    def test_a_changed_peer_updates_in_place(self):
+        self.sync([peer("p1", "gw1")], [network()])
+        self.fake.writes.clear()
+
+        summary, _ = self.sync(
+            [peer("p1", "gw1", ip="100.64.0.9")], [network()]
+        )
+        self.assertEqual(summary.members.updated, 1)
+        self.assertIn("update_member", self.fake.writes)
+        member = next(iter(self.fake.members.values()))
+        self.assertEqual(member["overlay_ip"], "100.64.0.9")
+
+
+class TestHostReuse(ReconcileCase):
+    def test_an_existing_host_is_reused_not_duplicated(self):
+        """The operator's NAS, entered by hand long ago."""
+        manual = self.fake.create_host(
+            {"hostname": "nas", "description": "my NAS", "external_source": None}
+        )
+        self.fake.writes.clear()
+
+        self.sync([peer("p1", "nas")], [network(routers=(("r1", "p1"),))])
+
+        self.assertEqual(len(self.fake.hosts), 1, "a second Host was created")
+        self.assertNotIn("create_host", self.fake.writes)
+        # Untouched: still the operator's row, with their description.
+        self.assertEqual(self.fake.hosts[manual["id"]]["description"], "my NAS")
+        self.assertIsNone(self.fake.hosts[manual["id"]]["external_source"])
+        # ...and the member points at it.
+        member = next(iter(self.fake.members.values()))
+        self.assertEqual(member["host_id"], manual["id"])
+
+    def test_hostname_match_is_case_insensitive(self):
+        manual = self.fake.create_host(
+            {"hostname": "NAS", "external_source": None}
+        )
+        self.sync([peer("p1", "nas")], [])
+        self.assertEqual(len(self.fake.hosts), 1)
+        self.assertEqual(
+            next(iter(self.fake.members.values()))["host_id"], manual["id"]
+        )
+
+    def test_a_manual_host_is_never_deleted(self):
+        self.fake.create_host({"hostname": "nas", "external_source": None})
+        # Peer disappears from NetBird entirely.
+        self.sync([], [])
+        self.assertEqual(len(self.fake.hosts), 1)
+        self.assertNotIn("delete_host", self.fake.writes)
+
+    def test_a_host_this_sync_created_is_deleted_when_its_peer_goes(self):
+        self.sync([peer("p1", "gw1")], [network()])
+        self.assertEqual(len(self.fake.hosts), 1)
+
+        self.sync([], [])
+        self.assertEqual(len(self.fake.hosts), 0)
+        self.assertEqual(len(self.fake.members), 0)
+
+    def test_user_devices_get_no_host(self):
+        self.sync(
+            [peer("p1", "gw1"), peer("p2", "laptop", user_id="u1")], [network()]
+        )
+        self.assertEqual([h["hostname"] for h in self.fake.hosts.values()], ["gw1"])
+        kinds = {m["kind"]: m for m in self.fake.members.values()}
+        self.assertIsNone(kinds["user_device"]["host_id"])
+
+
+class TestSubnetPolicy(ReconcileCase):
+    def test_a_supernet_creates_no_network(self):
+        """azzate advertises /16; IPMaze holds the /24s inside it."""
+        self.fake.create_network(
+            {"site_id": self.site_id, "subnet": "10.10.100.0/24", "external_source": None}
+        )
+        self.fake.create_network(
+            {"site_id": self.site_id, "subnet": "10.10.200.0/24", "external_source": None}
+        )
+        before = len(self.fake.networks)
+
+        self.sync([peer("p1", "gw1")], [network(cidr="10.10.0.0/16")])
+
+        self.assertEqual(len(self.fake.networks), before, "a supernet was created")
+        route = next(iter(self.fake.routes.values()))
+        self.assertIsNone(route["network_id"])
+        self.assertEqual(route["subnet"], "10.10.0.0/16")
+
+    def test_an_exact_match_is_linked(self):
+        net = self.fake.create_network(
+            {"site_id": self.site_id, "subnet": "10.10.100.0/24", "external_source": None}
+        )
+        self.sync([peer("p1", "gw1")], [network(cidr="10.10.100.0/24")])
+        route = next(iter(self.fake.routes.values()))
+        self.assertEqual(route["network_id"], net["id"])
+
+    def test_an_unknown_subnet_is_created(self):
+        self.sync([peer("p1", "gw1")], [network(cidr="192.168.77.0/24")])
+        created = [
+            n for n in self.fake.networks.values()
+            if n.get("external_source") == "netbird"
+        ]
+        self.assertEqual([n["subnet"] for n in created], ["192.168.77.0/24"])
+        route = next(iter(self.fake.routes.values()))
+        self.assertEqual(route["network_id"], created[0]["id"])
+
+
+class TestRedundancy(ReconcileCase):
+    def test_a_router_group_becomes_two_routes(self):
+        peers = [peer("p1", "gw1"), peer("p2", "gw2")]
+        groups = {"g1": {"id": "g1", "name": "gateways", "peers": [{"id": "p1"}, {"id": "p2"}]}}
+        nets = [
+            NetBirdNetwork(
+                id="net1",
+                name="azzate-net",
+                description=None,
+                resources=[
+                    NetBirdResource("res1", "lan", "subnet", "10.10.0.0/16", True)
+                ],
+                routers=[NetBirdRouter("r1", None, ("g1",), 100, True, True)],
+            )
+        ]
+        self.sync(peers, nets, groups=groups)
+
+        self.assertEqual(len(self.fake.routes), 2)
+        member_ids = {r["router_member_id"] for r in self.fake.routes.values()}
+        self.assertEqual(len(member_ids), 2, "both gateways must advertise")
+
+
+class TestMeshNetworkAndInterfaces(ReconcileCase):
+    ENV = {
+        "NETBIRD_OVERLAY_SITE": "mesh-site",
+        "NETBIRD_OVERLAY_SUBNET": "100.64.0.0/10",
+    }
+
+    def test_the_mesh_network_and_interface_are_created(self):
+        self.fake.seed_site("mesh-site")
+        self.sync([peer("p1", "nas")], [], env=self.ENV)
+
+        mesh = [
+            n for n in self.fake.networks.values() if n["subnet"] == "100.64.0.0/10"
+        ]
+        self.assertEqual(len(mesh), 1)
+        overlay = next(iter(self.fake.overlays.values()))
+        # Linking it is what keeps core from blanking the host's site.
+        self.assertEqual(overlay["network_id"], mesh[0]["id"])
+
+        iface = next(iter(self.fake.interfaces.values()))
+        self.assertEqual(iface["name"], "wt0")
+        self.assertEqual(iface["ip"], "100.64.0.1")
+        self.assertEqual(iface["network_id"], mesh[0]["id"])
+
+        # The address is on the interface, so NOT on the member row.
+        member = next(iter(self.fake.members.values()))
+        self.assertIsNone(member["overlay_ip"])
+
+    def test_the_interface_lands_on_the_operators_existing_host(self):
+        self.fake.seed_site("mesh-site")
+        manual = self.fake.create_host({"hostname": "nas", "external_source": None})
+        self.sync([peer("p1", "nas")], [], env=self.ENV)
+
+        self.assertEqual(len(self.fake.hosts), 1)
+        iface = next(iter(self.fake.interfaces.values()))
+        self.assertEqual(iface["host_id"], manual["id"])
+
+    def test_the_interface_is_removed_when_the_peer_goes(self):
+        self.fake.seed_site("mesh-site")
+        manual = self.fake.create_host({"hostname": "nas", "external_source": None})
+        self.sync([peer("p1", "nas")], [], env=self.ENV)
+        self.assertEqual(len(self.fake.interfaces), 1)
+
+        self.sync([], [], env=self.ENV)
+        self.assertEqual(len(self.fake.interfaces), 0)
+        # The operator's host survives.
+        self.assertIn(manual["id"], self.fake.hosts)
+
+    def test_the_interface_ip_is_updated_in_place(self):
+        self.fake.seed_site("mesh-site")
+        self.sync([peer("p1", "nas")], [], env=self.ENV)
+        self.fake.writes.clear()
+
+        summary, _ = self.sync(
+            [peer("p1", "nas", ip="100.64.0.42")], [], env=self.ENV
+        )
+        self.assertEqual(summary.interfaces.updated, 1)
+        self.assertEqual(len(self.fake.interfaces), 1)
+        self.assertEqual(
+            next(iter(self.fake.interfaces.values()))["ip"], "100.64.0.42"
+        )
+
+    def test_a_missing_overlay_site_degrades_without_losing_the_address(self):
+        """A typo in NETBIRD_OVERLAY_SITE must not lose the whole sync — nor
+        the peer's mesh address, which then has nowhere to go but the member
+        row. (This is the bug the log message used to lie about.)"""
+        summary, _ = self.sync([peer("p1", "nas")], [network()], env=self.ENV)
+        self.assertEqual(self.fake.interfaces, {})
+        self.assertEqual(summary.networks.skipped, 1)
+        # Members and routes still landed.
+        self.assertEqual(len(self.fake.members), 1)
+        self.assertEqual(len(self.fake.routes), 1)
+        # ...and the address fell back to the member row, as the warning says.
+        member = next(iter(self.fake.members.values()))
+        self.assertEqual(member["overlay_ip"], "100.64.0.1")
+
+
+class TestDeleteAndDryRun(ReconcileCase):
+    def test_sync_delete_false_keeps_orphans(self):
+        self.sync([peer("p1", "gw1")], [network()])
+        self.sync([], [], env={"SYNC_DELETE": "false"})
+        self.assertEqual(len(self.fake.members), 1)
+        self.assertEqual(len(self.fake.routes), 1)
+        self.assertEqual(len(self.fake.hosts), 1)
+
+    def test_dry_run_writes_nothing(self):
+        summary, _ = self.sync(
+            [peer("p1", "gw1")], [network()], env={"DRY_RUN": "true"}
+        )
+        self.assertEqual(self.fake.writes, [])
+        self.assertEqual(self.fake.overlays, {})
+        self.assertEqual(summary.overlays.created, 1)
+
+    def test_dry_run_on_an_existing_overlay_still_writes_nothing(self):
+        self.sync([peer("p1", "gw1")], [network()])
+        self.fake.writes.clear()
+
+        self.sync(
+            [peer("p1", "gw1"), peer("p2", "gw2")],
+            [network()],
+            env={"DRY_RUN": "true"},
+        )
+        self.assertEqual(self.fake.writes, [])
+        self.assertEqual(len(self.fake.members), 1)
+
+    def test_rows_owned_by_another_integration_are_left_alone(self):
+        overlay = self.fake.create_overlay(
+            {
+                "name": "somebody-elses",
+                "provider": "tailscale",
+                "external_source": "tailscale",
+                "external_id": "tailnet",
+            }
+        )
+        self.fake.create_member(
+            overlay["id"],
+            {"name": "theirs", "kind": "server", "external_source": "tailscale",
+             "external_id": "x"},
+        )
+        self.fake.writes.clear()
+
+        self.sync([peer("p1", "gw1")], [network()])
+
+        # Two overlays now; theirs untouched, with its member intact.
+        self.assertEqual(len(self.fake.overlays), 2)
+        self.assertIn(overlay["id"], self.fake.overlays)
+        self.assertEqual(len(self.fake.list_members(overlay["id"])), 1)
+        self.assertNotIn("delete_member", self.fake.writes)
+        self.assertNotIn("delete_overlay", self.fake.writes)
+
+
+if __name__ == "__main__":  # pragma: no cover
+    unittest.main()
