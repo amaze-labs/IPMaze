@@ -620,3 +620,71 @@ def test_the_overlay_network_node_is_flagged(api):
     topo = _topo(api)
     assert _node(topo, f"network:{mesh_net['id']}")["data"]["overlay"] is True
     assert _node(topo, f"network:{lan['id']}")["data"]["overlay"] is False
+
+
+# ---------------------------------------------------------------------
+# Topology: overlay node + member edges
+# ---------------------------------------------------------------------
+
+def _edges(topo, kind):
+    return [e for e in topo["edges"] if e["kind"] == kind]
+
+
+def test_overlay_node_and_member_edge(api):
+    site = api.site("azzate")
+    lan = api.network(site["id"], subnet="10.10.100.0/24")
+    o = _overlay(api, name="mesh", provider="netbird")
+    host = api.host("nas")
+    api.interface(host["id"], "eth0", network_id=lan["id"], ip="10.10.100.5")
+    m = _member(
+        api, o["id"], name="nas", kind="server",
+        host_id=host["id"], overlay_ip="100.64.0.1", connected=True,
+    )
+
+    topo = _topo(api)
+    node = _node(topo, f"overlay:{o['id']}")
+    assert node["type"] == "overlay"
+    assert node["label"] == "mesh"
+    assert node["site_id"] is None
+    assert node["data"]["provider"] == "netbird"
+    assert node["data"]["topology"] == "mesh"
+    assert node["data"]["member_count"] == 1
+
+    edges = _edges(topo, "overlay-member")
+    assert len(edges) == 1
+    assert edges[0]["source"] == f"host:{host['id']}"
+    assert edges[0]["target"] == f"overlay:{o['id']}"
+    assert edges[0]["layer"] == "logical"
+    assert edges[0]["data"]["name"] == "nas"
+    assert edges[0]["data"]["kind"] == "server"
+    assert edges[0]["data"]["overlay_ip"] == "100.64.0.1"
+    assert edges[0]["data"]["connected"] is True
+    assert edges[0]["data"]["is_router"] is False
+    assert m["id"] == edges[0]["data"]["member_id"]
+
+
+def test_hostless_member_produces_no_host_node(api):
+    """D12: a phone is a node in the mesh, not a phantom host."""
+    o = _overlay(api)
+    _member(api, o["id"], name="andrea-iphone", kind="user_device")
+
+    topo = _topo(api)
+    assert [n for n in topo["nodes"] if n["type"] == "host"] == []
+    edges = _edges(topo, "overlay-member")
+    assert len(edges) == 1
+    assert edges[0]["source"] == f"overlay:{o['id']}"
+    assert edges[0]["data"]["kind"] == "user_device"
+    assert edges[0]["data"]["name"] == "andrea-iphone"
+
+
+def test_member_address_comes_from_the_interface_when_there_is_a_network(api):
+    """D6: one field in the graph, whichever way the address is stored."""
+    site = api.site()
+    mesh_net = api.network(site["id"], subnet="100.64.0.0/10")
+    o = _overlay(api, network_id=mesh_net["id"])
+    host = api.host("nas")
+    api.interface(host["id"], "wt0", network_id=mesh_net["id"], ip="100.64.0.7")
+    _member(api, o["id"], name="nas", host_id=host["id"])
+
+    topo = _topo(api)
+    assert _edges(topo, "overlay-member")[0]["data"]["overlay_ip"] == "100.64.0.7"

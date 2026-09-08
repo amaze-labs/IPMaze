@@ -71,7 +71,7 @@ class TopoMeta(BaseModel):
 
 class TopoNode(BaseModel):
     id: str  # "<type>:<uuid>" — globally unique across tables
-    type: str  # "site" | "network" | "appliance" | "host" | "vip"
+    type: str  # "site" | "network" | "appliance" | "host" | "vip" | "overlay"
     label: str
     # Grouping hint: the site this node belongs to (raw UUID as string).
     # For a host it is derived from the networks of its (in-scope)
@@ -86,6 +86,7 @@ class TopoEdge(BaseModel):
     target: str  # a TopoNode.id
     layer: str  # "physical" | "logical" | "site"
     kind: str  # "cable" | "membership" | "containment" | "vpn"
+               # | "overlay-member" | "overlay-route" | "overlay"
     data: dict = {}
 
 
@@ -297,6 +298,18 @@ def get_topology(
         }
         return str(next(iter(site_ids))) if len(site_ids) == 1 else None
 
+    # An overlay is in focus when any of its members or routes is. In the
+    # unfocused ("all") mode every in-scope overlay is included.
+    if site_id is not None or network_id is not None:
+        inc_overlays = {
+            m.overlay_id for m in overlay_members if m.host_id in inc_hosts
+        } | {
+            r.overlay_id for r in overlay_routes
+            if r.site_id in inc_sites or r.network_id in inc_networks
+        }
+    else:
+        inc_overlays = {o.id for o in overlays}
+
     # ---- build nodes ----
     nodes: dict[str, TopoNode] = {}
 
@@ -379,6 +392,37 @@ def get_topology(
             id=nid, type="vip", label=v.hostname,
             site_id=str(net.site_id) if net else None,
             data={"ip": v.ip, "network_id": str(v.network_id)},
+        )
+
+    overlays_by_id = {o.id: o for o in overlays}
+    members_by_id = {m.id: m for m in overlay_members}
+    inc_members = [m for m in overlay_members if m.overlay_id in inc_overlays]
+    inc_routes = [r for r in overlay_routes if r.overlay_id in inc_overlays]
+
+    member_counts: dict[UUID, int] = {}
+    for m in inc_members:
+        member_counts[m.overlay_id] = member_counts.get(m.overlay_id, 0) + 1
+    route_counts: dict[UUID, int] = {}
+    for r in inc_routes:
+        route_counts[r.overlay_id] = route_counts.get(r.overlay_id, 0) + 1
+
+    for oid in inc_overlays:
+        o = overlays_by_id[oid]
+        nid = _nid("overlay", o.id)
+        nodes[nid] = TopoNode(
+            id=nid,
+            type="overlay",
+            label=o.name,
+            # An overlay spans sites by definition; it is at none of them.
+            site_id=None,
+            data={
+                "name": o.name,
+                "provider": o.provider,
+                "topology": o.topology,
+                "subnet": o.subnet,
+                "member_count": member_counts.get(o.id, 0),
+                "route_count": route_counts.get(o.id, 0),
+            },
         )
 
     # ---- build edges (only when both endpoints are present nodes) ----
@@ -553,6 +597,52 @@ def get_topology(
                 source=src, target=tgt,
                 layer="site", kind="vpn",
                 data={"ip_a": vp.ip_a, "ip_b": vp.ip_b},
+            )
+        )
+
+    # ---- overlay membership ----
+    # A member's address: from its interface on the overlay's own network
+    # when the overlay has one, else from the member row. Exactly one of
+    # the two is ever populated (the router refuses the overlap), so this
+    # is a lookup, not a precedence rule with a tie to break.
+    def _member_address(m: OverlayMember) -> Optional[str]:
+        if m.overlay_ip is not None:
+            return m.overlay_ip
+        o = overlays_by_id.get(m.overlay_id)
+        if o is None or o.network_id is None or m.host_id is None:
+            return None
+        for i in ifaces_by_host.get(m.host_id, []):
+            if i.network_id == o.network_id and i.ip:
+                return i.ip
+        return None
+
+    for m in inc_members:
+        onid = _nid("overlay", m.overlay_id)
+        # A member with no host has no node of its own — it rides on the
+        # edge, so a phone shows in the overlay's member list without
+        # becoming a phantom host in the graph.
+        src = (
+            _nid("host", m.host_id)
+            if m.host_id is not None and _nid("host", m.host_id) in nodes
+            else onid
+        )
+        _add_edge(
+            TopoEdge(
+                id=f"overlay-member:{m.id}",
+                source=src,
+                target=onid,
+                layer="logical",
+                kind="overlay-member",
+                data={
+                    "member_id": str(m.id),
+                    "name": m.name,
+                    "kind": m.kind,
+                    "overlay_ip": _member_address(m),
+                    "is_router": m.is_router,
+                    "connected": m.connected,
+                    "last_seen": m.last_seen.isoformat() if m.last_seen else None,
+                    "client_version": m.client_version,
+                },
             )
         )
 
