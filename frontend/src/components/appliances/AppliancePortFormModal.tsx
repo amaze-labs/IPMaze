@@ -17,6 +17,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { z } from "zod";
 
 import {
+  ApplianceKind,
   AppliancePort,
   PortMedia,
   PortRole,
@@ -39,7 +40,7 @@ interface AppliancePortFormModalProps {
   onClose: () => void;
   applianceId: string;
   // Parent appliance kind — gates the "WAN" role, which only routers may use.
-  applianceKind: string;
+  applianceKind: ApplianceKind;
   port?: AppliancePort | null;
 }
 
@@ -112,7 +113,7 @@ export function AppliancePortFormModal({
   const isEdit = !!port;
   // The AP's built-in uplink keeps port 0 / role uplink (the API refuses a
   // change); the rest of the fields stay editable.
-  const isIntrinsic = !!port && isIntrinsicUplink(port);
+  const isIntrinsic = !!port && isIntrinsicUplink(port, applianceKind);
 
   // WAN is router-only (matches the backend 422). Keep the current value in
   // the list when editing a port that is already WAN, so the Select can't end
@@ -183,7 +184,7 @@ export function AppliancePortFormModal({
                 {isEdit ? "Edit port" : "New port"}
               </span>
               <span className="text-xl font-semibold tracking-tight font-mono leading-tight">
-                {isEdit ? portName(port!) : "Add a port"}
+                {isEdit ? portName(port!, applianceKind) : "Add a port"}
               </span>
             </ModalHeader>
 
@@ -208,7 +209,11 @@ export function AppliancePortFormModal({
                           isDisabled={isIntrinsic}
                           aria-label="Port number"
                           type="number"
-                          min={1}
+                          // 0 is a legal port number on a switch or router
+                          // (#135). `min` is native constraint validation:
+                          // with min=1 the browser refused to submit and no
+                          // request was ever sent — silently (#136).
+                          min={0}
                           variant="bordered"
                           radius="md"
                           isRequired

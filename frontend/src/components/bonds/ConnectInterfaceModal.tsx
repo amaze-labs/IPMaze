@@ -119,6 +119,7 @@ export function ConnectInterfaceModal({
   );
 
   // ---- per-mode candidate lists ----
+  const applianceKind = appliances.find((a) => a.id === applianceId)?.kind;
   const freePorts = useMemo(() => {
     const appl = appliances.find((a) => a.id === applianceId);
     if (!appl) return [] as AppliancePort[];
@@ -324,7 +325,7 @@ export function ConnectInterfaceModal({
                           onChange={(id) => setPortId(id ?? "")}
                           getKey={(p) => p.id}
                           searchText={(p) =>
-                            `${portName(p)} ${p.label ?? ""} ${p.role}`
+                            `${portName(p, applianceKind)} ${p.label ?? ""} ${p.role}`
                           }
                           sortBy={(a, b) => a.number - b.number}
                           getTitle={(p) => (

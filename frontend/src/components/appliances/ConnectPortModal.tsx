@@ -103,6 +103,11 @@ export function ConnectPortModal({
     [appliances, applianceId],
   );
 
+  // The appliance whose port we are cabling, and the peer's — both needed to
+  // name a port, since only an AP's port 0 is its intrinsic uplink (#136).
+  const sourceKind = appliances.find((a) => a.id === applianceId)?.kind;
+  const peerKind = appliances.find((a) => a.id === peerApplianceId)?.kind;
+
   // Free ports of the selected peer appliance (excluding the source port).
   const peerPorts = useMemo(() => {
     const appl = appliances.find((a) => a.id === peerApplianceId);
@@ -169,7 +174,7 @@ export function ConnectPortModal({
               </span>
               <span className="text-xl font-semibold tracking-tight font-mono leading-tight">
                 {port
-                  ? portName(port, { withLabel: true })
+                  ? portName(port, sourceKind, { withLabel: true })
                   : "Connect"}
               </span>
             </ModalHeader>
@@ -277,7 +282,7 @@ export function ConnectPortModal({
                           onChange={(id) => setPeerPortId(id ?? "")}
                           getKey={(p) => p.id}
                           searchText={(p) =>
-                            `${portName(p)} ${p.label ?? ""} ${p.role}`
+                            `${portName(p, peerKind)} ${p.label ?? ""} ${p.role}`
                           }
                           sortBy={(a, b) => a.number - b.number}
                           getTitle={(p) => (

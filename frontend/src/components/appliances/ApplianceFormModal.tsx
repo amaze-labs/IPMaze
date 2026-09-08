@@ -423,7 +423,7 @@ export function ApplianceFormModal({
   const portMemberLabel = (portId: string) => {
     const p = ports.find((x) => x.id === portId);
     if (!p) return portId;
-    return portName(p, { withLabel: true });
+    return portName(p, appliance?.kind, { withLabel: true });
   };
   // Peer label for the connect-bond picker: "<parent> · <bond name>".
   const bondPeerLabel = (b: Bond) => {
@@ -451,7 +451,7 @@ export function ApplianceFormModal({
   for (const a of allAppliances) {
     for (const p of a.ports) {
       portInfoById.set(p.id, {
-        portName: portName(p),
+        portName: portName(p, a.kind),
         applianceName: a.name,
         number: p.number,
         label: p.label ?? null,
@@ -511,7 +511,7 @@ export function ApplianceFormModal({
     }
     return {
       id: p.id,
-      label: portName(p),
+      label: portName(p, appliance?.kind),
       bondId: p.bond_id,
       peer,
     };
@@ -1120,14 +1120,16 @@ export function ApplianceFormModal({
                                     className="mt-1 accent-primary shrink-0"
                                     checked={selectedPortIds.has(port.id)}
                                     onChange={() => togglePort(port.id)}
-                                    aria-label={`Select ${portName(port)}`}
+                                    aria-label={`Select ${portName(port, appliance?.kind)}`}
                                   />
                                 )}
                                 <div className="flex-1 min-w-0 flex flex-col gap-1.5">
                                   {/* Row 1: number/label + chips */}
                                   <div className="flex items-center gap-2 flex-wrap">
                                     <span className="font-mono text-xs font-medium">
-                                      {portName(port, { withLabel: true })}
+                                      {portName(port, appliance?.kind, {
+                                        withLabel: true,
+                                      })}
                                     </span>
                                     {portBond && (
                                       <span className="inline-flex items-center gap-1 text-[9px] uppercase tracking-wider text-secondary font-medium px-1.5 py-0.5 rounded-full bg-secondary/15 border border-secondary/30">
@@ -1217,11 +1219,11 @@ export function ApplianceFormModal({
                                       setEditingPort(port);
                                       setPortModalOpen(true);
                                     }}
-                                    aria-label={`Edit ${portName(port)}`}
+                                    aria-label={`Edit ${portName(port, appliance?.kind)}`}
                                   >
                                     <Pencil size={13} />
                                   </Button>
-                                  {!isIntrinsicUplink(port) && (
+                                  {!isIntrinsicUplink(port, appliance?.kind) && (
                                     <Button
                                       type="button"
                                       isIconOnly
@@ -1475,7 +1477,7 @@ export function ApplianceFormModal({
         }}
         title={
           confirmDeletePort
-            ? `Delete ${portName(confirmDeletePort)}?`
+            ? `Delete ${portName(confirmDeletePort, appliance?.kind)}?`
             : "Delete port?"
         }
         description={

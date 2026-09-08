@@ -142,7 +142,7 @@ export function HostDetailsPage() {
     const m = new Map<string, string>();
     for (const a of appliancesQuery.data ?? []) {
       for (const p of a.ports) {
-        m.set(p.id, `${a.name} · ${portName(p)}`);
+        m.set(p.id, `${a.name} · ${portName(p, a.kind)}`);
       }
     }
     return m;

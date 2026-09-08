@@ -715,7 +715,7 @@ export function HostFormModal({
   for (const a of appliances) {
     for (const p of a.ports) {
       portInfo.set(p.id, {
-        portName: portName(p),
+        portName: portName(p, a.kind),
         applianceName: a.name,
         number: p.number,
         applianceId: a.id,
