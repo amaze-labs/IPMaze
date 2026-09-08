@@ -18,11 +18,13 @@ import { TenantProvider } from "./auth/TenantContext";
 import { ThemeProvider } from "./theme/ThemeContext";
 import { ErrorBoundary } from "./components/common/ErrorBoundary";
 
-// Service worker registration. `autoUpdate` is set in vite.config.ts:
-// a newer build of the SPA is fetched in the background. We turn off
-// the implicit "activate on next navigation" and surface a banner
-// (PwaUpdatePrompt) that asks the user explicitly — calling
-// `updateSW(true)` triggers `skipWaiting` + reloads the page.
+// Service worker registration. `registerType: "prompt"` in vite.config.ts:
+// a newer build installs in the background and WAITS, the plugin fires
+// `onNeedRefresh`, and the banner (PwaUpdatePrompt) asks the user. Its
+// button calls `updateSW(true)`, which posts SKIP_WAITING to the waiting
+// worker and reloads once it takes control. The old worker keeps serving
+// consistently until then — no session where the shell is new and the
+// lazily-loaded chunks are still the old ones (#137).
 declare global {
   interface Window {
     __ipmazePwaUpdate?: () => void;

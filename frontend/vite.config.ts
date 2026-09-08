@@ -16,7 +16,14 @@ export default defineConfig({
   plugins: [
     react(),
     VitePWA({
-      registerType: "autoUpdate",
+      // "prompt", NOT "autoUpdate" (#137). The app is written for the prompt
+      // flow — main.tsx passes `onNeedRefresh` and PwaUpdatePrompt shows a
+      // banner whose button calls `updateSW(true)` — and in autoUpdate mode
+      // the plugin never calls `onNeedRefresh` while `updateServiceWorker()`
+      // is guarded by `if (!auto)`, so both were silently no-ops: the banner
+      // never appeared and the only update path was an implicit reload from
+      // whichever tab happened to witness the activation.
+      registerType: "prompt",
       // SW shouldn't cache the API; precaches the SPA shell + static
       // assets only, with a navigate-fallback to index.html so deep
       // routes (e.g. /sites/<uuid>) keep working offline. The deny
