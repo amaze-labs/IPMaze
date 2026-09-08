@@ -20,6 +20,7 @@ import {
 import { listSites } from "@/api/endpoints/sites";
 import { getNextIp } from "@/api/endpoints/networks";
 import { ApiError } from "@/api/client";
+import { networkSearchText } from "@/lib/networks";
 import { EntityAutocomplete } from "@/components/common/EntityAutocomplete";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { useTenant } from "@/auth/TenantContext";
@@ -260,7 +261,8 @@ export function InterfaceFormModal({
   // in the dropdown row's `description` slot instead. textValue is
   // what HeroUI shows in the trigger after pick, so anything else
   // would pollute that display.
-  const networkSearchText = (n: Network) => n.subnet;
+  const searchNetwork = (n: Network) =>
+    networkSearchText(n, siteNameById.get(n.site_id));
 
   return (
     <Modal
@@ -375,7 +377,7 @@ export function InterfaceFormModal({
                           }
                         }}
                         getKey={(n) => n.id}
-                        searchText={networkSearchText}
+                        searchText={searchNetwork}
                         sortBy={(a, b) =>
                           a.subnet.localeCompare(b.subnet, undefined, {
                             sensitivity: "base",

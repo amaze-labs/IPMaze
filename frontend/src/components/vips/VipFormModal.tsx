@@ -24,6 +24,7 @@ import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { UuidChip } from "@/components/common/UuidChip";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { useTenant } from "@/auth/TenantContext";
+import { networkSearchText } from "@/lib/networks";
 import { EntityAutocomplete } from "@/components/common/EntityAutocomplete";
 import { NetworkFormModal } from "@/components/networks/NetworkFormModal";
 import { ClusterFormModal } from "@/components/clusters/ClusterFormModal";
@@ -213,7 +214,8 @@ export function VipFormModal({
     return m;
   }, [sitesQuery.data]);
 
-  const networkSearchText = (n: Network) => n.subnet;
+  const searchNetwork = (n: Network) =>
+    networkSearchText(n, siteNameById.get(n.site_id));
 
   return (
     <>
@@ -336,7 +338,7 @@ export function VipFormModal({
                           }
                           createLabel="Create new network"
                           getKey={(n) => n.id}
-                          searchText={networkSearchText}
+                          searchText={searchNetwork}
                           sortBy={(a, b) =>
                             a.subnet.localeCompare(b.subnet, undefined, {
                               numeric: true,

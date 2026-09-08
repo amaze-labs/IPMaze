@@ -63,6 +63,7 @@ import { listHosts } from "@/api/endpoints/hosts";
 import { listBonds, deleteBond } from "@/api/endpoints/bonds";
 import { ApiError } from "@/api/client";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
+import { networkSearchText } from "@/lib/networks";
 import { EntityAutocomplete } from "@/components/common/EntityAutocomplete";
 import { EntityMultiPicker } from "@/components/common/EntityMultiPicker";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
@@ -874,7 +875,9 @@ export function ApplianceFormModal({
                           value={field.value}
                           onChange={(id) => field.onChange(id ?? "")}
                           getKey={(n) => n.id}
-                          searchText={(n) => n.subnet}
+                          searchText={(n) =>
+                            networkSearchText(n, siteNameById.get(n.site_id))
+                          }
                           sortBy={(a, b) =>
                             a.subnet.localeCompare(b.subnet, undefined, {
                               sensitivity: "base",

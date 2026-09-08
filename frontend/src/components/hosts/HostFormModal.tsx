@@ -83,6 +83,7 @@ import {
   PreviewBond,
   PreviewMember,
 } from "@/components/appliances/ConnectionPreview";
+import { networkSearchText } from "@/lib/networks";
 import { EntityAutocomplete } from "@/components/common/EntityAutocomplete";
 import { EntityMultiPicker } from "@/components/common/EntityMultiPicker";
 import { ClusterFormModal } from "@/components/clusters/ClusterFormModal";
@@ -304,7 +305,7 @@ function InlineInterfaceRow({
           if (nid && row.addressing === "static") nextIp.mutate(nid);
         }}
         getKey={(n) => n.id}
-        searchText={(n) => n.subnet}
+        searchText={(n) => networkSearchText(n, siteNameById.get(n.site_id))}
         sortBy={(a, b) =>
           a.subnet.localeCompare(b.subnet, undefined, { sensitivity: "base" })
         }

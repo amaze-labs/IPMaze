@@ -18,6 +18,7 @@ import { createBond, updateBond } from "@/api/endpoints/bonds";
 import { getNextIp } from "@/api/endpoints/networks";
 import { listSites } from "@/api/endpoints/sites";
 import { ApiError } from "@/api/client";
+import { networkSearchText } from "@/lib/networks";
 import { EntityAutocomplete } from "@/components/common/EntityAutocomplete";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { useTenant } from "@/auth/TenantContext";
@@ -299,7 +300,9 @@ export function BondFormModal({
                           else setIp("");
                         }}
                         getKey={(n) => n.id}
-                        searchText={(n) => n.subnet}
+                        searchText={(n) =>
+                          networkSearchText(n, siteNameById.get(n.site_id))
+                        }
                         sortBy={(a, b) =>
                           a.subnet.localeCompare(b.subnet, undefined, {
                             sensitivity: "base",
