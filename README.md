@@ -125,14 +125,14 @@ and what it leaves to that layer:
 A manual GitHub Action ("Build test image") builds a multi-arch Docker
 image (`linux/amd64` + `linux/arm64`) on demand and publishes it to GHCR as:
 
-    ghcr.io/<owner>/ipmaze:test-latest
+    ghcr.io/<owner>/ipmaze:dev
 
-A second workflow ("Build agent test image") does the same for the
-speedtest sidecar (`integrations/speedtest/`), tagged
-`ghcr.io/<owner>/ipmaze-agent:dev` — separate cache scope so
-the two builds don't fight each other.
+One further workflow per integration does the same for each sidecar —
+`ipmaze-speedtest:dev`, `ipmaze-netbird:test-latest` and
+`ipmaze-omada:test-latest` — each with its own cache scope so the builds
+don't fight each other.
 
-Both workflows fan out across a matrix: one `linux/amd64` job on
+Every build workflow fans out across a matrix: one `linux/amd64` job on
 `ubuntu-latest` and one `linux/arm64` job on GitHub's native
 `ubuntu-24.04-arm` runner. Each job pushes by digest; a final
 `merge` job uses `docker buildx imagetools create` to combine them
@@ -415,7 +415,7 @@ with `LOG_ACCESS_ENABLED=false` when a reverse proxy already covers it.
 
 ## Speedtest agent
 
-A companion Docker container (`ipmaze-agent`) measures Site bandwidth and
+A companion Docker container (`ipmaze-speedtest`) measures Site bandwidth and
 egress public IP on a schedule, then reports back to the API. Full
 documentation, env reference and deployment instructions live in
 [`integrations/speedtest/README.md`](integrations/speedtest/README.md).

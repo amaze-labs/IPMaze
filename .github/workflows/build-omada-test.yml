@@ -121,6 +121,31 @@ jobs:
 
       - name: Create multi-arch manifest
         working-directory: /tmp/digests
+        # GHCR sometimes 404s a manifest it accepted seconds earlier: the
+        # per-platform digests are in the registry (they show up as untagged
+        # versions) but are briefly not readable through /v2/.../manifests,
+        # and `imagetools create` fails on an otherwise perfect build. Retry
+        # instead of making the operator re-run the whole workflow.
         run: |
-          docker buildx imagetools create -t ${{ env.IMAGE_NAME }}:${{ env.IMAGE_TAG }} \
-            $(printf '${{ env.IMAGE_NAME }}@sha256:%s ' *)
+          shopt -s nullglob
+          digests=(*)
+          if [ ${#digests[@]} -eq 0 ]; then
+            echo "::error::no digest files were downloaded — the build jobs did not upload any"
+            exit 1
+          fi
+          echo "Assembling ${#digests[@]} platform digest(s)."
+          refs=$(printf '${{ env.IMAGE_NAME }}@sha256:%s ' "${digests[@]}")
+          for attempt in 1 2 3 4 5; do
+            if docker buildx imagetools create \
+                 -t ${{ env.IMAGE_NAME }}:${{ env.IMAGE_TAG }} $refs; then
+              echo "Published ${{ env.IMAGE_NAME }}:${{ env.IMAGE_TAG }} on attempt $attempt."
+              exit 0
+            fi
+            if [ "$attempt" -lt 5 ]; then
+              wait=$((attempt * 10))
+              echo "::warning::imagetools create failed (attempt $attempt/5) — GHCR may not have propagated a digest yet; retrying in ${wait}s"
+              sleep "$wait"
+            fi
+          done
+          echo "::error::could not publish the manifest list after 5 attempts"
+          exit 1

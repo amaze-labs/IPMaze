@@ -6,8 +6,8 @@ The same call also refreshes the Site's egress public IP. One container
 per Site. Server-side retention is 30 days per Site (auto-pruned on
 every report).
 
-Image: `ghcr.io/ipmaze/ipmaze-agent:dev`, built by the
-**Build agent test image** workflow in this repo. Configure with the
+Image: `ghcr.io/ipmaze/ipmaze-speedtest:dev`, built by the
+**Build speedtest test image** workflow in this repo. Configure with the
 env vars below; a ready-to-fill template lives in
 [`.env.example`](.env.example). `IPMAZE_TOKEN` is either a per-user
 static `ipmz_…` token minted from *Settings → API token* in the SPA, or
@@ -54,7 +54,7 @@ omitted if the WAN lookup fails or `AGENT_REPORT_PUBLIC_IP=false`.
   `--accept-license --accept-gdpr`. No interactive prompt to script around.
 - The loop is resilient: a CLI hiccup or transient network error is logged
   and the next cycle retries — the container does not exit.
-- SIGTERM aborts the sleep between cycles, so `docker stop ipmaze-agent`
+- SIGTERM aborts the sleep between cycles, so `docker stop ipmaze-speedtest`
   is quick.
 - The binary is a single static Go executable on alpine + Ookla CLI;
   final image is ~30 MB.

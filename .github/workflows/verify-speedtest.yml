@@ -1,6 +1,6 @@
 name: Verify speedtest agent
 
-# Publishes nothing (build-agent-test.yml does that, manually). This proves
+# Publishes nothing (build-speedtest-test.yml does that, manually). This proves
 # the Go agent still vets and that its image still builds — including the
 # pinned Ookla CLI download, whose checksum is the thing most likely to break
 # on a version bump.
@@ -53,7 +53,7 @@ jobs:
           platforms: linux/amd64
           push: false
           load: true
-          tags: ipmaze-agent:ci
+          tags: ipmaze-speedtest:ci
           cache-from: type=gha,scope=speedtest-verify
           cache-to: type=gha,mode=max,scope=speedtest-verify
           provenance: false
@@ -66,7 +66,7 @@ jobs:
         # stages would only show up here.
         run: |
           set +e
-          output=$(docker run --rm ipmaze-agent:ci 2>&1)
+          output=$(docker run --rm ipmaze-speedtest:ci 2>&1)
           status=$?
           echo "$output"
           if [ "$status" -ne 2 ]; then

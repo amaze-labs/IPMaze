@@ -1,10 +1,10 @@
-name: Build agent test image
+name: Build speedtest test image
 
 on:
   workflow_dispatch: {}
 
 concurrency:
-  group: build-agent-${{ github.ref }}
+  group: build-speedtest-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -45,7 +45,7 @@ jobs:
         # owners like "IPMaze" become "ipmaze" in the image ref.
         run: |
           OWNER_LC="${OWNER,,}"
-          echo "IMAGE_NAME=ghcr.io/${OWNER_LC}/ipmaze-agent" >> "$GITHUB_ENV"
+          echo "IMAGE_NAME=ghcr.io/${OWNER_LC}/ipmaze-speedtest" >> "$GITHUB_ENV"
         env:
           OWNER: ${{ github.repository_owner }}
 
@@ -66,8 +66,8 @@ jobs:
           context: ./integrations/speedtest
           platforms: ${{ matrix.platform }}
           outputs: type=image,name=${{ env.IMAGE_NAME }},push-by-digest=true,name-canonical=true,push=true
-          cache-from: type=gha,scope=agent-${{ matrix.platform }}
-          cache-to: type=gha,mode=max,scope=agent-${{ matrix.platform }}
+          cache-from: type=gha,scope=speedtest-${{ matrix.platform }}
+          cache-to: type=gha,mode=max,scope=speedtest-${{ matrix.platform }}
           # See the API workflow for the rationale — `unknown/unknown`
           # provenance/SBOM manifests are useless on test builds and
           # pollute the multi-arch manifest list.
@@ -83,7 +83,7 @@ jobs:
       - name: Upload digest
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: digests-agent-${{ strategy.job-index }}
+          name: digests-speedtest-${{ strategy.job-index }}
           path: /tmp/digests/*
           if-no-files-found: error
           retention-days: 1
@@ -98,7 +98,7 @@ jobs:
         # owner before any GHCR ref is built.
         run: |
           OWNER_LC="${OWNER,,}"
-          echo "IMAGE_NAME=ghcr.io/${OWNER_LC}/ipmaze-agent" >> "$GITHUB_ENV"
+          echo "IMAGE_NAME=ghcr.io/${OWNER_LC}/ipmaze-speedtest" >> "$GITHUB_ENV"
         env:
           OWNER: ${{ github.repository_owner }}
 
@@ -106,7 +106,7 @@ jobs:
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
         with:
           path: /tmp/digests
-          pattern: digests-agent-*
+          pattern: digests-speedtest-*
           merge-multiple: true
 
       - name: Set up Docker Buildx
@@ -121,6 +121,31 @@ jobs:
 
       - name: Create multi-arch manifest
         working-directory: /tmp/digests
+        # GHCR sometimes 404s a manifest it accepted seconds earlier: the
+        # per-platform digests are in the registry (they show up as untagged
+        # versions) but are briefly not readable through /v2/.../manifests,
+        # and `imagetools create` fails on an otherwise perfect build. Retry
+        # instead of making the operator re-run the whole workflow.
         run: |
-          docker buildx imagetools create -t ${{ env.IMAGE_NAME }}:${{ env.IMAGE_TAG }} \
-            $(printf '${{ env.IMAGE_NAME }}@sha256:%s ' *)
+          shopt -s nullglob
+          digests=(*)
+          if [ ${#digests[@]} -eq 0 ]; then
+            echo "::error::no digest files were downloaded — the build jobs did not upload any"
+            exit 1
+          fi
+          echo "Assembling ${#digests[@]} platform digest(s)."
+          refs=$(printf '${{ env.IMAGE_NAME }}@sha256:%s ' "${digests[@]}")
+          for attempt in 1 2 3 4 5; do
+            if docker buildx imagetools create \
+                 -t ${{ env.IMAGE_NAME }}:${{ env.IMAGE_TAG }} $refs; then
+              echo "Published ${{ env.IMAGE_NAME }}:${{ env.IMAGE_TAG }} on attempt $attempt."
+              exit 0
+            fi
+            if [ "$attempt" -lt 5 ]; then
+              wait=$((attempt * 10))
+              echo "::warning::imagetools create failed (attempt $attempt/5) — GHCR may not have propagated a digest yet; retrying in ${wait}s"
+              sleep "$wait"
+            fi
+          done
+          echo "::error::could not publish the manifest list after 5 attempts"
+          exit 1
