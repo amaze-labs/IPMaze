@@ -26,7 +26,7 @@ from models import (
     Host,
     Vip,
 )
-from routers._ha import host_left_cluster
+from routers._ha import prune_inconsistent_parents
 from routers._scope import owner_fields, scope_list, scoped_get
 
 router = APIRouter(dependencies=[Depends(get_context)])
@@ -49,25 +49,33 @@ def _sync_host_membership(
     for hid in target_set:
         scoped_get(session, Host, hid, ctx, f"Host {hid} not found")
 
-    # Detach hosts currently in this cluster but not in the new set. HA
-    # placement is cluster-bound, so a detached VM loses its parents and a
-    # detached node stops being anyone's parent (routers/_ha.py).
+    # HA placement no longer depends on the VM's cluster (#133), so joining or
+    # leaving a cluster costs a VM nothing. A physical NODE that moves can
+    # still break the set-level rule for the VMs it hosts, so the nodes that
+    # actually changed are pruned once every membership change is visible.
+    moved_nodes: list[Host] = []
+
+    # Detach hosts currently in this cluster but not in the new set.
     current_members = session.exec(
         select(Host).where(Host.cluster_id == cluster_id)
     ).all()
     for h in current_members:
         if h.id not in target_set:
-            host_left_cluster(session, h)
             h.cluster_id = None
+            if h.kind == "physical":
+                moved_nodes.append(h)
 
-    # Attach the new set. A host arriving from ANOTHER cluster leaves that
-    # one — same rule.
+    # Attach the new set. A host arriving from ANOTHER cluster leaves that one.
     for hid in target_set:
         host = session.get(Host, hid)
         if host is not None:
-            if host.cluster_id is not None and host.cluster_id != cluster_id:
-                host_left_cluster(session, host)
+            if host.cluster_id != cluster_id and host.kind == "physical":
+                moved_nodes.append(host)
             host.cluster_id = cluster_id
+
+    session.flush()
+    for node in moved_nodes:
+        prune_inconsistent_parents(session, node)
 
 
 def _sync_vip_membership(
@@ -179,14 +187,13 @@ def delete_cluster(
     ctx: RequestContext = Depends(get_context),
 ):
     """DB-level `ondelete=SET NULL` clears `cluster_id` on every Host and
-    Vip that was a member, without deleting them. HA placement doesn't
-    survive the cluster (it is cluster-bound): every member VM loses its
-    parent nodes first — the FK cascade alone would leave them behind."""
+    Vip that was a member, without deleting them. HA placement SURVIVES the
+    cluster (#133): the member nodes all become cluster-less together, so
+    they still agree with each other and every VM keeps running where it was
+    running. Deleting the cluster is not a statement about the hardware."""
     require_write(ctx)
     cluster_db = scoped_get(session, Cluster, cluster_id, ctx, "Cluster not found")
 
-    for h in session.exec(select(Host).where(Host.cluster_id == cluster_id)).all():
-        host_left_cluster(session, h)
     session.delete(cluster_db)
     session.commit()
     return {"message": "Cluster deleted"}

@@ -15,7 +15,7 @@ from models import (
     Label,
 )
 from dependencies import get_session, get_context, require_write, RequestContext
-from routers._ha import host_left_cluster
+from routers._ha import clear_ha_placement, prune_inconsistent_parents
 from routers._scope import owner_fields, scope_list, scoped_get
 
 router = APIRouter(dependencies=[Depends(get_context)])
@@ -27,18 +27,20 @@ def _validate_parent_host(
     self_kind: str,
     self_id: UUID | None,
     ctx: RequestContext,
-    effective_cluster_id: UUID | None,
-) -> None:
+) -> Host | None:
     """Validate one `parent_host_id` against the invariants:
 
       - Only a host with kind == "virtual" may have a parent.
       - The parent must exist, be in the same scope, and be kind == "physical".
       - A host cannot be its own parent.
-      - The VM must have a cluster, and the parent must belong to that same
-        cluster (HA placement is cluster-bound, #69).
+
+    The VM's OWN cluster is deliberately NOT consulted (#133): `cluster_id`
+    records what a host runs, placement records what it runs on. The
+    set-level rule (all eligible nodes in one cluster) is checked by
+    `_replace_host_parents`, which is why the validated parent is returned.
     """
     if parent_host_id is None:
-        return
+        return None
     if self_kind != "virtual":
         raise HTTPException(
             status_code=422,
@@ -49,11 +51,6 @@ def _validate_parent_host(
             status_code=422,
             detail="A host cannot be its own parent",
         )
-    if effective_cluster_id is None:
-        raise HTTPException(
-            status_code=422,
-            detail="Set a cluster before adding parent nodes",
-        )
     parent_db = scoped_get(
         session, Host, parent_host_id, ctx,
         f"Parent host {parent_host_id} not found",
@@ -63,12 +60,6 @@ def _validate_parent_host(
             status_code=422,
             detail="Parent host must be a physical host",
         )
-    if parent_db.cluster_id != effective_cluster_id:
-        raise HTTPException(
-            status_code=422,
-            detail="Parent nodes must belong to the VM's cluster",
-        )
-
     # Defensive cycle detection. Today's invariants (parents must be
     # physical; physical hosts cannot themselves have a parent) already
     # rule out cycles, but a future rule relaxation could re-introduce
@@ -95,6 +86,8 @@ def _validate_parent_host(
             status_code=400,
             detail="Parent host chain exceeds 32 hops",
         )
+
+    return parent_db
 
 
 def _label_ids_for_host(session: Session, host_id: UUID) -> list[UUID]:
@@ -152,16 +145,25 @@ def _replace_host_parents(
     ctx: RequestContext,
     parent_ids: list[UUID],
     effective_kind: str,
-    effective_cluster_id: UUID | None,
     self_id: UUID | None,
 ):
     """Validate every parent in the eligible set, then replace the VM's
     HostParent rows with the deduped set. Order-preserving dedup so the
-    primary-defaulting logic in the callers stays predictable."""
+    callers stay predictable.
+
+    Set-level invariant (#133): every eligible node belongs to the SAME
+    cluster. Not the VM's cluster — theirs. Failover peers have to be
+    coherent with one another, and it keeps a VM attributable to exactly one
+    hypervisor cluster when the guest list is derived."""
     deduped = list(dict.fromkeys(parent_ids))
-    for pid in deduped:
-        _validate_parent_host(
-            session, pid, effective_kind, self_id, ctx, effective_cluster_id
+    parents = [
+        _validate_parent_host(session, pid, effective_kind, self_id, ctx)
+        for pid in deduped
+    ]
+    if len({p.cluster_id for p in parents if p is not None}) > 1:
+        raise HTTPException(
+            status_code=422,
+            detail="All placement nodes must belong to the same cluster",
         )
     existing = session.exec(
         select(HostParent).where(HostParent.vm_host_id == vm_host_id)
@@ -257,7 +259,10 @@ def create_host(
             )
         primary = host.parent_host_id
     else:
-        primary = eff_set[0]
+        # No primary given: the current node is UNKNOWN, and that is a real
+        # answer for a VM under HA (#133). Never guess `eff_set[0]` — a
+        # failover would make the guess a lie the API then presents as fact.
+        primary = None
 
     db_host = Host(
         hostname=host.hostname,
@@ -278,7 +283,7 @@ def create_host(
 
     # Validates each parent (kind/scope/cluster/cycle) and writes the set.
     _replace_host_parents(
-        session, db_host.id, ctx, eff_set, host.kind, host.cluster_id, db_host.id
+        session, db_host.id, ctx, eff_set, host.kind, db_host.id
     )
 
     session.commit()
@@ -314,24 +319,21 @@ def update_host(
             f"Cluster {update_data['cluster_id']} not found",
         )
 
-    # The eligible-parent set and primary are validated against the EFFECTIVE
-    # kind AND cluster (use a value sent in this same request, else the row's),
-    # since a host can flip kind / change cluster and gain parents at once.
+    # The eligible-parent set is validated against the EFFECTIVE kind (a value
+    # sent in this same request, else the row's), since a host can flip kind
+    # and gain parents at once. The cluster no longer takes part (#133).
     effective_kind = update_data.get("kind", host_db.kind)
-    effective_cluster_id = (
-        update_data["cluster_id"]
-        if "cluster_id" in update_data
-        else host_db.cluster_id
-    )
 
     if new_parent_ids is not None:
         # Explicit set replaces the eligible nodes; resolve the primary.
         eff_set = list(dict.fromkeys(new_parent_ids))
-        explicit_primary = update_data.get("parent_host_id")
         if not eff_set:
             primary = None
-        elif "parent_host_id" in update_data and explicit_primary is not None:
-            if explicit_primary not in eff_set:
+        elif "parent_host_id" in update_data:
+            # Sent explicitly, `null` included: `null` means "eligible on
+            # these nodes, current one unknown" and is preserved as such.
+            explicit_primary = update_data["parent_host_id"]
+            if explicit_primary is not None and explicit_primary not in eff_set:
                 raise HTTPException(
                     status_code=422,
                     detail="The primary parent must be one of the eligible nodes",
@@ -340,35 +342,34 @@ def update_host(
         elif host_db.parent_host_id in eff_set:
             primary = host_db.parent_host_id
         else:
-            primary = eff_set[0]
+            # The old primary is no longer eligible and no new one was named:
+            # unknown, not the first node of the set.
+            primary = None
         _replace_host_parents(
-            session, host_db.id, ctx, eff_set,
-            effective_kind, effective_cluster_id, host_db.id,
+            session, host_db.id, ctx, eff_set, effective_kind, host_db.id,
         )
         update_data["parent_host_id"] = primary  # applied by the setattr loop
     elif "parent_host_id" in update_data:
-        # Single-parent backward-compat: the eligible set mirrors the primary.
+        # Single-parent backward-compat: naming a primary alone makes it the
+        # whole eligible set. Clearing it alone only forgets WHERE the VM is
+        # running — the eligible set survives, because "I lost track of the
+        # node" is not "this VM may no longer run anywhere" (#133). Send
+        # `parent_host_ids: []` to drop the placement itself.
         p = update_data["parent_host_id"]
-        _replace_host_parents(
-            session, host_db.id, ctx, [p] if p is not None else [],
-            effective_kind, effective_cluster_id, host_db.id,
-        )
+        if p is not None:
+            _replace_host_parents(
+                session, host_db.id, ctx, [p], effective_kind, host_db.id,
+            )
 
-    # HA placement is cluster-bound. Leaving or changing the cluster without
-    # re-stating the parents in the same request drops the placement (VM) or
-    # the node's parent role (physical) — otherwise the row would hold
-    # parents the API itself refuses to create, and the export/import of
-    # that state fails ("a VM with parent nodes must reference a cluster").
-    cluster_changes = (
-        "cluster_id" in update_data
+    # A VM changing cluster keeps its placement: the two are independent
+    # (#133). A physical NODE changing cluster can break the set-level rule
+    # for the VMs it hosts, so those sets are pruned — after the new
+    # cluster_id is applied below, since that is what decides who disagrees.
+    node_cluster_changes = (
+        host_db.kind == "physical"
+        and "cluster_id" in update_data
         and update_data["cluster_id"] != host_db.cluster_id
     )
-    if (
-        cluster_changes
-        and new_parent_ids is None
-        and "parent_host_id" not in update_data
-    ):
-        host_left_cluster(session, host_db)
 
     # Flipping virtual → physical with no explicit parents in this request is
     # now incoherent — clear the primary and the whole eligible set.
@@ -379,16 +380,15 @@ def update_host(
         and "parent_host_id" not in update_data
     )
     if flipped_to_physical:
-        host_db.parent_host_id = None
-        for r in session.exec(
-            select(HostParent).where(HostParent.vm_host_id == host_db.id)
-        ).all():
-            session.delete(r)
+        clear_ha_placement(session, host_db)
 
     for key, value in update_data.items():
         setattr(host_db, key, value)
 
     session.add(host_db)
+    if node_cluster_changes:
+        session.flush()
+        prune_inconsistent_parents(session, host_db)
     session.commit()
     session.refresh(host_db)
     return _serialize_host(session, host_db)

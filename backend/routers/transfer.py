@@ -1150,14 +1150,15 @@ def import_all(
     # host with parents must be virtual) without a second iteration.
     host_kind_by_ref = {h.ref: h.kind for h in payload.hosts}
     host_cluster_by_ref = {h.ref: h.cluster_ref for h in payload.hosts}
-    host_name_by_ref = {h.ref: h.hostname for h in payload.hosts}
-    # Non-fatal findings, returned to the caller as `warnings`. Today: HA
-    # placements that break the cluster-bound rule (a VM with parent nodes
-    # but no cluster, or a parent outside the VM's cluster). Older releases
-    # let the database drift into that state (deleting a cluster kept the
-    # parent links) and their exports carry it; refusing the whole backup
-    # for it made restores impossible. The API itself would not hold such a
-    # placement, so the links are dropped — and said so.
+    # Non-fatal findings, returned to the caller as `warnings`. Today: an
+    # eligible placement set whose nodes span two clusters, which the API
+    # itself refuses (#133) and which no export can produce — only a
+    # hand-edited document. Refusing the whole backup for it would make a
+    # restore impossible, so the links are dropped and said so.
+    #
+    # A VM with parent nodes and NO cluster of its own is NOT a finding any
+    # more: placement is independent of the VM's cluster, so that document is
+    # simply valid and round-trips untouched.
     warnings: list[str] = []
     dropped_parent_refs: dict[str, set[str]] = {}
 
@@ -1185,13 +1186,6 @@ def import_all(
                     status_code=422,
                     detail=f"Host '{h.hostname}': only virtual hosts may have parent nodes",
                 )
-            if h.cluster_ref is None:
-                warnings.append(
-                    f"Host '{h.hostname}': parent nodes dropped — a VM's HA "
-                    "placement is bound to a cluster and this VM has none "
-                    "(was its cluster deleted?)"
-                )
-                dropped_parent_refs[h.ref] = set(eff_parent_refs)
             if (
                 h.parent_host_ref is not None
                 and h.parent_host_ref not in eff_parent_refs
@@ -1216,16 +1210,17 @@ def import_all(
                         status_code=422,
                         detail=f"Host '{h.hostname}': parent host must be physical",
                     )
-                if (
-                    h.cluster_ref is not None
-                    and host_cluster_by_ref.get(pref) != h.cluster_ref
-                ):
-                    warnings.append(
-                        f"Host '{h.hostname}': parent node "
-                        f"'{host_name_by_ref.get(pref, pref)}' dropped — it is "
-                        "not in the VM's cluster"
-                    )
-                    dropped_parent_refs.setdefault(h.ref, set()).add(pref)
+            # Set-level rule: every eligible node in ONE cluster. The VM's own
+            # cluster is irrelevant. When the set disagrees we cannot tell
+            # which half was meant, so the whole placement goes.
+            kept = [p for p in eff_parent_refs if p not in dropped_parent_refs.get(h.ref, set())]
+            if len({host_cluster_by_ref.get(p) for p in kept}) > 1:
+                warnings.append(
+                    f"Host '{h.hostname}': parent nodes dropped — placement "
+                    "nodes must all belong to the same cluster and these span "
+                    "several"
+                )
+                dropped_parent_refs.setdefault(h.ref, set()).update(kept)
 
     subnet_by_network_ref = {n.ref: n.subnet for n in payload.networks}
     iface_by_ref = {
@@ -1833,7 +1828,9 @@ def import_all(
 
     # Pass 2: resolve the eligible HA parent set + primary → real UUIDs (#69).
     # Insert HostParent rows for every member, and set parent_host_id to the
-    # primary (explicit when present and in the set, else the first member).
+    # primary when the document names one that survived. No primary means the
+    # current node is UNKNOWN and stays unknown (#133) — inventing one here
+    # would fabricate a fact the export never claimed.
     # Legacy docs with only parent_host_ref → set = [parent_host_ref].
     for h in payload.hosts:
         eff_parent_refs = h.parent_host_refs or (
@@ -1857,10 +1854,7 @@ def import_all(
                 )
             )
         if h.parent_host_ref and h.parent_host_ref in deduped:
-            primary_ref = h.parent_host_ref
-        else:
-            primary_ref = deduped[0]
-        row.parent_host_id = host_uuid[primary_ref]
+            row.parent_host_id = host_uuid[h.parent_host_ref]
 
     iface_rows: list[tuple[InterfaceIn, Interface]] = []
     for iface in payload.interfaces:

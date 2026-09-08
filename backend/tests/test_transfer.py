@@ -1,18 +1,19 @@
-"""Export / import round-trips and the cluster-bound HA-placement invariant
-("a VM with parent nodes belongs to a cluster, and its parents belong to
-that same cluster")."""
+"""HA placement: it is INDEPENDENT of the VM's own cluster (#133), the eligible
+nodes must agree with EACH OTHER on one cluster, and the primary is optional —
+"I don't know which node it is on right now" is a legitimate answer. Plus the
+export/import round-trips of all of that."""
 
 import pytest
 
 
 @pytest.fixture
 def ha_vm(api):
-    """cluster ← {node1 (physical), vm1 (virtual, parents=[node1])}."""
+    """pve ← {node1}; vm1 (virtual, no cluster of its own) placed on node1."""
     cluster = api._post("/api/clusters", {"name": "pve"})
     node1 = api.host("node1", kind="physical", cluster_id=cluster["id"])
     vm1 = api.host(
-        "vm1", kind="virtual", cluster_id=cluster["id"],
-        parent_host_ids=[node1["id"]],
+        "vm1", kind="virtual",
+        parent_host_ids=[node1["id"]], parent_host_id=node1["id"],
     )
     assert vm1["parent_host_ids"] == [node1["id"]]
     assert vm1["parent_host_id"] == node1["id"]
@@ -35,10 +36,6 @@ def _reimport(api, make_client, username="carol"):
     return other, other.post("/api/import", json=doc)
 
 
-# ---------------------------------------------------------------------
-# The reported bug: a backup taken after the cluster went away
-# ---------------------------------------------------------------------
-
 def _import_as_new_user(make_client, doc, username="carol"):
     from tests.conftest import login, register
 
@@ -48,108 +45,270 @@ def _import_as_new_user(make_client, doc, username="carol"):
     return other, other.post("/api/import", json=doc)
 
 
-def test_import_survives_a_vm_whose_cluster_was_deleted(api, make_client, ha_vm):
-    """A backup from before cluster deletion cleaned up HA placement: the
-    cluster is gone from the document, the VM still lists its parent nodes.
-    That document must import — dropping the orphaned placement, and saying
-    so — instead of failing with "must reference a cluster"."""
-    doc = api.c.get("/api/export").json()
-    doc["clusters"] = []
-    for h in doc["hosts"]:
-        h["cluster_ref"] = None
-    assert any(h["parent_host_refs"] for h in doc["hosts"])  # links still there
+# ---------------------------------------------------------------------
+# Placement is independent of the VM's cluster (#133)
+# ---------------------------------------------------------------------
 
-    other, r = _import_as_new_user(make_client, doc)
+def test_a_vm_is_placed_without_having_any_cluster(api, ha_vm):
+    """The fixture itself is the assertion: no `cluster_id` on the VM, and the
+    placement is accepted. This used to be a 422 ("Set a cluster before adding
+    parent nodes")."""
+    assert ha_vm["vm1"]["cluster_id"] is None
+
+
+def test_a_vm_keeps_its_application_cluster_while_placed_elsewhere(api, ha_vm):
+    """The case the old model could not express: member of k8s, running on a
+    node of pve. The two planes stop competing for `cluster_id`."""
+    k8s = api._post("/api/clusters", {"name": "k8s"})
+    vm = api.host(
+        "k8s01", kind="virtual", cluster_id=k8s["id"],
+        parent_host_ids=[ha_vm["node1"]["id"]],
+    )
+    assert vm["cluster_id"] == k8s["id"]
+    assert vm["parent_host_ids"] == [ha_vm["node1"]["id"]]
+
+
+def test_placement_nodes_must_all_share_one_cluster(api, ha_vm):
+    """Failover peers have to be coherent with each other — that is the rule
+    that replaced "same cluster as the VM"."""
+    other = api._post("/api/clusters", {"name": "lab"})
+    node2 = api.host("node2", kind="physical", cluster_id=other["id"])
+    r = api.c.post("/api/hosts", json={
+        "hostname": "vm2", "kind": "virtual",
+        "parent_host_ids": [ha_vm["node1"]["id"], node2["id"]],
+    })
+    assert r.status_code == 422
+    assert "same cluster" in r.json()["detail"]
+
+
+def test_cluster_less_nodes_agree_with_each_other(api):
+    """Two nodes with no cluster at all share one (absent) cluster — a homelab
+    that never created a Cluster can still record placement."""
+    n1 = api.host("node1", kind="physical")
+    n2 = api.host("node2", kind="physical")
+    vm = api.host("vm1", kind="virtual", parent_host_ids=[n1["id"], n2["id"]])
+    assert set(vm["parent_host_ids"]) == {n1["id"], n2["id"]}
+
+
+# ---------------------------------------------------------------------
+# The primary is optional: "current node unknown"
+# ---------------------------------------------------------------------
+
+def test_an_eligible_set_without_a_primary_stays_unknown(api):
+    """No `eff_set[0]` guess: a VM eligible on two nodes and not pinned to one
+    reports no primary at all."""
+    cluster = api._post("/api/clusters", {"name": "pve"})
+    n1 = api.host("node1", kind="physical", cluster_id=cluster["id"])
+    n2 = api.host("node2", kind="physical", cluster_id=cluster["id"])
+    vm = api.host("vm1", kind="virtual", parent_host_ids=[n1["id"], n2["id"]])
+    assert set(vm["parent_host_ids"]) == {n1["id"], n2["id"]}
+    assert vm["parent_host_id"] is None
+
+
+def test_clearing_only_the_primary_keeps_the_eligible_set(api, ha_vm):
+    """Losing track of where a VM runs is not "it may no longer run anywhere"."""
+    r = api.c.put(
+        f"/api/hosts/{ha_vm['vm1']['id']}", json={"parent_host_id": None}
+    )
     assert r.status_code == 200, r.text
-    body = r.json()
-    assert body["imported"]["hosts"] == 2
-    assert len(body["warnings"]) == 1 and "vm1" in body["warnings"][0], body
-    vm = next(h for h in other.get("/api/hosts").json() if h["hostname"] == "vm1")
+    vm = r.json()
+    assert vm["parent_host_id"] is None
+    assert vm["parent_host_ids"] == [ha_vm["node1"]["id"]]
+
+
+def test_clearing_the_set_clears_the_placement(api, ha_vm):
+    r = api.c.put(
+        f"/api/hosts/{ha_vm['vm1']['id']}", json={"parent_host_ids": []}
+    )
+    assert r.status_code == 200, r.text
+    vm = r.json()
     assert vm["parent_host_ids"] == [] and vm["parent_host_id"] is None
 
 
-def test_import_drops_a_parent_node_outside_the_vm_cluster(api, make_client, ha_vm):
-    """Same drift, other shape: the parent node moved to another cluster."""
+def test_the_primary_must_be_one_of_the_eligible_nodes(api, ha_vm):
+    cluster2 = api._post("/api/clusters", {"name": "lab"})
+    node2 = api.host("node2", kind="physical", cluster_id=cluster2["id"])
+    r = api.c.put(f"/api/hosts/{ha_vm['vm1']['id']}", json={
+        "parent_host_ids": [ha_vm["node1"]["id"]],
+        "parent_host_id": node2["id"],
+    })
+    assert r.status_code == 422
+    assert "primary parent must be one of the eligible nodes" in r.json()["detail"]
+
+
+def test_dropping_the_current_node_from_the_set_leaves_it_unknown(api, ha_vm):
+    """The old primary is no longer eligible and no new one was named: unknown,
+    not silently re-pinned to whatever is left."""
+    node2 = api.host(
+        "node2", kind="physical", cluster_id=ha_vm["cluster"]["id"]
+    )
+    r = api.c.put(
+        f"/api/hosts/{ha_vm['vm1']['id']}", json={"parent_host_ids": [node2["id"]]}
+    )
+    assert r.status_code == 200, r.text
+    vm = r.json()
+    assert vm["parent_host_ids"] == [node2["id"]]
+    assert vm["parent_host_id"] is None
+
+
+def test_flipping_a_vm_to_physical_clears_its_placement(api, ha_vm):
+    r = api.c.put(f"/api/hosts/{ha_vm['vm1']['id']}", json={"kind": "physical"})
+    assert r.status_code == 200, r.text
+    vm = r.json()
+    assert vm["parent_host_ids"] == [] and vm["parent_host_id"] is None
+
+
+# ---------------------------------------------------------------------
+# What a cluster change does — and no longer does — to a placement
+# ---------------------------------------------------------------------
+
+def test_deleting_the_cluster_keeps_ha_placement(api, ha_vm):
+    """Its nodes all become cluster-less together, so they still agree. A VM
+    keeps running where it runs; deleting a Cluster row says nothing about the
+    hardware. This used to wipe the placement."""
+    api.c.delete(f"/api/clusters/{ha_vm['cluster']['id']}")
+    vm = _host(api, ha_vm["vm1"]["id"])
+    assert vm["parent_host_ids"] == [ha_vm["node1"]["id"]]
+    assert vm["parent_host_id"] == ha_vm["node1"]["id"]
+    assert _host(api, ha_vm["node1"]["id"])["cluster_id"] is None
+
+
+def test_removing_a_lone_parent_node_from_the_cluster_keeps_it(api, ha_vm):
+    """A single eligible node always agrees with itself, whatever cluster it
+    ends up in — its cluster is not the VM's business."""
+    r = api.c.put(
+        f"/api/clusters/{ha_vm['cluster']['id']}", json={"host_ids": []}
+    )
+    assert r.status_code == 200, r.text
+    vm = _host(api, ha_vm["vm1"]["id"])
+    assert vm["parent_host_ids"] == [ha_vm["node1"]["id"]]
+
+
+def test_moving_one_of_two_parent_nodes_away_drops_only_that_node(api, ha_vm):
+    """node2 leaves for another cluster: it stops being a failover peer of
+    node1, so it leaves the VM's set — and the VM falls back to unknown when
+    that node was where it was running."""
+    node2 = api.host("node2", kind="physical", cluster_id=ha_vm["cluster"]["id"])
+    r = api.c.put(f"/api/hosts/{ha_vm['vm1']['id']}", json={
+        "parent_host_ids": [ha_vm["node1"]["id"], node2["id"]],
+        "parent_host_id": node2["id"],
+    })
+    assert r.status_code == 200, r.text
+
+    lab = api._post("/api/clusters", {"name": "lab"})
+    r = api.c.put(f"/api/hosts/{node2['id']}", json={"cluster_id": lab["id"]})
+    assert r.status_code == 200, r.text
+
+    vm = _host(api, ha_vm["vm1"]["id"])
+    assert vm["parent_host_ids"] == [ha_vm["node1"]["id"]]
+    assert vm["parent_host_id"] is None
+
+
+def test_moving_a_parent_node_out_via_the_cluster_endpoint_prunes_too(api, ha_vm):
+    """Same pruning when the membership change comes from the cluster side."""
+    node2 = api.host("node2", kind="physical", cluster_id=ha_vm["cluster"]["id"])
+    api.c.put(f"/api/hosts/{ha_vm['vm1']['id']}", json={
+        "parent_host_ids": [ha_vm["node1"]["id"], node2["id"]],
+    })
+    lab = api._post("/api/clusters", {"name": "lab"})
+    r = api.c.put(f"/api/clusters/{lab['id']}", json={"host_ids": [node2["id"]]})
+    assert r.status_code == 200, r.text
+
+    vm = _host(api, ha_vm["vm1"]["id"])
+    assert vm["parent_host_ids"] == [ha_vm["node1"]["id"]]
+
+
+def test_clearing_the_vm_cluster_keeps_its_placement(api, ha_vm):
+    k8s = api._post("/api/clusters", {"name": "k8s"})
+    api.c.put(f"/api/hosts/{ha_vm['vm1']['id']}", json={"cluster_id": k8s["id"]})
+    r = api.c.put(f"/api/hosts/{ha_vm['vm1']['id']}", json={"cluster_id": None})
+    assert r.status_code == 200, r.text
+    vm = r.json()
+    assert vm["cluster_id"] is None
+    assert vm["parent_host_ids"] == [ha_vm["node1"]["id"]]
+
+
+def test_moving_the_vm_to_another_cluster_keeps_its_placement(api, ha_vm):
+    other = api._post("/api/clusters", {"name": "k8s"})
+    r = api.c.put(
+        f"/api/hosts/{ha_vm['vm1']['id']}", json={"cluster_id": other["id"]}
+    )
+    assert r.status_code == 200, r.text
+    vm = r.json()
+    assert vm["cluster_id"] == other["id"]
+    assert vm["parent_host_ids"] == [ha_vm["node1"]["id"]]
+
+
+# ---------------------------------------------------------------------
+# Export / import
+# ---------------------------------------------------------------------
+
+def test_round_trip_preserves_a_cluster_less_placement(api, make_client, ha_vm):
+    """The document older releases refused to restore: a VM with parent nodes
+    and no cluster. It is simply valid now — no warning, links intact."""
+    other, r = _reimport(api, make_client)
+    assert r.status_code == 200, r.text
+    assert r.json()["warnings"] == []
+    hosts = {h["hostname"]: h for h in other.get("/api/hosts").json()}
+    assert hosts["vm1"]["parent_host_ids"] == [hosts["node1"]["id"]]
+    assert hosts["vm1"]["parent_host_id"] == hosts["node1"]["id"]
+
+
+def test_round_trip_after_cluster_delete_is_clean(api, make_client, ha_vm):
+    api.c.delete(f"/api/clusters/{ha_vm['cluster']['id']}")
+    other, r = _reimport(api, make_client)
+    assert r.status_code == 200, r.text
+    assert r.json()["warnings"] == []
+    hosts = {h["hostname"]: h for h in other.get("/api/hosts").json()}
+    assert hosts["vm1"]["parent_host_ids"] == [hosts["node1"]["id"]]
+
+
+def test_round_trip_preserves_an_unknown_current_node(api, make_client):
+    """A VM eligible on two nodes with no primary must not come back pinned to
+    the first one — the importer does not invent a fact the export never
+    claimed."""
+    cluster = api._post("/api/clusters", {"name": "pve"})
+    n1 = api.host("node1", kind="physical", cluster_id=cluster["id"])
+    n2 = api.host("node2", kind="physical", cluster_id=cluster["id"])
+    api.host("vm1", kind="virtual", parent_host_ids=[n1["id"], n2["id"]])
+
+    other, r = _reimport(api, make_client)
+    assert r.status_code == 200, r.text
+    vm = next(h for h in other.get("/api/hosts").json() if h["hostname"] == "vm1")
+    assert len(vm["parent_host_ids"]) == 2
+    assert vm["parent_host_id"] is None
+
+
+def test_import_drops_a_placement_spanning_two_clusters(api, make_client, ha_vm):
+    """Only a hand-edited document can carry it (the API refuses to create it),
+    and refusing the whole restore for it would be worse than dropping it."""
     doc = api.c.get("/api/export").json()
-    other_cluster = {**doc["clusters"][0], "_ref": "c_other", "name": "other"}
-    doc["clusters"].append(other_cluster)
-    node = next(h for h in doc["hosts"] if h["hostname"] == "node1")
-    node["cluster_ref"] = "c_other"
+    lab = {**doc["clusters"][0], "_ref": "c_lab", "name": "lab"}
+    doc["clusters"].append(lab)
+    doc["hosts"].append({
+        "_ref": "h_node2", "hostname": "node2", "kind": "physical",
+        "cluster_ref": "c_lab", "label_refs": [],
+    })
+    vm = next(h for h in doc["hosts"] if h["hostname"] == "vm1")
+    vm["parent_host_refs"] = [vm["parent_host_refs"][0], "h_node2"]
+    vm["parent_host_ref"] = None
 
     other, r = _import_as_new_user(make_client, doc)
     assert r.status_code == 200, r.text
     body = r.json()
-    assert len(body["warnings"]) == 1
-    assert "vm1" in body["warnings"][0] and "node1" in body["warnings"][0], body
+    assert len(body["warnings"]) == 1 and "vm1" in body["warnings"][0], body
+    assert "same cluster" in body["warnings"][0]
     hosts = {h["hostname"]: h for h in other.get("/api/hosts").json()}
-    assert hosts["vm1"]["cluster_id"] is not None          # keeps its cluster
     assert hosts["vm1"]["parent_host_ids"] == []
     assert hosts["vm1"]["parent_host_id"] is None
 
 
 def test_import_still_rejects_structurally_broken_placements(api, make_client, ha_vm):
-    """Dropping is only for the cluster rule — a physical host with parents
-    is a malformed document and stays a 422."""
+    """Dropping is for the cluster rule only — a physical host with parents is
+    a malformed document and stays a 422."""
     doc = api.c.get("/api/export").json()
     vm = next(h for h in doc["hosts"] if h["hostname"] == "vm1")
     vm["kind"] = "physical"
     _, r = _import_as_new_user(make_client, doc)
     assert r.status_code == 422
     assert "only virtual hosts may have parent nodes" in r.json()["detail"]
-
-
-# ---------------------------------------------------------------------
-# Keep the invariant when the cluster relationship changes
-# ---------------------------------------------------------------------
-
-def test_deleting_the_cluster_clears_ha_placement(api, ha_vm):
-    api.c.delete(f"/api/clusters/{ha_vm['cluster']['id']}")
-    vm = _host(api, ha_vm["vm1"]["id"])
-    assert vm["cluster_id"] is None
-    assert vm["parent_host_ids"] == [] and vm["parent_host_id"] is None
-
-
-def test_removing_the_vm_from_the_cluster_clears_its_placement(api, ha_vm):
-    r = api.c.put(
-        f"/api/clusters/{ha_vm['cluster']['id']}",
-        json={"host_ids": [ha_vm["node1"]["id"]]},   # vm1 dropped
-    )
-    assert r.status_code == 200, r.text
-    vm = _host(api, ha_vm["vm1"]["id"])
-    assert vm["cluster_id"] is None
-    assert vm["parent_host_ids"] == [] and vm["parent_host_id"] is None
-
-
-def test_removing_a_parent_node_from_the_cluster_drops_it_from_vms(api, ha_vm):
-    r = api.c.put(
-        f"/api/clusters/{ha_vm['cluster']['id']}",
-        json={"host_ids": [ha_vm["vm1"]["id"]]},     # node1 dropped
-    )
-    assert r.status_code == 200, r.text
-    vm = _host(api, ha_vm["vm1"]["id"])
-    assert vm["cluster_id"] == ha_vm["cluster"]["id"]
-    assert vm["parent_host_ids"] == [] and vm["parent_host_id"] is None
-
-
-def test_clearing_the_vm_cluster_clears_its_placement(api, ha_vm):
-    r = api.c.put(f"/api/hosts/{ha_vm['vm1']['id']}", json={"cluster_id": None})
-    assert r.status_code == 200, r.text
-    vm = r.json()
-    assert vm["cluster_id"] is None
-    assert vm["parent_host_ids"] == [] and vm["parent_host_id"] is None
-
-
-def test_moving_the_vm_to_another_cluster_clears_its_placement(api, ha_vm):
-    other = api._post("/api/clusters", {"name": "lab"})
-    r = api.c.put(f"/api/hosts/{ha_vm['vm1']['id']}", json={"cluster_id": other["id"]})
-    assert r.status_code == 200, r.text
-    vm = r.json()
-    assert vm["cluster_id"] == other["id"]
-    assert vm["parent_host_ids"] == [] and vm["parent_host_id"] is None
-
-
-def test_export_import_round_trip_after_cluster_delete_is_clean(api, make_client, ha_vm):
-    api.c.delete(f"/api/clusters/{ha_vm['cluster']['id']}")
-    other, r = _reimport(api, make_client)
-    assert r.status_code == 200, r.text
-    assert r.json()["warnings"] == []
