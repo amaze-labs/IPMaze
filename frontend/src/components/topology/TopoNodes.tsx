@@ -163,6 +163,8 @@ function PortsArea({
 function NetworkNodeImpl({ data }: NodeProps) {
   const n = asNode(data);
   const vlan = (n.data as { vlan?: number | null }).vlan;
+  const collapsedHosts =
+    (data as { __collapsedHosts?: number }).__collapsedHosts ?? 0;
   return (
     <div className="h-full w-full rounded-2xl border border-primary/30 bg-primary/[0.03] transition-colors hover:bg-primary/[0.06] cursor-pointer select-none">
       <NodeHandles />
@@ -175,6 +177,16 @@ function NetworkNodeImpl({ data }: NodeProps) {
           Network{vlan != null ? ` · VLAN ${vlan}` : ""}
         </span>
       </div>
+      {/* Hosts collapsed at overview zoom (#140): the count keeps the network
+          honest about what it holds instead of rendering as an empty box. */}
+      {collapsedHosts > 0 && (
+        <div className="absolute inset-x-0 bottom-0 h-[calc(100%-38px)] flex items-center justify-center">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/25 bg-primary/[0.06] px-2.5 py-1 text-[10px] text-default-500">
+            <Server size={10} className="text-primary/70" />
+            {collapsedHosts} host{collapsedHosts === 1 ? "" : "s"}
+          </span>
+        </div>
+      )}
     </div>
   );
 }

@@ -11,11 +11,14 @@ import {
   ReactFlow,
   ReactFlowProvider,
   useReactFlow,
+  useStore,
 } from "@xyflow/react";
 import { Select, SelectItem, Spinner, Switch, Tab, Tabs } from "@heroui/react";
 import {
   AlertTriangle,
+  Crosshair,
   Maximize2,
+  Minimize2,
   Router,
   Server,
   Share2,
@@ -43,6 +46,8 @@ import {
 type Scope = "all" | "site" | "network";
 
 const LARGE_GRAPH_THRESHOLD = 400;
+/** Below this zoom an edge label is unreadable anyway, so it isn't drawn. */
+const EDGE_LABEL_MIN_ZOOM = 0.75;
 const PREFS_KEY = "ipmaze.topology.prefs";
 const EMPTY_SET: Set<string> = new Set();
 
@@ -179,6 +184,15 @@ export function InfrastructurePage() {
     queryFn: listNetworks,
   });
 
+  // Detail level (#140). The whole-estate view draws sites, networks and
+  // appliances; the hosts inside a network collapse into a count on its
+  // header, because a hundred host cards at fit-view zoom are just texture.
+  // Scoping to one site or network is itself a request for detail, so it
+  // expands them — unless the user says otherwise with the toggle.
+  const [detailOverride, setDetailOverride] = useState<boolean | null>(null);
+  const autoDetail = scope !== "all";
+  const showHosts = detailOverride ?? autoDetail;
+
   const needsFocus = scope !== "all";
   const topologyQuery = useQuery({
     queryKey: ["topology", scope, scope === "all" ? null : focusId],
@@ -198,15 +212,46 @@ export function InfrastructurePage() {
   const isLarge = nodeCount > LARGE_GRAPH_THRESHOLD;
 
   // ---- structural transform (drives nodes + ELK; stable across hover) ----
+  // Collapsing hosts reuses the type filter the transform already honours, so
+  // there is exactly one code path that removes a node and its edges.
+  const effectiveHiddenTypes = useMemo(() => {
+    if (showHosts) return hiddenTypes;
+    const next = new Set(hiddenTypes);
+    next.add("host");
+    return next;
+  }, [hiddenTypes, showHosts]);
+
+  // host copies per network, counted from the same source the transform uses:
+  // a host's own interfaces. Survives the collapse, since it is read off the
+  // raw payload rather than off the filtered nodes.
+  const hostCountByNetwork = useMemo(() => {
+    const m = new Map<string, number>();
+    if (!data) return m;
+    for (const n of data.nodes) {
+      if (n.type !== "host") continue;
+      const ifaces =
+        (n.data as { interfaces?: { network_id?: string | null }[] })
+          .interfaces ?? [];
+      const nets = new Set(
+        ifaces
+          .map((i) => i.network_id)
+          .filter((x): x is string => !!x)
+          .map((id) => `network:${id}`),
+      );
+      for (const netId of nets) m.set(netId, (m.get(netId) ?? 0) + 1);
+    }
+    return m;
+  }, [data]);
+
   const structural = useMemo(() => {
     if (!data) return { nodes: [], edges: [], sizes: {} };
     return transformTopology({
       data,
       layers,
-      hiddenTypes,
+      hiddenTypes: effectiveHiddenTypes,
       expandedBonds: EMPTY_SET, // node sizes/positions don't depend on this
     });
-  }, [data, layers, hiddenTypes]);
+  }, [data, layers, effectiveHiddenTypes]);
 
   // ---- rendered edges (depend on bond expand/hover; no relayout) ----
   const renderEdgeSpecs: EdgeSpec[] = useMemo(() => {
@@ -214,15 +259,31 @@ export function InfrastructurePage() {
     return transformTopology({
       data,
       layers,
-      hiddenTypes,
+      hiddenTypes: effectiveHiddenTypes,
       expandedBonds,
       previewBonds: hoveredBond ? new Set([hoveredBond]) : EMPTY_SET,
     }).edges;
-  }, [data, layers, hiddenTypes, expandedBonds, hoveredBond]);
+  }, [data, layers, effectiveHiddenTypes, expandedBonds, hoveredBond]);
 
   // ---- run ELK (debounced) when structure changes ----
   const [rfNodes, setRfNodes] = useState<Node[]>([]);
   const [layingOut, setLayingOut] = useState(false);
+
+  // Fullscreen (#140): a diagram is the one thing on this page worth the whole
+  // screen. The browser API rather than a CSS overlay, so it escapes the app
+  // chrome entirely and Esc behaves the way people expect.
+  const canvasRef = useRef<HTMLDivElement | null>(null);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  useEffect(() => {
+    const onChange = () =>
+      setIsFullscreen(document.fullscreenElement === canvasRef.current);
+    document.addEventListener("fullscreenchange", onChange);
+    return () => document.removeEventListener("fullscreenchange", onChange);
+  }, []);
+  const toggleFullscreen = useCallback(() => {
+    if (document.fullscreenElement) void document.exitFullscreen();
+    else void canvasRef.current?.requestFullscreen?.();
+  }, []);
 
   useEffect(() => {
     if (structural.nodes.length === 0) {
@@ -234,7 +295,6 @@ export function InfrastructurePage() {
     const handle = setTimeout(() => {
       layoutTopology(
         structural.nodes as AugmentedTopoNode[],
-        structural.edges,
         structural.sizes,
       )
         .then((nodes) => {
@@ -293,12 +353,21 @@ export function InfrastructurePage() {
         const isGroup = node.type === "site" || node.type === "unscoped";
         const dim =
           litNodes && !isGroup && !litNodes.has(node.id) ? 0.28 : 1;
+        // With hosts collapsed, a network says how many it holds — otherwise
+        // the count is simply gone from the diagram (#140).
+        const collapsed =
+          !showHosts && node.type === "network"
+            ? hostCountByNetwork.get(node.id) ?? 0
+            : 0;
         return {
           ...node,
+          data: collapsed
+            ? { ...node.data, __collapsedHosts: collapsed }
+            : node.data,
           style: { ...node.style, opacity: dim },
         };
       }),
-    [rfNodes, litNodes],
+    [rfNodes, litNodes, showHosts, hostCountByNetwork],
   );
 
   const displayEdges: Edge[] = useMemo(
@@ -439,6 +508,12 @@ export function InfrastructurePage() {
 
           <div className="flex items-center gap-4 ml-auto">
             <LayerToggle
+              label="Hosts"
+              tone="bg-foreground/40"
+              checked={showHosts}
+              onChange={(v) => setDetailOverride(v === autoDetail ? null : v)}
+            />
+            <LayerToggle
               label="Physical"
               tone="bg-primary"
               checked={layers.physical}
@@ -494,7 +569,10 @@ export function InfrastructurePage() {
         )}
       </header>
 
-      <div className="relative w-full h-[calc(100dvh-340px)] min-h-[520px] rounded-2xl border border-foreground/[0.08] bg-foreground/[0.015] overflow-hidden">
+      <div
+        ref={canvasRef}
+        className="topo-canvas relative w-full h-[calc(100dvh-340px)] min-h-[520px] rounded-2xl border border-foreground/[0.08] bg-background overflow-hidden"
+      >
         {needsFocus && !focusId ? (
           <EmptyState
             icon={<Share2 size={24} />}
@@ -526,6 +604,8 @@ export function InfrastructurePage() {
               onNodeLeave={() => setHoveredNode(null)}
               colorMode={isDark ? "dark" : "light"}
               dense={isLarge}
+              isFullscreen={isFullscreen}
+              onToggleFullscreen={toggleFullscreen}
             />
             {(topologyQuery.isLoading || layingOut) && (
               <div className="absolute inset-0 z-10 flex items-center justify-center bg-background/40 backdrop-blur-sm">
@@ -605,6 +685,8 @@ function Flow({
   onNodeLeave,
   colorMode,
   dense,
+  isFullscreen,
+  onToggleFullscreen,
 }: {
   nodes: Node[];
   edges: Edge[];
@@ -616,21 +698,35 @@ function Flow({
   onNodeLeave: () => void;
   colorMode: "dark" | "light";
   dense: boolean;
+  isFullscreen: boolean;
+  onToggleFullscreen: () => void;
 }) {
   const { fitView } = useReactFlow();
 
-  // Re-fit when a fresh layout lands (node count change is the structural cue).
+  // Edge labels ("eth0", a port number) are worth pixels only from close up.
+  // Drawn at every zoom they turned the overview into texture (#140). The
+  // threshold is crossed rarely, so the derived edge list is cheap.
+  const zoomedIn = useStore((st) => st.transform[2] >= EDGE_LABEL_MIN_ZOOM);
+  const shownEdges = useMemo(
+    () =>
+      zoomedIn ? edges : edges.map((e) => (e.label ? { ...e, label: undefined } : e)),
+    [edges, zoomedIn],
+  );
+
+  // Re-fit when a fresh layout lands (node count change is the structural cue)
+  // and when the canvas changes size under us — entering or leaving fullscreen
+  // otherwise leaves the diagram framed for the old viewport.
   const sig = nodes.length;
   useEffect(() => {
     if (sig === 0) return;
     const t = setTimeout(() => fitView({ padding: 0.15, duration: 300 }), 60);
     return () => clearTimeout(t);
-  }, [sig, fitView]);
+  }, [sig, isFullscreen, fitView]);
 
   return (
     <ReactFlow
       nodes={nodes}
-      edges={edges}
+      edges={shownEdges}
       nodeTypes={nodeTypes}
       onNodeClick={onNodeClick}
       onEdgeClick={onEdgeClick}
@@ -651,14 +747,23 @@ function Flow({
       <Background gap={20} size={1} />
       <Controls showInteractive={false} />
       <MiniMap pannable zoomable />
-      <Panel position="top-right">
+      <Panel position="top-right" className="flex items-center gap-1.5">
         <button
           type="button"
           onClick={() => fitView({ padding: 0.15, duration: 300 })}
           className="inline-flex items-center gap-1.5 rounded-lg bg-content1/90 backdrop-blur border border-foreground/[0.1] px-2.5 py-1.5 text-xs text-default-600 hover:text-foreground hover:bg-content1 transition-colors shadow-sm"
         >
-          <Maximize2 size={13} />
+          <Crosshair size={13} />
           Fit view
+        </button>
+        <button
+          type="button"
+          onClick={onToggleFullscreen}
+          aria-label={isFullscreen ? "Exit fullscreen" : "Fullscreen"}
+          className="inline-flex items-center gap-1.5 rounded-lg bg-content1/90 backdrop-blur border border-foreground/[0.1] px-2.5 py-1.5 text-xs text-default-600 hover:text-foreground hover:bg-content1 transition-colors shadow-sm"
+        >
+          {isFullscreen ? <Minimize2 size={13} /> : <Maximize2 size={13} />}
+          {isFullscreen ? "Exit" : "Fullscreen"}
         </button>
       </Panel>
     </ReactFlow>

@@ -4,42 +4,58 @@ import { Node } from "@xyflow/react";
 import { AugmentedTopoNode } from "./transform";
 import { NODE_SIZES, GROUP_PADDING, NETWORK_GROUP_PADDING } from "./TopoNodes";
 
-// Minimal edge shape ELK needs — both TopoEdge and the page's EdgeSpec satisfy
-// it, so layout doesn't care which it's handed.
-interface LayoutEdge {
-  id: string;
-  source: string;
-  target: string;
-}
-
 const elk = new ELK();
 
 export const UNSCOPED_GROUP_ID = "group:unscoped";
 
-const ROOT_OPTIONS: Record<string, string> = {
-  "elk.algorithm": "layered",
-  "elk.direction": "DOWN",
-  // Lay nested children out together with their parents so cross-group
-  // edges (cabling between sites, VPNs) route correctly.
-  "elk.hierarchyHandling": "INCLUDE_CHILDREN",
-  "elk.layered.spacing.nodeNodeBetweenLayers": "64",
-  "elk.spacing.nodeNode": "44",
-  "elk.spacing.componentComponent": "70",
-  "elk.padding": "[top=24,left=24,bottom=24,right=24]",
+// Each SITE is laid out on its own and the lanes are stacked by hand below
+// (#140). The root used to be one `layered` pass with INCLUDE_CHILDREN: sites
+// have few edges between them, so ELK treated them as independent components
+// and packed them SIDE BY SIDE — two sites were already enough to produce a
+// 10:1 strip that fit-view shrank into illegibility. Flattening the hierarchy
+// also let a single cable route straight across the whole diagram.
+//
+// Inside a site, `rectpacking` is the right algorithm precisely because the
+// relation that matters there is containment, not flow: it wraps the network
+// boxes onto several rows instead of stretching them into one.
+const SITE_OPTIONS: Record<string, string> = {
+  "elk.algorithm": "rectpacking",
+  // A wide-ish lane: sites are stacked vertically, so horizontal room is what
+  // there is most of.
+  "elk.aspectRatio": "3.2",
+  "elk.spacing.nodeNode": "26",
+  "elk.padding": GROUP_PADDING,
 };
 
+// Hosts inside a network have no edges among themselves, so the same packing
+// applies — closer to square, since a network box sits inside a lane.
+const NETWORK_OPTIONS: Record<string, string> = {
+  "elk.algorithm": "rectpacking",
+  "elk.aspectRatio": "1.8",
+  "elk.spacing.nodeNode": "16",
+  "elk.padding": NETWORK_GROUP_PADDING,
+};
+
+/** Vertical gap between two site lanes. */
+const LANE_GAP = 56;
+
 /**
- * Run ELK ('layered', DOWN) over the topology. Three nesting levels:
- *   root → site groups → { network groups → host copies | leaves }
+ * Lay the topology out as vertical LANES: one ELK run per site, stacked (#140).
+ * Three nesting levels are preserved —
+ *   lane (site) → { network groups → host copies | leaves }
  * A network that has ≥1 nested host copy (per #76) becomes an ELK sub-group
  * inside its site; otherwise it's a normal leaf. Site-less leaves drop into an
- * "Unscoped" lane. Returns React Flow nodes with absolute group positions and
- * parent-relative child positions. `edges` only inform the layout — the page
- * builds the rendered React Flow edges itself (with per-layer styling).
+ * "Unscoped" lane. Returns React Flow nodes with absolute lane positions and
+ * parent-relative child positions.
+ *
+ * Edges are NOT part of the layout: `rectpacking` places by containment, and
+ * the page draws the rendered React Flow edges itself (with per-layer styling)
+ * between whatever positions come out of here. That is the point — routing
+ * every cable through one flattened graph is what used to drag single edges
+ * across the entire diagram.
  */
 export async function layoutTopology(
   topoNodes: AugmentedTopoNode[],
-  edges: LayoutEdge[],
   sizes: Record<string, { width: number; height: number }> = {},
 ): Promise<Node[]> {
   const byId = new Map(topoNodes.map((n) => [n.id, n]));
@@ -102,10 +118,7 @@ export async function layoutTopology(
   // A network with nested hosts → an ELK group holding its host copies.
   const networkGroupElk = (netNode: AugmentedTopoNode): ElkNode => ({
     id: netNode.id,
-    layoutOptions: {
-      "elk.padding": NETWORK_GROUP_PADDING,
-      "elk.spacing.nodeNode": "24",
-    },
+    layoutOptions: NETWORK_OPTIONS,
     children: (hostCopiesByNet.get(netNode.id) ?? []).map(leafElk),
   });
 
@@ -113,14 +126,11 @@ export async function layoutTopology(
     const kids = childrenByGroup.get(id) ?? [];
     if (kids.length === 0) {
       // Empty group: give it a stable footprint instead of collapsing.
-      return { id, width: 200, height: 90 };
+      return { id, width: 260, height: 110 };
     }
     return {
       id,
-      layoutOptions: {
-        "elk.padding": GROUP_PADDING,
-        "elk.spacing.nodeNode": "30",
-      },
+      layoutOptions: SITE_OPTIONS,
       children: kids.map((k) =>
         k.type === "network" && isNetworkGroup(k.id)
           ? networkGroupElk(k)
@@ -129,26 +139,32 @@ export async function layoutTopology(
     };
   };
 
-  const groupChildren: ElkNode[] = siteNodes.map((s) => siteGroupElk(s.id));
-  if (hasUnscoped) groupChildren.push(siteGroupElk(UNSCOPED_GROUP_ID));
+  const laneIds = siteNodes.map((s) => s.id);
+  if (hasUnscoped) laneIds.push(UNSCOPED_GROUP_ID);
 
-  const elkEdges = edges
-    .filter((e) => byId.has(e.source) && byId.has(e.target))
-    .map((e) => ({ id: e.id, sources: [e.source], targets: [e.target] }));
+  // One layout per lane, then stacked by hand. Each site is packed for its own
+  // contents instead of being stretched to fit a neighbour's shape, and the
+  // diagram grows DOWN — the direction a page scrolls.
+  const lanes = await Promise.all(
+    laneIds.map((id) => elk.layout(siteGroupElk(id))),
+  );
 
-  const graph: ElkNode = {
-    id: "root",
-    layoutOptions: ROOT_OPTIONS,
-    children: groupChildren,
-    edges: elkEdges,
-  };
-
-  const res = await elk.layout(graph);
+  const maxWidth = Math.max(0, ...lanes.map((l) => l.width ?? 0));
+  let laneY = 0;
+  for (const lane of lanes) {
+    lane.x = 0;
+    lane.y = laneY;
+    laneY += (lane.height ?? 0) + LANE_GAP;
+    // Widen every lane to the widest one: the children keep the positions ELK
+    // gave them, and the lanes read as full-width bands rather than a ragged
+    // column of boxes.
+    lane.width = maxWidth;
+  }
 
   const rfNodes: Node[] = [];
   // React Flow needs parents before children: site, then its network groups
   // (each immediately followed by its host copies), then plain leaves.
-  for (const g of res.children ?? []) {
+  for (const g of lanes) {
     const isUnscoped = g.id === UNSCOPED_GROUP_ID;
     const topo = byId.get(g.id);
     rfNodes.push({

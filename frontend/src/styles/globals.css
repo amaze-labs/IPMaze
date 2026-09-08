@@ -245,3 +245,13 @@ html.light::before {
 .react-colorful__last-control {
   border-radius: 8px;
 }
+
+/* Topology canvas in fullscreen. Tailwind 3 has no `fullscreen:` variant, and
+   the element's own height utility would otherwise win over the UA's
+   :fullscreen sizing, leaving a letterboxed diagram on a black screen. */
+.topo-canvas:fullscreen {
+  height: 100vh;
+  min-height: 0;
+  border-radius: 0;
+  border: none;
+}
