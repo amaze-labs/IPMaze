@@ -1,6 +1,6 @@
 """IPMaze ↔ Omada one-way sync sidecar.
 
-Standalone integration (mirrors the speedtest `agent/`): env-configured,
+Standalone integration (mirrors `integrations/speedtest/`): env-configured,
 token-authenticated, one instance per IPMaze Site, its own Docker image. It
 reads a single TP-Link Omada site through the official Omada Open API and
 mirrors networks / devices / clients into IPMaze, tagging every mirrored row

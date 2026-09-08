@@ -128,8 +128,8 @@ image (`linux/amd64` + `linux/arm64`) on demand and publishes it to GHCR as:
     ghcr.io/<owner>/ipmaze:test-latest
 
 A second workflow ("Build agent test image") does the same for the
-speedtest sidecar (`agent/`), tagged
-`ghcr.io/<owner>/ipmaze-agent:test-latest` — separate cache scope so
+speedtest sidecar (`integrations/speedtest/`), tagged
+`ghcr.io/<owner>/ipmaze-agent:dev` — separate cache scope so
 the two builds don't fight each other.
 
 Both workflows fan out across a matrix: one `linux/amd64` job on
@@ -418,7 +418,7 @@ with `LOG_ACCESS_ENABLED=false` when a reverse proxy already covers it.
 A companion Docker container (`ipmaze-agent`) measures Site bandwidth and
 egress public IP on a schedule, then reports back to the API. Full
 documentation, env reference and deployment instructions live in
-[`agent/README.md`](agent/README.md).
+[`integrations/speedtest/README.md`](integrations/speedtest/README.md).
 
 For sites that only need their egress public IP tracked (no bandwidth
 measurement), a lightweight Kubernetes CronJob example lives in

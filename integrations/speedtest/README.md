@@ -6,7 +6,7 @@ The same call also refreshes the Site's egress public IP. One container
 per Site. Server-side retention is 30 days per Site (auto-pruned on
 every report).
 
-Image: `ghcr.io/ipmaze/ipmaze-agent:test-latest`, built by the
+Image: `ghcr.io/ipmaze/ipmaze-agent:dev`, built by the
 **Build agent test image** workflow in this repo. Configure with the
 env vars below; a ready-to-fill template lives in
 [`.env.example`](.env.example). `IPMAZE_TOKEN` is either a per-user

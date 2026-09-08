@@ -720,7 +720,7 @@ function ConnectivitySection({
         <p className="text-sm text-default-400/80 italic">
           No reports yet. Deploy the{" "}
           <a
-            href="https://github.com/IPMaze/IPMaze/blob/main/agent/README.md"
+            href="https://github.com/IPMaze/IPMaze/blob/main/integrations/speedtest/README.md"
             target="_blank"
             rel="noreferrer"
             className="text-primary-400 hover:text-primary-300 underline-offset-2 hover:underline"

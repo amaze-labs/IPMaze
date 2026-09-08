@@ -2,7 +2,7 @@
 
 # =============================================================================
 # IPMaze speedtest agent (Go).
-# Build: docker build -t ipmaze-agent ./agent
+# Build: docker build -t ipmaze-agent ./integrations/speedtest
 # =============================================================================
 
 FROM --platform=$BUILDPLATFORM golang:1.24-alpine AS builder

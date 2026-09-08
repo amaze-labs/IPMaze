@@ -38,6 +38,9 @@ backend/*.sqlite*
 # Dev-only scripts and their generated artefacts (sample export, etc.)
 scripts/
 
+# Standalone sidecars — each ships its own image, none is part of the API
+integrations/
+
 # Sample exports / dumps that happen to land at the repo root
 ipmaze-*-export.json
 *.dump

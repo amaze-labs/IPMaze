@@ -3,7 +3,7 @@
 Standalone sidecar that mirrors a single **TP-Link Omada** site into IPMaze:
 LAN/VLAN networks, devices (gateway / switch / AP) and clients. It is
 completely separate from IPMaze core — its own package, image and lifecycle,
-exactly like the speedtest [`agent/`](../../agent). **One container per IPMaze
+exactly like the speedtest [`agent`](../speedtest). **One container per IPMaze
 Site.**
 
 Every row the sync creates in IPMaze is tagged with `external_source`
