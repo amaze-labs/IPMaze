@@ -192,6 +192,10 @@ class InterfaceIn(BaseModel):
     ip: Optional[str] = None
     mac: Optional[str] = None
     tagged: bool = False
+    # How the address is assigned. Absent in every document written before the
+    # field existed, so it is inferred from the IP there — an address means
+    # `static`, none means `none` — which is exactly what those rows meant.
+    addressing: Optional[str] = None
     host_ref: str
     # Optional — an interface need not be on a network (and with no network
     # there is no IP; both validated below, mirroring InterfaceCreate).
@@ -652,6 +656,7 @@ def export_all(
                 "ip": i.ip,
                 "mac": i.mac,
                 "tagged": bool(i.tagged),
+                "addressing": i.addressing,
                 "host_ref": host_ref.get(i.host_id),
                 "network_ref": network_ref.get(i.network_id),
                 "bridged_to_ref": interface_ref.get(i.bridged_to_interface_id)
@@ -974,6 +979,11 @@ def import_all(
             {
                 "name": iface.name, "ip": iface.ip,
                 "mac": iface.mac, "tagged": iface.tagged,
+                **(
+                    {"addressing": iface.addressing}
+                    if iface.addressing is not None
+                    else {}
+                ),
             },
             f"Interface #{idx} ({iface.name})",
         )
@@ -1243,6 +1253,24 @@ def import_all(
             raise HTTPException(
                 status_code=422,
                 detail=f"Interface #{idx} ({iface.name}): network_ref '{iface.network_ref}' does not match any network",
+            )
+        # Same addressing invariants the API enforces, so a document cannot
+        # describe a row the API itself would refuse to create.
+        if iface.addressing == "dhcp":
+            if iface.network_ref is None:
+                raise HTTPException(
+                    status_code=422,
+                    detail=f"Interface #{idx} ({iface.name}): a DHCP interface must be on a network",
+                )
+            if iface.ip is not None:
+                raise HTTPException(
+                    status_code=422,
+                    detail=f"Interface #{idx} ({iface.name}): a DHCP interface cannot carry a static IP",
+                )
+        elif iface.addressing == "none" and iface.ip is not None:
+            raise HTTPException(
+                status_code=422,
+                detail=f"Interface #{idx} ({iface.name}): an interface with no addressing cannot carry an IP",
             )
         # Intra-host bridge pointer: target must be a referenced interface on
         # the SAME host, and the document's chain must not loop.
@@ -1865,6 +1893,11 @@ def import_all(
             ip=iface.ip,
             mac=iface.mac,
             tagged=iface.tagged,
+            addressing=(
+                iface.addressing
+                if iface.addressing is not None
+                else ("static" if iface.ip is not None else "none")
+            ),
             host_id=host_uuid[iface.host_ref],
             network_id=(
                 network_uuid[iface.network_ref] if iface.network_ref else None
@@ -2053,6 +2086,7 @@ def import_all(
                     **owner,
                     name=bd.name,
                     host_id=row.host_id,
+                    addressing="none",
                 )
             dev.represents_bond_id = row.id
             session.add(dev)

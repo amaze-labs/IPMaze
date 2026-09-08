@@ -112,9 +112,15 @@ def _ensure_device(
     from the collision check so an unchanged IP never collides with
     itself. Validation runs BEFORE any row is touched."""
     dev = _device(session, bond)
+    # A bond's addressing follows its IP: the bond endpoints expose
+    # `(network_id, ip)` and nothing else, so there is no third state to
+    # express here — an IP-less bond device is addressless, not "static with
+    # a missing address".
+    addressing = "static" if ip is not None else "none"
     validate_interface_placement(
         session, ctx, network_id, ip,
         exclude_interface_id=dev.id if dev is not None else None,
+        addressing=addressing,
     )
     if dev is None:
         dev = Interface(
@@ -122,6 +128,7 @@ def _ensure_device(
             host_id=bond.host_id,
             network_id=network_id,
             ip=ip,
+            addressing=addressing,
             represents_bond_id=bond.id,
             tenant_id=ctx.tenant_id,
             **owner_fields(ctx),
@@ -130,6 +137,7 @@ def _ensure_device(
         dev.name = bond.name
         dev.network_id = network_id
         dev.ip = ip
+        dev.addressing = addressing
     session.add(dev)
     return dev
 
@@ -281,7 +289,10 @@ def create_bond(
     _reject_ip_on_appliance_bond(payload, {"network_id": payload.network_id, "ip": payload.ip})
     # Fail on a bad / taken IP before anything is written.
     if payload.host_id is not None:
-        validate_interface_placement(session, ctx, payload.network_id, payload.ip)
+        validate_interface_placement(
+            session, ctx, payload.network_id, payload.ip,
+            addressing="static" if payload.ip is not None else "none",
+        )
 
     bond = Bond(
         name=payload.name,

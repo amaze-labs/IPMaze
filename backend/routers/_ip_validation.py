@@ -140,11 +140,16 @@ def validate_interface_placement(
     ip: str | None,
     *,
     exclude_interface_id=None,
+    addressing: str = "static",
 ) -> None:
     """Everything an interface-shaped row (a host interface, or a bond's
     device interface) must satisfy before it lands on `(network_id, ip)`.
     Shared by the interfaces and bonds routers so the rules never drift:
 
+      - `dhcp` ⇒ a network and no IP (422 otherwise): the address exists but
+        a server on that network owns it, so there is nothing for us to
+        record or de-duplicate — and nothing to pin, since the lease moves;
+      - `none` ⇒ no IP (422 otherwise): this NIC has no address at all;
       - no network ⇒ no IP (422): there is nothing to validate or
         de-duplicate against;
       - the network must exist in the caller's scope (404 otherwise);
@@ -156,11 +161,33 @@ def validate_interface_placement(
 
     An IP-less row on a network is always fine — SQLite/Postgres treat a
     NULL ip as distinct, so many IP-less interfaces per network coexist.
+    That is what lets every DHCP client on a subnet sit in the same table
+    without a uniqueness fight.
     """
     # Local imports keep this module's top-level dependency on models.py
     # minimal (it is imported by every router).
     from models import find_ip_collision_in_network
     from routers._scope import scoped_get
+
+    if addressing == "dhcp":
+        if network_id is None:
+            raise HTTPException(
+                status_code=422,
+                detail="A DHCP interface must be on a network",
+            )
+        if ip is not None:
+            raise HTTPException(
+                status_code=422,
+                detail=(
+                    "A DHCP interface cannot carry a static IP — the address "
+                    "belongs to the DHCP server"
+                ),
+            )
+    elif addressing == "none" and ip is not None:
+        raise HTTPException(
+            status_code=422,
+            detail="An interface with no addressing cannot carry an IP",
+        )
 
     if network_id is None:
         if ip is not None:

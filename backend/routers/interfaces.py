@@ -30,7 +30,10 @@ def create_interface(
     # Network optional; no network ⇒ no IP; with an IP: subnet + reserved
     # address checks and cross-table uniqueness. Shared with the bonds
     # router (a bond's device interface obeys the same rules).
-    validate_interface_placement(session, ctx, interface.network_id, interface.ip)
+    validate_interface_placement(
+        session, ctx, interface.network_id, interface.ip,
+        addressing=interface.addressing,
+    )
 
     db_interface = Interface(
         **interface.model_dump(), tenant_id=ctx.tenant_id, **owner_fields(ctx)
@@ -78,11 +81,25 @@ def update_interface(
 
     final_network_id = update_data.get("network_id", interface_db.network_id)
     final_ip = update_data.get("ip", interface_db.ip)
+    # Addressing follows the IP when the caller doesn't state one, so a client
+    # written before the field still produces coherent rows: setting an
+    # address on an addressless NIC makes it static, clearing a static one's
+    # address makes it addressless. A `dhcp` row is never re-inferred — moving
+    # it off DHCP is a decision, not a side effect, and trying to give it a
+    # static IP is refused below.
+    final_addressing = update_data.get("addressing", interface_db.addressing)
+    if "addressing" not in update_data and "ip" in update_data:
+        if final_ip is not None and interface_db.addressing == "none":
+            final_addressing = "static"
+        elif final_ip is None and interface_db.addressing == "static":
+            final_addressing = "none"
+        update_data["addressing"] = final_addressing
     # Same rules as create, excluding this row from the collision check so
     # an unchanged (network, ip) never collides with itself.
     validate_interface_placement(
         session, ctx, final_network_id, final_ip,
         exclude_interface_id=interface_db.id,
+        addressing=final_addressing,
     )
 
     # Intra-host bridge pointer (vmbr0 → vlan69): the target must be another

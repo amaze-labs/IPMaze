@@ -174,13 +174,24 @@ def next_ip(
             used.add(str(ip_address(ip)))
 
     # RESERVED: the gateway plus the network/broadcast addresses (the helper
-    # already exempts /31, /32 and the IPv6 equivalents).
+    # already exempts /31, /32 and the IPv6 equivalents), plus the DHCP pool.
+    # The pool belongs to the DHCP server: suggesting an address inside it
+    # hands out something the server will lease again later, and the clash
+    # only surfaces when two machines are already fighting over it.
     reserved: set[str] = set()
     if net.gateway:
         reserved.add(str(ip_address(net.gateway)))
     endpoints = _reserved_endpoints(net.subnet)
     if endpoints:
         reserved.update(str(ip_address(e)) for e in endpoints)
+    # The pool is compared as an integer range, never materialised: a /16
+    # pool would be 65k strings for a membership test.
+    pool: tuple[int, int] | None = None
+    if net.dhcp_start and net.dhcp_end:
+        lo = int(ip_address(net.dhcp_start))
+        hi = int(ip_address(net.dhcp_end))
+        if lo <= hi:
+            pool = (lo, hi)
 
     netw = ip_network(net.subnet, strict=False)
     # On /31, /32 (and IPv6 /127, /128) every address is usable, so iterate the
@@ -193,8 +204,11 @@ def next_ip(
     taken = used | reserved
     for addr in candidates:
         s = str(addr)
-        if s not in taken:
-            return {"ip": s}
+        if s in taken:
+            continue
+        if pool is not None and pool[0] <= int(addr) <= pool[1]:
+            continue
+        return {"ip": s}
 
     raise HTTPException(status_code=409, detail="No free IP in this network")
 

@@ -85,6 +85,15 @@ OVERLAY_MEMBER_KIND_DEFAULT = OVERLAY_MEMBER_KIND_UNKNOWN
 # only valid on a router (enforced in the appliances router / importer, not
 # in the per-field validator which has no access to the parent appliance).
 ALLOWED_APPLIANCE_KINDS = {"router", "switch", "ap"}
+# How an interface gets its address. A CLOSED set, like `Host.kind`: the
+# validation branches on it. `static` = we own the address (it may still be
+# absent on legacy rows); `dhcp` = a server on the network hands it out, so the
+# row carries a network and no IP; `none` = this NIC has no address at all
+# (#67: a bridge member, a VM uplink, a trunk port). `dhcp` and `none` are what
+# finally tells those two apart — before this they were the same NULL.
+ALLOWED_INTERFACE_ADDRESSING = {"static", "dhcp", "none"}
+INTERFACE_ADDRESSING_DEFAULT = "static"
+
 ALLOWED_PORT_SPEEDS = {
     "10M", "100M", "1G", "2.5G", "5G", "10G", "25G", "40G", "100G",
 }
@@ -1137,6 +1146,22 @@ class InterfaceBase(SQLModel):
     mac: Optional[str] = Field(default=None, max_length=MAC_MAX)
     name: str = Field(max_length=NAME_MAX)
     tagged: bool = False
+    # See ALLOWED_INTERFACE_ADDRESSING. The column default is `static` so the
+    # migration can add it without touching a single existing row; the rows
+    # that were IP-less are then backfilled to `none`, which is what they
+    # always meant. Callers that omit it get it inferred from the IP.
+    addressing: str = Field(
+        default=INTERFACE_ADDRESSING_DEFAULT, max_length=8
+    )
+
+    @field_validator("addressing")
+    @classmethod
+    def _validate_addressing(cls, v):
+        if v not in ALLOWED_INTERFACE_ADDRESSING:
+            raise ValueError(
+                f"addressing must be one of {sorted(ALLOWED_INTERFACE_ADDRESSING)}"
+            )
+        return v
 
     @field_validator("ip")
     @classmethod
@@ -1236,6 +1261,16 @@ class InterfaceCreate(InterfaceBase):
             raise ValueError("An IP requires a network")
         return self
 
+    @model_validator(mode="after")
+    def _infer_addressing(self):
+        """A caller that says nothing about addressing gets it read off the
+        payload: an IP means `static`, no IP means `none`. Keeps every client
+        written before this field — the integrations included — producing rows
+        that mean what they always meant. `dhcp` is only ever explicit."""
+        if "addressing" not in self.model_fields_set:
+            self.addressing = "static" if self.ip is not None else "none"
+        return self
+
 
 class InterfaceRead(InterfaceBase):
     id: UUID
@@ -1257,6 +1292,7 @@ class InterfaceUpdate(SQLModel):
     mac: Optional[str] = Field(default=None, max_length=MAC_MAX)
     name: Optional[str] = Field(default=None, max_length=NAME_MAX)
     tagged: Optional[bool] = None
+    addressing: Optional[str] = Field(default=None, max_length=8)
     network_id: Optional[UUID] = None
     host_id: Optional[UUID] = None
     # Intra-host bridge pointer. exclude_unset semantics: omit to leave
@@ -1279,6 +1315,17 @@ class InterfaceUpdate(SQLModel):
         if v is None:
             return v
         return _normalize_mac(v)
+
+    @field_validator("addressing")
+    @classmethod
+    def _validate_addressing(cls, v):
+        if v is None:
+            return v
+        if v not in ALLOWED_INTERFACE_ADDRESSING:
+            raise ValueError(
+                f"addressing must be one of {sorted(ALLOWED_INTERFACE_ADDRESSING)}"
+            )
+        return v
 
 
 # =====================================================================
