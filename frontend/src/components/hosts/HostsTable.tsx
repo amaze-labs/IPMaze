@@ -92,6 +92,32 @@ export function HostsTable({
     [hosts]
   );
 
+  /**
+   * A VM's placement, read off the eligible node set (#133).
+   *
+   * `cluster` is the DERIVED hypervisor cluster — the one its nodes belong
+   * to, never stored on the VM, which is why a VM can show its own
+   * membership chip AND this one on the same row. `primary` is null when
+   * the current node is unknown (HA), and that is rendered as "any of N"
+   * rather than silently picking a node.
+   */
+  const placementOf = (host: Host) => {
+    if (host.kind !== "virtual" || host.parent_host_ids.length === 0)
+      return null;
+    const nodes = host.parent_host_ids
+      .map((id) => hostsById.get(id))
+      .filter((h): h is Host => !!h);
+    const clusterId = nodes[0]?.cluster_id ?? null;
+    return {
+      primary: host.parent_host_id
+        ? hostsById.get(host.parent_host_id) ?? null
+        : null,
+      count: host.parent_host_ids.length,
+      single: host.parent_host_ids.length === 1 ? nodes[0] ?? null : null,
+      cluster: clusterId ? clustersById.get(clusterId) ?? null : null,
+    };
+  };
+
   const interfacesByHost = useMemo(() => {
     const map = new Map<string, Interface[]>();
     for (const iface of interfaces) {
@@ -129,6 +155,12 @@ export function HostsTable({
           const clusterColors = hostCluster
             ? clusterColor(hostCluster.id)
             : null;
+          const placement = placementOf(host);
+          const derived =
+            placement?.cluster && placement.cluster.id !== host.cluster_id
+              ? placement.cluster
+              : null;
+          const derivedColors = derived ? clusterColor(derived.id) : null;
           const hostInterfaces = interfacesByHost.get(host.id) ?? [];
           const visibleInterfaces = hostInterfaces.slice(0, MAX_VISIBLE_IPS);
           const hiddenCount = hostInterfaces.length - visibleInterfaces.length;
@@ -188,9 +220,7 @@ export function HostsTable({
 
                 {/* Labels + cluster + parent host chip (border-only,
                     distinguishable from the filled label chips) */}
-                {(hostLabels.length > 0 ||
-                  hostCluster ||
-                  (host.kind === "virtual" && host.parent_host_id)) && (
+                {(hostLabels.length > 0 || hostCluster || placement) && (
                   <div className="flex flex-wrap gap-1.5 pl-12">
                     {hostCluster && clusterColors && (
                       <span
@@ -203,27 +233,38 @@ export function HostsTable({
                         {hostCluster.name}
                       </span>
                     )}
-                    {host.kind === "virtual" &&
-                      host.parent_host_id &&
-                      (() => {
-                        const parent = hostsById.get(host.parent_host_id);
-                        return parent ? (
-                          <Chip
-                            size="sm"
-                            variant="flat"
-                            startContent={
-                              <HardDrive size={10} className="ml-1" />
-                            }
-                            classNames={{
-                              base: "h-5 bg-foreground/[0.04] border border-foreground/[0.10]",
-                              content:
-                                "text-[9px] font-mono tracking-wider px-1.5 text-default-500 font-medium",
-                            }}
-                          >
-                            {parent.hostname}
-                          </Chip>
-                        ) : null;
-                      })()}
+                    {derived && derivedColors && (
+                      <span
+                        className="inline-flex items-center h-5 px-2 rounded-full border border-dashed text-[9px] uppercase tracking-wider font-medium whitespace-nowrap opacity-70"
+                        style={{
+                          borderColor: derivedColors.borderColor,
+                          color: derivedColors.color,
+                        }}
+                      >
+                        {derived.name}
+                      </span>
+                    )}
+                    {placement && (
+                      <Chip
+                        size="sm"
+                        variant="flat"
+                        startContent={<HardDrive size={10} className="ml-1" />}
+                        classNames={{
+                          base:
+                            "h-5 bg-foreground/[0.04] border border-foreground/[0.10]" +
+                            (placement.primary ? "" : " border-dashed"),
+                          content:
+                            "text-[9px] font-mono tracking-wider px-1.5 font-medium " +
+                            (placement.primary
+                              ? "text-default-500"
+                              : "text-default-400"),
+                        }}
+                      >
+                        {placement.primary?.hostname ??
+                          placement.single?.hostname ??
+                          `any of ${placement.count}`}
+                      </Chip>
+                    )}
                     {hostLabels.map((l) => {
                       const c = labelColor(l.id);
                       return (
@@ -394,6 +435,12 @@ export function HostsTable({
               const clusterColors = hostCluster
                 ? clusterColor(hostCluster.id)
                 : null;
+              const placement = placementOf(host);
+              const derived =
+                placement?.cluster && placement.cluster.id !== host.cluster_id
+                  ? placement.cluster
+                  : null;
+              const derivedColors = derived ? clusterColor(derived.id) : null;
 
               const hostInterfaces = interfacesByHost.get(host.id) ?? [];
               const visibleInterfaces = hostInterfaces.slice(0, MAX_VISIBLE_IPS);
@@ -428,16 +475,39 @@ export function HostsTable({
                   </TableCell>
 
                   <TableCell>
-                    {hostCluster && clusterColors ? (
-                      <span
-                        className="inline-flex items-center h-6 px-2 rounded-full border text-[10px] uppercase tracking-wider font-medium whitespace-nowrap"
-                        style={{
-                          borderColor: clusterColors.borderColor,
-                          color: clusterColors.color,
-                        }}
-                      >
-                        {hostCluster.name}
-                      </span>
+                    {hostCluster || derived ? (
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {hostCluster && clusterColors && (
+                          <span
+                            className="inline-flex items-center h-6 px-2 rounded-full border text-[10px] uppercase tracking-wider font-medium whitespace-nowrap"
+                            style={{
+                              borderColor: clusterColors.borderColor,
+                              color: clusterColors.color,
+                            }}
+                          >
+                            {hostCluster.name}
+                          </span>
+                        )}
+                        {/* Derived hypervisor cluster: dashed, so membership
+                            ("runs this") stays visually distinct from
+                            placement ("runs on this"). */}
+                        {derived && derivedColors && (
+                          <Tooltip
+                            content={`Runs on nodes of ${derived.name}`}
+                            delay={200}
+                          >
+                            <span
+                              className="inline-flex items-center h-6 px-2 rounded-full border border-dashed text-[10px] uppercase tracking-wider font-medium whitespace-nowrap opacity-70"
+                              style={{
+                                borderColor: derivedColors.borderColor,
+                                color: derivedColors.color,
+                              }}
+                            >
+                              {derived.name}
+                            </span>
+                          </Tooltip>
+                        )}
+                      </div>
                     ) : (
                       <span className="text-default-400/50 italic font-sans text-xs">
                         N/A
@@ -446,30 +516,37 @@ export function HostsTable({
                   </TableCell>
 
                   <TableCell>
-                    {host.kind === "virtual" && host.parent_host_id ? (
-                      (() => {
-                        const parent = hostsById.get(host.parent_host_id);
-                        return parent ? (
-                          <Chip
-                            size="sm"
-                            variant="flat"
-                            startContent={
-                              <HardDrive size={10} className="ml-1" />
-                            }
-                            classNames={{
-                              base: "h-6 bg-foreground/[0.04] border border-foreground/[0.10]",
-                              content:
-                                "text-[10px] font-mono tracking-wider px-1.5 text-default-500 font-medium",
-                            }}
-                          >
-                            {parent.hostname}
-                          </Chip>
-                        ) : (
-                          <span className="text-default-400/50 italic font-sans text-xs">
-                            (unknown)
-                          </span>
-                        );
-                      })()
+                    {placement ? (
+                      <Tooltip
+                        content={
+                          placement.primary
+                            ? "Current node"
+                            : `Eligible on ${placement.count} node${
+                                placement.count > 1 ? "s" : ""
+                              }; current node unknown`
+                        }
+                        delay={200}
+                      >
+                        <Chip
+                          size="sm"
+                          variant="flat"
+                          startContent={<HardDrive size={10} className="ml-1" />}
+                          classNames={{
+                            base:
+                              "h-6 bg-foreground/[0.04] border border-foreground/[0.10]" +
+                              (placement.primary ? "" : " border-dashed"),
+                            content:
+                              "text-[10px] font-mono tracking-wider px-1.5 font-medium " +
+                              (placement.primary
+                                ? "text-default-500"
+                                : "text-default-400"),
+                          }}
+                        >
+                          {placement.primary?.hostname ??
+                            placement.single?.hostname ??
+                            `any of ${placement.count}`}
+                        </Chip>
+                      </Tooltip>
                     ) : (
                       <span className="text-default-400/50 italic font-sans text-xs">
                         —

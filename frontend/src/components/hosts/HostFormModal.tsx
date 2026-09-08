@@ -420,9 +420,6 @@ export function HostFormModal({
   // Track the live value of `kind` so we can show/hide the parent host
   // picker. Parent host is only meaningful for VMs.
   const watchedKind = watch("kind");
-  // Parent nodes are cluster-bound (#69): candidates are physical hosts in the
-  // selected cluster, and the picker only shows once a cluster is chosen.
-  const watchedClusterId = watch("cluster_id");
   const watchedParentIds = watch("parent_host_ids");
   const watchedPrimary = watch("parent_host_id");
 
@@ -488,40 +485,39 @@ export function HostFormModal({
     queryFn: listSites,
     enabled: isOpen,
   });
-  // We need the full host list to populate the "Parent host" picker
-  // with PHYSICAL hosts only. Loaded whenever the modal is open
-  // (regardless of create/edit) because the picker is relevant both
-  // when creating a new VM and editing an existing one.
+  // We need the full host list to populate the placement picker with
+  // PHYSICAL hosts only. Loaded whenever the modal is open (regardless of
+  // create/edit) because the picker is relevant both when creating a new VM
+  // and editing an existing one.
   const hostsQuery = useQuery({
     queryKey: ["hosts"],
     queryFn: listHosts,
     enabled: isOpen,
   });
 
-  const parentCandidates = useMemo(() => {
-    const all = hostsQuery.data ?? [];
-    if (!watchedClusterId) return [];
-    return all.filter(
-      (h) =>
-        h.kind === "physical" &&
-        h.cluster_id === watchedClusterId &&
-        (!host || h.id !== host.id)
-    );
-  }, [hostsQuery.data, watchedClusterId, host]);
-
-  // When the cluster changes, prune any chosen parents that no longer belong
-  // to it, and reset the primary if it was pruned.
-  useEffect(() => {
-    const eligible = new Set(parentCandidates.map((h) => h.id));
-    const pruned = watchedParentIds.filter((id) => eligible.has(id));
-    if (pruned.length !== watchedParentIds.length) {
-      setValue("parent_host_ids", pruned, { shouldDirty: true });
-    }
-    if (watchedPrimary && !eligible.has(watchedPrimary)) {
-      setValue("parent_host_id", pruned[0] ?? "", { shouldDirty: true });
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [watchedClusterId, parentCandidates]);
+  // Placement candidates are PHYSICAL hosts, whatever cluster the VM itself
+  // is in — the two planes are independent (#133). The backend's one rule is
+  // that the chosen nodes all share a cluster, so as soon as the first node
+  // is picked the list narrows to its cluster: the invalid combination is
+  // simply not offered instead of coming back as a 422.
+  const physicalHosts = useMemo(
+    () =>
+      (hostsQuery.data ?? []).filter(
+        (h) => h.kind === "physical" && (!host || h.id !== host.id)
+      ),
+    [hostsQuery.data, host]
+  );
+  const pinnedClusterId = useMemo(() => {
+    const first = physicalHosts.find((h) => watchedParentIds.includes(h.id));
+    return first ? first.cluster_id ?? null : undefined;
+  }, [physicalHosts, watchedParentIds]);
+  const parentCandidates = useMemo(
+    () =>
+      pinnedClusterId === undefined
+        ? physicalHosts
+        : physicalHosts.filter((h) => (h.cluster_id ?? null) === pinnedClusterId),
+    [physicalHosts, pinnedClusterId]
+  );
 
   // Wiring data (edit mode only): appliances + links to resolve/disconnect
   // an interface's cable, and bonds to group interfaces host-side.
@@ -1123,10 +1119,12 @@ export function HostFormModal({
                     />
                   </div>
 
-                  {/* Eligible HA placement nodes (#69) — only for VMs and only
-                      once a cluster is chosen, since parents are cluster-bound.
-                      The VM may have several eligible physical nodes; exactly
-                      one is the primary/current node (the star). */}
+                  {/* Eligible HA placement nodes (#133) — for every VM, no
+                      matter which cluster the VM itself belongs to: the
+                      cluster says what it runs, this says what it runs on.
+                      The VM may have several eligible physical nodes; the
+                      current one is optional, because under HA "I don't know
+                      where it is right now" is the honest answer. */}
                   {watchedKind === "virtual" && (
                     <div>
                       <label htmlFor="host-parents" className={fieldLabel}>
@@ -1135,9 +1133,10 @@ export function HostFormModal({
                           (optional, eligible HA nodes)
                         </span>
                       </label>
-                      {!watchedClusterId ? (
+                      {physicalHosts.length === 0 ? (
                         <p className="text-xs text-default-500/80 italic pl-1 py-2">
-                          Select a cluster to choose eligible placement nodes.
+                          No physical hosts yet — create one to record where
+                          this VM runs.
                         </p>
                       ) : (
                         <Controller
@@ -1152,17 +1151,16 @@ export function HostFormModal({
                                 selectedIds={field.value}
                                 onChange={(ids) => {
                                   field.onChange(ids);
-                                  // Keep a valid primary: default to the first
-                                  // chosen node; clear if none remain.
+                                  // Never pick a current node on the user's
+                                  // behalf: an unlisted primary falls back to
+                                  // "unknown", not to ids[0].
                                   if (
-                                    !watchedPrimary ||
+                                    watchedPrimary &&
                                     !ids.includes(watchedPrimary)
                                   ) {
-                                    setValue(
-                                      "parent_host_id",
-                                      ids[0] ?? "",
-                                      { shouldDirty: true }
-                                    );
+                                    setValue("parent_host_id", "", {
+                                      shouldDirty: true,
+                                    });
                                   }
                                 }}
                                 getKey={(h) => h.id}
@@ -1175,12 +1173,21 @@ export function HostFormModal({
                                   )
                                 }
                                 getTitle={(h) => h.hostname}
-                                getDescription={(h) =>
-                                  h.description ?? undefined
-                                }
+                                getDescription={(h) => {
+                                  const c = h.cluster_id
+                                    ? allClusters.find(
+                                        (x) => x.id === h.cluster_id
+                                      )
+                                    : undefined;
+                                  return (
+                                    [c?.name, h.description]
+                                      .filter(Boolean)
+                                      .join(" · ") || undefined
+                                  );
+                                }}
                                 renderChip={(h) => h.hostname}
                                 placeholder="Add a placement node…"
-                                emptyPlaceholder="No physical hosts in this cluster"
+                                emptyPlaceholder="No physical hosts available"
                               />
                               {field.value.length > 0 && (
                                 <div
@@ -1193,7 +1200,8 @@ export function HostFormModal({
                                   </span>
                                   <p className="text-[11px] text-default-500/80 pl-1 -mt-0.5">
                                     The node this VM currently runs on; the
-                                    others are failover candidates.
+                                    others are failover candidates. Leave it
+                                    unknown when HA decides.
                                   </p>
                                   {field.value.map((pid) => {
                                     const h = parentCandidates.find(
@@ -1241,6 +1249,39 @@ export function HostFormModal({
                                       </button>
                                     );
                                   })}
+                                  {/* "Unknown" is a real answer, not an empty
+                                      field: under HA the current node changes
+                                      without anyone editing this form. */}
+                                  <button
+                                    type="button"
+                                    role="radio"
+                                    aria-checked={!watchedPrimary}
+                                    onClick={() =>
+                                      setValue("parent_host_id", "", {
+                                        shouldDirty: true,
+                                      })
+                                    }
+                                    className={
+                                      "flex items-center gap-2.5 rounded-lg border px-2.5 py-2 text-left text-sm transition-colors " +
+                                      (!watchedPrimary
+                                        ? "border-primary/50 bg-primary/10 text-foreground"
+                                        : "border-foreground/[0.08] bg-foreground/[0.02] text-default-500 hover:text-foreground hover:bg-foreground/[0.04]")
+                                    }
+                                  >
+                                    <span
+                                      className={
+                                        "flex h-4 w-4 shrink-0 items-center justify-center rounded-full border transition-colors " +
+                                        (!watchedPrimary
+                                          ? "border-primary"
+                                          : "border-default-400")
+                                      }
+                                    >
+                                      {!watchedPrimary && (
+                                        <span className="h-2 w-2 rounded-full bg-primary" />
+                                      )}
+                                    </span>
+                                    <span>Unknown / managed by HA</span>
+                                  </button>
                                 </div>
                               )}
                             </>
