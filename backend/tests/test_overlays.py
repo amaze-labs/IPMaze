@@ -561,3 +561,62 @@ def test_route_cannot_reference_another_users_site(make_client, api):
         },
     )
     assert r.status_code == 404, r.text
+
+
+# ---------------------------------------------------------------------
+# Host site derivation (D11)
+# ---------------------------------------------------------------------
+
+def _topo(api, **params):
+    r = api.c.get("/api/topology", params=params)
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+def _node(topo, node_id):
+    return next(n for n in topo["nodes"] if n["id"] == node_id)
+
+
+def test_an_overlay_network_does_not_blank_a_hosts_site(api):
+    """The regression this fix exists for: a server keeps its Site after
+    joining an overlay whose Network lives somewhere else."""
+    azzate = api.site("azzate")
+    lan = api.network(azzate["id"], subnet="10.10.100.0/24")
+    hub = api.site("overlay-site")
+    mesh_net = api.network(hub["id"], subnet="100.64.0.0/10")
+
+    host = api.host("nas")
+    api.interface(host["id"], "eth0", network_id=lan["id"], ip="10.10.100.5")
+    api.interface(host["id"], "wt0", network_id=mesh_net["id"], ip="100.64.0.1")
+
+    _overlay(api, network_id=mesh_net["id"], subnet="100.64.0.0/10")
+
+    topo = _topo(api)
+    assert _node(topo, f"host:{host['id']}")["site_id"] == azzate["id"]
+
+
+def test_two_real_site_networks_still_make_the_site_ambiguous(api):
+    """The existing ambiguity rule is untouched — only overlay networks
+    are excused."""
+    a = api.site("azzate")
+    b = api.site("cerro")
+    net_a = api.network(a["id"], subnet="10.10.100.0/24")
+    net_b = api.network(b["id"], subnet="10.20.100.0/24")
+
+    host = api.host("nas")
+    api.interface(host["id"], "eth0", network_id=net_a["id"], ip="10.10.100.5")
+    api.interface(host["id"], "eth1", network_id=net_b["id"], ip="10.20.100.5")
+
+    topo = _topo(api)
+    assert _node(topo, f"host:{host['id']}")["site_id"] is None
+
+
+def test_the_overlay_network_node_is_flagged(api):
+    site = api.site()
+    mesh_net = api.network(site["id"], subnet="100.64.0.0/10")
+    lan = api.network(site["id"], subnet="10.10.100.0/24")
+    _overlay(api, network_id=mesh_net["id"])
+
+    topo = _topo(api)
+    assert _node(topo, f"network:{mesh_net['id']}")["data"]["overlay"] is True
+    assert _node(topo, f"network:{lan['id']}")["data"]["overlay"] is False

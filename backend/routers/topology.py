@@ -47,6 +47,9 @@ from models import (
     InterfaceBridge,
     Network,
     NetworkAppliance,
+    Overlay,
+    OverlayMember,
+    OverlayRoute,
     Site,
     SiteVpn,
     Vip,
@@ -135,6 +138,16 @@ def get_topology(
     interface_bridges = _all(session, InterfaceBridge, ctx)
     vpns = _all(session, SiteVpn, ctx)
     bonds = _all(session, Bond, ctx)
+    overlays = _all(session, Overlay, ctx)
+    overlay_members = _all(session, OverlayMember, ctx)
+    overlay_routes = _all(session, OverlayRoute, ctx)
+
+    # Networks that ARE an overlay's address range. They are a virtual
+    # address space, not a location, so they must not vote on where a
+    # host is (see _host_site below).
+    overlay_network_ids = {
+        o.network_id for o in overlays if o.network_id is not None
+    }
 
     sites_by_id = {s.id: s for s in sites}
     networks_by_id = {n.id: n for n in networks}
@@ -270,10 +283,17 @@ def get_topology(
             ifaces_by_host.setdefault(i.host_id, []).append(i)
 
     def _host_site(host_id: UUID) -> Optional[str]:
+        """The host's Site, when its interfaces agree on exactly one.
+
+        Interfaces on an overlay's own network are skipped: that network
+        exists at one arbitrary Site for schema reasons, and letting it
+        count would make EVERY host that joins an overlay ambiguous and
+        so site-less."""
         site_ids = {
             networks_by_id[i.network_id].site_id
             for i in ifaces_by_host.get(host_id, [])
             if i.network_id in networks_by_id
+            and i.network_id not in overlay_network_ids
         }
         return str(next(iter(site_ids))) if len(site_ids) == 1 else None
 
@@ -294,7 +314,11 @@ def get_topology(
         nodes[nid] = TopoNode(
             id=nid, type="network", label=n.subnet,
             site_id=str(n.site_id),
-            data={"subnet": n.subnet, "vlan": n.vlan},
+            data={
+                "subnet": n.subnet,
+                "vlan": n.vlan,
+                "overlay": n.id in overlay_network_ids,
+            },
         )
 
     appliances_by_id = {a.id: a for a in appliances}
