@@ -468,7 +468,9 @@ export function HostDetailsPage() {
                           />
                         ) : (
                           <span className="text-[10px] font-mono tracking-wider px-1.5 text-default-400">
-                            —
+                            {/* An address handed out by DHCP is not nothing
+                                — say so instead of a dash (#134). */}
+                            {iface.addressing === "dhcp" ? "DHCP" : "—"}
                           </span>
                         )}
                         {iface.mac && (

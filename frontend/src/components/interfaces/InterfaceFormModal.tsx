@@ -12,7 +12,7 @@ import {
 import { useForm, useWatch, Controller } from "react-hook-form";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { Interface, InterfaceCreate, Network } from "@/api/schemas";
+import { Addressing, Interface, InterfaceCreate, Network } from "@/api/schemas";
 import {
   createInterface,
   updateInterface,
@@ -35,6 +35,8 @@ export interface StagedInterfaceValues {
   // null = not on any network (in which case there is no IP either).
   network_id: string | null;
   tagged: boolean;
+  // Which of the three meanings a missing IP has (#134).
+  addressing: Addressing;
 }
 
 interface InterfaceFormModalProps {
@@ -61,7 +63,19 @@ interface FormValues {
   mac: string;
   network_id: string;
   tagged: boolean;
+  addressing: Addressing;
 }
+
+/** The three addressing modes, in the order they appear in the picker. */
+const ADDRESSING_MODES: {
+  value: Addressing;
+  label: string;
+  hint: string;
+}[] = [
+  { value: "static", label: "Static", hint: "You assign the address" },
+  { value: "dhcp", label: "DHCP", hint: "A server on the network assigns it" },
+  { value: "none", label: "No address", hint: "Bridge member, uplink, trunk" },
+];
 
 const fieldLabel =
   "block text-[10px] uppercase tracking-[0.18em] text-default-500 font-medium pl-1 mb-1.5";
@@ -79,6 +93,7 @@ const emptyForm = (): FormValues => ({
   mac: "",
   network_id: "",
   tagged: false,
+  addressing: "static",
 });
 
 const fromInterface = (i: Interface): FormValues => ({
@@ -87,6 +102,7 @@ const fromInterface = (i: Interface): FormValues => ({
   mac: i.mac ?? "",
   network_id: i.network_id ?? "",
   tagged: !!i.tagged,
+  addressing: i.addressing ?? "static",
 });
 
 const fromStaged = (s: StagedInterfaceValues): FormValues => ({
@@ -95,26 +111,35 @@ const fromStaged = (s: StagedInterfaceValues): FormValues => ({
   mac: s.mac ?? "",
   network_id: s.network_id ?? "",
   tagged: !!s.tagged,
+  addressing: s.addressing ?? "static",
 });
 
-// No network ⇒ no IP. The form keeps network_id/ip as strings; only the
-// outbound value coerces "" → null and forces ip null when there's no network.
+// No network ⇒ no IP, and only a `static` interface carries one at all: the
+// form keeps network_id/ip as strings, and the outbound value is where "" → null
+// and the addressing rules are applied, so the API never sees a contradiction.
+const outboundIp = (values: FormValues): string | null =>
+  values.addressing === "static" && values.network_id
+    ? values.ip.trim() || null
+    : null;
+
 const toStaged = (values: FormValues): StagedInterfaceValues => ({
   name: values.name.trim(),
-  ip: values.network_id ? values.ip.trim() || null : null,
+  ip: outboundIp(values),
   mac: values.mac.trim() || null,
   network_id: values.network_id || null,
   tagged: values.tagged,
+  addressing: values.addressing,
 });
 
 function buildPayload(values: FormValues, hostId: string): InterfaceCreate {
   return {
     name: values.name.trim(),
-    ip: values.network_id ? values.ip.trim() || null : null,
+    ip: outboundIp(values),
     mac: values.mac.trim() || null,
     network_id: values.network_id || null,
     host_id: hostId,
     tagged: values.tagged,
+    addressing: values.addressing,
   };
 }
 
@@ -171,8 +196,13 @@ export function InterfaceFormModal({
     [networks, hostSiteId]
   );
 
-  // The IP field is only meaningful with a network selected.
+  // The IP field is only meaningful with a network selected AND a static
+  // assignment — a DHCP lease is not ours to write down.
   const networkWatch = useWatch({ control, name: "network_id" }) ?? "";
+  const addressingWatch =
+    (useWatch({ control, name: "addressing" }) as Addressing | undefined) ??
+    "static";
+  const ipEditable = addressingWatch === "static" && !!networkWatch;
 
   // Authoritative "next free IP" — auto-fills (overwriting) the IP on every
   // network selection change. 409 ⇒ network full, leave IP blank for manual
@@ -338,12 +368,15 @@ export function InterfaceFormModal({
                           const nid = id ?? "";
                           field.onChange(nid);
                           setNetworkFull(false);
-                          if (nid) {
+                          if (nid && addressingWatch === "static") {
                             // Auto-fill (overwrite) the IP with the next free
-                            // address for the chosen network.
+                            // address for the chosen network. Suppressed for
+                            // DHCP: the address is not ours to pick, and
+                            // filling it in was exactly what forced people to
+                            // delete it again (#134).
                             nextIpMutation.mutate(nid);
                           } else {
-                            // No network ⇒ no IP.
+                            // No network, or no address of our own ⇒ no IP.
                             setValue("ip", "", { shouldValidate: true });
                           }
                         }}
@@ -374,6 +407,62 @@ export function InterfaceFormModal({
                   />
                 </div>
 
+                {/* Addressing — what a missing IP means here (#134). */}
+                <div>
+                  <label className={fieldLabel}>Addressing</label>
+                  <Controller
+                    control={control}
+                    name="addressing"
+                    render={({ field }) => (
+                      <div
+                        role="radiogroup"
+                        aria-label="Addressing"
+                        className="grid grid-cols-3 gap-1.5"
+                      >
+                        {ADDRESSING_MODES.map((m) => {
+                          const active = field.value === m.value;
+                          return (
+                            <button
+                              key={m.value}
+                              type="button"
+                              role="radio"
+                              aria-checked={active}
+                              title={m.hint}
+                              onClick={() => {
+                                field.onChange(m.value);
+                                if (m.value === "static") {
+                                  // Coming back to static with a network
+                                  // chosen: offer the next free address again.
+                                  if (networkWatch) {
+                                    nextIpMutation.mutate(networkWatch);
+                                  }
+                                } else {
+                                  setValue("ip", "", { shouldValidate: true });
+                                  setNetworkFull(false);
+                                }
+                              }}
+                              className={
+                                "rounded-lg border px-2 py-2 text-center text-xs transition-colors " +
+                                (active
+                                  ? "border-primary/50 bg-primary/10 text-foreground"
+                                  : "border-foreground/[0.08] bg-foreground/[0.02] text-default-500 hover:text-foreground hover:bg-foreground/[0.04]")
+                              }
+                            >
+                              {m.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  />
+                  <p className="text-[11px] text-default-500/80 mt-1.5 pl-1">
+                    {
+                      ADDRESSING_MODES.find((m) => m.value === addressingWatch)
+                        ?.hint
+                    }
+                  </p>
+                </div>
+
                 {/* IP + MAC */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
@@ -401,8 +490,9 @@ export function InterfaceFormModal({
                           aria-label="IP address"
                           variant="bordered"
                           radius="md"
-                          // No network ⇒ no IP: disable the field entirely.
-                          isDisabled={!networkWatch}
+                          // No network, or an address we don't own ⇒ the
+                          // field is not ours to fill.
+                          isDisabled={!ipEditable}
                           isInvalid={!!errors.ip}
                           errorMessage={errors.ip?.message}
                           classNames={inputClassNames}
@@ -410,7 +500,13 @@ export function InterfaceFormModal({
                           autoCorrect="off"
                           spellCheck="false"
                           placeholder={
-                            networkWatch ? undefined : "Select a network first"
+                            addressingWatch === "dhcp"
+                              ? "Assigned by DHCP"
+                              : addressingWatch === "none"
+                                ? "No address"
+                                : networkWatch
+                                  ? undefined
+                                  : "Select a network first"
                           }
                         />
                       )}

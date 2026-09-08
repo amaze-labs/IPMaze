@@ -404,12 +404,22 @@ export type HostUpdate = z.infer<typeof HostUpdateSchema>;
 const macRegex =
   /^([0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}$|^[0-9A-Fa-f]{12}$/;
 
+/**
+ * How an interface gets its address (#134). `static` = we own it; `dhcp` = a
+ * server on the network hands it out, so the row carries a network and no IP;
+ * `none` = this NIC has no address at all (a bridge member, a VM uplink, a
+ * trunk port). Before this the three were one indistinguishable NULL.
+ */
+export const AddressingSchema = z.enum(["static", "dhcp", "none"]);
+export type Addressing = z.infer<typeof AddressingSchema>;
+
 export const InterfaceSchema = z.object({
   id: z.string().uuid(),
   ip: z.string().nullable().optional(),
   mac: z.string().nullable().optional(),
   name: z.string(),
   tagged: z.boolean().default(false),
+  addressing: AddressingSchema.default("static"),
   // The network is optional — an interface need not be on one (and with no
   // network there is no IP).
   network_id: z.string().uuid().nullable().optional(),
@@ -443,6 +453,9 @@ const InterfaceWriteObject = z.object({
     .min(1, "Name is required")
     .max(120, "Max 120 characters"),
   tagged: z.boolean().default(false),
+  // Omitted ⇒ the backend infers it from the IP (present ⇒ static, absent ⇒
+  // none), which is what keeps older clients coherent.
+  addressing: AddressingSchema.optional(),
   // Optional — no network means no IP.
   network_id: z.string().uuid().optional().nullable(),
   host_id: z.string().uuid(),
@@ -454,15 +467,39 @@ const InterfaceWriteObject = z.object({
 const ipRequiresNetwork = (v: { ip?: string | null; network_id?: string | null }) =>
   !v.ip || !!v.network_id;
 
+// The addressing invariants, mirrored from `validate_interface_placement` so
+// the form fails before the round trip instead of after it.
+const addressingAllowsIp = (v: {
+  ip?: string | null;
+  addressing?: Addressing;
+}) => !v.ip || v.addressing === undefined || v.addressing === "static";
+const dhcpNeedsNetwork = (v: {
+  addressing?: Addressing;
+  network_id?: string | null;
+}) => v.addressing !== "dhcp" || !!v.network_id;
+
 export const InterfaceCreateSchema = InterfaceWriteObject.refine(
   ipRequiresNetwork,
   { message: "An IP requires a network", path: ["ip"] },
-);
+)
+  .refine(addressingAllowsIp, {
+    message: "Only a static interface carries an IP",
+    path: ["ip"],
+  })
+  .refine(dhcpNeedsNetwork, {
+    message: "A DHCP interface must be on a network",
+    path: ["network_id"],
+  });
 
-export const InterfaceUpdateSchema = InterfaceWriteObject.partial().refine(
-  ipRequiresNetwork,
-  { message: "An IP requires a network", path: ["ip"] },
-);
+export const InterfaceUpdateSchema = InterfaceWriteObject.partial()
+  .refine(ipRequiresNetwork, {
+    message: "An IP requires a network",
+    path: ["ip"],
+  })
+  .refine(addressingAllowsIp, {
+    message: "Only a static interface carries an IP",
+    path: ["ip"],
+  });
 
 export type Interface = z.infer<typeof InterfaceSchema>;
 export type InterfaceCreate = z.infer<typeof InterfaceCreateSchema>;

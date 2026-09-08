@@ -52,6 +52,14 @@ const KIND_PRESENTATION: Record<
   },
 };
 
+/**
+ * What an interface with no IP is actually saying (#134). `dhcp` has an
+ * address, just not one we own; `none` has none at all. Rendering both as the
+ * same dash was the ambiguity the addressing field removed.
+ */
+const ipLessLabel = (iface: Interface) =>
+  iface.addressing === "dhcp" ? "DHCP" : "—";
+
 interface HostsTableProps {
   hosts: Host[];
   labels: Label[];
@@ -310,7 +318,7 @@ export function HostsTable({
                               {iface.name}
                             </span>
                             <span className="font-mono text-foreground">
-                              {iface.ip || "—"}
+                              {iface.ip || ipLessLabel(iface)}
                             </span>
                           </div>
                         ))}
@@ -356,7 +364,7 @@ export function HostsTable({
                                 "text-[9px] font-mono tracking-wider px-1.5 text-default-500 font-medium whitespace-nowrap",
                             }}
                           >
-                            —
+                            {ipLessLabel(iface)}
                           </Chip>
                         )
                       )}
@@ -601,7 +609,7 @@ export function HostsTable({
                                   {iface.name}
                                 </span>
                                 <span className="font-mono text-foreground">
-                                  {iface.ip || "—"}
+                                  {iface.ip || ipLessLabel(iface)}
                                 </span>
                               </div>
                             ))}
@@ -647,7 +655,7 @@ export function HostsTable({
                                     "text-[10px] font-mono tracking-wider px-1.5 text-default-500 font-medium whitespace-nowrap",
                                 }}
                               >
-                                —
+                                {ipLessLabel(iface)}
                               </Chip>
                             )
                           )}

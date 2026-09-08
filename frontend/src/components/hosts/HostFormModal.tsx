@@ -29,6 +29,7 @@ import {
 import { format, formatDistanceToNow } from "date-fns";
 
 import {
+  Addressing,
   Bond,
   Cluster,
   Host,
@@ -116,13 +117,22 @@ interface FormValues {
 type StagedIface = {
   tmpId: string;
   name: string;
-  // null = no IP (NIC used only as a bridge/uplink).
+  // null = no IP. What that ABSENCE means is `addressing` (#134): an address
+  // handed out by DHCP, or no address at all.
   ip: string | null;
   mac: string | null;
   // null = not on any network (in which case there is no IP either).
   network_id: string | null;
   tagged: boolean;
+  addressing: Addressing;
 };
+
+/** Same three modes as the full interface modal, compact labels. */
+const STAGED_ADDRESSING: { value: Addressing; label: string }[] = [
+  { value: "static", label: "Static" },
+  { value: "dhcp", label: "DHCP" },
+  { value: "none", label: "No address" },
+];
 
 const fieldLabel =
   "block text-[10px] uppercase tracking-[0.18em] text-default-500 font-medium pl-1 mb-1.5";
@@ -200,6 +210,7 @@ function blankStaged(): StagedIface {
     mac: null,
     network_id: null,
     tagged: false,
+    addressing: "static",
   };
 }
 
@@ -291,7 +302,7 @@ function InlineInterfaceRow({
           onChange({ network_id: nid || null, ip: nid ? row.ip : null });
           setNetworkFull(false);
           setSuggestedIp(null);
-          if (nid) nextIp.mutate(nid);
+          if (nid && row.addressing === "static") nextIp.mutate(nid);
         }}
         getKey={(n) => n.id}
         searchText={(n) => n.subnet}
@@ -311,13 +322,62 @@ function InlineInterfaceRow({
         isDisabled={!canWrite}
       />
 
+      <div
+        role="radiogroup"
+        aria-label={`Interface ${index + 1} addressing`}
+        className="grid grid-cols-3 gap-1.5"
+      >
+        {STAGED_ADDRESSING.map((m) => {
+          const active = row.addressing === m.value;
+          return (
+            <button
+              key={m.value}
+              type="button"
+              role="radio"
+              aria-checked={active}
+              disabled={!canWrite}
+              onClick={() => {
+                onChange({
+                  addressing: m.value,
+                  ip: m.value === "static" ? row.ip : null,
+                });
+                if (m.value === "static") {
+                  if (row.network_id) nextIp.mutate(row.network_id);
+                } else {
+                  setNetworkFull(false);
+                  setSuggestedIp(null);
+                }
+              }}
+              className={
+                "rounded-lg border px-2 py-1.5 text-center text-[11px] transition-colors " +
+                (active
+                  ? "border-primary/50 bg-primary/10 text-foreground"
+                  : "border-foreground/[0.08] bg-foreground/[0.02] text-default-500 hover:text-foreground hover:bg-foreground/[0.04]")
+              }
+            >
+              {m.label}
+            </button>
+          );
+        })}
+      </div>
+
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
         <div>
           <Input
             value={row.ip ?? ""}
             onChange={(e) => onChange({ ip: e.target.value || null })}
-            isDisabled={!canWrite || !row.network_id}
-            placeholder={row.network_id ? "IP address" : "Select a network first"}
+            isDisabled={
+              !canWrite || !row.network_id || row.addressing !== "static"
+            }
+            placeholder={
+              row.addressing === "dhcp"
+                ? "Assigned by DHCP"
+                : row.addressing === "none"
+                  ? "No address"
+                  : row.network_id
+                    ? "IP address"
+                    : "Select a network first"
+            }
             aria-label={`Interface ${index + 1} IP`}
             variant="bordered"
             radius="md"
@@ -332,7 +392,10 @@ function InlineInterfaceRow({
               Network is full — enter an IP manually.
             </p>
           )}
-          {!networkFull && suggestedIp && row.ip !== suggestedIp && (
+          {!networkFull &&
+            suggestedIp &&
+            row.addressing === "static" &&
+            row.ip !== suggestedIp && (
             <button
               type="button"
               onClick={() => onChange({ ip: suggestedIp })}
@@ -856,6 +919,7 @@ export function HostFormModal({
         key: i.id,
         name: i.name,
         ip: i.ip,
+        addressing: i.addressing,
         tagged: !!i.tagged,
         network_id: i.network_id,
         onEdit: () => {
@@ -869,6 +933,7 @@ export function HostFormModal({
         key: s.tmpId,
         name: s.name,
         ip: s.ip,
+        addressing: s.addressing,
         tagged: s.tagged,
         network_id: s.network_id,
         onEdit: () => {
@@ -893,11 +958,16 @@ export function HostFormModal({
       for (const s of staged.filter(stagedHasContent)) {
         await createInterface({
           name: s.name.trim(),
-          // No network ⇒ no IP (mirrors the staging contract).
-          ip: s.network_id ? s.ip?.trim() || null : null,
+          // No network ⇒ no IP, and only a static interface has one at all
+          // (mirrors the staging contract).
+          ip:
+            s.addressing === "static" && s.network_id
+              ? s.ip?.trim() || null
+              : null,
           mac: s.mac?.trim() || null,
           network_id: s.network_id,
           tagged: s.tagged,
+          addressing: s.addressing,
           host_id: newHost.id,
         });
       }
@@ -1508,7 +1578,10 @@ export function HostFormModal({
                                       </span>
                                     </div>
                                     <span className="font-mono text-xs text-foreground/90">
-                                      {row.ip || "—"}
+                                      {row.ip ||
+                                        (row.addressing === "dhcp"
+                                          ? "DHCP"
+                                          : "—")}
                                     </span>
                                     {row.tagged && (
                                       <span className="text-[9px] uppercase tracking-wider text-warning font-medium px-1.5 py-0.5 rounded-full bg-warning/15 border border-warning/30">

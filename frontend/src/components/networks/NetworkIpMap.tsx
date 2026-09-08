@@ -360,11 +360,18 @@ export function NetworkIpMap({
         vips: 0,
         appliances: 0,
         dhcp: 0,
+        dhcpClients: 0,
         free: 0,
         reserved: 0,
         gateway: 0,
       };
-    const used = networkInterfaces.length;
+    // Used = the addresses this network actually hands out to interfaces: the
+    // static ones we assigned plus the DHCP clients, which consume an address
+    // even though we never see it (#134). An interface with no addressing at
+    // all — a bridge member, a trunk port — consumes nothing and is excluded.
+    const used = networkInterfaces.filter(
+      (i) => i.ip || i.addressing === "dhcp"
+    ).length;
     const vipsCount = networkVips.length;
     const appliancesCount = networkAppliances.length;
     const reserved =
@@ -390,13 +397,20 @@ export function NetworkIpMap({
       vips: vipsCount,
       appliances: appliancesCount,
       dhcp: dhcpRange,
+      // Hosts we know are on this network via DHCP. They have no slot on the
+      // address grid — we do not know which lease they hold — so this counter
+      // is the only place they are visible.
+      dhcpClients: networkInterfaces.filter((i) => i.addressing === "dhcp")
+        .length,
       free: freeApprox,
       reserved,
       gateway,
     };
   }, [
     parsed,
-    networkInterfaces.length,
+    // The whole list, not just its length: Used and the client count now read
+    // each row's ip/addressing, so a static→DHCP flip must recompute.
+    networkInterfaces,
     networkVips.length,
     networkAppliances.length,
     gatewayInt,
@@ -497,6 +511,13 @@ export function NetworkIpMap({
           )}
           {stats.dhcp > 0 && (
             <StatChip label="DHCP pool" value={stats.dhcp} tone="secondary" />
+          )}
+          {stats.dhcpClients > 0 && (
+            <StatChip
+              label="DHCP clients"
+              value={stats.dhcpClients}
+              tone="secondary"
+            />
           )}
           {stats.reserved > 0 && (
             <StatChip label="Reserved" value={stats.reserved} tone="warning" />
