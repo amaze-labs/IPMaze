@@ -7,6 +7,7 @@ import {
   Cable,
   Cpu,
   HardDrive,
+  MapPin,
   Network as NetworkIcon,
   Plug,
   RefreshCw,
@@ -32,6 +33,7 @@ import { listNetworks } from "@/api/endpoints/networks";
 import { listSites } from "@/api/endpoints/sites";
 import { listLabels } from "@/api/endpoints/labels";
 import { listClusters } from "@/api/endpoints/clusters";
+import { listBonds } from "@/api/endpoints/bonds";
 import { clusterColor } from "@/lib/clusterColor";
 import { labelColor } from "@/lib/labelColor";
 import { DetailsLayout } from "@/components/common/DetailsLayout";
@@ -93,6 +95,11 @@ export function HostDetailsPage() {
   const allSites = sitesQuery.data ?? [];
   const allLabels = labelsQuery.data ?? [];
   const allClusters = clustersQuery.data ?? [];
+  const bondsQuery = useQuery({ queryKey: ["bonds"], queryFn: () => listBonds() });
+  const myBonds = useMemo(
+    () => (bondsQuery.data ?? []).filter((b) => b.host_id === hostId),
+    [bondsQuery.data, hostId]
+  );
 
   const myInterfaces = useMemo(
     () => (host ? allInterfaces.filter((i) => i.host_id === host.id) : []),
@@ -113,13 +120,6 @@ export function HostDetailsPage() {
         : undefined,
     [host, allClusters]
   );
-  const parentHost = useMemo(
-    () =>
-      host && host.parent_host_id
-        ? allHosts.find((h) => h.id === host.parent_host_id)
-        : undefined,
-    [host, allHosts]
-  );
   const myLabels = useMemo(
     () =>
       host
@@ -127,6 +127,70 @@ export function HostDetailsPage() {
         : [],
     [host, allLabels]
   );
+
+  const hostsById = useMemo(
+    () => new Map(allHosts.map((h) => [h.id, h])),
+    [allHosts]
+  );
+
+  /**
+   * The host's site, DERIVED the way the backend derives it (#142): walk this
+   * host's interfaces to their networks and take the site they agree on. More
+   * than one and the answer is genuinely ambiguous, which is exactly what
+   * `_host_site()` reports as null in the topology — so we say so rather than
+   * picking one.
+   */
+  const mySites = useMemo(() => {
+    const ids = new Set(
+      myInterfaces
+        .map((i) => (i.network_id ? networkById.get(i.network_id)?.site_id : null))
+        .filter((x): x is string => !!x)
+    );
+    return [...ids].map((id) => siteById.get(id)).filter((s) => !!s);
+  }, [myInterfaces, networkById, siteById]);
+
+  /** Every node this VM may run on — the durable half of an HA placement. */
+  const placementNodes = useMemo(
+    () =>
+      (host?.parent_host_ids ?? [])
+        .map((id) => hostsById.get(id))
+        .filter((h): h is NonNullable<typeof h> => !!h),
+    [host, hostsById]
+  );
+
+  /** The other direction, which the UI never had: what runs on this node. */
+  const guests = useMemo(
+    () =>
+      host
+        ? allHosts.filter((h) => h.parent_host_ids?.includes(host.id))
+        : [],
+    [host, allHosts]
+  );
+
+  /** Hosts sharing a subnet with this one, grouped by network. */
+  const neighbours = useMemo(() => {
+    if (!host) return [];
+    const myNetIds = new Set(
+      myInterfaces.map((i) => i.network_id).filter((x): x is string => !!x)
+    );
+    return [...myNetIds]
+      .map((netId) => {
+        const net = networkById.get(netId);
+        const hostIds = new Set(
+          allInterfaces
+            .filter((i) => i.network_id === netId && i.host_id !== host.id)
+            .map((i) => i.host_id)
+        );
+        return {
+          net,
+          hosts: [...hostIds]
+            .map((id) => hostsById.get(id))
+            .filter((h): h is NonNullable<typeof h> => !!h)
+            .sort((a, b) => a.hostname.localeCompare(b.hostname)),
+        };
+      })
+      .filter((g) => g.net && g.hosts.length > 0);
+  }, [host, myInterfaces, allInterfaces, networkById, hostsById]);
 
   // ---- per-interface connection state (#74) ----
   const allInterfacesById = useMemo(
@@ -349,24 +413,114 @@ export function HostDetailsPage() {
                 ) : null
               }
             />
-            {host.kind === "virtual" ? (
+            <DetailsField
+              label="Site"
+              icon={<MapPin size={11} />}
+              value={
+                mySites.length === 1 ? (
+                  <Link
+                    to={`/sites/${mySites[0]!.id}`}
+                    className="hover:text-primary-300 transition-colors underline-offset-2 hover:underline"
+                  >
+                    {mySites[0]!.name}
+                  </Link>
+                ) : mySites.length > 1 ? (
+                  <span className="text-default-400 italic text-xs">
+                    Spans {mySites.length} sites
+                  </span>
+                ) : null
+              }
+            />
+            {host.external_source && (
               <DetailsField
-                label="Parent host"
-                icon={<HardDrive size={11} />}
+                label="Managed by"
+                icon={<Boxes size={11} />}
                 value={
-                  parentHost ? (
-                    <Link
-                      to={`/hosts/${parentHost.id}`}
-                      className="font-mono hover:text-primary-300 transition-colors underline-offset-2 hover:underline"
-                    >
-                      {parentHost.hostname}
-                    </Link>
-                  ) : null
+                  <span
+                    className="inline-flex items-center h-6 px-2 rounded-full border border-warning/40 text-[10px] uppercase tracking-wider text-warning"
+                    title="Mirrored by an integration — manual edits are overwritten on its next sync"
+                  >
+                    {host.external_source}
+                  </span>
                 }
               />
-            ) : null}
+            )}
           </div>
         </DetailsSection>
+
+        {/* Placement, both directions (#142) --------------------------- */}
+        {(placementNodes.length > 0 || guests.length > 0) && (
+          <DetailsSection title="Placement" icon={<HardDrive size={12} />}>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+              {placementNodes.length > 0 && (
+                <div>
+                  <p className="text-[10px] uppercase tracking-[0.18em] text-default-400 mb-2">
+                    Runs on
+                  </p>
+                  <ul className="space-y-1.5">
+                    {placementNodes.map((p) => {
+                      const current = host.parent_host_id === p.id;
+                      return (
+                        <li
+                          key={p.id}
+                          className="flex items-center gap-2 text-sm"
+                        >
+                          <span
+                            className={
+                              "h-1.5 w-1.5 rounded-full shrink-0 " +
+                              (current ? "bg-primary" : "bg-default-400/50")
+                            }
+                          />
+                          <Link
+                            to={`/hosts/${p.id}`}
+                            className="font-mono hover:text-primary-300 transition-colors underline-offset-2 hover:underline"
+                          >
+                            {p.hostname}
+                          </Link>
+                          {current && (
+                            <span className="text-[9px] uppercase tracking-wider text-primary">
+                              current
+                            </span>
+                          )}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                  {!host.parent_host_id && (
+                    <p className="text-[11px] text-default-400 italic mt-1.5">
+                      Current node unknown — managed by HA.
+                    </p>
+                  )}
+                </div>
+              )}
+              {guests.length > 0 && (
+                <div>
+                  <p className="text-[10px] uppercase tracking-[0.18em] text-default-400 mb-2">
+                    Guests ({guests.length})
+                  </p>
+                  <ul className="space-y-1.5">
+                    {guests.map((g) => (
+                      <li key={g.id} className="flex items-center gap-2 text-sm">
+                        <Cpu size={12} className="text-default-400 shrink-0" />
+                        <Link
+                          to={`/hosts/${g.id}`}
+                          className="font-mono hover:text-primary-300 transition-colors underline-offset-2 hover:underline"
+                        >
+                          {g.hostname}
+                        </Link>
+                        {g.parent_host_id === host.id && (
+                          <span className="text-[9px] uppercase tracking-wider text-primary">
+                            here
+                          </span>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </div>
+          </DetailsSection>
+        )}
 
         {/* Labels ---------------------------------------------------- */}
         {myLabels.length > 0 && (
@@ -630,6 +784,68 @@ export function HostDetailsPage() {
             </ul>
           )}
         </DetailsSection>
+
+        {/* Bonds (#142) ---------------------------------------------- */}
+        {myBonds.length > 0 && (
+          <DetailsSection title="Bonds" icon={<Cable size={12} />}>
+            <ul className="divide-y divide-foreground/[0.05] -mx-2">
+              {myBonds.map((b) => {
+                const members = b.member_ids
+                  .map((id) => allInterfaces.find((i) => i.id === id))
+                  .filter((i): i is Interface => !!i);
+                return (
+                  <li
+                    key={b.id}
+                    className="px-3 py-2.5 flex items-center gap-3 text-sm"
+                  >
+                    <span className="font-mono font-medium">{b.name}</span>
+                    <span className="text-[10px] uppercase tracking-wider text-default-400">
+                      {b.mode}
+                    </span>
+                    <span className="ml-auto font-mono text-xs text-default-500 truncate">
+                      {members.map((m) => m.name).join(" + ") || "no members"}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          </DetailsSection>
+        )}
+
+        {/* Neighbours on the same networks (#142) --------------------- */}
+        {neighbours.length > 0 && (
+          <DetailsSection title="On the same networks" icon={<NetworkIcon size={12} />}>
+            <div className="space-y-3">
+              {neighbours.map(({ net, hosts }) => (
+                <div key={net!.id}>
+                  <Link
+                    to={`/networks/${net!.id}`}
+                    className="font-mono text-xs text-default-500 hover:text-primary-300 transition-colors"
+                  >
+                    {net!.subnet}
+                    {net!.vlan != null ? ` · VLAN ${net!.vlan}` : ""}
+                  </Link>
+                  <div className="flex flex-wrap gap-1.5 mt-1.5">
+                    {hosts.map((h) => (
+                      <Link
+                        key={h.id}
+                        to={`/hosts/${h.id}`}
+                        className="inline-flex items-center gap-1 h-6 px-2 rounded-full border border-foreground/[0.1] text-[10px] font-mono text-default-500 hover:text-foreground hover:border-foreground/25 transition-colors"
+                      >
+                        {h.kind === "virtual" ? (
+                          <Cpu size={10} />
+                        ) : (
+                          <HardDrive size={10} />
+                        )}
+                        {h.hostname}
+                      </Link>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </DetailsSection>
+        )}
 
         {/* Metadata -------------------------------------------------- */}
         <DetailsSection title="Metadata">
