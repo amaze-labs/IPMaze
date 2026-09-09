@@ -376,6 +376,10 @@ export const HostSchema = z.object({
   tenant_id: tenantIdField,
   created_at: z.string(),
   updated_at: z.string(),
+  // Set when an integration owns this row (omada, netbird): edits made by
+  // hand are overwritten on its next cycle, so the UI says so.
+  external_source: z.string().nullable().optional(),
+  external_id: z.string().nullable().optional(),
 });
 
 export const HostCreateSchema = z.object({
@@ -738,6 +742,10 @@ export const NetworkApplianceSchema = z.object({
   links: z.array(ApplianceLinkSchema).default([]),
   created_at: z.string(),
   updated_at: z.string(),
+  // Set when an integration owns this row (omada, netbird): edits made by
+  // hand are overwritten on its next cycle, so the UI says so.
+  external_source: z.string().nullable().optional(),
+  external_id: z.string().nullable().optional(),
 });
 
 export const AppliancePortDefaultsSchema = z.object({

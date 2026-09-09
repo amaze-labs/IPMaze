@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import {
   Background,
@@ -29,6 +28,12 @@ import {
 import { getTopology } from "@/api/endpoints/topology";
 import { listSites } from "@/api/endpoints/sites";
 import { listNetworks } from "@/api/endpoints/networks";
+import { listHosts } from "@/api/endpoints/hosts";
+import { listClusters } from "@/api/endpoints/clusters";
+import { listLabels } from "@/api/endpoints/labels";
+import { listAppliances } from "@/api/endpoints/appliances";
+import { listVips } from "@/api/endpoints/vips";
+import { NodeInspector } from "@/components/topology/NodeInspector";
 import { TopoEdgeLayer } from "@/api/schemas";
 import { EmptyState } from "@/components/common/EmptyState";
 import { useTheme } from "@/theme/ThemeContext";
@@ -132,7 +137,6 @@ const TYPE_FILTERS: { key: NodeTypeKey; label: string; icon: typeof Router }[] =
   ];
 
 export function InfrastructurePage() {
-  const navigate = useNavigate();
   const { isDark } = useTheme();
   const prefs = useRef(loadPrefs()).current;
 
@@ -207,6 +211,20 @@ export function InfrastructurePage() {
     enabled: !needsFocus || !!focusId,
   });
 
+  // Everything the inspector shows beyond the graph itself. These are the same
+  // query keys the rest of the app uses, so they usually resolve from cache.
+  const hostsQuery = useQuery({ queryKey: ["hosts"], queryFn: listHosts });
+  const clustersQuery = useQuery({
+    queryKey: ["clusters"],
+    queryFn: listClusters,
+  });
+  const labelsQuery = useQuery({ queryKey: ["labels"], queryFn: listLabels });
+  const appliancesQuery = useQuery({
+    queryKey: ["appliances"],
+    queryFn: listAppliances,
+  });
+  const vipsQuery = useQuery({ queryKey: ["vips"], queryFn: listVips });
+
   const data = topologyQuery.data;
   const nodeCount = data?.nodes.length ?? 0;
   const isLarge = nodeCount > LARGE_GRAPH_THRESHOLD;
@@ -268,6 +286,17 @@ export function InfrastructurePage() {
   // ---- run ELK (debounced) when structure changes ----
   const [rfNodes, setRfNodes] = useState<Node[]>([]);
   const [layingOut, setLayingOut] = useState(false);
+
+  // The inspected node (#141). Kept as the raw React Flow node id so a host
+  // COPY (`host:<uuid>@network:<uuid>`, #76) inspects the host it belongs to.
+  const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setSelectedNodeId(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   // Fullscreen (#140): a diagram is the one thing on this page worth the whole
   // screen. The browser API rather than a CSS overlay, so it escapes the app
@@ -347,6 +376,32 @@ export function InfrastructurePage() {
   }, [hoveredNode, rfEdges]);
 
   // ---- display nodes: dim non-neighbours on hover ----
+  const selectedNode = useMemo(
+    () => data?.nodes.find((n) => n.id === selectedNodeId) ?? null,
+    [data, selectedNodeId],
+  );
+
+  const inspectorLookups = useMemo(
+    () => ({
+      hosts: hostsQuery.data ?? [],
+      networks: networksQuery.data ?? [],
+      sites: sitesQuery.data ?? [],
+      clusters: clustersQuery.data ?? [],
+      labels: labelsQuery.data ?? [],
+      appliances: appliancesQuery.data ?? [],
+      vips: vipsQuery.data ?? [],
+    }),
+    [
+      hostsQuery.data,
+      networksQuery.data,
+      sitesQuery.data,
+      clustersQuery.data,
+      labelsQuery.data,
+      appliancesQuery.data,
+      vipsQuery.data,
+    ],
+  );
+
   const displayNodes: Node[] = useMemo(
     () =>
       rfNodes.map((node) => {
@@ -359,15 +414,28 @@ export function InfrastructurePage() {
           !showHosts && node.type === "network"
             ? hostCountByNetwork.get(node.id) ?? 0
             : 0;
+        // The inspected node keeps a ring so the panel and the graph agree on
+        // what is being looked at.
+        const picked = node.id === selectedNodeId;
         return {
           ...node,
           data: collapsed
             ? { ...node.data, __collapsedHosts: collapsed }
             : node.data,
-          style: { ...node.style, opacity: dim },
+          style: {
+            ...node.style,
+            opacity: dim,
+            ...(picked
+              ? {
+                  outline: "2px solid hsl(var(--heroui-primary-500, 258 90% 66%))",
+                  outlineOffset: "2px",
+                  borderRadius: "16px",
+                }
+              : null),
+          },
         };
       }),
-    [rfNodes, litNodes, showHosts, hostCountByNetwork],
+    [rfNodes, litNodes, showHosts, hostCountByNetwork, selectedNodeId],
   );
 
   const displayEdges: Edge[] = useMemo(
@@ -386,33 +454,13 @@ export function InfrastructurePage() {
     [rfEdges, litEdges],
   );
 
+  // Clicking a node opens the inspector instead of navigating away (#141):
+  // leaving the page cost the zoom, the pan, the scope and the filters, and in
+  // fullscreen it dropped the mode entirely, since the canvas unmounts.
   const onNodeClick = (_: unknown, node: Node) => {
-    const sep = node.id.indexOf(":");
-    if (sep < 0) return;
-    const type = node.id.slice(0, sep);
-    const id = node.id.slice(sep + 1);
-    switch (type) {
-      case "site":
-        navigate(`/sites/${id}`);
-        break;
-      case "network":
-        navigate(`/networks/${id}`);
-        break;
-      case "host":
-        // Host copies carry a `@network:<uuid>` suffix (#76) — strip it back to
-        // the real host id for navigation.
-        navigate(`/hosts/${id.split("@")[0]}`);
-        break;
-      case "vip":
-        navigate(`/vips/${id}`);
-        break;
-      case "appliance":
-        navigate("/appliances");
-        break;
-      default:
-        break;
-    }
+    setSelectedNodeId(node.id);
   };
+
 
   const onEdgeClick = useCallback((_: unknown, edge: Edge) => {
     if (!(edge.data as { aggregated?: boolean })?.aggregated) return;
@@ -606,6 +654,7 @@ export function InfrastructurePage() {
               dense={isLarge}
               isFullscreen={isFullscreen}
               onToggleFullscreen={toggleFullscreen}
+              inspectorOpen={!!selectedNode}
             />
             {(topologyQuery.isLoading || layingOut) && (
               <div className="absolute inset-0 z-10 flex items-center justify-center bg-background/40 backdrop-blur-sm">
@@ -614,6 +663,22 @@ export function InfrastructurePage() {
             )}
           </ReactFlowProvider>
         )}
+
+        <NodeInspector
+          node={selectedNode}
+          lookups={inspectorLookups}
+          onClose={() => setSelectedNodeId(null)}
+          onFocusSite={(siteId) => {
+            setScope("site");
+            setFocusId(siteId);
+            setSelectedNodeId(null);
+          }}
+          onFocusNetwork={(networkId) => {
+            setScope("network");
+            setFocusId(networkId);
+            setSelectedNodeId(null);
+          }}
+        />
 
         {/* Legend */}
         <div className="absolute bottom-3 left-3 z-10 flex flex-col gap-1.5 rounded-xl bg-content1/85 backdrop-blur-md border border-foreground/[0.08] px-3 py-2 text-[10px]">
@@ -687,6 +752,7 @@ function Flow({
   dense,
   isFullscreen,
   onToggleFullscreen,
+  inspectorOpen,
 }: {
   nodes: Node[];
   edges: Edge[];
@@ -700,6 +766,7 @@ function Flow({
   dense: boolean;
   isFullscreen: boolean;
   onToggleFullscreen: () => void;
+  inspectorOpen: boolean;
 }) {
   const { fitView } = useReactFlow();
 
@@ -746,8 +813,16 @@ function Flow({
     >
       <Background gap={20} size={1} />
       <Controls showInteractive={false} />
-      <MiniMap pannable zoomable />
-      <Panel position="top-right" className="flex items-center gap-1.5">
+      {/* The panel sits bottom-right too — one of them has to go, and a
+          minimap is decoration next to the thing you asked to inspect. */}
+      {!inspectorOpen && <MiniMap pannable zoomable />}
+      <Panel
+        position="top-right"
+        className={
+          "flex items-center gap-1.5 transition-[margin] " +
+          (inspectorOpen ? "sm:mr-[364px]" : "")
+        }
+      >
         <button
           type="button"
           onClick={() => fitView({ padding: 0.15, duration: 300 })}
