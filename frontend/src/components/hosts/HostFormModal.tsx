@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import {
   Button,
   Input,
@@ -24,6 +25,7 @@ import {
   Pencil,
   Plus,
   Trash2,
+  ExternalLink,
   Unplug,
 } from "lucide-react";
 import { format, formatDistanceToNow } from "date-fns";
@@ -1009,8 +1011,17 @@ export function HostFormModal({
                   {isEdit ? host!.hostname : "Add a new host"}
                 </span>
                 {isEdit && host && (
-                  <div className="pt-0.5">
+                  <div className="pt-0.5 flex items-center gap-2 flex-wrap">
                     <UuidChip value={host.id} truncate={false} />
+                    {/* The editor is the way in now (#143), so the read view
+                        needs a way out of it. */}
+                    <Link
+                      to={`/hosts/${host.id}`}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-foreground/[0.1] px-2 py-1 text-[11px] text-default-500 hover:text-foreground hover:bg-foreground/[0.04] transition-colors"
+                    >
+                      <ExternalLink size={11} />
+                      Open page
+                    </Link>
                   </div>
                 )}
               </ModalHeader>

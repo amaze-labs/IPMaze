@@ -1,6 +1,5 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { useNavigate } from "react-router-dom";
 import { Button, Spinner } from "@heroui/react";
 import { Plus, Server, RefreshCw, FilterX } from "lucide-react";
 
@@ -24,15 +23,13 @@ import { useTenant } from "@/auth/TenantContext";
 import { useSiteScopedFilters } from "@/lib/useSiteScope";
 
 export function HostsPage() {
-  const navigate = useNavigate();
   const { canWrite } = useTenant();
   // Two separate modal-driven states:
   //   - `createModalOpen` is for the New-host flow at the top of the
   //     page.
   //   - `editingHost` opens the same form modal pre-filled with an
-  //     existing host, triggered by the per-row pencil button. This
-  //     lets users tweak a host without leaving the list — clicking
-  //     the row itself still navigates to the full detail page.
+  //     existing host — from the per-row pencil OR from the row itself
+  //     (#143), so the list behaves like the appliances one.
   const [createModalOpen, setCreateModalOpen] = useState(false);
   const [editingHost, setEditingHost] = useState<Host | null>(null);
   const [filters, setFilters] = useSiteScopedFilters<HostsFilters>(emptyHostsFilters);
@@ -89,7 +86,10 @@ export function HostsPage() {
     sitesQuery.error;
 
   const openCreate = () => setCreateModalOpen(true);
-  const openDetail = (host: Host) => navigate(`/hosts/${host.id}`);
+  // A row click opens the editor, the way an appliance row does (#143): that
+  // is where interfaces, cabling, bonds and placement live, so routing through
+  // a read-only page first was a detour. The page is still reachable — the
+  // editor links to it, and so does the topology inspector.
   const openEdit = (host: Host) => setEditingHost(host);
 
   // ---- Filtering ---------------------------------------------------------
@@ -270,7 +270,7 @@ export function HostsPage() {
               labels={labels}
               interfaces={interfaces}
               clusters={clusters}
-              onOpen={openDetail}
+              onOpen={openEdit}
               onEdit={openEdit}
             />
           )}
