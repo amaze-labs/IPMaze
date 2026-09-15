@@ -5,7 +5,7 @@ Project context for Claude Code working on **IPMaze** — a lightweight IPAM (IP
 ## Stack
 
 - **Backend**: FastAPI + SQLModel + SQLite, Python 3.10+, uv for deps. Single `database.db` per user-installation (no postgres for now). Migrations: Alembic with batch mode for SQLite, `alembic upgrade head` runs automatically in the lifespan.
-- **Frontend**: React 18 + Vite + TypeScript + HeroUI + Tailwind. Server state: TanStack Query. Forms: React Hook Form + Zod. Maps: Leaflet + react-leaflet. PWA via `vite-plugin-pwa`.
+- **Frontend**: React 18 + Vite + TypeScript + HeroUI + Tailwind 4 (CSS-first — there is no `tailwind.config.js`). Server state: TanStack Query. Forms: React Hook Form + Zod. Maps: Leaflet + react-leaflet. PWA via `vite-plugin-pwa`.
 - **Deployment**: single Docker image (Dockerfile is 3-stage). SPA served by FastAPI's `StaticFiles` on port 8000 — no nginx, no CORS in prod.
 
 ## Repository layout
@@ -64,7 +64,11 @@ Keep them in sync.
 ## Frontend patterns
 
 - API client: `frontend/src/api/client.ts` (`apiFetch`). 401 dispatches `ipmaze:unauthorized` window event (clears the user via AuthContext). Public endpoints should opt out with `skipAuthEvent: true` (`/api/version`, `/api/auth/config`, `/api/auth/password-policy`).
-- Theme: `ThemeContext` controls dark/light AND accent color. Accent is HSL-generated from a user-picked hex, applied as CSS variables on `:root` (`--heroui-primary-*`, `--accent-*`). Gradients and glow shadows in `tailwind.config.js` reference these vars with hardcoded violet as fallback. **Don't hardcode hex colors in components** — use `text-primary-*`, `bg-primary/*`, or the accent CSS vars.
+- Theme: `ThemeContext` controls dark/light AND accent color. Accent is HSL-generated from a user-picked hex, applied as CSS variables on `:root` (`--heroui-primary-*`, `--accent-*`). Gradients and glow shadows are declared in `frontend/src/styles/globals.css` (`@utility` / `@theme`) and reference these vars with hardcoded violet as fallback; `frontend/scripts/check-accent-css.mjs` fails the build if any of them stops doing so. **Don't hardcode hex colors in components** — use `text-primary-*`, `bg-primary/*`, or the accent CSS vars.
+- Tailwind 4 is configured **in CSS**, at the top of `frontend/src/styles/globals.css`: `@import "tailwindcss"`, `@plugin "../../hero.js"` (HeroUI's palette and layout options — that file is the only thing left of the old `tailwind.config.js`), `@source` and `@custom-variant dark`. `@tailwindcss/vite` does the build; there is no `postcss.config.js` and no autoprefixer. Three things bite:
+  - `@source` needs the **directory** form (`"../../node_modules/@heroui"`). A glob in an intermediate path segment matches nothing, silently, and the whole HeroUI stylesheet disappears from the bundle. `@heroui/theme` is a direct devDependency only so that path stays where it is.
+  - A `*/` inside a CSS comment ends the comment. Writing a glob like that in prose there breaks the stylesheet with a parse error 200 lines further down.
+  - Two v4 preflight defaults are pinned back to their v3 values in `@layer base` (border colour `#e5e7eb` instead of `currentColor`, pointer cursor on buttons). Plenty of rows here say just `border` with no colour — don't remove the shim.
 - PWA: SW config in `frontend/vite.config.ts`. `runtimeCaching` declares `NetworkOnly` for `/api/*` and `/health`. New-version detection via `onNeedRefresh` callback in `main.tsx` + `PwaUpdatePrompt` banner.
 - Safe-area: utilities `.pt-safe-top` / `.pb-safe-bottom` in `globals.css` use `max(env(safe-area-inset-*), <minimum>)` so they keep a floor padding even outside iOS standalone.
 - Custom sidebar links: `UI_NAV_LINKS` (`Label|href[|icon];…`, parsed in `backend/ui_links.py`, served by `GET /api/ui/links`, authenticated) render as plain `<a>` rows above Settings in `Sidebar.tsx`; icons resolve through the `LINK_ICONS` allowlist there, external hrefs open in a new tab. A path served by something in front of IPMaze must also be in the SW `navigateFallbackDenylist` in `vite.config.ts`, or the service worker answers it with the SPA.
