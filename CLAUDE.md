@@ -5,7 +5,7 @@ Project context for Claude Code working on **IPMaze** — a lightweight IPAM (IP
 ## Stack
 
 - **Backend**: FastAPI + SQLModel + SQLite, Python 3.10+, uv for deps. Single `database.db` per user-installation (no postgres for now). Migrations: Alembic with batch mode for SQLite, `alembic upgrade head` runs automatically in the lifespan.
-- **Frontend**: React 18 + Vite + TypeScript + HeroUI + Tailwind 4 (CSS-first — there is no `tailwind.config.js`). Server state: TanStack Query. Forms: React Hook Form + Zod. Maps: Leaflet + react-leaflet. PWA via `vite-plugin-pwa`.
+- **Frontend**: React 19 + Vite + TypeScript + HeroUI + Tailwind 4 (CSS-first — there is no `tailwind.config.js`). Server state: TanStack Query. Forms: React Hook Form + Zod. Maps: Leaflet + react-leaflet. PWA via `vite-plugin-pwa`.
 - **Deployment**: single Docker image (Dockerfile is 3-stage). SPA served by FastAPI's `StaticFiles` on port 8000 — no nginx, no CORS in prod.
 
 ## Repository layout
