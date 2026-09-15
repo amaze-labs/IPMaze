@@ -1,6 +1,118 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import "tailwindcss";
+
+/* HeroUI's Tailwind plugin. Tailwind 4 dropped the implicit
+   `tailwind.config.js`, so the plugin — and with it the whole HeroUI
+   palette — is loaded from here; its options live in `hero.js`. */
+@plugin "../../hero.js";
+
+/* Source detection follows .gitignore, so node_modules is invisible by
+   default. HeroUI composes its class names inside its own dist, and without
+   this every component-specific utility (modal, tabs, dropdown, …) would be
+   tree-shaken out. It has to be the directory form — a glob in an
+   intermediate path segment (`@heroui`, star, `dist`, star-star) silently
+   matches nothing. @heroui/theme, the package holding most of those class
+   names, is a direct devDependency purely so it sits here at the top level
+   instead of nested under whichever HeroUI package npm decides to hoist it
+   into. */
+@source "../../node_modules/@heroui";
+
+/* v4 keys `dark:` off `prefers-color-scheme`; ThemeContext switches themes by
+   toggling `html.dark` / `html.light` (this replaces `darkMode: "class"`).
+   The v3 `future.hoverOnlyWhenSupported` flag is gone with no replacement —
+   compiling `hover:*` under `(hover: hover)` is v4's default behaviour. */
+@custom-variant dark (&:is(.dark *));
+
+@theme {
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, SFMono-Regular, Menlo, Consolas,
+    monospace;
+
+  /* Glows track the user-chosen accent via the --accent-* vars ThemeContext
+     injects. The hex fallback keeps the original violet until the user picks
+     something else (or before ThemeContext has hydrated). */
+  --shadow-glow: 0 0 0 1px color-mix(in srgb, var(--accent-500, #8B5CF6) 40%, transparent),
+    0 8px 32px -4px color-mix(in srgb, var(--accent-500, #8B5CF6) 50%, transparent);
+  --shadow-glow-sm: 0 0 24px -4px
+    color-mix(in srgb, var(--accent-500, #8B5CF6) 40%, transparent);
+
+  --animate-fade-in: fadeIn 400ms ease-out;
+  --animate-slide-up: slideUp 500ms cubic-bezier(0.22, 1, 0.36, 1);
+  --animate-pulse-glow: pulseGlow 3s ease-in-out infinite;
+
+  @keyframes fadeIn {
+    0% {
+      opacity: 0;
+    }
+    100% {
+      opacity: 1;
+    }
+  }
+  @keyframes slideUp {
+    0% {
+      opacity: 0;
+      transform: translateY(16px);
+    }
+    100% {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+  @keyframes pulseGlow {
+    0%,
+    100% {
+      opacity: 0.5;
+    }
+    50% {
+      opacity: 0.85;
+    }
+  }
+}
+
+/* The v3 `backgroundImage` theme keys. v4 has no such namespace and owns the
+   whole `bg-gradient-*` family itself, so these are plain utilities now —
+   same class names, same accent vars, same violet fallback. */
+@utility bg-gradient-primary {
+  background-image: linear-gradient(
+    135deg,
+    var(--accent-500, #8B5CF6) 0%,
+    var(--accent-700, #6D28D9) 50%,
+    #06b6d4 100%
+  );
+}
+@utility bg-gradient-primary-vivid {
+  background-image: linear-gradient(
+    135deg,
+    var(--accent-300, #A855F7) 0%,
+    var(--accent-500, #6366F1) 100%
+  );
+}
+@utility bg-gradient-text {
+  background-image: linear-gradient(
+    135deg,
+    #ffffff 0%,
+    var(--accent-300, #C4B5FD) 60%,
+    #67e8f9 100%
+  );
+}
+
+@layer base {
+  /* v4's preflight defaults the border and divide colour to `currentColor`;
+     v3 used gray-200. Plenty of rows here say just `border` with no colour,
+     which would otherwise start painting the text colour. */
+  *,
+  ::after,
+  ::before,
+  ::backdrop,
+  ::file-selector-button {
+    border-color: #e5e7eb;
+  }
+
+  /* v4's preflight also stopped giving buttons a pointer cursor. */
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+}
 
 html {
   /* `touch-action: manipulation` keeps native scroll + pinch (where
@@ -184,35 +296,33 @@ input[type="number"] {
  * usual layout. The `0px` fallback inside `env(..., 0px)` covers
  * browsers that don't know the variable at all.
  */
-@layer utilities {
-  .pt-safe-top {
-    padding-top: max(env(safe-area-inset-top, 0px), 1rem);
-  }
-  .pb-safe-bottom {
-    padding-bottom: max(env(safe-area-inset-bottom, 0px), 1rem);
-  }
-  .pl-safe-left {
-    padding-left: max(env(safe-area-inset-left, 0px), 0px);
-  }
-  .pr-safe-right {
-    padding-right: max(env(safe-area-inset-right, 0px), 0px);
-  }
-  /* Modal/drawer top inset on iOS PWA. Same as pt-safe-top but with a
-     smaller floor to avoid double-padding when the underlying header
-     already supplies its own vertical spacing. */
-  .pt-safe-modal {
-    padding-top: max(env(safe-area-inset-top, 0px), 0.75rem);
-  }
-  .pb-safe-modal {
-    padding-bottom: max(env(safe-area-inset-bottom, 0px), 0.75rem);
-  }
-  /* Absolute-position offset matching the iOS safe-area inset on top.
-     For HeroUI Modal closeButton override on fullscreen mobile modals —
-     the close button is `position: absolute` inside ModalContent and
-     ignores the header's padding, so we push it independently. */
-  .top-safe-modal {
-    top: max(env(safe-area-inset-top, 0px), 0.5rem);
-  }
+@utility pt-safe-top {
+  padding-top: max(env(safe-area-inset-top, 0px), 1rem);
+}
+@utility pb-safe-bottom {
+  padding-bottom: max(env(safe-area-inset-bottom, 0px), 1rem);
+}
+@utility pl-safe-left {
+  padding-left: max(env(safe-area-inset-left, 0px), 0px);
+}
+@utility pr-safe-right {
+  padding-right: max(env(safe-area-inset-right, 0px), 0px);
+}
+/* Modal/drawer top inset on iOS PWA. Same as pt-safe-top but with a
+   smaller floor to avoid double-padding when the underlying header
+   already supplies its own vertical spacing. */
+@utility pt-safe-modal {
+  padding-top: max(env(safe-area-inset-top, 0px), 0.75rem);
+}
+@utility pb-safe-modal {
+  padding-bottom: max(env(safe-area-inset-bottom, 0px), 0.75rem);
+}
+/* Absolute-position offset matching the iOS safe-area inset on top.
+   For HeroUI Modal closeButton override on fullscreen mobile modals —
+   the close button is `position: absolute` inside ModalContent and
+   ignores the header's padding, so we push it independently. */
+@utility top-safe-modal {
+  top: max(env(safe-area-inset-top, 0px), 0.5rem);
 }
 
 /* iOS PWA standalone: `apple-mobile-web-app-status-bar-style=black-translucent`
@@ -246,7 +356,7 @@ html.light::before {
   border-radius: 8px;
 }
 
-/* Topology canvas in fullscreen. Tailwind 3 has no `fullscreen:` variant, and
+/* Topology canvas in fullscreen. Tailwind has no `fullscreen:` variant, and
    the element's own height utility would otherwise win over the UA's
    :fullscreen sizing, leaving a letterboxed diagram on a black screen. */
 .topo-canvas:fullscreen {

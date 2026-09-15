@@ -1,5 +1,6 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
+import tailwindcss from "@tailwindcss/vite";
 import { VitePWA } from "vite-plugin-pwa";
 
 // We deliberately avoid `__dirname` / `node:path` here so vite.config.ts
@@ -15,6 +16,7 @@ export default defineConfig({
   worker: { format: "es" },
   plugins: [
     react(),
+    tailwindcss(),
     VitePWA({
       // "prompt", NOT "autoUpdate" (#137). The app is written for the prompt
       // flow — main.tsx passes `onNeedRefresh` and PwaUpdatePrompt shows a
