@@ -57,7 +57,7 @@ export interface BondConnectResult {
 
 const BondConnectResultSchema = z.object({
   created: z.array(ApplianceLinkSchema),
-  skipped: z.array(z.record(z.unknown())),
+  skipped: z.array(z.record(z.string(), z.unknown())),
 });
 
 export async function connectBond(

@@ -145,11 +145,11 @@ export const SiteCreateSchema = z.object({
   name: z.string().min(1, "Name is required").max(120, "Max 120 characters"),
   description: z.string().max(500).optional().nullable(),
   latitude: z
-    .number({ invalid_type_error: "Latitude must be a number" })
+    .number({ error: "Latitude must be a number" })
     .min(-90, "Min -90")
     .max(90, "Max 90"),
   longitude: z
-    .number({ invalid_type_error: "Longitude must be a number" })
+    .number({ error: "Longitude must be a number" })
     .min(-180, "Min -180")
     .max(180, "Max 180"),
   image_base64: z.string().nullable().optional(),
@@ -329,8 +329,8 @@ export const NetworkCreateSchema = z.object({
     .nullable(),
   dhcp_dns: z.array(z.string().regex(ipv4Regex)).optional().nullable(),
   vlan: z
-    .number({ invalid_type_error: "VLAN must be a number" })
-    .int()
+    .number({ error: "VLAN must be a number" })
+    .int("VLAN must be a whole number")
     .min(1, "Min 1")
     .max(4094, "Max 4094")
     .optional()
@@ -877,7 +877,7 @@ export const AuditEventSchema = z.object({
   ip: z.string().nullable().optional(),
   request_id: z.string().nullable().optional(),
   // Free-form structured extras; passthrough (we only display it).
-  event_metadata: z.record(z.unknown()).nullable().optional(),
+  event_metadata: z.record(z.string(), z.unknown()).nullable().optional(),
 });
 
 export type AuditEvent = z.infer<typeof AuditEventSchema>;
@@ -917,7 +917,7 @@ export const TopoNodeSchema = z.object({
   label: z.string(),
   // Grouping hint — raw site UUID (string), or null when none/ambiguous.
   site_id: z.string().nullable().optional(),
-  data: z.record(z.unknown()).default({}),
+  data: z.record(z.string(), z.unknown()).default({}),
 });
 
 export const TopoEdgeSchema = z.object({
@@ -926,7 +926,7 @@ export const TopoEdgeSchema = z.object({
   target: z.string(),
   layer: z.enum(TOPO_EDGE_LAYERS),
   kind: z.enum(TOPO_EDGE_KINDS),
-  data: z.record(z.unknown()).default({}),
+  data: z.record(z.string(), z.unknown()).default({}),
 });
 
 export const TopologyResponseSchema = z.object({
