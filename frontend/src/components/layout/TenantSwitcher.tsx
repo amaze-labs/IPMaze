@@ -68,7 +68,7 @@ export function TenantSwitcher({ onCreate, onSelect }: TenantSwitcherProps) {
           className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl bg-foreground/[0.03] border border-foreground/[0.06] hover:bg-foreground/[0.05] transition-colors text-left outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
         >
           {active ? (
-            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-primary text-white shrink-0 shadow-sm shadow-primary/40">
+            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-primary text-white shrink-0 shadow-xs shadow-primary/40">
               <Building2 size={15} strokeWidth={2} />
             </span>
           ) : (

@@ -260,7 +260,7 @@ export function TenantSettingsPage() {
           Back
         </Link>
         <div className="flex items-start gap-3">
-          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-primary text-white shrink-0 shadow-sm shadow-primary/40">
+          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-primary text-white shrink-0 shadow-xs shadow-primary/40">
             <Building2 size={18} strokeWidth={2} />
           </span>
           <div className="min-w-0">

@@ -63,7 +63,7 @@ function NodeHandles() {
 }
 
 const cardBase =
-  "rounded-xl border bg-content1/90 backdrop-blur-sm shadow-sm " +
+  "rounded-xl border bg-content1/90 backdrop-blur-xs shadow-xs " +
   "transition-colors hover:bg-content1 cursor-pointer select-none h-full w-full " +
   "flex flex-col overflow-hidden";
 
@@ -271,7 +271,7 @@ function VipNodeImpl({ data }: NodeProps) {
   const ip = (n.data as { ip?: string }).ip;
   return (
     <div
-      className="rounded-xl border border-warning/30 bg-content1/90 backdrop-blur-sm shadow-sm transition-colors hover:bg-content1 cursor-pointer select-none h-full w-full px-3 py-2 flex items-center gap-2.5"
+      className="rounded-xl border border-warning/30 bg-content1/90 backdrop-blur-xs shadow-xs transition-colors hover:bg-content1 cursor-pointer select-none h-full w-full px-3 py-2 flex items-center gap-2.5"
     >
       <NodeHandles />
       <IconBadge tone="bg-warning/15 text-warning">

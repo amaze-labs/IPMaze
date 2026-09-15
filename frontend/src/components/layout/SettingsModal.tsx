@@ -714,7 +714,7 @@ export function SettingsModal({
                             )}
 
                             {profileEditingAllowed && (
-                              <div className="absolute inset-0 flex items-center justify-center transition-opacity rounded-full opacity-0 pointer-events-none bg-background/70 backdrop-blur-sm group-hover:opacity-100 group-focus-within:opacity-100">
+                              <div className="absolute inset-0 flex items-center justify-center transition-opacity rounded-full opacity-0 pointer-events-none bg-background/70 backdrop-blur-xs group-hover:opacity-100 group-focus-within:opacity-100">
                                 <span className="text-[10px] uppercase tracking-[0.18em] font-semibold text-foreground">
                                   {avatarMutation.isPending ? "…" : "Upload"}
                                 </span>

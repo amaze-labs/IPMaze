@@ -657,7 +657,7 @@ export function InfrastructurePage() {
               inspectorOpen={!!selectedNode}
             />
             {(topologyQuery.isLoading || layingOut) && (
-              <div className="absolute inset-0 z-10 flex items-center justify-center bg-background/40 backdrop-blur-sm">
+              <div className="absolute inset-0 z-10 flex items-center justify-center bg-background/40 backdrop-blur-xs">
                 <Spinner color="primary" size="lg" />
               </div>
             )}
@@ -826,7 +826,7 @@ function Flow({
         <button
           type="button"
           onClick={() => fitView({ padding: 0.15, duration: 300 })}
-          className="inline-flex items-center gap-1.5 rounded-lg bg-content1/90 backdrop-blur border border-foreground/[0.1] px-2.5 py-1.5 text-xs text-default-600 hover:text-foreground hover:bg-content1 transition-colors shadow-sm"
+          className="inline-flex items-center gap-1.5 rounded-lg bg-content1/90 backdrop-blur border border-foreground/[0.1] px-2.5 py-1.5 text-xs text-default-600 hover:text-foreground hover:bg-content1 transition-colors shadow-xs"
         >
           <Crosshair size={13} />
           Fit view
@@ -835,7 +835,7 @@ function Flow({
           type="button"
           onClick={onToggleFullscreen}
           aria-label={isFullscreen ? "Exit fullscreen" : "Fullscreen"}
-          className="inline-flex items-center gap-1.5 rounded-lg bg-content1/90 backdrop-blur border border-foreground/[0.1] px-2.5 py-1.5 text-xs text-default-600 hover:text-foreground hover:bg-content1 transition-colors shadow-sm"
+          className="inline-flex items-center gap-1.5 rounded-lg bg-content1/90 backdrop-blur border border-foreground/[0.1] px-2.5 py-1.5 text-xs text-default-600 hover:text-foreground hover:bg-content1 transition-colors shadow-xs"
         >
           {isFullscreen ? <Minimize2 size={13} /> : <Maximize2 size={13} />}
           {isFullscreen ? "Exit" : "Fullscreen"}
