@@ -12,7 +12,7 @@ lists / updates / deletes rows carrying its own `external_source`, so
 **manually-created IPMaze data is never touched** (see
 [Manual rows are protected](#manual-rows-are-protected)).
 
-Image: `ghcr.io/ipmaze/ipmaze-omada:latest` (or a release version, e.g.
+Image: `ghcr.io/amaze-labs/ipmaze-omada:latest` (or a release version, e.g.
 `:1.2.3`), published by the **Release** workflow on every push to `main`;
 `:dev` test builds come from the manual **Build omada test image** workflow.
 
@@ -23,15 +23,15 @@ cp .env.example omada.env       # then edit omada.env
 
 # 1) Pre-flight: validate config + auth to both ends, write nothing.
 docker run --rm --env-file omada.env \
-  ghcr.io/ipmaze/ipmaze-omada:latest --check
+  ghcr.io/amaze-labs/ipmaze-omada:latest --check
 
 # 2) Preview the first sync without touching IPMaze.
 docker run --rm --env-file omada.env -e DRY_RUN=true -e RUN_ONCE=true \
-  ghcr.io/ipmaze/ipmaze-omada:latest
+  ghcr.io/amaze-labs/ipmaze-omada:latest
 
 # 3) Run the sync loop for real (full mirror every SYNC_INTERVAL_SECONDS).
 docker run -d --name ipmaze-omada --env-file omada.env --restart unless-stopped \
-  ghcr.io/ipmaze/ipmaze-omada:latest
+  ghcr.io/amaze-labs/ipmaze-omada:latest
 ```
 
 `--check` validates the config, authenticates to Omada (acquires an access

@@ -6,7 +6,7 @@ The same call also refreshes the Site's egress public IP. One container
 per Site. Server-side retention is 30 days per Site (auto-pruned on
 every report).
 
-Image: `ghcr.io/ipmaze/ipmaze-speedtest:latest` (or a release version, e.g.
+Image: `ghcr.io/amaze-labs/ipmaze-speedtest:latest` (or a release version, e.g.
 `:1.2.3`), published by the **Release** workflow on every push to `main`;
 `:dev` test builds come from the manual **Build speedtest test image**
 workflow. Configure with the
