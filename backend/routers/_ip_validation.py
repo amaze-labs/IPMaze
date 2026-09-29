@@ -78,14 +78,57 @@ class NetworkAllocation:
             taken.add(self.gateway)
         return taken
 
+    def _candidate_range(self) -> tuple[int, int]:
+        """Inclusive int bounds of `candidates()`: the whole network on
+        point-to-point, otherwise everything between network and broadcast."""
+        lo, hi = int(self.network.network_address), int(self.network.broadcast_address)
+        return (lo, hi) if not self.endpoints else (lo + 1, hi - 1)
+
+    def _pool_candidates(self) -> Optional[tuple[int, int]]:
+        """The pool clipped to the candidate range. The pool is only checked
+        for containment, so it may start on the network address or end on
+        the broadcast; those are not addresses `next-ip` could offer."""
+        if self.pool is None:
+            return None
+        c_lo, c_hi = self._candidate_range()
+        lo, hi = max(self.pool[0], c_lo), min(self.pool[1], c_hi)
+        return (lo, hi) if lo <= hi else None
+
+    def _allocated(self) -> set[int]:
+        """Taken addresses that are also candidates. A used address outside
+        the network (a row left behind by a subnet edit) or on an endpoint
+        (an appliance management IP is only checked for containment) is
+        already out of `usable()` and must not be subtracted twice."""
+        c_lo, c_hi = self._candidate_range()
+        out: set[int] = set()
+        for s in self._taken():
+            a = ip_address(s)
+            if a.version == self.network.version and c_lo <= int(a) <= c_hi:
+                out.add(int(a))
+        return out
+
     def pool_free(self) -> int:
         """Pool addresses nobody has allocated by hand: the ones `free`
         must NOT count, because the DHCP server will lease them."""
-        if self.pool is None:
+        pool = self._pool_candidates()
+        if pool is None:
             return 0
-        lo, hi = self.pool
-        inside = sum(1 for s in self._taken() if lo <= int(ip_address(s)) <= hi)
-        return self.pool_size() - inside
+        lo, hi = pool
+        inside = sum(1 for i in self._allocated() if lo <= i <= hi)
+        return hi - lo + 1 - inside
+
+    def free(self) -> int:
+        """How many addresses `first_free()` could hand out: candidates that
+        are neither taken nor in the pool. Arithmetic on counts, never an
+        enumeration of the network. `pool_free()` already leaves out the pool
+        addresses that are allocated, so every allocated candidate is
+        subtracted exactly once, inside the pool or not."""
+        return self.usable() - len(self._allocated()) - self.pool_free()
+
+    def gateway_is_free(self) -> bool:
+        """The gateway is set and no interface/VIP/appliance owns it (a CARP
+        VIP at the gateway already counts it as a VIP)."""
+        return bool(self.gateway) and self.gateway not in self.used
 
     def candidates(self) -> Iterator:
         # /31, /32 (and v6 /127, /128): every address is usable, so iterate

@@ -191,7 +191,6 @@ def read_networks_usage(
     for net in networks:
         used = host_ips[net.id] | vip_ips[net.id] | appliance_ips[net.id]
         alloc = network_allocation(net, used)
-        gateway_free = 1 if alloc.gateway and alloc.gateway not in used else 0
         out.append(
             NetworkUsage(
                 network_id=net.id,
@@ -199,11 +198,11 @@ def read_networks_usage(
                 hosts=len(host_ips[net.id]),
                 vips=len(vip_ips[net.id]),
                 appliances=len(appliance_ips[net.id]),
-                gateway=gateway_free,
+                gateway=1 if alloc.gateway_is_free() else 0,
                 reserved=len(alloc.endpoints),
                 dhcp_pool=alloc.pool_size(),
                 dhcp_clients=dhcp_clients[net.id],
-                free=alloc.usable() - len(used) - gateway_free - alloc.pool_free(),
+                free=alloc.free(),
                 next_ip=alloc.first_free(),
             )
         )
