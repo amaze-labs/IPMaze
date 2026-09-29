@@ -5,8 +5,19 @@ import { Menu } from "lucide-react";
 import { Sidebar } from "./Sidebar";
 import { AuroraBackground } from "@/components/common/AuroraBackground";
 import { GlobalSearchModal } from "@/components/common/GlobalSearchModal";
+import { cn } from "@/lib/utils";
+import { PageLayoutProvider, usePageLayout } from "./PageLayoutContext";
 
 export function AppShell() {
+  return (
+    <PageLayoutProvider>
+      <AppShellInner />
+    </PageLayoutProvider>
+  );
+}
+
+function AppShellInner() {
+  const { fullBleed } = usePageLayout();
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const location = useLocation();
@@ -52,7 +63,7 @@ export function AppShell() {
         onMobileClose={() => setMobileNavOpen(false)}
         onSearchOpen={() => setSearchOpen(true)}
       />
-      <main className="flex-1 min-w-0 overflow-x-hidden">
+      <main className={cn("flex-1 min-w-0 overflow-x-hidden", fullBleed && "flex flex-col min-h-dvh")}>
         {/* Mobile top bar — only below md */}
         <header className="md:hidden sticky top-0 z-30 flex items-center gap-3 h-14 px-3 bg-background/80 backdrop-blur-xl border-b border-foreground/[0.06] pt-safe-top [&]:h-[calc(3.5rem+var(--safe-top))]">
           <button
@@ -76,7 +87,13 @@ export function AppShell() {
           </div>
         </header>
 
-        <div className="max-w-[1400px] mx-auto px-4 sm:px-6 md:px-10 py-6 sm:py-8 md:py-10">
+        <div
+          className={
+            fullBleed
+              ? "flex-1 min-h-0 flex flex-col"
+              : "max-w-[1400px] mx-auto px-4 sm:px-6 md:px-10 py-6 sm:py-8 md:py-10"
+          }
+        >
           <Outlet />
         </div>
       </main>
