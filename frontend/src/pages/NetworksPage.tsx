@@ -86,10 +86,12 @@ export function NetworksPage() {
   // A network just deleted here stops being selected at once, before the
   // navigation back to the list renders (it runs in a transition): its
   // addresses query must not refetch into a 404 meanwhile.
+  // It stays "deleted" until the route has moved on AND the refetched list
+  // no longer has it, so a search hit on it cannot refetch it either.
   const [deletedId, setDeletedId] = useState<string | null>(null);
   useEffect(() => {
-    if (deletedId && networkId !== deletedId) setDeletedId(null);
-  }, [networkId, deletedId]);
+    if (deletedId && networkId !== deletedId && !networks.some((n) => n.id === deletedId)) setDeletedId(null);
+  }, [networkId, deletedId, networks]);
   // Looked up in ALL networks, not the scoped ones: `?site=A` with a
   // selected network of site B keeps B in the detail pane.
   const selected = networkId === deletedId ? null : (networks.find((n) => n.id === networkId) ?? null);
@@ -118,9 +120,14 @@ export function NetworksPage() {
   // its top, and come back to the list where it was left. Layout effect, so
   // it runs before the detail's own scroll-to-highlight.
   const listScrollY = useRef(0);
+  const networkIdRef = useRef(networkId);
+  networkIdRef.current = networkId;
   useEffect(() => {
     if (networkId) return;
     const onScroll = () => {
+      // A late scroll event after opening a network (the scroll-to-top
+      // below) must not overwrite the list position with 0.
+      if (networkIdRef.current) return;
       listScrollY.current = window.scrollY;
     };
     window.addEventListener("scroll", onScroll, { passive: true });
@@ -143,7 +150,11 @@ export function NetworksPage() {
   const trimmed = search.trim();
   const ipQuery = looksLikeIp(trimmed) ? trimmed : null;
   // Searched across every network, so an IP of another site still resolves.
-  const hitNetwork = useMemo(() => (ipQuery ? findOwningNetwork(ipQuery, networks) : null), [ipQuery, networks]);
+  // A network being deleted is no hit: its addresses would refetch into a 404.
+  const hitNetwork = useMemo(() => {
+    const n = ipQuery ? findOwningNetwork(ipQuery, networks) : null;
+    return n && n.id === deletedId ? null : n;
+  }, [ipQuery, networks, deletedId]);
   // The owner comes from the HIT network's addresses, which is the selected
   // network's query whenever the two are the same (one cache entry).
   const hitAddressesQ = useQuery({
@@ -154,8 +165,10 @@ export function NetworksPage() {
   const searchHit: IpSearchHit | null = useMemo(() => {
     if (!ipQuery) return null;
     const address = hitNetwork ? hitAddressesQ.data?.find((a) => a.ip === ipQuery) ?? null : null;
-    return { ip: ipQuery, network: hitNetwork, address, pending: !!hitNetwork && hitAddressesQ.isLoading };
-  }, [ipQuery, hitNetwork, hitAddressesQ.data, hitAddressesQ.isLoading]);
+    // A failed owner lookup is not "free" either: keep saying "checking…".
+    const pending = !!hitNetwork && (hitAddressesQ.isLoading || hitAddressesQ.isError);
+    return { ip: ipQuery, network: hitNetwork, address, pending };
+  }, [ipQuery, hitNetwork, hitAddressesQ.data, hitAddressesQ.isLoading, hitAddressesQ.isError]);
 
   // A dotted quad selects its network — once per query, so clicking another
   // row afterwards is not undone. `replace`: typing an address is not a trail
@@ -164,8 +177,6 @@ export function NetworksPage() {
   // Refs, not deps: `navigate` (hence `select`) changes identity on every
   // navigation, and re-running this on a row click would bounce the
   // selection straight back to the search hit.
-  const networkIdRef = useRef(networkId);
-  networkIdRef.current = networkId;
   const selectRef = useRef(select);
   selectRef.current = select;
   const hitNetworkId = hitNetwork?.id ?? null;
@@ -186,6 +197,8 @@ export function NetworksPage() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const el = document.activeElement;
+      // A modal owns the keyboard: "/" must not pull focus out from under it.
+      if (el?.closest('[role="dialog"], [role="alertdialog"]')) return;
       const inSearch = el === searchInputRef.current;
       const typing =
         el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || (el as HTMLElement | null)?.isContentEditable;
@@ -200,7 +213,8 @@ export function NetworksPage() {
         setHighlightIp(null);
       } else if (e.key === "Enter" && inSearch) {
         const id = hitNetworkIdRef.current;
-        if (id) selectRef.current(id);
+        // Already open: a second push would only duplicate the history entry.
+        if (id && id !== networkIdRef.current) selectRef.current(id);
       }
     };
     window.addEventListener("keydown", onKey, true);
@@ -240,7 +254,6 @@ export function NetworksPage() {
     const a = aggregateUsage(scoped.map((n) => usageById.get(n.id)).filter((u): u is NetworkUsage => !!u));
     return { networks: scoped.length, sites: new Set(scoped.map((n) => n.site_id)).size, percent: a.percent };
   }, [scoped, usageById]);
-  const totalSites = useMemo(() => new Set(scoped.map((n) => n.site_id)).size, [scoped]);
 
   const onAddHostAtList = useCallback((n: Network, ip: string | null) => setAddHost({ network_id: n.id, ip }), []);
   const onAddHostAtDetail = useCallback(
@@ -297,7 +310,7 @@ export function NetworksPage() {
         sort={sort}
         onSortChange={setSort}
         siteScoped={!!filters.siteId}
-        totalSites={totalSites}
+        totalSites={aggregate.sites}
         canWrite={canWrite}
         onAdd={() => setCreateOpen(true)}
         onAddHostAt={onAddHostAtList}
