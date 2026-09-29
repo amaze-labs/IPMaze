@@ -93,6 +93,9 @@ interface HostFormModalProps {
   host?: Host | null;
   labels: Label[];
   clusters: Cluster[];
+  /** Create mode only: seed the first staged interface with this network
+   *  and address ("Add host here" from a network's next-free card). */
+  initialInterface?: { network_id: string; ip: string | null } | null;
 }
 
 interface FormValues {
@@ -423,6 +426,7 @@ export function HostFormModal({
   host,
   labels,
   clusters,
+  initialInterface = null,
 }: HostFormModalProps) {
   const queryClient = useQueryClient();
   const { canWrite } = useTenant();
@@ -837,7 +841,20 @@ export function HostFormModal({
       setConfirmDeleteIface(null);
       // Create mode starts with one blank interface row so the common
       // single-NIC path is obvious; edit mode pulls interfaces from the API.
-      setStaged(host ? [] : [blankStaged()]);
+      setStaged(
+        host
+          ? []
+          : [
+              {
+                ...blankStaged(),
+                name: initialInterface ? "eth0" : "",
+                network_id: initialInterface?.network_id ?? null,
+                ip: initialInterface?.ip ?? null,
+                // addressing stays blankStaged()'s "static": a preset with no
+                // IP (full network) keeps the field open for a manual entry.
+              },
+            ]
+      );
       setStagedError(null);
       setClusterModalOpen(false);
       setLabelModalOpen(false);
@@ -851,7 +868,7 @@ export function HostFormModal({
       setConfirmDeleteBond(null);
       setPreviewOpen(true);
     }
-  }, [isOpen, host, reset]);
+  }, [isOpen, host, reset, initialInterface]);
 
   // Append a freshly staged interface, or replace the one being edited.
   const handleStage = (values: StagedInterfaceValues) => {
