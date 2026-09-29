@@ -154,6 +154,7 @@ export function ClusterFormModal({
       // hosts and vips lists must be refetched too.
       queryClient.invalidateQueries({ queryKey: ["hosts"] });
       queryClient.invalidateQueries({ queryKey: ["vips"] });
+      queryClient.invalidateQueries({ queryKey: ["networks"] });
       onClose();
     },
   });
@@ -166,6 +167,7 @@ export function ClusterFormModal({
       queryClient.invalidateQueries({ queryKey: ["clusters"] });
       queryClient.invalidateQueries({ queryKey: ["hosts"] });
       queryClient.invalidateQueries({ queryKey: ["vips"] });
+      queryClient.invalidateQueries({ queryKey: ["networks"] });
       setConfirmDeleteOpen(false);
       onClose();
     },

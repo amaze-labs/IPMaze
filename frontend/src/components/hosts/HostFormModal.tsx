@@ -954,6 +954,7 @@ export function HostFormModal({
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ["hosts"] });
       queryClient.invalidateQueries({ queryKey: ["interfaces"] });
+      queryClient.invalidateQueries({ queryKey: ["networks"] });
     },
   });
 
@@ -962,6 +963,7 @@ export function HostFormModal({
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["hosts"] });
       queryClient.invalidateQueries({ queryKey: ["interfaces"] });
+      queryClient.invalidateQueries({ queryKey: ["networks"] });
       setConfirmDeleteOpen(false);
       onClose();
     },

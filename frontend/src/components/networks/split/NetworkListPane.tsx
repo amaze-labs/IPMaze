@@ -18,7 +18,8 @@ export type NetworkSort = "site" | "prefix" | "vlan" | "utilization";
 export interface IpSearchHit {
   ip: string;
   network: Network | null;          // null = no network contains it
-  address: NetworkAddress | null;   // owner row when known (page fills it from the detail query)
+  address: NetworkAddress | null;   // owner row when known (page fills it from the addresses query)
+  pending?: boolean;                // the network's addresses are still loading: owner unknown yet
 }
 
 export interface NetworkListPaneProps {
@@ -541,8 +542,17 @@ function SearchAnswer({
     );
   }
 
-  // No owner row (or the addresses are still loading): answer what the
-  // network row alone can tell before calling the address free.
+  // Owner unknown until the network's addresses load: never call it free yet.
+  if (hit.pending) {
+    return (
+      <>
+        {ip} is in {where}, <span className="text-default-400">checking…</span>
+      </>
+    );
+  }
+
+  // No owner row: answer what the network row alone can tell before calling
+  // the address free.
   const n = ipToInt(hit.ip);
   const p = parseSubnet(net.subnet);
   const poolStart = net.dhcp_start ? ipToInt(net.dhcp_start) : Number.NaN;

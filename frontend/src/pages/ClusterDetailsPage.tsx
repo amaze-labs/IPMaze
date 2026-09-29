@@ -125,6 +125,7 @@ export function ClusterDetailsPage() {
       // hosts and vips so the UI reflects that.
       queryClient.invalidateQueries({ queryKey: ["hosts"] });
       queryClient.invalidateQueries({ queryKey: ["vips"] });
+      queryClient.invalidateQueries({ queryKey: ["networks"] });
       navigate("/clusters");
     },
   });

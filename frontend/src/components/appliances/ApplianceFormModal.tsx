@@ -312,6 +312,7 @@ export function ApplianceFormModal({
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["appliances"] });
+      queryClient.invalidateQueries({ queryKey: ["networks"] });
       onClose();
     },
   });
@@ -320,6 +321,7 @@ export function ApplianceFormModal({
     mutationFn: async () => deleteAppliance(appliance!.id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["appliances"] });
+      queryClient.invalidateQueries({ queryKey: ["networks"] });
       setConfirmDeleteOpen(false);
       onClose();
     },

@@ -296,6 +296,7 @@ export function HostDetailsPage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["hosts"] });
       queryClient.invalidateQueries({ queryKey: ["interfaces"] });
+      queryClient.invalidateQueries({ queryKey: ["networks"] });
       navigate("/hosts");
     },
   });
@@ -305,6 +306,7 @@ export function HostDetailsPage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["host-links"] });
       queryClient.invalidateQueries({ queryKey: ["interfaces"] });
+      queryClient.invalidateQueries({ queryKey: ["networks"] });
       queryClient.invalidateQueries({ queryKey: ["topology"] });
     },
   });

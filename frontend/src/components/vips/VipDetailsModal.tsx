@@ -71,6 +71,7 @@ export function VipDetailsModal({
     mutationFn: async () => deleteVip(vip!.id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["vips"] });
+      queryClient.invalidateQueries({ queryKey: ["networks"] });
       setConfirmDeleteOpen(false);
       onClose();
     },

@@ -1,243 +1,408 @@
-import { useMemo, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { useNavigate } from "react-router-dom";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Spinner } from "@heroui/react";
-import { FilterX, Plus, Network as NetworkIcon, RefreshCw } from "lucide-react";
+import { Network as NetworkIcon, RefreshCw, Trash2 } from "lucide-react";
 
-import { listNetworks } from "@/api/endpoints/networks";
+import { deleteNetwork, listNetworkAddresses, listNetworkUsage, listNetworks } from "@/api/endpoints/networks";
+import { listOverlayRoutes, listOverlays } from "@/api/endpoints/overlays";
 import { listSites } from "@/api/endpoints/sites";
 import { listWifis } from "@/api/endpoints/wifis";
-import { listInterfaces } from "@/api/endpoints/interfaces";
-import { listVips } from "@/api/endpoints/vips";
-import { Network } from "@/api/schemas";
-import { NetworksGrid } from "@/components/networks/NetworksGrid";
+import { listLabels } from "@/api/endpoints/labels";
+import { listClusters } from "@/api/endpoints/clusters";
+import type { Network, NetworkUsage, OverlayRoute } from "@/api/schemas";
+import { NetworkListPane, type IpSearchHit, type NetworkSort } from "@/components/networks/split/NetworkListPane";
+import NetworkDetailPane from "@/components/networks/split/NetworkDetailPane";
 import { NetworkFormModal } from "@/components/networks/NetworkFormModal";
-import {
-  NetworksFilterBar,
-  NetworksFilters,
-  emptyNetworksFilters,
-} from "@/components/networks/NetworksFilterBar";
+import { HostFormModal } from "@/components/hosts/HostFormModal";
+import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { EmptyState } from "@/components/common/EmptyState";
-import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
+import { useFullBleedLayout } from "@/components/layout/PageLayoutContext";
 import { useTenant } from "@/auth/TenantContext";
-import { useSiteScopedFilters } from "@/lib/useSiteScope";
-import { Button } from "@/components/ui/Button";
+import { SITE_PARAM, useSiteScopedFilters } from "@/lib/useSiteScope";
+import { findOwningNetwork, looksLikeIp } from "@/lib/ipSearch";
+import { ipInCidr } from "@/lib/ip";
+import { aggregateUsage } from "@/lib/utilization";
+import { advertisedNetworkIds, deriveSupernets, overlayNetworkIds } from "@/lib/overlaySupernets";
 
+interface Filters {
+  siteId: string | null;
+}
+
+/** Module-level so useQueries memoises it: the routes array keeps its
+ *  identity until a route query's data changes. */
+const flattenRoutes = (results: { data?: OverlayRoute[] }[]): OverlayRoute[] =>
+  results.flatMap((r) => r.data ?? []);
+
+/** Same breakpoint as Tailwind's `md:`, where both panes are on screen. */
+const SPLIT_MEDIA = "(min-width: 768px)";
+const isSplit = () => typeof window !== "undefined" && window.matchMedia?.(SPLIT_MEDIA).matches === true;
+
+/**
+ * Networks split view: the list pane on the left, the selected network on
+ * the right. The selection IS the route (`/networks/:networkId`), and
+ * `?site=` narrows the list only — a deep link to a network of another
+ * site still shows it in the detail pane.
+ */
 export function NetworksPage() {
+  useFullBleedLayout();
+  const { networkId = null } = useParams<{ networkId: string }>();
   const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const queryClient = useQueryClient();
   const { canWrite } = useTenant();
-  // Modal is now used ONLY for "Create network" — clicking an existing
-  // network navigates to its dedicated details page where the full
-  // IP map is embedded inline, so we no longer need a per-card "IP
-  // map" launcher modal.
-  const [createModalOpen, setCreateModalOpen] = useState(false);
-  const [filters, setFilters] = useSiteScopedFilters<NetworksFilters>(emptyNetworksFilters);
+  const [filters] = useSiteScopedFilters<Filters>({ siteId: null });
 
-  const networksQuery = useQuery({
-    queryKey: ["networks"],
-    queryFn: listNetworks,
-  });
-  const sitesQuery = useQuery({
-    queryKey: ["sites"],
-    queryFn: listSites,
-  });
-  const wifisQuery = useQuery({
-    queryKey: ["wifis"],
-    queryFn: listWifis,
-  });
-  const interfacesQuery = useQuery({
-    queryKey: ["interfaces"],
-    queryFn: listInterfaces,
-  });
-  const vipsQuery = useQuery({
-    queryKey: ["vips"],
-    queryFn: listVips,
+  // ---- data --------------------------------------------------------------
+  const networksQ = useQuery({ queryKey: ["networks"], queryFn: listNetworks });
+  const usageQ = useQuery({ queryKey: ["networks", "usage"], queryFn: listNetworkUsage });
+  const sitesQ = useQuery({ queryKey: ["sites"], queryFn: listSites });
+  const wifisQ = useQuery({ queryKey: ["wifis"], queryFn: listWifis });
+  const overlaysQ = useQuery({ queryKey: ["overlays"], queryFn: listOverlays });
+  const routes = useQueries({
+    queries: (overlaysQ.data ?? []).map((o) => ({
+      queryKey: ["overlays", o.id, "routes"],
+      queryFn: () => listOverlayRoutes(o.id),
+    })),
+    combine: flattenRoutes,
   });
 
-  const networks = networksQuery.data ?? [];
-  const sites = sitesQuery.data ?? [];
-  const wifis = wifisQuery.data ?? [];
-  const interfaces = interfacesQuery.data ?? [];
-  const vips = vipsQuery.data ?? [];
+  const networks = useMemo(() => networksQ.data ?? [], [networksQ.data]);
+  const sites = useMemo(() => sitesQ.data ?? [], [sitesQ.data]);
+  const wifis = useMemo(() => wifisQ.data ?? [], [wifisQ.data]);
+  const overlays = useMemo(() => overlaysQ.data ?? [], [overlaysQ.data]);
+  const usageById = useMemo(
+    () => new Map<string, NetworkUsage>((usageQ.data ?? []).map((u) => [u.network_id, u])),
+    [usageQ.data]
+  );
+  const supernets = useMemo(() => deriveSupernets(routes, overlays, networks), [routes, overlays, networks]);
+  const advertisedIds = useMemo(() => advertisedNetworkIds(routes), [routes]);
+  const overlayIds = useMemo(() => overlayNetworkIds(overlays), [overlays]);
 
-  const isLoading =
-    networksQuery.isLoading ||
-    sitesQuery.isLoading ||
-    wifisQuery.isLoading ||
-    interfacesQuery.isLoading ||
-    vipsQuery.isLoading;
-  const isError =
-    networksQuery.isError ||
-    sitesQuery.isError ||
-    wifisQuery.isError ||
-    interfacesQuery.isError ||
-    vipsQuery.isError;
-  const error =
-    networksQuery.error ??
-    sitesQuery.error ??
-    wifisQuery.error ??
-    interfacesQuery.error ??
-    vipsQuery.error;
+  const scoped = useMemo(
+    () => (filters.siteId ? networks.filter((n) => n.site_id === filters.siteId) : networks),
+    [networks, filters.siteId]
+  );
+  // A network just deleted here stops being selected at once, before the
+  // navigation back to the list renders (it runs in a transition): its
+  // addresses query must not refetch into a 404 meanwhile.
+  const [deletedId, setDeletedId] = useState<string | null>(null);
+  useEffect(() => {
+    if (deletedId && networkId !== deletedId) setDeletedId(null);
+  }, [networkId, deletedId]);
+  // Looked up in ALL networks, not the scoped ones: `?site=A` with a
+  // selected network of site B keeps B in the detail pane.
+  const selected = networkId === deletedId ? null : (networks.find((n) => n.id === networkId) ?? null);
+  // Malformed ids and ids outside the caller's scope are both just "not in
+  // the list": the list stays, the detail pane says so.
+  const notFound = !!networkId && networkId !== deletedId && networksQ.isSuccess && !selected;
 
-  const openCreate = () => setCreateModalOpen(true);
-  const openDetail = (network: Network) => navigate(`/networks/${network.id}`);
+  const addressesQ = useQuery({
+    queryKey: ["networks", selected?.id ?? null, "addresses"],
+    queryFn: () => listNetworkAddresses(selected!.id),
+    enabled: !!selected,
+  });
 
-  const filteredNetworks = useMemo(() => {
-    const q = filters.search.trim().toLowerCase();
-    return networks.filter((n) => {
-      if (filters.siteId && n.site_id !== filters.siteId) return false;
-      if (filters.wifiId && n.wifi_id !== filters.wifiId) return false;
-      if (filters.vlan && String(n.vlan ?? "") !== filters.vlan) return false;
-      if (filters.withDhcp === "yes" && n.dhcp_start == null) return false;
-      if (filters.withDhcp === "no" && n.dhcp_start != null) return false;
+  // ---- navigation (keeps ?site=) -------------------------------------------
+  const siteParam = params.get(SITE_PARAM);
+  const keepSite = useCallback(
+    (path: string) => (siteParam ? `${path}?${SITE_PARAM}=${encodeURIComponent(siteParam)}` : path),
+    [siteParam]
+  );
+  const select = useCallback(
+    (id: string, replace = false) => navigate(keepSite(`/networks/${id}`), { replace }),
+    [navigate, keepSite]
+  );
 
-      if (q) {
-        const matches =
-          n.subnet.toLowerCase().includes(q) ||
-          (n.description?.toLowerCase().includes(q) ?? false) ||
-          (n.gateway?.toLowerCase().includes(q) ?? false) ||
-          String(n.vlan ?? "").includes(q);
-        if (!matches) return false;
+  // Phones show one pane at a time on the window's scroll: open a network at
+  // its top, and come back to the list where it was left. Layout effect, so
+  // it runs before the detail's own scroll-to-highlight.
+  const listScrollY = useRef(0);
+  useEffect(() => {
+    if (networkId) return;
+    const onScroll = () => {
+      listScrollY.current = window.scrollY;
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, [networkId]);
+  const prevNetworkId = useRef(networkId);
+  useLayoutEffect(() => {
+    const prev = prevNetworkId.current;
+    prevNetworkId.current = networkId;
+    if (prev === networkId || isSplit()) return;
+    window.scrollTo(0, networkId ? 0 : listScrollY.current);
+  }, [networkId]);
+
+  // ---- search ------------------------------------------------------------
+  const [search, setSearch] = useState("");
+  const [sort, setSort] = useState<NetworkSort>("site");
+  const [highlightIp, setHighlightIp] = useState<string | null>(null);
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
+
+  const trimmed = search.trim();
+  const ipQuery = looksLikeIp(trimmed) ? trimmed : null;
+  // Searched across every network, so an IP of another site still resolves.
+  const hitNetwork = useMemo(() => (ipQuery ? findOwningNetwork(ipQuery, networks) : null), [ipQuery, networks]);
+  // The owner comes from the HIT network's addresses, which is the selected
+  // network's query whenever the two are the same (one cache entry).
+  const hitAddressesQ = useQuery({
+    queryKey: ["networks", hitNetwork?.id ?? null, "addresses"],
+    queryFn: () => listNetworkAddresses(hitNetwork!.id),
+    enabled: !!hitNetwork,
+  });
+  const searchHit: IpSearchHit | null = useMemo(() => {
+    if (!ipQuery) return null;
+    const address = hitNetwork ? hitAddressesQ.data?.find((a) => a.ip === ipQuery) ?? null : null;
+    return { ip: ipQuery, network: hitNetwork, address, pending: !!hitNetwork && hitAddressesQ.isLoading };
+  }, [ipQuery, hitNetwork, hitAddressesQ.data, hitAddressesQ.isLoading]);
+
+  // A dotted quad selects its network — once per query, so clicking another
+  // row afterwards is not undone. `replace`: typing an address is not a trail
+  // of history entries. On phones the list IS the page, so the selection
+  // there waits for Enter (below) instead of whisking the search box away.
+  // Refs, not deps: `navigate` (hence `select`) changes identity on every
+  // navigation, and re-running this on a row click would bounce the
+  // selection straight back to the search hit.
+  const networkIdRef = useRef(networkId);
+  networkIdRef.current = networkId;
+  const selectRef = useRef(select);
+  selectRef.current = select;
+  const hitNetworkId = hitNetwork?.id ?? null;
+  const hitNetworkIdRef = useRef(hitNetworkId);
+  hitNetworkIdRef.current = hitNetworkId;
+  const prevIpQuery = useRef<string | null>(null);
+  useEffect(() => {
+    const had = prevIpQuery.current;
+    prevIpQuery.current = ipQuery;
+    if (!ipQuery) {
+      if (had) setHighlightIp(null);
+      return;
+    }
+    setHighlightIp(hitNetworkId ? ipQuery : null);
+    if (hitNetworkId && hitNetworkId !== networkIdRef.current && isSplit()) selectRef.current(hitNetworkId, true);
+  }, [ipQuery, hitNetworkId]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const el = document.activeElement;
+      const inSearch = el === searchInputRef.current;
+      const typing =
+        el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || (el as HTMLElement | null)?.isContentEditable;
+      if (e.key === "/" && !typing && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        // Capture phase + stop: the app-wide "/" (search palette) must not
+        // also open on top of the list's own search box.
+        e.preventDefault();
+        e.stopPropagation();
+        searchInputRef.current?.focus();
+      } else if (e.key === "Escape" && inSearch) {
+        setSearch("");
+        setHighlightIp(null);
+      } else if (e.key === "Enter" && inSearch) {
+        const id = hitNetworkIdRef.current;
+        if (id) selectRef.current(id);
       }
-      return true;
-    });
-  }, [networks, filters]);
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, []);
 
-  const totalCount = networks.length;
-  const visibleCount = filteredNetworks.length;
-  const isFiltered =
-    filters.search.trim() !== "" ||
-    filters.siteId !== null ||
-    filters.wifiId !== null ||
-    filters.vlan !== null ||
-    filters.withDhcp !== "all";
+  // A highlight only means something inside the network on screen (the map's
+  // readout would otherwise offer "Add host here" for a foreign address).
+  const shownHighlight = highlightIp && selected && ipInCidr(highlightIp, selected.subnet) ? highlightIp : null;
 
-  const noSites = !sitesQuery.isLoading && sites.length === 0;
+  // ---- modals ------------------------------------------------------------
+  const [createOpen, setCreateOpen] = useState(false);
+  const [editOpen, setEditOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  // State, never an inline literal: HostFormModal re-seeds on a new object.
+  const [addHost, setAddHost] = useState<{ network_id: string; ip: string | null } | null>(null);
+  // Fetched lazily, when "Add host here" first opens the form (the cache
+  // keeps them afterwards).
+  const labelsQ = useQuery({ queryKey: ["labels"], queryFn: listLabels, enabled: !!addHost });
+  const clustersQ = useQuery({ queryKey: ["clusters"], queryFn: listClusters, enabled: !!addHost });
 
-  return (
-    <div className="animate-fade-in">
-      <header className="flex flex-col gap-4 pb-5 sm:pb-7">
-        <div className="flex items-start sm:items-end justify-between gap-3 sm:gap-4 flex-col sm:flex-row">
-          <div>
-            <p className="text-[10px] uppercase tracking-[0.22em] text-default-400 font-medium mb-2.5 inline-flex items-center gap-2">
-              <span className="relative flex h-1.5 w-1.5">
-                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-primary opacity-75" />
-                <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-primary" />
-              </span>
-              IP planning
-            </p>
-            <h1 className="text-2xl sm:text-3xl md:text-4xl font-semibold tracking-tight flex items-baseline gap-3">
-              <span className="bg-gradient-text bg-clip-text text-transparent">
-                Networks
-              </span>
-              <span className="text-base text-default-400 font-mono tabular-nums">
-                {isFiltered
-                  ? `${String(visibleCount).padStart(2, "0")} / ${String(totalCount).padStart(2, "0")}`
-                  : String(totalCount).padStart(2, "0")}
-              </span>
-            </h1>
-            <p className="text-sm text-default-500 mt-2 leading-relaxed">
-              Subnets, VLANs and DHCP scopes deployed across your sites.
-            </p>
-          </div>
+  const deleteMutation = useMutation({
+    mutationFn: (id: string) => deleteNetwork(id),
+    onSuccess: (_data, id) => {
+      setDeletedId(id);
+      setDeleteOpen(false);
+      navigate(keepSite("/networks"));
+      queryClient.removeQueries({ queryKey: ["networks", id, "addresses"], exact: true });
+      queryClient.invalidateQueries({ queryKey: ["networks"] });
+      queryClient.invalidateQueries({ queryKey: ["interfaces"] });
+      queryClient.invalidateQueries({ queryKey: ["vips"] });
+      queryClient.invalidateQueries({ queryKey: ["topology"] });
+    },
+  });
 
-          <ReadOnlyTooltip show={!canWrite}>
-            <Button
-              variant="primary"
-              startContent={<Plus size={16} />}
-              className="!rounded-full shadow-glow-sm font-medium w-full sm:w-auto"
-              onPress={openCreate}
-              isDisabled={!canWrite || noSites}
-            >
-              New network
-            </Button>
-          </ReadOnlyTooltip>
-        </div>
-      </header>
+  const aggregate = useMemo(() => {
+    const a = aggregateUsage(scoped.map((n) => usageById.get(n.id)).filter((u): u is NetworkUsage => !!u));
+    return { networks: scoped.length, sites: new Set(scoped.map((n) => n.site_id)).size, percent: a.percent };
+  }, [scoped, usageById]);
+  const totalSites = useMemo(() => new Set(scoped.map((n) => n.site_id)).size, [scoped]);
 
-      {isLoading ? (
-        <div className="flex items-center justify-center py-24">
+  const onAddHostAtList = useCallback((n: Network, ip: string | null) => setAddHost({ network_id: n.id, ip }), []);
+  const onAddHostAtDetail = useCallback(
+    (ip: string | null) => {
+      if (selected) setAddHost({ network_id: selected.id, ip });
+    },
+    [selected]
+  );
+  const backToList = useCallback(() => navigate(keepSite("/networks")), [navigate, keepSite]);
+
+  // ---- render ------------------------------------------------------------
+  let listPane: ReactNode;
+  if (networksQ.isLoading || sitesQ.isLoading) {
+    listPane = (
+      <PaneShell>
+        <div className="flex flex-1 items-center justify-center py-24">
           <Spinner color="accent" size="lg" />
         </div>
-      ) : isError ? (
+      </PaneShell>
+    );
+  } else if (networksQ.isError || sitesQ.isError) {
+    listPane = (
+      <PaneShell>
         <EmptyState
           icon={<NetworkIcon size={24} />}
           title="Couldn't load networks"
-          description={(error as Error).message}
+          description={((networksQ.error ?? sitesQ.error) as Error | null)?.message}
           action={{
             label: "Retry",
             icon: <RefreshCw size={14} />,
             onClick: () => {
-              networksQuery.refetch();
-              sitesQuery.refetch();
-              wifisQuery.refetch();
-              interfacesQuery.refetch();
-              vipsQuery.refetch();
+              networksQ.refetch();
+              sitesQ.refetch();
+              usageQ.refetch();
             },
           }}
         />
-      ) : noSites ? (
-        <EmptyState
-          icon={<NetworkIcon size={24} />}
-          title="Create a site first"
-          description="Networks live inside a physical site. Create your first site, then come back here to add a network."
-        />
-      ) : networks.length === 0 ? (
-        <EmptyState
-          icon={<NetworkIcon size={24} />}
-          title="No networks yet"
-          description="Add your first subnet to start mapping your IP space. Set VLAN, gateway and DHCP scope at creation."
-          action={
-            canWrite
-              ? {
-                  label: "Create your first network",
-                  icon: <Plus size={14} />,
-                  onClick: openCreate,
-                }
-              : undefined
-          }
-        />
-      ) : (
-        <>
-          <NetworksFilterBar
-            value={filters}
-            onChange={setFilters}
-            sites={sites}
-            wifis={wifis}
-            networks={networks}
-          />
+      </PaneShell>
+    );
+  } else {
+    listPane = (
+      <NetworkListPane
+        networks={scoped}
+        sites={sites}
+        usageById={usageById}
+        supernets={supernets}
+        advertisedIds={advertisedIds}
+        overlayIds={overlayIds}
+        selectedId={networkId}
+        onSelect={select}
+        search={search}
+        onSearchChange={setSearch}
+        searchHit={searchHit}
+        sort={sort}
+        onSortChange={setSort}
+        siteScoped={!!filters.siteId}
+        totalSites={totalSites}
+        canWrite={canWrite}
+        onAdd={() => setCreateOpen(true)}
+        onAddHostAt={onAddHostAtList}
+        searchInputRef={searchInputRef}
+      />
+    );
+  }
 
-          {filteredNetworks.length === 0 ? (
-            <EmptyState
-              icon={<NetworkIcon size={24} />}
-              title="No networks match these filters"
-              description="Try adjusting your search, or clear the filters to see all networks."
-              action={{
-                label: "Clear filters",
-                icon: <FilterX size={14} />,
-                onClick: () => setFilters(emptyNetworksFilters),
-              }}
-            />
-          ) : (
-            <NetworksGrid
-              networks={filteredNetworks}
-              sites={sites}
-              wifis={wifis}
-              interfaces={interfaces}
-              vips={vips}
-              onEdit={openDetail}
-            />
-          )}
-        </>
-      )}
+  const detailOnPhone = !!networkId;
+  return (
+    // md+: exactly the viewport (no mobile bar there), so each pane scrolls
+    // on its own — `flex-none`, since a flex-1 basis would override the
+    // height in the shell's content-sized column. Phones: one pane at a
+    // time, on the normal page scroll.
+    <div className="flex w-full flex-1 min-h-0 md:h-dvh md:flex-none">
+      <div className={detailOnPhone ? "hidden md:flex md:min-h-0 md:flex-col" : "flex w-full flex-col md:w-auto md:min-h-0"}>
+        {listPane}
+      </div>
+      <div
+        className={
+          detailOnPhone
+            ? "flex min-w-0 flex-1 flex-col md:min-h-0"
+            : "hidden md:flex md:min-h-0 md:min-w-0 md:flex-1 md:flex-col"
+        }
+      >
+        {networksQ.isLoading && networkId ? (
+          <div className="flex flex-1 items-center justify-center py-24">
+            <Spinner color="accent" size="lg" />
+          </div>
+        ) : (
+          <NetworkDetailPane
+            network={selected}
+            notFound={notFound}
+            site={sites.find((s) => s.id === selected?.site_id)}
+            wifi={wifis.find((w) => w.id === selected?.wifi_id)}
+            usage={selected ? usageById.get(selected.id) : undefined}
+            addresses={addressesQ.data ?? []}
+            addressesLoading={addressesQ.isLoading}
+            advertised={!!selected && advertisedIds.has(selected.id)}
+            overlay={!!selected && overlayIds.has(selected.id)}
+            highlightIp={shownHighlight}
+            onHighlight={setHighlightIp}
+            aggregate={aggregate}
+            canWrite={canWrite}
+            onEdit={() => setEditOpen(true)}
+            onDelete={() => setDeleteOpen(true)}
+            onAddHostAt={onAddHostAtDetail}
+            onBack={backToList}
+          />
+        )}
+      </div>
 
       <NetworkFormModal
-        isOpen={createModalOpen}
-        onClose={() => setCreateModalOpen(false)}
+        isOpen={createOpen}
+        onClose={() => setCreateOpen(false)}
         network={null}
         sites={sites}
         wifis={wifis}
+        onCreated={(n: Network) => select(n.id)}
+      />
+      <NetworkFormModal
+        isOpen={editOpen}
+        onClose={() => setEditOpen(false)}
+        network={selected}
+        sites={sites}
+        wifis={wifis}
+      />
+      <HostFormModal
+        isOpen={!!addHost}
+        onClose={() => setAddHost(null)}
+        host={null}
+        labels={labelsQ.data ?? []}
+        clusters={clustersQ.data ?? []}
+        initialInterface={addHost}
+      />
+      <ConfirmDialog
+        isOpen={deleteOpen}
+        onClose={() => setDeleteOpen(false)}
+        onConfirm={() => selected && deleteMutation.mutate(selected.id)}
+        title={`Delete "${selected?.subnet ?? ""}"?`}
+        description={
+          <>
+            This will permanently remove the network and{" "}
+            <span className="text-foreground font-medium">cascade-delete</span> all interfaces inside it. This action
+            cannot be undone.
+          </>
+        }
+        confirmLabel="Delete network"
+        cancelLabel="Cancel"
+        variant="danger"
+        icon={<Trash2 size={18} strokeWidth={2} />}
+        isLoading={deleteMutation.isPending}
       />
     </div>
+  );
+}
+
+/** Same frame as NetworkListPane, for its loading and error states. */
+function PaneShell({ children }: { children: ReactNode }) {
+  return (
+    <section
+      aria-label="Network list"
+      className="flex h-full min-h-0 w-full flex-col bg-content1 md:w-[380px] md:shrink-0 md:border-r md:border-foreground/[0.06]"
+    >
+      {children}
+    </section>
   );
 }

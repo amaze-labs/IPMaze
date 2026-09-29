@@ -73,6 +73,7 @@ export function VipDetailsPage() {
     mutationFn: async () => deleteVip(vipId as string),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["vips"] });
+      queryClient.invalidateQueries({ queryKey: ["networks"] });
       navigate("/vips");
     },
   });

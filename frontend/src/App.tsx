@@ -9,7 +9,6 @@ import { ResetPasswordPage } from "@/pages/ResetPasswordPage";
 import { SitesPage } from "@/pages/SitesPage";
 import { SiteDetailsPage } from "@/pages/SiteDetailsPage";
 import { NetworksPage } from "@/pages/NetworksPage";
-import { NetworkDetailsPage } from "@/pages/NetworkDetailsPage";
 import { HostsPage } from "@/pages/HostsPage";
 import { HostDetailsPage } from "@/pages/HostDetailsPage";
 import { AppliancesPage } from "@/pages/AppliancesPage";
@@ -43,7 +42,7 @@ export default function App() {
         <Route path="/sites" element={<SitesPage />} />
         <Route path="/sites/:siteId" element={<SiteDetailsPage />} />
         <Route path="/networks" element={<NetworksPage />} />
-        <Route path="/networks/:networkId" element={<NetworkDetailsPage />} />
+        <Route path="/networks/:networkId" element={<NetworksPage />} />
         <Route path="/hosts" element={<HostsPage />} />
         <Route path="/hosts/:hostId" element={<HostDetailsPage />} />
         <Route path="/appliances" element={<AppliancesPage />} />

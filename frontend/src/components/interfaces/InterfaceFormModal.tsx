@@ -227,6 +227,7 @@ export function InterfaceFormModal({
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["interfaces"] });
+      queryClient.invalidateQueries({ queryKey: ["networks"] });
       onClose();
     },
   });
