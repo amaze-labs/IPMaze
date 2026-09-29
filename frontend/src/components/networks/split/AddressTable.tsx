@@ -1,0 +1,409 @@
+import { useEffect, useMemo, useRef } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import { Cable, Cpu, HardDrive, Router, Waypoints, type LucideIcon } from "lucide-react";
+
+import type { AddressKind, Network, NetworkAddress } from "@/api/schemas";
+import { CopyableValue } from "@/components/common/CopyableValue";
+import { ToggleSwitch } from "@/components/ui/fields";
+import { clusterColor } from "@/lib/clusterColor";
+import { blockCount, blockRange } from "@/lib/ipSearch";
+import { intToIp, ipToInt } from "@/lib/subnet";
+
+/**
+ * Where a row leads: hosts win over VIPs, VIPs over appliances. Appliances
+ * have no detail route yet, so they link to the list. `null` for reserved
+ * and bare gateway rows — nothing to open.
+ */
+export function rowLinkTarget(row: NetworkAddress): string | null {
+  if (row.host_id) return `/hosts/${row.host_id}`;
+  if (row.vip_id) return `/vips/${row.vip_id}`;
+  // No appliance detail route yet — link to the appliances list.
+  if (row.appliance_id) return `/appliances`;
+  return null;
+}
+
+/** Status chip look per address kind. Gateway is a foreground outline, never
+ *  a colour: it has to stay distinct from the accent-tinted appliance chip
+ *  whatever accent the user picked. */
+export const KIND_META: Record<AddressKind, { label: string; className: string }> = {
+  reserved: { label: "Reserved", className: "border-warning/35 bg-warning/10 text-warning" },
+  gateway: { label: "Gateway", className: "border-foreground/50 bg-transparent text-foreground" },
+  host: { label: "Host", className: "border-success/35 bg-success/10 text-success" },
+  vip: { label: "VIP", className: "border-vip/35 bg-vip/10 text-vip" },
+  appliance: { label: "Appliance", className: "border-primary/35 bg-primary/10 text-primary" },
+};
+
+const CHIP =
+  "inline-flex items-center h-5 px-2 rounded-full border text-[10px] uppercase tracking-wider font-medium whitespace-nowrap";
+
+/** Kind chip, plus a "+ GW" outline chip when the row also sits at the gateway. */
+export function KindChips({ row }: { row: NetworkAddress }) {
+  const meta = KIND_META[row.kind];
+  return (
+    <span className="inline-flex items-center gap-1">
+      <span className={`${CHIP} ${meta.className}`}>{meta.label}</span>
+      {row.gateway && row.kind !== "gateway" && (
+        <span className={`${CHIP} ${KIND_META.gateway.className}`}>+ GW</span>
+      )}
+    </span>
+  );
+}
+
+/** Icon for the owner of an address. */
+export function ownerIcon(row: NetworkAddress): LucideIcon {
+  if (row.kind === "vip") return Waypoints;
+  if (row.kind === "appliance" || row.kind === "gateway") return Router;
+  return row.host_kind === "virtual" ? Cpu : HardDrive;
+}
+
+/** Border-only cluster chip, coloured from the cluster id. */
+export function ClusterChip({ cluster }: { cluster: { id: string; name: string } }) {
+  const color = clusterColor(cluster.id);
+  return (
+    <span
+      className="inline-flex items-center h-5 px-2 rounded-full border text-[9px] uppercase tracking-wider font-medium whitespace-nowrap"
+      style={{ borderColor: color.borderColor, color: color.color }}
+    >
+      {cluster.name}
+    </span>
+  );
+}
+
+/** A table row: an allocated address, or (with Show free) an unowned one of
+ *  the current block. `inPool` marks the unowned addresses inside the DHCP
+ *  pool: they are not free (next-ip never hands them out). */
+type Row =
+  | { type: "addr"; ip: string; row: NetworkAddress }
+  | { type: "free"; ip: string; inPool: boolean };
+
+const dash = <span className="text-default-400/60 text-xs">—</span>;
+
+export interface AddressTableProps {
+  network: Network;
+  addresses: NetworkAddress[];
+  highlightIp: string | null;
+  showFree: boolean;
+  onShowFreeChange: (v: boolean) => void;
+  /** Index of the /24 block whose free addresses Show free lists. */
+  block: number;
+  /** Addresses still loading: draws skeleton rows under the header. */
+  loading?: boolean;
+}
+
+export default function AddressTable({
+  network,
+  addresses,
+  highlightIp,
+  showFree,
+  onShowFreeChange,
+  block,
+  loading = false,
+}: AddressTableProps) {
+  const allocated = useMemo(() => addresses.filter((a) => a.kind !== "reserved"), [addresses]);
+  // IPv6 has no blocks, so there is nothing to enumerate for Show free.
+  const canShowFree = blockCount(network.subnet) > 0;
+
+  const rows = useMemo<Row[]>(() => {
+    const own: Row[] = addresses.map((row) => ({ type: "addr", ip: row.ip, row }));
+    if (!showFree || !canShowFree) return own;
+    const { startInt, endInt } = blockRange(network.subnet, block);
+    const taken = new Set(addresses.map((a) => ipToInt(a.ip)));
+    const poolStart = network.dhcp_start ? ipToInt(network.dhcp_start) : Number.NaN;
+    const poolEnd = network.dhcp_end ? ipToInt(network.dhcp_end) : Number.NaN;
+    const free: Row[] = [];
+    // One block is at most 256 addresses: the enumeration is bounded.
+    for (let n = startInt; n <= endInt; n++) {
+      if (taken.has(n)) continue;
+      free.push({ type: "free", ip: intToIp(n), inPool: n >= poolStart && n <= poolEnd });
+    }
+    return [...own, ...free].sort((a, b) => ipToInt(a.ip) - ipToInt(b.ip));
+  }, [addresses, showFree, canShowFree, network.subnet, network.dhcp_start, network.dhcp_end, block]);
+
+  // A map click or a search hit on an unowned address of the current block
+  // has no row until Show free is on: turn it on so the row exists.
+  useEffect(() => {
+    if (!highlightIp || showFree || !canShowFree || loading) return;
+    if (addresses.some((a) => a.ip === highlightIp)) return;
+    const n = ipToInt(highlightIp);
+    const { startInt, endInt } = blockRange(network.subnet, block);
+    if (n >= startInt && n <= endInt) onShowFreeChange(true);
+  }, [highlightIp, showFree, canShowFree, loading, addresses, network.subnet, block, onShowFreeChange]);
+
+  // Scroll the highlighted row into view once per highlight, as soon as the
+  // row exists (it may appear a render later, after Show free kicks in).
+  const scrolledTo = useRef<string | null>(null);
+  useEffect(() => {
+    if (!highlightIp) {
+      scrolledTo.current = null;
+      return;
+    }
+    if (scrolledTo.current === highlightIp) return;
+    // Desktop table row and phone list item both exist; scroll the visible one.
+    const candidates = [
+      document.getElementById(`addr-${highlightIp}`),
+      document.getElementById(`addr-m-${highlightIp}`),
+    ];
+    const el = candidates.find((c) => c && c.offsetParent !== null);
+    if (!el) return;
+    scrolledTo.current = highlightIp;
+    el.scrollIntoView({ block: "nearest" });
+  }, [highlightIp, rows]);
+
+  return (
+    <div>
+      <div className="flex items-center gap-3 px-4 md:px-6 pt-5 pb-3">
+        <h3 className="text-sm font-medium">Addresses</h3>
+        <span className="text-xs text-default-400 font-mono tabular-nums">
+          {allocated.length} allocated
+        </span>
+        {canShowFree && (
+          <ToggleSwitch
+            size="sm"
+            isSelected={showFree}
+            onValueChange={onShowFreeChange}
+            aria-label="Show free addresses"
+            className="ml-auto"
+          >
+            <span className="text-xs text-default-500">Show free</span>
+          </ToggleSwitch>
+        )}
+      </div>
+
+      {loading ? (
+        <div className="px-4 md:px-6 pb-6 flex flex-col gap-2" aria-busy="true" aria-label="Loading addresses">
+          {Array.from({ length: 6 }, (_, i) => (
+            <div key={i} className="h-8 rounded-medium bg-content2/60 animate-pulse" />
+          ))}
+        </div>
+      ) : (
+        <>
+          {/* Phone: compact rows. */}
+          <ul className="md:hidden divide-y divide-foreground/[0.05] border-t border-foreground/[0.06]">
+            {rows.length === 0 && (
+              <li className="py-10 text-center text-sm text-default-500">No allocated addresses.</li>
+            )}
+            {rows.map((r) => (
+              <MobileRow key={r.ip} r={r} highlighted={r.ip === highlightIp} />
+            ))}
+          </ul>
+
+          <table aria-label="Addresses" className="hidden md:table w-full table-fixed text-[13px] border-collapse">
+            <colgroup>
+              <col className="w-[150px]" />
+              <col className="w-[128px]" />
+              <col />
+              <col className="w-[96px]" />
+              <col className="w-[160px]" />
+              <col className="w-[18%]" />
+            </colgroup>
+            <thead>
+              <tr>
+                {["IP", "Status", "Host", "Interface", "MAC", "Notes"].map((label) => (
+                  <th
+                    key={label}
+                    // Sticks under the pane's own sticky header strip, whose
+                    // height the pane publishes as --detail-head.
+                    className="sticky top-[var(--detail-head,0px)] z-[5] bg-background text-left text-[11px] font-medium text-default-400 px-3 py-2 border-b border-foreground/[0.08] first:pl-6 last:pr-6 whitespace-nowrap"
+                  >
+                    {label}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {rows.length === 0 && (
+                <tr>
+                  <td colSpan={6} className="py-10 text-center text-sm text-default-500">
+                    No allocated addresses.
+                  </td>
+                </tr>
+              )}
+              {rows.map((r) => (
+                <TableRow key={r.ip} r={r} highlighted={r.ip === highlightIp} />
+              ))}
+            </tbody>
+          </table>
+        </>
+      )}
+
+      {network.dhcp_start && (
+        <p className="px-4 md:px-6 pt-3 pb-8 text-xs text-default-400">
+          DHCP leases are not listed: a DHCP interface has no address in IPMaze.
+        </p>
+      )}
+    </div>
+  );
+}
+
+// Scroll margin keeps a scrolled-to row clear of the sticky strip + thead.
+const SCROLL_MARGIN = "scroll-mt-[calc(var(--detail-head,0px)+2.5rem)]";
+
+function FreeChip({ inPool }: { inPool: boolean }) {
+  return inPool ? (
+    <span className={`${CHIP} border-secondary/30 bg-secondary/10 text-secondary`}>DHCP pool</span>
+  ) : (
+    <span className={`${CHIP} border-foreground/[0.1] bg-foreground/[0.03] text-default-400`}>Free</span>
+  );
+}
+
+function TableRow({ r, highlighted }: { r: Row; highlighted: boolean }) {
+  const navigate = useNavigate();
+  const hl = highlighted ? " bg-primary/[0.08]" : "";
+
+  if (r.type === "free") {
+    return (
+      <tr id={`addr-${r.ip}`} className={`${SCROLL_MARGIN} border-b border-foreground/[0.04] text-default-400${hl}`}>
+        <td className="py-1.5 px-3 pl-6">
+          <CopyableValue value={r.ip} kind="IP" className="font-mono tabular-nums" />
+        </td>
+        <td className="py-1.5 px-3">
+          <FreeChip inPool={r.inPool} />
+        </td>
+        <td className="py-1.5 px-3">{dash}</td>
+        <td className="py-1.5 px-3">{dash}</td>
+        <td className="py-1.5 px-3">{dash}</td>
+        <td className="py-1.5 px-3 pr-6">{dash}</td>
+      </tr>
+    );
+  }
+
+  const row = r.row;
+  const linkTo = rowLinkTarget(row);
+  const Icon = ownerIcon(row);
+  const notes = row.label ?? row.model;
+
+  // A <tr> can't be wrapped in a <Link> (invalid HTML), so the row
+  // replicates browser-link semantics:
+  //   - left click             → navigate same tab
+  //   - ctrl/meta + left click → new tab (window.open)
+  //   - middle click           → new tab (via onAuxClick + button=1)
+  const handleClick = (e: React.MouseEvent<HTMLTableRowElement>) => {
+    if (!linkTo) return;
+    if (e.ctrlKey || e.metaKey) {
+      e.preventDefault();
+      window.open(linkTo, "_blank", "noopener,noreferrer");
+      return;
+    }
+    navigate(linkTo);
+  };
+  const handleAuxClick = (e: React.MouseEvent<HTMLTableRowElement>) => {
+    if (!linkTo) return;
+    if (e.button === 1) {
+      e.preventDefault();
+      window.open(linkTo, "_blank", "noopener,noreferrer");
+    }
+  };
+
+  return (
+    <tr
+      id={`addr-${row.ip}`}
+      className={
+        `${SCROLL_MARGIN} border-b border-foreground/[0.04]` +
+        (linkTo ? " cursor-pointer hover:bg-content1 transition-colors" : "") +
+        hl
+      }
+      onClick={linkTo ? handleClick : undefined}
+      onAuxClick={linkTo ? handleAuxClick : undefined}
+    >
+      <td className="py-1.5 px-3 pl-6">
+        <CopyableValue value={row.ip} kind="IP" className="font-mono text-foreground tabular-nums" />
+      </td>
+      <td className="py-1.5 px-3">
+        <KindChips row={row} />
+      </td>
+      <td className="py-1.5 px-3">
+        {row.hostname ? (
+          <div className="flex items-center gap-2 min-w-0">
+            <Icon size={13} className="text-default-400 shrink-0" />
+            <span className="font-medium truncate">{row.hostname}</span>
+            {row.cluster && <ClusterChip cluster={row.cluster} />}
+          </div>
+        ) : (
+          dash
+        )}
+      </td>
+      <td className="py-1.5 px-3">
+        {row.interface ? (
+          <span className="font-mono text-xs truncate block">{row.interface}</span>
+        ) : (
+          dash
+        )}
+      </td>
+      <td className="py-1.5 px-3">
+        {row.mac ? (
+          <CopyableValue
+            value={row.mac}
+            kind="MAC"
+            className="font-mono text-xs text-default-500 tabular-nums"
+          />
+        ) : (
+          dash
+        )}
+      </td>
+      <td className="py-1.5 px-3 pr-6">
+        {notes ? (
+          <span className="block truncate text-xs text-default-400" title={notes}>
+            {notes}
+          </span>
+        ) : (
+          dash
+        )}
+      </td>
+    </tr>
+  );
+}
+
+function MobileRow({ r, highlighted }: { r: Row; highlighted: boolean }) {
+  const hl = highlighted ? " bg-primary/[0.08]" : "";
+
+  if (r.type === "free") {
+    return (
+      <li id={`addr-m-${r.ip}`} className={`${SCROLL_MARGIN} px-4 py-2.5 flex items-center justify-between gap-2${hl}`}>
+        <CopyableValue value={r.ip} kind="IP" className="font-mono tabular-nums text-sm text-default-400" />
+        <FreeChip inPool={r.inPool} />
+      </li>
+    );
+  }
+
+  const row = r.row;
+  const linkTo = rowLinkTarget(row);
+  const Icon = ownerIcon(row);
+  const body = (
+    <div className="px-4 py-2.5 flex flex-col gap-1">
+      <div className="flex items-center justify-between gap-2">
+        <CopyableValue value={row.ip} kind="IP" className="font-mono text-foreground tabular-nums text-sm" />
+        <KindChips row={row} />
+      </div>
+      {(row.hostname || row.interface || row.label) && (
+        <div className="flex items-center gap-2 text-[11px] text-default-500 min-w-0">
+          {row.hostname && (
+            <span className="inline-flex items-center gap-1 min-w-0">
+              <Icon size={11} className="text-default-400 shrink-0" />
+              <span className="truncate text-foreground/80">{row.hostname}</span>
+            </span>
+          )}
+          {row.interface && (
+            <span className="inline-flex items-center gap-1 min-w-0">
+              <Cable size={11} className="text-default-400 shrink-0" />
+              <span className="font-mono truncate">{row.interface}</span>
+            </span>
+          )}
+          {!row.hostname && row.label && <span className="truncate">{row.label}</span>}
+          {row.cluster && <ClusterChip cluster={row.cluster} />}
+        </div>
+      )}
+    </div>
+  );
+
+  return (
+    <li id={`addr-m-${row.ip}`} className={`${SCROLL_MARGIN}${hl}`}>
+      {linkTo ? (
+        <Link to={linkTo} className="block hover:bg-foreground/[0.04] transition-colors">
+          {body}
+        </Link>
+      ) : (
+        body
+      )}
+    </li>
+  );
+}

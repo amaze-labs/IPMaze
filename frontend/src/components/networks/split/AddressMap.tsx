@@ -1,0 +1,419 @@
+import { Fragment, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { Link } from "react-router-dom";
+import { ArrowUpRight, Cable, Check, Copy, Network as NetworkIcon, Plus } from "lucide-react";
+
+import type { Network, NetworkAddress } from "@/api/schemas";
+import { useCopyOnClick } from "@/components/common/CopyableValue";
+import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
+import { Button } from "@/components/ui/Button";
+import { SelectInput, SelectItem } from "@/components/ui/fields";
+import { blockCount, blockRange } from "@/lib/ipSearch";
+import { intToIp, ipToInt, parseSubnet } from "@/lib/subnet";
+
+import { ClusterChip, KIND_META, KindChips, ownerIcon, rowLinkTarget } from "./AddressTable";
+
+export interface AddressMapProps {
+  network: Network;
+  addresses: NetworkAddress[];
+  highlightIp: string | null;
+  onHighlight: (ip: string | null) => void;
+  /** Index of the /24 block drawn. */
+  block: number;
+  onBlockChange: (block: number) => void;
+  /** Enables the readout's "Add host here" on a free address. */
+  onAddHostAt?: (ip: string | null) => void;
+  canWrite?: boolean;
+}
+
+/** Above this many /24 blocks (bigger than a /16) there is no map. */
+const MAX_BLOCKS = 256;
+/** Up to this many blocks the switcher is a row of pills, then a select. */
+const PILL_BLOCKS = 8;
+
+const COLS = Array.from({ length: 16 }, (_, i) => i);
+
+function Note({ children }: { children: ReactNode }) {
+  return (
+    <div className="flex items-center gap-2 text-sm text-default-400">
+      <NetworkIcon size={14} className="shrink-0" />
+      {children}
+    </div>
+  );
+}
+
+/** Fill of one cell: owned kinds are solid, the unowned pool is a tint, a
+ *  bare gateway is hollow (its ring and dot are drawn by the caller). */
+function cellFill(row: NetworkAddress | undefined, isGateway: boolean, inPool: boolean): string {
+  if (!row && isGateway) return "bg-transparent";
+  if (row) {
+    switch (row.kind) {
+      case "host":
+        return "bg-success";
+      case "vip":
+        return "bg-vip";
+      case "appliance":
+        return "bg-primary";
+      case "reserved":
+        return "bg-warning";
+      case "gateway":
+        return "bg-transparent";
+    }
+  }
+  return inPool ? "bg-secondary/25" : "bg-content3";
+}
+
+function ownerText(row: NetworkAddress | undefined, inPool: boolean): string {
+  if (!row) return inPool ? "DHCP pool" : "free";
+  return row.hostname ?? row.label ?? KIND_META[row.kind].label.toLowerCase();
+}
+
+export default function AddressMap({
+  network,
+  addresses,
+  highlightIp,
+  onHighlight,
+  block,
+  onBlockChange,
+  onAddHostAt,
+  canWrite = true,
+}: AddressMapProps) {
+  const parsed = useMemo(() => parseSubnet(network.subnet), [network.subnet]);
+  const count = blockCount(network.subnet);
+  const current = Math.min(Math.max(0, block), Math.max(0, count - 1));
+  const { startInt, endInt } = blockRange(network.subnet, current);
+
+  const byInt = useMemo(() => {
+    const m = new Map<number, NetworkAddress>();
+    for (const a of addresses) {
+      const n = ipToInt(a.ip);
+      if (!Number.isNaN(n)) m.set(n, a);
+    }
+    return m;
+  }, [addresses]);
+
+  const poolStart = network.dhcp_start ? ipToInt(network.dhcp_start) : Number.NaN;
+  const poolEnd = network.dhcp_end ? ipToInt(network.dhcp_end) : Number.NaN;
+  const gatewayInt = network.gateway ? ipToInt(network.gateway) : Number.NaN;
+  const highlightInt = highlightIp ? ipToInt(highlightIp) : Number.NaN;
+
+  const gridRef = useRef<HTMLDivElement>(null);
+  // One shared tooltip instead of a HeroUI Tooltip per cell: a /24 would
+  // otherwise mount 256 overlay triggers.
+  const [hover, setHover] = useState<{ n: number; left: number; top: number } | null>(null);
+  // Roving tabindex: the grid is one tab stop, arrows move inside it.
+  const [focusInt, setFocusInt] = useState<number | null>(null);
+
+  if (!parsed) return <Note>IPv6 network: table only</Note>;
+  if (count > MAX_BLOCKS) return <Note>Networks larger than a /16 have no map</Note>;
+
+  // Rows are aligned on 16 so the column index is the address's real low
+  // nibble; a subnet smaller than a row pads the row with blanks.
+  const firstRow = startInt - (startInt % 16);
+  const rows: number[] = [];
+  for (let r = firstRow; r <= endInt; r += 16) rows.push(r);
+
+  const tabInt =
+    focusInt !== null && focusInt >= startInt && focusInt <= endInt
+      ? focusInt
+      : highlightInt >= startInt && highlightInt <= endInt
+        ? highlightInt
+        : startInt;
+
+  const moveFocus = (e: KeyboardEvent<HTMLButtonElement>, n: number) => {
+    const step: Record<string, number> = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: 16, ArrowUp: -16 };
+    const d = step[e.key];
+    if (d === undefined) return;
+    e.preventDefault();
+    const target = n + d;
+    if (target < startInt || target > endInt) return;
+    gridRef.current?.querySelector<HTMLButtonElement>(`[data-int="${target}"]`)?.focus();
+  };
+
+  const showTip = (n: number, el: HTMLElement) =>
+    setHover({ n, left: el.offsetLeft + el.offsetWidth / 2, top: el.offsetTop });
+
+  const hoverRow = hover ? byInt.get(hover.n) : undefined;
+  const hoverInPool = hover ? hover.n >= poolStart && hover.n <= poolEnd : false;
+  const blockStartIp = (i: number) => intToIp(blockRange(network.subnet, i).startInt);
+  const hasPool = !Number.isNaN(poolStart) && !Number.isNaN(poolEnd);
+
+  return (
+    <div className="grid gap-6 lg:grid-cols-[minmax(0,360px)_minmax(0,1fr)]">
+      <div className="min-w-0">
+        <div className="flex items-center gap-2 mb-3 flex-wrap">
+          <NetworkIcon size={14} className="text-default-400" />
+          <span className="text-sm font-medium">Address map</span>
+          <span className="text-xs text-default-400 font-mono tabular-nums">
+            {count > 1 ? `${blockStartIp(current)}/24 · block ${current + 1} of ${count}` : network.subnet}
+          </span>
+        </div>
+
+        {count > 1 && (
+          <div className="mb-3">
+            {count > PILL_BLOCKS ? (
+              <SelectInput
+                aria-label="Address block"
+                size="sm"
+                className="max-w-[220px]"
+                value={String(current)}
+                onChange={(k) => k != null && onBlockChange(Number(k))}
+              >
+                {Array.from({ length: count }, (_, i) => (
+                  <SelectItem key={i} id={String(i)} textValue={`${blockStartIp(i)}/24`}>
+                    <span className="font-mono tabular-nums">{blockStartIp(i)}/24</span>
+                  </SelectItem>
+                ))}
+              </SelectInput>
+            ) : (
+              <div className="flex flex-wrap gap-1" role="group" aria-label="Address block">
+                {Array.from({ length: count }, (_, i) => (
+                  <button
+                    key={i}
+                    type="button"
+                    aria-pressed={i === current}
+                    onClick={() => onBlockChange(i)}
+                    className={
+                      "font-mono tabular-nums text-[11px] px-2 py-0.5 rounded-md border transition-colors " +
+                      (i === current
+                        ? "border-foreground/[0.12] bg-content2 text-foreground"
+                        : "border-foreground/[0.06] text-default-400 hover:text-foreground")
+                    }
+                  >
+                    {blockStartIp(i)}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        <div
+          ref={gridRef}
+          role="group"
+          aria-label={`Address map of ${network.subnet}`}
+          className="relative grid grid-cols-[auto_repeat(16,minmax(0,1fr))] gap-[2px] w-full max-w-[360px]"
+          onMouseLeave={() => setHover(null)}
+        >
+          <span aria-hidden />
+          {COLS.map((c) => (
+            <span key={c} aria-hidden className="text-center font-mono text-[8px] leading-3 text-default-400">
+              {c}
+            </span>
+          ))}
+
+          {rows.map((rowStart) => (
+            <Fragment key={rowStart}>
+              <span
+                aria-hidden
+                className="self-center pr-1 text-right font-mono tabular-nums text-[9px] text-default-400"
+              >
+                .{rowStart & 0xff}
+              </span>
+              {COLS.map((c) => {
+                const n = rowStart + c;
+                if (n < startInt || n > endInt) return <span key={c} aria-hidden />;
+                const ip = intToIp(n);
+                const row = byInt.get(n);
+                const inPool = n >= poolStart && n <= poolEnd;
+                const isGateway = !!row?.gateway || n === gatewayInt;
+                const highlighted = n === highlightInt;
+                const ring = highlighted
+                  ? "ring-2 ring-primary ring-offset-1 ring-offset-background"
+                  : isGateway
+                    ? "ring-1 ring-foreground"
+                    : "";
+                return (
+                  <button
+                    key={c}
+                    type="button"
+                    aria-label={ip}
+                    aria-pressed={highlighted}
+                    data-int={n}
+                    tabIndex={n === tabInt ? 0 : -1}
+                    onClick={() => onHighlight(highlighted ? null : ip)}
+                    onKeyDown={(e) => moveFocus(e, n)}
+                    onMouseEnter={(e) => showTip(n, e.currentTarget)}
+                    onFocus={(e) => {
+                      setFocusInt(n);
+                      showTip(n, e.currentTarget);
+                    }}
+                    onBlur={() => setHover(null)}
+                    className={
+                      "relative aspect-square rounded-[3px] cursor-pointer flex items-center justify-center " +
+                      "hover:brightness-125 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-default-400 " +
+                      `${cellFill(row, isGateway, inPool)} ${ring}`
+                    }
+                  >
+                    {isGateway && <span aria-hidden className="w-1 h-1 rounded-full bg-foreground" />}
+                  </button>
+                );
+              })}
+            </Fragment>
+          ))}
+
+          {hover && (
+            <div
+              role="tooltip"
+              className="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-full -mt-1.5 whitespace-nowrap rounded-medium border border-foreground/[0.08] bg-content1/95 px-2 py-1 text-xs backdrop-blur-xl shadow-lg"
+              style={{ left: hover.left, top: hover.top }}
+            >
+              <span className="font-mono tabular-nums">{intToIp(hover.n)}</span>
+              <span className="text-default-400"> · {ownerText(hoverRow, hoverInPool)}</span>
+            </div>
+          )}
+        </div>
+
+        <div className="flex flex-wrap gap-x-3.5 gap-y-1.5 mt-3 text-[11px] text-default-400">
+          <LegendDot className="bg-success" label="Host" />
+          <LegendDot className="bg-vip" label="VIP" />
+          <LegendDot className="bg-primary" label="Appliance" />
+          <span className="inline-flex items-center gap-1.5">
+            <i
+              aria-hidden
+              className="inline-flex w-2 h-2 items-center justify-center rounded-[2px] ring-1 ring-foreground"
+            >
+              <i className="w-0.5 h-0.5 rounded-full bg-foreground" />
+            </i>
+            Gateway
+          </span>
+          <LegendDot className="bg-warning" label="Reserved" />
+          {hasPool && <LegendDot className="bg-secondary/25" label="DHCP pool" />}
+          <LegendDot className="bg-content3" label="Free" />
+        </div>
+      </div>
+
+      <Readout
+        network={network}
+        addresses={addresses}
+        highlightIp={highlightIp}
+        inPool={highlightInt >= poolStart && highlightInt <= poolEnd}
+        onAddHostAt={onAddHostAt}
+        canWrite={canWrite}
+      />
+    </div>
+  );
+}
+
+function LegendDot({ className, label }: { className: string; label: string }) {
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      <i aria-hidden className={`inline-block w-2 h-2 rounded-[2px] ${className}`} />
+      {label}
+    </span>
+  );
+}
+
+function Readout({
+  network,
+  addresses,
+  highlightIp,
+  inPool,
+  onAddHostAt,
+  canWrite,
+}: {
+  network: Network;
+  addresses: NetworkAddress[];
+  highlightIp: string | null;
+  inPool: boolean;
+  onAddHostAt?: (ip: string | null) => void;
+  canWrite: boolean;
+}) {
+  const { copied, copy } = useCopyOnClick(highlightIp ?? "");
+  const shell = "self-start rounded-2xl border border-foreground/[0.06] bg-content1/60 px-4 py-3 text-sm min-h-[88px]";
+
+  if (!highlightIp) {
+    return (
+      <div className={shell}>
+        <p className="text-default-400 leading-relaxed">
+          Hover a cell for its address, click it to find the row below. Type an address in the search box to jump
+          straight to it.
+        </p>
+      </div>
+    );
+  }
+
+  const row = addresses.find((a) => a.ip === highlightIp);
+  const linkTo = row ? rowLinkTarget(row) : null;
+  const Icon = row ? ownerIcon(row) : null;
+  const linkLabel = row?.host_id ? "Open host" : row?.vip_id ? "Open VIP" : "Open appliances";
+
+  const copyButton = (
+    <Button
+      variant="outline"
+      size="sm"
+      onClick={copy}
+      startContent={copied ? <Check size={13} className="text-success" /> : <Copy size={13} />}
+    >
+      {copied ? "Copied" : "Copy"}
+    </Button>
+  );
+
+  return (
+    <div className={shell} aria-live="polite">
+      <div className="flex items-center gap-2 flex-wrap">
+        <span className="font-mono tabular-nums text-[15px] font-medium">{highlightIp}</span>
+        {row ? (
+          <KindChips row={row} />
+        ) : (
+          <span
+            className={
+              "inline-flex items-center h-5 px-2 rounded-full border text-[10px] uppercase tracking-wider font-medium " +
+              (inPool
+                ? "border-secondary/30 bg-secondary/10 text-secondary"
+                : "border-foreground/[0.1] bg-foreground/[0.03] text-default-400")
+            }
+          >
+            {inPool ? "DHCP pool" : "Free"}
+          </span>
+        )}
+      </div>
+
+      <div className="mt-1.5 flex items-center gap-2 flex-wrap text-default-400 min-w-0">
+        {row && row.kind === "reserved" && <span>{row.label ?? "Reserved"}</span>}
+        {row && row.kind !== "reserved" && (
+          <>
+            {Icon && <Icon size={13} className="shrink-0" />}
+            <span className="text-foreground font-medium truncate">
+              {row.hostname ?? (row.kind === "gateway" ? `Gateway of ${network.subnet}` : "—")}
+            </span>
+            {row.interface && (
+              <span className="inline-flex items-center gap-1 font-mono text-xs">
+                <Cable size={11} />
+                {row.interface}
+              </span>
+            )}
+            {row.cluster && <ClusterChip cluster={row.cluster} />}
+            {(row.label ?? row.model) && <span className="truncate">{row.label ?? row.model}</span>}
+          </>
+        )}
+        {!row && (inPool ? "Inside the DHCP pool, handed out by the server" : "free — nobody owns this address")}
+      </div>
+
+      <div className="mt-2.5 flex gap-1.5 flex-wrap">
+        {!row && !inPool && onAddHostAt && (
+          <ReadOnlyTooltip show={!canWrite}>
+            <Button
+              variant="primary"
+              size="sm"
+              isDisabled={!canWrite}
+              onPress={() => onAddHostAt(highlightIp)}
+              startContent={<Plus size={13} />}
+            >
+              Add host here
+            </Button>
+          </ReadOnlyTooltip>
+        )}
+        {copyButton}
+        {linkTo && (
+          <Link
+            to={linkTo}
+            className="inline-flex items-center gap-1 h-8 px-2 text-xs font-medium text-default-500 hover:text-foreground transition-colors"
+          >
+            {linkLabel}
+            <ArrowUpRight size={13} />
+          </Link>
+        )}
+      </div>
+    </div>
+  );
+}
