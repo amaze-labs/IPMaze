@@ -54,7 +54,7 @@ export function AppShell() {
       />
       <main className="flex-1 min-w-0 overflow-x-hidden">
         {/* Mobile top bar — only below md */}
-        <header className="md:hidden sticky top-0 z-30 flex items-center gap-3 h-14 px-3 bg-background/80 backdrop-blur-xl border-b border-foreground/[0.06] pt-safe-top [&]:h-[calc(3.5rem+env(safe-area-inset-top))]">
+        <header className="md:hidden sticky top-0 z-30 flex items-center gap-3 h-14 px-3 bg-background/80 backdrop-blur-xl border-b border-foreground/[0.06] pt-safe-top [&]:h-[calc(3.5rem+var(--safe-top))]">
           <button
             type="button"
             onClick={() => setMobileNavOpen(true)}
