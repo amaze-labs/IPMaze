@@ -1,5 +1,5 @@
 from ipaddress import ip_address
-from typing import Optional
+from typing import Literal, Optional
 from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Depends, Query
@@ -7,6 +7,8 @@ from pydantic import BaseModel
 from sqlmodel import Session, select
 
 from models import (
+    Cluster,
+    Host,
     Interface,
     Network,
     NetworkAppliance,
@@ -233,6 +235,107 @@ def next_ip(
     if ip is None:
         raise HTTPException(status_code=409, detail="No free IP in this network")
     return {"ip": ip}
+
+
+class ClusterRef(BaseModel):
+    id: UUID
+    name: str
+
+
+class AddressRow(BaseModel):
+    # Every field is always serialised (no exclude_none): the frontend's zod
+    # schema is one object with explicit nulls, whatever the kind.
+    ip: str
+    kind: Literal["reserved", "gateway", "host", "vip", "appliance"]
+    gateway: bool = False
+    label: Optional[str] = None
+    hostname: Optional[str] = None
+    host_id: Optional[UUID] = None
+    host_kind: Optional[str] = None
+    vip_id: Optional[UUID] = None
+    appliance_id: Optional[UUID] = None
+    interface_id: Optional[UUID] = None
+    interface: Optional[str] = None
+    mac: Optional[str] = None
+    model: Optional[str] = None
+    cluster: Optional[ClusterRef] = None
+
+
+@router.get(
+    "/api/networks/{network_id}/addresses",
+    response_model=list[AddressRow],
+    tags=["networks"],
+)
+def read_network_addresses(
+    network_id: UUID,
+    session: Session = Depends(get_session),
+    ctx: RequestContext = Depends(get_context),
+):
+    """The allocated addresses of one network, joined to their owner, sorted
+    by integer IP. DHCP interfaces have no address and are not rows; the pool
+    is a range the client draws from the network itself. Bounded by
+    inventory, not by prefix length.
+
+    Kind priority per address: network/broadcast > interface > VIP >
+    appliance > gateway (the last only when nothing owns the address).
+    Every row at the gateway address carries `gateway: true`."""
+    net = scoped_get(session, Network, network_id, ctx, "Network not found")
+    rows: dict[str, AddressRow] = {}
+
+    def cluster_ref(cluster_id):
+        if not cluster_id:
+            return None
+        # session.get goes through the identity map: one query per cluster.
+        c = session.get(Cluster, cluster_id)
+        return ClusterRef(id=c.id, name=c.name) if c else None
+
+    for iface, host in session.exec(
+        select(Interface, Host)
+        .join(Host, Host.id == Interface.host_id)
+        .where(Interface.network_id == net.id, Interface.ip.is_not(None))
+    ).all():
+        ip = str(ip_address(iface.ip))
+        rows[ip] = AddressRow(
+            ip=ip, kind="host", hostname=host.hostname, host_id=host.id,
+            host_kind=host.kind, interface_id=iface.id, interface=iface.name,
+            mac=iface.mac, cluster=cluster_ref(host.cluster_id),
+        )
+    for vip in session.exec(select(Vip).where(Vip.network_id == net.id)).all():
+        if not vip.ip:
+            continue
+        ip = str(ip_address(vip.ip))
+        rows.setdefault(ip, AddressRow(
+            ip=ip, kind="vip", hostname=vip.hostname, vip_id=vip.id,
+            mac=vip.mac, cluster=cluster_ref(vip.cluster_id),
+        ))
+    for app in session.exec(
+        select(NetworkAppliance).where(
+            NetworkAppliance.management_network_id == net.id,
+            NetworkAppliance.management_ip.is_not(None),
+        )
+    ).all():
+        ip = str(ip_address(app.management_ip))
+        rows.setdefault(ip, AddressRow(
+            ip=ip, kind="appliance", hostname=app.name, appliance_id=app.id,
+            interface="mgmt", mac=app.management_mac, model=app.model,
+        ))
+
+    alloc = network_allocation(net, set(rows))
+    # Network/broadcast win over any owner (an appliance management IP is
+    # only containment-checked, so it can sit on one).
+    labels = ("Network address", "Broadcast address")
+    for ep, label in zip(alloc.endpoints, labels):
+        rows[ep] = AddressRow(ip=ep, kind="reserved", label=label)
+    # After the endpoints, so the gateway flag survives whatever row won.
+    if alloc.gateway:
+        if alloc.gateway in rows:
+            rows[alloc.gateway].gateway = True
+        else:
+            rows[alloc.gateway] = AddressRow(
+                ip=alloc.gateway, kind="gateway", gateway=True, label="Gateway"
+            )
+
+    return sorted(rows.values(), key=lambda r: int(ip_address(r.ip)))
 
 
 @router.delete("/api/networks/{network_id}", tags=["networks"])

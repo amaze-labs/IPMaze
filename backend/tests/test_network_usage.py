@@ -190,3 +190,77 @@ def test_usage_is_scoped_to_the_caller(api, make_client):
     r = other.get("/api/networks/usage")
     assert r.status_code == 200
     assert n["id"] not in {row["network_id"] for row in r.json()}
+
+
+def _addresses(api, network_id):
+    r = api.c.get(f"/api/networks/{network_id}/addresses")
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+def test_addresses_lists_every_kind_joined_and_sorted(api):
+    site = api.site()
+    n = api.network(site["id"], subnet="10.30.0.0/24", gateway="10.30.0.1",
+                    dhcp_start="10.30.0.100", dhcp_end="10.30.0.200")
+    c = _cluster(api, "pve")
+    h = api.host("pve-01", kind="physical", cluster_id=c["id"])
+    api.interface(h["id"], "bond0", network_id=n["id"], ip="10.30.0.10", mac="aa:bb:cc:dd:ee:01")
+    api.interface(h["id"], "wlan0", network_id=n["id"], addressing="dhcp")
+    _vip(api, n["id"], "10.30.0.2", hostname="k8s-api", cluster_id=c["id"])
+    a = api.appliance(site["id"], name="sw-core")
+    api.c.put(f"/api/appliances/{a['id']}",
+              json={"management_network_id": n["id"], "management_ip": "10.30.0.3", "model": "USW-24"})
+
+    rows = _addresses(api, n["id"])
+    assert [r["ip"] for r in rows] == [
+        "10.30.0.0", "10.30.0.1", "10.30.0.2", "10.30.0.3", "10.30.0.10", "10.30.0.255",
+    ]
+    by_ip = {r["ip"]: r for r in rows}
+    assert by_ip["10.30.0.0"]["kind"] == "reserved" and by_ip["10.30.0.0"]["label"] == "Network address"
+    assert by_ip["10.30.0.255"]["label"] == "Broadcast address"
+    gw = by_ip["10.30.0.1"]
+    assert gw["kind"] == "gateway" and gw["gateway"] is True and gw["hostname"] is None
+    vip = by_ip["10.30.0.2"]
+    assert vip["kind"] == "vip" and vip["hostname"] == "k8s-api" and vip["cluster"] == {"id": c["id"], "name": "pve"}
+    app = by_ip["10.30.0.3"]
+    assert app["kind"] == "appliance" and app["hostname"] == "sw-core" and app["model"] == "USW-24"
+    host = by_ip["10.30.0.10"]
+    assert host["kind"] == "host" and host["hostname"] == "pve-01" and host["host_kind"] == "physical"
+    # MACs are stored canonical (models._normalize_mac); the row echoes that.
+    assert host["interface"] == "bond0" and host["mac"] == "AA:BB:CC:DD:EE:01"
+    assert host["cluster"]["name"] == "pve"
+    # The DHCP interface is a count, never a row.
+    assert all(r["interface"] != "wlan0" for r in rows)
+    # Every row carries every field.
+    for r in rows:
+        assert set(r) >= {"ip", "kind", "gateway", "label", "hostname", "host_id", "host_kind",
+                          "vip_id", "appliance_id", "interface_id", "interface", "mac", "model", "cluster"}
+
+
+def test_addresses_gateway_held_by_a_vip_is_one_row_flagged_gateway(api):
+    site = api.site()
+    n = api.network(site["id"], subnet="10.31.0.0/24", gateway="10.31.0.1")
+    _vip(api, n["id"], "10.31.0.1", hostname="opnsense")
+    rows = [r for r in _addresses(api, n["id"]) if r["ip"] == "10.31.0.1"]
+    assert len(rows) == 1
+    assert rows[0]["kind"] == "vip" and rows[0]["gateway"] is True and rows[0]["hostname"] == "opnsense"
+
+
+def test_addresses_sorts_numerically_not_lexically(api):
+    site = api.site()
+    n = api.network(site["id"], subnet="10.32.0.0/24")
+    h = api.host("a")
+    api.interface(h["id"], "e10", network_id=n["id"], ip="10.32.0.10")
+    api.interface(h["id"], "e2", network_id=n["id"], ip="10.32.0.2")
+    ips = [r["ip"] for r in _addresses(api, n["id"]) if r["kind"] == "host"]
+    assert ips == ["10.32.0.2", "10.32.0.10"]
+
+
+def test_addresses_404_for_another_users_network(api, make_client):
+    site = api.site()
+    n = api.network(site["id"], subnet="10.33.0.0/24")
+    from tests.conftest import register, login
+    other = make_client()
+    register(other, "mallory")
+    login(other, "mallory")
+    assert other.get(f"/api/networks/{n['id']}/addresses").status_code == 404
