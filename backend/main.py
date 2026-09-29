@@ -313,7 +313,8 @@ _CSP_ENABLED = os.getenv("CSP_ENABLED", "true").lower() == "true"
 #   - worker-src / child-src blob:: MapLibre spawns its render workers from
 #     a blob URL. child-src is the fallback for browsers predating
 #     worker-src. script-src stays 'self' — MapLibre uses no eval.
-#   - style-src 'unsafe-inline': HeroUI / framer-motion inject style
+#   - style-src 'unsafe-inline': React Aria (under HeroUI) positions its
+#     overlays and ThemeContext writes the accent variables through style
 #     attributes at runtime; the Vite bundle itself is same-origin.
 #   - no eval, no remote scripts, no embedding (frame-ancestors 'none').
 _CSP_POLICY = "; ".join(

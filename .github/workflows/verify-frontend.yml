@@ -55,8 +55,9 @@ jobs:
         run: npm run build
 
       - name: Check the accent wiring survived the build
-        # The theme is a runtime indirection: ThemeContext writes --accent-*
-        # and --heroui-* onto :root, and the CSS has to still read them. A
+        # The theme is a runtime indirection: ThemeContext writes --accent,
+        # --accent-* and --primary-* onto :root, and the CSS has to still
+        # read them. A
         # Tailwind upgrade that inlines theme colours breaks every accent in
         # the app while typecheck and build stay perfectly green (#131).
         run: node scripts/check-accent-css.mjs
