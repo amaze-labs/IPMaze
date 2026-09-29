@@ -76,17 +76,23 @@ export function NetworkListRow({
   const next = useCopyOnClick(nextIp ?? "");
 
   const pct = usage ? utilizationPercent(usage) : 0;
-  const tone = utilizationTone(pct);
   const allocated = usage ? allocatedOf(usage) : 0;
   const usable = usage?.usable ?? 0;
-  // Pool addresses nobody owns: `free` already excludes them, so this is
-  // exactly the share of the subnet the DHCP server holds on to.
+  // Pool addresses nobody owns. Server side `usable` already leaves out the
+  // network/broadcast endpoints and `free = usable - allocated - pool_free`,
+  // so the difference below IS the unowned pool (no reserved addresses in
+  // it). It can only come out smaller, never larger, when a stale row sits
+  // outside the network or on an endpoint (counted here, not server side).
   const poolFree = usage
     ? Math.max(0, Math.min(usage.dhcp_pool, usable - allocated - usage.free))
     : 0;
   const allocW = usable > 0 ? Math.min(100, (allocated / usable) * 100) : 0;
   const poolW = usable > 0 ? Math.min(100 - allocW, (poolFree / usable) * 100) : 0;
-  const full = usage != null && tone === "danger";
+  // Full is a fact, not a rounded percentage: 253/254 rounds to 100% while
+  // next-ip still hands out an address. Danger follows the same fact; the
+  // warning band stays percent-based.
+  const full = usage != null && (usage.next_ip == null || allocated >= usable);
+  const tone = full ? "danger" : utilizationTone(pct) === "success" ? "success" : "warning";
 
   const barTitle = usage
     ? `${allocated.toLocaleString()} allocated` +
