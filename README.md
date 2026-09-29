@@ -120,22 +120,34 @@ and what it leaves to that layer:
   the container shouldn't be reachable from `0.0.0.0` once the proxy
   fronts it.
 
-### CI / test builds
+### CI / releases
 
-A manual GitHub Action ("Build test image") builds a multi-arch Docker
-image (`linux/amd64` + `linux/arm64`) on demand and publishes it to GHCR as:
+Every push to `main` is a release (`.github/workflows/release.yml`). The
+version is computed from the latest semver tag and the commit subjects
+after it — `type!:` bumps the major, `feat:` the minor, anything else the
+patch — and all four images are published under it and under `latest`:
 
-    ghcr.io/<owner>/ipmaze:dev
+    ghcr.io/<owner>/ipmaze:<version>
+    ghcr.io/<owner>/ipmaze-speedtest:<version>
+    ghcr.io/<owner>/ipmaze-netbird:<version>
+    ghcr.io/<owner>/ipmaze-omada:<version>
 
-One further workflow per integration does the same for each sidecar —
-`ipmaze-speedtest:dev`, `ipmaze-netbird:dev` and `ipmaze-omada:dev` —
-each with its own cache scope so the builds don't fight each other.
+An image is rebuilt only when something that ends up in it changed since
+the previous release; otherwise the previous release's image is retagged,
+so the four always share a version. The git tag (`1.2.3`, no `v`) is
+pushed last, once every image is published. The API image bakes the
+version into `APP_VERSION` (sidebar tag, `GET /api/version`).
 
-Every build workflow fans out across a matrix: one `linux/amd64` job on
+Test builds stay manual: "Build test image" and one workflow per
+integration publish `ipmaze:dev`, `ipmaze-speedtest:dev`,
+`ipmaze-netbird:dev` and `ipmaze-omada:dev` from any branch, each with its
+own cache scope so the builds don't fight each other.
+
+Every build and release workflow fans out across a matrix: one `linux/amd64` job on
 `ubuntu-latest` and one `linux/arm64` job on GitHub's native
 `ubuntu-24.04-arm` runner. Each job pushes by digest; a final
 `merge` job uses `docker buildx imagetools create` to combine them
-into a multi-arch manifest list and apply the `dev` tag.
+into a multi-arch manifest list and apply the tag.
 No QEMU.
 
 Trigger them from the Actions tab → "Run workflow". The previous

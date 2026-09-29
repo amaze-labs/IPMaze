@@ -1,0 +1,295 @@
+# On every push to main:
+#   1. compute the next version from the latest semver tag plus the commits after
+#      it (type!: major, feat: minor, anything else: patch — see
+#      .github/scripts/next-version.sh);
+#   2. publish ALL FOUR images (API, speedtest, netbird, omada) as <version> and
+#      latest. Each one is rebuilt when something that ends up in it changed
+#      since the previous release, otherwise the previous release is retagged;
+#   3. only once every image is published, create and push the git tag
+#      <version> (no "v" prefix).
+#
+# One version for the whole repo, so `ipmaze:1.4.2` and `ipmaze-omada:1.4.2`
+# always come from the same commit. The API bakes it into APP_VERSION (the
+# sidebar tag, GET /api/version); a RETAGGED API image keeps reporting the
+# release that actually built it, which is the honest answer — nothing in it
+# changed.
+#
+# The manual build-*.yml workflows still publish `:dev` test builds from any
+# branch; this one never touches `:dev`.
+#
+# Pushing the tag does not re-trigger this workflow (it only runs on branches).
+name: Release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch: {}
+
+# One release at a time, in order: two quick pushes must not compute the same
+# version.
+concurrency:
+  group: release-main
+  cancel-in-progress: false
+
+permissions:
+  contents: write   # push the tag
+  packages: write   # push to ghcr.io
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: "true"
+
+jobs:
+  version:
+    name: Compute version
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.next.outputs.version }}
+      previous: ${{ steps.next.outputs.previous }}
+      skip: ${{ steps.next.outputs.skip }}
+      images: ${{ steps.changed.outputs.images }}
+      rebuild: ${{ steps.changed.outputs.rebuild }}
+      build_matrix: ${{ steps.changed.outputs.build_matrix }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0     # full history for git describe and the log
+          fetch-tags: true
+
+      - name: Check the version script
+        run: sh .github/scripts/next-version.test.sh
+
+      - name: Next version
+        id: next
+        run: |
+          set -eu
+          version=$(.github/scripts/next-version.sh)
+          previous=$(.github/scripts/next-version.sh --previous)
+          echo "previous=${previous}" >> "$GITHUB_OUTPUT"
+          if git rev-parse -q --verify "refs/tags/${version}" >/dev/null; then
+            echo "HEAD is already tagged ${version}: nothing to release."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+          echo "### Version: \`${version}\`" >> "$GITHUB_STEP_SUMMARY"
+
+      # The comparison is against the last RELEASED version, not the previous
+      # push: a release that failed halfway leaves no tag behind. A git tag only
+      # exists once every image was published (see the `tag` job), so all four
+      # images of `previous` are guaranteed to exist and can be retagged.
+      #
+      # `paths` lists what ends up in each image. Err on the side of too many: an
+      # extra path costs a useless build, a missing one ships a stale image.
+      # Adding an integration means one more row here — its name, context and
+      # cache scope all derive from `key`.
+      - name: Which images changed?
+        id: changed
+        if: steps.next.outputs.skip != 'true'
+        env:
+          PREV: ${{ steps.next.outputs.previous }}
+          IMAGES: >-
+            [
+              {"key": "api", "name": "ipmaze", "context": ".",
+               "paths": "backend frontend Dockerfile .dockerignore"},
+              {"key": "speedtest", "name": "ipmaze-speedtest", "context": "integrations/speedtest",
+               "paths": "integrations/speedtest"},
+              {"key": "netbird", "name": "ipmaze-netbird", "context": "integrations/netbird",
+               "paths": "integrations/netbird"},
+              {"key": "omada", "name": "ipmaze-omada", "context": "integrations/omada",
+               "paths": "integrations/omada"}
+            ]
+        run: |
+          set -eu
+          rebuild=()
+          while IFS=$'\t' read -r key paths; do
+            # shellcheck disable=SC2086 # paths is a space-separated list
+            if [ -z "$PREV" ] || ! git diff --quiet "$PREV" HEAD -- $paths; then
+              rebuild+=("$key")
+              echo "- \`${key}\`: rebuilt" >> "$GITHUB_STEP_SUMMARY"
+            else
+              echo "- \`${key}\`: retagged from \`${PREV}\`" >> "$GITHUB_STEP_SUMMARY"
+            fi
+          done < <(jq -r '.[] | [.key, .paths] | @tsv' <<<"$IMAGES")
+
+          rebuild_json=$(printf '%s\n' "${rebuild[@]}" | jq -R . | jq -cs 'map(select(. != ""))')
+          # One build job per rebuilt image and architecture.
+          build_matrix=$(jq -c --argjson keys "$rebuild_json" '
+            {include: [
+              .[] | select(.key as $k | $keys | index($k))
+              | . + ({arch: "amd64", runner: "ubuntu-latest", platform: "linux/amd64"},
+                     {arch: "arm64", runner: "ubuntu-24.04-arm", platform: "linux/arm64"})
+            ]}' <<<"$IMAGES")
+          {
+            echo "images=$(jq -c '{include: .}' <<<"$IMAGES")"
+            echo "rebuild=${rebuild_json}"
+            echo "build_matrix=${build_matrix}"
+          } >> "$GITHUB_OUTPUT"
+
+  build:
+    name: Build ${{ matrix.key }} (${{ matrix.arch }})
+    needs: version
+    if: needs.version.outputs.skip != 'true' && needs.version.outputs.rebuild != '[]'
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: true
+      # Skipped jobs still evaluate their matrix: never hand fromJSON an empty string.
+      matrix: ${{ fromJSON(needs.version.outputs.build_matrix || '{"include":[]}') }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Compute lowercase image name
+        # GHCR rejects repository names with uppercase characters.
+        run: echo "IMAGE=ghcr.io/${OWNER,,}/${{ matrix.name }}" >> "$GITHUB_ENV"
+        env:
+          OWNER: ${{ github.repository_owner }}
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Log in to GHCR
+        uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4.6.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push by digest
+        id: build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: ${{ matrix.context }}
+          platforms: ${{ matrix.platform }}
+          outputs: type=image,name=${{ env.IMAGE }},push-by-digest=true,name-canonical=true,push=true
+          # Scopes of their own: sharing one with the `:dev` or verify builds
+          # would let those write layers a release then reuses.
+          cache-from: type=gha,scope=release-${{ matrix.key }}-${{ matrix.arch }}
+          cache-to: type=gha,mode=max,scope=release-${{ matrix.key }}-${{ matrix.arch }}
+          build-args: |
+            APP_VERSION=${{ needs.version.outputs.version }}
+          labels: |
+            org.opencontainers.image.version=${{ needs.version.outputs.version }}
+            org.opencontainers.image.revision=${{ github.sha }}
+          # Attestations would show up as extra `unknown/unknown` entries in
+          # the manifest list; nothing here consumes them.
+          provenance: false
+          sbom: false
+
+      - name: Export digest
+        run: |
+          mkdir -p /tmp/digests
+          digest="${{ steps.build.outputs.digest }}"
+          touch "/tmp/digests/${digest#sha256:}"
+
+      - name: Upload digest
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: release-digests-${{ matrix.key }}-${{ matrix.arch }}
+          path: /tmp/digests/*
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    name: Publish ${{ matrix.key }} ${{ needs.version.outputs.version }}
+    needs: [version, build]
+    # After a successful build, or on its own when nothing had to be rebuilt
+    # (then every image is retagged from the previous release).
+    if: >-
+      !cancelled() && needs.version.result == 'success' &&
+      needs.version.outputs.skip != 'true' &&
+      (needs.build.result == 'success' ||
+       (needs.build.result == 'skipped' && needs.version.outputs.rebuild == '[]'))
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: true
+      matrix: ${{ fromJSON(needs.version.outputs.images || '{"include":[]}') }}
+    env:
+      REBUILT: ${{ contains(fromJSON(needs.version.outputs.rebuild || '[]'), matrix.key) }}
+      VERSION: ${{ needs.version.outputs.version }}
+      PREV: ${{ needs.version.outputs.previous }}
+    steps:
+      - name: Compute lowercase image name
+        run: echo "IMAGE=ghcr.io/${OWNER,,}/${{ matrix.name }}" >> "$GITHUB_ENV"
+        env:
+          OWNER: ${{ github.repository_owner }}
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Log in to GHCR
+        uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4.6.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Download digests
+        if: env.REBUILT == 'true'
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          path: /tmp/digests
+          pattern: release-digests-${{ matrix.key }}-*
+          merge-multiple: true
+
+      # A rebuilt image gets a manifest list over its per-arch digests; an
+      # unchanged one gets the new tags added to the previous release's
+      # manifest (metadata only, no layers travel, older tags stay put).
+      #
+      # GHCR sometimes 404s a manifest it accepted seconds earlier: the digests
+      # are in the registry but briefly not readable through /v2/.../manifests,
+      # and `imagetools create` fails on an otherwise perfect build. Retry
+      # instead of making the operator re-run the whole workflow.
+      - name: Tag ${{ needs.version.outputs.version }} and latest
+        run: |
+          set -eu
+          if [ "$REBUILT" = "true" ]; then
+            shopt -s nullglob
+            digests=(/tmp/digests/*)
+            if [ ${#digests[@]} -eq 0 ]; then
+              echo "::error::no digest files were downloaded — the build jobs did not upload any"
+              exit 1
+            fi
+            sources=$(for d in "${digests[@]}"; do printf '%s@sha256:%s ' "$IMAGE" "$(basename "$d")"; done)
+          else
+            sources="${IMAGE}:${PREV}"
+          fi
+          for attempt in 1 2 3 4 5; do
+            # shellcheck disable=SC2086 # sources is a space-separated list
+            if docker buildx imagetools create \
+                 --tag "${IMAGE}:${VERSION}" --tag "${IMAGE}:latest" $sources; then
+              echo "Published ${IMAGE}:${VERSION} on attempt ${attempt}."
+              docker buildx imagetools inspect "${IMAGE}:${VERSION}"
+              exit 0
+            fi
+            if [ "$attempt" -lt 5 ]; then
+              wait=$((attempt * 10))
+              echo "::warning::imagetools create failed (attempt ${attempt}/5) — GHCR may not have propagated a digest yet; retrying in ${wait}s"
+              sleep "$wait"
+            fi
+          done
+          echo "::error::could not publish ${IMAGE}:${VERSION} after 5 attempts"
+          exit 1
+
+  tag:
+    name: Tag ${{ needs.version.outputs.version }}
+    needs: [version, publish]
+    if: >-
+      !cancelled() && needs.version.outputs.skip != 'true' &&
+      needs.publish.result == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Create and push the tag
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          set -eu
+          git config user.name  "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "${VERSION}" -m "Release ${VERSION}" "$GITHUB_SHA"
+          git push origin "refs/tags/${VERSION}"
+          echo "Tagged ${VERSION} at ${GITHUB_SHA}" >> "$GITHUB_STEP_SUMMARY"
