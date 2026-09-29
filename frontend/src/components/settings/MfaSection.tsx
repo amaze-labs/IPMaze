@@ -1,11 +1,4 @@
 import { useState } from "react";
-import {
-  Button,
-  Modal,
-  ModalBody,
-  ModalContent,
-  ModalHeader,
-} from "@heroui/react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { RotateCw, ShieldCheck, ShieldOff } from "lucide-react";
@@ -19,7 +12,8 @@ import {
 import { MfaChallengeModal } from "@/components/settings/MfaChallengeModal";
 import { MfaSetupModal } from "@/components/settings/MfaSetupModal";
 import { RecoveryCodes } from "@/components/settings/RecoveryCodes";
-import { modalClassNames } from "@/components/settings/mfaStyles";
+import { Button } from "@/components/ui/Button";
+import { Modal, ModalBody, ModalHeader } from "@/components/ui/Modal";
 
 const sectionTitle =
   "text-[10px] uppercase tracking-[0.18em] text-default-500 font-medium pl-1 mb-2";
@@ -93,7 +87,7 @@ export function MfaSection() {
           <div className="flex flex-wrap gap-2">
             <Button
               type="button"
-              variant="flat"
+              variant="tertiary"
               size="sm"
               startContent={<RotateCw size={12} />}
               className="!rounded-2xl font-medium"
@@ -103,11 +97,10 @@ export function MfaSection() {
             </Button>
             <Button
               type="button"
-              variant="light"
-              color="danger"
+              variant="ghost"
               size="sm"
               startContent={<ShieldOff size={12} />}
-              className="!rounded-2xl font-medium"
+              className="!rounded-2xl font-medium text-danger"
               onPress={() => setDisableOpen(true)}
             >
               Turn off
@@ -122,7 +115,7 @@ export function MfaSection() {
           </p>
           <Button
             type="button"
-            color="primary"
+            variant="primary"
             size="sm"
             startContent={<ShieldCheck size={14} />}
             className="!rounded-2xl shadow-glow-sm font-medium shrink-0"
@@ -169,29 +162,24 @@ export function MfaSection() {
         onOpenChange={(open) => {
           if (!open) setNewCodes(null);
         }}
-        backdrop="blur"
         size="md"
-        placement="center"
         isDismissable={false}
         isKeyboardDismissDisabled
         hideCloseButton
-        classNames={modalClassNames}
       >
-        <ModalContent>
-          <ModalHeader className="flex flex-col gap-0.5 pb-4">
-            <span className="text-[10px] uppercase tracking-[0.22em] text-primary-300 font-medium">
-              Recovery codes
-            </span>
-            <span className="text-xl font-semibold tracking-tight leading-tight">
-              Your new recovery codes
-            </span>
-          </ModalHeader>
-          <ModalBody className="py-5">
-            {newCodes && (
-              <RecoveryCodes codes={newCodes} onDone={() => setNewCodes(null)} />
-            )}
-          </ModalBody>
-        </ModalContent>
+        <ModalHeader className="flex flex-col gap-0.5 pb-4">
+          <span className="text-[10px] uppercase tracking-[0.22em] text-primary-300 font-medium">
+            Recovery codes
+          </span>
+          <span className="text-xl font-semibold tracking-tight leading-tight">
+            Your new recovery codes
+          </span>
+        </ModalHeader>
+        <ModalBody className="py-5">
+          {newCodes && (
+            <RecoveryCodes codes={newCodes} onDone={() => setNewCodes(null)} />
+          )}
+        </ModalBody>
       </Modal>
     </section>
   );

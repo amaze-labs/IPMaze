@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { Button, Input } from "@heroui/react";
+import { buttonVariants } from "@heroui/react";
 import { useQuery } from "@tanstack/react-query";
 import { Check, Eye, EyeOff, ArrowRight, KeyRound, X } from "lucide-react";
 
@@ -8,15 +8,12 @@ import { ApiError } from "@/api/client";
 import { confirmPasswordReset, getPasswordPolicy } from "@/api/endpoints/auth";
 import { allOk, checkPassword } from "@/auth/passwordPolicy";
 import { AuroraBackground } from "@/components/common/AuroraBackground";
+import { Button } from "@/components/ui/Button";
+import { TextInput } from "@/components/ui/fields";
+import { cn } from "@/lib/utils";
 
 const fieldLabel =
   "block text-[10px] uppercase tracking-[0.18em] text-default-400 font-medium pl-1 mb-1.5";
-
-const inputClassNames = {
-  inputWrapper:
-    "bg-foreground/[0.03] border-foreground/[0.08] data-[hover=true]:border-foreground/[0.15] group-data-[focus=true]:border-primary/70 group-data-[focus=true]:bg-foreground/[0.05] data-[focus-visible=true]:!ring-0 data-[focus-visible=true]:!ring-offset-0 shadow-none",
-  input: "text-sm placeholder:text-default-500",
-};
 
 const card =
   "rounded-2xl bg-content1/70 border border-foreground/[0.08] backdrop-blur-2xl p-6 shadow-2xl shadow-background/40 ring-inner-soft";
@@ -101,16 +98,16 @@ export function ResetPasswordPage() {
   );
 
   const backToLogin = (
-    <Button
-      as={Link}
+    <Link
       to="/login"
-      color="primary"
-      size="lg"
-      fullWidth
-      className="!rounded-2xl !h-[52px] shadow-glow font-semibold text-[15px]"
-      startContent={<KeyRound size={16} />}>
+      className={cn(
+        buttonVariants({ variant: "primary", size: "lg", fullWidth: true }),
+        "!rounded-2xl !h-[52px] shadow-glow font-semibold text-[15px]"
+      )}
+    >
+      <KeyRound size={16} />
       Go to sign in
-    </Button>
+    </Link>
   );
 
   return (
@@ -144,14 +141,12 @@ export function ResetPasswordPage() {
                 <label htmlFor="rp-password" className={fieldLabel}>
                   New password
                 </label>
-                <Input
+                <TextInput
                   id="rp-password"
                   aria-label="New password"
                   type={showPw ? "text" : "password"}
                   value={password}
                   onValueChange={setPassword}
-                  variant="bordered"
-                  radius="md"
                   isRequired
                   autoFocus
                   endContent={
@@ -163,7 +158,6 @@ export function ResetPasswordPage() {
                       {showPw ? <EyeOff size={16} /> : <Eye size={16} />}
                     </button>
                   }
-                  classNames={inputClassNames}
                 />
                 {policyChecks.length > 0 && (
                   <ul className="mt-2 space-y-1 pl-1" aria-label="Password requirements">
@@ -189,16 +183,13 @@ export function ResetPasswordPage() {
                 <label htmlFor="rp-confirm" className={fieldLabel}>
                   Confirm password
                 </label>
-                <Input
+                <TextInput
                   id="rp-confirm"
                   aria-label="Confirm password"
                   type={showPw ? "text" : "password"}
                   value={confirm}
                   onValueChange={setConfirm}
-                  variant="bordered"
-                  radius="md"
                   isRequired
-                  classNames={inputClassNames}
                 />
               </div>
 
@@ -210,7 +201,7 @@ export function ResetPasswordPage() {
 
               <Button
                 type="submit"
-                color="primary"
+                variant="primary"
                 size="lg"
                 fullWidth
                 className="!rounded-2xl !h-[52px] shadow-glow font-semibold text-[15px]"

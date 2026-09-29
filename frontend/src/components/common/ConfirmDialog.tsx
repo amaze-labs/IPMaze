@@ -1,13 +1,9 @@
 import { ReactNode } from "react";
-import {
-  Button,
-  Modal,
-  ModalBody,
-  ModalContent,
-  ModalFooter,
-  ModalHeader,
-} from "@heroui/react";
+import { Modal as HeroModal } from "@heroui/react";
 import { AlertTriangle, Info } from "lucide-react";
+
+import { Button } from "@/components/ui/Button";
+import { Modal, ModalBody } from "@/components/ui/Modal";
 
 type Variant = "danger" | "warning" | "primary";
 
@@ -59,59 +55,61 @@ export function ConfirmDialog({
       onOpenChange={(open) => {
         if (!open && !isLoading) onClose();
       }}
-      backdrop="blur"
       size="md"
-      placement="center"
       hideCloseButton
-      classNames={{
-        base: "!rounded-3xl bg-content1/95 border border-foreground/[0.08]",
-        backdrop: "bg-background/70 backdrop-blur-md",
-      }}
+      // A compact card at every width — not the full-screen sheet the
+      // form modals turn into on phones.
+      className="!h-auto !max-h-[85vh] !rounded-3xl max-sm:!w-[calc(100%-2rem)]"
     >
-      <ModalContent>
-        <ModalHeader className="flex items-center gap-3 pb-2 pt-6 px-6">
-          <div
-            className={`w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 ${styles.iconBox}`}
-          >
-            {icon ?? styles.defaultIcon}
+      {/* Header and footer are HeroUI's own parts, not the ruled-off
+          ModalHeader/ModalFooter of the form modals: this dialog has no
+          rules and no safe-area padding. */}
+      <HeroModal.Header className="m-0 flex flex-row items-center gap-3 pb-2 pt-6 px-6">
+        <div
+          className={`w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 ${styles.iconBox}`}
+        >
+          {icon ?? styles.defaultIcon}
+        </div>
+        <span className="text-lg font-semibold tracking-tight leading-tight">
+          {title}
+        </span>
+      </HeroModal.Header>
+
+      {description && (
+        <ModalBody className="pt-2 px-6">
+          {/* text-default-500 reads well in BOTH themes:
+                dark  → #D1D5DB (light gray on near-black)
+                light → #6B7280 (medium gray on near-white)
+              whereas text-default-300 was nearly invisible in either
+              — too dark in dark mode, too light in light mode. */}
+          <div className="text-sm text-default-500 leading-relaxed">
+            {description}
           </div>
-          <span className="text-lg font-semibold tracking-tight leading-tight">
-            {title}
-          </span>
-        </ModalHeader>
+        </ModalBody>
+      )}
 
-        {description && (
-          <ModalBody className="pt-2 px-6">
-            {/* text-default-500 reads well in BOTH themes:
-                  dark  → #D1D5DB (light gray on near-black)
-                  light → #6B7280 (medium gray on near-white)
-                whereas text-default-300 was nearly invisible in either
-                — too dark in dark mode, too light in light mode. */}
-            <div className="text-sm text-default-500 leading-relaxed">
-              {description}
-            </div>
-          </ModalBody>
-        )}
-
-        <ModalFooter className="pt-5 pb-5 px-6 gap-2">
-          <Button
-            variant="light"
-            className="!rounded-2xl"
-            onPress={onClose}
-            isDisabled={isLoading}
-          >
-            {cancelLabel}
-          </Button>
-          <Button
-            color={variant === "warning" ? "warning" : variant}
-            className="!rounded-2xl font-medium"
-            onPress={onConfirm}
-            isLoading={isLoading}
-          >
-            {confirmLabel}
-          </Button>
-        </ModalFooter>
-      </ModalContent>
+      <HeroModal.Footer className="m-0 pt-5 pb-5 px-6 gap-2">
+        <Button
+          variant="ghost"
+          className="!rounded-2xl"
+          onPress={onClose}
+          isDisabled={isLoading}
+        >
+          {cancelLabel}
+        </Button>
+        <Button
+          variant={variant === "danger" ? "danger" : "primary"}
+          className={`!rounded-2xl font-medium ${
+            variant === "warning"
+              ? "[--button-bg:var(--warning)] [--button-bg-hover:var(--warning-hover)] [--button-bg-pressed:var(--warning-hover)] [--button-fg:var(--warning-foreground)]"
+              : ""
+          }`}
+          onPress={onConfirm}
+          isLoading={isLoading}
+        >
+          {confirmLabel}
+        </Button>
+      </HeroModal.Footer>
     </Modal>
   );
 }

@@ -1,6 +1,7 @@
 import { Component, ReactNode } from "react";
-import { Button } from "@heroui/react";
 import { AlertTriangle, RotateCcw } from "lucide-react";
+
+import { Button } from "@/components/ui/Button";
 
 type Props = { children: ReactNode };
 type State = { error: Error | null };
@@ -52,7 +53,7 @@ export class ErrorBoundary extends Component<Props, State> {
           <div className="flex gap-2 pt-1">
             <Button
               size="sm"
-              variant="flat"
+              variant="tertiary"
               startContent={<RotateCcw size={14} />}
               onPress={this.reset}
             >
@@ -60,7 +61,7 @@ export class ErrorBoundary extends Component<Props, State> {
             </Button>
             <Button
               size="sm"
-              color="primary"
+              variant="primary"
               onPress={() => window.location.reload()}
             >
               Reload

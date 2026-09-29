@@ -1,5 +1,6 @@
 import { ReactNode } from "react";
-import { Button } from "@heroui/react";
+
+import { Button } from "@/components/ui/Button";
 
 interface EmptyStateProps {
   icon: ReactNode;
@@ -27,9 +28,8 @@ export function EmptyState({ icon, title, description, action }: EmptyStateProps
       )}
       {action && (
         <Button
-          color="primary"
-          radius="full"
-          className="mt-7 shadow-glow font-medium"
+          variant="primary"
+          className="mt-7 rounded-full shadow-glow font-medium"
           startContent={action.icon}
           onPress={action.onClick}
         >

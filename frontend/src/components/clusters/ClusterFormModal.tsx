@@ -1,15 +1,4 @@
 import { useEffect, useMemo, useState } from "react";
-import {
-  Button,
-  Input,
-  Modal,
-  ModalBody,
-  ModalContent,
-  ModalFooter,
-  ModalHeader,
-  Textarea,
-  Tooltip,
-} from "@heroui/react";
 import { useForm, Controller } from "react-hook-form";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Trash2 } from "lucide-react";
@@ -38,6 +27,10 @@ import { UuidChip } from "@/components/common/UuidChip";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { useTenant } from "@/auth/TenantContext";
 import { EntityMultiPicker } from "@/components/common/EntityMultiPicker";
+import { Button } from "@/components/ui/Button";
+import { TextAreaInput, TextInput } from "@/components/ui/fields";
+import { Modal, ModalBody, ModalFooter, ModalHeader } from "@/components/ui/Modal";
+import { Tooltip } from "@/components/ui/Tooltip";
 
 interface ClusterFormModalProps {
   isOpen: boolean;
@@ -58,13 +51,6 @@ interface FormValues {
 
 const fieldLabel =
   "block text-[10px] uppercase tracking-[0.18em] text-default-500 font-medium pl-1 mb-1.5";
-
-const inputClassNames = {
-  inputWrapper:
-    "bg-foreground/[0.03] border-foreground/[0.08] data-[hover=true]:border-foreground/[0.15] group-data-[focus=true]:border-primary/70 group-data-[focus=true]:bg-foreground/[0.05] data-[focus-visible=true]:!ring-0 data-[focus-visible=true]:!ring-offset-0 shadow-none",
-  input: "text-sm placeholder:text-default-500",
-};
-
 
 const emptyForm = (): FormValues => ({
   name: "",
@@ -290,317 +276,285 @@ export function ClusterFormModal({
         onOpenChange={(open) => {
           if (!open) onClose();
         }}
-        backdrop="blur"
         size="lg"
-        placement="center"
-        scrollBehavior="inside"
-        classNames={{
-          base: "my-0 sm:my-8 rounded-none sm:rounded-large h-[100dvh] sm:h-auto max-h-[100dvh] sm:max-h-[85vh] bg-content1/95 border border-foreground/[0.08]",
-          wrapper: "items-end sm:items-center !p-0 sm:p-4",
-          backdrop: "bg-background/70 backdrop-blur-md",
-          header: "border-b border-foreground/[0.06] pt-safe-modal sm:!pt-3",
-          footer: "border-t border-foreground/[0.06] pb-safe-modal sm:!pb-3",
-          closeButton: "hover:bg-foreground/[0.06] top-safe-modal sm:!top-2",
-        }}
       >
-        <ModalContent>
-          {(close) => (
-            <>
-              <ModalHeader className="flex flex-col gap-2 pb-4">
-                <span className="text-[10px] uppercase tracking-[0.22em] text-primary-300 font-medium">
-                  {isEdit ? "Edit cluster" : "New cluster"}
-                </span>
-                <span className="text-xl font-semibold tracking-tight leading-tight font-mono">
-                  {isEdit ? cluster!.name : "Add a cluster"}
-                </span>
-                {isEdit && cluster && (
-                  <div className="pt-0.5">
-                    <UuidChip value={cluster.id} truncate={false} />
+        {(close) => (
+          <>
+            <ModalHeader className="flex flex-col gap-2 pb-4">
+              <span className="text-[10px] uppercase tracking-[0.22em] text-primary-300 font-medium">
+                {isEdit ? "Edit cluster" : "New cluster"}
+              </span>
+              <span className="text-xl font-semibold tracking-tight leading-tight font-mono">
+                {isEdit ? cluster!.name : "Add a cluster"}
+              </span>
+              {isEdit && cluster && (
+                <div className="pt-0.5">
+                  <UuidChip value={cluster.id} truncate={false} />
+                </div>
+              )}
+            </ModalHeader>
+
+            <ModalBody className="py-5">
+              <form
+                id="cluster-form"
+                onSubmit={handleSubmit((values) => mutation.mutate(values))}
+                className="space-y-5"
+              >
+                <div>
+                  <label htmlFor="cluster-name" className={fieldLabel}>
+                    Name
+                  </label>
+                  <Controller
+                    control={control}
+                    name="name"
+                    rules={{
+                      required: "Name is required",
+                      maxLength: { value: 120, message: "Max 120 characters" },
+                    }}
+                    render={({ field }) => (
+                      <TextInput
+                        {...field}
+                        id="cluster-name"
+                        aria-label="Name"
+                        isRequired
+                        isInvalid={!!errors.name}
+                        errorMessage={errors.name?.message}
+                        autoCapitalize="off"
+                        autoCorrect="off"
+                        spellCheck="false"
+                      />
+                    )}
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="cluster-description" className={fieldLabel}>
+                    Description{" "}
+                    <span className="text-default-500 normal-case tracking-normal">
+                      (optional)
+                    </span>
+                  </label>
+                  <Controller
+                    control={control}
+                    name="description"
+                    render={({ field }) => (
+                      <TextAreaInput
+                        {...field}
+                        id="cluster-description"
+                        aria-label="Description"
+                        minRows={2}
+                      />
+                    )}
+                  />
+                </div>
+
+                {/* Host members (multi-select). Hosts are filtered to the
+                    user's own scope by the API; we list them all here so
+                    the user can move a host from another cluster into
+                    this one in a single Save. */}
+                <div>
+                  <label htmlFor="cluster-hosts" className={fieldLabel}>
+                    Host members{" "}
+                    <span className="text-default-500 normal-case tracking-normal">
+                      (optional)
+                    </span>
+                  </label>
+                  <Controller
+                    control={control}
+                    name="host_ids"
+                    // Host picker — this is a 1:1 copy of the VIP picker
+                    // below, with `Vip` → `Host` and the data accessors
+                    // rewritten to go through the host's primary
+                    // interface (since a Host doesn't carry IP/network
+                    // directly). Description shape is IDENTICAL to the
+                    // VIP picker:  IP · subnet · site (+ moving warning).
+                    render={({ field }) => (
+                      <EntityMultiPicker<Host>
+                        id="cluster-hosts"
+                        ariaLabel="Host members"
+                        items={sortedHosts}
+                        selectedIds={field.value}
+                        onChange={field.onChange}
+                        getKey={(h) => h.id}
+                        searchText={hostSearchText}
+                        getTitle={(h) => h.hostname}
+                        getDescription={(h) => {
+                          const ctx = primaryInterfaceContext(h);
+                          const movingNote = otherClusterLabel(h.cluster_id);
+                          const parts = [
+                            ctx.ip,
+                            ctx.subnet ?? null,
+                            ctx.siteName ?? null,
+                          ].filter(Boolean) as string[];
+                          const main =
+                            parts.length > 0 ? parts.join("  ·  ") : "";
+                          if (!main && !movingNote) return undefined;
+                          return (
+                            <>
+                              {main && <span>{main}</span>}
+                              {main && movingNote && (
+                                <span className="text-default-500">
+                                  {"  ·  "}
+                                </span>
+                              )}
+                              {movingNote && (
+                                <span className="text-warning">
+                                  {movingNote}
+                                </span>
+                              )}
+                            </>
+                          );
+                        }}
+                        renderChip={(h) => h.hostname}
+                        placeholder="Add a host…"
+                        emptyPlaceholder="No hosts yet"
+                      />
+                    )}
+                  />
+                </div>
+
+                {/* VIP members (multi-select) */}
+                <div>
+                  <label htmlFor="cluster-vips" className={fieldLabel}>
+                    VIP members{" "}
+                    <span className="text-default-500 normal-case tracking-normal">
+                      (optional)
+                    </span>
+                  </label>
+                  <Controller
+                    control={control}
+                    name="vip_ids"
+                    render={({ field }) => (
+                      <EntityMultiPicker<Vip>
+                        id="cluster-vips"
+                        ariaLabel="VIP members"
+                        items={sortedVips}
+                        selectedIds={field.value}
+                        onChange={field.onChange}
+                        getKey={(v) => v.id}
+                        searchText={vipSearchText}
+                        getTitle={(v) => v.hostname}
+                        getDescription={(v) => {
+                          const net = networkById.get(v.network_id);
+                          const site = net
+                            ? siteById.get(net.site_id)
+                            : undefined;
+                          const movingNote = otherClusterLabel(v.cluster_id);
+                          const parts = [
+                            v.ip,
+                            net?.subnet ?? null,
+                            site?.name ?? null,
+                          ].filter(Boolean) as string[];
+                          const main =
+                            parts.length > 0 ? parts.join("  ·  ") : "";
+                          if (!main && !movingNote) return undefined;
+                          return (
+                            <>
+                              {main && <span>{main}</span>}
+                              {main && movingNote && (
+                                <span className="text-default-500">
+                                  {"  ·  "}
+                                </span>
+                              )}
+                              {movingNote && (
+                                <span className="text-warning">
+                                  {movingNote}
+                                </span>
+                              )}
+                            </>
+                          );
+                        }}
+                        renderChip={(v) => v.hostname}
+                        placeholder="Add a VIP…"
+                        emptyPlaceholder="No VIPs yet"
+                      />
+                    )}
+                  />
+                </div>
+
+                {mutation.isError && (
+                  <div className="rounded-lg bg-danger/10 border border-danger/20 px-3 py-2 text-xs text-danger">
+                    {formatApiError(mutation.error)}
                   </div>
                 )}
-              </ModalHeader>
 
-              <ModalBody className="py-5">
-                <form
-                  id="cluster-form"
-                  onSubmit={handleSubmit((values) => mutation.mutate(values))}
-                  className="space-y-5"
-                >
-                  <div>
-                    <label htmlFor="cluster-name" className={fieldLabel}>
-                      Name
-                    </label>
-                    <Controller
-                      control={control}
-                      name="name"
-                      rules={{
-                        required: "Name is required",
-                        maxLength: { value: 120, message: "Max 120 characters" },
-                      }}
-                      render={({ field }) => (
-                        <Input
-                          {...field}
-                          id="cluster-name"
-                          aria-label="Name"
-                          variant="bordered"
-                          radius="md"
-                          isRequired
-                          isInvalid={!!errors.name}
-                          errorMessage={errors.name?.message}
-                          classNames={inputClassNames}
-                          autoCapitalize="off"
-                          autoCorrect="off"
-                          spellCheck="false"
-                        />
-                      )}
-                    />
+                {isEdit && cluster && (
+                  <div className="pt-4 mt-1 border-t border-foreground/[0.05] grid grid-cols-2 gap-4">
+                    <Tooltip
+                      content={format(new Date(cluster.created_at), "PPpp")}
+                    >
+                      <div className="flex flex-col gap-1 cursor-default">
+                        <span className="text-[10px] uppercase tracking-[0.18em] text-default-400 font-medium">
+                          Created
+                        </span>
+                        <span className="text-sm text-default-500 leading-tight">
+                          {formatDistanceToNow(new Date(cluster.created_at), {
+                            addSuffix: true,
+                          })}
+                        </span>
+                      </div>
+                    </Tooltip>
+                    <Tooltip
+                      content={format(new Date(cluster.updated_at), "PPpp")}
+                    >
+                      <div className="flex flex-col gap-1 cursor-default">
+                        <span className="text-[10px] uppercase tracking-[0.18em] text-default-400 font-medium">
+                          Updated
+                        </span>
+                        <span className="text-sm text-default-500 leading-tight">
+                          {formatDistanceToNow(new Date(cluster.updated_at), {
+                            addSuffix: true,
+                          })}
+                        </span>
+                      </div>
+                    </Tooltip>
                   </div>
+                )}
+              </form>
+            </ModalBody>
 
-                  <div>
-                    <label htmlFor="cluster-description" className={fieldLabel}>
-                      Description{" "}
-                      <span className="text-default-500 normal-case tracking-normal">
-                        (optional)
-                      </span>
-                    </label>
-                    <Controller
-                      control={control}
-                      name="description"
-                      render={({ field }) => (
-                        <Textarea
-                          {...field}
-                          id="cluster-description"
-                          aria-label="Description"
-                          minRows={2}
-                          variant="bordered"
-                          radius="md"
-                          classNames={inputClassNames}
-                        />
-                      )}
-                    />
-                  </div>
-
-                  {/* Host members (multi-select). Hosts are filtered to the
-                      user's own scope by the API; we list them all here so
-                      the user can move a host from another cluster into
-                      this one in a single Save. */}
-                  <div>
-                    <label htmlFor="cluster-hosts" className={fieldLabel}>
-                      Host members{" "}
-                      <span className="text-default-500 normal-case tracking-normal">
-                        (optional)
-                      </span>
-                    </label>
-                    <Controller
-                      control={control}
-                      name="host_ids"
-                      // Host picker — this is a 1:1 copy of the VIP picker
-                      // below, with `Vip` → `Host` and the data accessors
-                      // rewritten to go through the host's primary
-                      // interface (since a Host doesn't carry IP/network
-                      // directly). Description shape is IDENTICAL to the
-                      // VIP picker:  IP · subnet · site (+ moving warning).
-                      render={({ field }) => (
-                        <EntityMultiPicker<Host>
-                          id="cluster-hosts"
-                          ariaLabel="Host members"
-                          items={sortedHosts}
-                          selectedIds={field.value}
-                          onChange={field.onChange}
-                          getKey={(h) => h.id}
-                          searchText={hostSearchText}
-                          getTitle={(h) => h.hostname}
-                          getDescription={(h) => {
-                            const ctx = primaryInterfaceContext(h);
-                            const movingNote = otherClusterLabel(h.cluster_id);
-                            const parts = [
-                              ctx.ip,
-                              ctx.subnet ?? null,
-                              ctx.siteName ?? null,
-                            ].filter(Boolean) as string[];
-                            const main =
-                              parts.length > 0 ? parts.join("  ·  ") : "";
-                            if (!main && !movingNote) return undefined;
-                            return (
-                              <>
-                                {main && <span>{main}</span>}
-                                {main && movingNote && (
-                                  <span className="text-default-500">
-                                    {"  ·  "}
-                                  </span>
-                                )}
-                                {movingNote && (
-                                  <span className="text-warning">
-                                    {movingNote}
-                                  </span>
-                                )}
-                              </>
-                            );
-                          }}
-                          renderChip={(h) => h.hostname}
-                          placeholder="Add a host…"
-                          emptyPlaceholder="No hosts yet"
-                        />
-                      )}
-                    />
-                  </div>
-
-                  {/* VIP members (multi-select) */}
-                  <div>
-                    <label htmlFor="cluster-vips" className={fieldLabel}>
-                      VIP members{" "}
-                      <span className="text-default-500 normal-case tracking-normal">
-                        (optional)
-                      </span>
-                    </label>
-                    <Controller
-                      control={control}
-                      name="vip_ids"
-                      render={({ field }) => (
-                        <EntityMultiPicker<Vip>
-                          id="cluster-vips"
-                          ariaLabel="VIP members"
-                          items={sortedVips}
-                          selectedIds={field.value}
-                          onChange={field.onChange}
-                          getKey={(v) => v.id}
-                          searchText={vipSearchText}
-                          getTitle={(v) => v.hostname}
-                          getDescription={(v) => {
-                            const net = networkById.get(v.network_id);
-                            const site = net
-                              ? siteById.get(net.site_id)
-                              : undefined;
-                            const movingNote = otherClusterLabel(v.cluster_id);
-                            const parts = [
-                              v.ip,
-                              net?.subnet ?? null,
-                              site?.name ?? null,
-                            ].filter(Boolean) as string[];
-                            const main =
-                              parts.length > 0 ? parts.join("  ·  ") : "";
-                            if (!main && !movingNote) return undefined;
-                            return (
-                              <>
-                                {main && <span>{main}</span>}
-                                {main && movingNote && (
-                                  <span className="text-default-500">
-                                    {"  ·  "}
-                                  </span>
-                                )}
-                                {movingNote && (
-                                  <span className="text-warning">
-                                    {movingNote}
-                                  </span>
-                                )}
-                              </>
-                            );
-                          }}
-                          renderChip={(v) => v.hostname}
-                          placeholder="Add a VIP…"
-                          emptyPlaceholder="No VIPs yet"
-                        />
-                      )}
-                    />
-                  </div>
-
-                  {mutation.isError && (
-                    <div className="rounded-lg bg-danger/10 border border-danger/20 px-3 py-2 text-xs text-danger">
-                      {formatApiError(mutation.error)}
-                    </div>
-                  )}
-
-                  {isEdit && cluster && (
-                    <div className="pt-4 mt-1 border-t border-foreground/[0.05] grid grid-cols-2 gap-4">
-                      <Tooltip
-                        content={format(new Date(cluster.created_at), "PPpp")}
-                        delay={300}
-                        radius="md"
-                        classNames={{
-                          content:
-                            "bg-content1/95 border border-foreground/[0.08]",
-                        }}
-                      >
-                        <div className="flex flex-col gap-1 cursor-default">
-                          <span className="text-[10px] uppercase tracking-[0.18em] text-default-400 font-medium">
-                            Created
-                          </span>
-                          <span className="text-sm text-default-500 leading-tight">
-                            {formatDistanceToNow(new Date(cluster.created_at), {
-                              addSuffix: true,
-                            })}
-                          </span>
-                        </div>
-                      </Tooltip>
-                      <Tooltip
-                        content={format(new Date(cluster.updated_at), "PPpp")}
-                        delay={300}
-                        radius="md"
-                        classNames={{
-                          content:
-                            "bg-content1/95 border border-foreground/[0.08]",
-                        }}
-                      >
-                        <div className="flex flex-col gap-1 cursor-default">
-                          <span className="text-[10px] uppercase tracking-[0.18em] text-default-400 font-medium">
-                            Updated
-                          </span>
-                          <span className="text-sm text-default-500 leading-tight">
-                            {formatDistanceToNow(new Date(cluster.updated_at), {
-                              addSuffix: true,
-                            })}
-                          </span>
-                        </div>
-                      </Tooltip>
-                    </div>
-                  )}
-                </form>
-              </ModalBody>
-
-              <ModalFooter className="pt-4 flex items-center justify-between">
-                <div>
-                  {isEdit && (
-                    <ReadOnlyTooltip show={!canWrite}>
-                      <Button
-                        type="button"
-                        variant="light"
-                        color="danger"
-                        className="!rounded-2xl"
-                        startContent={<Trash2 size={14} />}
-                        isLoading={deleteMutation.isPending}
-                        isDisabled={!canWrite}
-                        onPress={() => setConfirmDeleteOpen(true)}
-                      >
-                        Delete
-                      </Button>
-                    </ReadOnlyTooltip>
-                  )}
-                </div>
-                <div className="flex items-center gap-2">
-                  <Button
-                    variant="light"
-                    className="!rounded-2xl"
-                    onPress={close}
-                  >
-                    Cancel
-                  </Button>
+            <ModalFooter className="pt-4 flex items-center justify-between">
+              <div>
+                {isEdit && (
                   <ReadOnlyTooltip show={!canWrite}>
                     <Button
-                      type="submit"
-                      form="cluster-form"
-                      color="primary"
-                      className="!rounded-2xl shadow-glow-sm font-medium"
-                      isLoading={isSubmitting || mutation.isPending}
+                      type="button"
+                      variant="ghost"
+                      className="!rounded-2xl text-danger"
+                      startContent={<Trash2 size={14} />}
+                      isLoading={deleteMutation.isPending}
                       isDisabled={!canWrite}
+                      onPress={() => setConfirmDeleteOpen(true)}
                     >
-                      {isEdit ? "Save changes" : "Create cluster"}
+                      Delete
                     </Button>
                   </ReadOnlyTooltip>
-                </div>
-              </ModalFooter>
-            </>
-          )}
-        </ModalContent>
+                )}
+              </div>
+              <div className="flex items-center gap-2">
+                <Button
+                  variant="ghost"
+                  className="!rounded-2xl"
+                  onPress={close}
+                >
+                  Cancel
+                </Button>
+                <ReadOnlyTooltip show={!canWrite}>
+                  <Button
+                    type="submit"
+                    form="cluster-form"
+                    variant="primary"
+                    className="!rounded-2xl shadow-glow-sm font-medium"
+                    isLoading={isSubmitting || mutation.isPending}
+                    isDisabled={!canWrite}
+                  >
+                    {isEdit ? "Save changes" : "Create cluster"}
+                  </Button>
+                </ReadOnlyTooltip>
+              </div>
+            </ModalFooter>
+          </>
+        )}
       </Modal>
 
       <ConfirmDialog

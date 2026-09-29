@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { Button, Input } from "@heroui/react";
+import { buttonVariants } from "@heroui/react";
 import {
   ArrowLeft,
   ArrowRight,
@@ -13,17 +13,14 @@ import {
 import { useAuth, OIDC_AUTOLOGIN_FLAG } from "@/auth/AuthContext";
 import { ApiError } from "@/api/client";
 import { AuroraBackground } from "@/components/common/AuroraBackground";
+import { Button } from "@/components/ui/Button";
+import { TextInput } from "@/components/ui/fields";
+import { cn } from "@/lib/utils";
 
 const OIDC_LOGIN_URL = "/api/auth/oidc/login";
 
 const fieldLabel =
   "block text-[10px] uppercase tracking-[0.18em] text-default-400 font-medium pl-1 mb-1.5";
-
-const inputClassNames = {
-  inputWrapper:
-    "bg-foreground/[0.03] border-foreground/[0.08] data-[hover=true]:border-foreground/[0.15] group-data-[focus=true]:border-primary/70 group-data-[focus=true]:bg-foreground/[0.05] data-[focus-visible=true]:!ring-0 data-[focus-visible=true]:!ring-offset-0 shadow-none",
-  input: "text-sm placeholder:text-default-500",
-};
 
 // Friendly copy for the error codes the backend redirects us to from the
 // OIDC callback. The slug enumeration is a closed set agreed with
@@ -267,17 +264,16 @@ window.location.replace(OIDC_LOGIN_URL);
                 {oidcError}
               </div>
             )}
-            <Button
-              as="a"
+            <a
               href={OIDC_LOGIN_URL}
-              color="primary"
-              size="lg"
-              fullWidth
-              className="!rounded-2xl !h-[52px] shadow-glow font-semibold text-[15px]"
-              startContent={<KeyRound size={16} />}
+              className={cn(
+                buttonVariants({ variant: "primary", size: "lg", fullWidth: true }),
+                "!rounded-2xl !h-[52px] shadow-glow font-semibold text-[15px]"
+              )}
             >
+              <KeyRound size={16} />
               {label}
-            </Button>
+            </a>
           </div>
         </div>
       </div>
@@ -315,13 +311,11 @@ window.location.replace(OIDC_LOGIN_URL);
                 <label htmlFor="login-mfa-code" className={fieldLabel}>
                   {useRecovery ? "Recovery code" : "Authentication code"}
                 </label>
-                <Input
+                <TextInput
                   id="login-mfa-code"
                   aria-label={useRecovery ? "Recovery code" : "Authentication code"}
                   value={code}
                   onValueChange={setCode}
-                  variant="bordered"
-                  radius="md"
                   isRequired
                   autoFocus
                   inputMode={useRecovery ? "text" : "numeric"}
@@ -330,10 +324,7 @@ window.location.replace(OIDC_LOGIN_URL);
                   autoCorrect="off"
                   spellCheck="false"
                   placeholder={useRecovery ? "xxxxx-xxxxx" : "123456"}
-                  classNames={{
-                    ...inputClassNames,
-                    input: `${inputClassNames.input} font-mono tracking-[0.3em]`,
-                  }}
+                  inputClassName="font-mono tracking-[0.3em]"
                 />
               </div>
 
@@ -345,7 +336,7 @@ window.location.replace(OIDC_LOGIN_URL);
 
               <Button
                 type="submit"
-                color="primary"
+                variant="primary"
                 size="lg"
                 fullWidth
                 className="!rounded-2xl !h-[52px] shadow-glow font-semibold text-[15px]"
@@ -399,19 +390,16 @@ window.location.replace(OIDC_LOGIN_URL);
               <label htmlFor="login-username" className={fieldLabel}>
                 Username
               </label>
-              <Input
+              <TextInput
                 id="login-username"
                 aria-label="Username"
                 value={username}
                 onValueChange={setUsername}
-                variant="bordered"
-                radius="md"
                 isRequired
                 autoComplete="username"
                 autoCapitalize="off"
                 autoCorrect="off"
                 spellCheck="false"
-                classNames={inputClassNames}
               />
             </div>
 
@@ -419,14 +407,12 @@ window.location.replace(OIDC_LOGIN_URL);
               <label htmlFor="login-password" className={fieldLabel}>
                 Password
               </label>
-              <Input
+              <TextInput
                 id="login-password"
                 aria-label="Password"
                 type={showPw ? "text" : "password"}
                 value={password}
                 onValueChange={setPassword}
-                variant="bordered"
-                radius="md"
                 isRequired
                 autoComplete="current-password"
                 endContent={
@@ -439,7 +425,6 @@ window.location.replace(OIDC_LOGIN_URL);
                     {showPw ? <EyeOff size={16} /> : <Eye size={16} />}
                   </button>
                 }
-                classNames={inputClassNames}
               />
             </div>
 
@@ -451,7 +436,7 @@ window.location.replace(OIDC_LOGIN_URL);
 
             <Button
               type="submit"
-              color="primary"
+              variant="primary"
               size="lg"
               fullWidth
               className="!rounded-2xl !h-[52px] shadow-glow font-semibold text-[15px]"

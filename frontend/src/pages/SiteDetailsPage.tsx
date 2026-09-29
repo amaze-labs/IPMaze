@@ -211,7 +211,7 @@ export function SiteDetailsPage() {
   if (siteQuery.isLoading) {
     return (
       <div className="flex items-center justify-center py-24">
-        <Spinner color="primary" size="lg" />
+        <Spinner color="accent" size="lg" />
       </div>
     );
   }
@@ -404,14 +404,12 @@ export function SiteDetailsPage() {
                     {n.vlan != null && (
                       <Chip
                         size="sm"
-                        variant="flat"
-                        classNames={{
-                          base: "h-5 bg-primary/15 border border-primary/30",
-                          content:
-                            "text-[10px] font-mono uppercase tracking-wider px-1.5 text-primary-300",
-                        }}
+                        variant="soft"
+                        className="h-5 rounded-full bg-primary/15 border border-primary/30"
                       >
-                        VLAN {n.vlan}
+                        <Chip.Label className="text-[10px] font-mono uppercase tracking-wider px-1.5 text-primary-300">
+                          VLAN {n.vlan}
+                        </Chip.Label>
                       </Chip>
                     )}
                   </Link>
@@ -463,13 +461,14 @@ export function SiteDetailsPage() {
                       </span>
                       <Chip
                         size="sm"
-                        variant="flat"
-                        classNames={{
-                          base: `h-5 ${ui.base}`,
-                          content: `text-[10px] font-mono uppercase tracking-wider px-1.5 ${ui.text}`,
-                        }}
+                        variant="soft"
+                        className={`h-5 rounded-full ${ui.base}`}
                       >
-                        {ui.label}
+                        <Chip.Label
+                          className={`text-[10px] font-mono uppercase tracking-wider px-1.5 ${ui.text}`}
+                        >
+                          {ui.label}
+                        </Chip.Label>
                       </Chip>
                     </Link>
                   </li>

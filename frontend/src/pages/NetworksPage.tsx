@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
-import { Button, Spinner } from "@heroui/react";
+import { Spinner } from "@heroui/react";
 import { FilterX, Plus, Network as NetworkIcon, RefreshCw } from "lucide-react";
 
 import { listNetworks } from "@/api/endpoints/networks";
@@ -21,6 +21,7 @@ import { EmptyState } from "@/components/common/EmptyState";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { useTenant } from "@/auth/TenantContext";
 import { useSiteScopedFilters } from "@/lib/useSiteScope";
+import { Button } from "@/components/ui/Button";
 
 export function NetworksPage() {
   const navigate = useNavigate();
@@ -142,7 +143,7 @@ export function NetworksPage() {
 
           <ReadOnlyTooltip show={!canWrite}>
             <Button
-              color="primary"
+              variant="primary"
               startContent={<Plus size={16} />}
               className="!rounded-full shadow-glow-sm font-medium w-full sm:w-auto"
               onPress={openCreate}
@@ -156,7 +157,7 @@ export function NetworksPage() {
 
       {isLoading ? (
         <div className="flex items-center justify-center py-24">
-          <Spinner color="primary" size="lg" />
+          <Spinner color="accent" size="lg" />
         </div>
       ) : isError ? (
         <EmptyState

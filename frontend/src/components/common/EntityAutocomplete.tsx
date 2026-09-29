@@ -1,24 +1,32 @@
 import { ReactNode } from "react";
-import { Autocomplete, AutocompleteItem } from "@heroui/react";
+import {
+  CloseButton,
+  ComboBox,
+  FieldError,
+  Input,
+  ListBox,
+} from "@heroui/react";
 import { Plus } from "lucide-react";
+
+import { SelectItem } from "@/components/ui/fields";
 
 /**
  * Searchable single-select picker over a list of entities.
  *
- * Thin wrapper around HeroUI's `Autocomplete`. We deliberately use
- * HeroUI's NATIVE `description` prop on each `AutocompleteItem` rather
- * than packing both lines of content into `children` — that route gave
- * a perfectly fine layout for long sub-text but broke down for very
- * short sub-text (e.g. a host with only "physical" under the hostname),
- * with sub-labels visually merging into the next row's title. Going
- * through the title+description slots makes HeroUI do the right thing.
+ * Thin wrapper around HeroUI's `ComboBox` (an inline text input that
+ * filters the list as you type — HeroUI 2's `Autocomplete` behaviour).
+ * Each option keeps separate title + description slots (the shared
+ * `SelectItem`: a `ListBox.Item` with `Label` + `Description`) rather
+ * than packing both lines into one node, so very short sub-text (e.g. a
+ * host with only "physical" under the hostname) never visually merges
+ * into the next row's title.
  *
  * The component is generic over T: pass any entity type and supply
  * key/search/title/description functions. The selected value is
  * exchanged as a plain string id (or null when cleared).
  */
 
-// `T extends object` is required by HeroUI's `Autocomplete.defaultItems`
+// `T extends object` is required by React Aria's `ComboBox.defaultItems`
 // generic constraint (`Iterable<object>`). Every entity in this app is
 // a record/object so the constraint is satisfied in practice.
 interface EntityAutocompleteProps<T extends object> {
@@ -41,10 +49,10 @@ interface EntityAutocompleteProps<T extends object> {
    */
   searchText: (item: T) => string;
 
-  /** Main label, fills the AutocompleteItem `title` slot. */
+  /** Main label, fills the option's title slot. */
   getTitle: (item: T) => ReactNode;
 
-  /** Optional sub-label, fills the AutocompleteItem `description` slot. */
+  /** Optional sub-label, fills the option's description slot. */
   getDescription?: (item: T) => ReactNode | string | null | undefined;
 
   placeholder?: string;
@@ -54,7 +62,7 @@ interface EntityAutocompleteProps<T extends object> {
   errorMessage?: string;
   isDisabled?: boolean;
   /**
-   * Marks the underlying HeroUI Autocomplete as required — surfaces both
+   * Marks the underlying ComboBox as required — surfaces both
    * the visible asterisk and `aria-required="true"` on the form control.
    * Matches the prop the form modals already pass to plain `<Input>` /
    * `<Select>` siblings (commit 46ec6b0).
@@ -80,26 +88,20 @@ interface EntityAutocompleteProps<T extends object> {
   createLabel?: string;
 }
 
-const inputWrapperBase =
-  "bg-foreground/[0.03] border-foreground/[0.08] data-[hover=true]:border-foreground/[0.15] group-data-[focus=true]:border-primary/70 group-data-[focus=true]:bg-foreground/[0.05] data-[focus-visible=true]:!ring-0 data-[focus-visible=true]:!ring-offset-0 shadow-none";
-
-const popoverContentBase =
-  "bg-content1/95 border border-foreground/[0.08] backdrop-blur-xl !p-2";
-
-// Per-item styling. With virtualization OFF (via isVirtualized={false}
-// on the Autocomplete below), items use normal block flow and our
-// margin / padding / min-height behave as expected.
+// Per-item styling. React Aria's ListBox renders items in normal block
+// flow (no virtualizer unless one is asked for), so margin / padding /
+// min-height behave as expected. `pe-8` keeps the text clear of the
+// selected-item checkmark, which HeroUI 3 positions absolutely.
 const itemBaseClass = [
   "!rounded-lg",
   "!my-1.5",
-  "!p-3",
+  "!py-3 !ps-3 !pe-8",
   "!min-h-[52px]",
   "!bg-content2",
   "!border !border-foreground/[0.08]",
-  "data-[hover=true]:!bg-foreground/[0.06]",
-  "data-[hover=true]:!border-foreground/[0.15]",
-  "data-[focus=true]:!bg-foreground/[0.06]",
-  "data-[selectable=true]:focus:!bg-foreground/[0.08]",
+  "data-[hovered=true]:!bg-foreground/[0.06]",
+  "data-[hovered=true]:!border-foreground/[0.15]",
+  "data-[focused=true]:!bg-foreground/[0.06]",
   "transition-colors",
 ].join(" ");
 
@@ -130,59 +132,68 @@ export function EntityAutocomplete<T extends object>({
   // prime reason to create one); only hide it when explicitly disabled.
   const showCreate = !!onCreateNew && !isDisabled;
 
+  const disabled = isDisabled ?? disabledFromEmpty;
+  const showClear = isClearable && !!value && !disabled;
+
   const picker = (
-    <Autocomplete
+    <ComboBox
       id={id}
       aria-label={ariaLabel}
       defaultItems={sorted}
-      // CRITICAL: disable React Aria's virtualizer so items render in
-      // normal block flow. Without this, items are absolutely
-      // positioned with translateY offsets at a fixed step, and no
-      // margin/min-height we apply can ever create a gap between
-      // them (because abs-positioned siblings don't respect each
-      // other's margins). See EntityMultiPicker for the full diagnosis.
-      isVirtualized={false}
-      placeholder={
-        disabledFromEmpty && emptyPlaceholder ? emptyPlaceholder : placeholder
-      }
       selectedKey={value ? value : null}
       onSelectionChange={(key) => {
         onChange(key == null ? null : String(key));
       }}
-      variant="bordered"
-      radius="md"
-      isDisabled={isDisabled ?? disabledFromEmpty}
+      isDisabled={disabled}
       isRequired={isRequired}
       isInvalid={isInvalid}
-      errorMessage={errorMessage}
-      isClearable={isClearable}
-      inputProps={{
-        classNames: {
-          inputWrapper: inputWrapperBase,
-          input: "text-sm placeholder:text-default-500",
-        },
-      }}
-      popoverProps={{
-        classNames: { content: popoverContentBase },
-      }}
-      listboxProps={{
-        emptyContent: "No matches",
-      }}
+      // Keep the popover open on a query with no match, so "No matches"
+      // shows instead of the list silently closing.
+      allowsEmptyCollection
+      fullWidth
     >
-      {(item) => {
-        const description = getDescription ? getDescription(item) : undefined;
-        return (
-          <AutocompleteItem
-            key={getKey(item)}
-            textValue={searchText(item)}
-            description={description ?? undefined}
-            classNames={{ base: itemBaseClass }}
-          >
-            {getTitle(item)}
-          </AutocompleteItem>
-        );
-      }}
-    </Autocomplete>
+      <ComboBox.InputGroup>
+        <Input
+          placeholder={
+            disabledFromEmpty && emptyPlaceholder ? emptyPlaceholder : placeholder
+          }
+          className={`text-sm placeholder:text-default-500 ${showClear ? "!pe-14" : ""}`}
+        />
+        {showClear && (
+          <CloseButton
+            aria-label="Clear"
+            onPress={() => onChange(null)}
+            className="absolute end-7 top-1/2 -translate-y-1/2 bg-transparent text-default-400"
+          />
+        )}
+        {/* The trigger must stay the group's last child: HeroUI injects
+            the group props into it. */}
+        <ComboBox.Trigger />
+      </ComboBox.InputGroup>
+      <FieldError>{errorMessage}</FieldError>
+      <ComboBox.Popover className="border border-foreground/[0.08] bg-content1/95 backdrop-blur-xl">
+        <ListBox
+          className="p-2 max-h-64 overflow-y-auto"
+          renderEmptyState={() => (
+            <div className="px-3 py-2 text-sm text-default-500">No matches</div>
+          )}
+        >
+          {(item: T) => {
+            const description = getDescription ? getDescription(item) : undefined;
+            return (
+              <SelectItem
+                id={getKey(item)}
+                textValue={searchText(item)}
+                description={description ?? undefined}
+                className={itemBaseClass}
+              >
+                {getTitle(item)}
+              </SelectItem>
+            );
+          }}
+        </ListBox>
+      </ComboBox.Popover>
+    </ComboBox>
   );
 
   if (!showCreate) return picker;

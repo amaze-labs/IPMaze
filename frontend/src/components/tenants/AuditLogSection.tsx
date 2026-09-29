@@ -1,25 +1,14 @@
 import { useEffect, useState } from "react";
-import {
-  Button,
-  Chip,
-  Input,
-  Select,
-  SelectItem,
-  Spinner,
-  Table,
-  TableBody,
-  TableCell,
-  TableColumn,
-  TableHeader,
-  TableRow,
-  Tooltip,
-} from "@heroui/react";
+import { Chip, Spinner, Table } from "@heroui/react";
 import { useQuery } from "@tanstack/react-query";
 import { format, formatDistanceToNow } from "date-fns";
 import { ChevronLeft, ChevronRight, ScrollText } from "lucide-react";
 
 import { AUDIT_CATEGORIES, AuditEvent } from "@/api/schemas";
 import { listTenantAudit, listAuditActions } from "@/api/endpoints/audit";
+import { Button } from "@/components/ui/Button";
+import { SelectInput, SelectItem, TextInput } from "@/components/ui/fields";
+import { Tooltip } from "@/components/ui/Tooltip";
 
 interface AuditLogSectionProps {
   tenantId: string;
@@ -27,12 +16,10 @@ interface AuditLogSectionProps {
 
 const PAGE_SIZES = [25, 50, 100] as const;
 
-const inputClassNames = {
-  inputWrapper:
-    "bg-foreground/[0.03] border-foreground/[0.08] data-[hover=true]:border-foreground/[0.15] group-data-[focus=true]:border-primary/70 group-data-[focus=true]:bg-foreground/[0.05] data-[focus-visible=true]:!ring-0 data-[focus-visible=true]:!ring-offset-0 shadow-none",
-  input: "text-sm placeholder:text-default-500",
-};
-const triggerClassNames = { trigger: inputClassNames.inputWrapper };
+const thClass =
+  "h-9 py-0 bg-transparent rounded-none after:hidden whitespace-nowrap text-[10px] uppercase tracking-[0.16em] font-medium text-default-400 border-b border-foreground/[0.06] px-3";
+const tdClass =
+  "bg-transparent rounded-none py-2.5 px-3 text-sm border-b border-foreground/[0.04] align-top";
 
 // security = amber (warning), application = accent (primary). No hex.
 const CATEGORY_CHIP: Record<string, { base: string; content: string }> = {
@@ -55,8 +42,8 @@ function categoryChip(category: string) {
       "text-[9px] font-mono uppercase tracking-wider px-1.5 text-default-400 font-medium",
   };
   return (
-    <Chip size="sm" variant="flat" classNames={{ base: c.base, content: c.content }}>
-      {category}
+    <Chip size="sm" variant="soft" className={`rounded-full ${c.base}`}>
+      <Chip.Label className={c.content}>{category}</Chip.Label>
     </Chip>
   );
 }
@@ -132,92 +119,79 @@ export function AuditLogSection({ tenantId }: AuditLogSectionProps) {
 
       {/* Filters */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2 mb-4">
-        <Select
+        <SelectInput
           aria-label="Category"
-          variant="bordered"
-          radius="md"
           size="sm"
           label="Category"
-          labelPlacement="outside"
-          selectedKeys={[category || "all"]}
-          onChange={(e) =>
-            setCategory(e.target.value === "all" ? "" : e.target.value)
+          value={category || "all"}
+          onChange={(k) =>
+            setCategory(k == null || k === "all" ? "" : String(k))
           }
-          disallowEmptySelection
-          classNames={triggerClassNames}
         >
-          {[
-            <SelectItem key="all">All</SelectItem>,
-            ...AUDIT_CATEGORIES.map((c) => <SelectItem key={c}>{c}</SelectItem>),
-          ]}
-        </Select>
+          <SelectItem key="all" id="all" textValue="All">
+            All
+          </SelectItem>
+          {AUDIT_CATEGORIES.map((c) => (
+            <SelectItem key={c} id={c} textValue={c}>
+              {c}
+            </SelectItem>
+          ))}
+        </SelectInput>
 
-        <Select
+        <SelectInput
           aria-label="Action"
-          variant="bordered"
-          radius="md"
           size="sm"
           label="Action"
-          labelPlacement="outside"
-          selectedKeys={[action || "all"]}
-          onChange={(e) =>
-            setAction(e.target.value === "all" ? "" : e.target.value)
-          }
-          disallowEmptySelection
-          classNames={triggerClassNames}
+          value={action || "all"}
+          onChange={(k) => setAction(k == null || k === "all" ? "" : String(k))}
         >
-          {[
-            <SelectItem key="all">All actions</SelectItem>,
-            ...actions.map((a) => <SelectItem key={a}>{a}</SelectItem>),
-          ]}
-        </Select>
+          <SelectItem key="all" id="all" textValue="All actions">
+            All actions
+          </SelectItem>
+          {actions.map((a) => (
+            <SelectItem key={a} id={a} textValue={a}>
+              {a}
+            </SelectItem>
+          ))}
+        </SelectInput>
 
-        <Input
+        <TextInput
           aria-label="From date"
           type="date"
           size="sm"
           label="From"
-          labelPlacement="outside"
           value={since}
           onValueChange={setSince}
-          variant="bordered"
-          radius="md"
-          classNames={inputClassNames}
         />
-        <Input
+        <TextInput
           aria-label="To date"
           type="date"
           size="sm"
           label="To"
-          labelPlacement="outside"
           value={until}
           onValueChange={setUntil}
-          variant="bordered"
-          radius="md"
-          classNames={inputClassNames}
         />
 
-        <Select
+        <SelectInput
           aria-label="Page size"
-          variant="bordered"
-          radius="md"
           size="sm"
           label="Per page"
-          labelPlacement="outside"
-          selectedKeys={[String(pageSize)]}
-          onChange={(e) => setPageSize(Number(e.target.value))}
-          disallowEmptySelection
-          classNames={triggerClassNames}
+          value={String(pageSize)}
+          onChange={(k) => {
+            if (k != null) setPageSize(Number(k));
+          }}
         >
           {PAGE_SIZES.map((n) => (
-            <SelectItem key={String(n)}>{String(n)}</SelectItem>
+            <SelectItem key={String(n)} id={String(n)} textValue={String(n)}>
+              {String(n)}
+            </SelectItem>
           ))}
-        </Select>
+        </SelectInput>
       </div>
 
       {auditQuery.isLoading ? (
         <div className="flex items-center justify-center py-10">
-          <Spinner color="primary" size="md" />
+          <Spinner color="accent" size="md" />
         </div>
       ) : auditQuery.isError ? (
         <div className="rounded-2xl bg-danger/[0.06] border border-danger/20 p-4 text-center text-xs text-danger">
@@ -229,78 +203,79 @@ export function AuditLogSection({ tenantId }: AuditLogSectionProps) {
         </div>
       ) : (
         <div className="overflow-x-auto rounded-2xl border border-foreground/[0.06]">
-          <Table
-            aria-label="Audit log"
-            removeWrapper
-            classNames={{
-              base: "min-w-full",
-              table: "min-w-[640px]",
-              thead: "[&>tr]:first:!shadow-none [&>tr]:bg-foreground/[0.03]",
-              th: "h-9 bg-transparent text-[10px] uppercase tracking-[0.16em] font-medium text-default-400 border-b border-foreground/[0.06] px-3",
-              td: "py-2.5 px-3 text-sm border-b border-foreground/[0.04] align-top",
-              tr: "data-[odd=true]:bg-transparent",
-            }}
-          >
-            <TableHeader>
-              <TableColumn key="time">Time</TableColumn>
-              <TableColumn key="category">Category</TableColumn>
-              <TableColumn key="action">Action</TableColumn>
-              <TableColumn key="actor">Actor</TableColumn>
-              <TableColumn key="target">Target</TableColumn>
-              <TableColumn key="meta">Status / IP</TableColumn>
-            </TableHeader>
-            <TableBody items={items}>
-              {(e) => (
-                <TableRow key={e.id}>
-                  <TableCell>
-                    <Tooltip
-                      content={format(new Date(e.created_at), "PPpp")}
-                      delay={300}
-                      radius="md"
-                      classNames={{
-                        content:
-                          "bg-content1/95 border border-foreground/[0.08]",
-                      }}
-                    >
-                      <span className="text-xs text-default-500 whitespace-nowrap cursor-default">
-                        {formatDistanceToNow(new Date(e.created_at), {
-                          addSuffix: true,
-                        })}
-                      </span>
-                    </Tooltip>
-                  </TableCell>
-                  <TableCell>{categoryChip(e.category)}</TableCell>
-                  <TableCell>
-                    <span className="font-mono text-xs text-foreground/90">
-                      {e.action}
-                    </span>
-                  </TableCell>
-                  <TableCell>
-                    <div className="flex flex-col">
-                      <span className="text-xs text-foreground/90 truncate max-w-[180px]">
-                        {e.actor_label}
-                      </span>
-                      {e.actor_token_id && (
-                        <span className="text-[10px] uppercase tracking-wider text-default-400">
-                          service account
+          <Table variant="secondary" className="min-w-full">
+            <Table.ScrollContainer>
+              <Table.Content aria-label="Audit log" className="min-w-[640px]">
+                <Table.Header className="[&>tr]:bg-foreground/[0.03]">
+                  <Table.Column id="time" isRowHeader className={thClass}>
+                    Time
+                  </Table.Column>
+                  <Table.Column id="category" className={thClass}>
+                    Category
+                  </Table.Column>
+                  <Table.Column id="action" className={thClass}>
+                    Action
+                  </Table.Column>
+                  <Table.Column id="actor" className={thClass}>
+                    Actor
+                  </Table.Column>
+                  <Table.Column id="target" className={thClass}>
+                    Target
+                  </Table.Column>
+                  <Table.Column id="meta" className={thClass}>
+                    Status / IP
+                  </Table.Column>
+                </Table.Header>
+                <Table.Body items={items}>
+                  {(e) => (
+                    <Table.Row id={e.id}>
+                      <Table.Cell className={tdClass}>
+                        <Tooltip
+                          content={format(new Date(e.created_at), "PPpp")}
+                        >
+                          <span className="text-xs text-default-500 whitespace-nowrap cursor-default">
+                            {formatDistanceToNow(new Date(e.created_at), {
+                              addSuffix: true,
+                            })}
+                          </span>
+                        </Tooltip>
+                      </Table.Cell>
+                      <Table.Cell className={tdClass}>
+                        {categoryChip(e.category)}
+                      </Table.Cell>
+                      <Table.Cell className={tdClass}>
+                        <span className="font-mono text-xs text-foreground/90">
+                          {e.action}
                         </span>
-                      )}
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    <span className="text-xs text-default-500 truncate max-w-[200px] inline-block align-bottom">
-                      {targetText(e)}
-                    </span>
-                  </TableCell>
-                  <TableCell>
-                    <span className="text-[11px] text-default-400 font-mono whitespace-nowrap">
-                      {[e.status, e.ip].filter((v) => v != null).join(" · ") ||
-                        "—"}
-                    </span>
-                  </TableCell>
-                </TableRow>
-              )}
-            </TableBody>
+                      </Table.Cell>
+                      <Table.Cell className={tdClass}>
+                        <div className="flex flex-col">
+                          <span className="text-xs text-foreground/90 truncate max-w-[180px]">
+                            {e.actor_label}
+                          </span>
+                          {e.actor_token_id && (
+                            <span className="text-[10px] uppercase tracking-wider text-default-400">
+                              service account
+                            </span>
+                          )}
+                        </div>
+                      </Table.Cell>
+                      <Table.Cell className={tdClass}>
+                        <span className="text-xs text-default-500 truncate max-w-[200px] inline-block align-bottom">
+                          {targetText(e)}
+                        </span>
+                      </Table.Cell>
+                      <Table.Cell className={tdClass}>
+                        <span className="text-[11px] text-default-400 font-mono whitespace-nowrap">
+                          {[e.status, e.ip].filter((v) => v != null).join(" · ") ||
+                            "—"}
+                        </span>
+                      </Table.Cell>
+                    </Table.Row>
+                  )}
+                </Table.Body>
+              </Table.Content>
+            </Table.ScrollContainer>
           </Table>
         </div>
       )}
@@ -315,10 +290,9 @@ export function AuditLogSection({ tenantId }: AuditLogSectionProps) {
             <Button
               type="button"
               size="sm"
-              variant="flat"
+              variant="tertiary"
               isIconOnly
-              radius="full"
-              className="bg-foreground/[0.04] border border-foreground/[0.06]"
+              className="rounded-full bg-foreground/[0.04] border border-foreground/[0.06]"
               isDisabled={!canPrev}
               onPress={() => setOffset((o) => Math.max(0, o - pageSize))}
               aria-label="Previous page"
@@ -328,10 +302,9 @@ export function AuditLogSection({ tenantId }: AuditLogSectionProps) {
             <Button
               type="button"
               size="sm"
-              variant="flat"
+              variant="tertiary"
               isIconOnly
-              radius="full"
-              className="bg-foreground/[0.04] border border-foreground/[0.06]"
+              className="rounded-full bg-foreground/[0.04] border border-foreground/[0.06]"
               isDisabled={!canNext}
               onPress={() => setOffset((o) => o + pageSize)}
               aria-label="Next page"

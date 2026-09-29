@@ -1,8 +1,8 @@
 import { useState } from "react";
-import { Switch } from "@heroui/react";
 import { Globe } from "lucide-react";
 
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
+import { ToggleSwitch } from "@/components/ui/fields";
 
 /**
  * Shared building blocks for "scope a form's relational pickers to one site".
@@ -26,17 +26,15 @@ export function ShowAllSitesToggle({
   isDisabled?: boolean;
 }) {
   return (
-    <Switch
+    <ToggleSwitch
       size="sm"
-      color="primary"
       isSelected={isSelected}
       onValueChange={onValueChange}
       isDisabled={isDisabled}
-      classNames={{ label: "text-[11px] text-default-500" }}
-      thumbIcon={<Globe size={10} />}
+      thumbIcon={() => <Globe size={10} />}
     >
-      Show all sites
-    </Switch>
+      <span className="text-[11px] text-default-500">Show all sites</span>
+    </ToggleSwitch>
   );
 }
 

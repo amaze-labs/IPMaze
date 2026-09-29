@@ -1,5 +1,4 @@
 import { useMemo } from "react";
-import { Button, Input, Select, SelectItem } from "@heroui/react";
 import {
   Cpu,
   Filter,
@@ -11,6 +10,8 @@ import {
 } from "lucide-react";
 
 import { Label, Network, Site } from "@/api/schemas";
+import { Button } from "@/components/ui/Button";
+import { SelectInput, SelectItem, TextInput } from "@/components/ui/fields";
 
 export type HostType = "all" | "physical" | "virtual";
 
@@ -37,20 +38,6 @@ interface HostsFilterBarProps {
   sites: Site[];
   networks: Network[];
 }
-
-const inputClassNames = {
-  inputWrapper:
-    "bg-foreground/[0.03] border-foreground/[0.08] data-[hover=true]:border-foreground/[0.15] group-data-[focus=true]:border-primary/70 group-data-[focus=true]:bg-foreground/[0.05] data-[focus-visible=true]:!ring-0 data-[focus-visible=true]:!ring-offset-0 shadow-none h-10",
-  input: "text-sm placeholder:text-default-500",
-};
-
-const selectClassNames = {
-  trigger:
-    "bg-foreground/[0.03] border border-foreground/[0.08] data-[hover=true]:border-foreground/[0.15] data-[focus=true]:border-primary/70 data-[focus=true]:bg-foreground/[0.05] data-[focus-visible=true]:!ring-0 data-[focus-visible=true]:!ring-offset-0 shadow-none min-h-10 h-10",
-  popoverContent:
-    "bg-content1/95 border border-foreground/[0.08] backdrop-blur-xl",
-  value: "text-sm",
-};
 
 export function HostsFilterBar({
   value,
@@ -111,15 +98,12 @@ export function HostsFilterBar({
   return (
     <div className="mb-5 flex flex-wrap items-center gap-2">
       {/* Search */}
-      <Input
+      <TextInput
         aria-label="Search hosts"
         placeholder="Search hostname, description, IP, interface…"
         value={value.search}
         onValueChange={(v) => update({ search: v })}
         startContent={<Search size={16} className="text-default-400" />}
-        variant="bordered"
-        radius="md"
-        classNames={inputClassNames}
         autoCapitalize="off"
         autoCorrect="off"
         spellCheck="false"
@@ -129,18 +113,12 @@ export function HostsFilterBar({
       />
 
       {/* Site */}
-      <Select
+      <SelectInput
         aria-label="Filter by site"
         placeholder="Site"
-        selectedKeys={value.siteId ? [value.siteId] : []}
-        onSelectionChange={(keys) => {
-          const k = Array.from(keys)[0];
-          handleSiteChange(k ? String(k) : null);
-        }}
-        disallowEmptySelection={false}
-        variant="bordered"
-        radius="md"
-        classNames={selectClassNames}
+        value={value.siteId}
+        onChange={(k) => handleSiteChange(k == null ? null : String(k))}
+        isClearable
         className="basis-full sm:basis-auto sm:w-[140px] sm:shrink-0"
         isDisabled={sortedSites.length === 0}
         startContent={
@@ -148,25 +126,19 @@ export function HostsFilterBar({
         }
       >
         {sortedSites.map((s) => (
-          <SelectItem key={s.id} textValue={s.name}>
+          <SelectItem key={s.id} id={s.id} textValue={s.name}>
             {s.name}
           </SelectItem>
         ))}
-      </Select>
+      </SelectInput>
 
       {/* Network */}
-      <Select
+      <SelectInput
         aria-label="Filter by network"
         placeholder="Network"
-        selectedKeys={value.networkId ? [value.networkId] : []}
-        onSelectionChange={(keys) => {
-          const k = Array.from(keys)[0];
-          update({ networkId: k ? String(k) : null });
-        }}
-        disallowEmptySelection={false}
-        variant="bordered"
-        radius="md"
-        classNames={selectClassNames}
+        value={value.networkId}
+        onChange={(k) => update({ networkId: k == null ? null : String(k) })}
+        isClearable
         className="basis-full sm:basis-auto sm:w-[170px] sm:shrink-0"
         isDisabled={visibleNetworks.length === 0}
         startContent={
@@ -176,89 +148,77 @@ export function HostsFilterBar({
         {visibleNetworks.map((n) => (
           <SelectItem
             key={n.id}
+            id={n.id}
             textValue={n.subnet}
             description={n.vlan ? `VLAN ${n.vlan}` : n.description ?? undefined}
           >
             <span className="font-mono">{n.subnet}</span>
           </SelectItem>
         ))}
-      </Select>
+      </SelectInput>
 
       {/* Type */}
-      <Select
+      <SelectInput
         aria-label="Filter by type"
         placeholder="Type"
-        selectedKeys={value.type === "all" ? [] : [value.type]}
-        onSelectionChange={(keys) => {
-          const k = Array.from(keys)[0];
-          update({ type: k ? (String(k) as HostType) : "all" });
-        }}
-        disallowEmptySelection={false}
-        variant="bordered"
-        radius="md"
-        classNames={selectClassNames}
+        value={value.type === "all" ? null : value.type}
+        onChange={(k) => update({ type: k == null ? "all" : (String(k) as HostType) })}
+        isClearable
         className="basis-[calc(50%-0.25rem)] sm:basis-auto sm:w-[130px] sm:shrink-0"
       >
         <SelectItem
-          key="physical"
+          id="physical"
           textValue="Physical"
           startContent={<HardDrive size={12} />}
         >
           Physical
         </SelectItem>
         <SelectItem
-          key="virtual"
+          id="virtual"
           textValue="Virtual"
           startContent={<Cpu size={12} />}
         >
           Virtual
         </SelectItem>
-      </Select>
+      </SelectInput>
 
       {/* Labels (multi) */}
-      <Select
+      <SelectInput
         aria-label="Filter by labels"
         placeholder="Labels"
         selectionMode="multiple"
-        selectedKeys={new Set(value.labelIds)}
-        onSelectionChange={(keys) => {
+        value={value.labelIds}
+        onChange={(keys) => {
           update({
-            labelIds: Array.from(keys).map((k) => String(k)),
+            labelIds: keys.map((k) => String(k)),
           });
         }}
-        variant="bordered"
-        radius="md"
-        classNames={selectClassNames}
         className="basis-[calc(50%-0.25rem)] sm:basis-auto sm:w-[150px] sm:shrink-0"
         isDisabled={sortedLabels.length === 0}
         startContent={
           <TagIcon size={14} className="text-default-400 shrink-0" />
         }
-        renderValue={(items) => {
-          if (items.length === 0) return null;
-          if (items.length === 1) {
-            const l = labels.find((x) => x.id === items[0].key);
-            return (
-              <span className="text-sm">
-                {l?.name ?? items[0].textValue}
-              </span>
-            );
+        renderValue={() => {
+          const ids = value.labelIds;
+          if (ids.length === 1) {
+            const l = labels.find((x) => x.id === ids[0]);
+            return <span className="text-sm">{l?.name ?? ids[0]}</span>;
           }
-          return <span className="text-sm">{items.length} labels</span>;
+          return <span className="text-sm">{ids.length} labels</span>;
         }}
       >
         {sortedLabels.map((l) => (
-          <SelectItem key={l.id} textValue={l.name}>
+          <SelectItem key={l.id} id={l.id} textValue={l.name}>
             {l.name}
           </SelectItem>
         ))}
-      </Select>
+      </SelectInput>
 
       {/* Clear */}
       {isFiltered && (
         <Button
           type="button"
-          variant="light"
+          variant="ghost"
           size="md"
           isIconOnly
           className="!rounded-medium text-default-400 hover:text-foreground h-10 w-10 min-w-10 shrink-0"

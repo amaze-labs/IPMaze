@@ -1,20 +1,17 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { Button, Input } from "@heroui/react";
+import { buttonVariants } from "@heroui/react";
 import { ArrowRight, KeyRound, MailCheck } from "lucide-react";
 
 import { useAuth } from "@/auth/AuthContext";
 import { requestPasswordReset } from "@/api/endpoints/auth";
 import { AuroraBackground } from "@/components/common/AuroraBackground";
+import { Button } from "@/components/ui/Button";
+import { TextInput } from "@/components/ui/fields";
+import { cn } from "@/lib/utils";
 
 const fieldLabel =
   "block text-[10px] uppercase tracking-[0.18em] text-default-400 font-medium pl-1 mb-1.5";
-
-const inputClassNames = {
-  inputWrapper:
-    "bg-foreground/[0.03] border-foreground/[0.08] data-[hover=true]:border-foreground/[0.15] group-data-[focus=true]:border-primary/70 group-data-[focus=true]:bg-foreground/[0.05] data-[focus-visible=true]:!ring-0 data-[focus-visible=true]:!ring-offset-0 shadow-none",
-  input: "text-sm placeholder:text-default-500",
-};
 
 const card =
   "rounded-2xl bg-content1/70 border border-foreground/[0.08] backdrop-blur-2xl p-6 shadow-2xl shadow-background/40 ring-inner-soft";
@@ -84,16 +81,16 @@ export function ForgotPasswordPage() {
                 ? "Passwords are managed by your identity provider — reset it there."
                 : "Password recovery isn't enabled on this instance — contact your administrator."}
             </p>
-            <Button
-              as={Link}
+            <Link
               to="/login"
-              color="primary"
-              size="lg"
-              fullWidth
-              className="!rounded-2xl !h-[52px] shadow-glow font-semibold text-[15px]"
-              startContent={<KeyRound size={16} />}>
+              className={cn(
+                buttonVariants({ variant: "primary", size: "lg", fullWidth: true }),
+                "!rounded-2xl !h-[52px] shadow-glow font-semibold text-[15px]"
+              )}
+            >
+              <KeyRound size={16} />
               Back to sign in
-            </Button>
+            </Link>
           </div>
         ) : done ? (
           <div className={`${card} space-y-5 animate-fade-in`}>
@@ -108,15 +105,15 @@ export function ForgotPasswordPage() {
                 user can add one in Settings.
               </p>
             </div>
-            <Button
-              as={Link}
+            <Link
               to="/login"
-              variant="bordered"
-              size="lg"
-              fullWidth
-              className="!rounded-2xl !h-[52px] font-semibold text-[15px]">
+              className={cn(
+                buttonVariants({ variant: "outline", size: "lg", fullWidth: true }),
+                "!rounded-2xl !h-[52px] font-semibold text-[15px]"
+              )}
+            >
               Back to sign in
-            </Button>
+            </Link>
           </div>
         ) : (
           <form onSubmit={onSubmit} className={card}>
@@ -125,19 +122,16 @@ export function ForgotPasswordPage() {
                 <label htmlFor="fp-identifier" className={fieldLabel}>
                   Email or username
                 </label>
-                <Input
+                <TextInput
                   id="fp-identifier"
                   aria-label="Email or username"
                   value={identifier}
                   onValueChange={setIdentifier}
-                  variant="bordered"
-                  radius="md"
                   isRequired
                   autoFocus
                   autoCapitalize="off"
                   autoCorrect="off"
                   spellCheck="false"
-                  classNames={inputClassNames}
                 />
               </div>
 
@@ -149,7 +143,7 @@ export function ForgotPasswordPage() {
 
               <Button
                 type="submit"
-                color="primary"
+                variant="primary"
                 size="lg"
                 fullWidth
                 className="!rounded-2xl !h-[52px] shadow-glow font-semibold text-[15px]"

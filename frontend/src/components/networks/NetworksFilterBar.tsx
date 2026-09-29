@@ -1,5 +1,4 @@
 import { useMemo } from "react";
-import { Button, Input, Select, SelectItem } from "@heroui/react";
 import {
   Filter,
   ListChecks,
@@ -10,6 +9,8 @@ import {
 } from "lucide-react";
 
 import { Network, Site, Wifi as WifiSchema } from "@/api/schemas";
+import { Button } from "@/components/ui/Button";
+import { SelectInput, SelectItem, TextInput } from "@/components/ui/fields";
 
 export interface NetworksFilters {
   search: string;
@@ -36,20 +37,6 @@ interface NetworksFilterBarProps {
   wifis: WifiSchema[];
   networks: Network[];
 }
-
-const inputClassNames = {
-  inputWrapper:
-    "bg-foreground/[0.03] border-foreground/[0.08] data-[hover=true]:border-foreground/[0.15] group-data-[focus=true]:border-primary/70 group-data-[focus=true]:bg-foreground/[0.05] data-[focus-visible=true]:!ring-0 data-[focus-visible=true]:!ring-offset-0 shadow-none h-10",
-  input: "text-sm placeholder:text-default-500",
-};
-
-const selectClassNames = {
-  trigger:
-    "bg-foreground/[0.03] border border-foreground/[0.08] data-[hover=true]:border-foreground/[0.15] data-[focus=true]:border-primary/70 data-[focus=true]:bg-foreground/[0.05] data-[focus-visible=true]:!ring-0 data-[focus-visible=true]:!ring-offset-0 shadow-none min-h-10 h-10",
-  popoverContent:
-    "bg-content1/95 border border-foreground/[0.08] backdrop-blur-xl",
-  value: "text-sm",
-};
 
 export function NetworksFilterBar({
   value,
@@ -93,15 +80,12 @@ export function NetworksFilterBar({
   return (
     <div className="mb-5 flex flex-wrap items-center gap-2">
       {/* Search */}
-      <Input
+      <TextInput
         aria-label="Search networks"
         placeholder="Search subnet, description, gateway, VLAN…"
         value={value.search}
         onValueChange={(v) => update({ search: v })}
         startContent={<Search size={16} className="text-default-400" />}
-        variant="bordered"
-        radius="md"
-        classNames={inputClassNames}
         autoCapitalize="off"
         autoCorrect="off"
         spellCheck="false"
@@ -111,18 +95,12 @@ export function NetworksFilterBar({
       />
 
       {/* Site */}
-      <Select
+      <SelectInput
         aria-label="Filter by site"
         placeholder="Site"
-        selectedKeys={value.siteId ? [value.siteId] : []}
-        onSelectionChange={(keys) => {
-          const k = Array.from(keys)[0];
-          update({ siteId: k ? String(k) : null });
-        }}
-        disallowEmptySelection={false}
-        variant="bordered"
-        radius="md"
-        classNames={selectClassNames}
+        value={value.siteId}
+        onChange={(k) => update({ siteId: k == null ? null : String(k) })}
+        isClearable
         className="basis-full sm:basis-auto sm:w-[140px] sm:shrink-0"
         isDisabled={sortedSites.length === 0}
         startContent={
@@ -130,25 +108,19 @@ export function NetworksFilterBar({
         }
       >
         {sortedSites.map((s) => (
-          <SelectItem key={s.id} textValue={s.name}>
+          <SelectItem key={s.id} id={s.id} textValue={s.name}>
             {s.name}
           </SelectItem>
         ))}
-      </Select>
+      </SelectInput>
 
       {/* Wi-Fi */}
-      <Select
+      <SelectInput
         aria-label="Filter by Wi-Fi"
         placeholder="Wi-Fi"
-        selectedKeys={value.wifiId ? [value.wifiId] : []}
-        onSelectionChange={(keys) => {
-          const k = Array.from(keys)[0];
-          update({ wifiId: k ? String(k) : null });
-        }}
-        disallowEmptySelection={false}
-        variant="bordered"
-        radius="md"
-        classNames={selectClassNames}
+        value={value.wifiId}
+        onChange={(k) => update({ wifiId: k == null ? null : String(k) })}
+        isClearable
         className="basis-full sm:basis-auto sm:w-[160px] sm:shrink-0"
         isDisabled={sortedWifis.length === 0}
         startContent={
@@ -156,25 +128,19 @@ export function NetworksFilterBar({
         }
       >
         {sortedWifis.map((w) => (
-          <SelectItem key={w.id} textValue={w.ssid}>
+          <SelectItem key={w.id} id={w.id} textValue={w.ssid}>
             {w.ssid}
           </SelectItem>
         ))}
-      </Select>
+      </SelectInput>
 
       {/* VLAN */}
-      <Select
+      <SelectInput
         aria-label="Filter by VLAN"
         placeholder="VLAN"
-        selectedKeys={value.vlan ? [value.vlan] : []}
-        onSelectionChange={(keys) => {
-          const k = Array.from(keys)[0];
-          update({ vlan: k ? String(k) : null });
-        }}
-        disallowEmptySelection={false}
-        variant="bordered"
-        radius="md"
-        classNames={selectClassNames}
+        value={value.vlan}
+        onChange={(k) => update({ vlan: k == null ? null : String(k) })}
+        isClearable
         className="basis-[calc(50%-0.25rem)] sm:basis-auto sm:w-[130px] sm:shrink-0"
         isDisabled={vlanOptions.length === 0}
         startContent={
@@ -182,45 +148,41 @@ export function NetworksFilterBar({
         }
       >
         {vlanOptions.map((v) => (
-          <SelectItem key={String(v)} textValue={`VLAN ${v}`}>
+          <SelectItem key={String(v)} id={String(v)} textValue={`VLAN ${v}`}>
             VLAN {v}
           </SelectItem>
         ))}
-      </Select>
+      </SelectInput>
 
       {/* DHCP */}
-      <Select
+      <SelectInput
         aria-label="Filter by DHCP scope"
         placeholder="DHCP"
-        selectedKeys={value.withDhcp === "all" ? [] : [value.withDhcp]}
-        onSelectionChange={(keys) => {
-          const k = Array.from(keys)[0];
+        value={value.withDhcp === "all" ? null : value.withDhcp}
+        onChange={(k) =>
           update({
-            withDhcp: k ? (String(k) as "yes" | "no") : "all",
-          });
-        }}
-        disallowEmptySelection={false}
-        variant="bordered"
-        radius="md"
-        classNames={selectClassNames}
+            withDhcp: k == null ? "all" : (String(k) as "yes" | "no"),
+          })
+        }
+        isClearable
         className="basis-[calc(50%-0.25rem)] sm:basis-auto sm:w-[140px] sm:shrink-0"
         startContent={
           <ListChecks size={14} className="text-default-400 shrink-0" />
         }
       >
-        <SelectItem key="yes" textValue="DHCP: yes">
+        <SelectItem key="yes" id="yes" textValue="DHCP: yes">
           DHCP: yes
         </SelectItem>
-        <SelectItem key="no" textValue="DHCP: no">
+        <SelectItem key="no" id="no" textValue="DHCP: no">
           DHCP: no
         </SelectItem>
-      </Select>
+      </SelectInput>
 
       {/* Clear */}
       {isFiltered && (
         <Button
           type="button"
-          variant="light"
+          variant="ghost"
           size="md"
           isIconOnly
           className="!rounded-medium text-default-400 hover:text-foreground h-10 w-10 min-w-10 shrink-0"

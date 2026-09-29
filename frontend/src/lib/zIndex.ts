@@ -7,10 +7,13 @@
 //    z-0   default flow
 //    z-10  sticky sidebar (desktop aside)
 //    z-20  in-page sticky headers (e.g. IP map table header)
-//    z-50  modal backdrop / mobile drawer
-//   z-[60] modal content / command palette
+//    z-50  mobile drawer
+//   z-[60] command palette (hand-rolled, not a HeroUI overlay)
 //   z-[70] toasts (reserved — no usage yet)
-//   z-[80] PWA update prompt — must sit above modals so the user
+//   z-[100000] HeroUI 3 overlays — modal backdrop + dialog, popovers,
+//          tooltips. Not ours to pick: HeroUI sets it from
+//          `var(--z-index-overlay)`; listed so nothing lands between.
+//   z-[100001] PWA update prompt — must sit above modals so the user
 //          sees it even while a Settings / search palette is open
 //
 // Anything new that has to layer above existing content should pick the
@@ -20,7 +23,8 @@ export const Z_BACKGROUND = "-z-10";
 export const Z_BASE = "z-0";
 export const Z_STICKY_SIDEBAR = "z-10";
 export const Z_STICKY_IN_PAGE = "z-20";
-export const Z_MODAL_BACKDROP = "z-50";
-export const Z_MODAL_CONTENT = "z-[60]";
+export const Z_MOBILE_DRAWER = "z-50";
+export const Z_COMMAND_PALETTE = "z-[60]";
+export const Z_OVERLAY = "z-[100000]";
 export const Z_TOAST = "z-[70]";
-export const Z_PWA_UPDATE_PROMPT = "z-[80]";
+export const Z_PWA_UPDATE_PROMPT = "z-[100001]";

@@ -38,20 +38,19 @@ export const ACCENT_PRESETS: AccentColor[] = [
 const THEME_KEY = "ipmaze.theme";
 const ACCENT_KEY = "ipmaze.accent";
 
-// Lightness + saturation profiles taken from the original violet palette
-// in tailwind.config.js. The hue rotates with the user's pick; the
-// "feel" (chroma curve) stays the same so every preset reads as a
-// proper UI palette and not as a single flat tint.
+// Lightness + saturation profiles taken from the original violet palette.
+// The hue rotates with the user's pick; the "feel" (chroma curve) stays the
+// same so every preset reads as a proper UI palette and not as a single
+// flat tint.
 const L_PROFILE = [97, 92, 82, 72, 62, 52, 45, 38, 30, 22];
 const S_PROFILE = [80, 80, 75, 72, 70, 70, 72, 75, 80, 85];
 // Dark mode keeps that curve up to 500 — our own accents are dark-first
 // (`text-primary-300` and friends have to read as BRIGHT on a dark
-// surface) — but mirrors the 600-900 end, exactly like HeroUI's own dark
-// theme, whose primary-600 (#66aaf9) is lighter than its 500 (#338ef7).
-// HeroUI paints the label of the flat / bordered / light variants with
-// `text-primary-600`: at the light-mode value (L 45%) that is 2.1:1 on a
-// flat pill over the app's dark surface — an enabled button that reads as
-// disabled. Mirrored (L 72%) the same label measures 6.0:1.
+// surface) — but mirrors the 600-900 end, the way HeroUI 2's dark theme
+// did. Text written as `text-primary-600` is meant as "the readable
+// accent": at the light-mode value (L 45%) that is 2.1:1 on the app's dark
+// surface — a label that reads as disabled. Mirrored (L 72%) the same
+// label measures 6.0:1 (#126).
 const L_PROFILE_DARK = [97, 92, 82, 72, 62, 52, 72, 82, 92, 97];
 const SCALE_KEYS = [
   "50",
@@ -65,7 +64,6 @@ const SCALE_KEYS = [
   "800",
   "900",
 ] as const;
-
 function hexToHsl(hex: string): { h: number; s: number; l: number } {
   const m = hex.replace("#", "").match(/^([0-9a-f]{6})$/i);
   if (!m) return { h: 262, s: 83, l: 58 }; // violet fallback
@@ -126,51 +124,51 @@ function luminance(h: number, s: number, l: number): number {
 }
 
 /**
- * Label colour for solid primary surfaces. HeroUI hardcodes white, which
+ * Label colour for solid accent surfaces. HeroUI defaults to white, which
  * is right for violet (6.8:1) and wrong for a light accent — white on the
  * green preset measures 1.8:1. Pick whichever of white / near-black wins
  * against the accent itself.
  */
-function primaryForeground(h: number, s: number, l: number): string {
+function accentForeground(h: number, s: number, l: number): string {
   const bg = luminance(h, s, l);
   const onWhite = 1.05 / (bg + 0.05);
   const onBlack = (bg + 0.05) / (luminance(0, 0, 8) + 0.05);
-  return onWhite >= onBlack ? "0 0% 100%" : "0 0% 8%";
+  return onWhite >= onBlack ? "hsl(0 0% 100%)" : "hsl(0 0% 8%)";
 }
 
 function applyAccent(accent: AccentColor, mode: ThemeMode): void {
   const { h } = hexToHsl(accent.hex);
+  const hue = h.toFixed(2);
   const root = document.documentElement;
   const lightness = mode === "dark" ? L_PROFILE_DARK : L_PROFILE;
   SCALE_KEYS.forEach((k, i) => {
-    // HeroUI stores its colors as RAW HSL triplets ("H S% L%", no
-    // hsl() wrapper) and reconstructs them inside the compiled CSS
-    // as `hsl(var(--heroui-primary-500) / <alpha-value>)`. Wrapping
-    // the value here in hsl(...) would produce hsl(hsl(...)) and
-    // every component would fall back to its theme default.
-    const triplet = `${h.toFixed(2)} ${S_PROFILE[i]}% ${lightness[i]}%`;
-    root.style.setProperty(`--heroui-primary-${k}`, triplet);
-    // --accent-* is consumed directly by Tailwind gradients
-    // (`var(--accent-500, #8B5CF6)`) as a full CSS color, so it
-    // does need the hsl() wrapper. It deliberately stays on the
-    // unmirrored curve: `gradient-primary` runs accent-500 → accent-700
-    // and would wash out in dark mode if 700 followed HeroUI's end.
+    // `--primary-*` backs the `*-primary-<n>` utilities (see globals.css)
+    // and follows the theme's end of the curve.
+    root.style.setProperty(
+      `--primary-${k}`,
+      `hsl(${hue} ${S_PROFILE[i]}% ${lightness[i]}%)`
+    );
+    // `--accent-*` is consumed directly by our gradients and glows. It
+    // deliberately stays on the unmirrored curve: `gradient-primary` runs
+    // accent-500 → accent-700 and would wash out in dark mode if 700
+    // followed the mirrored end.
     root.style.setProperty(
       `--accent-${k}`,
-      `hsl(${h.toFixed(2)} ${S_PROFILE[i]}% ${L_PROFILE[i]}%)`
+      `hsl(${hue} ${S_PROFILE[i]}% ${L_PROFILE[i]}%)`
     );
   });
-  // HeroUI's bare `primary` / `focus` tokens follow the same triplet
-  // convention as the scale.
-  // The bare tokens stay on the unmirrored 500 in BOTH themes, the way
-  // HeroUI keeps one DEFAULT across its light and dark palettes: solid
-  // primary is the same violet everywhere, only the scale around it moves.
-  const fivehundred = `${h.toFixed(2)} ${S_PROFILE[5]}% ${L_PROFILE[5]}%`;
-  root.style.setProperty("--heroui-primary", fivehundred);
-  root.style.setProperty("--heroui-focus", fivehundred);
+  // HeroUI 3's single accent token — solid buttons, focus rings, the
+  // selected tab, `bg-primary` — stays on the unmirrored 500 in BOTH
+  // themes: solid accent is the same colour everywhere, only the scale
+  // around it moves. Its `-hover` / `-soft` variants are derived from it
+  // in HeroUI's own CSS with color-mix().
   root.style.setProperty(
-    "--heroui-primary-foreground",
-    primaryForeground(h, S_PROFILE[5], L_PROFILE[5])
+    "--accent",
+    `hsl(${hue} ${S_PROFILE[5]}% ${L_PROFILE[5]}%)`
+  );
+  root.style.setProperty(
+    "--accent-foreground",
+    accentForeground(h, S_PROFILE[5], L_PROFILE[5])
   );
 }
 

@@ -132,7 +132,7 @@ export function ClusterDetailsPage() {
   if (clusterQuery.isLoading) {
     return (
       <div className="flex items-center justify-center py-24">
-        <Spinner color="primary" size="lg" />
+        <Spinner color="accent" size="lg" />
       </div>
     );
   }
@@ -320,14 +320,12 @@ export function ClusterDetailsPage() {
                       </div>
                       <Chip
                         size="sm"
-                        variant="flat"
-                        classNames={{
-                          base: "h-5 bg-foreground/[0.04] border border-foreground/[0.08] sm:hidden",
-                          content:
-                            "text-[10px] font-mono tracking-wider px-1.5 text-default-500",
-                        }}
+                        variant="soft"
+                        className="rounded-full h-5 bg-foreground/[0.04] border border-foreground/[0.08] sm:hidden"
                       >
-                        {v.ip}
+                        <Chip.Label className="text-[10px] font-mono tracking-wider px-1.5 text-default-500">
+                          {v.ip}
+                        </Chip.Label>
                       </Chip>
                     </Link>
                   </li>

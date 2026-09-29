@@ -1,16 +1,4 @@
 import { useEffect } from "react";
-import {
-  Button,
-  Input,
-  Modal,
-  ModalBody,
-  ModalContent,
-  ModalFooter,
-  ModalHeader,
-  Select,
-  SelectItem,
-  Switch,
-} from "@heroui/react";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -33,6 +21,14 @@ import {
 import { ApiError } from "@/api/client";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { useTenant } from "@/auth/TenantContext";
+import { Button } from "@/components/ui/Button";
+import {
+  SelectInput,
+  SelectItem,
+  TextInput,
+  ToggleSwitch,
+} from "@/components/ui/fields";
+import { Modal, ModalBody, ModalFooter, ModalHeader } from "@/components/ui/Modal";
 import { isIntrinsicUplink, portName } from "@/lib/ports";
 
 interface AppliancePortFormModalProps {
@@ -46,14 +42,6 @@ interface AppliancePortFormModalProps {
 
 const fieldLabel =
   "block text-[10px] uppercase tracking-[0.18em] text-default-500 font-medium pl-1 mb-1.5";
-
-const inputClassNames = {
-  inputWrapper:
-    "bg-foreground/[0.03] border-foreground/[0.08] data-[hover=true]:border-foreground/[0.15] group-data-[focus=true]:border-primary/70 group-data-[focus=true]:bg-foreground/[0.05] data-[focus-visible=true]:!ring-0 data-[focus-visible=true]:!ring-offset-0 shadow-none",
-  input: "text-sm placeholder:text-default-500",
-};
-
-const triggerClassNames = { trigger: inputClassNames.inputWrapper };
 
 const ROLE_LABEL: Record<PortRole, string> = {
   access: "Access",
@@ -163,213 +151,187 @@ export function AppliancePortFormModal({
       onOpenChange={(open) => {
         if (!open) onClose();
       }}
-      backdrop="blur"
       size="lg"
-      placement="center"
-      scrollBehavior="inside"
-      classNames={{
-        base: "my-0 sm:my-8 rounded-none sm:rounded-large h-[100dvh] sm:h-auto max-h-[100dvh] sm:max-h-[85vh] bg-content1/95 border border-foreground/[0.08]",
-        wrapper: "items-end sm:items-center !p-0 sm:p-4",
-        backdrop: "bg-background/70 backdrop-blur-md",
-        header: "border-b border-foreground/[0.06] pt-safe-modal sm:!pt-3",
-        footer: "border-t border-foreground/[0.06] pb-safe-modal sm:!pb-3",
-        closeButton: "hover:bg-foreground/[0.06] top-safe-modal sm:!top-2",
-      }}
     >
-      <ModalContent>
-        {(close) => (
-          <>
-            <ModalHeader className="flex flex-col gap-0.5 pb-4">
-              <span className="text-[10px] uppercase tracking-[0.22em] text-primary-300 font-medium">
-                {isEdit ? "Edit port" : "New port"}
-              </span>
-              <span className="text-xl font-semibold tracking-tight font-mono leading-tight">
-                {isEdit ? portName(port!, applianceKind) : "Add a port"}
-              </span>
-            </ModalHeader>
+      {(close) => (
+        <>
+          <ModalHeader className="flex flex-col gap-0.5 pb-4">
+            <span className="text-[10px] uppercase tracking-[0.22em] text-primary-300 font-medium">
+              {isEdit ? "Edit port" : "New port"}
+            </span>
+            <span className="text-xl font-semibold tracking-tight font-mono leading-tight">
+              {isEdit ? portName(port!, applianceKind) : "Add a port"}
+            </span>
+          </ModalHeader>
 
-            <ModalBody className="py-5">
-              <form
-                id="port-form"
-                onSubmit={handleSubmit((values) => mutation.mutate(values))}
-                className="space-y-5"
-              >
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label htmlFor="port-number" className={fieldLabel}>
-                      Port number
-                    </label>
-                    <Controller
-                      control={control}
-                      name="number"
-                      render={({ field }) => (
-                        <Input
-                          {...field}
-                          id="port-number"
-                          isDisabled={isIntrinsic}
-                          aria-label="Port number"
-                          type="number"
-                          // 0 is a legal port number on a switch or router
-                          // (#135). `min` is native constraint validation:
-                          // with min=1 the browser refused to submit and no
-                          // request was ever sent — silently (#136).
-                          min={0}
-                          variant="bordered"
-                          radius="md"
-                          isRequired
-                          isInvalid={!!errors.number}
-                          errorMessage={errors.number?.message}
-                          classNames={inputClassNames}
-                        />
-                      )}
-                    />
-                  </div>
-                  <div>
-                    <label htmlFor="port-label" className={fieldLabel}>
-                      Name{" "}
-                      <span className="text-default-500 normal-case tracking-normal">
-                        (optional)
-                      </span>
-                    </label>
-                    <Controller
-                      control={control}
-                      name="label"
-                      render={({ field }) => (
-                        <Input
-                          {...field}
-                          id="port-label"
-                          aria-label="Name"
-                          variant="bordered"
-                          radius="md"
-                          isInvalid={!!errors.label}
-                          errorMessage={errors.label?.message}
-                          classNames={inputClassNames}
-                        />
-                      )}
-                    />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <div>
-                    <label className={fieldLabel}>Speed</label>
-                    <Controller
-                      control={control}
-                      name="speed"
-                      render={({ field }) => (
-                        <Select
-                          aria-label="Speed"
-                          variant="bordered"
-                          radius="md"
-                          selectedKeys={field.value ? [field.value] : []}
-                          onChange={(e) => field.onChange(e.target.value)}
-                          placeholder="—"
-                          classNames={triggerClassNames}
-                        >
-                          {PORT_SPEEDS.map((s) => (
-                            <SelectItem key={s}>{s}</SelectItem>
-                          ))}
-                        </Select>
-                      )}
-                    />
-                  </div>
-                  <div>
-                    <label className={fieldLabel}>Media</label>
-                    <Controller
-                      control={control}
-                      name="media"
-                      render={({ field }) => (
-                        <Select
-                          aria-label="Media"
-                          variant="bordered"
-                          radius="md"
-                          selectedKeys={field.value ? [field.value] : []}
-                          onChange={(e) => field.onChange(e.target.value)}
-                          placeholder="—"
-                          classNames={triggerClassNames}
-                        >
-                          {PORT_MEDIA.map((m) => (
-                            <SelectItem key={m}>{m}</SelectItem>
-                          ))}
-                        </Select>
-                      )}
-                    />
-                  </div>
-                  <div>
-                    <label className={fieldLabel}>Role</label>
-                    <Controller
-                      control={control}
-                      name="role"
-                      render={({ field }) => (
-                        <Select
-                          isDisabled={isIntrinsic}
-                          aria-label="Role"
-                          variant="bordered"
-                          radius="md"
-                          selectedKeys={[field.value]}
-                          onChange={(e) => field.onChange(e.target.value)}
-                          disallowEmptySelection
-                          classNames={triggerClassNames}
-                        >
-                          {roleOptions.map((r) => (
-                            <SelectItem key={r}>{ROLE_LABEL[r]}</SelectItem>
-                          ))}
-                        </Select>
-                      )}
-                    />
-                  </div>
-                </div>
-
-                <Controller
-                  control={control}
-                  name="poe"
-                  render={({ field }) => (
-                    <div className="flex items-center justify-between gap-4 p-4 rounded-2xl bg-foreground/[0.03] border border-foreground/[0.06]">
-                      <div className="leading-tight">
-                        <p className="text-sm font-medium">PoE</p>
-                        <p className="text-xs text-default-500 mt-0.5">
-                          Port supplies Power over Ethernet.
-                        </p>
-                      </div>
-                      <Switch
-                        size="md"
-                        color="primary"
-                        isSelected={field.value}
-                        onValueChange={field.onChange}
-                        aria-label="PoE"
+          <ModalBody className="py-5">
+            <form
+              id="port-form"
+              onSubmit={handleSubmit((values) => mutation.mutate(values))}
+              className="space-y-5"
+            >
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label htmlFor="port-number" className={fieldLabel}>
+                    Port number
+                  </label>
+                  <Controller
+                    control={control}
+                    name="number"
+                    render={({ field }) => (
+                      <TextInput
+                        {...field}
+                        id="port-number"
+                        isDisabled={isIntrinsic}
+                        aria-label="Port number"
+                        type="number"
+                        // 0 is a legal port number on a switch or router
+                        // (#135). `min` is native constraint validation:
+                        // with min=1 the browser refused to submit and no
+                        // request was ever sent — silently (#136).
+                        min={0}
+                        isRequired
+                        isInvalid={!!errors.number}
+                        errorMessage={errors.number?.message}
                       />
-                    </div>
-                  )}
-                />
+                    )}
+                  />
+                </div>
+                <div>
+                  <label htmlFor="port-label" className={fieldLabel}>
+                    Name{" "}
+                    <span className="text-default-500 normal-case tracking-normal">
+                      (optional)
+                    </span>
+                  </label>
+                  <Controller
+                    control={control}
+                    name="label"
+                    render={({ field }) => (
+                      <TextInput
+                        {...field}
+                        id="port-label"
+                        aria-label="Name"
+                        isInvalid={!!errors.label}
+                        errorMessage={errors.label?.message}
+                      />
+                    )}
+                  />
+                </div>
+              </div>
 
-                {mutation.isError && (
-                  <div className="rounded-lg bg-danger/10 border border-danger/20 px-3 py-2 text-xs text-danger">
-                    {formatApiError(mutation.error)}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className={fieldLabel}>Speed</label>
+                  <Controller
+                    control={control}
+                    name="speed"
+                    render={({ field }) => (
+                      <SelectInput
+                        aria-label="Speed"
+                        value={field.value || null}
+                        onChange={(k) => field.onChange(k == null ? "" : String(k))}
+                        isClearable
+                        placeholder="—"
+                      >
+                        {PORT_SPEEDS.map((s) => (
+                          <SelectItem key={s} id={s} textValue={s} />
+                        ))}
+                      </SelectInput>
+                    )}
+                  />
+                </div>
+                <div>
+                  <label className={fieldLabel}>Media</label>
+                  <Controller
+                    control={control}
+                    name="media"
+                    render={({ field }) => (
+                      <SelectInput
+                        aria-label="Media"
+                        value={field.value || null}
+                        onChange={(k) => field.onChange(k == null ? "" : String(k))}
+                        isClearable
+                        placeholder="—"
+                      >
+                        {PORT_MEDIA.map((m) => (
+                          <SelectItem key={m} id={m} textValue={m} />
+                        ))}
+                      </SelectInput>
+                    )}
+                  />
+                </div>
+                <div>
+                  <label className={fieldLabel}>Role</label>
+                  <Controller
+                    control={control}
+                    name="role"
+                    render={({ field }) => (
+                      <SelectInput
+                        isDisabled={isIntrinsic}
+                        aria-label="Role"
+                        value={field.value}
+                        onChange={(k) => {
+                          if (k != null) field.onChange(String(k));
+                        }}
+                      >
+                        {roleOptions.map((r) => (
+                          <SelectItem key={r} id={r} textValue={ROLE_LABEL[r]} />
+                        ))}
+                      </SelectInput>
+                    )}
+                  />
+                </div>
+              </div>
+
+              <Controller
+                control={control}
+                name="poe"
+                render={({ field }) => (
+                  <div className="flex items-center justify-between gap-4 p-4 rounded-2xl bg-foreground/[0.03] border border-foreground/[0.06]">
+                    <div className="leading-tight">
+                      <p className="text-sm font-medium">PoE</p>
+                      <p className="text-xs text-default-500 mt-0.5">
+                        Port supplies Power over Ethernet.
+                      </p>
+                    </div>
+                    <ToggleSwitch
+                      size="md"
+                      isSelected={field.value}
+                      onValueChange={field.onChange}
+                      aria-label="PoE"
+                    />
                   </div>
                 )}
-              </form>
-            </ModalBody>
+              />
 
-            <ModalFooter className="pt-4">
-              <Button variant="light" className="!rounded-2xl" onPress={close}>
-                Cancel
+              {mutation.isError && (
+                <div className="rounded-lg bg-danger/10 border border-danger/20 px-3 py-2 text-xs text-danger">
+                  {formatApiError(mutation.error)}
+                </div>
+              )}
+            </form>
+          </ModalBody>
+
+          <ModalFooter className="pt-4">
+            <Button variant="ghost" className="!rounded-2xl" onPress={close}>
+              Cancel
+            </Button>
+            <ReadOnlyTooltip show={!canWrite}>
+              <Button
+                type="submit"
+                form="port-form"
+                variant="primary"
+                className="!rounded-2xl shadow-glow-sm font-medium"
+                isLoading={isSubmitting || mutation.isPending}
+                isDisabled={!canWrite}
+              >
+                {isEdit ? "Save changes" : "Add port"}
               </Button>
-              <ReadOnlyTooltip show={!canWrite}>
-                <Button
-                  type="submit"
-                  form="port-form"
-                  color="primary"
-                  className="!rounded-2xl shadow-glow-sm font-medium"
-                  isLoading={isSubmitting || mutation.isPending}
-                  isDisabled={!canWrite}
-                >
-                  {isEdit ? "Save changes" : "Add port"}
-                </Button>
-              </ReadOnlyTooltip>
-            </ModalFooter>
-          </>
-        )}
-      </ModalContent>
+            </ReadOnlyTooltip>
+          </ModalFooter>
+        </>
+      )}
     </Modal>
   );
 }

@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Button, Chip, Spinner } from "@heroui/react";
+import { Chip, Spinner } from "@heroui/react";
 import {
   Boxes,
   Cable,
@@ -42,6 +42,7 @@ import { DetailsField } from "@/components/common/DetailsField";
 import { EmptyState } from "@/components/common/EmptyState";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { CopyableChip } from "@/components/common/CopyableValue";
+import { Button } from "@/components/ui/Button";
 import { HostFormModal } from "@/components/hosts/HostFormModal";
 import { ConnectInterfaceModal } from "@/components/bonds/ConnectInterfaceModal";
 import { portName } from "@/lib/ports";
@@ -320,7 +321,7 @@ export function HostDetailsPage() {
   if (hostQuery.isLoading) {
     return (
       <div className="flex items-center justify-center py-24">
-        <Spinner color="primary" size="lg" />
+        <Spinner color="accent" size="lg" />
       </div>
     );
   }
@@ -377,21 +378,25 @@ export function HostDetailsPage() {
               value={
                 <Chip
                   size="sm"
-                  variant="flat"
-                  classNames={{
-                    base:
-                      host.kind === "virtual"
-                        ? "h-6 bg-secondary/15 border border-secondary/30"
-                        : "h-6 bg-foreground/[0.06] border border-foreground/[0.10]",
-                    content:
+                  variant="soft"
+                  className={
+                    "rounded-full " +
+                    (host.kind === "virtual"
+                      ? "h-6 bg-secondary/15 border border-secondary/30"
+                      : "h-6 bg-foreground/[0.06] border border-foreground/[0.10]")
+                  }
+                >
+                  <KindIcon size={10} className="ml-1" />
+                  <Chip.Label
+                    className={
                       "text-[10px] font-mono uppercase tracking-wider px-1.5 " +
                       (host.kind === "virtual"
                         ? "text-secondary"
-                        : "text-default-400"),
-                  }}
-                  startContent={<KindIcon size={10} className="ml-1" />}
-                >
-                  {host.kind === "virtual" ? "Virtual" : "Physical"}
+                        : "text-default-400")
+                    }
+                  >
+                    {host.kind === "virtual" ? "Virtual" : "Physical"}
+                  </Chip.Label>
                 </Chip>
               }
             />
@@ -584,28 +589,24 @@ export function HostDetailsPage() {
                         {iface.tagged && (
                           <Chip
                             size="sm"
-                            variant="flat"
-                            classNames={{
-                              base: "h-4 bg-warning/15 border border-warning/30",
-                              content:
-                                "text-[9px] uppercase tracking-wider px-1.5 text-warning",
-                            }}
+                            variant="soft"
+                            className="h-4 rounded-full bg-warning/15 border border-warning/30"
                           >
-                            Tagged
+                            <Chip.Label className="text-[9px] uppercase tracking-wider px-1.5 text-warning">
+                              Tagged
+                            </Chip.Label>
                           </Chip>
                         )}
                         {iface.represents_bond_id && (
                           <Chip
                             size="sm"
-                            variant="flat"
+                            variant="soft"
                             title="This interface is the bond itself (its IP is set on the bond)"
-                            classNames={{
-                              base: "h-4 bg-primary/15 border border-primary/30",
-                              content:
-                                "text-[9px] uppercase tracking-wider px-1.5 text-primary",
-                            }}
+                            className="h-4 rounded-full bg-primary/15 border border-primary/30"
                           >
-                            Bond
+                            <Chip.Label className="text-[9px] uppercase tracking-wider px-1.5 text-primary">
+                              Bond
+                            </Chip.Label>
                           </Chip>
                         )}
                       </div>
@@ -668,47 +669,43 @@ export function HostDetailsPage() {
                               >
                                 <Chip
                                   size="sm"
-                                  variant="flat"
-                                  startContent={
-                                    <NetworkIcon size={10} className="ml-1" />
-                                  }
-                                  classNames={{
-                                    base: "h-6 bg-success/10 border border-success/25 max-w-[200px]",
-                                    content:
-                                      "text-[10px] tracking-wider px-1.5 text-success truncate",
-                                  }}
+                                  variant="soft"
+                                  className="h-6 rounded-full bg-success/10 border border-success/25 max-w-[200px]"
                                   title={`bridge ${bridgeLabel(b.bridgeInterfaceId)}`}
                                 >
-                                  {bridgeLabel(b.bridgeInterfaceId)}
+                                  <NetworkIcon size={10} className="ml-1 shrink-0" />
+                                  <Chip.Label className="text-[10px] tracking-wider px-1.5 text-success truncate">
+                                    {bridgeLabel(b.bridgeInterfaceId)}
+                                  </Chip.Label>
                                 </Chip>
-                                <Button
-                                  size="sm"
-                                  variant="light"
-                                  isIconOnly
-                                  aria-label="Detach bridge"
-                                  title="Detach bridge"
-                                  className="!h-6 !w-6 !min-w-6 text-default-400 hover:text-danger"
-                                  isLoading={
-                                    detachMutation.isPending &&
-                                    detachMutation.variables?.bridgeInterfaceId ===
-                                      b.bridgeInterfaceId &&
-                                    detachMutation.variables?.vmInterfaceId ===
-                                      iface.id
-                                  }
-                                  onPress={() =>
-                                    detachMutation.mutate({
-                                      vmInterfaceId: iface.id,
-                                      bridgeInterfaceId: b.bridgeInterfaceId,
-                                    })
-                                  }
-                                >
-                                  <Unplug size={13} />
-                                </Button>
+                                <span title="Detach bridge" className="inline-flex">
+                                  <Button
+                                    size="sm"
+                                    variant="ghost"
+                                    isIconOnly
+                                    aria-label="Detach bridge"
+                                    className="!h-6 !w-6 !min-w-6 text-default-400 hover:text-danger"
+                                    isLoading={
+                                      detachMutation.isPending &&
+                                      detachMutation.variables?.bridgeInterfaceId ===
+                                        b.bridgeInterfaceId &&
+                                      detachMutation.variables?.vmInterfaceId ===
+                                        iface.id
+                                    }
+                                    onPress={() =>
+                                      detachMutation.mutate({
+                                        vmInterfaceId: iface.id,
+                                        bridgeInterfaceId: b.bridgeInterfaceId,
+                                      })
+                                    }
+                                    startContent={<Unplug size={13} />}
+                                  />
+                                </span>
                               </span>
                             ))}
                             <Button
                               size="sm"
-                              variant="flat"
+                              variant="tertiary"
                               startContent={<Plug size={12} />}
                               className="!h-6 !rounded-lg text-[11px] bg-foreground/[0.04] border border-foreground/[0.08] text-default-500 hover:text-foreground"
                               onPress={() => setConnectIface(iface)}
@@ -720,55 +717,51 @@ export function HostDetailsPage() {
                           <>
                             <Chip
                               size="sm"
-                              variant="flat"
-                              startContent={<Cable size={10} className="ml-1" />}
-                              classNames={{
-                                base: "h-6 bg-primary/10 border border-primary/25 max-w-[200px]",
-                                content:
-                                  "text-[10px] tracking-wider px-1.5 text-primary truncate",
-                              }}
+                              variant="soft"
+                              className="h-6 rounded-full bg-primary/10 border border-primary/25 max-w-[200px]"
                               title={ifacePeerLabel(hostPeer)}
                             >
-                              {ifacePeerLabel(hostPeer)}
+                              <Cable size={10} className="ml-1 shrink-0" />
+                              <Chip.Label className="text-[10px] tracking-wider px-1.5 text-primary truncate">
+                                {ifacePeerLabel(hostPeer)}
+                              </Chip.Label>
                             </Chip>
-                            <Button
-                              size="sm"
-                              variant="light"
-                              isIconOnly
-                              aria-label="Disconnect"
-                              title="Disconnect"
-                              className="!h-6 !w-6 !min-w-6 text-default-400 hover:text-danger"
-                              isLoading={
-                                unlinkMutation.isPending &&
-                                unlinkMutation.variables === iface.id
-                              }
-                              onPress={() => unlinkMutation.mutate(iface.id)}
-                            >
-                              <Unplug size={13} />
-                            </Button>
+                            <span title="Disconnect" className="inline-flex">
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                isIconOnly
+                                aria-label="Disconnect"
+                                className="!h-6 !w-6 !min-w-6 text-default-400 hover:text-danger"
+                                isLoading={
+                                  unlinkMutation.isPending &&
+                                  unlinkMutation.variables === iface.id
+                                }
+                                onPress={() => unlinkMutation.mutate(iface.id)}
+                                startContent={<Unplug size={13} />}
+                              />
+                            </span>
                           </>
                         ) : appliancePort ? (
                           <Chip
                             size="sm"
-                            variant="flat"
-                            startContent={<Cable size={10} className="ml-1" />}
-                            classNames={{
-                              base: "h-6 bg-secondary/10 border border-secondary/25 max-w-[220px]",
-                              content:
-                                "text-[10px] tracking-wider px-1.5 text-secondary truncate",
-                            }}
+                            variant="soft"
+                            className="h-6 rounded-full bg-secondary/10 border border-secondary/25 max-w-[220px]"
                             title={
                               portInfoById.get(appliancePort.portId) ??
                               "Appliance"
                             }
                           >
-                            {portInfoById.get(appliancePort.portId) ??
-                              "Appliance"}
+                            <Cable size={10} className="ml-1 shrink-0" />
+                            <Chip.Label className="text-[10px] tracking-wider px-1.5 text-secondary truncate">
+                              {portInfoById.get(appliancePort.portId) ??
+                                "Appliance"}
+                            </Chip.Label>
                           </Chip>
                         ) : (
                           <Button
                             size="sm"
-                            variant="flat"
+                            variant="tertiary"
                             startContent={<Plug size={12} />}
                             className="!h-6 !rounded-lg text-[11px] bg-foreground/[0.04] border border-foreground/[0.08] text-default-500 hover:text-foreground"
                             onPress={() => setConnectIface(iface)}

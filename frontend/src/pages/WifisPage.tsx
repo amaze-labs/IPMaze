@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Button, Spinner } from "@heroui/react";
+import { Spinner } from "@heroui/react";
 import { FilterX, Plus, Wifi as WifiIcon, RefreshCw } from "lucide-react";
 
 import { listWifis } from "@/api/endpoints/wifis";
@@ -18,6 +18,7 @@ import {
 } from "@/components/wifis/WifisFilterBar";
 import { EmptyState } from "@/components/common/EmptyState";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
+import { Button } from "@/components/ui/Button";
 import { useTenant } from "@/auth/TenantContext";
 import { useSiteScopedFilters } from "@/lib/useSiteScope";
 
@@ -217,7 +218,7 @@ export function WifisPage() {
 
           <ReadOnlyTooltip show={!canWrite}>
             <Button
-              color="primary"
+              variant="primary"
               startContent={<Plus size={16} />}
               className="!rounded-full shadow-glow-sm font-medium w-full sm:w-auto"
               isDisabled={!canWrite}
@@ -231,7 +232,7 @@ export function WifisPage() {
 
       {isLoading ? (
         <div className="flex items-center justify-center py-24">
-          <Spinner color="primary" size="lg" />
+          <Spinner color="accent" size="lg" />
         </div>
       ) : isError ? (
         <EmptyState

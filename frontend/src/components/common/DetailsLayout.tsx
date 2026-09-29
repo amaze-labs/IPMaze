@@ -1,8 +1,8 @@
 import { ReactNode } from "react";
-import { Button } from "@heroui/react";
 import { ArrowLeft, Pencil, Trash2 } from "lucide-react";
 import { Link } from "react-router-dom";
 
+import { Button } from "@/components/ui/Button";
 import { UuidChip } from "@/components/common/UuidChip";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { useTenant } from "@/auth/TenantContext";
@@ -89,7 +89,7 @@ export function DetailsLayout({
             <ReadOnlyTooltip show={!canWrite}>
               <Button
                 size="sm"
-                variant="flat"
+                variant="tertiary"
                 className="!rounded-full"
                 startContent={<Pencil size={14} />}
                 isDisabled={!canWrite}
@@ -101,9 +101,8 @@ export function DetailsLayout({
             <ReadOnlyTooltip show={!canWrite}>
               <Button
                 size="sm"
-                variant="light"
-                color="danger"
-                className="!rounded-full"
+                variant="ghost"
+                className="!rounded-full text-danger"
                 startContent={<Trash2 size={14} />}
                 isLoading={isDeleting}
                 isDisabled={!canWrite}

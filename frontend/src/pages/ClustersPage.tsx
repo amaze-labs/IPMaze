@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
-import { Button, Spinner } from "@heroui/react";
+import { Spinner } from "@heroui/react";
 import { Boxes, FilterX, Plus, RefreshCw } from "lucide-react";
 
 import { listClusters } from "@/api/endpoints/clusters";
@@ -22,6 +22,7 @@ import { EmptyState } from "@/components/common/EmptyState";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { useTenant } from "@/auth/TenantContext";
 import { useSiteScopedFilters } from "@/lib/useSiteScope";
+import { Button } from "@/components/ui/Button";
 
 export function ClustersPage() {
   const navigate = useNavigate();
@@ -211,7 +212,7 @@ export function ClustersPage() {
 
           <ReadOnlyTooltip show={!canWrite}>
             <Button
-              color="primary"
+              variant="primary"
               startContent={<Plus size={16} />}
               className="!rounded-full shadow-glow-sm font-medium w-full sm:w-auto"
               isDisabled={!canWrite}
@@ -225,7 +226,7 @@ export function ClustersPage() {
 
       {isLoading ? (
         <div className="flex items-center justify-center py-24">
-          <Spinner color="primary" size="lg" />
+          <Spinner color="accent" size="lg" />
         </div>
       ) : isError ? (
         <EmptyState

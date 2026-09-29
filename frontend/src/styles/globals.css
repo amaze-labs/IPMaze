@@ -1,26 +1,186 @@
 @import "tailwindcss";
 
-/* HeroUI's Tailwind plugin. Tailwind 4 dropped the implicit
-   `tailwind.config.js`, so the plugin — and with it the whole HeroUI
-   palette — is loaded from here; its options live in `hero.js`. */
-@plugin "../../hero.js";
-
-/* Source detection follows .gitignore, so node_modules is invisible by
-   default. HeroUI composes its class names inside its own dist, and without
-   this every component-specific utility (modal, tabs, dropdown, …) would be
-   tree-shaken out. It has to be the directory form — a glob in an
-   intermediate path segment (`@heroui`, star, `dist`, star-star) silently
-   matches nothing. @heroui/theme, the package holding most of those class
-   names, is a direct devDependency purely so it sits here at the top level
-   instead of nested under whichever HeroUI package npm decides to hoist it
-   into. */
-@source "../../node_modules/@heroui";
+/* HeroUI 3 ships plain CSS — its theme variables, component classes
+   (`.button`, `.modal__dialog`, …) and Tailwind tokens. There is no plugin and
+   nothing to scan in node_modules any more: the component classes are real
+   CSS, not utilities composed at runtime. */
+@import "@heroui/styles";
 
 /* v4 keys `dark:` off `prefers-color-scheme`; ThemeContext switches themes by
    toggling `html.dark` / `html.light` (this replaces `darkMode: "class"`).
-   The v3 `future.hoverOnlyWhenSupported` flag is gone with no replacement —
-   compiling `hover:*` under `(hover: hover)` is v4's default behaviour. */
+   HeroUI 3 keys its own dark theme off the same `.dark` class. */
 @custom-variant dark (&:is(.dark *));
+
+/* == Palette ==
+   HeroUI 3 dropped the numbered scales and the `content1-3` / `secondary`
+   tokens the whole app is written against (`text-default-500`,
+   `bg-content1`, `text-primary-300`, …), so they are declared here as our
+   own tokens — same values the old `heroui()` plugin config held. The HeroUI
+   variables (`--background`, `--surface`, `--field-*`, …) are pointed at the
+   same colours so its components paint in the app's palette.
+
+   Unlayered on purpose: HeroUI declares its variables inside cascade layers,
+   and an unlayered declaration wins over any layered one, whatever the
+   specificity. ThemeContext writes `--accent`, `--accent-foreground` and
+   `--primary-*` inline on <html> at runtime; the values below are only the
+   violet the app shows before it hydrates. */
+:root,
+.dark {
+  --background: #000000;
+  --foreground: #fafafa;
+
+  --content1: #0a0a0f;
+  --content2: #111118;
+  --content3: #1a1a24;
+  --surface: var(--content1);
+  --surface-secondary: var(--content2);
+  --surface-tertiary: var(--content3);
+  --overlay: var(--content1);
+
+  --default-50: #0a0a0f;
+  --default-100: #111118;
+  --default-200: #1a1a24;
+  --default-300: #2a2a38;
+  --default-400: #9ca3af;
+  --default-500: #d1d5db;
+  --default-600: #e5e7eb;
+  --default-700: #f3f4f6;
+  --default-800: #f9fafb;
+  --default-900: #ffffff;
+  --default: #1a1a24;
+  --default-foreground: #9ca3af;
+  --muted: var(--default-400);
+
+  --accent: #8b5cf6;
+  --accent-foreground: #ffffff;
+  --primary-50: #f3eeff;
+  --primary-100: #e5d9ff;
+  --primary-200: #cab3ff;
+  --primary-300: #ae8dff;
+  --primary-400: #9268ff;
+  --primary-500: #8b5cf6;
+  --primary-600: #ae8dff;
+  --primary-700: #cab3ff;
+  --primary-800: #e5d9ff;
+  --primary-900: #f3eeff;
+
+  --secondary: #06b6d4;
+  --secondary-foreground: #ffffff;
+  --success: #10b981;
+  --success-foreground: #ffffff;
+  --warning: #f59e0b;
+  --warning-foreground: #000000;
+  --danger: #f43f5e;
+  --danger-foreground: #ffffff;
+
+  --border: color-mix(in srgb, var(--foreground) 8%, transparent);
+  --separator: color-mix(in srgb, var(--foreground) 6%, transparent);
+  --backdrop: color-mix(in srgb, var(--background) 70%, transparent);
+}
+
+.light {
+  --background: #fafafc;
+  --foreground: #0a0a0f;
+
+  --content1: #ffffff;
+  --content2: #f4f4f8;
+  --content3: #e5e7eb;
+
+  --default-50: #f9fafb;
+  --default-100: #f3f4f6;
+  --default-200: #e5e7eb;
+  --default-300: #d1d5db;
+  --default-400: #9ca3af;
+  --default-500: #6b7280;
+  --default-600: #4b5563;
+  --default-700: #374151;
+  --default-800: #1f2937;
+  --default-900: #111827;
+  --default: #e5e7eb;
+  --default-foreground: #374151;
+
+  --primary-600: #7c3aed;
+  --primary-700: #6d28d9;
+  --primary-800: #5b21b6;
+  --primary-900: #4c1d95;
+
+  --secondary: #0891b2;
+  --success: #059669;
+  --warning: #d97706;
+  --warning-foreground: #ffffff;
+  --danger: #dc2626;
+}
+
+/* Form fields. HeroUI 3 draws every field (input, textarea, select trigger,
+   combo box) from these variables, which is how the app's one field look —
+   a faint wash, a hairline border that firms up on hover and turns accent on
+   focus — is set once here instead of in a `classNames` map per call site. */
+:root {
+  --field-background: color-mix(in srgb, var(--foreground) 3%, transparent);
+  --field-hover: var(--field-background);
+  --field-focus: color-mix(in srgb, var(--foreground) 5%, transparent);
+  --field-border: color-mix(in srgb, var(--foreground) 8%, transparent);
+  --field-border-hover: color-mix(in srgb, var(--foreground) 15%, transparent);
+  --field-border-focus: color-mix(in srgb, var(--accent) 70%, transparent);
+  --field-border-width: 1px;
+  --field-radius: 1rem;
+  --field-shadow: none;
+  /* Read by HeroUI's input-group but declared nowhere in its theme. */
+  --color-field-border-invalid: color-mix(in srgb, var(--danger) 60%, transparent);
+}
+
+:is(.input, .textarea, .select__trigger)[data-invalid="true"] {
+  border-color: var(--color-field-border-invalid);
+}
+
+/* The accent border IS the focus indicator on fields, so HeroUI's extra
+   2px focus ring is dropped there — except on an invalid field, whose ring
+   is the danger colour and carries the error. Unlayered for the same reason
+   as the palette. */
+:is(.input, .textarea, .input-group, .select__trigger):not([data-invalid="true"]) {
+  --tw-ring-color: transparent;
+}
+
+@theme inline {
+  --color-content1: var(--content1);
+  --color-content2: var(--content2);
+  --color-content3: var(--content3);
+
+  --color-default-50: var(--default-50);
+  --color-default-100: var(--default-100);
+  --color-default-200: var(--default-200);
+  --color-default-300: var(--default-300);
+  --color-default-400: var(--default-400);
+  --color-default-500: var(--default-500);
+  --color-default-600: var(--default-600);
+  --color-default-700: var(--default-700);
+  --color-default-800: var(--default-800);
+  --color-default-900: var(--default-900);
+
+  /* `primary` is HeroUI 2's name for what HeroUI 3 calls `accent`; both
+     read the same runtime variable. The numbered scale is ThemeContext's. */
+  --color-primary: var(--accent);
+  --color-primary-foreground: var(--accent-foreground);
+  --color-primary-50: var(--primary-50);
+  --color-primary-100: var(--primary-100);
+  --color-primary-200: var(--primary-200);
+  --color-primary-300: var(--primary-300);
+  --color-primary-400: var(--primary-400);
+  --color-primary-500: var(--primary-500);
+  --color-primary-600: var(--primary-600);
+  --color-primary-700: var(--primary-700);
+  --color-primary-800: var(--primary-800);
+  --color-primary-900: var(--primary-900);
+
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+
+  /* HeroUI 2's `rounded-small|medium|large`, at the radii the old layout
+     config set. */
+  --radius-small: 0.5rem;
+  --radius-medium: 1rem;
+  --radius-large: 1.5rem;
+}
 
 @theme {
   --font-sans: "Inter Variable", ui-sans-serif, system-ui, -apple-system, sans-serif;
@@ -93,6 +253,89 @@
     var(--accent-300, #C4B5FD) 60%,
     #67e8f9 100%
   );
+}
+
+/* In the components layer, after HeroUI's, so a call site's own utilities
+   (`rounded-full`, `h-9`, …) still win over these. */
+@layer components {
+  /* HeroUI 2's button metrics. HeroUI 3 draws pills (rounded-3xl), drops
+     to 36px on desktop and keeps 14px text on `sm`; every toolbar and form
+     footer here is laid out against the old sizes. */
+  .button {
+    height: 2.5rem;
+    border-radius: 1rem;
+  }
+  .button--sm {
+    height: 2rem;
+    border-radius: 0.5rem;
+    font-size: 0.75rem;
+    line-height: 1rem;
+  }
+  .button--lg {
+    height: 3rem;
+    padding-inline: 1.5rem;
+    border-radius: 1.5rem;
+    font-size: 1rem;
+  }
+  .button--icon-only {
+    width: 2.5rem;
+    padding-inline: 0;
+  }
+  .button--icon-only.button--sm {
+    width: 2rem;
+  }
+  .button--icon-only.button--lg {
+    width: 3rem;
+  }
+
+  /* HeroUI 2 fields were 40px tall, HeroUI 3's are 36-38px; every form and
+     filter row here is laid out against the old height, next to 40px
+     buttons. `min-height`, so a `size="sm"` field's `min-h-8` still wins. */
+  .input,
+  .input-group,
+  .select__trigger {
+    min-height: 2.5rem;
+  }
+
+  /* HeroUI 2's switch: a 48×28 track (40×24 sm, 56×32 lg) around a round
+     thumb, where HeroUI 3 draws a 40×20 track and a pill. The checked rules
+     repeat HeroUI's own selector weight so that, coming later, they win. */
+  .switch__control {
+    width: 3rem;
+    height: 1.75rem;
+    border-radius: 9999px;
+  }
+  .switch--sm .switch__control {
+    width: 2.5rem;
+    height: 1.5rem;
+  }
+  .switch--lg .switch__control {
+    width: 3.5rem;
+    height: 2rem;
+  }
+  .switch__thumb {
+    width: 1.25rem;
+    height: 1.25rem;
+    border-radius: 9999px;
+    margin-inline-start: 0.25rem;
+  }
+  .switch--sm .switch__thumb {
+    width: 1rem;
+    height: 1rem;
+  }
+  .switch--lg .switch__thumb {
+    width: 1.5rem;
+    height: 1.5rem;
+  }
+  .switch:is([data-selected="true"], [aria-checked="true"]) .switch__thumb {
+    margin-inline-start: calc(100% - 1.5rem);
+  }
+  .switch.switch--sm:is([data-selected="true"], [aria-checked="true"]) .switch__thumb {
+    margin-inline-start: calc(100% - 1.25rem);
+  }
+  .switch.switch--lg:is([data-selected="true"], [aria-checked="true"]) .switch__thumb {
+    margin-inline-start: calc(100% - 1.75rem);
+  }
 }
 
 @layer base {
@@ -187,14 +430,10 @@ body {
   background: rgba(255, 255, 255, 0.18);
 }
 
-/* Selection — drive the highlight from the user-picked accent.
-   `--heroui-primary-500` is the raw HSL triplet ("H S% L%", no hsl()
-   wrapper) that ThemeContext writes whenever the accent changes; we
-   wrap it locally with an alpha for the translucent selection band.
-   The fallback triplet is the original hardcoded violet so the
-   selector still renders before ThemeContext has hydrated. */
+/* Selection — drive the highlight from the user-picked accent, which
+   ThemeContext writes to `--accent` whenever it changes. */
 ::selection {
-  background: hsl(var(--heroui-primary-500, 258 90% 66%) / 0.35);
+  background: color-mix(in srgb, var(--accent, #8b5cf6) 35%, transparent);
   color: #fafafa;
 }
 
@@ -243,7 +482,8 @@ body {
 }
 
 /* Kill the browser's default blue focus outline on inputs/textareas/buttons.
-   HeroUI's own focus border still works (we keep it in classNames). */
+   The field focus look comes from the `--field-*` variables above; buttons
+   keep HeroUI's box-shadow focus ring, which an outline reset leaves alone. */
 input,
 textarea,
 select,
@@ -258,13 +498,6 @@ select:focus,
 select:focus-visible {
   outline: none !important;
   outline-offset: 0 !important;
-}
-
-/* Belt-and-suspenders: also remove any stray ring on HeroUI input-wrapper */
-[data-slot="input-wrapper"][data-focus-visible="true"] {
-  outline: none !important;
-  --tw-ring-shadow: 0 0 #0000 !important;
-  --tw-ring-offset-shadow: 0 0 #0000 !important;
 }
 
 /* Hide the native browser spinner on number inputs — we have custom controls
@@ -318,9 +551,9 @@ input[type="number"] {
   padding-bottom: max(env(safe-area-inset-bottom, 0px), 0.75rem);
 }
 /* Absolute-position offset matching the iOS safe-area inset on top.
-   For HeroUI Modal closeButton override on fullscreen mobile modals —
-   the close button is `position: absolute` inside ModalContent and
-   ignores the header's padding, so we push it independently. */
+   For the modal close button on fullscreen mobile modals (ui/Modal.tsx) —
+   it is `position: absolute` inside the dialog and ignores the header's
+   padding, so we push it independently. */
 @utility top-safe-modal {
   top: max(env(safe-area-inset-top, 0px), 0.5rem);
 }

@@ -1,7 +1,8 @@
 import { useState } from "react";
-import { Chip, Tooltip } from "@heroui/react";
+import { Chip } from "@heroui/react";
 import { Check, Copy } from "lucide-react";
 import { copyToClipboard, formatUuid } from "@/lib/utils";
+import { Tooltip } from "@/components/ui/Tooltip";
 
 interface UuidChipProps {
   value: string;
@@ -36,34 +37,27 @@ export function UuidChip({ value, label = "id", truncate = true }: UuidChipProps
         </div>
       }
       delay={400}
-      radius="md"
       placement="top"
-      classNames={{ content: "bg-content1/95 border border-foreground/[0.08]" }}
     >
-      <Chip
-        as="button"
+      <Chip<"button">
+        render={(props) => <button {...props} />}
         type="button"
         onClick={onClick}
         size="sm"
-        radius="full"
-        startContent={
-          <span className="ml-2 text-[9px] uppercase tracking-[0.18em] text-default-400 font-medium">
-            {label}
-          </span>
-        }
-        endContent={
-          copied ? (
-            <Check size={12} className="mr-2 text-success" />
-          ) : (
-            <Copy size={12} className="mr-2 text-default-400" />
-          )
-        }
-        classNames={{
-          base: "h-7 cursor-pointer bg-foreground/[0.04] border border-foreground/[0.06] hover:bg-foreground/[0.07] hover:border-primary/40 transition-colors",
-          content: "font-mono text-[11px] px-1 text-foreground",
-        }}
+        variant="soft"
+        className="h-7 gap-0 rounded-full cursor-pointer bg-foreground/[0.04] border border-foreground/[0.06] hover:bg-foreground/[0.07] hover:border-primary/40 transition-colors"
       >
-        {truncate ? formatUuid(value) : value}
+        <span className="ml-2 text-[9px] uppercase tracking-[0.18em] text-default-400 font-medium">
+          {label}
+        </span>
+        <Chip.Label className="font-mono text-[11px] px-1 text-foreground">
+          {truncate ? formatUuid(value) : value}
+        </Chip.Label>
+        {copied ? (
+          <Check size={12} className="mr-2 text-success" />
+        ) : (
+          <Copy size={12} className="mr-2 text-default-400" />
+        )}
       </Chip>
     </Tooltip>
   );

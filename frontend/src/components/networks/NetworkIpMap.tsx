@@ -1,6 +1,6 @@
 import { memo, useDeferredValue, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Chip, Input } from "@heroui/react";
+import { Chip } from "@heroui/react";
 import {
   Waypoints,
   Ban,
@@ -23,6 +23,7 @@ import {
   Vip,
 } from "@/api/schemas";
 import { CopyableValue } from "@/components/common/CopyableValue";
+import { TextInput } from "@/components/ui/fields";
 import { clusterColor } from "@/lib/clusterColor";
 import { intToIp, ipToInt, parseSubnet } from "@/lib/subnet";
 
@@ -95,13 +96,9 @@ interface IpRow {
  */
 const FULL_ENUM_LIMIT = 4096;
 
-const inputClassNames = {
-  inputWrapper:
-    "bg-foreground/[0.03] border-foreground/[0.08] data-[hover=true]:border-foreground/[0.15] group-data-[focus=true]:border-primary/70 group-data-[focus=true]:bg-foreground/[0.05] data-[focus-visible=true]:!ring-0 data-[focus-visible=true]:!ring-offset-0 shadow-none h-9",
-  // Use a darker placeholder so the empty "Search…" reads as more
-  // discreet, matching the search-icon tint.
-  input: "text-sm placeholder:text-default-600",
-};
+// Use a darker placeholder so the empty "Search…" reads as more
+// discreet, matching the search-icon tint.
+const searchInputClassName = "placeholder:text-default-600";
 
 const statusMeta: Record<
   IpStatus,
@@ -527,15 +524,13 @@ export function NetworkIpMap({
       )}
 
       <div className="flex flex-wrap items-center gap-2 shrink-0">
-        <Input
+        <TextInput
           aria-label="Search IPs"
           placeholder="Search…"
           value={search}
           onValueChange={setSearch}
           startContent={<Search size={14} className="text-default-500" />}
-          variant="bordered"
-          radius="md"
-          classNames={inputClassNames}
+          inputClassName={searchInputClassName}
           autoCapitalize="off"
           autoCorrect="off"
           spellCheck="false"
@@ -753,14 +748,15 @@ const MobileIpRow = memo(function MobileIpRow({
         />
         <Chip
           size="sm"
-          variant="flat"
-          startContent={<Icon size={10} className="ml-1" />}
-          classNames={{
-            base: `h-5 border ${meta.chip} shrink-0`,
-            content: `text-[9px] uppercase tracking-wider px-1.5 font-medium ${meta.text}`,
-          }}
+          variant="soft"
+          className={`h-5 rounded-full border ${meta.chip} shrink-0`}
         >
-          {meta.label}
+          <Icon size={10} className="ml-1" />
+          <Chip.Label
+            className={`text-[9px] uppercase tracking-wider px-1.5 font-medium ${meta.text}`}
+          >
+            {meta.label}
+          </Chip.Label>
         </Chip>
       </div>
       {(row.host || row.vip || row.iface || row.appliance) && (
@@ -924,14 +920,15 @@ const IpMapRow = memo(function IpMapRow({
       <td className="py-2.5 px-3">
         <Chip
           size="sm"
-          variant="flat"
-          startContent={<Icon size={10} className="ml-1" />}
-          classNames={{
-            base: `h-6 border ${meta.chip}`,
-            content: `text-[10px] uppercase tracking-wider px-1.5 font-medium ${meta.text}`,
-          }}
+          variant="soft"
+          className={`h-6 rounded-full border ${meta.chip}`}
         >
-          {meta.label}
+          <Icon size={10} className="ml-1" />
+          <Chip.Label
+            className={`text-[10px] uppercase tracking-wider px-1.5 font-medium ${meta.text}`}
+          >
+            {meta.label}
+          </Chip.Label>
         </Chip>
       </td>
       <td className="py-2.5 px-3">

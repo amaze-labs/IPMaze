@@ -164,7 +164,7 @@ export function TenantProvider({ children }: { children: ReactNode }) {
   if (user && !reconciled) {
     return (
       <div className="min-h-dvh flex items-center justify-center bg-background">
-        <Spinner color="primary" size="lg" />
+        <Spinner color="accent" size="lg" />
       </div>
     );
   }

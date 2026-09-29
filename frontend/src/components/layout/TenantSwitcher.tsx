@@ -1,11 +1,4 @@
-import {
-  Dropdown,
-  DropdownTrigger,
-  DropdownMenu,
-  DropdownItem,
-  DropdownSection,
-  Chip,
-} from "@heroui/react";
+import { Chip, Dropdown, Header, Label, Separator, type Key } from "@heroui/react";
 import {
   Building2,
   Check,
@@ -45,7 +38,7 @@ export function TenantSwitcher({ onCreate, onSelect }: TenantSwitcherProps) {
   const navigate = useNavigate();
   const active = tenants.find((t) => t.id === activeTenantId) ?? null;
 
-  const handleAction = (key: React.Key) => {
+  const handleAction = (key: Key) => {
     const k = String(key);
     if (k === CREATE_KEY) {
       onCreate?.();
@@ -61,107 +54,89 @@ export function TenantSwitcher({ onCreate, onSelect }: TenantSwitcherProps) {
   };
 
   return (
-    <Dropdown placement="bottom-start" className="min-w-[15rem]">
-      <DropdownTrigger>
-        <button
-          type="button"
-          className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl bg-foreground/[0.03] border border-foreground/[0.06] hover:bg-foreground/[0.05] transition-colors text-left outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
-        >
-          {active ? (
-            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-primary text-white shrink-0 shadow-xs shadow-primary/40">
-              <Building2 size={15} strokeWidth={2} />
-            </span>
-          ) : (
-            <UserAvatar
-              size="sm"
-              avatarBase64={user?.avatar_base64}
-              gravatarUrl={user?.gravatar_url}
-              name={user?.full_name ?? user?.username}
-            />
-          )}
-          <span className="flex-1 min-w-0">
-            <span className="block text-sm font-medium truncate text-foreground tracking-tight">
-              {active ? active.name : "Personal"}
-            </span>
-            <span className="block text-[10px] uppercase tracking-[0.16em] text-default-400">
-              {active ? ROLE_LABEL[active.role] : "Workspace"}
-            </span>
+    <Dropdown>
+      <Dropdown.Trigger className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl bg-foreground/[0.03] border border-foreground/[0.06] hover:bg-foreground/[0.05] transition-colors text-left outline-none focus-visible:ring-2 focus-visible:ring-primary/50">
+        {active ? (
+          <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-primary text-white shrink-0 shadow-xs shadow-primary/40">
+            <Building2 size={15} strokeWidth={2} />
           </span>
-          <ChevronsUpDown size={15} className="text-default-400 shrink-0" />
-        </button>
-      </DropdownTrigger>
+        ) : (
+          <UserAvatar
+            size="sm"
+            avatarBase64={user?.avatar_base64}
+            gravatarUrl={user?.gravatar_url}
+            name={user?.full_name ?? user?.username}
+          />
+        )}
+        <span className="flex-1 min-w-0">
+          <span className="block text-sm font-medium truncate text-foreground tracking-tight">
+            {active ? active.name : "Personal"}
+          </span>
+          <span className="block text-[10px] uppercase tracking-[0.16em] text-default-400">
+            {active ? ROLE_LABEL[active.role] : "Workspace"}
+          </span>
+        </span>
+        <ChevronsUpDown size={15} className="text-default-400 shrink-0" />
+      </Dropdown.Trigger>
 
-      <DropdownMenu
-        aria-label="Switch workspace"
-        variant="flat"
-        onAction={handleAction}
+      <Dropdown.Popover
+        placement="bottom start"
+        className="min-w-[15rem] border border-foreground/[0.08] bg-content1/95 backdrop-blur-xl"
       >
-        <DropdownSection showDivider title="Workspace">
-          {[
-            <DropdownItem
-              key={PERSONAL_KEY}
-              startContent={
-                <UserAvatar
-                  size="sm"
-                  avatarBase64={user?.avatar_base64}
-                  gravatarUrl={user?.gravatar_url}
-                  name={user?.full_name ?? user?.username}
-                />
-              }
-              endContent={
-                activeTenantId === null ? (
-                  <Check size={16} className="text-primary" />
-                ) : null
-              }
-            >
-              Personal
-            </DropdownItem>,
-            ...tenants.map((t) => (
-              <DropdownItem
-                key={t.id}
-                startContent={
-                  <Building2 size={16} className="text-default-500" />
-                }
-                endContent={
-                  <span className="flex items-center gap-1.5">
-                    <Chip size="sm" color="primary" variant="flat">
-                      {ROLE_LABEL[t.role]}
-                    </Chip>
-                    {activeTenantId === t.id ? (
-                      <Check size={16} className="text-primary" />
-                    ) : null}
-                  </span>
-                }
-              >
-                <span className="truncate">{t.name}</span>
-              </DropdownItem>
-            )),
-          ]}
-        </DropdownSection>
+        <Dropdown.Menu aria-label="Switch workspace" onAction={handleAction}>
+          <Dropdown.Section>
+            <Header>Workspace</Header>
+            <Dropdown.Item id={PERSONAL_KEY} textValue="Personal">
+              <UserAvatar
+                size="sm"
+                avatarBase64={user?.avatar_base64}
+                gravatarUrl={user?.gravatar_url}
+                name={user?.full_name ?? user?.username}
+              />
+              <Label className="flex-1 font-normal">Personal</Label>
+              {activeTenantId === null ? (
+                <Check size={16} className="text-primary" />
+              ) : null}
+            </Dropdown.Item>
+            {tenants.map((t) => (
+              <Dropdown.Item key={t.id} id={t.id} textValue={t.name}>
+                <Building2 size={16} className="text-default-500 shrink-0" />
+                <Label className="flex-1 min-w-0 truncate font-normal">
+                  {t.name}
+                </Label>
+                <span className="flex items-center gap-1.5">
+                  <Chip size="sm" color="accent" variant="soft" className="rounded-full">
+                    {ROLE_LABEL[t.role]}
+                  </Chip>
+                  {activeTenantId === t.id ? (
+                    <Check size={16} className="text-primary" />
+                  ) : null}
+                </span>
+              </Dropdown.Item>
+            ))}
+          </Dropdown.Section>
 
-        <DropdownSection>
-          {[
-            // "Manage tenant" only makes sense inside a tenant.
-            active ? (
-              <DropdownItem
-                key={MANAGE_KEY}
-                startContent={
-                  <Settings2 size={16} className="text-default-500" />
-                }
-              >
-                Manage tenant
-              </DropdownItem>
-            ) : null,
-            <DropdownItem
-              key={CREATE_KEY}
-              startContent={<Plus size={16} className="text-primary" />}
-              className="text-primary data-[hover=true]:text-primary"
+          <Separator />
+
+          <Dropdown.Section>
+            {/* "Manage tenant" only makes sense inside a tenant. */}
+            {active ? (
+              <Dropdown.Item id={MANAGE_KEY} textValue="Manage tenant">
+                <Settings2 size={16} className="text-default-500" />
+                <Label className="font-normal">Manage tenant</Label>
+              </Dropdown.Item>
+            ) : null}
+            <Dropdown.Item
+              id={CREATE_KEY}
+              textValue="Create tenant"
+              className="text-primary data-[hovered=true]:text-primary"
             >
-              Create tenant
-            </DropdownItem>,
-          ].filter(Boolean)}
-        </DropdownSection>
-      </DropdownMenu>
+              <Plus size={16} className="text-primary" />
+              <Label className="font-normal text-primary">Create tenant</Label>
+            </Dropdown.Item>
+          </Dropdown.Section>
+        </Dropdown.Menu>
+      </Dropdown.Popover>
     </Dropdown>
   );
 }

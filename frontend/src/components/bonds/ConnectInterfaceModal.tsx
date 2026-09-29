@@ -1,14 +1,4 @@
 import { useEffect, useMemo, useState } from "react";
-import {
-  Button,
-  Modal,
-  ModalBody,
-  ModalContent,
-  ModalFooter,
-  ModalHeader,
-  Select,
-  SelectItem,
-} from "@heroui/react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Cable, Network as NetworkIcon, Server } from "lucide-react";
 
@@ -25,6 +15,9 @@ import { ApiError } from "@/api/client";
 import { EntityAutocomplete } from "@/components/common/EntityAutocomplete";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { useTenant } from "@/auth/TenantContext";
+import { Button } from "@/components/ui/Button";
+import { SelectInput, SelectItem } from "@/components/ui/fields";
+import { Modal, ModalBody, ModalFooter, ModalHeader } from "@/components/ui/Modal";
 import { invalidateWiring } from "@/components/bonds/wiring";
 import { portName } from "@/lib/ports";
 
@@ -218,246 +211,230 @@ export function ConnectInterfaceModal({
       onOpenChange={(open) => {
         if (!open) onClose();
       }}
-      backdrop="blur"
       size="md"
-      placement="center"
-      scrollBehavior="inside"
-      classNames={{
-        base: "my-0 sm:my-8 rounded-none sm:rounded-large h-[100dvh] sm:h-auto max-h-[100dvh] sm:max-h-[85vh] bg-content1/95 border border-foreground/[0.08]",
-        wrapper: "items-end sm:items-center !p-0 sm:p-4",
-        backdrop: "bg-background/70 backdrop-blur-md",
-        header: "border-b border-foreground/[0.06] pt-safe-modal sm:!pt-3",
-        footer: "border-t border-foreground/[0.06] pb-safe-modal sm:!pb-3",
-        closeButton: "hover:bg-foreground/[0.06] top-safe-modal sm:!top-2",
-      }}
     >
-      <ModalContent>
-        {(close) => (
-          <>
-            <ModalHeader className="flex flex-col gap-0.5 pb-4">
-              <span className="text-[10px] uppercase tracking-[0.22em] text-primary-300 font-medium">
-                Connect interface
-              </span>
-              <span className="text-xl font-semibold tracking-tight font-mono leading-tight">
-                {sourceInterface?.name ?? "Connect"}
-              </span>
-            </ModalHeader>
+      {(close) => (
+        <>
+          <ModalHeader className="flex flex-col gap-0.5 pb-4">
+            <span className="text-[10px] uppercase tracking-[0.22em] text-primary-300 font-medium">
+              Connect interface
+            </span>
+            <span className="text-xl font-semibold tracking-tight font-mono leading-tight">
+              {sourceInterface?.name ?? "Connect"}
+            </span>
+          </ModalHeader>
 
-            <ModalBody className="py-5">
-              <div className="space-y-4">
-                {/* Connection type — physical (cable) vs virtual (bridge). */}
-                <div>
-                  <label htmlFor="ci-mode" className={fieldLabel}>
-                    Connection type
-                  </label>
-                  <Select
-                    id="ci-mode"
-                    aria-label="Connection type"
-                    selectedKeys={[mode]}
-                    disallowEmptySelection
-                    onSelectionChange={(keys) => {
-                      const next = Array.from(keys)[0] as ConnMode | undefined;
-                      if (next) {
-                        setMode(next);
-                        reset();
-                      }
-                    }}
-                    variant="bordered"
-                    radius="md"
-                  >
-                    <SelectItem
-                      key="appliance"
-                      startContent={<Cable size={14} />}
-                    >
-                      {MODE_LABEL.appliance}
-                    </SelectItem>
-                    <SelectItem key="host" startContent={<Server size={14} />}>
-                      {MODE_LABEL.host}
-                    </SelectItem>
-                    <SelectItem
-                      key="bridge"
-                      startContent={<NetworkIcon size={14} />}
-                    >
-                      {MODE_LABEL.bridge}
-                    </SelectItem>
-                  </Select>
-                </div>
+          <ModalBody className="py-5">
+            <div className="space-y-4">
+              {/* Connection type — physical (cable) vs virtual (bridge). */}
+              <div>
+                <label htmlFor="ci-mode" className={fieldLabel}>
+                  Connection type
+                </label>
+                <SelectInput
+                  id="ci-mode"
+                  aria-label="Connection type"
+                  value={mode}
+                  onChange={(k) => {
+                    const next = k as ConnMode | null;
+                    if (next) {
+                      setMode(next);
+                      reset();
+                    }
+                  }}
+                >
+                  <SelectItem
+                    id="appliance"
+                    textValue={MODE_LABEL.appliance}
+                    startContent={<Cable size={14} />}
+                  />
+                  <SelectItem
+                    id="host"
+                    textValue={MODE_LABEL.host}
+                    startContent={<Server size={14} />}
+                  />
+                  <SelectItem
+                    id="bridge"
+                    textValue={MODE_LABEL.bridge}
+                    startContent={<NetworkIcon size={14} />}
+                  />
+                </SelectInput>
+              </div>
 
-                {/* --- Physical · appliance port --- */}
-                {mode === "appliance" && (
-                  <>
-                    <div>
-                      <label htmlFor="ci-appliance" className={fieldLabel}>
-                        Appliance
-                      </label>
-                      <EntityAutocomplete<NetworkAppliance>
-                        id="ci-appliance"
-                        ariaLabel="Appliance"
-                        items={appliances}
-                        value={applianceId}
-                        onChange={(id) => {
-                          setApplianceId(id ?? "");
-                          setPortId("");
-                        }}
-                        getKey={(a) => a.id}
-                        searchText={(a) => a.name}
-                        sortBy={(a, b) =>
-                          a.name.localeCompare(b.name, undefined, {
-                            sensitivity: "base",
-                          })
-                        }
-                        getTitle={(a) => a.name}
-                        getDescription={(a) => a.kind}
-                        placeholder="Select an appliance"
-                        emptyPlaceholder="No appliances"
-                      />
-                    </div>
-                    {applianceId && (
-                      <div>
-                        <label htmlFor="ci-port" className={fieldLabel}>
-                          Port
-                        </label>
-                        <EntityAutocomplete<AppliancePort>
-                          id="ci-port"
-                          ariaLabel="Port"
-                          items={freePorts}
-                          value={portId}
-                          onChange={(id) => setPortId(id ?? "")}
-                          getKey={(p) => p.id}
-                          searchText={(p) =>
-                            `${portName(p, applianceKind)} ${p.label ?? ""} ${p.role}`
-                          }
-                          sortBy={(a, b) => a.number - b.number}
-                          getTitle={(p) => (
-                            <span>
-                              Port {p.number}
-                              {p.label ? ` · ${p.label}` : ""}
-                            </span>
-                          )}
-                          getDescription={(p) =>
-                            [p.speed, p.media, p.role]
-                              .filter(Boolean)
-                              .join("  ·  ")
-                          }
-                          placeholder="Select a free port"
-                          emptyPlaceholder="No free ports on this appliance"
-                        />
-                      </div>
-                    )}
-                    <p className="text-[11px] text-default-500 pl-1">
-                      A physical cable to an appliance port. Already-connected
-                      ports are hidden.
-                    </p>
-                  </>
-                )}
-
-                {/* --- Physical · host interface (host-to-host cable) --- */}
-                {mode === "host" && (
+              {/* --- Physical · appliance port --- */}
+              {mode === "appliance" && (
+                <>
                   <div>
-                    <label htmlFor="ci-host" className={fieldLabel}>
-                      Peer host interface
+                    <label htmlFor="ci-appliance" className={fieldLabel}>
+                      Appliance
                     </label>
-                    <EntityAutocomplete<Interface>
-                      id="ci-host"
-                      ariaLabel="Peer host interface"
-                      items={hostCandidates}
-                      value={hostPeerId}
-                      onChange={(id) => setHostPeerId(id ?? "")}
-                      getKey={(i) => i.id}
-                      searchText={(i) =>
-                        `${ifaceLabelWithHost(i)} ${ifaceDesc(i)}`
-                      }
+                    <EntityAutocomplete<NetworkAppliance>
+                      id="ci-appliance"
+                      ariaLabel="Appliance"
+                      items={appliances}
+                      value={applianceId}
+                      onChange={(id) => {
+                        setApplianceId(id ?? "");
+                        setPortId("");
+                      }}
+                      getKey={(a) => a.id}
+                      searchText={(a) => a.name}
                       sortBy={(a, b) =>
-                        ifaceLabelWithHost(a).localeCompare(
-                          ifaceLabelWithHost(b),
-                          undefined,
-                          { sensitivity: "base" },
-                        )
-                      }
-                      getTitle={(i) => (
-                        <span className="font-mono">
-                          {ifaceLabelWithHost(i)}
-                        </span>
-                      )}
-                      getDescription={(i) => ifaceDesc(i)}
-                      placeholder="Select a host interface"
-                      emptyPlaceholder="No free interfaces on other hosts"
-                    />
-                    <p className="text-[11px] text-default-500 pl-1 pt-1.5">
-                      A direct physical cable to another host's interface.
-                      Already-cabled interfaces are hidden.
-                    </p>
-                  </div>
-                )}
-
-                {/* --- Virtual · bridge --- */}
-                {mode === "bridge" && (
-                  <div>
-                    <label htmlFor="ci-bridge" className={fieldLabel}>
-                      Bridge interface
-                    </label>
-                    <EntityAutocomplete<Interface>
-                      id="ci-bridge"
-                      ariaLabel="Bridge interface"
-                      items={bridgeCandidates}
-                      value={bridgePeerId}
-                      onChange={(id) => setBridgePeerId(id ?? "")}
-                      getKey={(i) => i.id}
-                      searchText={(i) => `${bridgeTitle(i)} ${bridgeDesc(i)}`}
-                      sortBy={(a, b) =>
-                        bridgeTitle(a).localeCompare(bridgeTitle(b), undefined, {
+                        a.name.localeCompare(b.name, undefined, {
                           sensitivity: "base",
                         })
                       }
-                      getTitle={(i) => (
-                        <span className="font-mono">{bridgeTitle(i)}</span>
-                      )}
-                      getDescription={(i) => bridgeDesc(i)}
-                      placeholder="Bridge to a host interface"
-                      emptyPlaceholder={
-                        isVm
-                          ? "No interfaces on this host or its parent nodes"
-                          : "No other interfaces on this host"
-                      }
+                      getTitle={(a) => a.name}
+                      getDescription={(a) => a.kind}
+                      placeholder="Select an appliance"
+                      emptyPlaceholder="No appliances"
                     />
-                    <p className="text-[11px] text-default-500 pl-1 pt-1.5 inline-flex items-center gap-1.5">
-                      <NetworkIcon size={12} className="shrink-0" />
-                      {isVm
-                        ? "A logical attachment — bridge to this host or a parent node (e.g. device → vmbr0 → vlan69)."
-                        : "A logical attachment to another interface on this host (e.g. vmbr0 → vlan69)."}
-                    </p>
                   </div>
-                )}
+                  {applianceId && (
+                    <div>
+                      <label htmlFor="ci-port" className={fieldLabel}>
+                        Port
+                      </label>
+                      <EntityAutocomplete<AppliancePort>
+                        id="ci-port"
+                        ariaLabel="Port"
+                        items={freePorts}
+                        value={portId}
+                        onChange={(id) => setPortId(id ?? "")}
+                        getKey={(p) => p.id}
+                        searchText={(p) =>
+                          `${portName(p, applianceKind)} ${p.label ?? ""} ${p.role}`
+                        }
+                        sortBy={(a, b) => a.number - b.number}
+                        getTitle={(p) => (
+                          <span>
+                            Port {p.number}
+                            {p.label ? ` · ${p.label}` : ""}
+                          </span>
+                        )}
+                        getDescription={(p) =>
+                          [p.speed, p.media, p.role]
+                            .filter(Boolean)
+                            .join("  ·  ")
+                        }
+                        placeholder="Select a free port"
+                        emptyPlaceholder="No free ports on this appliance"
+                      />
+                    </div>
+                  )}
+                  <p className="text-[11px] text-default-500 pl-1">
+                    A physical cable to an appliance port. Already-connected
+                    ports are hidden.
+                  </p>
+                </>
+              )}
 
-                {mutation.isError && (
-                  <div className="rounded-lg bg-danger/10 border border-danger/20 px-3 py-2 text-xs text-danger">
-                    {formatApiError(mutation.error)}
-                  </div>
-                )}
-              </div>
-            </ModalBody>
+              {/* --- Physical · host interface (host-to-host cable) --- */}
+              {mode === "host" && (
+                <div>
+                  <label htmlFor="ci-host" className={fieldLabel}>
+                    Peer host interface
+                  </label>
+                  <EntityAutocomplete<Interface>
+                    id="ci-host"
+                    ariaLabel="Peer host interface"
+                    items={hostCandidates}
+                    value={hostPeerId}
+                    onChange={(id) => setHostPeerId(id ?? "")}
+                    getKey={(i) => i.id}
+                    searchText={(i) =>
+                      `${ifaceLabelWithHost(i)} ${ifaceDesc(i)}`
+                    }
+                    sortBy={(a, b) =>
+                      ifaceLabelWithHost(a).localeCompare(
+                        ifaceLabelWithHost(b),
+                        undefined,
+                        { sensitivity: "base" },
+                      )
+                    }
+                    getTitle={(i) => (
+                      <span className="font-mono">
+                        {ifaceLabelWithHost(i)}
+                      </span>
+                    )}
+                    getDescription={(i) => ifaceDesc(i)}
+                    placeholder="Select a host interface"
+                    emptyPlaceholder="No free interfaces on other hosts"
+                  />
+                  <p className="text-[11px] text-default-500 pl-1 pt-1.5">
+                    A direct physical cable to another host's interface.
+                    Already-cabled interfaces are hidden.
+                  </p>
+                </div>
+              )}
 
-            <ModalFooter className="pt-4">
-              <Button variant="light" className="!rounded-2xl" onPress={close}>
-                Cancel
+              {/* --- Virtual · bridge --- */}
+              {mode === "bridge" && (
+                <div>
+                  <label htmlFor="ci-bridge" className={fieldLabel}>
+                    Bridge interface
+                  </label>
+                  <EntityAutocomplete<Interface>
+                    id="ci-bridge"
+                    ariaLabel="Bridge interface"
+                    items={bridgeCandidates}
+                    value={bridgePeerId}
+                    onChange={(id) => setBridgePeerId(id ?? "")}
+                    getKey={(i) => i.id}
+                    searchText={(i) => `${bridgeTitle(i)} ${bridgeDesc(i)}`}
+                    sortBy={(a, b) =>
+                      bridgeTitle(a).localeCompare(bridgeTitle(b), undefined, {
+                        sensitivity: "base",
+                      })
+                    }
+                    getTitle={(i) => (
+                      <span className="font-mono">{bridgeTitle(i)}</span>
+                    )}
+                    getDescription={(i) => bridgeDesc(i)}
+                    placeholder="Bridge to a host interface"
+                    emptyPlaceholder={
+                      isVm
+                        ? "No interfaces on this host or its parent nodes"
+                        : "No other interfaces on this host"
+                    }
+                  />
+                  <p className="text-[11px] text-default-500 pl-1 pt-1.5 inline-flex items-center gap-1.5">
+                    <NetworkIcon size={12} className="shrink-0" />
+                    {isVm
+                      ? "A logical attachment — bridge to this host or a parent node (e.g. device → vmbr0 → vlan69)."
+                      : "A logical attachment to another interface on this host (e.g. vmbr0 → vlan69)."}
+                  </p>
+                </div>
+              )}
+
+              {mutation.isError && (
+                <div className="rounded-lg bg-danger/10 border border-danger/20 px-3 py-2 text-xs text-danger">
+                  {formatApiError(mutation.error)}
+                </div>
+              )}
+            </div>
+          </ModalBody>
+
+          <ModalFooter className="pt-4">
+            <Button variant="ghost" className="!rounded-2xl" onPress={close}>
+              Cancel
+            </Button>
+            <ReadOnlyTooltip show={!canWrite}>
+              <Button
+                type="button"
+                variant="primary"
+                className="!rounded-2xl shadow-glow-sm font-medium"
+                startContent={<Cable size={15} />}
+                isLoading={mutation.isPending}
+                isDisabled={!canWrite || !canSubmit}
+                onPress={() => mutation.mutate()}
+              >
+                Connect
               </Button>
-              <ReadOnlyTooltip show={!canWrite}>
-                <Button
-                  type="button"
-                  color="primary"
-                  className="!rounded-2xl shadow-glow-sm font-medium"
-                  startContent={<Cable size={15} />}
-                  isLoading={mutation.isPending}
-                  isDisabled={!canWrite || !canSubmit}
-                  onPress={() => mutation.mutate()}
-                >
-                  Connect
-                </Button>
-              </ReadOnlyTooltip>
-            </ModalFooter>
-          </>
-        )}
-      </ModalContent>
+            </ReadOnlyTooltip>
+          </ModalFooter>
+        </>
+      )}
     </Modal>
   );
 }

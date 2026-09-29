@@ -2,15 +2,6 @@ import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
-  Button,
-  Chip,
-  Modal,
-  ModalBody,
-  ModalContent,
-  ModalFooter,
-  ModalHeader,
-} from "@heroui/react";
-import {
   Boxes,
   MapPin,
   Network as NetworkIcon,
@@ -27,6 +18,8 @@ import { DetailsSection } from "@/components/common/DetailsSection";
 import { DetailsField } from "@/components/common/DetailsField";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { VipFormModal } from "@/components/vips/VipFormModal";
+import { Button } from "@/components/ui/Button";
+import { Modal, ModalBody, ModalFooter, ModalHeader } from "@/components/ui/Modal";
 
 interface VipDetailsModalProps {
   isOpen: boolean;
@@ -94,169 +87,156 @@ export function VipDetailsModal({
         onOpenChange={(open) => {
           if (!open) onClose();
         }}
-        backdrop="blur"
         size="2xl"
-        placement="center"
-        scrollBehavior="inside"
-        classNames={{
-          base: "sm:!rounded-3xl !rounded-none !m-0 sm:my-0 h-dvh sm:h-auto !max-h-dvh sm:!max-h-[calc(100dvh-2rem)] bg-content1/95 border border-foreground/[0.08]",
-          wrapper: "items-stretch sm:items-center !p-0 sm:p-4 [&>*]:!max-h-dvh",
-          backdrop: "bg-background/70 backdrop-blur-md",
-          header: "border-b border-foreground/[0.06] pt-safe-modal sm:!pt-3",
-          footer: "border-t border-foreground/[0.06] pb-safe-modal sm:!pb-3",
-          closeButton: "hover:bg-foreground/[0.06] top-safe-modal sm:!top-2",
-        }}
+        className="sm:!rounded-3xl sm:!max-h-[calc(100dvh-2rem)]"
       >
-        <ModalContent>
-          {(close) => (
-            <>
-              <ModalHeader className="flex flex-col gap-2 pb-4">
-                <span className="text-[10px] uppercase tracking-[0.22em] text-primary-300 font-medium">
-                  Virtual IP
-                </span>
-                <span className="text-xl font-semibold tracking-tight font-mono leading-tight">
-                  {vip.hostname}
-                </span>
-                <div className="pt-0.5">
-                  <UuidChip value={vip.id} truncate={false} />
+        {(close) => (
+          <>
+            <ModalHeader className="flex flex-col gap-2 pb-4">
+              <span className="text-[10px] uppercase tracking-[0.22em] text-primary-300 font-medium">
+                Virtual IP
+              </span>
+              <span className="text-xl font-semibold tracking-tight font-mono leading-tight">
+                {vip.hostname}
+              </span>
+              <div className="pt-0.5">
+                <UuidChip value={vip.id} truncate={false} />
+              </div>
+              {vip.description ? (
+                <p className="text-sm text-default-400 mt-1 leading-relaxed">
+                  {vip.description}
+                </p>
+              ) : null}
+            </ModalHeader>
+
+            <ModalBody className="py-5 space-y-5">
+              <DetailsSection title="Addressing">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                  <DetailsField label="IP" value={vip.ip} mono />
+                  <DetailsField label="MAC" value={vip.mac} mono />
                 </div>
-                {vip.description ? (
-                  <p className="text-sm text-default-400 mt-1 leading-relaxed">
-                    {vip.description}
-                  </p>
-                ) : null}
-              </ModalHeader>
+              </DetailsSection>
 
-              <ModalBody className="py-5 space-y-5">
-                <DetailsSection title="Addressing">
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-                    <DetailsField label="IP" value={vip.ip} mono />
-                    <DetailsField label="MAC" value={vip.mac} mono />
-                  </div>
-                </DetailsSection>
+              <DetailsSection title="Topology">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
+                  <DetailsField
+                    label="Network"
+                    icon={<NetworkIcon size={11} />}
+                    value={
+                      network ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onClose();
+                            navigate(`/networks/${network.id}`);
+                          }}
+                          className="font-mono hover:text-primary-300 transition-colors underline-offset-2 hover:underline"
+                        >
+                          {network.subnet}
+                        </button>
+                      ) : null
+                    }
+                  />
+                  <DetailsField
+                    label="Site"
+                    icon={<MapPin size={11} />}
+                    value={
+                      site ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onClose();
+                            navigate(`/sites/${site.id}`);
+                          }}
+                          className="hover:text-primary-300 transition-colors underline-offset-2 hover:underline"
+                        >
+                          {site.name}
+                        </button>
+                      ) : null
+                    }
+                  />
+                  <DetailsField
+                    label="Cluster"
+                    icon={<Boxes size={11} />}
+                    value={
+                      cluster && colors ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onClose();
+                            navigate(`/clusters/${cluster.id}`);
+                          }}
+                          className="inline-flex items-center h-6 px-2 rounded-full border text-[10px] uppercase tracking-wider font-medium whitespace-nowrap hover:opacity-80 transition-opacity"
+                          style={{
+                            borderColor: colors.borderColor,
+                            color: colors.color,
+                          }}
+                        >
+                          {cluster.name}
+                        </button>
+                      ) : null
+                    }
+                  />
+                </div>
+              </DetailsSection>
 
-                <DetailsSection title="Topology">
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
-                    <DetailsField
-                      label="Network"
-                      icon={<NetworkIcon size={11} />}
-                      value={
-                        network ? (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              onClose();
-                              navigate(`/networks/${network.id}`);
-                            }}
-                            className="font-mono hover:text-primary-300 transition-colors underline-offset-2 hover:underline"
-                          >
-                            {network.subnet}
-                          </button>
-                        ) : null
-                      }
-                    />
-                    <DetailsField
-                      label="Site"
-                      icon={<MapPin size={11} />}
-                      value={
-                        site ? (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              onClose();
-                              navigate(`/sites/${site.id}`);
-                            }}
-                            className="hover:text-primary-300 transition-colors underline-offset-2 hover:underline"
-                          >
-                            {site.name}
-                          </button>
-                        ) : null
-                      }
-                    />
-                    <DetailsField
-                      label="Cluster"
-                      icon={<Boxes size={11} />}
-                      value={
-                        cluster && colors ? (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              onClose();
-                              navigate(`/clusters/${cluster.id}`);
-                            }}
-                            className="inline-flex items-center h-6 px-2 rounded-full border text-[10px] uppercase tracking-wider font-medium whitespace-nowrap hover:opacity-80 transition-opacity"
-                            style={{
-                              borderColor: colors.borderColor,
-                              color: colors.color,
-                            }}
-                          >
-                            {cluster.name}
-                          </button>
-                        ) : null
-                      }
-                    />
-                  </div>
-                </DetailsSection>
+              <DetailsSection title="Metadata">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                  <DetailsField
+                    label="Created"
+                    value={
+                      <span title={format(new Date(vip.created_at), "PPpp")}>
+                        {formatDistanceToNow(new Date(vip.created_at), {
+                          addSuffix: true,
+                        })}
+                      </span>
+                    }
+                  />
+                  <DetailsField
+                    label="Updated"
+                    value={
+                      <span title={format(new Date(vip.updated_at), "PPpp")}>
+                        {formatDistanceToNow(new Date(vip.updated_at), {
+                          addSuffix: true,
+                        })}
+                      </span>
+                    }
+                  />
+                </div>
+              </DetailsSection>
+            </ModalBody>
 
-                <DetailsSection title="Metadata">
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-                    <DetailsField
-                      label="Created"
-                      value={
-                        <span title={format(new Date(vip.created_at), "PPpp")}>
-                          {formatDistanceToNow(new Date(vip.created_at), {
-                            addSuffix: true,
-                          })}
-                        </span>
-                      }
-                    />
-                    <DetailsField
-                      label="Updated"
-                      value={
-                        <span title={format(new Date(vip.updated_at), "PPpp")}>
-                          {formatDistanceToNow(new Date(vip.updated_at), {
-                            addSuffix: true,
-                          })}
-                        </span>
-                      }
-                    />
-                  </div>
-                </DetailsSection>
-              </ModalBody>
-
-              <ModalFooter className="pt-4 flex items-center justify-between">
+            <ModalFooter className="pt-4 flex items-center justify-between">
+              <Button
+                type="button"
+                variant="ghost"
+                className="!rounded-2xl text-danger"
+                startContent={<Trash2 size={14} />}
+                isLoading={deleteMutation.isPending}
+                onPress={() => setConfirmDeleteOpen(true)}
+              >
+                Delete
+              </Button>
+              <div className="flex items-center gap-2">
                 <Button
-                  type="button"
-                  variant="light"
-                  color="danger"
+                  variant="ghost"
                   className="!rounded-2xl"
-                  startContent={<Trash2 size={14} />}
-                  isLoading={deleteMutation.isPending}
-                  onPress={() => setConfirmDeleteOpen(true)}
+                  onPress={close}
                 >
-                  Delete
+                  Close
                 </Button>
-                <div className="flex items-center gap-2">
-                  <Button
-                    variant="light"
-                    className="!rounded-2xl"
-                    onPress={close}
-                  >
-                    Close
-                  </Button>
-                  <Button
-                    color="primary"
-                    className="!rounded-2xl shadow-glow-sm font-medium"
-                    startContent={<Pencil size={14} />}
-                    onPress={() => setEditOpen(true)}
-                  >
-                    Edit
-                  </Button>
-                </div>
-              </ModalFooter>
-            </>
-          )}
-        </ModalContent>
+                <Button
+                  variant="primary"
+                  className="!rounded-2xl shadow-glow-sm font-medium"
+                  startContent={<Pencil size={14} />}
+                  onPress={() => setEditOpen(true)}
+                >
+                  Edit
+                </Button>
+              </div>
+            </ModalFooter>
+          </>
+        )}
       </Modal>
 
       {/* Stacked edit modal — keeps the details visible behind. */}

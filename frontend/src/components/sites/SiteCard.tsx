@@ -1,5 +1,5 @@
 import { Suspense, lazy } from "react";
-import { Card, CardBody } from "@heroui/react";
+import { Card, Pressable } from "@heroui/react";
 import {
   ArrowDown,
   ArrowLeftRight,
@@ -88,167 +88,168 @@ export function SiteCard({
         animationFillMode: "backwards",
       }}
     >
-      <Card
-        isPressable
-        disableRipple
-        onPress={() => onEdit(site)}
-        className="touch-pan-y group !rounded-[28px] bg-content1/60 border border-foreground/[0.06] hover:border-primary/40 transition-[border-color,box-shadow] duration-300 ease-out overflow-hidden shadow-none hover:shadow-glow-sm w-full ring-inner-soft"
-      >
-        {/* Map */}
-        <div className="aspect-[16/9] w-full overflow-hidden relative bg-content2">
-          <Suspense
-            fallback={<div className="h-full w-full bg-content2/40 animate-pulse" />}
-          >
-            <MiniMap latitude={site.latitude} longitude={site.longitude} />
-          </Suspense>
+      <Pressable onPress={() => onEdit(site)}>
+        <Card
+          role="button"
+          tabIndex={0}
+          className="touch-pan-y group !rounded-[28px] bg-content1/60 border border-foreground/[0.06] hover:border-primary/40 transition-[border-color,box-shadow] duration-300 ease-out overflow-hidden shadow-none hover:shadow-glow-sm w-full ring-inner-soft p-0 gap-0 cursor-pointer text-left outline-none focus-visible:ring-2 focus-visible:ring-primary"
+        >
+          {/* Map */}
+          <div className="aspect-[16/9] w-full overflow-hidden relative bg-content2">
+            <Suspense
+              fallback={<div className="h-full w-full bg-content2/40 animate-pulse" />}
+            >
+              <MiniMap latitude={site.latitude} longitude={site.longitude} />
+            </Suspense>
 
-          {/* coords floating chip — top-left, content1/foreground tokens so it
-              flips automatically between dark and light mode */}
-          <div className="absolute top-3 left-3 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-content1/70 backdrop-blur-md border border-foreground/[0.08] text-[10px] font-mono text-foreground ring-inner-soft">
-            <MapPin size={10} className="text-primary-400" />
-            {site.latitude.toFixed(4)}, {site.longitude.toFixed(4)}
-          </div>
-
-          {/* bandwidth floating chips — top-right, green = download, red = upload */}
-          {(displayDown != null || displayUp != null) && (
-            <div className="absolute top-3 right-3 flex flex-col items-end gap-1.5">
-              {displayDown != null && (
-                <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-content1/70 backdrop-blur-md border border-success/40 text-[10px] font-mono text-success ring-inner-soft">
-                  <ArrowDown size={10} strokeWidth={2.5} />
-                  {formatBandwidth(displayDown)}
-                </div>
-              )}
-              {displayUp != null && (
-                <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-content1/70 backdrop-blur-md border border-danger/40 text-[10px] font-mono text-danger ring-inner-soft">
-                  <ArrowUp size={10} strokeWidth={2.5} />
-                  {formatBandwidth(displayUp)}
-                </div>
-              )}
-              {measured && (
-                <div
-                  className="text-[10px] font-mono text-default-500 px-1"
-                  title={new Date(measured.measured_at).toLocaleString()}
-                >
-                  measured{" "}
-                  {formatDistanceToNow(new Date(measured.measured_at), {
-                    addSuffix: true,
-                  })}
-                </div>
-              )}
+            {/* coords floating chip — top-left, content1/foreground tokens so it
+                flips automatically between dark and light mode */}
+            <div className="absolute top-3 left-3 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-content1/70 backdrop-blur-md border border-foreground/[0.08] text-[10px] font-mono text-foreground ring-inner-soft">
+              <MapPin size={10} className="text-primary-400" />
+              {site.latitude.toFixed(4)}, {site.longitude.toFixed(4)}
             </div>
-          )}
 
-          {/* public-address floating chip — bottom-right.
-              Shows the subscribed CIDR when set; otherwise the
-              agent-reported egress IP with a small "egress" suffix
-              so the source is unambiguous. */}
-          {publicAddress && (
-            <div className="absolute bottom-3 right-3 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-content1/70 backdrop-blur-md border border-foreground/[0.08] text-[10px] font-mono text-foreground ring-inner-soft">
-              <Globe size={10} className="text-primary-400" />
-              {publicAddress.value}
-              {publicAddress.source === "agent" && (
-                <span className="text-[9px] uppercase tracking-[0.18em] text-default-500 font-medium">
-                  egress
-                </span>
-              )}
-            </div>
-          )}
-
-          {/* site-to-site VPN floating cards — bottom-left, stack
-              growing upward. Each card always shows "this side first"
-              regardless of how the record is stored (site_a vs site_b),
-              so the user reads it from the perspective of THIS site. */}
-          {visibleVpns.length > 0 && (
-            <div className="absolute bottom-3 left-3 flex flex-col items-start gap-1.5 max-w-[60%]">
-              {visibleVpns.map((vpn) => {
-                const thisIsA = vpn.site_a_id === site.id;
-                const thisIp = thisIsA ? vpn.ip_a : vpn.ip_b;
-                const peerId = thisIsA ? vpn.site_b_id : vpn.site_a_id;
-                const peerIp = thisIsA ? vpn.ip_b : vpn.ip_a;
-                const peerName = sitesById.get(peerId)?.name ?? "—";
-                return (
-                  <div
-                    key={vpn.id}
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-content1/70 backdrop-blur-md border border-foreground/[0.08] text-[10px] font-mono text-foreground ring-inner-soft max-w-full"
-                    title={`${thisIp} ↔ ${peerName} · ${peerIp}`}
-                  >
-                    <span className="truncate">{thisIp}</span>
-                    <ArrowLeftRight
-                      size={10}
-                      className="text-default-400 shrink-0"
-                    />
-                    <span className="text-default-400 truncate">
-                      {peerName}
-                    </span>
-                    <span className="text-default-400 shrink-0">·</span>
-                    <span className="truncate">{peerIp}</span>
+            {/* bandwidth floating chips — top-right, green = download, red = upload */}
+            {(displayDown != null || displayUp != null) && (
+              <div className="absolute top-3 right-3 flex flex-col items-end gap-1.5">
+                {displayDown != null && (
+                  <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-content1/70 backdrop-blur-md border border-success/40 text-[10px] font-mono text-success ring-inner-soft">
+                    <ArrowDown size={10} strokeWidth={2.5} />
+                    {formatBandwidth(displayDown)}
                   </div>
-                );
-              })}
-              {extraVpns > 0 && (
-                <div
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-content1/70 backdrop-blur-md border border-foreground/[0.08] text-[10px] font-mono text-default-500 ring-inner-soft"
-                  title={`${extraVpns} more VPN${extraVpns === 1 ? "" : "s"}`}
-                >
-                  +{extraVpns} more
-                </div>
-              )}
-            </div>
-          )}
-        </div>
+                )}
+                {displayUp != null && (
+                  <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-content1/70 backdrop-blur-md border border-danger/40 text-[10px] font-mono text-danger ring-inner-soft">
+                    <ArrowUp size={10} strokeWidth={2.5} />
+                    {formatBandwidth(displayUp)}
+                  </div>
+                )}
+                {measured && (
+                  <div
+                    className="text-[10px] font-mono text-default-500 px-1"
+                    title={new Date(measured.measured_at).toLocaleString()}
+                  >
+                    measured{" "}
+                    {formatDistanceToNow(new Date(measured.measured_at), {
+                      addSuffix: true,
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
 
-        {/* Body */}
-        <CardBody className="p-5 pt-4 space-y-3.5">
-          <div>
-            <h3 className="text-base font-semibold tracking-tight line-clamp-1">
-              {site.name}
-            </h3>
-            {site.description ? (
-              <p className="text-xs text-default-500 line-clamp-2 mt-1 leading-relaxed">
-                {site.description}
-              </p>
-            ) : (
-              <p className="text-xs text-default-400 italic mt-1">
-                No description
-              </p>
+            {/* public-address floating chip — bottom-right.
+                Shows the subscribed CIDR when set; otherwise the
+                agent-reported egress IP with a small "egress" suffix
+                so the source is unambiguous. */}
+            {publicAddress && (
+              <div className="absolute bottom-3 right-3 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-content1/70 backdrop-blur-md border border-foreground/[0.08] text-[10px] font-mono text-foreground ring-inner-soft">
+                <Globe size={10} className="text-primary-400" />
+                {publicAddress.value}
+                {publicAddress.source === "agent" && (
+                  <span className="text-[9px] uppercase tracking-[0.18em] text-default-500 font-medium">
+                    egress
+                  </span>
+                )}
+              </div>
+            )}
+
+            {/* site-to-site VPN floating cards — bottom-left, stack
+                growing upward. Each card always shows "this side first"
+                regardless of how the record is stored (site_a vs site_b),
+                so the user reads it from the perspective of THIS site. */}
+            {visibleVpns.length > 0 && (
+              <div className="absolute bottom-3 left-3 flex flex-col items-start gap-1.5 max-w-[60%]">
+                {visibleVpns.map((vpn) => {
+                  const thisIsA = vpn.site_a_id === site.id;
+                  const thisIp = thisIsA ? vpn.ip_a : vpn.ip_b;
+                  const peerId = thisIsA ? vpn.site_b_id : vpn.site_a_id;
+                  const peerIp = thisIsA ? vpn.ip_b : vpn.ip_a;
+                  const peerName = sitesById.get(peerId)?.name ?? "—";
+                  return (
+                    <div
+                      key={vpn.id}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-content1/70 backdrop-blur-md border border-foreground/[0.08] text-[10px] font-mono text-foreground ring-inner-soft max-w-full"
+                      title={`${thisIp} ↔ ${peerName} · ${peerIp}`}
+                    >
+                      <span className="truncate">{thisIp}</span>
+                      <ArrowLeftRight
+                        size={10}
+                        className="text-default-400 shrink-0"
+                      />
+                      <span className="text-default-400 truncate">
+                        {peerName}
+                      </span>
+                      <span className="text-default-400 shrink-0">·</span>
+                      <span className="truncate">{peerIp}</span>
+                    </div>
+                  );
+                })}
+                {extraVpns > 0 && (
+                  <div
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-content1/70 backdrop-blur-md border border-foreground/[0.08] text-[10px] font-mono text-default-500 ring-inner-soft"
+                    title={`${extraVpns} more VPN${extraVpns === 1 ? "" : "s"}`}
+                  >
+                    +{extraVpns} more
+                  </div>
+                )}
+              </div>
             )}
           </div>
 
-          {/* Footer: stat chips — icon + count only so they all fit on one row.
-              The full UUID is intentionally NOT shown on the grid card; it
-              still appears on the site's details page header. */}
-          <div className="flex items-center gap-2 pt-3 border-t border-foreground/[0.05]">
-            <div
-              title={`${networkCount} ${networkCount === 1 ? "network" : "networks"}`}
-              className="inline-flex items-center gap-1.5 h-6 px-2.5 rounded-full bg-foreground/[0.04] border border-foreground/[0.08] text-[10px] font-mono tabular-nums text-default-500"
-            >
-              <NetworkIcon size={10} />
-              {networkCount}
+          {/* Body */}
+          <Card.Content className="p-5 pt-4 gap-0 space-y-3.5">
+            <div>
+              <h3 className="text-base font-semibold tracking-tight line-clamp-1">
+                {site.name}
+              </h3>
+              {site.description ? (
+                <p className="text-xs text-default-500 line-clamp-2 mt-1 leading-relaxed">
+                  {site.description}
+                </p>
+              ) : (
+                <p className="text-xs text-default-400 italic mt-1">
+                  No description
+                </p>
+              )}
             </div>
-            <div
-              title={`${hostCount} ${hostCount === 1 ? "host" : "hosts"}`}
-              className="inline-flex items-center gap-1.5 h-6 px-2.5 rounded-full bg-foreground/[0.04] border border-foreground/[0.08] text-[10px] font-mono tabular-nums text-default-500"
-            >
-              <Server size={10} />
-              {hostCount}
+
+            {/* Footer: stat chips — icon + count only so they all fit on one row.
+                The full UUID is intentionally NOT shown on the grid card; it
+                still appears on the site's details page header. */}
+            <div className="flex items-center gap-2 pt-3 border-t border-foreground/[0.05]">
+              <div
+                title={`${networkCount} ${networkCount === 1 ? "network" : "networks"}`}
+                className="inline-flex items-center gap-1.5 h-6 px-2.5 rounded-full bg-foreground/[0.04] border border-foreground/[0.08] text-[10px] font-mono tabular-nums text-default-500"
+              >
+                <NetworkIcon size={10} />
+                {networkCount}
+              </div>
+              <div
+                title={`${hostCount} ${hostCount === 1 ? "host" : "hosts"}`}
+                className="inline-flex items-center gap-1.5 h-6 px-2.5 rounded-full bg-foreground/[0.04] border border-foreground/[0.08] text-[10px] font-mono tabular-nums text-default-500"
+              >
+                <Server size={10} />
+                {hostCount}
+              </div>
+              <div
+                title={`${vipCount} ${vipCount === 1 ? "vip" : "vips"}`}
+                className="inline-flex items-center gap-1.5 h-6 px-2.5 rounded-full bg-foreground/[0.04] border border-foreground/[0.08] text-[10px] font-mono tabular-nums text-default-500"
+              >
+                <Waypoints size={10} />
+                {vipCount}
+              </div>
+              <div
+                title={`${clusterCount} ${clusterCount === 1 ? "cluster" : "clusters"}`}
+                className="inline-flex items-center gap-1.5 h-6 px-2.5 rounded-full bg-foreground/[0.04] border border-foreground/[0.08] text-[10px] font-mono tabular-nums text-default-500"
+              >
+                <Boxes size={10} />
+                {clusterCount}
+              </div>
             </div>
-            <div
-              title={`${vipCount} ${vipCount === 1 ? "vip" : "vips"}`}
-              className="inline-flex items-center gap-1.5 h-6 px-2.5 rounded-full bg-foreground/[0.04] border border-foreground/[0.08] text-[10px] font-mono tabular-nums text-default-500"
-            >
-              <Waypoints size={10} />
-              {vipCount}
-            </div>
-            <div
-              title={`${clusterCount} ${clusterCount === 1 ? "cluster" : "clusters"}`}
-              className="inline-flex items-center gap-1.5 h-6 px-2.5 rounded-full bg-foreground/[0.04] border border-foreground/[0.08] text-[10px] font-mono tabular-nums text-default-500"
-            >
-              <Boxes size={10} />
-              {clusterCount}
-            </div>
-          </div>
-        </CardBody>
-      </Card>
+          </Card.Content>
+        </Card>
+      </Pressable>
     </div>
   );
 }

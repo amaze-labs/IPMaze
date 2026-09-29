@@ -1,17 +1,4 @@
 import { useEffect, useState } from "react";
-import {
-  Button,
-  Input,
-  Modal,
-  ModalBody,
-  ModalContent,
-  ModalFooter,
-  ModalHeader,
-  Select,
-  SelectItem,
-  Switch,
-  Textarea,
-} from "@heroui/react";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -79,6 +66,15 @@ import {
   PreviewMember,
 } from "@/components/appliances/ConnectionPreview";
 import { useTenant } from "@/auth/TenantContext";
+import { Button } from "@/components/ui/Button";
+import {
+  SelectInput,
+  SelectItem,
+  TextAreaInput,
+  TextInput,
+  ToggleSwitch,
+} from "@/components/ui/fields";
+import { Modal, ModalBody, ModalFooter, ModalHeader } from "@/components/ui/Modal";
 import {
   ShowAllSitesToggle,
   SiteMigrationConfirm,
@@ -105,12 +101,6 @@ const KIND_META: Record<
 
 const fieldLabel =
   "block text-[10px] uppercase tracking-[0.18em] text-default-500 font-medium pl-1 mb-1.5";
-
-const inputClassNames = {
-  inputWrapper:
-    "bg-foreground/[0.03] border-foreground/[0.08] data-[hover=true]:border-foreground/[0.15] group-data-[focus=true]:border-primary/70 group-data-[focus=true]:bg-foreground/[0.05] data-[focus-visible=true]:!ring-0 data-[focus-visible=true]:!ring-offset-0 shadow-none",
-  input: "text-sm placeholder:text-default-500",
-};
 
 const macRegex = /^([0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}$|^[0-9A-Fa-f]{12}$/;
 
@@ -605,95 +595,188 @@ export function ApplianceFormModal({
         onOpenChange={(open) => {
           if (!open) onClose();
         }}
-        backdrop="blur"
         size="2xl"
-        placement="center"
-        scrollBehavior="inside"
-        classNames={{
-          base: "my-0 sm:my-8 rounded-none sm:rounded-large h-[100dvh] sm:h-auto max-h-[100dvh] sm:max-h-[85vh] bg-content1/95 border border-foreground/[0.08]",
-          wrapper: "items-end sm:items-center !p-0 sm:p-4",
-          backdrop: "bg-background/70 backdrop-blur-md",
-          header: "border-b border-foreground/[0.06] pt-safe-modal sm:!pt-3",
-          footer: "border-t border-foreground/[0.06] pb-safe-modal sm:!pb-3",
-          closeButton: "hover:bg-foreground/[0.06] top-safe-modal sm:!top-2",
-        }}
       >
-        <ModalContent>
-          {(close) => (
-            <>
-              <ModalHeader className="flex flex-col gap-2 pb-4">
-                <span className="text-[10px] uppercase tracking-[0.22em] text-primary-300 font-medium">
-                  {isEdit ? "Edit appliance" : "New appliance"}
-                </span>
-                <span className="text-xl font-semibold tracking-tight font-mono leading-tight">
-                  {isEdit ? appliance!.name : "Add a new appliance"}
-                </span>
-              </ModalHeader>
+        {(close) => (
+          <>
+            <ModalHeader className="flex flex-col gap-2 pb-4">
+              <span className="text-[10px] uppercase tracking-[0.22em] text-primary-300 font-medium">
+                {isEdit ? "Edit appliance" : "New appliance"}
+              </span>
+              <span className="text-xl font-semibold tracking-tight font-mono leading-tight">
+                {isEdit ? appliance!.name : "Add a new appliance"}
+              </span>
+            </ModalHeader>
 
-              <ModalBody className="py-5">
-                <form
-                  id="appliance-form"
-                  onSubmit={handleSubmit((values) => mutation.mutate(values))}
-                  className="space-y-5"
-                >
-                  {/* Kind (segmented). Immutable once created. */}
-                  <div>
-                    <label className={fieldLabel}>Type</label>
-                    <Controller
-                      control={control}
-                      name="kind"
-                      render={({ field }) => (
-                        <div className="grid grid-cols-3 gap-2">
-                          {APPLIANCE_KINDS.map((k) => {
-                            const meta = KIND_META[k];
-                            const Icon = meta.icon;
-                            const selected = field.value === k;
-                            return (
-                              <button
-                                key={k}
-                                type="button"
-                                disabled={isEdit}
-                                onClick={() => field.onChange(k)}
-                                className={
-                                  "flex flex-col items-center justify-center gap-1.5 rounded-2xl border p-3 transition-colors " +
-                                  (selected
-                                    ? "border-primary/60 bg-primary/10 text-primary"
-                                    : "border-foreground/[0.08] bg-foreground/[0.03] text-default-500 hover:text-foreground hover:bg-foreground/[0.05]") +
-                                  (isEdit ? " opacity-60 cursor-not-allowed" : "")
-                                }
-                                aria-pressed={selected}
-                              >
-                                <Icon size={18} strokeWidth={1.75} />
-                                <span className="text-xs font-medium">
-                                  {meta.label}
-                                </span>
-                              </button>
-                            );
-                          })}
-                        </div>
-                      )}
-                    />
-                  </div>
+            <ModalBody className="py-5">
+              <form
+                id="appliance-form"
+                onSubmit={handleSubmit((values) => mutation.mutate(values))}
+                className="space-y-5"
+              >
+                {/* Kind (segmented). Immutable once created. */}
+                <div>
+                  <label className={fieldLabel}>Type</label>
+                  <Controller
+                    control={control}
+                    name="kind"
+                    render={({ field }) => (
+                      <div className="grid grid-cols-3 gap-2">
+                        {APPLIANCE_KINDS.map((k) => {
+                          const meta = KIND_META[k];
+                          const Icon = meta.icon;
+                          const selected = field.value === k;
+                          return (
+                            <button
+                              key={k}
+                              type="button"
+                              disabled={isEdit}
+                              onClick={() => field.onChange(k)}
+                              className={
+                                "flex flex-col items-center justify-center gap-1.5 rounded-2xl border p-3 transition-colors " +
+                                (selected
+                                  ? "border-primary/60 bg-primary/10 text-primary"
+                                  : "border-foreground/[0.08] bg-foreground/[0.03] text-default-500 hover:text-foreground hover:bg-foreground/[0.05]") +
+                                (isEdit ? " opacity-60 cursor-not-allowed" : "")
+                              }
+                              aria-pressed={selected}
+                            >
+                              <Icon size={18} strokeWidth={1.75} />
+                              <span className="text-xs font-medium">
+                                {meta.label}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  />
+                </div>
 
-                  {/* Name */}
+                {/* Name */}
+                <div>
+                  <label htmlFor="appliance-name" className={fieldLabel}>
+                    Name
+                  </label>
+                  <Controller
+                    control={control}
+                    name="name"
+                    render={({ field }) => (
+                      <TextInput
+                        {...field}
+                        id="appliance-name"
+                        aria-label="Name"
+                        isRequired
+                        isInvalid={!!errors.name}
+                        errorMessage={errors.name?.message}
+                        autoCapitalize="off"
+                        autoCorrect="off"
+                        spellCheck="false"
+                      />
+                    )}
+                  />
+                </div>
+
+                {/* Model */}
+                <div>
+                  <label htmlFor="appliance-model" className={fieldLabel}>
+                    Model{" "}
+                    <span className="text-default-500 normal-case tracking-normal">
+                      (optional)
+                    </span>
+                  </label>
+                  <Controller
+                    control={control}
+                    name="model"
+                    render={({ field }) => (
+                      <TextInput
+                        {...field}
+                        id="appliance-model"
+                        aria-label="Model"
+                        isInvalid={!!errors.model}
+                        errorMessage={errors.model?.message}
+                      />
+                    )}
+                  />
+                </div>
+
+                {/* Description */}
+                <div>
+                  <label
+                    htmlFor="appliance-description"
+                    className={fieldLabel}
+                  >
+                    Description{" "}
+                    <span className="text-default-500 normal-case tracking-normal">
+                      (optional)
+                    </span>
+                  </label>
+                  <Controller
+                    control={control}
+                    name="description"
+                    render={({ field }) => (
+                      <TextAreaInput
+                        {...field}
+                        id="appliance-description"
+                        aria-label="Description"
+                        minRows={2}
+                      />
+                    )}
+                  />
+                </div>
+
+                {/* Site */}
+                <div>
+                  <label htmlFor="appliance-site" className={fieldLabel}>
+                    Site
+                  </label>
+                  <Controller
+                    control={control}
+                    name="site_id"
+                    render={({ field }) => (
+                      <EntityAutocomplete<Site>
+                        id="appliance-site"
+                        ariaLabel="Site"
+                        isRequired
+                        items={sites}
+                        value={field.value}
+                        onChange={(id) => handleSiteChange(id ?? "")}
+                        getKey={(s) => s.id}
+                        searchText={(s) => s.name}
+                        sortBy={(a, b) =>
+                          a.name.localeCompare(b.name, undefined, {
+                            sensitivity: "base",
+                          })
+                        }
+                        getTitle={(s) => s.name}
+                        placeholder="Select a site"
+                        emptyPlaceholder="No sites yet — create one first"
+                        isInvalid={!!errors.site_id}
+                        errorMessage={errors.site_id?.message}
+                      />
+                    )}
+                  />
+                </div>
+
+                {/* Management IP + MAC */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label htmlFor="appliance-name" className={fieldLabel}>
-                      Name
+                    <label htmlFor="appliance-ip" className={fieldLabel}>
+                      Management IP{" "}
+                      <span className="text-default-500 normal-case tracking-normal">
+                        (optional)
+                      </span>
                     </label>
                     <Controller
                       control={control}
-                      name="name"
+                      name="management_ip"
                       render={({ field }) => (
-                        <Input
+                        <TextInput
                           {...field}
-                          id="appliance-name"
-                          aria-label="Name"
-                          variant="bordered"
-                          radius="md"
-                          isRequired
-                          isInvalid={!!errors.name}
-                          errorMessage={errors.name?.message}
-                          classNames={inputClassNames}
+                          id="appliance-ip"
+                          aria-label="Management IP"
+                          isInvalid={!!errors.management_ip}
+                          errorMessage={errors.management_ip?.message}
                           autoCapitalize="off"
                           autoCorrect="off"
                           spellCheck="false"
@@ -701,718 +784,578 @@ export function ApplianceFormModal({
                       )}
                     />
                   </div>
-
-                  {/* Model */}
                   <div>
-                    <label htmlFor="appliance-model" className={fieldLabel}>
-                      Model{" "}
+                    <label htmlFor="appliance-mac" className={fieldLabel}>
+                      Management MAC{" "}
                       <span className="text-default-500 normal-case tracking-normal">
                         (optional)
                       </span>
                     </label>
                     <Controller
                       control={control}
-                      name="model"
+                      name="management_mac"
                       render={({ field }) => (
-                        <Input
+                        <TextInput
                           {...field}
-                          id="appliance-model"
-                          aria-label="Model"
-                          variant="bordered"
-                          radius="md"
-                          isInvalid={!!errors.model}
-                          errorMessage={errors.model?.message}
-                          classNames={inputClassNames}
+                          id="appliance-mac"
+                          aria-label="Management MAC"
+                          isInvalid={!!errors.management_mac}
+                          errorMessage={errors.management_mac?.message}
+                          autoCapitalize="off"
+                          autoCorrect="off"
+                          spellCheck="false"
                         />
                       )}
                     />
                   </div>
+                </div>
 
-                  {/* Description */}
-                  <div>
+                {/* Management network */}
+                <div>
+                  <div className="flex items-center justify-between gap-2 mb-1.5">
                     <label
-                      htmlFor="appliance-description"
-                      className={fieldLabel}
+                      htmlFor="appliance-network"
+                      className={`${fieldLabel} mb-0`}
                     >
-                      Description{" "}
+                      Management network{" "}
                       <span className="text-default-500 normal-case tracking-normal">
                         (optional)
                       </span>
                     </label>
-                    <Controller
-                      control={control}
-                      name="description"
-                      render={({ field }) => (
-                        <Textarea
-                          {...field}
-                          id="appliance-description"
-                          aria-label="Description"
-                          minRows={2}
-                          variant="bordered"
-                          radius="md"
-                          classNames={inputClassNames}
-                        />
-                      )}
+                    <ShowAllSitesToggle
+                      isSelected={showAllSites}
+                      onValueChange={setShowAllSites}
                     />
                   </div>
+                  <Controller
+                    control={control}
+                    name="management_network_id"
+                    render={({ field }) => (
+                      <EntityAutocomplete<Network>
+                        id="appliance-network"
+                        ariaLabel="Management network"
+                        items={scopedNetworks}
+                        value={field.value}
+                        onChange={(id) => field.onChange(id ?? "")}
+                        getKey={(n) => n.id}
+                        searchText={(n) =>
+                          networkSearchText(n, siteNameById.get(n.site_id))
+                        }
+                        sortBy={(a, b) =>
+                          a.subnet.localeCompare(b.subnet, undefined, {
+                            sensitivity: "base",
+                          })
+                        }
+                        getTitle={(n) => (
+                          <span className="font-mono">{n.subnet}</span>
+                        )}
+                        getDescription={(n) =>
+                          showAllSites
+                            ? siteNameById.get(n.site_id) ?? undefined
+                            : undefined
+                        }
+                        placeholder="No management network"
+                        emptyPlaceholder="No networks yet"
+                      />
+                    )}
+                  />
+                </div>
 
-                  {/* Site */}
+                {/* AP only: Wi-Fi multi-select */}
+                {watchedKind === "ap" && (
                   <div>
-                    <label htmlFor="appliance-site" className={fieldLabel}>
-                      Site
+                    <label htmlFor="appliance-wifis" className={fieldLabel}>
+                      Wi-Fi networks broadcast{" "}
+                      <span className="text-default-500 normal-case tracking-normal">
+                        (optional, select one or more)
+                      </span>
                     </label>
                     <Controller
                       control={control}
-                      name="site_id"
+                      name="wifi_ids"
                       render={({ field }) => (
-                        <EntityAutocomplete<Site>
-                          id="appliance-site"
-                          ariaLabel="Site"
-                          isRequired
-                          items={sites}
-                          value={field.value}
-                          onChange={(id) => handleSiteChange(id ?? "")}
-                          getKey={(s) => s.id}
-                          searchText={(s) => s.name}
+                        <EntityMultiPicker<Wifi>
+                          id="appliance-wifis"
+                          ariaLabel="Wi-Fi networks"
+                          items={wifis}
+                          selectedIds={field.value}
+                          onChange={field.onChange}
+                          getKey={(w) => w.id}
+                          searchText={(w) => w.ssid}
                           sortBy={(a, b) =>
-                            a.name.localeCompare(b.name, undefined, {
+                            a.ssid.localeCompare(b.ssid, undefined, {
                               sensitivity: "base",
                             })
                           }
-                          getTitle={(s) => s.name}
-                          placeholder="Select a site"
-                          emptyPlaceholder="No sites yet — create one first"
-                          isInvalid={!!errors.site_id}
-                          errorMessage={errors.site_id?.message}
+                          getTitle={(w) => w.ssid}
+                          getDescription={(w) => w.band ?? undefined}
+                          renderChip={(w) => w.ssid}
+                          placeholder="Add a Wi-Fi…"
+                          emptyPlaceholder="No Wi-Fi networks yet"
                         />
                       )}
                     />
                   </div>
+                )}
 
-                  {/* Management IP + MAC */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {/* Create only: bulk port generation */}
+                {!isEdit && (
+                  <div className="pt-5 mt-1 border-t border-foreground/[0.05] space-y-4">
+                    <h3 className="text-[10px] uppercase tracking-[0.18em] text-default-500 font-medium pl-1">
+                      Ports{" "}
+                      <span className="text-default-400 normal-case tracking-normal">
+                        (optional — auto-generate now, edit later)
+                      </span>
+                    </h3>
                     <div>
-                      <label htmlFor="appliance-ip" className={fieldLabel}>
-                        Management IP{" "}
-                        <span className="text-default-500 normal-case tracking-normal">
-                          (optional)
-                        </span>
-                      </label>
-                      <Controller
-                        control={control}
-                        name="management_ip"
-                        render={({ field }) => (
-                          <Input
-                            {...field}
-                            id="appliance-ip"
-                            aria-label="Management IP"
-                            variant="bordered"
-                            radius="md"
-                            isInvalid={!!errors.management_ip}
-                            errorMessage={errors.management_ip?.message}
-                            classNames={inputClassNames}
-                            autoCapitalize="off"
-                            autoCorrect="off"
-                            spellCheck="false"
-                          />
-                        )}
-                      />
-                    </div>
-                    <div>
-                      <label htmlFor="appliance-mac" className={fieldLabel}>
-                        Management MAC{" "}
-                        <span className="text-default-500 normal-case tracking-normal">
-                          (optional)
-                        </span>
-                      </label>
-                      <Controller
-                        control={control}
-                        name="management_mac"
-                        render={({ field }) => (
-                          <Input
-                            {...field}
-                            id="appliance-mac"
-                            aria-label="Management MAC"
-                            variant="bordered"
-                            radius="md"
-                            isInvalid={!!errors.management_mac}
-                            errorMessage={errors.management_mac?.message}
-                            classNames={inputClassNames}
-                            autoCapitalize="off"
-                            autoCorrect="off"
-                            spellCheck="false"
-                          />
-                        )}
-                      />
-                    </div>
-                  </div>
-
-                  {/* Management network */}
-                  <div>
-                    <div className="flex items-center justify-between gap-2 mb-1.5">
                       <label
-                        htmlFor="appliance-network"
-                        className={`${fieldLabel} mb-0`}
+                        htmlFor="appliance-port-count"
+                        className={fieldLabel}
                       >
-                        Management network{" "}
-                        <span className="text-default-500 normal-case tracking-normal">
-                          (optional)
-                        </span>
-                      </label>
-                      <ShowAllSitesToggle
-                        isSelected={showAllSites}
-                        onValueChange={setShowAllSites}
-                      />
-                    </div>
-                    <Controller
-                      control={control}
-                      name="management_network_id"
-                      render={({ field }) => (
-                        <EntityAutocomplete<Network>
-                          id="appliance-network"
-                          ariaLabel="Management network"
-                          items={scopedNetworks}
-                          value={field.value}
-                          onChange={(id) => field.onChange(id ?? "")}
-                          getKey={(n) => n.id}
-                          searchText={(n) =>
-                            networkSearchText(n, siteNameById.get(n.site_id))
-                          }
-                          sortBy={(a, b) =>
-                            a.subnet.localeCompare(b.subnet, undefined, {
-                              sensitivity: "base",
-                            })
-                          }
-                          getTitle={(n) => (
-                            <span className="font-mono">{n.subnet}</span>
-                          )}
-                          getDescription={(n) =>
-                            showAllSites
-                              ? siteNameById.get(n.site_id) ?? undefined
-                              : undefined
-                          }
-                          placeholder="No management network"
-                          emptyPlaceholder="No networks yet"
-                        />
-                      )}
-                    />
-                  </div>
-
-                  {/* AP only: Wi-Fi multi-select */}
-                  {watchedKind === "ap" && (
-                    <div>
-                      <label htmlFor="appliance-wifis" className={fieldLabel}>
-                        Wi-Fi networks broadcast{" "}
-                        <span className="text-default-500 normal-case tracking-normal">
-                          (optional, select one or more)
-                        </span>
+                        {watchedKind === "ap" ? "Client ports" : "Port count"}
+                        {watchedKind === "ap" && (
+                          <span className="text-default-500 normal-case tracking-normal">
+                            {" "}(the uplink is built in)
+                          </span>
+                        )}
                       </label>
                       <Controller
                         control={control}
-                        name="wifi_ids"
+                        name="port_count"
                         render={({ field }) => (
-                          <EntityMultiPicker<Wifi>
-                            id="appliance-wifis"
-                            ariaLabel="Wi-Fi networks"
-                            items={wifis}
-                            selectedIds={field.value}
-                            onChange={field.onChange}
-                            getKey={(w) => w.id}
-                            searchText={(w) => w.ssid}
-                            sortBy={(a, b) =>
-                              a.ssid.localeCompare(b.ssid, undefined, {
-                                sensitivity: "base",
-                              })
-                            }
-                            getTitle={(w) => w.ssid}
-                            getDescription={(w) => w.band ?? undefined}
-                            renderChip={(w) => w.ssid}
-                            placeholder="Add a Wi-Fi…"
-                            emptyPlaceholder="No Wi-Fi networks yet"
+                          <TextInput
+                            {...field}
+                            id="appliance-port-count"
+                            aria-label="Port count"
+                            type="number"
+                            min={1}
+                            max={1024}
+                            placeholder="e.g. 24"
+                            isInvalid={!!errors.port_count}
+                            errorMessage={errors.port_count?.message}
                           />
                         )}
                       />
                     </div>
-                  )}
 
-                  {/* Create only: bulk port generation */}
-                  {!isEdit && (
-                    <div className="pt-5 mt-1 border-t border-foreground/[0.05] space-y-4">
+                    {watchedPortCount !== "" && (
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <div>
+                          <label className={fieldLabel}>Default speed</label>
+                          <Controller
+                            control={control}
+                            name="default_speed"
+                            render={({ field }) => (
+                              <SelectInput
+                                aria-label="Default speed"
+                                value={field.value || null}
+                                onChange={(k) =>
+                                  field.onChange(k == null ? "" : String(k))
+                                }
+                                isClearable
+                                placeholder="—"
+                              >
+                                {PORT_SPEEDS.map((s) => (
+                                  <SelectItem key={s} id={s} textValue={s} />
+                                ))}
+                              </SelectInput>
+                            )}
+                          />
+                        </div>
+                        <div>
+                          <label className={fieldLabel}>Default media</label>
+                          <Controller
+                            control={control}
+                            name="default_media"
+                            render={({ field }) => (
+                              <SelectInput
+                                aria-label="Default media"
+                                value={field.value || null}
+                                onChange={(k) =>
+                                  field.onChange(k == null ? "" : String(k))
+                                }
+                                isClearable
+                                placeholder="—"
+                              >
+                                {PORT_MEDIA.map((m) => (
+                                  <SelectItem key={m} id={m} textValue={m} />
+                                ))}
+                              </SelectInput>
+                            )}
+                          />
+                        </div>
+                        <div>
+                          <label className={fieldLabel}>PoE</label>
+                          <Controller
+                            control={control}
+                            name="default_poe"
+                            render={({ field }) => (
+                              <div className="flex items-center h-10 px-3 rounded-xl bg-foreground/[0.03] border border-foreground/[0.08]">
+                                <ToggleSwitch
+                                  size="sm"
+                                  isSelected={field.value}
+                                  onValueChange={field.onChange}
+                                  aria-label="Default PoE"
+                                >
+                                  <span className="text-xs text-default-500">
+                                    PoE enabled
+                                  </span>
+                                </ToggleSwitch>
+                              </div>
+                            )}
+                          />
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* Ports + connections (edit mode) */}
+                {isEdit && (
+                  <div className="pt-5 mt-1 border-t border-foreground/[0.05] space-y-3">
+                    <div className="flex items-center justify-between">
                       <h3 className="text-[10px] uppercase tracking-[0.18em] text-default-500 font-medium pl-1">
                         Ports{" "}
-                        <span className="text-default-400 normal-case tracking-normal">
-                          (optional — auto-generate now, edit later)
+                        <span className="text-default-400 font-mono normal-case tracking-normal">
+                          ({ports.length})
                         </span>
                       </h3>
-                      <div>
-                        <label
-                          htmlFor="appliance-port-count"
-                          className={fieldLabel}
-                        >
-                          {watchedKind === "ap" ? "Client ports" : "Port count"}
-                          {watchedKind === "ap" && (
-                            <span className="text-default-500 normal-case tracking-normal">
-                              {" "}(the uplink is built in)
-                            </span>
-                          )}
-                        </label>
-                        <Controller
-                          control={control}
-                          name="port_count"
-                          render={({ field }) => (
-                            <Input
-                              {...field}
-                              id="appliance-port-count"
-                              aria-label="Port count"
-                              type="number"
-                              min={1}
-                              max={1024}
-                              placeholder="e.g. 24"
-                              variant="bordered"
-                              radius="md"
-                              isInvalid={!!errors.port_count}
-                              errorMessage={errors.port_count?.message}
-                              classNames={inputClassNames}
-                            />
-                          )}
-                        />
-                      </div>
-
-                      {watchedPortCount !== "" && (
-                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                          <div>
-                            <label className={fieldLabel}>Default speed</label>
-                            <Controller
-                              control={control}
-                              name="default_speed"
-                              render={({ field }) => (
-                                <Select
-                                  aria-label="Default speed"
-                                  variant="bordered"
-                                  radius="md"
-                                  selectedKeys={
-                                    field.value ? [field.value] : []
-                                  }
-                                  onChange={(e) => field.onChange(e.target.value)}
-                                  placeholder="—"
-                                  classNames={{ trigger: inputClassNames.inputWrapper }}
-                                >
-                                  {PORT_SPEEDS.map((s) => (
-                                    <SelectItem key={s}>{s}</SelectItem>
-                                  ))}
-                                </Select>
-                              )}
-                            />
-                          </div>
-                          <div>
-                            <label className={fieldLabel}>Default media</label>
-                            <Controller
-                              control={control}
-                              name="default_media"
-                              render={({ field }) => (
-                                <Select
-                                  aria-label="Default media"
-                                  variant="bordered"
-                                  radius="md"
-                                  selectedKeys={
-                                    field.value ? [field.value] : []
-                                  }
-                                  onChange={(e) => field.onChange(e.target.value)}
-                                  placeholder="—"
-                                  classNames={{ trigger: inputClassNames.inputWrapper }}
-                                >
-                                  {PORT_MEDIA.map((m) => (
-                                    <SelectItem key={m}>{m}</SelectItem>
-                                  ))}
-                                </Select>
-                              )}
-                            />
-                          </div>
-                          <div>
-                            <label className={fieldLabel}>PoE</label>
-                            <Controller
-                              control={control}
-                              name="default_poe"
-                              render={({ field }) => (
-                                <div className="flex items-center h-10 px-3 rounded-xl bg-foreground/[0.03] border border-foreground/[0.08]">
-                                  <Switch
-                                    size="sm"
-                                    color="primary"
-                                    isSelected={field.value}
-                                    onValueChange={field.onChange}
-                                    aria-label="Default PoE"
-                                  >
-                                    <span className="text-xs text-default-500">
-                                      PoE enabled
-                                    </span>
-                                  </Switch>
-                                </div>
-                              )}
-                            />
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  )}
-
-                  {/* Ports + connections (edit mode) */}
-                  {isEdit && (
-                    <div className="pt-5 mt-1 border-t border-foreground/[0.05] space-y-3">
-                      <div className="flex items-center justify-between">
-                        <h3 className="text-[10px] uppercase tracking-[0.18em] text-default-500 font-medium pl-1">
-                          Ports{" "}
-                          <span className="text-default-400 font-mono normal-case tracking-normal">
-                            ({ports.length})
-                          </span>
-                        </h3>
-                        <div className="flex items-center gap-2">
-                          {selectedPortIds.size >= 2 && canWrite && (
-                            <Button
-                              type="button"
-                              size="sm"
-                              variant="flat"
-                              color="primary"
-                              startContent={<Layers size={14} />}
-                              className="!rounded-full font-medium"
-                              onPress={() => setBondCreateOpen(true)}
-                            >
-                              Bond {selectedPortIds.size} ports
-                            </Button>
-                          )}
+                      <div className="flex items-center gap-2">
+                        {selectedPortIds.size >= 2 && canWrite && (
                           <Button
+                            variant="ghost"
                             type="button"
                             size="sm"
-                            variant="flat"
-                            startContent={<Plus size={14} />}
-                            className="!rounded-full bg-foreground/[0.04] border border-foreground/[0.06] text-default-400 hover:text-foreground hover:bg-foreground/[0.07]"
-                            onPress={() => {
-                              setEditingPort(null);
-                              setPortModalOpen(true);
-                            }}
-                            isDisabled={!canWrite}
+                            startContent={<Layers size={14} />}
+                            className="bg-primary/15 text-primary hover:bg-primary/25 !rounded-full font-medium"
+                            onPress={() => setBondCreateOpen(true)}
                           >
-                            Add port
+                            Bond {selectedPortIds.size} ports
                           </Button>
-                        </div>
+                        )}
+                        <Button
+                          variant="tertiary"
+                          type="button"
+                          size="sm"
+                          startContent={<Plus size={14} />}
+                          className="!rounded-full bg-foreground/[0.04] border border-foreground/[0.06] text-default-400 hover:text-foreground hover:bg-foreground/[0.07]"
+                          onPress={() => {
+                            setEditingPort(null);
+                            setPortModalOpen(true);
+                          }}
+                          isDisabled={!canWrite}
+                        >
+                          Add port
+                        </Button>
                       </div>
+                    </div>
 
-                      {detailQuery.isLoading ? (
-                        <div className="rounded-2xl bg-foreground/[0.02] border border-foreground/[0.06] p-4 text-center text-xs text-default-500">
-                          Loading ports…
-                        </div>
-                      ) : ports.length === 0 ? (
-                        <div className="rounded-2xl bg-foreground/[0.02] border border-foreground/[0.06] p-4 text-center text-xs text-default-500">
-                          No ports yet — add one above.
-                        </div>
-                      ) : (
-                        <div className="rounded-2xl bg-foreground/[0.02] border border-foreground/[0.06] divide-y divide-foreground/[0.05] overflow-hidden">
-                          {ports.map((port) => {
-                            const conn = connectionFor(port);
-                            const portBond = port.bond_id
-                              ? bondById.get(port.bond_id)
-                              : null;
-                            return (
-                              <div
-                                key={port.id}
-                                className="px-4 py-3 flex items-start gap-3 hover:bg-foreground/[0.025] transition-colors group"
-                              >
-                                {/* Select (only unbonded ports can be bonded) */}
-                                {canWrite && !portBond && (
-                                  <input
-                                    type="checkbox"
-                                    className="mt-1 accent-primary shrink-0"
-                                    checked={selectedPortIds.has(port.id)}
-                                    onChange={() => togglePort(port.id)}
-                                    aria-label={`Select ${portName(port, appliance?.kind)}`}
-                                  />
-                                )}
-                                <div className="flex-1 min-w-0 flex flex-col gap-1.5">
-                                  {/* Row 1: number/label + chips */}
-                                  <div className="flex items-center gap-2 flex-wrap">
-                                    <span className="font-mono text-xs font-medium">
-                                      {portName(port, appliance?.kind, {
-                                        withLabel: true,
-                                      })}
+                    {detailQuery.isLoading ? (
+                      <div className="rounded-2xl bg-foreground/[0.02] border border-foreground/[0.06] p-4 text-center text-xs text-default-500">
+                        Loading ports…
+                      </div>
+                    ) : ports.length === 0 ? (
+                      <div className="rounded-2xl bg-foreground/[0.02] border border-foreground/[0.06] p-4 text-center text-xs text-default-500">
+                        No ports yet — add one above.
+                      </div>
+                    ) : (
+                      <div className="rounded-2xl bg-foreground/[0.02] border border-foreground/[0.06] divide-y divide-foreground/[0.05] overflow-hidden">
+                        {ports.map((port) => {
+                          const conn = connectionFor(port);
+                          const portBond = port.bond_id
+                            ? bondById.get(port.bond_id)
+                            : null;
+                          return (
+                            <div
+                              key={port.id}
+                              className="px-4 py-3 flex items-start gap-3 hover:bg-foreground/[0.025] transition-colors group"
+                            >
+                              {/* Select (only unbonded ports can be bonded) */}
+                              {canWrite && !portBond && (
+                                <input
+                                  type="checkbox"
+                                  className="mt-1 accent-primary shrink-0"
+                                  checked={selectedPortIds.has(port.id)}
+                                  onChange={() => togglePort(port.id)}
+                                  aria-label={`Select ${portName(port, appliance?.kind)}`}
+                                />
+                              )}
+                              <div className="flex-1 min-w-0 flex flex-col gap-1.5">
+                                {/* Row 1: number/label + chips */}
+                                <div className="flex items-center gap-2 flex-wrap">
+                                  <span className="font-mono text-xs font-medium">
+                                    {portName(port, appliance?.kind, {
+                                      withLabel: true,
+                                    })}
+                                  </span>
+                                  {portBond && (
+                                    <span className="inline-flex items-center gap-1 text-[9px] uppercase tracking-wider text-secondary font-medium px-1.5 py-0.5 rounded-full bg-secondary/15 border border-secondary/30">
+                                      <Layers size={9} />
+                                      {portBond.name} · {portBond.mode}
                                     </span>
-                                    {portBond && (
-                                      <span className="inline-flex items-center gap-1 text-[9px] uppercase tracking-wider text-secondary font-medium px-1.5 py-0.5 rounded-full bg-secondary/15 border border-secondary/30">
-                                        <Layers size={9} />
-                                        {portBond.name} · {portBond.mode}
-                                      </span>
-                                    )}
-                                    {port.role === "uplink" && (
-                                      <span className="text-[9px] uppercase tracking-wider text-primary font-medium px-1.5 py-0.5 rounded-full bg-primary/15 border border-primary/30">
-                                        uplink
-                                      </span>
-                                    )}
-                                    {port.role === "wan" && (
-                                      <span className="text-[9px] uppercase tracking-wider text-warning font-medium px-1.5 py-0.5 rounded-full bg-warning/15 border border-warning/30">
-                                        wan
-                                      </span>
-                                    )}
-                                    {(port.speed || port.media) && (
-                                      <span className="text-[10px] font-mono text-default-400">
-                                        {[port.speed, port.media]
-                                          .filter(Boolean)
-                                          .join(" · ")}
-                                      </span>
-                                    )}
-                                    {port.poe && (
-                                      <span className="text-[9px] uppercase tracking-wider text-warning font-medium px-1.5 py-0.5 rounded-full bg-warning/15 border border-warning/30">
-                                        PoE
-                                      </span>
-                                    )}
-                                  </div>
-                                  {/* Row 2: connection */}
-                                  <div className="pl-0.5">
-                                    {renderConnection(port)}
-                                  </div>
-                                </div>
-                                <div className="flex items-center gap-1 shrink-0">
-                                  {conn ? (
-                                    <ReadOnlyTooltip show={!canWrite}>
-                                      <Button
-                                        type="button"
-                                        size="sm"
-                                        variant="light"
-                                        radius="full"
-                                        className="h-7 px-2 min-w-0 text-default-400 hover:text-danger"
-                                        isDisabled={!canWrite}
-                                        isLoading={
-                                          unlinkMutation.isPending &&
-                                          unlinkMutation.variables === port.id
-                                        }
-                                        onPress={() =>
-                                          unlinkMutation.mutate(port.id)
-                                        }
-                                        startContent={<Unplug size={13} />}
-                                      >
-                                        <span className="text-[11px]">
-                                          Disconnect
-                                        </span>
-                                      </Button>
-                                    </ReadOnlyTooltip>
-                                  ) : (
-                                    <ReadOnlyTooltip show={!canWrite}>
-                                      <Button
-                                        type="button"
-                                        size="sm"
-                                        variant="light"
-                                        radius="full"
-                                        className="h-7 px-2 min-w-0 text-default-400 hover:text-primary"
-                                        isDisabled={!canWrite}
-                                        onPress={() => setConnectingPort(port)}
-                                        startContent={<Cable size={13} />}
-                                      >
-                                        <span className="text-[11px]">
-                                          Connect
-                                        </span>
-                                      </Button>
-                                    </ReadOnlyTooltip>
                                   )}
+                                  {port.role === "uplink" && (
+                                    <span className="text-[9px] uppercase tracking-wider text-primary font-medium px-1.5 py-0.5 rounded-full bg-primary/15 border border-primary/30">
+                                      uplink
+                                    </span>
+                                  )}
+                                  {port.role === "wan" && (
+                                    <span className="text-[9px] uppercase tracking-wider text-warning font-medium px-1.5 py-0.5 rounded-full bg-warning/15 border border-warning/30">
+                                      wan
+                                    </span>
+                                  )}
+                                  {(port.speed || port.media) && (
+                                    <span className="text-[10px] font-mono text-default-400">
+                                      {[port.speed, port.media]
+                                        .filter(Boolean)
+                                        .join(" · ")}
+                                    </span>
+                                  )}
+                                  {port.poe && (
+                                    <span className="text-[9px] uppercase tracking-wider text-warning font-medium px-1.5 py-0.5 rounded-full bg-warning/15 border border-warning/30">
+                                      PoE
+                                    </span>
+                                  )}
+                                </div>
+                                {/* Row 2: connection */}
+                                <div className="pl-0.5">
+                                  {renderConnection(port)}
+                                </div>
+                              </div>
+                              <div className="flex items-center gap-1 shrink-0">
+                                {conn ? (
+                                  <ReadOnlyTooltip show={!canWrite}>
+                                    <Button
+                                      variant="ghost"
+                                      type="button"
+                                      size="sm"
+                                      className="rounded-full h-7 px-2 min-w-0 text-default-400 hover:text-danger"
+                                      isDisabled={!canWrite}
+                                      isLoading={
+                                        unlinkMutation.isPending &&
+                                        unlinkMutation.variables === port.id
+                                      }
+                                      onPress={() =>
+                                        unlinkMutation.mutate(port.id)
+                                      }
+                                      startContent={<Unplug size={13} />}
+                                    >
+                                      <span className="text-[11px]">
+                                        Disconnect
+                                      </span>
+                                    </Button>
+                                  </ReadOnlyTooltip>
+                                ) : (
+                                  <ReadOnlyTooltip show={!canWrite}>
+                                    <Button
+                                      variant="ghost"
+                                      type="button"
+                                      size="sm"
+                                      className="rounded-full h-7 px-2 min-w-0 text-default-400 hover:text-primary"
+                                      isDisabled={!canWrite}
+                                      onPress={() => setConnectingPort(port)}
+                                      startContent={<Cable size={13} />}
+                                    >
+                                      <span className="text-[11px]">
+                                        Connect
+                                      </span>
+                                    </Button>
+                                  </ReadOnlyTooltip>
+                                )}
+                                <Button
+                                  variant="ghost"
+                                  type="button"
+                                  isIconOnly
+                                  size="sm"
+                                  className="rounded-full h-7 w-7 min-w-7 text-default-400 hover:text-foreground"
+                                  isDisabled={!canWrite}
+                                  onPress={() => {
+                                    setEditingPort(port);
+                                    setPortModalOpen(true);
+                                  }}
+                                  aria-label={`Edit ${portName(port, appliance?.kind)}`}
+                                >
+                                  <Pencil size={13} />
+                                </Button>
+                                {!isIntrinsicUplink(port, appliance?.kind) && (
                                   <Button
+                                    variant="ghost"
                                     type="button"
                                     isIconOnly
                                     size="sm"
-                                    radius="full"
-                                    variant="light"
-                                    className="h-7 w-7 min-w-7 text-default-400 hover:text-foreground"
+                                    className="rounded-full text-danger h-7 w-7 min-w-7"
                                     isDisabled={!canWrite}
-                                    onPress={() => {
-                                      setEditingPort(port);
-                                      setPortModalOpen(true);
-                                    }}
-                                    aria-label={`Edit ${portName(port, appliance?.kind)}`}
+                                    onPress={() => setConfirmDeletePort(port)}
+                                    aria-label={`Delete port ${port.number}`}
                                   >
-                                    <Pencil size={13} />
+                                    <Trash2 size={13} />
                                   </Button>
-                                  {!isIntrinsicUplink(port, appliance?.kind) && (
-                                    <Button
-                                      type="button"
-                                      isIconOnly
-                                      size="sm"
-                                      radius="full"
-                                      variant="light"
-                                      color="danger"
-                                      className="h-7 w-7 min-w-7"
-                                      isDisabled={!canWrite}
-                                      onPress={() => setConfirmDeletePort(port)}
-                                      aria-label={`Delete port ${port.number}`}
-                                    >
-                                      <Trash2 size={13} />
-                                    </Button>
-                                  )}
-                                </div>
+                                )}
                               </div>
-                            );
-                          })}
-                        </div>
-                      )}
-                    </div>
-                  )}
-
-                  {/* Bonds (edit mode) */}
-                  {isEdit && myBonds.length > 0 && (
-                    <div className="pt-5 mt-1 border-t border-foreground/[0.05] space-y-3">
-                      <h3 className="text-[10px] uppercase tracking-[0.18em] text-default-500 font-medium pl-1 inline-flex items-center gap-1.5">
-                        <Layers size={12} /> Bonds{" "}
-                        <span className="text-default-400 font-mono normal-case tracking-normal">
-                          ({myBonds.length})
-                        </span>
-                      </h3>
-                      <div className="rounded-2xl bg-foreground/[0.02] border border-foreground/[0.06] divide-y divide-foreground/[0.05] overflow-hidden">
-                        {myBonds.map((bond) => (
-                          <div
-                            key={bond.id}
-                            className="px-4 py-3 flex items-center gap-3"
-                          >
-                            <div className="flex-1 min-w-0">
-                              <p className="text-xs font-mono font-medium truncate">
-                                {bond.name}{" "}
-                                <span className="text-secondary">
-                                  · {bond.mode}
-                                </span>
-                              </p>
-                              <p className="text-[11px] text-default-500 truncate">
-                                {bond.member_ids.length} ports
-                                {bond.mode === "active-backup" &&
-                                  bond.member_ids[0] && (
-                                    <>
-                                      {" · primary "}
-                                      <span className="font-mono text-foreground/80">
-                                        {portMemberLabel(bond.member_ids[0])}
-                                      </span>
-                                    </>
-                                  )}
-                              </p>
                             </div>
-                            <div className="flex items-center gap-1 shrink-0">
-                              <ReadOnlyTooltip show={!canWrite}>
-                                <Button
-                                  type="button"
-                                  size="sm"
-                                  variant="light"
-                                  radius="full"
-                                  className="h-7 px-2 min-w-0 text-default-400 hover:text-primary"
-                                  isDisabled={!canWrite}
-                                  onPress={() => setConnectingBond(bond)}
-                                  startContent={<Cable size={13} />}
-                                >
-                                  <span className="text-[11px]">Connect</span>
-                                </Button>
-                              </ReadOnlyTooltip>
-                              <Button
-                                type="button"
-                                isIconOnly
-                                size="sm"
-                                radius="full"
-                                variant="light"
-                                className="h-7 w-7 min-w-7 text-default-400 hover:text-foreground"
-                                isDisabled={!canWrite}
-                                onPress={() => setEditingBond(bond)}
-                                aria-label={`Edit bond ${bond.name}`}
-                              >
-                                <Pencil size={13} />
-                              </Button>
-                              <Button
-                                type="button"
-                                isIconOnly
-                                size="sm"
-                                radius="full"
-                                variant="light"
-                                color="danger"
-                                className="h-7 w-7 min-w-7"
-                                isDisabled={!canWrite}
-                                onPress={() => setConfirmDeleteBond(bond)}
-                                aria-label={`Remove bond ${bond.name}`}
-                              >
-                                <Trash2 size={13} />
-                              </Button>
-                            </div>
-                          </div>
-                        ))}
+                          );
+                        })}
                       </div>
-                    </div>
-                  )}
+                    )}
+                  </div>
+                )}
 
-                  {/* Live connection preview (read-only) */}
-                  {isEdit && (
-                    <div className="pt-5 mt-1 border-t border-foreground/[0.05] space-y-3">
-                      <button
-                        type="button"
-                        onClick={() => setPreviewOpen((v) => !v)}
-                        className="flex items-center gap-1.5 text-[10px] uppercase tracking-[0.18em] text-default-500 font-medium pl-1 hover:text-foreground transition-colors"
-                      >
-                        {previewOpen ? (
-                          <ChevronDown size={12} />
-                        ) : (
-                          <ChevronRight size={12} />
-                        )}
-                        Preview
-                      </button>
-                      {previewOpen && (
-                        <ConnectionPreview
-                          focalName={detail?.name ?? appliance?.name ?? ""}
-                          focalKind="appliance"
-                          members={previewMembers}
-                          bonds={previewBonds}
-                        />
+                {/* Bonds (edit mode) */}
+                {isEdit && myBonds.length > 0 && (
+                  <div className="pt-5 mt-1 border-t border-foreground/[0.05] space-y-3">
+                    <h3 className="text-[10px] uppercase tracking-[0.18em] text-default-500 font-medium pl-1 inline-flex items-center gap-1.5">
+                      <Layers size={12} /> Bonds{" "}
+                      <span className="text-default-400 font-mono normal-case tracking-normal">
+                        ({myBonds.length})
+                      </span>
+                    </h3>
+                    <div className="rounded-2xl bg-foreground/[0.02] border border-foreground/[0.06] divide-y divide-foreground/[0.05] overflow-hidden">
+                      {myBonds.map((bond) => (
+                        <div
+                          key={bond.id}
+                          className="px-4 py-3 flex items-center gap-3"
+                        >
+                          <div className="flex-1 min-w-0">
+                            <p className="text-xs font-mono font-medium truncate">
+                              {bond.name}{" "}
+                              <span className="text-secondary">
+                                · {bond.mode}
+                              </span>
+                            </p>
+                            <p className="text-[11px] text-default-500 truncate">
+                              {bond.member_ids.length} ports
+                              {bond.mode === "active-backup" &&
+                                bond.member_ids[0] && (
+                                  <>
+                                    {" · primary "}
+                                    <span className="font-mono text-foreground/80">
+                                      {portMemberLabel(bond.member_ids[0])}
+                                    </span>
+                                  </>
+                                )}
+                            </p>
+                          </div>
+                          <div className="flex items-center gap-1 shrink-0">
+                            <ReadOnlyTooltip show={!canWrite}>
+                              <Button
+                                variant="ghost"
+                                type="button"
+                                size="sm"
+                                className="rounded-full h-7 px-2 min-w-0 text-default-400 hover:text-primary"
+                                isDisabled={!canWrite}
+                                onPress={() => setConnectingBond(bond)}
+                                startContent={<Cable size={13} />}
+                              >
+                                <span className="text-[11px]">Connect</span>
+                              </Button>
+                            </ReadOnlyTooltip>
+                            <Button
+                              variant="ghost"
+                              type="button"
+                              isIconOnly
+                              size="sm"
+                              className="rounded-full h-7 w-7 min-w-7 text-default-400 hover:text-foreground"
+                              isDisabled={!canWrite}
+                              onPress={() => setEditingBond(bond)}
+                              aria-label={`Edit bond ${bond.name}`}
+                            >
+                              <Pencil size={13} />
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              type="button"
+                              isIconOnly
+                              size="sm"
+                              className="rounded-full text-danger h-7 w-7 min-w-7"
+                              isDisabled={!canWrite}
+                              onPress={() => setConfirmDeleteBond(bond)}
+                              aria-label={`Remove bond ${bond.name}`}
+                            >
+                              <Trash2 size={13} />
+                            </Button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Live connection preview (read-only) */}
+                {isEdit && (
+                  <div className="pt-5 mt-1 border-t border-foreground/[0.05] space-y-3">
+                    <button
+                      type="button"
+                      onClick={() => setPreviewOpen((v) => !v)}
+                      className="flex items-center gap-1.5 text-[10px] uppercase tracking-[0.18em] text-default-500 font-medium pl-1 hover:text-foreground transition-colors"
+                    >
+                      {previewOpen ? (
+                        <ChevronDown size={12} />
+                      ) : (
+                        <ChevronRight size={12} />
                       )}
-                    </div>
-                  )}
+                      Preview
+                    </button>
+                    {previewOpen && (
+                      <ConnectionPreview
+                        focalName={detail?.name ?? appliance?.name ?? ""}
+                        focalKind="appliance"
+                        members={previewMembers}
+                        bonds={previewBonds}
+                      />
+                    )}
+                  </div>
+                )}
 
-                  {mutation.isError && (
-                    <div className="rounded-lg bg-danger/10 border border-danger/20 px-3 py-2 text-xs text-danger">
-                      {formatApiError(mutation.error)}
-                    </div>
-                  )}
-                </form>
-              </ModalBody>
+                {mutation.isError && (
+                  <div className="rounded-lg bg-danger/10 border border-danger/20 px-3 py-2 text-xs text-danger">
+                    {formatApiError(mutation.error)}
+                  </div>
+                )}
+              </form>
+            </ModalBody>
 
-              <ModalFooter className="pt-4 flex items-center justify-between">
-                <div>
-                  {isEdit && (
-                    <ReadOnlyTooltip show={!canWrite}>
-                      <Button
-                        type="button"
-                        variant="light"
-                        color="danger"
-                        className="!rounded-2xl"
-                        startContent={<Trash2 size={14} />}
-                        isLoading={deleteMutation.isPending}
-                        isDisabled={!canWrite}
-                        onPress={() => setConfirmDeleteOpen(true)}
-                      >
-                        Delete
-                      </Button>
-                    </ReadOnlyTooltip>
-                  )}
-                </div>
-                <div className="flex items-center gap-2">
-                  <Button
-                    variant="light"
-                    className="!rounded-2xl"
-                    onPress={close}
-                  >
-                    Cancel
-                  </Button>
+            <ModalFooter className="pt-4 flex items-center justify-between">
+              <div>
+                {isEdit && (
                   <ReadOnlyTooltip show={!canWrite}>
                     <Button
-                      type="submit"
-                      form="appliance-form"
-                      color="primary"
-                      className="!rounded-2xl shadow-glow-sm font-medium"
-                      isLoading={isSubmitting || mutation.isPending}
+                      variant="ghost"
+                      type="button"
+                      className="text-danger !rounded-2xl"
+                      startContent={<Trash2 size={14} />}
+                      isLoading={deleteMutation.isPending}
                       isDisabled={!canWrite}
+                      onPress={() => setConfirmDeleteOpen(true)}
                     >
-                      {isEdit ? "Save changes" : "Create appliance"}
+                      Delete
                     </Button>
                   </ReadOnlyTooltip>
-                </div>
-              </ModalFooter>
-            </>
-          )}
-        </ModalContent>
+                )}
+              </div>
+              <div className="flex items-center gap-2">
+                <Button
+                  variant="ghost"
+                  className="!rounded-2xl"
+                  onPress={close}
+                >
+                  Cancel
+                </Button>
+                <ReadOnlyTooltip show={!canWrite}>
+                  <Button
+                    variant="primary"
+                    type="submit"
+                    form="appliance-form"
+                    className="!rounded-2xl shadow-glow-sm font-medium"
+                    isLoading={isSubmitting || mutation.isPending}
+                    isDisabled={!canWrite}
+                  >
+                    {isEdit ? "Save changes" : "Create appliance"}
+                  </Button>
+                </ReadOnlyTooltip>
+              </div>
+            </ModalFooter>
+          </>
+        )}
       </Modal>
 
       <SiteMigrationConfirm

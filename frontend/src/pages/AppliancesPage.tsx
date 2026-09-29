@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Button, Spinner } from "@heroui/react";
+import { Spinner } from "@heroui/react";
 import { Plus, Router, RefreshCw, FilterX } from "lucide-react";
 
 import { listAppliances } from "@/api/endpoints/appliances";
@@ -17,6 +17,7 @@ import {
 } from "@/components/appliances/AppliancesFilterBar";
 import { EmptyState } from "@/components/common/EmptyState";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
+import { Button } from "@/components/ui/Button";
 import { useTenant } from "@/auth/TenantContext";
 import { useSiteScopedFilters } from "@/lib/useSiteScope";
 
@@ -106,7 +107,7 @@ export function AppliancesPage() {
 
           <ReadOnlyTooltip show={!canWrite}>
             <Button
-              color="primary"
+              variant="primary"
               startContent={<Plus size={16} />}
               className="!rounded-full shadow-glow-sm font-medium w-full sm:w-auto"
               isDisabled={!canWrite}
@@ -120,7 +121,7 @@ export function AppliancesPage() {
 
       {isLoading ? (
         <div className="flex items-center justify-center py-24">
-          <Spinner color="primary" size="lg" />
+          <Spinner color="accent" size="lg" />
         </div>
       ) : isError ? (
         <EmptyState

@@ -1,5 +1,4 @@
 import { useMemo } from "react";
-import { Button, Input, Select, SelectItem } from "@heroui/react";
 import {
   Boxes,
   Filter,
@@ -9,6 +8,8 @@ import {
 } from "lucide-react";
 
 import { Cluster, Network, Site } from "@/api/schemas";
+import { Button } from "@/components/ui/Button";
+import { SelectInput, SelectItem, TextInput } from "@/components/ui/fields";
 
 export interface VipsFilters {
   search: string;
@@ -31,20 +32,6 @@ interface VipsFilterBarProps {
   networks: Network[];
   clusters: Cluster[];
 }
-
-const inputClassNames = {
-  inputWrapper:
-    "bg-foreground/[0.03] border-foreground/[0.08] data-[hover=true]:border-foreground/[0.15] group-data-[focus=true]:border-primary/70 group-data-[focus=true]:bg-foreground/[0.05] data-[focus-visible=true]:!ring-0 data-[focus-visible=true]:!ring-offset-0 shadow-none h-10",
-  input: "text-sm placeholder:text-default-500",
-};
-
-const selectClassNames = {
-  trigger:
-    "bg-foreground/[0.03] border border-foreground/[0.08] data-[hover=true]:border-foreground/[0.15] data-[focus=true]:border-primary/70 data-[focus=true]:bg-foreground/[0.05] data-[focus-visible=true]:!ring-0 data-[focus-visible=true]:!ring-offset-0 shadow-none min-h-10 h-10",
-  popoverContent:
-    "bg-content1/95 border border-foreground/[0.08] backdrop-blur-xl",
-  value: "text-sm",
-};
 
 export function VipsFilterBar({
   value,
@@ -105,15 +92,12 @@ export function VipsFilterBar({
   return (
     <div className="mb-5 flex flex-wrap items-center gap-2">
       {/* Search */}
-      <Input
+      <TextInput
         aria-label="Search VIPs"
         placeholder="Search hostname, IP, description, MAC…"
         value={value.search}
         onValueChange={(v) => update({ search: v })}
         startContent={<Search size={16} className="text-default-400" />}
-        variant="bordered"
-        radius="md"
-        classNames={inputClassNames}
         autoCapitalize="off"
         autoCorrect="off"
         spellCheck="false"
@@ -123,18 +107,12 @@ export function VipsFilterBar({
       />
 
       {/* Site */}
-      <Select
+      <SelectInput
         aria-label="Filter by site"
         placeholder="Site"
-        selectedKeys={value.siteId ? [value.siteId] : []}
-        onSelectionChange={(keys) => {
-          const k = Array.from(keys)[0];
-          handleSiteChange(k ? String(k) : null);
-        }}
-        disallowEmptySelection={false}
-        variant="bordered"
-        radius="md"
-        classNames={selectClassNames}
+        value={value.siteId}
+        onChange={(k) => handleSiteChange(k == null ? null : String(k))}
+        isClearable
         className="basis-full sm:basis-auto sm:w-[140px] sm:shrink-0"
         isDisabled={sortedSites.length === 0}
         startContent={
@@ -142,25 +120,19 @@ export function VipsFilterBar({
         }
       >
         {sortedSites.map((s) => (
-          <SelectItem key={s.id} textValue={s.name}>
+          <SelectItem key={s.id} id={s.id} textValue={s.name}>
             {s.name}
           </SelectItem>
         ))}
-      </Select>
+      </SelectInput>
 
       {/* Network */}
-      <Select
+      <SelectInput
         aria-label="Filter by network"
         placeholder="Network"
-        selectedKeys={value.networkId ? [value.networkId] : []}
-        onSelectionChange={(keys) => {
-          const k = Array.from(keys)[0];
-          update({ networkId: k ? String(k) : null });
-        }}
-        disallowEmptySelection={false}
-        variant="bordered"
-        radius="md"
-        classNames={selectClassNames}
+        value={value.networkId}
+        onChange={(k) => update({ networkId: k == null ? null : String(k) })}
+        isClearable
         className="basis-full sm:basis-auto sm:w-[170px] sm:shrink-0"
         isDisabled={visibleNetworks.length === 0}
         startContent={
@@ -170,27 +142,22 @@ export function VipsFilterBar({
         {visibleNetworks.map((n) => (
           <SelectItem
             key={n.id}
+            id={n.id}
             textValue={n.subnet}
             description={n.vlan ? `VLAN ${n.vlan}` : n.description ?? undefined}
           >
             <span className="font-mono">{n.subnet}</span>
           </SelectItem>
         ))}
-      </Select>
+      </SelectInput>
 
       {/* Cluster */}
-      <Select
+      <SelectInput
         aria-label="Filter by cluster"
         placeholder="Cluster"
-        selectedKeys={value.clusterId ? [value.clusterId] : []}
-        onSelectionChange={(keys) => {
-          const k = Array.from(keys)[0];
-          update({ clusterId: k ? String(k) : null });
-        }}
-        disallowEmptySelection={false}
-        variant="bordered"
-        radius="md"
-        classNames={selectClassNames}
+        value={value.clusterId}
+        onChange={(k) => update({ clusterId: k == null ? null : String(k) })}
+        isClearable
         className="basis-full sm:basis-auto sm:w-[160px] sm:shrink-0"
         isDisabled={sortedClusters.length === 0}
         startContent={
@@ -198,17 +165,17 @@ export function VipsFilterBar({
         }
       >
         {sortedClusters.map((c) => (
-          <SelectItem key={c.id} textValue={c.name}>
+          <SelectItem key={c.id} id={c.id} textValue={c.name}>
             {c.name}
           </SelectItem>
         ))}
-      </Select>
+      </SelectInput>
 
       {/* Clear */}
       {isFiltered && (
         <Button
           type="button"
-          variant="light"
+          variant="ghost"
           size="md"
           isIconOnly
           className="!rounded-medium text-default-400 hover:text-foreground h-10 w-10 min-w-10 shrink-0"

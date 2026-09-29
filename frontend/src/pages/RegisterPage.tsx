@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Button, Input } from "@heroui/react";
+import { buttonVariants } from "@heroui/react";
 import { useQuery } from "@tanstack/react-query";
 import { Check, Eye, EyeOff, ArrowRight, KeyRound, X } from "lucide-react";
 
@@ -9,15 +9,12 @@ import { ApiError } from "@/api/client";
 import { getPasswordPolicy } from "@/api/endpoints/auth";
 import { allOk, checkPassword } from "@/auth/passwordPolicy";
 import { AuroraBackground } from "@/components/common/AuroraBackground";
+import { Button } from "@/components/ui/Button";
+import { TextInput } from "@/components/ui/fields";
+import { cn } from "@/lib/utils";
 
 const fieldLabel =
   "block text-[10px] uppercase tracking-[0.18em] text-default-400 font-medium pl-1 mb-1.5";
-
-const inputClassNames = {
-  inputWrapper:
-    "bg-foreground/[0.03] border-foreground/[0.08] data-[hover=true]:border-foreground/[0.15] group-data-[focus=true]:border-primary/70 group-data-[focus=true]:bg-foreground/[0.05] data-[focus-visible=true]:!ring-0 data-[focus-visible=true]:!ring-offset-0 shadow-none",
-  input: "text-sm placeholder:text-default-500",
-};
 
 export function RegisterPage() {
   const { register, config } = useAuth();
@@ -141,17 +138,16 @@ export function RegisterPage() {
                 ? "Account creation is managed by your identity provider — sign in instead."
                 : "Registration is disabled on this instance — contact your administrator."}
             </p>
-            <Button
-              as={Link}
+            <Link
               to="/login"
-              color="primary"
-              size="lg"
-              fullWidth
-              className="!rounded-2xl !h-[52px] shadow-glow font-semibold text-[15px]"
-              startContent={<KeyRound size={16} />}
+              className={cn(
+                buttonVariants({ variant: "primary", size: "lg", fullWidth: true }),
+                "!rounded-2xl !h-[52px] shadow-glow font-semibold text-[15px]"
+              )}
             >
+              <KeyRound size={16} />
               Go to sign in
-            </Button>
+            </Link>
           </div>
         </div>
       </div>
@@ -172,18 +168,15 @@ export function RegisterPage() {
               <label htmlFor="reg-username" className={fieldLabel}>
                 Username
               </label>
-              <Input
+              <TextInput
                 id="reg-username"
                 aria-label="Username"
                 value={username}
                 onValueChange={setUsername}
-                variant="bordered"
-                radius="md"
                 isRequired
                 autoCapitalize="off"
                 autoCorrect="off"
                 spellCheck="false"
-                classNames={inputClassNames}
               />
             </div>
 
@@ -194,14 +187,11 @@ export function RegisterPage() {
                   (optional)
                 </span>
               </label>
-              <Input
+              <TextInput
                 id="reg-fullname"
                 aria-label="Full name"
                 value={fullName}
                 onValueChange={setFullName}
-                variant="bordered"
-                radius="md"
-                classNames={inputClassNames}
               />
             </div>
 
@@ -212,18 +202,15 @@ export function RegisterPage() {
                   (optional, used for Gravatar)
                 </span>
               </label>
-              <Input
+              <TextInput
                 id="reg-email"
                 aria-label="Email"
                 type="email"
                 value={email}
                 onValueChange={setEmail}
-                variant="bordered"
-                radius="md"
                 autoCapitalize="off"
                 autoCorrect="off"
                 spellCheck="false"
-                classNames={inputClassNames}
               />
             </div>
 
@@ -231,14 +218,12 @@ export function RegisterPage() {
               <label htmlFor="reg-password" className={fieldLabel}>
                 Password
               </label>
-              <Input
+              <TextInput
                 id="reg-password"
                 aria-label="Password"
                 type={showPw ? "text" : "password"}
                 value={password}
                 onValueChange={setPassword}
-                variant="bordered"
-                radius="md"
                 isRequired
                 endContent={
                   <button
@@ -249,7 +234,6 @@ export function RegisterPage() {
                     {showPw ? <EyeOff size={16} /> : <Eye size={16} />}
                   </button>
                 }
-                classNames={inputClassNames}
               />
               {policyChecks.length > 0 && (
                 <ul
@@ -283,16 +267,13 @@ export function RegisterPage() {
               <label htmlFor="reg-confirm" className={fieldLabel}>
                 Confirm password
               </label>
-              <Input
+              <TextInput
                 id="reg-confirm"
                 aria-label="Confirm password"
                 type={showPw ? "text" : "password"}
                 value={confirm}
                 onValueChange={setConfirm}
-                variant="bordered"
-                radius="md"
                 isRequired
-                classNames={inputClassNames}
               />
             </div>
 
@@ -304,7 +285,7 @@ export function RegisterPage() {
 
             <Button
               type="submit"
-              color="primary"
+              variant="primary"
               size="lg"
               fullWidth
               className="!rounded-2xl !h-[52px] shadow-glow font-semibold text-[15px]"

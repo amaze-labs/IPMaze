@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Button, Spinner } from "@heroui/react";
+import { Spinner } from "@heroui/react";
 import { Plus, Server, RefreshCw, FilterX } from "lucide-react";
 
 import { listHosts } from "@/api/endpoints/hosts";
@@ -18,6 +18,7 @@ import {
   emptyHostsFilters,
 } from "@/components/hosts/HostsFilterBar";
 import { EmptyState } from "@/components/common/EmptyState";
+import { Button } from "@/components/ui/Button";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { useTenant } from "@/auth/TenantContext";
 import { useSiteScopedFilters } from "@/lib/useSiteScope";
@@ -195,7 +196,7 @@ export function HostsPage() {
 
           <ReadOnlyTooltip show={!canWrite}>
             <Button
-              color="primary"
+              variant="primary"
               startContent={<Plus size={16} />}
               className="!rounded-full shadow-glow-sm font-medium w-full sm:w-auto"
               isDisabled={!canWrite}
@@ -209,7 +210,7 @@ export function HostsPage() {
 
       {isLoading ? (
         <div className="flex items-center justify-center py-24">
-          <Spinner color="primary" size="lg" />
+          <Spinner color="accent" size="lg" />
         </div>
       ) : isError ? (
         <EmptyState

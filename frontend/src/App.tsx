@@ -61,7 +61,7 @@ export default function App() {
             <Suspense
               fallback={
                 <div className="flex items-center justify-center py-24">
-                  <Spinner color="primary" size="lg" />
+                  <Spinner color="accent" size="lg" />
                 </div>
               }
             >

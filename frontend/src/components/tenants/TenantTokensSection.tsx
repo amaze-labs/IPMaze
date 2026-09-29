@@ -1,12 +1,5 @@
 import { useState } from "react";
-import {
-  Button,
-  Input,
-  Select,
-  SelectItem,
-  Spinner,
-  Chip,
-} from "@heroui/react";
+import { Chip, Spinner } from "@heroui/react";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -27,7 +20,9 @@ import {
 } from "@/api/endpoints/tenants";
 import { ApiError } from "@/api/client";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
-import { copyToClipboard } from "@/lib/utils";
+import { Button } from "@/components/ui/Button";
+import { SelectInput, SelectItem, TextInput } from "@/components/ui/fields";
+import { cn, copyToClipboard } from "@/lib/utils";
 
 const TOKEN_ROLE_LABEL: Record<TokenRole, string> = {
   manager: "Manager",
@@ -36,12 +31,6 @@ const TOKEN_ROLE_LABEL: Record<TokenRole, string> = {
 
 const fieldLabel =
   "block text-[10px] uppercase tracking-[0.18em] text-default-500 font-medium pl-1 mb-1.5";
-
-const inputClassNames = {
-  inputWrapper:
-    "bg-foreground/[0.03] border-foreground/[0.08] data-[hover=true]:border-foreground/[0.15] group-data-[focus=true]:border-primary/70 group-data-[focus=true]:bg-foreground/[0.05] data-[focus-visible=true]:!ring-0 data-[focus-visible=true]:!ring-offset-0 shadow-none",
-  input: "text-sm placeholder:text-default-500",
-};
 
 interface TenantTokensSectionProps {
   tenantId: string;
@@ -151,15 +140,12 @@ export function TenantTokensSection({
             control={control}
             name="name"
             render={({ field }) => (
-              <Input
+              <TextInput
                 {...field}
                 aria-label="Token name"
                 placeholder="Name (e.g. speedtest-agent)"
-                variant="bordered"
-                radius="md"
                 isInvalid={!!errors.name}
                 errorMessage={errors.name?.message}
-                classNames={inputClassNames}
               />
             )}
           />
@@ -168,24 +154,23 @@ export function TenantTokensSection({
           control={control}
           name="role"
           render={({ field }) => (
-            <Select
+            <SelectInput
               aria-label="Token role"
-              variant="bordered"
-              radius="md"
               className="sm:w-40"
-              selectedKeys={[field.value]}
-              onChange={(e) => field.onChange(e.target.value)}
-              disallowEmptySelection
+              value={field.value}
+              onChange={(k) => field.onChange(k == null ? "" : String(k))}
             >
               {TOKEN_ROLES.map((r) => (
-                <SelectItem key={r}>{TOKEN_ROLE_LABEL[r]}</SelectItem>
+                <SelectItem key={r} id={r} textValue={TOKEN_ROLE_LABEL[r]}>
+                  {TOKEN_ROLE_LABEL[r]}
+                </SelectItem>
               ))}
-            </Select>
+            </SelectInput>
           )}
         />
         <Button
           type="submit"
-          color="primary"
+          variant="primary"
           className="!rounded-2xl font-medium"
           startContent={<Plus size={15} />}
           isLoading={createMutation.isPending}
@@ -196,7 +181,7 @@ export function TenantTokensSection({
 
       {tokensQuery.isLoading ? (
         <div className="flex items-center justify-center py-10">
-          <Spinner color="primary" size="md" />
+          <Spinner color="accent" size="md" />
         </div>
       ) : tokens.length === 0 ? (
         <p className="text-xs italic text-default-500 pl-0.5">
@@ -222,22 +207,24 @@ export function TenantTokensSection({
                       <p className="text-sm font-medium truncate">{t.name}</p>
                       <Chip
                         size="sm"
-                        radius="full"
-                        variant="flat"
-                        color={t.role === "manager" ? "primary" : "default"}
-                        classNames={{ content: "text-[10px] font-medium" }}
+                        variant="soft"
+                        color={t.role === "manager" ? "accent" : "default"}
+                        className="rounded-full"
                       >
-                        {TOKEN_ROLE_LABEL[t.role]}
+                        <Chip.Label className="text-[10px] font-medium">
+                          {TOKEN_ROLE_LABEL[t.role]}
+                        </Chip.Label>
                       </Chip>
                       {isNew && (
                         <Chip
                           size="sm"
-                          radius="full"
-                          variant="flat"
+                          variant="soft"
                           color="success"
-                          classNames={{ content: "text-[10px] font-medium" }}
+                          className="rounded-full"
                         >
-                          New
+                          <Chip.Label className="text-[10px] font-medium">
+                            New
+                          </Chip.Label>
                         </Chip>
                       )}
                     </div>
@@ -248,9 +235,8 @@ export function TenantTokensSection({
                   <Button
                     isIconOnly
                     size="sm"
-                    variant="light"
-                    color="danger"
-                    className="!rounded-full shrink-0"
+                    variant="ghost"
+                    className="!rounded-full shrink-0 text-danger"
                     isLoading={
                       revokeMutation.isPending &&
                       confirmRevoke?.id === t.id
@@ -263,20 +249,14 @@ export function TenantTokensSection({
                 </div>
 
                 <div className="flex items-stretch gap-2 mt-2.5">
-                  <Input
+                  <TextInput
                     aria-label={`Token secret for ${t.name}`}
                     value={t.token}
                     type={isRevealed ? "text" : "password"}
-                    readOnly
-                    variant="bordered"
-                    radius="md"
+                    isReadOnly
                     size="sm"
                     className="flex-1"
-                    classNames={{
-                      inputWrapper: inputClassNames.inputWrapper,
-                      input:
-                        "text-xs font-mono tracking-tight placeholder:text-default-500",
-                    }}
+                    inputClassName="text-xs sm:text-xs font-mono tracking-tight"
                     endContent={
                       <button
                         type="button"
@@ -292,10 +272,13 @@ export function TenantTokensSection({
                   />
                   <Button
                     type="button"
-                    variant="flat"
-                    color={copiedId === t.id ? "success" : "default"}
+                    variant={copiedId === t.id ? "ghost" : "tertiary"}
                     size="sm"
-                    className="!rounded-2xl shrink-0 font-medium self-stretch h-auto"
+                    className={cn(
+                      "!rounded-2xl shrink-0 font-medium self-stretch h-auto",
+                      copiedId === t.id &&
+                        "bg-success/15 text-success hover:bg-success/25"
+                    )}
                     startContent={
                       copiedId === t.id ? (
                         <Check size={14} />

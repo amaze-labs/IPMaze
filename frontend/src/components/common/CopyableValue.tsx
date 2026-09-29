@@ -11,7 +11,7 @@ const COPIED_MS = 1200;
  * Copy-on-click plumbing for a single value.
  *
  * Exposed as a hook because the copy targets come in two shapes — a bare
- * text button and a HeroUI `Chip as="button"` — and nesting one inside
+ * text button and a HeroUI `Chip` rendered as a <button> — and nesting one inside
  * the other would produce a <button> in a <button>. Both shapes share
  * this state so the feedback timing and the event semantics stay
  * identical everywhere.
@@ -125,29 +125,23 @@ export function CopyableChip({
   const { copied, copy } = useCopyOnClick(value);
 
   return (
-    <Chip
-      as="button"
+    <Chip<"button">
+      render={(props) => <button {...props} />}
       type="button"
       onClick={copy}
       size={size}
-      variant="flat"
+      variant="soft"
       title={hint(kind, copied)}
       aria-label={`Copy ${kind} ${value}`}
-      startContent={startContent}
-      endContent={
-        copied ? (
-          <Check size={10} className="mr-1 text-success" aria-hidden />
-        ) : undefined
+      className={
+        "gap-0 rounded-full cursor-pointer hover:border-primary/40 focus-visible:outline-none " +
+        "focus-visible:ring-1 focus-visible:ring-primary/50 transition-colors " +
+        classNames.base
       }
-      classNames={{
-        base:
-          "cursor-pointer hover:border-primary/40 focus-visible:outline-none " +
-          "focus-visible:ring-1 focus-visible:ring-primary/50 transition-colors " +
-          classNames.base,
-        content: classNames.content,
-      }}
     >
-      {children ?? value}
+      {startContent}
+      <Chip.Label className={classNames.content}>{children ?? value}</Chip.Label>
+      {copied && <Check size={10} className="mr-1 text-success" aria-hidden />}
     </Chip>
   );
 }

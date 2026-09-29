@@ -1,13 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
-import {
-  Button,
-  Input,
-  Textarea,
-  Select,
-  SelectItem,
-  Spinner,
-} from "@heroui/react";
+import { Spinner } from "@heroui/react";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -48,6 +41,13 @@ import { TenantTokensSection } from "@/components/tenants/TenantTokensSection";
 import { TenantBackupSection } from "@/components/tenants/TenantBackupSection";
 import { AuditLogSection } from "@/components/tenants/AuditLogSection";
 import { convertTenantToPersonal } from "@/api/endpoints/workspace";
+import { Button } from "@/components/ui/Button";
+import {
+  SelectInput,
+  SelectItem,
+  TextAreaInput,
+  TextInput,
+} from "@/components/ui/fields";
 
 const ROLE_LABEL: Record<TenantRole, string> = {
   admin: "Admin",
@@ -57,12 +57,6 @@ const ROLE_LABEL: Record<TenantRole, string> = {
 
 const fieldLabel =
   "block text-[10px] uppercase tracking-[0.18em] text-default-500 font-medium pl-1 mb-1.5";
-
-const inputClassNames = {
-  inputWrapper:
-    "bg-foreground/[0.03] border-foreground/[0.08] data-[hover=true]:border-foreground/[0.15] group-data-[focus=true]:border-primary/70 group-data-[focus=true]:bg-foreground/[0.05] data-[focus-visible=true]:!ring-0 data-[focus-visible=true]:!ring-offset-0 shadow-none",
-  input: "text-sm placeholder:text-default-500",
-};
 
 export function TenantSettingsPage() {
   const { tenantId = "" } = useParams();
@@ -228,7 +222,7 @@ export function TenantSettingsPage() {
   if (tenantQuery.isLoading) {
     return (
       <div className="flex items-center justify-center py-24">
-        <Spinner color="primary" size="lg" />
+        <Spinner color="accent" size="lg" />
       </div>
     );
   }
@@ -314,15 +308,12 @@ export function TenantSettingsPage() {
                 control={control}
                 name="name"
                 render={({ field }) => (
-                  <Input
+                  <TextInput
                     {...field}
                     id="tenant-name"
                     aria-label="Name"
-                    variant="bordered"
-                    radius="md"
                     isInvalid={!!errors.name}
                     errorMessage={errors.name?.message}
-                    classNames={inputClassNames}
                   />
                 )}
               />
@@ -338,17 +329,14 @@ export function TenantSettingsPage() {
                 control={control}
                 name="description"
                 render={({ field }) => (
-                  <Textarea
+                  <TextAreaInput
                     {...field}
                     id="tenant-description"
                     aria-label="Description"
                     value={field.value ?? ""}
                     minRows={2}
-                    variant="bordered"
-                    radius="md"
                     isInvalid={!!errors.description}
                     errorMessage={errors.description?.message}
-                    classNames={inputClassNames}
                   />
                 )}
               />
@@ -356,7 +344,7 @@ export function TenantSettingsPage() {
             <div className="flex justify-end">
               <Button
                 type="submit"
-                color="primary"
+                variant="primary"
                 className="!rounded-2xl font-medium"
                 isDisabled={!isDirty}
                 isLoading={updateMutation.isPending}
@@ -408,17 +396,14 @@ export function TenantSettingsPage() {
                 control={addForm.control}
                 name="identifier"
                 render={({ field }) => (
-                  <Input
+                  <TextInput
                     {...field}
                     aria-label="Username or email"
                     placeholder="Username or email"
-                    variant="bordered"
-                    radius="md"
                     className="flex-1"
                     // Red border only — message is rendered in the slot below
                     // to keep the row height stable.
                     isInvalid={!!addForm.formState.errors.identifier}
-                    classNames={inputClassNames}
                   />
                 )}
               />
@@ -426,24 +411,23 @@ export function TenantSettingsPage() {
                 control={addForm.control}
                 name="role"
                 render={({ field }) => (
-                  <Select
+                  <SelectInput
                     aria-label="Role"
-                    variant="bordered"
-                    radius="md"
                     className="sm:w-40 sm:shrink-0"
-                    selectedKeys={[field.value]}
-                    onChange={(e) => field.onChange(e.target.value)}
-                    disallowEmptySelection
+                    value={field.value}
+                    onChange={(k) => field.onChange(k == null ? "" : String(k))}
                   >
                     {TENANT_ROLES.map((r) => (
-                      <SelectItem key={r}>{ROLE_LABEL[r]}</SelectItem>
+                      <SelectItem key={r} id={r} textValue={ROLE_LABEL[r]}>
+                        {ROLE_LABEL[r]}
+                      </SelectItem>
                     ))}
-                  </Select>
+                  </SelectInput>
                 )}
               />
               <Button
                 type="submit"
-                color="primary"
+                variant="primary"
                 className="!rounded-2xl font-medium sm:shrink-0"
                 startContent={<UserPlus size={15} />}
                 isLoading={addMutation.isPending}
@@ -464,7 +448,7 @@ export function TenantSettingsPage() {
 
         {membersQuery.isLoading ? (
           <div className="flex items-center justify-center py-10">
-            <Spinner color="primary" size="md" />
+            <Spinner color="accent" size="md" />
           </div>
         ) : (
           <ul className="divide-y divide-foreground/[0.06]">
@@ -499,27 +483,26 @@ export function TenantSettingsPage() {
                   </div>
 
                   {isAdmin ? (
-                    <Select
+                    <SelectInput
                       aria-label={`Role for ${m.username}`}
                       size="sm"
-                      variant="bordered"
-                      radius="md"
                       className="w-32 shrink-0"
-                      selectedKeys={[m.role]}
-                      disallowEmptySelection
+                      value={m.role}
                       // Guard the last admin in the UI too; backend 409s anyway.
                       isDisabled={isOnlyAdmin || roleMutation.isPending}
-                      onChange={(e) => {
-                        const role = e.target.value as TenantRole;
+                      onChange={(k) => {
+                        const role = k as TenantRole | null;
                         if (role && role !== m.role) {
                           roleMutation.mutate({ userId: m.user_id, role });
                         }
                       }}
                     >
                       {TENANT_ROLES.map((r) => (
-                        <SelectItem key={r}>{ROLE_LABEL[r]}</SelectItem>
+                        <SelectItem key={r} id={r} textValue={ROLE_LABEL[r]}>
+                          {ROLE_LABEL[r]}
+                        </SelectItem>
                       ))}
-                    </Select>
+                    </SelectInput>
                   ) : (
                     <span className="text-xs text-default-500 shrink-0 w-32 text-right pr-1">
                       {ROLE_LABEL[m.role]}
@@ -530,9 +513,8 @@ export function TenantSettingsPage() {
                     <Button
                       isIconOnly
                       size="sm"
-                      variant="light"
-                      color="danger"
-                      className="!rounded-full shrink-0"
+                      variant="ghost"
+                      className="!rounded-full shrink-0 text-danger"
                       isDisabled={isOnlyAdmin}
                       isLoading={
                         removeMutation.isPending &&
@@ -590,8 +572,7 @@ export function TenantSettingsPage() {
             </p>
           </div>
           <Button
-            variant="flat"
-            color="danger"
+            variant="danger-soft"
             className="!rounded-2xl shrink-0"
             startContent={<LogOut size={15} />}
             isDisabled={isLastAdmin}
@@ -611,8 +592,7 @@ export function TenantSettingsPage() {
               </p>
             </div>
             <Button
-              variant="flat"
-              color="danger"
+              variant="danger-soft"
               className="!rounded-2xl shrink-0 font-medium"
               startContent={<UserMinus size={15} />}
               isLoading={convertMutation.isPending}
@@ -632,7 +612,7 @@ export function TenantSettingsPage() {
               </p>
             </div>
             <Button
-              color="danger"
+              variant="danger"
               className="!rounded-2xl shrink-0 font-medium"
               startContent={<Trash2 size={15} />}
               onPress={() => setConfirmDelete(true)}

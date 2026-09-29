@@ -12,7 +12,7 @@ import {
   useReactFlow,
   useStore,
 } from "@xyflow/react";
-import { Select, SelectItem, Spinner, Switch, Tab, Tabs } from "@heroui/react";
+import { Spinner, Tabs } from "@heroui/react";
 import {
   AlertTriangle,
   Crosshair,
@@ -38,6 +38,7 @@ import { TopoEdgeLayer } from "@/api/schemas";
 import { EmptyState } from "@/components/common/EmptyState";
 import { useTheme } from "@/theme/ThemeContext";
 import { useConsumeSiteParam } from "@/lib/useSiteScope";
+import { SelectInput, SelectItem, ToggleSwitch } from "@/components/ui/fields";
 import { nodeTypes } from "@/components/topology/TopoNodes";
 import { layoutTopology } from "@/components/topology/layout";
 import {
@@ -85,20 +86,23 @@ const EDGE_LAYER_STYLES: Record<
   }
 > = {
   physical: {
-    stroke: "hsl(var(--heroui-primary-500, 258 90% 66%))",
+    stroke: "var(--accent, #8b5cf6)",
     strokeWidth: 2,
     legendLabel: "Physical cabling",
     legendDash: false,
   },
   logical: {
-    stroke: "hsl(var(--heroui-default-400, 0 0% 56%))",
+    stroke: "var(--default-400, #9ca3af)",
     strokeWidth: 1.5,
     strokeDasharray: "6 4",
     legendLabel: "Logical network",
     legendDash: true,
   },
   site: {
-    stroke: "hsl(var(--heroui-secondary-500, 280 60% 58%))",
+    // HeroUI 2 generated secondary-500 from its own default (violet) scale —
+    // our palette only ever overrode the bare cyan DEFAULT — so this edge
+    // has always painted this violet, not the cyan `secondary`.
+    stroke: "hsl(280 60% 58%)",
     strokeWidth: 2,
     strokeDasharray: "2 5",
     legendLabel: "Site-to-site VPN",
@@ -109,7 +113,7 @@ const EDGE_LAYER_STYLES: Record<
 // VM-interface → parent-node bridge attachments (#75): a distinct dashed style
 // so they read apart from plain logical-network membership lines.
 const BRIDGE_EDGE_STYLE: React.CSSProperties = {
-  stroke: "hsl(var(--heroui-success-500, 142 71% 45%))",
+  stroke: "var(--success, #10b981)",
   strokeDasharray: "2 4",
   strokeWidth: 1.75,
 };
@@ -427,7 +431,7 @@ export function InfrastructurePage() {
             opacity: dim,
             ...(picked
               ? {
-                  outline: "2px solid hsl(var(--heroui-primary-500, 258 90% 66%))",
+                  outline: "2px solid var(--accent, #8b5cf6)",
                   outlineOffset: "2px",
                   borderRadius: "16px",
                 }
@@ -519,39 +523,50 @@ export function InfrastructurePage() {
         {/* Controls -------------------------------------------------- */}
         <div className="flex flex-wrap items-center gap-3">
           <Tabs
-            aria-label="Scope"
             selectedKey={scope}
             onSelectionChange={(k) => {
               setScope(k as Scope);
               setFocusId(null);
             }}
-            size="sm"
-            radius="full"
-            classNames={{ tabList: "bg-foreground/[0.04]" }}
           >
-            <Tab key="all" title="All" />
-            <Tab key="site" title="Site" />
-            <Tab key="network" title="Network" />
+            <Tabs.ListContainer className="rounded-full bg-foreground/[0.04]">
+              <Tabs.List aria-label="Scope">
+                {(
+                  [
+                    ["all", "All"],
+                    ["site", "Site"],
+                    ["network", "Network"],
+                  ] as const
+                ).map(([id, title]) => (
+                  <Tabs.Tab
+                    key={id}
+                    id={id}
+                    className="h-7 px-3 text-xs rounded-full"
+                  >
+                    {title}
+                    <Tabs.Indicator className="rounded-full" />
+                  </Tabs.Tab>
+                ))}
+              </Tabs.List>
+            </Tabs.ListContainer>
           </Tabs>
 
           {needsFocus && (
-            <Select
+            <SelectInput
               aria-label={`Focus ${scope}`}
               placeholder={scope === "site" ? "Pick a site" : "Pick a network"}
               size="sm"
-              selectedKeys={focusId ? [focusId] : []}
-              onSelectionChange={(keys) => {
-                const k = Array.from(keys)[0];
-                setFocusId(k ? String(k) : null);
-              }}
+              value={focusId}
+              onChange={(k) => setFocusId(k == null ? null : String(k))}
+              isClearable
               className="w-[200px]"
             >
               {focusOptions.map((o) => (
-                <SelectItem key={o.id} textValue={o.label}>
+                <SelectItem key={o.id} id={o.id} textValue={o.label}>
                   {o.label}
                 </SelectItem>
               ))}
-            </Select>
+            </SelectInput>
           )}
 
           <div className="flex items-center gap-4 ml-auto">
@@ -658,7 +673,7 @@ export function InfrastructurePage() {
             />
             {(topologyQuery.isLoading || layingOut) && (
               <div className="absolute inset-0 z-10 flex items-center justify-center bg-background/40 backdrop-blur-xs">
-                <Spinner color="primary" size="lg" />
+                <Spinner color="accent" size="lg" />
               </div>
             )}
           </ReactFlowProvider>
@@ -704,7 +719,7 @@ function LayerToggle({
 }) {
   return (
     <label className="flex items-center gap-1.5 cursor-pointer select-none">
-      <Switch
+      <ToggleSwitch
         size="sm"
         isSelected={checked}
         onValueChange={onChange}

@@ -1,0 +1,417 @@
+import type {
+  ChangeEventHandler,
+  ComponentProps,
+  FocusEventHandler,
+  KeyboardEventHandler,
+  ReactNode,
+  Ref,
+} from "react";
+import {
+  CloseButton,
+  Description,
+  FieldError,
+  Input,
+  InputGroup,
+  Label,
+  ListBox,
+  Select,
+  Switch,
+  TextArea,
+  TextField,
+  type Key,
+} from "@heroui/react";
+
+// twMerge, not `@/lib/utils` cn (plain clsx): a call site's className has to
+// win over the wrapper's own defaults when they touch the same property.
+import { twMerge as cn } from "tailwind-merge";
+
+// HeroUI 3 split HeroUI 2's all-in-one fields into compound parts (TextField
+// + Label + Input + FieldError, Select + Trigger + Popover + ListBox, …).
+// These wrappers compose them the one way the app lays a field out, so a call
+// site says what the field IS, not how it is assembled. The look itself comes
+// from the `--field-*` variables in globals.css, not from here.
+
+interface FieldChrome {
+  id?: string;
+  name?: string;
+  label?: ReactNode;
+  description?: ReactNode;
+  errorMessage?: ReactNode;
+  isInvalid?: boolean;
+  isRequired?: boolean;
+  isDisabled?: boolean;
+  isReadOnly?: boolean;
+  "aria-label"?: string;
+  /** Root element. */
+  className?: string;
+}
+
+type NativeInputProps = Omit<
+  ComponentProps<typeof Input>,
+  | "value"
+  | "defaultValue"
+  | "onChange"
+  | "onBlur"
+  | "className"
+  | "id"
+  | "name"
+  | "ref"
+  | "size"
+>;
+
+export interface TextInputProps extends FieldChrome, NativeInputProps {
+  value?: string | number | null;
+  defaultValue?: string;
+  /** The value, as a string. */
+  onValueChange?: (value: string) => void;
+  /** The DOM change event — what react-hook-form's `field.onChange` takes. */
+  onChange?: ChangeEventHandler<HTMLInputElement>;
+  onBlur?: FocusEventHandler<HTMLInputElement>;
+  onKeyDown?: KeyboardEventHandler<HTMLInputElement>;
+  ref?: Ref<HTMLInputElement>;
+  startContent?: ReactNode;
+  endContent?: ReactNode;
+  /** Adds a clear button once the field has a value. */
+  isClearable?: boolean;
+  onClear?: () => void;
+  size?: "sm" | "md";
+  inputClassName?: string;
+}
+
+export function TextInput({
+  id,
+  name,
+  label,
+  description,
+  errorMessage,
+  isInvalid,
+  isRequired,
+  isDisabled,
+  isReadOnly,
+  "aria-label": ariaLabel,
+  className,
+  value,
+  defaultValue,
+  onValueChange,
+  onChange,
+  startContent,
+  endContent,
+  isClearable,
+  onClear,
+  size = "md",
+  inputClassName,
+  type,
+  autoFocus,
+  autoComplete,
+  ...inputProps
+}: TextInputProps) {
+  const hasValue = value != null && String(value) !== "";
+  const clear = isClearable && hasValue && !isDisabled && !isReadOnly;
+  const grouped = startContent != null || endContent != null || isClearable;
+  const sizeClass = size === "sm" ? "min-h-8 py-1 text-sm" : "";
+  const input = { ...inputProps, onChange };
+
+  return (
+    <TextField
+      id={id}
+      name={name}
+      type={type}
+      autoFocus={autoFocus}
+      autoComplete={autoComplete}
+      // Controlled whenever the caller passes `value` at all — a null from a
+      // form library means "empty", not "uncontrolled".
+      value={value === undefined ? undefined : String(value ?? "")}
+      defaultValue={defaultValue}
+      onChange={onValueChange}
+      isInvalid={isInvalid}
+      isRequired={isRequired}
+      isDisabled={isDisabled}
+      isReadOnly={isReadOnly}
+      aria-label={ariaLabel}
+      fullWidth
+      className={className}
+    >
+      {label != null && <Label>{label}</Label>}
+      {grouped ? (
+        <InputGroup fullWidth className={cn(size === "sm" && "min-h-8")}>
+          {startContent != null && (
+            <InputGroup.Prefix className="border-0 ps-3 text-default-400">
+              {startContent}
+            </InputGroup.Prefix>
+          )}
+          <InputGroup.Input
+            {...input}
+            className={cn(sizeClass, startContent != null && "ps-2", inputClassName)}
+          />
+          {(clear || endContent != null) && (
+            <InputGroup.Suffix className="gap-1 border-0 pe-2 text-default-400">
+              {clear && (
+                <CloseButton
+                  aria-label="Clear"
+                  onPress={() => {
+                    onValueChange?.("");
+                    onClear?.();
+                  }}
+                />
+              )}
+              {endContent}
+            </InputGroup.Suffix>
+          )}
+        </InputGroup>
+      ) : (
+        <Input {...input} className={cn(sizeClass, inputClassName)} />
+      )}
+      {description != null && <Description>{description}</Description>}
+      <FieldError>{errorMessage}</FieldError>
+    </TextField>
+  );
+}
+
+type NativeTextAreaProps = Omit<
+  ComponentProps<typeof TextArea>,
+  "value" | "defaultValue" | "onChange" | "onBlur" | "className" | "id" | "name" | "ref"
+>;
+
+export interface TextAreaInputProps extends FieldChrome, NativeTextAreaProps {
+  value?: string | null;
+  onValueChange?: (value: string) => void;
+  onChange?: ChangeEventHandler<HTMLTextAreaElement>;
+  onBlur?: FocusEventHandler<HTMLTextAreaElement>;
+  ref?: Ref<HTMLTextAreaElement>;
+  /** Initial height in rows; the field grows with its content from there. */
+  minRows?: number;
+  inputClassName?: string;
+}
+
+export function TextAreaInput({
+  id,
+  name,
+  label,
+  description,
+  errorMessage,
+  isInvalid,
+  isRequired,
+  isDisabled,
+  isReadOnly,
+  "aria-label": ariaLabel,
+  className,
+  value,
+  onValueChange,
+  onChange,
+  minRows = 3,
+  inputClassName,
+  ...textAreaProps
+}: TextAreaInputProps) {
+  return (
+    <TextField
+      id={id}
+      name={name}
+      value={value ?? ""}
+      onChange={onValueChange}
+      isInvalid={isInvalid}
+      isRequired={isRequired}
+      isDisabled={isDisabled}
+      isReadOnly={isReadOnly}
+      aria-label={ariaLabel}
+      fullWidth
+      className={className}
+    >
+      {label != null && <Label>{label}</Label>}
+      <TextArea
+        {...textAreaProps}
+        onChange={onChange}
+        rows={minRows}
+        className={cn("field-sizing-content resize-none", inputClassName)}
+      />
+      {description != null && <Description>{description}</Description>}
+      <FieldError>{errorMessage}</FieldError>
+    </TextField>
+  );
+}
+
+interface SelectBaseProps extends FieldChrome {
+  placeholder?: string;
+  /** Leading icon inside the trigger. */
+  startContent?: ReactNode;
+  /** Adds a clear button once something is selected. */
+  isClearable?: boolean;
+  /** Replaces the selected item's own content in the trigger. */
+  renderValue?: () => ReactNode;
+  size?: "sm" | "md";
+  triggerClassName?: string;
+  children: ReactNode;
+}
+
+export interface SingleSelectProps extends SelectBaseProps {
+  selectionMode?: "single";
+  value: Key | null;
+  onChange: (value: Key | null) => void;
+}
+
+export interface MultiSelectProps extends SelectBaseProps {
+  selectionMode: "multiple";
+  value: Key[];
+  onChange: (value: Key[]) => void;
+}
+
+export function SelectInput(props: SingleSelectProps | MultiSelectProps) {
+  const {
+    id,
+    name,
+    label,
+    description,
+    errorMessage,
+    isInvalid,
+    isRequired,
+    isDisabled,
+    "aria-label": ariaLabel,
+    className,
+    placeholder,
+    startContent,
+    isClearable,
+    renderValue,
+    size = "md",
+    triggerClassName,
+    children,
+  } = props;
+  const hasValue = Array.isArray(props.value)
+    ? props.value.length > 0
+    : props.value != null;
+
+  const body = (
+    <>
+      {label != null && <Label>{label}</Label>}
+      <Select.Trigger
+        className={cn("gap-2", size === "sm" && "min-h-8 py-1", triggerClassName)}
+      >
+        {startContent != null && (
+          <span className="flex shrink-0 items-center">{startContent}</span>
+        )}
+        <Select.Value className="min-w-0 flex-1 truncate text-start text-sm">
+          {renderValue && hasValue ? renderValue() : undefined}
+        </Select.Value>
+        {isClearable && hasValue && <Select.ClearButton />}
+        <Select.Indicator />
+      </Select.Trigger>
+      {description != null && <Description>{description}</Description>}
+      <FieldError>{errorMessage}</FieldError>
+      <Select.Popover className="border border-foreground/[0.08] bg-content1/95 backdrop-blur-xl">
+        <ListBox>{children}</ListBox>
+      </Select.Popover>
+    </>
+  );
+
+  const common = {
+    id,
+    name,
+    placeholder: placeholder ?? "",
+    isInvalid,
+    isRequired,
+    isDisabled,
+    "aria-label": ariaLabel,
+    fullWidth: true,
+    className,
+  };
+
+  return props.selectionMode === "multiple" ? (
+    <Select
+      {...common}
+      selectionMode="multiple"
+      value={props.value}
+      onChange={(v) => props.onChange(v as Key[])}
+    >
+      {body}
+    </Select>
+  ) : (
+    <Select
+      {...common}
+      value={props.value}
+      onChange={(v) => props.onChange(v as Key | null)}
+    >
+      {body}
+    </Select>
+  );
+}
+
+export interface SelectItemProps {
+  id: Key;
+  textValue: string;
+  children?: ReactNode;
+  startContent?: ReactNode;
+  endContent?: ReactNode;
+  description?: ReactNode;
+  className?: string;
+  isDisabled?: boolean;
+}
+
+export function SelectItem({
+  id,
+  textValue,
+  children,
+  startContent,
+  endContent,
+  description,
+  className,
+  isDisabled,
+}: SelectItemProps) {
+  return (
+    <ListBox.Item
+      id={id}
+      textValue={textValue}
+      className={className}
+      isDisabled={isDisabled}
+    >
+      {startContent}
+      <div className="flex min-w-0 flex-1 flex-col">
+        <Label className="truncate font-normal">{children ?? textValue}</Label>
+        {description != null && <Description>{description}</Description>}
+      </div>
+      {endContent}
+      <ListBox.ItemIndicator />
+    </ListBox.Item>
+  );
+}
+
+export interface ToggleSwitchProps {
+  isSelected: boolean;
+  onValueChange: (isSelected: boolean) => void;
+  isDisabled?: boolean;
+  size?: "sm" | "md" | "lg";
+  "aria-label"?: string;
+  /** Icon drawn inside the thumb. */
+  thumbIcon?: (state: { isSelected: boolean }) => ReactNode;
+  className?: string;
+  children?: ReactNode;
+}
+
+export function ToggleSwitch({
+  isSelected,
+  onValueChange,
+  isDisabled,
+  size = "md",
+  "aria-label": ariaLabel,
+  thumbIcon,
+  className,
+  children,
+}: ToggleSwitchProps) {
+  return (
+    <Switch
+      isSelected={isSelected}
+      onChange={onValueChange}
+      isDisabled={isDisabled}
+      size={size}
+      className={className}
+    >
+      <Switch.Content aria-label={ariaLabel}>
+        <Switch.Control>
+          <Switch.Thumb>
+            {thumbIcon && (
+              <Switch.Icon>{thumbIcon({ isSelected })}</Switch.Icon>
+            )}
+          </Switch.Thumb>
+        </Switch.Control>
+        {children}
+      </Switch.Content>
+    </Switch>
+  );
+}

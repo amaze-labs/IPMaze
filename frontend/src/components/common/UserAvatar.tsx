@@ -49,13 +49,15 @@ export function UserAvatar({
         />
       ) : (
         <Avatar
-          name={getInitials(name, "??")}
           size="sm"
-          classNames={{
-            base: cn("relative bg-gradient-primary-vivid", box),
-            name: cn("text-white font-semibold", text),
-          }}
-        />
+          className={cn("relative rounded-full bg-gradient-primary-vivid", box)}
+        >
+          <Avatar.Fallback
+            className={cn("bg-transparent text-white font-semibold", text)}
+          >
+            {getInitials(name, "??")}
+          </Avatar.Fallback>
+        </Avatar>
       )}
     </div>
   );

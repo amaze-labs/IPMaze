@@ -1,14 +1,5 @@
 import { useMemo } from "react";
-import {
-  Chip,
-  Table,
-  TableBody,
-  TableCell,
-  TableColumn,
-  TableHeader,
-  TableRow,
-  Tooltip,
-} from "@heroui/react";
+import { Chip, Table } from "@heroui/react";
 import {
   Cpu,
   HardDrive,
@@ -20,6 +11,7 @@ import {
 
 import { Cluster, Host, HostKind, Interface, Label } from "@/api/schemas";
 import { CopyableChip } from "@/components/common/CopyableValue";
+import { Tooltip } from "@/components/ui/Tooltip";
 import { clusterColor } from "@/lib/clusterColor";
 import { labelColor } from "@/lib/labelColor";
 
@@ -76,6 +68,13 @@ interface HostsTableProps {
 // and the full list is revealed via tooltip on hover/focus. Keeps row
 // height uniform regardless of how many interfaces a host has.
 const MAX_VISIBLE_IPS = 1;
+
+// HeroUI 2's `removeWrapper` look: no card, a tinted header strip and
+// hairline row rules. Cells stay transparent so the row's hover tint shows.
+const thClass =
+  "h-11 bg-transparent rounded-none after:hidden text-[10px] uppercase tracking-[0.18em] font-medium text-default-400 border-b border-foreground/[0.06] first:pl-6 last:pr-6 px-4";
+const tdClass =
+  "bg-transparent rounded-none py-4 px-4 first:pl-6 last:pr-6 text-sm border-b border-foreground/[0.04]";
 
 export function HostsTable({
   hosts,
@@ -193,14 +192,11 @@ export function HostsTable({
                   </span>
                   <Chip
                     size="sm"
-                    variant="flat"
-                    startContent={<KindIcon size={10} className="ml-1" />}
-                    classNames={{
-                      base: `${kp.base} shrink-0`,
-                      content: kp.content,
-                    }}
+                    variant="soft"
+                    className={`${kp.base} rounded-full shrink-0`}
                   >
-                    {kp.short}
+                    <KindIcon size={10} className="ml-1" />
+                    <Chip.Label className={kp.content}>{kp.short}</Chip.Label>
                   </Chip>
                   {/* Edit button — stop propagation so the row click
                       (open detail) doesn't fire when the user taps
@@ -255,22 +251,25 @@ export function HostsTable({
                     {placement && (
                       <Chip
                         size="sm"
-                        variant="flat"
-                        startContent={<HardDrive size={10} className="ml-1" />}
-                        classNames={{
-                          base:
-                            "h-5 bg-foreground/[0.04] border border-foreground/[0.10]" +
-                            (placement.primary ? "" : " border-dashed"),
-                          content:
+                        variant="soft"
+                        className={
+                          "h-5 rounded-full bg-foreground/[0.04] border border-foreground/[0.10]" +
+                          (placement.primary ? "" : " border-dashed")
+                        }
+                      >
+                        <HardDrive size={10} className="ml-1" />
+                        <Chip.Label
+                          className={
                             "text-[9px] font-mono tracking-wider px-1.5 font-medium " +
                             (placement.primary
                               ? "text-default-500"
-                              : "text-default-400"),
-                        }}
-                      >
-                        {placement.primary?.hostname ??
-                          placement.single?.hostname ??
-                          `any of ${placement.count}`}
+                              : "text-default-400")
+                          }
+                        >
+                          {placement.primary?.hostname ??
+                            placement.single?.hostname ??
+                            `any of ${placement.count}`}
+                        </Chip.Label>
                       </Chip>
                     )}
                     {hostLabels.map((l) => {
@@ -298,12 +297,7 @@ export function HostsTable({
                     focus stop for the hidden IPs). */}
                 {hostInterfaces.length > 0 ? (
                   <Tooltip
-                    delay={300}
-                    radius="md"
-                    classNames={{
-                      content:
-                        "bg-content1/95 border border-foreground/[0.08] px-3 py-2",
-                    }}
+                    contentClassName="px-3 py-2"
                     content={
                       <div className="flex flex-col gap-1.5 min-w-[180px]">
                         <span className="text-[10px] uppercase tracking-[0.18em] text-default-400 font-medium pb-1 border-b border-foreground/[0.06]">
@@ -354,31 +348,23 @@ export function HostsTable({
                           <Chip
                             key={iface.id}
                             size="sm"
-                            variant="flat"
-                            startContent={
-                              <Network size={10} className="ml-1" />
-                            }
-                            classNames={{
-                              base: "h-5 shrink-0 bg-foreground/[0.04] border border-foreground/[0.08]",
-                              content:
-                                "text-[9px] font-mono tracking-wider px-1.5 text-default-500 font-medium whitespace-nowrap",
-                            }}
+                            variant="soft"
+                            className="h-5 rounded-full shrink-0 bg-foreground/[0.04] border border-foreground/[0.08]"
                           >
-                            {ipLessLabel(iface)}
+                            <Network size={10} className="ml-1" />
+                            <Chip.Label className="text-[9px] font-mono tracking-wider px-1.5 text-default-500 font-medium whitespace-nowrap">
+                              {ipLessLabel(iface)}
+                            </Chip.Label>
                           </Chip>
                         )
                       )}
                       {hiddenCount > 0 && (
                         <Chip
                           size="sm"
-                          variant="flat"
-                          classNames={{
-                            base: "h-5 shrink-0 bg-foreground/[0.04] border border-foreground/[0.08]",
-                            content:
-                              "text-[9px] font-mono tracking-wider px-2 text-default-400 font-medium",
-                          }}
+                          variant="soft"
+                          className="h-5 rounded-full shrink-0 bg-foreground/[0.04] border border-foreground/[0.08]"
                         >
-                          +{hiddenCount}
+                          <Chip.Label className="text-[9px] font-mono tracking-wider px-2 text-default-400 font-medium">+{hiddenCount}</Chip.Label>
                         </Chip>
                       )}
                     </div>
@@ -396,319 +382,308 @@ export function HostsTable({
 
       {/* Desktop: full table */}
       <div className="hidden md:block">
-        <Table
-          aria-label="Hosts"
-          removeWrapper
-          onRowAction={(key) => {
-            const host = hosts.find((h) => h.id === String(key));
-            if (host) onOpen(host);
-          }}
-          classNames={{
-            base: "min-w-full",
-            table: "min-w-full",
-            thead:
-              "[&>tr]:first:!shadow-none [&>tr]:bg-foreground/[0.03] [&>tr]:!rounded-none",
-            th: "h-11 bg-transparent text-[10px] uppercase tracking-[0.18em] font-medium text-default-400 border-b border-foreground/[0.06] first:pl-6 last:pr-6 px-4",
-            td: "py-4 px-4 first:pl-6 last:pr-6 text-sm border-b border-foreground/[0.04]",
-            tr: "cursor-pointer transition-colors hover:bg-foreground/[0.03] data-[hover=true]:bg-foreground/[0.03] data-[odd=true]:bg-transparent",
-          }}
-        >
-          <TableHeader>
-            <TableColumn key="hostname">Hostname</TableColumn>
-            <TableColumn key="type">Type</TableColumn>
-            <TableColumn key="cluster">Cluster</TableColumn>
-            <TableColumn key="parent">Parent host</TableColumn>
-            <TableColumn key="label">Labels</TableColumn>
-            <TableColumn key="ips">IP addresses</TableColumn>
-            <TableColumn key="actions" align="end">
-              <span className="sr-only">Actions</span>
-            </TableColumn>
-          </TableHeader>
-          <TableBody items={hosts}>
-            {(host) => {
-              const kind: HostKind = host.kind ?? "physical";
-              const kp = KIND_PRESENTATION[kind];
-              const KindIcon = kp.icon;
-              const hostLabels = host.label_ids
-                .map((id) => labelsById.get(id))
-                .filter((l): l is Label => !!l)
-                .sort((a, b) =>
-                  a.name.localeCompare(b.name, undefined, {
-                    sensitivity: "base",
-                  })
-                );
-              const hostCluster = host.cluster_id
-                ? clustersById.get(host.cluster_id)
-                : null;
-              const clusterColors = hostCluster
-                ? clusterColor(hostCluster.id)
-                : null;
-              const placement = placementOf(host);
-              const derived =
-                placement?.cluster && placement.cluster.id !== host.cluster_id
-                  ? placement.cluster
-                  : null;
-              const derivedColors = derived ? clusterColor(derived.id) : null;
+        <Table variant="secondary" className="min-w-full">
+          <Table.ScrollContainer>
+            <Table.Content
+              aria-label="Hosts"
+              className="min-w-full"
+              onRowAction={(key) => {
+                const host = hosts.find((h) => h.id === String(key));
+                if (host) onOpen(host);
+              }}
+            >
+              <Table.Header className="[&>tr]:bg-foreground/[0.03]">
+                <Table.Column id="hostname" isRowHeader className={thClass}>Hostname</Table.Column>
+                <Table.Column id="type" className={thClass}>Type</Table.Column>
+                <Table.Column id="cluster" className={thClass}>Cluster</Table.Column>
+                <Table.Column id="parent" className={thClass}>Parent host</Table.Column>
+                <Table.Column id="label" className={thClass}>Labels</Table.Column>
+                <Table.Column id="ips" className={thClass}>IP addresses</Table.Column>
+                <Table.Column id="actions" className={`${thClass} text-end`}>
+                  <span className="sr-only">Actions</span>
+                </Table.Column>
+              </Table.Header>
+              <Table.Body>
+                {hosts.map((host) => {
+                  const kind: HostKind = host.kind ?? "physical";
+                  const kp = KIND_PRESENTATION[kind];
+                  const KindIcon = kp.icon;
+                  const hostLabels = host.label_ids
+                    .map((id) => labelsById.get(id))
+                    .filter((l): l is Label => !!l)
+                    .sort((a, b) =>
+                      a.name.localeCompare(b.name, undefined, {
+                        sensitivity: "base",
+                      })
+                    );
+                  const hostCluster = host.cluster_id
+                    ? clustersById.get(host.cluster_id)
+                    : null;
+                  const clusterColors = hostCluster
+                    ? clusterColor(hostCluster.id)
+                    : null;
+                  const placement = placementOf(host);
+                  const derived =
+                    placement?.cluster && placement.cluster.id !== host.cluster_id
+                      ? placement.cluster
+                      : null;
+                  const derivedColors = derived ? clusterColor(derived.id) : null;
 
-              const hostInterfaces = interfacesByHost.get(host.id) ?? [];
-              const visibleInterfaces = hostInterfaces.slice(0, MAX_VISIBLE_IPS);
-              const hiddenCount =
-                hostInterfaces.length - visibleInterfaces.length;
+                  const hostInterfaces = interfacesByHost.get(host.id) ?? [];
+                  const visibleInterfaces = hostInterfaces.slice(0, MAX_VISIBLE_IPS);
+                  const hiddenCount =
+                    hostInterfaces.length - visibleInterfaces.length;
 
-              return (
-                <TableRow key={host.id}>
-                  <TableCell>
-                    <div className="flex items-center gap-3 min-w-0">
-                      <div className="relative shrink-0">
-                        <div className="absolute inset-0 rounded-lg bg-gradient-primary blur-md opacity-40" />
-                        <div className="relative w-8 h-8 rounded-lg bg-gradient-primary-vivid flex items-center justify-center text-white shadow-md shadow-primary/30 ring-inner-soft">
-                          <Server size={14} strokeWidth={1.75} />
-                        </div>
-                      </div>
-                      <span className="font-mono font-medium text-foreground truncate">
-                        {host.hostname}
-                      </span>
-                    </div>
-                  </TableCell>
-
-                  <TableCell>
-                    <Chip
-                      size="sm"
-                      variant="flat"
-                      startContent={<KindIcon size={10} className="ml-1" />}
-                      classNames={{ base: kp.base, content: kp.content }}
+                  return (
+                    <Table.Row
+                      key={host.id}
+                      id={host.id}
+                      className="cursor-pointer transition-colors hover:bg-foreground/[0.03] data-[hovered=true]:bg-foreground/[0.03]"
                     >
-                      {kp.long}
-                    </Chip>
-                  </TableCell>
-
-                  <TableCell>
-                    {hostCluster || derived ? (
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        {hostCluster && clusterColors && (
-                          <span
-                            className="inline-flex items-center h-6 px-2 rounded-full border text-[10px] uppercase tracking-wider font-medium whitespace-nowrap"
-                            style={{
-                              borderColor: clusterColors.borderColor,
-                              color: clusterColors.color,
-                            }}
-                          >
-                            {hostCluster.name}
+                      <Table.Cell className={tdClass}>
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div className="relative shrink-0">
+                            <div className="absolute inset-0 rounded-lg bg-gradient-primary blur-md opacity-40" />
+                            <div className="relative w-8 h-8 rounded-lg bg-gradient-primary-vivid flex items-center justify-center text-white shadow-md shadow-primary/30 ring-inner-soft">
+                              <Server size={14} strokeWidth={1.75} />
+                            </div>
+                          </div>
+                          <span className="font-mono font-medium text-foreground truncate">
+                            {host.hostname}
                           </span>
-                        )}
-                        {/* Derived hypervisor cluster: dashed, so membership
-                            ("runs this") stays visually distinct from
-                            placement ("runs on this"). */}
-                        {derived && derivedColors && (
-                          <Tooltip
-                            content={`Runs on nodes of ${derived.name}`}
-                            delay={200}
-                          >
-                            <span
-                              className="inline-flex items-center h-6 px-2 rounded-full border border-dashed text-[10px] uppercase tracking-wider font-medium whitespace-nowrap opacity-70"
-                              style={{
-                                borderColor: derivedColors.borderColor,
-                                color: derivedColors.color,
-                              }}
-                            >
-                              {derived.name}
-                            </span>
-                          </Tooltip>
-                        )}
-                      </div>
-                    ) : (
-                      <span className="text-default-400/50 italic font-sans text-xs">
-                        N/A
-                      </span>
-                    )}
-                  </TableCell>
+                        </div>
+                      </Table.Cell>
 
-                  <TableCell>
-                    {placement ? (
-                      <Tooltip
-                        content={
-                          placement.primary
-                            ? "Current node"
-                            : `Eligible on ${placement.count} node${
-                                placement.count > 1 ? "s" : ""
-                              }; current node unknown`
-                        }
-                        delay={200}
-                      >
+                      <Table.Cell className={tdClass}>
                         <Chip
                           size="sm"
-                          variant="flat"
-                          startContent={<HardDrive size={10} className="ml-1" />}
-                          classNames={{
-                            base:
-                              "h-6 bg-foreground/[0.04] border border-foreground/[0.10]" +
-                              (placement.primary ? "" : " border-dashed"),
-                            content:
-                              "text-[10px] font-mono tracking-wider px-1.5 font-medium " +
-                              (placement.primary
-                                ? "text-default-500"
-                                : "text-default-400"),
-                          }}
+                          variant="soft"
+                          className={`${kp.base} rounded-full`}
                         >
-                          {placement.primary?.hostname ??
-                            placement.single?.hostname ??
-                            `any of ${placement.count}`}
+                          <KindIcon size={10} className="ml-1" />
+                          <Chip.Label className={kp.content}>{kp.long}</Chip.Label>
                         </Chip>
-                      </Tooltip>
-                    ) : (
-                      <span className="text-default-400/50 italic font-sans text-xs">
-                        —
-                      </span>
-                    )}
-                  </TableCell>
+                      </Table.Cell>
 
-                  <TableCell>
-                    {hostLabels.length > 0 ? (
-                      <div className="flex flex-wrap gap-1.5">
-                        {hostLabels.map((l) => {
-                          const c = labelColor(l.id);
-                          return (
-                            <span
-                              key={l.id}
-                              className="inline-flex items-center gap-1 h-6 px-2 rounded-full border text-[10px] uppercase tracking-wider font-medium whitespace-nowrap"
-                              style={{ borderColor: c.borderColor, color: c.color }}
-                            >
-                              <TagIcon size={10} />
-                              {l.name}
-                            </span>
-                          );
-                        })}
-                      </div>
-                    ) : (
-                      <span className="text-default-400/60 italic text-xs">
-                        —
-                      </span>
-                    )}
-                  </TableCell>
-
-                  <TableCell>
-                    {hostInterfaces.length > 0 ? (
-                      <Tooltip
-                        delay={300}
-                        radius="md"
-                        classNames={{
-                          content:
-                            "bg-content1/95 border border-foreground/[0.08] px-3 py-2",
-                        }}
-                        content={
-                          <div className="flex flex-col gap-1.5 min-w-[180px]">
-                            <span className="text-[10px] uppercase tracking-[0.18em] text-default-400 font-medium pb-1 border-b border-foreground/[0.06]">
-                              Interfaces · {hostInterfaces.length}
-                            </span>
-                            {hostInterfaces.map((iface) => (
-                              <div
-                                key={iface.id}
-                                className="flex items-center justify-between gap-3 text-xs"
+                      <Table.Cell className={tdClass}>
+                        {hostCluster || derived ? (
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            {hostCluster && clusterColors && (
+                              <span
+                                className="inline-flex items-center h-6 px-2 rounded-full border text-[10px] uppercase tracking-wider font-medium whitespace-nowrap"
+                                style={{
+                                  borderColor: clusterColors.borderColor,
+                                  color: clusterColors.color,
+                                }}
                               >
-                                <span className="font-mono text-default-500">
-                                  {iface.name}
+                                {hostCluster.name}
+                              </span>
+                            )}
+                            {/* Derived hypervisor cluster: dashed, so membership
+                                ("runs this") stays visually distinct from
+                                placement ("runs on this"). */}
+                            {derived && derivedColors && (
+                              <Tooltip
+                                content={`Runs on nodes of ${derived.name}`}
+                                delay={200}
+                              >
+                                <span
+                                  className="inline-flex items-center h-6 px-2 rounded-full border border-dashed text-[10px] uppercase tracking-wider font-medium whitespace-nowrap opacity-70"
+                                  style={{
+                                    borderColor: derivedColors.borderColor,
+                                    color: derivedColors.color,
+                                  }}
+                                >
+                                  {derived.name}
                                 </span>
-                                <span className="font-mono text-foreground">
-                                  {iface.ip || ipLessLabel(iface)}
-                                </span>
-                              </div>
-                            ))}
+                              </Tooltip>
+                            )}
                           </div>
-                        }
-                      >
-                        <div
-                          tabIndex={hiddenCount > 0 ? 0 : -1}
-                          aria-label={
-                            hiddenCount > 0
-                              ? `${hostInterfaces.length} interfaces — see tooltip for full list`
-                              : undefined
-                          }
-                          onClick={(e) => e.stopPropagation()}
-                          className="flex flex-nowrap items-center gap-1.5 outline-none focus-visible:ring-1 focus-visible:ring-primary/40 rounded-md"
-                        >
-                          {visibleInterfaces.map((iface) =>
-                            iface.ip ? (
-                              <CopyableChip
-                                key={iface.id}
-                                value={iface.ip}
-                                kind="IP"
-                                startContent={
-                                  <Network size={10} className="ml-1" />
-                                }
-                                classNames={{
-                                  base: "h-6 shrink-0 bg-foreground/[0.04] border border-foreground/[0.08]",
-                                  content:
-                                    "text-[10px] font-mono tracking-wider px-1.5 text-default-500 font-medium whitespace-nowrap",
-                                }}
-                              />
-                            ) : (
-                              <Chip
-                                key={iface.id}
-                                size="sm"
-                                variant="flat"
-                                startContent={
-                                  <Network size={10} className="ml-1" />
-                                }
-                                classNames={{
-                                  base: "h-6 shrink-0 bg-foreground/[0.04] border border-foreground/[0.08]",
-                                  content:
-                                    "text-[10px] font-mono tracking-wider px-1.5 text-default-500 font-medium whitespace-nowrap",
-                                }}
-                              >
-                                {ipLessLabel(iface)}
-                              </Chip>
-                            )
-                          )}
-                          {hiddenCount > 0 && (
+                        ) : (
+                          <span className="text-default-400/50 italic font-sans text-xs">
+                            N/A
+                          </span>
+                        )}
+                      </Table.Cell>
+
+                      <Table.Cell className={tdClass}>
+                        {placement ? (
+                          <Tooltip
+                            content={
+                              placement.primary
+                                ? "Current node"
+                                : `Eligible on ${placement.count} node${
+                                    placement.count > 1 ? "s" : ""
+                                  }; current node unknown`
+                            }
+                            delay={200}
+                          >
                             <Chip
                               size="sm"
-                              variant="flat"
-                              classNames={{
-                                base: "h-6 shrink-0 bg-foreground/[0.04] border border-foreground/[0.08]",
-                                content:
-                                  "text-[10px] font-mono tracking-wider px-2 text-default-400 font-medium",
-                              }}
+                              variant="soft"
+                              className={
+                                "h-6 rounded-full bg-foreground/[0.04] border border-foreground/[0.10]" +
+                                (placement.primary ? "" : " border-dashed")
+                              }
                             >
-                              +{hiddenCount}
+                              <HardDrive size={10} className="ml-1" />
+                              <Chip.Label
+                                className={
+                                  "text-[10px] font-mono tracking-wider px-1.5 font-medium " +
+                                  (placement.primary
+                                    ? "text-default-500"
+                                    : "text-default-400")
+                                }
+                              >
+                                {placement.primary?.hostname ??
+                                  placement.single?.hostname ??
+                                  `any of ${placement.count}`}
+                              </Chip.Label>
                             </Chip>
-                          )}
-                        </div>
-                      </Tooltip>
-                    ) : (
-                      <span className="text-default-400/60 italic text-xs">
-                        —
-                      </span>
-                    )}
-                  </TableCell>
+                          </Tooltip>
+                        ) : (
+                          <span className="text-default-400/50 italic font-sans text-xs">
+                            —
+                          </span>
+                        )}
+                      </Table.Cell>
 
-                  <TableCell>
-                    {/* Inline edit shortcut. The row already has its
-                        own click handler (open detail); stop propagation
-                        so clicking this pencil doesn't also navigate. */}
-                    <span
-                      role="button"
-                      tabIndex={0}
-                      aria-label="Edit host"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onEdit(host);
-                      }}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter" || e.key === " ") {
-                          e.stopPropagation();
-                          e.preventDefault();
-                          onEdit(host);
-                        }
-                      }}
-                      className="inline-flex items-center justify-center w-8 h-8 rounded-full text-default-400 hover:text-foreground hover:bg-foreground/[0.06] transition-colors"
-                    >
-                      <Pencil size={14} />
-                    </span>
-                  </TableCell>
-                </TableRow>
-              );
-            }}
-          </TableBody>
+                      <Table.Cell className={tdClass}>
+                        {hostLabels.length > 0 ? (
+                          <div className="flex flex-wrap gap-1.5">
+                            {hostLabels.map((l) => {
+                              const c = labelColor(l.id);
+                              return (
+                                <span
+                                  key={l.id}
+                                  className="inline-flex items-center gap-1 h-6 px-2 rounded-full border text-[10px] uppercase tracking-wider font-medium whitespace-nowrap"
+                                  style={{ borderColor: c.borderColor, color: c.color }}
+                                >
+                                  <TagIcon size={10} />
+                                  {l.name}
+                                </span>
+                              );
+                            })}
+                          </div>
+                        ) : (
+                          <span className="text-default-400/60 italic text-xs">
+                            —
+                          </span>
+                        )}
+                      </Table.Cell>
+
+                      <Table.Cell className={tdClass}>
+                        {hostInterfaces.length > 0 ? (
+                          <Tooltip
+                            contentClassName="px-3 py-2"
+                            content={
+                              <div className="flex flex-col gap-1.5 min-w-[180px]">
+                                <span className="text-[10px] uppercase tracking-[0.18em] text-default-400 font-medium pb-1 border-b border-foreground/[0.06]">
+                                  Interfaces · {hostInterfaces.length}
+                                </span>
+                                {hostInterfaces.map((iface) => (
+                                  <div
+                                    key={iface.id}
+                                    className="flex items-center justify-between gap-3 text-xs"
+                                  >
+                                    <span className="font-mono text-default-500">
+                                      {iface.name}
+                                    </span>
+                                    <span className="font-mono text-foreground">
+                                      {iface.ip || ipLessLabel(iface)}
+                                    </span>
+                                  </div>
+                                ))}
+                              </div>
+                            }
+                          >
+                            <div
+                              tabIndex={hiddenCount > 0 ? 0 : -1}
+                              aria-label={
+                                hiddenCount > 0
+                                  ? `${hostInterfaces.length} interfaces — see tooltip for full list`
+                                  : undefined
+                              }
+                              onClick={(e) => e.stopPropagation()}
+                              className="flex flex-nowrap items-center gap-1.5 outline-none focus-visible:ring-1 focus-visible:ring-primary/40 rounded-md"
+                            >
+                              {visibleInterfaces.map((iface) =>
+                                iface.ip ? (
+                                  <CopyableChip
+                                    key={iface.id}
+                                    value={iface.ip}
+                                    kind="IP"
+                                    startContent={
+                                      <Network size={10} className="ml-1" />
+                                    }
+                                    classNames={{
+                                      base: "h-6 shrink-0 bg-foreground/[0.04] border border-foreground/[0.08]",
+                                      content:
+                                        "text-[10px] font-mono tracking-wider px-1.5 text-default-500 font-medium whitespace-nowrap",
+                                    }}
+                                  />
+                                ) : (
+                                  <Chip
+                                    key={iface.id}
+                                    size="sm"
+                                    variant="soft"
+                                    className="h-6 rounded-full shrink-0 bg-foreground/[0.04] border border-foreground/[0.08]"
+                                  >
+                                    <Network size={10} className="ml-1" />
+                                    <Chip.Label className="text-[10px] font-mono tracking-wider px-1.5 text-default-500 font-medium whitespace-nowrap">
+                                      {ipLessLabel(iface)}
+                                    </Chip.Label>
+                                  </Chip>
+                                )
+                              )}
+                              {hiddenCount > 0 && (
+                                <Chip
+                                  size="sm"
+                                  variant="soft"
+                                  className="h-6 rounded-full shrink-0 bg-foreground/[0.04] border border-foreground/[0.08]"
+                                >
+                                  <Chip.Label className="text-[10px] font-mono tracking-wider px-2 text-default-400 font-medium">+{hiddenCount}</Chip.Label>
+                                </Chip>
+                              )}
+                            </div>
+                          </Tooltip>
+                        ) : (
+                          <span className="text-default-400/60 italic text-xs">
+                            —
+                          </span>
+                        )}
+                      </Table.Cell>
+
+                      <Table.Cell className={tdClass}>
+                        {/* Inline edit shortcut. The row already has its
+                            own click handler (open detail); stop propagation
+                            so clicking this pencil doesn't also navigate. */}
+                        <span
+                          role="button"
+                          tabIndex={0}
+                          aria-label="Edit host"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onEdit(host);
+                          }}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter" || e.key === " ") {
+                              e.stopPropagation();
+                              e.preventDefault();
+                              onEdit(host);
+                            }
+                          }}
+                          className="inline-flex items-center justify-center w-8 h-8 rounded-full text-default-400 hover:text-foreground hover:bg-foreground/[0.06] transition-colors"
+                        >
+                          <Pencil size={14} />
+                        </span>
+                      </Table.Cell>
+                    </Table.Row>
+                  );
+                })}
+              </Table.Body>
+            </Table.Content>
+          </Table.ScrollContainer>
         </Table>
       </div>
     </div>

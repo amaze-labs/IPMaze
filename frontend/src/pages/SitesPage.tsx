@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
-import { Button, Spinner } from "@heroui/react";
+import { Spinner } from "@heroui/react";
 import { Plus, MapPin, RefreshCw } from "lucide-react";
 
 import { listSites } from "@/api/endpoints/sites";
@@ -16,6 +16,7 @@ import { SiteFormModal } from "@/components/sites/SiteFormModal";
 import { EmptyState } from "@/components/common/EmptyState";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { useTenant } from "@/auth/TenantContext";
+import { Button } from "@/components/ui/Button";
 
 export function SitesPage() {
   const navigate = useNavigate();
@@ -90,7 +91,7 @@ export function SitesPage() {
 
           <ReadOnlyTooltip show={!canWrite}>
             <Button
-              color="primary"
+              variant="primary"
               startContent={<Plus size={16} />}
               className="!rounded-full shadow-glow-sm font-medium w-full sm:w-auto"
               isDisabled={!canWrite}
@@ -105,7 +106,7 @@ export function SitesPage() {
       {/* Body */}
       {sitesQuery.isLoading ? (
         <div className="flex items-center justify-center py-24">
-          <Spinner color="primary" size="lg" />
+          <Spinner color="accent" size="lg" />
         </div>
       ) : sitesQuery.isError ? (
         <EmptyState

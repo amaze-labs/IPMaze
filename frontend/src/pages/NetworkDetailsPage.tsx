@@ -95,7 +95,7 @@ export function NetworkDetailsPage() {
   if (networkQuery.isLoading) {
     return (
       <div className="flex items-center justify-center py-24">
-        <Spinner color="primary" size="lg" />
+        <Spinner color="accent" size="lg" />
       </div>
     );
   }
@@ -205,14 +205,12 @@ export function NetworkDetailsPage() {
                     {wifi.band ? (
                       <Chip
                         size="sm"
-                        variant="flat"
-                        classNames={{
-                          base: "h-5 bg-foreground/[0.05] border border-foreground/[0.1]",
-                          content:
-                            "text-[10px] font-mono uppercase tracking-wider px-1.5 text-default-500",
-                        }}
+                        variant="soft"
+                        className="h-5 rounded-full bg-foreground/[0.05] border border-foreground/[0.1]"
                       >
-                        {wifi.band}
+                        <Chip.Label className="text-[10px] font-mono uppercase tracking-wider px-1.5 text-default-500">
+                          {wifi.band}
+                        </Chip.Label>
                       </Chip>
                     ) : null}
                   </span>

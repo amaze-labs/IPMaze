@@ -1,6 +1,7 @@
 import { useState } from "react";
-import { Button } from "@heroui/react";
 import { Check, Copy, Download } from "lucide-react";
+
+import { Button } from "@/components/ui/Button";
 
 interface RecoveryCodesProps {
   codes: string[];
@@ -68,7 +69,7 @@ export function RecoveryCodes({
       <div className="flex flex-wrap gap-2">
         <Button
           type="button"
-          variant="flat"
+          variant="tertiary"
           size="sm"
           className="!rounded-2xl font-medium"
           startContent={copied ? <Check size={14} /> : <Copy size={14} />}
@@ -78,7 +79,7 @@ export function RecoveryCodes({
         </Button>
         <Button
           type="button"
-          variant="flat"
+          variant="tertiary"
           size="sm"
           className="!rounded-2xl font-medium"
           startContent={<Download size={14} />}
@@ -88,7 +89,7 @@ export function RecoveryCodes({
         </Button>
         <Button
           type="button"
-          color="primary"
+          variant="primary"
           size="sm"
           className="!rounded-2xl font-medium ml-auto"
           onPress={onDone}

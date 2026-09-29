@@ -1,12 +1,4 @@
-import {
-  Button,
-  Chip,
-  Modal,
-  ModalBody,
-  ModalContent,
-  ModalFooter,
-  ModalHeader,
-} from "@heroui/react";
+import { Chip } from "@heroui/react";
 
 import {
   Cluster,
@@ -16,6 +8,8 @@ import {
   NetworkAppliance,
   Vip,
 } from "@/api/schemas";
+import { Button } from "@/components/ui/Button";
+import { Modal, ModalBody, ModalFooter, ModalHeader } from "@/components/ui/Modal";
 import { NetworkIpMap } from "./NetworkIpMap";
 
 /**
@@ -53,71 +47,58 @@ export function NetworkIpMapModal({
       onOpenChange={(open) => {
         if (!open) onClose();
       }}
-      backdrop="blur"
       size="5xl"
-      placement="center"
-      scrollBehavior="inside"
-      classNames={{
-        base: "sm:!rounded-3xl bg-content1/95 border border-foreground/[0.08] h-dvh sm:h-[85vh] !max-h-dvh sm:!max-h-[85vh] !m-0 sm:my-0 !rounded-none sm:!max-w-[min(96vw,1600px)]",
-        wrapper: "items-stretch sm:items-center !p-0 sm:p-4 [&>*]:!max-h-dvh",
-        backdrop: "bg-background/70 backdrop-blur-md",
-        header: "border-b border-foreground/[0.06] shrink-0 pt-safe-modal sm:!pt-3",
-        body: "flex flex-col min-h-0 overflow-hidden !p-0",
-        footer: "border-t border-foreground/[0.06] shrink-0 pb-safe-modal sm:!pb-3",
-        closeButton: "hover:bg-foreground/[0.06] top-safe-modal sm:!top-2",
-      }}
+      // Wider and taller than the standard modal: the IP map fills a fixed
+      // 85vh pane at up to 1600px, and its body scrolls on its own.
+      className="sm:!h-[85vh] sm:!max-w-[min(96vw,1600px)] sm:!rounded-3xl"
     >
-      <ModalContent>
-        {(close) => (
-          <>
-            <ModalHeader className="flex flex-col gap-2 pb-4">
-              <span className="text-[10px] uppercase tracking-[0.22em] text-primary-300 font-medium">
-                IP map
+      {(close) => (
+        <>
+          <ModalHeader className="flex flex-col gap-2 pb-4 shrink-0">
+            <span className="text-[10px] uppercase tracking-[0.22em] text-primary-300 font-medium">
+              IP map
+            </span>
+            <div className="flex items-baseline gap-3 flex-wrap">
+              <span className="text-xl font-semibold tracking-tight font-mono leading-tight">
+                {network.subnet}
               </span>
-              <div className="flex items-baseline gap-3 flex-wrap">
-                <span className="text-xl font-semibold tracking-tight font-mono leading-tight">
-                  {network.subnet}
-                </span>
-                {network.vlan != null && (
-                  <Chip
-                    size="sm"
-                    variant="flat"
-                    classNames={{
-                      base: "h-6 bg-primary/15 border border-primary/30",
-                      content:
-                        "text-[10px] font-mono uppercase tracking-wider px-1.5 text-primary-300",
-                    }}
-                  >
+              {network.vlan != null && (
+                <Chip
+                  size="sm"
+                  variant="soft"
+                  className="h-6 rounded-full bg-primary/15 border border-primary/30"
+                >
+                  <Chip.Label className="text-[10px] font-mono uppercase tracking-wider px-1.5 text-primary-300">
                     VLAN {network.vlan}
-                  </Chip>
-                )}
-              </div>
-            </ModalHeader>
+                  </Chip.Label>
+                </Chip>
+              )}
+            </div>
+          </ModalHeader>
 
-            <ModalBody>
-              <NetworkIpMap
-                network={network}
-                interfaces={interfaces}
-                hosts={hosts}
-                vips={vips}
-                clusters={clusters}
-                appliances={appliances}
-                fillParent
-              />
-            </ModalBody>
+          <ModalBody className="flex flex-col min-h-0 overflow-hidden !p-0">
+            <NetworkIpMap
+              network={network}
+              interfaces={interfaces}
+              hosts={hosts}
+              vips={vips}
+              clusters={clusters}
+              appliances={appliances}
+              fillParent
+            />
+          </ModalBody>
 
-            <ModalFooter className="pt-4">
-              <Button
-                variant="light"
-                className="!rounded-2xl"
-                onPress={close}
-              >
-                Close
-              </Button>
-            </ModalFooter>
-          </>
-        )}
-      </ModalContent>
+          <ModalFooter className="pt-4 shrink-0">
+            <Button
+              variant="ghost"
+              className="!rounded-2xl"
+              onPress={close}
+            >
+              Close
+            </Button>
+          </ModalFooter>
+        </>
+      )}
     </Modal>
   );
 }

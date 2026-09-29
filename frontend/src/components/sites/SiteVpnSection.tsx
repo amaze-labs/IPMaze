@@ -1,10 +1,5 @@
 import { useMemo, useState } from "react";
-import {
-  Autocomplete,
-  AutocompleteItem,
-  Button,
-  Input,
-} from "@heroui/react";
+import { ComboBox, Description, Input, Label, ListBox } from "@heroui/react";
 import { Plus, Trash2, ArrowLeftRight } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -17,6 +12,10 @@ import {
 } from "@/api/endpoints/siteVpns";
 import { listSites } from "@/api/endpoints/sites";
 import { useTenant } from "@/auth/TenantContext";
+import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/Button";
+import { TextInput } from "@/components/ui/fields";
+import { Tooltip } from "@/components/ui/Tooltip";
 
 interface SiteVpnSectionProps {
   /** The site we are viewing — used to pick the "this side" of every tunnel. */
@@ -29,40 +28,24 @@ const fieldLabel =
 // Compact in-row inputs styled to blend with the pill container — no
 // borders, transparent background, subtle hover/focus tint. They make
 // the add-form visually match an existing tunnel row.
-const compactInputClassNames = {
-  base: "!w-auto",
-  inputWrapper:
-    "!bg-transparent !shadow-none border-0 !min-h-0 h-7 px-1.5 data-[hover=true]:!bg-foreground/[0.04] group-data-[focus=true]:!bg-foreground/[0.05] data-[focus-visible=true]:!ring-0",
-  input:
-    "text-xs font-mono placeholder:text-default-500 placeholder:font-sans",
-};
+const compactInputClass =
+  "!min-h-0 h-7 px-1.5 py-0 rounded-medium !border-0 !bg-transparent !shadow-none hover:!bg-foreground/[0.04] focus:!bg-foreground/[0.05] text-xs sm:text-xs placeholder:text-default-500";
 
-// Compact Autocomplete styles for the peer-site picker — the
-// `inputWrapper` (Input under the hood) gets the same flat treatment as
-// the IP inputs, and the popover stays bright/blurred.
-const compactAutocompleteInputClassNames = {
-  inputWrapper:
-    "!bg-transparent !shadow-none border-0 !min-h-0 h-7 px-1.5 data-[hover=true]:!bg-foreground/[0.04] group-data-[focus=true]:!bg-foreground/[0.05] data-[focus-visible=true]:!ring-0",
-  input: "text-xs placeholder:text-default-500",
-};
-
-const compactAutocompletePopoverContent =
-  "bg-content1/95 border border-foreground/[0.08] backdrop-blur-xl !p-2";
+// Compact popover for the peer-site picker — stays bright/blurred.
+const compactComboBoxPopoverClass =
+  "bg-content1/95 border border-foreground/[0.08] backdrop-blur-xl";
 
 // Mirror the global EntityAutocomplete / Picker per-item styling.
-// With virtualization off (isVirtualized={false}) items use normal
-// block flow and these classes work as expected.
-const compactAutocompleteItemBaseClass = [
+const compactComboBoxItemClass = [
   "!rounded-lg",
   "!my-1.5",
   "!p-3",
   "!min-h-[48px]",
   "!bg-content2",
   "!border !border-foreground/[0.08]",
-  "data-[hover=true]:!bg-foreground/[0.06]",
-  "data-[hover=true]:!border-foreground/[0.15]",
-  "data-[focus=true]:!bg-foreground/[0.06]",
-  "data-[selectable=true]:focus:!bg-foreground/[0.08]",
+  "data-[hovered=true]:!bg-foreground/[0.06]",
+  "data-[hovered=true]:!border-foreground/[0.15]",
+  "data-[focused=true]:!bg-foreground/[0.06]",
   "transition-colors",
 ].join(" ");
 
@@ -201,36 +184,39 @@ export function SiteVpnSection({ siteId }: SiteVpnSectionProps) {
                     {peerIp}
                   </span>
                 </div>
-                <Button
-                  isIconOnly
-                  size="sm"
-                  variant="light"
-                  className="!rounded-full !w-7 !h-7 !min-w-0"
-                  onPress={() => swapMutation.mutate(vpn)}
-                  isLoading={
-                    swapMutation.isPending && swapMutation.variables?.id === vpn.id
-                  }
-                  isDisabled={!canWrite}
-                  title="Swap sides"
-                >
-                  <ArrowLeftRight size={13} className="text-default-400" />
-                </Button>
-                <Button
-                  isIconOnly
-                  size="sm"
-                  variant="light"
-                  color="danger"
-                  className="!rounded-full !w-7 !h-7 !min-w-0"
-                  onPress={() => deleteMutation.mutate(vpn.id)}
-                  isLoading={
-                    deleteMutation.isPending &&
-                    deleteMutation.variables === vpn.id
-                  }
-                  isDisabled={!canWrite}
-                  title="Remove tunnel"
-                >
-                  <Trash2 size={13} />
-                </Button>
+                <Tooltip content="Swap sides">
+                  <Button
+                    isIconOnly
+                    size="sm"
+                    variant="ghost"
+                    className="!rounded-full !w-7 !h-7 !min-w-0"
+                    onPress={() => swapMutation.mutate(vpn)}
+                    isLoading={
+                      swapMutation.isPending && swapMutation.variables?.id === vpn.id
+                    }
+                    isDisabled={!canWrite}
+                    aria-label="Swap sides"
+                  >
+                    <ArrowLeftRight size={13} className="text-default-400" />
+                  </Button>
+                </Tooltip>
+                <Tooltip content="Remove tunnel">
+                  <Button
+                    isIconOnly
+                    size="sm"
+                    variant="ghost"
+                    className="!rounded-full !w-7 !h-7 !min-w-0 text-danger"
+                    onPress={() => deleteMutation.mutate(vpn.id)}
+                    isLoading={
+                      deleteMutation.isPending &&
+                      deleteMutation.variables === vpn.id
+                    }
+                    isDisabled={!canWrite}
+                    aria-label="Remove tunnel"
+                  >
+                    <Trash2 size={13} />
+                  </Button>
+                </Tooltip>
               </li>
             );
           })}
@@ -244,16 +230,14 @@ export function SiteVpnSection({ siteId }: SiteVpnSectionProps) {
       {canWrite && (
       <div className="flex items-center gap-2 rounded-xl bg-foreground/[0.02] border border-dashed border-foreground/[0.15] px-2 py-1.5">
         <div className="flex-1 min-w-0 flex items-center gap-1.5">
-          <Input
+          <TextInput
             aria-label="This site endpoint"
             placeholder="This IP / FQDN"
             value={draftThisIp}
             onChange={(e) => setDraftThisIp(e.target.value)}
-            variant="flat"
-            radius="md"
             size="sm"
-            classNames={compactInputClassNames}
-            className="flex-1 min-w-0"
+            className="!w-auto flex-1 min-w-0"
+            inputClassName={cn(compactInputClass, "font-mono placeholder:font-sans")}
             autoCapitalize="off"
             autoCorrect="off"
             spellCheck="false"
@@ -263,75 +247,72 @@ export function SiteVpnSection({ siteId }: SiteVpnSectionProps) {
             size={11}
             className="text-default-400 shrink-0"
           />
-          <Autocomplete
+          <ComboBox
             aria-label="Peer site"
-            placeholder="Peer site"
             defaultItems={otherSites}
-            isVirtualized={false}
             selectedKey={draftPeerId || null}
             onSelectionChange={(key) => {
               setDraftPeerId(key == null ? "" : String(key));
             }}
-            variant="flat"
-            radius="md"
-            size="sm"
-            inputProps={{ classNames: compactAutocompleteInputClassNames }}
-            popoverProps={{
-              classNames: { content: compactAutocompletePopoverContent },
-            }}
-            listboxProps={{
-              emptyContent: "No matches",
-            }}
             className="flex-1 min-w-0"
-            isClearable={false}
             isDisabled={otherSites.length === 0}
           >
-            {(s) => {
-              const sub =
-                s.public_subnet ??
-                `${s.latitude.toFixed(2)}, ${s.longitude.toFixed(2)}`;
-              return (
-                <AutocompleteItem
-                  key={s.id}
-                  textValue={s.name}
-                  description={sub}
-                  classNames={{ base: compactAutocompleteItemBaseClass }}
-                >
-                  {s.name}
-                </AutocompleteItem>
-              );
-            }}
-          </Autocomplete>
+            <ComboBox.InputGroup className="w-full">
+              <Input placeholder="Peer site" className={cn(compactInputClass, "w-full")} />
+              <ComboBox.Trigger />
+            </ComboBox.InputGroup>
+            <ComboBox.Popover className={compactComboBoxPopoverClass}>
+              <ListBox<Site> renderEmptyState={() => "No matches"}>
+                {(s) => {
+                  const sub =
+                    s.public_subnet ??
+                    `${s.latitude.toFixed(2)}, ${s.longitude.toFixed(2)}`;
+                  return (
+                    <ListBox.Item
+                      id={s.id}
+                      textValue={s.name}
+                      className={compactComboBoxItemClass}
+                    >
+                      <div className="flex min-w-0 flex-1 flex-col">
+                        <Label className="truncate font-normal">{s.name}</Label>
+                        <Description>{sub}</Description>
+                      </div>
+                      <ListBox.ItemIndicator />
+                    </ListBox.Item>
+                  );
+                }}
+              </ListBox>
+            </ComboBox.Popover>
+          </ComboBox>
           <span className="text-default-400 shrink-0 text-xs">·</span>
-          <Input
+          <TextInput
             aria-label="Peer site endpoint"
             placeholder="Peer IP / FQDN"
             value={draftPeerIp}
             onChange={(e) => setDraftPeerIp(e.target.value)}
-            variant="flat"
-            radius="md"
             size="sm"
-            classNames={compactInputClassNames}
-            className="flex-1 min-w-0"
+            className="!w-auto flex-1 min-w-0"
+            inputClassName={cn(compactInputClass, "font-mono placeholder:font-sans")}
             autoCapitalize="off"
             autoCorrect="off"
             spellCheck="false"
             isDisabled={otherSites.length === 0}
           />
         </div>
-        <Button
-          isIconOnly
-          size="sm"
-          variant="light"
-          color="primary"
-          className="!rounded-full !w-7 !h-7 !min-w-0 shrink-0"
-          onPress={onAdd}
-          isLoading={createMutation.isPending}
-          isDisabled={otherSites.length === 0}
-          title="Add tunnel"
-        >
-          <Plus size={14} />
-        </Button>
+        <Tooltip content="Add tunnel" className="shrink-0">
+          <Button
+            isIconOnly
+            size="sm"
+            variant="ghost"
+            className="!rounded-full !w-7 !h-7 !min-w-0 shrink-0 text-primary"
+            onPress={onAdd}
+            isLoading={createMutation.isPending}
+            isDisabled={otherSites.length === 0}
+            aria-label="Add tunnel"
+          >
+            <Plus size={14} />
+          </Button>
+        </Tooltip>
       </div>
       )}
 

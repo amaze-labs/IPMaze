@@ -1,5 +1,6 @@
 import { ReactElement } from "react";
-import { Tooltip } from "@heroui/react";
+
+import { Tooltip } from "@/components/ui/Tooltip";
 
 /**
  * Wraps a write-control (Button, icon button, …) so that — when the active
@@ -19,17 +20,14 @@ export function ReadOnlyTooltip({
 }) {
   if (!show) return children;
   return (
+    // The Tooltip's own inline-flex trigger wrapper still receives hover
+    // when the disabled Button inside it swallows pointer events.
     <Tooltip
       content="Read-only (viewer role)"
       delay={200}
-      radius="md"
-      classNames={{
-        content: "bg-content1/95 border border-foreground/[0.08] text-xs",
-      }}
+      contentClassName="text-xs"
     >
-      {/* A disabled HeroUI Button swallows pointer events, so the tooltip
-          needs a wrapping span to still receive hover. */}
-      <span className="inline-flex">{children}</span>
+      {children}
     </Tooltip>
   );
 }

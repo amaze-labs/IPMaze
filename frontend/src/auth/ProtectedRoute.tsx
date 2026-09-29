@@ -9,7 +9,7 @@ export function ProtectedRoute({ children }: { children?: ReactNode }) {
   if (isLoading) {
     return (
       <div className="min-h-dvh flex items-center justify-center bg-background">
-        <Spinner color="primary" size="lg" />
+        <Spinner color="accent" size="lg" />
       </div>
     );
   }

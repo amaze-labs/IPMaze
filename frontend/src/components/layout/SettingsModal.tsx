@@ -1,24 +1,6 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import {
-  Button,
-  Chip,
-  Input,
-  Modal,
-  ModalBody,
-  ModalContent,
-  ModalFooter,
-  ModalHeader,
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-  Select,
-  SelectItem,
-  Switch,
-  Tab,
-  Tabs,
-  Tooltip,
-} from "@heroui/react";
+import { Chip, Popover, Pressable, Tabs } from "@heroui/react";
 import { HexColorInput, HexColorPicker } from "react-colorful";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -61,6 +43,15 @@ import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { ACCENT_PRESETS, useTheme } from "@/theme/ThemeContext";
 import { fileToResizedAvatar, profileAvatarSrc } from "@/lib/avatar";
 import { getInitials } from "@/lib/utils";
+import { Button } from "@/components/ui/Button";
+import {
+  SelectInput,
+  SelectItem,
+  TextInput,
+  ToggleSwitch,
+} from "@/components/ui/fields";
+import { Modal, ModalBody, ModalFooter, ModalHeader } from "@/components/ui/Modal";
+import { Tooltip } from "@/components/ui/Tooltip";
 
 interface SettingsModalProps {
   isOpen: boolean;
@@ -72,16 +63,21 @@ interface SettingsModalProps {
 const fieldLabel =
   "block text-[10px] uppercase tracking-[0.18em] text-default-500 font-medium pl-1 mb-1";
 
-const inputClassNames = {
-  inputWrapper:
-    "bg-foreground/[0.03] border-foreground/[0.08] data-[hover=true]:border-foreground/[0.15] group-data-[focus=true]:border-primary/70 group-data-[focus=true]:bg-foreground/[0.05] data-[focus-visible=true]:!ring-0 data-[focus-visible=true]:!ring-offset-0 shadow-none",
-  input: "text-sm placeholder:text-default-500",
-};
-
 const sectionTitle =
   "text-[10px] uppercase tracking-[0.18em] text-default-500 font-medium pl-1 mb-2";
 
 const dividerSection = "pt-4 mt-4 border-t border-foreground/[0.06]";
+
+// HeroUI 2's "underlined" tabs: content-width tabs on a hairline, muted
+// until selected, an accent underline under the active one.
+const TABS = [
+  { id: "account", label: "Account", icon: UserIcon },
+  { id: "appearance", label: "Appearance", icon: Palette },
+  { id: "data", label: "Data", icon: Database },
+] as const;
+const tabClassName =
+  "w-auto px-2 h-9 font-normal text-default-400 data-[selected=true]:font-medium data-[selected=true]:text-foreground";
+const panelClassName = "mt-0 px-0 pt-4 pb-3";
 
 const WORKSPACE_ROLE_LABEL: Record<string, string> = {
   admin: "Admin",
@@ -116,15 +112,7 @@ export function SettingsModal({
       return content;
     }
     return (
-      <Tooltip
-        content={managedSettingTooltip}
-        delay={300}
-        radius="md"
-        placement="top"
-        classNames={{
-          content: "bg-content1/95 border border-foreground/[0.08]",
-        }}
-      >
+      <Tooltip content={managedSettingTooltip} placement="top" className="block">
         <div className="block cursor-not-allowed">{content}</div>
       </Tooltip>
     );
@@ -603,33 +591,16 @@ export function SettingsModal({
   };
 
   return (
-    <Modal
-      isOpen={isOpen}
-      onOpenChange={(open) => {
-        if (!open) onClose();
-      }}
-      backdrop="blur"
-      size="xl"
-      placement="center"
-      scrollBehavior="inside"
-      classNames={{
-        // Desktop: `sm:h-auto` + `sm:!max-h-[85vh]`, the same shape every
-        // form modal uses — the dialog hugs its content and only the body
-        // scrolls (scrollBehavior="inside"), header and footer stay put.
-        // Mobile keeps the full-screen sheet.
-        base: "sm:!rounded-3xl !rounded-none !m-0 sm:my-0 h-dvh sm:h-auto !max-h-dvh sm:!max-h-[85vh] bg-content1/95 border border-foreground/[0.08]",
-        // The dvh clamp on the wrapper's child is a MOBILE guard and has to
-        // stay scoped to it: unscoped it also matches on desktop, where it
-        // wins over the base's own max-height — same specificity, but
-        // Tailwind emits arbitrary-variant utilities after the responsive
-        // ones — and stretches the dialog back to the full viewport.
-        wrapper: "items-stretch sm:items-center !p-0 sm:p-4 max-sm:[&>*]:!max-h-dvh",
-        backdrop: "bg-background/70 backdrop-blur-md",
-        header: "border-b border-foreground/[0.06] pt-safe-modal sm:!pt-3",
-        footer: "border-t border-foreground/[0.06] pb-safe-modal sm:!pb-3",
-        closeButton: "hover:bg-foreground/[0.06] top-safe-modal sm:!top-2",
-      }}>
-      <ModalContent>
+    <>
+      <Modal
+        isOpen={isOpen}
+        onOpenChange={(open) => {
+          if (!open) onClose();
+        }}
+        size="xl"
+        // The one departure from the standard modal: a rounder corner.
+        className="sm:!rounded-3xl"
+      >
         {(close) => (
           <>
             <ModalHeader className="pb-3">
@@ -642,28 +613,23 @@ export function SettingsModal({
               <Tabs
                 selectedKey={selectedTab}
                 onSelectionChange={(key) => setSelectedTab(String(key))}
-                variant="underlined"
-                color="primary"
-                size="md"
-                aria-label="Settings tabs"
-                classNames={{
-                  base: "w-full",
-                  tabList: "gap-4 p-0 border-b border-foreground/[0.06] -mt-1",
-                  cursor: "bg-primary",
-                  tab: "px-2 h-9 data-[selected=true]:font-medium",
-                  tabContent:
-                    "text-default-400 group-data-[selected=true]:text-foreground",
-                  panel: "pt-4 px-0",
-                }}>
+                variant="secondary"
+                className="w-full gap-0">
+                <Tabs.ListContainer className="-mt-1 border-foreground/[0.06]">
+                  <Tabs.List aria-label="Settings tabs" className="gap-4">
+                    {TABS.map(({ id, label, icon: Icon }) => (
+                      <Tabs.Tab key={id} id={id} className={tabClassName}>
+                        <span className="inline-flex items-center gap-1.5 text-sm">
+                          <Icon size={14} strokeWidth={1.75} />
+                          {label}
+                        </span>
+                        <Tabs.Indicator className="bg-primary" />
+                      </Tabs.Tab>
+                    ))}
+                  </Tabs.List>
+                </Tabs.ListContainer>
                 {/* ============================ ACCOUNT ============================ */}
-                <Tab
-                  key="account"
-                  title={
-                    <span className="inline-flex items-center gap-1.5 text-sm">
-                      <UserIcon size={14} strokeWidth={1.75} />
-                      Account
-                    </span>
-                  }>
+                <Tabs.Panel id="account" className={panelClassName}>
                   <div>
                     {/* Profile -------------------------------------------- */}
                     <section>
@@ -757,19 +723,16 @@ export function SettingsModal({
                               Username
                             </label>
                             {withManagedTooltip(
-                              <Input
+                              <TextInput
                                 id="settings-username"
                                 aria-label="Username"
                                 value={username}
                                 onValueChange={setUsername}
                                 isDisabled={!profileEditingAllowed}
-                                variant="bordered"
-                                radius="md"
                                 size="sm"
                                 autoCapitalize="off"
                                 autoCorrect="off"
                                 spellCheck="false"
-                                classNames={inputClassNames}
                               />,
                             )}
                           </div>
@@ -780,16 +743,13 @@ export function SettingsModal({
                               Display name
                             </label>
                             {withManagedTooltip(
-                              <Input
+                              <TextInput
                                 id="settings-fullname"
                                 aria-label="Display name"
                                 value={fullName}
                                 onValueChange={setFullName}
                                 isDisabled={!profileEditingAllowed}
-                                variant="bordered"
-                                radius="md"
                                 size="sm"
-                                classNames={inputClassNames}
                               />,
                             )}
                           </div>
@@ -800,20 +760,17 @@ export function SettingsModal({
                               Email
                             </label>
                             {withManagedTooltip(
-                              <Input
+                              <TextInput
                                 id="settings-email"
                                 aria-label="Email"
                                 type="email"
                                 value={email}
                                 onValueChange={setEmail}
                                 isDisabled={!profileEditingAllowed}
-                                variant="bordered"
-                                radius="md"
                                 size="sm"
                                 autoCapitalize="off"
                                 autoCorrect="off"
                                 spellCheck="false"
-                                classNames={inputClassNames}
                                 description="Used for Gravatar when no custom avatar is uploaded."
                               />,
                             )}
@@ -838,7 +795,7 @@ export function SettingsModal({
                       {profileEditingAllowed && (
                         <div className="flex justify-end mt-3">
                           <Button
-                            color="primary"
+                            variant="primary"
                             size="sm"
                             className="!rounded-2xl shadow-glow-sm font-medium"
                             isLoading={accountMutation.isPending}
@@ -860,48 +817,42 @@ export function SettingsModal({
                         The workspace you land in when you sign in. Changes
                         apply on your next login.
                       </p>
-                      <Select
+                      <SelectInput
                         aria-label="Default workspace"
                         className="max-w-sm"
-                        variant="bordered"
-                        radius="md"
                         size="sm"
-                        selectedKeys={[defaultWorkspaceKey]}
-                        disallowEmptySelection
+                        value={defaultWorkspaceKey}
                         isDisabled={defaultWorkspaceMutation.isPending}
-                        onChange={(e) => {
-                          const v = e.target.value;
-                          if (!v) return;
+                        onChange={(k) => {
+                          if (k == null) return;
+                          const v = String(k);
                           const next = v === "personal" ? null : v;
                           if (next === (user?.default_tenant_id ?? null)) return;
                           defaultWorkspaceMutation.mutate(next);
-                        }}
-                        classNames={{ trigger: inputClassNames.inputWrapper }}>
-                        {[
-                          <SelectItem key="personal" textValue="Personal">
-                            Personal
-                          </SelectItem>,
-                          ...tenants.map((t) => (
-                            <SelectItem
-                              key={t.id}
-                              textValue={t.name}
-                              endContent={
-                                <Chip
-                                  size="sm"
-                                  radius="full"
-                                  variant="flat"
-                                  color={t.role === "viewer" ? "default" : "primary"}
-                                  classNames={{
-                                    content: "text-[10px] font-medium",
-                                  }}>
+                        }}>
+                        <SelectItem id="personal" textValue="Personal">
+                          Personal
+                        </SelectItem>
+                        {tenants.map((t) => (
+                          <SelectItem
+                            key={t.id}
+                            id={t.id}
+                            textValue={t.name}
+                            endContent={
+                              <Chip
+                                size="sm"
+                                variant="soft"
+                                color={t.role === "viewer" ? "default" : "accent"}
+                                className="rounded-full">
+                                <Chip.Label className="text-[10px] font-medium">
                                   {WORKSPACE_ROLE_LABEL[t.role] ?? t.role}
-                                </Chip>
-                              }>
-                              {t.name}
-                            </SelectItem>
-                          )),
-                        ]}
-                      </Select>
+                                </Chip.Label>
+                              </Chip>
+                            }>
+                            {t.name}
+                          </SelectItem>
+                        ))}
+                      </SelectInput>
                       {workspaceError && (
                         <p className="text-[11px] text-danger mt-2 pl-1">
                           {workspaceError}
@@ -922,13 +873,11 @@ export function SettingsModal({
                               className={fieldLabel}>
                               Current password
                             </label>
-                            <Input
+                            <TextInput
                               id="old-password"
                               type={showPw ? "text" : "password"}
                               value={oldPassword}
                               onValueChange={setOldPassword}
-                              variant="bordered"
-                              radius="md"
                               size="sm"
                               autoComplete="current-password"
                               endContent={
@@ -946,7 +895,6 @@ export function SettingsModal({
                                   )}
                                 </button>
                               }
-                              classNames={inputClassNames}
                             />
                           </div>
                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -956,16 +904,13 @@ export function SettingsModal({
                                 className={fieldLabel}>
                                 New password
                               </label>
-                              <Input
+                              <TextInput
                                 id="new-password"
                                 type={showPw ? "text" : "password"}
                                 value={newPassword}
                                 onValueChange={setNewPassword}
-                                variant="bordered"
-                                radius="md"
                                 size="sm"
                                 autoComplete="new-password"
-                                classNames={inputClassNames}
                               />
                             </div>
                             <div>
@@ -974,16 +919,13 @@ export function SettingsModal({
                                 className={fieldLabel}>
                                 Confirm new password
                               </label>
-                              <Input
+                              <TextInput
                                 id="confirm-password"
                                 type={showPw ? "text" : "password"}
                                 value={confirmPassword}
                                 onValueChange={setConfirmPassword}
-                                variant="bordered"
-                                radius="md"
                                 size="sm"
                                 autoComplete="new-password"
-                                classNames={inputClassNames}
                               />
                             </div>
                           </div>
@@ -1026,7 +968,7 @@ export function SettingsModal({
                             )}
                             <Button
                               type="submit"
-                              color="primary"
+                              variant="primary"
                               size="sm"
                               className="!rounded-2xl shadow-glow-sm font-medium"
                               isLoading={passwordMutation.isPending}
@@ -1074,19 +1016,13 @@ export function SettingsModal({
                         </p>
                       ) : tokenQuery.data?.token ? (
                         <div className="space-y-2.5">
-                          <Input
+                          <TextInput
                             aria-label="API token"
                             value={tokenQuery.data.token}
                             type={showToken ? "text" : "password"}
-                            readOnly
-                            variant="bordered"
-                            radius="md"
+                            isReadOnly
                             size="sm"
-                            classNames={{
-                              inputWrapper: inputClassNames.inputWrapper,
-                              input:
-                                "text-xs font-mono tracking-tight placeholder:text-default-500",
-                            }}
+                            inputClassName="text-xs font-mono tracking-tight"
                             endContent={
                               <button
                                 type="button"
@@ -1106,7 +1042,7 @@ export function SettingsModal({
 
                           <Button
                             type="button"
-                            color="primary"
+                            variant="primary"
                             className="!rounded-2xl w-full font-medium"
                             startContent={
                               tokenCopied ? (
@@ -1122,22 +1058,20 @@ export function SettingsModal({
                           <div className="flex flex-wrap gap-2">
                             <Button
                               type="button"
-                              variant="flat"
-                              color="warning"
+                              variant="ghost"
                               size="sm"
                               startContent={<RotateCw size={12} />}
-                              className="!rounded-2xl font-medium"
+                              className="!rounded-2xl font-medium bg-warning/15 text-warning hover:bg-warning/25"
                               isLoading={resetTokenMutation.isPending}
                               onPress={() => setShowResetTokenConfirm(true)}>
                               Reset
                             </Button>
                             <Button
                               type="button"
-                              variant="light"
-                              color="danger"
+                              variant="ghost"
                               size="sm"
                               startContent={<Trash2 size={12} />}
-                              className="!rounded-2xl font-medium"
+                              className="!rounded-2xl font-medium text-danger"
                               isLoading={revokeTokenMutation.isPending}
                               onPress={() => setShowRevokeTokenConfirm(true)}>
                               Revoke
@@ -1151,7 +1085,7 @@ export function SettingsModal({
                           </p>
                           <Button
                             type="button"
-                            color="primary"
+                            variant="primary"
                             size="sm"
                             startContent={<Key size={14} />}
                             className="!rounded-2xl shadow-glow-sm font-medium"
@@ -1163,17 +1097,10 @@ export function SettingsModal({
                       )}
                     </section>
                   </div>
-                </Tab>
+                </Tabs.Panel>
 
                 {/* ========================= APPEARANCE ========================= */}
-                <Tab
-                  key="appearance"
-                  title={
-                    <span className="inline-flex items-center gap-1.5 text-sm">
-                      <Palette size={14} strokeWidth={1.75} />
-                      Appearance
-                    </span>
-                  }>
+                <Tabs.Panel id="appearance" className={panelClassName}>
                   <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
                     {/* Theme ---------------------------------------------- */}
                     <div className="flex items-center justify-between gap-4">
@@ -1192,17 +1119,13 @@ export function SettingsModal({
                           </p>
                         </div>
                       </div>
-                      <Switch
+                      <ToggleSwitch
                         size="md"
-                        color="primary"
+                        aria-label="Dark mode"
                         isSelected={isDark}
                         onValueChange={onThemeChange}
-                        thumbIcon={({ isSelected, className }) =>
-                          isSelected ? (
-                            <Moon className={className} size={10} />
-                          ) : (
-                            <Sun className={className} size={10} />
-                          )
+                        thumbIcon={({ isSelected }) =>
+                          isSelected ? <Moon size={10} /> : <Sun size={10} />
                         }
                       />
                     </div>
@@ -1238,14 +1161,8 @@ export function SettingsModal({
                             />
                           );
                         })}
-                        <Popover
-                          placement="bottom"
-                          backdrop="opaque"
-                          classNames={{
-                            content:
-                              "bg-content2/95 border border-foreground/[0.08] backdrop-blur-xl p-3",
-                          }}>
-                          <PopoverTrigger>
+                        <Popover>
+                          <Pressable>
                             <button
                               type="button"
                               aria-label="Custom color"
@@ -1256,9 +1173,13 @@ export function SettingsModal({
                                   "conic-gradient(from 0deg, #ef4444, #f59e0b, #10b981, #06b6d4, #6366f1, #ec4899, #ef4444)",
                               }}
                             />
-                          </PopoverTrigger>
-                          <PopoverContent>
-                            <div className="flex flex-col gap-2.5">
+                          </Pressable>
+                          <Popover.Content
+                            placement="bottom"
+                            className="rounded-large bg-content2/95 border border-foreground/[0.08] backdrop-blur-xl">
+                            <Popover.Dialog
+                              aria-label="Custom accent color"
+                              className="flex flex-col gap-2.5 p-3">
                               <HexColorPicker
                                 color={accent.hex}
                                 onChange={(hex) =>
@@ -1279,8 +1200,8 @@ export function SettingsModal({
                                   className="flex-1 px-2 py-1 rounded-md bg-foreground/[0.04] border border-foreground/[0.08] text-sm font-mono uppercase outline-none focus:border-primary/70 focus:bg-foreground/[0.05]"
                                 />
                               </div>
-                            </div>
-                          </PopoverContent>
+                            </Popover.Dialog>
+                          </Popover.Content>
                         </Popover>
                       </div>
                       <p className="text-[10px] text-default-500 mt-3">
@@ -1292,17 +1213,10 @@ export function SettingsModal({
                       </p>
                     </div>
                   </div>
-                </Tab>
+                </Tabs.Panel>
 
                 {/* ============================= DATA ============================= */}
-                <Tab
-                  key="data"
-                  title={
-                    <span className="inline-flex items-center gap-1.5 text-sm">
-                      <Database size={14} strokeWidth={1.75} />
-                      Data
-                    </span>
-                  }>
+                <Tabs.Panel id="data" className={panelClassName}>
                   <div className="space-y-3">
                     <div className="flex items-start gap-3">
                       <div className="w-9 h-9 rounded-xl bg-foreground/[0.04] border border-foreground/[0.06] flex items-center justify-center text-default-500 shrink-0">
@@ -1351,7 +1265,7 @@ export function SettingsModal({
                     <div className="flex flex-wrap gap-2">
                       <Button
                         type="button"
-                        color="primary"
+                        variant="primary"
                         size="sm"
                         startContent={<Download size={14} />}
                         className="!rounded-2xl shadow-glow-sm font-medium"
@@ -1361,7 +1275,7 @@ export function SettingsModal({
                       </Button>
                       <Button
                         type="button"
-                        variant="bordered"
+                        variant="outline"
                         size="sm"
                         startContent={<Upload size={14} />}
                         className="!rounded-2xl font-medium"
@@ -1392,7 +1306,7 @@ export function SettingsModal({
                           </p>
                           <Button
                             type="button"
-                            color="primary"
+                            variant="primary"
                             size="sm"
                             startContent={<Building2 size={14} />}
                             className="!rounded-2xl shadow-glow-sm font-medium"
@@ -1423,8 +1337,7 @@ export function SettingsModal({
                         )}
                         <Button
                           type="button"
-                          color="danger"
-                          variant="flat"
+                          variant="danger-soft"
                           size="sm"
                           startContent={<Trash2 size={14} />}
                           className="!rounded-2xl font-medium"
@@ -1435,22 +1348,21 @@ export function SettingsModal({
                       </section>
                     </div>
                   </div>
-                </Tab>
+                </Tabs.Panel>
               </Tabs>
             </ModalBody>
 
             <ModalFooter className="flex justify-between gap-2 pt-3">
               <Button
-                variant="light"
-                color="danger"
+                variant="ghost"
                 size="sm"
-                className="!rounded-2xl"
+                className="!rounded-2xl text-danger"
                 startContent={<LogOut size={14} />}
                 onPress={onSignOut}>
                 Sign out
               </Button>
               <Button
-                variant="light"
+                variant="ghost"
                 size="sm"
                 className="!rounded-2xl"
                 onPress={close}>
@@ -1459,7 +1371,7 @@ export function SettingsModal({
             </ModalFooter>
           </>
         )}
-      </ModalContent>
+      </Modal>
 
       <ConfirmDialog
         isOpen={pendingImport !== null}
@@ -1548,6 +1460,6 @@ export function SettingsModal({
         onClose={() => setShowConvertToTenant(false)}
         onConverted={onClose}
       />
-    </Modal>
+    </>
   );
 }

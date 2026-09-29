@@ -1,17 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import {
-  Button,
-  Input,
-  Modal,
-  ModalBody,
-  ModalContent,
-  ModalFooter,
-  ModalHeader,
-  Switch,
-  Textarea,
-  Tooltip,
-} from "@heroui/react";
 import { useForm, Controller } from "react-hook-form";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -71,6 +59,10 @@ import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { UuidChip } from "@/components/common/UuidChip";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { useTenant } from "@/auth/TenantContext";
+import { Button } from "@/components/ui/Button";
+import { TextAreaInput, TextInput, ToggleSwitch } from "@/components/ui/fields";
+import { Modal, ModalBody, ModalFooter, ModalHeader } from "@/components/ui/Modal";
+import { Tooltip } from "@/components/ui/Tooltip";
 import {
   InterfaceFormModal,
   StagedInterfaceValues,
@@ -138,12 +130,6 @@ const STAGED_ADDRESSING: { value: Addressing; label: string }[] = [
 
 const fieldLabel =
   "block text-[10px] uppercase tracking-[0.18em] text-default-500 font-medium pl-1 mb-1.5";
-
-const inputClassNames = {
-  inputWrapper:
-    "bg-foreground/[0.03] border-foreground/[0.08] data-[hover=true]:border-foreground/[0.15] group-data-[focus=true]:border-primary/70 group-data-[focus=true]:bg-foreground/[0.05] data-[focus-visible=true]:!ring-0 data-[focus-visible=true]:!ring-offset-0 shadow-none",
-  input: "text-sm placeholder:text-default-500",
-};
 
 
 const emptyForm = (): FormValues => ({
@@ -265,28 +251,23 @@ function InlineInterfaceRow({
   return (
     <div className="rounded-2xl bg-foreground/[0.02] border border-foreground/[0.06] p-3 space-y-3">
       <div className="flex items-center gap-2">
-        <Input
+        <TextInput
           value={row.name}
           onChange={(e) => onChange({ name: e.target.value })}
           isDisabled={!canWrite}
           placeholder="Interface name (e.g. eth0)"
           aria-label={`Interface ${index + 1} name`}
-          variant="bordered"
-          radius="md"
           size="sm"
-          classNames={inputClassNames}
           autoCapitalize="off"
           autoCorrect="off"
           spellCheck="false"
         />
         <Button
           type="button"
+          variant="ghost"
           isIconOnly
           size="sm"
-          radius="full"
-          variant="light"
-          color="danger"
-          className="h-8 w-8 min-w-8 shrink-0"
+          className="h-8 w-8 min-w-8 shrink-0 text-danger rounded-full"
           isDisabled={!canWrite}
           onPress={onRemove}
           aria-label={`Remove interface ${index + 1}`}
@@ -365,7 +346,7 @@ function InlineInterfaceRow({
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
         <div>
-          <Input
+          <TextInput
             value={row.ip ?? ""}
             onChange={(e) => onChange({ ip: e.target.value || null })}
             isDisabled={
@@ -381,10 +362,7 @@ function InlineInterfaceRow({
                     : "Select a network first"
             }
             aria-label={`Interface ${index + 1} IP`}
-            variant="bordered"
-            radius="md"
             size="sm"
-            classNames={inputClassNames}
             autoCapitalize="off"
             autoCorrect="off"
             spellCheck="false"
@@ -407,16 +385,13 @@ function InlineInterfaceRow({
             </button>
           )}
         </div>
-        <Input
+        <TextInput
           value={row.mac ?? ""}
           onChange={(e) => onChange({ mac: e.target.value || null })}
           isDisabled={!canWrite}
           placeholder="MAC (optional)"
           aria-label={`Interface ${index + 1} MAC`}
-          variant="bordered"
-          radius="md"
           size="sm"
-          classNames={inputClassNames}
           autoCapitalize="off"
           autoCorrect="off"
           spellCheck="false"
@@ -430,9 +405,8 @@ function InlineInterfaceRow({
             VLAN-tagged (802.1Q)
           </span>
         </div>
-        <Switch
+        <ToggleSwitch
           size="sm"
-          color="primary"
           isSelected={row.tagged}
           onValueChange={(v) => onChange({ tagged: v })}
           isDisabled={!canWrite}
@@ -987,1011 +961,971 @@ export function HostFormModal({
         onOpenChange={(open) => {
           if (!open) onClose();
         }}
-        backdrop="blur"
         size="2xl"
-        placement="center"
-        scrollBehavior="inside"
-        classNames={{
-          base: "my-0 sm:my-8 rounded-none sm:rounded-large h-[100dvh] sm:h-auto max-h-[100dvh] sm:max-h-[85vh] bg-content1/95 border border-foreground/[0.08]",
-          wrapper: "items-end sm:items-center !p-0 sm:p-4",
-          backdrop: "bg-background/70 backdrop-blur-md",
-          header: "border-b border-foreground/[0.06] pt-safe-modal sm:!pt-3",
-          footer: "border-t border-foreground/[0.06] pb-safe-modal sm:!pb-3",
-          closeButton: "hover:bg-foreground/[0.06] top-safe-modal sm:!top-2",
-        }}
       >
-        <ModalContent>
-          {(close) => (
-            <>
-              <ModalHeader className="flex flex-col gap-2 pb-4">
-                <span className="text-[10px] uppercase tracking-[0.22em] text-primary-300 font-medium">
-                  {isEdit ? "Edit host" : "New host"}
-                </span>
-                <span className="text-xl font-semibold tracking-tight font-mono leading-tight">
-                  {isEdit ? host!.hostname : "Add a new host"}
-                </span>
-                {isEdit && host && (
-                  <div className="pt-0.5 flex items-center gap-2 flex-wrap">
-                    <UuidChip value={host.id} truncate={false} />
-                    {/* The editor is the way in now (#143), so the read view
-                        needs a way out of it. */}
-                    <Link
-                      to={`/hosts/${host.id}`}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-foreground/[0.1] px-2 py-1 text-[11px] text-default-500 hover:text-foreground hover:bg-foreground/[0.04] transition-colors"
-                    >
-                      <ExternalLink size={11} />
-                      Open page
-                    </Link>
-                  </div>
-                )}
-              </ModalHeader>
+        {(close) => (
+          <>
+            <ModalHeader className="flex flex-col gap-2 pb-4">
+              <span className="text-[10px] uppercase tracking-[0.22em] text-primary-300 font-medium">
+                {isEdit ? "Edit host" : "New host"}
+              </span>
+              <span className="text-xl font-semibold tracking-tight font-mono leading-tight">
+                {isEdit ? host!.hostname : "Add a new host"}
+              </span>
+              {isEdit && host && (
+                <div className="pt-0.5 flex items-center gap-2 flex-wrap">
+                  <UuidChip value={host.id} truncate={false} />
+                  {/* The editor is the way in now (#143), so the read view
+                      needs a way out of it. */}
+                  <Link
+                    to={`/hosts/${host.id}`}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-foreground/[0.1] px-2 py-1 text-[11px] text-default-500 hover:text-foreground hover:bg-foreground/[0.04] transition-colors"
+                  >
+                    <ExternalLink size={11} />
+                    Open page
+                  </Link>
+                </div>
+              )}
+            </ModalHeader>
 
-              <ModalBody className="py-5">
-                <form
-                  id="host-form"
-                  onSubmit={handleSubmit((values) => {
-                    if (!isEdit) {
-                      // Every staged interface that carries data needs a name.
-                      const unnamed = staged
-                        .filter(stagedHasContent)
-                        .some((s) => !s.name.trim());
-                      if (unnamed) {
-                        setStagedError("Each interface needs a name.");
-                        return;
-                      }
-                      setStagedError(null);
+            <ModalBody className="py-5">
+              <form
+                id="host-form"
+                onSubmit={handleSubmit((values) => {
+                  if (!isEdit) {
+                    // Every staged interface that carries data needs a name.
+                    const unnamed = staged
+                      .filter(stagedHasContent)
+                      .some((s) => !s.name.trim());
+                    if (unnamed) {
+                      setStagedError("Each interface needs a name.");
+                      return;
                     }
-                    mutation.mutate(values);
-                  })}
-                  className="space-y-5"
-                >
-                  {/* Hostname */}
-                  <div>
-                    <label htmlFor="host-hostname" className={fieldLabel}>
-                      Hostname
-                    </label>
-                    <Controller
-                      control={control}
-                      name="hostname"
-                      rules={{
-                        required: "Hostname is required",
-                        maxLength: { value: 64, message: "Max 64 characters" },
-                      }}
-                      render={({ field }) => (
-                        <Input
-                          {...field}
-                          id="host-hostname"
-                          aria-label="Hostname"
-                          variant="bordered"
-                          radius="md"
-                          isRequired
-                          isInvalid={!!errors.hostname}
-                          errorMessage={errors.hostname?.message}
-                          classNames={inputClassNames}
-                          autoCapitalize="off"
-                          autoCorrect="off"
-                          spellCheck="false"
-                        />
-                      )}
-                    />
-                  </div>
+                    setStagedError(null);
+                  }
+                  mutation.mutate(values);
+                })}
+                className="space-y-5"
+              >
+                {/* Hostname */}
+                <div>
+                  <label htmlFor="host-hostname" className={fieldLabel}>
+                    Hostname
+                  </label>
+                  <Controller
+                    control={control}
+                    name="hostname"
+                    rules={{
+                      required: "Hostname is required",
+                      maxLength: { value: 64, message: "Max 64 characters" },
+                    }}
+                    render={({ field }) => (
+                      <TextInput
+                        {...field}
+                        id="host-hostname"
+                        aria-label="Hostname"
+                        isRequired
+                        isInvalid={!!errors.hostname}
+                        errorMessage={errors.hostname?.message}
+                        autoCapitalize="off"
+                        autoCorrect="off"
+                        spellCheck="false"
+                      />
+                    )}
+                  />
+                </div>
 
-                  {/* Description */}
+                {/* Description */}
+                <div>
+                  <label htmlFor="host-description" className={fieldLabel}>
+                    Description{" "}
+                    <span className="text-default-500 normal-case tracking-normal">
+                      (optional)
+                    </span>
+                  </label>
+                  <Controller
+                    control={control}
+                    name="description"
+                    render={({ field }) => (
+                      <TextAreaInput
+                        {...field}
+                        id="host-description"
+                        aria-label="Description"
+                        minRows={2}
+                      />
+                    )}
+                  />
+                </div>
+
+                {/* Labels (multi-select) */}
+                <div>
+                  <label htmlFor="host-labels" className={fieldLabel}>
+                    Labels{" "}
+                    <span className="text-default-500 normal-case tracking-normal">
+                      (optional, select one or more)
+                    </span>
+                  </label>
+                  <Controller
+                    control={control}
+                    name="label_ids"
+                    render={({ field }) => (
+                      <EntityMultiPicker<Label>
+                        id="host-labels"
+                        ariaLabel="Labels"
+                        items={allLabels}
+                        selectedIds={field.value}
+                        onChange={field.onChange}
+                        onCreateNew={
+                          canWrite ? () => setLabelModalOpen(true) : undefined
+                        }
+                        createLabel="Create new label"
+                        getKey={(l) => l.id}
+                        searchText={(l) =>
+                          [l.name, l.description ?? ""]
+                            .filter(Boolean)
+                            .join(" ")
+                        }
+                        sortBy={(a, b) =>
+                          a.name.localeCompare(b.name, undefined, {
+                            sensitivity: "base",
+                          })
+                        }
+                        getTitle={(l) => l.name}
+                        getDescription={(l) => l.description ?? undefined}
+                        renderChip={(l) => l.name}
+                        placeholder="Add a label…"
+                        emptyPlaceholder="No labels yet"
+                      />
+                    )}
+                  />
+                </div>
+
+                {/* Cluster (single-select, optional) */}
+                <div>
+                  <label htmlFor="host-cluster" className={fieldLabel}>
+                    Cluster{" "}
+                    <span className="text-default-500 normal-case tracking-normal">
+                      (optional)
+                    </span>
+                  </label>
+                  <Controller
+                    control={control}
+                    name="cluster_id"
+                    render={({ field }) => (
+                      <EntityAutocomplete<Cluster>
+                        id="host-cluster"
+                        ariaLabel="Cluster"
+                        items={allClusters}
+                        value={field.value}
+                        onChange={(id) => field.onChange(id ?? "")}
+                        onCreateNew={
+                          canWrite ? () => setClusterModalOpen(true) : undefined
+                        }
+                        createLabel="Create new cluster"
+                        getKey={(c) => c.id}
+                        searchText={(c) => c.name}
+                        sortBy={(a, b) =>
+                          a.name.localeCompare(b.name, undefined, {
+                            sensitivity: "base",
+                          })
+                        }
+                        getTitle={(c) => c.name}
+                        getDescription={(c) => c.description ?? undefined}
+                        placeholder="No cluster"
+                        emptyPlaceholder="No clusters yet — create one first"
+                      />
+                    )}
+                  />
+                </div>
+
+                {/* Eligible HA placement nodes (#133) — for every VM, no
+                    matter which cluster the VM itself belongs to: the
+                    cluster says what it runs, this says what it runs on.
+                    The VM may have several eligible physical nodes; the
+                    current one is optional, because under HA "I don't know
+                    where it is right now" is the honest answer. */}
+                {watchedKind === "virtual" && (
                   <div>
-                    <label htmlFor="host-description" className={fieldLabel}>
-                      Description{" "}
+                    <label htmlFor="host-parents" className={fieldLabel}>
+                      Placement nodes{" "}
                       <span className="text-default-500 normal-case tracking-normal">
-                        (optional)
+                        (optional, eligible HA nodes)
                       </span>
                     </label>
-                    <Controller
-                      control={control}
-                      name="description"
-                      render={({ field }) => (
-                        <Textarea
-                          {...field}
-                          id="host-description"
-                          aria-label="Description"
-                          minRows={2}
-                          variant="bordered"
-                          radius="md"
-                          classNames={inputClassNames}
-                        />
-                      )}
-                    />
-                  </div>
-
-                  {/* Labels (multi-select) */}
-                  <div>
-                    <label htmlFor="host-labels" className={fieldLabel}>
-                      Labels{" "}
-                      <span className="text-default-500 normal-case tracking-normal">
-                        (optional, select one or more)
-                      </span>
-                    </label>
-                    <Controller
-                      control={control}
-                      name="label_ids"
-                      render={({ field }) => (
-                        <EntityMultiPicker<Label>
-                          id="host-labels"
-                          ariaLabel="Labels"
-                          items={allLabels}
-                          selectedIds={field.value}
-                          onChange={field.onChange}
-                          onCreateNew={
-                            canWrite ? () => setLabelModalOpen(true) : undefined
-                          }
-                          createLabel="Create new label"
-                          getKey={(l) => l.id}
-                          searchText={(l) =>
-                            [l.name, l.description ?? ""]
-                              .filter(Boolean)
-                              .join(" ")
-                          }
-                          sortBy={(a, b) =>
-                            a.name.localeCompare(b.name, undefined, {
-                              sensitivity: "base",
-                            })
-                          }
-                          getTitle={(l) => l.name}
-                          getDescription={(l) => l.description ?? undefined}
-                          renderChip={(l) => l.name}
-                          placeholder="Add a label…"
-                          emptyPlaceholder="No labels yet"
-                        />
-                      )}
-                    />
-                  </div>
-
-                  {/* Cluster (single-select, optional) */}
-                  <div>
-                    <label htmlFor="host-cluster" className={fieldLabel}>
-                      Cluster{" "}
-                      <span className="text-default-500 normal-case tracking-normal">
-                        (optional)
-                      </span>
-                    </label>
-                    <Controller
-                      control={control}
-                      name="cluster_id"
-                      render={({ field }) => (
-                        <EntityAutocomplete<Cluster>
-                          id="host-cluster"
-                          ariaLabel="Cluster"
-                          items={allClusters}
-                          value={field.value}
-                          onChange={(id) => field.onChange(id ?? "")}
-                          onCreateNew={
-                            canWrite ? () => setClusterModalOpen(true) : undefined
-                          }
-                          createLabel="Create new cluster"
-                          getKey={(c) => c.id}
-                          searchText={(c) => c.name}
-                          sortBy={(a, b) =>
-                            a.name.localeCompare(b.name, undefined, {
-                              sensitivity: "base",
-                            })
-                          }
-                          getTitle={(c) => c.name}
-                          getDescription={(c) => c.description ?? undefined}
-                          placeholder="No cluster"
-                          emptyPlaceholder="No clusters yet — create one first"
-                        />
-                      )}
-                    />
-                  </div>
-
-                  {/* Eligible HA placement nodes (#133) — for every VM, no
-                      matter which cluster the VM itself belongs to: the
-                      cluster says what it runs, this says what it runs on.
-                      The VM may have several eligible physical nodes; the
-                      current one is optional, because under HA "I don't know
-                      where it is right now" is the honest answer. */}
-                  {watchedKind === "virtual" && (
-                    <div>
-                      <label htmlFor="host-parents" className={fieldLabel}>
-                        Placement nodes{" "}
-                        <span className="text-default-500 normal-case tracking-normal">
-                          (optional, eligible HA nodes)
-                        </span>
-                      </label>
-                      {physicalHosts.length === 0 ? (
-                        <p className="text-xs text-default-500/80 italic pl-1 py-2">
-                          No physical hosts yet — create one to record where
-                          this VM runs.
-                        </p>
-                      ) : (
-                        <Controller
-                          control={control}
-                          name="parent_host_ids"
-                          render={({ field }) => (
-                            <>
-                              <EntityMultiPicker<Host>
-                                id="host-parents"
-                                ariaLabel="Placement nodes"
-                                items={parentCandidates}
-                                selectedIds={field.value}
-                                onChange={(ids) => {
-                                  field.onChange(ids);
-                                  // Never pick a current node on the user's
-                                  // behalf: an unlisted primary falls back to
-                                  // "unknown", not to ids[0].
-                                  if (
-                                    watchedPrimary &&
-                                    !ids.includes(watchedPrimary)
-                                  ) {
-                                    setValue("parent_host_id", "", {
-                                      shouldDirty: true,
-                                    });
-                                  }
-                                }}
-                                getKey={(h) => h.id}
-                                searchText={(h) => h.hostname}
-                                sortBy={(a, b) =>
-                                  a.hostname.localeCompare(
-                                    b.hostname,
-                                    undefined,
-                                    { sensitivity: "base" }
-                                  )
+                    {physicalHosts.length === 0 ? (
+                      <p className="text-xs text-default-500/80 italic pl-1 py-2">
+                        No physical hosts yet — create one to record where
+                        this VM runs.
+                      </p>
+                    ) : (
+                      <Controller
+                        control={control}
+                        name="parent_host_ids"
+                        render={({ field }) => (
+                          <>
+                            <EntityMultiPicker<Host>
+                              id="host-parents"
+                              ariaLabel="Placement nodes"
+                              items={parentCandidates}
+                              selectedIds={field.value}
+                              onChange={(ids) => {
+                                field.onChange(ids);
+                                // Never pick a current node on the user's
+                                // behalf: an unlisted primary falls back to
+                                // "unknown", not to ids[0].
+                                if (
+                                  watchedPrimary &&
+                                  !ids.includes(watchedPrimary)
+                                ) {
+                                  setValue("parent_host_id", "", {
+                                    shouldDirty: true,
+                                  });
                                 }
-                                getTitle={(h) => h.hostname}
-                                getDescription={(h) => {
-                                  const c = h.cluster_id
-                                    ? allClusters.find(
-                                        (x) => x.id === h.cluster_id
-                                      )
-                                    : undefined;
-                                  return (
-                                    [c?.name, h.description]
-                                      .filter(Boolean)
-                                      .join(" · ") || undefined
+                              }}
+                              getKey={(h) => h.id}
+                              searchText={(h) => h.hostname}
+                              sortBy={(a, b) =>
+                                a.hostname.localeCompare(
+                                  b.hostname,
+                                  undefined,
+                                  { sensitivity: "base" }
+                                )
+                              }
+                              getTitle={(h) => h.hostname}
+                              getDescription={(h) => {
+                                const c = h.cluster_id
+                                  ? allClusters.find(
+                                      (x) => x.id === h.cluster_id
+                                    )
+                                  : undefined;
+                                return (
+                                  [c?.name, h.description]
+                                    .filter(Boolean)
+                                    .join(" · ") || undefined
+                                );
+                              }}
+                              renderChip={(h) => h.hostname}
+                              placeholder="Add a placement node…"
+                              emptyPlaceholder="No physical hosts available"
+                            />
+                            {field.value.length > 0 && (
+                              <div
+                                className="mt-3 flex flex-col gap-1.5"
+                                role="radiogroup"
+                                aria-label="Primary node"
+                              >
+                                <span className="text-[10px] uppercase tracking-[0.18em] text-default-500 pl-1">
+                                  Primary node
+                                </span>
+                                <p className="text-[11px] text-default-500/80 pl-1 -mt-0.5">
+                                  The node this VM currently runs on; the
+                                  others are failover candidates. Leave it
+                                  unknown when HA decides.
+                                </p>
+                                {field.value.map((pid) => {
+                                  const h = parentCandidates.find(
+                                    (x) => x.id === pid
                                   );
-                                }}
-                                renderChip={(h) => h.hostname}
-                                placeholder="Add a placement node…"
-                                emptyPlaceholder="No physical hosts available"
-                              />
-                              {field.value.length > 0 && (
-                                <div
-                                  className="mt-3 flex flex-col gap-1.5"
-                                  role="radiogroup"
-                                  aria-label="Primary node"
-                                >
-                                  <span className="text-[10px] uppercase tracking-[0.18em] text-default-500 pl-1">
-                                    Primary node
-                                  </span>
-                                  <p className="text-[11px] text-default-500/80 pl-1 -mt-0.5">
-                                    The node this VM currently runs on; the
-                                    others are failover candidates. Leave it
-                                    unknown when HA decides.
-                                  </p>
-                                  {field.value.map((pid) => {
-                                    const h = parentCandidates.find(
-                                      (x) => x.id === pid
-                                    );
-                                    const isPrimary = watchedPrimary === pid;
-                                    return (
-                                      <button
-                                        key={pid}
-                                        type="button"
-                                        role="radio"
-                                        aria-checked={isPrimary}
-                                        onClick={() =>
-                                          setValue("parent_host_id", pid, {
-                                            shouldDirty: true,
-                                          })
-                                        }
-                                        className={
-                                          "flex items-center gap-2.5 rounded-lg border px-2.5 py-2 text-left text-sm transition-colors " +
-                                          (isPrimary
-                                            ? "border-primary/50 bg-primary/10 text-foreground"
-                                            : "border-foreground/[0.08] bg-foreground/[0.02] text-default-500 hover:text-foreground hover:bg-foreground/[0.04]")
-                                        }
-                                      >
-                                        <span
-                                          className={
-                                            "flex h-4 w-4 shrink-0 items-center justify-center rounded-full border transition-colors " +
-                                            (isPrimary
-                                              ? "border-primary"
-                                              : "border-default-400")
-                                          }
-                                        >
-                                          {isPrimary && (
-                                            <span className="h-2 w-2 rounded-full bg-primary" />
-                                          )}
-                                        </span>
-                                        <span className="font-mono">
-                                          {h?.hostname ?? pid}
-                                        </span>
-                                        {isPrimary && (
-                                          <span className="ml-auto text-[10px] uppercase tracking-wider text-primary">
-                                            Primary
-                                          </span>
-                                        )}
-                                      </button>
-                                    );
-                                  })}
-                                  {/* "Unknown" is a real answer, not an empty
-                                      field: under HA the current node changes
-                                      without anyone editing this form. */}
-                                  <button
-                                    type="button"
-                                    role="radio"
-                                    aria-checked={!watchedPrimary}
-                                    onClick={() =>
-                                      setValue("parent_host_id", "", {
-                                        shouldDirty: true,
-                                      })
-                                    }
-                                    className={
-                                      "flex items-center gap-2.5 rounded-lg border px-2.5 py-2 text-left text-sm transition-colors " +
-                                      (!watchedPrimary
-                                        ? "border-primary/50 bg-primary/10 text-foreground"
-                                        : "border-foreground/[0.08] bg-foreground/[0.02] text-default-500 hover:text-foreground hover:bg-foreground/[0.04]")
-                                    }
-                                  >
-                                    <span
+                                  const isPrimary = watchedPrimary === pid;
+                                  return (
+                                    <button
+                                      key={pid}
+                                      type="button"
+                                      role="radio"
+                                      aria-checked={isPrimary}
+                                      onClick={() =>
+                                        setValue("parent_host_id", pid, {
+                                          shouldDirty: true,
+                                        })
+                                      }
                                       className={
-                                        "flex h-4 w-4 shrink-0 items-center justify-center rounded-full border transition-colors " +
-                                        (!watchedPrimary
-                                          ? "border-primary"
-                                          : "border-default-400")
+                                        "flex items-center gap-2.5 rounded-lg border px-2.5 py-2 text-left text-sm transition-colors " +
+                                        (isPrimary
+                                          ? "border-primary/50 bg-primary/10 text-foreground"
+                                          : "border-foreground/[0.08] bg-foreground/[0.02] text-default-500 hover:text-foreground hover:bg-foreground/[0.04]")
                                       }
                                     >
-                                      {!watchedPrimary && (
-                                        <span className="h-2 w-2 rounded-full bg-primary" />
+                                      <span
+                                        className={
+                                          "flex h-4 w-4 shrink-0 items-center justify-center rounded-full border transition-colors " +
+                                          (isPrimary
+                                            ? "border-primary"
+                                            : "border-default-400")
+                                        }
+                                      >
+                                        {isPrimary && (
+                                          <span className="h-2 w-2 rounded-full bg-primary" />
+                                        )}
+                                      </span>
+                                      <span className="font-mono">
+                                        {h?.hostname ?? pid}
+                                      </span>
+                                      {isPrimary && (
+                                        <span className="ml-auto text-[10px] uppercase tracking-wider text-primary">
+                                          Primary
+                                        </span>
                                       )}
-                                    </span>
-                                    <span>Unknown / managed by HA</span>
-                                  </button>
-                                </div>
-                              )}
-                            </>
-                          )}
-                        />
-                      )}
-                    </div>
-                  )}
-
-                  {/* Type (physical / virtual) — switch style. The wire
-                      model is still the string enum `kind`, but the UI
-                      reads as "is it a VM? yes/no". */}
-                  <div>
-                    <label className={fieldLabel}>Type</label>
-                    <Controller
-                      control={control}
-                      name="kind"
-                      render={({ field }) => {
-                        const isVirtual = field.value === "virtual";
-                        return (
-                          <div className="flex items-center justify-between gap-4 p-4 rounded-2xl bg-foreground/[0.03] border border-foreground/[0.06]">
-                            <div className="flex items-center gap-3">
-                              <div className="w-9 h-9 rounded-xl bg-foreground/[0.04] border border-foreground/[0.06] flex items-center justify-center text-default-500">
-                                {isVirtual ? (
-                                  <Cpu size={16} strokeWidth={1.75} />
-                                ) : (
-                                  <HardDrive size={16} strokeWidth={1.75} />
-                                )}
+                                    </button>
+                                  );
+                                })}
+                                {/* "Unknown" is a real answer, not an empty
+                                    field: under HA the current node changes
+                                    without anyone editing this form. */}
+                                <button
+                                  type="button"
+                                  role="radio"
+                                  aria-checked={!watchedPrimary}
+                                  onClick={() =>
+                                    setValue("parent_host_id", "", {
+                                      shouldDirty: true,
+                                    })
+                                  }
+                                  className={
+                                    "flex items-center gap-2.5 rounded-lg border px-2.5 py-2 text-left text-sm transition-colors " +
+                                    (!watchedPrimary
+                                      ? "border-primary/50 bg-primary/10 text-foreground"
+                                      : "border-foreground/[0.08] bg-foreground/[0.02] text-default-500 hover:text-foreground hover:bg-foreground/[0.04]")
+                                  }
+                                >
+                                  <span
+                                    className={
+                                      "flex h-4 w-4 shrink-0 items-center justify-center rounded-full border transition-colors " +
+                                      (!watchedPrimary
+                                        ? "border-primary"
+                                        : "border-default-400")
+                                    }
+                                  >
+                                    {!watchedPrimary && (
+                                      <span className="h-2 w-2 rounded-full bg-primary" />
+                                    )}
+                                  </span>
+                                  <span>Unknown / managed by HA</span>
+                                </button>
                               </div>
-                              <div className="leading-tight">
-                                <p className="text-sm font-medium">
-                                  {isVirtual ? "Virtual machine" : "Physical host"}
-                                </p>
-                                <p className="text-xs text-default-500 mt-0.5">
-                                  {isVirtual
-                                    ? "Runs on a hypervisor or container"
-                                    : "Bare-metal device or appliance"}
-                                </p>
-                              </div>
-                            </div>
-                            <Switch
-                              size="md"
-                              color="primary"
-                              isSelected={isVirtual}
-                              onValueChange={(v) =>
-                                field.onChange(v ? "virtual" : "physical")
-                              }
-                              aria-label="Virtual machine"
-                            />
-                          </div>
-                        );
-                      }}
-                    />
+                            )}
+                          </>
+                        )}
+                      />
+                    )}
                   </div>
+                )}
 
-                  {/* Interfaces — managed in BOTH modes. In edit mode these
-                      are persisted interfaces; in create mode they're staged
-                      locally and saved right after the host is created. */}
-                  {(!isEdit || host) && (
-                    <div className="pt-5 mt-1 border-t border-foreground/[0.05] space-y-3">
-                      <div className="flex items-center justify-between">
-                        <h3 className="text-[10px] uppercase tracking-[0.18em] text-default-500 font-medium pl-1">
-                          Interfaces{" "}
-                          <span className="text-default-400 font-mono normal-case tracking-normal">
-                            ({displayIfaces.length})
-                          </span>
-                        </h3>
-                        <div className="flex items-center gap-2">
-                          {isEdit && selectedIfaceIds.size >= 2 && canWrite && (
-                            <Button
-                              type="button"
-                              size="sm"
-                              variant="flat"
-                              color="primary"
-                              startContent={<Layers size={14} />}
-                              className="!rounded-full font-medium"
-                              onPress={() => setBondCreateOpen(true)}
-                            >
-                              Bond {selectedIfaceIds.size}
-                            </Button>
-                          )}
+                {/* Type (physical / virtual) — switch style. The wire
+                    model is still the string enum `kind`, but the UI
+                    reads as "is it a VM? yes/no". */}
+                <div>
+                  <label className={fieldLabel}>Type</label>
+                  <Controller
+                    control={control}
+                    name="kind"
+                    render={({ field }) => {
+                      const isVirtual = field.value === "virtual";
+                      return (
+                        <div className="flex items-center justify-between gap-4 p-4 rounded-2xl bg-foreground/[0.03] border border-foreground/[0.06]">
+                          <div className="flex items-center gap-3">
+                            <div className="w-9 h-9 rounded-xl bg-foreground/[0.04] border border-foreground/[0.06] flex items-center justify-center text-default-500">
+                              {isVirtual ? (
+                                <Cpu size={16} strokeWidth={1.75} />
+                              ) : (
+                                <HardDrive size={16} strokeWidth={1.75} />
+                              )}
+                            </div>
+                            <div className="leading-tight">
+                              <p className="text-sm font-medium">
+                                {isVirtual ? "Virtual machine" : "Physical host"}
+                              </p>
+                              <p className="text-xs text-default-500 mt-0.5">
+                                {isVirtual
+                                  ? "Runs on a hypervisor or container"
+                                  : "Bare-metal device or appliance"}
+                              </p>
+                            </div>
+                          </div>
+                          <ToggleSwitch
+                            size="md"
+                            isSelected={isVirtual}
+                            onValueChange={(v) =>
+                              field.onChange(v ? "virtual" : "physical")
+                            }
+                            aria-label="Virtual machine"
+                          />
+                        </div>
+                      );
+                    }}
+                  />
+                </div>
+
+                {/* Interfaces — managed in BOTH modes. In edit mode these
+                    are persisted interfaces; in create mode they're staged
+                    locally and saved right after the host is created. */}
+                {(!isEdit || host) && (
+                  <div className="pt-5 mt-1 border-t border-foreground/[0.05] space-y-3">
+                    <div className="flex items-center justify-between">
+                      <h3 className="text-[10px] uppercase tracking-[0.18em] text-default-500 font-medium pl-1">
+                        Interfaces{" "}
+                        <span className="text-default-400 font-mono normal-case tracking-normal">
+                          ({displayIfaces.length})
+                        </span>
+                      </h3>
+                      <div className="flex items-center gap-2">
+                        {isEdit && selectedIfaceIds.size >= 2 && canWrite && (
                           <Button
                             type="button"
+                            variant="ghost"
                             size="sm"
-                            variant="flat"
-                            startContent={<Plus size={14} />}
-                            className="!rounded-full bg-foreground/[0.04] border border-foreground/[0.06] text-default-400 hover:text-foreground hover:bg-foreground/[0.07]"
-                            onPress={() => {
-                              if (isEdit) {
-                                // Edit mode keeps the rich sub-modal (it also
-                                // wires cabling/bridges against a real id).
-                                setEditingIface(null);
-                                setEditingStaged(null);
-                                setIfaceModalOpen(true);
-                              } else {
-                                // Create mode edits interfaces inline.
-                                setStaged((prev) => [...prev, blankStaged()]);
-                              }
-                            }}
-                            isDisabled={networks.length === 0 || !canWrite}
+                            startContent={<Layers size={14} />}
+                            className="!rounded-full font-medium bg-primary/15 text-primary hover:bg-primary/25"
+                            onPress={() => setBondCreateOpen(true)}
                           >
-                            Add interface
+                            Bond {selectedIfaceIds.size}
                           </Button>
-                        </div>
+                        )}
+                        <Button
+                          type="button"
+                          variant="tertiary"
+                          size="sm"
+                          startContent={<Plus size={14} />}
+                          className="!rounded-full bg-foreground/[0.04] border border-foreground/[0.06] text-default-400 hover:text-foreground hover:bg-foreground/[0.07]"
+                          onPress={() => {
+                            if (isEdit) {
+                              // Edit mode keeps the rich sub-modal (it also
+                              // wires cabling/bridges against a real id).
+                              setEditingIface(null);
+                              setEditingStaged(null);
+                              setIfaceModalOpen(true);
+                            } else {
+                              // Create mode edits interfaces inline.
+                              setStaged((prev) => [...prev, blankStaged()]);
+                            }
+                          }}
+                          isDisabled={networks.length === 0 || !canWrite}
+                        >
+                          Add interface
+                        </Button>
                       </div>
+                    </div>
 
-                      {networks.length === 0 ? (
-                        <div className="rounded-2xl bg-foreground/[0.02] border border-foreground/[0.06] p-4 text-center text-xs text-default-500">
-                          Create a network first to add interfaces.
-                        </div>
-                      ) : !isEdit ? (
-                        <div className="space-y-3">
-                          {staged.map((row, i) => (
-                            <InlineInterfaceRow
-                              key={row.tmpId}
-                              row={row}
-                              index={i}
-                              networkItems={networks}
-                              siteNameById={siteNameById}
-                              canWrite={canWrite}
-                              onChange={(patch) =>
-                                handleStagedChange(row.tmpId, patch)
-                              }
-                              onRemove={() => removeStaged(row.tmpId)}
-                            />
-                          ))}
-                          {staged.length === 0 && (
-                            <div className="rounded-2xl bg-foreground/[0.02] border border-foreground/[0.06] p-4 text-center text-xs text-default-500">
-                              No interfaces yet — add one to attach this host to
-                              a network.
-                            </div>
-                          )}
-                          {stagedError && (
-                            <div className="rounded-lg bg-danger/10 border border-danger/20 px-3 py-2 text-xs text-danger">
-                              {stagedError}
-                            </div>
-                          )}
-                        </div>
-                      ) : interfacesQuery.isLoading ? (
-                        <div className="rounded-2xl bg-foreground/[0.02] border border-foreground/[0.06] p-4 text-center text-xs text-default-500">
-                          Loading interfaces…
-                        </div>
-                      ) : displayIfaces.length === 0 ? (
-                        <div className="rounded-2xl bg-foreground/[0.02] border border-foreground/[0.06] p-4 text-center text-xs text-default-500">
-                          {isEdit
-                            ? "No interfaces yet on this host"
-                            : "No interfaces added yet"}
-                        </div>
-                      ) : (
-                        <div className="rounded-2xl bg-foreground/[0.02] border border-foreground/[0.06] divide-y divide-foreground/[0.05] overflow-hidden">
-                          {displayIfaces.map((row) => {
-                            const network = row.network_id
-                              ? networksById.get(row.network_id)
-                              : undefined;
-                            // Edit-mode extras: bond grouping + cabling.
-                            const iface = isEdit
-                              ? hostInterfaces.find((i) => i.id === row.key)
-                              : null;
-                            const ifaceBond = iface?.bond_id
-                              ? bondById.get(iface.bond_id)
-                              : null;
-                            const link = iface
-                              ? linkByInterface.get(iface.id)
-                              : undefined;
-                            const linkPortInfo = link
-                              ? portInfo.get(link.port_id)
-                              : undefined;
-                            // Virtual wiring: intra-host bridge pointer +
-                            // (VMs) bridge attachments on parent nodes.
-                            const bridgedToIface = iface?.bridged_to_interface_id
-                              ? ifaceById.get(iface.bridged_to_interface_id)
-                              : undefined;
-                            const ifaceBridges = iface
-                              ? (bridgesByVmIface.get(iface.id) ?? [])
-                              : [];
-                            const hasConnection =
-                              !!linkPortInfo ||
-                              !!bridgedToIface ||
-                              ifaceBridges.length > 0;
-                            return (
-                              <div
-                                key={row.key}
-                                className="px-4 py-3 flex items-start gap-3 hover:bg-foreground/[0.025] transition-colors group"
-                              >
-                                {isEdit &&
-                                  canWrite &&
-                                  !ifaceBond &&
-                                  !iface?.represents_bond_id && (
-                                  <input
-                                    type="checkbox"
-                                    className="mt-1 accent-primary shrink-0"
-                                    checked={
-                                      iface ? selectedIfaceIds.has(iface.id) : false
-                                    }
-                                    onChange={() =>
-                                      iface && toggleIface(iface.id)
-                                    }
-                                    aria-label={`Select ${row.name}`}
-                                  />
-                                )}
-                                <div className="flex-1 min-w-0 flex flex-col gap-1.5">
-                                  {/* Row 1: name + IP + tagged */}
-                                  <div className="flex items-center gap-2 flex-wrap">
-                                    <div className="flex items-center gap-1.5">
-                                      <Cable
-                                        size={12}
-                                        className="text-default-400 shrink-0"
-                                      />
-                                      <span className="font-mono text-xs font-medium">
-                                        {row.name}
-                                      </span>
-                                    </div>
-                                    <span className="font-mono text-xs text-foreground/90">
-                                      {row.ip ||
-                                        (row.addressing === "dhcp"
-                                          ? "DHCP"
-                                          : "—")}
+                    {networks.length === 0 ? (
+                      <div className="rounded-2xl bg-foreground/[0.02] border border-foreground/[0.06] p-4 text-center text-xs text-default-500">
+                        Create a network first to add interfaces.
+                      </div>
+                    ) : !isEdit ? (
+                      <div className="space-y-3">
+                        {staged.map((row, i) => (
+                          <InlineInterfaceRow
+                            key={row.tmpId}
+                            row={row}
+                            index={i}
+                            networkItems={networks}
+                            siteNameById={siteNameById}
+                            canWrite={canWrite}
+                            onChange={(patch) =>
+                              handleStagedChange(row.tmpId, patch)
+                            }
+                            onRemove={() => removeStaged(row.tmpId)}
+                          />
+                        ))}
+                        {staged.length === 0 && (
+                          <div className="rounded-2xl bg-foreground/[0.02] border border-foreground/[0.06] p-4 text-center text-xs text-default-500">
+                            No interfaces yet — add one to attach this host to
+                            a network.
+                          </div>
+                        )}
+                        {stagedError && (
+                          <div className="rounded-lg bg-danger/10 border border-danger/20 px-3 py-2 text-xs text-danger">
+                            {stagedError}
+                          </div>
+                        )}
+                      </div>
+                    ) : interfacesQuery.isLoading ? (
+                      <div className="rounded-2xl bg-foreground/[0.02] border border-foreground/[0.06] p-4 text-center text-xs text-default-500">
+                        Loading interfaces…
+                      </div>
+                    ) : displayIfaces.length === 0 ? (
+                      <div className="rounded-2xl bg-foreground/[0.02] border border-foreground/[0.06] p-4 text-center text-xs text-default-500">
+                        {isEdit
+                          ? "No interfaces yet on this host"
+                          : "No interfaces added yet"}
+                      </div>
+                    ) : (
+                      <div className="rounded-2xl bg-foreground/[0.02] border border-foreground/[0.06] divide-y divide-foreground/[0.05] overflow-hidden">
+                        {displayIfaces.map((row) => {
+                          const network = row.network_id
+                            ? networksById.get(row.network_id)
+                            : undefined;
+                          // Edit-mode extras: bond grouping + cabling.
+                          const iface = isEdit
+                            ? hostInterfaces.find((i) => i.id === row.key)
+                            : null;
+                          const ifaceBond = iface?.bond_id
+                            ? bondById.get(iface.bond_id)
+                            : null;
+                          const link = iface
+                            ? linkByInterface.get(iface.id)
+                            : undefined;
+                          const linkPortInfo = link
+                            ? portInfo.get(link.port_id)
+                            : undefined;
+                          // Virtual wiring: intra-host bridge pointer +
+                          // (VMs) bridge attachments on parent nodes.
+                          const bridgedToIface = iface?.bridged_to_interface_id
+                            ? ifaceById.get(iface.bridged_to_interface_id)
+                            : undefined;
+                          const ifaceBridges = iface
+                            ? (bridgesByVmIface.get(iface.id) ?? [])
+                            : [];
+                          const hasConnection =
+                            !!linkPortInfo ||
+                            !!bridgedToIface ||
+                            ifaceBridges.length > 0;
+                          return (
+                            <div
+                              key={row.key}
+                              className="px-4 py-3 flex items-start gap-3 hover:bg-foreground/[0.025] transition-colors group"
+                            >
+                              {isEdit &&
+                                canWrite &&
+                                !ifaceBond &&
+                                !iface?.represents_bond_id && (
+                                <input
+                                  type="checkbox"
+                                  className="mt-1 accent-primary shrink-0"
+                                  checked={
+                                    iface ? selectedIfaceIds.has(iface.id) : false
+                                  }
+                                  onChange={() =>
+                                    iface && toggleIface(iface.id)
+                                  }
+                                  aria-label={`Select ${row.name}`}
+                                />
+                              )}
+                              <div className="flex-1 min-w-0 flex flex-col gap-1.5">
+                                {/* Row 1: name + IP + tagged */}
+                                <div className="flex items-center gap-2 flex-wrap">
+                                  <div className="flex items-center gap-1.5">
+                                    <Cable
+                                      size={12}
+                                      className="text-default-400 shrink-0"
+                                    />
+                                    <span className="font-mono text-xs font-medium">
+                                      {row.name}
                                     </span>
-                                    {row.tagged && (
-                                      <span className="text-[9px] uppercase tracking-wider text-warning font-medium px-1.5 py-0.5 rounded-full bg-warning/15 border border-warning/30">
-                                        tagged
+                                  </div>
+                                  <span className="font-mono text-xs text-foreground/90">
+                                    {row.ip ||
+                                      (row.addressing === "dhcp"
+                                        ? "DHCP"
+                                        : "—")}
+                                  </span>
+                                  {row.tagged && (
+                                    <span className="text-[9px] uppercase tracking-wider text-warning font-medium px-1.5 py-0.5 rounded-full bg-warning/15 border border-warning/30">
+                                      tagged
+                                    </span>
+                                  )}
+                                  {ifaceBond && (
+                                    <span className="inline-flex items-center gap-1 text-[9px] uppercase tracking-wider text-secondary font-medium px-1.5 py-0.5 rounded-full bg-secondary/15 border border-secondary/30">
+                                      <Layers size={9} />
+                                      {ifaceBond.name} · {ifaceBond.mode}
+                                    </span>
+                                  )}
+                                  {iface?.represents_bond_id && (
+                                    <span
+                                      className="inline-flex items-center gap-1 text-[9px] uppercase tracking-wider text-primary font-medium px-1.5 py-0.5 rounded-full bg-primary/15 border border-primary/30"
+                                      title="This interface is the bond itself — its IP is set on the bond; remove the bond to remove it."
+                                    >
+                                      <Layers size={9} />
+                                      bond
+                                    </span>
+                                  )}
+                                </div>
+                                {/* Row 2: network subnet (omitted when the
+                                    interface isn't on a network) */}
+                                {network && (
+                                  <div className="flex items-center gap-1.5 text-default-400 pl-[18px]">
+                                    <ArrowRight size={11} className="shrink-0" />
+                                    <span className="font-mono text-xs break-all">
+                                      {network.subnet}
+                                    </span>
+                                  </div>
+                                )}
+                                {/* Row 3 (edit): connections — the physical
+                                    cable plus the Proxmox-style virtual
+                                    chain (device → vmbr0 → vlan69). */}
+                                {isEdit && (
+                                  <div className="pl-[18px] flex flex-col gap-0.5">
+                                    {linkPortInfo && iface && (
+                                      <span className="inline-flex items-center gap-1.5 text-[11px] text-foreground/80">
+                                        <ArrowRight
+                                          size={11}
+                                          className="text-primary shrink-0"
+                                        />
+                                        <span className="font-mono">
+                                          {linkPortInfo.applianceName} · port{" "}
+                                          {linkPortInfo.number}
+                                        </span>
+                                        {canWrite && (
+                                          <button
+                                            type="button"
+                                            onClick={() =>
+                                              ifaceUnlinkMutation.mutate(
+                                                iface.id
+                                              )
+                                            }
+                                            className="text-default-400 hover:text-danger transition-colors"
+                                            aria-label="Disconnect cable"
+                                            title="Disconnect cable"
+                                          >
+                                            <Unplug size={11} />
+                                          </button>
+                                        )}
                                       </span>
                                     )}
-                                    {ifaceBond && (
-                                      <span className="inline-flex items-center gap-1 text-[9px] uppercase tracking-wider text-secondary font-medium px-1.5 py-0.5 rounded-full bg-secondary/15 border border-secondary/30">
-                                        <Layers size={9} />
-                                        {ifaceBond.name} · {ifaceBond.mode}
+                                    {bridgedToIface && iface && (
+                                      <span className="inline-flex items-center gap-1.5 text-[11px] text-foreground/80">
+                                        <ArrowRight
+                                          size={11}
+                                          className="text-secondary shrink-0"
+                                        />
+                                        <span className="font-mono">
+                                          bridged to {bridgedToIface.name}
+                                        </span>
+                                        {canWrite && (
+                                          <button
+                                            type="button"
+                                            onClick={() =>
+                                              unbridgeMutation.mutate(iface.id)
+                                            }
+                                            className="text-default-400 hover:text-danger transition-colors"
+                                            aria-label="Remove bridge"
+                                            title="Remove bridge"
+                                          >
+                                            <Unplug size={11} />
+                                          </button>
+                                        )}
                                       </span>
                                     )}
-                                    {iface?.represents_bond_id && (
-                                      <span
-                                        className="inline-flex items-center gap-1 text-[9px] uppercase tracking-wider text-primary font-medium px-1.5 py-0.5 rounded-full bg-primary/15 border border-primary/30"
-                                        title="This interface is the bond itself — its IP is set on the bond; remove the bond to remove it."
-                                      >
-                                        <Layers size={9} />
-                                        bond
+                                    {iface &&
+                                      ifaceBridges.map((bridgeIfaceId) => {
+                                        const bridgeIface =
+                                          ifaceById.get(bridgeIfaceId);
+                                        if (!bridgeIface) return null;
+                                        const node = hostsById.get(
+                                          bridgeIface.host_id
+                                        );
+                                        const chainEnd =
+                                          bridgeIface.bridged_to_interface_id
+                                            ? ifaceById.get(
+                                                bridgeIface.bridged_to_interface_id
+                                              )
+                                            : undefined;
+                                        return (
+                                          <span
+                                            key={bridgeIfaceId}
+                                            className="inline-flex items-center gap-1.5 text-[11px] text-foreground/80"
+                                          >
+                                            <ArrowRight
+                                              size={11}
+                                              className="text-secondary shrink-0"
+                                            />
+                                            <span className="font-mono">
+                                              virtually connected to{" "}
+                                              {bridgeIface.name}
+                                              {node
+                                                ? ` (${node.hostname})`
+                                                : ""}
+                                              {chainEnd
+                                                ? ` → bridged to ${chainEnd.name}`
+                                                : ""}
+                                            </span>
+                                            {canWrite && (
+                                              <button
+                                                type="button"
+                                                onClick={() =>
+                                                  detachBridgeMutation.mutate({
+                                                    vmInterfaceId: iface.id,
+                                                    bridgeInterfaceId:
+                                                      bridgeIfaceId,
+                                                  })
+                                                }
+                                                className="text-default-400 hover:text-danger transition-colors"
+                                                aria-label="Detach bridge"
+                                                title="Detach bridge"
+                                              >
+                                                <Unplug size={11} />
+                                              </button>
+                                            )}
+                                          </span>
+                                        );
+                                      })}
+                                    {!hasConnection && (
+                                      <span className="text-default-400/60 italic text-[11px]">
+                                        Not connected
                                       </span>
                                     )}
                                   </div>
-                                  {/* Row 2: network subnet (omitted when the
-                                      interface isn't on a network) */}
-                                  {network && (
-                                    <div className="flex items-center gap-1.5 text-default-400 pl-[18px]">
-                                      <ArrowRight size={11} className="shrink-0" />
-                                      <span className="font-mono text-xs break-all">
-                                        {network.subnet}
-                                      </span>
-                                    </div>
-                                  )}
-                                  {/* Row 3 (edit): connections — the physical
-                                      cable plus the Proxmox-style virtual
-                                      chain (device → vmbr0 → vlan69). */}
-                                  {isEdit && (
-                                    <div className="pl-[18px] flex flex-col gap-0.5">
-                                      {linkPortInfo && iface && (
-                                        <span className="inline-flex items-center gap-1.5 text-[11px] text-foreground/80">
-                                          <ArrowRight
-                                            size={11}
-                                            className="text-primary shrink-0"
-                                          />
-                                          <span className="font-mono">
-                                            {linkPortInfo.applianceName} · port{" "}
-                                            {linkPortInfo.number}
-                                          </span>
-                                          {canWrite && (
-                                            <button
-                                              type="button"
-                                              onClick={() =>
-                                                ifaceUnlinkMutation.mutate(
-                                                  iface.id
-                                                )
-                                              }
-                                              className="text-default-400 hover:text-danger transition-colors"
-                                              aria-label="Disconnect cable"
-                                              title="Disconnect cable"
-                                            >
-                                              <Unplug size={11} />
-                                            </button>
-                                          )}
-                                        </span>
-                                      )}
-                                      {bridgedToIface && iface && (
-                                        <span className="inline-flex items-center gap-1.5 text-[11px] text-foreground/80">
-                                          <ArrowRight
-                                            size={11}
-                                            className="text-secondary shrink-0"
-                                          />
-                                          <span className="font-mono">
-                                            bridged to {bridgedToIface.name}
-                                          </span>
-                                          {canWrite && (
-                                            <button
-                                              type="button"
-                                              onClick={() =>
-                                                unbridgeMutation.mutate(iface.id)
-                                              }
-                                              className="text-default-400 hover:text-danger transition-colors"
-                                              aria-label="Remove bridge"
-                                              title="Remove bridge"
-                                            >
-                                              <Unplug size={11} />
-                                            </button>
-                                          )}
-                                        </span>
-                                      )}
-                                      {iface &&
-                                        ifaceBridges.map((bridgeIfaceId) => {
-                                          const bridgeIface =
-                                            ifaceById.get(bridgeIfaceId);
-                                          if (!bridgeIface) return null;
-                                          const node = hostsById.get(
-                                            bridgeIface.host_id
-                                          );
-                                          const chainEnd =
-                                            bridgeIface.bridged_to_interface_id
-                                              ? ifaceById.get(
-                                                  bridgeIface.bridged_to_interface_id
-                                                )
-                                              : undefined;
-                                          return (
-                                            <span
-                                              key={bridgeIfaceId}
-                                              className="inline-flex items-center gap-1.5 text-[11px] text-foreground/80"
-                                            >
-                                              <ArrowRight
-                                                size={11}
-                                                className="text-secondary shrink-0"
-                                              />
-                                              <span className="font-mono">
-                                                virtually connected to{" "}
-                                                {bridgeIface.name}
-                                                {node
-                                                  ? ` (${node.hostname})`
-                                                  : ""}
-                                                {chainEnd
-                                                  ? ` → bridged to ${chainEnd.name}`
-                                                  : ""}
-                                              </span>
-                                              {canWrite && (
-                                                <button
-                                                  type="button"
-                                                  onClick={() =>
-                                                    detachBridgeMutation.mutate({
-                                                      vmInterfaceId: iface.id,
-                                                      bridgeInterfaceId:
-                                                        bridgeIfaceId,
-                                                    })
-                                                  }
-                                                  className="text-default-400 hover:text-danger transition-colors"
-                                                  aria-label="Detach bridge"
-                                                  title="Detach bridge"
-                                                >
-                                                  <Unplug size={11} />
-                                                </button>
-                                              )}
-                                            </span>
-                                          );
-                                        })}
-                                      {!hasConnection && (
-                                        <span className="text-default-400/60 italic text-[11px]">
-                                          Not connected
-                                        </span>
-                                      )}
-                                    </div>
-                                  )}
-                                </div>
-                                <div className="flex items-center gap-1 shrink-0">
-                                  {/* Connect stays available even when cabled
-                                      — virtual connections (bridges) coexist
-                                      with the physical cable; each line above
-                                      has its own inline disconnect. */}
-                                  {isEdit &&
-                                    iface &&
-                                    (
-                                      <ReadOnlyTooltip show={!canWrite}>
-                                        <Button
-                                          type="button"
-                                          size="sm"
-                                          variant="light"
-                                          radius="full"
-                                          className="h-7 px-2 min-w-0 text-default-400 hover:text-primary"
-                                          isDisabled={!canWrite}
-                                          onPress={() =>
-                                            setConnectingInterfaceId(iface.id)
-                                          }
-                                          startContent={<Cable size={13} />}
-                                        >
-                                          <span className="text-[11px]">
-                                            Connect
-                                          </span>
-                                        </Button>
-                                      </ReadOnlyTooltip>
-                                    )}
-                                  <Button
-                                    type="button"
-                                    isIconOnly
-                                    size="sm"
-                                    radius="full"
-                                    variant="light"
-                                    className="h-7 w-7 min-w-7 text-default-400 hover:text-foreground"
-                                    isDisabled={!canWrite}
-                                    onPress={row.onEdit}
-                                    aria-label={`Edit ${row.name}`}
-                                  >
-                                    <Pencil size={13} />
-                                  </Button>
-                                  {!iface?.represents_bond_id && (
-                                    <Button
-                                      type="button"
-                                      isIconOnly
-                                      size="sm"
-                                      radius="full"
-                                      variant="light"
-                                      color="danger"
-                                      className="h-7 w-7 min-w-7"
-                                      isDisabled={!canWrite}
-                                      onPress={row.onDelete}
-                                      aria-label={`Delete ${row.name}`}
-                                    >
-                                      <Trash2 size={13} />
-                                    </Button>
-                                  )}
-                                </div>
-                              </div>
-                            );
-                          })}
-                        </div>
-                      )}
-                    </div>
-                  )}
-
-                  {/* Bonds (edit mode) */}
-                  {isEdit && myBonds.length > 0 && (
-                    <div className="pt-5 mt-1 border-t border-foreground/[0.05] space-y-3">
-                      <h3 className="text-[10px] uppercase tracking-[0.18em] text-default-500 font-medium pl-1 inline-flex items-center gap-1.5">
-                        <Layers size={12} /> Bonds{" "}
-                        <span className="text-default-400 font-mono normal-case tracking-normal">
-                          ({myBonds.length})
-                        </span>
-                      </h3>
-                      <div className="rounded-2xl bg-foreground/[0.02] border border-foreground/[0.06] divide-y divide-foreground/[0.05] overflow-hidden">
-                        {myBonds.map((bond) => (
-                          <div
-                            key={bond.id}
-                            className="px-4 py-3 flex items-center gap-3"
-                          >
-                            <div className="flex-1 min-w-0">
-                              <p className="text-xs font-mono font-medium truncate">
-                                {bond.name}{" "}
-                                <span className="text-secondary">
-                                  · {bond.mode}
-                                </span>
-                              </p>
-                              <p className="text-[11px] text-default-500 truncate">
-                                {bond.ip && (
-                                  <>
-                                    <span className="font-mono text-foreground/90">
-                                      {bond.ip}
-                                    </span>
-                                    {" · "}
-                                  </>
                                 )}
-                                {bond.member_ids.length} interfaces
-                                {bond.mode === "active-backup" &&
-                                  bond.member_ids[0] && (
-                                    <>
-                                      {" · primary "}
-                                      <span className="font-mono text-foreground/80">
-                                        {ifaceById.get(bond.member_ids[0])?.name ??
-                                          "?"}
-                                      </span>
-                                    </>
+                              </div>
+                              <div className="flex items-center gap-1 shrink-0">
+                                {/* Connect stays available even when cabled
+                                    — virtual connections (bridges) coexist
+                                    with the physical cable; each line above
+                                    has its own inline disconnect. */}
+                                {isEdit &&
+                                  iface &&
+                                  (
+                                    <ReadOnlyTooltip show={!canWrite}>
+                                      <Button
+                                        type="button"
+                                        variant="ghost"
+                                        size="sm"
+                                        className="h-7 px-2 min-w-0 text-default-400 hover:text-primary rounded-full"
+                                        isDisabled={!canWrite}
+                                        onPress={() =>
+                                          setConnectingInterfaceId(iface.id)
+                                        }
+                                        startContent={<Cable size={13} />}
+                                      >
+                                        <span className="text-[11px]">
+                                          Connect
+                                        </span>
+                                      </Button>
+                                    </ReadOnlyTooltip>
                                   )}
-                              </p>
-                            </div>
-                            <div className="flex items-center gap-1 shrink-0">
-                              <ReadOnlyTooltip show={!canWrite}>
                                 <Button
                                   type="button"
+                                  variant="ghost"
+                                  isIconOnly
                                   size="sm"
-                                  variant="light"
-                                  radius="full"
-                                  className="h-7 px-2 min-w-0 text-default-400 hover:text-primary"
+                                  className="h-7 w-7 min-w-7 text-default-400 hover:text-foreground rounded-full"
                                   isDisabled={!canWrite}
-                                  onPress={() => setConnectingBond(bond)}
-                                  startContent={<Cable size={13} />}
+                                  onPress={row.onEdit}
+                                  aria-label={`Edit ${row.name}`}
                                 >
-                                  <span className="text-[11px]">Connect</span>
+                                  <Pencil size={13} />
                                 </Button>
-                              </ReadOnlyTooltip>
-                              <Button
-                                type="button"
-                                isIconOnly
-                                size="sm"
-                                radius="full"
-                                variant="light"
-                                className="h-7 w-7 min-w-7 text-default-400 hover:text-foreground"
-                                isDisabled={!canWrite}
-                                onPress={() => setEditingBond(bond)}
-                                aria-label={`Edit bond ${bond.name}`}
-                              >
-                                <Pencil size={13} />
-                              </Button>
-                              <Button
-                                type="button"
-                                isIconOnly
-                                size="sm"
-                                radius="full"
-                                variant="light"
-                                color="danger"
-                                className="h-7 w-7 min-w-7"
-                                isDisabled={!canWrite}
-                                onPress={() => setConfirmDeleteBond(bond)}
-                                aria-label={`Remove bond ${bond.name}`}
-                              >
-                                <Trash2 size={13} />
-                              </Button>
+                                {!iface?.represents_bond_id && (
+                                  <Button
+                                    type="button"
+                                    variant="ghost"
+                                    isIconOnly
+                                    size="sm"
+                                    className="h-7 w-7 min-w-7 text-danger rounded-full"
+                                    isDisabled={!canWrite}
+                                    onPress={row.onDelete}
+                                    aria-label={`Delete ${row.name}`}
+                                  >
+                                    <Trash2 size={13} />
+                                  </Button>
+                                )}
+                              </div>
                             </div>
-                          </div>
-                        ))}
+                          );
+                        })}
                       </div>
-                    </div>
-                  )}
+                    )}
+                  </div>
+                )}
 
-                  {/* Live connection preview (read-only) */}
-                  {isEdit && host && (
-                    <div className="pt-5 mt-1 border-t border-foreground/[0.05] space-y-3">
-                      <button
-                        type="button"
-                        onClick={() => setPreviewOpen((v) => !v)}
-                        className="flex items-center gap-1.5 text-[10px] uppercase tracking-[0.18em] text-default-500 font-medium pl-1 hover:text-foreground transition-colors"
-                      >
-                        {previewOpen ? (
-                          <ChevronDown size={12} />
-                        ) : (
-                          <ChevronRight size={12} />
-                        )}
-                        Preview
-                      </button>
-                      {previewOpen && (
-                        <ConnectionPreview
-                          focalName={host.hostname}
-                          focalKind="host"
-                          members={previewMembers}
-                          bonds={previewBonds}
-                        />
+                {/* Bonds (edit mode) */}
+                {isEdit && myBonds.length > 0 && (
+                  <div className="pt-5 mt-1 border-t border-foreground/[0.05] space-y-3">
+                    <h3 className="text-[10px] uppercase tracking-[0.18em] text-default-500 font-medium pl-1 inline-flex items-center gap-1.5">
+                      <Layers size={12} /> Bonds{" "}
+                      <span className="text-default-400 font-mono normal-case tracking-normal">
+                        ({myBonds.length})
+                      </span>
+                    </h3>
+                    <div className="rounded-2xl bg-foreground/[0.02] border border-foreground/[0.06] divide-y divide-foreground/[0.05] overflow-hidden">
+                      {myBonds.map((bond) => (
+                        <div
+                          key={bond.id}
+                          className="px-4 py-3 flex items-center gap-3"
+                        >
+                          <div className="flex-1 min-w-0">
+                            <p className="text-xs font-mono font-medium truncate">
+                              {bond.name}{" "}
+                              <span className="text-secondary">
+                                · {bond.mode}
+                              </span>
+                            </p>
+                            <p className="text-[11px] text-default-500 truncate">
+                              {bond.ip && (
+                                <>
+                                  <span className="font-mono text-foreground/90">
+                                    {bond.ip}
+                                  </span>
+                                  {" · "}
+                                </>
+                              )}
+                              {bond.member_ids.length} interfaces
+                              {bond.mode === "active-backup" &&
+                                bond.member_ids[0] && (
+                                  <>
+                                    {" · primary "}
+                                    <span className="font-mono text-foreground/80">
+                                      {ifaceById.get(bond.member_ids[0])?.name ??
+                                        "?"}
+                                    </span>
+                                  </>
+                                )}
+                            </p>
+                          </div>
+                          <div className="flex items-center gap-1 shrink-0">
+                            <ReadOnlyTooltip show={!canWrite}>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                className="h-7 px-2 min-w-0 text-default-400 hover:text-primary rounded-full"
+                                isDisabled={!canWrite}
+                                onPress={() => setConnectingBond(bond)}
+                                startContent={<Cable size={13} />}
+                              >
+                                <span className="text-[11px]">Connect</span>
+                              </Button>
+                            </ReadOnlyTooltip>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              isIconOnly
+                              size="sm"
+                              className="h-7 w-7 min-w-7 text-default-400 hover:text-foreground rounded-full"
+                              isDisabled={!canWrite}
+                              onPress={() => setEditingBond(bond)}
+                              aria-label={`Edit bond ${bond.name}`}
+                            >
+                              <Pencil size={13} />
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              isIconOnly
+                              size="sm"
+                              className="h-7 w-7 min-w-7 text-danger rounded-full"
+                              isDisabled={!canWrite}
+                              onPress={() => setConfirmDeleteBond(bond)}
+                              aria-label={`Remove bond ${bond.name}`}
+                            >
+                              <Trash2 size={13} />
+                            </Button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Live connection preview (read-only) */}
+                {isEdit && host && (
+                  <div className="pt-5 mt-1 border-t border-foreground/[0.05] space-y-3">
+                    <button
+                      type="button"
+                      onClick={() => setPreviewOpen((v) => !v)}
+                      className="flex items-center gap-1.5 text-[10px] uppercase tracking-[0.18em] text-default-500 font-medium pl-1 hover:text-foreground transition-colors"
+                    >
+                      {previewOpen ? (
+                        <ChevronDown size={12} />
+                      ) : (
+                        <ChevronRight size={12} />
                       )}
-                    </div>
-                  )}
+                      Preview
+                    </button>
+                    {previewOpen && (
+                      <ConnectionPreview
+                        focalName={host.hostname}
+                        focalKind="host"
+                        members={previewMembers}
+                        bonds={previewBonds}
+                      />
+                    )}
+                  </div>
+                )}
 
-                  {mutation.isError && (
-                    <div className="rounded-lg bg-danger/10 border border-danger/20 px-3 py-2 text-xs text-danger">
-                      {formatApiError(mutation.error)}
-                    </div>
-                  )}
+                {mutation.isError && (
+                  <div className="rounded-lg bg-danger/10 border border-danger/20 px-3 py-2 text-xs text-danger">
+                    {formatApiError(mutation.error)}
+                  </div>
+                )}
 
-                  {isEdit && host && (
-                    <div className="pt-4 mt-1 border-t border-foreground/[0.05] grid grid-cols-2 gap-4">
-                      <Tooltip
-                        content={format(new Date(host.created_at), "PPpp")}
-                        delay={300}
-                        radius="md"
-                        classNames={{
-                          content:
-                            "bg-content1/95 border border-foreground/[0.08]",
-                        }}
-                      >
-                        <div className="flex flex-col gap-1 cursor-default">
-                          <span className="text-[10px] uppercase tracking-[0.18em] text-default-400 font-medium">
-                            Created
-                          </span>
-                          <span className="text-sm text-default-500 leading-tight">
-                            {formatDistanceToNow(new Date(host.created_at), {
-                              addSuffix: true,
-                            })}
-                          </span>
-                        </div>
-                      </Tooltip>
-                      <Tooltip
-                        content={format(new Date(host.updated_at), "PPpp")}
-                        delay={300}
-                        radius="md"
-                        classNames={{
-                          content:
-                            "bg-content1/95 border border-foreground/[0.08]",
-                        }}
-                      >
-                        <div className="flex flex-col gap-1 cursor-default">
-                          <span className="text-[10px] uppercase tracking-[0.18em] text-default-400 font-medium">
-                            Updated
-                          </span>
-                          <span className="text-sm text-default-500 leading-tight">
-                            {formatDistanceToNow(new Date(host.updated_at), {
-                              addSuffix: true,
-                            })}
-                          </span>
-                        </div>
-                      </Tooltip>
-                    </div>
-                  )}
-                </form>
-              </ModalBody>
+                {isEdit && host && (
+                  <div className="pt-4 mt-1 border-t border-foreground/[0.05] grid grid-cols-2 gap-4">
+                    <Tooltip
+                      content={format(new Date(host.created_at), "PPpp")}
+                      delay={300}
+                    >
+                      <div className="flex flex-col gap-1 cursor-default">
+                        <span className="text-[10px] uppercase tracking-[0.18em] text-default-400 font-medium">
+                          Created
+                        </span>
+                        <span className="text-sm text-default-500 leading-tight">
+                          {formatDistanceToNow(new Date(host.created_at), {
+                            addSuffix: true,
+                          })}
+                        </span>
+                      </div>
+                    </Tooltip>
+                    <Tooltip
+                      content={format(new Date(host.updated_at), "PPpp")}
+                      delay={300}
+                    >
+                      <div className="flex flex-col gap-1 cursor-default">
+                        <span className="text-[10px] uppercase tracking-[0.18em] text-default-400 font-medium">
+                          Updated
+                        </span>
+                        <span className="text-sm text-default-500 leading-tight">
+                          {formatDistanceToNow(new Date(host.updated_at), {
+                            addSuffix: true,
+                          })}
+                        </span>
+                      </div>
+                    </Tooltip>
+                  </div>
+                )}
+              </form>
+            </ModalBody>
 
-              <ModalFooter className="pt-4 flex items-center justify-between">
-                <div>
-                  {isEdit && (
-                    <ReadOnlyTooltip show={!canWrite}>
-                      <Button
-                        type="button"
-                        variant="light"
-                        color="danger"
-                        className="!rounded-2xl"
-                        startContent={<Trash2 size={14} />}
-                        isLoading={deleteMutation.isPending}
-                        isDisabled={!canWrite}
-                        onPress={onDeleteClick}
-                      >
-                        Delete
-                      </Button>
-                    </ReadOnlyTooltip>
-                  )}
-                </div>
-                <div className="flex items-center gap-2">
-                  <Button
-                    variant="light"
-                    className="!rounded-2xl"
-                    onPress={close}
-                  >
-                    Cancel
-                  </Button>
+            <ModalFooter className="pt-4 flex items-center justify-between">
+              <div>
+                {isEdit && (
                   <ReadOnlyTooltip show={!canWrite}>
                     <Button
-                      type="submit"
-                      form="host-form"
-                      color="primary"
-                      className="!rounded-2xl shadow-glow-sm font-medium"
-                      isLoading={isSubmitting || mutation.isPending}
+                      type="button"
+                      variant="ghost"
+                      className="!rounded-2xl text-danger"
+                      startContent={<Trash2 size={14} />}
+                      isLoading={deleteMutation.isPending}
                       isDisabled={!canWrite}
+                      onPress={onDeleteClick}
                     >
-                      {isEdit ? "Save changes" : "Create host"}
+                      Delete
                     </Button>
                   </ReadOnlyTooltip>
-                </div>
-              </ModalFooter>
-            </>
-          )}
-        </ModalContent>
+                )}
+              </div>
+              <div className="flex items-center gap-2">
+                <Button
+                  variant="ghost"
+                  className="!rounded-2xl"
+                  onPress={close}
+                >
+                  Cancel
+                </Button>
+                <ReadOnlyTooltip show={!canWrite}>
+                  <Button
+                    type="submit"
+                    variant="primary"
+                    form="host-form"
+                    className="!rounded-2xl shadow-glow-sm font-medium"
+                    isLoading={isSubmitting || mutation.isPending}
+                    isDisabled={!canWrite}
+                  >
+                    {isEdit ? "Save changes" : "Create host"}
+                  </Button>
+                </ReadOnlyTooltip>
+              </div>
+            </ModalFooter>
+          </>
+        )}
       </Modal>
 
       <SiteMigrationConfirm

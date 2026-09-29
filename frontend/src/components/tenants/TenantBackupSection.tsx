@@ -1,11 +1,11 @@
 import { useRef, useState } from "react";
-import { Button } from "@heroui/react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Database, Download, Upload } from "lucide-react";
 
 import { exportAll, importAll } from "@/api/endpoints/transfer";
 import { ApiError } from "@/api/client";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
+import { Button } from "@/components/ui/Button";
 
 interface TenantBackupSectionProps {
   tenantId: string;
@@ -149,7 +149,7 @@ export function TenantBackupSection({
       <div className="flex flex-wrap gap-2">
         <Button
           type="button"
-          color="primary"
+          variant="primary"
           size="sm"
           startContent={<Download size={14} />}
           className="!rounded-2xl shadow-glow-sm font-medium"
@@ -160,7 +160,7 @@ export function TenantBackupSection({
         </Button>
         <Button
           type="button"
-          variant="bordered"
+          variant="outline"
           size="sm"
           startContent={<Upload size={14} />}
           className="!rounded-2xl font-medium"

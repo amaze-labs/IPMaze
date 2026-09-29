@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Button, Spinner } from "@heroui/react";
+import { Spinner } from "@heroui/react";
 import { Plus, Tag, RefreshCw } from "lucide-react";
 
 import { listLabels } from "@/api/endpoints/labels";
@@ -11,6 +11,7 @@ import { LabelFormModal } from "@/components/labels/LabelFormModal";
 import { EmptyState } from "@/components/common/EmptyState";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { useTenant } from "@/auth/TenantContext";
+import { Button } from "@/components/ui/Button";
 
 export function LabelsPage() {
   const { canWrite } = useTenant();
@@ -67,7 +68,7 @@ export function LabelsPage() {
 
           <ReadOnlyTooltip show={!canWrite}>
             <Button
-              color="primary"
+              variant="primary"
               startContent={<Plus size={16} />}
               className="!rounded-full shadow-glow-sm font-medium w-full sm:w-auto"
               isDisabled={!canWrite}
@@ -81,7 +82,7 @@ export function LabelsPage() {
 
       {labelsQuery.isLoading ? (
         <div className="flex items-center justify-center py-24">
-          <Spinner color="primary" size="lg" />
+          <Spinner color="accent" size="lg" />
         </div>
       ) : labelsQuery.isError ? (
         <EmptyState
