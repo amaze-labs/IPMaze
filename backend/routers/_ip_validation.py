@@ -6,7 +6,9 @@ extended with three rejections for IPs that are never legitimately
 assignable to a host interface or a VIP, regardless of whether they
 technically fall inside the subnet:
 
-  - The `gateway` of the network (already in use by the router).
+  - The `gateway` of the network (already in use by the router) — for
+    interfaces only: a VIP may sit on it, since a CARP/VRRP VIP at the
+    gateway address is the normal HA-router setup.
   - The network address (the subnet identifier itself).
   - The broadcast address (the last address of the subnet).
 
@@ -16,11 +18,15 @@ in `vips.py` / `interfaces.py` — caller-visible status codes do not
 change with the consolidation.
 """
 
-from ipaddress import ip_address, ip_network
+from dataclasses import dataclass
+from ipaddress import IPv4Network, IPv6Network, ip_address, ip_network
+from typing import Iterator, Optional
+from uuid import UUID
 
 from fastapi import HTTPException
+from sqlmodel import Session, select
 
-from models import Network, assert_ip_in_subnet
+from models import Interface, Network, NetworkAppliance, Vip, assert_ip_in_subnet
 
 
 def _reserved_endpoints(subnet: str) -> tuple[str, str] | None:
@@ -48,7 +54,106 @@ def _reserved_endpoints(subnet: str) -> tuple[str, str] | None:
     return str(net.network_address), str(net.broadcast_address)
 
 
-def validate_ip_in_network(ip: str, network: Network) -> None:
+@dataclass
+class NetworkAllocation:
+    """Everything `next-ip` and `/usage` need to agree on: which addresses
+    are taken, which the DHCP server owns, and how to walk the rest."""
+
+    network: IPv4Network | IPv6Network
+    used: set[str]                   # interface + VIP + appliance management IPs
+    gateway: Optional[str]
+    endpoints: tuple[str, ...]       # network / broadcast, () on point-to-point
+    pool: Optional[tuple[int, int]]  # inclusive int range, never materialised
+    point_to_point: bool
+
+    def usable(self) -> int:
+        return self.network.num_addresses - len(self.endpoints)
+
+    def pool_size(self) -> int:
+        return 0 if self.pool is None else self.pool[1] - self.pool[0] + 1
+
+    def _taken(self) -> set[str]:
+        taken = set(self.used) | set(self.endpoints)
+        if self.gateway:
+            taken.add(self.gateway)
+        return taken
+
+    def pool_free(self) -> int:
+        """Pool addresses nobody has allocated by hand: the ones `free`
+        must NOT count, because the DHCP server will lease them."""
+        if self.pool is None:
+            return 0
+        lo, hi = self.pool
+        inside = sum(1 for s in self._taken() if lo <= int(ip_address(s)) <= hi)
+        return self.pool_size() - inside
+
+    def candidates(self) -> Iterator:
+        # /31, /32 (and v6 /127, /128): every address is usable, so iterate
+        # the whole network rather than .hosts(), which yields nothing there.
+        return iter(self.network) if self.point_to_point else self.network.hosts()
+
+    def first_free(self) -> Optional[str]:
+        taken = self._taken()
+        for addr in self.candidates():
+            s = str(addr)
+            if s in taken:
+                continue
+            if self.pool is not None and self.pool[0] <= int(addr) <= self.pool[1]:
+                continue
+            return s
+        return None
+
+
+def load_used_ips(session: Session, network_id: UUID) -> set[str]:
+    """Every address claimed on this network by an interface, a VIP or an
+    appliance management IP. Keyed on network_id, which the caller has
+    already scope-checked (mirrors find_ip_collision_in_network)."""
+    used: set[str] = set()
+    for ip in session.exec(
+        select(Interface.ip).where(Interface.network_id == network_id, Interface.ip.is_not(None))
+    ).all():
+        used.add(str(ip_address(ip)))
+    for ip in session.exec(select(Vip.ip).where(Vip.network_id == network_id)).all():
+        if ip:
+            used.add(str(ip_address(ip)))
+    for ip in session.exec(
+        select(NetworkAppliance.management_ip).where(
+            NetworkAppliance.management_network_id == network_id,
+            NetworkAppliance.management_ip.is_not(None),
+        )
+    ).all():
+        if ip:
+            used.add(str(ip_address(ip)))
+    return used
+
+
+def network_allocation(net: Network, used: set[str]) -> NetworkAllocation:
+    """Build the allocation view of `net` from the addresses already in use
+    (`load_used_ips`, or a bulk equivalent). The DHCP pool is kept as an
+    inclusive integer range: a /16 pool would be 65k strings otherwise."""
+    netw = ip_network(net.subnet, strict=False)
+    endpoints = _reserved_endpoints(net.subnet)
+    pool: Optional[tuple[int, int]] = None
+    if net.dhcp_start and net.dhcp_end:
+        lo, hi = int(ip_address(net.dhcp_start)), int(ip_address(net.dhcp_end))
+        if lo <= hi:
+            pool = (lo, hi)
+    point_to_point = (netw.version == 4 and netw.prefixlen >= 31) or (
+        netw.version == 6 and netw.prefixlen >= 127
+    )
+    return NetworkAllocation(
+        network=netw,
+        used=used,
+        gateway=str(ip_address(net.gateway)) if net.gateway else None,
+        endpoints=tuple(str(ip_address(e)) for e in endpoints) if endpoints else (),
+        pool=pool,
+        point_to_point=point_to_point,
+    )
+
+
+def validate_ip_in_network(
+    ip: str, network: Network, *, allow_gateway: bool = False
+) -> None:
     """Reject the IP if it does not belong on this Network.
 
     Four checks, in order:
@@ -59,7 +164,9 @@ def validate_ip_in_network(ip: str, network: Network) -> None:
          The gateway is already in use by the router; assigning it
          to a host interface or a VIP would create an obvious
          layer-3 collision that the UI can't visualise after the
-         fact.
+         fact. Skipped with `allow_gateway=True` (VIPs): the router's
+         floating CARP/VRRP address IS the gateway, and that VIP is how
+         the gateway gets an owner.
       3. Network-address equality — the IP must NOT be the subnet
          identifier (e.g. `10.0.0.0` on `10.0.0.0/24`). This address
          is reserved by definition.
@@ -84,12 +191,12 @@ def validate_ip_in_network(ip: str, network: Network) -> None:
             detail=str(exc),
         ) from exc
 
-    if network.gateway and ip == network.gateway:
+    if not allow_gateway and network.gateway and ip == network.gateway:
         raise HTTPException(
             status_code=422,
             detail=(
                 f"IP {ip} is the gateway of network {network.subnet} "
-                "and cannot be reassigned to a host or VIP"
+                "and cannot be reassigned to a host interface"
             ),
         )
 

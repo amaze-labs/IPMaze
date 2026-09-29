@@ -1,8 +1,9 @@
-from ipaddress import ip_address, ip_network
+from ipaddress import ip_address
 from typing import Optional
 from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Depends, Query
+from pydantic import BaseModel
 from sqlmodel import Session, select
 
 from models import (
@@ -18,7 +19,7 @@ from models import (
     assert_network_coherent,
 )
 from dependencies import get_session, get_context, require_write, RequestContext
-from routers._ip_validation import _reserved_endpoints
+from routers._ip_validation import load_used_ips, network_allocation
 from routers._scope import owner_fields, scope_list, scoped_get
 
 router = APIRouter(dependencies=[Depends(get_context)])
@@ -128,6 +129,87 @@ def read_networks(
     return session.exec(statement).all()
 
 
+class NetworkUsage(BaseModel):
+    network_id: UUID
+    usable: int
+    hosts: int
+    vips: int
+    appliances: int
+    gateway: int
+    reserved: int
+    dhcp_pool: int
+    dhcp_clients: int
+    free: int
+    next_ip: Optional[str]
+
+
+# Declared BEFORE /api/networks/{network_id}: otherwise "usage" is parsed as
+# a UUID path parameter and the request 422s.
+@router.get("/api/networks/usage", response_model=list[NetworkUsage], tags=["networks"])
+def read_networks_usage(
+    session: Session = Depends(get_session),
+    ctx: RequestContext = Depends(get_context),
+):
+    """Per-network allocation counts for the split view. `free` and `next_ip`
+    come from the same NetworkAllocation `next-ip` uses, so the list can
+    never promise an address `next-ip` would refuse."""
+    networks = session.exec(scope_list(select(Network), Network, ctx)).all()
+    ids = [n.id for n in networks]
+    if not ids:
+        return []
+
+    # Three bulk queries instead of three per network. The rows are scoped
+    # by their network's scope (network_id is a CASCADE FK into a scoped row).
+    host_ips: dict[UUID, set[str]] = {i: set() for i in ids}
+    dhcp_clients: dict[UUID, int] = {i: 0 for i in ids}
+    for nid, ip, addressing in session.exec(
+        select(Interface.network_id, Interface.ip, Interface.addressing).where(
+            Interface.network_id.in_(ids)
+        )
+    ).all():
+        if addressing == "dhcp":
+            dhcp_clients[nid] += 1
+        elif ip:
+            host_ips[nid].add(str(ip_address(ip)))
+    vip_ips: dict[UUID, set[str]] = {i: set() for i in ids}
+    for nid, ip in session.exec(
+        select(Vip.network_id, Vip.ip).where(Vip.network_id.in_(ids))
+    ).all():
+        if ip:
+            vip_ips[nid].add(str(ip_address(ip)))
+    appliance_ips: dict[UUID, set[str]] = {i: set() for i in ids}
+    for nid, ip in session.exec(
+        select(NetworkAppliance.management_network_id, NetworkAppliance.management_ip).where(
+            NetworkAppliance.management_network_id.in_(ids),
+            NetworkAppliance.management_ip.is_not(None),
+        )
+    ).all():
+        if ip:
+            appliance_ips[nid].add(str(ip_address(ip)))
+
+    out: list[NetworkUsage] = []
+    for net in networks:
+        used = host_ips[net.id] | vip_ips[net.id] | appliance_ips[net.id]
+        alloc = network_allocation(net, used)
+        gateway_free = 1 if alloc.gateway and alloc.gateway not in used else 0
+        out.append(
+            NetworkUsage(
+                network_id=net.id,
+                usable=alloc.usable(),
+                hosts=len(host_ips[net.id]),
+                vips=len(vip_ips[net.id]),
+                appliances=len(appliance_ips[net.id]),
+                gateway=gateway_free,
+                reserved=len(alloc.endpoints),
+                dhcp_pool=alloc.pool_size(),
+                dhcp_clients=dhcp_clients[net.id],
+                free=alloc.usable() - len(used) - gateway_free - alloc.pool_free(),
+                next_ip=alloc.first_free(),
+            )
+        )
+    return out
+
+
 @router.get("/api/networks/{network_id}", response_model=NetworkRead, tags=["networks"])
 def read_network(
     network_id: UUID,
@@ -147,70 +229,11 @@ def next_ip(
     suggestion the UI auto-fills on network selection. Read-only, scoped, no
     audit. 409 when the network is full."""
     net = scoped_get(session, Network, network_id, ctx, "Network not found")
-
-    # USED: every address already claimed by an interface, VIP, or appliance
-    # management IP on this network. Keyed on network_id (scope-verified above),
-    # mirroring find_ip_collision_in_network — these rows share the network's
-    # scope by construction.
-    used: set[str] = set()
-    for ip in session.exec(
-        select(Interface.ip).where(
-            Interface.network_id == net.id, Interface.ip.is_not(None)
-        )
-    ).all():
-        used.add(str(ip_address(ip)))
-    for ip in session.exec(
-        select(Vip.ip).where(Vip.network_id == net.id)
-    ).all():
-        if ip:
-            used.add(str(ip_address(ip)))
-    for ip in session.exec(
-        select(NetworkAppliance.management_ip).where(
-            NetworkAppliance.management_network_id == net.id,
-            NetworkAppliance.management_ip.is_not(None),
-        )
-    ).all():
-        if ip:
-            used.add(str(ip_address(ip)))
-
-    # RESERVED: the gateway plus the network/broadcast addresses (the helper
-    # already exempts /31, /32 and the IPv6 equivalents), plus the DHCP pool.
-    # The pool belongs to the DHCP server: suggesting an address inside it
-    # hands out something the server will lease again later, and the clash
-    # only surfaces when two machines are already fighting over it.
-    reserved: set[str] = set()
-    if net.gateway:
-        reserved.add(str(ip_address(net.gateway)))
-    endpoints = _reserved_endpoints(net.subnet)
-    if endpoints:
-        reserved.update(str(ip_address(e)) for e in endpoints)
-    # The pool is compared as an integer range, never materialised: a /16
-    # pool would be 65k strings for a membership test.
-    pool: tuple[int, int] | None = None
-    if net.dhcp_start and net.dhcp_end:
-        lo = int(ip_address(net.dhcp_start))
-        hi = int(ip_address(net.dhcp_end))
-        if lo <= hi:
-            pool = (lo, hi)
-
-    netw = ip_network(net.subnet, strict=False)
-    # On /31, /32 (and IPv6 /127, /128) every address is usable, so iterate the
-    # whole network rather than .hosts() (which would yield nothing there).
-    point_to_point = (netw.version == 4 and netw.prefixlen >= 31) or (
-        netw.version == 6 and netw.prefixlen >= 127
-    )
-    candidates = netw if point_to_point else netw.hosts()
-
-    taken = used | reserved
-    for addr in candidates:
-        s = str(addr)
-        if s in taken:
-            continue
-        if pool is not None and pool[0] <= int(addr) <= pool[1]:
-            continue
-        return {"ip": s}
-
-    raise HTTPException(status_code=409, detail="No free IP in this network")
+    alloc = network_allocation(net, load_used_ips(session, net.id))
+    ip = alloc.first_free()
+    if ip is None:
+        raise HTTPException(status_code=409, detail="No free IP in this network")
+    return {"ip": ip}
 
 
 @router.delete("/api/networks/{network_id}", tags=["networks"])

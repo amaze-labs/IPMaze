@@ -37,7 +37,7 @@ def create_vip(
 ):
     require_write(ctx)
     network = scoped_get(session, Network, vip.network_id, ctx, "Network not found")
-    validate_ip_in_network(vip.ip, network)
+    validate_ip_in_network(vip.ip, network, allow_gateway=True)
     collision = find_ip_collision_in_network(session, vip.network_id, vip.ip)
     if collision:
         raise HTTPException(status_code=409, detail=collision)
@@ -68,7 +68,7 @@ def update_vip(
     final_network_id = update_data.get("network_id", vip_db.network_id)
     final_ip = update_data.get("ip", vip_db.ip)
     network = scoped_get(session, Network, final_network_id, ctx, "Network not found")
-    validate_ip_in_network(final_ip, network)
+    validate_ip_in_network(final_ip, network, allow_gateway=True)
     if final_network_id != vip_db.network_id or final_ip != vip_db.ip:
         collision = find_ip_collision_in_network(
             session,
