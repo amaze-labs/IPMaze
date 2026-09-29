@@ -303,6 +303,8 @@ export const NetworkSchema = z.object({
   vlan: z.number().int().min(1).max(4094).nullable().optional(),
   site_id: z.string().uuid(),
   wifi_id: z.string().uuid().nullable().optional(),
+  external_source: z.string().nullable().optional(),
+  external_id: z.string().nullable().optional(),
   user_id: z.string().uuid(),
   tenant_id: tenantIdField,
   created_at: z.string(),
@@ -344,6 +346,89 @@ export const NetworkUpdateSchema = NetworkCreateSchema.partial();
 export type Network = z.infer<typeof NetworkSchema>;
 export type NetworkCreate = z.infer<typeof NetworkCreateSchema>;
 export type NetworkUpdate = z.infer<typeof NetworkUpdateSchema>;
+
+// ---- Split-view read models (GET /api/networks/usage, /{id}/addresses) ----
+
+export const NetworkUsageSchema = z.object({
+  network_id: z.string().uuid(),
+  usable: z.number().int(),
+  hosts: z.number().int(),
+  vips: z.number().int(),
+  appliances: z.number().int(),
+  gateway: z.number().int(),
+  reserved: z.number().int(),
+  dhcp_pool: z.number().int(),
+  dhcp_clients: z.number().int(),
+  free: z.number().int(),
+  // null = the network is full (next-ip would answer 409).
+  next_ip: z.string().nullable(),
+});
+export type NetworkUsage = z.infer<typeof NetworkUsageSchema>;
+
+export const ADDRESS_KINDS = ["reserved", "gateway", "host", "vip", "appliance"] as const;
+export type AddressKind = (typeof ADDRESS_KINDS)[number];
+
+export const NetworkAddressSchema = z.object({
+  ip: z.string(),
+  kind: z.enum(ADDRESS_KINDS),
+  // True on whichever row sits at the gateway address (a CARP VIP, a plain
+  // gateway row, …) so the UI can show both facts.
+  gateway: z.boolean(),
+  label: z.string().nullable(),
+  hostname: z.string().nullable(),
+  host_id: z.string().uuid().nullable(),
+  host_kind: z.string().nullable(),
+  vip_id: z.string().uuid().nullable(),
+  appliance_id: z.string().uuid().nullable(),
+  interface_id: z.string().uuid().nullable(),
+  interface: z.string().nullable(),
+  mac: z.string().nullable(),
+  model: z.string().nullable(),
+  cluster: z.object({ id: z.string().uuid(), name: z.string() }).nullable(),
+});
+export type NetworkAddress = z.infer<typeof NetworkAddressSchema>;
+
+// =====================================================================
+// OVERLAYS (provider-agnostic: `provider` is a free string)
+// =====================================================================
+
+export const OverlaySchema = z.object({
+  id: z.string().uuid(),
+  name: z.string(),
+  provider: z.string(),
+  topology: z.string(),
+  description: z.string().nullable().optional(),
+  subnet: z.string().nullable().optional(),
+  network_id: z.string().uuid().nullable().optional(),
+  external_source: z.string().nullable().optional(),
+  external_id: z.string().nullable().optional(),
+  user_id: z.string().uuid().nullable().optional(),
+  tenant_id: tenantIdField,
+  created_at: z.string(),
+  updated_at: z.string(),
+});
+export type Overlay = z.infer<typeof OverlaySchema>;
+
+export const OverlayRouteSchema = z.object({
+  id: z.string().uuid(),
+  overlay_id: z.string().uuid(),
+  site_id: z.string().uuid(),
+  // Set only on an exact CIDR match; a supernet keeps it null and is matched
+  // by containment at read time.
+  network_id: z.string().uuid().nullable().optional(),
+  router_member_id: z.string().uuid(),
+  subnet: z.string(),
+  metric: z.number().int(),
+  masquerade: z.boolean(),
+  enabled: z.boolean(),
+  external_source: z.string().nullable().optional(),
+  external_id: z.string().nullable().optional(),
+  user_id: z.string().uuid().nullable().optional(),
+  tenant_id: tenantIdField,
+  created_at: z.string(),
+  updated_at: z.string(),
+});
+export type OverlayRoute = z.infer<typeof OverlayRouteSchema>;
 
 // =====================================================================
 // HOST
@@ -892,6 +977,7 @@ export const TOPO_NODE_TYPES = [
   "appliance",
   "host",
   "vip",
+  "overlay",
 ] as const;
 export type TopoNodeType = (typeof TOPO_NODE_TYPES)[number];
 
@@ -904,6 +990,9 @@ export const TOPO_EDGE_KINDS = [
   "containment",
   "vpn",
   "bridge",
+  "overlay",
+  "overlay-member",
+  "overlay-route",
 ] as const;
 export type TopoEdgeKind = (typeof TOPO_EDGE_KINDS)[number];
 

@@ -2,9 +2,13 @@ import { z } from "zod";
 import { apiFetch } from "@/api/client";
 import {
   Network,
+  NetworkAddressSchema,
   NetworkCreate,
   NetworkSchema,
   NetworkUpdate,
+  NetworkUsageSchema,
+  type NetworkAddress,
+  type NetworkUsage,
 } from "@/api/schemas";
 
 export async function listNetworks(): Promise<Network[]> {
@@ -47,4 +51,17 @@ const NextIpSchema = z.object({ ip: z.string() });
 export async function getNextIp(networkId: string): Promise<{ ip: string }> {
   const data = await apiFetch<unknown>(`/api/networks/${networkId}/next-ip`);
   return NextIpSchema.parse(data);
+}
+
+// Per-network allocation counts for the split view's list and utilization
+// card. `next_ip` is the same answer as getNextIp, null when full.
+export async function listNetworkUsage(): Promise<NetworkUsage[]> {
+  const data = await apiFetch<unknown>("/api/networks/usage");
+  return z.array(NetworkUsageSchema).parse(data);
+}
+
+// The allocated addresses of one network, sorted numerically server-side.
+export async function listNetworkAddresses(networkId: string): Promise<NetworkAddress[]> {
+  const data = await apiFetch<unknown>(`/api/networks/${networkId}/addresses`);
+  return z.array(NetworkAddressSchema).parse(data);
 }
