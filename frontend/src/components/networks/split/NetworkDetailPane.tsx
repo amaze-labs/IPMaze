@@ -114,6 +114,9 @@ function NetworkDetail({
     const b = blockOfIp(highlightIp, network.subnet);
     if (b !== null && b !== block) setBlock(b);
   }
+  // Clamped once for both map and table: a prefix edit on the same network id
+  // can leave `block` past the new last block.
+  const shownBlock = Math.min(block, Math.max(0, blockCount(network.subnet) - 1));
 
   // Publish the sticky strip's height so the table header can stick under it.
   const headRef = useRef<HTMLDivElement>(null);
@@ -238,7 +241,7 @@ function NetworkDetail({
           addresses={addresses}
           highlightIp={highlightIp}
           onHighlight={onHighlight}
-          block={block}
+          block={shownBlock}
           onBlockChange={setBlock}
           onAddHostAt={onAddHostAt}
           canWrite={canWrite}
@@ -253,7 +256,7 @@ function NetworkDetail({
           highlightIp={highlightIp}
           showFree={showFree}
           onShowFreeChange={setShowFree}
-          block={block}
+          block={shownBlock}
           loading={addressesLoading}
         />
       </section>

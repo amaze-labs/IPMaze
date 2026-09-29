@@ -120,14 +120,25 @@ export default function AddressTable({
   }, [addresses, showFree, canShowFree, network.subnet, network.dhcp_start, network.dhcp_end, block]);
 
   // A map click or a search hit on an unowned address of the current block
-  // has no row until Show free is on: turn it on so the row exists.
+  // has no row until Show free is on: turn it on so the row exists. Once per
+  // highlight (and block): `showFree` is deliberately not a trigger, so a
+  // user switching it off again wins until the next highlight.
+  const autoShownFor = useRef<string | null>(null);
   useEffect(() => {
-    if (!highlightIp || showFree || !canShowFree || loading) return;
+    if (!highlightIp) {
+      autoShownFor.current = null;
+      return;
+    }
+    if (!canShowFree || loading) return;
+    const key = `${highlightIp}|${block}`;
+    if (autoShownFor.current === key) return;
     if (addresses.some((a) => a.ip === highlightIp)) return;
     const n = ipToInt(highlightIp);
     const { startInt, endInt } = blockRange(network.subnet, block);
-    if (n >= startInt && n <= endInt) onShowFreeChange(true);
-  }, [highlightIp, showFree, canShowFree, loading, addresses, network.subnet, block, onShowFreeChange]);
+    if (n < startInt || n > endInt) return;
+    autoShownFor.current = key;
+    onShowFreeChange(true);
+  }, [highlightIp, canShowFree, loading, addresses, network.subnet, block, onShowFreeChange]);
 
   // Scroll the highlighted row into view once per highlight, as soon as the
   // row exists (it may appear a render later, after Show free kicks in).
