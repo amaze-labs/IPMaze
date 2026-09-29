@@ -29,12 +29,10 @@ const InfrastructurePage = lazy(() =>
 );
 import { ProtectedRoute } from "@/auth/ProtectedRoute";
 import { AppShell } from "@/components/layout/AppShell";
-import { PwaUpdatePrompt } from "@/components/common/PwaUpdatePrompt";
 
 export default function App() {
   return (
     <>
-      <PwaUpdatePrompt />
       <Routes>
       <Route path="/login" element={<LoginPage />} />
       <Route path="/register" element={<RegisterPage />} />

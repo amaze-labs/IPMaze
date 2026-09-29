@@ -18,12 +18,12 @@ export default defineConfig({
     react(),
     tailwindcss(),
     VitePWA({
-      // "prompt", NOT "autoUpdate" (#137). The app is written for the prompt
-      // flow — main.tsx passes `onNeedRefresh` and PwaUpdatePrompt shows a
-      // banner whose button calls `updateSW(true)` — and in autoUpdate mode
-      // the plugin never calls `onNeedRefresh` while `updateServiceWorker()`
-      // is guarded by `if (!auto)`, so both were silently no-ops: the banner
-      // never appeared and the only update path was an implicit reload from
+      // "prompt", NOT "autoUpdate" (#137), even though the update is applied
+      // without asking: main.tsx answers `onNeedRefresh` with `updateSW(true)`
+      // itself, so the new worker only takes over when we say so and the
+      // reload follows its activation. In autoUpdate mode the plugin never
+      // calls `onNeedRefresh` and `updateServiceWorker()` is guarded by
+      // `if (!auto)`, leaving the only update path an implicit reload from
       // whichever tab happened to witness the activation.
       registerType: "prompt",
       // SW shouldn't cache the API; precaches the SPA shell + static

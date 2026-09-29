@@ -19,28 +19,28 @@ import { ErrorBoundary } from "./components/common/ErrorBoundary";
 
 // Service worker registration. `registerType: "prompt"` in vite.config.ts:
 // a newer build installs in the background and WAITS, the plugin fires
-// `onNeedRefresh`, and the banner (PwaUpdatePrompt) asks the user. Its
-// button calls `updateSW(true)`, which posts SKIP_WAITING to the waiting
-// worker and reloads once it takes control. The old worker keeps serving
-// consistently until then — no session where the shell is new and the
-// lazily-loaded chunks are still the old ones (#137).
-declare global {
-  interface Window {
-    __ipmazePwaUpdate?: () => void;
-  }
-}
-
+// `onNeedRefresh`, and we answer it ourselves with `updateSW(true)`,
+// which posts SKIP_WAITING to the waiting worker and reloads once it
+// takes control. The old worker keeps serving consistently until then —
+// no session where the shell is new and the lazily-loaded chunks are
+// still the old ones (#137). Nothing is asked of the user: the swap
+// happens right away when the tab is in the background, otherwise it is
+// deferred to the next visibility change so an in-progress form is never
+// yanked away mid-edit.
 const updateSW = registerSW({
   immediate: true,
   onNeedRefresh() {
-    window.dispatchEvent(
-      new CustomEvent("ipmaze:pwa-update-available"),
-    );
+    if (document.visibilityState === "hidden") {
+      updateSW(true);
+      return;
+    }
+    const onVisibilityChange = () => {
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+      updateSW(true);
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
   },
 });
-window.__ipmazePwaUpdate = () => {
-  updateSW(true);
-};
 
 const queryClient = new QueryClient({
   defaultOptions: {
