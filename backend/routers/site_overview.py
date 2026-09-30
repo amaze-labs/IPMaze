@@ -87,8 +87,12 @@ class SiteOverview(BaseModel):
     networks: int
     networks_full: int
     usable: int
+    # Σ NetworkAllocation.used() (#163): static allocations + DHCP clients
+    # capped at each pool. The pool itself is capacity, not usage.
     allocated: int
     dhcp_pool: int
+    dhcp_clients: int
+    dhcp_free: int
     free: int
     hosts: int
     physical: int
@@ -127,6 +131,7 @@ def read_sites_overview(
     host_ips: dict[UUID, set[str]] = {i: set() for i in net_ids}
     vip_ips: dict[UUID, set[str]] = {i: set() for i in net_ids}
     appliance_ips: dict[UUID, set[str]] = {i: set() for i in net_ids}
+    dhcp_clients: dict[UUID, int] = {i: 0 for i in net_ids}
     # The interface rows double as the site votes (host_id + network_id):
     # an interface with no network never votes, so loading by network loses
     # nothing `derive_host_sites` would use.
@@ -138,7 +143,9 @@ def read_sites_overview(
             )
         ).all()
         for row in iface_rows:
-            if row.addressing != "dhcp" and row.ip:
+            if row.addressing == "dhcp":
+                dhcp_clients[row.network_id] += 1
+            elif row.ip:
                 host_ips[row.network_id].add(str(ip_address(row.ip)))
         for nid, ip in session.exec(
             select(Vip.network_id, Vip.ip).where(Vip.network_id.in_(net_ids))
@@ -155,22 +162,23 @@ def read_sites_overview(
                 appliance_ips[nid].add(str(ip_address(ip)))
 
     net_totals: dict[UUID, dict[str, int]] = defaultdict(
-        lambda: dict(networks=0, networks_full=0, usable=0, allocated=0, dhcp_pool=0, free=0)
+        lambda: dict(
+            networks=0, networks_full=0, usable=0, allocated=0,
+            dhcp_pool=0, dhcp_clients=0, dhcp_free=0, free=0,
+        )
     )
     for net in networks:
         used = host_ips[net.id] | vip_ips[net.id] | appliance_ips[net.id]
         alloc = network_allocation(net, used)
         t = net_totals[net.site_id]
         t["networks"] += 1
-        t["networks_full"] += 1 if alloc.first_free() is None else 0
+        clients = dhcp_clients[net.id]
+        t["networks_full"] += 1 if alloc.is_full(clients) else 0
         t["usable"] += alloc.usable()
-        t["allocated"] += (
-            len(host_ips[net.id])
-            + len(vip_ips[net.id])
-            + len(appliance_ips[net.id])
-            + (1 if alloc.gateway_is_free() else 0)
-        )
+        t["allocated"] += alloc.used(clients)
         t["dhcp_pool"] += alloc.pool_size()
+        t["dhcp_clients"] += clients
+        t["dhcp_free"] += alloc.dhcp_free(clients)
         t["free"] += alloc.free()
 
     # ---- hosts, their derived site, clusters and placement ----
@@ -303,6 +311,8 @@ def read_sites_overview(
                 usable=t["usable"],
                 allocated=t["allocated"],
                 dhcp_pool=t["dhcp_pool"],
+                dhcp_clients=t["dhcp_clients"],
+                dhcp_free=t["dhcp_free"],
                 free=t["free"],
                 hosts=len(here),
                 physical=sum(1 for h in here if h.kind == "physical"),

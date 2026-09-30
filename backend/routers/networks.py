@@ -141,8 +141,18 @@ class NetworkUsage(BaseModel):
     reserved: int
     dhcp_pool: int
     dhcp_clients: int
+    # #163: the DHCP pool is capacity, not usage. `dhcp_leased` is the part
+    # of the pool the DHCP clients hold (capped at its unallocated
+    # addresses), `dhcp_free` the leases still available, `used` the
+    # utilization numerator (static allocations + dhcp_leased).
+    dhcp_leased: int
+    dhcp_free: int
+    used: int
+    # Static addresses next-ip can hand out (never inside the pool).
     free: int
     next_ip: Optional[str]
+    # No static address left AND no lease left: the one fullness rule.
+    full: bool
 
 
 # Declared BEFORE /api/networks/{network_id}: otherwise "usage" is parsed as
@@ -154,7 +164,8 @@ def read_networks_usage(
 ):
     """Per-network allocation counts for the split view. `free` and `next_ip`
     come from the same NetworkAllocation `next-ip` uses, so the list can
-    never promise an address `next-ip` would refuse."""
+    never promise an address `next-ip` would refuse; `used`, `dhcp_free` and
+    `full` apply its DHCP rule (#163), so no client re-derives fullness."""
     networks = session.exec(scope_list(select(Network), Network, ctx)).all()
     ids = [n.id for n in networks]
     if not ids:
@@ -204,8 +215,12 @@ def read_networks_usage(
                 reserved=len(alloc.endpoints),
                 dhcp_pool=alloc.pool_size(),
                 dhcp_clients=dhcp_clients[net.id],
+                dhcp_leased=alloc.dhcp_leased(dhcp_clients[net.id]),
+                dhcp_free=alloc.dhcp_free(dhcp_clients[net.id]),
+                used=alloc.used(dhcp_clients[net.id]),
                 free=alloc.free(),
                 next_ip=alloc.first_free(),
+                full=alloc.is_full(dhcp_clients[net.id]),
             )
         )
     return out

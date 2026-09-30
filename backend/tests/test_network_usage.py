@@ -80,6 +80,108 @@ def test_usage_free_is_zero_and_next_ip_null_when_only_the_pool_is_left(api):
     assert u["free"] == 0
     assert u["next_ip"] is None
     assert api.c.get(f"/api/networks/{n['id']}/next-ip").status_code == 409
+    # #163: the pool still has 5 leases and no DHCP client: not full.
+    assert u["dhcp_free"] == 5
+    assert u["full"] is False
+
+
+# ---------------------------------------------------------------------
+# #163 — the DHCP pool is capacity, not usage
+# ---------------------------------------------------------------------
+
+def _pool_net(api, n_static=4):
+    """/28 with gateway .1, pool .2-.10 (9 addresses), static range .11-.14
+    filled by `n_static` hosts."""
+    site = api.site()
+    n = api.network(
+        site["id"], subnet="10.40.0.0/28", gateway="10.40.0.1",
+        dhcp_start="10.40.0.2", dhcp_end="10.40.0.10",
+    )
+    h = api.host("srv")
+    for i in range(n_static):
+        api.interface(h["id"], f"eth{i}", network_id=n["id"], ip=f"10.40.0.{11 + i}")
+    return n, h
+
+
+def _dhcp(api, host_id, network_id, count, prefix="wlan"):
+    for i in range(count):
+        api.interface(host_id, f"{prefix}{i}", network_id=network_id, addressing="dhcp")
+
+
+def test_usage_pool_only_left_with_no_dhcp_client_is_not_full(api):
+    n, _ = _pool_net(api)
+    u = _usage(api, n["id"])
+    assert u["usable"] == 14
+    assert u["free"] == 0
+    assert u["next_ip"] is None
+    assert u["dhcp_free"] == u["dhcp_pool"] == 9
+    assert u["dhcp_leased"] == 0
+    assert u["full"] is False
+    assert u["used"] == 5  # 4 hosts + gateway; the idle pool is not usage
+    assert u["used"] + u["free"] + u["dhcp_free"] == u["usable"]
+
+
+def test_usage_dhcp_clients_filling_the_pool_make_it_full(api):
+    n, h = _pool_net(api)
+    _dhcp(api, h["id"], n["id"], 8)
+    u = _usage(api, n["id"])
+    assert u["full"] is False and u["dhcp_free"] == 1 and u["used"] == 13
+    _dhcp(api, h["id"], n["id"], 1, prefix="wwan")
+    u = _usage(api, n["id"])
+    assert u["dhcp_clients"] == 9
+    assert u["dhcp_free"] == 0
+    assert u["full"] is True
+    assert u["used"] == u["usable"] == 14
+
+
+def test_usage_more_dhcp_clients_than_the_pool_caps_used(api):
+    n, h = _pool_net(api)
+    _dhcp(api, h["id"], n["id"], 12)
+    u = _usage(api, n["id"])
+    assert u["dhcp_clients"] == 12
+    assert u["dhcp_leased"] == 9
+    assert u["dhcp_free"] == 0
+    assert u["used"] == u["usable"] == 14
+    assert u["full"] is True
+
+
+def test_usage_free_static_addresses_with_a_saturated_pool_is_not_full(api):
+    n, h = _pool_net(api, n_static=2)
+    _dhcp(api, h["id"], n["id"], 20)
+    u = _usage(api, n["id"])
+    assert u["dhcp_free"] == 0
+    assert u["free"] == 2
+    assert u["next_ip"] == "10.40.0.13"
+    assert u["full"] is False
+    assert u["used"] == 2 + 1 + 9
+
+
+def test_usage_used_counts_static_inside_the_pool_once(api):
+    # A static address inside the pool is allocated, not leasable: the pool
+    # has 8 addresses left for DHCP clients.
+    n, h = _pool_net(api)
+    api.interface(h["id"], "eth9", network_id=n["id"], ip="10.40.0.5")
+    _dhcp(api, h["id"], n["id"], 3)
+    u = _usage(api, n["id"])
+    assert u["dhcp_leased"] == 3
+    assert u["dhcp_free"] == 9 - 1 - 3
+    assert u["used"] == 4 + 1 + 1 + 3  # hosts + in-pool host + gateway + leases
+    assert u["used"] + u["free"] + u["dhcp_free"] == u["usable"]
+    assert u["full"] is False
+
+
+def test_usage_network_without_a_pool_is_full_when_next_ip_is_none(api):
+    site = api.site()
+    n = api.network(site["id"], subnet="10.41.0.0/30", gateway="10.41.0.1")
+    h = api.host("p2p")
+    api.interface(h["id"], "eth0", network_id=n["id"], ip="10.41.0.2")
+    # A DHCP client on a pool-less network has nothing to lease from.
+    api.interface(h["id"], "wlan0", network_id=n["id"], addressing="dhcp")
+    u = _usage(api, n["id"])
+    assert u["next_ip"] is None
+    assert u["dhcp_free"] == 0 and u["dhcp_leased"] == 0
+    assert u["used"] == 2
+    assert u["full"] is True
 
 
 def test_usage_pool_overlapping_an_allocated_address_is_not_double_counted(api):

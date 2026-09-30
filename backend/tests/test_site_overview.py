@@ -83,7 +83,8 @@ def test_overview_empty_site_carries_every_key(api):
     assert row == {
         "site_id": s["id"],
         "networks": 0, "networks_full": 0,
-        "usable": 0, "allocated": 0, "dhcp_pool": 0, "free": 0,
+        "usable": 0, "allocated": 0, "dhcp_pool": 0,
+        "dhcp_clients": 0, "dhcp_free": 0, "free": 0,
         "hosts": 0, "physical": 0, "virtual": 0,
         "clusters": [],
         "appliances": {"router": 0, "switch": 0, "ap": 0},
@@ -141,12 +142,18 @@ def test_overview_network_aggregates_agree_with_networks_usage(api):
         row = rows[site["id"]]
         assert row["networks"] == len(nets)
         assert row["usable"] == sum(u["usable"] for u in us)
-        assert row["allocated"] == sum(u["hosts"] + u["vips"] + u["appliances"] + u["gateway"] for u in us)
+        # #163: `allocated` is Σ used (static + DHCP clients capped at the
+        # pool), `networks_full` Σ full — the per-network rule, summed.
+        assert row["allocated"] == sum(u["used"] for u in us)
         assert row["dhcp_pool"] == sum(u["dhcp_pool"] for u in us)
+        assert row["dhcp_clients"] == sum(u["dhcp_clients"] for u in us)
+        assert row["dhcp_free"] == sum(u["dhcp_free"] for u in us)
         assert row["free"] == sum(u["free"] for u in us)
-        assert row["networks_full"] == sum(1 for u in us if u["next_ip"] is None)
+        assert row["networks_full"] == sum(1 for u in us if u["full"])
     assert rows[a["id"]]["networks_full"] == 0
-    assert rows[a["id"]]["allocated"] == 7  # n1: 2 hosts + vip + appl + gw; n2: host + carp vip
+    # n1: 2 hosts + vip + appl + gw + 1 DHCP client; n2: host + carp vip
+    assert rows[a["id"]]["allocated"] == 8
+    assert rows[a["id"]]["dhcp_clients"] == 1
 
 
 def test_overview_counts_a_full_network(api):
@@ -161,6 +168,29 @@ def test_overview_counts_a_full_network(api):
     assert row["usable"] == 254 + 2
     assert row["allocated"] == 2
     assert row["free"] == 254
+
+
+def test_overview_full_follows_dhcp_clients_not_the_pool(api):
+    """#163: a network whose static range is exhausted is full only once
+    its DHCP clients fill the pool; `allocated` counts them, capped."""
+    s = api.site()
+    n = api.network(s["id"], subnet="10.86.0.0/29", gateway="10.86.0.1",
+                    dhcp_start="10.86.0.2", dhcp_end="10.86.0.4")
+    h = api.host("srv")
+    for i, ip in enumerate(("10.86.0.5", "10.86.0.6")):
+        api.interface(h["id"], f"eth{i}", network_id=n["id"], ip=ip)
+    row = _ov(api)[s["id"]]
+    assert row["networks_full"] == 0
+    assert row["allocated"] == 3  # 2 hosts + gw, the 3-address pool is idle
+    assert row["dhcp_free"] == 3
+    for i in range(3):
+        api.interface(h["id"], f"wlan{i}", network_id=n["id"], addressing="dhcp")
+    row = _ov(api)[s["id"]]
+    assert row["networks_full"] == 1
+    assert row["allocated"] == row["usable"] == 6
+    assert row["dhcp_clients"] == 3 and row["dhcp_free"] == 0
+    usage = {u["network_id"]: u for u in api.c.get("/api/networks/usage").json()}[n["id"]]
+    assert usage["full"] is True and usage["used"] == row["allocated"]
 
 
 # ---------------------------------------------------------------------

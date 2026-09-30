@@ -57,10 +57,17 @@ def _reserved_endpoints(subnet: str) -> tuple[str, str] | None:
 @dataclass
 class NetworkAllocation:
     """Everything `next-ip` and `/usage` need to agree on: which addresses
-    are taken, which the DHCP server owns, and how to walk the rest."""
+    are taken, which the DHCP server owns, and how to walk the rest.
+
+    The DHCP pool is CAPACITY, not usage (#163): what uses it is the
+    interfaces on the network with `addressing = "dhcp"` (`dhcp_clients`,
+    counted by the caller — they have no address, so they are not in
+    `owned`). `used()`, `dhcp_free()` and `is_full()` are the one rule every
+    caller shares; `free()` / `first_free()` stay the static addresses
+    `next-ip` can hand out, never inside the pool."""
 
     network: IPv4Network | IPv6Network
-    used: set[str]                   # interface + VIP + appliance management IPs
+    owned: set[str]                  # interface + VIP + appliance management IPs
     gateway: Optional[str]
     endpoints: tuple[str, ...]       # network / broadcast, () on point-to-point
     pool: Optional[tuple[int, int]]  # inclusive int range, never materialised
@@ -73,7 +80,7 @@ class NetworkAllocation:
         return 0 if self.pool is None else self.pool[1] - self.pool[0] + 1
 
     def _taken(self) -> set[str]:
-        taken = set(self.used) | set(self.endpoints)
+        taken = set(self.owned) | set(self.endpoints)
         if self.gateway:
             taken.add(self.gateway)
         return taken
@@ -126,13 +133,38 @@ class NetworkAllocation:
         subtracted exactly once, inside the pool or not."""
         return self.usable() - len(self._allocated()) - self.pool_free()
 
+    def dhcp_leased(self, dhcp_clients: int) -> int:
+        """Pool addresses the DHCP clients hold: one each, capped at the
+        pool's unallocated addresses (#163). More clients than the pool can
+        lease is an over-subscribed pool, not more usage than exists."""
+        return min(max(0, dhcp_clients), self.pool_free())
+
+    def dhcp_free(self, dhcp_clients: int) -> int:
+        """Leases the pool can still hand out: its unallocated addresses
+        minus the DHCP clients already on the network, never negative (#163)."""
+        return max(0, self.pool_free() - max(0, dhcp_clients))
+
+    def used(self, dhcp_clients: int) -> int:
+        """Utilization numerator (#163): every allocated candidate (hosts,
+        VIPs, appliances, gateway — each address once) plus the DHCP clients,
+        capped at the unallocated pool. The pool itself is not usage, so
+        `used() + free() + dhcp_free() == usable()` always holds."""
+        return len(self._allocated()) + self.dhcp_leased(dhcp_clients)
+
+    def is_full(self, dhcp_clients: int) -> bool:
+        """Full (#163) means nothing is left to give out, static or leased:
+        `next-ip` has no static address outside the pool AND the DHCP
+        clients are at least as many as the pool's unallocated addresses.
+        A pool with free leases never makes a network full on its own."""
+        return self.first_free() is None and self.dhcp_free(dhcp_clients) == 0
+
     def gateway_is_free(self) -> bool:
         """The gateway is set, is a candidate address, and no interface/VIP/
         appliance owns it (a CARP VIP at the gateway already counts it as a
         VIP). A gateway typed as the network or broadcast address is already
         one of the `reserved` endpoints, outside `usable()`: counting it again
         would make allocated + free exceed usable."""
-        if not self.gateway or self.gateway in self.used:
+        if not self.gateway or self.gateway in self.owned:
             return False
         a = ip_address(self.gateway)
         c_lo, c_hi = self._candidate_range()
@@ -195,7 +227,7 @@ def network_allocation(net: Network, used: set[str]) -> NetworkAllocation:
     )
     return NetworkAllocation(
         network=netw,
-        used=used,
+        owned=used,
         gateway=str(ip_address(net.gateway)) if net.gateway else None,
         endpoints=tuple(str(ip_address(e)) for e in endpoints) if endpoints else (),
         pool=pool,
