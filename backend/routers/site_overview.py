@@ -1,0 +1,309 @@
+"""GET /api/sites/overview — one aggregated row per site for the sites cards
+and the answer-first site detail.
+
+Nothing here is a new rule: network numbers come from `network_allocation()`
+exactly as `/api/networks/usage` computes them, a host's site from
+`derive_host_sites()`, an overlay route set's state from `_overlay_state`.
+Built from a FIXED number of bulk queries whatever the site count — never
+one query per row.
+
+Every key of every object is always present (`null` / `[]` / `0` when not
+applicable): the frontend schema is nullable-not-optional. Never serialize
+with `exclude_none`. Provider-agnostic: nothing branches on
+`Overlay.provider`, it is only echoed.
+
+Mounted in main.py BEFORE the sites router: `/api/sites/{site_id}` is
+UUID-typed and would otherwise answer 422 for "overview".
+"""
+
+from collections import defaultdict
+from ipaddress import ip_address, ip_network
+from typing import Literal, Optional
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel
+from sqlmodel import Session, select
+
+from dependencies import RequestContext, get_context, get_session
+from models import (
+    Cluster,
+    Host,
+    HostParent,
+    Interface,
+    Network,
+    NetworkAppliance,
+    Overlay,
+    OverlayMember,
+    OverlayRoute,
+    Site,
+    SiteVpn,
+    Vip,
+)
+from routers._host_site import derive_host_sites
+from routers._ip_validation import network_allocation
+from routers._overlay_state import route_set_redundant, route_set_state
+from routers._scope import scope_list
+
+router = APIRouter(dependencies=[Depends(get_context)])
+
+
+class SiteCluster(BaseModel):
+    id: UUID
+    name: str
+    hosts: int
+    guests: int
+
+
+class SiteApplianceCounts(BaseModel):
+    router: int
+    switch: int
+    ap: int
+
+
+class SiteVpnRef(BaseModel):
+    id: UUID
+    # SiteVpn has no name today; the key exists so the card can label a VPN
+    # the day the model grows one, without a schema change on the SPA side.
+    name: Optional[str]
+    peer_site_id: UUID
+    local_ip: str
+    peer_ip: str
+
+
+class SiteOverlayRoute(BaseModel):
+    overlay_id: UUID
+    overlay_name: str
+    provider: str
+    subnet: str
+    network_id: Optional[UUID]
+    state: Literal["up", "degraded", "down"]
+    redundant: bool
+    peer_site_ids: list[UUID]
+
+
+class SiteOverview(BaseModel):
+    site_id: UUID
+    networks: int
+    networks_full: int
+    usable: int
+    allocated: int
+    dhcp_pool: int
+    free: int
+    hosts: int
+    physical: int
+    virtual: int
+    clusters: list[SiteCluster]
+    appliances: SiteApplianceCounts
+    vpns: list[SiteVpnRef]
+    overlay_routes: list[SiteOverlayRoute]
+
+
+def _subnet_key(subnet: str):
+    n = ip_network(subnet, strict=False)
+    return (n.version, int(n.network_address), n.prefixlen)
+
+
+@router.get("/api/sites/overview", response_model=list[SiteOverview], tags=["sites"])
+def read_sites_overview(
+    site_id: Optional[UUID] = Query(None),
+    session: Session = Depends(get_session),
+    ctx: RequestContext = Depends(get_context),
+):
+    sites = {s.id: s for s in session.exec(scope_list(select(Site), Site, ctx)).all()}
+    if site_id is not None:
+        if site_id not in sites:
+            raise HTTPException(status_code=404, detail="Site not found")
+        targets = [sites[site_id]]
+    else:
+        targets = sorted(sites.values(), key=lambda s: (s.name, str(s.id)))
+    if not targets:
+        return []
+
+    # ---- networks: the same three bulk loads as /api/networks/usage ----
+    networks = session.exec(scope_list(select(Network), Network, ctx)).all()
+    networks_by_id = {n.id: n for n in networks}
+    net_ids = list(networks_by_id)
+    host_ips: dict[UUID, set[str]] = {i: set() for i in net_ids}
+    vip_ips: dict[UUID, set[str]] = {i: set() for i in net_ids}
+    appliance_ips: dict[UUID, set[str]] = {i: set() for i in net_ids}
+    # The interface rows double as the site votes (host_id + network_id):
+    # an interface with no network never votes, so loading by network loses
+    # nothing `derive_host_sites` would use.
+    iface_rows = []
+    if net_ids:
+        iface_rows = session.exec(
+            select(Interface.host_id, Interface.network_id, Interface.ip, Interface.addressing).where(
+                Interface.network_id.in_(net_ids)
+            )
+        ).all()
+        for row in iface_rows:
+            if row.addressing != "dhcp" and row.ip:
+                host_ips[row.network_id].add(str(ip_address(row.ip)))
+        for nid, ip in session.exec(
+            select(Vip.network_id, Vip.ip).where(Vip.network_id.in_(net_ids))
+        ).all():
+            if ip:
+                vip_ips[nid].add(str(ip_address(ip)))
+        for nid, ip in session.exec(
+            select(NetworkAppliance.management_network_id, NetworkAppliance.management_ip).where(
+                NetworkAppliance.management_network_id.in_(net_ids),
+                NetworkAppliance.management_ip.is_not(None),
+            )
+        ).all():
+            if ip:
+                appliance_ips[nid].add(str(ip_address(ip)))
+
+    net_totals: dict[UUID, dict[str, int]] = defaultdict(
+        lambda: dict(networks=0, networks_full=0, usable=0, allocated=0, dhcp_pool=0, free=0)
+    )
+    for net in networks:
+        used = host_ips[net.id] | vip_ips[net.id] | appliance_ips[net.id]
+        alloc = network_allocation(net, used)
+        t = net_totals[net.site_id]
+        t["networks"] += 1
+        t["networks_full"] += 1 if alloc.first_free() is None else 0
+        t["usable"] += alloc.usable()
+        t["allocated"] += (
+            len(host_ips[net.id])
+            + len(vip_ips[net.id])
+            + len(appliance_ips[net.id])
+            + (1 if alloc.gateway_is_free() else 0)
+        )
+        t["dhcp_pool"] += alloc.pool_size()
+        t["free"] += alloc.free()
+
+    # ---- hosts, their derived site, clusters and placement ----
+    hosts = {h.id: h for h in session.exec(scope_list(select(Host), Host, ctx)).all()}
+    overlays = {o.id: o for o in session.exec(scope_list(select(Overlay), Overlay, ctx)).all()}
+    overlay_network_ids = {o.network_id for o in overlays.values() if o.network_id is not None}
+    host_site = derive_host_sites(
+        [r for r in iface_rows if r.host_id in hosts], networks_by_id, overlay_network_ids
+    )
+    hosts_by_site: dict[UUID, list[Host]] = defaultdict(list)
+    for hid, sid in host_site.items():
+        if sid is not None:
+            hosts_by_site[sid].append(hosts[hid])
+
+    clusters = {c.id: c for c in session.exec(scope_list(select(Cluster), Cluster, ctx)).all()}
+    guests_by_node: dict[UUID, set[UUID]] = defaultdict(set)
+    if hosts:
+        for vm_id, parent_id in session.exec(
+            select(HostParent.vm_host_id, HostParent.parent_host_id).where(
+                HostParent.parent_host_id.in_(list(hosts))
+            )
+        ).all():
+            if vm_id in hosts:
+                guests_by_node[parent_id].add(vm_id)
+
+    appliance_counts: dict[UUID, dict[str, int]] = defaultdict(lambda: dict(router=0, switch=0, ap=0))
+    for sid, kind in session.exec(
+        scope_list(select(NetworkAppliance.site_id, NetworkAppliance.kind), NetworkAppliance, ctx)
+    ).all():
+        if kind in appliance_counts[sid]:
+            appliance_counts[sid][kind] += 1
+
+    # ---- links to other sites ----
+    vpns = session.exec(scope_list(select(SiteVpn), SiteVpn, ctx)).all()
+
+    # Enabled routes only: a disabled route is not advertised. The router
+    # member comes along in the same statement (FK, never NULL).
+    route_sets: dict[tuple[UUID, UUID, str], list[OverlayRoute]] = defaultdict(list)
+    members_by_id: dict[UUID, OverlayMember] = {}
+    for route, member in session.exec(
+        scope_list(
+            scope_list(
+                select(OverlayRoute, OverlayMember)
+                .join(OverlayMember, OverlayMember.id == OverlayRoute.router_member_id)
+                .where(OverlayRoute.enabled.is_(True)),
+                OverlayRoute,
+                ctx,
+            ),
+            OverlayMember,
+            ctx,
+        )
+    ).all():
+        if route.overlay_id not in overlays or route.site_id not in sites:
+            continue
+        members_by_id[member.id] = member
+        route_sets[(route.site_id, route.overlay_id, route.subnet)].append(route)
+    sites_by_overlay: dict[UUID, set[UUID]] = defaultdict(set)
+    for sid, oid, _subnet in route_sets:
+        sites_by_overlay[oid].add(sid)
+
+    out: list[SiteOverview] = []
+    for site in targets:
+        sid = site.id
+        t = net_totals[sid]
+        here = hosts_by_site.get(sid, [])
+
+        members_by_cluster: dict[UUID, list[UUID]] = defaultdict(list)
+        for h in here:
+            if h.cluster_id is not None and h.cluster_id in clusters:
+                members_by_cluster[h.cluster_id].append(h.id)
+        site_clusters = sorted(
+            (
+                SiteCluster(
+                    id=cid,
+                    name=clusters[cid].name,
+                    hosts=len(mids),
+                    guests=len(set().union(*(guests_by_node[m] for m in mids))),
+                )
+                for cid, mids in members_by_cluster.items()
+            ),
+            key=lambda c: (c.name, str(c.id)),
+        )
+
+        site_vpns: list[SiteVpnRef] = []
+        for v in vpns:
+            if v.site_a_id == sid:
+                site_vpns.append(
+                    SiteVpnRef(id=v.id, name=None, peer_site_id=v.site_b_id, local_ip=v.ip_a, peer_ip=v.ip_b)
+                )
+            elif v.site_b_id == sid:
+                site_vpns.append(
+                    SiteVpnRef(id=v.id, name=None, peer_site_id=v.site_a_id, local_ip=v.ip_b, peer_ip=v.ip_a)
+                )
+        site_vpns.sort(
+            key=lambda r: (sites[r.peer_site_id].name if r.peer_site_id in sites else "", str(r.id))
+        )
+
+        routes: list[SiteOverlayRoute] = []
+        for (rsid, oid, subnet), rows in route_sets.items():
+            if rsid != sid:
+                continue
+            o = overlays[oid]
+            exact = sorted(str(r.network_id) for r in rows if r.network_id is not None)
+            routes.append(
+                SiteOverlayRoute(
+                    overlay_id=oid,
+                    overlay_name=o.name,
+                    provider=o.provider,
+                    subnet=subnet,
+                    network_id=UUID(exact[0]) if exact else None,
+                    state=route_set_state(rows, members_by_id),
+                    redundant=route_set_redundant(rows),
+                    peer_site_ids=sorted(sites_by_overlay[oid] - {sid}, key=str),
+                )
+            )
+        routes.sort(key=lambda r: (r.overlay_name, str(r.overlay_id), _subnet_key(r.subnet)))
+
+        out.append(
+            SiteOverview(
+                site_id=sid,
+                networks=t["networks"],
+                networks_full=t["networks_full"],
+                usable=t["usable"],
+                allocated=t["allocated"],
+                dhcp_pool=t["dhcp_pool"],
+                free=t["free"],
+                hosts=len(here),
+                physical=sum(1 for h in here if h.kind == "physical"),
+                virtual=sum(1 for h in here if h.kind == "virtual"),
+                clusters=site_clusters,
+                appliances=SiteApplianceCounts(**appliance_counts[sid]),
+                vpns=site_vpns,
+                overlay_routes=routes,
+            )
+        )
+    return out
