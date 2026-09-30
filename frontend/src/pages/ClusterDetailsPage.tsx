@@ -126,6 +126,8 @@ export function ClusterDetailsPage() {
       queryClient.invalidateQueries({ queryKey: ["hosts"] });
       queryClient.invalidateQueries({ queryKey: ["vips"] });
       queryClient.invalidateQueries({ queryKey: ["networks"] });
+      // The site overview aggregates this (allocation, hosts, appliances).
+      queryClient.invalidateQueries({ queryKey: ["sites"] });
       navigate("/clusters");
     },
   });

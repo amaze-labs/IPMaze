@@ -260,6 +260,8 @@ export function NetworksPage() {
       queryClient.invalidateQueries({ queryKey: ["hosts"] });
       queryClient.invalidateQueries({ queryKey: ["vips"] });
       queryClient.invalidateQueries({ queryKey: ["topology"] });
+      // The site overview aggregates this (allocation, hosts, appliances).
+      queryClient.invalidateQueries({ queryKey: ["sites"] });
     },
   });
 

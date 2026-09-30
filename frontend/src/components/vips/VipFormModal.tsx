@@ -170,6 +170,8 @@ export function VipFormModal({
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["vips"] });
       queryClient.invalidateQueries({ queryKey: ["networks"] });
+      // The site overview aggregates this (allocation, hosts, appliances).
+      queryClient.invalidateQueries({ queryKey: ["sites"] });
       onClose();
     },
   });
@@ -179,6 +181,8 @@ export function VipFormModal({
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["vips"] });
       queryClient.invalidateQueries({ queryKey: ["networks"] });
+      // The site overview aggregates this (allocation, hosts, appliances).
+      queryClient.invalidateQueries({ queryKey: ["sites"] });
       setConfirmDeleteOpen(false);
       onClose();
     },

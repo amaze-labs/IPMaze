@@ -16,6 +16,8 @@ export function invalidateWiring(qc: QueryClient): void {
     ["bonds"],
     // A bond device row / interface carries an address: usage + address lists.
     ["networks"],
+    // …and the site overview aggregates both (allocation, a host's site).
+    ["sites"],
   ]) {
     qc.invalidateQueries({ queryKey: key });
   }

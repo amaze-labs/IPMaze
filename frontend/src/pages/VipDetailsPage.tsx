@@ -74,6 +74,8 @@ export function VipDetailsPage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["vips"] });
       queryClient.invalidateQueries({ queryKey: ["networks"] });
+      // The site overview aggregates this (allocation, hosts, appliances).
+      queryClient.invalidateQueries({ queryKey: ["sites"] });
       navigate("/vips");
     },
   });

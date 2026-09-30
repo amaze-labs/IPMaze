@@ -308,6 +308,8 @@ export function NetworkFormModal({
     },
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: ["networks"] });
+      // The site overview aggregates this (allocation, networks).
+      queryClient.invalidateQueries({ queryKey: ["sites"] });
       // The hosts overview embeds each interface's network (subnet, VLAN,
       // site — the host's derived site follows it).
       queryClient.invalidateQueries({ queryKey: ["hosts"] });
@@ -324,6 +326,8 @@ export function NetworkFormModal({
       queryClient.invalidateQueries({ queryKey: ["networks"] });
       queryClient.invalidateQueries({ queryKey: ["interfaces"] });
       queryClient.invalidateQueries({ queryKey: ["hosts"] });
+      // The site overview aggregates this (allocation, networks).
+      queryClient.invalidateQueries({ queryKey: ["sites"] });
       setConfirmDeleteOpen(false);
       onClose();
     },

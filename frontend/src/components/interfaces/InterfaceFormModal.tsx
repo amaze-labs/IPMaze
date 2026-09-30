@@ -228,6 +228,8 @@ export function InterfaceFormModal({
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["interfaces"] });
       queryClient.invalidateQueries({ queryKey: ["networks"] });
+      // The site overview aggregates this (allocation, hosts, appliances).
+      queryClient.invalidateQueries({ queryKey: ["sites"] });
       // The hosts overview rows (list, tree, detail) carry every interface.
       queryClient.invalidateQueries({ queryKey: ["hosts"] });
       onClose();

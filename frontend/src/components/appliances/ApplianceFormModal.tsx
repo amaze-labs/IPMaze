@@ -313,6 +313,8 @@ export function ApplianceFormModal({
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["appliances"] });
       queryClient.invalidateQueries({ queryKey: ["networks"] });
+      // The site overview aggregates this (allocation, hosts, appliances).
+      queryClient.invalidateQueries({ queryKey: ["sites"] });
       // A cabled host interface shows the appliance's name and kind.
       queryClient.invalidateQueries({ queryKey: ["hosts"] });
       onClose();
@@ -324,6 +326,8 @@ export function ApplianceFormModal({
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["appliances"] });
       queryClient.invalidateQueries({ queryKey: ["networks"] });
+      // The site overview aggregates this (allocation, hosts, appliances).
+      queryClient.invalidateQueries({ queryKey: ["sites"] });
       // Its cables go with it: host interfaces lose their `cabled_to`.
       queryClient.invalidateQueries({ queryKey: ["hosts"] });
       setConfirmDeleteOpen(false);
