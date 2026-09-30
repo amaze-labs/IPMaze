@@ -39,25 +39,46 @@ const natural = (a: string, b: string) =>
 const byHostname = (a: HostOverview, b: HostOverview) =>
   natural(a.hostname, b.hostname) || natural(a.id, b.id);
 
+/** Hostnames beyond `rows` (e.g. the unfiltered overview), used only to
+ *  NAME eligible nodes that a filter removed. */
+export type HostNames = Map<string, { hostname: string }>;
+
+interface AnyOfEntry {
+  key: string;
+  /** The FULL eligible set: named nodes by hostname, then unnamed ones. */
+  nodeIds: string[];
+  label: string;
+  /** First present node by hostname: whose site/cluster the entry sits in. */
+  anchor: HostOverview;
+  vms: HostOverview[];
+}
+
 /**
  * Where every row hangs, resolved once against the whole row set: `top`
- * (physical hosts, VMs with no placement), `guests` (node id → the VMs on
- * it: current node, or sole eligible node) and `anyOf` (HA VMs whose current
- * node is unknown among 2+ eligible nodes, one entry per distinct set). All lists come out in hostname order.
+ * (physical hosts, and VMs with no placement we can draw), `guests` (node id
+ * → the VMs on it) and `anyOf` (one entry per distinct eligible set of HA
+ * VMs whose current node is unknown). All lists come out in hostname order.
  *
- * A VM with placement is grouped by its NODE's site and its node's cluster
- * MEMBERSHIP, not by its own: the tree reads Site → hypervisor cluster → node
- * → VM, and a k8s VM on a Proxmox node belongs under that node (it keeps its
- * own cluster chip on the row). The eligible nodes of one VM are one cluster
- * (a backend rule), so for an HA VM the first node by hostname stands for
- * the set (`nodes[0]`). A VM with no current node but exactly ONE eligible
- * node can only run there, so it is that node's guest; `anyOf` is for sets
- * of 2+. Only physical rows present in `rows` can be nodes: a current node
- * that is missing counts as unknown, and a VM none of whose eligible nodes
- * are present is `top`, filed under its own site/cluster.
- * A physical row is always `top`, so every guest has a visible parent.
+ * Placement is decided from the row's own facts, never from what survived a
+ * filter — drawing a VM on a node it is not known to run on is the
+ * guessed-primary falsification #133 forbids:
+ * - guest of N: `parent_host_id === N`, or `parent_host_id === null` with
+ *   exactly one eligible node N (it can only run there) — and N is present;
+ * - any-of: `parent_host_id === null` with 2+ eligible nodes, keyed and
+ *   labelled by the FULL set (absent nodes named via `names` when known,
+ *   else counted as "+N"), provided at least one of them is present;
+ * - otherwise top, under the VM's own site/cluster. In particular a current
+ *   node that is filtered out is not guessed: the VM does not move to
+ *   another eligible node.
+ * A placed VM is grouped by its NODE's site and cluster MEMBERSHIP, not its
+ * own: the tree reads Site → hypervisor cluster → node → VM, and a k8s VM on
+ * a Proxmox node belongs under that node (it keeps its own cluster chip on
+ * the row). The eligible nodes of one VM are one cluster (a backend rule),
+ * so for an HA VM the first present node by hostname stands for the set.
+ * Only physical rows can be nodes, and a physical row is always top, so
+ * every guest has a visible parent.
  */
-function place(rows: HostOverview[]) {
+function place(rows: HostOverview[], names?: HostNames) {
   const byId = new Map(rows.map((r) => [r.id, r]));
   const node = (id: string | null) => {
     const h = id ? byId.get(id) : undefined;
@@ -65,44 +86,50 @@ function place(rows: HostOverview[]) {
   };
   const top: HostOverview[] = [];
   const guests = new Map<string, HostOverview[]>();
-  const anyOf = new Map<string, { nodes: HostOverview[]; vms: HostOverview[] }>();
+  const anyOf = new Map<string, AnyOfEntry>();
+  const addGuest = (n: HostOverview, vm: HostOverview) => guests.set(n.id, [...(guests.get(n.id) ?? []), vm]);
+
   for (const row of [...rows].sort(byHostname)) {
+    const eligible = [...new Set(row.parent_host_ids)];
     if (row.kind === "physical") {
       top.push(row);
-      continue;
-    }
-    const current = node(row.parent_host_id);
-    if (current) {
-      guests.set(current.id, [...(guests.get(current.id) ?? []), row]);
-      continue;
-    }
-    const nodes = row.parent_host_ids
-      .map(node)
-      .filter((h): h is HostOverview => !!h)
-      .sort(byHostname);
-    if (nodes.length === 0) {
+    } else if (row.parent_host_id !== null) {
+      const current = node(row.parent_host_id);
+      if (current) addGuest(current, row);
+      else top.push(row);
+    } else if (eligible.length === 1) {
+      const only = node(eligible[0]);
+      if (only) addGuest(only, row);
+      else top.push(row);
+    } else if (eligible.length >= 2) {
+      const present = eligible.map(node).filter((h): h is HostOverview => !!h).sort(byHostname);
+      if (present.length === 0) {
+        top.push(row);
+        continue;
+      }
+      // Key: the full set's ids sorted as ids (not hostnames), so it
+      // survives a rename. Every VM of one set resolves to the same anchor,
+      // hence the same site/cluster group: the key is unique in the tree.
+      const key = `anyof:${[...eligible].sort().join(",")}`;
+      let e = anyOf.get(key);
+      if (!e) {
+        const hostname = (id: string) => byId.get(id)?.hostname ?? names?.get(id)?.hostname;
+        const named = eligible
+          .filter((id) => hostname(id) !== undefined)
+          .sort((a, b) => natural(hostname(a)!, hostname(b)!) || natural(a, b));
+        const unnamed = eligible.filter((id) => hostname(id) === undefined).sort();
+        const parts = named.map((id) => hostname(id)!);
+        if (unnamed.length > 0) parts.push(`+${unnamed.length}`);
+        e = { key, nodeIds: [...named, ...unnamed], label: `any of ${parts.join(" · ")}`, anchor: present[0], vms: [] };
+        anyOf.set(key, e);
+      }
+      e.vms.push(row);
+    } else {
       top.push(row);
-      continue;
     }
-    if (nodes.length === 1) {
-      // One eligible node: it can only run there — a plain guest, never an
-      // "any of <one node>" pseudo-node.
-      guests.set(nodes[0].id, [...(guests.get(nodes[0].id) ?? []), row]);
-      continue;
-    }
-    const k = anyOfKey(nodes);
-    const e = anyOf.get(k) ?? { nodes, vms: [] };
-    e.vms.push(row);
-    anyOf.set(k, e);
   }
-  return { top, guests, anyOf };
+  return { top, guests, anyOf: [...anyOf.values()] };
 }
-
-/** The any-of key sorts the node ids themselves (not the hostnames), so it
- *  survives a rename. Every VM of one set resolves to the same anchor node,
- *  hence the same site/cluster group: the key is unique across the tree. */
-const anyOfKey = (nodes: HostOverview[]) => `anyof:${nodes.map((n) => n.id).sort().join(",")}`;
-const anyOfLabel = (nodes: HostOverview[]) => `any of ${nodes.map((n) => n.hostname).join(" · ")}`;
 
 function siteName(siteId: string | null, sites: Map<string, { name: string }>): string {
   if (!siteId) return UNPLACED;
@@ -145,11 +172,15 @@ interface ClusterBucket {
   id: string | null;
   name: string;
   top: HostOverview[];
-  anyOf: { key: string; nodes: HostOverview[]; vms: HostOverview[] }[];
+  anyOf: AnyOfEntry[];
 }
 
-export function buildHostTree(rows: HostOverview[], sites: Map<string, { name: string }>): TreeNode[] {
-  const { top, guests, anyOf } = place(rows);
+export function buildHostTree(
+  rows: HostOverview[],
+  sites: Map<string, { name: string }>,
+  names?: HostNames,
+): TreeNode[] {
+  const { top, guests, anyOf } = place(rows, names);
   const siteBuckets = new Map<string, { id: string | null; name: string; clusters: Map<string, ClusterBucket> }>();
 
   const bucketFor = (anchor: HostOverview): ClusterBucket => {
@@ -169,7 +200,7 @@ export function buildHostTree(rows: HostOverview[], sites: Map<string, { name: s
   };
 
   for (const row of top) bucketFor(row).top.push(row);
-  for (const [key, e] of anyOf) bucketFor(e.nodes[0]).anyOf.push({ key, ...e });
+  for (const e of anyOf) bucketFor(e.anchor).anyOf.push(e);
 
   const out: TreeNode[] = [];
   for (const site of sortGroups([...siteBuckets.values()])) {
@@ -183,12 +214,11 @@ export function buildHostTree(rows: HostOverview[], sites: Map<string, { name: s
           .filter((h) => h.kind === "physical")
           .map((h) => hostLeaf(h, (guests.get(h.id) ?? []).map((g) => hostLeaf(g)))),
         ...c.anyOf
-          .map((e) => ({ ...e, label: anyOfLabel(e.nodes) }))
           .sort((a, b) => natural(a.label, b.label))
           .map((e): TreeNode => ({
             type: "any-of",
             key: e.key,
-            nodeIds: e.nodes.map((n) => n.id),
+            nodeIds: e.nodeIds,
             label: e.label,
             children: e.vms.map((v) => hostLeaf(v)),
           })),
@@ -214,9 +244,10 @@ export function buildHostTree(rows: HostOverview[], sites: Map<string, { name: s
 /**
  * Filter a tree without breaking it: a node stays when it matches or any
  * descendant does. Returned sets are of node keys:
- * - `dimmed`: HOST rows kept only as context for a matching descendant
- *   (group headers never "match" — they are not hosts — so they are never
- *   dimmed; they are simply dropped when empty);
+ * - `dimmed`: row-like nodes — hosts and "any of" pseudo-nodes — kept only
+ *   as context for a matching descendant. A pseudo-node is not a host, so
+ *   it never matches itself and is always dimmed when it stays. Site and
+ *   cluster headers are never dimmed; they are dropped when empty;
  * - `expand`: every ancestor of a match, so the path to it opens.
  * A matching host keeps only its matching children. Group counts are
  * recomputed over what stays visible (context rows included).
@@ -236,7 +267,7 @@ export function visibleWithContext(
     const self = node.type === "host" && match(node.host);
     if (!self && children.length === 0) return null;
     if (self) for (const a of ancestors) expand.add(a);
-    if (!self && node.type === "host") dimmed.add(node.key);
+    if (!self && (node.type === "host" || node.type === "any-of")) dimmed.add(node.key);
     if (node.type === "site") return { ...node, ...countHosts(children), children };
     if (node.type === "cluster") return { ...node, hosts: countHosts(children).hosts, children };
     return { ...node, children };
@@ -264,6 +295,7 @@ export function groupHosts(
   rows: HostOverview[],
   by: GroupBy,
   sites: Map<string, { name: string }>,
+  names?: HostNames,
 ): HostGroup[] {
   const sorted = [...rows].sort(byHostname);
   if (by === "none") return [{ key: "all", label: "All hosts", rows: sorted }];
@@ -296,7 +328,7 @@ export function groupHosts(
   }
 
   // by === "node"
-  const { top, guests, anyOf } = place(rows);
+  const { top, guests, anyOf } = place(rows, names);
   const out: HostGroup[] = top
     .filter((r) => guests.has(r.id))
     .map((node) => {
@@ -309,8 +341,8 @@ export function groupHosts(
         nested: new Map([[node.id, vms]]),
       };
     });
-  const anyOfGroups = [...anyOf.entries()]
-    .map(([key, e]) => ({ key, label: anyOfLabel(e.nodes), sub: "current node unknown", rows: e.vms }))
+  const anyOfGroups = anyOf
+    .map((e) => ({ key: e.key, label: e.label, sub: "current node unknown", rows: e.vms }))
     .sort((a, b) => natural(a.label, b.label));
   out.push(...anyOfGroups);
   const rest = top.filter((r) => !guests.has(r.id));
