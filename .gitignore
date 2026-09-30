@@ -108,3 +108,4 @@ AUDIT*.md
 
 # Local HTML design mockups (see .render/BRIEF.md) — never committed
 .render/
+.playwright-mcp/
