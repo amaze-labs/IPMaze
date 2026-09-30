@@ -102,10 +102,11 @@ def test_usage_gateway_owned_by_a_vip_counts_once(api):
     site = api.site()
     n = api.network(site["id"], subnet="10.23.0.0/24", gateway="10.23.0.1")
     h = api.host("router")
-    # The gateway address is rejected for interfaces by validate_ip_in_network,
-    # so the "router on the LAN" case is a VIP at the gateway address (CARP).
-    # If POST /api/vips rejects it too, that is a bug in routers/vips.py to
-    # fix in this task: a CARP VIP at the gateway is the normal HA setup.
+    # A new interface may not take the gateway address (validate_ip_in_network),
+    # but a VIP may (`allow_gateway=True`): a CARP VIP at the gateway is the
+    # normal HA setup. An interface can still end up owning the gateway the
+    # other way round, by the network's gateway being edited onto its address:
+    # see test_usage_gateway_owned_by_an_interface_counts_once.
     _vip(api, n["id"], "10.23.0.1", hostname="carp")
     # The VIP exemption does not leak to interfaces.
     r = api.c.post(
@@ -120,6 +121,58 @@ def test_usage_gateway_owned_by_a_vip_counts_once(api):
     assert u["free"] == 254 - 1 - 1
     assert u["next_ip"] == "10.23.0.3"
     assert api.c.get(f"/api/networks/{n['id']}/next-ip").json()["ip"] == "10.23.0.3"
+
+
+def test_usage_gateway_owned_by_an_interface_counts_once(api):
+    # PUT /api/networks {gateway} accepts an address an interface already
+    # holds (the router's own LAN port): the interface owns it, so it counts
+    # as a host and the bare gateway count stays 0.
+    site = api.site()
+    n = api.network(site["id"], subnet="10.24.0.0/24")
+    h = api.host("router")
+    api.interface(h["id"], "lan0", network_id=n["id"], ip="10.24.0.1")
+    r = api.c.put(f"/api/networks/{n['id']}", json={"gateway": "10.24.0.1"})
+    assert r.status_code == 200, r.text
+    u = _usage(api, n["id"])
+    assert u["hosts"] == 1
+    assert u["gateway"] == 0
+    assert u["free"] == 254 - 1
+    assert u["next_ip"] == "10.24.0.2"
+    rows = [row for row in _addresses(api, n["id"]) if row["ip"] == "10.24.0.1"]
+    assert len(rows) == 1
+    assert rows[0]["kind"] == "host" and rows[0]["gateway"] is True
+    assert rows[0]["host_id"] == h["id"]
+
+
+def test_usage_gateway_on_the_network_address_is_not_counted_twice(api):
+    # A gateway typed as the network address is already one of the two
+    # reserved endpoints: counting it as the gateway too made
+    # allocated + free exceed usable.
+    site = api.site()
+    n = api.network(site["id"], subnet="10.25.0.0/24", gateway="10.25.0.0")
+    u = _usage(api, n["id"])
+    assert u["gateway"] == 0
+    assert u["reserved"] == 2
+    assert u["usable"] == 254
+    assert u["free"] == 254
+    allocated = u["hosts"] + u["vips"] + u["appliances"] + u["gateway"]
+    assert allocated + u["free"] == u["usable"]
+
+
+def test_usage_next_ip_jumps_a_large_pool(api):
+    # A /16 with its pool across almost everything: next-ip lands right
+    # after the pool (and agrees with the brute-force oracle's count).
+    site = api.site()
+    n = api.network(
+        site["id"], subnet="10.26.0.0/16", gateway="10.26.0.1",
+        dhcp_start="10.26.0.2", dhcp_end="10.26.254.255",
+    )
+    u = _usage(api, n["id"])
+    assert u["next_ip"] == "10.26.255.0"
+    assert api.c.get(f"/api/networks/{n['id']}/next-ip").json()["ip"] == "10.26.255.0"
+    assert u["free"] == _enumerated_free(
+        "10.26.0.0/16", {"10.26.0.1"}, ("10.26.0.2", "10.26.254.255")
+    )
 
 
 def test_usage_ignores_used_addresses_that_are_not_candidates(api):

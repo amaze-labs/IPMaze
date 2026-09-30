@@ -20,7 +20,7 @@ change with the consolidation.
 
 from dataclasses import dataclass
 from ipaddress import IPv4Network, IPv6Network, ip_address, ip_network
-from typing import Iterator, Optional
+from typing import Optional
 from uuid import UUID
 
 from fastapi import HTTPException
@@ -79,8 +79,9 @@ class NetworkAllocation:
         return taken
 
     def _candidate_range(self) -> tuple[int, int]:
-        """Inclusive int bounds of `candidates()`: the whole network on
-        point-to-point, otherwise everything between network and broadcast."""
+        """Inclusive int bounds of the addresses `first_free()` may offer:
+        the whole network on point-to-point (/31, /32, v6 /127, /128),
+        otherwise everything between network and broadcast."""
         lo, hi = int(self.network.network_address), int(self.network.broadcast_address)
         return (lo, hi) if not self.endpoints else (lo + 1, hi - 1)
 
@@ -126,24 +127,32 @@ class NetworkAllocation:
         return self.usable() - len(self._allocated()) - self.pool_free()
 
     def gateway_is_free(self) -> bool:
-        """The gateway is set and no interface/VIP/appliance owns it (a CARP
-        VIP at the gateway already counts it as a VIP)."""
-        return bool(self.gateway) and self.gateway not in self.used
-
-    def candidates(self) -> Iterator:
-        # /31, /32 (and v6 /127, /128): every address is usable, so iterate
-        # the whole network rather than .hosts(), which yields nothing there.
-        return iter(self.network) if self.point_to_point else self.network.hosts()
+        """The gateway is set, is a candidate address, and no interface/VIP/
+        appliance owns it (a CARP VIP at the gateway already counts it as a
+        VIP). A gateway typed as the network or broadcast address is already
+        one of the `reserved` endpoints, outside `usable()`: counting it again
+        would make allocated + free exceed usable."""
+        if not self.gateway or self.gateway in self.used:
+            return False
+        a = ip_address(self.gateway)
+        c_lo, c_hi = self._candidate_range()
+        return a.version == self.network.version and c_lo <= int(a) <= c_hi
 
     def first_free(self) -> Optional[str]:
+        """The lowest candidate that is neither taken nor in the DHCP pool.
+        Walks integers and jumps over the pool in one step: a /16 pool would
+        otherwise be 65k iterations on every `/usage` call."""
         taken = self._taken()
-        for addr in self.candidates():
-            s = str(addr)
-            if s in taken:
+        addr_type = type(self.network.network_address)
+        i, hi = self._candidate_range()
+        while i <= hi:
+            if self.pool is not None and self.pool[0] <= i <= self.pool[1]:
+                i = self.pool[1] + 1
                 continue
-            if self.pool is not None and self.pool[0] <= int(addr) <= self.pool[1]:
-                continue
-            return s
+            s = str(addr_type(i))
+            if s not in taken:
+                return s
+            i += 1
         return None
 
 
