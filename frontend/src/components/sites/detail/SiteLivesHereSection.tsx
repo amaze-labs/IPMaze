@@ -5,7 +5,7 @@ import { Check, Copy, Layers, Network as NetworkIcon, Router, Server, Wifi } fro
 import type { ApplianceKind, Network, NetworkAppliance, SiteOverview } from "@/api/schemas";
 import { ClusterChip } from "@/components/common/ClusterChip";
 import { useCopyOnClick } from "@/components/common/CopyableValue";
-import { OpenInLink, SiteSection } from "./SiteNetworksSection";
+import { OpenInLink, SiteSection } from "./parts";
 
 export interface SiteLivesHereSectionProps {
   siteId: string;

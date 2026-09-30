@@ -84,7 +84,14 @@ export function SitesPage() {
 
   const answer = useMemo<SiteAnswer | null>(() => {
     if (!ipQuery) return null;
-    if (!networksQuery.data) return networksQuery.isError ? { state: "miss", query: q } : { state: "pending", query: q };
+    if (!networksQuery.data) {
+      if (!networksQuery.isError) return { state: "pending", query: q };
+      // The networks failed to load: the public addresses can still answer.
+      const hit = findSiteForIp(q, sites, []);
+      return hit
+        ? { state: "hit", query: q, hit, networksUnchecked: true }
+        : { state: "miss", query: q, networksUnchecked: true };
+    }
     const hit = findSiteForIp(q, sites, networksQuery.data);
     return hit ? { state: "hit", query: q, hit } : { state: "miss", query: q };
   }, [ipQuery, q, sites, networksQuery.data, networksQuery.isError]);

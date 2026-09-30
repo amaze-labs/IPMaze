@@ -6,7 +6,7 @@ import { EmptyState } from "@/components/common/EmptyState";
 import { Button } from "@/components/ui/Button";
 import { SelectInput, SelectItem, TextInput } from "@/components/ui/fields";
 import { networkSearchText } from "@/lib/networks";
-import type { Supernet } from "@/lib/overlaySupernets";
+import { supernetOwners, type Supernet } from "@/lib/overlaySupernets";
 import { ipToInt, parseSubnet, type ParsedSubnet } from "@/lib/subnet";
 import { aggregateUsage, utilizationPercent } from "@/lib/utilization";
 import { cn } from "@/lib/utils";
@@ -175,22 +175,11 @@ export function NetworkListPane({
         const usages = all.map((n) => usageById.get(n.id)).filter((u): u is NetworkUsage => u != null);
         const siteSupernets = supernets
           .filter((s) => s.siteId === siteId)
-          .map((s) => ({ s, p: parseSubnet(s.subnet), ids: new Set(s.networkIds) }))
+          .map((s) => ({ s, p: parseSubnet(s.subnet) }))
           .sort((a, b) => (a.p?.startInt ?? 0) - (b.p?.startInt ?? 0) || (a.p?.prefix ?? 0) - (b.p?.prefix ?? 0));
 
-        // Nested supernets (10.0.0.0/8 around 10.10.0.0/16) both list the
-        // inner networks: each network goes under the most specific supernet
-        // that lists it, so it is rendered exactly once.
-        const owner = new Map<string, string>();
-        for (const n of rows) {
-          let best: { key: string; prefix: number } | null = null;
-          for (const { s, p, ids } of siteSupernets) {
-            if (!ids.has(n.id)) continue;
-            const prefix = p?.prefix ?? -1;
-            if (!best || prefix > best.prefix) best = { key: s.key, prefix };
-          }
-          if (best) owner.set(n.id, best.key);
-        }
+        // Nested supernets: each network under the most specific one.
+        const owner = supernetOwners(rows, siteSupernets.map(({ s }) => s));
 
         const items: Item[] = [];
         for (const { s } of siteSupernets) {

@@ -27,11 +27,19 @@ export interface ReportingGap {
   /** Last run before and first run after the silence, epoch ms. */
   from: number;
   to: number;
-  /** Length, rounded to whole hours (at least 1). */
-  hours: number;
+  /** Length for the chart: whole minutes below one hour (`45 min`), whole
+   *  hours from there (`12 h`). */
+  label: string;
 }
 
-const HOUR_MS = 60 * 60 * 1000;
+const MIN_MS = 60 * 1000;
+const HOUR_MS = 60 * MIN_MS;
+
+/** `45 min` below an hour, `12 h` from there (rounded, never 0). */
+export function gapLabel(ms: number): string {
+  if (ms < HOUR_MS) return `${Math.max(1, Math.round(ms / MIN_MS))} min`;
+  return `${Math.max(1, Math.round(ms / HOUR_MS))} h`;
+}
 
 /** `history` in any order (the API answers newest-first). Returns the
  *  samples ascending, the chart data (samples + one null point per gap)
@@ -64,7 +72,8 @@ export function withGaps(history: SiteSpeedtest[]): {
     const prev = samples[i - 1];
     const cur = samples[i];
     if (cur.t - prev.t > GAP_FACTOR * median) {
-      gaps.push({ from: prev.t, to: cur.t, hours: Math.max(1, Math.round((cur.t - prev.t) / HOUR_MS)) });
+      const span = cur.t - prev.t;
+      gaps.push({ from: prev.t, to: cur.t, label: gapLabel(span) });
       data.push({ t: prev.t + (cur.t - prev.t) / 2, down: null, up: null, ping: null });
     }
     data.push(cur);

@@ -14,7 +14,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { ArrowLeftRight, ArrowRight, Gauge, Globe, Network as NetworkIcon, Router, Server } from "lucide-react";
 
 import type { Site, SiteOverview } from "@/api/schemas";
-import { formatAge, linkLine, publicAddress } from "@/lib/siteFormat";
+import { formatAge, formatMbps, GBIT_THRESHOLD_MBPS, linkLine, publicAddress } from "@/lib/siteFormat";
 import { utilizationTone } from "@/lib/utilization";
 import { cn } from "@/lib/utils";
 import { SiteCardBand } from "./SiteCardBand";
@@ -77,7 +77,10 @@ function LinkLine({ site }: { site: Site }) {
   if (!line) {
     const down = site.download_mbps;
     const up = site.upload_mbps;
-    const sub = down != null || up != null ? ` · subscribed ${down ?? "—"}↓ / ${up ?? "—"}↑` : " · no subscription recorded";
+    // One unit for the pair: a 10G site reads `10G↓ / 10G↑`, never `10000↓`.
+    const gbit = Math.max(down ?? 0, up ?? 0) >= GBIT_THRESHOLD_MBPS;
+    const fmt = (v: number | null | undefined) => (v != null ? formatMbps(v, gbit) : "—");
+    const sub = down != null || up != null ? ` · subscribed ${fmt(down)}↓ / ${fmt(up)}↑` : " · no subscription recorded";
     return <span className="truncate text-xs text-default-400">No agent{sub}</span>;
   }
   const m = "text-default-400";

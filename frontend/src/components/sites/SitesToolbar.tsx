@@ -4,7 +4,7 @@
  * strip) and the Name / Utilization / Last seen sort. Stateless: the page
  * owns every value.
  */
-import type { RefObject } from "react";
+import type { ReactNode, RefObject } from "react";
 import { Link } from "react-router-dom";
 import { Search } from "lucide-react";
 
@@ -25,8 +25,8 @@ const SORT_OPTIONS: { id: SiteSort; label: string }[] = [
 /** What the answer strip says about an address query. */
 export type SiteAnswer =
   | { state: "pending"; query: string }
-  | { state: "hit"; query: string; hit: SiteIpHit }
-  | { state: "miss"; query: string };
+  | { state: "hit"; query: string; hit: SiteIpHit; networksUnchecked?: boolean }
+  | { state: "miss"; query: string; networksUnchecked?: boolean };
 
 export interface SitesToolbarProps {
   search: string;
@@ -43,8 +43,21 @@ const link = "font-medium text-primary-300 hover:underline focus-visible:outline
 function AnswerText({ answer }: { answer: SiteAnswer }) {
   const q = <span className={mono}>{answer.query}</span>;
   if (answer.state === "pending") return <>Looking up {q}…</>;
-  if (answer.state === "miss") return <>{q} is not in any site&apos;s networks or public addresses.</>;
-  const { hit } = answer;
+  // `["networks"]` failed: only the public addresses were checked.
+  const unchecked = answer.networksUnchecked
+    ? <> Networks couldn&apos;t be checked (they failed to load).</>
+    : null;
+  if (answer.state === "miss") {
+    return unchecked ? (
+      <>{q} is not in any site&apos;s public addresses.{unchecked}</>
+    ) : (
+      <>{q} is not in any site&apos;s networks or public addresses.</>
+    );
+  }
+  return <><HitText q={q} hit={answer.hit} />{unchecked}</>;
+}
+
+function HitText({ q, hit }: { q: ReactNode; hit: SiteIpHit }) {
   const site = (
     <Link to={`/sites/${hit.site.id}`} className={link}>
       {hit.site.name}

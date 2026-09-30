@@ -50,3 +50,25 @@ export const advertisedNetworkIds = (routes: RouteLike[]) =>
 
 export const overlayNetworkIds = (overlays: Overlay[]) =>
   new Set(overlays.filter((o) => o.network_id).map((o) => o.network_id as string));
+
+/** Nested supernets (10.0.0.0/8 around 10.10.0.0/16) both list the inner
+ *  networks: each network goes under the MOST SPECIFIC supernet that lists
+ *  it, so it is rendered exactly once. Returns network id → supernet key;
+ *  a network no supernet lists is absent. On equal prefixes the first
+ *  supernet in `supernets` order wins. */
+export function supernetOwners(
+  networks: Pick<Network, "id">[],
+  supernets: Pick<Supernet, "key" | "subnet" | "networkIds">[],
+): Map<string, string> {
+  const ranked = supernets.map((s) => ({ key: s.key, prefix: parseSubnet(s.subnet)?.prefix ?? -1, ids: new Set(s.networkIds) }));
+  const owner = new Map<string, string>();
+  for (const n of networks) {
+    let best: { key: string; prefix: number } | null = null;
+    for (const { key, prefix, ids } of ranked) {
+      if (!ids.has(n.id)) continue;
+      if (!best || prefix > best.prefix) best = { key, prefix };
+    }
+    if (best) owner.set(n.id, best.key);
+  }
+  return owner;
+}

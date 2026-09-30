@@ -1,12 +1,13 @@
-import { useMemo, type ReactNode } from "react";
+import { useMemo } from "react";
 import { Link } from "react-router-dom";
-import { ArrowRight, ChevronRight, Route } from "lucide-react";
+import { ChevronRight, Route } from "lucide-react";
 
 import type { Network, NetworkUsage, Overlay, SiteOverviewOverlayRoute } from "@/api/schemas";
-import { advertisedNetworkIds, deriveSupernets, overlayNetworkIds, type RouteLike } from "@/lib/overlaySupernets";
+import { advertisedNetworkIds, deriveSupernets, overlayNetworkIds, supernetOwners, type RouteLike } from "@/lib/overlaySupernets";
 import { parseSubnet } from "@/lib/subnet";
 import { aggregateUsage, allocatedOf, utilizationPercent, utilizationTone } from "@/lib/utilization";
 import { cn } from "@/lib/utils";
+import { OpenInLink, SiteSection } from "./parts";
 
 export interface SiteNetworksSectionProps {
   siteId: string;
@@ -19,41 +20,6 @@ export interface SiteNetworksSectionProps {
   /** `["overlays"]`, when loaded: marks a network that IS an overlay's
    *  address space. Optional — the page does not need to fetch it. */
   overlays?: Overlay[];
-}
-
-/** The detail's section card: title, count, a right-hand hint / links slot. */
-export function SiteSection({ title, count, hint, children, footer }: {
-  title: string; count?: number; hint?: ReactNode; children: ReactNode; footer?: ReactNode;
-}) {
-  return (
-    <section className="@container mb-3.5 overflow-hidden rounded-3xl border border-foreground/[0.06] bg-content1/60">
-      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 px-4 pb-2.5 pt-3.5 sm:px-5">
-        <h2 className="text-sm font-semibold">{title}</h2>
-        {count != null && (
-          <span className="rounded-full border border-foreground/[0.08] px-1.5 font-mono text-[11px] leading-4 tabular-nums text-default-400">
-            {count}
-          </span>
-        )}
-        {hint && <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11.5px] text-default-400 @3xl:ml-auto">{hint}</div>}
-      </div>
-      {children}
-      {footer && (
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-foreground/[0.06] px-4 py-2.5 text-[11px] text-default-400 sm:px-5">
-          {footer}
-        </div>
-      )}
-    </section>
-  );
-}
-
-/** "Open in Networks →" and friends: a ghost link into a scoped page. */
-export function OpenInLink({ to, children }: { to: string; children: ReactNode }) {
-  return (
-    <Link to={to} className="inline-flex items-center gap-1 rounded-lg px-1.5 py-1 font-medium text-foreground transition-colors hover:bg-foreground/[0.05]">
-      {children}
-      <ArrowRight size={12} aria-hidden />
-    </Link>
-  );
 }
 
 const TONE_FILL = { success: "bg-success", warning: "bg-warning", danger: "bg-danger" } as const;
@@ -96,10 +62,11 @@ function Row({ network, usage, nested, routeNames, isOverlay }: {
           <span className={cn(PILL, "border-foreground/[0.1] font-mono tabular-nums text-default-400")}>VLAN {network.vlan}</span>
         )}
         {isOverlay && <span className={cn(PILL, "border-secondary/40 text-secondary")}>overlay</span>}
+        {/* Same tones as the Networks list row: overlay = secondary, advertised = accent. */}
         {routeNames.map((name) => (
-          <span key={name} className={cn(PILL, "border-secondary/40 text-secondary")} title={`Advertised on ${name}: exact match, so the route points at this network`}>
+          <span key={name} className={cn(PILL, "border-primary/40 text-primary")} title={`Advertised on ${name}: exact match, so the route points at this network`}>
             <Route size={10} aria-hidden />
-            {name} route
+            advertised · {name}
           </span>
         ))}
         {x?.full && <span className={cn(PILL, "border-danger/40 bg-danger/10 text-danger")}>Full</span>}
@@ -152,19 +119,12 @@ export function SiteNetworksSection({ siteId, networks, usageById, overlayRoutes
     const routes: RouteLike[] = overlayRoutes.map((r) => ({ ...r, site_id: siteId, enabled: true }));
     const ovs = overlayRoutes.map((r) => ({ id: r.overlay_id, name: r.overlay_name, provider: r.provider }));
     const supernets = deriveSupernets(routes, ovs, rows)
-      .map((s) => ({ s, p: parseSubnet(s.subnet), ids: new Set(s.networkIds) }))
+      .map((s) => ({ s, p: parseSubnet(s.subnet) }))
       .sort((a, b) => (a.p?.startInt ?? 0) - (b.p?.startInt ?? 0) || (a.p?.prefix ?? 0) - (b.p?.prefix ?? 0));
 
     // Nested supernets list the inner networks twice: each goes under the
     // most specific one, as in the Networks list pane.
-    const owner = new Map<string, string>();
-    for (const n of rows) {
-      let best: { key: string; prefix: number } | null = null;
-      for (const { s, p, ids } of supernets) {
-        if (ids.has(n.id) && (!best || (p?.prefix ?? -1) > best.prefix)) best = { key: s.key, prefix: p?.prefix ?? -1 };
-      }
-      if (best) owner.set(n.id, best.key);
-    }
+    const owner = supernetOwners(rows, supernets.map(({ s }) => s));
     const items: Item[] = [];
     for (const { s } of supernets) {
       const inside = rows.filter((n) => owner.get(n.id) === s.key);

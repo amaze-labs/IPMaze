@@ -128,7 +128,7 @@ export function SiteLinksSection({ siteId, overview, sites }: SiteLinksSectionPr
       <div className="@container space-y-3">
         {rows.length === 0 ? (
           <p className="text-xs text-default-400">
-            Not linked to any site: no site-to-site VPN, and no overlay advertises a route here.
+            No links to other sites yet: no site-to-site VPN, and no overlay advertises a route here.
           </p>
         ) : (
           <>

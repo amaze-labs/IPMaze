@@ -156,7 +156,7 @@ function Body({
                   className="text-warning"
                   fill="currentColor"
                   fillOpacity={0.12}
-                  label={{ value: `${g.hours} h no reports`, position: "insideBottom", fill: "currentColor", fontSize: 10 }}
+                  label={{ value: `${g.label} no reports`, position: "insideBottom", fill: "currentColor", fontSize: 10 }}
                 />
               ))}
               {subDown != null && <SubLine y={subDown} color={DOWNLOAD_COLOR} label={formatMbps(subDown, gbit)} />}
