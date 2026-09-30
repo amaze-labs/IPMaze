@@ -1,4 +1,3 @@
-// frontend/src/components/layout/PageLayoutContext.tsx
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 
 interface PageLayoutState {

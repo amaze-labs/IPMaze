@@ -321,11 +321,9 @@ export function NetworksPage() {
 
   const detailOnPhone = !!networkId;
   return (
-    // md+: exactly the viewport (no mobile bar there), so each pane scrolls
-    // on its own — `flex-none`, since a flex-1 basis would override the
-    // height in the shell's content-sized column. Phones: one pane at a
-    // time, on the normal page scroll.
-    <div className="flex w-full flex-1 min-h-0 md:h-dvh md:flex-none">
+    // md+: the shell's full-bleed column is the viewport, so each pane
+    // scrolls on its own. Phones: one pane at a time, on the page scroll.
+    <div className="flex w-full flex-1 min-h-0">
       <div className={detailOnPhone ? "hidden md:flex md:min-h-0 md:flex-col" : "flex w-full flex-col md:w-auto md:min-h-0"}>
         {listPane}
       </div>
