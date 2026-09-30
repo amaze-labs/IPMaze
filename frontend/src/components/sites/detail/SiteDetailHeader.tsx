@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { Suspense, lazy, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { ArrowLeft, Check, Copy, Globe, MapPin, Network as NetworkIcon, Pencil, Trash2 } from "lucide-react";
 
@@ -23,6 +23,10 @@ export interface SiteDetailHeaderProps {
   /** Pin "now" (checks, screenshots). Defaults to the render time. */
   now?: number;
 }
+
+const MiniMap = lazy(() =>
+  import("@/components/map/MiniMap").then((m) => ({ default: m.MiniMap }))
+);
 
 const CHIP =
   "inline-flex h-5 items-center gap-1 whitespace-nowrap rounded-full border border-foreground/[0.08] px-2 text-[11px] text-default-500";
@@ -51,7 +55,35 @@ function CopyChip({ value, label, children }: { value: string; label: string; ch
 const TONE_DOT = { fresh: "bg-success", stale: "bg-warning", none: "" } as const;
 
 /**
- * §3.3 item 1: photo thumbnail (not a hero), name, what the chips answer at a
+ * The header's thumbnail: the site's photo, else its emoji on a tinted
+ * tile, else a small static map of where it is — the same thumbnail-mode
+ * MiniMap the list cards use (no drag, no zoom, no attribution).
+ */
+function SiteThumb({ site }: { site: Site }) {
+  const img = siteImageSrc(site.image_base64);
+  if (img) return <img src={img} alt="" className="h-full w-full object-cover" />;
+  if (site.icon_emoji) {
+    return (
+      <div
+        role="img"
+        aria-label={site.icon_emoji}
+        className="grid h-full w-full place-items-center bg-gradient-to-br from-primary/15 to-primary/5 text-[28px] sm:text-[38px]"
+      >
+        {site.icon_emoji}
+      </div>
+    );
+  }
+  return (
+    <div aria-hidden className="pointer-events-none h-full w-full">
+      <Suspense fallback={<div className="h-full w-full animate-pulse bg-content2" />}>
+        <MiniMap latitude={site.latitude} longitude={site.longitude} zoom={11} />
+      </Suspense>
+    </div>
+  );
+}
+
+/**
+ * §3.3 item 1: thumbnail (not a hero), name, what the chips answer at a
  * glance (freshness, where, public address, how full), description, and the
  * two write actions. No eyebrow, no gradient title.
  */
@@ -65,7 +97,6 @@ export function SiteDetailHeader({
   backHref = "/sites",
   now = Date.now(),
 }: SiteDetailHeaderProps) {
-  const img = siteImageSrc(site.image_base64);
   const age = speedtestAge(site, now);
   const pub = publicAddress(site, now);
   const pct = overview && overview.usable > 0 ? Math.round((overview.allocated / overview.usable) * 100) : 0;
@@ -82,13 +113,7 @@ export function SiteDetailHeader({
 
       <div className="flex flex-wrap items-start gap-4 sm:flex-nowrap">
         <div className="h-14 w-14 shrink-0 overflow-hidden rounded-2xl border border-foreground/[0.08] bg-content2 sm:h-[76px] sm:w-[76px]">
-          {img ? (
-            <img src={img} alt="" className="h-full w-full object-cover" />
-          ) : (
-            <div className="grid h-full w-full place-items-center bg-gradient-to-br from-primary/10 to-transparent">
-              <MapPin size={20} className="text-primary-300" aria-hidden />
-            </div>
-          )}
+          <SiteThumb site={site} />
         </div>
 
         <div className="min-w-0 flex-1 basis-[calc(100%-5rem)] sm:basis-auto">

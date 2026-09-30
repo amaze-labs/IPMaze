@@ -12,6 +12,7 @@ import { Segmented } from "@/components/common/Segmented";
 import { TextInput } from "@/components/ui/fields";
 import type { SiteIpHit } from "@/lib/siteSearch";
 import { cn } from "@/lib/utils";
+import { siteLabel } from "@/lib/siteEmoji";
 
 export const SITE_SORTS = ["name", "utilization", "seen"] as const;
 export type SiteSort = (typeof SITE_SORTS)[number];
@@ -60,7 +61,7 @@ function AnswerText({ answer }: { answer: SiteAnswer }) {
 function HitText({ q, hit }: { q: ReactNode; hit: SiteIpHit }) {
   const site = (
     <Link to={`/sites/${hit.site.id}`} className={link}>
-      {hit.site.name}
+      {siteLabel(hit.site)}
     </Link>
   );
   if (hit.network) {

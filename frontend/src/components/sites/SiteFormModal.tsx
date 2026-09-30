@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/Button";
 import { TextAreaInput, TextInput } from "@/components/ui/fields";
 import { Modal, ModalBody, ModalFooter, ModalHeader } from "@/components/ui/Modal";
 import { Tooltip } from "@/components/ui/Tooltip";
+import { SiteLookField, siteLookMode, type SiteLookMode } from "./SiteLookField";
 import { SiteVpnSection } from "./SiteVpnSection";
 
 interface SiteFormModalProps {
@@ -59,8 +60,30 @@ export function SiteFormModal({
     } as Partial<SiteCreate> as SiteCreate,
   });
 
+  // The look lives outside RHF: three exclusive modes, and switching one
+  // clears the others (the API keeps emoji and photo exclusive too).
+  const [lookMode, setLookMode] = useState<SiteLookMode>("map");
+  const [emoji, setEmoji] = useState<string | null>(null);
+  const [image, setImage] = useState<string | null>(null);
+  const [lookError, setLookError] = useState<string | null>(null);
+  // Bumped on every open, AFTER the look state above is reset: remounts the
+  // field so its free-text draft starts from the site's own emoji.
+  const [lookNonce, setLookNonce] = useState(0);
+
+  const onLookModeChange = (m: SiteLookMode) => {
+    setLookMode(m);
+    setLookError(null);
+    if (m !== "emoji") setEmoji(null);
+    if (m !== "photo") setImage(null);
+  };
+
   useEffect(() => {
     if (isOpen) {
+      setLookMode(siteLookMode(site));
+      setEmoji(site?.image_base64 ? null : (site?.icon_emoji ?? null));
+      setImage(site?.image_base64 ?? null);
+      setLookError(null);
+      setLookNonce((n) => n + 1);
       reset(
         site
           ? {
@@ -93,6 +116,22 @@ export function SiteFormModal({
   });
 
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
+
+  const onSubmit = (data: SiteCreate) => {
+    let look: Pick<SiteCreate, "icon_emoji" | "image_base64">;
+    if (lookMode === "emoji") {
+      if (!emoji) return setLookError("Pick an emoji, or switch the look back to Map.");
+      look = { icon_emoji: emoji, image_base64: null };
+    } else if (lookMode === "photo") {
+      if (!image) return setLookError("Choose a photo, or switch the look back to Map.");
+      // An unchanged photo is not re-uploaded: clearing the emoji is enough.
+      look = image === site?.image_base64 ? { icon_emoji: null } : { icon_emoji: null, image_base64: image };
+    } else {
+      look = { icon_emoji: null, image_base64: null };
+    }
+    setLookError(null);
+    mutation.mutate({ ...data, ...look });
+  };
 
   const deleteMutation = useMutation({
     mutationFn: async () => deleteSite(site!.id),
@@ -142,7 +181,7 @@ export function SiteFormModal({
           <ModalBody className="py-5">
             <form
               id="site-form"
-              onSubmit={handleSubmit((data) => mutation.mutate(data))}
+              onSubmit={handleSubmit(onSubmit)}
               className="space-y-5"
             >
               <div>
@@ -348,6 +387,24 @@ export function SiteFormModal({
                   )}
                 />
               </div>
+
+              <SiteLookField
+                key={lookNonce}
+                mode={lookMode}
+                onModeChange={onLookModeChange}
+                emoji={emoji}
+                onEmojiChange={(e) => {
+                  setEmoji(e);
+                  setLookError(null);
+                }}
+                image={image}
+                onImageChange={(i) => {
+                  setImage(i);
+                  setLookError(null);
+                }}
+                error={lookError}
+                labelClassName={fieldLabel}
+              />
 
               {mutation.isError && (
                 <div className="rounded-lg bg-danger/10 border border-danger/20 px-3 py-2 text-xs text-danger">

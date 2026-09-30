@@ -14,6 +14,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { ArrowLeftRight, ArrowRight, Gauge, Globe, Network as NetworkIcon, Router, Server } from "lucide-react";
 
 import type { Site, SiteOverview } from "@/api/schemas";
+import { siteLabel } from "@/lib/siteEmoji";
 import { formatAge, formatCoords, formatMbps, GBIT_THRESHOLD_MBPS, linkLine, publicAddress } from "@/lib/siteFormat";
 import { utilizationTone } from "@/lib/utilization";
 import { cn } from "@/lib/utils";
@@ -198,6 +199,11 @@ export const SiteCard = memo(function SiteCard({ site, overview, peers, now, hig
                 onClick={stop}
                 className="text-foreground outline-none"
               >
+                {site.icon_emoji && (
+                  <span aria-hidden className="mr-1.5">
+                    {site.icon_emoji}
+                  </span>
+                )}
                 <Marked text={site.name} query={highlight} />
               </Link>
             </h2>
@@ -242,7 +248,7 @@ export const SiteCard = memo(function SiteCard({ site, overview, peers, now, hig
                 )}
               >
                 <ArrowLeftRight size={11} className="shrink-0 text-default-400" aria-hidden />
-                <span className="truncate">{p.site.name}</span>
+                <span className="truncate">{siteLabel(p.site)}</span>
                 <span className="shrink-0 text-[10.5px] font-normal text-default-400">· {p.kinds.join(" · ")}</span>
               </Link>
             ))

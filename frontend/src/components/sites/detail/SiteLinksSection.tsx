@@ -15,6 +15,7 @@ import { useTenant } from "@/auth/TenantContext";
 import { SiteVpnRowActions } from "@/components/sites/SiteVpnSection";
 import { SiteVpnAddRow } from "@/components/sites/SiteVpnAddRow";
 import { cn } from "@/lib/utils";
+import { siteLabel } from "@/lib/siteEmoji";
 import { SiteSection } from "./parts";
 
 export interface SiteLinksSectionProps {
@@ -68,6 +69,10 @@ export function SiteLinksSection({ siteId, overview, sites }: SiteLinksSectionPr
     const m = new Map(sites.map((s) => [s.id, s.name]));
     return (id: string) => m.get(id);
   }, [sites]);
+  const labelOf = useMemo(() => {
+    const m = new Map(sites.map((s) => [s.id, siteLabel(s)]));
+    return (id: string) => m.get(id);
+  }, [sites]);
 
   const rows = useMemo<Row[]>(() => {
     const cmp = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true });
@@ -95,7 +100,7 @@ export function SiteLinksSection({ siteId, overview, sites }: SiteLinksSectionPr
       to={`/sites/${id}`}
       className="text-primary-300 hover:underline underline-offset-2 whitespace-nowrap"
     >
-      {nameOf(id) ?? "Unknown site"}
+      {labelOf(id) ?? "Unknown site"}
     </Link>
   );
   const peersOf = (row: Row): ReactNode => {

@@ -24,6 +24,7 @@ import { listClusters } from "@/api/endpoints/clusters";
 import { listWifis } from "@/api/endpoints/wifis";
 import { listLabels } from "@/api/endpoints/labels";
 import { cn } from "@/lib/utils";
+import { siteLabel } from "@/lib/siteEmoji";
 
 /**
  * Global search palette — opened by pressing `/` anywhere in the app
@@ -178,7 +179,7 @@ export function GlobalSearchModal({ isOpen, onClose }: GlobalSearchModalProps) {
         out.site.push({
           kind: "site",
           id: s.id,
-          primary: s.name,
+          primary: siteLabel(s),
           secondary: s.public_subnet ?? s.description ?? undefined,
           to: `/sites/${s.id}`,
         });

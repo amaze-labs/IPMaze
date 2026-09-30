@@ -98,6 +98,8 @@ export const SiteSchema = z.object({
   latitude: z.number().min(-90).max(90),
   longitude: z.number().min(-180).max(180),
   image_base64: z.string().nullable().optional(),
+  // One emoji shown instead of the photo; the API keeps the two exclusive.
+  icon_emoji: z.string().nullable().optional(),
   download_mbps: z.number().min(0).nullable().optional(),
   upload_mbps: z.number().min(0).nullable().optional(),
   public_subnet: z.string().nullable().optional(),
@@ -153,6 +155,7 @@ export const SiteCreateSchema = z.object({
     .min(-180, "Min -180")
     .max(180, "Max 180"),
   image_base64: z.string().nullable().optional(),
+  icon_emoji: z.string().max(16).nullable().optional(),
   download_mbps: z.number().min(0, "Must be ≥ 0").optional().nullable(),
   upload_mbps: z.number().min(0, "Must be ≥ 0").optional().nullable(),
   public_subnet: z
