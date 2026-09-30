@@ -182,6 +182,23 @@ def test_overview_bonds_ordered_members(api):
     assert names["bond0"]["represents_bond_id"] == b["id"]
 
 
+def test_overview_orders_several_labels_and_bonds_by_name(api):
+    # Attached / created in reverse order: the row sorts both by name.
+    zeta = api._post("/api/labels", {"name": "zeta"})
+    alpha = api._post("/api/labels", {"name": "alpha"})
+    h = api.host("multi", label_ids=[zeta["id"], alpha["id"]])
+    m1 = api.interface(h["id"], "eno1")
+    m2 = api.interface(h["id"], "eno2")
+    b1 = api.bond(host_id=h["id"], name="bond1", mode="active-backup", member_ids=[m2["id"]])
+    b0 = api.bond(host_id=h["id"], name="bond0", mode="active-backup", member_ids=[m1["id"]])
+    row = _ov(api)["multi"]
+    assert row["labels"] == [{"id": alpha["id"], "name": "alpha"}, {"id": zeta["id"], "name": "zeta"}]
+    assert [(b["id"], b["name"], b["member_ids"]) for b in row["bonds"]] == [
+        (b0["id"], "bond0", [m1["id"]]),
+        (b1["id"], "bond1", [m2["id"]]),
+    ]
+
+
 def test_overview_vm_bridges(api):
     n1 = api.host("n1", kind="physical")
     vmbr = api.interface(n1["id"], "vmbr0")
@@ -199,6 +216,26 @@ def test_overview_carries_external_source(api):
     api.host("mirrored", external_source="omada", external_id="abc")
     row = _ov(api)["mirrored"]
     assert row["external_source"] == "omada" and row["external_id"] == "abc"
+
+
+def test_host_update_keeps_or_changes_external_source(api):
+    h = api.host("mirrored", external_source="omada", external_id="abc")
+    # The SPA's editor never sends the tag: an edit keeps it.
+    r = api.c.put(f"/api/hosts/{h['id']}", json={"hostname": "mirrored", "description": "edited"})
+    assert r.status_code == 200, r.text
+    assert (r.json()["external_source"], r.json()["external_id"]) == ("omada", "abc")
+    assert _ov(api)["mirrored"]["external_source"] == "omada"
+    # An integration can re-tag it...
+    r = api.c.put(f"/api/hosts/{h['id']}", json={"external_source": "netbird", "external_id": "peer-1"})
+    assert r.status_code == 200, r.text
+    row = _ov(api)["mirrored"]
+    assert (row["external_source"], row["external_id"]) == ("netbird", "peer-1")
+    # ...and an explicit null hands it back to manual management.
+    r = api.c.put(f"/api/hosts/{h['id']}", json={"external_source": None, "external_id": None})
+    assert r.status_code == 200, r.text
+    row = _ov(api)["mirrored"]
+    assert row["external_source"] is None and row["external_id"] is None
+    assert row["description"] == "edited"
 
 
 def test_overview_host_id_filter_and_scope(api, make_client):

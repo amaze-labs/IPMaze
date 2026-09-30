@@ -129,8 +129,7 @@ class HostOverview(BaseModel):
 
 
 def _iface_sort_key(i: Interface):
-    """Integer IP (v4 before v6 falls out of the integer order), IP-less
-    last, then name."""
+    """Integer IP, IP-less last, then name."""
     return (i.ip is None, int(ip_address(i.ip)) if i.ip else 0, i.name)
 
 
@@ -210,13 +209,20 @@ def read_hosts_overview(
     host_peer: dict[UUID, UUID] = {}
     bridges_raw: list[InterfaceBridge] = []
     if iface_ids:
+        # The link AND the appliance it reaches are scoped: a link row can
+        # never point across scopes today, but the name we print must not
+        # depend on that (defence in depth, same statement — no extra query).
         for link, port, appliance in session.exec(
             scope_list(
-                select(ApplianceLink, AppliancePort, NetworkAppliance)
-                .join(AppliancePort, AppliancePort.id == ApplianceLink.port_id)
-                .join(NetworkAppliance, NetworkAppliance.id == AppliancePort.appliance_id)
-                .where(ApplianceLink.peer_interface_id.in_(iface_ids)),
-                ApplianceLink,
+                scope_list(
+                    select(ApplianceLink, AppliancePort, NetworkAppliance)
+                    .join(AppliancePort, AppliancePort.id == ApplianceLink.port_id)
+                    .join(NetworkAppliance, NetworkAppliance.id == AppliancePort.appliance_id)
+                    .where(ApplianceLink.peer_interface_id.in_(iface_ids)),
+                    ApplianceLink,
+                    ctx,
+                ),
+                NetworkAppliance,
                 ctx,
             )
         ).all():
