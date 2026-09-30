@@ -1,0 +1,220 @@
+/**
+ * Small pieces of a host row, shared by the tree (§3.3), the flat table
+ * (§3.4), the inline panel (§3.5) and the detail page (§3.6). They read the
+ * overview row as the backend sends it and recompute nothing but wording.
+ */
+import { useCallback } from "react";
+import { useSearchParams } from "react-router-dom";
+import { Cpu, HardDrive, RefreshCw, Tag as TagIcon } from "lucide-react";
+
+import type { HostKind, HostOverview, Ref } from "@/api/schemas";
+import { ClusterChip } from "@/components/networks/split/AddressTable";
+import { Tooltip } from "@/components/ui/Tooltip";
+import { clusterColor } from "@/lib/clusterColor";
+import { labelColor } from "@/lib/labelColor";
+import { SITE_PARAM } from "@/lib/useSiteScope";
+
+/** Every row map the pieces resolve other hosts through (node / guest
+ *  hostnames, placement). */
+export type HostsById = ReadonlyMap<string, HostOverview>;
+
+const natural = (a: string, b: string) =>
+  a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" });
+
+/** `/hosts/:id`, keeping the `?site=` scope the user is working in so Back
+ *  and the sidebar land on the same list. */
+export function useHostHref(): (hostId: string) => string {
+  const [params] = useSearchParams();
+  const site = params.get(SITE_PARAM);
+  return useCallback(
+    (hostId: string) =>
+      `/hosts/${hostId}${site ? `?${SITE_PARAM}=${encodeURIComponent(site)}` : ""}`,
+    [site]
+  );
+}
+
+/** Kind glyph, as the old hosts table drew it: physical = grey HardDrive,
+ *  virtual = secondary Cpu. */
+export function KindIcon({
+  kind,
+  size = 14,
+  className = "",
+}: {
+  kind: HostKind;
+  size?: number;
+  className?: string;
+}) {
+  const Icon = kind === "virtual" ? Cpu : HardDrive;
+  const tone = kind === "virtual" ? "text-secondary" : "text-default-400";
+  return (
+    <Icon
+      size={size}
+      strokeWidth={1.75}
+      className={`shrink-0 ${tone} ${className}`}
+      aria-label={kind === "virtual" ? "Virtual" : "Physical"}
+      role="img"
+    />
+  );
+}
+
+/** Marks a row an integration owns (`external_source`). */
+export function SyncGlyph({ source }: { source: string }) {
+  return (
+    <Tooltip content={`Mirrored by ${source}`} delay={200} contentClassName="text-xs">
+      <span
+        className="inline-flex shrink-0 text-secondary"
+        aria-label={`Mirrored by ${source}`}
+        role="img"
+      >
+        <RefreshCw size={12} strokeWidth={2} aria-hidden />
+      </span>
+    </Tooltip>
+  );
+}
+
+/**
+ * Border-only cluster chip. `derived` is the hypervisor cluster a VM runs on
+ * (from its nodes, never stored): dashed and dimmed so membership ("runs
+ * this") never reads like placement ("runs on this").
+ */
+export function ClusterRefChip({
+  cluster,
+  derived = false,
+}: {
+  cluster: Ref;
+  derived?: boolean;
+}) {
+  if (!derived) return <ClusterChip cluster={cluster} />;
+  const color = clusterColor(cluster.id);
+  return (
+    <Tooltip content={`Runs on nodes of ${cluster.name}`} delay={200} contentClassName="text-xs">
+      <span
+        className="inline-flex items-center h-5 px-2 rounded-full border border-dashed text-[9px] uppercase tracking-wider font-medium whitespace-nowrap opacity-70"
+        style={{ borderColor: color.borderColor, color: color.color }}
+      >
+        {cluster.name}
+      </span>
+    </Tooltip>
+  );
+}
+
+/** Label chips (`labelColor`), the ones past `max` folded into `+N` whose
+ *  title names them. */
+export function LabelChips({ labels, max }: { labels: Ref[]; max?: number }) {
+  if (labels.length === 0) return null;
+  const shown = max !== undefined ? labels.slice(0, max) : labels;
+  const rest = labels.slice(shown.length);
+  return (
+    <span className="inline-flex flex-wrap items-center gap-1">
+      {shown.map((l) => {
+        const c = labelColor(l.id);
+        return (
+          <span
+            key={l.id}
+            className="inline-flex items-center gap-1 h-5 px-2 rounded-full border text-[9px] uppercase tracking-wider font-medium whitespace-nowrap"
+            style={{ borderColor: c.borderColor, color: c.color }}
+          >
+            <TagIcon size={9} aria-hidden />
+            {l.name}
+          </span>
+        );
+      })}
+      {rest.length > 0 && (
+        <span
+          className="inline-flex items-center h-5 px-1.5 rounded-full border border-foreground/[0.10] text-[10px] text-default-400 font-mono"
+          title={rest.map((l) => l.name).join(", ")}
+        >
+          +{rest.length}
+        </span>
+      )}
+    </span>
+  );
+}
+
+/**
+ * The VMs a physical node hosts, read off the eligible sets (#133):
+ * `current` — known to run here (its current node, or its only eligible
+ * node, the same rule the tree nests by); `eligible` — can fail over here but
+ * currently runs elsewhere or nobody knows where. Both by hostname.
+ */
+export function guestsOf(row: HostOverview, hostsById: HostsById) {
+  const current: HostOverview[] = [];
+  const eligible: HostOverview[] = [];
+  for (const id of row.guest_ids) {
+    const vm = hostsById.get(id);
+    if (!vm) continue;
+    const here =
+      vm.parent_host_id === row.id ||
+      (vm.parent_host_id === null &&
+        vm.parent_host_ids.length === 1 &&
+        vm.parent_host_ids[0] === row.id);
+    (here ? current : eligible).push(vm);
+  }
+  const byName = (a: HostOverview, b: HostOverview) => natural(a.hostname, b.hostname);
+  return { current: current.sort(byName), eligible: eligible.sort(byName) };
+}
+
+/** Hostnames of a VM's eligible nodes, by hostname; unknown ids are dropped. */
+export function eligibleNodes(row: HostOverview, hostsById: HostsById): HostOverview[] {
+  return row.parent_host_ids
+    .map((id) => hostsById.get(id))
+    .filter((h): h is HostOverview => !!h)
+    .sort((a, b) => natural(a.hostname, b.hostname));
+}
+
+const dash = <span className="text-default-400/60 text-xs">—</span>;
+
+/**
+ * "Runs on" cell: `pve-01`, `pve-01 HA 3` (current node known, more eligible),
+ * `any of 3` in warning tone (HA, current node unknown — never guessed),
+ * `node · 3 VMs` for a physical node.
+ */
+export function RunsOn({ row, hostsById }: { row: HostOverview; hostsById: HostsById }) {
+  if (row.kind === "physical") {
+    if (row.guest_ids.length === 0) return dash;
+    const { current, eligible } = guestsOf(row, hostsById);
+    const title =
+      `${current.length} VM${current.length === 1 ? "" : "s"} placed here` +
+      (eligible.length ? `, ${eligible.length} more can fail over here` : "");
+    return (
+      <span className="text-xs text-default-400 whitespace-nowrap" title={title}>
+        node · {current.length} VM{current.length === 1 ? "" : "s"}
+        {eligible.length > 0 && <span className="text-default-400/70"> · +{eligible.length} HA</span>}
+      </span>
+    );
+  }
+
+  const n = row.parent_host_ids.length;
+  if (n === 0) return dash;
+  const names = eligibleNodes(row, hostsById).map((h) => h.hostname);
+  const current =
+    row.parent_host_id !== null
+      ? hostsById.get(row.parent_host_id)
+      : n === 1
+        ? hostsById.get(row.parent_host_ids[0])
+        : undefined;
+
+  if (row.parent_host_id === null && n > 1) {
+    return (
+      <span
+        className="font-mono text-xs text-warning whitespace-nowrap"
+        title={`Current node unknown — eligible: ${names.join(", ")}`}
+      >
+        any of {n}
+      </span>
+    );
+  }
+  return (
+    <span className="inline-flex items-baseline gap-1.5 whitespace-nowrap">
+      <span className="font-mono text-xs text-foreground">{current?.hostname ?? "unknown node"}</span>
+      {n > 1 && (
+        <span
+          className="font-mono text-[10px] font-semibold text-warning"
+          title={`HA — eligible nodes: ${names.join(", ")}`}
+        >
+          HA {n}
+        </span>
+      )}
+    </span>
+  );
+}

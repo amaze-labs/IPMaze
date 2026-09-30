@@ -1,0 +1,230 @@
+/**
+ * One interface of an overview row, cell by cell. Shared by the table layout
+ * and the card layout of `HostInterfacesTable` so the two can never say
+ * different things about the same interface.
+ */
+import { useMemo, type ReactNode } from "react";
+import { Link } from "react-router-dom";
+
+import type { HostOverview, HostOverviewBond, HostOverviewInterface } from "@/api/schemas";
+import { CopyableValue } from "@/components/common/CopyableValue";
+import { portName } from "@/lib/ports";
+import { useHostHref } from "./HostBits";
+
+/** Site id → its name, for the network's site link. */
+export type SiteNameOf = (siteId: string) => string | undefined;
+
+/** Everything a cell resolves against the row it belongs to. */
+export interface IfaceCtx {
+  byId: Map<string, HostOverviewInterface>;
+  bondsById: Map<string, HostOverviewBond>;
+  /** Interface id → names of the interfaces on this host bridged onto it. */
+  bridgedBy: Map<string, string[]>;
+  siteName: SiteNameOf;
+  hostHref: (hostId: string) => string;
+}
+
+export function useIfaceCtx(row: HostOverview, siteName: SiteNameOf): IfaceCtx {
+  const hostHref = useHostHref();
+  const maps = useMemo(() => {
+    const byId = new Map(row.interfaces.map((i) => [i.id, i]));
+    const bondsById = new Map(row.bonds.map((b) => [b.id, b]));
+    const bridgedBy = new Map<string, string[]>();
+    for (const i of row.interfaces) {
+      if (!i.bridged_to_interface_id) continue;
+      const list = bridgedBy.get(i.bridged_to_interface_id);
+      if (list) list.push(i.name);
+      else bridgedBy.set(i.bridged_to_interface_id, [i.name]);
+    }
+    return { byId, bondsById, bridgedBy };
+  }, [row]);
+  return { ...maps, siteName, hostHref };
+}
+
+export const dash = <span className="text-default-400/60 text-xs">—</span>;
+
+const linkCls =
+  "hover:text-primary-300 transition-colors underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary/50 rounded-sm";
+const sub = "text-[11px] text-default-400";
+
+function Tag({ children, tone = "default" }: { children: ReactNode; tone?: "default" | "primary" | "secondary" }) {
+  const cls = {
+    default: "border-foreground/[0.10] text-default-500",
+    primary: "border-primary/30 text-primary-300",
+    secondary: "border-secondary/30 text-secondary",
+  }[tone];
+  return (
+    <span className={`inline-flex items-center h-4 px-1.5 rounded-full border text-[9px] uppercase tracking-wider font-medium ${cls}`}>
+      {children}
+    </span>
+  );
+}
+
+/** Name + Bond (the bond's device row) / Bridge (stacked on another
+ *  interface of this host) / Tagged chips. */
+export function NameCell({ iface }: { iface: HostOverviewInterface }) {
+  return (
+    <span className="inline-flex flex-wrap items-center gap-1.5">
+      <span className="font-mono text-xs font-medium text-foreground">{iface.name}</span>
+      {iface.represents_bond_id && <Tag tone="primary">Bond</Tag>}
+      {iface.bridged_to_interface_id && <Tag tone="secondary">Bridge</Tag>}
+      {iface.tagged && <Tag>Tagged</Tag>}
+    </span>
+  );
+}
+
+export function IpCell({ iface }: { iface: HostOverviewInterface }) {
+  if (iface.ip) {
+    return <CopyableValue value={iface.ip} kind="IP" className="font-mono tabular-nums text-xs text-foreground" />;
+  }
+  if (iface.addressing === "dhcp") return <span className="font-mono text-xs text-secondary">dhcp</span>;
+  return dash;
+}
+
+export function NetworkCell({ iface, ctx }: { iface: HostOverviewInterface; ctx: IfaceCtx }) {
+  const n = iface.network;
+  if (!n) return dash;
+  const site = ctx.siteName(n.site_id);
+  const bits: ReactNode[] = [];
+  if (n.description) bits.push(<span key="d">{n.description}</span>);
+  if (n.vlan !== null) bits.push(<span key="v" className="font-mono tabular-nums">VLAN {n.vlan}</span>);
+  if (site) {
+    bits.push(
+      <Link key="s" to={`/sites/${n.site_id}`} className={linkCls}>
+        {site}
+      </Link>
+    );
+  }
+  return (
+    <span className="flex flex-col min-w-0">
+      <Link to={`/networks/${n.id}`} className={`font-mono tabular-nums text-xs text-primary-300 ${linkCls}`}>
+        {n.subnet}
+      </Link>
+      {bits.length > 0 && (
+        <span className={`${sub} truncate`}>
+          {bits.map((b, i) => (
+            <span key={i}>
+              {i > 0 && " · "}
+              {b}
+            </span>
+          ))}
+        </span>
+      )}
+    </span>
+  );
+}
+
+export function MacCell({ iface }: { iface: HostOverviewInterface }) {
+  if (!iface.mac) return dash;
+  return <CopyableValue value={iface.mac} kind="MAC" className="font-mono tabular-nums text-xs text-default-500" />;
+}
+
+const ADDRESSING_DOT = { static: "bg-success", dhcp: "bg-secondary", none: "bg-default-300" } as const;
+
+export function AddressingCell({ iface }: { iface: HostOverviewInterface }) {
+  return (
+    <span className="inline-flex items-center gap-1.5 text-xs text-default-500">
+      <span className={`w-1.5 h-1.5 rounded-full ${ADDRESSING_DOT[iface.addressing]}`} aria-hidden />
+      {iface.addressing}
+    </span>
+  );
+}
+
+/** Bond members (on the bond's device row, in bond order — first = primary),
+ *  the bond a member is in, what this interface is bridged onto, and what on
+ *  this host is bridged onto it. Names resolved inside the row. */
+export function bondBridgeParts(iface: HostOverviewInterface, ctx: IfaceCtx): ReactNode[] {
+  const parts: ReactNode[] = [];
+  const mono = "font-mono text-xs text-foreground";
+  if (iface.represents_bond_id) {
+    const bond = ctx.bondsById.get(iface.represents_bond_id);
+    const members = (bond?.member_ids ?? []).map((id) => ctx.byId.get(id)?.name).filter(Boolean);
+    if (members.length) {
+      parts.push(
+        <span key="m" title={bond ? (bond.mode === "active-backup" ? "active-backup — first is primary" : bond.mode) : undefined} className={mono}>
+          {members.join(" + ")}
+        </span>
+      );
+    }
+  }
+  if (iface.bond_id) {
+    const bond = ctx.bondsById.get(iface.bond_id);
+    parts.push(
+      <span key="in">
+        <span className={sub}>in </span>
+        <span className={mono}>{bond?.name ?? "a bond"}</span>
+      </span>
+    );
+  }
+  if (iface.bridged_to_interface_id) {
+    const target = ctx.byId.get(iface.bridged_to_interface_id);
+    parts.push(
+      <span key="on">
+        <span className={sub}>bridge on </span>
+        <span className={mono}>{target?.name ?? "another interface"}</span>
+      </span>
+    );
+  }
+  const by = ctx.bridgedBy.get(iface.id);
+  if (by?.length) {
+    parts.push(
+      <span key="by">
+        <span className={sub} title="bridged by">→ </span>
+        <span className={mono}>{by.join(", ")}</span>
+      </span>
+    );
+  }
+  return parts;
+}
+
+export function BondBridgeCell({ iface, ctx }: { iface: HostOverviewInterface; ctx: IfaceCtx }) {
+  const parts = bondBridgeParts(iface, ctx);
+  return parts.length ? <span className="inline-flex flex-wrap items-baseline gap-x-2">{parts}</span> : dash;
+}
+
+/** `sw-core-01 · Port 1` (an AP's intrinsic port 0 reads "Uplink"), or
+ *  `nas-01 · eth1` linking to that host. */
+export function CabledToCell({ iface, ctx }: { iface: HostOverviewInterface; ctx: IfaceCtx }) {
+  const c = iface.cabled_to;
+  if (!c) return dash;
+  if (c.kind === "appliance") {
+    const port =
+      c.port_number !== null
+        ? portName({ number: c.port_number, label: c.port_label, role: c.port_role ?? "access" }, c.appliance_kind ?? undefined, { withLabel: true })
+        : null;
+    return (
+      <span className="font-mono text-xs text-foreground">
+        {c.appliance_name ?? "appliance"}
+        {port && <span className="text-default-400"> · {port}</span>}
+      </span>
+    );
+  }
+  const label = (
+    <>
+      {c.hostname ?? "host"}
+      {c.interface && <span className="text-default-400"> · {c.interface}</span>}
+    </>
+  );
+  return c.host_id ? (
+    <Link to={ctx.hostHref(c.host_id)} className={`font-mono text-xs text-foreground ${linkCls}`}>
+      {label}
+    </Link>
+  ) : (
+    <span className="font-mono text-xs text-foreground">{label}</span>
+  );
+}
+
+/** A VM interface's bridges on its nodes: `pve-01 · vmbr0`, one per line. */
+export function VmBridgesCell({ iface, ctx }: { iface: HostOverviewInterface; ctx: IfaceCtx }) {
+  if (iface.bridges.length === 0) return dash;
+  return (
+    <span className="flex flex-col">
+      {iface.bridges.map((b) => (
+        <Link key={b.bridge_interface_id} to={ctx.hostHref(b.host_id)} className={`font-mono text-xs text-foreground ${linkCls}`}>
+          {b.hostname}
+          <span className="text-default-400"> · {b.interface}</span>
+        </Link>
+      ))}
+    </span>
+  );
+}
