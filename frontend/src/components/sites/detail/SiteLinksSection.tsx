@@ -1,0 +1,265 @@
+import { Fragment, ReactNode, useMemo } from "react";
+import { Link } from "react-router-dom";
+import { ArrowLeftRight, Link2, Waypoints } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+
+import type {
+  OverlayRouteState,
+  Site,
+  SiteOverview,
+  SiteOverviewOverlayRoute,
+  SiteOverviewVpn,
+} from "@/api/schemas";
+import { listSiteVpns } from "@/api/endpoints/siteVpns";
+import { useTenant } from "@/auth/TenantContext";
+import { DetailsSection } from "@/components/common/DetailsSection";
+import { SiteVpnRowActions } from "@/components/sites/SiteVpnSection";
+import { SiteVpnAddRow } from "@/components/sites/SiteVpnAddRow";
+import { cn } from "@/lib/utils";
+
+export interface SiteLinksSectionProps {
+  /** The site being viewed ("this side" of every link). */
+  siteId: string;
+  /** Its overview row: `vpns` (already oriented, `local_ip` = this site)
+   *  and `overlay_routes` (state derived server-side). */
+  overview: Pick<SiteOverview, "vpns" | "overlay_routes">;
+  /** Every site in scope, to name the peers. */
+  sites: Site[];
+}
+
+type Row =
+  | { kind: "vpn"; key: string; vpn: SiteOverviewVpn }
+  | { kind: "route"; key: string; route: SiteOverviewOverlayRoute };
+
+const STATE_UI: Record<OverlayRouteState, { dot: string; label: string }> = {
+  up: { dot: "bg-success", label: "up" },
+  degraded: { dot: "bg-warning", label: "degraded" },
+  down: { dot: "bg-danger", label: "down" },
+};
+
+const th =
+  "text-left px-2.5 py-2 text-[10px] uppercase tracking-[0.14em] font-medium text-default-400 whitespace-nowrap bg-content2 border-b border-foreground/[0.06]";
+const td = "px-2.5 py-2 align-middle border-b border-foreground/[0.04] group-last:border-b-0";
+const mono = "font-mono tabular-nums";
+
+/**
+ * §3.3 item 5 — links to other sites: every site-to-site VPN touching the
+ * site and every overlay route advertised here. VPNs have no live state in
+ * IPMaze ("state not tracked", hollow dot); a route's up / degraded / down
+ * and `redundant` come from the overview, derived from the router members,
+ * never stored. The VPN add / swap / delete actions are the ones the site
+ * form had (`SiteVpnAddRow` / `SiteVpnRowActions`, same mutations).
+ *
+ * Omitted when there is nothing to show and nothing the viewer may add.
+ */
+export function SiteLinksSection({ siteId, overview, sites }: SiteLinksSectionProps) {
+  const { canWrite } = useTenant();
+  // The stored records: swap needs both raw ends, the overview only has
+  // the oriented pair. Same key as the site form's list, so one cache.
+  const recordsQuery = useQuery({
+    queryKey: ["site-vpns", siteId],
+    queryFn: () => listSiteVpns(siteId),
+  });
+  const recordById = useMemo(
+    () => new Map((recordsQuery.data ?? []).map((v) => [v.id, v])),
+    [recordsQuery.data]
+  );
+  const nameOf = useMemo(() => {
+    const m = new Map(sites.map((s) => [s.id, s.name]));
+    return (id: string) => m.get(id);
+  }, [sites]);
+
+  const rows = useMemo<Row[]>(() => {
+    const cmp = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true });
+    const vpns = [...overview.vpns]
+      .sort((a, b) => cmp(nameOf(a.peer_site_id) ?? "", nameOf(b.peer_site_id) ?? ""))
+      .map((vpn): Row => ({ kind: "vpn", key: `v:${vpn.id}`, vpn }));
+    const routes = [...overview.overlay_routes]
+      .sort((a, b) => cmp(a.overlay_name, b.overlay_name) || cmp(a.subnet, b.subnet))
+      .map((route): Row => ({ kind: "route", key: `r:${route.overlay_id}:${route.subnet}`, route }));
+    return [...vpns, ...routes];
+  }, [overview, nameOf]);
+
+  const peerCount = useMemo(() => {
+    const ids = new Set<string>();
+    for (const v of overview.vpns) ids.add(v.peer_site_id);
+    for (const r of overview.overlay_routes) for (const id of r.peer_site_ids) ids.add(id);
+    return ids.size;
+  }, [overview]);
+
+  if (rows.length === 0 && !canWrite) return null;
+
+  const peerLink = (id: string) => (
+    <Link
+      key={id}
+      to={`/sites/${id}`}
+      className="text-primary-300 hover:underline underline-offset-2 whitespace-nowrap"
+    >
+      {nameOf(id) ?? "Unknown site"}
+    </Link>
+  );
+  const peersOf = (row: Row): ReactNode => {
+    if (row.kind === "vpn") return peerLink(row.vpn.peer_site_id);
+    const ids = row.route.peer_site_ids;
+    if (ids.length === 0) return <span className="text-default-400">no other site</span>;
+    return ids.map((id, i) => (
+      <Fragment key={id}>
+        {i > 0 && <span className="text-default-400">, </span>}
+        {peerLink(id)}
+      </Fragment>
+    ));
+  };
+  const actionsOf = (row: Row) =>
+    row.kind === "vpn" ? <SiteVpnRowActions vpnId={row.vpn.id} vpn={recordById.get(row.vpn.id)} /> : null;
+
+  return (
+    <DetailsSection
+      title="Links to other sites"
+      icon={<Link2 size={12} />}
+      rightSlot={
+        rows.length > 0 && (
+          <span className="text-[11px] text-default-400">
+            <span className={mono}>{peerCount}</span> peer site{peerCount === 1 ? "" : "s"}
+            <span className="hidden sm:inline"> · state derived, never stored</span>
+          </span>
+        )
+      }
+    >
+      <div className="@container space-y-3">
+        {rows.length === 0 ? (
+          <p className="text-xs text-default-400">
+            Not linked to any site: no site-to-site VPN, and no overlay advertises a route here.
+          </p>
+        ) : (
+          <>
+            <div className="hidden @2xl:block overflow-x-auto rounded-2xl border border-foreground/[0.06] bg-content1">
+              <table className="w-full border-separate border-spacing-0 text-xs">
+                <thead>
+                  <tr>
+                    <th className={th}>Kind</th>
+                    <th className={th}>Peer site</th>
+                    <th className={th}>Name</th>
+                    <th className={th}>Addresses / routes</th>
+                    <th className={th}>State</th>
+                    <th className={th}><span className="sr-only">Actions</span></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((row) => (
+                    <tr key={row.key} className="group">
+                      <td className={cn(td, "whitespace-nowrap")}><KindCell row={row} /></td>
+                      <td className={td}>{peersOf(row)}</td>
+                      <td className={cn(td, "whitespace-nowrap")}><NameCell row={row} /></td>
+                      <td className={td}><AddressCell row={row} /></td>
+                      <td className={cn(td, "whitespace-nowrap")}><StateCell row={row} /></td>
+                      <td className={cn(td, "text-right w-0")}>{actionsOf(row)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            <ul className="@2xl:hidden flex flex-col gap-2">
+              {rows.map((row) => (
+                <li key={row.key} className="rounded-xl border border-foreground/[0.06] bg-content1 px-3 py-2.5 text-xs">
+                  <div className="flex items-center justify-between gap-2">
+                    <KindCell row={row} />
+                    {actionsOf(row)}
+                  </div>
+                  <dl className="mt-2 grid grid-cols-[5.5rem_minmax(0,1fr)] gap-x-3 gap-y-1.5">
+                    <Field label="Peer site">{peersOf(row)}</Field>
+                    <Field label={row.kind === "vpn" ? "This ↔ peer" : "Route"}><AddressCell row={row} /></Field>
+                    {(row.kind === "route" || row.vpn.name) && <Field label="Name"><NameCell row={row} /></Field>}
+                    <Field label="State"><StateCell row={row} /></Field>
+                  </dl>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+
+        <SiteVpnAddRow siteId={siteId} />
+      </div>
+    </DetailsSection>
+  );
+}
+
+function Field({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <>
+      <dt className="text-[10px] uppercase tracking-[0.14em] text-default-400 pt-0.5">{label}</dt>
+      <dd className="min-w-0 break-words">{children}</dd>
+    </>
+  );
+}
+
+function KindCell({ row }: { row: Row }) {
+  if (row.kind === "vpn") {
+    return (
+      <span className="inline-flex items-center gap-1.5 text-foreground">
+        <ArrowLeftRight size={12} className="text-default-400 shrink-0" />
+        Site-to-site VPN
+      </span>
+    );
+  }
+  return (
+    <span className="inline-flex items-center gap-1.5 text-foreground">
+      <Waypoints size={12} className="text-default-400 shrink-0" />
+      Overlay route
+      {/* Display only: the provider is a free string, nothing branches on it. */}
+      <span className="rounded-full border border-secondary/30 bg-secondary/10 px-1.5 py-px text-[10px] text-secondary">
+        {row.route.provider}
+      </span>
+    </span>
+  );
+}
+
+function NameCell({ row }: { row: Row }) {
+  if (row.kind === "route") return <span className={cn(mono, "text-foreground")}>{row.route.overlay_name}</span>;
+  return row.vpn.name ? (
+    <span className={cn(mono, "text-foreground")}>{row.vpn.name}</span>
+  ) : (
+    <span className="text-default-400">—</span>
+  );
+}
+
+function AddressCell({ row }: { row: Row }) {
+  if (row.kind === "vpn") {
+    return (
+      <span className={cn(mono, "text-foreground")}>
+        {row.vpn.local_ip} <span className="text-default-400">↔</span> {row.vpn.peer_ip}
+      </span>
+    );
+  }
+  const { subnet, network_id } = row.route;
+  // A link only on an exact CIDR match; anything else (a supernet, a
+  // subnet IPMaze does not model) stays plain text.
+  return network_id ? (
+    <Link to={`/networks/${network_id}`} className={cn(mono, "text-primary-300 hover:underline underline-offset-2")}>
+      {subnet}
+    </Link>
+  ) : (
+    <span className={cn(mono, "text-foreground")}>{subnet}</span>
+  );
+}
+
+function StateCell({ row }: { row: Row }) {
+  if (row.kind === "vpn") {
+    return (
+      <span className="inline-flex items-center gap-1.5 text-default-400" title="A site-to-site VPN has no live state in IPMaze">
+        <span aria-hidden className="size-2 rounded-full border border-default-400" />
+        state not tracked
+      </span>
+    );
+  }
+  const ui = STATE_UI[row.route.state];
+  return (
+    <span className="inline-flex items-center gap-1.5 text-foreground" title="Derived from the router members' connected flag">
+      <span aria-hidden className={cn("size-2 rounded-full", ui.dot)} />
+      {ui.label}
+      {row.route.redundant && (
+        <span className="rounded-full border border-foreground/[0.10] px-1.5 py-px text-[10px] text-default-500">redundant</span>
+      )}
+    </span>
+  );
+}

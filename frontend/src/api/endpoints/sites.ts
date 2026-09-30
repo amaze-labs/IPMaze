@@ -21,6 +21,12 @@ export async function getSite(id: string): Promise<Site> {
   return SiteSchema.parse(data);
 }
 
+/** React Query keys of the overview read model. A write that changes what
+ *  it aggregates (a site VPN, …) invalidates the prefix, which covers both
+ *  the list and every single-site entry. */
+export const SITES_OVERVIEW_KEY = ["sites-overview"] as const;
+export const siteOverviewKey = (id: string) => [...SITES_OVERVIEW_KEY, id] as const;
+
 /** Aggregated rows for every site in scope (GET /api/sites/overview). */
 export async function listSitesOverview(): Promise<SiteOverview[]> {
   const data = await apiFetch<unknown>("/api/sites/overview");

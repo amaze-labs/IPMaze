@@ -1,0 +1,37 @@
+import { format } from "date-fns";
+
+import type { SiteSpeedtest } from "@/api/schemas";
+
+const th =
+  "sticky top-0 text-left px-2 sm:px-2.5 py-2 text-[10px] uppercase tracking-[0.14em] font-medium text-default-400 whitespace-nowrap bg-content2 border-b border-foreground/[0.06]";
+const td = "px-2 sm:px-2.5 py-1.5 whitespace-nowrap font-mono tabular-nums border-b border-foreground/[0.04]";
+
+/** The bandwidth section's table view: every run, newest first (the API's
+ *  order), in a scroll box so 30 days of hourly runs don't push the rest
+ *  of the page down. */
+export function SiteSpeedtestTable({ history }: { history: SiteSpeedtest[] }) {
+  return (
+    <div className="max-h-[320px] overflow-auto rounded-2xl border border-foreground/[0.06] bg-content1">
+      <table className="w-full border-separate border-spacing-0 text-xs">
+        <thead>
+          <tr>
+            <th className={th}>Measured</th>
+            <th className={`${th} text-right`}>Download</th>
+            <th className={`${th} text-right`}>Upload</th>
+            <th className={`${th} text-right`}>Ping</th>
+          </tr>
+        </thead>
+        <tbody>
+          {history.map((s) => (
+            <tr key={s.id}>
+              <td className={`${td} text-default-500`}>{format(new Date(s.measured_at), "d MMM HH:mm")}</td>
+              <td className={`${td} text-right text-foreground`}>{s.download_mbps.toFixed(1)}</td>
+              <td className={`${td} text-right text-foreground`}>{s.upload_mbps.toFixed(1)}</td>
+              <td className={`${td} text-right text-default-500`}>{s.ping_ms == null ? "—" : `${Math.round(s.ping_ms)} ms`}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
