@@ -10,6 +10,7 @@ import type { Site } from "@/api/schemas";
 import { deleteSite, getSite, getSiteOverview, listSites, siteOverviewKey } from "@/api/endpoints/sites";
 import { listNetworkUsage, listNetworks } from "@/api/endpoints/networks";
 import { listAppliances } from "@/api/endpoints/appliances";
+import { listOverlays } from "@/api/endpoints/overlays";
 import { useTenant } from "@/auth/TenantContext";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { EmptyState } from "@/components/common/EmptyState";
@@ -22,6 +23,7 @@ import { SiteLivesHereSection } from "@/components/sites/detail/SiteLivesHereSec
 import { SiteLinksSection } from "@/components/sites/detail/SiteLinksSection";
 import { SiteBandwidthSection } from "@/components/sites/detail/SiteBandwidthSection";
 import { SiteLocationSection } from "@/components/sites/detail/SiteLocationSection";
+import { RetryNote } from "@/components/sites/detail/parts";
 import { useNow } from "@/lib/useNow";
 
 const NO_SITES: Site[] = [];
@@ -53,8 +55,10 @@ function When({ label, iso }: { label: string; iso: string }) {
  *
  * Reads (§3.1): the site, its overview row (`siteOverviewKey`, which every
  * VPN write invalidates), the networks + their usage (the Networks page's
- * cache), the appliances, and every site for the peers' names. The
- * bandwidth section runs its own history query.
+ * cache), the overlays (same cache, for the "overlay" pill on an overlay's
+ * own range network — a failure only loses the pill), the appliances, and
+ * every site for the peers' names. The bandwidth section runs its own
+ * history query.
  */
 export function SiteDetailsPage() {
   const { siteId } = useParams<{ siteId: string }>();
@@ -77,6 +81,7 @@ export function SiteDetailsPage() {
   });
   const networksQuery = useQuery({ queryKey: ["networks"], queryFn: listNetworks });
   const usageQuery = useQuery({ queryKey: ["networks", "usage"], queryFn: listNetworkUsage });
+  const overlaysQuery = useQuery({ queryKey: ["overlays"], queryFn: listOverlays });
   const appliancesQuery = useQuery({ queryKey: ["appliances"], queryFn: listAppliances });
   const sitesQuery = useQuery({ queryKey: ["sites"], queryFn: listSites });
 
@@ -147,6 +152,11 @@ export function SiteDetailsPage() {
 
   const networks = networksQuery.data ?? [];
   const openEdit = () => setEditingSite(site);
+  const networksError = networksQuery.isError
+    ? { what: "the networks", error: networksQuery.error, onRetry: () => void networksQuery.refetch() }
+    : usageQuery.isError
+      ? { what: "the networks' usage", error: usageQuery.error, onRetry: () => void usageQuery.refetch() }
+      : undefined;
 
   return (
     <div className="animate-fade-in pb-12">
@@ -167,7 +177,23 @@ export function SiteDetailsPage() {
         networks={networks}
         usageById={usageById}
         overlayRoutes={overview?.overlay_routes ?? []}
+        overlays={overlaysQuery.data}
+        error={networksError}
       />
+
+      {overviewQuery.isLoading ? (
+        // What lives here + Links: hold their place (each ~200px at desktop
+        // with a few rows, taller once stacked on a phone) so Bandwidth
+        // doesn't jump when the overview lands.
+        <div aria-busy="true" aria-label="Loading what lives here and the links">
+          <div className="mb-3.5 h-[320px] animate-pulse rounded-3xl border border-foreground/[0.06] bg-content1/60 sm:h-[200px]" />
+          <div className="mb-3.5 h-[260px] animate-pulse rounded-3xl border border-foreground/[0.06] bg-content1/60 sm:h-[200px]" />
+        </div>
+      ) : overviewQuery.isError && !isNotFound(overviewQuery.error) ? (
+        <RetryNote error={overviewQuery.error} onRetry={() => void overviewQuery.refetch()}>
+          Couldn&apos;t load what lives here and the links to other sites
+        </RetryNote>
+      ) : null}
 
       {overview && (
         <SiteLivesHereSection
@@ -183,19 +209,6 @@ export function SiteDetailsPage() {
       <SiteBandwidthSection site={site} />
 
       <SiteLocationSection site={site} />
-
-      {overviewQuery.isError && !isNotFound(overviewQuery.error) && (
-        <p className="mb-3.5 rounded-2xl border border-danger/30 bg-danger/[0.06] px-4 py-2.5 text-xs text-default-500">
-          Couldn&apos;t load what lives here and the links to other sites: {(overviewQuery.error as Error).message}{" "}
-          <button
-            type="button"
-            onClick={() => overviewQuery.refetch()}
-            className="font-medium text-primary-300 hover:underline underline-offset-2"
-          >
-            Retry
-          </button>
-        </p>
-      )}
 
       <footer className="flex flex-wrap items-center gap-x-5 gap-y-2 px-1 text-[11.5px] text-default-400">
         <UuidChip value={site.id} truncate={false} />

@@ -7,7 +7,7 @@ import { advertisedNetworkIds, deriveSupernets, overlayNetworkIds, supernetOwner
 import { parseSubnet } from "@/lib/subnet";
 import { aggregateUsage, allocatedOf, utilizationPercent, utilizationTone } from "@/lib/utilization";
 import { cn } from "@/lib/utils";
-import { OpenInLink, SiteSection } from "./parts";
+import { OpenInLink, RetryNote, SiteSection } from "./parts";
 
 export interface SiteNetworksSectionProps {
   siteId: string;
@@ -18,8 +18,12 @@ export interface SiteNetworksSectionProps {
   /** `overview.overlay_routes`: supernet headers and exact-route chips. */
   overlayRoutes: SiteOverviewOverlayRoute[];
   /** `["overlays"]`, when loaded: marks a network that IS an overlay's
-   *  address space. Optional — the page does not need to fetch it. */
+   *  address space with the "overlay" pill. */
   overlays?: Overlay[];
+  /** `["networks"]` or `["networks","usage"]` failed: said inline with a
+   *  Retry, so the section never just vanishes (no networks) or silently
+   *  shows "—" everywhere (no usage). */
+  error?: { what: string; error: unknown; onRetry: () => void };
 }
 
 const TONE_FILL = { success: "bg-success", warning: "bg-warning", danger: "bg-danger" } as const;
@@ -105,9 +109,11 @@ type Item = { kind: "super"; key: string; subnet: string; overlayName: string; c
  * §3.3 item 3: the site's networks as a table sorted by integer address, an
  * advertised supernet as a muted containment header over the rows it holds
  * (never a Network row), and an exact overlay route as a chip on its row.
- * Omitted when the site has no networks.
+ * A supernet's group sits where its first network falls in that order, so
+ * groups and loose rows interleave by address. Omitted when the site has no
+ * networks, unless a read failed.
  */
-export function SiteNetworksSection({ siteId, networks, usageById, overlayRoutes, overlays }: SiteNetworksSectionProps) {
+export function SiteNetworksSection({ siteId, networks, usageById, overlayRoutes, overlays, error }: SiteNetworksSectionProps) {
   const { items, rows, routeNamesById, overlayIds } = useMemo(() => {
     const rows = networks
       .filter((n) => n.site_id === siteId)
@@ -125,14 +131,24 @@ export function SiteNetworksSection({ siteId, networks, usageById, overlayRoutes
     // Nested supernets list the inner networks twice: each goes under the
     // most specific one, as in the Networks list pane.
     const owner = supernetOwners(rows, supernets.map(({ s }) => s));
+    const superByKey = new Map(supernets.map(({ s }) => [s.key, s]));
+    // Walk the rows in address order; a supernet's whole group is emitted
+    // at its first network, a loose row where it falls.
     const items: Item[] = [];
-    for (const { s } of supernets) {
-      const inside = rows.filter((n) => owner.get(n.id) === s.key);
-      if (inside.length === 0) continue;
-      items.push({ kind: "super", key: s.key, subnet: s.subnet, overlayName: s.overlayName, count: inside.length });
-      for (const n of inside) items.push({ kind: "row", network: n, nested: true });
+    const emitted = new Set<string>();
+    for (const n of rows) {
+      const key = owner.get(n.id);
+      if (key == null) {
+        items.push({ kind: "row", network: n, nested: false });
+        continue;
+      }
+      if (emitted.has(key)) continue;
+      emitted.add(key);
+      const s = superByKey.get(key)!;
+      const inside = rows.filter((r) => owner.get(r.id) === key);
+      items.push({ kind: "super", key, subnet: s.subnet, overlayName: s.overlayName, count: inside.length });
+      for (const r of inside) items.push({ kind: "row", network: r, nested: true });
     }
-    for (const n of rows) if (!owner.has(n.id)) items.push({ kind: "row", network: n, nested: false });
 
     const advertised = advertisedNetworkIds(routes);
     const routeNamesById = new Map<string, string[]>();
@@ -145,7 +161,16 @@ export function SiteNetworksSection({ siteId, networks, usageById, overlayRoutes
     return { items, rows, routeNamesById, overlayIds: overlayNetworkIds(overlays ?? []) };
   }, [siteId, networks, overlayRoutes, overlays]);
 
-  if (rows.length === 0) return null;
+  const errorNote = error && (
+    <RetryNote
+      error={error.error}
+      onRetry={error.onRetry}
+      className="border-t border-foreground/[0.06] px-4 py-2.5 text-xs text-default-500 sm:px-5"
+    >
+      <span className="text-danger">Couldn&apos;t load {error.what}</span>
+    </RetryNote>
+  );
+  if (rows.length === 0) return error ? <SiteSection title="Networks">{errorNote}</SiteSection> : null;
   const usages = rows.map((n) => usageById.get(n.id)).filter((u): u is NetworkUsage => u != null);
   const agg = aggregateUsage(usages);
   const full = rows.filter((n) => usageOf(usageById.get(n.id))?.full).map((n) => n.subnet);
@@ -172,6 +197,7 @@ export function SiteNetworksSection({ siteId, networks, usageById, overlayRoutes
         </>
       }
     >
+      {errorNote}
       <div className={cn(GRID, "hidden border-t border-foreground/[0.06] bg-content2/60 py-1.5 pl-5 pr-5 text-[10px] uppercase tracking-[0.14em] text-default-400 @3xl:grid")}>
         <span>Subnet</span><span>Description</span><span>Utilization</span><span>Next free</span><span />
       </div>

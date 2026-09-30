@@ -38,3 +38,17 @@ export function OpenInLink({ to, children }: { to: string; children: ReactNode }
     </Link>
   );
 }
+
+/** A read that failed, said where its section would be, with a Retry. */
+export function RetryNote({ children, error, onRetry, className }: {
+  children: ReactNode; error: unknown; onRetry: () => void; className?: string;
+}) {
+  return (
+    <p className={className ?? "mb-3.5 rounded-2xl border border-danger/30 bg-danger/[0.06] px-4 py-2.5 text-xs text-default-500"}>
+      {children}: {error instanceof Error ? error.message : String(error)}{" "}
+      <button type="button" onClick={onRetry} className="font-medium text-primary-300 hover:underline underline-offset-2">
+        Retry
+      </button>
+    </p>
+  );
+}
