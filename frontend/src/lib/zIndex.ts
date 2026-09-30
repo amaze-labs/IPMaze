@@ -6,7 +6,7 @@
 //   -z-10  background ornament (e.g. AuroraBackground)
 //    z-0   default flow
 //    z-10  sticky sidebar (desktop aside)
-//    z-20  in-page sticky headers (e.g. IP map table header)
+//    z-20  in-page sticky headers
 //    z-50  mobile drawer
 //   z-[60] command palette (hand-rolled, not a HeroUI overlay)
 //   z-[70] toasts (reserved — no usage yet)

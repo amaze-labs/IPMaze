@@ -29,8 +29,8 @@ export function useCopyOnClick(value: string) {
 
   const copy = useCallback(
     async (e: React.MouseEvent) => {
-      // Copy targets sit inside rows that navigate on click (IP map,
-      // hosts table) and sometimes inside a <form>, where a button's
+      // Copy targets sit inside rows that navigate on click (address
+      // table, hosts table) and sometimes inside a <form>, where a button's
       // default `type` would submit. Never let the click escape.
       e.preventDefault();
       e.stopPropagation();
@@ -49,9 +49,9 @@ export function useCopyOnClick(value: string) {
 
 /**
  * The hint shown by the native tooltip. Deliberately NOT a HeroUI
- * `Tooltip`: the IP map renders one row per address in a subnet, so a
- * react-aria tooltip per IP and per MAC would mean hundreds of extra
- * overlay instances on a /24.
+ * `Tooltip`: with Show free the address table renders one row per
+ * address of a /24 block, so a react-aria tooltip per IP and per MAC
+ * would mean hundreds of extra overlay instances.
  */
 function hint(kind: string, copied: boolean) {
   return copied ? "Copied to clipboard" : `Click to copy ${kind}`;

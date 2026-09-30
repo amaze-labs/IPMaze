@@ -31,19 +31,25 @@ export function blockCount(subnet: string): number {
   return Math.max(1, Math.ceil(p.totalIps / BLOCK));
 }
 
-/** Index of the /24 block of `subnet` that `ip` falls in (0 when either is unparseable). */
+const clampBlock = (i: number, count: number) => Math.min(Math.max(0, i), Math.max(0, count - 1));
+
+/** Index of the /24 block of `subnet` that `ip` falls in, clamped to
+ *  `[0, blockCount - 1]` (0 when either is unparseable). An address outside
+ *  the subnet therefore lands on its first or last block: callers that need
+ *  "outside" check containment themselves. */
 export function blockIndexOf(ip: string, subnet: string): number {
   const p = parseSubnet(subnet);
   if (!p) return 0;
   const n = ipToInt(ip);
   if (Number.isNaN(n)) return 0;
-  return Math.floor((n - p.startInt) / BLOCK);
+  return clampBlock(Math.floor((n - p.startInt) / BLOCK), blockCount(subnet));
 }
 
-/** Integer range of block `index`, clipped to the subnet (empty range when unparseable). */
+/** Integer range of block `index` (clamped to the subnet's blocks), clipped
+ *  to the subnet (empty range when unparseable). */
 export function blockRange(subnet: string, index: number): { startInt: number; endInt: number } {
   const p = parseSubnet(subnet);
   if (!p) return { startInt: 0, endInt: -1 };
-  const startInt = p.startInt + index * BLOCK;
+  const startInt = p.startInt + clampBlock(index, blockCount(subnet)) * BLOCK;
   return { startInt, endInt: Math.min(startInt + BLOCK - 1, p.endInt) };
 }

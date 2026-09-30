@@ -18,7 +18,7 @@ interface DetailsSectionProps {
   /** Section body. */
   children: ReactNode;
   /** Reduce padding when body is itself a wide visualisation (the
-   *  IP map embed for networks, the site mini-map, …). */
+   *  site mini-map, …). */
   padded?: boolean;
 }
 

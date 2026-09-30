@@ -186,7 +186,7 @@
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
 
-  /* VIP cells on the IP map. Categorical, never the accent: it has to stay
+  /* VIP cells on the address map. Categorical, never the accent: it has to stay
      distinguishable from primary-tinted cells whatever colour the user picks. */
   --color-vip: #ec4899;
 

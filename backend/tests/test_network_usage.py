@@ -3,8 +3,6 @@ numbers. Both must agree with `next-ip`, which is the allocation oracle."""
 
 from ipaddress import ip_address, ip_network
 
-import pytest
-
 
 def _enumerated_free(subnet, taken, pool=None):
     """Brute-force oracle: next-ip's own rule, spelled out. Walk every
@@ -204,12 +202,14 @@ def test_addresses_lists_every_kind_joined_and_sorted(api):
                     dhcp_start="10.30.0.100", dhcp_end="10.30.0.200")
     c = _cluster(api, "pve")
     h = api.host("pve-01", kind="physical", cluster_id=c["id"])
-    api.interface(h["id"], "bond0", network_id=n["id"], ip="10.30.0.10", mac="aa:bb:cc:dd:ee:01")
+    i = api.interface(h["id"], "bond0", network_id=n["id"], ip="10.30.0.10", mac="aa:bb:cc:dd:ee:01")
     api.interface(h["id"], "wlan0", network_id=n["id"], addressing="dhcp")
-    _vip(api, n["id"], "10.30.0.2", hostname="k8s-api", cluster_id=c["id"])
+    v = _vip(api, n["id"], "10.30.0.2", hostname="k8s-api", cluster_id=c["id"])
     a = api.appliance(site["id"], name="sw-core")
-    api.c.put(f"/api/appliances/{a['id']}",
-              json={"management_network_id": n["id"], "management_ip": "10.30.0.3", "model": "USW-24"})
+    r = api.c.put(f"/api/appliances/{a['id']}",
+                  json={"management_network_id": n["id"], "management_ip": "10.30.0.3", "model": "USW-24",
+                        "management_mac": "aa:bb:cc:dd:ee:03"})
+    assert r.status_code == 200, r.text
 
     rows = _addresses(api, n["id"])
     assert [r["ip"] for r in rows] == [
@@ -222,13 +222,22 @@ def test_addresses_lists_every_kind_joined_and_sorted(api):
     assert gw["kind"] == "gateway" and gw["gateway"] is True and gw["hostname"] is None
     vip = by_ip["10.30.0.2"]
     assert vip["kind"] == "vip" and vip["hostname"] == "k8s-api" and vip["cluster"] == {"id": c["id"], "name": "pve"}
+    # Each row links to its own owner and to nothing else.
+    assert vip["vip_id"] == v["id"] and vip["host_id"] is None
+    assert vip["appliance_id"] is None and vip["interface_id"] is None
     app = by_ip["10.30.0.3"]
     assert app["kind"] == "appliance" and app["hostname"] == "sw-core" and app["model"] == "USW-24"
+    assert app["appliance_id"] == a["id"] and app["host_id"] is None and app["vip_id"] is None
+    assert app["interface"] == "mgmt" and app["mac"] == "AA:BB:CC:DD:EE:03"
     host = by_ip["10.30.0.10"]
     assert host["kind"] == "host" and host["hostname"] == "pve-01" and host["host_kind"] == "physical"
+    assert host["host_id"] == h["id"] and host["interface_id"] == i["id"]
+    assert host["vip_id"] is None and host["appliance_id"] is None
     # MACs are stored canonical (models._normalize_mac); the row echoes that.
     assert host["interface"] == "bond0" and host["mac"] == "AA:BB:CC:DD:EE:01"
     assert host["cluster"]["name"] == "pve"
+    # Only the gateway address carries the flag.
+    assert all(r["gateway"] is False for r in rows if r["ip"] != "10.30.0.1")
     # The DHCP interface is a count, never a row.
     assert all(r["interface"] != "wlan0" for r in rows)
     # Every row carries every field.
@@ -244,6 +253,17 @@ def test_addresses_gateway_held_by_a_vip_is_one_row_flagged_gateway(api):
     rows = [r for r in _addresses(api, n["id"]) if r["ip"] == "10.31.0.1"]
     assert len(rows) == 1
     assert rows[0]["kind"] == "vip" and rows[0]["gateway"] is True and rows[0]["hostname"] == "opnsense"
+
+
+def test_addresses_gateway_on_network_address_is_reserved_and_flagged(api):
+    # A gateway typed as the network address: the endpoint wins the kind,
+    # and the gateway flag survives on that same single row.
+    site = api.site()
+    n = api.network(site["id"], subnet="10.34.0.0/24", gateway="10.34.0.0")
+    rows = [r for r in _addresses(api, n["id"]) if r["ip"] == "10.34.0.0"]
+    assert len(rows) == 1
+    assert rows[0]["kind"] == "reserved" and rows[0]["gateway"] is True
+    assert rows[0]["label"] == "Network address"
 
 
 def test_addresses_sorts_numerically_not_lexically(api):

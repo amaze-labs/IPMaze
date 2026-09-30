@@ -59,7 +59,7 @@ export function ClusterCard({
                 )}
               </div>
               {/* The cluster's own colour swatch — same chip style used in the
-                  IP map, so cluster ↔ chip pairing is recognisable. */}
+                  address table, so cluster ↔ chip pairing is recognisable. */}
               <span
                 className="inline-flex items-center h-5 px-2 rounded-full border text-[9px] uppercase tracking-wider font-medium shrink-0"
                 style={{ borderColor: color.borderColor, color: color.color }}

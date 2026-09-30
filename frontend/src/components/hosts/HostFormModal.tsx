@@ -839,7 +839,7 @@ export function HostFormModal({
       setEditingIface(null);
       setEditingStaged(null);
       setConfirmDeleteIface(null);
-      // Create mode starts with one blank interface row so the common
+      // Create mode starts with one blank (or preset) interface row so the common
       // single-NIC path is obvious; edit mode pulls interfaces from the API.
       setStaged(
         host

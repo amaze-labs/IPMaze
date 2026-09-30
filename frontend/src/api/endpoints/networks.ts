@@ -16,11 +16,6 @@ export async function listNetworks(): Promise<Network[]> {
   return z.array(NetworkSchema).parse(data);
 }
 
-export async function getNetwork(id: string): Promise<Network> {
-  const data = await apiFetch<unknown>(`/api/networks/${id}`);
-  return NetworkSchema.parse(data);
-}
-
 export async function createNetwork(input: NetworkCreate): Promise<Network> {
   const data = await apiFetch<unknown>("/api/networks", {
     method: "POST",
