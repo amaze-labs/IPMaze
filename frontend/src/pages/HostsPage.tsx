@@ -79,6 +79,8 @@ export function HostsPage() {
   const labelsQuery = useQuery({ queryKey: ["labels"], queryFn: listLabels, enabled: modalOpen });
   const clustersQuery = useQuery({ queryKey: ["clusters"], queryFn: listClusters, enabled: modalOpen });
   const lookupsReady = (!!labelsQuery.data || labelsQuery.isError) && (!!clustersQuery.data || clustersQuery.isError);
+  // Pressed, waiting on the pickers: the pencil that asked says so.
+  const editPendingId = editingHost !== null && !lookupsReady ? editingHost.id : null;
 
   // ---- tree -------------------------------------------------------------
   const fullTree = useMemo(() => buildHostTree(f.scopedRows, sitesMap, hostsById), [f.scopedRows, sitesMap, hostsById]);
@@ -268,6 +270,7 @@ export function HostsPage() {
             density={density}
             canWrite={canWrite}
             onEdit={onEdit}
+            editPendingId={editPendingId}
           />
         ) : (
           <HostFlatTable
@@ -285,6 +288,7 @@ export function HostsPage() {
             density={density}
             canWrite={canWrite}
             onEdit={onEdit}
+            editPendingId={editPendingId}
           />
         )}
       </>

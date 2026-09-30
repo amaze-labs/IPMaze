@@ -6,7 +6,7 @@ import { KindIcon, SyncGlyph } from "../parts/HostBits";
 
 /**
  * A flat-table row on a phone (§3.4): hostname, kind, site and the first two
- * addresses (`+N more` for the rest). Rendered inside the row's own `<tr>`,
+ * addresses (`+N` for the rest). Rendered inside the row's own `<tr>`,
  * so the click / keyboard / panel behaviour is the desktop row's.
  */
 export function HostFlatCard({

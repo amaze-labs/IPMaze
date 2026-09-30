@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { FocusEvent, KeyboardEvent, RefObject } from "react";
 
 /** One VISIBLE treeitem, in display order. */
@@ -20,21 +20,47 @@ export const TREE_KEY_ATTR = "data-tree-key";
  * child when already open), ← collapse (or step out to the parent), Enter
  * activates. Keys are acted on only when a treeitem itself has focus, so a
  * button or link inside a row, or the inline panel, keeps its own keys.
+ *
+ * When the last focused item stops being visible (an ancestor collapsed, a
+ * filter dropped it), the tab stop falls back to its nearest VISIBLE
+ * ancestor, not to the top of the tree — and focus follows it when it was
+ * in the tree. `parents` is every node's parent in the whole tree, collapsed
+ * branches included; it is remembered across renders, so a node a filter
+ * removed still finds its way up.
  */
 export function useTreeKeyboard({
   items,
+  parents,
   containerRef,
   onToggle,
   onActivate,
 }: {
   items: TreeItemInfo[];
+  parents: ReadonlyMap<string, string | null>;
   containerRef: RefObject<HTMLElement | null>;
   onToggle: (key: string) => void;
   onActivate: (item: TreeItemInfo) => void;
 }) {
   const [focusKey, setFocusKey] = useState<string | null>(null);
   const index = useMemo(() => new Map(items.map((it, i) => [it.key, i])), [items]);
-  const tabbableKey = focusKey !== null && index.has(focusKey) ? focusKey : (items[0]?.key ?? null);
+
+  // Keys are stable (`host:<id>`, `cluster:<site>:<cluster>`, …): merging
+  // every tree seen keeps the path of a node that is gone now.
+  const known = useRef(new Map<string, string | null>());
+  for (const [k, p] of parents) known.current.set(k, p);
+
+  const resolved = useMemo(() => {
+    let k = focusKey;
+    const seen = new Set<string>();
+    while (k !== null && !index.has(k) && !seen.has(k)) {
+      seen.add(k);
+      k = known.current.get(k) ?? null;
+    }
+    return k !== null && index.has(k) ? k : null;
+    // `known` is a ref merged above on every render; `parents` stands for it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focusKey, index, parents]);
+  const tabbableKey = resolved ?? items[0]?.key ?? null;
 
   const focusItem = useCallback(
     (key: string) => {
@@ -93,14 +119,37 @@ export function useTreeKeyboard({
     [index, items, focusItem, onToggle, onActivate]
   );
 
-  // Clicks focus the treeitem around the row too: keep the roving stop on
-  // whatever was focused last, however it got focus.
+  // Clicks focus the treeitem around the row too, and a link or button
+  // inside a row (or its inline panel) belongs to that row's treeitem: keep
+  // the roving stop on whatever was focused last, however it got focus.
+  const focusInside = useRef(false);
   const onFocus = useCallback((e: FocusEvent<HTMLElement>) => {
-    const target = e.target as HTMLElement;
-    if (target.getAttribute("role") !== "treeitem") return;
-    const key = target.getAttribute(TREE_KEY_ATTR);
+    focusInside.current = true;
+    const item = (e.target as HTMLElement).closest(`[role="treeitem"]`);
+    const key = item?.getAttribute(TREE_KEY_ATTR);
     if (key) setFocusKey(key);
   }, []);
+  const onBlur = useCallback(
+    (e: FocusEvent<HTMLElement>) => {
+      const to = e.relatedTarget as Node | null;
+      // Leaving for somewhere else on the page. A focused row that is
+      // removed blurs with no related target: that is not leaving.
+      if (to && !containerRef.current?.contains(to)) focusInside.current = false;
+    },
+    [containerRef]
+  );
 
-  return { tabbableKey, onKeyDown, onFocus };
+  // The focused row vanished under the user's focus (its ancestor
+  // collapsed, a refetch dropped it): hand focus to the fallback stop
+  // instead of dropping it on <body>.
+  useEffect(() => {
+    if (!focusInside.current || focusKey === null || index.has(focusKey)) return;
+    // Focus that still lives somewhere (the search box, a modal) is not ours
+    // to move.
+    const active = document.activeElement;
+    if (active && active !== document.body) return;
+    if (resolved) focusItem(resolved);
+  }, [focusKey, index, resolved, focusItem]);
+
+  return { tabbableKey, onKeyDown, onFocus, onBlur };
 }

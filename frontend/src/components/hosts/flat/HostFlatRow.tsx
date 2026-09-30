@@ -1,5 +1,6 @@
-import { Fragment, memo, useEffect, useRef, type KeyboardEvent, type MouseEvent } from "react";
+import { Fragment, memo, useEffect, useRef, useState, type FocusEvent, type KeyboardEvent, type MouseEvent } from "react";
 import { Link } from "react-router-dom";
+import { Spinner } from "@heroui/react";
 import { format } from "date-fns";
 import { Check, ChevronDown, Copy, Network as NetworkIcon, Pencil } from "lucide-react";
 
@@ -39,6 +40,8 @@ export interface HostFlatRowProps {
   density: FlatDensity;
   canWrite: boolean;
   onEdit: (row: HostOverview) => void;
+  /** The editor for this row is waiting on its pickers: the pencil spins. */
+  editPending: boolean;
   onTogglePanel: (hostId: string) => void;
 }
 
@@ -66,23 +69,31 @@ const actionBtn =
  * Copy hostname / open network / edit, over the Updated cell on hover or
  * focus (always on for touch). Plain buttons with native titles, not HeroUI
  * Tooltips: three react-aria overlays per row across hundreds of rows is the
- * cost CopyableValue already avoids.
+ * cost CopyableValue already avoids. In the tab order only while focus is in
+ * their row (`tabbable`), as the tree does: Tab walks rows, not 4 stops each.
  */
-function RowActions({ row, canWrite, onEdit }: Pick<HostFlatRowProps, "row" | "canWrite" | "onEdit">) {
+function RowActions({
+  row,
+  canWrite,
+  onEdit,
+  editPending,
+  tabbable,
+}: Pick<HostFlatRowProps, "row" | "canWrite" | "onEdit" | "editPending"> & { tabbable: boolean }) {
+  const tab = tabbable ? 0 : -1;
   const { copied, copy } = useCopyOnClick(row.hostname);
   const net = row.interfaces.find((i) => i.network)?.network;
   const stop = (e: MouseEvent | KeyboardEvent) => e.stopPropagation();
   return (
     <div
-      className="absolute right-1.5 top-1/2 -translate-y-1/2 flex gap-0.5 opacity-0 group-hover/row:opacity-100 group-focus-within/row:opacity-100 pointer-coarse:opacity-100 transition-opacity"
+      className={`absolute right-1.5 top-1/2 -translate-y-1/2 flex gap-0.5 group-hover/row:opacity-100 group-focus-within/row:opacity-100 pointer-coarse:opacity-100 transition-opacity ${editPending ? "opacity-100" : "opacity-0"}`}
       onClick={stop}
       onKeyDown={stop}
     >
-      <button type="button" className={actionBtn} onClick={copy} title={copied ? "Copied" : "Copy hostname"} aria-label={`Copy hostname ${row.hostname}`}>
+      <button type="button" tabIndex={tab} className={actionBtn} onClick={copy} title={copied ? "Copied" : "Copy hostname"} aria-label={`Copy hostname ${row.hostname}`}>
         {copied ? <Check size={14} className="text-success" aria-hidden /> : <Copy size={14} aria-hidden />}
       </button>
       {net ? (
-        <Link to={`/networks/${net.id}`} className={actionBtn} title={`Open ${net.subnet}`} aria-label={`Open the network of ${row.hostname}`}>
+        <Link to={`/networks/${net.id}`} tabIndex={tab} className={actionBtn} title={`Open ${net.subnet}`} aria-label={`Open the network of ${row.hostname}`}>
           <NetworkIcon size={14} aria-hidden />
         </Link>
       ) : (
@@ -92,22 +103,29 @@ function RowActions({ row, canWrite, onEdit }: Pick<HostFlatRowProps, "row" | "c
       )}
       <button
         type="button"
+        tabIndex={tab}
         className={actionBtn}
         disabled={!canWrite}
+        aria-busy={editPending || undefined}
         onClick={() => onEdit(row)}
-        title={canWrite ? "Edit" : "Read-only access"}
+        title={canWrite ? (editPending ? "Opening…" : "Edit") : "Read-only access"}
         aria-label={`Edit ${row.hostname}`}
       >
-        <Pencil size={14} aria-hidden />
+        {editPending ? <Spinner size="sm" color="current" /> : <Pencil size={14} aria-hidden />}
       </button>
     </div>
   );
 }
 
 function HostFlatRowImpl(props: HostFlatRowProps) {
-  const { row, cols, colSpan, tree, isNode, open, hitIfaceId, hostsById, siteName, density, canWrite, onEdit, onTogglePanel } = props;
+  const { row, cols, colSpan, tree, isNode, open, hitIfaceId, hostsById, siteName, density, canWrite, onEdit, editPending, onTogglePanel } = props;
   const ref = useRef<HTMLTableRowElement>(null);
   const hit = hitIfaceId !== null;
+  // Focus is on the row or one of its actions: the actions join the tab order.
+  const [focusIn, setFocusIn] = useState(false);
+  const onRowBlur = (e: FocusEvent<HTMLTableRowElement>) => {
+    if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setFocusIn(false);
+  };
 
   // An exact IP/MAC search lands on this row: bring it into view.
   useEffect(() => {
@@ -150,6 +168,8 @@ function HostFlatRowImpl(props: HostFlatRowProps) {
         aria-expanded={open}
         onClick={onClick}
         onKeyDown={onKeyDown}
+        onFocus={() => setFocusIn(true)}
+        onBlur={onRowBlur}
         className={`group/row max-md:block cursor-pointer transition-colors focus-visible:outline focus-visible:outline-1 focus-visible:-outline-offset-1 focus-visible:outline-primary/60 ${bg}`}
       >
         <td className={`${td} ${line} ${hit ? "shadow-[inset_3px_0_0_var(--accent)]" : ""}`}>
@@ -207,12 +227,12 @@ function HostFlatRowImpl(props: HostFlatRowProps) {
         {cols.updated && (
           <td className={`${td} relative`}>
             <span
-              className="font-mono tabular-nums text-[11px] leading-5 text-default-400 group-hover/row:invisible group-focus-within/row:invisible pointer-coarse:invisible"
+              className={`font-mono tabular-nums text-[11px] leading-5 text-default-400 group-hover/row:invisible group-focus-within/row:invisible pointer-coarse:invisible ${editPending ? "invisible" : ""}`}
               title={format(new Date(row.updated_at), "yyyy-MM-dd HH:mm")}
             >
               {shortAgo(row.updated_at)}
             </span>
-            <RowActions row={row} canWrite={canWrite} onEdit={onEdit} />
+            <RowActions row={row} canWrite={canWrite} onEdit={onEdit} editPending={editPending} tabbable={focusIn} />
           </td>
         )}
         {/* Phone (<md): the desktop cells hide and this one card stands in. */}
@@ -223,7 +243,7 @@ function HostFlatRowImpl(props: HostFlatRowProps) {
       {open && (
         <tr className="max-md:block">
           <td colSpan={colSpan} className="max-md:block p-0 border-b border-foreground/[0.08] whitespace-normal">
-            <HostInlinePanel row={row} hostsById={hostsById} siteName={siteName} onEdit={onEdit} canWrite={canWrite} />
+            <HostInlinePanel row={row} hostsById={hostsById} siteName={siteName} onEdit={onEdit} canWrite={canWrite} editPending={editPending} />
           </td>
         </tr>
       )}

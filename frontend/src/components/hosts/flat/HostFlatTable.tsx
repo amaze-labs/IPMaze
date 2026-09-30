@@ -43,6 +43,8 @@ export interface HostFlatTableProps {
   density: FlatDensity;
   canWrite: boolean;
   onEdit: (row: HostOverview) => void;
+  /** Host whose editor is waiting on its pickers (its pencil spins). */
+  editPendingId: string | null;
 }
 
 const natural = (a: string, b: string) =>
@@ -132,7 +134,11 @@ function GroupHeader({
   const { hosts, vms } = groupCounts(group);
   const node = group.nested ? group.rows[0] : undefined;
   const anyOf = group.key.startsWith("anyof:");
-  const agg = node || anyOf ? `${plural(vms, "VM")}${anyOf ? " · HA" : ""}` : `${plural(hosts, "host")}${vms ? ` · ${plural(vms, "VM")}` : ""}`;
+  const agg = node
+    ? `${plural(vms, "VM")}${group.failover ? ` · +${group.failover} HA` : ""}`
+    : anyOf
+      ? `${plural(vms, "VM")} · HA`
+      : `${plural(hosts, "host")}${vms ? ` · ${plural(vms, "VM")}` : ""}`;
   const mono = groupBy === "node" || groupBy === "cluster";
   return (
     <tr className="max-md:block">
@@ -180,6 +186,7 @@ export function HostFlatTable({
   density,
   canWrite,
   onEdit,
+  editPendingId,
 }: HostFlatTableProps) {
   // The column the grouping already states is hidden (§3.4). Memoised: the
   // rows are memo'd and compare it by reference.
@@ -293,6 +300,7 @@ export function HostFlatTable({
                         tree={tree}
                         isNode={isNode}
                         open={openPanelId === h.id}
+                        editPending={editPendingId === h.id}
                         hitIfaceId={highlight?.hostId === h.id ? highlight.ifaceId : null}
                       />
                     );
@@ -300,7 +308,9 @@ export function HostFlatTable({
                     // pseudo-node, so its VMs hang from it with the line.
                     const line = g.key.startsWith("anyof:") ? (idx === g.rows.length - 1 ? "last" : "mid") : null;
                     return [
-                      own(row, line, guests.length > 0),
+                      // The node a node group is about, even with no
+                      // current guests (it can still take failovers).
+                      own(row, line, g.nested !== undefined),
                       ...guests.map((vm, i) => own(vm, i === guests.length - 1 ? "last" : "mid")),
                     ];
                   })}

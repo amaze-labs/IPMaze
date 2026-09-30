@@ -24,6 +24,9 @@ function lineTitle(iface: HostOverviewInterface): string {
 function Line({ iface, highlighted }: { iface: HostOverviewInterface; highlighted: boolean }) {
   let addr: ReactNode;
   let tag: string | null;
+  // `VLAN 20` / a subnet is a number to scan down a column: mono. The
+  // `· name` forms are words.
+  let mono = false;
   if (iface.addressing === "dhcp") {
     // The address is real but the DHCP server owns it (#134): say so, and
     // name the network by what a human calls it.
@@ -32,6 +35,7 @@ function Line({ iface, highlighted }: { iface: HostOverviewInterface; highlighte
   } else if (iface.ip) {
     addr = <span className="text-foreground">{iface.ip}</span>;
     tag = netTag(iface);
+    mono = true;
   } else {
     addr = <span className="text-default-400/60">—</span>;
     tag = `· ${iface.name}`;
@@ -45,7 +49,7 @@ function Line({ iface, highlighted }: { iface: HostOverviewInterface; highlighte
       title={lineTitle(iface)}
     >
       <span className="font-mono tabular-nums text-[13px] leading-5 min-w-[15ch] shrink-0">{addr}</span>
-      {tag && <span className="text-[11px] text-default-400 truncate">{tag}</span>}
+      {tag && <span className={`text-[11px] text-default-400 truncate ${mono ? "font-mono tabular-nums" : ""}`}>{tag}</span>}
     </span>
   );
 }
@@ -91,7 +95,7 @@ export function HostAddresses({
             .map((i) => `${i.name} ${i.ip ?? i.addressing}`)
             .join("\n")}
         >
-          +{hidden} more
+          +{hidden}
         </span>
       )}
     </span>

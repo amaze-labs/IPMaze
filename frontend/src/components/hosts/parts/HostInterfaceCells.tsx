@@ -177,6 +177,16 @@ export function bondBridgeParts(iface: HostOverviewInterface, ctx: IfaceCtx): Re
   return parts;
 }
 
+/** Whether `bondBridgeParts` would say anything, without building it. Kept
+ *  next to it: the two must agree on every case. */
+export function hasBondBridge(iface: HostOverviewInterface, ctx: IfaceCtx): boolean {
+  if (iface.represents_bond_id) {
+    const bond = ctx.bondsById.get(iface.represents_bond_id);
+    if ((bond?.member_ids ?? []).some((id) => ctx.byId.get(id)?.name)) return true;
+  }
+  return !!iface.bond_id || !!iface.bridged_to_interface_id || !!ctx.bridgedBy.get(iface.id)?.length;
+}
+
 export function BondBridgeCell({ iface, ctx }: { iface: HostOverviewInterface; ctx: IfaceCtx }) {
   const parts = bondBridgeParts(iface, ctx);
   return parts.length ? <span className="inline-flex flex-wrap items-baseline gap-x-2">{parts}</span> : dash;

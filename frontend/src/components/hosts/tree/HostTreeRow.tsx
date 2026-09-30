@@ -63,8 +63,17 @@ export function Guides({ lines, last, depth, className = "" }: { lines: boolean[
   );
 }
 
+/** Element ids a host treeitem is described by: its addresses, and the
+ *  "3 VMs" aggregate when it has guests (the label is only the hostname). */
+const addrId = (hostId: string) => `hosttree-addr-${hostId}`;
+const aggId = (hostId: string) => `hosttree-agg-${hostId}`;
+export function rowDescribedBy(host: HostOverview, guestCount: number): string {
+  return host.kind === "physical" && guestCount > 0 ? `${aggId(host.id)} ${addrId(host.id)}` : addrId(host.id);
+}
+
 /** Disclosure caret. A mouse affordance: the keyboard uses ←/→ on the
- *  treeitem, so it stays out of the tab order. */
+ *  treeitem, so it stays out of the tab order, and a press moves focus to
+ *  its treeitem (not to itself), so the arrows keep working after it. */
 export function Caret({ frame, label }: { frame: RowFrame; label: string }) {
   if (!frame.hasChildren) return <span className="w-5 h-5 shrink-0" aria-hidden />;
   return (
@@ -72,6 +81,10 @@ export function Caret({ frame, label }: { frame: RowFrame; label: string }) {
       type="button"
       tabIndex={-1}
       aria-label={`${frame.open ? "Collapse" : "Expand"} ${label}`}
+      onMouseDown={(e) => {
+        e.preventDefault();
+        e.currentTarget.closest<HTMLElement>('[role="treeitem"]')?.focus({ preventScroll: true });
+      }}
       onClick={(e) => {
         e.stopPropagation();
         frame.onToggle();
@@ -103,7 +116,19 @@ const actCls = "rounded-full h-7 w-7 min-w-7 text-default-400 hover:text-foregro
 
 /** Copy hostname / open network / edit — shown on hover or focus, always on
  *  touch screens (where there is no hover). */
-function RowActions({ row, onEdit, canWrite, tabbable }: { row: HostOverview; onEdit: (row: HostOverview) => void; canWrite: boolean; tabbable: boolean }) {
+function RowActions({
+  row,
+  onEdit,
+  canWrite,
+  editPending,
+  tabbable,
+}: {
+  row: HostOverview;
+  onEdit: (row: HostOverview) => void;
+  canWrite: boolean;
+  editPending: boolean;
+  tabbable: boolean;
+}) {
   const [params] = useSearchParams();
   const site = params.get(SITE_PARAM);
   const [copied, setCopied] = useState(false);
@@ -148,11 +173,11 @@ function RowActions({ row, onEdit, canWrite, tabbable }: { row: HostOverview; on
           className={actCls}
           excludeFromTabOrder={!tabbable}
           isDisabled={!canWrite}
+          isLoading={editPending}
           aria-label={`Edit ${row.hostname}`}
           onPress={() => onEdit(row)}
-        >
-          <Pencil size={14} />
-        </Button>
+          startContent={<Pencil size={14} />}
+        />
       </ReadOnlyTooltip>
     </span>
   );
@@ -194,6 +219,8 @@ export interface HostTreeRowProps {
   panelOpen: boolean;
   onTogglePanel: () => void;
   onEdit: (row: HostOverview) => void;
+  /** The editor for this row is waiting on its pickers: the pencil spins. */
+  editPending: boolean;
   canWrite: boolean;
   /** This row's treeitem is the tree's tab stop: its actions follow it. */
   tabbable: boolean;
@@ -230,6 +257,7 @@ export function HostTreeRow(p: HostTreeRowProps): ReactNode {
         </span>
         {guests && (
           <span
+            id={aggId(row.id)}
             className="max-md:ml-auto inline-flex h-[18px] items-center rounded-full border border-foreground/[0.10] px-1.5 text-[10.5px] text-default-400 whitespace-nowrap"
             title={`VMs whose current node is ${row.hostname}`}
           >
@@ -243,20 +271,21 @@ export function HostTreeRow(p: HostTreeRowProps): ReactNode {
         </span>
       </div>
       {/* 46px = caret + icon + their gaps: phone addresses line up under the hostname. */}
-      <div className={`col-start-2 md:col-start-auto flex min-w-0 flex-col justify-center pb-2 pl-[46px] md:pl-0 md:pr-2 ${frame.compact ? "md:py-0.5" : "md:py-1.5"} ${fade}`}>
+      <div id={addrId(row.id)} className={`col-start-2 md:col-start-auto flex min-w-0 flex-col justify-center pb-2 pl-[46px] md:pl-0 md:pr-2 ${frame.compact ? "md:py-0.5" : "md:py-1.5"} ${fade}`}>
         <HostAddresses row={row} highlightIfaceId={p.highlightIfaceId} compact={frame.compact} />
       </div>
       <div className={`relative hidden md:flex items-center justify-end ${fade}`}>
         {upd && (
           <span
-            className="font-mono tabular-nums text-[11px] text-default-400 whitespace-nowrap group-hover/row:invisible group-focus-within/row:invisible pointer-coarse:invisible"
+            className={`font-mono tabular-nums text-[11px] text-default-400 whitespace-nowrap group-hover/row:invisible group-focus-within/row:invisible pointer-coarse:invisible ${p.editPending ? "invisible" : ""}`}
             title={upd.full}
           >
             {upd.short}
           </span>
         )}
-        <span className="absolute -right-1.5 top-1/2 -translate-y-1/2 opacity-0 transition-opacity group-hover/row:opacity-100 group-focus-within/row:opacity-100 pointer-coarse:opacity-100">
-          <RowActions row={row} onEdit={p.onEdit} canWrite={p.canWrite} tabbable={p.tabbable} />
+        {/* Kept visible while the editor is opening, so the spinner is seen. */}
+        <span className={`absolute -right-1.5 top-1/2 -translate-y-1/2 transition-opacity group-hover/row:opacity-100 group-focus-within/row:opacity-100 pointer-coarse:opacity-100 ${p.editPending ? "opacity-100" : "opacity-0"}`}>
+          <RowActions row={row} onEdit={p.onEdit} canWrite={p.canWrite} editPending={p.editPending} tabbable={p.tabbable} />
         </span>
       </div>
     </div>

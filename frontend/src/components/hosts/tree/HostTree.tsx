@@ -6,7 +6,7 @@ import type { TreeNode } from "@/lib/hostTree";
 import { HostInlinePanel } from "../HostInlinePanel";
 import type { HostsById } from "../parts/HostBits";
 import type { SiteNameOf } from "../parts/HostInterfacesTable";
-import { Caret, Guides, HEAD_GRID, HostTreeRow, ROW_GRID, plural, type RowFrame } from "./HostTreeRow";
+import { Caret, Guides, HEAD_GRID, HostTreeRow, ROW_GRID, plural, rowDescribedBy, type RowFrame } from "./HostTreeRow";
 import { TREE_KEY_ATTR, useTreeKeyboard, type TreeItemInfo } from "./useTreeKeyboard";
 
 export interface HostTreeProps {
@@ -28,6 +28,8 @@ export interface HostTreeProps {
   density: "comfortable" | "compact";
   canWrite: boolean;
   onEdit: (row: HostOverview) => void;
+  /** Host whose editor is waiting on its pickers (its pencil spins). */
+  editPendingId: string | null;
 }
 
 function vmsIn(nodes: TreeNode[]): number {
@@ -141,6 +143,20 @@ export function HostTree(props: HostTreeProps) {
     return out;
   }, [tree, expanded]);
 
+  // Every node's parent, collapsed branches included: where the tab stop
+  // falls back to when its row disappears.
+  const parents = useMemo(() => {
+    const m = new Map<string, string | null>();
+    const walk = (nodes: TreeNode[], parent: string | null) => {
+      for (const n of nodes) {
+        m.set(n.key, parent);
+        walk(n.children, n.key);
+      }
+    };
+    walk(tree, null);
+    return m;
+  }, [tree]);
+
   const hostIdOf = useMemo(() => {
     const m = new Map<string, string>();
     const walk = (nodes: TreeNode[]) => {
@@ -161,7 +177,7 @@ export function HostTree(props: HostTreeProps) {
     },
     [hostIdOf, onToggle, onTogglePanel]
   );
-  const { tabbableKey, onKeyDown, onFocus } = useTreeKeyboard({ items, containerRef, onToggle, onActivate });
+  const { tabbableKey, onKeyDown, onFocus, onBlur } = useTreeKeyboard({ items, parents, containerRef, onToggle, onActivate });
 
   // An IP / MAC answer brings its row into view once the page opened the path.
   const hitId = highlight?.hostId ?? null;
@@ -202,6 +218,7 @@ export function HostTree(props: HostTreeProps) {
           role="treeitem"
           {...{ [TREE_KEY_ATTR]: n.key }}
           aria-label={label}
+          aria-describedby={host ? rowDescribedBy(host, n.children.length) : undefined}
           aria-level={ctx.depth + 1}
           aria-setsize={nodes.length}
           aria-posinset={i + 1}
@@ -223,6 +240,7 @@ export function HostTree(props: HostTreeProps) {
               panelOpen={openPanelId === host.id}
               onTogglePanel={() => onTogglePanel(host.id)}
               onEdit={props.onEdit}
+              editPending={props.editPendingId === host.id}
               canWrite={props.canWrite}
               tabbable={tabbableKey === n.key}
             />
@@ -237,6 +255,7 @@ export function HostTree(props: HostTreeProps) {
                 siteName={props.siteNameById}
                 onEdit={props.onEdit}
                 canWrite={props.canWrite}
+                editPending={props.editPendingId === host.id}
               />
             </div>
           )}
@@ -263,6 +282,7 @@ export function HostTree(props: HostTreeProps) {
         aria-label="Hosts by site, cluster and node"
         onKeyDown={onKeyDown}
         onFocus={onFocus}
+        onBlur={onBlur}
       >
         {render(tree, { depth: 0, lines: [], parentKey: null, clusterId: null, inAnyOf: false })}
       </div>

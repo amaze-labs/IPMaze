@@ -4,6 +4,7 @@ import { buttonVariants } from "@heroui/react";
 import { ExternalLink, Pencil, RefreshCw } from "lucide-react";
 
 import type { HostOverview } from "@/api/schemas";
+import { CopyableValue } from "@/components/common/CopyableValue";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { Button } from "@/components/ui/Button";
 import {
@@ -22,6 +23,8 @@ export interface HostInlinePanelProps {
   siteName: SiteNameOf;
   onEdit: (row: HostOverview) => void;
   canWrite: boolean;
+  /** The editor is waiting on its pickers: Edit spins. */
+  editPending?: boolean;
 }
 
 /** Keys the tree/table under the panel navigate with: kept inside the panel
@@ -141,7 +144,7 @@ function Placement({ row, hostsById }: { row: HostOverview; hostsById: HostsById
  * and the flat table. Read-only: the only ways out are Open details and Edit
  * — wiring actions stay on the detail page.
  */
-export function HostInlinePanel({ row, hostsById, siteName, onEdit, canWrite }: HostInlinePanelProps) {
+export function HostInlinePanel({ row, hostsById, siteName, onEdit, canWrite, editPending = false }: HostInlinePanelProps) {
   const href = useHostHref();
   const site = row.site_id ? siteName(row.site_id) : undefined;
   const meta = [row.kind, row.cluster?.name, row.site_id ? site : "Unplaced"].filter(Boolean).join(" · ");
@@ -157,7 +160,10 @@ export function HostInlinePanel({ row, hostsById, siteName, onEdit, canWrite }: 
       }}
     >
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <span className="font-mono text-[15px] font-medium text-foreground">{row.hostname}</span>
+        {/* Copyable here: on phones the rows have no hover actions, and
+            this header is where a tap lands (the networks are links in
+            the interfaces below). */}
+        <CopyableValue value={row.hostname} kind="hostname" className="font-mono text-[15px] font-medium text-foreground" />
         <span className="text-xs text-default-500">{meta}</span>
         <span className="flex gap-1.5 w-full sm:w-auto sm:ml-auto">
           <Link to={href(row.id)} className={buttonVariants({ variant: "outline", size: "sm" })}>
@@ -169,6 +175,7 @@ export function HostInlinePanel({ row, hostsById, siteName, onEdit, canWrite }: 
               variant="outline"
               size="sm"
               isDisabled={!canWrite}
+              isLoading={editPending}
               onPress={() => onEdit(row)}
               startContent={<Pencil size={13} />}
             >

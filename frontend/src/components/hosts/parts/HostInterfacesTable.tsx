@@ -10,7 +10,7 @@ import {
   NameCell,
   NetworkCell,
   VmBridgesCell,
-  bondBridgeParts,
+  hasBondBridge,
   useIfaceCtx,
   type IfaceCtx,
   type SiteNameOf,
@@ -33,7 +33,7 @@ export interface HostInterfacesTableProps {
 function columnsFor(row: HostOverview, ctx: IfaceCtx) {
   const ifs = row.interfaces;
   return {
-    bond: ifs.some((i) => bondBridgeParts(i, ctx).length > 0),
+    bond: ifs.some((i) => hasBondBridge(i, ctx)),
     cabled: row.kind === "physical" || ifs.some((i) => i.cabled_to !== null),
     bridges: row.kind === "virtual" || ifs.some((i) => i.bridges.length > 0),
   };
@@ -131,7 +131,6 @@ function InterfaceCard({
   cols: ReturnType<typeof columnsFor>;
   actions?: (iface: HostOverviewInterface) => ReactNode;
 }) {
-  const hasBond = bondBridgeParts(iface, ctx).length > 0;
   return (
     <li className="rounded-xl border border-foreground/[0.06] bg-content1 px-3 py-2.5">
       <div className="flex items-center justify-between gap-2">
@@ -142,7 +141,7 @@ function InterfaceCard({
         <Field label="IP"><IpCell iface={iface} /></Field>
         <Field label="Network"><NetworkCell iface={iface} ctx={ctx} /></Field>
         <Field label="MAC"><MacCell iface={iface} /></Field>
-        {cols.bond && hasBond && <Field label="Bond / bridge"><BondBridgeCell iface={iface} ctx={ctx} /></Field>}
+        {cols.bond && hasBondBridge(iface, ctx) && <Field label="Bond / bridge"><BondBridgeCell iface={iface} ctx={ctx} /></Field>}
         {iface.cabled_to && <Field label="Cabled to"><CabledToCell iface={iface} ctx={ctx} /></Field>}
         {iface.bridges.length > 0 && <Field label="VM bridges"><VmBridgesCell iface={iface} ctx={ctx} /></Field>}
       </dl>

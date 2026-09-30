@@ -9,7 +9,6 @@ import { Cpu, HardDrive, RefreshCw, Tag as TagIcon } from "lucide-react";
 
 import type { HostKind, HostOverview, Ref } from "@/api/schemas";
 import { ClusterChip } from "@/components/common/ClusterChip";
-import { Tooltip } from "@/components/ui/Tooltip";
 import { clusterColor } from "@/lib/clusterColor";
 import { labelColor } from "@/lib/labelColor";
 import { SITE_PARAM } from "@/lib/useSiteScope";
@@ -57,18 +56,20 @@ export function KindIcon({
   );
 }
 
-/** Marks a row an integration owns (`external_source`). */
+/** Marks a row an integration owns (`external_source`). A native title,
+ *  not a HeroUI Tooltip: the tooltip's trigger is a tab stop, and this
+ *  sits in every mirrored row of a list (it would sit between a row and
+ *  its actions, one per row). */
 export function SyncGlyph({ source }: { source: string }) {
   return (
-    <Tooltip content={`Mirrored by ${source}`} delay={200} contentClassName="text-xs">
-      <span
-        className="inline-flex shrink-0 text-secondary"
-        aria-label={`Mirrored by ${source}`}
-        role="img"
-      >
-        <RefreshCw size={12} strokeWidth={2} aria-hidden />
-      </span>
-    </Tooltip>
+    <span
+      className="inline-flex shrink-0 text-secondary"
+      title={`Mirrored by ${source}`}
+      aria-label={`Mirrored by ${source}`}
+      role="img"
+    >
+      <RefreshCw size={12} strokeWidth={2} aria-hidden />
+    </span>
   );
 }
 
@@ -86,15 +87,15 @@ export function ClusterRefChip({
 }) {
   if (!derived) return <ClusterChip cluster={cluster} />;
   const color = clusterColor(cluster.id);
+  // Native title for the same reason as `SyncGlyph`: no tab stop per row.
   return (
-    <Tooltip content={`Runs on nodes of ${cluster.name}`} delay={200} contentClassName="text-xs">
-      <span
-        className="inline-flex items-center h-5 px-2 rounded-full border border-dashed text-[9px] uppercase tracking-wider font-medium whitespace-nowrap opacity-70"
-        style={{ borderColor: color.borderColor, color: color.color }}
-      >
-        {cluster.name}
-      </span>
-    </Tooltip>
+    <span
+      className="inline-flex items-center h-5 px-2 rounded-full border border-dashed text-[9px] uppercase tracking-wider font-medium whitespace-nowrap opacity-70"
+      style={{ borderColor: color.borderColor, color: color.color }}
+      title={`Runs on nodes of ${cluster.name}`}
+    >
+      {cluster.name}
+    </span>
   );
 }
 
@@ -165,8 +166,9 @@ export function eligibleNodes(row: HostOverview, hostsById: HostsById): HostOver
 const dash = <span className="text-default-400/60 text-xs">—</span>;
 
 /**
- * "Runs on" cell: `pve-01`, `pve-01 HA 3` (current node known, more eligible),
- * `any of 3` in warning tone (HA, current node unknown — never guessed),
+ * "Runs on" cell: `pve-01`, `pve-01 HA 3` (current node known, more eligible:
+ * muted, nothing to worry about), `any of 3` in warning tone (HA, current
+ * node unknown — never guessed),
  * `node · 3 VMs` for a physical node.
  */
 export function RunsOn({ row, hostsById }: { row: HostOverview; hostsById: HostsById }) {
@@ -209,7 +211,7 @@ export function RunsOn({ row, hostsById }: { row: HostOverview; hostsById: Hosts
       <span className="font-mono text-xs text-foreground">{current?.hostname ?? "unknown node"}</span>
       {n > 1 && (
         <span
-          className="font-mono text-[10px] font-semibold text-warning"
+          className="font-mono text-[10px] font-semibold text-default-400"
           title={`HA — eligible nodes: ${names.join(", ")}`}
         >
           HA {n}

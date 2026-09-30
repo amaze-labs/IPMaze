@@ -28,6 +28,9 @@ export interface HostGroup {
   /** Node grouping only: row id → the rows rendered under it with a tree
    *  line (a hypervisor node → the VMs currently on it). */
   nested?: Map<string, HostOverview[]>;
+  /** Node grouping only: VMs that can fail over to the node but are not
+   *  known to run on it (the "+N HA" of the header). */
+  failover?: number;
 }
 
 const UNPLACED = "Unplaced";
@@ -39,9 +42,19 @@ const natural = (a: string, b: string) =>
 const byHostname = (a: HostOverview, b: HostOverview) =>
   natural(a.hostname, b.hostname) || natural(a.id, b.id);
 
-/** Hostnames beyond `rows` (e.g. the unfiltered overview), used only to
- *  NAME eligible nodes that a filter removed. */
-export type HostNames = Map<string, { hostname: string }>;
+/** Hosts beyond `rows` (e.g. the unfiltered overview), used only to NAME
+ *  eligible nodes that a filter removed and, in node grouping, to tell
+ *  whether a VM a filter removed runs on a node or could only fail over to
+ *  it. Never used to place a row. */
+export type HostNames = ReadonlyMap<string, { hostname: string; parent_host_id?: string | null; parent_host_ids?: string[] }>;
+
+/** A VM is known to run on `nodeId`: it is its current node, or the only
+ *  node it is eligible on (the rule `place` nests by). */
+function runsOn(vm: { parent_host_id?: string | null; parent_host_ids?: string[] }, nodeId: string): boolean {
+  if (vm.parent_host_id === nodeId) return true;
+  const eligible = [...new Set(vm.parent_host_ids ?? [])];
+  return vm.parent_host_id === null && eligible.length === 1 && eligible[0] === nodeId;
+}
 
 interface AnyOfEntry {
   key: string;
@@ -312,10 +325,13 @@ export function parentKeys(tree: TreeNode[]): string[] {
  * - `cluster`: membership, else the derived hypervisor cluster (a VM with no
  *   cluster of its own still reads as part of its nodes' cluster, as the
  *   dashed chip in the Cluster column does); "Standalone" last.
- * - `node`: one group per hypervisor node with guests (the node row
- *   on top, its VMs in `nested`), one "any of …" group per eligible set of
- *   HA VMs with an unknown current node, then "Not on a hypervisor" for
- *   everything else.
+ * - `node`: one group per hypervisor node (the node row on top, the VMs
+ *   known to run on it in `nested`), then one "any of …" group per eligible
+ *   set of HA VMs with an unknown current node, then "Not on a hypervisor"
+ *   for everything else. A hypervisor is a physical host in ANY VM's
+ *   eligible set (its own `guest_ids`, so a filter never demotes it): it
+ *   keeps its group with zero current guests, and `failover` counts the
+ *   VMs that can only fail over to it.
  * Rows are sorted by hostname; the table re-sorts inside groups.
  */
 export function groupHosts(
@@ -356,23 +372,30 @@ export function groupHosts(
 
   // by === "node"
   const { top, guests, anyOf } = place(rows, names);
-  const out: HostGroup[] = top
-    .filter((r) => guests.has(r.id))
-    .map((node) => {
-      const vms = guests.get(node.id) ?? [];
-      return {
-        key: `node:${node.id}`,
-        label: node.hostname,
-        sub: `${vms.length} VM${vms.length === 1 ? "" : "s"}`,
-        rows: [node],
-        nested: new Map([[node.id, vms]]),
-      };
-    });
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  const isHypervisor = (r: HostOverview) => r.kind === "physical" && (guests.has(r.id) || r.guest_ids.length > 0);
+  const out: HostGroup[] = top.filter(isHypervisor).map((node) => {
+    const vms = guests.get(node.id) ?? [];
+    // Resolved like `guestsOf` (the Runs on cell): a VM whose placement we
+    // cannot see is not counted either way.
+    const failover = node.guest_ids.filter((id) => {
+      const vm = byId.get(id) ?? names?.get(id);
+      return vm?.parent_host_ids !== undefined && !runsOn(vm, node.id);
+    }).length;
+    return {
+      key: `node:${node.id}`,
+      label: node.hostname,
+      sub: `${vms.length} VM${vms.length === 1 ? "" : "s"}${failover ? ` · +${failover} HA` : ""}`,
+      rows: [node],
+      nested: new Map([[node.id, vms]]),
+      failover,
+    };
+  });
   const anyOfGroups = anyOf
     .map((e) => ({ key: e.key, label: e.label, sub: "current node unknown", rows: e.vms }))
     .sort((a, b) => natural(a.label, b.label));
   out.push(...anyOfGroups);
-  const rest = top.filter((r) => !guests.has(r.id));
+  const rest = top.filter((r) => !isHypervisor(r));
   if (rest.length > 0) out.push({ key: "node:none", label: "Not on a hypervisor", rows: rest });
   return out;
 }
