@@ -176,7 +176,7 @@ def _normalize_subnet(v: str) -> str:
 def _normalize_ipv4(v: str) -> str:
     """Strictly-IPv4 variant of `_normalize_ip` — rejects IPv6 addresses.
     Used by Interface / Vip / Network where the rest of the data model
-    (cross-resource IP collision checks, IP map rendering, DHCP range
+    (cross-resource IP collision checks, address map rendering, DHCP range
     arithmetic) assumes IPv4."""
     return str(IPv4Address(v))
 
