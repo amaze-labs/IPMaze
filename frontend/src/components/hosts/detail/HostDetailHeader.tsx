@@ -5,6 +5,7 @@ import type { HostOverview } from "@/api/schemas";
 import { useCopyOnClick } from "@/components/common/CopyableValue";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { Button } from "@/components/ui/Button";
+import { Tooltip } from "@/components/ui/Tooltip";
 import { ClusterRefChip, KindIcon, LabelChips } from "@/components/hosts/parts/HostBits";
 
 export interface HostDetailHeaderProps {
@@ -66,16 +67,18 @@ export function HostDetailHeader({
             <span className="font-mono text-2xl font-medium tracking-tight break-all">{row.hostname}</span>
             {/* `onClick`, not `onPress`: the copy hook takes the DOM event to stop
                 it (same as the network pane's Copy CIDR). */}
-            <Button
-              variant="ghost"
-              size="sm"
-              isIconOnly
-              onClick={copy}
-              aria-label={copied ? "Hostname copied to clipboard" : `Copy hostname ${row.hostname}`}
-              className="h-7 w-7 min-w-7 rounded-lg text-default-400 hover:text-foreground"
-            >
-              {copied ? <Check size={14} className="text-success" /> : <Copy size={14} />}
-            </Button>
+            <Tooltip content={copied ? "Copied" : "Copy hostname"} contentClassName="text-xs">
+              <Button
+                variant="ghost"
+                size="sm"
+                isIconOnly
+                onClick={copy}
+                aria-label={copied ? "Hostname copied to clipboard" : `Copy hostname ${row.hostname}`}
+                className="h-7 w-7 min-w-7 rounded-lg text-default-400 hover:text-foreground"
+              >
+                {copied ? <Check size={14} className="text-success" /> : <Copy size={14} />}
+              </Button>
+            </Tooltip>
           </h1>
 
           <div className="flex flex-wrap items-center gap-1.5 mb-2">
@@ -112,7 +115,7 @@ export function HostDetailHeader({
             ) : (
               // Placed, but the sites list is still loading (or failed): a
               // neutral dash, never a false "Unplaced".
-              <span className="inline-flex items-center gap-1 text-xs text-default-400" aria-label="Site loading">
+              <span className="inline-flex items-center gap-1 text-xs text-default-400" aria-label="Site unknown">
                 <MapPin size={12} />—
               </span>
             )}

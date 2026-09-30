@@ -94,6 +94,7 @@ export function ClusterRefChip({
       style={{ borderColor: color.borderColor, color: color.color }}
       title={`Runs on nodes of ${cluster.name}`}
     >
+      <span className="sr-only">runs on nodes of </span>
       {cluster.name}
     </span>
   );

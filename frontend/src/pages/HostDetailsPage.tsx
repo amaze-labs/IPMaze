@@ -126,6 +126,7 @@ export function HostDetailsPage() {
   useEffect(() => {
     setEditingHost(null);
     setEditError(null);
+    setEditPending(false);
   }, [hostId]);
 
   const row = rowQuery.data;

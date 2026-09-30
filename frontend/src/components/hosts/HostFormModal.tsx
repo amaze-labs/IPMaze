@@ -90,6 +90,12 @@ import {
 interface HostFormModalProps {
   isOpen: boolean;
   onClose: () => void;
+  /** The host to edit (null/omitted = create). Pass a SNAPSHOT taken when
+   *  the editor opens — a state value that keeps its identity while the
+   *  modal is open — never a live query's `data`: `InterfaceFormModal` and
+   *  `LabelFormModal` run inside this editor and invalidate `["hosts"]`, and
+   *  a refetched object would re-fire the `reset(fromHost(host))` effect and
+   *  wipe the user's unsaved edits. */
   host?: Host | null;
   labels: Label[];
   clusters: Cluster[];

@@ -65,7 +65,9 @@ function RunsOnThisNode({ row, hostsById }: { row: HostOverview; hostsById: Host
                 </Link>
                 {vm.cluster && <ClusterRefChip cluster={vm.cluster} />}
                 {vm.parent_host_ids.length > 1 && (
-                  <span className="text-[10px] uppercase tracking-wider font-semibold text-warning">
+                  // Its current node is this one (known): informative, not a
+                  // warning — `text-warning` is kept for "current node unknown".
+                  <span className="text-[10px] uppercase tracking-wider font-semibold text-default-400">
                     HA: eligible on {plural(vm.parent_host_ids.length, "node")}
                   </span>
                 )}
@@ -117,7 +119,11 @@ function Placement({ row, hostsById }: { row: HostOverview; hostsById: HostsById
       title="Placement"
       icon={<HardDrive size={12} />}
       rightSlot={
-        n > 1 ? <span className="text-[10px] uppercase tracking-wider font-semibold text-warning">HA</span> : undefined
+        n > 1 ? (
+          <span className={`text-[10px] uppercase tracking-wider font-semibold ${currentId ? "text-default-400" : "text-warning"}`}>
+            HA
+          </span>
+        ) : undefined
       }
     >
       <div className="flex flex-col gap-2.5">
