@@ -173,9 +173,38 @@ function Placement({ row, hostsById }: { row: HostOverview; hostsById: HostsById
   );
 }
 
-/** §3.6 item 4, by kind. Omitted when there is nothing to place. */
-export function HostPlacementSection({ row, hostsById }: { row: HostOverview; hostsById: HostsById }) {
-  return row.kind === "virtual" ? (
+/** Placeholder while the full overview list (guests, node names) loads. */
+function PlacementSkeleton({ title }: { title: string }) {
+  return (
+    <DetailsSection title={title} icon={<HardDrive size={12} />}>
+      <div className="flex flex-col gap-2.5" aria-busy="true">
+        <div className="h-4 w-56 max-w-full rounded-medium bg-content2/60 animate-pulse" />
+        <div className="flex gap-1.5">
+          <div className="h-7 w-28 rounded-full bg-content2/60 animate-pulse" />
+          <div className="h-7 w-28 rounded-full bg-content2/60 animate-pulse" />
+        </div>
+        <span className="sr-only">Loading placement</span>
+      </div>
+    </DetailsSection>
+  );
+}
+
+/** §3.6 item 4, by kind. Omitted when there is nothing to place.
+ *  `peersKnown`: `hostsById` holds the full overview list; until then a
+ *  section that needs other hosts shows a skeleton, never an empty answer. */
+export function HostPlacementSection({
+  row,
+  hostsById,
+  peersKnown,
+}: {
+  row: HostOverview;
+  hostsById: HostsById;
+  peersKnown: boolean;
+}) {
+  const isVm = row.kind === "virtual";
+  const needsPeers = isVm ? row.parent_host_ids.length > 0 : row.guest_ids.length > 0;
+  if (needsPeers && !peersKnown) return <PlacementSkeleton title={isVm ? "Placement" : "Runs on this node"} />;
+  return isVm ? (
     <Placement row={row} hostsById={hostsById} />
   ) : (
     <RunsOnThisNode row={row} hostsById={hostsById} />

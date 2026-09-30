@@ -115,8 +115,10 @@ export function HostDetailHeader({
             ) : (
               // Placed, but the sites list is still loading (or failed): a
               // neutral dash, never a false "Unplaced".
-              <span className="inline-flex items-center gap-1 text-xs text-default-400" aria-label="Site unknown">
-                <MapPin size={12} />—
+              <span className="inline-flex items-center gap-1 text-xs text-default-400">
+                <MapPin size={12} aria-hidden="true" />
+                <span aria-hidden="true">—</span>
+                <span className="sr-only">Site unknown</span>
               </span>
             )}
             {row.labels.length > 0 && <span className="text-default-400/60 text-xs">·</span>}

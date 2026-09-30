@@ -130,6 +130,13 @@ export function HostDetailsPage() {
   }, [hostId]);
 
   const row = rowQuery.data;
+  // A refetch that fails keeps the last good `data`: after a delete (from
+  // the editor, another tab) or a tenant switch the query 404s while `row`
+  // still holds the old host. The error decides, not the stale row.
+  const notFound = rowQuery.isError && isNotFound(rowQuery.error);
+  // Guests, eligible nodes and their names come from the full list: until it
+  // is here, what depends on it shows a neutral placeholder, never "no VMs".
+  const peersKnown = rowsQuery.data !== undefined;
   const rows = useMemo(() => rowsQuery.data ?? (row ? [row] : []), [rowsQuery.data, row]);
   const hostsById = useMemo(() => new Map(rows.map((r) => [r.id, r])), [rows]);
   const siteNames = useMemo(
@@ -199,23 +206,23 @@ export function HostDetailsPage() {
       </div>
     );
   }
-  if (!row) {
-    if (rowQuery.isError && !isNotFound(rowQuery.error)) {
-      return (
-        <EmptyState
-          icon={<Server size={24} />}
-          title="Couldn't load this host"
-          description={(rowQuery.error as Error).message}
-          action={{ label: "Retry", icon: <RefreshCw size={14} />, onClick: () => rowQuery.refetch() }}
-        />
-      );
-    }
+  if (notFound || (!row && !rowQuery.isError)) {
     return (
       <EmptyState
         icon={<Server size={24} />}
         title="Host not found"
         description="It may have been deleted, it is outside the current scope, or the link is stale."
         action={{ label: "Back to hosts", icon: <ArrowLeft size={14} />, onClick: () => navigate(hostsHref) }}
+      />
+    );
+  }
+  if (!row) {
+    return (
+      <EmptyState
+        icon={<Server size={24} />}
+        title="Couldn't load this host"
+        description={(rowQuery.error as Error).message}
+        action={{ label: "Retry", icon: <RefreshCw size={14} />, onClick: () => rowQuery.refetch() }}
       />
     );
   }
@@ -245,6 +252,7 @@ export function HostDetailsPage() {
       <HostFactTiles
         row={row}
         hostsById={hostsById}
+        peersKnown={peersKnown}
         siteName={row.site_id ? siteName(row.site_id) : undefined}
       />
 
@@ -279,7 +287,7 @@ export function HostDetailsPage() {
           />
         </DetailsSection>
 
-        <HostPlacementSection row={row} hostsById={hostsById} />
+        <HostPlacementSection row={row} hostsById={hostsById} peersKnown={peersKnown} />
         <HostBondsSection row={row} siteName={siteName} />
         <HostNeighboursSection row={row} rows={rows} siteName={siteName} />
         <HostDetailFooter row={row} />
@@ -291,6 +299,8 @@ export function HostDetailsPage() {
         host={editingHost}
         labels={labelsQuery.data ?? NO_LABELS}
         clusters={clustersQuery.data ?? NO_CLUSTERS}
+        // Deleted from the editor: this page has nothing left to show.
+        onDeleted={() => navigate(hostsHref)}
       />
 
       <ConnectInterfaceModal

@@ -64,20 +64,26 @@ function placementTile(row: HostOverview, hostsById: HostsById) {
   );
 }
 
-/** §3.6 item 2: Kind, Cluster, Runs / Runs on, Site, Updated. */
+/** §3.6 item 2: Kind, Cluster, Runs / Runs on, Site, Updated.
+ *  `peersKnown`: `hostsById` holds the full overview list. Until then a tile
+ *  that needs other hosts (guests, node names) shows a neutral dash. */
 export function HostFactTiles({
   row,
   hostsById,
+  peersKnown,
   siteName,
 }: {
   row: HostOverview;
   hostsById: HostsById;
+  peersKnown: boolean;
   siteName?: string;
 }) {
   const isVm = row.kind === "virtual";
   const derived = isVm && row.derived_cluster && row.derived_cluster.id !== row.cluster?.id ? row.derived_cluster : null;
 
   const runs = (() => {
+    const needsPeers = isVm ? row.parent_host_ids.length > 0 : row.guest_ids.length > 0;
+    if (needsPeers && !peersKnown) return <Tile label={isVm ? "Runs on" : "Runs"} value={none("—")} />;
     if (isVm) return placementTile(row, hostsById);
     const { current, eligible } = guestsOf(row, hostsById);
     return (

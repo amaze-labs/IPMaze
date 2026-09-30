@@ -102,6 +102,9 @@ interface HostFormModalProps {
   /** Create mode only: seed the first staged interface with this network
    *  and address ("Add host here" from a network's next-free card). */
   initialInterface?: { network_id: string; ip: string | null } | null;
+  /** Edit mode only: called after the host was deleted from the editor (and
+   *  the editor closed) — a page that shows that one host leaves it. */
+  onDeleted?: (hostId: string) => void;
 }
 
 interface FormValues {
@@ -433,6 +436,7 @@ export function HostFormModal({
   labels,
   clusters,
   initialInterface = null,
+  onDeleted,
 }: HostFormModalProps) {
   const queryClient = useQueryClient();
   const { canWrite } = useTenant();
@@ -965,13 +969,17 @@ export function HostFormModal({
   });
 
   const deleteMutation = useMutation({
-    mutationFn: async () => deleteHost(host!.id),
-    onSuccess: () => {
+    mutationFn: async (id: string) => {
+      await deleteHost(id);
+      return id;
+    },
+    onSuccess: (id) => {
       queryClient.invalidateQueries({ queryKey: ["hosts"] });
       queryClient.invalidateQueries({ queryKey: ["interfaces"] });
       queryClient.invalidateQueries({ queryKey: ["networks"] });
       setConfirmDeleteOpen(false);
       onClose();
+      onDeleted?.(id);
     },
   });
 
@@ -1962,7 +1970,9 @@ export function HostFormModal({
       <ConfirmDialog
         isOpen={confirmDeleteOpen}
         onClose={() => setConfirmDeleteOpen(false)}
-        onConfirm={() => deleteMutation.mutate()}
+        onConfirm={() => {
+          if (host) deleteMutation.mutate(host.id);
+        }}
         title={host ? `Delete "${host.hostname}"?` : "Delete host?"}
         description={
           <>
