@@ -35,6 +35,7 @@ from sqlmodel import Session, select
 
 from dependencies import get_session, get_context, require_write, RequestContext
 from audit import record_audit, actor_from_ctx, request_fields
+from logging_config import get_logger
 from models import (
     ALLOWED_BOND_MODES,
     ALLOWED_PORT_ROLES,
@@ -88,6 +89,7 @@ from models import AP_UPLINK_PORT_NUMBER
 from routers._scope import owner_fields, scope_list
 
 router = APIRouter(dependencies=[Depends(get_context)], tags=["transfer"])
+log = get_logger("transfer")
 
 SCHEMA_ID = "ipmaze-export-v1"
 
@@ -129,7 +131,13 @@ class SiteIn(BaseModel):
     @field_validator("icon_emoji", mode="before")
     @classmethod
     def _validate_emoji(cls, v):
-        return normalize_site_emoji(v)
+        # Lenient on import, unlike the image: an emoji is decoration, and
+        # a backup must restore — a value PUT would reject is dropped.
+        try:
+            return normalize_site_emoji(v)
+        except ValueError:
+            log.warning("Import: dropped an invalid site emoji")
+            return None
 
     @model_validator(mode="after")
     def _photo_wins_over_emoji(self):

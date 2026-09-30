@@ -155,7 +155,9 @@ export const SiteCreateSchema = z.object({
     .min(-180, "Min -180")
     .max(180, "Max 180"),
   image_base64: z.string().nullable().optional(),
-  icon_emoji: z.string().max(16).nullable().optional(),
+  // Not validated here: the look is built outside the form (SiteLookField)
+  // and the API decides what one emoji is.
+  icon_emoji: z.string().nullable().optional(),
   download_mbps: z.number().min(0, "Must be ≥ 0").optional().nullable(),
   upload_mbps: z.number().min(0, "Must be ≥ 0").optional().nullable(),
   public_subnet: z

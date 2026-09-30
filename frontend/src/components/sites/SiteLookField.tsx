@@ -102,7 +102,7 @@ export function SiteLookField({
   return (
     <div>
       <div className="mb-1.5 flex items-center justify-between gap-3">
-        <span id="site-look-label" className={cn(labelClassName, "mb-0")}>
+        <span className={cn(labelClassName, "mb-0")}>
           Look
         </span>
         <Segmented label="Site look" value={mode} onChange={onModeChange} options={MODES} size="sm" />

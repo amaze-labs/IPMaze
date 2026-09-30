@@ -60,8 +60,9 @@ export function SiteFormModal({
     } as Partial<SiteCreate> as SiteCreate,
   });
 
-  // The look lives outside RHF: three exclusive modes, and switching one
-  // clears the others (the API keeps emoji and photo exclusive too).
+  // The look lives outside RHF: three exclusive modes. Switching mode keeps
+  // both values, so going back finds them again; the payload is built from
+  // the ACTIVE mode alone in `onSubmit` (the API keeps them exclusive too).
   const [lookMode, setLookMode] = useState<SiteLookMode>("map");
   const [emoji, setEmoji] = useState<string | null>(null);
   const [image, setImage] = useState<string | null>(null);
@@ -73,8 +74,6 @@ export function SiteFormModal({
   const onLookModeChange = (m: SiteLookMode) => {
     setLookMode(m);
     setLookError(null);
-    if (m !== "emoji") setEmoji(null);
-    if (m !== "photo") setImage(null);
   };
 
   useEffect(() => {

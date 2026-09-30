@@ -160,3 +160,24 @@ def test_import_with_both_keeps_the_photo_and_drops_the_emoji(api):
     sites = {s["name"]: s for s in api.c.get("/api/sites").json()}
     assert sites["Restored"]["image_base64"] == JPEG
     assert sites["Restored"]["icon_emoji"] is None
+
+
+def test_clearing_the_emoji_keeps_the_photo(api):
+    site = api.site(image_base64=JPEG)
+    r = _put(api, site["id"], icon_emoji=None)
+    assert r.status_code == 200, r.text
+    assert r.json()["image_base64"] == JPEG
+    assert r.json()["icon_emoji"] is None
+
+
+def test_import_drops_an_invalid_emoji(api):
+    """Decoration is lenient on import: a value PUT would reject is stored
+    as NULL rather than failing the whole restore."""
+    api.site("Home")
+    doc = api.c.get("/api/export").json()
+    doc["sites"][0]["icon_emoji"] = "ab"
+    doc["sites"][0]["name"] = "Restored"
+    r = api.c.post("/api/import", json=doc)
+    assert r.status_code == 200, r.text
+    sites = {s["name"]: s for s in api.c.get("/api/sites").json()}
+    assert sites["Restored"]["icon_emoji"] is None
