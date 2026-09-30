@@ -154,7 +154,10 @@ function NetworkDetail({
             <ArrowLeft size={18} />
           </Button>
 
-          <div className="min-w-0 flex-1">
+          {/* A floor on the title's width: below it the actions wrap to
+              their own line instead of squeezing the subnet to "1…" on a
+              phone. */}
+          <div className="min-w-48 flex-1">
             <h1 className="font-mono tabular-nums text-2xl font-medium tracking-tight truncate">{network.subnet}</h1>
             <div className="mt-1.5 flex items-center gap-2 flex-wrap text-[13px] text-default-400">
               {network.description ? (

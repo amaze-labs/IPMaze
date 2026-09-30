@@ -1,4 +1,14 @@
-import { Fragment, memo, useCallback, useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
+import {
+  Fragment,
+  memo,
+  useCallback,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+} from "react";
 import { Link } from "react-router-dom";
 import { ArrowUpRight, Cable, Check, Copy, Network as NetworkIcon, Plus } from "lucide-react";
 
@@ -205,6 +215,19 @@ export default function AddressMap({
   );
   const onCellBlur = useCallback(() => setHover(null), []);
 
+  // The tooltip is centred on its cell but kept inside the grid: on a phone
+  // the grid is the screen's full width, and a centred tip over an edge
+  // column would be cut off by the viewport. Measured before paint.
+  const gridRef = useRef<HTMLDivElement>(null);
+  const tipRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const tip = tipRef.current;
+    const grid = gridRef.current;
+    if (!hover || !tip || !grid) return;
+    const max = Math.max(0, grid.clientWidth - tip.offsetWidth);
+    tip.style.left = `${Math.min(Math.max(0, hover.left - tip.offsetWidth / 2), max)}px`;
+  }, [hover]);
+
   if (!parsed) return <Note>IPv6 network: table only</Note>;
   if (count > MAX_BLOCKS) return <Note>Networks larger than a /16 have no map</Note>;
 
@@ -271,6 +294,7 @@ export default function AddressMap({
         )}
 
         <div
+          ref={gridRef}
           role="group"
           aria-label={`Address map of ${network.subnet}`}
           className="relative grid grid-cols-[auto_repeat(16,minmax(0,1fr))] gap-[2px] w-full max-w-[360px]"
@@ -300,9 +324,10 @@ export default function AddressMap({
 
           {hover && (
             <div
+              ref={tipRef}
               role="tooltip"
-              className="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-full -mt-1.5 whitespace-nowrap rounded-medium border border-foreground/[0.08] bg-content1/95 px-2 py-1 text-xs backdrop-blur-xl shadow-lg"
-              style={{ left: hover.left, top: hover.top }}
+              className="pointer-events-none absolute z-10 -translate-y-full -mt-1.5 max-w-full truncate rounded-medium border border-foreground/[0.08] bg-content1/95 px-2 py-1 text-xs backdrop-blur-xl shadow-lg"
+              style={{ top: hover.top }}
             >
               <span className="font-mono tabular-nums">{intToIp(hover.n)}</span>
               <span className="text-default-400"> · {ownerText(hoverRow, hoverInPool)}</span>

@@ -135,7 +135,8 @@ export function NetworkListRow({
             </Pill>
           )}
           {overlay && <Pill className="border-secondary/40 text-secondary">overlay</Pill>}
-          {advertised && <Pill className="border-secondary/40 text-secondary">advertised</Pill>}
+          {/* Same tones as the detail header: overlay = secondary, advertised = accent. */}
+          {advertised && <Pill className="border-primary/40 text-primary">advertised</Pill>}
           {showSite && site && (
             <Pill className="max-w-[9rem] truncate border-foreground/[0.1] text-default-500">
               <span className="truncate">{site.name}</span>

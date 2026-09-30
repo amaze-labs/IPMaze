@@ -29,9 +29,9 @@ export default function UtilizationCard({ usage, onAddHostAt, canWrite = true }:
   const pool = unallocatedPool(usage);
 
   const segments: { key: string; value: number; className: string; label: string }[] = [
-    { key: "hosts", value: usage.hosts, className: KIND_FILL.host, label: "hosts" },
-    { key: "vips", value: usage.vips, className: KIND_FILL.vip, label: "VIPs" },
-    { key: "appliances", value: usage.appliances, className: KIND_FILL.appliance, label: "appliances" },
+    { key: "hosts", value: usage.hosts, className: KIND_FILL.host, label: usage.hosts === 1 ? "host" : "hosts" },
+    { key: "vips", value: usage.vips, className: KIND_FILL.vip, label: usage.vips === 1 ? "VIP" : "VIPs" },
+    { key: "appliances", value: usage.appliances, className: KIND_FILL.appliance, label: usage.appliances === 1 ? "appliance" : "appliances" },
     { key: "gateway", value: usage.gateway, className: KIND_FILL.gateway, label: "gateway" },
     { key: "reserved", value: usage.reserved, className: KIND_FILL.reserved, label: "reserved" },
     { key: "pool", value: pool, className: KIND_FILL.pool, label: "in DHCP pool" },
