@@ -60,7 +60,7 @@ const dash = <span className="text-default-400/60 text-xs">—</span>;
 
 const actionBtn =
   "inline-flex h-7 w-7 items-center justify-center rounded-lg text-default-400 hover:bg-content3 hover:text-foreground " +
-  "focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary/50 disabled:opacity-40 disabled:pointer-events-none";
+  "focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary/50 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent disabled:hover:text-default-400";
 
 /**
  * Copy hostname / open network / edit, over the Updated cell on hover or

@@ -50,7 +50,14 @@ const natural = (a: string, b: string) =>
 
 /** The value a row sorts by; `null` always sorts last, whatever the
  *  direction (an IP-less host is not "smaller" than 0.0.0.0). */
-function sortValue(row: HostOverview, key: HostSortKey, siteName: SiteNameOf): string | number | null {
+/** Cluster sort key: `rank` 0 = membership, 1 = known only through the
+ *  VM's nodes (derived), so a derived-only VM follows the members of the
+ *  cluster of that name. Structured, not a `~` prefix: `localeCompare`
+ *  puts punctuation before letters. */
+type ClusterKey = { name: string; rank: 0 | 1 };
+type SortVal = string | number | ClusterKey | null;
+
+function sortValue(row: HostOverview, key: HostSortKey, siteName: SiteNameOf): SortVal {
   switch (key) {
     case "hostname":
       return row.hostname;
@@ -59,12 +66,11 @@ function sortValue(row: HostOverview, key: HostSortKey, siteName: SiteNameOf): s
     case "site":
       return row.site_id ? (siteName(row.site_id) ?? null) : null;
     case "cluster":
-      // Membership first; a VM known only by its nodes' cluster sorts after
-      // the members of that name (`~` is past every letter).
-      return row.cluster?.name ?? (row.derived_cluster ? `~${row.derived_cluster.name}` : null);
+      if (row.cluster) return { name: row.cluster.name, rank: 0 };
+      return row.derived_cluster ? { name: row.derived_cluster.name, rank: 1 } : null;
     case "ip": {
       // The backend sends interfaces by integer IP, IP-less last: the first
-      // one with an address is the host's lowest.
+      // one with an address is the host's lowest. IPv4 only, like the model.
       const ip = row.interfaces.find((i) => i.ip)?.ip;
       const n = ip ? ipToInt(ip) : Number.NaN;
       return Number.isNaN(n) ? null : n;
@@ -83,7 +89,10 @@ function makeCompare(sort: HostSort, siteName: SiteNameOf) {
     const B = sortValue(b, sort.key, siteName);
     const tie = natural(a.hostname, b.hostname) || natural(a.id, b.id);
     if (A === null || B === null) return A === B ? tie : A === null ? 1 : -1;
-    const r = typeof A === "number" && typeof B === "number" ? A - B : natural(String(A), String(B));
+    let r: number;
+    if (typeof A === "number" && typeof B === "number") r = A - B;
+    else if (typeof A === "object" && typeof B === "object") r = natural(A.name, B.name) || A.rank - B.rank;
+    else r = natural(String(A), String(B));
     return r * sign || tie;
   };
 }
@@ -257,7 +266,7 @@ export function HostFlatTable({
               })}
             </tr>
           </thead>
-          {groups.length === 0 && (
+          {rows.length === 0 && (
             <tbody className="max-md:block">
               <tr className="max-md:block">
                 <td colSpan={colSpan} className="max-md:block px-4 py-10 text-center text-sm text-default-400">
