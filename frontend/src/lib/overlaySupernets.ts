@@ -11,9 +11,16 @@ export interface Supernet {
   networkIds: string[];
 }
 
+/** The fields the rules below read. Structural, so a full `OverlayRoute` and
+ *  the site overview's grouped routes (`overlay_routes`, adapted with their
+ *  `site_id` and `enabled: true`) both go through the SAME rule. */
+export type RouteLike = Pick<OverlayRoute, "enabled" | "network_id" | "subnet" | "site_id" | "overlay_id">;
+type OverlayLike = Pick<Overlay, "id" | "name" | "provider">;
+type NetworkLike = Pick<Network, "id" | "site_id" | "subnet">;
+
 /** Advertised ranges with no exact network, matched to the site's networks by
  *  containment — the same rule topology.py applies server-side. */
-export function deriveSupernets(routes: OverlayRoute[], overlays: Overlay[], networks: Network[]): Supernet[] {
+export function deriveSupernets(routes: RouteLike[], overlays: OverlayLike[], networks: NetworkLike[]): Supernet[] {
   const overlayById = new Map(overlays.map((o) => [o.id, o]));
   const out = new Map<string, Supernet>();
   for (const r of routes) {
@@ -38,7 +45,7 @@ export function deriveSupernets(routes: OverlayRoute[], overlays: Overlay[], net
   return Array.from(out.values());
 }
 
-export const advertisedNetworkIds = (routes: OverlayRoute[]) =>
+export const advertisedNetworkIds = (routes: RouteLike[]) =>
   new Set(routes.filter((r) => r.enabled && r.network_id).map((r) => r.network_id as string));
 
 export const overlayNetworkIds = (overlays: Overlay[]) =>
