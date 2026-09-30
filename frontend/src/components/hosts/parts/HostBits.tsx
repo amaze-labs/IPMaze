@@ -10,6 +10,7 @@ import { Cpu, HardDrive, RefreshCw, Tag as TagIcon } from "lucide-react";
 import type { HostKind, HostOverview, Ref } from "@/api/schemas";
 import { ClusterChip } from "@/components/common/ClusterChip";
 import { clusterColor } from "@/lib/clusterColor";
+import { currentNodeId } from "@/lib/hostTree";
 import { labelColor } from "@/lib/labelColor";
 import { SITE_PARAM } from "@/lib/useSiteScope";
 
@@ -145,12 +146,7 @@ export function guestsOf(row: HostOverview, hostsById: HostsById) {
   for (const id of row.guest_ids) {
     const vm = hostsById.get(id);
     if (!vm) continue;
-    const here =
-      vm.parent_host_id === row.id ||
-      (vm.parent_host_id === null &&
-        vm.parent_host_ids.length === 1 &&
-        vm.parent_host_ids[0] === row.id);
-    (here ? current : eligible).push(vm);
+    (currentNodeId(vm) === row.id ? current : eligible).push(vm);
   }
   const byName = (a: HostOverview, b: HostOverview) => natural(a.hostname, b.hostname);
   return { current: current.sort(byName), eligible: eligible.sort(byName) };
@@ -190,14 +186,10 @@ export function RunsOn({ row, hostsById }: { row: HostOverview; hostsById: Hosts
   const n = row.parent_host_ids.length;
   if (n === 0) return dash;
   const names = eligibleNodes(row, hostsById).map((h) => h.hostname);
-  const current =
-    row.parent_host_id !== null
-      ? hostsById.get(row.parent_host_id)
-      : n === 1
-        ? hostsById.get(row.parent_host_ids[0])
-        : undefined;
+  const currentId = currentNodeId(row);
+  const current = currentId !== null ? hostsById.get(currentId) : undefined;
 
-  if (row.parent_host_id === null && n > 1) {
+  if (currentId === null) {
     return (
       <span
         className="font-mono text-xs text-warning whitespace-nowrap"

@@ -4,6 +4,7 @@ import { buttonVariants } from "@heroui/react";
 import { ExternalLink, Pencil, RefreshCw } from "lucide-react";
 
 import type { HostOverview } from "@/api/schemas";
+import { currentNodeId } from "@/lib/hostTree";
 import { CopyableValue } from "@/components/common/CopyableValue";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { Button } from "@/components/ui/Button";
@@ -75,8 +76,7 @@ function Placement({ row, hostsById }: { row: HostOverview; hostsById: HostsById
 
   if (row.kind === "virtual") {
     const nodes = eligibleNodes(row, hostsById);
-    const currentId =
-      row.parent_host_id ?? (row.parent_host_ids.length === 1 ? row.parent_host_ids[0] : null);
+    const currentId = currentNodeId(row);
     const derived = row.derived_cluster && row.derived_cluster.id !== row.cluster?.id ? row.derived_cluster : null;
     return (
       <>

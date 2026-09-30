@@ -4,6 +4,7 @@ import { HardDrive } from "lucide-react";
 
 import type { HostOverview } from "@/api/schemas";
 import { DetailsSection } from "@/components/common/DetailsSection";
+import { currentNodeId } from "@/lib/hostTree";
 import { HostAddresses } from "@/components/hosts/parts/HostAddresses";
 import {
   ClusterRefChip,
@@ -111,7 +112,7 @@ function Placement({ row, hostsById }: { row: HostOverview; hostsById: HostsById
   const n = row.parent_host_ids.length;
   if (n === 0) return null;
   const nodes = eligibleNodes(row, hostsById);
-  const currentId = row.parent_host_id ?? (n === 1 ? row.parent_host_ids[0] : null);
+  const currentId = currentNodeId(row);
   const derived = row.derived_cluster && row.derived_cluster.id !== row.cluster?.id ? row.derived_cluster : null;
 
   return (

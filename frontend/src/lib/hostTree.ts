@@ -48,13 +48,19 @@ const byHostname = (a: HostOverview, b: HostOverview) =>
  *  row. */
 export type HostNames = ReadonlyMap<string, { hostname: string }>;
 
-/** A VM is known to run on `nodeId`: it is its current node, or the only
- *  node it is eligible on (the rule `place` nests by). */
-function runsOn(vm: { parent_host_id?: string | null; parent_host_ids?: string[] }, nodeId: string): boolean {
-  if (vm.parent_host_id === nodeId) return true;
-  const eligible = [...new Set(vm.parent_host_ids ?? [])];
-  return vm.parent_host_id == null && eligible.length === 1 && eligible[0] === nodeId;
+/**
+ * The node a VM is KNOWN to run on: its recorded current node, else its only
+ * eligible node (it can only be there), else null — "current node unknown"
+ * under HA, never guessed (#133). The one rule the tree, the flat grouping,
+ * the rows, the inline panel and the detail page all place a VM by.
+ * (`parent_host_ids` has no duplicates: `host_parent` is keyed by the pair.)
+ */
+export function currentNodeId(row: Pick<HostOverview, "parent_host_id" | "parent_host_ids">): string | null {
+  return row.parent_host_id ?? (row.parent_host_ids.length === 1 ? row.parent_host_ids[0] : null);
 }
+
+/** A VM is known to run on `nodeId` (the rule `place` nests by). */
+const runsOn = (vm: HostOverview, nodeId: string) => currentNodeId(vm) === nodeId;
 
 interface AnyOfEntry {
   key: string;
@@ -104,15 +110,12 @@ function place(rows: HostOverview[], names?: HostNames) {
 
   for (const row of [...rows].sort(byHostname)) {
     const eligible = [...new Set(row.parent_host_ids)];
+    const currentId = currentNodeId(row);
     if (row.kind === "physical") {
       top.push(row);
-    } else if (row.parent_host_id !== null) {
-      const current = node(row.parent_host_id);
+    } else if (currentId !== null) {
+      const current = node(currentId);
       if (current) addGuest(current, row);
-      else top.push(row);
-    } else if (eligible.length === 1) {
-      const only = node(eligible[0]);
-      if (only) addGuest(only, row);
       else top.push(row);
     } else if (eligible.length >= 2) {
       const present = eligible.map(node).filter((h): h is HostOverview => !!h).sort(byHostname);
@@ -398,12 +401,15 @@ export function groupHosts(
     .sort((a, b) => natural(a.label, b.label));
   out.push(...anyOfGroups);
   const rest = top.filter((r) => !isHypervisor(r));
-  // A VM lands in `top` with a placement only when none of its nodes is in
-  // `rows`: it does run on a hypervisor, we just cannot draw which.
+  // A VM with a placement lands in `top` when the node it is known to run on
+  // is not in `rows` — even if another of its eligible nodes is: it is never
+  // moved there — or when it is HA with none of its eligible nodes present.
+  // It does run on a hypervisor, we just cannot draw it. Why the node is
+  // missing (a filter, the `?site=` scope) is not ours to say.
   const placed = (r: HostOverview) => r.kind === "virtual" && (r.parent_host_id != null || r.parent_host_ids.length > 0);
   const hidden = rest.filter(placed);
   const none = rest.filter((r) => !placed(r));
-  if (hidden.length > 0) out.push({ key: "node:hidden", label: "Node hidden by filters", rows: hidden });
+  if (hidden.length > 0) out.push({ key: "node:hidden", label: "Node not shown", rows: hidden });
   if (none.length > 0) out.push({ key: "node:none", label: "Not on a hypervisor", rows: none });
   return out;
 }

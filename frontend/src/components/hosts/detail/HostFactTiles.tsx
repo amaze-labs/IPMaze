@@ -3,6 +3,7 @@ import { format, formatDistanceToNow } from "date-fns";
 
 import type { HostOverview } from "@/api/schemas";
 import { guestsOf, type HostsById } from "@/components/hosts/parts/HostBits";
+import { currentNodeId } from "@/lib/hostTree";
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 const none = (text: string) => <span className="text-default-400 font-normal">{text}</span>;
@@ -42,17 +43,17 @@ function placementTile(row: HostOverview, hostsById: HostsById) {
   const n = row.parent_host_ids.length;
   const name = (id: string) => hostsById.get(id)?.hostname ?? "unknown node";
   if (n === 0) return <Tile label="Placement" value={none("unplaced")} sub="no node recorded" />;
-  if (row.parent_host_id) {
+  const currentId = currentNodeId(row);
+  if (currentId !== null) {
     return (
       <Tile
         label="Runs on"
         mono
-        value={name(row.parent_host_id)}
+        value={name(currentId)}
         sub={n > 1 ? `HA · eligible on ${n} nodes` : "single node"}
       />
     );
   }
-  if (n === 1) return <Tile label="Runs on" mono value={name(row.parent_host_ids[0])} sub="single node" />;
   return (
     <Tile
       label="Placement"
@@ -95,14 +96,10 @@ export function HostFactTiles({
     );
   })();
 
-  // No interface count: the backend's rule skips overlay networks, a
-  // client-side count would include them and disagree with the derived site.
-  const siteIds = new Set(row.interfaces.flatMap((i) => (i.network ? [i.network.site_id] : [])));
-  const siteSub = row.site_id
-    ? "derived from its networks"
-    : siteIds.size > 1
-      ? "interfaces span several sites"
-      : "no interface on a site network";
+  // No reason given for a null site (no interface, several sites, …): the
+  // backend's rule skips overlay networks, which the client cannot tell
+  // apart, so any count here could disagree with the derived site.
+  const siteSub = row.site_id ? "derived from its networks" : "no single site network";
   // Placed but the sites list is loading (or failed): a neutral dash, never
   // a false "Unplaced".
   const siteValue = row.site_id === null ? none("Unplaced") : siteName ?? none("—");
