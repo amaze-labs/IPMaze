@@ -277,6 +277,33 @@ export function visibleWithContext(
   return { tree: kept, dimmed, expand };
 }
 
+/** Keys of `key`'s ancestors, root first; empty when it is not in the tree. */
+export function ancestorsOf(tree: TreeNode[], key: string): string[] {
+  const walk = (nodes: TreeNode[], path: string[]): string[] | null => {
+    for (const n of nodes) {
+      if (n.key === key) return path;
+      const r = walk(n.children, [...path, n.key]);
+      if (r) return r;
+    }
+    return null;
+  };
+  return walk(tree, []) ?? [];
+}
+
+/** Keys of every node that has children, in display order. */
+export function parentKeys(tree: TreeNode[]): string[] {
+  const out: string[] = [];
+  const walk = (nodes: TreeNode[]) => {
+    for (const n of nodes) {
+      if (n.children.length === 0) continue;
+      out.push(n.key);
+      walk(n.children);
+    }
+  };
+  walk(tree);
+  return out;
+}
+
 /**
  * Flat-mode groups. Each grouping states exactly the value of the column it
  * replaces, so it uses the ROW's own facts (unlike the tree, which files a

@@ -18,7 +18,7 @@ export function LabelCard({
   index = 0,
 }: LabelCardProps) {
   // Deterministic colour per label — same hue you'd see anywhere this
-  // label is rendered as a chip (HostsTable, HostDetailsPage).
+  // label is rendered as a chip (host rows, HostDetailsPage).
   // Decouples the tile from the user-picked accent.
   const c = labelColor(label.id);
   return (

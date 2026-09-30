@@ -73,7 +73,7 @@ export function VipsFilterBar({
     onChange({ ...value, ...patch });
 
   const handleSiteChange = (newSiteId: string | null) => {
-    // Same cascade as HostsFilterBar: when the site changes, drop a
+    // When the site changes, drop a
     // networkId that no longer lives in it.
     if (value.networkId) {
       const net = networks.find((n) => n.id === value.networkId);
