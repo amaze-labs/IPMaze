@@ -49,7 +49,8 @@ export async function getNextIp(networkId: string): Promise<{ ip: string }> {
 }
 
 // Per-network allocation counts for the split view's list and utilization
-// card. `next_ip` is the same answer as getNextIp, null when full.
+// card. `next_ip` is the same answer as getNextIp, null when no static address
+// is left; `full` (#163) is the fullness fact, pool leases included.
 export async function listNetworkUsage(): Promise<NetworkUsage[]> {
   const data = await apiFetch<unknown>("/api/networks/usage");
   return z.array(NetworkUsageSchema).parse(data);

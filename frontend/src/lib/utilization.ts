@@ -2,12 +2,18 @@ import type { NetworkUsage } from "@/api/schemas";
 
 export type UtilizationTone = "success" | "warning" | "danger";
 
-/** Allocated addresses of one network: DHCP clients have no address and never count. */
-export const allocatedOf = (u: NetworkUsage) => u.hosts + u.vips + u.appliances + u.gateway;
+/** Used addresses of one network, as the backend counts them (#163): static
+ *  allocations plus the DHCP clients, capped at the pool. The pool itself is
+ *  capacity, not usage. Never re-derive it from the parts. */
+export const usedOf = (u: NetworkUsage) => u.used;
+
+/** Full is the backend's fact (#163): no static address left outside the
+ *  pool AND no lease left in it. `next_ip == null` alone is NOT full. */
+export const isFull = (u: NetworkUsage) => u.full;
 
 export function utilizationPercent(u: NetworkUsage): number {
   if (u.usable <= 0) return 0;
-  return Math.round((allocatedOf(u) / u.usable) * 100);
+  return Math.round((usedOf(u) / u.usable) * 100);
 }
 
 export function utilizationTone(pct: number): UtilizationTone {
@@ -16,9 +22,9 @@ export function utilizationTone(pct: number): UtilizationTone {
   return "success";
 }
 
-/** Σallocated / Σusable — a group's percentage, not the mean of its rows'. */
-export function aggregateUsage(list: NetworkUsage[]): { allocated: number; usable: number; percent: number } {
-  const allocated = list.reduce((s, u) => s + allocatedOf(u), 0);
+/** Σused / Σusable — a group's percentage, not the mean of its rows'. */
+export function aggregateUsage(list: NetworkUsage[]): { used: number; usable: number; percent: number } {
+  const used = list.reduce((s, u) => s + usedOf(u), 0);
   const usable = list.reduce((s, u) => s + u.usable, 0);
-  return { allocated, usable, percent: usable ? Math.round((allocated / usable) * 100) : 0 };
+  return { used, usable, percent: usable ? Math.round((used / usable) * 100) : 0 };
 }

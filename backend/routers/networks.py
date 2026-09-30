@@ -243,12 +243,13 @@ def next_ip(
 ):
     """The first free, assignable address in this network — the authoritative
     suggestion the UI auto-fills on network selection. Read-only, scoped, no
-    audit. 409 when the network is full."""
+    audit. 409 when no static address is free outside the DHCP pool (the
+    network may still have leases — see /usage `full`)."""
     net = scoped_get(session, Network, network_id, ctx, "Network not found")
     alloc = network_allocation(net, load_used_ips(session, net.id))
     ip = alloc.first_free()
     if ip is None:
-        raise HTTPException(status_code=409, detail="No free IP in this network")
+        raise HTTPException(status_code=409, detail="No free static address in this network")
     return {"ip": ip}
 
 

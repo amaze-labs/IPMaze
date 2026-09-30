@@ -40,13 +40,16 @@ export const KIND_META: Record<AddressKind, { label: string; className: string }
 /** Solid fill per address kind, plus the unowned DHCP pool and free: one
  *  map for the address-map cells, its legend and the utilization bar, so the
  *  three always agree. `gateway` is the bar's segment; on the map a gateway
- *  cell is hollow instead (a foreground ring and dot, drawn there). */
-export const KIND_FILL: Record<AddressKind | "pool" | "free", string> = {
+ *  cell is hollow instead (a foreground ring and dot, drawn there). `dhcp` is
+ *  the bar's leased part of the pool (#163): DHCP clients have no address, so
+ *  the map has no cell for them. */
+export const KIND_FILL: Record<AddressKind | "dhcp" | "pool" | "free", string> = {
   host: "bg-success",
   vip: "bg-vip",
   appliance: "bg-appliance",
   gateway: "bg-foreground/70",
   reserved: "bg-warning",
+  dhcp: "bg-secondary",
   pool: "bg-secondary/30",
   free: "bg-content3",
 };

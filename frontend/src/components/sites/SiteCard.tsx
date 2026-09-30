@@ -112,16 +112,18 @@ function PublicLine({ site, now }: { site: Site; now: number }) {
 function Space({ o }: { o?: SiteOverview }) {
   if (!o) return <span className="font-mono text-[11.5px] text-default-400">—</span>;
   if (o.networks === 0 || o.usable <= 0) return <span className="text-xs text-default-400">No networks</span>;
-  // Same anatomy as a network row: allocated in the tone, the unowned DHCP
-  // pool as a secondary tint (usable − allocated − free, capped at the pool).
-  const poolFree = Math.max(0, Math.min(o.dhcp_pool, o.usable - o.allocated - o.free));
+  // Same anatomy as a network row: used (static + DHCP clients, #163) in the
+  // tone, the leases the pools can still hand out as a secondary tint.
+  const poolFree = o.dhcp_free;
   const allocW = Math.min(100, (o.allocated / o.usable) * 100);
   const poolW = Math.min(100 - allocW, (poolFree / o.usable) * 100);
   const pct = Math.round((o.allocated / o.usable) * 100);
   const tone = o.networks_full > 0 ? "danger" : utilizationTone(pct) === "success" ? "success" : "warning";
   const title =
-    `${o.allocated.toLocaleString()} allocated` +
-    (o.dhcp_pool > 0 ? `, DHCP pools of ${o.dhcp_pool.toLocaleString()}` : "") +
+    `${o.allocated.toLocaleString()} used` +
+    (o.dhcp_pool > 0
+      ? `, DHCP pools of ${o.dhcp_pool.toLocaleString()} (${o.dhcp_clients.toLocaleString()} DHCP clients, ${o.dhcp_free.toLocaleString()} leases free)`
+      : "") +
     `, ${o.free.toLocaleString()} free of ${o.usable.toLocaleString()} usable across ${o.networks} network${o.networks === 1 ? "" : "s"}`;
   return (
     <>

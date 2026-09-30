@@ -381,7 +381,7 @@ function InlineInterfaceRow({
           />
           {networkFull && (
             <p className="text-[11px] text-warning mt-1 pl-1">
-              Network is full — enter an IP manually.
+              No free static address — enter an IP manually.
             </p>
           )}
           {!networkFull &&

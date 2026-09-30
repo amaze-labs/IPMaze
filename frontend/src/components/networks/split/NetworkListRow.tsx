@@ -4,7 +4,7 @@ import { Check, Copy, CopyPlus, Plus } from "lucide-react";
 import type { Network, NetworkUsage, Site } from "@/api/schemas";
 import { useCopyOnClick } from "@/components/common/CopyableValue";
 import { Tooltip } from "@/components/ui/Tooltip";
-import { allocatedOf, utilizationPercent, utilizationTone } from "@/lib/utilization";
+import { isFull, usedOf, utilizationPercent, utilizationTone } from "@/lib/utilization";
 import { cn } from "@/lib/utils";
 
 export interface NetworkListRowProps {
@@ -76,28 +76,24 @@ export function NetworkListRow({
   const next = useCopyOnClick(nextIp ?? "");
 
   const pct = usage ? utilizationPercent(usage) : 0;
-  const allocated = usage ? allocatedOf(usage) : 0;
+  const used = usage ? usedOf(usage) : 0;
   const usable = usage?.usable ?? 0;
-  // Pool addresses nobody owns. Server side `usable` already leaves out the
-  // network/broadcast endpoints and `free = usable - allocated - pool_free`,
-  // so the difference below IS the unowned pool (no reserved addresses in
-  // it). It can only come out smaller, never larger, when a stale row sits
-  // outside the network or on an endpoint (counted here, not server side).
-  const poolFree = usage
-    ? Math.max(0, Math.min(usage.dhcp_pool, usable - allocated - usage.free))
-    : 0;
-  const allocW = usable > 0 ? Math.min(100, (allocated / usable) * 100) : 0;
+  // Used (static + DHCP clients) in the tone, the leases still available as
+  // a secondary tint: both from the backend (#163), never re-derived here.
+  const poolFree = usage?.dhcp_free ?? 0;
+  const allocW = usable > 0 ? Math.min(100, (used / usable) * 100) : 0;
   const poolW = usable > 0 ? Math.min(100 - allocW, (poolFree / usable) * 100) : 0;
   // Full is a fact, not a rounded percentage: 253/254 rounds to 100% while
-  // next-ip still hands out an address. Danger follows the same fact; the
+  // next-ip still hands out an address, and next-ip having nothing left is
+  // not full while the pool has leases. Danger follows the same fact; the
   // warning band stays percent-based.
-  const full = usage != null && (usage.next_ip == null || allocated >= usable);
+  const full = usage != null && isFull(usage);
   const tone = full ? "danger" : utilizationTone(pct) === "success" ? "success" : "warning";
 
   const barTitle = usage
-    ? `${allocated.toLocaleString()} allocated` +
+    ? `${used.toLocaleString()} used` +
       (usage.dhcp_pool > 0
-        ? `, DHCP pool of ${usage.dhcp_pool.toLocaleString()} (${usage.dhcp_clients} DHCP interfaces)`
+        ? `, DHCP pool of ${usage.dhcp_pool.toLocaleString()} (${usage.dhcp_clients} DHCP clients, ${usage.dhcp_free.toLocaleString()} leases free)`
         : "") +
       `, ${usage.free.toLocaleString()} free of ${usable.toLocaleString()} usable`
     : "Usage not loaded yet";
@@ -160,7 +156,7 @@ export function NetworkListRow({
             {poolW > 0 && <span className="h-full bg-secondary/40" style={{ width: `${poolW}%` }} />}
           </span>
           <span className="min-w-[58px] shrink-0 text-right font-mono text-[11px] tabular-nums text-default-500">
-            {usage ? `${allocated.toLocaleString()}/${usable.toLocaleString()}` : "—"}
+            {usage ? `${used.toLocaleString()}/${usable.toLocaleString()}` : "—"}
           </span>
         </span>
       </button>
@@ -191,7 +187,9 @@ export function NetworkListRow({
           content={
             nextIp == null
               ? usage
-                ? "Network is full"
+                ? full
+                  ? "Network is full"
+                  : "No static address left (DHCP leases available)"
                 : "Usage not loaded yet"
               : next.copied
                 ? "Copied"
@@ -205,7 +203,13 @@ export function NetworkListRow({
             // aria-disabled, not `disabled`: a disabled button swallows the
             // hover and focus the tooltip needs to explain why.
             aria-disabled={nextIp == null}
-            aria-label={nextIp ? `Copy next free address ${nextIp}` : "No free address: network is full"}
+            aria-label={
+              nextIp
+                ? `Copy next free address ${nextIp}`
+                : full
+                  ? "No free address: network is full"
+                  : "No static address left"
+            }
             className={cn(ACTION, nextIp == null && "cursor-not-allowed opacity-40 hover:bg-transparent hover:text-default-400")}
             onClick={(e) => {
               e.stopPropagation();

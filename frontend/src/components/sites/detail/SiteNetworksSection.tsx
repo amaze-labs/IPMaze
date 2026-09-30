@@ -5,7 +5,7 @@ import { ChevronRight, Route } from "lucide-react";
 import type { Network, NetworkUsage, Overlay, SiteOverviewOverlayRoute } from "@/api/schemas";
 import { advertisedNetworkIds, deriveSupernets, overlayNetworkIds, supernetOwners, type RouteLike } from "@/lib/overlaySupernets";
 import { parseSubnet } from "@/lib/subnet";
-import { aggregateUsage, allocatedOf, utilizationPercent, utilizationTone } from "@/lib/utilization";
+import { aggregateUsage, isFull, usedOf, utilizationPercent, utilizationTone } from "@/lib/utilization";
 import { cn } from "@/lib/utils";
 import { OpenInLink, RetryNote, SiteSection } from "./parts";
 
@@ -29,19 +29,19 @@ export interface SiteNetworksSectionProps {
 const TONE_FILL = { success: "bg-success", warning: "bg-warning", danger: "bg-danger" } as const;
 const PILL = "inline-flex h-[18px] shrink-0 items-center gap-1 whitespace-nowrap rounded-full border px-1.5 text-[11px] leading-none";
 
-/** Same arithmetic and anatomy as the Networks list row's bar: allocated in
- *  the utilization tone, the unowned DHCP pool as a secondary tint. */
+/** Same numbers and anatomy as the Networks list row's bar: used (static +
+ *  DHCP clients) in the utilization tone, the leases still available as a
+ *  secondary tint. Fullness is the backend's `full` (#163). */
 function usageOf(u: NetworkUsage | undefined) {
   if (!u) return null;
-  const allocated = allocatedOf(u);
+  const used = usedOf(u);
   const usable = u.usable;
-  const poolFree = Math.max(0, Math.min(u.dhcp_pool, usable - allocated - u.free));
-  const allocW = usable > 0 ? Math.min(100, (allocated / usable) * 100) : 0;
-  const poolW = usable > 0 ? Math.min(100 - allocW, (poolFree / usable) * 100) : 0;
-  const full = u.next_ip == null || allocated >= usable;
+  const allocW = usable > 0 ? Math.min(100, (used / usable) * 100) : 0;
+  const poolW = usable > 0 ? Math.min(100 - allocW, (u.dhcp_free / usable) * 100) : 0;
+  const full = isFull(u);
   const pct = utilizationPercent(u);
   const tone = full ? "danger" : utilizationTone(pct) === "success" ? "success" : "warning";
-  return { allocated, usable, allocW, poolW, full, pct, tone } as const;
+  return { used, usable, allocW, poolW, full, pct, tone } as const;
 }
 
 const GRID = "@3xl:grid @3xl:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)_17.5rem_8rem_1rem] @3xl:items-center @3xl:gap-4";
@@ -84,7 +84,7 @@ function Row({ network, usage, nested, routeNames, isOverlay }: {
           {x && x.poolW > 0 && <span className="h-full bg-secondary/40" style={{ width: `${x.poolW}%` }} />}
         </span>
         <span className="min-w-[4.5rem] font-mono text-xs tabular-nums text-default-500">
-          {x ? `${x.allocated.toLocaleString()}/${x.usable.toLocaleString()}` : "—"}
+          {x ? `${x.used.toLocaleString()}/${x.usable.toLocaleString()}` : "—"}
         </span>
         <span className="w-9 text-right font-mono text-[11px] tabular-nums text-default-400">{x ? `${x.pct}%` : ""}</span>
       </span>
@@ -94,8 +94,15 @@ function Row({ network, usage, nested, routeNames, isOverlay }: {
           <span className="text-default-400">—</span>
         ) : usage.next_ip ? (
           usage.next_ip
-        ) : (
+        ) : isFull(usage) ? (
           <span className="font-sans text-danger">none</span>
+        ) : (
+          <span
+            className="font-sans text-default-400"
+            title={`No static address left · ${usage.dhcp_free.toLocaleString()} DHCP ${usage.dhcp_free === 1 ? "lease" : "leases"} available`}
+          >
+            DHCP only
+          </span>
         )}
       </span>
       <ChevronRight size={14} aria-hidden className="hidden text-default-400 group-hover:text-foreground @3xl:block" />
@@ -182,7 +189,7 @@ export function SiteNetworksSection({ siteId, networks, usageById, overlayRoutes
       hint={
         <>
           <span>
-            <span className="font-mono tabular-nums">{agg.allocated.toLocaleString()}/{agg.usable.toLocaleString()}</span> used · {agg.percent}%
+            <span className="font-mono tabular-nums">{agg.used.toLocaleString()}/{agg.usable.toLocaleString()}</span> used · {agg.percent}%
             {full.length > 0 && <span className="text-danger"> · <span className="font-mono">{full.join(", ")}</span> full</span>}
           </span>
           <OpenInLink to={`/networks?site=${siteId}`}>Open in Networks</OpenInLink>
@@ -190,8 +197,8 @@ export function SiteNetworksSection({ siteId, networks, usageById, overlayRoutes
       }
       footer={
         <>
-          <span className="inline-flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-[3px] bg-success" />allocated</span>
-          <span className="inline-flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-[3px] bg-secondary/40" />DHCP pool</span>
+          <span className="inline-flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-[3px] bg-success" />used</span>
+          <span className="inline-flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-[3px] bg-secondary/40" />DHCP leases free</span>
           <span className="inline-flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-[3px] bg-content3" />free</span>
           <span className="ml-auto">sorted by address · bar turns amber at 85%, red when full</span>
         </>

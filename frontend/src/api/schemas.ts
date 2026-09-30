@@ -364,9 +364,18 @@ export const NetworkUsageSchema = z.object({
   reserved: z.number().int(),
   dhcp_pool: z.number().int(),
   dhcp_clients: z.number().int(),
+  // #163: the DHCP pool is capacity, not usage. `dhcp_leased` = the pool
+  // addresses the DHCP clients hold (capped), `dhcp_free` = leases still
+  // available, `used` = static allocations + dhcp_leased.
+  dhcp_leased: z.number().int(),
+  dhcp_free: z.number().int(),
+  used: z.number().int(),
+  // Static addresses next-ip can hand out (never inside the pool).
   free: z.number().int(),
-  // null = the network is full (next-ip would answer 409).
+  // null = no static address left (next-ip would answer 409). NOT "full":
+  // the pool may still have leases — read `full` for that.
   next_ip: z.string().nullable(),
+  full: z.boolean(),
 });
 export type NetworkUsage = z.infer<typeof NetworkUsageSchema>;
 
@@ -1107,8 +1116,12 @@ export const SiteOverviewSchema = z.object({
   networks: z.number().int(),
   networks_full: z.number().int(),
   usable: z.number().int(),
+  // Σ used (#163): static allocations + DHCP clients capped at each pool.
   allocated: z.number().int(),
   dhcp_pool: z.number().int(),
+  dhcp_clients: z.number().int(),
+  // Σ leases the pools can still hand out.
+  dhcp_free: z.number().int(),
   free: z.number().int(),
   // Hosts whose derived site is this one (Unplaced hosts count nowhere).
   hosts: z.number().int(),
