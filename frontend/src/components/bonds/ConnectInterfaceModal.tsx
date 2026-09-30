@@ -31,17 +31,26 @@ const MODE_LABEL: Record<ConnMode, string> = {
   bridge: "Virtual — bridge",
 };
 
+/** What the modal reads of an interface: a full `Interface` fits, and so does
+ *  one built from a `/api/hosts/overview` row (the host detail page). */
+export type ConnectIface = Pick<
+  Interface,
+  "id" | "host_id" | "name" | "ip" | "bond_id" | "bridged_to_interface_id"
+>;
+/** What the modal reads of a host (a `Host` or an overview row). */
+export type ConnectHost = Pick<Host, "id" | "hostname" | "kind" | "parent_host_ids">;
+
 interface ConnectInterfaceModalProps {
   isOpen: boolean;
   onClose: () => void;
   /** The host interface being connected. */
-  sourceInterface: Interface | null;
+  sourceInterface: ConnectIface | null;
   /** Its host — a VM additionally offers parent-node bridges. */
-  sourceHost: Host | null;
+  sourceHost: ConnectHost | null;
   appliances: NetworkAppliance[];
   /** Every interface in scope (host-interface / bridge candidates). */
-  interfaces: Interface[];
-  hosts: Host[];
+  interfaces: ConnectIface[];
+  hosts: ConnectHost[];
   /** Appliance port ids already cabled anywhere — filtered out. */
   connectedPortIds: Set<string>;
   /**
@@ -149,16 +158,16 @@ export function ConnectInterfaceModal({
     });
   }, [interfaces, sourceInterface, isVm, parentIds, attachedBridgeIds]);
 
-  const ifaceLabelWithHost = (i: Interface) => {
+  const ifaceLabelWithHost = (i: ConnectIface) => {
     const h = hostsById.get(i.host_id);
     return `${h?.hostname ?? "host"} · ${i.name}`;
   };
-  const ifaceDesc = (i: Interface) =>
+  const ifaceDesc = (i: ConnectIface) =>
     [i.ip ?? undefined].filter(Boolean).join("  ·  ");
 
-  const bridgeTitle = (i: Interface) =>
+  const bridgeTitle = (i: ConnectIface) =>
     i.host_id === sourceInterface?.host_id ? i.name : ifaceLabelWithHost(i);
-  const bridgeDesc = (i: Interface) =>
+  const bridgeDesc = (i: ConnectIface) =>
     [
       i.host_id === sourceInterface?.host_id
         ? "bridged to · this host"
@@ -335,7 +344,7 @@ export function ConnectInterfaceModal({
                   <label htmlFor="ci-host" className={fieldLabel}>
                     Peer host interface
                   </label>
-                  <EntityAutocomplete<Interface>
+                  <EntityAutocomplete<ConnectIface>
                     id="ci-host"
                     ariaLabel="Peer host interface"
                     items={hostCandidates}
@@ -374,7 +383,7 @@ export function ConnectInterfaceModal({
                   <label htmlFor="ci-bridge" className={fieldLabel}>
                     Bridge interface
                   </label>
-                  <EntityAutocomplete<Interface>
+                  <EntityAutocomplete<ConnectIface>
                     id="ci-bridge"
                     ariaLabel="Bridge interface"
                     items={bridgeCandidates}
