@@ -190,6 +190,10 @@
      distinguishable from primary-tinted cells whatever colour the user picks. */
   --color-vip: #ec4899;
 
+  /* Appliance addresses, same reasoning: a fixed orange, so an appliance cell
+     never reads as a host, VIP or reserved cell under any accent preset. */
+  --color-appliance: #f97316;
+
   /* HeroUI 2's `rounded-small|medium|large`, at the radii the old layout
      config set. */
   --radius-small: 0.5rem;

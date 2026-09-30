@@ -22,15 +22,16 @@ export function rowLinkTarget(row: NetworkAddress): string | null {
   return null;
 }
 
-/** Status chip look per address kind. Gateway is a foreground outline, never
- *  a colour: it has to stay distinct from the accent-tinted appliance chip
- *  whatever accent the user picked. */
+/** Status chip look per address kind. Categorical colours never follow the
+ *  accent (VIP pink, appliance orange); gateway is a foreground outline, never
+ *  a colour, so it stays distinct from all of them whatever accent the user
+ *  picked. */
 export const KIND_META: Record<AddressKind, { label: string; className: string }> = {
   reserved: { label: "Reserved", className: "border-warning/35 bg-warning/10 text-warning" },
   gateway: { label: "Gateway", className: "border-foreground/50 bg-transparent text-foreground" },
   host: { label: "Host", className: "border-success/35 bg-success/10 text-success" },
   vip: { label: "VIP", className: "border-vip/35 bg-vip/10 text-vip" },
-  appliance: { label: "Appliance", className: "border-primary/35 bg-primary/10 text-primary" },
+  appliance: { label: "Appliance", className: "border-appliance/35 bg-appliance/10 text-appliance" },
 };
 
 /** Solid fill per address kind, plus the unowned DHCP pool and free: one
@@ -40,7 +41,7 @@ export const KIND_META: Record<AddressKind, { label: string; className: string }
 export const KIND_FILL: Record<AddressKind | "pool" | "free", string> = {
   host: "bg-success",
   vip: "bg-vip",
-  appliance: "bg-primary",
+  appliance: "bg-appliance",
   gateway: "bg-foreground/70",
   reserved: "bg-warning",
   pool: "bg-secondary/30",
