@@ -100,7 +100,9 @@ export function SiteLinksSection({ siteId, overview, sites }: SiteLinksSectionPr
   );
   const peersOf = (row: Row): ReactNode => {
     if (row.kind === "vpn") return peerLink(row.vpn.peer_site_id);
-    const ids = row.route.peer_site_ids;
+    const ids = [...row.route.peer_site_ids].sort((a, b) =>
+      (nameOf(a) ?? "").localeCompare(nameOf(b) ?? "", undefined, { numeric: true })
+    );
     if (ids.length === 0) return <span className="text-default-400">no other site</span>;
     return ids.map((id, i) => (
       <Fragment key={id}>

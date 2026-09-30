@@ -8,7 +8,9 @@ const td = "px-2 sm:px-2.5 py-1.5 whitespace-nowrap font-mono tabular-nums borde
 
 /** The bandwidth section's table view: every run, newest first (the API's
  *  order), in a scroll box so 30 days of hourly runs don't push the rest
- *  of the page down. */
+ *  of the page down. Speeds are the raw Mbit/s the agent reported, one
+ *  decimal, with the unit in the column headers (never switched to Gbit/s:
+ *  a column of exact figures is what the table is for). */
 export function SiteSpeedtestTable({ history }: { history: SiteSpeedtest[] }) {
   return (
     <div className="max-h-[320px] overflow-auto rounded-2xl border border-foreground/[0.06] bg-content1">
@@ -16,8 +18,8 @@ export function SiteSpeedtestTable({ history }: { history: SiteSpeedtest[] }) {
         <thead>
           <tr>
             <th className={th}>Measured</th>
-            <th className={`${th} text-right`}>Download</th>
-            <th className={`${th} text-right`}>Upload</th>
+            <th className={`${th} text-right`}>Download, Mbit/s</th>
+            <th className={`${th} text-right`}>Upload, Mbit/s</th>
             <th className={`${th} text-right`}>Ping</th>
           </tr>
         </thead>

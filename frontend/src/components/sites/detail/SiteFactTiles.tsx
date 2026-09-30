@@ -3,7 +3,7 @@ import { ArrowDown, ArrowUp, Building2, Check, Copy, Gauge, Globe, Radar } from 
 
 import type { Site } from "@/api/schemas";
 import { useCopyOnClick } from "@/components/common/CopyableValue";
-import { formatAge, formatMbps, publicAddress } from "@/lib/siteFormat";
+import { GBIT_THRESHOLD_MBPS, formatAge, formatMbps, publicAddress } from "@/lib/siteFormat";
 import { cn } from "@/lib/utils";
 
 export interface SiteFactTilesProps {
@@ -70,12 +70,18 @@ const inSubnetShort = (ip: string, subnet: string) => {
   return ip.split(".").length === 4 && head(ip) === head(subnet) ? `.${ip.split(".")[3]}` : ip;
 };
 
-const mbit = (n: number) => Math.round(n).toLocaleString();
+/** The card's unit rule: Gbit/s for every value as soon as one of them
+ *  reaches 10 000 Mbit/s, so `8.93G / 10G`, never `8930 / 10G`. */
+const inGbit = (...values: (number | null | undefined)[]) =>
+  Math.max(0, ...values.map((v) => v ?? 0)) >= GBIT_THRESHOLD_MBPS;
 
 /** A measured speed against the subscription: the number, then a tiny meter
  *  and "91% of 1000" (capped at a full bar — a burst past the plan is not an
- *  error). No subscription → says so instead of a meter against nothing. */
-function SpeedTile({ label, up, measured, subscribed }: { label: string; up?: boolean; measured: number; subscribed?: number | null }) {
+ *  error). No subscription → says so instead of a meter against nothing.
+ *  `gbit` is shared by both speed tiles, so they and their captions agree. */
+function SpeedTile({ label, up, measured, subscribed, gbit }: {
+  label: string; up?: boolean; measured: number; subscribed?: number | null; gbit: boolean;
+}) {
   const pct = subscribed ? Math.round((measured / subscribed) * 100) : null;
   return (
     <Tile
@@ -90,14 +96,15 @@ function SpeedTile({ label, up, measured, subscribed }: { label: string; up?: bo
               <span className="block h-full bg-success" style={{ width: `${Math.min(100, pct)}%` }} />
             </span>
             <span className="shrink-0 font-mono text-[11px] tabular-nums">
-              {pct}% of {formatMbps(subscribed!)}
+              {pct}% of {formatMbps(subscribed!, gbit)}
             </span>
           </span>
         )
       }
     >
-      <span className="font-mono font-medium tabular-nums">{mbit(measured)}</span>
-      <span className="text-xs font-normal text-default-400">Mbit/s</span>
+      {/* The unit is spelled out next to the number: drop formatMbps's "G". */}
+      <span className="font-mono font-medium tabular-nums">{formatMbps(measured, gbit).replace(/G$/, "")}</span>
+      <span className="text-xs font-normal text-default-400">{gbit ? "Gbit/s" : "Mbit/s"}</span>
     </Tile>
   );
 }
@@ -147,10 +154,11 @@ export function SiteFactTiles({ site, onEdit, canWrite = false, now = Date.now()
 
   if (!st) {
     const env = `IPMAZE_URL=${window.location.origin}\nIPMAZE_SITE_ID=${site.id}\nIPMAZE_TOKEN=ipmz_…`;
-    const sub =
-      site.download_mbps != null || site.upload_mbps != null
-        ? `${site.download_mbps != null ? formatMbps(site.download_mbps) : "—"}↓ / ${site.upload_mbps != null ? formatMbps(site.upload_mbps) : "—"}↑`
-        : null;
+    const down = site.download_mbps ?? null;
+    const upMbps = site.upload_mbps ?? null;
+    const subGbit = inGbit(down, upMbps);
+    const fmt = (v: number | null) => (v == null ? "—" : formatMbps(v, subGbit));
+    const sub = down != null || upMbps != null ? `${fmt(down)}↓ / ${fmt(upMbps)}↑` : null;
     return (
       <div className="@container mb-3.5">
         <div className="grid grid-cols-2 gap-2.5 @3xl:grid-cols-3 @5xl:grid-cols-5">
@@ -184,7 +192,7 @@ export function SiteFactTiles({ site, onEdit, canWrite = false, now = Date.now()
             icon={<Building2 size={12} />}
             sub={
               sub ? (
-                "subscribed down / up, Mbit/s"
+                `subscribed down / up, ${subGbit ? "Gbit/s" : "Mbit/s"}`
               ) : (
                 <>
                   not recorded
@@ -208,11 +216,12 @@ export function SiteFactTiles({ site, onEdit, canWrite = false, now = Date.now()
   }
 
   const ping = st.ping_ms;
+  const gbit = inGbit(st.download_mbps, st.upload_mbps, site.download_mbps, site.upload_mbps);
   return (
     <div className="@container mb-3.5">
       <div className="grid grid-cols-2 gap-2.5 @3xl:grid-cols-3 @5xl:grid-cols-5">
-        <SpeedTile label="Download" measured={st.download_mbps} subscribed={site.download_mbps} />
-        <SpeedTile label="Upload" up measured={st.upload_mbps} subscribed={site.upload_mbps} />
+        <SpeedTile label="Download" measured={st.download_mbps} subscribed={site.download_mbps} gbit={gbit} />
+        <SpeedTile label="Upload" up measured={st.upload_mbps} subscribed={site.upload_mbps} gbit={gbit} />
         <Tile label="Ping" icon={<Gauge size={12} />} sub={st.server || (ping == null ? "not reported" : undefined)}>
           {ping == null ? (
             none()

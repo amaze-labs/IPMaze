@@ -113,6 +113,8 @@ function Body({
         <span className="font-mono tabular-nums text-default-500">
           {median("down")}↓ {median("up")}↑
         </span>
+        {/* Gbit/s values carry their "G"; Mbit/s ones need the unit said. */}
+        {!gbit && " Mbit/s"}
         {gaps.length > 0 && (
           <>
             {" "}· <span className="font-mono tabular-nums">{gaps.length}</span> gap{gaps.length === 1 ? "" : "s"} in reporting
@@ -180,7 +182,10 @@ function Body({
             {gaps.length > 0 && <Swatch className="h-2.5 w-2.5 rounded-sm bg-warning/25" label="no reports" />}
           </>
         )}
-        <span className="ml-auto">{gbit ? "Gbit/s" : "Mbit/s"} · retention 30 days</span>
+        {/* The unit is the chart axis's; the table labels its own columns. */}
+        <span className="ml-auto">
+          {view === "chart" && `${gbit ? "Gbit/s" : "Mbit/s"} · `}retention 30 days
+        </span>
       </div>
     </div>
   );
