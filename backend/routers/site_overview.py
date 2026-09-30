@@ -206,16 +206,20 @@ def read_sites_overview(
     # ---- links to other sites ----
     vpns = session.exec(scope_list(select(SiteVpn), SiteVpn, ctx)).all()
 
-    # Enabled routes only: a disabled route is not advertised. The router
-    # member comes along in the same statement (FK, never NULL).
+    # Every row, disabled ones included: the state rule must see the SAME
+    # set topology builds (a disabled router is a router that is not usable,
+    # so it degrades the set and counts toward redundancy). A set is LISTED
+    # only when at least one of its rows is enabled — an all-disabled set is
+    # not advertised. The router member comes along in the same statement
+    # (FK, never NULL).
     route_sets: dict[tuple[UUID, UUID, str], list[OverlayRoute]] = defaultdict(list)
     members_by_id: dict[UUID, OverlayMember] = {}
     for route, member in session.exec(
         scope_list(
             scope_list(
-                select(OverlayRoute, OverlayMember)
-                .join(OverlayMember, OverlayMember.id == OverlayRoute.router_member_id)
-                .where(OverlayRoute.enabled.is_(True)),
+                select(OverlayRoute, OverlayMember).join(
+                    OverlayMember, OverlayMember.id == OverlayRoute.router_member_id
+                ),
                 OverlayRoute,
                 ctx,
             ),
@@ -227,8 +231,9 @@ def read_sites_overview(
             continue
         members_by_id[member.id] = member
         route_sets[(route.site_id, route.overlay_id, route.subnet)].append(route)
+    listed_sets = {k: rows for k, rows in route_sets.items() if any(r.enabled for r in rows)}
     sites_by_overlay: dict[UUID, set[UUID]] = defaultdict(set)
-    for sid, oid, _subnet in route_sets:
+    for sid, oid, _subnet in listed_sets:
         sites_by_overlay[oid].add(sid)
 
     out: list[SiteOverview] = []
@@ -269,18 +274,20 @@ def read_sites_overview(
         )
 
         routes: list[SiteOverlayRoute] = []
-        for (rsid, oid, subnet), rows in route_sets.items():
+        for (rsid, oid, subnet), rows in listed_sets.items():
             if rsid != sid:
                 continue
             o = overlays[oid]
-            exact = sorted(str(r.network_id) for r in rows if r.network_id is not None)
+            # Every row of a (site, subnet) set points at the same exact network
+            # (network_id is set only on an exact CIDR match), so any row will do.
+            exact = next((r.network_id for r in rows if r.network_id is not None), None)
             routes.append(
                 SiteOverlayRoute(
                     overlay_id=oid,
                     overlay_name=o.name,
                     provider=o.provider,
                     subnet=subnet,
-                    network_id=UUID(exact[0]) if exact else None,
+                    network_id=exact,
                     state=route_set_state(rows, members_by_id),
                     redundant=route_set_redundant(rows),
                     peer_site_ids=sorted(sites_by_overlay[oid] - {sid}, key=str),

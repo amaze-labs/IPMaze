@@ -317,6 +317,32 @@ def test_overview_overlay_route_state_redundancy_and_peers(api):
     assert rows[c["id"]]["overlay_routes"] == []
 
 
+def test_overview_route_state_matches_topology_with_a_disabled_router(api):
+    """One rule, two callers: the set handed to the state rule is the same
+    set topology builds — a disabled router stays in it (not usable, still
+    a router), so the overview cannot say `up` where the graph says
+    `degraded`."""
+    a = api.site("A")
+    lan = api.network(a["id"], subnet="10.97.1.0/24")
+    o = _overlay(api)
+    on = _router(api, o["id"], "gw-on", connected=True)
+    off = _router(api, o["id"], "gw-off", connected=True)
+    _route(api, o["id"], a["id"], on["id"], "10.97.1.0/24", network_id=lan["id"], metric=100)
+    _route(api, o["id"], a["id"], off["id"], "10.97.1.0/24", network_id=lan["id"], metric=200,
+           enabled=False)
+
+    row = _ov(api)[a["id"]]["overlay_routes"]
+    assert len(row) == 1
+    assert (row[0]["state"], row[0]["redundant"], row[0]["network_id"]) == ("degraded", True, lan["id"])
+
+    r = api.c.get("/api/topology")
+    assert r.status_code == 200, r.text
+    edges = [e for e in r.json()["edges"]
+             if e["kind"] == "overlay-route" and e["data"]["subnet"] == "10.97.1.0/24"]
+    assert len(edges) == 1
+    assert (row[0]["state"], row[0]["redundant"]) == (edges[0]["data"]["state"], edges[0]["data"]["redundant"])
+
+
 def test_overview_overlay_routes_of_another_overlay_are_not_peers(api):
     a, b = api.site("A"), api.site("B")
     o1 = _overlay(api, name="one")
