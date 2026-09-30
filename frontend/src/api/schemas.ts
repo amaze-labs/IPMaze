@@ -457,7 +457,8 @@ export const HostSchema = z.object({
   // The full eligible HA placement set (#69), including the primary
   // (parent_host_id). Single-parent VMs get a 1-element set.
   parent_host_ids: z.array(z.string().uuid()).default([]),
-  user_id: z.string().uuid(),
+  // Null on rows created by a tenant service-account token.
+  user_id: z.string().uuid().nullable(),
   tenant_id: tenantIdField,
   created_at: z.string(),
   updated_at: z.string(),
@@ -936,6 +937,109 @@ export const BondUpdateSchema = z.object({
 export type Bond = z.infer<typeof BondSchema>;
 export type BondCreate = z.infer<typeof BondCreateSchema>;
 export type BondUpdate = z.infer<typeof BondUpdateSchema>;
+
+// =====================================================================
+// HOST OVERVIEW (read model: GET /api/hosts/overview[?host_id=])
+// =====================================================================
+//
+// One aggregated row per host: what the hosts list, the inline panel and the
+// detail page render. Every key is always present — `null` when not
+// applicable — so these are nullable, never optional (same contract as
+// /networks/{id}/addresses). Declared after the INTERFACE, APPLIANCE and
+// BOND sections because it reuses their enums (module-level consts).
+
+export const RefSchema = z.object({ id: z.string().uuid(), name: z.string() });
+export type Ref = z.infer<typeof RefSchema>;
+
+export const HostOverviewNetworkSchema = z.object({
+  id: z.string().uuid(),
+  subnet: z.string(),
+  vlan: z.number().int().nullable(),
+  description: z.string().nullable(),
+  site_id: z.string().uuid(),
+});
+export type HostOverviewNetwork = z.infer<typeof HostOverviewNetworkSchema>;
+
+// Where an interface's cable lands. One flat shape for both ends: the
+// appliance_* / port_* keys are set for `kind: "appliance"`, the host_id /
+// hostname / interface_* keys for `kind: "host"`, the others are null.
+export const CabledToSchema = z.object({
+  kind: z.enum(["appliance", "host"]),
+  appliance_id: z.string().uuid().nullable(),
+  appliance_name: z.string().nullable(),
+  appliance_kind: z.enum(APPLIANCE_KINDS).nullable(),
+  port_number: z.number().int().nullable(),
+  port_label: z.string().nullable(),
+  port_role: z.enum(PORT_ROLES).nullable(),
+  host_id: z.string().uuid().nullable(),
+  hostname: z.string().nullable(),
+  interface_id: z.string().uuid().nullable(),
+  interface: z.string().nullable(),
+});
+export type CabledTo = z.infer<typeof CabledToSchema>;
+
+// A VM interface's attachment to a bridge interface on one of its nodes.
+export const HostOverviewBridgeSchema = z.object({
+  bridge_interface_id: z.string().uuid(),
+  host_id: z.string().uuid(),
+  hostname: z.string(),
+  interface: z.string(),
+});
+export type HostOverviewBridge = z.infer<typeof HostOverviewBridgeSchema>;
+
+export const HostOverviewInterfaceSchema = z.object({
+  id: z.string().uuid(),
+  name: z.string(),
+  ip: z.string().nullable(),
+  mac: z.string().nullable(),
+  addressing: AddressingSchema,
+  tagged: z.boolean(),
+  network: HostOverviewNetworkSchema.nullable(),
+  bond_id: z.string().uuid().nullable(),
+  represents_bond_id: z.string().uuid().nullable(),
+  bridged_to_interface_id: z.string().uuid().nullable(),
+  cabled_to: CabledToSchema.nullable(),
+  bridges: z.array(HostOverviewBridgeSchema),
+});
+export type HostOverviewInterface = z.infer<typeof HostOverviewInterfaceSchema>;
+
+export const HostOverviewBondSchema = z.object({
+  id: z.string().uuid(),
+  name: z.string(),
+  mode: z.enum(BOND_MODES),
+  // In bond order: first = primary (active-backup).
+  member_ids: z.array(z.string().uuid()),
+  interface_id: z.string().uuid().nullable(),
+});
+export type HostOverviewBond = z.infer<typeof HostOverviewBondSchema>;
+
+export const HostOverviewSchema = z.object({
+  id: z.string().uuid(),
+  hostname: z.string(),
+  description: z.string().nullable(),
+  kind: z.enum(HOST_KINDS),
+  external_source: z.string().nullable(),
+  external_id: z.string().nullable(),
+  created_at: z.string(),
+  updated_at: z.string(),
+  // Derived from the interfaces' networks (derive_host_sites): null when the
+  // host has no voting interface or they span several sites.
+  site_id: z.string().uuid().nullable(),
+  // Membership (Host.cluster_id).
+  cluster: RefSchema.nullable(),
+  // VM only: the cluster its eligible nodes belong to.
+  derived_cluster: RefSchema.nullable(),
+  labels: z.array(RefSchema),
+  // Current node; null under HA when it is unknown.
+  parent_host_id: z.string().uuid().nullable(),
+  // Eligible placement set (includes parent_host_id when set).
+  parent_host_ids: z.array(z.string().uuid()),
+  // Physical only: VMs whose eligible set contains this host, by hostname.
+  guest_ids: z.array(z.string().uuid()),
+  interfaces: z.array(HostOverviewInterfaceSchema),
+  bonds: z.array(HostOverviewBondSchema),
+});
+export type HostOverview = z.infer<typeof HostOverviewSchema>;
 
 // =====================================================================
 // AUDIT EVENT (read-only) — mirrors backend AuditEventRead
