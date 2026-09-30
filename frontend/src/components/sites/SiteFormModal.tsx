@@ -94,6 +94,11 @@ export function SiteFormModal({
     mutationFn: async () => deleteSite(site!.id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["sites"] });
+      // The DB cascades the site's networks (and their interfaces): the
+      // networks list and its usage / addresses must not keep showing them.
+      queryClient.invalidateQueries({ queryKey: ["networks"] });
+      queryClient.invalidateQueries({ queryKey: ["interfaces"] });
+      queryClient.invalidateQueries({ queryKey: ["topology"] });
       setConfirmDeleteOpen(false);
       onClose();
     },
