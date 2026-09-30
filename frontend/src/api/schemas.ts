@@ -1042,6 +1042,81 @@ export const HostOverviewSchema = z.object({
 export type HostOverview = z.infer<typeof HostOverviewSchema>;
 
 // =====================================================================
+// SITE OVERVIEW (read model: GET /api/sites/overview[?site_id=])
+// =====================================================================
+//
+// One aggregated row per site for the cards and the detail (spec §2.1).
+// Every key is always present (`null` / `[]` / `0` when not applicable), so
+// nullable, never optional — same contract as the host overview.
+
+export const SiteOverviewClusterSchema = z.object({
+  id: z.string().uuid(),
+  name: z.string(),
+  // Members of the cluster whose derived site is this one.
+  hosts: z.number().int(),
+  // VMs placed on those members (derived from host_parent, never stored).
+  guests: z.number().int(),
+});
+export type SiteOverviewCluster = z.infer<typeof SiteOverviewClusterSchema>;
+
+export const SiteOverviewAppliancesSchema = z.object({
+  router: z.number().int(),
+  switch: z.number().int(),
+  ap: z.number().int(),
+});
+export type SiteOverviewAppliances = z.infer<typeof SiteOverviewAppliancesSchema>;
+
+// A SiteVpn oriented from this site: `local_ip` is this site's end. No state
+// (the model has none).
+export const SiteOverviewVpnSchema = z.object({
+  id: z.string().uuid(),
+  name: z.string().nullable(),
+  peer_site_id: z.string().uuid(),
+  local_ip: z.string(),
+  peer_ip: z.string(),
+});
+export type SiteOverviewVpn = z.infer<typeof SiteOverviewVpnSchema>;
+
+export const OVERLAY_ROUTE_STATES = ["up", "degraded", "down"] as const;
+export type OverlayRouteState = (typeof OVERLAY_ROUTE_STATES)[number];
+
+// Enabled routes advertised at this site, grouped by (overlay, subnet).
+// `state` / `redundant` are derived server-side from the router members,
+// never stored. `network_id` is set only on an exact CIDR match.
+export const SiteOverviewOverlayRouteSchema = z.object({
+  overlay_id: z.string().uuid(),
+  overlay_name: z.string(),
+  provider: z.string(),
+  subnet: z.string(),
+  network_id: z.string().uuid().nullable(),
+  state: z.enum(OVERLAY_ROUTE_STATES),
+  redundant: z.boolean(),
+  peer_site_ids: z.array(z.string().uuid()),
+});
+export type SiteOverviewOverlayRoute = z.infer<typeof SiteOverviewOverlayRouteSchema>;
+
+export const SiteOverviewSchema = z.object({
+  site_id: z.string().uuid(),
+  // Network aggregates, from the same network_allocation() as
+  // /api/networks/usage.
+  networks: z.number().int(),
+  networks_full: z.number().int(),
+  usable: z.number().int(),
+  allocated: z.number().int(),
+  dhcp_pool: z.number().int(),
+  free: z.number().int(),
+  // Hosts whose derived site is this one (Unplaced hosts count nowhere).
+  hosts: z.number().int(),
+  physical: z.number().int(),
+  virtual: z.number().int(),
+  clusters: z.array(SiteOverviewClusterSchema),
+  appliances: SiteOverviewAppliancesSchema,
+  vpns: z.array(SiteOverviewVpnSchema),
+  overlay_routes: z.array(SiteOverviewOverlayRouteSchema),
+});
+export type SiteOverview = z.infer<typeof SiteOverviewSchema>;
+
+// =====================================================================
 // AUDIT EVENT (read-only) — mirrors backend AuditEventRead
 // =====================================================================
 
