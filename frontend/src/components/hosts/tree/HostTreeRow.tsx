@@ -272,7 +272,7 @@ export function HostTreeRow(p: HostTreeRowProps): ReactNode {
       </div>
       {/* 46px = caret + icon + their gaps: phone addresses line up under the hostname. */}
       <div id={addrId(row.id)} className={`col-start-2 md:col-start-auto flex min-w-0 flex-col justify-center pb-2 pl-[46px] md:pl-0 md:pr-2 ${frame.compact ? "md:py-0.5" : "md:py-1.5"} ${fade}`}>
-        <HostAddresses row={row} highlightIfaceId={p.highlightIfaceId} compact={frame.compact} />
+        <HostAddresses row={row} highlightIfaceId={p.highlightIfaceId} lines="one" />
       </div>
       <div className={`relative hidden md:flex items-center justify-end ${fade}`}>
         {upd && (

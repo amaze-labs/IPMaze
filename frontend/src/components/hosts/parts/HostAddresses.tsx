@@ -21,7 +21,15 @@ function lineTitle(iface: HostOverviewInterface): string {
   return parts.join(" · ");
 }
 
-function Line({ iface, highlighted }: { iface: HostOverviewInterface; highlighted: boolean }) {
+function Line({
+  iface,
+  highlighted,
+  extra,
+}: {
+  iface: HostOverviewInterface;
+  highlighted: boolean;
+  extra?: ReactNode;
+}) {
   let addr: ReactNode;
   let tag: string | null;
   // `VLAN 20` / a subnet is a number to scan down a column: mono. The
@@ -43,35 +51,73 @@ function Line({ iface, highlighted }: { iface: HostOverviewInterface; highlighte
   return (
     <span
       className={
-        "flex items-baseline gap-2 min-w-0 rounded px-1 -mx-1 " +
+        "flex flex-1 items-baseline gap-2 min-w-0 rounded px-1 -mx-1 " +
         (highlighted ? "bg-primary/10 ring-1 ring-primary/30" : "")
       }
       title={lineTitle(iface)}
     >
       <span className="font-mono tabular-nums text-[13px] leading-5 min-w-[15ch] shrink-0">{addr}</span>
       {tag && <span className={`text-[11px] text-default-400 truncate ${mono ? "font-mono tabular-nums" : ""}`}>{tag}</span>}
+      {extra}
+    </span>
+  );
+}
+
+/** `+N` after the one address a list row shows; the native title lists the
+ *  rest (a HeroUI Tooltip per row would add an overlay and a tab stop). */
+function More({ others }: { others: HostOverviewInterface[] }) {
+  if (others.length === 0) return null;
+  return (
+    <span
+      className="ml-auto shrink-0 rounded-full border border-foreground/[0.10] px-1.5 font-mono text-[10px] leading-4 text-default-400"
+      title={others.map((i) => `${i.name}  ${i.ip ?? i.addressing}`).join("\n")}
+    >
+      +{others.length}
     </span>
   );
 }
 
 /**
- * The Addresses column (§3.3): every interface on its own line, in the
- * backend's order (by IP, IP-less last). `compact` keeps the first two — plus
- * the highlighted one when a search pointed past them — and folds the rest
- * into `+N`.
+ * The Addresses column (§3.3), in the backend's order (by IP, IP-less last).
+ *
+ * - `lines="one"` (the list rows): ONE address — the search hit when there is
+ *   one, else the first interface that has an address or a DHCP lease — and
+ *   `+N` for the others, so every row has the same height. Interfaces with
+ *   no address at all (bond members, bridge ports, `addressing: none`) are
+ *   left out of the row entirely; the inline panel and the detail list them.
+ * - `compact`: the first two lines (plus the hit), the rest folded into `+N`.
+ * - default: every interface on its own line.
  */
 export function HostAddresses({
   row,
   highlightIfaceId,
   compact = false,
+  lines = "all",
 }: {
   row: HostOverview;
   highlightIfaceId?: string | null;
   compact?: boolean;
+  lines?: "all" | "one";
 }) {
   const ifaces = row.interfaces;
   if (ifaces.length === 0) {
     return <span className="text-xs italic text-default-400/70">no interfaces</span>;
+  }
+
+  if (lines === "one") {
+    const addressed = ifaces.filter((i) => i.addressing !== "none" || i.ip);
+    const pool = addressed.length > 0 ? addressed : ifaces;
+    const primary = (highlightIfaceId && pool.find((i) => i.id === highlightIfaceId)) || pool[0];
+    const others = addressed.filter((i) => i !== primary);
+    return (
+      <span className="flex min-w-0">
+        <Line
+          iface={primary}
+          highlighted={primary.id === highlightIfaceId}
+          extra={<More others={others} />}
+        />
+      </span>
+    );
   }
 
   let shown = ifaces;

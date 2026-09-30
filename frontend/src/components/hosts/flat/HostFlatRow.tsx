@@ -216,7 +216,7 @@ function HostFlatRowImpl(props: HostFlatRowProps) {
         )}
         {cols.addresses && (
           <td className={`${td} whitespace-normal`}>
-            <HostAddresses row={row} highlightIfaceId={hitIfaceId} />
+            <HostAddresses row={row} highlightIfaceId={hitIfaceId} lines="one" />
           </td>
         )}
         {cols.labels && (

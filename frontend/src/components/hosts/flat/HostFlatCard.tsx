@@ -43,7 +43,7 @@ export function HostFlatCard({
         Site · {row.site_id ? (siteName ?? "Unknown site") : "Unplaced"}
       </div>
       <div className="mt-1">
-        <HostAddresses row={row} highlightIfaceId={hitIfaceId} compact />
+        <HostAddresses row={row} highlightIfaceId={hitIfaceId} lines="one" />
       </div>
     </div>
   );
