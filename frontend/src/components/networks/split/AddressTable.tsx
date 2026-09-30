@@ -355,11 +355,35 @@ function TableRow({ r, highlighted }: { r: Row; highlighted: boolean }) {
         {row.hostname ? (
           <div className="flex items-center gap-2 min-w-0">
             <Icon size={13} className="text-default-400 shrink-0" />
-            <span className="font-medium truncate" title={row.hostname}>
-              {row.hostname}
-            </span>
+            {linkTo ? (
+              // The row's click is for the mouse; this link is what Tab
+              // reaches. It stops the event so the row does not open the
+              // target a second time (ctrl-click would open two tabs).
+              <Link
+                to={linkTo}
+                onClick={(e) => e.stopPropagation()}
+                onAuxClick={(e) => e.stopPropagation()}
+                title={row.hostname}
+                className="font-medium truncate rounded-small hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+              >
+                {row.hostname}
+              </Link>
+            ) : (
+              <span className="font-medium truncate" title={row.hostname}>
+                {row.hostname}
+              </span>
+            )}
             {row.cluster && <ClusterChip cluster={row.cluster} />}
           </div>
+        ) : linkTo ? (
+          <Link
+            to={linkTo}
+            onClick={(e) => e.stopPropagation()}
+            onAuxClick={(e) => e.stopPropagation()}
+            className="text-xs text-default-400 rounded-small hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+          >
+            Open
+          </Link>
         ) : (
           dash
         )}

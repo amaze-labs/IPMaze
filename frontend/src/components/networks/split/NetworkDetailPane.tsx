@@ -249,6 +249,7 @@ function NetworkDetail({
           onBlockChange={setBlock}
           onAddHostAt={onAddHostAt}
           canWrite={canWrite}
+          addressesLoading={addressesLoading}
         />
       </section>
 

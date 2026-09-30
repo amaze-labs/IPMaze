@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { ArrowDownUp, ChevronDown, Layers, MapPin, Network as NetworkIcon, Plus, Search, SearchX } from "lucide-react";
 
-import type { Network, NetworkAddress, NetworkUsage, Site } from "@/api/schemas";
+import type { Network, NetworkAddress, NetworkUsage, Site, Wifi } from "@/api/schemas";
 import { EmptyState } from "@/components/common/EmptyState";
 import { Button } from "@/components/ui/Button";
 import { SelectInput, SelectItem, TextInput } from "@/components/ui/fields";
@@ -20,11 +20,13 @@ export interface IpSearchHit {
   network: Network | null;          // null = no network contains it
   address: NetworkAddress | null;   // owner row when known (page fills it from the addresses query)
   pending?: boolean;                // the network's addresses are still loading: owner unknown yet
+  failed?: boolean;                 // the addresses query failed: owner unknown, and it says so
 }
 
 export interface NetworkListPaneProps {
   networks: Network[];              // already site-scoped by the page
   sites: Site[];
+  wifis: Wifi[];                    // the SSID a network carries is searchable text
   usageById: Map<string, NetworkUsage>;
   supernets: Supernet[];
   advertisedIds: Set<string>;
@@ -89,6 +91,7 @@ const byName = (a: string, b: string) => a.localeCompare(b, undefined, { sensiti
 export function NetworkListPane({
   networks,
   sites,
+  wifis,
   usageById,
   supernets,
   advertisedIds,
@@ -114,6 +117,7 @@ export function NetworkListPane({
   const siteScoped = siteId != null; // ⇒ one group, header hidden
   const siteById = useMemo(() => new Map(sites.map((s) => [s.id, s])), [sites]);
   const sortedSites = useMemo(() => [...sites].sort((a, b) => byName(a.name, b.name)), [sites]);
+  const ssidById = useMemo(() => new Map(wifis.map((w) => [w.id, w.ssid])), [wifis]);
   const parsedById = useMemo(
     () => new Map<string, ParsedSubnet | null>(networks.map((n) => [n.id, parseSubnet(n.subnet)])),
     [networks]
@@ -127,13 +131,14 @@ export function NetworkListPane({
     if (!filtering) return networks;
     const tokens = query.split(/\s+/);
     return networks.filter((n) => {
-      const hay = [networkSearchText(n, siteById.get(n.site_id)?.name), n.gateway]
+      // The detail header shows the SSID, so it is typeable here too.
+      const hay = [networkSearchText(n, siteById.get(n.site_id)?.name), n.gateway, n.wifi_id && ssidById.get(n.wifi_id)]
         .filter(Boolean)
         .join(" ")
         .toLowerCase();
       return tokens.every((t) => hay.includes(t));
     });
-  }, [filtering, query, networks, siteById]);
+  }, [filtering, query, networks, siteById, ssidById]);
 
   // ---- layout: groups (site sort) or one flat, headerless group.
   const groups = useMemo(() => {
@@ -597,7 +602,13 @@ function SearchAnswer({
       </>
     );
   }
-
+  if (hit.failed) {
+    return (
+      <>
+        {ip} is in {where}, <span className="text-warning">couldn't check the owner</span>
+      </>
+    );
+  }
 
   // No owner row: answer what the network row alone can tell before calling
   // the address free.

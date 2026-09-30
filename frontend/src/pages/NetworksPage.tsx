@@ -22,6 +22,7 @@ import { useTenant } from "@/auth/TenantContext";
 import { SITE_PARAM, useSiteScopedFilters } from "@/lib/useSiteScope";
 import { findOwningNetwork, looksLikeIp } from "@/lib/ipSearch";
 import { ipInCidr } from "@/lib/ip";
+import { intToIp, ipToInt } from "@/lib/subnet";
 import { aggregateUsage } from "@/lib/utilization";
 import { advertisedNetworkIds, deriveSupernets, overlayNetworkIds } from "@/lib/overlaySupernets";
 
@@ -149,7 +150,15 @@ export function NetworksPage() {
   const searchInputRef = useRef<HTMLInputElement | null>(null);
 
   const trimmed = search.trim();
-  const ipQuery = looksLikeIp(trimmed) ? trimmed : null;
+  // Canonical once (`10.10.20.044` → `10.10.20.44`): the owner compare, the
+  // highlight and the answer all use the form the API returns. Anything that
+  // is not a valid IPv4 (IPv6, `999.1.1.1`) stays as typed and simply finds
+  // no network.
+  const ipQuery = useMemo(() => {
+    if (!looksLikeIp(trimmed)) return null;
+    const n = ipToInt(trimmed);
+    return Number.isNaN(n) ? trimmed : intToIp(n);
+  }, [trimmed]);
   // Searched across every network, so an IP of another site still resolves.
   // A network being deleted is no hit: its addresses would refetch into a 404.
   const hitNetwork = useMemo(() => {
@@ -166,9 +175,11 @@ export function NetworksPage() {
   const searchHit: IpSearchHit | null = useMemo(() => {
     if (!ipQuery) return null;
     const address = hitNetwork ? hitAddressesQ.data?.find((a) => a.ip === ipQuery) ?? null : null;
-    // A failed owner lookup is not "free" either: keep saying "checking…".
-    const pending = !!hitNetwork && (hitAddressesQ.isLoading || hitAddressesQ.isError);
-    return { ip: ipQuery, network: hitNetwork, address, pending };
+    const pending = !!hitNetwork && hitAddressesQ.isLoading;
+    // A failed owner lookup is not "free" either, and not "checking…" forever:
+    // it says so (a refetch that succeeds clears it).
+    const failed = !!hitNetwork && !address && hitAddressesQ.isError;
+    return { ip: ipQuery, network: hitNetwork, address, pending, failed };
   }, [ipQuery, hitNetwork, hitAddressesQ.data, hitAddressesQ.isLoading, hitAddressesQ.isError]);
 
   // A dotted quad selects its network — once per query, so clicking another
@@ -299,6 +310,7 @@ export function NetworksPage() {
       <NetworkListPane
         networks={scoped}
         sites={sites}
+        wifis={wifis}
         usageById={usageById}
         supernets={supernets}
         advertisedIds={advertisedIds}

@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useContext, useLayoutEffect, useState, type ReactNode } from "react";
 
 interface PageLayoutState {
   fullBleed: boolean;
@@ -15,10 +15,12 @@ export function PageLayoutProvider({ children }: { children: ReactNode }) {
 export const usePageLayout = () => useContext(Ctx);
 
 /** Opt the current page out of the 1400px container: it gets the whole
- *  content area, edge to edge, viewport-high. Resets on unmount. */
+ *  content area, edge to edge, viewport-high. Resets on unmount. A layout
+ *  effect, so the shell switches before the first paint: a passive effect
+ *  would paint one frame of the page inside the padded container. */
 export function useFullBleedLayout() {
   const { setFullBleed } = usePageLayout();
-  useEffect(() => {
+  useLayoutEffect(() => {
     setFullBleed(true);
     return () => setFullBleed(false);
   }, [setFullBleed]);

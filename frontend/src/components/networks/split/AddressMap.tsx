@@ -33,6 +33,8 @@ export interface AddressMapProps {
   /** Enables the readout's "Add host here" on a free address. */
   onAddHostAt?: (ip: string | null) => void;
   canWrite?: boolean;
+  /** Addresses still loading: an unowned cell is "checking…", never free. */
+  addressesLoading?: boolean;
 }
 
 /** Above this many /24 blocks (bigger than a /16) there is no map. */
@@ -175,6 +177,7 @@ export default function AddressMap({
   onBlockChange,
   onAddHostAt,
   canWrite = true,
+  addressesLoading = false,
 }: AddressMapProps) {
   const parsed = useMemo(() => parseSubnet(network.subnet), [network.subnet]);
   const count = blockCount(network.subnet);
@@ -334,7 +337,10 @@ export default function AddressMap({
                 style={{ top: hover.top }}
               >
                 <span className="font-mono tabular-nums">{intToIp(hover.n)}</span>
-                <span className="text-default-400"> · {ownerText(hoverRow, hoverInPool)}</span>
+                <span className="text-default-400">
+                  {" · "}
+                  {!hoverRow && addressesLoading ? "checking…" : ownerText(hoverRow, hoverInPool)}
+                </span>
               </div>
             )}
           </div>
@@ -365,6 +371,7 @@ export default function AddressMap({
           inPool={highlightInt >= poolStart && highlightInt <= poolEnd}
           onAddHostAt={onAddHostAt}
           canWrite={canWrite}
+          loading={addressesLoading}
         />
       </div>
     </div>
@@ -387,6 +394,7 @@ function Readout({
   inPool,
   onAddHostAt,
   canWrite,
+  loading,
 }: {
   network: Network;
   addresses: NetworkAddress[];
@@ -394,6 +402,7 @@ function Readout({
   inPool: boolean;
   onAddHostAt?: (ip: string | null) => void;
   canWrite: boolean;
+  loading: boolean;
 }) {
   const { copied, copy } = useCopyOnClick(highlightIp ?? "");
   const shell = "self-start rounded-2xl border border-foreground/[0.06] bg-content1/60 px-4 py-3 text-sm min-h-[88px]";
@@ -410,6 +419,9 @@ function Readout({
   }
 
   const row = addresses.find((a) => a.ip === highlightIp);
+  // No row yet only because the rows have not arrived: the owner is unknown,
+  // so no "free" and no "Add host here" (a search hit lands here at once).
+  const checking = !row && loading;
   const linkTo = row ? rowLinkTarget(row) : null;
   const Icon = row ? ownerIcon(row) : null;
   const linkLabel = row?.host_id ? "Open host" : row?.vip_id ? "Open VIP" : "Open appliances";
@@ -429,7 +441,7 @@ function Readout({
     <div className={shell} aria-live="polite">
       <div className="flex items-center gap-2 flex-wrap">
         <span className="font-mono tabular-nums text-[15px] font-medium">{highlightIp}</span>
-        {row ? <KindChips row={row} /> : <FreeChip inPool={inPool} />}
+        {row ? <KindChips row={row} /> : checking ? null : <FreeChip inPool={inPool} />}
       </div>
 
       <div className="mt-1.5 flex items-center gap-2 flex-wrap text-default-400 min-w-0">
@@ -450,11 +462,14 @@ function Readout({
             {(row.label ?? row.model) && <span className="truncate">{row.label ?? row.model}</span>}
           </>
         )}
-        {!row && (inPool ? "Inside the DHCP pool, handed out by the server" : "free — nobody owns this address")}
+        {checking && "checking…"}
+        {!row &&
+          !checking &&
+          (inPool ? "Inside the DHCP pool, handed out by the server" : "free — nobody owns this address")}
       </div>
 
       <div className="mt-2.5 flex gap-1.5 flex-wrap">
-        {!row && !inPool && onAddHostAt && (
+        {!row && !checking && !inPool && onAddHostAt && (
           <ReadOnlyTooltip show={!canWrite}>
             <Button
               variant="primary"

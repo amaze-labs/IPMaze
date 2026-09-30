@@ -69,8 +69,9 @@ export default function FactTiles({ network, gatewayRow, usage }: FactTilesProps
             )
           }
         />
-        {/* Tagged/untagged is not stored: the VLAN tile shows the number only. */}
-        <Tile label="VLAN" value={network.vlan ?? "untagged"} />
+        {/* Tagged/untagged is not stored: the VLAN tile shows the number only,
+            and a network without one says "none" (it may well be tagged). */}
+        <Tile label="VLAN" value={network.vlan ?? "none"} />
         <Tile
           label="DHCP"
           value={hasPool ? `${network.dhcp_start} – ${shorten(network.dhcp_start!, network.dhcp_end!)}` : "none"}

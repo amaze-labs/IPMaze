@@ -49,10 +49,6 @@ export function parseCidr(value: string): ParsedCidr | null {
   return { network: intToIp((ipInt & mask) >>> 0), prefix };
 }
 
-export function isValidCidr(value: string): boolean {
-  return parseCidr(value) !== null;
-}
-
 /**
  * The n-th usable host address inside `cidr` (n=1 → first usable host, i.e.
  * network + 1). Returns null when the subnet is malformed or `n` falls outside
