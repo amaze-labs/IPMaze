@@ -202,8 +202,10 @@ export function SiteDetailsPage() {
     mutationFn: async () => deleteSite(siteId as string),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["sites"] });
+      // The cascade takes the site's networks and their interfaces with it.
       queryClient.invalidateQueries({ queryKey: ["networks"] });
       queryClient.invalidateQueries({ queryKey: ["interfaces"] });
+      queryClient.invalidateQueries({ queryKey: ["hosts"] });
       navigate("/sites");
     },
   });

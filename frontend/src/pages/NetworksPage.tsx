@@ -257,6 +257,7 @@ export function NetworksPage() {
       queryClient.removeQueries({ queryKey: ["networks", id, "addresses"], exact: true });
       queryClient.invalidateQueries({ queryKey: ["networks"] });
       queryClient.invalidateQueries({ queryKey: ["interfaces"] });
+      queryClient.invalidateQueries({ queryKey: ["hosts"] });
       queryClient.invalidateQueries({ queryKey: ["vips"] });
       queryClient.invalidateQueries({ queryKey: ["topology"] });
     },

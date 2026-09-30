@@ -141,6 +141,8 @@ export function AppliancePortFormModal({
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["appliances"] });
       queryClient.invalidateQueries({ queryKey: ["appliance", applianceId] });
+      // A cabled host interface shows the port's number, label and role.
+      queryClient.invalidateQueries({ queryKey: ["hosts"] });
       onClose();
     },
   });

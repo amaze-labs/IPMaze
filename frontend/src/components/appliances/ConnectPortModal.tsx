@@ -132,6 +132,8 @@ export function ConnectPortModal({
       queryClient.invalidateQueries({ queryKey: ["appliance", applianceId] });
       queryClient.invalidateQueries({ queryKey: ["appliance-links"] });
       queryClient.invalidateQueries({ queryKey: ["interfaces"] });
+      // The host interface's `cabled_to` on the hosts overview rows.
+      queryClient.invalidateQueries({ queryKey: ["hosts"] });
       onClose();
     },
   });

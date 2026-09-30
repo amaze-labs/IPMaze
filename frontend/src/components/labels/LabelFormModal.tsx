@@ -71,6 +71,8 @@ export function LabelFormModal({
       isEdit ? updateLabel(label!.id, input) : createLabel(input),
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: ["labels"] });
+      // A rename changes the label chips on the hosts overview rows.
+      queryClient.invalidateQueries({ queryKey: ["hosts"] });
       if (!isEdit) onCreated?.(data);
       onClose();
     },
@@ -82,7 +84,7 @@ export function LabelFormModal({
     mutationFn: async () => deleteLabel(label!.id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["labels"] });
-      // Hosts using this label may be invalidated too once we have hosts
+      // Hosts carrying this label lose the chip.
       queryClient.invalidateQueries({ queryKey: ["hosts"] });
       setConfirmDeleteOpen(false);
       onClose();

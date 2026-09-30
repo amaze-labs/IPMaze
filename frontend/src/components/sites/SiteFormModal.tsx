@@ -98,6 +98,7 @@ export function SiteFormModal({
       // networks list and its usage / addresses must not keep showing them.
       queryClient.invalidateQueries({ queryKey: ["networks"] });
       queryClient.invalidateQueries({ queryKey: ["interfaces"] });
+      queryClient.invalidateQueries({ queryKey: ["hosts"] });
       queryClient.invalidateQueries({ queryKey: ["topology"] });
       setConfirmDeleteOpen(false);
       onClose();

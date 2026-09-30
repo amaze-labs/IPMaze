@@ -228,6 +228,8 @@ export function InterfaceFormModal({
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["interfaces"] });
       queryClient.invalidateQueries({ queryKey: ["networks"] });
+      // The hosts overview rows (list, tree, detail) carry every interface.
+      queryClient.invalidateQueries({ queryKey: ["hosts"] });
       onClose();
     },
   });
