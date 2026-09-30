@@ -23,7 +23,14 @@ from typing import List, Optional
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    ValidationError,
+    field_validator,
+    model_validator,
+)
 from sqlmodel import Session, select
 
 from dependencies import get_session, get_context, require_write, RequestContext
@@ -36,6 +43,7 @@ from models import (
     ROLE_ADMIN,
     SITE_IMAGE_MAX_BASE64_CHARS,
     normalize_base64_image,
+    normalize_site_emoji,
     ApplianceLink,
     AppliancePort,
     AppliancePortBase,
@@ -104,6 +112,7 @@ class SiteIn(BaseModel):
     latitude: float
     longitude: float
     image_base64: Optional[str] = None
+    icon_emoji: Optional[str] = None
     download_mbps: Optional[float] = None
     upload_mbps: Optional[float] = None
     public_subnet: Optional[str] = None
@@ -116,6 +125,19 @@ class SiteIn(BaseModel):
         return normalize_base64_image(
             v, SITE_IMAGE_MAX_BASE64_CHARS, "Site image"
         )
+
+    @field_validator("icon_emoji", mode="before")
+    @classmethod
+    def _validate_emoji(cls, v):
+        return normalize_site_emoji(v)
+
+    @model_validator(mode="after")
+    def _photo_wins_over_emoji(self):
+        # The CRUD path answers 422 when both are sent; a backup must
+        # restore instead, so the photo is kept and the emoji dropped.
+        if self.image_base64 is not None and self.icon_emoji is not None:
+            self.icon_emoji = None
+        return self
 
 
 class WifiIn(BaseModel):
@@ -582,6 +604,7 @@ def export_all(
                 "latitude": s.latitude,
                 "longitude": s.longitude,
                 "image_base64": s.image_base64,
+                "icon_emoji": s.icon_emoji,
                 "download_mbps": s.download_mbps,
                 "upload_mbps": s.upload_mbps,
                 "public_subnet": s.public_subnet,
@@ -923,6 +946,7 @@ def import_all(
                 "name": s.name, "description": s.description,
                 "latitude": s.latitude, "longitude": s.longitude,
                 "image_base64": s.image_base64,
+                "icon_emoji": s.icon_emoji,
                 "download_mbps": s.download_mbps,
                 "upload_mbps": s.upload_mbps,
                 "public_subnet": s.public_subnet,
@@ -1771,6 +1795,7 @@ def import_all(
             latitude=s.latitude,
             longitude=s.longitude,
             image_base64=s.image_base64,
+            icon_emoji=s.icon_emoji,
             download_mbps=s.download_mbps,
             upload_mbps=s.upload_mbps,
             public_subnet=s.public_subnet,

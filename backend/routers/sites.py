@@ -106,6 +106,12 @@ def _scope_speedtests_to_site(stmt, site: Site):
     return stmt.where(SiteSpeedtest.tenant_id == site.tenant_id)
 
 
+_LOOK_CONFLICT = (
+    "A site shows either an emoji or a photo: send icon_emoji or "
+    "image_base64, not both"
+)
+
+
 @router.post("/api/sites", status_code=201, response_model=SiteRead, tags=["sites"])
 def create_site(
     site: SiteCreate,
@@ -113,6 +119,8 @@ def create_site(
     ctx: RequestContext = Depends(get_context),
 ):
     require_write(ctx)
+    if site.icon_emoji is not None and site.image_base64 is not None:
+        raise HTTPException(status_code=422, detail=_LOOK_CONFLICT)
     db_site = Site(
         **site.model_dump(), tenant_id=ctx.tenant_id, **owner_fields(ctx)
     )
@@ -132,7 +140,19 @@ def update_site(
     require_write(ctx)
     site_db = scoped_get(session, Site, site_id, ctx, "Site not found")
 
-    for key, value in site.model_dump(exclude_unset=True).items():
+    changes = site.model_dump(exclude_unset=True)
+    # A site's look is the emoji OR the photo: setting one clears the
+    # other, asking for both at once is a contradiction.
+    new_emoji = changes.get("icon_emoji")
+    new_image = changes.get("image_base64")
+    if new_emoji is not None and new_image is not None:
+        raise HTTPException(status_code=422, detail=_LOOK_CONFLICT)
+    if new_emoji is not None:
+        changes["image_base64"] = None
+    elif new_image is not None:
+        changes["icon_emoji"] = None
+
+    for key, value in changes.items():
         setattr(site_db, key, value)
 
     session.add(site_db)

@@ -139,6 +139,11 @@ AVATAR_MAX_BASE64_CHARS = 100_000
 # ~375 KB of raw image.
 SITE_IMAGE_MAX_BASE64_CHARS = 500_000
 
+# Upper bound for `Site.icon_emoji`, in code points. One emoji grapheme is
+# rarely more than 8 (a ZWJ couple with a kiss); 16 covers subdivision
+# flags and skin-toned ZWJ families with room to spare.
+SITE_EMOJI_MAX = 16
+
 NAME_MAX = 120
 HOSTNAME_MAX = 64
 DESCRIPTION_MAX = 500
@@ -259,6 +264,94 @@ def _normalize_avatar_base64(v):
 
 def _normalize_site_image_base64(v):
     return normalize_base64_image(v, SITE_IMAGE_MAX_BASE64_CHARS, "Site image")
+
+
+# Code points that are emoji on their own (the Unicode `Emoji` property,
+# approximated by ranges: the stdlib has no emoji data). Deliberately
+# excludes ASCII — digits, `#` and `*` only count as the base of a keycap.
+_EMOJI_SINGLE = frozenset(
+    (0x00A9, 0x00AE, 0x203C, 0x2049, 0x2122, 0x2139, 0x2328, 0x23CF,
+     0x24C2, 0x25B6, 0x25C0, 0x2934, 0x2935, 0x2B50, 0x2B55, 0x3030,
+     0x303D, 0x3297, 0x3299)
+)
+_EMOJI_RANGES = (
+    (0x2194, 0x2199), (0x21A9, 0x21AA), (0x231A, 0x231B),
+    (0x23E9, 0x23F3), (0x23F8, 0x23FA), (0x25AA, 0x25AB),
+    (0x25FB, 0x25FE), (0x2600, 0x27BF), (0x2B05, 0x2B07),
+    (0x2B1B, 0x2B1C), (0x1F000, 0x1F1E5), (0x1F200, 0x1F3FA),
+    (0x1F400, 0x1FAFF),
+)
+_REGIONAL_INDICATOR = (0x1F1E6, 0x1F1FF)
+_SKIN_TONE = (0x1F3FB, 0x1F3FF)
+_ZWJ = 0x200D
+_VS16 = 0xFE0F
+_KEYCAP = 0x20E3
+_KEYCAP_BASES = frozenset(map(ord, "0123456789#*"))
+_TAG_BLACK_FLAG = 0x1F3F4
+_TAG_RANGE = (0xE0020, 0xE007E)
+_TAG_CANCEL = 0xE007F
+
+
+def _in(cp: int, rng: tuple[int, int]) -> bool:
+    return rng[0] <= cp <= rng[1]
+
+
+def _is_emoji_base(cp: int) -> bool:
+    return cp in _EMOJI_SINGLE or any(_in(cp, r) for r in _EMOJI_RANGES)
+
+
+def _is_single_emoji(s: str) -> bool:
+    """True when `s` is exactly ONE emoji grapheme: a flag (two regional
+    indicators), a keycap (`1️⃣`), a tag flag (🏴 + tags + cancel), or a
+    ZWJ chain of emoji elements, each optionally followed by VS16 and/or
+    a skin tone. Two emojis side by side, or any plain text, is False."""
+    cps = [ord(c) for c in s]
+    n = len(cps)
+    if n == 0:
+        return False
+    # Flag: exactly two regional indicators.
+    if _in(cps[0], _REGIONAL_INDICATOR):
+        return n == 2 and _in(cps[1], _REGIONAL_INDICATOR)
+    # Keycap: [0-9#*] VS16? U+20E3.
+    if cps[0] in _KEYCAP_BASES:
+        return cps[1:] in ([_KEYCAP], [_VS16, _KEYCAP])
+    # Tag sequence (🏴󠁧󠁢󠁥󠁮󠁧󠁿): black flag, one or more tags, cancel tag.
+    if cps[0] == _TAG_BLACK_FLAG and n > 2 and _in(cps[1], _TAG_RANGE):
+        return cps[-1] == _TAG_CANCEL and all(
+            _in(cp, _TAG_RANGE) for cp in cps[1:-1]
+        )
+    # ZWJ chain: element (ZWJ element)*.
+    i = 0
+    while True:
+        if i >= n or not _is_emoji_base(cps[i]):
+            return False
+        i += 1
+        if i < n and cps[i] == _VS16:
+            i += 1
+        if i < n and _in(cps[i], _SKIN_TONE):
+            i += 1
+        if i == n:
+            return True
+        if cps[i] != _ZWJ:
+            return False
+        i += 1
+
+
+def normalize_site_emoji(v):
+    """Validate + normalize `Site.icon_emoji`. None / blank → None;
+    otherwise the stripped value must be exactly one emoji grapheme."""
+    if v is None:
+        return None
+    if not isinstance(v, str):
+        raise ValueError("Must be a single emoji")
+    v = v.strip()
+    if not v:
+        return None
+    if len(v) > SITE_EMOJI_MAX:
+        raise ValueError(f"Emoji must be at most {SITE_EMOJI_MAX} characters")
+    if not _is_single_emoji(v):
+        raise ValueError("Must be a single emoji")
+    return v
 
 
 def normalize_email_address(v):
@@ -617,6 +710,10 @@ class SiteBase(SQLModel):
     latitude: float
     longitude: float
     image_base64: Optional[str] = None
+    # One emoji shown instead of the photo — the two are mutually
+    # exclusive (enforced in routers/sites.py, not here, so an import
+    # carrying both can drop the emoji instead of failing).
+    icon_emoji: Optional[str] = Field(default=None, max_length=SITE_EMOJI_MAX)
     download_mbps: Optional[float] = None
     upload_mbps: Optional[float] = None
     # Public IPv4 range assigned to this site (e.g. "151.45.67.0/29" or
@@ -628,6 +725,11 @@ class SiteBase(SQLModel):
     @classmethod
     def _validate_image(cls, v):
         return _normalize_site_image_base64(v)
+
+    @field_validator("icon_emoji", mode="before")
+    @classmethod
+    def _validate_emoji(cls, v):
+        return normalize_site_emoji(v)
 
     @field_validator("latitude")
     @classmethod
@@ -746,6 +848,7 @@ class SiteUpdate(SQLModel):
     latitude: Optional[float] = None
     longitude: Optional[float] = None
     image_base64: Optional[str] = None
+    icon_emoji: Optional[str] = Field(default=None, max_length=SITE_EMOJI_MAX)
     download_mbps: Optional[float] = None
     upload_mbps: Optional[float] = None
     public_subnet: Optional[str] = Field(default=None, max_length=SUBNET_MAX)
@@ -754,6 +857,11 @@ class SiteUpdate(SQLModel):
     @classmethod
     def _validate_image(cls, v):
         return _normalize_site_image_base64(v)
+
+    @field_validator("icon_emoji", mode="before")
+    @classmethod
+    def _validate_emoji(cls, v):
+        return normalize_site_emoji(v)
 
     @field_validator("latitude")
     @classmethod
