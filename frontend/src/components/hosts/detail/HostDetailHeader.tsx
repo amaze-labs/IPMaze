@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { ArrowLeft, Check, Copy, MapPin, Pencil, RefreshCw, Trash2 } from "lucide-react";
+import { ArrowLeft, Check, Copy, MapPin, Pencil, RefreshCw, Trash2, X } from "lucide-react";
 
 import type { HostOverview } from "@/api/schemas";
 import { useCopyOnClick } from "@/components/common/CopyableValue";
@@ -16,6 +16,9 @@ export interface HostDetailHeaderProps {
   onEdit: () => void;
   onDelete: () => void;
   isEditLoading?: boolean;
+  /** Why the editor could not open (its host, labels or clusters failed). */
+  editError?: string | null;
+  onDismissEditError?: () => void;
   isDeleting?: boolean;
 }
 
@@ -35,6 +38,8 @@ export function HostDetailHeader({
   onEdit,
   onDelete,
   isEditLoading,
+  editError,
+  onDismissEditError,
   isDeleting,
 }: HostDetailHeaderProps) {
   const { copied, copy } = useCopyOnClick(row.hostname);
@@ -59,15 +64,18 @@ export function HostDetailHeader({
         <div className="min-w-0 flex-1">
           <h1 className="flex flex-wrap items-center gap-x-2 gap-y-1.5 mb-2">
             <span className="font-mono text-2xl font-medium tracking-tight break-all">{row.hostname}</span>
-            <button
-              type="button"
+            {/* `onClick`, not `onPress`: the copy hook takes the DOM event to stop
+                it (same as the network pane's Copy CIDR). */}
+            <Button
+              variant="ghost"
+              size="sm"
+              isIconOnly
               onClick={copy}
-              title={copied ? "Copied to clipboard" : "Copy hostname"}
-              aria-label={`Copy hostname ${row.hostname}`}
-              className="inline-flex items-center justify-center w-7 h-7 rounded-lg text-default-400 hover:text-foreground hover:bg-content3 transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary/50"
+              aria-label={copied ? "Hostname copied to clipboard" : `Copy hostname ${row.hostname}`}
+              className="h-7 w-7 min-w-7 rounded-lg text-default-400 hover:text-foreground"
             >
               {copied ? <Check size={14} className="text-success" /> : <Copy size={14} />}
-            </button>
+            </Button>
           </h1>
 
           <div className="flex flex-wrap items-center gap-1.5 mb-2">
@@ -85,7 +93,15 @@ export function HostDetailHeader({
                 <ClusterRefChip cluster={derived} derived />
               </Link>
             )}
-            {row.site_id && siteName ? (
+            {row.site_id === null ? (
+              <span
+                className="inline-flex items-center gap-1 text-xs italic text-default-400"
+                title="No interface on a site network, or interfaces on several sites"
+              >
+                <MapPin size={12} />
+                Unplaced
+              </span>
+            ) : siteName ? (
               <Link
                 to={`/sites/${row.site_id}`}
                 className="inline-flex items-center gap-1 text-xs text-primary-300 hover:underline underline-offset-2"
@@ -94,12 +110,10 @@ export function HostDetailHeader({
                 {siteName}
               </Link>
             ) : (
-              <span
-                className="inline-flex items-center gap-1 text-xs italic text-default-400"
-                title="No interface on a site network, or interfaces on several sites"
-              >
-                <MapPin size={12} />
-                Unplaced
+              // Placed, but the sites list is still loading (or failed): a
+              // neutral dash, never a false "Unplaced".
+              <span className="inline-flex items-center gap-1 text-xs text-default-400" aria-label="Site loading">
+                <MapPin size={12} />—
               </span>
             )}
             {row.labels.length > 0 && <span className="text-default-400/60 text-xs">·</span>}
@@ -147,6 +161,27 @@ export function HostDetailHeader({
           </ReadOnlyTooltip>
         </div>
       </div>
+
+      {editError && (
+        <div
+          role="alert"
+          className="mt-3 flex items-start gap-2 rounded-xl border border-danger/30 bg-danger/10 px-3 py-2 text-xs text-danger"
+        >
+          <span className="flex-1 break-words">{editError}</span>
+          {onDismissEditError && (
+            <Button
+              variant="ghost"
+              size="sm"
+              isIconOnly
+              onPress={onDismissEditError}
+              aria-label="Dismiss"
+              className="h-5 w-5 min-w-5 shrink-0 rounded-md text-danger/80 hover:text-danger"
+            >
+              <X size={13} />
+            </Button>
+          )}
+        </div>
+      )}
     </header>
   );
 }

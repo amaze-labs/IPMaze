@@ -38,7 +38,12 @@ function neighboursOf(row: HostOverview, rows: HostOverview[]) {
     }
   }
 
-  const key = (n: Neighbour) => (n.iface.ip ? ipToInt(n.iface.ip) : Number.MAX_SAFE_INTEGER);
+  // IP-less, and anything `ipToInt` can't read (NaN would make the
+  // comparator inconsistent and the order arbitrary), sort last.
+  const key = (n: Neighbour) => {
+    const v = n.iface.ip ? ipToInt(n.iface.ip) : Number.NaN;
+    return Number.isNaN(v) ? Number.MAX_SAFE_INTEGER : v;
+  };
   return [...nets.values()]
     .map((net) => ({
       net,

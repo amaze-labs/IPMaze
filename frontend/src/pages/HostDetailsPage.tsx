@@ -1,11 +1,11 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Spinner } from "@heroui/react";
 import { ArrowLeft, Cable, RefreshCw, Server, Trash2 } from "lucide-react";
 
 import { ApiError } from "@/api/client";
-import type { HostOverviewInterface } from "@/api/schemas";
+import type { Cluster, Host, HostOverviewInterface, Label } from "@/api/schemas";
 import { deleteHost, getHost, getHostOverview, listHostsOverview } from "@/api/endpoints/hosts";
 import { listAppliances } from "@/api/endpoints/appliances";
 import { detachBridge, unlinkInterface } from "@/api/endpoints/hostLinks";
@@ -30,6 +30,9 @@ import {
   type ConnectIface,
 } from "@/components/bonds/ConnectInterfaceModal";
 import { SITE_PARAM } from "@/lib/useSiteScope";
+
+const NO_LABELS: Label[] = [];
+const NO_CLUSTERS: Cluster[] = [];
 
 /** A missing, foreign (404) or malformed (422) id: nothing to show. */
 const isNotFound = (err: unknown) =>
@@ -76,20 +79,54 @@ export function HostDetailsPage() {
   // both ends of every appliance link).
   const appliancesQuery = useQuery({ queryKey: ["appliances"], queryFn: listAppliances });
 
-  const [editOpen, setEditOpen] = useState(false);
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
   const [connectIface, setConnectIface] = useState<HostOverviewInterface | null>(null);
 
-  // The editor takes the write model (label ids, cluster id, …) plus the
-  // label and cluster lists: fetched when it opens, not on every page view.
-  const editHostQuery = useQuery({
-    queryKey: ["hosts", hostId],
-    queryFn: () => getHost(hostId as string),
-    enabled: editOpen && !!hostId,
-  });
-  const labelsQuery = useQuery({ queryKey: ["labels"], queryFn: listLabels, enabled: editOpen });
-  const clustersQuery = useQuery({ queryKey: ["clusters"], queryFn: listClusters, enabled: editOpen });
-  const editReady = !!editHostQuery.data && !!labelsQuery.data && !!clustersQuery.data;
+  // The editor's host is a SNAPSHOT taken when Edit is pressed, as on the
+  // hosts page: a wiring change made from inside the editor refetches
+  // `["hosts", id]`, and handing the modal that fresh object would reset the
+  // form and lose what the user typed. The snapshot only moves on the next open.
+  const [editingHost, setEditingHost] = useState<Host | null>(null);
+  const [editPending, setEditPending] = useState(false);
+  const [editError, setEditError] = useState<string | null>(null);
+  // The host the page shows now: an answer for a host we navigated away from
+  // must not open its editor here.
+  const currentHostId = useRef(hostId);
+  currentHostId.current = hostId;
+
+  // Kept live while the editor is open: it can create a label or a cluster.
+  const labelsQuery = useQuery({ queryKey: ["labels"], queryFn: listLabels, enabled: editingHost !== null });
+  const clustersQuery = useQuery({ queryKey: ["clusters"], queryFn: listClusters, enabled: editingHost !== null });
+
+  const openEdit = async () => {
+    if (!hostId || editPending) return;
+    const forHost = hostId;
+    setEditPending(true);
+    setEditError(null);
+    try {
+      // The write model (label ids, cluster id, …) fetched fresh on every
+      // open (`staleTime: 0`), so a second open never starts from an old
+      // copy; the pickers' lists come from the cache when it is fresh.
+      const [host] = await Promise.all([
+        queryClient.fetchQuery({ queryKey: ["hosts", forHost], queryFn: () => getHost(forHost), staleTime: 0 }),
+        queryClient.fetchQuery({ queryKey: ["labels"], queryFn: listLabels }),
+        queryClient.fetchQuery({ queryKey: ["clusters"], queryFn: listClusters }),
+      ]);
+      if (currentHostId.current === forHost) setEditingHost(host);
+    } catch (err) {
+      if (currentHostId.current === forHost) {
+        setEditError(`Couldn't open the editor: ${err instanceof Error ? err.message : "unknown error"}`);
+      }
+    } finally {
+      setEditPending(false);
+    }
+  };
+
+  // Another host's page (a neighbour or node link): nothing carries over.
+  useEffect(() => {
+    setEditingHost(null);
+    setEditError(null);
+  }, [hostId]);
 
   const row = rowQuery.data;
   const rows = useMemo(() => rowsQuery.data ?? (row ? [row] : []), [rowsQuery.data, row]);
@@ -196,9 +233,11 @@ export function HostDetailsPage() {
         siteName={row.site_id ? siteName(row.site_id) : undefined}
         backHref={hostsHref}
         canWrite={canWrite}
-        onEdit={() => setEditOpen(true)}
+        onEdit={openEdit}
         onDelete={() => setConfirmDeleteOpen(true)}
-        isEditLoading={editOpen && !editReady}
+        isEditLoading={editPending}
+        editError={editError}
+        onDismissEditError={() => setEditError(null)}
         isDeleting={deleteMutation.isPending}
       />
 
@@ -245,15 +284,13 @@ export function HostDetailsPage() {
         <HostDetailFooter row={row} />
       </div>
 
-      {editReady && (
-        <HostFormModal
-          isOpen={editOpen}
-          onClose={() => setEditOpen(false)}
-          host={editHostQuery.data}
-          labels={labelsQuery.data}
-          clusters={clustersQuery.data}
-        />
-      )}
+      <HostFormModal
+        isOpen={editingHost !== null}
+        onClose={() => setEditingHost(null)}
+        host={editingHost}
+        labels={labelsQuery.data ?? NO_LABELS}
+        clusters={clustersQuery.data ?? NO_CLUSTERS}
+      />
 
       <ConnectInterfaceModal
         isOpen={connectIface !== null}

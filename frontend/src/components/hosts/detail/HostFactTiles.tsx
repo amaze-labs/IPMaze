@@ -89,13 +89,17 @@ export function HostFactTiles({
     );
   })();
 
-  const voting = row.interfaces.filter((i) => i.network);
-  const siteIds = new Set(voting.map((i) => i.network!.site_id));
+  // No interface count: the backend's rule skips overlay networks, a
+  // client-side count would include them and disagree with the derived site.
+  const siteIds = new Set(row.interfaces.flatMap((i) => (i.network ? [i.network.site_id] : [])));
   const siteSub = row.site_id
-    ? `derived from ${plural(voting.filter((i) => i.network!.site_id === row.site_id).length, "interface")}`
+    ? "derived from its networks"
     : siteIds.size > 1
-      ? `interfaces span ${siteIds.size} sites`
+      ? "interfaces span several sites"
       : "no interface on a site network";
+  // Placed but the sites list is loading (or failed): a neutral dash, never
+  // a false "Unplaced".
+  const siteValue = row.site_id === null ? none("Unplaced") : siteName ?? none("—");
 
   const updated = new Date(row.updated_at);
 
@@ -114,7 +118,7 @@ export function HostFactTiles({
           sub={derived ? `runs on nodes of ${derived.name}` : row.cluster ? "member" : undefined}
         />
         {runs}
-        <Tile label="Site" value={row.site_id && siteName ? siteName : none("Unplaced")} sub={siteSub} />
+        <Tile label="Site" value={siteValue} sub={siteSub} />
         <Tile
           label="Updated"
           value={formatDistanceToNow(updated, { addSuffix: true })}
