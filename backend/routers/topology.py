@@ -57,6 +57,7 @@ from models import (
     Vip,
 )
 from routers._scope import scope_list, scoped_get
+from routers._host_site import derive_host_sites
 
 router = APIRouter(dependencies=[Depends(get_context)])
 
@@ -311,20 +312,16 @@ def get_topology(
         if i.id in inc_interfaces and i.host_id in inc_hosts:
             ifaces_by_host.setdefault(i.host_id, []).append(i)
 
-    def _host_site(host_id: UUID) -> Optional[str]:
-        """The host's Site, when its interfaces agree on exactly one.
+    _sites_by_host = derive_host_sites(
+        (i for lst in ifaces_by_host.values() for i in lst),
+        networks_by_id,
+        overlay_network_ids,
+    )
 
-        Interfaces on an overlay's own network are skipped: that network
-        exists at one arbitrary Site for schema reasons, and letting it
-        count would make EVERY host that joins an overlay ambiguous and
-        so site-less."""
-        site_ids = {
-            networks_by_id[i.network_id].site_id
-            for i in ifaces_by_host.get(host_id, [])
-            if i.network_id in networks_by_id
-            and i.network_id not in overlay_network_ids
-        }
-        return str(next(iter(site_ids))) if len(site_ids) == 1 else None
+    def _host_site(host_id: UUID) -> Optional[str]:
+        """The host's Site (see routers/_host_site.py for the rule)."""
+        sid = _sites_by_host.get(host_id)
+        return str(sid) if sid is not None else None
 
     # An overlay is in focus when any of its members or routes is. In the
     # unfocused ("all") mode every in-scope overlay is included.

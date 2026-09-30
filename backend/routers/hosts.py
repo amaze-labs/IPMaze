@@ -203,6 +203,8 @@ def _serialize_host(
         "parent_host_id": host.parent_host_id,
         "user_id": host.user_id,
         "tenant_id": host.tenant_id,
+        "external_source": host.external_source,
+        "external_id": host.external_id,
         "label_ids": label_ids,
         "parent_host_ids": parent_ids,
         "created_at": host.created_at,
