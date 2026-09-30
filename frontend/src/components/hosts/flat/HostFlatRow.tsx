@@ -108,7 +108,7 @@ function RowActions({
         disabled={!canWrite}
         aria-busy={editPending || undefined}
         onClick={() => onEdit(row)}
-        title={canWrite ? (editPending ? "Opening…" : "Edit") : "Read-only access"}
+        title={canWrite ? (editPending ? "Opening…" : "Edit") : "Read-only (viewer role)"}
         aria-label={`Edit ${row.hostname}`}
       >
         {editPending ? <Spinner size="sm" color="current" /> : <Pencil size={14} aria-hidden />}

@@ -37,10 +37,11 @@ function hashHue(s: string): number {
 
 export function clusterColor(clusterId: string): ClusterPaletteEntry {
   const hue = hashHue(clusterId);
-  // S/L picked to roughly match Tailwind's *-400 shades — saturated and
-  // bright enough to pop on the dark theme, still readable in light mode.
+  // Lightness is `--chip-l` (globals.css): 65% on the dark theme, roughly
+  // Tailwind's *-400 shades; much darker on the light one, where a 65%
+  // yellow or cyan on white was all but invisible.
   return {
-    borderColor: `hsla(${hue}, 80%, 65%, 0.6)`,
-    color: `hsl(${hue}, 80%, 65%)`,
+    borderColor: `hsl(${hue} 80% var(--chip-l) / 0.6)`,
+    color: `hsl(${hue} 80% var(--chip-l))`,
   };
 }

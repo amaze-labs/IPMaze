@@ -5,7 +5,7 @@
  * groups, the open panel, the search highlight — so switching Tree ↔ Flat
  * or regrouping never loses it.
  */
-import { useMemo } from "react";
+import { useMemo, type CSSProperties } from "react";
 import { ArrowUp, ChevronDown, Cpu, HardDrive, RefreshCw } from "lucide-react";
 
 import type { HostOverview } from "@/api/schemas";
@@ -107,14 +107,20 @@ function groupCounts(g: HostGroup) {
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
+/** Hostname takes what the fixed columns leave, never less than this: the
+ *  table's min width is this plus the visible fixed widths (it scrolls
+ *  sideways below that), so no viewport squeezes the hostname away. All
+ *  columns fit a 1440 screen without scrolling. */
+const HOSTNAME_MIN = 180;
+
 const COLUMNS: { id: keyof FlatColumns | "hostname"; label: string; sort?: HostSortKey; width?: number }[] = [
   { id: "hostname", label: "Hostname", sort: "hostname" },
-  { id: "kind", label: "Kind", sort: "kind", width: 84 },
-  { id: "site", label: "Site", sort: "site", width: 112 },
-  { id: "cluster", label: "Cluster", sort: "cluster", width: 164 },
+  { id: "kind", label: "Kind", sort: "kind", width: 76 },
+  { id: "site", label: "Site", sort: "site", width: 100 },
+  { id: "cluster", label: "Cluster", sort: "cluster", width: 132 },
   { id: "runsOn", label: "Runs on", width: 132 },
   { id: "addresses", label: "Addresses", sort: "ip", width: 252 },
-  { id: "labels", label: "Labels", width: 150 },
+  { id: "labels", label: "Labels", width: 120 },
   { id: "updated", label: "Updated", sort: "updated", width: 104 },
 ];
 
@@ -204,6 +210,7 @@ export function HostFlatTable({
   );
   const visible = COLUMNS.filter((c) => c.id === "hostname" || cols[c.id]);
   const colSpan = visible.length;
+  const minWidth = HOSTNAME_MIN + visible.reduce((sum, c) => sum + (c.width ?? 0), 0);
 
   const groups = useMemo(() => {
     const sites = new Map<string, { name: string }>();
@@ -235,7 +242,10 @@ export function HostFlatTable({
   return (
     <div className="rounded-3xl max-md:rounded-[20px] border border-foreground/[0.08] bg-content1 overflow-hidden">
       <div className="md:overflow-x-auto">
-        <table className="max-md:block w-full md:min-w-[1040px] table-fixed border-separate border-spacing-0 text-sm">
+        <table
+          className="max-md:block w-full md:min-w-(--flat-min) table-fixed border-separate border-spacing-0 text-sm"
+          style={{ "--flat-min": `${minWidth}px` } as CSSProperties}
+        >
           <colgroup className="max-md:hidden">
             {visible.map((c) => (
               <col key={c.id} style={c.width ? { width: c.width } : undefined} />

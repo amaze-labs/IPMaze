@@ -122,6 +122,19 @@
   );
 }
 
+/* Lightness of the per-id cluster / label colours (lib/clusterColor.ts,
+   lib/labelColor.ts): their hue is hashed from the id, so any hue can land
+   on either background. 65% pops on the dark ground; on the light one a
+   yellow or cyan at 65% vanished into the white, 32% keeps every hue
+   readable. Same `:root, .dark` / `.light` pairing as the palette above. */
+:root,
+.dark {
+  --chip-l: 65%;
+}
+.light {
+  --chip-l: 32%;
+}
+
 /* Form fields. HeroUI 3 draws every field (input, textarea, select trigger,
    combo box) from these variables, which is how the app's one field look —
    a faint wash, a hairline border that firms up on hover and turns accent on

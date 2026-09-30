@@ -11,8 +11,10 @@
  */
 
 export interface LabelPaletteEntry {
-  borderColor: string; // 'hsla(hue, 80%, 65%, 0.6)' — for chip borders
-  color: string;       // 'hsl(hue, 80%, 65%)'      — for text / icon glyph
+  // Lightness is the theme's `--chip-l` (globals.css), so a chip reads on
+  // both the dark and the light background.
+  borderColor: string; // 'hsl(hue 80% var(--chip-l) / 0.6)' — for chip borders
+  color: string;       // 'hsl(hue 80% var(--chip-l))'       — for text / icon glyph
   bg: string;          // 'hsl(hue, 80%, 40%)'      — for the LabelCard tile
 }
 
@@ -28,8 +30,8 @@ function hashHue(s: string): number {
 export function labelColor(labelId: string): LabelPaletteEntry {
   const hue = hashHue(labelId);
   return {
-    borderColor: `hsla(${hue}, 80%, 65%, 0.6)`,
-    color: `hsl(${hue}, 80%, 65%)`,
+    borderColor: `hsl(${hue} 80% var(--chip-l) / 0.6)`,
+    color: `hsl(${hue} 80% var(--chip-l))`,
     bg: `hsl(${hue}, 80%, 40%)`,
   };
 }
