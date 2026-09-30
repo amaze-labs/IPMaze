@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { ArrowDownUp, ChevronDown, Network as NetworkIcon, Plus, Search, SearchX } from "lucide-react";
+import { ArrowDownUp, ChevronDown, Layers, MapPin, Network as NetworkIcon, Plus, Search, SearchX } from "lucide-react";
 
 import type { Network, NetworkAddress, NetworkUsage, Site } from "@/api/schemas";
 import { EmptyState } from "@/components/common/EmptyState";
@@ -36,7 +36,9 @@ export interface NetworkListPaneProps {
   searchHit: IpSearchHit | null;
   sort: NetworkSort;
   onSortChange: (s: NetworkSort) => void;
-  siteScoped: boolean;              // true ⇒ one group, header hidden
+  /** The `?site=` scope: null ⇒ every site. The picker writes it back. */
+  siteId: string | null;
+  onSiteChange: (siteId: string | null) => void;
   totalSites: number;
   canWrite: boolean;
   onAdd: () => void;
@@ -78,6 +80,9 @@ const KEY_MOVES: Record<string, "next" | "prev" | "first" | "last"> = {
   End: "last",
 };
 
+/** The picker's "every site" item: never a real site id (those are UUIDs). */
+const ALL_SITES = "__all__";
+
 const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
 const byName = (a: string, b: string) => a.localeCompare(b, undefined, { sensitivity: "base" });
 
@@ -95,7 +100,8 @@ export function NetworkListPane({
   searchHit,
   sort,
   onSortChange,
-  siteScoped,
+  siteId,
+  onSiteChange,
   totalSites,
   canWrite,
   onAdd,
@@ -105,7 +111,9 @@ export function NetworkListPane({
   const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
   const rowRefs = useRef(new Map<string, HTMLButtonElement>());
 
+  const siteScoped = siteId != null; // ⇒ one group, header hidden
   const siteById = useMemo(() => new Map(sites.map((s) => [s.id, s])), [sites]);
+  const sortedSites = useMemo(() => [...sites].sort((a, b) => byName(a.name, b.name)), [sites]);
   const parsedById = useMemo(
     () => new Map<string, ParsedSubnet | null>(networks.map((n) => [n.id, parseSubnet(n.subnet)])),
     [networks]
@@ -305,7 +313,21 @@ export function NetworkListPane({
   const ipish = /^[\d.]+$/.test(search.trim());
 
   let body: ReactNode;
-  if (networks.length === 0) {
+  if (networks.length === 0 && siteScoped) {
+    // Empty because of the scope, not because there are no networks: say
+    // which site, and offer the way out.
+    const name = siteId ? siteById.get(siteId)?.name : undefined;
+    body = (
+      <EmptyState
+        icon={<MapPin size={26} />}
+        title={name ? `No networks in ${name}` : "No networks in this site"}
+        description={
+          name ? "The list is scoped to this site. Other sites may have some." : "This site no longer exists."
+        }
+        action={{ label: "Show all sites", onClick: () => onSiteChange(null), icon: <Layers size={16} /> }}
+      />
+    );
+  } else if (networks.length === 0) {
     body = (
       <EmptyState
         icon={<NetworkIcon size={26} />}
@@ -411,7 +433,11 @@ export function NetworkListPane({
         <div className="mb-3 flex items-center gap-2">
           <h2 className="text-base font-semibold tracking-tight">Networks</h2>
           <span className="truncate text-xs tabular-nums text-default-400">
-            {networks.length.toLocaleString()} in {plural(totalSites, "site")}
+            {filtering
+              ? `${visible.length.toLocaleString()} of ${networks.length.toLocaleString()}`
+              : siteScoped
+                ? plural(networks.length, "network") // the picker names the site
+                : `${networks.length.toLocaleString()} in ${plural(totalSites, "site")}`}
           </span>
           <Button
             variant="outline"
@@ -455,6 +481,30 @@ export function NetworkListPane({
         )}
 
         <div className="mt-2.5 flex items-center gap-2">
+          {/* The ?site= scope, visible and clearable. "All sites" is an item
+              too, so clearing works from the list on a phone. */}
+          <SelectInput
+            aria-label="Filter by site"
+            size="sm"
+            placeholder="All sites"
+            value={siteId}
+            onChange={(k) => onSiteChange(k == null || k === ALL_SITES ? null : String(k))}
+            isClearable
+            isDisabled={sites.length === 0}
+            startContent={<MapPin size={13} className="text-default-400" />}
+            className="min-w-0 flex-1"
+          >
+            {[
+              <SelectItem key={ALL_SITES} id={ALL_SITES} textValue="All sites">
+                All sites
+              </SelectItem>,
+              ...sortedSites.map((s) => (
+                <SelectItem key={s.id} id={s.id} textValue={s.name}>
+                  {s.name}
+                </SelectItem>
+              )),
+            ]}
+          </SelectInput>
           <SelectInput
             aria-label="Sort networks"
             size="sm"
@@ -463,7 +513,7 @@ export function NetworkListPane({
               if (k != null) onSortChange(String(k) as NetworkSort);
             }}
             startContent={<ArrowDownUp size={13} className="text-default-400" />}
-            className="w-[190px] shrink-0"
+            className="w-[168px] shrink-0"
           >
             {SORT_OPTIONS.map((o) => (
               <SelectItem key={o.id} id={o.id} textValue={o.label}>
@@ -471,11 +521,6 @@ export function NetworkListPane({
               </SelectItem>
             ))}
           </SelectInput>
-          {filtering && (
-            <span className="ml-auto text-xs tabular-nums text-default-400">
-              {visible.length.toLocaleString()} of {networks.length.toLocaleString()}
-            </span>
-          )}
         </div>
       </div>
 
@@ -552,6 +597,7 @@ function SearchAnswer({
       </>
     );
   }
+
 
   // No owner row: answer what the network row alone can tell before calling
   // the address free.

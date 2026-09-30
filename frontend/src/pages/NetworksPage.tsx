@@ -51,7 +51,8 @@ export function NetworksPage() {
   const [params] = useSearchParams();
   const queryClient = useQueryClient();
   const { canWrite } = useTenant();
-  const [filters] = useSiteScopedFilters<Filters>({ siteId: null });
+  const [filters, setFilters] = useSiteScopedFilters<Filters>({ siteId: null });
+  const onSiteChange = useCallback((siteId: string | null) => setFilters({ siteId }), [setFilters]);
 
   // ---- data --------------------------------------------------------------
   const networksQ = useQuery({ queryKey: ["networks"], queryFn: listNetworks });
@@ -309,7 +310,8 @@ export function NetworksPage() {
         searchHit={searchHit}
         sort={sort}
         onSortChange={setSort}
-        siteScoped={!!filters.siteId}
+        siteId={filters.siteId}
+        onSiteChange={onSiteChange}
         totalSites={aggregate.sites}
         canWrite={canWrite}
         onAdd={() => setCreateOpen(true)}
