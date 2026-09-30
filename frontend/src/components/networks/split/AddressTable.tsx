@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from "react";
+import { useMemo } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Cable, Cpu, HardDrive, Router, Waypoints, type LucideIcon } from "lucide-react";
 
@@ -134,46 +134,9 @@ export default function AddressTable({
     return [...own, ...free].sort((a, b) => ipToInt(a.ip) - ipToInt(b.ip));
   }, [addresses, showFree, canShowFree, network.subnet, network.dhcp_start, network.dhcp_end, block]);
 
-  // A map click or a search hit on an unowned address of the current block
-  // has no row until Show free is on: turn it on so the row exists. Once per
-  // highlight (and block): `showFree` is deliberately not a trigger, so a
-  // user switching it off again wins until the next highlight.
-  const autoShownFor = useRef<string | null>(null);
-  useEffect(() => {
-    if (!highlightIp) {
-      autoShownFor.current = null;
-      return;
-    }
-    if (!canShowFree || loading) return;
-    const key = `${highlightIp}|${block}`;
-    if (autoShownFor.current === key) return;
-    if (addresses.some((a) => a.ip === highlightIp)) return;
-    const n = ipToInt(highlightIp);
-    const { startInt, endInt } = blockRange(network.subnet, block);
-    if (n < startInt || n > endInt) return;
-    autoShownFor.current = key;
-    onShowFreeChange(true);
-  }, [highlightIp, canShowFree, loading, addresses, network.subnet, block, onShowFreeChange]);
-
-  // Scroll the highlighted row into view once per highlight, as soon as the
-  // row exists (it may appear a render later, after Show free kicks in).
-  const scrolledTo = useRef<string | null>(null);
-  useEffect(() => {
-    if (!highlightIp) {
-      scrolledTo.current = null;
-      return;
-    }
-    if (scrolledTo.current === highlightIp) return;
-    // Desktop table row and phone list item both exist; scroll the visible one.
-    const candidates = [
-      document.getElementById(`addr-${highlightIp}`),
-      document.getElementById(`addr-m-${highlightIp}`),
-    ];
-    const el = candidates.find((c) => c && c.offsetParent !== null);
-    if (!el) return;
-    scrolledTo.current = highlightIp;
-    el.scrollIntoView({ block: "nearest" });
-  }, [highlightIp, rows]);
+  // A highlight (map click or search hit) only tints the matching row. The
+  // readout next to the map is the answer; scrolling the pane down to the
+  // table on every click pulled the map itself out of view (#162).
 
   return (
     // The query container for the table/list switch below.

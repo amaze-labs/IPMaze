@@ -13,7 +13,7 @@ import { Link } from "react-router-dom";
 import { ArrowUpRight, Cable, Check, Copy, Network as NetworkIcon, Plus } from "lucide-react";
 
 import type { Network, NetworkAddress } from "@/api/schemas";
-import { useCopyOnClick } from "@/components/common/CopyableValue";
+import { CopyableValue, useCopyOnClick } from "@/components/common/CopyableValue";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { Button } from "@/components/ui/Button";
 import { SelectInput, SelectItem } from "@/components/ui/fields";
@@ -387,6 +387,15 @@ function LegendDot({ className, label }: { className: string; label: string }) {
   );
 }
 
+function Fact({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <>
+      <dt className="text-default-400 uppercase tracking-[0.14em] text-[10px] leading-5">{label}</dt>
+      <dd className="min-w-0 leading-5">{children}</dd>
+    </>
+  );
+}
+
 function Readout({
   network,
   addresses,
@@ -411,8 +420,8 @@ function Readout({
     return (
       <div className={shell}>
         <p className="text-default-400 leading-relaxed">
-          Hover a cell for its address, click it to find the row below. Type an address in the search box to jump
-          straight to it.
+          Hover a cell for its address, click it for the details of whoever owns it. Type an address in the search
+          box to jump straight to it.
         </p>
       </div>
     );
@@ -423,6 +432,14 @@ function Readout({
   // so no "free" and no "Add host here" (a search hit lands here at once).
   const checking = !row && loading;
   const linkTo = row ? rowLinkTarget(row) : null;
+  // The same owner's other addresses in this network (a host with two
+  // interfaces here, a VIP's members are separate rows so they don't count).
+  const ownerKey = row ? row.host_id ?? row.vip_id ?? row.appliance_id : null;
+  const siblings = ownerKey
+    ? addresses.filter(
+        (a) => a.ip !== row!.ip && (a.host_id ?? a.vip_id ?? a.appliance_id) === ownerKey
+      )
+    : [];
   const Icon = row ? ownerIcon(row) : null;
   const linkLabel = row?.host_id ? "Open host" : row?.vip_id ? "Open VIP" : "Open appliances";
 
@@ -444,29 +461,64 @@ function Readout({
         {row ? <KindChips row={row} /> : checking ? null : <FreeChip inPool={inPool} />}
       </div>
 
-      <div className="mt-1.5 flex items-center gap-2 flex-wrap text-default-400 min-w-0">
-        {row && row.kind === "reserved" && <span>{row.label ?? "Reserved"}</span>}
-        {row && row.kind !== "reserved" && (
-          <>
-            {Icon && <Icon size={13} className="shrink-0" />}
-            <span className="text-foreground font-medium truncate">
-              {row.hostname ?? (row.kind === "gateway" ? `Gateway of ${network.subnet}` : "—")}
+      {row && row.kind === "reserved" && <p className="mt-1.5 text-default-400">{row.label ?? "Reserved"}</p>}
+
+      {row && row.kind !== "reserved" && (
+        <dl className="mt-2 grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 text-xs">
+          <Fact label={row.vip_id ? "VIP" : row.appliance_id ? "Appliance" : "Host"}>
+            <span className="inline-flex items-center gap-1.5 min-w-0 text-foreground font-medium">
+              {Icon && <Icon size={13} className="shrink-0" />}
+              <span className="truncate">
+                {row.hostname ?? (row.kind === "gateway" ? `Gateway of ${network.subnet}` : "—")}
+              </span>
+              {row.host_kind && <span className="text-default-400 font-normal">· {row.host_kind}</span>}
             </span>
-            {row.interface && (
-              <span className="inline-flex items-center gap-1 font-mono text-xs">
+          </Fact>
+          {row.interface && (
+            <Fact label="Interface">
+              <span className="inline-flex items-center gap-1 font-mono">
                 <Cable size={11} />
                 {row.interface}
               </span>
-            )}
-            {row.cluster && <ClusterChip cluster={row.cluster} />}
-            {(row.label ?? row.model) && <span className="truncate">{row.label ?? row.model}</span>}
-          </>
-        )}
-        {checking && "checking…"}
-        {!row &&
-          !checking &&
-          (inPool ? "Inside the DHCP pool, handed out by the server" : "free — nobody owns this address")}
-      </div>
+            </Fact>
+          )}
+          {row.mac && (
+            <Fact label="MAC">
+              <CopyableValue value={row.mac} kind="MAC" className="font-mono" />
+            </Fact>
+          )}
+          {row.cluster && (
+            <Fact label="Cluster">
+              <ClusterChip cluster={row.cluster} />
+            </Fact>
+          )}
+          {row.model && <Fact label="Model">{row.model}</Fact>}
+          {row.label && <Fact label="Note">{row.label}</Fact>}
+          {row.gateway && row.kind !== "gateway" && <Fact label="Role">Gateway of this network</Fact>}
+          {siblings.length > 0 && (
+            <Fact label="Also here">
+              <span className="flex flex-wrap gap-x-2 gap-y-0.5 font-mono">
+                {siblings.map((s) => (
+                  <span key={s.ip}>
+                    {s.ip}
+                    {s.interface && <span className="text-default-400"> {s.interface}</span>}
+                  </span>
+                ))}
+              </span>
+            </Fact>
+          )}
+        </dl>
+      )}
+
+      {!row && (
+        <p className="mt-1.5 text-default-400">
+          {checking
+            ? "checking…"
+            : inPool
+              ? "Inside the DHCP pool, handed out by the server"
+              : "free — nobody owns this address"}
+        </p>
+      )}
 
       <div className="mt-2.5 flex gap-1.5 flex-wrap">
         {!row && !checking && !inPool && onAddHostAt && (
