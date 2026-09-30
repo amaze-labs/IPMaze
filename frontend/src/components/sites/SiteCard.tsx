@@ -1,255 +1,269 @@
-import { Suspense, lazy } from "react";
-import { Card, Pressable } from "@heroui/react";
-import {
-  ArrowDown,
-  ArrowLeftRight,
-  ArrowUp,
-  Boxes,
-  Globe,
-  MapPin,
-  Network as NetworkIcon,
-  Server,
-  Waypoints,
-} from "lucide-react";
-import { formatDistanceToNow } from "date-fns";
+/**
+ * One site in the /sites grid (spec §3.2): photo band + freshness chip,
+ * name and description, then aligned rows in the Networks / Hosts idiom —
+ * link line, public address, aggregate utilization — count chips, peer
+ * chips and two scoped links into Networks / Hosts.
+ *
+ * A click anywhere on the card opens `/sites/:id`; the name is the real
+ * link (keyboard, middle-click, "open in new tab") and the card's focus
+ * ring follows it. The links inside stop propagation, so they never
+ * trigger the card's own navigation as well.
+ */
+import { memo, type MouseEvent, type ReactNode } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import { ArrowLeftRight, ArrowRight, Gauge, Globe, Network as NetworkIcon, Router, Server } from "lucide-react";
 
-import { Site, SiteVpn } from "@/api/schemas";
-// MiniMap is code-split: see SiteDetailsPage for rationale.
-const MiniMap = lazy(() =>
-  import("@/components/map/MiniMap").then((m) => ({ default: m.MiniMap }))
-);
-import { formatBandwidth } from "@/lib/utils";
+import type { Site, SiteOverview } from "@/api/schemas";
+import { formatAge, linkLine, publicAddress } from "@/lib/siteFormat";
+import { utilizationTone } from "@/lib/utilization";
+import { cn } from "@/lib/utils";
+import { SiteCardBand } from "./SiteCardBand";
 
-interface SiteCardProps {
+export interface SitePeer {
   site: Site;
-  networkCount: number;
-  hostCount: number;
-  vipCount: number;
-  clusterCount: number;
-  vpns: SiteVpn[];
-  sitesById: Map<string, Site>;
-  onEdit: (site: Site) => void;
-  index?: number;
+  /** "VPN" and / or overlay names, in that order. */
+  kinds: string[];
 }
 
-// Max number of VPN mini-cards stacked on the map before we collapse the
-// overflow into a "+N more" pill — keeps the map readable on sites with
-// many tunnels.
-const MAX_VISIBLE_VPNS = 3;
+export interface SiteCardProps {
+  site: Site;
+  /** Undefined while the overview loads, or when it failed. */
+  overview?: SiteOverview;
+  peers: SitePeer[];
+  now: number;
+  /** Free-text query to mark in the name. */
+  highlight?: string;
+}
 
-export function SiteCard({
-  site,
-  networkCount,
-  hostCount,
-  vipCount,
-  clusterCount,
-  vpns,
-  sitesById,
-  onEdit,
-  index = 0,
-}: SiteCardProps) {
-  const visibleVpns = vpns.slice(0, MAX_VISIBLE_VPNS);
-  const extraVpns = vpns.length - visibleVpns.length;
+const TONE_FILL = { success: "bg-success", warning: "bg-warning", danger: "bg-danger" } as const;
 
-  // Bandwidth display: prefer subscribed values (the user-declared
-  // capacity). When BOTH subscribed values are unset and the
-  // speedtest agent has reported at least once, fall back to the
-  // latest measured numbers and surface a small "measured X ago"
-  // subtitle so the source is unambiguous.
-  const hasSubscribed =
-    site.download_mbps != null && site.upload_mbps != null;
-  const measured =
-    !hasSubscribed && site.latest_speedtest != null
-      ? site.latest_speedtest
-      : null;
-  const displayDown = hasSubscribed
-    ? site.download_mbps
-    : measured?.download_mbps ?? null;
-  const displayUp = hasSubscribed
-    ? site.upload_mbps
-    : measured?.upload_mbps ?? null;
+const stop = (e: MouseEvent) => e.stopPropagation();
 
-  // Public address chip: prefer the subscribed CIDR (`public_subnet`),
-  // otherwise fall back to the egress IP refreshed by the speedtest
-  // agent. The two have different semantics — CIDR vs single IP —
-  // so the data model keeps them distinct; this is purely a display
-  // fallback so a card without a declared subnet still surfaces the
-  // best-available public address.
-  const publicAddress = site.public_subnet
-    ? { value: site.public_subnet, source: "subscribed" as const }
-    : site.current_public_ip
-    ? { value: site.current_public_ip, source: "agent" as const }
-    : null;
+const CHIP =
+  "inline-flex h-5 items-center gap-1 whitespace-nowrap rounded-full border border-foreground/[0.08] px-2 font-mono text-[11px] tabular-nums text-default-500";
+
+function coords(site: Site): string {
+  const lat = `${Math.abs(site.latitude).toFixed(2)} ${site.latitude < 0 ? "S" : "N"}`;
+  const lon = `${Math.abs(site.longitude).toFixed(2)} ${site.longitude < 0 ? "W" : "E"}`;
+  return `${lat} ${lon}`;
+}
+
+function Marked({ text, query }: { text: string; query?: string }) {
+  const q = query?.trim();
+  const at = q ? text.toLowerCase().indexOf(q.toLowerCase()) : -1;
+  if (!q || at < 0) return <>{text}</>;
   return (
-    <div
-      className="animate-slide-up"
-      style={{
-        animationDelay: `${Math.min(index * 50, 400)}ms`,
-        animationFillMode: "backwards",
-      }}
+    <>
+      {text.slice(0, at)}
+      <mark className="rounded-[3px] bg-primary/35 px-px text-inherit">{text.slice(at, at + q.length)}</mark>
+      {text.slice(at + q.length)}
+    </>
+  );
+}
+
+function Row({ icon, label, children }: { icon: ReactNode; label: string; children: ReactNode }) {
+  return (
+    <>
+      <span className="flex text-default-400" title={label} aria-label={label} role="img">
+        {icon}
+      </span>
+      <span className="flex min-w-0 items-center gap-2">{children}</span>
+    </>
+  );
+}
+
+function LinkLine({ site }: { site: Site }) {
+  const line = linkLine(site);
+  if (!line) {
+    const down = site.download_mbps;
+    const up = site.upload_mbps;
+    const sub = down != null || up != null ? ` · subscribed ${down ?? "—"}↓ / ${up ?? "—"}↑` : " · no subscription recorded";
+    return <span className="truncate text-xs text-default-400">No agent{sub}</span>;
+  }
+  const m = "text-default-400";
+  return (
+    <span
+      className="flex min-w-0 flex-wrap gap-x-[0.6ch] font-mono text-xs tabular-nums"
+      title={`Latest speedtest vs subscribed, ${line.unit}`}
     >
-      <Pressable onPress={() => onEdit(site)}>
-        <Card
-          role="button"
-          tabIndex={0}
-          className="touch-pan-y group !rounded-[28px] bg-content1/60 border border-foreground/[0.06] hover:border-primary/40 transition-[border-color,box-shadow] duration-300 ease-out overflow-hidden shadow-none hover:shadow-glow-sm w-full ring-inner-soft p-0 gap-0 cursor-pointer text-left outline-none focus-visible:ring-2 focus-visible:ring-primary"
-        >
-          {/* Map */}
-          <div className="aspect-[16/9] w-full overflow-hidden relative bg-content2">
-            <Suspense
-              fallback={<div className="h-full w-full bg-content2/40 animate-pulse" />}
-            >
-              <MiniMap latitude={site.latitude} longitude={site.longitude} />
-            </Suspense>
+      <span className="whitespace-nowrap">
+        {line.down}↓{line.subscribedDown && <span className={m}> / {line.subscribedDown}</span>} <span className={m}>·</span>
+      </span>
+      <span className="whitespace-nowrap">
+        {line.up}↑{line.subscribedUp && <span className={m}> / {line.subscribedUp}</span>}
+        {line.ping && <span className={m}> ·</span>}
+      </span>
+      {line.ping && <span className={cn("whitespace-nowrap", m)}>{line.ping}</span>}
+    </span>
+  );
+}
 
-            {/* coords floating chip — top-left, content1/foreground tokens so it
-                flips automatically between dark and light mode */}
-            <div className="absolute top-3 left-3 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-content1/70 backdrop-blur-md border border-foreground/[0.08] text-[10px] font-mono text-foreground ring-inner-soft">
-              <MapPin size={10} className="text-primary-400" />
-              {site.latitude.toFixed(4)}, {site.longitude.toFixed(4)}
-            </div>
+function PublicLine({ site, now }: { site: Site; now: number }) {
+  const pub = publicAddress(site, now);
+  if (!pub) return <span className="text-xs text-default-400">none recorded</span>;
+  return (
+    <>
+      <span className="truncate font-mono text-[12.5px] tabular-nums">{pub.value}</span>
+      <span className="whitespace-nowrap text-[10.5px] text-default-400">
+        {pub.source === "subscribed" ? "subscribed" : pub.age ? `agent · ${pub.age}` : "agent"}
+      </span>
+    </>
+  );
+}
 
-            {/* bandwidth floating chips — top-right, green = download, red = upload */}
-            {(displayDown != null || displayUp != null) && (
-              <div className="absolute top-3 right-3 flex flex-col items-end gap-1.5">
-                {displayDown != null && (
-                  <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-content1/70 backdrop-blur-md border border-success/40 text-[10px] font-mono text-success ring-inner-soft">
-                    <ArrowDown size={10} strokeWidth={2.5} />
-                    {formatBandwidth(displayDown)}
-                  </div>
-                )}
-                {displayUp != null && (
-                  <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-content1/70 backdrop-blur-md border border-danger/40 text-[10px] font-mono text-danger ring-inner-soft">
-                    <ArrowUp size={10} strokeWidth={2.5} />
-                    {formatBandwidth(displayUp)}
-                  </div>
-                )}
-                {measured && (
-                  <div
-                    className="text-[10px] font-mono text-default-500 px-1"
-                    title={new Date(measured.measured_at).toLocaleString()}
-                  >
-                    measured{" "}
-                    {formatDistanceToNow(new Date(measured.measured_at), {
-                      addSuffix: true,
-                    })}
-                  </div>
-                )}
-              </div>
-            )}
+function Space({ o }: { o?: SiteOverview }) {
+  if (!o) return <span className="font-mono text-[11.5px] text-default-400">—</span>;
+  if (o.networks === 0 || o.usable <= 0) return <span className="text-xs text-default-400">No networks</span>;
+  // Same anatomy as a network row: allocated in the tone, the unowned DHCP
+  // pool as a secondary tint (usable − allocated − free, capped at the pool).
+  const poolFree = Math.max(0, Math.min(o.dhcp_pool, o.usable - o.allocated - o.free));
+  const allocW = Math.min(100, (o.allocated / o.usable) * 100);
+  const poolW = Math.min(100 - allocW, (poolFree / o.usable) * 100);
+  const pct = Math.round((o.allocated / o.usable) * 100);
+  const tone = o.networks_full > 0 ? "danger" : utilizationTone(pct) === "success" ? "success" : "warning";
+  const title =
+    `${o.allocated.toLocaleString()} allocated` +
+    (o.dhcp_pool > 0 ? `, DHCP pools of ${o.dhcp_pool.toLocaleString()}` : "") +
+    `, ${o.free.toLocaleString()} free of ${o.usable.toLocaleString()} usable across ${o.networks} network${o.networks === 1 ? "" : "s"}`;
+  return (
+    <>
+      <span title={title} aria-hidden className="flex h-1 min-w-[60px] flex-1 overflow-hidden rounded-full bg-content3">
+        <span className={cn("h-full", TONE_FILL[tone])} style={{ width: `${allocW}%` }} />
+        {poolW > 0 && <span className="h-full bg-secondary/40" style={{ width: `${poolW}%` }} />}
+      </span>
+      <span className="sr-only">{title}</span>
+      <span className="whitespace-nowrap font-mono text-[11.5px] tabular-nums text-default-500">
+        {o.allocated.toLocaleString()}/{o.usable.toLocaleString()}
+      </span>
+      <span className="font-mono text-[11.5px] tabular-nums text-default-400">{pct}%</span>
+      {o.networks_full > 0 && (
+        <span className="inline-flex h-5 shrink-0 items-center rounded-full border border-danger/40 bg-danger/10 px-2 text-[11px] font-medium text-danger">
+          {o.networks_full} full
+        </span>
+      )}
+    </>
+  );
+}
 
-            {/* public-address floating chip — bottom-right.
-                Shows the subscribed CIDR when set; otherwise the
-                agent-reported egress IP with a small "egress" suffix
-                so the source is unambiguous. */}
-            {publicAddress && (
-              <div className="absolute bottom-3 right-3 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-content1/70 backdrop-blur-md border border-foreground/[0.08] text-[10px] font-mono text-foreground ring-inner-soft">
-                <Globe size={10} className="text-primary-400" />
-                {publicAddress.value}
-                {publicAddress.source === "agent" && (
-                  <span className="text-[9px] uppercase tracking-[0.18em] text-default-500 font-medium">
-                    egress
-                  </span>
-                )}
-              </div>
-            )}
-
-            {/* site-to-site VPN floating cards — bottom-left, stack
-                growing upward. Each card always shows "this side first"
-                regardless of how the record is stored (site_a vs site_b),
-                so the user reads it from the perspective of THIS site. */}
-            {visibleVpns.length > 0 && (
-              <div className="absolute bottom-3 left-3 flex flex-col items-start gap-1.5 max-w-[60%]">
-                {visibleVpns.map((vpn) => {
-                  const thisIsA = vpn.site_a_id === site.id;
-                  const thisIp = thisIsA ? vpn.ip_a : vpn.ip_b;
-                  const peerId = thisIsA ? vpn.site_b_id : vpn.site_a_id;
-                  const peerIp = thisIsA ? vpn.ip_b : vpn.ip_a;
-                  const peerName = sitesById.get(peerId)?.name ?? "—";
-                  return (
-                    <div
-                      key={vpn.id}
-                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-content1/70 backdrop-blur-md border border-foreground/[0.08] text-[10px] font-mono text-foreground ring-inner-soft max-w-full"
-                      title={`${thisIp} ↔ ${peerName} · ${peerIp}`}
-                    >
-                      <span className="truncate">{thisIp}</span>
-                      <ArrowLeftRight
-                        size={10}
-                        className="text-default-400 shrink-0"
-                      />
-                      <span className="text-default-400 truncate">
-                        {peerName}
-                      </span>
-                      <span className="text-default-400 shrink-0">·</span>
-                      <span className="truncate">{peerIp}</span>
-                    </div>
-                  );
-                })}
-                {extraVpns > 0 && (
-                  <div
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-content1/70 backdrop-blur-md border border-foreground/[0.08] text-[10px] font-mono text-default-500 ring-inner-soft"
-                    title={`${extraVpns} more VPN${extraVpns === 1 ? "" : "s"}`}
-                  >
-                    +{extraVpns} more
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
-
-          {/* Body */}
-          <Card.Content className="p-5 pt-4 gap-0 space-y-3.5">
-            <div>
-              <h3 className="text-base font-semibold tracking-tight line-clamp-1">
-                {site.name}
-              </h3>
-              {site.description ? (
-                <p className="text-xs text-default-500 line-clamp-2 mt-1 leading-relaxed">
-                  {site.description}
-                </p>
-              ) : (
-                <p className="text-xs text-default-400 italic mt-1">
-                  No description
-                </p>
-              )}
-            </div>
-
-            {/* Footer: stat chips — icon + count only so they all fit on one row.
-                The full UUID is intentionally NOT shown on the grid card; it
-                still appears on the site's details page header. */}
-            <div className="flex items-center gap-2 pt-3 border-t border-foreground/[0.05]">
-              <div
-                title={`${networkCount} ${networkCount === 1 ? "network" : "networks"}`}
-                className="inline-flex items-center gap-1.5 h-6 px-2.5 rounded-full bg-foreground/[0.04] border border-foreground/[0.08] text-[10px] font-mono tabular-nums text-default-500"
-              >
-                <NetworkIcon size={10} />
-                {networkCount}
-              </div>
-              <div
-                title={`${hostCount} ${hostCount === 1 ? "host" : "hosts"}`}
-                className="inline-flex items-center gap-1.5 h-6 px-2.5 rounded-full bg-foreground/[0.04] border border-foreground/[0.08] text-[10px] font-mono tabular-nums text-default-500"
-              >
-                <Server size={10} />
-                {hostCount}
-              </div>
-              <div
-                title={`${vipCount} ${vipCount === 1 ? "vip" : "vips"}`}
-                className="inline-flex items-center gap-1.5 h-6 px-2.5 rounded-full bg-foreground/[0.04] border border-foreground/[0.08] text-[10px] font-mono tabular-nums text-default-500"
-              >
-                <Waypoints size={10} />
-                {vipCount}
-              </div>
-              <div
-                title={`${clusterCount} ${clusterCount === 1 ? "cluster" : "clusters"}`}
-                className="inline-flex items-center gap-1.5 h-6 px-2.5 rounded-full bg-foreground/[0.04] border border-foreground/[0.08] text-[10px] font-mono tabular-nums text-default-500"
-              >
-                <Boxes size={10} />
-                {clusterCount}
-              </div>
-            </div>
-          </Card.Content>
-        </Card>
-      </Pressable>
+function Counts({ o }: { o: SiteOverview }) {
+  const appliances = o.appliances.router + o.appliances.switch + o.appliances.ap;
+  return (
+    <div className="flex flex-wrap items-center gap-1.5">
+      <span className={CHIP} title={`${o.networks} network${o.networks === 1 ? "" : "s"}`}>
+        <NetworkIcon size={11} aria-hidden />
+        {o.networks} nets
+      </span>
+      <span className={CHIP} title={`${o.physical} physical, ${o.virtual} virtual`}>
+        <Server size={11} aria-hidden />
+        {o.hosts} hosts · {o.virtual} VMs
+      </span>
+      <span
+        className={cn(CHIP, appliances === 0 && "text-default-400")}
+        title={`${o.appliances.router} routers, ${o.appliances.switch} switches, ${o.appliances.ap} access points`}
+      >
+        <Router size={11} aria-hidden />
+        {appliances} appl.
+      </span>
     </div>
   );
 }
+
+const GHOST =
+  "inline-flex h-[30px] items-center gap-1.5 rounded-small px-2.5 text-xs font-medium text-default-500 transition-colors " +
+  "hover:bg-content2 hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary/60";
+
+export const SiteCard = memo(function SiteCard({ site, overview, peers, now, highlight }: SiteCardProps) {
+  const navigate = useNavigate();
+  const updated = formatAge(now - Date.parse(site.updated_at));
+  const open = () => {
+    // A drag that selected text is not a click on the card.
+    if (window.getSelection()?.toString()) return;
+    navigate(`/sites/${site.id}`);
+  };
+  return (
+    <article
+      onClick={open}
+      className={cn(
+        "group relative flex cursor-pointer min-w-0 flex-col overflow-hidden rounded-[20px] border border-foreground/[0.08] bg-content1 transition-[border-color,box-shadow]",
+        "hover:border-primary/40 hover:shadow-lg",
+        "has-[[data-card-link]:focus-visible]:ring-2 has-[[data-card-link]:focus-visible]:ring-primary"
+      )}
+    >
+      <SiteCardBand site={site} now={now} />
+
+      <div className="flex flex-1 flex-col gap-[11px] px-4 pb-3 pt-3.5">
+        <div className="min-w-0">
+          <div className="flex min-w-0 items-baseline gap-2">
+            <h2 className="min-w-0 truncate text-base font-semibold tracking-tight">
+              <Link
+                to={`/sites/${site.id}`}
+                data-card-link
+                onClick={stop}
+                className="text-foreground outline-none"
+              >
+                <Marked text={site.name} query={highlight} />
+              </Link>
+            </h2>
+            <span className="ml-auto shrink-0 whitespace-nowrap font-mono text-[11px] tabular-nums text-default-400">
+              {coords(site)}
+            </span>
+          </div>
+          {site.description ? (
+            <p className="mt-0.5 truncate text-xs text-default-400" title={site.description}>
+              {site.description}
+            </p>
+          ) : null}
+        </div>
+
+        <div className="grid grid-cols-[14px_minmax(0,1fr)] items-center gap-x-[9px] gap-y-[7px]">
+          <Row icon={<Gauge size={14} />} label="Link: latest speedtest vs subscribed · ping">
+            <LinkLine site={site} />
+          </Row>
+          <Row icon={<Globe size={14} />} label="Public address">
+            <PublicLine site={site} now={now} />
+          </Row>
+          <Row icon={<NetworkIcon size={14} />} label="Address space: every network at this site">
+            <Space o={overview} />
+          </Row>
+        </div>
+
+        {overview && <Counts o={overview} />}
+
+        <div className="flex min-h-[22px] flex-wrap items-center gap-1.5">
+          {peers.length === 0 ? (
+            <span className="text-[11.5px] text-default-400">{overview ? "Not tunnelled to any site" : ""}</span>
+          ) : (
+            peers.map((p) => (
+              <Link
+                key={p.site.id}
+                to={`/sites/${p.site.id}`}
+                onClick={stop}
+                title={`Tunnelled to ${p.site.name}`}
+                className={cn(
+                  "inline-flex h-[22px] max-w-full items-center gap-1 rounded-full border border-foreground/[0.08] pl-[7px] pr-[9px] text-[11px] font-medium text-foreground",
+                  "hover:border-primary/40 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary/60"
+                )}
+              >
+                <ArrowLeftRight size={11} className="shrink-0 text-default-400" aria-hidden />
+                <span className="truncate">{p.site.name}</span>
+                <span className="shrink-0 text-[10.5px] font-normal text-default-400">· {p.kinds.join(" · ")}</span>
+              </Link>
+            ))
+          )}
+        </div>
+      </div>
+
+      <div className="mt-auto flex items-center gap-1 border-t border-foreground/[0.06] px-2 py-1.5">
+        <Link to={`/networks?site=${site.id}`} onClick={stop} className={GHOST}>
+          Networks <ArrowRight size={13} aria-hidden />
+        </Link>
+        <Link to={`/hosts?site=${site.id}`} onClick={stop} className={GHOST}>
+          Hosts <ArrowRight size={13} aria-hidden />
+        </Link>
+        <span className="ml-auto pr-2 text-[11px] text-default-400" title={new Date(site.updated_at).toLocaleString()}>
+          updated {updated === "just now" ? updated : `${updated} ago`}
+        </span>
+      </div>
+    </article>
+  );
+});

@@ -9,6 +9,7 @@ import { Link } from "react-router-dom";
 import { ArrowDownUp, ChevronsDownUp, ChevronsUpDown, Cpu, HardDrive, ListTree, MapPin, RefreshCw, Rows3, Rows4, Search, Table2 } from "lucide-react";
 
 import type { HostKind, Ref, Site } from "@/api/schemas";
+import { Segmented } from "@/components/common/Segmented";
 import { Button } from "@/components/ui/Button";
 import { SelectInput, SelectItem, TextInput } from "@/components/ui/fields";
 import type { GroupBy } from "@/lib/hostTree";
@@ -61,47 +62,6 @@ const SORT_OPTIONS: { id: HostSortKey; label: string }[] = [
 
 /** The picker's "every site" item: never a real site id (those are UUIDs). */
 const ALL_SITES = "__all__";
-
-function Segmented<T extends string>({
-  label,
-  value,
-  onChange,
-  options,
-  className,
-}: {
-  label: string;
-  value: T;
-  onChange: (v: T) => void;
-  options: { id: T; label: string; icon?: ReactNode }[];
-  className?: string;
-}) {
-  return (
-    // Plain toggle buttons in a labelled group: each one is its own tab
-    // stop and says whether it is on. A radiogroup would promise the arrow
-    // keys, which two or four options do not need.
-    <div role="group" aria-label={label} className={cn("inline-flex h-10 shrink-0 items-center gap-0.5 rounded-full border border-foreground/[0.08] bg-foreground/[0.03] p-1", className)}>
-      {options.map((o) => {
-        const on = o.id === value;
-        return (
-          <button
-            key={o.id}
-            type="button"
-            aria-pressed={on}
-            onClick={() => onChange(o.id)}
-            className={cn(
-              "inline-flex h-full items-center gap-1.5 rounded-full px-3 text-xs font-medium whitespace-nowrap transition-colors",
-              "focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary/60",
-              on ? "bg-primary/15 text-foreground" : "text-default-500 hover:text-foreground"
-            )}
-          >
-            {o.icon}
-            {o.label}
-          </button>
-        );
-      })}
-    </div>
-  );
-}
 
 function Pill({ on, onToggle, children }: { on: boolean; onToggle: () => void; children: ReactNode }) {
   return (
