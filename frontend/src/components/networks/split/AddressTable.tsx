@@ -3,9 +3,9 @@ import { Link, useNavigate } from "react-router-dom";
 import { Cable, Cpu, HardDrive, Router, Waypoints, type LucideIcon } from "lucide-react";
 
 import type { AddressKind, Network, NetworkAddress } from "@/api/schemas";
+import { ClusterChip } from "@/components/common/ClusterChip";
 import { CopyableValue } from "@/components/common/CopyableValue";
 import { ToggleSwitch } from "@/components/ui/fields";
-import { clusterColor } from "@/lib/clusterColor";
 import { blockCount, blockRange } from "@/lib/ipSearch";
 import { intToIp, ipToInt } from "@/lib/subnet";
 
@@ -21,6 +21,9 @@ export function rowLinkTarget(row: NetworkAddress): string | null {
   if (row.appliance_id) return `/appliances`;
   return null;
 }
+
+// Moved to common (the hosts list uses it too); re-exported for the map.
+export { ClusterChip } from "@/components/common/ClusterChip";
 
 /** Status chip look per address kind. Categorical colours never follow the
  *  accent (VIP pink, appliance orange); gateway is a foreground outline, never
@@ -69,19 +72,6 @@ export function ownerIcon(row: NetworkAddress): LucideIcon {
   if (row.kind === "vip") return Waypoints;
   if (row.kind === "appliance" || row.kind === "gateway") return Router;
   return row.host_kind === "virtual" ? Cpu : HardDrive;
-}
-
-/** Border-only cluster chip, coloured from the cluster id. */
-export function ClusterChip({ cluster }: { cluster: { id: string; name: string } }) {
-  const color = clusterColor(cluster.id);
-  return (
-    <span
-      className="inline-flex items-center h-5 px-2 rounded-full border text-[9px] uppercase tracking-wider font-medium whitespace-nowrap"
-      style={{ borderColor: color.borderColor, color: color.color }}
-    >
-      {cluster.name}
-    </span>
-  );
 }
 
 /** A table row: an allocated address, or (with Show free) an unowned one of

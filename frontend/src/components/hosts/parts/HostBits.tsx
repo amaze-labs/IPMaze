@@ -8,7 +8,7 @@ import { useSearchParams } from "react-router-dom";
 import { Cpu, HardDrive, RefreshCw, Tag as TagIcon } from "lucide-react";
 
 import type { HostKind, HostOverview, Ref } from "@/api/schemas";
-import { ClusterChip } from "@/components/networks/split/AddressTable";
+import { ClusterChip } from "@/components/common/ClusterChip";
 import { Tooltip } from "@/components/ui/Tooltip";
 import { clusterColor } from "@/lib/clusterColor";
 import { labelColor } from "@/lib/labelColor";
