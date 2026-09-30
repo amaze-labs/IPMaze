@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Chip, CloseButton } from "@heroui/react";
 import { useForm, Controller, useWatch } from "react-hook-form";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -19,7 +19,7 @@ import { useTenant } from "@/auth/TenantContext";
 import { EntityAutocomplete } from "@/components/common/EntityAutocomplete";
 import { SiteFormModal } from "@/components/sites/SiteFormModal";
 import { WifiFormModal } from "@/components/wifis/WifiFormModal";
-import { isValidIPv4, isValidCidr, nthHost, lastHost } from "@/lib/net";
+import { isValidIPv4, parseCidr, nthHost, lastHost } from "@/lib/net";
 import { Button } from "@/components/ui/Button";
 import { TextAreaInput, TextInput } from "@/components/ui/fields";
 import { Modal, ModalBody, ModalFooter, ModalHeader } from "@/components/ui/Modal";
@@ -33,6 +33,9 @@ interface NetworkFormModalProps {
   wifis: Wifi[];
   /** Fired with the freshly created network after a successful CREATE only. */
   onCreated?: (network: Network) => void;
+  /** Create mode: the Site picker starts on this site (e.g. the page's
+   *  `?site=` scope). Ignored in edit mode and when it is not in `sites`. */
+  defaultSiteId?: string | null;
 }
 
 interface FormValues {
@@ -216,6 +219,7 @@ export function NetworkFormModal({
   sites,
   wifis,
   onCreated,
+  defaultSiteId = null,
 }: NetworkFormModalProps) {
   const queryClient = useQueryClient();
   const { canWrite } = useTenant();
@@ -233,13 +237,24 @@ export function NetworkFormModal({
     mode: "onChange",
   });
 
+  // Suggestions written by the smart defaults below, per field. A field whose
+  // value still equals its suggestion was never touched by the user, so a
+  // later subnet may replace it; anything else is the user's and stays.
+  const suggested = useRef<Partial<Record<"gateway" | "dhcp_start" | "dhcp_end", string>>>({});
+
+  // `sites` is read at open time only: a refetch while the form is open must
+  // not reset what the user typed.
+  const sitesRef = useRef(sites);
+  sitesRef.current = sites;
   useEffect(() => {
     if (isOpen) {
-      reset(network ? fromNetwork(network) : emptyForm());
+      const siteId = defaultSiteId && sitesRef.current.some((s) => s.id === defaultSiteId) ? defaultSiteId : "";
+      reset(network ? fromNetwork(network) : { ...emptyForm(), site_id: siteId });
+      suggested.current = {};
       setLocallyCreatedSites([]);
       setLocallyCreatedWifis([]);
     }
-  }, [isOpen, network, reset]);
+  }, [isOpen, network, reset, defaultSiteId]);
 
   // Inline-created entities merged into the picker lists so a freshly created
   // site/Wi-Fi is selectable immediately, before the refetch propagates a new
@@ -259,16 +274,24 @@ export function NetworkFormModal({
     return Array.from(byId.values());
   }, [wifis, locallyCreatedWifis]);
 
-  // Smart defaults: when the subnet becomes a valid CIDR, propose a gateway
-  // and DHCP range — but only into fields the user has left empty, so we never
-  // clobber a value they typed (or an existing network's values in edit mode).
+  // Smart defaults: when the subnet becomes a complete CIDR, propose a gateway
+  // and DHCP range — but only into fields that are empty or still hold our
+  // own earlier suggestion, so we never clobber a value the user typed (or an
+  // existing network's values in edit mode). "Complete" means the typed base
+  // IS the network address and the prefix leaves room for hosts: half-way
+  // through "10.10.44.0/24" the input reads "10.10.44.0/2", a valid CIDR
+  // whose network is 0.0.0.0, and suggesting 0.0.0.1 from it is what made
+  // the create 422.
   const subnetValue = useWatch({ control, name: "subnet" });
   useEffect(() => {
-    if (!subnetValue || !isValidCidr(subnetValue)) return;
+    if (!subnetValue) return;
+    const parsed = parseCidr(subnetValue);
+    if (!parsed || parsed.prefix > 30 || parsed.network !== subnetValue.trim().split("/")[0]) return;
     const suggest = (name: "gateway" | "dhcp_start" | "dhcp_end", v: string | null) => {
       if (!v) return;
-      const current = getValues(name);
-      if (current && current.trim() !== "") return;
+      const current = getValues(name)?.trim() ?? "";
+      if (current !== "" && current !== suggested.current[name]) return;
+      suggested.current[name] = v;
       setValue(name, v, { shouldValidate: true });
     };
     suggest("gateway", nthHost(subnetValue, 1));

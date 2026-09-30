@@ -368,6 +368,7 @@ export function NetworksPage() {
         sites={sites}
         wifis={wifis}
         onCreated={(n: Network) => select(n.id)}
+        defaultSiteId={filters.siteId}
       />
       <NetworkFormModal
         isOpen={editOpen}
