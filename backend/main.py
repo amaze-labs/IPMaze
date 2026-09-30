@@ -28,6 +28,7 @@ from routers import (
     bonds,
     clusters,
     host_links,
+    host_overview,
     hosts,
     interfaces,
     labels,
@@ -555,6 +556,9 @@ app.include_router(appliances.router)
 app.include_router(bonds.router)
 app.include_router(clusters.router)
 app.include_router(host_links.router)
+# host_overview must precede /api/hosts/{host_id}: that route is UUID-typed
+# and would answer 422 for the literal "overview".
+app.include_router(host_overview.router)
 app.include_router(hosts.router)
 app.include_router(interfaces.router)
 app.include_router(labels.router)

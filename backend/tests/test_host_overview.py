@@ -40,3 +40,227 @@ def test_host_reads_carry_external_source(api):
     assert one["external_source"] == "omada" and one["external_id"] == "abc"
     listed = {r["id"]: r for r in api.c.get("/api/hosts").json()}
     assert listed[h["id"]]["external_source"] == "omada"
+
+
+# ---------------------------------------------------------------------
+# GET /api/hosts/overview
+# ---------------------------------------------------------------------
+
+def _ov(api, **params):
+    r = api.c.get("/api/hosts/overview", params=params)
+    assert r.status_code == 200, r.text
+    return {row["hostname"]: row for row in r.json()}
+
+
+def test_overview_route_is_not_captured_by_host_id(api):
+    assert api.c.get("/api/hosts/overview").status_code == 200
+
+
+def test_overview_joins_interfaces_network_site_cluster_labels(api):
+    site = api.site("A")
+    net = api.network(site["id"], subnet="10.60.0.0/24", vlan=60, description="Servers")
+    cl = api._post("/api/clusters", {"name": "pve"})
+    lb = api._post("/api/labels", {"name": "prod"})
+    h = api.host("pve-01", kind="physical", cluster_id=cl["id"], label_ids=[lb["id"]])
+    api.interface(h["id"], "eth1", network_id=net["id"], ip="10.60.0.20")
+    api.interface(h["id"], "eth0", network_id=net["id"], ip="10.60.0.3")
+    api.interface(h["id"], "wlan0", network_id=net["id"], addressing="dhcp")
+    row = _ov(api)["pve-01"]
+    assert row["site_id"] == site["id"]
+    assert row["cluster"] == {"id": cl["id"], "name": "pve"}
+    assert row["labels"] == [{"id": lb["id"], "name": "prod"}]
+    assert [i["name"] for i in row["interfaces"]] == ["eth0", "eth1", "wlan0"]  # by IP, IP-less last
+    i0 = row["interfaces"][0]
+    assert i0["network"] == {"id": net["id"], "subnet": "10.60.0.0/24", "vlan": 60,
+                             "description": "Servers", "site_id": site["id"]}
+    assert i0["cabled_to"] is None and i0["bridges"] == []
+    assert row["interfaces"][2]["addressing"] == "dhcp" and row["interfaces"][2]["ip"] is None
+
+
+def test_overview_site_is_null_when_unplaced_or_ambiguous(api):
+    a, b = api.site("A"), api.site("B")
+    na, nb = api.network(a["id"], subnet="10.61.0.0/24"), api.network(b["id"], subnet="10.62.0.0/24")
+    lonely = api.host("lonely")
+    two = api.host("two")
+    api.interface(two["id"], "e0", network_id=na["id"], ip="10.61.0.2")
+    api.interface(two["id"], "e1", network_id=nb["id"], ip="10.62.0.2")
+    rows = _ov(api)
+    assert rows["lonely"]["site_id"] is None and rows["lonely"]["interfaces"] == []
+    assert rows["two"]["site_id"] is None
+
+
+def test_overview_site_overlay_does_not_vote_dhcp_does(api):
+    a, b = api.site("A"), api.site("B")
+    lan = api.network(a["id"], subnet="10.66.0.0/24")
+    ovnet = api.network(b["id"], subnet="100.64.0.0/16")
+    r = api.c.post("/api/overlays", json={"name": "mesh", "provider": "p", "network_id": ovnet["id"]})
+    assert r.status_code == 201, r.text
+    h = api.host("roamer")
+    api.interface(h["id"], "eth0", network_id=lan["id"], addressing="dhcp")
+    api.interface(h["id"], "wt0", network_id=ovnet["id"], ip="100.64.0.9")
+    assert _ov(api)["roamer"]["site_id"] == a["id"]
+
+
+def test_overview_placement_guests_and_derived_cluster(api):
+    site = api.site()
+    net = api.network(site["id"], subnet="10.63.0.0/24")
+    pve = api._post("/api/clusters", {"name": "pve"})
+    k8s = api._post("/api/clusters", {"name": "k8s"})
+    n1 = api.host("n1", kind="physical", cluster_id=pve["id"])
+    n2 = api.host("n2", kind="physical", cluster_id=pve["id"])
+    vm = api.host("vm", kind="virtual", cluster_id=k8s["id"],
+                  parent_host_ids=[n1["id"], n2["id"]], parent_host_id=None)
+    rows = _ov(api)
+    assert sorted(rows["vm"]["parent_host_ids"]) == sorted([n1["id"], n2["id"]])
+    assert rows["vm"]["parent_host_id"] is None
+    assert rows["vm"]["derived_cluster"] == {"id": pve["id"], "name": "pve"}
+    assert rows["vm"]["cluster"]["name"] == "k8s"
+    assert rows["n1"]["guest_ids"] == [vm["id"]] and rows["n2"]["guest_ids"] == [vm["id"]]
+    assert rows["n1"]["derived_cluster"] is None
+
+
+def test_overview_guest_ids_sorted_by_hostname_even_when_filtered(api):
+    n1 = api.host("n1", kind="physical")
+    zz = api.host("zz-vm", kind="virtual", parent_host_ids=[n1["id"]], parent_host_id=n1["id"])
+    aa = api.host("aa-vm", kind="virtual", parent_host_ids=[n1["id"]], parent_host_id=n1["id"])
+    rows = _ov(api, host_id=n1["id"])
+    assert list(rows) == ["n1"]
+    assert rows["n1"]["guest_ids"] == [aa["id"], zz["id"]]
+
+
+def test_overview_cabling_to_appliance_port_and_host(api):
+    site = api.site()
+    net = api.network(site["id"], subnet="10.64.0.0/24")
+    sw = api.appliance(site["id"], name="sw-core", ports=4)
+    port = sw["ports"][0]
+    h1, h2 = api.host("a"), api.host("b")
+    e1 = api.interface(h1["id"], "eth0", network_id=net["id"], ip="10.64.0.2")
+    e2 = api.interface(h1["id"], "eth1")
+    e3 = api.interface(h2["id"], "eth0")
+    api._post(f"/api/appliances/{sw['id']}/ports/{port['id']}/link", {"peer_interface_id": e1["id"]})
+    api._post(f"/api/interfaces/{e2['id']}/link", {"peer_interface_id": e3["id"]})
+    rows = _ov(api)
+    by = {i["name"]: i for i in rows["a"]["interfaces"]}
+    c = by["eth0"]["cabled_to"]
+    assert c["kind"] == "appliance" and c["appliance_name"] == "sw-core"
+    assert c["port_number"] == port["number"] and c["appliance_id"] == sw["id"]
+    assert c["appliance_kind"] == "switch"
+    assert c["port_label"] == port["label"] and c["port_role"] == port["role"]
+    assert c["hostname"] is None
+    h = by["eth1"]["cabled_to"]
+    assert h["kind"] == "host" and h["hostname"] == "b" and h["interface"] == "eth0"
+    assert h["host_id"] == h2["id"] and h["interface_id"] == e3["id"]
+    assert h["appliance_id"] is None
+    assert set(c) == set(h) == {"kind", "appliance_id", "appliance_name", "appliance_kind",
+                                "port_number", "port_label", "port_role", "host_id",
+                                "hostname", "interface_id", "interface"}
+    assert {i["name"]: i for i in rows["b"]["interfaces"]}["eth0"]["cabled_to"]["hostname"] == "a"
+
+
+def test_overview_cabled_peer_outside_the_host_id_filter(api):
+    h1, h2 = api.host("a"), api.host("b")
+    e1 = api.interface(h1["id"], "eth0")
+    e2 = api.interface(h2["id"], "eth0")
+    api._post(f"/api/interfaces/{e1['id']}/link", {"peer_interface_id": e2["id"]})
+    for me, peer in (("a", "b"), ("b", "a")):
+        hid = h1["id"] if me == "a" else h2["id"]
+        row = _ov(api, host_id=hid)[me]
+        assert row["interfaces"][0]["cabled_to"]["hostname"] == peer
+
+
+def test_overview_bonds_ordered_members(api):
+    site = api.site()
+    h = api.host("bonded")
+    m1 = api.interface(h["id"], "eno2")
+    m2 = api.interface(h["id"], "eno1")
+    b = api.bond(host_id=h["id"], name="bond0", mode="active-backup", member_ids=[m2["id"], m1["id"]])
+    row = _ov(api)["bonded"]
+    assert row["bonds"] == [{"id": b["id"], "name": "bond0", "mode": "active-backup",
+                             "member_ids": [m2["id"], m1["id"]], "interface_id": b["interface_id"]}]
+    names = {i["name"]: i for i in row["interfaces"]}
+    assert names["eno1"]["bond_id"] == b["id"]
+    assert names["bond0"]["represents_bond_id"] == b["id"]
+
+
+def test_overview_vm_bridges(api):
+    n1 = api.host("n1", kind="physical")
+    vmbr = api.interface(n1["id"], "vmbr0")
+    vm = api.host("vm", kind="virtual", parent_host_ids=[n1["id"]], parent_host_id=n1["id"])
+    net0 = api.interface(vm["id"], "net0")
+    api._post(f"/api/interfaces/{net0['id']}/bridge", {"bridge_interface_id": vmbr["id"]})
+    rows = _ov(api, host_id=vm["id"])
+    assert rows["vm"]["interfaces"][0]["bridges"] == [
+        {"bridge_interface_id": vmbr["id"], "host_id": n1["id"], "hostname": "n1", "interface": "vmbr0"}
+    ]
+    assert _ov(api)["n1"]["interfaces"][0]["bridges"] == []
+
+
+def test_overview_carries_external_source(api):
+    api.host("mirrored", external_source="omada", external_id="abc")
+    row = _ov(api)["mirrored"]
+    assert row["external_source"] == "omada" and row["external_id"] == "abc"
+
+
+def test_overview_host_id_filter_and_scope(api, make_client):
+    h = api.host("mine")
+    r = api.c.get("/api/hosts/overview", params={"host_id": h["id"]})
+    assert r.status_code == 200 and [x["id"] for x in r.json()] == [h["id"]]
+    from tests.conftest import register, login
+    other = make_client()
+    register(other, "eve")
+    login(other, "eve")
+    assert other.get("/api/hosts/overview").json() == []
+    assert other.get("/api/hosts/overview", params={"host_id": h["id"]}).status_code == 404
+
+
+def test_overview_row_carries_every_key(api):
+    site = api.site()
+    net = api.network(site["id"], subnet="10.65.0.0/24")
+    h = api.host("keys")
+    api.interface(h["id"], "eth0", network_id=net["id"], ip="10.65.0.2")
+    row = _ov(api)["keys"]
+    assert set(row) == {"id", "hostname", "description", "kind", "external_source", "external_id",
+                        "created_at", "updated_at", "site_id", "cluster", "derived_cluster", "labels",
+                        "parent_host_id", "parent_host_ids", "guest_ids", "interfaces", "bonds"}
+    assert set(row["interfaces"][0]) == {"id", "name", "ip", "mac", "addressing", "tagged", "network",
+                                          "bond_id", "represents_bond_id", "bridged_to_interface_id",
+                                          "cabled_to", "bridges"}
+
+
+def _count_overview_queries(api) -> int:
+    from sqlalchemy import event
+
+    from dependencies import engine
+
+    seen = []
+
+    def _on(conn, cursor, statement, *a):
+        seen.append(statement)
+
+    event.listen(engine, "before_cursor_execute", _on)
+    try:
+        _ov(api)
+    finally:
+        event.remove(engine, "before_cursor_execute", _on)
+    return len(seen)
+
+
+def _cabled_host(api, site, net, sw, n, port):
+    h = api.host(f"h{n}", kind="physical")
+    e0 = api.interface(h["id"], "eth0", network_id=net["id"], ip=f"10.67.0.{n + 10}")
+    api._post(f"/api/appliances/{sw['id']}/ports/{port['id']}/link", {"peer_interface_id": e0["id"]})
+    vm = api.host(f"vm{n}", kind="virtual", parent_host_ids=[h["id"]], parent_host_id=h["id"])
+    br = api.interface(h["id"], "vmbr0")
+    v0 = api.interface(vm["id"], "net0")
+    api._post(f"/api/interfaces/{v0['id']}/bridge", {"bridge_interface_id": br["id"]})
+
+
+def test_overview_query_count_does_not_grow_with_hosts(api):
+    site = api.site()
+    net = api.network(site["id"], subnet="10.67.0.0/24")
+    sw = api.appliance(site["id"], name="sw", ports=8)
+    _cabled_host(api, site, net, sw, 1, sw["ports"][0])
+    one = _count_overview_queries(api)
+    for n in range(2, 6):
+        _cabled_host(api, site, net, sw, n, sw["ports"][n - 1])
+    assert _count_overview_queries(api) == one

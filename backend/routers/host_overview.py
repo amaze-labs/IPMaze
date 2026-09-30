@@ -1,0 +1,379 @@
+"""GET /api/hosts/overview — one aggregated row per host for the hosts tree.
+
+The row is everything the list, the inline panel and the detail page render
+(interfaces with their network, cabling and VM bridges, bonds in member
+order, labels, cluster, derived site, HA placement and its inverse), so the
+SPA never stitches seven endpoints together. Built from a FIXED number of
+bulk queries whatever the host count — never one query per row.
+
+Every key of every object is always present (`null` when not applicable):
+the frontend schema is nullable-not-optional. Never serialize with
+`exclude_none`.
+
+Mounted in main.py BEFORE the hosts router: `/api/hosts/{host_id}` is
+UUID-typed and would otherwise answer 422 for "overview".
+"""
+
+from datetime import datetime
+from ipaddress import ip_address
+from typing import Literal, Optional
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel
+from sqlalchemy import or_
+from sqlmodel import Session, select
+
+from dependencies import RequestContext, get_context, get_session
+from models import (
+    ApplianceLink,
+    AppliancePort,
+    Bond,
+    Cluster,
+    Host,
+    HostLabel,
+    HostLink,
+    HostParent,
+    Interface,
+    InterfaceBridge,
+    Label,
+    Network,
+    NetworkAppliance,
+    Overlay,
+)
+from routers._host_site import derive_host_sites
+from routers._scope import scope_list
+
+router = APIRouter(dependencies=[Depends(get_context)])
+
+
+class Ref(BaseModel):
+    id: UUID
+    name: str
+
+
+class OverviewNetwork(BaseModel):
+    id: UUID
+    subnet: str
+    vlan: Optional[int]
+    description: Optional[str]
+    site_id: UUID
+
+
+class CabledTo(BaseModel):
+    """Either end of a cable: an appliance port (the `appliance_*` / `port_*`
+    keys set, `host_*` / `interface*` null) or another host's interface
+    (the reverse). One shape so the frontend schema stays a single object."""
+
+    kind: Literal["appliance", "host"]
+    appliance_id: Optional[UUID]
+    appliance_name: Optional[str]
+    appliance_kind: Optional[str]
+    port_number: Optional[int]
+    port_label: Optional[str]
+    port_role: Optional[str]
+    host_id: Optional[UUID]
+    hostname: Optional[str]
+    interface_id: Optional[UUID]
+    interface: Optional[str]
+
+
+class OverviewBridge(BaseModel):
+    bridge_interface_id: UUID
+    host_id: UUID
+    hostname: str
+    interface: str
+
+
+class OverviewInterface(BaseModel):
+    id: UUID
+    name: str
+    ip: Optional[str]
+    mac: Optional[str]
+    addressing: str
+    tagged: bool
+    network: Optional[OverviewNetwork]
+    bond_id: Optional[UUID]
+    represents_bond_id: Optional[UUID]
+    bridged_to_interface_id: Optional[UUID]
+    cabled_to: Optional[CabledTo]
+    bridges: list[OverviewBridge]
+
+
+class OverviewBond(BaseModel):
+    id: UUID
+    name: str
+    mode: str
+    member_ids: list[UUID]
+    interface_id: Optional[UUID]
+
+
+class HostOverview(BaseModel):
+    id: UUID
+    hostname: str
+    description: Optional[str]
+    kind: str
+    external_source: Optional[str]
+    external_id: Optional[str]
+    created_at: datetime
+    updated_at: datetime
+    site_id: Optional[UUID]
+    cluster: Optional[Ref]
+    derived_cluster: Optional[Ref]
+    labels: list[Ref]
+    parent_host_id: Optional[UUID]
+    parent_host_ids: list[UUID]
+    guest_ids: list[UUID]
+    interfaces: list[OverviewInterface]
+    bonds: list[OverviewBond]
+
+
+def _iface_sort_key(i: Interface):
+    """Integer IP (v4 before v6 falls out of the integer order), IP-less
+    last, then name."""
+    return (i.ip is None, int(ip_address(i.ip)) if i.ip else 0, i.name)
+
+
+def _member_sort_key(i: Interface):
+    """Same order as `routers/bonds.py` `_members`: bond_order ASC NULLS
+    LAST, then name, then ip."""
+    return (i.bond_order is None, i.bond_order or 0, i.name, i.ip or "")
+
+
+@router.get("/api/hosts/overview", response_model=list[HostOverview], tags=["hosts"])
+def read_hosts_overview(
+    host_id: Optional[UUID] = Query(None),
+    session: Session = Depends(get_session),
+    ctx: RequestContext = Depends(get_context),
+):
+    # Every in-scope host, once: the target rows, but also the names of the
+    # far ends (cabled peer, bridge node, guests) — those can sit outside a
+    # `?host_id=` filter while still being in scope.
+    all_hosts = {h.id: h for h in session.exec(scope_list(select(Host), Host, ctx)).all()}
+    if host_id is not None:
+        if host_id not in all_hosts:
+            raise HTTPException(status_code=404, detail="Host not found")
+        targets = [all_hosts[host_id]]
+    else:
+        targets = sorted(all_hosts.values(), key=lambda h: (h.hostname, str(h.id)))
+    if not targets:
+        return []
+    target_ids = [h.id for h in targets]
+
+    networks_by_id = {n.id: n for n in session.exec(scope_list(select(Network), Network, ctx)).all()}
+    overlay_network_ids = {
+        o.network_id
+        for o in session.exec(scope_list(select(Overlay), Overlay, ctx)).all()
+        if o.network_id is not None
+    }
+    clusters = {c.id: c for c in session.exec(scope_list(select(Cluster), Cluster, ctx)).all()}
+
+    labels_by_host: dict[UUID, list[Ref]] = {hid: [] for hid in target_ids}
+    for hid, label in session.exec(
+        scope_list(
+            select(HostLabel.host_id, Label)
+            .join(Label, Label.id == HostLabel.label_id)
+            .where(HostLabel.host_id.in_(target_ids)),
+            Label,
+            ctx,
+        )
+    ).all():
+        labels_by_host[hid].append(Ref(id=label.id, name=label.name))
+
+    # Placement both ways in one query: the targets' eligible nodes, and the
+    # VMs placed on a target (its guests — full list even under a filter).
+    parents_by_vm: dict[UUID, list[UUID]] = {hid: [] for hid in target_ids}
+    guests_by_node: dict[UUID, list[UUID]] = {hid: [] for hid in target_ids}
+    for hp in session.exec(
+        select(HostParent)
+        .where(or_(HostParent.vm_host_id.in_(target_ids), HostParent.parent_host_id.in_(target_ids)))
+        .order_by(HostParent.created_at, HostParent.parent_host_id)
+    ).all():
+        if hp.vm_host_id not in all_hosts or hp.parent_host_id not in all_hosts:
+            continue
+        if hp.vm_host_id in parents_by_vm:
+            parents_by_vm[hp.vm_host_id].append(hp.parent_host_id)
+        if hp.parent_host_id in guests_by_node:
+            guests_by_node[hp.parent_host_id].append(hp.vm_host_id)
+
+    ifaces = session.exec(
+        scope_list(select(Interface), Interface, ctx).where(Interface.host_id.in_(target_ids))
+    ).all()
+    iface_ids = [i.id for i in ifaces]
+    ifaces_by_id = {i.id: i for i in ifaces}
+
+    bonds = session.exec(
+        scope_list(select(Bond), Bond, ctx).where(Bond.host_id.in_(target_ids))
+    ).all()
+
+    appliance_cable: dict[UUID, CabledTo] = {}
+    host_peer: dict[UUID, UUID] = {}
+    bridges_raw: list[InterfaceBridge] = []
+    if iface_ids:
+        for link, port, appliance in session.exec(
+            scope_list(
+                select(ApplianceLink, AppliancePort, NetworkAppliance)
+                .join(AppliancePort, AppliancePort.id == ApplianceLink.port_id)
+                .join(NetworkAppliance, NetworkAppliance.id == AppliancePort.appliance_id)
+                .where(ApplianceLink.peer_interface_id.in_(iface_ids)),
+                ApplianceLink,
+                ctx,
+            )
+        ).all():
+            appliance_cable[link.peer_interface_id] = CabledTo(
+                kind="appliance",
+                appliance_id=appliance.id,
+                appliance_name=appliance.name,
+                appliance_kind=appliance.kind,
+                port_number=port.number,
+                port_label=port.label,
+                port_role=port.role,
+                host_id=None,
+                hostname=None,
+                interface_id=None,
+                interface=None,
+            )
+        for hl in session.exec(
+            scope_list(select(HostLink), HostLink, ctx).where(
+                or_(HostLink.interface_a_id.in_(iface_ids), HostLink.interface_b_id.in_(iface_ids))
+            )
+        ).all():
+            # Canonical order in storage: either side may be ours (both, for
+            # two interfaces of the same host).
+            if hl.interface_a_id in ifaces_by_id:
+                host_peer[hl.interface_a_id] = hl.interface_b_id
+            if hl.interface_b_id in ifaces_by_id:
+                host_peer[hl.interface_b_id] = hl.interface_a_id
+        bridges_raw = session.exec(
+            scope_list(select(InterfaceBridge), InterfaceBridge, ctx).where(
+                InterfaceBridge.vm_interface_id.in_(iface_ids)
+            )
+        ).all()
+
+    # Far-end interfaces (cabled peer, bridge) not already loaded: one query.
+    far_ids = ({*host_peer.values()} | {b.bridge_interface_id for b in bridges_raw}) - ifaces_by_id.keys()
+    far_ifaces = dict(ifaces_by_id)
+    if far_ids:
+        for i in session.exec(
+            scope_list(select(Interface), Interface, ctx).where(Interface.id.in_(far_ids))
+        ).all():
+            far_ifaces[i.id] = i
+
+    def _host_cable(peer_id: UUID) -> Optional[CabledTo]:
+        peer = far_ifaces.get(peer_id)
+        peer_host = all_hosts.get(peer.host_id) if peer is not None else None
+        if peer_host is None:
+            return None
+        return CabledTo(
+            kind="host",
+            appliance_id=None,
+            appliance_name=None,
+            appliance_kind=None,
+            port_number=None,
+            port_label=None,
+            port_role=None,
+            host_id=peer_host.id,
+            hostname=peer_host.hostname,
+            interface_id=peer.id,
+            interface=peer.name,
+        )
+
+    bridges_by_iface: dict[UUID, list[OverviewBridge]] = {}
+    for b in bridges_raw:
+        br = far_ifaces.get(b.bridge_interface_id)
+        br_host = all_hosts.get(br.host_id) if br is not None else None
+        if br_host is None:
+            continue
+        bridges_by_iface.setdefault(b.vm_interface_id, []).append(
+            OverviewBridge(
+                bridge_interface_id=br.id,
+                host_id=br_host.id,
+                hostname=br_host.hostname,
+                interface=br.name,
+            )
+        )
+    for lst in bridges_by_iface.values():
+        lst.sort(key=lambda x: (x.hostname, x.interface))
+
+    sites = derive_host_sites(ifaces, networks_by_id, overlay_network_ids)
+
+    ifaces_by_host: dict[UUID, list[Interface]] = {hid: [] for hid in target_ids}
+    members_by_bond: dict[UUID, list[Interface]] = {}
+    device_by_bond: dict[UUID, UUID] = {}
+    for i in ifaces:
+        ifaces_by_host[i.host_id].append(i)
+        if i.bond_id is not None:
+            members_by_bond.setdefault(i.bond_id, []).append(i)
+        if i.represents_bond_id is not None:
+            device_by_bond[i.represents_bond_id] = i.id
+    bonds_by_host: dict[UUID, list[OverviewBond]] = {hid: [] for hid in target_ids}
+    for b in sorted(bonds, key=lambda b: (b.name, str(b.id))):
+        bonds_by_host[b.host_id].append(
+            OverviewBond(
+                id=b.id,
+                name=b.name,
+                mode=b.mode,
+                member_ids=[m.id for m in sorted(members_by_bond.get(b.id, []), key=_member_sort_key)],
+                interface_id=device_by_bond.get(b.id),
+            )
+        )
+
+    def _ref(cluster_id: Optional[UUID]) -> Optional[Ref]:
+        c = clusters.get(cluster_id) if cluster_id is not None else None
+        return Ref(id=c.id, name=c.name) if c is not None else None
+
+    def _network(nid: Optional[UUID]) -> Optional[OverviewNetwork]:
+        n = networks_by_id.get(nid) if nid is not None else None
+        if n is None:
+            return None
+        return OverviewNetwork(
+            id=n.id, subnet=n.subnet, vlan=n.vlan, description=n.description, site_id=n.site_id
+        )
+
+    out: list[HostOverview] = []
+    for h in targets:
+        parent_ids = parents_by_vm[h.id]
+        # Every eligible node of one VM sits in the same cluster
+        # (`_replace_host_parents`), so the first one speaks for all.
+        derived = _ref(all_hosts[parent_ids[0]].cluster_id) if parent_ids else None
+        guests = sorted(guests_by_node[h.id], key=lambda g: (all_hosts[g].hostname, str(g)))
+        interfaces = [
+            OverviewInterface(
+                id=i.id,
+                name=i.name,
+                ip=i.ip,
+                mac=i.mac,
+                addressing=i.addressing,
+                tagged=i.tagged,
+                network=_network(i.network_id),
+                bond_id=i.bond_id,
+                represents_bond_id=i.represents_bond_id,
+                bridged_to_interface_id=i.bridged_to_interface_id,
+                cabled_to=appliance_cable.get(i.id)
+                or (_host_cable(host_peer[i.id]) if i.id in host_peer else None),
+                bridges=bridges_by_iface.get(i.id, []),
+            )
+            for i in sorted(ifaces_by_host[h.id], key=_iface_sort_key)
+        ]
+        out.append(
+            HostOverview(
+                id=h.id,
+                hostname=h.hostname,
+                description=h.description,
+                kind=h.kind,
+                external_source=h.external_source,
+                external_id=h.external_id,
+                created_at=h.created_at,
+                updated_at=h.updated_at,
+                site_id=sites.get(h.id),
+                cluster=_ref(h.cluster_id),
+                derived_cluster=derived,
+                labels=sorted(labels_by_host[h.id], key=lambda r: (r.name, str(r.id))),
+                parent_host_id=h.parent_host_id,
+                parent_host_ids=parent_ids,
+                guest_ids=guests,
+                interfaces=interfaces,
+                bonds=bonds_by_host[h.id],
+            )
+        )
+    return out
