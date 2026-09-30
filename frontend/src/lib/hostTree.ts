@@ -5,9 +5,9 @@
  * sits.
  *
  * Tree: Site (or "Unplaced") → Cluster (or "Standalone") → physical node →
- * the VMs currently on it; then one "any of A · B" pseudo-node per distinct
- * eligible set for HA VMs whose current node is unknown; then VMs with no
- * placement at all.
+ * the VMs on it (current node, or sole eligible node); then one "any of A ·
+ * B" pseudo-node per distinct eligible set of 2+ nodes for HA VMs whose
+ * current node is unknown; then VMs with no placement at all.
  */
 import type { HostOverview, Ref } from "@/api/schemas";
 
@@ -41,18 +41,20 @@ const byHostname = (a: HostOverview, b: HostOverview) =>
 
 /**
  * Where every row hangs, resolved once against the whole row set: `top`
- * (physical hosts, VMs with no placement), `guests` (node id → the VMs
- * currently on it) and `anyOf` (HA VMs whose current node is unknown, one
- * entry per distinct eligible set). All lists come out in hostname order.
+ * (physical hosts, VMs with no placement), `guests` (node id → the VMs on
+ * it: current node, or sole eligible node) and `anyOf` (HA VMs whose current
+ * node is unknown among 2+ eligible nodes, one entry per distinct set). All lists come out in hostname order.
  *
  * A VM with placement is grouped by its NODE's site and its node's cluster
  * MEMBERSHIP, not by its own: the tree reads Site → hypervisor cluster → node
  * → VM, and a k8s VM on a Proxmox node belongs under that node (it keeps its
  * own cluster chip on the row). The eligible nodes of one VM are one cluster
  * (a backend rule), so for an HA VM the first node by hostname stands for
- * the set (`nodes[0]`). Only physical rows present in `rows` can be nodes: a
- * current node that is missing counts as unknown, and a VM none of whose
- * eligible nodes are present is `top`, filed under its own site/cluster.
+ * the set (`nodes[0]`). A VM with no current node but exactly ONE eligible
+ * node can only run there, so it is that node's guest; `anyOf` is for sets
+ * of 2+. Only physical rows present in `rows` can be nodes: a current node
+ * that is missing counts as unknown, and a VM none of whose eligible nodes
+ * are present is `top`, filed under its own site/cluster.
  * A physical row is always `top`, so every guest has a visible parent.
  */
 function place(rows: HostOverview[]) {
@@ -80,6 +82,12 @@ function place(rows: HostOverview[]) {
       .sort(byHostname);
     if (nodes.length === 0) {
       top.push(row);
+      continue;
+    }
+    if (nodes.length === 1) {
+      // One eligible node: it can only run there — a plain guest, never an
+      // "any of <one node>" pseudo-node.
+      guests.set(nodes[0].id, [...(guests.get(nodes[0].id) ?? []), row]);
       continue;
     }
     const k = anyOfKey(nodes);
@@ -246,7 +254,7 @@ export function visibleWithContext(
  * - `cluster`: membership, else the derived hypervisor cluster (a VM with no
  *   cluster of its own still reads as part of its nodes' cluster, as the
  *   dashed chip in the Cluster column does); "Standalone" last.
- * - `node`: one group per hypervisor node with current guests (the node row
+ * - `node`: one group per hypervisor node with guests (the node row
  *   on top, its VMs in `nested`), one "any of …" group per eligible set of
  *   HA VMs with an unknown current node, then "Not on a hypervisor" for
  *   everything else.
