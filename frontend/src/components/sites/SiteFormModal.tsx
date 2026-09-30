@@ -26,6 +26,9 @@ interface SiteFormModalProps {
    * update). Lets a parent form select a site it just created inline.
    */
   onCreated?: (site: Site) => void;
+  /** Fired after the site was deleted from the editor: a page showing that
+   *  site (its detail) has nothing left to show and can navigate away. */
+  onDeleted?: () => void;
 }
 
 const fieldLabel =
@@ -36,6 +39,7 @@ export function SiteFormModal({
   onClose,
   site,
   onCreated,
+  onDeleted,
 }: SiteFormModalProps) {
   const queryClient = useQueryClient();
   const { canWrite } = useTenant();
@@ -102,6 +106,7 @@ export function SiteFormModal({
       queryClient.invalidateQueries({ queryKey: ["topology"] });
       setConfirmDeleteOpen(false);
       onClose();
+      onDeleted?.();
     },
   });
 

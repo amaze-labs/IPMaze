@@ -16,21 +16,12 @@ import { SITE_SORTS, SitesToolbar, type SiteAnswer, type SiteSort } from "@/comp
 import { Button } from "@/components/ui/Button";
 import { looksLikeIp } from "@/lib/ip";
 import { findSiteForIp, matchSite } from "@/lib/siteSearch";
+import { useNow } from "@/lib/useNow";
 import { usePersistedChoice } from "@/lib/usePersistedChoice";
 
 const NO_SITES: Site[] = [];
 const NO_OVERVIEW: SiteOverview[] = [];
 const byName = (a: Site, b: Site) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" });
-
-/** Ages on the cards ("2 min", "updated 3 h ago") move on their own. */
-function useNow(stepMs = 60_000): number {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const t = window.setInterval(() => setNow(Date.now()), stepMs);
-    return () => window.clearInterval(t);
-  }, [stepMs]);
-  return now;
-}
 
 /** Peer sites of each site, from its VPNs and its overlay routes. */
 function peersBySite(overview: SiteOverview[], sites: Map<string, Site>): Map<string, SitePeer[]> {
