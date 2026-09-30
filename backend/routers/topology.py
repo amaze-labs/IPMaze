@@ -58,6 +58,12 @@ from models import (
 )
 from routers._scope import scope_list, scoped_get
 from routers._host_site import derive_host_sites
+from routers._overlay_state import (
+    active_router_member_id,
+    ordered_route_set,
+    route_set_redundant,
+    route_set_state,
+)
 
 router = APIRouter(dependencies=[Depends(get_context)])
 
@@ -681,32 +687,18 @@ def get_topology(
     for r in inc_routes:
         route_sets.setdefault((r.overlay_id, r.subnet, r.site_id), []).append(r)
 
-    def _usable(r) -> bool:
-        m = members_by_id.get(r.router_member_id)
-        return bool(r.enabled and m is not None and m.connected)
-
-    def _set_state(rows: list) -> str:
-        usable = [r for r in rows if _usable(r)]
-        if not usable:
-            return "down"
-        return "up" if len(usable) == len(rows) else "degraded"
-
     def _set_payload(rows: list) -> dict:
-        # Deterministic order: metric first, then member id, so two
-        # readers of the same data always agree on the representative.
-        ordered = sorted(rows, key=lambda r: (r.metric, str(r.router_member_id)))
-        usable = [r for r in ordered if _usable(r)]
+        ordered = ordered_route_set(rows)
+        active = active_router_member_id(rows, members_by_id)
 
         def _host_of(r):
             m = members_by_id.get(r.router_member_id)
             return str(m.host_id) if m is not None and m.host_id else None
 
         return {
-            "redundant": len(rows) > 1,
-            "state": _set_state(rows),
-            "active_router_member_id": (
-                str(usable[0].router_member_id) if usable else None
-            ),
+            "redundant": route_set_redundant(rows),
+            "state": route_set_state(rows, members_by_id),
+            "active_router_member_id": str(active) if active else None,
             "routers": [
                 {
                     "member_id": str(r.router_member_id),
@@ -787,8 +779,8 @@ def get_topology(
             subnets_by_site.setdefault(rsite, []).append(
                 {
                     "subnet": subnet,
-                    "redundant": len(rows) > 1,
-                    "state": _set_state(rows),
+                    "redundant": route_set_redundant(rows),
+                    "state": route_set_state(rows, members_by_id),
                     "router_count": len(rows),
                 }
             )
