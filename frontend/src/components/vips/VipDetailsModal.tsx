@@ -72,7 +72,7 @@ export function VipDetailsModal({
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["vips"] });
       queryClient.invalidateQueries({ queryKey: ["networks"] });
-      // The site overview aggregates this (allocation, hosts, appliances).
+      // VIP addresses count in the site overview's network allocation.
       queryClient.invalidateQueries({ queryKey: ["sites"] });
       setConfirmDeleteOpen(false);
       onClose();

@@ -85,9 +85,10 @@ export function SiteDetailsPage() {
   const appliancesQuery = useQuery({ queryKey: ["appliances"], queryFn: listAppliances });
   const sitesQuery = useQuery({ queryKey: ["sites"], queryFn: listSites });
 
-  // The editor's site is a SNAPSHOT taken when Edit is pressed: a VPN write
-  // made from inside the editor refetches `["sites", …]`, and handing the
-  // modal that fresh object would reset the form and lose what was typed.
+  // The editor's site is a SNAPSHOT taken when Edit is pressed: a focus
+  // refetch of `["sites", id]` (switching back to the tab mid-edit) hands
+  // out a fresh object, and giving the modal that would reset the form and
+  // lose what was typed.
   const [editingSite, setEditingSite] = useState<Site | null>(null);
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
 

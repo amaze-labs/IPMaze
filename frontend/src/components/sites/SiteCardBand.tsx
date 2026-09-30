@@ -10,22 +10,9 @@
 import { memo } from "react";
 
 import type { Site } from "@/api/schemas";
+import { siteImageSrc } from "@/lib/siteImage";
 import { speedtestAge } from "@/lib/siteFormat";
 import { cn } from "@/lib/utils";
-
-/** `image_base64` is RAW base64 (no `data:` prefix): rebuild the URL. The
- *  MIME type comes from the payload's magic bytes; JPEG otherwise. */
-export function siteImageSrc(base64: string | null | undefined): string | null {
-  if (!base64) return null;
-  const mime = base64.startsWith("iVBOR")
-    ? "image/png"
-    : base64.startsWith("R0lG")
-      ? "image/gif"
-      : base64.startsWith("UklG")
-        ? "image/webp"
-        : "image/jpeg";
-  return `data:${mime};base64,${base64}`;
-}
 
 /** Small seeded PRNG (mulberry32): same coordinates, same drawing. */
 function rng(seed: number) {

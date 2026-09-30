@@ -3,10 +3,10 @@
  * Pure: no React, no I/O. Anything time-relative takes `now` as a parameter
  * so it can be pinned in a check.
  *
- * Link speeds here are the compact, unit-less form the card's mono link line
- * prints (`912↓ / 1000`, `8.93G↓ / 10G`). `formatBandwidth` in `lib/utils.ts`
- * is the other shape — a spelled-out unit that switches at 1000 ("1.5 Gbps")
- * for prose and form hints — and is left as it is.
+ * Link speeds here are the compact form the card's mono link line prints
+ * (`912↓ / 1000`, `8.93G↓ / 10G`): Mbit/s unit-less, Gbit/s with a `G`,
+ * switching at `GBIT_THRESHOLD_MBPS`. The caller says the unit once for the
+ * whole line (a caption, a tooltip, a column header).
  */
 import type { Site } from "@/api/schemas";
 
@@ -27,6 +27,13 @@ export function formatMbps(n: number, gbit: boolean = n >= GBIT_THRESHOLD_MBPS):
   if (!Number.isFinite(n)) return "—";
   if (gbit) return `${+(n / 1000).toFixed(2)}G`;
   return n < 10 ? `${+n.toFixed(1)}` : `${Math.round(n)}`;
+}
+
+/** `45.78 N 8.79 E` — two decimals is ~1 km, enough to say where; a copy
+ *  button next to it carries the full precision. */
+export function formatCoords(lat: number, lon: number): string {
+  const h = (v: number, pos: string, neg: string) => `${Math.abs(v).toFixed(2)} ${v < 0 ? neg : pos}`;
+  return `${h(lat, "N", "S")} ${h(lon, "E", "W")}`;
 }
 
 /** Elapsed time in the cards' words: `just now`, `12 min`, `5 h`, `3 d`.

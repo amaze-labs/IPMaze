@@ -14,7 +14,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { ArrowLeftRight, ArrowRight, Gauge, Globe, Network as NetworkIcon, Router, Server } from "lucide-react";
 
 import type { Site, SiteOverview } from "@/api/schemas";
-import { formatAge, formatMbps, GBIT_THRESHOLD_MBPS, linkLine, publicAddress } from "@/lib/siteFormat";
+import { formatAge, formatCoords, formatMbps, GBIT_THRESHOLD_MBPS, linkLine, publicAddress } from "@/lib/siteFormat";
 import { utilizationTone } from "@/lib/utilization";
 import { cn } from "@/lib/utils";
 import { SiteCardBand } from "./SiteCardBand";
@@ -41,12 +41,6 @@ const stop = (e: MouseEvent) => e.stopPropagation();
 
 const CHIP =
   "inline-flex h-5 items-center gap-1 whitespace-nowrap rounded-full border border-foreground/[0.08] px-2 font-mono text-[11px] tabular-nums text-default-500";
-
-function coords(site: Site): string {
-  const lat = `${Math.abs(site.latitude).toFixed(2)} ${site.latitude < 0 ? "S" : "N"}`;
-  const lon = `${Math.abs(site.longitude).toFixed(2)} ${site.longitude < 0 ? "W" : "E"}`;
-  return `${lat} ${lon}`;
-}
 
 function Marked({ text, query }: { text: string; query?: string }) {
   const q = query?.trim();
@@ -208,7 +202,7 @@ export const SiteCard = memo(function SiteCard({ site, overview, peers, now, hig
               </Link>
             </h2>
             <span className="ml-auto shrink-0 whitespace-nowrap font-mono text-[11px] tabular-nums text-default-400">
-              {coords(site)}
+              {formatCoords(site.latitude, site.longitude)}
             </span>
           </div>
           {site.description ? (

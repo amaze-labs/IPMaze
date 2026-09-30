@@ -38,18 +38,6 @@ export function getInitials(input: string | null | undefined, fallback = "??"): 
 }
 
 /**
- * Format Mbps in a human-readable way: switches to Gbps for >= 1000.
- * E.g. 100 → "100 Mbps", 1000 → "1 Gbps", 1500 → "1.5 Gbps".
- */
-export function formatBandwidth(mbps: number): string {
-  if (mbps >= 1000) {
-    const gbps = mbps / 1000;
-    return `${gbps % 1 === 0 ? gbps : gbps.toFixed(1)} Gbps`;
-  }
-  return `${mbps % 1 === 0 ? mbps : mbps.toFixed(1)} Mbps`;
-}
-
-/**
  * Build the de-facto-standard "WIFI:" QR payload that iOS / Android / most
  * Linux scanners recognise as a one-tap join configuration.
  *

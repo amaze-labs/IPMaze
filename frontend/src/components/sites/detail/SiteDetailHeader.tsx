@@ -6,7 +6,8 @@ import type { Site, SiteOverview } from "@/api/schemas";
 import { useCopyOnClick } from "@/components/common/CopyableValue";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { Button } from "@/components/ui/Button";
-import { publicAddress, speedtestAge } from "@/lib/siteFormat";
+import { formatCoords, publicAddress, speedtestAge } from "@/lib/siteFormat";
+import { siteImageSrc } from "@/lib/siteImage";
 import { cn } from "@/lib/utils";
 
 export interface SiteDetailHeaderProps {
@@ -21,27 +22,6 @@ export interface SiteDetailHeaderProps {
   backHref?: string;
   /** Pin "now" (checks, screenshots). Defaults to the render time. */
   now?: number;
-}
-
-/** `image_base64` is RAW base64 (no `data:` prefix). The stored bytes are
- *  whatever the operator uploaded, so the type comes from the magic bytes. */
-export function siteImageSrc(base64: string | null | undefined): string | null {
-  if (!base64) return null;
-  const mime = base64.startsWith("iVBOR")
-    ? "image/png"
-    : base64.startsWith("R0lGOD")
-      ? "image/gif"
-      : base64.startsWith("UklGR")
-        ? "image/webp"
-        : "image/jpeg";
-  return `data:${mime};base64,${base64}`;
-}
-
-/** `45.78 N 8.79 E` — two decimals is ~1 km, enough to say where; the copy
- *  button carries the full precision. */
-export function formatCoords(lat: number, lon: number): string {
-  const h = (v: number, pos: string, neg: string) => `${Math.abs(v).toFixed(2)} ${v < 0 ? neg : pos}`;
-  return `${h(lat, "N", "S")} ${h(lon, "E", "W")}`;
 }
 
 const CHIP =
