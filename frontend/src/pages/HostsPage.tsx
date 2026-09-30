@@ -15,9 +15,10 @@ import { HostFormModal } from "@/components/hosts/HostFormModal";
 import { HostsToolbar, type HostsDensity, type HostsView } from "@/components/hosts/HostsToolbar";
 import { HostFlatTable, type HostSort } from "@/components/hosts/flat/HostFlatTable";
 import { HostTree } from "@/components/hosts/tree/HostTree";
-import { usePersistedChoice, useHostsFilters } from "@/components/hosts/useHostsFilters";
+import { useHostsFilters } from "@/components/hosts/useHostsFilters";
 import { Button } from "@/components/ui/Button";
 import { ancestorsOf, buildHostTree, groupHosts, parentKeys, visibleWithContext, type GroupBy } from "@/lib/hostTree";
+import { usePersistedChoice } from "@/lib/usePersistedChoice";
 
 const VIEWS = ["tree", "flat"] as const;
 const DENSITIES = ["comfortable", "compact"] as const;
@@ -79,7 +80,8 @@ export function HostsPage() {
   const labelsQuery = useQuery({ queryKey: ["labels"], queryFn: listLabels, enabled: modalOpen });
   const clustersQuery = useQuery({ queryKey: ["clusters"], queryFn: listClusters, enabled: modalOpen });
   const lookupsReady = (!!labelsQuery.data || labelsQuery.isError) && (!!clustersQuery.data || clustersQuery.isError);
-  // Pressed, waiting on the pickers: the pencil that asked says so.
+  // Pressed, waiting on the pickers: the button that asked says so.
+  const createPending = createOpen && !lookupsReady;
   const editPendingId = editingHost !== null && !lookupsReady ? editingHost.id : null;
 
   // ---- tree -------------------------------------------------------------
@@ -92,9 +94,12 @@ export function HostsPage() {
     () => (f.hit?.owner && !f.hit.hidden ? { hostId: f.hit.owner.host.id, ifaceId: f.hit.owner.iface.id } : null),
     [f.hit]
   );
-  const allParents = useMemo(() => parentKeys(shown.tree), [shown.tree]);
+  // Collapse all closes every parent of the FULL tree, so clearing a filter
+  // afterwards does not reopen the branches it had hidden.
+  const allParents = useMemo(() => parentKeys(fullTree), [fullTree]);
+  const shownParents = useMemo(() => parentKeys(shown.tree), [shown.tree]);
   // Everything is open by default; the set records what the user closed.
-  const expanded = useMemo(() => new Set(allParents.filter((k) => !collapsedTree.has(k))), [allParents, collapsedTree]);
+  const expanded = useMemo(() => new Set(shownParents.filter((k) => !collapsedTree.has(k))), [shownParents, collapsedTree]);
 
   // A new search / filter / address answer opens the paths to what it found.
   const toOpen = useRef<string[]>([]);
@@ -305,7 +310,13 @@ export function HostsPage() {
           )}
         </h1>
         <ReadOnlyTooltip show={!canWrite}>
-          <Button variant="primary" startContent={<Plus size={16} />} isDisabled={!canWrite} onPress={() => setCreateOpen(true)}>
+          <Button
+            variant="primary"
+            startContent={<Plus size={16} />}
+            isDisabled={!canWrite}
+            isLoading={createPending}
+            onPress={() => setCreateOpen(true)}
+          >
             Add host
           </Button>
         </ReadOnlyTooltip>

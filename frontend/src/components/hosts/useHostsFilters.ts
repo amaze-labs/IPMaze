@@ -9,7 +9,7 @@
  * context. An address query matches nothing by itself: the list stays whole
  * and the page opens the path to the owner instead.
  */
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo } from "react";
 
 import type { HostKind, HostOverview, HostOverviewInterface } from "@/api/schemas";
 import { canonicalIp, findInterface, matchHost, normalizeMac } from "@/lib/hostSearch";
@@ -41,10 +41,11 @@ export interface AddressHit {
   hidden: boolean;
 }
 
-/** A partial dotted quad ("10.10.2") narrows by interface IP prefix: without
- *  it, typing an address digit by digit reads "No hosts match" until the
- *  last one. */
-const PARTIAL_IP = /^\d{1,3}(\.\d{0,3}){0,3}$/;
+/** A partial dotted quad ("10.10.2", "10.") narrows by interface IP prefix:
+ *  without it, typing an address digit by digit reads "No hosts match" until
+ *  the last one. At least one dot: a bare number ("3") is a hostname search
+ *  (`pve-3`), not the start of every 3.x address. */
+const PARTIAL_IP = /^\d{1,3}\.(\d{1,3}\.){0,2}\d{0,3}$/;
 
 export function useHostsFilters(rows: HostOverview[], siteNameById: (id: string) => string | undefined) {
   const [filters, setFilters] = useSiteScopedFilters<HostsFilters>(EMPTY_HOSTS_FILTERS);
@@ -109,29 +110,4 @@ export function useHostsFilters(rows: HostOverview[], siteNameById: (id: string)
     /** Something beyond the scope narrows the list (for "Clear filters"). */
     hasFilters: pillsActive || query !== "",
   };
-}
-
-/** A string choice kept in `localStorage` for this viewer. Every access is
- *  guarded: storage can be blocked, full or absent (private windows). */
-export function usePersistedChoice<T extends string>(key: string, allowed: readonly T[], fallback: T) {
-  const [value, setValue] = useState<T>(() => {
-    try {
-      const v = localStorage.getItem(key);
-      return v !== null && (allowed as readonly string[]).includes(v) ? (v as T) : fallback;
-    } catch {
-      return fallback;
-    }
-  });
-  const set = useCallback(
-    (v: T) => {
-      setValue(v);
-      try {
-        localStorage.setItem(key, v);
-      } catch {
-        // A convenience, not state: the choice just won't survive a reload.
-      }
-    },
-    [key]
-  );
-  return [value, set] as const;
 }

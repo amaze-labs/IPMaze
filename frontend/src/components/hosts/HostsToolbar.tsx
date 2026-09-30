@@ -5,6 +5,7 @@
  * integration-owned pills. Stateless: the page owns every value.
  */
 import type { ReactNode, RefObject } from "react";
+import { Link } from "react-router-dom";
 import { ArrowDownUp, ChevronsDownUp, ChevronsUpDown, Cpu, HardDrive, ListTree, MapPin, RefreshCw, Rows3, Rows4, Search, Table2 } from "lucide-react";
 
 import type { HostKind, Ref, Site } from "@/api/schemas";
@@ -15,6 +16,7 @@ import { canonicalIp } from "@/lib/hostSearch";
 import { labelColor } from "@/lib/labelColor";
 import { cn } from "@/lib/utils";
 import type { HostSort, HostSortKey } from "./flat/HostFlatTable";
+import { useHostHref } from "./parts/HostBits";
 import type { AddressHit, HostsFilters } from "./useHostsFilters";
 
 export type HostsView = "tree" | "flat";
@@ -74,15 +76,17 @@ function Segmented<T extends string>({
   className?: string;
 }) {
   return (
-    <div role="radiogroup" aria-label={label} className={cn("inline-flex h-10 shrink-0 items-center gap-0.5 rounded-full border border-foreground/[0.08] bg-foreground/[0.03] p-1", className)}>
+    // Plain toggle buttons in a labelled group: each one is its own tab
+    // stop and says whether it is on. A radiogroup would promise the arrow
+    // keys, which two or four options do not need.
+    <div role="group" aria-label={label} className={cn("inline-flex h-10 shrink-0 items-center gap-0.5 rounded-full border border-foreground/[0.08] bg-foreground/[0.03] p-1", className)}>
       {options.map((o) => {
         const on = o.id === value;
         return (
           <button
             key={o.id}
             type="button"
-            role="radio"
-            aria-checked={on}
+            aria-pressed={on}
             onClick={() => onChange(o.id)}
             className={cn(
               "inline-flex h-full items-center gap-1.5 rounded-full px-3 text-xs font-medium whitespace-nowrap transition-colors",
@@ -122,6 +126,7 @@ const groupLabel = "text-[10px] font-medium uppercase tracking-[0.18em] text-def
 
 /** "10.10.20.43 is eth0 on k8s-w-03 (Servers · VLAN 20)" / "no host owns …". */
 function AnswerStrip({ hit, onOpen }: { hit: AddressHit; onOpen: (hostId: string) => void }) {
+  const hostHref = useHostHref();
   const mono = "font-mono font-medium tabular-nums text-foreground";
   if (!hit.owner) {
     return (
@@ -141,13 +146,23 @@ function AnswerStrip({ hit, onOpen }: { hit: AddressHit; onOpen: (hostId: string
     <>
       <span className={mono}>{canonicalIp(hit.query) ? iface.ip : (iface.mac ?? hit.query)}</span> is{" "}
       <code className="rounded-small bg-foreground/[0.06] px-1 font-mono text-foreground">{iface.name}</code> on{" "}
-      <button
-        type="button"
-        onClick={() => onOpen(host.id)}
-        className="font-mono font-medium text-primary-300 hover:underline focus-visible:outline-none focus-visible:underline"
-      >
-        {host.hostname}
-      </button>{" "}
+      {hit.hidden ? (
+        // Not drawn, so there is no panel to open under it: go to the host.
+        <Link
+          to={hostHref(host.id)}
+          className="font-mono font-medium text-primary-300 hover:underline focus-visible:outline-none focus-visible:underline"
+        >
+          {host.hostname}
+        </Link>
+      ) : (
+        <button
+          type="button"
+          onClick={() => onOpen(host.id)}
+          className="font-mono font-medium text-primary-300 hover:underline focus-visible:outline-none focus-visible:underline"
+        >
+          {host.hostname}
+        </button>
+      )}{" "}
       ({where})
       {hit.hidden && <span className="text-default-400"> — hidden by the current filters</span>}
     </>
