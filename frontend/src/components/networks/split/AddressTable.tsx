@@ -33,6 +33,20 @@ export const KIND_META: Record<AddressKind, { label: string; className: string }
   appliance: { label: "Appliance", className: "border-primary/35 bg-primary/10 text-primary" },
 };
 
+/** Solid fill per address kind, plus the unowned DHCP pool and free: one
+ *  map for the address-map cells, its legend and the utilization bar, so the
+ *  three always agree. `gateway` is the bar's segment; on the map a gateway
+ *  cell is hollow instead (a foreground ring and dot, drawn there). */
+export const KIND_FILL: Record<AddressKind | "pool" | "free", string> = {
+  host: "bg-success",
+  vip: "bg-vip",
+  appliance: "bg-primary",
+  gateway: "bg-foreground/70",
+  reserved: "bg-warning",
+  pool: "bg-secondary/30",
+  free: "bg-content3",
+};
+
 const CHIP =
   "inline-flex items-center h-5 px-2 rounded-full border text-[10px] uppercase tracking-wider font-medium whitespace-nowrap";
 
@@ -249,7 +263,8 @@ export default function AddressTable({
 // Scroll margin keeps a scrolled-to row clear of the sticky strip + thead.
 const SCROLL_MARGIN = "scroll-mt-[calc(var(--detail-head,0px)+2.5rem)]";
 
-function FreeChip({ inPool }: { inPool: boolean }) {
+/** Chip for an unowned address: inside the DHCP pool, or free. */
+export function FreeChip({ inPool }: { inPool: boolean }) {
   return inPool ? (
     <span className={`${CHIP} border-secondary/30 bg-secondary/10 text-secondary`}>DHCP pool</span>
   ) : (

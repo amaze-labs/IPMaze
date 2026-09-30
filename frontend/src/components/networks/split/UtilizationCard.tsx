@@ -6,6 +6,8 @@ import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { Button } from "@/components/ui/Button";
 import { allocatedOf, utilizationPercent } from "@/lib/utilization";
 
+import { KIND_FILL } from "./AddressTable";
+
 export interface UtilizationCardProps {
   usage: NetworkUsage;
   onAddHostAt: (ip: string | null) => void;
@@ -27,12 +29,12 @@ export default function UtilizationCard({ usage, onAddHostAt, canWrite = true }:
   const pool = unallocatedPool(usage);
 
   const segments: { key: string; value: number; className: string; label: string }[] = [
-    { key: "hosts", value: usage.hosts, className: "bg-success", label: "hosts" },
-    { key: "vips", value: usage.vips, className: "bg-vip", label: "VIPs" },
-    { key: "appliances", value: usage.appliances, className: "bg-primary", label: "appliances" },
-    { key: "gateway", value: usage.gateway, className: "bg-foreground/70", label: "gateway" },
-    { key: "reserved", value: usage.reserved, className: "bg-warning", label: "reserved" },
-    { key: "pool", value: pool, className: "bg-secondary/35", label: "in DHCP pool" },
+    { key: "hosts", value: usage.hosts, className: KIND_FILL.host, label: "hosts" },
+    { key: "vips", value: usage.vips, className: KIND_FILL.vip, label: "VIPs" },
+    { key: "appliances", value: usage.appliances, className: KIND_FILL.appliance, label: "appliances" },
+    { key: "gateway", value: usage.gateway, className: KIND_FILL.gateway, label: "gateway" },
+    { key: "reserved", value: usage.reserved, className: KIND_FILL.reserved, label: "reserved" },
+    { key: "pool", value: pool, className: KIND_FILL.pool, label: "in DHCP pool" },
   ];
 
   return (
@@ -68,10 +70,10 @@ export default function UtilizationCard({ usage, onAddHostAt, canWrite = true }:
           {segments.slice(0, 5).map((s) =>
             s.value > 0 ? <LegendItem key={s.key} dot={s.className} count={s.value} label={s.label} /> : null
           )}
-          <LegendItem dot="bg-content3" count={usage.free} label="free" />
+          <LegendItem dot={KIND_FILL.free} count={usage.free} label="free" />
           {usage.dhcp_pool > 0 && (
             <LegendItem
-              dot="bg-secondary/35"
+              dot={KIND_FILL.pool}
               count={usage.dhcp_pool}
               label={`DHCP pool (${fmt(usage.dhcp_clients)} leased)`}
             />

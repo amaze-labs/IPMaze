@@ -9,6 +9,7 @@ import { EmptyState } from "@/components/common/EmptyState";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { UuidChip } from "@/components/common/UuidChip";
 import { Button } from "@/components/ui/Button";
+import { ipInCidr } from "@/lib/ip";
 import { blockCount, blockIndexOf } from "@/lib/ipSearch";
 
 import AddressMap from "./AddressMap";
@@ -77,11 +78,11 @@ export default function NetworkDetailPane(props: NetworkDetailPaneProps) {
   return <NetworkDetail key={network.id} {...props} network={network} />;
 }
 
-/** The /24 block `ip` falls in, or null when it is outside the subnet's blocks. */
+/** The /24 block `ip` falls in, or null when it is outside the subnet (or
+ *  the subnet has no blocks: IPv6). */
 function blockOfIp(ip: string | null, subnet: string): number | null {
-  if (!ip) return null;
-  const i = blockIndexOf(ip, subnet);
-  return i >= 0 && i < blockCount(subnet) ? i : null;
+  if (!ip || blockCount(subnet) === 0 || !ipInCidr(ip, subnet)) return null;
+  return blockIndexOf(ip, subnet);
 }
 
 function NetworkDetail({
@@ -166,8 +167,6 @@ function NetworkDetail({
                   VLAN {network.vlan}
                 </span>
               )}
-              {overlay && <Pill className="border-secondary/40 text-secondary">overlay</Pill>}
-              {advertised && <Pill className="border-primary/40 text-primary">advertised</Pill>}
               {site && (
                 <Link
                   to={`/sites/${site.id}`}
@@ -177,6 +176,8 @@ function NetworkDetail({
                   {site.name}
                 </Link>
               )}
+              {overlay && <Pill className="border-secondary/40 text-secondary">overlay</Pill>}
+              {advertised && <Pill className="border-primary/40 text-primary">advertised</Pill>}
               {wifi && (
                 <Link to="/wifis" className="inline-flex items-center gap-1 hover:text-foreground transition-colors">
                   <WifiIcon size={13} />

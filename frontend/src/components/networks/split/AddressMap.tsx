@@ -1,4 +1,4 @@
-import { Fragment, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { Fragment, memo, useCallback, useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { ArrowUpRight, Cable, Check, Copy, Network as NetworkIcon, Plus } from "lucide-react";
 
@@ -10,7 +10,7 @@ import { SelectInput, SelectItem } from "@/components/ui/fields";
 import { blockCount, blockRange } from "@/lib/ipSearch";
 import { intToIp, ipToInt, parseSubnet } from "@/lib/subnet";
 
-import { ClusterChip, KIND_META, KindChips, ownerIcon, rowLinkTarget } from "./AddressTable";
+import { ClusterChip, FreeChip, KIND_FILL, KIND_META, KindChips, ownerIcon, rowLinkTarget } from "./AddressTable";
 
 export interface AddressMapProps {
   network: Network;
@@ -44,23 +44,112 @@ function Note({ children }: { children: ReactNode }) {
 /** Fill of one cell: owned kinds are solid, the unowned pool is a tint, a
  *  bare gateway is hollow (its ring and dot are drawn by the caller). */
 function cellFill(row: NetworkAddress | undefined, isGateway: boolean, inPool: boolean): string {
-  if (!row && isGateway) return "bg-transparent";
-  if (row) {
-    switch (row.kind) {
-      case "host":
-        return "bg-success";
-      case "vip":
-        return "bg-vip";
-      case "appliance":
-        return "bg-primary";
-      case "reserved":
-        return "bg-warning";
-      case "gateway":
-        return "bg-transparent";
-    }
-  }
-  return inPool ? "bg-secondary/25" : "bg-content3";
+  if (row) return row.kind === "gateway" ? "bg-transparent" : KIND_FILL[row.kind];
+  if (isGateway) return "bg-transparent";
+  return inPool ? KIND_FILL.pool : KIND_FILL.free;
 }
+
+interface CellGridProps {
+  startInt: number;
+  endInt: number;
+  byInt: Map<number, NetworkAddress>;
+  poolStart: number;
+  poolEnd: number;
+  gatewayInt: number;
+  highlightInt: number;
+  tabInt: number;
+  onHighlight: (ip: string | null) => void;
+  onCellFocus: (n: number, el: HTMLElement) => void;
+  onCellHover: (n: number, el: HTMLElement) => void;
+  onCellBlur: () => void;
+}
+
+/**
+ * The row labels and cells of one block. Memoised: hovering only moves the
+ * shared tooltip (the parent's state), so up to 256 cell buttons are not
+ * reconciled on every mouse move. It re-renders when the block, the
+ * addresses, the highlight or the tab stop change.
+ */
+const CellGrid = memo(function CellGrid({
+  startInt,
+  endInt,
+  byInt,
+  poolStart,
+  poolEnd,
+  gatewayInt,
+  highlightInt,
+  tabInt,
+  onHighlight,
+  onCellFocus,
+  onCellHover,
+  onCellBlur,
+}: CellGridProps) {
+  // Rows are aligned on 16 so the column index is the address's real low
+  // nibble; a subnet smaller than a row pads the row with blanks.
+  const rows: number[] = [];
+  for (let r = startInt - (startInt % 16); r <= endInt; r += 16) rows.push(r);
+
+  const moveFocus = (e: KeyboardEvent<HTMLButtonElement>, n: number) => {
+    const step: Record<string, number> = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: 16, ArrowUp: -16 };
+    const d = step[e.key];
+    if (d === undefined) return;
+    e.preventDefault();
+    const target = n + d;
+    if (target < startInt || target > endInt) return;
+    e.currentTarget.parentElement?.querySelector<HTMLButtonElement>(`[data-int="${target}"]`)?.focus();
+  };
+
+  return (
+    <>
+      {rows.map((rowStart) => (
+        <Fragment key={rowStart}>
+          <span
+            aria-hidden
+            className="self-center pr-1 text-right font-mono tabular-nums text-[9px] text-default-400"
+          >
+            .{rowStart & 0xff}
+          </span>
+          {COLS.map((c) => {
+            const n = rowStart + c;
+            if (n < startInt || n > endInt) return <span key={c} aria-hidden />;
+            const ip = intToIp(n);
+            const row = byInt.get(n);
+            const inPool = n >= poolStart && n <= poolEnd;
+            const isGateway = !!row?.gateway || n === gatewayInt;
+            const highlighted = n === highlightInt;
+            const ring = highlighted
+              ? "ring-2 ring-primary ring-offset-1 ring-offset-background"
+              : isGateway
+                ? "ring-1 ring-foreground"
+                : "";
+            return (
+              <button
+                key={c}
+                type="button"
+                aria-label={ip}
+                aria-pressed={highlighted}
+                data-int={n}
+                tabIndex={n === tabInt ? 0 : -1}
+                onClick={() => onHighlight(highlighted ? null : ip)}
+                onKeyDown={(e) => moveFocus(e, n)}
+                onMouseEnter={(e) => onCellHover(n, e.currentTarget)}
+                onFocus={(e) => onCellFocus(n, e.currentTarget)}
+                onBlur={onCellBlur}
+                className={
+                  "relative aspect-square rounded-[3px] cursor-pointer flex items-center justify-center " +
+                  "hover:brightness-125 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-default-400 " +
+                  `${cellFill(row, isGateway, inPool)} ${ring}`
+                }
+              >
+                {isGateway && <span aria-hidden className="w-1 h-1 rounded-full bg-foreground" />}
+              </button>
+            );
+          })}
+        </Fragment>
+      ))}
+    </>
+  );
+});
 
 function ownerText(row: NetworkAddress | undefined, inPool: boolean): string {
   if (!row) return inPool ? "DHCP pool" : "free";
@@ -96,21 +185,28 @@ export default function AddressMap({
   const gatewayInt = network.gateway ? ipToInt(network.gateway) : Number.NaN;
   const highlightInt = highlightIp ? ipToInt(highlightIp) : Number.NaN;
 
-  const gridRef = useRef<HTMLDivElement>(null);
   // One shared tooltip instead of a HeroUI Tooltip per cell: a /24 would
   // otherwise mount 256 overlay triggers.
   const [hover, setHover] = useState<{ n: number; left: number; top: number } | null>(null);
   // Roving tabindex: the grid is one tab stop, arrows move inside it.
   const [focusInt, setFocusInt] = useState<number | null>(null);
 
+  // Stable, so the memoised grid skips hover-only renders.
+  const onCellHover = useCallback(
+    (n: number, el: HTMLElement) => setHover({ n, left: el.offsetLeft + el.offsetWidth / 2, top: el.offsetTop }),
+    []
+  );
+  const onCellFocus = useCallback(
+    (n: number, el: HTMLElement) => {
+      setFocusInt(n);
+      onCellHover(n, el);
+    },
+    [onCellHover]
+  );
+  const onCellBlur = useCallback(() => setHover(null), []);
+
   if (!parsed) return <Note>IPv6 network: table only</Note>;
   if (count > MAX_BLOCKS) return <Note>Networks larger than a /16 have no map</Note>;
-
-  // Rows are aligned on 16 so the column index is the address's real low
-  // nibble; a subnet smaller than a row pads the row with blanks.
-  const firstRow = startInt - (startInt % 16);
-  const rows: number[] = [];
-  for (let r = firstRow; r <= endInt; r += 16) rows.push(r);
 
   const tabInt =
     focusInt !== null && focusInt >= startInt && focusInt <= endInt
@@ -118,19 +214,6 @@ export default function AddressMap({
       : highlightInt >= startInt && highlightInt <= endInt
         ? highlightInt
         : startInt;
-
-  const moveFocus = (e: KeyboardEvent<HTMLButtonElement>, n: number) => {
-    const step: Record<string, number> = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: 16, ArrowUp: -16 };
-    const d = step[e.key];
-    if (d === undefined) return;
-    e.preventDefault();
-    const target = n + d;
-    if (target < startInt || target > endInt) return;
-    gridRef.current?.querySelector<HTMLButtonElement>(`[data-int="${target}"]`)?.focus();
-  };
-
-  const showTip = (n: number, el: HTMLElement) =>
-    setHover({ n, left: el.offsetLeft + el.offsetWidth / 2, top: el.offsetTop });
 
   const hoverRow = hover ? byInt.get(hover.n) : undefined;
   const hoverInPool = hover ? hover.n >= poolStart && hover.n <= poolEnd : false;
@@ -188,7 +271,6 @@ export default function AddressMap({
         )}
 
         <div
-          ref={gridRef}
           role="group"
           aria-label={`Address map of ${network.subnet}`}
           className="relative grid grid-cols-[auto_repeat(16,minmax(0,1fr))] gap-[2px] w-full max-w-[360px]"
@@ -201,55 +283,20 @@ export default function AddressMap({
             </span>
           ))}
 
-          {rows.map((rowStart) => (
-            <Fragment key={rowStart}>
-              <span
-                aria-hidden
-                className="self-center pr-1 text-right font-mono tabular-nums text-[9px] text-default-400"
-              >
-                .{rowStart & 0xff}
-              </span>
-              {COLS.map((c) => {
-                const n = rowStart + c;
-                if (n < startInt || n > endInt) return <span key={c} aria-hidden />;
-                const ip = intToIp(n);
-                const row = byInt.get(n);
-                const inPool = n >= poolStart && n <= poolEnd;
-                const isGateway = !!row?.gateway || n === gatewayInt;
-                const highlighted = n === highlightInt;
-                const ring = highlighted
-                  ? "ring-2 ring-primary ring-offset-1 ring-offset-background"
-                  : isGateway
-                    ? "ring-1 ring-foreground"
-                    : "";
-                return (
-                  <button
-                    key={c}
-                    type="button"
-                    aria-label={ip}
-                    aria-pressed={highlighted}
-                    data-int={n}
-                    tabIndex={n === tabInt ? 0 : -1}
-                    onClick={() => onHighlight(highlighted ? null : ip)}
-                    onKeyDown={(e) => moveFocus(e, n)}
-                    onMouseEnter={(e) => showTip(n, e.currentTarget)}
-                    onFocus={(e) => {
-                      setFocusInt(n);
-                      showTip(n, e.currentTarget);
-                    }}
-                    onBlur={() => setHover(null)}
-                    className={
-                      "relative aspect-square rounded-[3px] cursor-pointer flex items-center justify-center " +
-                      "hover:brightness-125 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-default-400 " +
-                      `${cellFill(row, isGateway, inPool)} ${ring}`
-                    }
-                  >
-                    {isGateway && <span aria-hidden className="w-1 h-1 rounded-full bg-foreground" />}
-                  </button>
-                );
-              })}
-            </Fragment>
-          ))}
+          <CellGrid
+            startInt={startInt}
+            endInt={endInt}
+            byInt={byInt}
+            poolStart={poolStart}
+            poolEnd={poolEnd}
+            gatewayInt={gatewayInt}
+            highlightInt={highlightInt}
+            tabInt={tabInt}
+            onHighlight={onHighlight}
+            onCellFocus={onCellFocus}
+            onCellHover={onCellHover}
+            onCellBlur={onCellBlur}
+          />
 
           {hover && (
             <div
@@ -264,9 +311,9 @@ export default function AddressMap({
         </div>
 
         <div className="flex flex-wrap gap-x-3.5 gap-y-1.5 mt-3 text-[11px] text-default-400">
-          <LegendDot className="bg-success" label="Host" />
-          <LegendDot className="bg-vip" label="VIP" />
-          <LegendDot className="bg-primary" label="Appliance" />
+          <LegendDot className={KIND_FILL.host} label="Host" />
+          <LegendDot className={KIND_FILL.vip} label="VIP" />
+          <LegendDot className={KIND_FILL.appliance} label="Appliance" />
           <span className="inline-flex items-center gap-1.5">
             <i
               aria-hidden
@@ -276,9 +323,9 @@ export default function AddressMap({
             </i>
             Gateway
           </span>
-          <LegendDot className="bg-warning" label="Reserved" />
-          {hasPool && <LegendDot className="bg-secondary/25" label="DHCP pool" />}
-          <LegendDot className="bg-content3" label="Free" />
+          <LegendDot className={KIND_FILL.reserved} label="Reserved" />
+          {hasPool && <LegendDot className={KIND_FILL.pool} label="DHCP pool" />}
+          <LegendDot className={KIND_FILL.free} label="Free" />
         </div>
       </div>
 
@@ -352,20 +399,7 @@ function Readout({
     <div className={shell} aria-live="polite">
       <div className="flex items-center gap-2 flex-wrap">
         <span className="font-mono tabular-nums text-[15px] font-medium">{highlightIp}</span>
-        {row ? (
-          <KindChips row={row} />
-        ) : (
-          <span
-            className={
-              "inline-flex items-center h-5 px-2 rounded-full border text-[10px] uppercase tracking-wider font-medium " +
-              (inPool
-                ? "border-secondary/30 bg-secondary/10 text-secondary"
-                : "border-foreground/[0.1] bg-foreground/[0.03] text-default-400")
-            }
-          >
-            {inPool ? "DHCP pool" : "Free"}
-          </span>
-        )}
+        {row ? <KindChips row={row} /> : <FreeChip inPool={inPool} />}
       </div>
 
       <div className="mt-1.5 flex items-center gap-2 flex-wrap text-default-400 min-w-0">

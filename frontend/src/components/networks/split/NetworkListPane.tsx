@@ -71,6 +71,13 @@ interface Group {
   items: Item[];
 }
 
+const KEY_MOVES: Record<string, "next" | "prev" | "first" | "last"> = {
+  ArrowDown: "next",
+  ArrowUp: "prev",
+  Home: "first",
+  End: "last",
+};
+
 const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
 const byName = (a: string, b: string) => a.localeCompare(b, undefined, { sensitivity: "base" });
 
@@ -121,7 +128,7 @@ export function NetworkListPane({
   }, [filtering, query, networks, siteById]);
 
   // ---- layout: groups (site sort) or one flat, headerless group.
-  const { groups, order } = useMemo(() => {
+  const groups = useMemo(() => {
     // Numeric on the integer network address, then prefix length; IPv6 (no
     // parse) after every IPv4 network, in natural string order.
     const byPrefix = (a: Network, b: Network) => {
@@ -220,18 +227,20 @@ export function NetworkListPane({
         },
       ];
     }
-
-    // Keyboard order = what is on screen: collapsed groups contribute nothing.
-    const headers = sort === "site" && !siteScoped;
-    const ids: string[] = [];
-    for (const g of out) {
-      if (headers && collapsed.has(g.siteId)) continue;
-      for (const it of g.items) if (it.type === "row") ids.push(it.network.id);
-    }
-    return { groups: out, order: ids };
-  }, [sort, networks, visible, usageById, supernets, siteById, parsedById, siteScoped, collapsed]);
+    return out;
+  }, [sort, networks, visible, usageById, supernets, siteById, parsedById]);
 
   const showHeaders = sort === "site" && !siteScoped;
+  // Keyboard order = what is on screen: collapsed groups contribute nothing.
+  // Its own memo, so toggling a group does not regroup and resort the list.
+  const order = useMemo(() => {
+    const ids: string[] = [];
+    for (const g of groups) {
+      if (showHeaders && collapsed.has(g.siteId)) continue;
+      for (const it of g.items) if (it.type === "row") ids.push(it.network.id);
+    }
+    return ids;
+  }, [groups, showHeaders, collapsed]);
   const showSite = sort !== "site" && !siteScoped;
   const tabStopId = selectedId && order.includes(selectedId) ? selectedId : (order[0] ?? null);
 
@@ -277,13 +286,6 @@ export function NetworkListPane({
     const el = rowRefs.current.get(id);
     if (focus) el?.focus();
     else el?.scrollIntoView?.({ block: "nearest" });
-  };
-
-  const KEY_MOVES: Record<string, "next" | "prev" | "first" | "last"> = {
-    ArrowDown: "next",
-    ArrowUp: "prev",
-    Home: "first",
-    End: "last",
   };
 
   // Enter / Space on a row are the native <button> click → onSelect.
@@ -516,7 +518,7 @@ function SearchAnswer({
   if (a) {
     const who =
       a.kind === "reserved" ? (
-        (a.label ?? "reserved").toLowerCase()
+        (a.label ?? "reserved")
       ) : (
         <>
           {KIND_LABEL[a.kind]}

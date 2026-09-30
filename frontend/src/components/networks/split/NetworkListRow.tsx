@@ -117,7 +117,9 @@ export function NetworkListRow({
         className={cn(
           "flex w-full scroll-mt-10 flex-col gap-1 rounded-r-medium border-l-2 py-2 pr-3 text-left transition-colors",
           "focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-primary/50",
-          nested ? "pl-3" : "pl-4",
+          // Nested: the row's own 2px edge sits ON the wrapper's tree line
+          // (-1px), so a selected row shows one line, not two side by side.
+          nested ? "-ml-px w-[calc(100%+1px)] pl-3" : "pl-4",
           selected
             ? "border-primary bg-primary/[0.06]"
             : "border-transparent hover:bg-foreground/[0.04]"
