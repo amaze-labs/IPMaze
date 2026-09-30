@@ -17,6 +17,7 @@ import {
 import type { Site, SiteSpeedtest } from "@/api/schemas";
 import { listSiteSpeedtests } from "@/api/endpoints/sites";
 import { DetailsSection } from "@/components/common/DetailsSection";
+import { Segmented } from "@/components/common/Segmented";
 import { GBIT_THRESHOLD_MBPS, formatMbps } from "@/lib/siteFormat";
 import { cn } from "@/lib/utils";
 import { SiteSpeedtestTable } from "./SiteSpeedtestTable";
@@ -30,6 +31,10 @@ const DOWNLOAD_COLOR = "#3B82F6";
 const UPLOAD_COLOR = "#EF4444";
 
 type View = "chart" | "table";
+const VIEWS: { id: View; label: string }[] = [
+  { id: "chart", label: "Chart" },
+  { id: "table", label: "Table" },
+];
 
 export interface SiteBandwidthSectionProps {
   /** The site: its id keys the history query, `download_mbps` /
@@ -61,7 +66,7 @@ export function SiteBandwidthSection({ site }: SiteBandwidthSectionProps) {
     <DetailsSection
       title="Bandwidth, 30 days"
       icon={<Activity size={12} />}
-      rightSlot={hasData ? <ViewToggle value={view} onChange={setView} /> : undefined}
+      rightSlot={hasData ? <Segmented label="Chart or table" size="sm" value={view} onChange={setView} options={VIEWS} /> : undefined}
     >
       {historyQuery.isLoading ? (
         <div className="h-[240px] rounded-2xl bg-content2/40 animate-pulse" aria-busy="true" />
@@ -172,11 +177,11 @@ function Body({
           <>
             <Swatch className="h-0.5 w-3.5 rounded-full" style={{ background: DOWNLOAD_COLOR }} label="Download" />
             <Swatch className="h-0.5 w-3.5 rounded-full" style={{ background: UPLOAD_COLOR }} label="Upload" />
-            {(subDown != null || subUp != null) && <Swatch className="w-3.5 border-t-2 border-dashed border-default-400" label="subscribed" />}
+            {(subDown != null || subUp != null) && <Swatch className="w-3.5 border-t-2 border-dashed border-default-400" label="dashed = subscribed" />}
             {gaps.length > 0 && <Swatch className="h-2.5 w-2.5 rounded-sm bg-warning/25" label="no reports" />}
           </>
         )}
-        <span className="ml-auto">Mbit/s · retention 30 days</span>
+        <span className="ml-auto">{gbit ? "Gbit/s" : "Mbit/s"} · retention 30 days</span>
       </div>
     </div>
   );
@@ -236,27 +241,5 @@ function Swatch({ className, style, label }: { className: string; style?: CSSPro
       <i aria-hidden className={cn("inline-block", className)} style={style} />
       {label}
     </span>
-  );
-}
-
-function ViewToggle({ value, onChange }: { value: View; onChange: (v: View) => void }) {
-  return (
-    <div role="group" aria-label="Chart or table" className="inline-flex items-center gap-0.5 rounded-full border border-foreground/[0.08] bg-foreground/[0.03] p-0.5">
-      {(["chart", "table"] as const).map((v) => (
-        <button
-          key={v}
-          type="button"
-          aria-pressed={v === value}
-          onClick={() => onChange(v)}
-          className={cn(
-            "h-6 rounded-full px-2.5 text-[11px] font-medium transition-colors",
-            "focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary/60",
-            v === value ? "bg-primary/15 text-foreground" : "text-default-500 hover:text-foreground"
-          )}
-        >
-          {v === "chart" ? "Chart" : "Table"}
-        </button>
-      ))}
-    </div>
   );
 }

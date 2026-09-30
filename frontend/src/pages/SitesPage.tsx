@@ -5,7 +5,7 @@ import { Spinner } from "@heroui/react";
 import { MapPin, Plus, RefreshCw, SearchX } from "lucide-react";
 
 import { listNetworks } from "@/api/endpoints/networks";
-import { listSites, listSitesOverview } from "@/api/endpoints/sites";
+import { SITES_OVERVIEW_KEY, listSites, listSitesOverview } from "@/api/endpoints/sites";
 import type { Site, SiteOverview } from "@/api/schemas";
 import { useTenant } from "@/auth/TenantContext";
 import { EmptyState } from "@/components/common/EmptyState";
@@ -68,7 +68,7 @@ export function SitesPage() {
   const [sort, setSort] = usePersistedChoice<SiteSort>("ipmaze.sites.sort", SITE_SORTS, "name");
 
   const sitesQuery = useQuery({ queryKey: ["sites"], queryFn: listSites });
-  const overviewQuery = useQuery({ queryKey: ["sites", "overview"], queryFn: listSitesOverview });
+  const overviewQuery = useQuery({ queryKey: SITES_OVERVIEW_KEY, queryFn: listSitesOverview });
   const sites = sitesQuery.data ?? NO_SITES;
   const overview = overviewQuery.data ?? NO_OVERVIEW;
 
