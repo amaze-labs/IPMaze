@@ -1,9 +1,9 @@
 import { Suspense, lazy } from "react";
-import { ExternalLink, MapPin } from "lucide-react";
+import { ExternalLink } from "lucide-react";
 
 import type { Site } from "@/api/schemas";
 import { CopyableValue } from "@/components/common/CopyableValue";
-import { DetailsSection } from "@/components/common/DetailsSection";
+import { SiteSection } from "./parts";
 
 // MiniMap is code-split: react-leaflet + leaflet (+ their CSS) only ship
 // once a page that mounts a map renders.
@@ -31,11 +31,9 @@ export function SiteLocationSection({ site }: SiteLocationSectionProps) {
   const osm = `https://www.openstreetmap.org/?mlat=${lat}&mlon=${lon}#map=13/${lat}/${lon}`;
 
   return (
-    <DetailsSection
+    <SiteSection
       title="Location"
-      icon={<MapPin size={12} />}
-      padded={false}
-      rightSlot={
+      hint={
         <a
           href={osm}
           target="_blank"
@@ -46,7 +44,7 @@ export function SiteLocationSection({ site }: SiteLocationSectionProps) {
         </a>
       }
     >
-      <div className="@container">
+      <div className="@container border-t border-foreground/[0.06]">
         <div className="grid @2xl:grid-cols-[minmax(0,1fr)_16rem]">
           <div className="aspect-[4/3] @md:aspect-[16/7] w-full bg-content2">
             <Suspense fallback={<div className="h-full w-full bg-content2/40 animate-pulse" />}>
@@ -61,6 +59,6 @@ export function SiteLocationSection({ site }: SiteLocationSectionProps) {
           </div>
         </div>
       </div>
-    </DetailsSection>
+    </SiteSection>
   );
 }

@@ -1,6 +1,6 @@
 import { Fragment, ReactNode, useMemo } from "react";
 import { Link } from "react-router-dom";
-import { ArrowLeftRight, Link2, Waypoints } from "lucide-react";
+import { ArrowLeftRight, Waypoints } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 
 import type {
@@ -12,10 +12,10 @@ import type {
 } from "@/api/schemas";
 import { listSiteVpns } from "@/api/endpoints/siteVpns";
 import { useTenant } from "@/auth/TenantContext";
-import { DetailsSection } from "@/components/common/DetailsSection";
 import { SiteVpnRowActions } from "@/components/sites/SiteVpnSection";
 import { SiteVpnAddRow } from "@/components/sites/SiteVpnAddRow";
 import { cn } from "@/lib/utils";
+import { SiteSection } from "./parts";
 
 export interface SiteLinksSectionProps {
   /** The site being viewed ("this side" of every link). */
@@ -113,10 +113,10 @@ export function SiteLinksSection({ siteId, overview, sites }: SiteLinksSectionPr
     row.kind === "vpn" ? <SiteVpnRowActions vpnId={row.vpn.id} vpn={recordById.get(row.vpn.id)} /> : null;
 
   return (
-    <DetailsSection
+    <SiteSection
       title="Links to other sites"
-      icon={<Link2 size={12} />}
-      rightSlot={
+      count={rows.length > 0 ? rows.length : undefined}
+      hint={
         rows.length > 0 && (
           <span className="text-[11px] text-default-400">
             <span className={mono}>{peerCount}</span> peer site{peerCount === 1 ? "" : "s"}
@@ -125,7 +125,7 @@ export function SiteLinksSection({ siteId, overview, sites }: SiteLinksSectionPr
         )
       }
     >
-      <div className="@container space-y-3">
+      <div className="border-t border-foreground/[0.06] px-4 py-3.5 sm:px-5 @container space-y-3">
         {rows.length === 0 ? (
           <p className="text-xs text-default-400">
             No links to other sites yet: no site-to-site VPN, and no overlay advertises a route here.
@@ -180,7 +180,7 @@ export function SiteLinksSection({ siteId, overview, sites }: SiteLinksSectionPr
 
         <SiteVpnAddRow siteId={siteId} />
       </div>
-    </DetailsSection>
+    </SiteSection>
   );
 }
 

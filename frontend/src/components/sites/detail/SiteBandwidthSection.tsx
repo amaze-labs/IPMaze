@@ -1,6 +1,5 @@
 import { type CSSProperties, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Activity } from "lucide-react";
 import { format } from "date-fns";
 import {
   CartesianGrid,
@@ -16,11 +15,11 @@ import {
 
 import type { Site, SiteSpeedtest } from "@/api/schemas";
 import { listSiteSpeedtests } from "@/api/endpoints/sites";
-import { DetailsSection } from "@/components/common/DetailsSection";
 import { Segmented } from "@/components/common/Segmented";
 import { GBIT_THRESHOLD_MBPS, formatMbps } from "@/lib/siteFormat";
 import { cn } from "@/lib/utils";
 import { SiteSpeedtestTable } from "./SiteSpeedtestTable";
+import { SiteSection } from "./parts";
 import { type ChartPoint, withGaps } from "@/lib/speedtestGaps";
 
 // Line colours are fixed (download blue / upload red) on purpose: the
@@ -62,24 +61,24 @@ export function SiteBandwidthSection({ site }: SiteBandwidthSectionProps) {
   const series = useMemo(() => withGaps(history ?? []), [history]);
 
   const hasData = series.samples.length > 0;
+  // Never reported: the fact tiles already say so (and how to set the agent
+  // up), so an empty chart section would only repeat it.
+  if (historyQuery.isSuccess && !hasData) return null;
   return (
-    <DetailsSection
+    <SiteSection
       title="Bandwidth, 30 days"
-      icon={<Activity size={12} />}
-      rightSlot={hasData ? <Segmented label="Chart or table" size="sm" value={view} onChange={setView} options={VIEWS} /> : undefined}
+      hint={hasData ? <Segmented label="Chart or table" size="sm" value={view} onChange={setView} options={VIEWS} /> : undefined}
     >
+      <div className="border-t border-foreground/[0.06] px-4 py-3.5 sm:px-5">
       {historyQuery.isLoading ? (
         <div className="h-[240px] rounded-2xl bg-content2/40 animate-pulse" aria-busy="true" />
       ) : historyQuery.isError ? (
         <p className="text-xs text-danger">Couldn't load the history: {(historyQuery.error as Error).message}</p>
-      ) : !hasData ? (
-        <p className="text-xs text-default-400">
-          No history — the agent has never reported. The chart appears after the first run; retention is 30 days.
-        </p>
       ) : (
         <Body site={site} series={series} view={view} history={history ?? []} />
       )}
-    </DetailsSection>
+      </div>
+    </SiteSection>
   );
 }
 
