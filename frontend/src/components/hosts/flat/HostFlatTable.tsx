@@ -1,0 +1,314 @@
+/**
+ * Flat mode of the hosts list (spec §3.4, exploration A's rows): one dense
+ * sortable table, optionally grouped by Site / Cluster / Hypervisor node
+ * (`groupHosts`). The page owns every piece of state — sort, collapsed
+ * groups, the open panel, the search highlight — so switching Tree ↔ Flat
+ * or regrouping never loses it.
+ */
+import { useMemo } from "react";
+import { ArrowUp, ChevronDown, Cpu, HardDrive, RefreshCw } from "lucide-react";
+
+import type { HostOverview } from "@/api/schemas";
+import { groupHosts, type GroupBy, type HostGroup, type HostNames } from "@/lib/hostTree";
+import { ipToInt } from "@/lib/subnet";
+import { ClusterRefChip, type HostsById } from "../parts/HostBits";
+import type { SiteNameOf } from "../parts/HostInterfacesTable";
+import { HostFlatRow, type FlatColumns, type FlatDensity } from "./HostFlatRow";
+
+export type { FlatDensity } from "./HostFlatRow";
+
+export type HostSortKey = "hostname" | "kind" | "site" | "cluster" | "ip" | "updated";
+export interface HostSort {
+  key: HostSortKey;
+  dir: "asc" | "desc";
+}
+
+export interface HostFlatTableProps {
+  /** Already filtered by the page (search, pills, site scope). */
+  rows: HostOverview[];
+  groupBy: GroupBy;
+  sort: HostSort;
+  onSortChange: (sort: HostSort) => void;
+  /** Keys of the collapsed groups (`HostGroup.key`). */
+  collapsed: ReadonlySet<string>;
+  onToggleGroup: (key: string) => void;
+  openPanelId: string | null;
+  onTogglePanel: (hostId: string) => void;
+  /** Exact IP/MAC search hit: that row is marked and the line highlighted. */
+  highlight: { hostId: string; ifaceId: string } | null;
+  /** The UNFILTERED overview by id: node names, guests, placement. */
+  hostsById: HostsById;
+  /** Site id → name (same resolver the inline panel takes). Keep it stable. */
+  siteNameById: SiteNameOf;
+  density: FlatDensity;
+  canWrite: boolean;
+  onEdit: (row: HostOverview) => void;
+}
+
+const natural = (a: string, b: string) =>
+  a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" });
+
+/** The value a row sorts by; `null` always sorts last, whatever the
+ *  direction (an IP-less host is not "smaller" than 0.0.0.0). */
+function sortValue(row: HostOverview, key: HostSortKey, siteName: SiteNameOf): string | number | null {
+  switch (key) {
+    case "hostname":
+      return row.hostname;
+    case "kind":
+      return row.kind;
+    case "site":
+      return row.site_id ? (siteName(row.site_id) ?? null) : null;
+    case "cluster":
+      // Membership first; a VM known only by its nodes' cluster sorts after
+      // the members of that name (`~` is past every letter).
+      return row.cluster?.name ?? (row.derived_cluster ? `~${row.derived_cluster.name}` : null);
+    case "ip": {
+      // The backend sends interfaces by integer IP, IP-less last: the first
+      // one with an address is the host's lowest.
+      const ip = row.interfaces.find((i) => i.ip)?.ip;
+      const n = ip ? ipToInt(ip) : Number.NaN;
+      return Number.isNaN(n) ? null : n;
+    }
+    case "updated": {
+      const t = Date.parse(row.updated_at);
+      return Number.isNaN(t) ? null : t;
+    }
+  }
+}
+
+function makeCompare(sort: HostSort, siteName: SiteNameOf) {
+  const sign = sort.dir === "asc" ? 1 : -1;
+  return (a: HostOverview, b: HostOverview) => {
+    const A = sortValue(a, sort.key, siteName);
+    const B = sortValue(b, sort.key, siteName);
+    const tie = natural(a.hostname, b.hostname) || natural(a.id, b.id);
+    if (A === null || B === null) return A === B ? tie : A === null ? 1 : -1;
+    const r = typeof A === "number" && typeof B === "number" ? A - B : natural(String(A), String(B));
+    return r * sign || tie;
+  };
+}
+
+/** Everything a group contains, nested guests included. */
+function groupCounts(g: HostGroup) {
+  const all = [...g.rows, ...[...(g.nested?.values() ?? [])].flat()];
+  return { hosts: all.length, vms: all.filter((h) => h.kind === "virtual").length };
+}
+
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
+const COLUMNS: { id: keyof FlatColumns | "hostname"; label: string; sort?: HostSortKey; width?: number }[] = [
+  { id: "hostname", label: "Hostname", sort: "hostname" },
+  { id: "kind", label: "Kind", sort: "kind", width: 84 },
+  { id: "site", label: "Site", sort: "site", width: 112 },
+  { id: "cluster", label: "Cluster", sort: "cluster", width: 164 },
+  { id: "runsOn", label: "Runs on", width: 132 },
+  { id: "addresses", label: "Addresses", sort: "ip", width: 252 },
+  { id: "labels", label: "Labels", width: 150 },
+  { id: "updated", label: "Updated", sort: "updated", width: 104 },
+];
+
+function GroupHeader({
+  group,
+  groupBy,
+  open,
+  colSpan,
+  onToggle,
+}: {
+  group: HostGroup;
+  groupBy: GroupBy;
+  open: boolean;
+  colSpan: number;
+  onToggle: (key: string) => void;
+}) {
+  const { hosts, vms } = groupCounts(group);
+  const node = group.nested ? group.rows[0] : undefined;
+  const anyOf = group.key.startsWith("anyof:");
+  const agg = node || anyOf ? `${plural(vms, "VM")}${anyOf ? " · HA" : ""}` : `${plural(hosts, "host")}${vms ? ` · ${plural(vms, "VM")}` : ""}`;
+  const mono = groupBy === "node" || groupBy === "cluster";
+  return (
+    <tr className="max-md:block">
+      <td colSpan={colSpan} className="max-md:block bg-content2 px-3 py-1 max-md:px-4 border-b border-foreground/[0.08]">
+        <button
+          type="button"
+          aria-expanded={open}
+          onClick={() => onToggle(group.key)}
+          className="flex w-full items-center gap-2.5 py-1.5 text-left rounded-lg focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary/50"
+        >
+          <ChevronDown size={14} className={`shrink-0 text-default-400 transition-transform ${open ? "" : "-rotate-90"}`} aria-hidden />
+          <span className={`truncate text-foreground ${mono ? "font-mono text-[13px] font-medium" : "text-sm font-semibold"}`}>
+            {group.label}
+          </span>
+          {group.sub && !node && <span className="max-md:hidden text-xs text-default-400 truncate">{group.sub}</span>}
+          <span className="shrink-0 rounded-full border border-foreground/[0.10] px-1.5 font-mono text-[11px] leading-4 text-default-400 tabular-nums">
+            {hosts}
+          </span>
+          <span className="ml-auto flex shrink-0 items-center gap-2.5 font-mono text-[11px] text-default-400 tabular-nums">
+            {agg}
+            {node?.cluster && (
+              <span className="max-md:hidden">
+                <ClusterRefChip cluster={node.cluster} />
+              </span>
+            )}
+          </span>
+        </button>
+      </td>
+    </tr>
+  );
+}
+
+export function HostFlatTable({
+  rows,
+  groupBy,
+  sort,
+  onSortChange,
+  collapsed,
+  onToggleGroup,
+  openPanelId,
+  onTogglePanel,
+  highlight,
+  hostsById,
+  siteNameById,
+  density,
+  canWrite,
+  onEdit,
+}: HostFlatTableProps) {
+  // The column the grouping already states is hidden (§3.4). Memoised: the
+  // rows are memo'd and compare it by reference.
+  const cols = useMemo<FlatColumns>(
+    () => ({
+      kind: true,
+      site: groupBy !== "site",
+      cluster: true,
+      runsOn: groupBy !== "node",
+      addresses: true,
+      labels: true,
+      updated: true,
+    }),
+    [groupBy]
+  );
+  const visible = COLUMNS.filter((c) => c.id === "hostname" || cols[c.id]);
+  const colSpan = visible.length;
+
+  const groups = useMemo(() => {
+    const sites = new Map<string, { name: string }>();
+    for (const r of rows) {
+      const name = r.site_id && !sites.has(r.site_id) ? siteNameById(r.site_id) : undefined;
+      if (r.site_id && name !== undefined) sites.set(r.site_id, { name });
+    }
+    const names: HostNames = new Map(hostsById);
+    const cmp = makeCompare(sort, siteNameById);
+    // Group order is groupHosts' (named groups by name, the catch-all last);
+    // the sort applies inside each group, and to a node's guests.
+    return groupHosts(rows, groupBy, sites, names).map((g) => ({
+      ...g,
+      rows: [...g.rows].sort(cmp),
+      nested: g.nested && new Map([...g.nested].map(([id, vms]) => [id, [...vms].sort(cmp)])),
+    }));
+  }, [rows, groupBy, sort, siteNameById, hostsById]);
+
+  const toggleSort = (key: HostSortKey) =>
+    onSortChange(
+      sort.key === key
+        ? { key, dir: sort.dir === "asc" ? "desc" : "asc" }
+        : // Most recent first is the useful start for Updated.
+          { key, dir: key === "updated" ? "desc" : "asc" }
+    );
+
+  const rowProps = { cols, colSpan, hostsById, siteName: siteNameById, density, canWrite, onEdit, onTogglePanel };
+
+  return (
+    <div className="rounded-3xl max-md:rounded-[20px] border border-foreground/[0.08] bg-content1 overflow-hidden">
+      <div className="md:overflow-x-auto">
+        <table className="max-md:block w-full md:min-w-[1040px] table-fixed border-separate border-spacing-0 text-sm">
+          <colgroup className="max-md:hidden">
+            {visible.map((c) => (
+              <col key={c.id} style={c.width ? { width: c.width } : undefined} />
+            ))}
+          </colgroup>
+          <thead className="max-md:hidden">
+            <tr>
+              {visible.map((c) => {
+                const active = c.sort !== undefined && sort.key === c.sort;
+                return (
+                  <th
+                    key={c.id}
+                    scope="col"
+                    aria-sort={active ? (sort.dir === "asc" ? "ascending" : "descending") : undefined}
+                    className="h-10 px-3 text-left text-[10px] uppercase tracking-[0.18em] font-medium text-default-400 whitespace-nowrap border-b border-foreground/[0.08]"
+                  >
+                    {c.sort ? (
+                      <button
+                        type="button"
+                        onClick={() => toggleSort(c.sort!)}
+                        className={`group/sort inline-flex items-center gap-1 rounded py-1 uppercase tracking-[inherit] hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary/50 ${active ? "text-foreground" : ""}`}
+                      >
+                        {c.label}
+                        <ArrowUp
+                          size={12}
+                          aria-hidden
+                          className={`transition ${active ? "opacity-100" : "opacity-0 group-hover/sort:opacity-50"} ${active && sort.dir === "desc" ? "rotate-180" : ""}`}
+                        />
+                      </button>
+                    ) : (
+                      c.label
+                    )}
+                  </th>
+                );
+              })}
+            </tr>
+          </thead>
+          {groups.length === 0 && (
+            <tbody className="max-md:block">
+              <tr className="max-md:block">
+                <td colSpan={colSpan} className="max-md:block px-4 py-10 text-center text-sm text-default-400">
+                  No hosts to show.
+                </td>
+              </tr>
+            </tbody>
+          )}
+          {groups.map((g) => {
+            const open = !collapsed.has(g.key);
+            return (
+              <tbody key={g.key} className="max-md:block">
+                {groupBy !== "none" && (
+                  <GroupHeader group={g} groupBy={groupBy} open={open} colSpan={colSpan} onToggle={onToggleGroup} />
+                )}
+                {open &&
+                  g.rows.flatMap((row, idx) => {
+                    const guests = g.nested?.get(row.id) ?? [];
+                    const own = (h: HostOverview, tree: "mid" | "last" | null, isNode = false) => (
+                      <HostFlatRow
+                        key={h.id}
+                        {...rowProps}
+                        row={h}
+                        tree={tree}
+                        isNode={isNode}
+                        open={openPanelId === h.id}
+                        hitIfaceId={highlight?.hostId === h.id ? highlight.ifaceId : null}
+                      />
+                    );
+                    // An "any of" group has no node row: its header is the
+                    // pseudo-node, so its VMs hang from it with the line.
+                    const line = g.key.startsWith("anyof:") ? (idx === g.rows.length - 1 ? "last" : "mid") : null;
+                    return [
+                      own(row, line, guests.length > 0),
+                      ...guests.map((vm, i) => own(vm, i === guests.length - 1 ? "last" : "mid")),
+                    ];
+                  })}
+              </tbody>
+            );
+          })}
+        </table>
+      </div>
+      <div className="max-md:hidden flex flex-wrap items-center gap-4 px-4 py-2.5 border-t border-foreground/[0.08] text-[11px] text-default-400">
+        <span className="inline-flex items-center gap-1.5"><HardDrive size={12} aria-hidden />physical</span>
+        <span className="inline-flex items-center gap-1.5"><Cpu size={12} className="text-secondary" aria-hidden />virtual</span>
+        <span className="inline-flex items-center gap-1.5"><RefreshCw size={12} className="text-secondary" aria-hidden />mirrored by an integration</span>
+        <span className="inline-flex items-center gap-1.5">
+          <i className="inline-block w-3.5 border-t border-dashed border-default-400" aria-hidden />
+          derived hypervisor cluster
+        </span>
+      </div>
+    </div>
+  );
+}
