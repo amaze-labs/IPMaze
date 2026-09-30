@@ -176,7 +176,8 @@ export default function AddressTable({
   }, [highlightIp, rows]);
 
   return (
-    <div>
+    // The query container for the table/list switch below.
+    <div className="@container">
       <div className="flex items-center gap-3 px-4 md:px-6 pt-5 pb-3">
         <h3 className="text-sm font-medium">Addresses</h3>
         <span className="text-xs text-default-400 font-mono tabular-nums">
@@ -203,8 +204,10 @@ export default function AddressTable({
         </div>
       ) : (
         <>
-          {/* Phone: compact rows. */}
-          <ul className="md:hidden divide-y divide-foreground/[0.05] border-t border-foreground/[0.06]">
+          {/* Narrow PANE (phones, and laptops once the sidebar and the list
+              pane have taken their share): compact rows. A container query,
+              not a viewport one: at 1280px the pane is ~640px. */}
+          <ul className="@xl:hidden divide-y divide-foreground/[0.05] border-t border-foreground/[0.06]">
             {rows.length === 0 && (
               <li className="py-10 text-center text-sm text-default-500">No allocated addresses.</li>
             )}
@@ -213,25 +216,19 @@ export default function AddressTable({
             ))}
           </ul>
 
-          <table aria-label="Addresses" className="hidden md:table w-full table-fixed text-[13px] border-collapse">
-            <colgroup>
-              <col className="w-[150px]" />
-              <col className="w-[128px]" />
-              <col />
-              <col className="w-[96px]" />
-              <col className="w-[160px]" />
-              <col className="w-[18%]" />
-            </colgroup>
+          {/* The table drops MAC, then Notes, as the pane narrows, so Host
+              (the flexible column) keeps its room. */}
+          <table aria-label="Addresses" className="hidden @xl:table w-full table-fixed text-[13px] border-collapse">
             <thead>
               <tr>
-                {["IP", "Status", "Host", "Interface", "MAC", "Notes"].map((label) => (
+                {COLUMNS.map((c) => (
                   <th
-                    key={label}
+                    key={c.label}
                     // Sticks under the pane's own sticky header strip, whose
                     // height the pane publishes as --detail-head.
-                    className="sticky top-[var(--detail-head,0px)] z-[5] bg-background text-left text-[11px] font-medium text-default-400 px-3 py-2 border-b border-foreground/[0.08] first:pl-6 last:pr-6 whitespace-nowrap"
+                    className={`sticky top-[var(--detail-head,0px)] z-[5] bg-background text-left text-[11px] font-medium text-default-400 py-2 border-b border-foreground/[0.08] whitespace-nowrap ${c.th} ${c.cell}`}
                   >
-                    {label}
+                    {c.label}
                   </th>
                 ))}
               </tr>
@@ -239,7 +236,7 @@ export default function AddressTable({
             <tbody>
               {rows.length === 0 && (
                 <tr>
-                  <td colSpan={6} className="py-10 text-center text-sm text-default-500">
+                  <td colSpan={COLUMNS.length} className="py-10 text-center text-sm text-default-500">
                     No allocated addresses.
                   </td>
                 </tr>
@@ -261,6 +258,22 @@ export default function AddressTable({
   );
 }
 
+/**
+ * The table's columns. `th` carries the width (table-fixed takes it from the
+ * header row); `cell` is shared by the header and every body cell, so a
+ * hidden column hides whole and the outer 24px gutter moves to whichever
+ * column is last at that pane width. Host has no width: it takes the rest.
+ */
+const COLUMNS = [
+  { label: "IP", th: "w-[150px]", cell: "pl-6 pr-3" },
+  { label: "Status", th: "w-[128px]", cell: "px-3" },
+  { label: "Host", th: "", cell: "px-3" },
+  { label: "Interface", th: "w-[108px] @3xl:w-[96px]", cell: "pl-3 pr-6 @3xl:pr-3" },
+  { label: "MAC", th: "w-[172px] @4xl:w-[160px]", cell: "hidden @3xl:table-cell pl-3 pr-6 @4xl:pr-3" },
+  { label: "Notes", th: "w-[18%]", cell: "hidden @4xl:table-cell pl-3 pr-6" },
+] as const;
+const [C_IP, C_STATUS, C_HOST, C_IFACE, C_MAC, C_NOTES] = COLUMNS.map((c) => `py-1.5 ${c.cell}`);
+
 // Scroll margin keeps a scrolled-to row clear of the sticky strip + thead.
 const SCROLL_MARGIN = "scroll-mt-[calc(var(--detail-head,0px)+2.5rem)]";
 
@@ -280,16 +293,16 @@ function TableRow({ r, highlighted }: { r: Row; highlighted: boolean }) {
   if (r.type === "free") {
     return (
       <tr id={`addr-${r.ip}`} className={`${SCROLL_MARGIN} border-b border-foreground/[0.04] text-default-400${hl}`}>
-        <td className="py-1.5 px-3 pl-6">
+        <td className={C_IP}>
           <CopyableValue value={r.ip} kind="IP" className="font-mono tabular-nums" />
         </td>
-        <td className="py-1.5 px-3">
+        <td className={C_STATUS}>
           <FreeChip inPool={r.inPool} />
         </td>
-        <td className="py-1.5 px-3">{dash}</td>
-        <td className="py-1.5 px-3">{dash}</td>
-        <td className="py-1.5 px-3">{dash}</td>
-        <td className="py-1.5 px-3 pr-6">{dash}</td>
+        <td className={C_HOST}>{dash}</td>
+        <td className={C_IFACE}>{dash}</td>
+        <td className={C_MAC}>{dash}</td>
+        <td className={C_NOTES}>{dash}</td>
       </tr>
     );
   }
@@ -332,31 +345,33 @@ function TableRow({ r, highlighted }: { r: Row; highlighted: boolean }) {
       onClick={linkTo ? handleClick : undefined}
       onAuxClick={linkTo ? handleAuxClick : undefined}
     >
-      <td className="py-1.5 px-3 pl-6">
+      <td className={C_IP}>
         <CopyableValue value={row.ip} kind="IP" className="font-mono text-foreground tabular-nums" />
       </td>
-      <td className="py-1.5 px-3">
+      <td className={C_STATUS}>
         <KindChips row={row} />
       </td>
-      <td className="py-1.5 px-3">
+      <td className={C_HOST}>
         {row.hostname ? (
           <div className="flex items-center gap-2 min-w-0">
             <Icon size={13} className="text-default-400 shrink-0" />
-            <span className="font-medium truncate">{row.hostname}</span>
+            <span className="font-medium truncate" title={row.hostname}>
+              {row.hostname}
+            </span>
             {row.cluster && <ClusterChip cluster={row.cluster} />}
           </div>
         ) : (
           dash
         )}
       </td>
-      <td className="py-1.5 px-3">
+      <td className={C_IFACE}>
         {row.interface ? (
           <span className="font-mono text-xs truncate block">{row.interface}</span>
         ) : (
           dash
         )}
       </td>
-      <td className="py-1.5 px-3">
+      <td className={C_MAC}>
         {row.mac ? (
           <CopyableValue
             value={row.mac}
@@ -367,7 +382,7 @@ function TableRow({ r, highlighted }: { r: Row; highlighted: boolean }) {
           dash
         )}
       </td>
-      <td className="py-1.5 px-3 pr-6">
+      <td className={C_NOTES}>
         {notes ? (
           <span className="block truncate text-xs text-default-400" title={notes}>
             {notes}

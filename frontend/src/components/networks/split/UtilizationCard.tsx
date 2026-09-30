@@ -38,50 +38,56 @@ export default function UtilizationCard({ usage, onAddHostAt, canWrite = true }:
   ];
 
   return (
-    <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
-      <div className="min-w-0">
-        <div className="flex items-baseline gap-2 mb-2.5 flex-wrap">
-          <span className="font-mono tabular-nums text-xl font-medium tracking-tight">{pct}%</span>
-          <span className="text-sm text-default-400">
-            of <span className="font-mono tabular-nums">{fmt(usage.usable)}</span> usable addresses allocated
-          </span>
-        </div>
+    // Side by side only when the PANE is wide enough (container query, like
+    // FactTiles): the viewport says nothing once the list pane takes 380px.
+    // The container is the section's content box, 48px inside the pane, so
+    // @2xl (672px) here is a ~720px pane: 1366px and up.
+    <div className="@container">
+      <div className="grid gap-5 @2xl:grid-cols-[minmax(0,1fr)_auto] @2xl:items-center">
+        <div className="min-w-0">
+          <div className="flex items-baseline gap-2 mb-2.5 flex-wrap">
+            <span className="font-mono tabular-nums text-xl font-medium tracking-tight">{pct}%</span>
+            <span className="text-sm text-default-400">
+              of <span className="font-mono tabular-nums">{fmt(usage.usable)}</span> usable addresses allocated
+            </span>
+          </div>
 
-        <div
-          className="h-2 rounded-full overflow-hidden flex gap-px bg-content3"
-          role="img"
-          aria-label={`${pct}% of ${usage.usable} usable addresses allocated`}
-        >
-          {segments.map((s) =>
-            s.value > 0 ? (
-              <span
-                key={s.key}
-                className={`block h-full ${s.className}`}
-                style={{ flexGrow: s.value, flexBasis: 0 }}
-                title={`${fmt(s.value)} ${s.label}`}
+          <div
+            className="h-2 rounded-full overflow-hidden flex gap-px bg-content3"
+            role="img"
+            aria-label={`${pct}% of ${usage.usable} usable addresses allocated`}
+          >
+            {segments.map((s) =>
+              s.value > 0 ? (
+                <span
+                  key={s.key}
+                  className={`block h-full ${s.className}`}
+                  style={{ flexGrow: s.value, flexBasis: 0 }}
+                  title={`${fmt(s.value)} ${s.label}`}
+                />
+              ) : null
+            )}
+            {/* The rest of the track is free: transparent over bg-content3. */}
+            {usage.free > 0 && <span className="block h-full" style={{ flexGrow: usage.free, flexBasis: 0 }} />}
+          </div>
+
+          <div className="flex flex-wrap gap-x-4 gap-y-1.5 mt-2.5 text-xs text-default-400">
+            {segments.slice(0, 5).map((s) =>
+              s.value > 0 ? <LegendItem key={s.key} dot={s.className} count={s.value} label={s.label} /> : null
+            )}
+            <LegendItem dot={KIND_FILL.free} count={usage.free} label="free" />
+            {usage.dhcp_pool > 0 && (
+              <LegendItem
+                dot={KIND_FILL.pool}
+                count={usage.dhcp_pool}
+                label={`DHCP pool (${fmt(usage.dhcp_clients)} leased)`}
               />
-            ) : null
-          )}
-          {/* The rest of the track is free: transparent over bg-content3. */}
-          {usage.free > 0 && <span className="block h-full" style={{ flexGrow: usage.free, flexBasis: 0 }} />}
+            )}
+          </div>
         </div>
 
-        <div className="flex flex-wrap gap-x-4 gap-y-1.5 mt-2.5 text-xs text-default-400">
-          {segments.slice(0, 5).map((s) =>
-            s.value > 0 ? <LegendItem key={s.key} dot={s.className} count={s.value} label={s.label} /> : null
-          )}
-          <LegendItem dot={KIND_FILL.free} count={usage.free} label="free" />
-          {usage.dhcp_pool > 0 && (
-            <LegendItem
-              dot={KIND_FILL.pool}
-              count={usage.dhcp_pool}
-              label={`DHCP pool (${fmt(usage.dhcp_clients)} leased)`}
-            />
-          )}
-        </div>
+        <NextFree ip={usage.next_ip} onAddHostAt={onAddHostAt} canWrite={canWrite} />
       </div>
-
-      <NextFree ip={usage.next_ip} onAddHostAt={onAddHostAt} canWrite={canWrite} />
     </div>
   );
 }
@@ -110,7 +116,7 @@ function NextFree({
   return (
     <div
       className={
-        "rounded-2xl border p-4 flex flex-col gap-2 lg:min-w-[250px] " +
+        "rounded-2xl border p-4 flex flex-col gap-2 @2xl:min-w-[250px] " +
         (ip ? "border-primary/30 bg-primary/[0.08]" : "border-danger/30 bg-danger/[0.06]")
       }
     >
@@ -153,13 +159,15 @@ function NextFree({
 /** Placeholder with the card's footprint while `usage` loads. */
 export function UtilizationCardSkeleton() {
   return (
-    <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center" aria-busy="true">
-      <div className="flex flex-col gap-3">
-        <div className="h-6 w-64 max-w-full rounded-medium bg-content2/60 animate-pulse" />
-        <div className="h-2 rounded-full bg-content2/60 animate-pulse" />
-        <div className="h-4 w-80 max-w-full rounded-medium bg-content2/60 animate-pulse" />
+    <div className="@container" aria-busy="true">
+      <div className="grid gap-5 @2xl:grid-cols-[minmax(0,1fr)_auto] @2xl:items-center">
+        <div className="flex flex-col gap-3">
+          <div className="h-6 w-64 max-w-full rounded-medium bg-content2/60 animate-pulse" />
+          <div className="h-2 rounded-full bg-content2/60 animate-pulse" />
+          <div className="h-4 w-80 max-w-full rounded-medium bg-content2/60 animate-pulse" />
+        </div>
+        <div className="h-[104px] @2xl:w-[250px] rounded-2xl bg-content2/60 animate-pulse" />
       </div>
-      <div className="h-[104px] lg:w-[250px] rounded-2xl bg-content2/60 animate-pulse" />
     </div>
   );
 }

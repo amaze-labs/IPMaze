@@ -244,124 +244,129 @@ export default function AddressMap({
   const hasPool = !Number.isNaN(poolStart) && !Number.isNaN(poolEnd);
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[minmax(0,360px)_minmax(0,1fr)]">
-      <div className="min-w-0">
-        <div className="flex items-center gap-2 mb-3 flex-wrap">
-          <NetworkIcon size={14} className="text-default-400" />
-          <span className="text-sm font-medium">Address map</span>
-          <span className="text-xs text-default-400 font-mono tabular-nums">
-            {count > 1 ? `${blockStartIp(current)}/24 · block ${current + 1} of ${count}` : network.subnet}
-          </span>
-        </div>
+    // Map and readout side by side only when the PANE is wide enough
+    // (container query, like FactTiles), not the viewport: @2xl of the
+    // section's content box leaves the readout ~290px beside the 360px map.
+    <div className="@container">
+      <div className="grid gap-6 @2xl:grid-cols-[minmax(0,360px)_minmax(0,1fr)]">
+        <div className="min-w-0">
+          <div className="flex items-center gap-2 mb-3 flex-wrap">
+            <NetworkIcon size={14} className="text-default-400" />
+            <span className="text-sm font-medium">Address map</span>
+            <span className="text-xs text-default-400 font-mono tabular-nums">
+              {count > 1 ? `${blockStartIp(current)}/24 · block ${current + 1} of ${count}` : network.subnet}
+            </span>
+          </div>
 
-        {count > 1 && (
-          <div className="mb-3">
-            {count > PILL_BLOCKS ? (
-              <SelectInput
-                aria-label="Address block"
-                size="sm"
-                className="max-w-[220px]"
-                value={String(current)}
-                onChange={(k) => k != null && onBlockChange(Number(k))}
+          {count > 1 && (
+            <div className="mb-3">
+              {count > PILL_BLOCKS ? (
+                <SelectInput
+                  aria-label="Address block"
+                  size="sm"
+                  className="max-w-[220px]"
+                  value={String(current)}
+                  onChange={(k) => k != null && onBlockChange(Number(k))}
+                >
+                  {Array.from({ length: count }, (_, i) => (
+                    <SelectItem key={i} id={String(i)} textValue={`${blockStartIp(i)}/24`}>
+                      <span className="font-mono tabular-nums">{blockStartIp(i)}/24</span>
+                    </SelectItem>
+                  ))}
+                </SelectInput>
+              ) : (
+                <div className="flex flex-wrap gap-1" role="group" aria-label="Address block">
+                  {Array.from({ length: count }, (_, i) => (
+                    <button
+                      key={i}
+                      type="button"
+                      aria-pressed={i === current}
+                      onClick={() => onBlockChange(i)}
+                      className={
+                        "font-mono tabular-nums text-[11px] px-2 py-0.5 rounded-md border transition-colors " +
+                        (i === current
+                          ? "border-foreground/[0.12] bg-content2 text-foreground"
+                          : "border-foreground/[0.06] text-default-400 hover:text-foreground")
+                      }
+                    >
+                      {blockStartIp(i)}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          <div
+            ref={gridRef}
+            role="group"
+            aria-label={`Address map of ${network.subnet}`}
+            className="relative grid grid-cols-[auto_repeat(16,minmax(0,1fr))] gap-[2px] w-full max-w-[360px]"
+            onMouseLeave={() => setHover(null)}
+          >
+            <span aria-hidden />
+            {COLS.map((c) => (
+              <span key={c} aria-hidden className="text-center font-mono text-[8px] leading-3 text-default-400">
+                {c}
+              </span>
+            ))}
+
+            <CellGrid
+              startInt={startInt}
+              endInt={endInt}
+              byInt={byInt}
+              poolStart={poolStart}
+              poolEnd={poolEnd}
+              gatewayInt={gatewayInt}
+              highlightInt={highlightInt}
+              tabInt={tabInt}
+              onHighlight={onHighlight}
+              onCellFocus={onCellFocus}
+              onCellHover={onCellHover}
+              onCellBlur={onCellBlur}
+            />
+
+            {hover && (
+              <div
+                ref={tipRef}
+                role="tooltip"
+                className="pointer-events-none absolute z-10 -translate-y-full -mt-1.5 max-w-full truncate rounded-medium border border-foreground/[0.08] bg-content1/95 px-2 py-1 text-xs backdrop-blur-xl shadow-lg"
+                style={{ top: hover.top }}
               >
-                {Array.from({ length: count }, (_, i) => (
-                  <SelectItem key={i} id={String(i)} textValue={`${blockStartIp(i)}/24`}>
-                    <span className="font-mono tabular-nums">{blockStartIp(i)}/24</span>
-                  </SelectItem>
-                ))}
-              </SelectInput>
-            ) : (
-              <div className="flex flex-wrap gap-1" role="group" aria-label="Address block">
-                {Array.from({ length: count }, (_, i) => (
-                  <button
-                    key={i}
-                    type="button"
-                    aria-pressed={i === current}
-                    onClick={() => onBlockChange(i)}
-                    className={
-                      "font-mono tabular-nums text-[11px] px-2 py-0.5 rounded-md border transition-colors " +
-                      (i === current
-                        ? "border-foreground/[0.12] bg-content2 text-foreground"
-                        : "border-foreground/[0.06] text-default-400 hover:text-foreground")
-                    }
-                  >
-                    {blockStartIp(i)}
-                  </button>
-                ))}
+                <span className="font-mono tabular-nums">{intToIp(hover.n)}</span>
+                <span className="text-default-400"> · {ownerText(hoverRow, hoverInPool)}</span>
               </div>
             )}
           </div>
-        )}
 
-        <div
-          ref={gridRef}
-          role="group"
-          aria-label={`Address map of ${network.subnet}`}
-          className="relative grid grid-cols-[auto_repeat(16,minmax(0,1fr))] gap-[2px] w-full max-w-[360px]"
-          onMouseLeave={() => setHover(null)}
-        >
-          <span aria-hidden />
-          {COLS.map((c) => (
-            <span key={c} aria-hidden className="text-center font-mono text-[8px] leading-3 text-default-400">
-              {c}
+          <div className="flex flex-wrap gap-x-3.5 gap-y-1.5 mt-3 text-[11px] text-default-400">
+            <LegendDot className={KIND_FILL.host} label="Host" />
+            <LegendDot className={KIND_FILL.vip} label="VIP" />
+            <LegendDot className={KIND_FILL.appliance} label="Appliance" />
+            <span className="inline-flex items-center gap-1.5">
+              <i
+                aria-hidden
+                className="inline-flex w-2 h-2 items-center justify-center rounded-[2px] ring-1 ring-foreground"
+              >
+                <i className="w-0.5 h-0.5 rounded-full bg-foreground" />
+              </i>
+              Gateway
             </span>
-          ))}
-
-          <CellGrid
-            startInt={startInt}
-            endInt={endInt}
-            byInt={byInt}
-            poolStart={poolStart}
-            poolEnd={poolEnd}
-            gatewayInt={gatewayInt}
-            highlightInt={highlightInt}
-            tabInt={tabInt}
-            onHighlight={onHighlight}
-            onCellFocus={onCellFocus}
-            onCellHover={onCellHover}
-            onCellBlur={onCellBlur}
-          />
-
-          {hover && (
-            <div
-              ref={tipRef}
-              role="tooltip"
-              className="pointer-events-none absolute z-10 -translate-y-full -mt-1.5 max-w-full truncate rounded-medium border border-foreground/[0.08] bg-content1/95 px-2 py-1 text-xs backdrop-blur-xl shadow-lg"
-              style={{ top: hover.top }}
-            >
-              <span className="font-mono tabular-nums">{intToIp(hover.n)}</span>
-              <span className="text-default-400"> · {ownerText(hoverRow, hoverInPool)}</span>
-            </div>
-          )}
+            <LegendDot className={KIND_FILL.reserved} label="Reserved" />
+            {hasPool && <LegendDot className={KIND_FILL.pool} label="DHCP pool" />}
+            <LegendDot className={KIND_FILL.free} label="Free" />
+          </div>
         </div>
 
-        <div className="flex flex-wrap gap-x-3.5 gap-y-1.5 mt-3 text-[11px] text-default-400">
-          <LegendDot className={KIND_FILL.host} label="Host" />
-          <LegendDot className={KIND_FILL.vip} label="VIP" />
-          <LegendDot className={KIND_FILL.appliance} label="Appliance" />
-          <span className="inline-flex items-center gap-1.5">
-            <i
-              aria-hidden
-              className="inline-flex w-2 h-2 items-center justify-center rounded-[2px] ring-1 ring-foreground"
-            >
-              <i className="w-0.5 h-0.5 rounded-full bg-foreground" />
-            </i>
-            Gateway
-          </span>
-          <LegendDot className={KIND_FILL.reserved} label="Reserved" />
-          {hasPool && <LegendDot className={KIND_FILL.pool} label="DHCP pool" />}
-          <LegendDot className={KIND_FILL.free} label="Free" />
-        </div>
+        <Readout
+          network={network}
+          addresses={addresses}
+          highlightIp={highlightIp}
+          inPool={highlightInt >= poolStart && highlightInt <= poolEnd}
+          onAddHostAt={onAddHostAt}
+          canWrite={canWrite}
+        />
       </div>
-
-      <Readout
-        network={network}
-        addresses={addresses}
-        highlightIp={highlightIp}
-        inPool={highlightInt >= poolStart && highlightInt <= poolEnd}
-        onAddHostAt={onAddHostAt}
-        canWrite={canWrite}
-      />
     </div>
   );
 }
