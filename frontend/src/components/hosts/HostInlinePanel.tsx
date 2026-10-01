@@ -1,13 +1,12 @@
 import type { KeyboardEvent, ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { buttonVariants } from "@heroui/react";
 import { ExternalLink, Pencil, RefreshCw } from "lucide-react";
 
 import type { HostOverview } from "@/api/schemas";
 import { currentNodeId } from "@/lib/hostTree";
 import { CopyableValue } from "@/components/common/CopyableValue";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
-import { Button } from "@/components/ui/Button";
+import { Button, buttonClass } from "@/components/ui/Button";
 import {
   ClusterRefChip,
   KindIcon,
@@ -166,7 +165,7 @@ export function HostInlinePanel({ row, hostsById, siteName, onEdit, canWrite, ed
         <CopyableValue value={row.hostname} kind="hostname" className="font-mono text-[15px] font-medium text-foreground" />
         <span className="text-xs text-default-500">{meta}</span>
         <span className="flex gap-1.5 w-full sm:w-auto sm:ml-auto">
-          <Link to={href(row.id)} className={buttonVariants({ variant: "outline", size: "sm" })}>
+          <Link to={href(row.id)} className={buttonClass({ variant: "outline", size: "sm" })}>
             <ExternalLink size={13} />
             Open details
           </Link>

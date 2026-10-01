@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { buttonVariants } from "@heroui/react";
 import { useQuery } from "@tanstack/react-query";
 import { Check, Eye, EyeOff, ArrowRight, KeyRound, X } from "lucide-react";
 
@@ -8,9 +7,8 @@ import { ApiError } from "@/api/client";
 import { confirmPasswordReset, getPasswordPolicy } from "@/api/endpoints/auth";
 import { allOk, checkPassword } from "@/auth/passwordPolicy";
 import { AuroraBackground } from "@/components/common/AuroraBackground";
-import { Button } from "@/components/ui/Button";
+import { Button, buttonClass } from "@/components/ui/Button";
 import { TextInput, fieldLabel } from "@/components/ui/fields";
-import { cn } from "@/lib/utils";
 
 const card =
   "rounded-2xl bg-content1/70 border border-foreground/[0.08] backdrop-blur-2xl p-6 shadow-2xl shadow-background/40 ring-inner-soft";
@@ -97,8 +95,8 @@ export function ResetPasswordPage() {
   const backToLogin = (
     <Link
       to="/login"
-      className={cn(
-        buttonVariants({ variant: "primary", size: "lg", fullWidth: true }),
+      className={buttonClass(
+        { variant: "primary", size: "lg", fullWidth: true },
         "!rounded-2xl !h-[52px] shadow-glow font-semibold text-[15px]"
       )}
     >

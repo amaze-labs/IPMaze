@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { buttonVariants } from "@heroui/react";
 import { useQuery } from "@tanstack/react-query";
 import { Check, Eye, EyeOff, ArrowRight, KeyRound, X } from "lucide-react";
 
@@ -9,9 +8,8 @@ import { ApiError } from "@/api/client";
 import { getPasswordPolicy } from "@/api/endpoints/auth";
 import { allOk, checkPassword } from "@/auth/passwordPolicy";
 import { AuroraBackground } from "@/components/common/AuroraBackground";
-import { Button } from "@/components/ui/Button";
+import { Button, buttonClass } from "@/components/ui/Button";
 import { TextInput, fieldLabel, fieldLabelSuffix } from "@/components/ui/fields";
-import { cn } from "@/lib/utils";
 
 export function RegisterPage() {
   const { register, config } = useAuth();
@@ -137,8 +135,8 @@ export function RegisterPage() {
             </p>
             <Link
               to="/login"
-              className={cn(
-                buttonVariants({ variant: "primary", size: "lg", fullWidth: true }),
+              className={buttonClass(
+                { variant: "primary", size: "lg", fullWidth: true },
                 "!rounded-2xl !h-[52px] shadow-glow font-semibold text-[15px]"
               )}
             >

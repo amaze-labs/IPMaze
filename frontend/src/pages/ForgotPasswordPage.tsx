@@ -1,14 +1,12 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { buttonVariants } from "@heroui/react";
 import { ArrowRight, KeyRound, MailCheck } from "lucide-react";
 
 import { useAuth } from "@/auth/AuthContext";
 import { requestPasswordReset } from "@/api/endpoints/auth";
 import { AuroraBackground } from "@/components/common/AuroraBackground";
-import { Button } from "@/components/ui/Button";
+import { Button, buttonClass } from "@/components/ui/Button";
 import { TextInput, fieldLabel } from "@/components/ui/fields";
-import { cn } from "@/lib/utils";
 
 const card =
   "rounded-2xl bg-content1/70 border border-foreground/[0.08] backdrop-blur-2xl p-6 shadow-2xl shadow-background/40 ring-inner-soft";
@@ -80,8 +78,8 @@ export function ForgotPasswordPage() {
             </p>
             <Link
               to="/login"
-              className={cn(
-                buttonVariants({ variant: "primary", size: "lg", fullWidth: true }),
+              className={buttonClass(
+                { variant: "primary", size: "lg", fullWidth: true },
                 "!rounded-2xl !h-[52px] shadow-glow font-semibold text-[15px]"
               )}
             >
@@ -104,8 +102,8 @@ export function ForgotPasswordPage() {
             </div>
             <Link
               to="/login"
-              className={cn(
-                buttonVariants({ variant: "outline", size: "lg", fullWidth: true }),
+              className={buttonClass(
+                { variant: "outline", size: "lg", fullWidth: true },
                 "!rounded-2xl !h-[52px] font-semibold text-[15px]"
               )}
             >

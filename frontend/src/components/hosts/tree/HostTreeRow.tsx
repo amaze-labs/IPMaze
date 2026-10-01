@@ -1,13 +1,12 @@
 import { useEffect, useState } from "react";
 import type { MouseEvent, ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { buttonVariants } from "@heroui/react";
 import { format } from "date-fns";
 import { Check, ChevronDown, Copy, Network, Pencil } from "lucide-react";
 
 import type { HostOverview } from "@/api/schemas";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
-import { Button } from "@/components/ui/Button";
+import { Button, buttonClass } from "@/components/ui/Button";
 import { copyToClipboard, plural } from "@/lib/utils";
 import { SITE_PARAM } from "@/lib/useSiteScope";
 import { shortAgo } from "@/lib/shortAgo";
@@ -150,7 +149,7 @@ function RowActions({
           tabIndex={tabbable ? 0 : -1}
           aria-label={`Open network ${network.subnet}`}
           title={`Open ${network.description || network.subnet}`}
-          className={`${buttonVariants({ variant: "ghost", size: "sm", isIconOnly: true })} ${actCls}`}
+          className={buttonClass({ variant: "ghost", size: "sm", isIconOnly: true }, actCls)}
         >
           <Network size={14} />
         </Link>

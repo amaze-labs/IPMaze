@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { buttonVariants } from "@heroui/react";
 import {
   ArrowLeft,
   ArrowRight,
@@ -13,9 +12,8 @@ import {
 import { useAuth, OIDC_AUTOLOGIN_FLAG } from "@/auth/AuthContext";
 import { ApiError } from "@/api/client";
 import { AuroraBackground } from "@/components/common/AuroraBackground";
-import { Button } from "@/components/ui/Button";
+import { Button, buttonClass } from "@/components/ui/Button";
 import { TextInput, fieldLabel } from "@/components/ui/fields";
-import { cn } from "@/lib/utils";
 
 const OIDC_LOGIN_URL = "/api/auth/oidc/login";
 
@@ -263,8 +261,8 @@ window.location.replace(OIDC_LOGIN_URL);
             )}
             <a
               href={OIDC_LOGIN_URL}
-              className={cn(
-                buttonVariants({ variant: "primary", size: "lg", fullWidth: true }),
+              className={buttonClass(
+                { variant: "primary", size: "lg", fullWidth: true },
                 "!rounded-2xl !h-[52px] shadow-glow font-semibold text-[15px]"
               )}
             >

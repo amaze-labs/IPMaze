@@ -1,7 +1,23 @@
 import type { ComponentProps, ReactNode } from "react";
-import { Button as HeroButton, Spinner } from "@heroui/react";
+import { Button as HeroButton, Spinner, buttonVariants } from "@heroui/react";
+// twMerge, not `@/lib/utils` cn (plain clsx): a call site's className has to
+// win over the button's own utilities when they touch the same property.
+import { twMerge } from "tailwind-merge";
 
 type HeroButtonProps = ComponentProps<typeof HeroButton>;
+
+export type ButtonClassOptions = NonNullable<Parameters<typeof buttonVariants>[0]>;
+
+/**
+ * Button's look for an element that can't be a Button — a router `<Link>`
+ * or a plain `<a>` styled as one. Same classes as `Button` (`.button`,
+ * `.button--sm`, …), so the HeroUI 2 metric pins in globals.css apply to it
+ * exactly as to a Button of the same variant and size. `className` is
+ * merged after, and wins on conflicts.
+ */
+export function buttonClass(opts: ButtonClassOptions = {}, className?: string): string {
+  return twMerge(buttonVariants(opts), className);
+}
 
 export interface ButtonProps extends Omit<HeroButtonProps, "children"> {
   children?: ReactNode;
