@@ -722,6 +722,14 @@ class SiteBase(SQLModel):
     # "203.0.113.42/32" for a single IP). Optional — many homelabs have
     # only a dynamic CGNAT address and no public range.
     public_subnet: Optional[str] = Field(default=None, max_length=SUBNET_MAX)
+    # False = "no speedtest agent will ever report here" (#180): the SPA
+    # stops drawing the agent set-up panel and the "No speedtest" state.
+    # It only replaces the nothing-reported state — a report is still
+    # accepted and, once history exists, it renders as usual. The
+    # server_default mirrors the migration (existing rows keep true).
+    speedtest_expected: bool = Field(
+        default=True, nullable=False, sa_column_kwargs={"server_default": "1"}
+    )
 
     @field_validator("image_base64")
     @classmethod
@@ -854,6 +862,7 @@ class SiteUpdate(SQLModel):
     download_mbps: Optional[float] = None
     upload_mbps: Optional[float] = None
     public_subnet: Optional[str] = Field(default=None, max_length=SUBNET_MAX)
+    speedtest_expected: Optional[bool] = None
 
     @field_validator("image_base64")
     @classmethod
@@ -864,6 +873,14 @@ class SiteUpdate(SQLModel):
     @classmethod
     def _validate_emoji(cls, v):
         return normalize_site_emoji(v)
+
+    @field_validator("speedtest_expected")
+    @classmethod
+    def _validate_speedtest_expected(cls, v):
+        # Omit it to leave it alone; an explicit null would hit NOT NULL.
+        if v is None:
+            raise ValueError("speedtest_expected must be true or false")
+        return v
 
     @field_validator("latitude")
     @classmethod

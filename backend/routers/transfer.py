@@ -119,6 +119,13 @@ class SiteIn(BaseModel):
     download_mbps: Optional[float] = None
     upload_mbps: Optional[float] = None
     public_subnet: Optional[str] = None
+    # Missing (or null) in a pre-#180 backup = true (today's behaviour).
+    speedtest_expected: bool = True
+
+    @field_validator("speedtest_expected", mode="before")
+    @classmethod
+    def _expected_defaults_true(cls, v):
+        return True if v is None else v
 
     @field_validator("image_base64")
     @classmethod
@@ -620,6 +627,7 @@ def export_all(
                 "download_mbps": s.download_mbps,
                 "upload_mbps": s.upload_mbps,
                 "public_subnet": s.public_subnet,
+                "speedtest_expected": s.speedtest_expected,
             }
             for s in sites
         ],
@@ -963,6 +971,7 @@ def import_all(
                 "download_mbps": s.download_mbps,
                 "upload_mbps": s.upload_mbps,
                 "public_subnet": s.public_subnet,
+                "speedtest_expected": s.speedtest_expected,
             },
             f"Site '{s.name}'",
         )
@@ -1812,6 +1821,7 @@ def import_all(
             download_mbps=s.download_mbps,
             upload_mbps=s.upload_mbps,
             public_subnet=s.public_subnet,
+            speedtest_expected=s.speedtest_expected,
         )
         session.add(row)
         session.flush()
