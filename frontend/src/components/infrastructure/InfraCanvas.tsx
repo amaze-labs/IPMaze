@@ -1,0 +1,164 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { Excalidraw, exportToBlob, exportToSvg, serializeAsJSON, viewportCoordsToSceneCoords } from "@excalidraw/excalidraw";
+import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
+import "@excalidraw/excalidraw/index.css";
+
+import { LOGO_FILE_ID, type El } from "@/lib/infra/draw";
+
+// Fonts are self-hosted under /excalidraw/ (scripts/copy-excalidraw-fonts.mjs).
+(window as unknown as { EXCALIDRAW_ASSET_PATH: string }).EXCALIDRAW_ASSET_PATH = "/excalidraw/";
+
+export type ExportKind = "png-light" | "png-dark" | "svg-light" | "svg-dark" | "excalidraw";
+
+let logoFile: Promise<Record<string, unknown>> | null = null;
+/** The IPMaze logo as an Excalidraw image file (read once from /logo.jpg). */
+function loadLogo() {
+  logoFile ??= fetch("/logo.jpg")
+    .then((r) => r.blob())
+    .then(
+      (b) =>
+        new Promise<Record<string, unknown>>((resolve) => {
+          const fr = new FileReader();
+          fr.onload = () => resolve({ [LOGO_FILE_ID]: { id: LOGO_FILE_ID, mimeType: "image/jpeg", dataURL: fr.result, created: 1 } });
+          fr.readAsDataURL(b);
+        })
+    )
+    .catch(() => ({}));
+  return logoFile;
+}
+
+/**
+ * A read-only Excalidraw canvas for one Infrastructure scene: the app's
+ * theme, fitted to the scene on every change, links on elements open the
+ * app's own pages. `onReady` hands the parent an exporter (PNG / SVG in
+ * light or dark, or the .excalidraw file).
+ */
+export default function InfraCanvas({
+  elements,
+  dark,
+  fileName,
+  onReady,
+}: {
+  elements: El[];
+  dark: boolean;
+  fileName: string;
+  onReady: (exporter: (kind: ExportKind) => Promise<void>) => void;
+}) {
+  const navigate = useNavigate();
+  const [api, setApi] = useState<ExcalidrawImperativeAPI | null>(null);
+  const [files, setFiles] = useState<Record<string, unknown> | null>(null);
+  const fitted = useRef<El[] | null>(null);
+
+  useEffect(() => {
+    let live = true;
+    void loadLogo().then((f) => live && setFiles(f));
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  // Fit the scene to the canvas. Excalidraw only knows its size once laid
+  // out, so wait for a real width; refit when the container resizes.
+  const fit = useCallback(() => {
+    if (!api) return;
+    const st = api.getAppState();
+    if (st.width < 50 || st.height < 50) {
+      setTimeout(fit, 120);
+      return;
+    }
+    api.scrollToContent(api.getSceneElements(), { fitToViewport: true, viewportZoomFactor: 0.95, animate: false });
+  }, [api]);
+
+  // a new scene: replace it, then fit it
+  useEffect(() => {
+    if (!api || !files) return;
+    api.addFiles(Object.values(files) as never);
+    api.updateScene({ elements: elements as never });
+    if (fitted.current !== elements) {
+      fitted.current = elements;
+      requestAnimationFrame(fit);
+    }
+  }, [api, files, elements, fit]);
+
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!box.current) return;
+    const ro = new ResizeObserver(() => requestAnimationFrame(fit));
+    ro.observe(box.current);
+    return () => ro.disconnect();
+  }, [fit]);
+
+  // A click (not a drag) on a name opens its page: the element under the
+  // pointer that carries `customData.href`, hit-tested by its box.
+  const down = useRef<[number, number] | null>(null);
+  const hrefAt = (clientX: number, clientY: number) => {
+    if (!api) return null;
+    const { x, y } = viewportCoordsToSceneCoords({ clientX, clientY }, api.getAppState());
+    const hit = api
+      .getSceneElements()
+      .filter((e) => (e.customData as { href?: string } | undefined)?.href)
+      .find((e) => x >= e.x - 4 && x <= e.x + e.width + 4 && y >= e.y - 4 && y <= e.y + e.height + 4);
+    return (hit?.customData as { href?: string } | undefined)?.href ?? null;
+  };
+
+  const exporter = useCallback(
+    async (kind: ExportKind) => {
+      if (!api) return;
+      const els = api.getSceneElements();
+      const fs = api.getFiles();
+      const appState = { exportBackground: true, viewBackgroundColor: "#ffffff", exportWithDarkMode: kind.endsWith("dark"), exportScale: 2 };
+      let blob: Blob, ext: string;
+      if (kind === "excalidraw") {
+        blob = new Blob([serializeAsJSON(els, { ...api.getAppState(), ...appState }, fs, "local")], { type: "application/json" });
+        ext = "excalidraw";
+      } else if (kind.startsWith("png")) {
+        blob = await exportToBlob({ elements: els, appState, files: fs, mimeType: "image/png", exportPadding: 60 });
+        ext = `${kind.endsWith("dark") ? "dark" : "light"}.png`;
+      } else {
+        const svg = await exportToSvg({ elements: els, appState, files: fs, exportPadding: 60 });
+        blob = new Blob([new XMLSerializer().serializeToString(svg)], { type: "image/svg+xml" });
+        ext = `${kind.endsWith("dark") ? "dark" : "light"}.svg`;
+      }
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${fileName}.${ext}`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    },
+    [api, fileName]
+  );
+  useEffect(() => onReady(exporter), [exporter, onReady]);
+
+  return (
+    <div
+      ref={box}
+      className="h-full w-full"
+      onPointerDownCapture={(e) => (down.current = [e.clientX, e.clientY])}
+      onPointerUpCapture={(e) => {
+        const d0 = down.current;
+        down.current = null;
+        if (!d0 || Math.hypot(e.clientX - d0[0], e.clientY - d0[1]) > 5) return;
+        const href = hrefAt(e.clientX, e.clientY);
+        if (href) navigate(href);
+      }}
+      onPointerMove={(e) => {
+        if (e.buttons || !api) return;
+        if (hrefAt(e.clientX, e.clientY)) api.setCursor("pointer");
+        else api.resetCursor();
+      }}
+    >
+    <Excalidraw
+      excalidrawAPI={setApi}
+      theme={dark ? "dark" : "light"}
+      viewModeEnabled
+      zenModeEnabled
+      initialData={{ elements: [], appState: { viewBackgroundColor: "#ffffff", theme: dark ? "dark" : "light" } }}
+      UIOptions={{
+        canvasActions: { loadScene: false, saveToActiveFile: false, export: false, saveAsImage: false, changeViewBackgroundColor: false, clearCanvas: false, toggleTheme: false },
+      }}
+    />
+    </div>
+  );
+}

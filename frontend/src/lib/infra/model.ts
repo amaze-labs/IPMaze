@@ -1,0 +1,144 @@
+import type { ApplianceOverview, HostOverview, Network, OverviewPort, Site, SiteVpn } from "@/api/schemas";
+import { currentNodeId } from "@/lib/hostTree";
+
+/**
+ * The Infrastructure views' model, read off the read models the other pages
+ * already use (appliance overview: every port with the far end of its cable;
+ * host overview: interfaces with their network, placement). Nothing here is
+ * guessed: a VM sits where `currentNodeId` says, a host with no cable is
+ * "no cable recorded", two sites are joined only by a site VPN.
+ */
+
+/** One cable from an appliance port to a host interface. */
+export interface HostCable {
+  appliance: ApplianceOverview;
+  port: OverviewPort;
+  host: HostOverview;
+  ifName: string;
+  /** VLAN of the interface (or of its bond's device row for a member). */
+  vlan: number | null;
+  networkId: string | null;
+}
+
+/** One cable between two appliance ports (stored once, listed once). */
+export interface ApplianceLink {
+  a: ApplianceOverview;
+  aPort: OverviewPort;
+  b: ApplianceOverview;
+  bPort: OverviewPort;
+}
+
+export interface SiteModel {
+  site: Site;
+  appliances: ApplianceOverview[];
+  networks: Network[];
+  hosts: HostOverview[];
+  hostCables: HostCable[];
+  links: ApplianceLink[];
+  /** VMs by the node they are known to run on. */
+  vmsByNode: Map<string, HostOverview[]>;
+  /** VMs of this site whose node is unknown (HA, no current node). */
+  vmsUnplaced: HostOverview[];
+}
+
+export interface InfraModel {
+  sites: SiteModel[];
+  /** Site id pairs joined by a site VPN (deduplicated). */
+  vpns: { a: string; b: string; ips: string }[];
+  hostById: Map<string, HostOverview>;
+  applianceById: Map<string, ApplianceOverview>;
+  networkById: Map<string, Network>;
+}
+
+const byName = <T extends { name?: string; hostname?: string }>(a: T, b: T) =>
+  (a.name ?? a.hostname ?? "").localeCompare(b.name ?? b.hostname ?? "", undefined, { numeric: true, sensitivity: "base" });
+
+export function buildInfraModel(input: {
+  sites: Site[];
+  networks: Network[];
+  hosts: HostOverview[];
+  appliances: ApplianceOverview[];
+  vpns: SiteVpn[];
+}): InfraModel {
+  const hostById = new Map(input.hosts.map((h) => [h.id, h]));
+  const applianceById = new Map(input.appliances.map((a) => [a.id, a]));
+  const networkById = new Map(input.networks.map((n) => [n.id, n]));
+
+  // interface id → { host, iface, network } — a bond member takes the network
+  // of its bond's device row, where the address lives.
+  const ifaceInfo = new Map<string, { host: HostOverview; name: string; vlan: number | null; networkId: string | null }>();
+  for (const h of input.hosts) {
+    const bondNet = new Map(h.interfaces.filter((i) => i.represents_bond_id).map((i) => [i.represents_bond_id!, i.network]));
+    for (const i of h.interfaces) {
+      const net = i.network ?? (i.bond_id ? bondNet.get(i.bond_id) ?? null : null);
+      ifaceInfo.set(i.id, { host: h, name: i.name, vlan: net?.vlan ?? null, networkId: net?.id ?? null });
+    }
+  }
+
+  const hostCables: HostCable[] = [];
+  const links: ApplianceLink[] = [];
+  const seenLink = new Set<string>();
+  for (const a of input.appliances) {
+    for (const p of a.ports) {
+      if (!p.peer) continue;
+      if (p.peer.kind === "host" && p.peer.interface_id) {
+        const info = ifaceInfo.get(p.peer.interface_id);
+        if (info) hostCables.push({ appliance: a, port: p, host: info.host, ifName: info.name, vlan: info.vlan, networkId: info.networkId });
+      } else if (p.peer.kind === "appliance" && p.peer.appliance_id && p.peer.port_id) {
+        const key = [p.id, p.peer.port_id].sort().join(":");
+        const b = applianceById.get(p.peer.appliance_id);
+        const bPort = b?.ports.find((q) => q.id === p.peer!.port_id);
+        if (b && bPort && !seenLink.has(key)) {
+          seenLink.add(key);
+          links.push({ a, aPort: p, b, bPort });
+        }
+      }
+    }
+  }
+
+  const sites = [...input.sites].sort(byName).map((site): SiteModel => {
+    const appliances = input.appliances.filter((a) => a.site_id === site.id).sort(byName);
+    const ids = new Set(appliances.map((a) => a.id));
+    const hosts = input.hosts.filter((h) => h.site_id === site.id).sort(byName);
+    const vmsByNode = new Map<string, HostOverview[]>();
+    const vmsUnplaced: HostOverview[] = [];
+    for (const h of hosts) {
+      if (h.kind !== "virtual") continue;
+      const node = currentNodeId(h);
+      if (node && hostById.has(node)) vmsByNode.set(node, [...(vmsByNode.get(node) ?? []), h]);
+      else vmsUnplaced.push(h);
+    }
+    return {
+      site,
+      appliances,
+      networks: input.networks.filter((n) => n.site_id === site.id).sort((x, y) => (x.vlan ?? 0) - (y.vlan ?? 0) || x.subnet.localeCompare(y.subnet, undefined, { numeric: true })),
+      hosts,
+      hostCables: hostCables.filter((c) => ids.has(c.appliance.id)),
+      links: links.filter((l) => ids.has(l.a.id) || ids.has(l.b.id)),
+      vmsByNode,
+      vmsUnplaced,
+    };
+  });
+
+  const vpnSeen = new Set<string>();
+  const vpns: InfraModel["vpns"] = [];
+  for (const v of input.vpns) {
+    const key = [v.site_a_id, v.site_b_id].sort().join(":");
+    if (vpnSeen.has(key)) continue;
+    vpnSeen.add(key);
+    vpns.push({ a: v.site_a_id, b: v.site_b_id, ips: `${v.ip_a} ⇄ ${v.ip_b}` });
+  }
+
+  return { sites, vpns, hostById, applianceById, networkById };
+}
+
+/** The appliance(s) a host reaches the network through: its own cables, or
+ *  — for a VM — the cables of the node it is known to run on. */
+export function hostUplinks(m: InfraModel, s: SiteModel, h: HostOverview): HostCable[] {
+  const own = s.hostCables.filter((c) => c.host.id === h.id);
+  if (own.length || h.kind !== "virtual") return own;
+  const node = currentNodeId(h);
+  return node ? s.hostCables.filter((c) => c.host.id === node) : [];
+}
+
+export const isMgmt = (p: OverviewPort) => p.role === "mgmt";

@@ -109,3 +109,6 @@ AUDIT*.md
 # Local HTML design mockups (see .render/BRIEF.md) — never committed
 .render/
 .playwright-mcp/
+
+# Excalidraw fonts, copied from node_modules by scripts/copy-excalidraw-fonts.mjs
+frontend/public/excalidraw/

@@ -9,11 +9,30 @@ import { VitePWA } from "vite-plugin-pwa";
 // `import.meta.url` is an ECMAScript-standard way to produce one.
 const srcPath = new URL("./src/", import.meta.url).pathname;
 
+// Excalidraw (the Infrastructure page only) ships its optional pieces as
+// dozens of chunks — Mermaid, KaTeX, ELK, ~60 locales, ~6 MB in all. They go
+// to `assets/x/` and stay OUT of the service worker's precache (globIgnores
+// below), so installing the PWA doesn't download them for every user; the
+// page fetches them over the network when it opens.
+const LAZY_ONLY = /\/node_modules\/(@excalidraw|mermaid|katex|cytoscape|elkjs|dagre|@braintree|roughjs|perfect-freehand)/;
+
 export default defineConfig({
   // MapLibre spawns its worker with `{ type: "module" }`, so the worker
   // chunk Vite emits for `?worker&url` has to be an ES module too — the
   // default "iife" output would fail to parse as a module script.
   worker: { format: "es" },
+  build: {
+    rollupOptions: {
+      output: {
+        chunkFileNames: (chunk) =>
+          chunk.moduleIds.some((id) => LAZY_ONLY.test(id)) || chunk.name === "InfraCanvas"
+            ? "assets/x/[name]-[hash].js"
+            : "assets/[name]-[hash].js",
+        assetFileNames: (asset) =>
+          (asset.names ?? []).some((n) => n.startsWith("InfraCanvas")) ? "assets/x/[name]-[hash][extname]" : "assets/[name]-[hash][extname]",
+      },
+    },
+  },
   plugins: [
     react(),
     tailwindcss(),
@@ -48,6 +67,8 @@ export default defineConfig({
         globPatterns: [
           "**/*.{js,mjs,css,html,svg,png,jpg,jpeg,webp,ico,woff2}",
         ],
+        // Excalidraw's chunks and fonts: network-only (see LAZY_ONLY above).
+        globIgnores: ["assets/x/**", "excalidraw/**"],
         navigateFallback: "/index.html",
         navigateFallbackDenylist: [
           /^\/api\//,

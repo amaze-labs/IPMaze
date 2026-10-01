@@ -1,0 +1,81 @@
+import { COL, Drawing } from "@/lib/infra/draw";
+import type { InfraModel, SiteModel } from "@/lib/infra/model";
+
+/**
+ * Every site in its own box, side by side; a site VPN is the ONLY thing that
+ * joins two boxes (box edge to box edge, labelled with its endpoints — that
+ * is all we store about it). Sites with no VPN stand alone.
+ *
+ * `drawSite` draws one site with its top-left near (0, 0) and returns a
+ * subtitle; this places it, frames it and titles it.
+ */
+export function drawSites(
+  d: Drawing,
+  m: InfraModel,
+  sites: SiteModel[],
+  drawSite: (s: SiteModel) => string,
+  title: string
+) {
+  const boxes = new Map<string, { x: number; y: number; w: number; h: number }>();
+  // shelf packing in columns: the first (largest) site sets the column height
+  const drawn = sites.map((s) => {
+    const from = d.els.length;
+    const sub = drawSite(s);
+    if (d.els.length === from) d.text({ x: 0, y: 0, text: "Nothing recorded here yet.", size: 22, color: COL.mute });
+    const bb = d.bbox(from);
+    d.shift(from, -bb.x, -bb.y); // normalise to (0, 0)
+    return { s, from, to: d.els.length, w: bb.w, h: bb.h, sub };
+  });
+  const PAD = 120, HEAD = 220, GAP = 700;
+  const order = [...drawn].sort((a, b) => b.w * b.h - a.w * a.h);
+  const colHeight = order.length ? order[0].h + PAD * 2 + HEAD : 0;
+  let x = 0, y = 0, colW = 0;
+  for (const t of order) {
+    const bw = t.w + PAD * 2, bh = t.h + PAD * 2 + HEAD;
+    if (y > 0 && y + bh > colHeight) {
+      x += colW + GAP;
+      y = 0;
+      colW = 0;
+    }
+    // move the site's elements into place, inside its box
+    for (const e of d.els.slice(t.from, t.to)) {
+      e.x += x + PAD;
+      e.y += y + PAD + HEAD;
+    }
+    boxes.set(t.s.site.id, { x, y, w: bw, h: bh });
+    colW = Math.max(colW, bw);
+    y += bh + GAP / 2;
+  }
+  // frames + titles (drawn after: they go under the site drawings)
+  for (const t of drawn) {
+    const b = boxes.get(t.s.site.id)!;
+    d.rect({ x: b.x, y: b.y, width: b.w, height: b.h, strokeColor: COL.ink, backgroundColor: "transparent", strokeWidth: 3 });
+    d.sendBack(0);
+    d.text({ x: b.x + 50, y: b.y + 40, text: t.s.site.name, size: 64, link: `/sites/${t.s.site.id}` });
+    d.text({ x: b.x + 50, y: b.y + 124, text: t.sub, size: 24, color: COL.mute });
+  }
+  // site VPNs, only between sites in this drawing
+  m.vpns.forEach((v, k) => {
+    const A0 = boxes.get(v.a), B0 = boxes.get(v.b);
+    if (!A0 || !B0) return;
+    const [A, B] = A0.x <= B0.x ? [A0, B0] : [B0, A0];
+    const ay = A.y + 300 + k * 40, by = B.y + 300 + k * 40;
+    if (B.x > A.x + A.w) {
+      const ax = A.x + A.w, bx = B.x, mx = (ax + bx) / 2;
+      d.line([[ax, ay], [mx, ay], [mx, by], [bx, by]], { strokeWidth: 5, strokeColor: COL.net, strokeStyle: "dashed" });
+      d.text({ x: ax + 50, y: ay - 76, text: `site VPN\n${v.ips}`, size: 26, color: COL.net });
+    } else {
+      // same column: down the right side
+      const rx = Math.max(A.x + A.w, B.x + B.w) + 120 + k * 40;
+      const [T, U] = A.y < B.y ? [A, B] : [B, A];
+      d.line([[T.x + T.w, T.y + T.h - 200], [rx, T.y + T.h - 200], [rx, U.y + 200], [U.x + U.w, U.y + 200]], { strokeWidth: 5, strokeColor: COL.net, strokeStyle: "dashed" });
+      d.text({ x: rx + 20, y: (T.y + T.h + U.y) / 2 - 30, text: `site VPN\n${v.ips}`, size: 26, color: COL.net });
+    }
+  });
+  // the title, the logo and the legend above everything
+  const top = Math.min(0, ...[...boxes.values()].map((b) => b.y)) - 360;
+  d.image(0, top - 12, 110);
+  d.text({ x: 130, y: top, text: title, size: 48 });
+  const vpnCount = m.vpns.filter((v) => boxes.has(v.a) && boxes.has(v.b)).length;
+  d.text({ x: 130, y: top + 66, text: `${sites.length} ${sites.length === 1 ? "site" : "sites"}${sites.length > 1 ? ` · ${vpnCount} site ${vpnCount === 1 ? "VPN" : "VPNs"}` : ""} · read-only, from the inventory`, size: 22, color: COL.mute });
+}
