@@ -863,9 +863,13 @@ export const PortPeerSchema = z.object({
   interface_id: z.string().uuid().nullable(),
   interface: z.string().nullable(),
   interface_ip: z.string().nullable(),
-  // The interface is a member of this host bond; the address is the bond's.
+  // Null for an appliance peer; tells a DHCP lease from no address (#176).
+  interface_addressing: AddressingSchema.nullable(),
+  // The interface is a member of this host bond; the address is the bond's
+  // (its device row's ip + addressing).
   bond_name: z.string().nullable(),
   bond_ip: z.string().nullable(),
+  bond_addressing: AddressingSchema.nullable(),
 });
 export type PortPeer = z.infer<typeof PortPeerSchema>;
 

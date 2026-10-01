@@ -2,7 +2,7 @@ import { Link } from "react-router-dom";
 import { Cable, Pencil, Unplug, X } from "lucide-react";
 
 import type { ApplianceOverview, OverviewPort } from "@/api/schemas";
-import { ApplianceKindIcon } from "@/components/appliances/parts";
+import { ApplianceKindIcon, PeerAddressView } from "@/components/appliances/parts";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { KindIcon } from "@/components/hosts/parts/HostBits";
 import { Button } from "@/components/ui/Button";
@@ -81,9 +81,9 @@ export function PortInspector({
             )}
             {peerLabel(peer)}
           </Link>
-          {(addr || peer.bond_name) && (
+          {((addr && addr.kind !== "none") || peer.bond_name) && (
             <span className="text-default-400">
-              {addr}
+              <PeerAddressView address={addr} />
               {peer.bond_name && ` (${peer.bond_name})`}
             </span>
           )}

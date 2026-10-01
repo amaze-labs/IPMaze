@@ -12,8 +12,24 @@ export function peerLabel(peer: PortPeer): string {
   return `${peer.appliance_name} · ${far}`;
 }
 
-/** The far end's address: the interface's own, or its host bond's. */
-export const peerAddress = (peer: PortPeer) => peer.interface_ip ?? peer.bond_ip ?? null;
+/** What sits at the far end's address (#176): an IP we own, a DHCP lease,
+ *  or no address by design (bridge member, trunk, VM uplink). */
+export type PeerAddress = { kind: "static"; ip: string } | { kind: "dhcp" } | { kind: "none" };
+
+/** The far end's address: the interface's own, or — for a host-bond member,
+ *  which carries none of its own — the bond's device row's. Null for an
+ *  appliance peer. The one rule the Hosts box, the front-panel tooltip and
+ *  the port inspector all draw from. */
+export function peerAddress(peer: PortPeer): PeerAddress | null {
+  if (peer.kind !== "host") return null;
+  if (peer.interface_ip) return { kind: "static", ip: peer.interface_ip };
+  const [ip, addressing] = peer.bond_name !== null ? [peer.bond_ip, peer.bond_addressing] : [null, peer.interface_addressing];
+  if (ip) return { kind: "static", ip };
+  return addressing === "dhcp" ? { kind: "dhcp" } : { kind: "none" };
+}
+
+/** The address in words — "10.0.0.7", "DHCP" — or null when there is none. */
+export const peerAddressText = (a: PeerAddress | null) => (a?.kind === "static" ? a.ip : a?.kind === "dhcp" ? "DHCP" : null);
 
 /** "Port 5 · RJ45 · 1G · PoE" — what the port itself is. */
 export function portSpec(a: Pick<ApplianceOverview, "kind">, p: OverviewPort): string {

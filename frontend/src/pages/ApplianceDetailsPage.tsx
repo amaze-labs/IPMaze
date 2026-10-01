@@ -25,7 +25,7 @@ import { ApplianceFormModal } from "@/components/appliances/ApplianceFormModal";
 import { AppliancePortFormModal } from "@/components/appliances/AppliancePortFormModal";
 import { ConnectPortModal } from "@/components/appliances/ConnectPortModal";
 import { FrontPanel, FrontPanelLegend } from "@/components/appliances/FrontPanel";
-import { ApplianceKindIcon, KindChip, SyncedChip } from "@/components/appliances/parts";
+import { ApplianceKindIcon, KindChip, PeerAddressView, SyncedChip } from "@/components/appliances/parts";
 import { PanelLayoutModal } from "@/components/appliances/PanelLayoutModal";
 import { PortInspector } from "@/components/appliances/PortInspector";
 import { invalidateWiring } from "@/components/bonds/wiring";
@@ -86,7 +86,9 @@ function ConnectionRow({ a, p, onSelect }: { a: ApplianceOverview; p: OverviewPo
           {a.bonds.find((b) => b.id === p.bond_id)?.name ?? "LAG"}
         </span>
       )}
-      <span className="ml-auto shrink-0 font-mono text-xs text-default-400">{addr}</span>
+      <span className="ml-auto shrink-0 font-mono text-xs text-default-400">
+        <PeerAddressView address={addr} showNone />
+      </span>
     </div>
   );
 }

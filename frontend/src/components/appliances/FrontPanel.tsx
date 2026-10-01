@@ -3,7 +3,7 @@ import { Plus } from "lucide-react";
 
 import type { ApplianceOverview, OverviewPort, PanelLayout } from "@/api/schemas";
 import { Tooltip } from "@/components/ui/Tooltip";
-import { isCopper, peerAddress, peerLabel, portSpec } from "@/lib/appliances";
+import { isCopper, peerAddress, peerAddressText, peerLabel, portSpec } from "@/lib/appliances";
 import { resolvePanel, type Cell } from "@/lib/panelLayout";
 import { cn } from "@/lib/utils";
 
@@ -113,7 +113,7 @@ export function FrontPanel({
     if (!lg) return <span key={p.id} className={cls} style={place(c)} />;
 
     const spec = portSpec(appliance, p);
-    const addr = p.peer ? peerAddress(p.peer) : null;
+    const addr = p.peer ? peerAddressText(peerAddress(p.peer)) : null;
     const lag = p.bond_id ? bondName.get(p.bond_id) : null;
     const tip = (
       <div className="flex max-w-64 flex-col gap-0.5 px-1 py-0.5 text-xs">

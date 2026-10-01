@@ -1,6 +1,7 @@
 import { Network as NetworkIcon, RefreshCw, Router, Wifi } from "lucide-react";
 
 import type { ApplianceKind } from "@/api/schemas";
+import type { PeerAddress } from "@/lib/appliances";
 import { cn } from "@/lib/utils";
 
 export const KIND_LABEL: Record<ApplianceKind, string> = { router: "Router", switch: "Switch", ap: "AP" };
@@ -33,4 +34,27 @@ export function SyncedChip({ source }: { source: string }) {
       {source}
     </span>
   );
+}
+
+/** A cabled host's address, as `peerAddress` reads it: the IP, a muted `DHCP`
+ *  tag (a real address the DHCP server owns, #176), or — only where a column
+ *  needs it, `showNone` — a muted dash for "no address by design". */
+export function PeerAddressView({ address, showNone = false }: { address: PeerAddress | null; showNone?: boolean }) {
+  if (!address) return null;
+  if (address.kind === "static") return <span className="font-mono tabular-nums">{address.ip}</span>;
+  if (address.kind === "dhcp") {
+    return (
+      <span
+        title="Address assigned by DHCP"
+        className="inline-flex h-[18px] items-center rounded-full border border-foreground/[0.1] px-1.5 align-middle font-mono text-[10px] uppercase tracking-wider text-default-500"
+      >
+        DHCP
+      </span>
+    );
+  }
+  return showNone ? (
+    <span title="No address" className="text-default-400/60">
+      —
+    </span>
+  ) : null;
 }
