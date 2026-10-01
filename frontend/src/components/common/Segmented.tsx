@@ -15,7 +15,9 @@ export function Segmented<T extends string>({
   label: string;
   value: T;
   onChange: (v: T) => void;
-  options: { id: T; label: string; icon?: ReactNode }[];
+  /** `title` names an icon-only option (empty `label`) for screen readers
+   *  and the hover hint. */
+  options: { id: T; label: string; icon?: ReactNode; title?: string }[];
   /** `md` (default) is the toolbar height; `sm` fits a section header. */
   size?: "sm" | "md";
   className?: string;
@@ -36,10 +38,12 @@ export function Segmented<T extends string>({
             key={o.id}
             type="button"
             aria-pressed={on}
+            aria-label={o.title}
+            title={o.title}
             onClick={() => onChange(o.id)}
             className={cn(
               "inline-flex h-full items-center gap-1.5 rounded-full font-medium whitespace-nowrap transition-colors",
-              size === "sm" ? "px-2.5 text-[11px]" : "px-3 text-xs",
+              size === "sm" ? "px-2.5 text-[11px]" : o.label ? "px-3 text-xs" : "px-2.5 text-xs",
               "focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary/60",
               on ? "bg-primary/15 text-foreground" : "text-default-500 hover:text-foreground"
             )}

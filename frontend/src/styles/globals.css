@@ -207,6 +207,12 @@
      never reads as a host, VIP or reserved cell under any accent preset. */
   --color-appliance: #f97316;
 
+  /* The Infrastructure canvas's own ground, light and dark: Excalidraw's white
+     paper and the same white through its dark theme's invert(93%), so the
+     frame around a scene matches the canvas whatever the app theme is. */
+  --color-infra-paper: #ffffff;
+  --color-infra-paper-dark: #121212;
+
   /* HeroUI 2's `rounded-small|medium|large`, at the radii the old layout
      config set. */
   --radius-small: 0.5rem;

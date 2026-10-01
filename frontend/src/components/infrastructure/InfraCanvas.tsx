@@ -56,8 +56,8 @@ async function svgToPng(svg: SVGSVGElement): Promise<Blob> {
 }
 
 /**
- * A read-only Excalidraw canvas for one Infrastructure scene: the app's
- * theme, fitted to the scene on every change, links on elements open the
+ * A read-only Excalidraw canvas for one Infrastructure scene: in the theme
+ * the page asks for (the app's, or the viewer's canvas-only choice), fitted to the scene on every change, links on elements open the
  * app's own pages. `onReady` hands the parent an exporter (PNG / SVG in
  * light or dark, or the .excalidraw file).
  */
@@ -184,7 +184,9 @@ export default function InfraCanvas({
   return (
     <div
       ref={box}
-      className="h-full w-full"
+      // The ground follows the CANVAS theme, not the app's: a light drawing
+      // in a dark app must not sit in a dark frame.
+      className={dark ? "h-full w-full bg-infra-paper-dark" : "h-full w-full bg-infra-paper"}
       onPointerDownCapture={(e) => (down.current = [e.clientX, e.clientY])}
       onPointerUpCapture={(e) => {
         const d0 = down.current;

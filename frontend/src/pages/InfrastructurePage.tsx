@@ -2,7 +2,7 @@ import { lazy, Suspense, useCallback, useMemo, useRef, useState, useSyncExternal
 import { useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { Dropdown, Spinner } from "@heroui/react";
-import { Download, MapPin, RefreshCw, Share2 } from "lucide-react";
+import { Download, MapPin, Moon, RefreshCw, Share2, Sun, SunMoon } from "lucide-react";
 
 import { APPLIANCES_OVERVIEW_KEY, listAppliancesOverview } from "@/api/endpoints/appliances";
 import { listHostsOverview } from "@/api/endpoints/hosts";
@@ -22,6 +22,7 @@ import { drawMatrixSite, matrixLegend } from "@/lib/infra/matrix";
 import { buildInfraModel } from "@/lib/infra/model";
 import { drawPath, type PathAnswer } from "@/lib/infra/path";
 import { drawSites } from "@/lib/infra/sites";
+import { usePersistedChoice } from "@/lib/usePersistedChoice";
 import { useTheme } from "@/theme/ThemeContext";
 
 // Excalidraw is ~1 MB: only this page loads it.
@@ -43,6 +44,16 @@ const EXPORTS: { id: ExportKind; label: string }[] = [
   { id: "excalidraw", label: ".excalidraw file" },
 ];
 
+// The canvas's own theme, a view preference of this one drawing: never the
+// app theme (ThemeContext), and exports keep their explicit light / dark.
+const CANVAS_THEMES = [
+  { id: "app", label: "", title: "Canvas: follow the app theme", icon: <SunMoon size={15} aria-hidden /> },
+  { id: "light", label: "", title: "Canvas: light", icon: <Sun size={15} aria-hidden /> },
+  { id: "dark", label: "", title: "Canvas: dark", icon: <Moon size={15} aria-hidden /> },
+] as const;
+type CanvasTheme = (typeof CANVAS_THEMES)[number]["id"];
+const CANVAS_THEME_IDS = CANVAS_THEMES.map((t) => t.id);
+
 const narrowQuery = typeof window !== "undefined" ? window.matchMedia("(max-width: 767px)") : null;
 const useNarrow = () =>
   useSyncExternalStore(
@@ -63,6 +74,8 @@ const useNarrow = () =>
 export function InfrastructurePage() {
   useFullBleedLayout();
   const { isDark } = useTheme();
+  const [canvasTheme, setCanvasTheme] = usePersistedChoice<CanvasTheme>("ipmaze.infra.canvasTheme", CANVAS_THEME_IDS, "app");
+  const canvasDark = canvasTheme === "app" ? isDark : canvasTheme === "dark";
   const narrow = useNarrow();
   const [params, setParams] = useSearchParams();
   const view = (VIEWS.some((v) => v.id === params.get("view")) ? params.get("view") : "cabling") as View;
@@ -137,6 +150,7 @@ export function InfrastructurePage() {
         </h1>
         <div className="ml-auto flex flex-wrap items-center gap-2">
           <Segmented label="View" value={view} onChange={(v) => patch({ view: v })} options={VIEWS.map((v) => ({ id: v.id, label: v.label }))} />
+          <Segmented label="Canvas theme" value={canvasTheme} onChange={setCanvasTheme} options={[...CANVAS_THEMES]} />
           <Dropdown>
             <Dropdown.Trigger
               aria-label="Export the drawing"
@@ -270,7 +284,7 @@ export function InfrastructurePage() {
             }
           >
             <div className="absolute inset-0">
-              <InfraCanvas elements={scene?.elements ?? []} dark={isDark} fileName={fileName} onReady={onReady} />
+              <InfraCanvas elements={scene?.elements ?? []} dark={canvasDark} fileName={fileName} onReady={onReady} />
             </div>
           </Suspense>
         )}
