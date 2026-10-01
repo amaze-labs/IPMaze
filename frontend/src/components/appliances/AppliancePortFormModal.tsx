@@ -14,10 +14,7 @@ import {
   PORT_ROLES,
   PORT_SPEEDS,
 } from "@/api/schemas";
-import {
-  createAppliancePort,
-  updateAppliancePort,
-} from "@/api/endpoints/appliances";
+import { updateAppliancePort } from "@/api/endpoints/appliances";
 import { ApiError } from "@/api/client";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { useTenant } from "@/auth/TenantContext";
@@ -37,7 +34,9 @@ interface AppliancePortFormModalProps {
   applianceId: string;
   // Parent appliance kind — gates the "WAN" role, which only routers may use.
   applianceKind: ApplianceKind;
-  port?: AppliancePort | null;
+  /** The port to edit; null while closed. There is no "new port" here: the
+   *  front-panel layout is where ports are added and removed (#177). */
+  port: AppliancePort | null;
 }
 
 const fieldLabel =
@@ -51,10 +50,6 @@ const ROLE_LABEL: Record<PortRole, string> = {
 };
 
 const FormSchema = z.object({
-  number: z
-    .string()
-    .min(1, "Port number is required")
-    .refine((v) => /^\d+$/.test(v), "Must be a whole number"),
   label: z.string().max(120, "Max 120 characters"),
   speed: z.string(),
   media: z.string(),
@@ -65,7 +60,6 @@ const FormSchema = z.object({
 type FormValues = z.infer<typeof FormSchema>;
 
 const emptyForm = (): FormValues => ({
-  number: "",
   label: "",
   speed: "",
   media: "",
@@ -74,7 +68,6 @@ const emptyForm = (): FormValues => ({
 });
 
 const fromPort = (p: AppliancePort): FormValues => ({
-  number: String(p.number),
   label: p.label ?? "",
   speed: p.speed ?? "",
   media: p.media ?? "",
@@ -83,9 +76,7 @@ const fromPort = (p: AppliancePort): FormValues => ({
 });
 
 function formatApiError(err: unknown): string {
-  if (err instanceof ApiError && err.status === 409) {
-    return "A port with this number already exists on this appliance.";
-  }
+  if (err instanceof ApiError) return err.message;
   if (err instanceof Error) return err.message;
   return "Unknown error";
 }
@@ -99,7 +90,6 @@ export function AppliancePortFormModal({
 }: AppliancePortFormModalProps) {
   const queryClient = useQueryClient();
   const { canWrite } = useTenant();
-  const isEdit = !!port;
   // The AP's built-in uplink keeps port 0 / role uplink (the API refuses a
   // change); the rest of the fields stay editable.
   const isIntrinsic = !!port && isIntrinsicUplink(port, applianceKind);
@@ -127,17 +117,15 @@ export function AppliancePortFormModal({
 
   const mutation = useMutation({
     mutationFn: async (values: FormValues) => {
+      // The number is not editable: it is the port's place in the layout.
       const body = {
-        number: parseInt(values.number, 10),
         label: values.label.trim() || null,
         speed: (values.speed || null) as PortSpeed | null,
         media: (values.media || null) as PortMedia | null,
         role: values.role,
         poe: values.poe,
       };
-      return isEdit
-        ? updateAppliancePort(applianceId, port!.id, body)
-        : createAppliancePort(applianceId, body);
+      return updateAppliancePort(applianceId, port!.id, body);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["appliances"] });
@@ -160,10 +148,10 @@ export function AppliancePortFormModal({
         <>
           <ModalHeader className="flex flex-col gap-0.5 pb-4">
             <span className="text-[10px] uppercase tracking-[0.22em] text-primary-300 font-medium">
-              {isEdit ? "Edit port" : "New port"}
+              Edit port
             </span>
             <span className="text-xl font-semibold tracking-tight font-mono leading-tight">
-              {isEdit ? portName(port!, applianceKind) : "Add a port"}
+              {port ? portName(port, applianceKind) : ""}
             </span>
           </ModalHeader>
 
@@ -178,26 +166,16 @@ export function AppliancePortFormModal({
                   <label htmlFor="port-number" className={fieldLabel}>
                     Port number
                   </label>
-                  <Controller
-                    control={control}
-                    name="number"
-                    render={({ field }) => (
-                      <TextInput
-                        {...field}
-                        id="port-number"
-                        isDisabled={isIntrinsic}
-                        aria-label="Port number"
-                        type="number"
-                        // 0 is a legal port number on a switch or router
-                        // (#135). `min` is native constraint validation:
-                        // with min=1 the browser refused to submit and no
-                        // request was ever sent — silently (#136).
-                        min={0}
-                        isRequired
-                        isInvalid={!!errors.number}
-                        errorMessage={errors.number?.message}
-                      />
-                    )}
+                  <TextInput
+                    id="port-number"
+                    aria-label="Port number"
+                    value={port ? String(port.number) : ""}
+                    isDisabled
+                    description={
+                      isIntrinsic
+                        ? "Built into the access point."
+                        : "Set by the front-panel layout."
+                    }
                   />
                 </div>
                 <div>
@@ -329,7 +307,7 @@ export function AppliancePortFormModal({
                 isLoading={isSubmitting || mutation.isPending}
                 isDisabled={!canWrite}
               >
-                {isEdit ? "Save changes" : "Add port"}
+                Save changes
               </Button>
             </ReadOnlyTooltip>
           </ModalFooter>

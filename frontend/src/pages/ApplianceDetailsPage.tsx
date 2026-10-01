@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Spinner } from "@heroui/react";
 import { format, formatDistanceToNow } from "date-fns";
@@ -122,6 +122,16 @@ export function ApplianceDetailsPage() {
   const [disconnecting, setDisconnecting] = useState<OverviewPort | null>(null);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [layoutOpen, setLayoutOpen] = useState(false);
+  // A new appliance starts empty (#177): the create flow lands here with
+  // `editLayout` so its ports get drawn right away. Consumed once, so a
+  // reload or a back navigation doesn't reopen it.
+  const location = useLocation();
+  const openLayout = (location.state as { editLayout?: boolean } | null)?.editLayout === true;
+  useEffect(() => {
+    if (!openLayout || !q.data) return;
+    setLayoutOpen(true);
+    navigate(location.pathname, { replace: true, state: null });
+  }, [openLayout, q.data, navigate, location.pathname]);
   const wiring = !!selected || !!editing;
   const appliancesQ = useQuery({ queryKey: ["appliances"], queryFn: listAppliances });
   const networksQ = useQuery({ queryKey: ["networks"], queryFn: listNetworks, enabled: wiring });
@@ -390,6 +400,10 @@ export function ApplianceDetailsPage() {
         networks={networksQ.data ?? []}
         wifis={wifisQ.data ?? []}
         onDeleted={() => navigate("/appliances")}
+        onEditLayout={() => {
+          setEditing(null);
+          setLayoutOpen(true);
+        }}
       />
       <PanelLayoutModal a={a} isOpen={layoutOpen} onClose={() => setLayoutOpen(false)} />
       <AppliancePortFormModal

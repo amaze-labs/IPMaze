@@ -7,10 +7,10 @@ import {
   Cable,
   ChevronDown,
   ChevronRight,
+  LayoutGrid,
   Layers,
   Network as NetworkIcon,
   Pencil,
-  Plus,
   Router,
   Trash2,
   Unplug,
@@ -27,10 +27,6 @@ import {
   Interface,
   NetworkAppliance,
   Network,
-  PortMedia,
-  PortSpeed,
-  PORT_MEDIA,
-  PORT_SPEEDS,
   Site,
   Wifi,
 } from "@/api/schemas";
@@ -38,7 +34,6 @@ import {
   createAppliance,
   updateAppliance,
   deleteAppliance,
-  deleteAppliancePort,
   getAppliance,
   listAppliances,
   listApplianceLinks,
@@ -59,7 +54,7 @@ import { ConnectPortModal } from "@/components/appliances/ConnectPortModal";
 import { BondFormModal } from "@/components/bonds/BondFormModal";
 import { ConnectBondModal } from "@/components/bonds/ConnectBondModal";
 import { invalidateWiring } from "@/components/bonds/wiring";
-import { isIntrinsicUplink, portName } from "@/lib/ports";
+import { portName } from "@/lib/ports";
 import {
   ConnectionPreview,
   PreviewBond,
@@ -67,13 +62,7 @@ import {
 } from "@/components/appliances/ConnectionPreview";
 import { useTenant } from "@/auth/TenantContext";
 import { Button } from "@/components/ui/Button";
-import {
-  SelectInput,
-  SelectItem,
-  TextAreaInput,
-  TextInput,
-  ToggleSwitch,
-} from "@/components/ui/fields";
+import { TextAreaInput, TextInput } from "@/components/ui/fields";
 import { Modal, ModalBody, ModalFooter, ModalHeader } from "@/components/ui/Modal";
 import {
   ShowAllSitesToggle,
@@ -92,6 +81,9 @@ interface ApplianceFormModalProps {
   onCreated?: (appliance: NetworkAppliance) => void;
   /** Fired after the modal's own Delete succeeded. */
   onDeleted?: () => void;
+  /** Opens the front-panel layout, where ports are added and removed
+   *  (#177). Without it the hint below the port list just names it. */
+  onEditLayout?: () => void;
 }
 
 const KIND_META: Record<
@@ -119,19 +111,7 @@ const FormSchema = z
     management_mac: z.string(),
     management_network_id: z.string(),
     wifi_ids: z.array(z.string()),
-    port_count: z.string(),
-    default_speed: z.string(),
-    default_media: z.string(),
-    default_poe: z.boolean(),
   })
-  .refine(
-    (v) =>
-      v.port_count === "" ||
-      (/^\d+$/.test(v.port_count) &&
-        +v.port_count >= 1 &&
-        +v.port_count <= 1024),
-    { message: "Enter a number between 1 and 1024", path: ["port_count"] },
-  )
   .refine((v) => v.management_mac === "" || macRegex.test(v.management_mac), {
     message: "Must be a valid MAC address",
     path: ["management_mac"],
@@ -149,10 +129,6 @@ const emptyForm = (): FormValues => ({
   management_mac: "",
   management_network_id: "",
   wifi_ids: [],
-  port_count: "",
-  default_speed: "",
-  default_media: "",
-  default_poe: false,
 });
 
 const fromAppliance = (a: NetworkAppliance): FormValues => ({
@@ -165,11 +141,6 @@ const fromAppliance = (a: NetworkAppliance): FormValues => ({
   management_mac: a.management_mac ?? "",
   management_network_id: a.management_network_id ?? "",
   wifi_ids: a.wifi_ids ?? [],
-  // Port bulk-generation is create-only.
-  port_count: "",
-  default_speed: "",
-  default_media: "",
-  default_poe: false,
 });
 
 function formatApiError(err: unknown): string {
@@ -202,6 +173,7 @@ export function ApplianceFormModal({
   wifis,
   onCreated,
   onDeleted,
+  onEditLayout,
 }: ApplianceFormModalProps) {
   const queryClient = useQueryClient();
   const { canWrite } = useTenant();
@@ -221,7 +193,6 @@ export function ApplianceFormModal({
   });
 
   const watchedKind = watch("kind");
-  const watchedPortCount = watch("port_count");
   const watchedSiteId = watch("site_id");
   const watchedMgmtNet = watch("management_network_id");
 
@@ -290,11 +261,8 @@ export function ApplianceFormModal({
         });
       }
 
-      const portCount =
-        values.port_count !== "" ? parseInt(values.port_count, 10) : null;
-      const hasDefaults =
-        !!values.default_speed || !!values.default_media || values.default_poe;
-
+      // No port_count: a new appliance starts empty and gets its ports from
+      // the front-panel layout, which opens right after (#177).
       return createAppliance({
         kind: values.kind,
         name: values.name.trim(),
@@ -305,15 +273,6 @@ export function ApplianceFormModal({
         management_mac: mgmtMac,
         management_network_id: mgmtNet,
         wifi_ids: values.kind === "ap" ? values.wifi_ids : [],
-        port_count: portCount,
-        port_defaults:
-          portCount && hasDefaults
-            ? {
-                speed: (values.default_speed || null) as PortSpeed | null,
-                media: (values.default_media || null) as PortMedia | null,
-                poe: values.default_poe,
-              }
-            : null,
       });
     },
     onSuccess: (saved) => {
@@ -347,13 +306,10 @@ export function ApplianceFormModal({
   const applianceId = appliance?.id ?? "";
   const editEnabled = isOpen && isEdit;
 
-  const [portModalOpen, setPortModalOpen] = useState(false);
   const [editingPort, setEditingPort] = useState<AppliancePort | null>(null);
   const [connectingPort, setConnectingPort] = useState<AppliancePort | null>(
     null,
   );
-  const [confirmDeletePort, setConfirmDeletePort] =
-    useState<AppliancePort | null>(null);
 
   // Bond state.
   const [selectedPortIds, setSelectedPortIds] = useState<Set<string>>(
@@ -367,10 +323,8 @@ export function ApplianceFormModal({
 
   useEffect(() => {
     if (isOpen) {
-      setPortModalOpen(false);
       setEditingPort(null);
       setConnectingPort(null);
-      setConfirmDeletePort(null);
       setSelectedPortIds(new Set());
       setBondCreateOpen(false);
       setEditingBond(null);
@@ -583,15 +537,6 @@ export function ApplianceFormModal({
       </span>
     );
   };
-
-  const portDeleteMutation = useMutation({
-    mutationFn: async (portId: string) =>
-      deleteAppliancePort(applianceId, portId),
-    onSuccess: () => {
-      invalidateWiring(queryClient);
-      setConfirmDeletePort(null);
-    },
-  });
 
   const unlinkMutation = useMutation({
     mutationFn: async (portId: string) => unlinkPort(applianceId, portId),
@@ -916,115 +861,25 @@ export function ApplianceFormModal({
                   </div>
                 )}
 
-                {/* Create only: bulk port generation */}
+                {/* Create only: ports come from the layout, next (#177) */}
                 {!isEdit && (
-                  <div className="pt-5 mt-1 border-t border-foreground/[0.05] space-y-4">
-                    <h3 className="text-[10px] uppercase tracking-[0.18em] text-default-500 font-medium pl-1">
-                      Ports{" "}
-                      <span className="text-default-400 normal-case tracking-normal">
-                        (optional — auto-generate now, edit later)
-                      </span>
-                    </h3>
-                    <div>
-                      <label
-                        htmlFor="appliance-port-count"
-                        className={fieldLabel}
-                      >
-                        {watchedKind === "ap" ? "Client ports" : "Port count"}
-                        {watchedKind === "ap" && (
-                          <span className="text-default-500 normal-case tracking-normal">
-                            {" "}(the uplink is built in)
-                          </span>
-                        )}
-                      </label>
-                      <Controller
-                        control={control}
-                        name="port_count"
-                        render={({ field }) => (
-                          <TextInput
-                            {...field}
-                            id="appliance-port-count"
-                            aria-label="Port count"
-                            type="number"
-                            min={1}
-                            max={1024}
-                            placeholder="e.g. 24"
-                            isInvalid={!!errors.port_count}
-                            errorMessage={errors.port_count?.message}
-                          />
-                        )}
+                  <div className="pt-5 mt-1 border-t border-foreground/[0.05]">
+                    <div className="flex items-start gap-3 rounded-2xl bg-foreground/[0.02] border border-foreground/[0.06] px-4 py-3">
+                      <LayoutGrid
+                        size={16}
+                        className="mt-0.5 shrink-0 text-primary-300"
+                        aria-hidden
                       />
+                      <p className="text-xs text-default-500 leading-relaxed">
+                        <span className="font-medium text-foreground">
+                          Ports come next.
+                        </span>{" "}
+                        Once it is created, its front-panel layout opens: the
+                        blocks you draw there become its ports.
+                        {watchedKind === "ap" &&
+                          " An access point's uplink is built in."}
+                      </p>
                     </div>
-
-                    {watchedPortCount !== "" && (
-                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                        <div>
-                          <label className={fieldLabel}>Default speed</label>
-                          <Controller
-                            control={control}
-                            name="default_speed"
-                            render={({ field }) => (
-                              <SelectInput
-                                aria-label="Default speed"
-                                value={field.value || null}
-                                onChange={(k) =>
-                                  field.onChange(k == null ? "" : String(k))
-                                }
-                                isClearable
-                                placeholder="—"
-                              >
-                                {PORT_SPEEDS.map((s) => (
-                                  <SelectItem key={s} id={s} textValue={s} />
-                                ))}
-                              </SelectInput>
-                            )}
-                          />
-                        </div>
-                        <div>
-                          <label className={fieldLabel}>Default media</label>
-                          <Controller
-                            control={control}
-                            name="default_media"
-                            render={({ field }) => (
-                              <SelectInput
-                                aria-label="Default media"
-                                value={field.value || null}
-                                onChange={(k) =>
-                                  field.onChange(k == null ? "" : String(k))
-                                }
-                                isClearable
-                                placeholder="—"
-                              >
-                                {PORT_MEDIA.map((m) => (
-                                  <SelectItem key={m} id={m} textValue={m} />
-                                ))}
-                              </SelectInput>
-                            )}
-                          />
-                        </div>
-                        <div>
-                          <label className={fieldLabel}>PoE</label>
-                          <Controller
-                            control={control}
-                            name="default_poe"
-                            render={({ field }) => (
-                              <div className="flex items-center h-10 px-3 rounded-xl bg-foreground/[0.03] border border-foreground/[0.08]">
-                                <ToggleSwitch
-                                  size="sm"
-                                  isSelected={field.value}
-                                  onValueChange={field.onChange}
-                                  aria-label="Default PoE"
-                                >
-                                  <span className="text-xs text-default-500">
-                                    PoE enabled
-                                  </span>
-                                </ToggleSwitch>
-                              </div>
-                            )}
-                          />
-                        </div>
-                      </div>
-                    )}
                   </div>
                 )}
 
@@ -1051,20 +906,6 @@ export function ApplianceFormModal({
                             Bond {selectedPortIds.size} ports
                           </Button>
                         )}
-                        <Button
-                          variant="tertiary"
-                          type="button"
-                          size="sm"
-                          startContent={<Plus size={14} />}
-                          className="!rounded-full bg-foreground/[0.04] border border-foreground/[0.06] text-default-400 hover:text-foreground hover:bg-foreground/[0.07]"
-                          onPress={() => {
-                            setEditingPort(null);
-                            setPortModalOpen(true);
-                          }}
-                          isDisabled={!canWrite}
-                        >
-                          Add port
-                        </Button>
                       </div>
                     </div>
 
@@ -1074,7 +915,7 @@ export function ApplianceFormModal({
                       </div>
                     ) : ports.length === 0 ? (
                       <div className="rounded-2xl bg-foreground/[0.02] border border-foreground/[0.06] p-4 text-center text-xs text-default-500">
-                        No ports yet — add one above.
+                        No ports yet.
                       </div>
                     ) : (
                       <div className="rounded-2xl bg-foreground/[0.02] border border-foreground/[0.06] divide-y divide-foreground/[0.05] overflow-hidden">
@@ -1120,6 +961,11 @@ export function ApplianceFormModal({
                                   {port.role === "wan" && (
                                     <span className="text-[9px] uppercase tracking-wider text-warning font-medium px-1.5 py-0.5 rounded-full bg-warning/15 border border-warning/30">
                                       wan
+                                    </span>
+                                  )}
+                                  {port.role === "mgmt" && (
+                                    <span className="text-[9px] uppercase tracking-wider text-default-500 font-medium px-1.5 py-0.5 rounded-full bg-foreground/[0.06] border border-foreground/[0.12]">
+                                      mgmt
                                     </span>
                                   )}
                                   {(port.speed || port.media) && (
@@ -1187,34 +1033,30 @@ export function ApplianceFormModal({
                                   size="sm"
                                   className="rounded-full h-7 w-7 min-w-7 text-default-400 hover:text-foreground"
                                   isDisabled={!canWrite}
-                                  onPress={() => {
-                                    setEditingPort(port);
-                                    setPortModalOpen(true);
-                                  }}
+                                  onPress={() => setEditingPort(port)}
                                   aria-label={`Edit ${portName(port, appliance?.kind)}`}
                                 >
                                   <Pencil size={13} />
                                 </Button>
-                                {!isIntrinsicUplink(port, appliance?.kind) && (
-                                  <Button
-                                    variant="ghost"
-                                    type="button"
-                                    isIconOnly
-                                    size="sm"
-                                    className="rounded-full text-danger h-7 w-7 min-w-7"
-                                    isDisabled={!canWrite}
-                                    onPress={() => setConfirmDeletePort(port)}
-                                    aria-label={`Delete port ${port.number}`}
-                                  >
-                                    <Trash2 size={13} />
-                                  </Button>
-                                )}
                               </div>
                             </div>
                           );
                         })}
                       </div>
                     )}
+                    <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1 pl-1 text-[11px] text-default-500">
+                      <LayoutGrid size={12} className="text-default-400" aria-hidden />
+                      Ports are added and removed from the front-panel layout.
+                      {onEditLayout && canWrite && (
+                        <button
+                          type="button"
+                          onClick={onEditLayout}
+                          className="font-medium text-primary-300 hover:underline"
+                        >
+                          Edit layout
+                        </button>
+                      )}
+                    </p>
                   </div>
                 )}
 
@@ -1401,14 +1243,11 @@ export function ApplianceFormModal({
         isLoading={deleteMutation.isPending}
       />
 
-      {/* Port add / edit (edit mode only — needs a real appliance id) */}
+      {/* Port edit. No add, no delete: the layout owns which ports exist. */}
       {isEdit && appliance && (
         <AppliancePortFormModal
-          isOpen={portModalOpen}
-          onClose={() => {
-            setPortModalOpen(false);
-            setEditingPort(null);
-          }}
+          isOpen={!!editingPort}
+          onClose={() => setEditingPort(null)}
           applianceId={appliance.id}
           applianceKind={appliance.kind}
           port={editingPort}
@@ -1430,32 +1269,6 @@ export function ApplianceFormModal({
           connectedPortIds={connectedPortIds}
         />
       )}
-
-      <ConfirmDialog
-        isOpen={!!confirmDeletePort}
-        onClose={() => setConfirmDeletePort(null)}
-        onConfirm={() => {
-          if (confirmDeletePort) {
-            portDeleteMutation.mutate(confirmDeletePort.id);
-          }
-        }}
-        title={
-          confirmDeletePort
-            ? `Delete ${portName(confirmDeletePort, appliance?.kind)}?`
-            : "Delete port?"
-        }
-        description={
-          <>
-            The port and any connection on it will be permanently removed. This
-            action cannot be undone.
-          </>
-        }
-        confirmLabel="Delete port"
-        cancelLabel="Cancel"
-        variant="danger"
-        icon={<Trash2 size={18} strokeWidth={2} />}
-        isLoading={portDeleteMutation.isPending}
-      />
 
       {/* Create a bond from the selected ports */}
       {isEdit && appliance && (
