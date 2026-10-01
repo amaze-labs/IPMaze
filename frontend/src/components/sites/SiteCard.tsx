@@ -16,7 +16,6 @@ import { ArrowLeftRight, ArrowRight, Gauge, Globe, Network as NetworkIcon, Route
 import type { Site, SiteOverview } from "@/api/schemas";
 import { siteLabel } from "@/lib/siteEmoji";
 import {
-  formatAge,
   formatCoords,
   formatMbps,
   GBIT_THRESHOLD_MBPS,
@@ -24,6 +23,7 @@ import {
   publicAddress,
   speedtestAge,
 } from "@/lib/siteFormat";
+import { shortAgo } from "@/lib/shortAgo";
 import { utilizationTone } from "@/lib/utilization";
 import { cn, plural } from "@/lib/utils";
 import { SiteCardBand } from "./SiteCardBand";
@@ -188,7 +188,7 @@ const GHOST =
 
 export const SiteCard = memo(function SiteCard({ site, overview, peers, now, highlight }: SiteCardProps) {
   const navigate = useNavigate();
-  const updated = formatAge(now - Date.parse(site.updated_at));
+  const updated = shortAgo(site.updated_at, now);
   const open = () => {
     // A drag that selected text is not a click on the card.
     if (window.getSelection()?.toString()) return;

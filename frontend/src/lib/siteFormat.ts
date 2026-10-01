@@ -9,16 +9,13 @@
  * whole line (a caption, a tooltip, a column header).
  */
 import type { Site } from "@/api/schemas";
+import { shortAgo } from "@/lib/shortAgo";
 
 /** Speeds at or above this many Mbit/s read in Gbit/s (spec §3.2). */
 export const GBIT_THRESHOLD_MBPS = 10_000;
 
 /** A speedtest older than this is shown in the warning tone. */
 export const SPEEDTEST_STALE_MS = 2 * 60 * 60 * 1000;
-
-const MIN_MS = 60 * 1000;
-const HOUR_MS = 60 * MIN_MS;
-const DAY_MS = 24 * HOUR_MS;
 
 /** Compact link speed: `912`, `4.7`, or `8.93G` / `10G` in Gbit/s. `gbit`
  *  defaults to the value's own size; pass it to put several values of one
@@ -34,16 +31,6 @@ export function formatMbps(n: number, gbit: boolean = n >= GBIT_THRESHOLD_MBPS):
 export function formatCoords(lat: number, lon: number): string {
   const h = (v: number, pos: string, neg: string) => `${Math.abs(v).toFixed(2)} ${v < 0 ? neg : pos}`;
   return `${h(lat, "N", "S")} ${h(lon, "E", "W")}`;
-}
-
-/** Elapsed time in the cards' words: `just now`, `12 min`, `5 h`, `3 d`.
- *  Floors, so the label never says more time has passed than has; a
- *  timestamp in the future (clock skew) reads `just now`. */
-export function formatAge(ms: number): string {
-  if (!Number.isFinite(ms) || ms < MIN_MS) return "just now";
-  if (ms < HOUR_MS) return `${Math.floor(ms / MIN_MS)} min`;
-  if (ms < DAY_MS) return `${Math.floor(ms / HOUR_MS)} h`;
-  return `${Math.floor(ms / DAY_MS)} d`;
 }
 
 const toMs = (now: number | Date) => (typeof now === "number" ? now : now.getTime());
@@ -105,7 +92,7 @@ export function speedtestAge(
   if (!site.latest_speedtest && !site.speedtest_expected) return { label: "", tone: "off" };
   const age = ageOf(site.latest_speedtest?.measured_at, now);
   if (age == null) return { label: "No speedtest", tone: "none" };
-  return { label: formatAge(age), tone: age > SPEEDTEST_STALE_MS ? "stale" : "fresh" };
+  return { label: shortAgo(toMs(now) - age, now), tone: age > SPEEDTEST_STALE_MS ? "stale" : "fresh" };
 }
 
 export type PublicAddressSource = "subscribed" | "reported";
@@ -128,5 +115,5 @@ export function publicAddress(
   const age = ageOf(site.public_ip_updated_at, now);
   return age == null
     ? { value: ip, source: "reported" }
-    : { value: ip, source: "reported", age: formatAge(age) };
+    : { value: ip, source: "reported", age: shortAgo(toMs(now) - age, now) };
 }

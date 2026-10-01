@@ -1,0 +1,32 @@
+/** Units past a minute, each with how many of it make the next one. */
+const STEPS: [size: number, unit: string][] = [
+  [60, "m"],
+  [24, "h"],
+  [7, "d"],
+  [4.35, "w"],
+  [12, "mo"],
+];
+
+/**
+ * How long ago `at` was, compact: `just now`, `12m`, `5h`, `3d`, `2w`,
+ * `4mo`, `1y`. The one time-ago the app prints — host rows, site cards,
+ * the site header and tiles — so a caller adds its own words around it
+ * ("updated 5m ago", "reported · 5m"), never its own units.
+ *
+ * Floors, so it never says more time has passed than has; anything under a
+ * minute, or in the future (clock skew), is `just now`. An unparseable
+ * timestamp is `—`. Pure: `now` is a parameter so it can be pinned.
+ */
+export function shortAgo(at: string | number | Date, now: number | Date = Date.now()): string {
+  const t = typeof at === "string" ? Date.parse(at) : typeof at === "number" ? at : at.getTime();
+  const n = typeof now === "number" ? now : now.getTime();
+  if (!Number.isFinite(t) || !Number.isFinite(n)) return "—";
+  const s = (n - t) / 1000;
+  if (s < 60) return "just now";
+  let v = s / 60;
+  for (const [size, unit] of STEPS) {
+    if (v < size) return `${Math.floor(v)}${unit}`;
+    v /= size;
+  }
+  return `${Math.floor(v)}y`;
+}

@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import type { MouseEvent, ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { buttonVariants } from "@heroui/react";
-import { format, formatDistanceToNowStrict } from "date-fns";
+import { format } from "date-fns";
 import { Check, ChevronDown, Copy, Network, Pencil } from "lucide-react";
 
 import type { HostOverview } from "@/api/schemas";
@@ -10,6 +10,7 @@ import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { Button } from "@/components/ui/Button";
 import { copyToClipboard, plural } from "@/lib/utils";
 import { SITE_PARAM } from "@/lib/useSiteScope";
+import { shortAgo } from "@/lib/shortAgo";
 import { HostAddresses } from "../parts/HostAddresses";
 import {
   ClusterRefChip,
@@ -95,20 +96,12 @@ export function Caret({ frame, label }: { frame: RowFrame; label: string }) {
   );
 }
 
-/** `updated_at` as the list says it: just now, 12m, 5h, 2d, 3w, 4mo, 1y. */
+/** `updated_at` as the list says it (`shortAgo`), with the full date for
+ *  the tooltip. Null when the timestamp doesn't parse. */
 function updatedAgo(iso: string): { short: string; full: string } | null {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return null;
-  const [n, unit = ""] = formatDistanceToNowStrict(d, { roundingMethod: "floor" }).split(" ");
-  const v = Number(n);
-  let short: string;
-  if (unit.startsWith("second")) short = "just now";
-  else if (unit.startsWith("minute")) short = `${v}m`;
-  else if (unit.startsWith("hour")) short = `${v}h`;
-  else if (unit.startsWith("day")) short = v >= 7 ? `${Math.floor(v / 7)}w` : `${v}d`;
-  else if (unit.startsWith("month")) short = `${v}mo`;
-  else short = `${v}y`;
-  return { short, full: format(d, "d MMM yyyy, HH:mm") };
+  return { short: shortAgo(d), full: format(d, "d MMM yyyy, HH:mm") };
 }
 
 const actCls = "rounded-full h-7 w-7 min-w-7 text-default-400 hover:text-foreground";

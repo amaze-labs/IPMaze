@@ -4,7 +4,8 @@ import { ArrowDown, ArrowUp, Building2, Check, Copy, Gauge, Globe, Radar } from 
 import type { Site } from "@/api/schemas";
 import { useCopyOnClick } from "@/components/common/CopyableValue";
 import { Button } from "@/components/ui/Button";
-import { GBIT_THRESHOLD_MBPS, formatAge, formatMbps, publicAddress, speedtestAge } from "@/lib/siteFormat";
+import { GBIT_THRESHOLD_MBPS, formatMbps, publicAddress, speedtestAge } from "@/lib/siteFormat";
+import { shortAgo } from "@/lib/shortAgo";
 import { cn } from "@/lib/utils";
 
 export interface SiteFactTilesProps {
@@ -135,13 +136,11 @@ export function SiteFactTiles({
 }: SiteFactTilesProps) {
   const st = site.latest_speedtest ?? null;
   const pub = publicAddress(site, now);
-  const measuredAge = st ? formatAge(now - Date.parse(st.measured_at)) : null;
+  const measuredAge = st ? shortAgo(st.measured_at, now) : null;
   const ago = (a: string) => (a === "just now" ? a : `${a} ago`);
-  const reportedIpAge = (() => {
-    if (!site.public_ip_updated_at) return null;
-    const t = Date.parse(site.public_ip_updated_at);
-    return Number.isNaN(t) ? null : formatAge(now - t);
-  })();
+  const reportedIpAge = site.public_ip_updated_at && !Number.isNaN(Date.parse(site.public_ip_updated_at))
+    ? shortAgo(site.public_ip_updated_at, now)
+    : null;
 
   const publicTile = (
     <Tile

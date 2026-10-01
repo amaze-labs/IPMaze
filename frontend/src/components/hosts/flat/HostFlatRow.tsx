@@ -11,6 +11,7 @@ import { HostAddresses } from "../parts/HostAddresses";
 import { ClusterRefChip, KindIcon, LabelChips, RunsOn, SyncGlyph, type HostsById } from "../parts/HostBits";
 import type { SiteNameOf } from "../parts/HostInterfacesTable";
 import { HostFlatCard } from "./HostFlatCard";
+import { shortAgo } from "@/lib/shortAgo";
 
 export type FlatDensity = "comfortable" | "compact";
 
@@ -43,20 +44,6 @@ export interface HostFlatRowProps {
   /** The editor for this row is waiting on its pickers: the pencil spins. */
   editPending: boolean;
   onTogglePanel: (hostId: string) => void;
-}
-
-/** "just now", "12m", "5h", "3d", "2w", "4mo", "1y" — the column is narrow. */
-export function shortAgo(iso: string, now = Date.now()): string {
-  const s = Math.max(0, (now - Date.parse(iso)) / 1000);
-  if (Number.isNaN(s)) return "—";
-  if (s < 60) return "just now";
-  const steps: [number, string][] = [[60, "m"], [24, "h"], [7, "d"], [4.35, "w"], [12, "mo"]];
-  let v = s / 60;
-  for (const [size, unit] of steps) {
-    if (v < size) return `${Math.floor(v)}${unit}`;
-    v /= size;
-  }
-  return `${Math.floor(v)}y`;
 }
 
 const dash = <span className="text-default-400/60 text-xs">—</span>;
