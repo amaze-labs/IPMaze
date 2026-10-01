@@ -15,7 +15,15 @@ import { ArrowLeftRight, ArrowRight, Gauge, Globe, Network as NetworkIcon, Route
 
 import type { Site, SiteOverview } from "@/api/schemas";
 import { siteLabel } from "@/lib/siteEmoji";
-import { formatAge, formatCoords, formatMbps, GBIT_THRESHOLD_MBPS, linkLine, publicAddress } from "@/lib/siteFormat";
+import {
+  formatAge,
+  formatCoords,
+  formatMbps,
+  GBIT_THRESHOLD_MBPS,
+  linkLine,
+  publicAddress,
+  speedtestAge,
+} from "@/lib/siteFormat";
 import { utilizationTone } from "@/lib/utilization";
 import { cn, plural } from "@/lib/utils";
 import { SiteCardBand } from "./SiteCardBand";
@@ -67,7 +75,7 @@ function Row({ icon, label, children }: { icon: ReactNode; label: string; childr
   );
 }
 
-function LinkLine({ site }: { site: Site }) {
+function LinkLine({ site, now }: { site: Site; now: number }) {
   const line = linkLine(site);
   if (!line) {
     const down = site.download_mbps;
@@ -75,7 +83,13 @@ function LinkLine({ site }: { site: Site }) {
     // One unit for the pair: a 10G site reads `10G↓ / 10G↑`, never `10000↓`.
     const gbit = Math.max(down ?? 0, up ?? 0) >= GBIT_THRESHOLD_MBPS;
     const fmt = (v: number | null | undefined) => (v != null ? formatMbps(v, gbit) : "—");
-    const sub = down != null || up != null ? ` · subscribed ${fmt(down)}↓ / ${fmt(up)}↑` : " · no subscription recorded";
+    const subscribed = down != null || up != null ? `subscribed ${fmt(down)}↓ / ${fmt(up)}↑` : null;
+    // No agent expected here (#180): just the subscription, or a muted dash
+    // — never "No speedtest", which reads like something is missing.
+    if (speedtestAge(site, now).tone === "off") {
+      return <span className="truncate text-xs text-default-400">{subscribed ?? "—"}</span>;
+    }
+    const sub = subscribed ? ` · ${subscribed}` : " · no subscription recorded";
     return <span className="truncate text-xs text-default-400">No speedtest{sub}</span>;
   }
   const m = "text-default-400";
@@ -222,7 +236,7 @@ export const SiteCard = memo(function SiteCard({ site, overview, peers, now, hig
 
         <div className="grid grid-cols-[14px_minmax(0,1fr)] items-center gap-x-[9px] gap-y-[7px]">
           <Row icon={<Gauge size={14} />} label="Link: latest speedtest vs subscribed · ping">
-            <LinkLine site={site} />
+            <LinkLine site={site} now={now} />
           </Row>
           <Row icon={<Globe size={14} />} label="Public address">
             <PublicLine site={site} now={now} />

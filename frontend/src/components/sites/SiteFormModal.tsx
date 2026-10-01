@@ -12,7 +12,7 @@ import { UuidChip } from "@/components/common/UuidChip";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { useTenant } from "@/auth/TenantContext";
 import { Button } from "@/components/ui/Button";
-import { TextAreaInput, TextInput } from "@/components/ui/fields";
+import { TextAreaInput, TextInput, ToggleSwitch } from "@/components/ui/fields";
 import { Modal, ModalBody, ModalFooter, ModalHeader } from "@/components/ui/Modal";
 import { Tooltip } from "@/components/ui/Tooltip";
 import { SiteLookField, siteLookMode, type SiteLookMode } from "./SiteLookField";
@@ -93,11 +93,13 @@ export function SiteFormModal({
               download_mbps: site.download_mbps ?? undefined,
               upload_mbps: site.upload_mbps ?? undefined,
               public_subnet: site.public_subnet ?? "",
+              speedtest_expected: site.speedtest_expected,
             }
           : ({
               name: "",
               description: "",
               public_subnet: "",
+              speedtest_expected: true,
               // latitude and longitude omitted on create so fields render empty
             } as Partial<SiteCreate> as SiteCreate)
       );
@@ -386,6 +388,30 @@ export function SiteFormModal({
                   )}
                 />
               </div>
+
+              {/* #180: off = no speedtest agent will run here, so the
+                  site stops showing the set-up panel and "No speedtest".
+                  Once an agent reports, the history shows regardless. */}
+              <Controller
+                control={control}
+                name="speedtest_expected"
+                render={({ field }) => (
+                  // The text is the switch's own label: it names it and
+                  // takes the click.
+                  <ToggleSwitch
+                    isSelected={field.value ?? true}
+                    onValueChange={field.onChange}
+                    className="rounded-xl border border-foreground/[0.06] px-3 py-2.5"
+                  >
+                    <span className="ml-1 flex min-w-0 flex-col">
+                      <span className="text-sm font-medium">Speedtest agent expected</span>
+                      <span className="text-xs text-default-400">
+                        Off hides the agent set-up panel and the "No speedtest" state until one reports.
+                      </span>
+                    </span>
+                  </ToggleSwitch>
+                )}
+              />
 
               <SiteLookField
                 key={lookNonce}

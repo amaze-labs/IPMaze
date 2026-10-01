@@ -3,7 +3,8 @@ import { ArrowDown, ArrowUp, Building2, Check, Copy, Gauge, Globe, Radar } from 
 
 import type { Site } from "@/api/schemas";
 import { useCopyOnClick } from "@/components/common/CopyableValue";
-import { GBIT_THRESHOLD_MBPS, formatAge, formatMbps, publicAddress } from "@/lib/siteFormat";
+import { Button } from "@/components/ui/Button";
+import { GBIT_THRESHOLD_MBPS, formatAge, formatMbps, publicAddress, speedtestAge } from "@/lib/siteFormat";
 import { cn } from "@/lib/utils";
 
 export interface SiteFactTilesProps {
@@ -12,6 +13,12 @@ export interface SiteFactTilesProps {
    *  layout). Omitted, or without write access, the hint has no link. */
   onEdit?: () => void;
   canWrite?: boolean;
+  /** "Don't expect an agent here" (#180): turns the site's
+   *  `speedtest_expected` off. Omitted, or without write access, the
+   *  set-up panel has no such action. */
+  onAgentNotExpected?: () => void;
+  agentNotExpectedPending?: boolean;
+  agentNotExpectedError?: string | null;
   /** Pin "now" (checks, screenshots). Defaults to the render time. */
   now?: number;
 }
@@ -113,9 +120,19 @@ function SpeedTile({ label, up, measured, subscribed, gbit }: {
  * §3.3 item 2: what the link does right now. With a speedtest: Download,
  * Upload (each vs subscribed), Ping, Public address + age, ISP. Without one:
  * a single wide tile saying how to run the agent — never four zeros that read
- * like an outage — then the public address and the subscription.
+ * like an outage — then the public address and the subscription. When no
+ * agent is expected here (`speedtestAge` → `off`, #180) the wide tile is not
+ * drawn: the public address and the subscription share the row.
  */
-export function SiteFactTiles({ site, onEdit, canWrite = false, now = Date.now() }: SiteFactTilesProps) {
+export function SiteFactTiles({
+  site,
+  onEdit,
+  canWrite = false,
+  onAgentNotExpected,
+  agentNotExpectedPending = false,
+  agentNotExpectedError,
+  now = Date.now(),
+}: SiteFactTilesProps) {
   const st = site.latest_speedtest ?? null;
   const pub = publicAddress(site, now);
   const measuredAge = st ? formatAge(now - Date.parse(st.measured_at)) : null;
@@ -159,6 +176,41 @@ export function SiteFactTiles({ site, onEdit, canWrite = false, now = Date.now()
     const subGbit = inGbit(down, upMbps);
     const fmt = (v: number | null) => (v == null ? "—" : formatMbps(v, subGbit));
     const sub = down != null || upMbps != null ? `${fmt(down)}↓ / ${fmt(upMbps)}↑` : null;
+    const subscriptionTile = (
+      <Tile
+        label="Subscription"
+        icon={<Building2 size={12} />}
+        sub={
+          sub ? (
+            `subscribed down / up, ${subGbit ? "Gbit/s" : "Mbit/s"}`
+          ) : (
+            <>
+              not recorded
+              {onEdit && canWrite && (
+                <>
+                  {" · "}
+                  <button type="button" onClick={onEdit} className="text-primary-300 hover:underline underline-offset-2">
+                    add
+                  </button>
+                </>
+              )}
+            </>
+          )
+        }
+      >
+        {sub ? <span className="font-mono font-medium tabular-nums">{sub}</span> : none()}
+      </Tile>
+    );
+    if (speedtestAge(site, now).tone === "off") {
+      return (
+        <div className="@container mb-3.5">
+          <div className="grid grid-cols-2 gap-2.5">
+            {publicTile}
+            {subscriptionTile}
+          </div>
+        </div>
+      );
+    }
     return (
       <div className="@container mb-3.5">
         <div className="grid grid-cols-2 gap-2.5 @3xl:grid-cols-3 @5xl:grid-cols-5">
@@ -181,39 +233,35 @@ export function SiteFactTiles({ site, onEdit, canWrite = false, now = Date.now()
                 <CopyButton value={env} />
               </div>
             </div>
-            <a
-              href={SPEEDTEST_README}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex h-9 shrink-0 items-center rounded-xl border border-primary/30 bg-primary/10 px-3.5 text-[13px] font-medium text-primary-300 transition-colors hover:bg-primary/15"
-            >
-              Set up agent
-            </a>
+            <div className="flex shrink-0 flex-wrap items-center gap-1.5 @3xl:flex-col @3xl:items-stretch">
+              <a
+                href={SPEEDTEST_README}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex h-9 shrink-0 items-center justify-center rounded-xl border border-primary/30 bg-primary/10 px-3.5 text-[13px] font-medium text-primary-300 transition-colors hover:bg-primary/15"
+              >
+                Set up agent
+              </a>
+              {onAgentNotExpected && canWrite && (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onPress={onAgentNotExpected}
+                  isLoading={agentNotExpectedPending}
+                  className="text-default-500"
+                >
+                  Don't expect an agent here
+                </Button>
+              )}
+              {agentNotExpectedError && (
+                <span role="alert" className="max-w-56 text-[11px] text-danger">
+                  {agentNotExpectedError}
+                </span>
+              )}
+            </div>
           </div>
           {publicTile}
-          <Tile
-            label="Subscription"
-            icon={<Building2 size={12} />}
-            sub={
-              sub ? (
-                `subscribed down / up, ${subGbit ? "Gbit/s" : "Mbit/s"}`
-              ) : (
-                <>
-                  not recorded
-                  {onEdit && canWrite && (
-                    <>
-                      {" · "}
-                      <button type="button" onClick={onEdit} className="text-primary-300 hover:underline underline-offset-2">
-                        add
-                      </button>
-                    </>
-                  )}
-                </>
-              )
-            }
-          >
-            {sub ? <span className="font-mono font-medium tabular-nums">{sub}</span> : none()}
-          </Tile>
+          {subscriptionTile}
         </div>
       </div>
     );

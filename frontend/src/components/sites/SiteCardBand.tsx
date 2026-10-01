@@ -2,7 +2,8 @@
  * The site card's band (spec §3.2): ALWAYS a static thumbnail of the real
  * map centred on the site's pin — never the photo, which only the detail
  * header shows (the user's call: the list reads as a map of places) —
- * carrying ONE chip: how fresh the speedtest report is. The site's emoji,
+ * carrying ONE chip: how fresh the speedtest report is — none at all when
+ * `speedtestAge` says no agent is expected and none reported. The site's emoji,
  * when it has one, sits before its name on the card instead.
  *
  * The map is the same MiniMap the detail uses, in its thumbnail mode (no
@@ -25,6 +26,7 @@ const DOT = {
   fresh: "bg-success",
   stale: "bg-warning",
   none: "border-[1.5px] border-default-400 bg-transparent",
+  off: "",
 } as const;
 
 export function SiteCardBand({ site, now }: { site: Site; now: number }) {
@@ -51,16 +53,18 @@ export function SiteCardBand({ site, now }: { site: Site; now: number }) {
           <MiniMap latitude={site.latitude} longitude={site.longitude} zoom={12} />
         </Suspense>
       </div>
-      <span
-        title={title}
-        className={cn(
-          "absolute bottom-2.5 left-3 z-10 inline-flex h-[22px] items-center gap-1.5 whitespace-nowrap rounded-full border border-foreground/[0.08] bg-content1 pl-2 pr-2.5 text-[11px] font-medium",
-          age.tone === "none" ? "text-default-400" : age.tone === "stale" ? "text-warning" : "text-foreground"
-        )}
-      >
-        <span aria-hidden className={cn("h-[7px] w-[7px] rounded-full", DOT[age.tone])} />
-        {label}
-      </span>
+      {age.tone !== "off" && (
+        <span
+          title={title}
+          className={cn(
+            "absolute bottom-2.5 left-3 z-10 inline-flex h-[22px] items-center gap-1.5 whitespace-nowrap rounded-full border border-foreground/[0.08] bg-content1 pl-2 pr-2.5 text-[11px] font-medium",
+            age.tone === "none" ? "text-default-400" : age.tone === "stale" ? "text-warning" : "text-foreground"
+          )}
+        >
+          <span aria-hidden className={cn("h-[7px] w-[7px] rounded-full", DOT[age.tone])} />
+          {label}
+        </span>
+      )}
     </div>
   );
 }

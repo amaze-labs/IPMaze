@@ -70,7 +70,8 @@ export interface LinkLine {
 
 /** The card's link line: latest speedtest vs subscription, one unit for the
  *  whole line (Gbit/s as soon as any of its values reaches 10 000 Mbit/s).
- *  Null when the site has no speedtest — the caller prints "No speedtest". */
+ *  Null when the site has no speedtest — the caller prints "No speedtest"
+ *  (or nothing, when `speedtestAge` says `off`). */
 export function linkLine(site: Site): LinkLine | null {
   const st = site.latest_speedtest;
   if (!st) return null;
@@ -89,14 +90,19 @@ export function linkLine(site: Site): LinkLine | null {
   };
 }
 
-export type SpeedtestTone = "fresh" | "stale" | "none";
+export type SpeedtestTone = "fresh" | "stale" | "none" | "off";
 
 /** The photo-band chip: how long ago the latest speedtest ran. `none` ("No
- *  speedtest") when the site has none; `stale` past 2 h. */
+ *  speedtest") when the site has none; `stale` past 2 h. `off` (empty label)
+ *  when it has none AND no agent is expected there (#180): the caller shows
+ *  nothing — no chip, no set-up panel, no "No speedtest". This is the ONE
+ *  place that decides it; as soon as a speedtest exists the flag no longer
+ *  matters (data wins over the flag). */
 export function speedtestAge(
   site: Site,
   now: number | Date,
 ): { label: string; tone: SpeedtestTone } {
+  if (!site.latest_speedtest && !site.speedtest_expected) return { label: "", tone: "off" };
   const age = ageOf(site.latest_speedtest?.measured_at, now);
   if (age == null) return { label: "No speedtest", tone: "none" };
   return { label: formatAge(age), tone: age > SPEEDTEST_STALE_MS ? "stale" : "fresh" };

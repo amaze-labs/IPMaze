@@ -52,7 +52,7 @@ function CopyChip({ value, label, children }: { value: string; label: string; ch
   );
 }
 
-const TONE_DOT = { fresh: "bg-success", stale: "bg-warning", none: "" } as const;
+const TONE_DOT = { fresh: "bg-success", stale: "bg-warning", none: "", off: "" } as const;
 
 /**
  * The header's thumbnail: the site's photo, else its emoji on a tinted
@@ -120,26 +120,29 @@ export function SiteDetailHeader({
           <h1 className="mb-1.5 break-words text-2xl font-semibold tracking-tight">{site.name}</h1>
 
           <div className="mb-2 flex flex-wrap items-center gap-1.5">
-            <span
-              className={cn(
-                "inline-flex h-[22px] items-center gap-1.5 rounded-full border border-foreground/[0.08] bg-content1 pl-2 pr-2.5 text-[11px] font-medium",
-                age.tone === "none" ? "text-default-400" : "text-foreground"
-              )}
-              title={
-                site.latest_speedtest
-                  ? `Latest speedtest: ${new Date(site.latest_speedtest.measured_at).toLocaleString()}`
-                  : "No speedtest has been reported for this site"
-              }
-            >
+            {/* No agent expected and none reported: no chip at all (#180). */}
+            {age.tone !== "off" && (
               <span
-                aria-hidden
                 className={cn(
-                  "h-[7px] w-[7px] rounded-full",
-                  age.tone === "none" ? "border-[1.5px] border-default-400" : TONE_DOT[age.tone]
+                  "inline-flex h-[22px] items-center gap-1.5 rounded-full border border-foreground/[0.08] bg-content1 pl-2 pr-2.5 text-[11px] font-medium",
+                  age.tone === "none" ? "text-default-400" : "text-foreground"
                 )}
-              />
-              {age.tone === "none" ? "No speedtest" : age.label === "just now" ? "Reported just now" : `Reported ${age.label} ago`}
-            </span>
+                title={
+                  site.latest_speedtest
+                    ? `Latest speedtest: ${new Date(site.latest_speedtest.measured_at).toLocaleString()}`
+                    : "No speedtest has been reported for this site"
+                }
+              >
+                <span
+                  aria-hidden
+                  className={cn(
+                    "h-[7px] w-[7px] rounded-full",
+                    age.tone === "none" ? "border-[1.5px] border-default-400" : TONE_DOT[age.tone]
+                  )}
+                />
+                {age.tone === "none" ? "No speedtest" : age.label === "just now" ? "Reported just now" : `Reported ${age.label} ago`}
+              </span>
+            )}
 
             <CopyChip value={`${site.latitude}, ${site.longitude}`} label="coordinates">
               <MapPin size={11} aria-hidden className="text-default-400" />

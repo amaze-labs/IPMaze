@@ -7,7 +7,7 @@ import { ArrowLeft, MapPin, RefreshCw, Trash2 } from "lucide-react";
 
 import { ApiError } from "@/api/client";
 import type { Site } from "@/api/schemas";
-import { deleteSite, getSite, getSiteOverview, listSites, siteOverviewKey } from "@/api/endpoints/sites";
+import { deleteSite, getSite, getSiteOverview, listSites, siteOverviewKey, updateSite } from "@/api/endpoints/sites";
 import { listNetworkUsage, listNetworks } from "@/api/endpoints/networks";
 import { listAppliances } from "@/api/endpoints/appliances";
 import { listOverlays } from "@/api/endpoints/overlays";
@@ -92,10 +92,19 @@ export function SiteDetailsPage() {
   const [editingSite, setEditingSite] = useState<Site | null>(null);
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
 
+  // "Don't expect an agent here" (#180). The flag rides on the site rows:
+  // ["sites"] covers both the list (cards) and this page's row.
+  const agentNotExpectedMutation = useMutation({
+    mutationFn: async () => updateSite(siteId as string, { speedtest_expected: false }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["sites"] }),
+  });
+
   // Another site's page (a peer link): nothing carries over.
   useEffect(() => {
     setEditingSite(null);
     setConfirmDeleteOpen(false);
+    agentNotExpectedMutation.reset();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- per site only
   }, [siteId]);
 
   const usageById = useMemo(
@@ -171,7 +180,15 @@ export function SiteDetailsPage() {
         now={now}
       />
 
-      <SiteFactTiles site={site} canWrite={canWrite} onEdit={openEdit} now={now} />
+      <SiteFactTiles
+        site={site}
+        canWrite={canWrite}
+        onEdit={openEdit}
+        onAgentNotExpected={() => agentNotExpectedMutation.mutate()}
+        agentNotExpectedPending={agentNotExpectedMutation.isPending}
+        agentNotExpectedError={agentNotExpectedMutation.isError ? (agentNotExpectedMutation.error as Error).message : null}
+        now={now}
+      />
 
       <SiteNetworksSection
         siteId={site.id}
