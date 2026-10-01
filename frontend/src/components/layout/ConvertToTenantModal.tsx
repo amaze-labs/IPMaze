@@ -7,7 +7,7 @@ import { TenantCreate, TenantCreateSchema } from "@/api/schemas";
 import { convertPersonalToTenant } from "@/api/endpoints/workspace";
 import { useTenant } from "@/auth/TenantContext";
 import { Button } from "@/components/ui/Button";
-import { TextAreaInput, TextInput } from "@/components/ui/fields";
+import { TextAreaInput, TextInput, fieldLabel, fieldLabelSuffix } from "@/components/ui/fields";
 import { Modal, ModalBody, ModalFooter, ModalHeader } from "@/components/ui/Modal";
 
 interface ConvertToTenantModalProps {
@@ -16,9 +16,6 @@ interface ConvertToTenantModalProps {
   /** Called after a successful conversion (e.g. to also close Settings). */
   onConverted?: () => void;
 }
-
-const fieldLabel =
-  "block text-[10px] uppercase tracking-[0.18em] text-default-500 font-medium pl-1 mb-1.5";
 
 /**
  * Promote the caller's personal workspace into a new shared tenant. All
@@ -118,7 +115,7 @@ export function ConvertToTenantModal({
                   className={fieldLabel}
                 >
                   Description{" "}
-                  <span className="text-default-500 normal-case tracking-normal">
+                  <span className={fieldLabelSuffix}>
                     (optional)
                   </span>
                 </label>

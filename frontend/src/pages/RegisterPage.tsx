@@ -10,11 +10,8 @@ import { getPasswordPolicy } from "@/api/endpoints/auth";
 import { allOk, checkPassword } from "@/auth/passwordPolicy";
 import { AuroraBackground } from "@/components/common/AuroraBackground";
 import { Button } from "@/components/ui/Button";
-import { TextInput } from "@/components/ui/fields";
+import { TextInput, fieldLabel, fieldLabelSuffix } from "@/components/ui/fields";
 import { cn } from "@/lib/utils";
-
-const fieldLabel =
-  "block text-[10px] uppercase tracking-[0.18em] text-default-400 font-medium pl-1 mb-1.5";
 
 export function RegisterPage() {
   const { register, config } = useAuth();
@@ -183,7 +180,7 @@ export function RegisterPage() {
             <div>
               <label htmlFor="reg-fullname" className={fieldLabel}>
                 Full name{" "}
-                <span className="text-default-500 normal-case tracking-normal">
+                <span className={fieldLabelSuffix}>
                   (optional)
                 </span>
               </label>
@@ -198,7 +195,7 @@ export function RegisterPage() {
             <div>
               <label htmlFor="reg-email" className={fieldLabel}>
                 Email{" "}
-                <span className="text-default-500 normal-case tracking-normal">
+                <span className={fieldLabelSuffix}>
                   (optional, used for Gravatar)
                 </span>
               </label>

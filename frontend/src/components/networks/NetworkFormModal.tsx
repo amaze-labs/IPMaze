@@ -21,7 +21,7 @@ import { SiteFormModal } from "@/components/sites/SiteFormModal";
 import { WifiFormModal } from "@/components/wifis/WifiFormModal";
 import { isValidIPv4, parseCidr, nthHost, lastHost } from "@/lib/net";
 import { Button } from "@/components/ui/Button";
-import { TextAreaInput, TextInput } from "@/components/ui/fields";
+import { TextAreaInput, TextInput, fieldLabel, fieldLabelSuffix } from "@/components/ui/fields";
 import { Modal, ModalBody, ModalFooter, ModalHeader } from "@/components/ui/Modal";
 import { Tooltip } from "@/components/ui/Tooltip";
 
@@ -49,9 +49,6 @@ interface FormValues {
   site_id: string;
   wifi_id: string;
 }
-
-const fieldLabel =
-  "block text-[10px] uppercase tracking-[0.18em] text-default-500 font-medium pl-1 mb-1.5";
 
 const emptyForm = (): FormValues => ({
   subnet: "",
@@ -387,7 +384,7 @@ export function NetworkFormModal({
                 <div>
                   <label htmlFor="net-description" className={fieldLabel}>
                     Description{" "}
-                    <span className="text-default-500 normal-case tracking-normal">
+                    <span className={fieldLabelSuffix}>
                       (optional)
                     </span>
                   </label>
@@ -488,7 +485,7 @@ export function NetworkFormModal({
                 <div>
                   <label className={fieldLabel}>
                     DNS servers{" "}
-                    <span className="text-default-500 normal-case tracking-normal">
+                    <span className={fieldLabelSuffix}>
                       (optional)
                     </span>
                   </label>
@@ -563,7 +560,7 @@ export function NetworkFormModal({
                   <div>
                     <label htmlFor="net-wifi" className={fieldLabel}>
                       Wi-Fi{" "}
-                      <span className="text-default-500 normal-case tracking-normal">
+                      <span className={fieldLabelSuffix}>
                         (optional)
                       </span>
                     </label>

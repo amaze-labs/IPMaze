@@ -14,13 +14,10 @@ import { useAuth, OIDC_AUTOLOGIN_FLAG } from "@/auth/AuthContext";
 import { ApiError } from "@/api/client";
 import { AuroraBackground } from "@/components/common/AuroraBackground";
 import { Button } from "@/components/ui/Button";
-import { TextInput } from "@/components/ui/fields";
+import { TextInput, fieldLabel } from "@/components/ui/fields";
 import { cn } from "@/lib/utils";
 
 const OIDC_LOGIN_URL = "/api/auth/oidc/login";
-
-const fieldLabel =
-  "block text-[10px] uppercase tracking-[0.18em] text-default-400 font-medium pl-1 mb-1.5";
 
 // Friendly copy for the error codes the backend redirects us to from the
 // OIDC callback. The slug enumeration is a closed set agreed with

@@ -12,7 +12,7 @@ import { UuidChip } from "@/components/common/UuidChip";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { useTenant } from "@/auth/TenantContext";
 import { Button } from "@/components/ui/Button";
-import { TextAreaInput, TextInput } from "@/components/ui/fields";
+import { TextAreaInput, TextInput, fieldLabel, fieldLabelSuffix } from "@/components/ui/fields";
 import { Modal, ModalBody, ModalFooter, ModalHeader } from "@/components/ui/Modal";
 import { Tooltip } from "@/components/ui/Tooltip";
 
@@ -25,9 +25,6 @@ interface LabelFormModalProps {
   /** Fired after the label was deleted from the editor. */
   onDeleted?: () => void;
 }
-
-const fieldLabel =
-  "block text-[10px] uppercase tracking-[0.18em] text-default-500 font-medium pl-1 mb-1.5";
 
 export function LabelFormModal({
   isOpen,
@@ -153,7 +150,7 @@ export function LabelFormModal({
                 <div>
                   <label htmlFor="label-description" className={fieldLabel}>
                     Description{" "}
-                    <span className="text-default-500 normal-case tracking-normal">
+                    <span className={fieldLabelSuffix}>
                       (optional)
                     </span>
                   </label>

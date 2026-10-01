@@ -49,6 +49,7 @@ import {
   SelectItem,
   TextInput,
   ToggleSwitch,
+  fieldLabel,
 } from "@/components/ui/fields";
 import { Modal, ModalBody, ModalFooter, ModalHeader } from "@/components/ui/Modal";
 import { Tooltip } from "@/components/ui/Tooltip";
@@ -59,9 +60,6 @@ interface SettingsModalProps {
   isDark: boolean;
   onThemeChange: (isDark: boolean) => void;
 }
-
-const fieldLabel =
-  "block text-[10px] uppercase tracking-[0.18em] text-default-500 font-medium pl-1 mb-1";
 
 const sectionTitle =
   "text-[10px] uppercase tracking-[0.18em] text-default-500 font-medium pl-1 mb-2";

@@ -12,7 +12,13 @@ import { EntityAutocomplete } from "@/components/common/EntityAutocomplete";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { useTenant } from "@/auth/TenantContext";
 import { Button } from "@/components/ui/Button";
-import { SelectInput, SelectItem, TextInput } from "@/components/ui/fields";
+import {
+  SelectInput,
+  SelectItem,
+  TextInput,
+  fieldLabel,
+  fieldLabelSuffix,
+} from "@/components/ui/fields";
 import { Modal, ModalBody, ModalFooter, ModalHeader } from "@/components/ui/Modal";
 import { invalidateWiring } from "@/components/bonds/wiring";
 
@@ -42,9 +48,6 @@ interface BondFormModalProps {
   /** Called after a successful create/edit (e.g. to clear a selection). */
   onDone?: () => void;
 }
-
-const fieldLabel =
-  "block text-[10px] uppercase tracking-[0.18em] text-default-500 font-medium pl-1 mb-1.5";
 
 const MODE_LABEL: Record<BondMode, string> = {
   lacp: "LACP (802.3ad)",
@@ -238,7 +241,7 @@ export function BondFormModal({
                   <div>
                     <label htmlFor="bond-network" className={fieldLabel}>
                       Network{" "}
-                      <span className="text-default-500 normal-case tracking-normal">
+                      <span className={fieldLabelSuffix}>
                         (optional)
                       </span>
                     </label>
@@ -281,7 +284,7 @@ export function BondFormModal({
                   <div>
                     <label htmlFor="bond-ip" className={fieldLabel}>
                       IP address{" "}
-                      <span className="text-default-500 normal-case tracking-normal">
+                      <span className={fieldLabelSuffix}>
                         (optional)
                       </span>
                     </label>

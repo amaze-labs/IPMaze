@@ -15,7 +15,7 @@ import { EntityAutocomplete } from "@/components/common/EntityAutocomplete";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { useTenant } from "@/auth/TenantContext";
 import { Button } from "@/components/ui/Button";
-import { TextInput, ToggleSwitch } from "@/components/ui/fields";
+import { TextInput, ToggleSwitch, fieldLabel, fieldLabelSuffix } from "@/components/ui/fields";
 import { Modal, ModalBody, ModalFooter, ModalHeader } from "@/components/ui/Modal";
 
 // The normalized values handed back when STAGING an interface during host
@@ -69,9 +69,6 @@ const ADDRESSING_MODES: {
   { value: "dhcp", label: "DHCP", hint: "A server on the network assigns it" },
   { value: "none", label: "No address", hint: "Bridge member, uplink, trunk" },
 ];
-
-const fieldLabel =
-  "block text-[10px] uppercase tracking-[0.18em] text-default-500 font-medium pl-1 mb-1.5";
 
 const emptyForm = (): FormValues => ({
   name: "",
@@ -304,7 +301,7 @@ export function InterfaceFormModal({
               <div>
                 <label htmlFor="iface-network" className={fieldLabel}>
                   Network{" "}
-                  <span className="text-default-500 normal-case tracking-normal">
+                  <span className={fieldLabelSuffix}>
                     (optional)
                   </span>
                 </label>
@@ -421,7 +418,7 @@ export function InterfaceFormModal({
                 <div>
                   <label htmlFor="iface-ip" className={fieldLabel}>
                     IP address{" "}
-                    <span className="text-default-500 normal-case tracking-normal">
+                    <span className={fieldLabelSuffix}>
                       (optional)
                     </span>
                   </label>
@@ -470,7 +467,7 @@ export function InterfaceFormModal({
                 <div>
                   <label htmlFor="iface-mac" className={fieldLabel}>
                     MAC{" "}
-                    <span className="text-default-500 normal-case tracking-normal">
+                    <span className={fieldLabelSuffix}>
                       (optional)
                     </span>
                   </label>

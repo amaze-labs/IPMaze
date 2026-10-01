@@ -17,7 +17,14 @@ import { UuidChip } from "@/components/common/UuidChip";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { useTenant } from "@/auth/TenantContext";
 import { Button } from "@/components/ui/Button";
-import { SelectInput, SelectItem, TextAreaInput, TextInput } from "@/components/ui/fields";
+import {
+  SelectInput,
+  SelectItem,
+  TextAreaInput,
+  TextInput,
+  fieldLabel,
+  fieldLabelSuffix,
+} from "@/components/ui/fields";
 import { Modal, ModalBody, ModalFooter, ModalHeader } from "@/components/ui/Modal";
 import { Tooltip } from "@/components/ui/Tooltip";
 import { copyToClipboard } from "@/lib/utils";
@@ -39,9 +46,6 @@ interface FormValues {
   bands: string[];
   security: string; // "" means none
 }
-
-const fieldLabel =
-  "block text-[10px] uppercase tracking-[0.18em] text-default-500 font-medium pl-1 mb-1.5";
 
 const emptyForm = (): FormValues => ({
   ssid: "",
@@ -220,7 +224,7 @@ export function WifiFormModal({
                 <div>
                   <label htmlFor="wifi-description" className={fieldLabel}>
                     Description{" "}
-                    <span className="text-default-500 normal-case tracking-normal">
+                    <span className={fieldLabelSuffix}>
                       (optional)
                     </span>
                   </label>
@@ -242,7 +246,7 @@ export function WifiFormModal({
                 <div>
                   <label htmlFor="wifi-password" className={fieldLabel}>
                     Password{" "}
-                    <span className="text-default-500 normal-case tracking-normal">
+                    <span className={fieldLabelSuffix}>
                       (optional)
                     </span>
                   </label>

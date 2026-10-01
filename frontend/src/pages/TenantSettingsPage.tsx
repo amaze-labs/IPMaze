@@ -47,6 +47,8 @@ import {
   SelectItem,
   TextAreaInput,
   TextInput,
+  fieldLabel,
+  fieldLabelSuffix,
 } from "@/components/ui/fields";
 
 const ROLE_LABEL: Record<TenantRole, string> = {
@@ -54,9 +56,6 @@ const ROLE_LABEL: Record<TenantRole, string> = {
   manager: "Manager",
   viewer: "Viewer",
 };
-
-const fieldLabel =
-  "block text-[10px] uppercase tracking-[0.18em] text-default-500 font-medium pl-1 mb-1.5";
 
 export function TenantSettingsPage() {
   const { tenantId = "" } = useParams();
@@ -321,7 +320,7 @@ export function TenantSettingsPage() {
             <div>
               <label htmlFor="tenant-description" className={fieldLabel}>
                 Description{" "}
-                <span className="text-default-500 normal-case tracking-normal">
+                <span className={fieldLabelSuffix}>
                   (optional)
                 </span>
               </label>

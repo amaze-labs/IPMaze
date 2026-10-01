@@ -28,7 +28,7 @@ import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { useTenant } from "@/auth/TenantContext";
 import { EntityMultiPicker } from "@/components/common/EntityMultiPicker";
 import { Button } from "@/components/ui/Button";
-import { TextAreaInput, TextInput } from "@/components/ui/fields";
+import { TextAreaInput, TextInput, fieldLabel, fieldLabelSuffix } from "@/components/ui/fields";
 import { Modal, ModalBody, ModalFooter, ModalHeader } from "@/components/ui/Modal";
 import { Tooltip } from "@/components/ui/Tooltip";
 
@@ -50,9 +50,6 @@ interface FormValues {
   host_ids: string[];
   vip_ids: string[];
 }
-
-const fieldLabel =
-  "block text-[10px] uppercase tracking-[0.18em] text-default-500 font-medium pl-1 mb-1.5";
 
 const emptyForm = (): FormValues => ({
   name: "",
@@ -332,7 +329,7 @@ export function ClusterFormModal({
                 <div>
                   <label htmlFor="cluster-description" className={fieldLabel}>
                     Description{" "}
-                    <span className="text-default-500 normal-case tracking-normal">
+                    <span className={fieldLabelSuffix}>
                       (optional)
                     </span>
                   </label>
@@ -357,7 +354,7 @@ export function ClusterFormModal({
                 <div>
                   <label htmlFor="cluster-hosts" className={fieldLabel}>
                     Host members{" "}
-                    <span className="text-default-500 normal-case tracking-normal">
+                    <span className={fieldLabelSuffix}>
                       (optional)
                     </span>
                   </label>
@@ -419,7 +416,7 @@ export function ClusterFormModal({
                 <div>
                   <label htmlFor="cluster-vips" className={fieldLabel}>
                     VIP members{" "}
-                    <span className="text-default-500 normal-case tracking-normal">
+                    <span className={fieldLabelSuffix}>
                       (optional)
                     </span>
                   </label>

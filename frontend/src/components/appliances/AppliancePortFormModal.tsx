@@ -24,6 +24,8 @@ import {
   SelectItem,
   TextInput,
   ToggleSwitch,
+  fieldLabel,
+  fieldLabelSuffix,
 } from "@/components/ui/fields";
 import { Modal, ModalBody, ModalFooter, ModalHeader } from "@/components/ui/Modal";
 import { isIntrinsicUplink, portName } from "@/lib/ports";
@@ -38,9 +40,6 @@ interface AppliancePortFormModalProps {
    *  front-panel layout is where ports are added and removed (#177). */
   port: AppliancePort | null;
 }
-
-const fieldLabel =
-  "block text-[10px] uppercase tracking-[0.18em] text-default-500 font-medium pl-1 mb-1.5";
 
 const ROLE_LABEL: Record<PortRole, string> = {
   access: "Access",
@@ -175,7 +174,7 @@ export function AppliancePortFormModal({
                 <div>
                   <label htmlFor="port-label" className={fieldLabel}>
                     Name{" "}
-                    <span className="text-default-500 normal-case tracking-normal">
+                    <span className={fieldLabelSuffix}>
                       (optional)
                     </span>
                   </label>

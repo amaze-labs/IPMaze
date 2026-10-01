@@ -7,11 +7,8 @@ import { useAuth } from "@/auth/AuthContext";
 import { requestPasswordReset } from "@/api/endpoints/auth";
 import { AuroraBackground } from "@/components/common/AuroraBackground";
 import { Button } from "@/components/ui/Button";
-import { TextInput } from "@/components/ui/fields";
+import { TextInput, fieldLabel } from "@/components/ui/fields";
 import { cn } from "@/lib/utils";
-
-const fieldLabel =
-  "block text-[10px] uppercase tracking-[0.18em] text-default-400 font-medium pl-1 mb-1.5";
 
 const card =
   "rounded-2xl bg-content1/70 border border-foreground/[0.08] backdrop-blur-2xl p-6 shadow-2xl shadow-background/40 ring-inner-soft";

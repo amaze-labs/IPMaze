@@ -62,7 +62,7 @@ import {
 } from "@/components/appliances/ConnectionPreview";
 import { useTenant } from "@/auth/TenantContext";
 import { Button } from "@/components/ui/Button";
-import { TextAreaInput, TextInput } from "@/components/ui/fields";
+import { TextAreaInput, TextInput, fieldLabel, fieldLabelSuffix } from "@/components/ui/fields";
 import { Modal, ModalBody, ModalFooter, ModalHeader } from "@/components/ui/Modal";
 import {
   ShowAllSitesToggle,
@@ -94,9 +94,6 @@ const KIND_META: Record<
   switch: { label: "Switch", icon: NetworkIcon },
   ap: { label: "Access point", icon: WifiIcon },
 };
-
-const fieldLabel =
-  "block text-[10px] uppercase tracking-[0.18em] text-default-500 font-medium pl-1 mb-1.5";
 
 const macRegex = /^([0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}$|^[0-9A-Fa-f]{12}$/;
 
@@ -623,7 +620,7 @@ export function ApplianceFormModal({
                 <div>
                   <label htmlFor="appliance-model" className={fieldLabel}>
                     Model{" "}
-                    <span className="text-default-500 normal-case tracking-normal">
+                    <span className={fieldLabelSuffix}>
                       (optional)
                     </span>
                   </label>
@@ -649,7 +646,7 @@ export function ApplianceFormModal({
                     className={fieldLabel}
                   >
                     Description{" "}
-                    <span className="text-default-500 normal-case tracking-normal">
+                    <span className={fieldLabelSuffix}>
                       (optional)
                     </span>
                   </label>
@@ -705,7 +702,7 @@ export function ApplianceFormModal({
                   <div>
                     <label htmlFor="appliance-ip" className={fieldLabel}>
                       Management IP{" "}
-                      <span className="text-default-500 normal-case tracking-normal">
+                      <span className={fieldLabelSuffix}>
                         (optional)
                       </span>
                     </label>
@@ -729,7 +726,7 @@ export function ApplianceFormModal({
                   <div>
                     <label htmlFor="appliance-mac" className={fieldLabel}>
                       Management MAC{" "}
-                      <span className="text-default-500 normal-case tracking-normal">
+                      <span className={fieldLabelSuffix}>
                         (optional)
                       </span>
                     </label>
@@ -760,7 +757,7 @@ export function ApplianceFormModal({
                       className={`${fieldLabel} mb-0`}
                     >
                       Management network{" "}
-                      <span className="text-default-500 normal-case tracking-normal">
+                      <span className={fieldLabelSuffix}>
                         (optional)
                       </span>
                     </label>
@@ -808,7 +805,7 @@ export function ApplianceFormModal({
                   <div>
                     <label htmlFor="appliance-wifis" className={fieldLabel}>
                       Wi-Fi networks broadcast{" "}
-                      <span className="text-default-500 normal-case tracking-normal">
+                      <span className={fieldLabelSuffix}>
                         (optional, select one or more)
                       </span>
                     </label>

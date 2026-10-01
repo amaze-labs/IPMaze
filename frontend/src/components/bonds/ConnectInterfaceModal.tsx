@@ -16,7 +16,7 @@ import { EntityAutocomplete } from "@/components/common/EntityAutocomplete";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { useTenant } from "@/auth/TenantContext";
 import { Button } from "@/components/ui/Button";
-import { SelectInput, SelectItem } from "@/components/ui/fields";
+import { SelectInput, SelectItem, fieldLabel } from "@/components/ui/fields";
 import { Modal, ModalBody, ModalFooter, ModalHeader } from "@/components/ui/Modal";
 import { invalidateWiring } from "@/components/bonds/wiring";
 import { portName } from "@/lib/ports";
@@ -62,9 +62,6 @@ interface ConnectInterfaceModalProps {
   /** Bridges this VM interface is already attached to — excluded in bridge mode. */
   attachedBridgeIds: Set<string>;
 }
-
-const fieldLabel =
-  "block text-[10px] uppercase tracking-[0.18em] text-default-500 font-medium pl-1 mb-1.5";
 
 export function ConnectInterfaceModal({
   isOpen,

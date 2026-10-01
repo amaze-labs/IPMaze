@@ -31,6 +31,19 @@ import { twMerge as cn } from "tailwind-merge";
 // site says what the field IS, not how it is assembled. The look itself comes
 // from the `--field-*` variables in globals.css, not from here.
 
+/**
+ * The small-caps label the forms put ABOVE a field (`<label className=
+ * {fieldLabel}>`), instead of the field's own `label` prop.
+ */
+export const fieldLabel =
+  "block text-[10px] uppercase tracking-[0.18em] text-default-400 font-medium pl-1 mb-1.5";
+
+/**
+ * A suffix inside a `fieldLabel`, like "(optional)": sentence case, normal
+ * tracking, so it reads as an aside to the label rather than part of it.
+ */
+export const fieldLabelSuffix = "font-normal normal-case tracking-normal";
+
 interface FieldChrome {
   id?: string;
   name?: string;

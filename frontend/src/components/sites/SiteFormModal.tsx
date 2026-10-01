@@ -12,7 +12,13 @@ import { UuidChip } from "@/components/common/UuidChip";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { useTenant } from "@/auth/TenantContext";
 import { Button } from "@/components/ui/Button";
-import { TextAreaInput, TextInput, ToggleSwitch } from "@/components/ui/fields";
+import {
+  TextAreaInput,
+  TextInput,
+  ToggleSwitch,
+  fieldLabel,
+  fieldLabelSuffix,
+} from "@/components/ui/fields";
 import { Modal, ModalBody, ModalFooter, ModalHeader } from "@/components/ui/Modal";
 import { Tooltip } from "@/components/ui/Tooltip";
 import { SiteLookField, siteLookMode, type SiteLookMode } from "./SiteLookField";
@@ -31,9 +37,6 @@ interface SiteFormModalProps {
    *  site (its detail) has nothing left to show and can navigate away. */
   onDeleted?: () => void;
 }
-
-const fieldLabel =
-  "block text-[10px] uppercase tracking-[0.18em] text-default-400 font-medium pl-1 mb-1.5";
 
 export function SiteFormModal({
   isOpen,
@@ -208,7 +211,7 @@ export function SiteFormModal({
               <div>
                 <label htmlFor="site-description" className={fieldLabel}>
                   Description{" "}
-                  <span className="text-default-500 normal-case tracking-normal">
+                  <span className={fieldLabelSuffix}>
                     (optional)
                   </span>
                 </label>
@@ -295,7 +298,7 @@ export function SiteFormModal({
                 <div>
                   <label htmlFor="site-download" className={fieldLabel}>
                     Download (Mbps){" "}
-                    <span className="text-default-500 normal-case tracking-normal">
+                    <span className={fieldLabelSuffix}>
                       (optional)
                     </span>
                   </label>
@@ -329,7 +332,7 @@ export function SiteFormModal({
                 <div>
                   <label htmlFor="site-upload" className={fieldLabel}>
                     Upload (Mbps){" "}
-                    <span className="text-default-500 normal-case tracking-normal">
+                    <span className={fieldLabelSuffix}>
                       (optional)
                     </span>
                   </label>
@@ -366,7 +369,7 @@ export function SiteFormModal({
               <div>
                 <label htmlFor="site-public-subnet" className={fieldLabel}>
                   Public subnet (CIDR){" "}
-                  <span className="text-default-500 normal-case tracking-normal">
+                  <span className={fieldLabelSuffix}>
                     (optional)
                   </span>
                 </label>

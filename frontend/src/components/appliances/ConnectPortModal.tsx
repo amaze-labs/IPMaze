@@ -17,6 +17,7 @@ import { useTenant } from "@/auth/TenantContext";
 import { Button } from "@/components/ui/Button";
 import { Modal, ModalBody, ModalFooter, ModalHeader } from "@/components/ui/Modal";
 import { portName } from "@/lib/ports";
+import { fieldLabel } from "@/components/ui/fields";
 
 interface ConnectPortModalProps {
   isOpen: boolean;
@@ -32,9 +33,6 @@ interface ConnectPortModalProps {
   /** Port ids already cabled anywhere — filtered out of the picker. */
   connectedPortIds: Set<string>;
 }
-
-const fieldLabel =
-  "block text-[10px] uppercase tracking-[0.18em] text-default-500 font-medium pl-1 mb-1.5";
 
 type TargetType = "interface" | "port";
 

@@ -21,16 +21,13 @@ import {
 import { ApiError } from "@/api/client";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { Button } from "@/components/ui/Button";
-import { SelectInput, SelectItem, TextInput } from "@/components/ui/fields";
+import { SelectInput, SelectItem, TextInput, fieldLabel } from "@/components/ui/fields";
 import { cn, copyToClipboard } from "@/lib/utils";
 
 const TOKEN_ROLE_LABEL: Record<TokenRole, string> = {
   manager: "Manager",
   viewer: "Viewer",
 };
-
-const fieldLabel =
-  "block text-[10px] uppercase tracking-[0.18em] text-default-500 font-medium pl-1 mb-1.5";
 
 interface TenantTokensSectionProps {
   tenantId: string;

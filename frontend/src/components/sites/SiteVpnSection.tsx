@@ -14,9 +14,7 @@ import { Button } from "@/components/ui/Button";
 import { Tooltip } from "@/components/ui/Tooltip";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { SiteVpnAddRow, invalidateSiteVpns } from "./SiteVpnAddRow";
-
-const fieldLabel =
-  "block text-[10px] uppercase tracking-[0.18em] text-default-400 font-medium pl-1 mb-1.5";
+import { fieldLabel } from "@/components/ui/fields";
 
 /**
  * The per-tunnel actions: swap the stored A/B roles, and delete. `vpn` is

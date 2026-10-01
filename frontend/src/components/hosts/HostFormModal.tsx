@@ -60,7 +60,13 @@ import { UuidChip } from "@/components/common/UuidChip";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { useTenant } from "@/auth/TenantContext";
 import { Button } from "@/components/ui/Button";
-import { TextAreaInput, TextInput, ToggleSwitch } from "@/components/ui/fields";
+import {
+  TextAreaInput,
+  TextInput,
+  ToggleSwitch,
+  fieldLabel,
+  fieldLabelSuffix,
+} from "@/components/ui/fields";
 import { Modal, ModalBody, ModalFooter, ModalHeader } from "@/components/ui/Modal";
 import { Tooltip } from "@/components/ui/Tooltip";
 import {
@@ -139,9 +145,6 @@ const STAGED_ADDRESSING: { value: Addressing; label: string }[] = [
   { value: "dhcp", label: "DHCP" },
   { value: "none", label: "No address" },
 ];
-
-const fieldLabel =
-  "block text-[10px] uppercase tracking-[0.18em] text-default-500 font-medium pl-1 mb-1.5";
 
 
 const emptyForm = (): FormValues => ({
@@ -1054,7 +1057,7 @@ export function HostFormModal({
                 <div>
                   <label htmlFor="host-description" className={fieldLabel}>
                     Description{" "}
-                    <span className="text-default-500 normal-case tracking-normal">
+                    <span className={fieldLabelSuffix}>
                       (optional)
                     </span>
                   </label>
@@ -1076,7 +1079,7 @@ export function HostFormModal({
                 <div>
                   <label htmlFor="host-labels" className={fieldLabel}>
                     Labels{" "}
-                    <span className="text-default-500 normal-case tracking-normal">
+                    <span className={fieldLabelSuffix}>
                       (optional, select one or more)
                     </span>
                   </label>
@@ -1119,7 +1122,7 @@ export function HostFormModal({
                 <div>
                   <label htmlFor="host-cluster" className={fieldLabel}>
                     Cluster{" "}
-                    <span className="text-default-500 normal-case tracking-normal">
+                    <span className={fieldLabelSuffix}>
                       (optional)
                     </span>
                   </label>
@@ -1163,7 +1166,7 @@ export function HostFormModal({
                   <div>
                     <label htmlFor="host-parents" className={fieldLabel}>
                       Placement nodes{" "}
-                      <span className="text-default-500 normal-case tracking-normal">
+                      <span className={fieldLabelSuffix}>
                         (optional, eligible HA nodes)
                       </span>
                     </label>

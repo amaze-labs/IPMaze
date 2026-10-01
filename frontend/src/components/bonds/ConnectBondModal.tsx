@@ -11,6 +11,7 @@ import { useTenant } from "@/auth/TenantContext";
 import { Button } from "@/components/ui/Button";
 import { Modal, ModalBody, ModalFooter, ModalHeader } from "@/components/ui/Modal";
 import { invalidateWiring } from "@/components/bonds/wiring";
+import { fieldLabel } from "@/components/ui/fields";
 
 interface ConnectBondModalProps {
   isOpen: boolean;
@@ -21,9 +22,6 @@ interface ConnectBondModalProps {
   /** Human label for a peer bond (e.g. "core-sw · lag1"). */
   peerLabel: (b: Bond) => string;
 }
-
-const fieldLabel =
-  "block text-[10px] uppercase tracking-[0.18em] text-default-500 font-medium pl-1 mb-1.5";
 
 export function ConnectBondModal({
   isOpen,
