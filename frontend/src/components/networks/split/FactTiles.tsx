@@ -1,6 +1,5 @@
-import type { ReactNode } from "react";
-
 import type { Network, NetworkAddress, NetworkUsage } from "@/api/schemas";
+import { FactTile } from "@/components/common/FactTile";
 import { plural } from "@/lib/utils";
 
 export interface FactTilesProps {
@@ -22,24 +21,6 @@ function shorten(first: string, other: string): string {
   return p !== null && firstThreeOctets(other) === p ? "." + other.split(".")[3] : other;
 }
 
-function Tile({ label, value, sub, title }: { label: string; value: ReactNode; sub?: ReactNode; title?: string }) {
-  return (
-    <div className="rounded-2xl border border-foreground/[0.06] bg-content1/60 p-4 min-w-0">
-      <div className="text-[10px] uppercase tracking-[0.18em] text-default-400">{label}</div>
-      {/* Wraps instead of clipping: a DHCP range or three resolvers are
-          longer than a narrow tile, and a cut-off address is a wrong one. */}
-      <div className="mt-1.5 font-mono tabular-nums text-sm font-medium break-words" title={title}>
-        {value}
-      </div>
-      {sub != null && (
-        <div className="mt-0.5 text-xs text-default-400 flex items-center gap-1.5 min-w-0 whitespace-nowrap overflow-hidden">
-          {sub}
-        </div>
-      )}
-    </div>
-  );
-}
-
 export default function FactTiles({ network, gatewayRow, usage }: FactTilesProps) {
   const dns = network.dhcp_dns ?? [];
   const dnsValue = dns.length ? dns.map((d, i) => (i === 0 ? d : shorten(dns[0], d))).join(" · ") : "—";
@@ -50,9 +31,9 @@ export default function FactTiles({ network, gatewayRow, usage }: FactTilesProps
     // 1280px the list pane and the sidebar leave each tile ~110px.
     <div className="@container">
       <div className="grid grid-cols-2 @3xl:grid-cols-4 gap-3">
-        <Tile
+        <FactTile
           label="Gateway"
-          value={network.gateway ?? "none"}
+          subClassName="flex items-center gap-1.5"
           sub={
             network.gateway ? (
               <>
@@ -69,13 +50,14 @@ export default function FactTiles({ network, gatewayRow, usage }: FactTilesProps
               "not set"
             )
           }
-        />
+        >
+          {network.gateway ?? "none"}
+        </FactTile>
         {/* Tagged/untagged is not stored: the VLAN tile shows the number only,
             and a network without one says "none" (it may well be tagged). */}
-        <Tile label="VLAN" value={network.vlan ?? "none"} />
-        <Tile
+        <FactTile label="VLAN">{network.vlan ?? "none"}</FactTile>
+        <FactTile
           label="DHCP"
-          value={hasPool ? `${network.dhcp_start} – ${shorten(network.dhcp_start!, network.dhcp_end!)}` : "none"}
           title={hasPool ? `${network.dhcp_start} – ${network.dhcp_end}` : undefined}
           sub={
             hasPool ? (
@@ -91,13 +73,16 @@ export default function FactTiles({ network, gatewayRow, usage }: FactTilesProps
               "all static"
             )
           }
-        />
-        <Tile
+        >
+          {hasPool ? `${network.dhcp_start} – ${shorten(network.dhcp_start!, network.dhcp_end!)}` : "none"}
+        </FactTile>
+        <FactTile
           label="DNS"
-          value={dnsValue}
           title={dns.length ? dns.join(", ") : undefined}
           sub={dns.length ? plural(dns.length, "resolver") : "not set"}
-        />
+        >
+          {dnsValue}
+        </FactTile>
       </div>
     </div>
   );

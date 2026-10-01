@@ -4,6 +4,7 @@ import { format, formatDistanceToNow } from "date-fns";
 import { ArrowLeft, ArrowRight, Boxes, MapPin, Pencil, Tag, Trash2 } from "lucide-react";
 
 import type { HostOverview, Label } from "@/api/schemas";
+import { FactTile } from "@/components/common/FactTile";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { UuidChip } from "@/components/common/UuidChip";
 import { KindIcon } from "@/components/hosts/parts/HostBits";
@@ -39,16 +40,6 @@ function When({ label, iso }: { label: string; iso: string }) {
   );
 }
 
-function Tile({ title, value, sub }: { title: string; value: ReactNode; sub: ReactNode }) {
-  return (
-    <div className="min-w-0 rounded-[18px] border border-foreground/[0.06] bg-content1/60 px-4 py-3.5">
-      <p className={eyebrow}>{title}</p>
-      <p className="mt-1.5 font-mono text-2xl font-medium tabular-nums">{value}</p>
-      <p className="mt-0.5 truncate text-xs text-default-400">{sub}</p>
-    </div>
-  );
-}
-
 function Section({ title, hint, children }: { title: string; hint?: ReactNode; children: ReactNode }) {
   return (
     <section className="border-b border-foreground/[0.06] px-4 py-5 sm:px-6">
@@ -60,6 +51,9 @@ function Section({ title, hint, children }: { title: string; hint?: ReactNode; c
     </section>
   );
 }
+
+/** The tiles hold counts: a size up from the default value. */
+const count = "text-2xl";
 
 /** The selected label, answer-first: who carries it, where, and with what. */
 export default function LabelDetailPane(p: LabelDetailPaneProps) {
@@ -123,14 +117,22 @@ export default function LabelDetailPane(p: LabelDetailPaneProps) {
       </header>
 
       <div className="grid grid-cols-2 gap-3 border-b border-foreground/[0.06] px-4 py-4 sm:px-6 xl:grid-cols-4">
-        <Tile title="Hosts" value={n} sub={`${share}% of all hosts`} />
-        <Tile
-          title="Physical · VMs"
-          value={`${s.physical} · ${s.virtual}`}
+        <FactTile label="Hosts" sub={`${share}% of all hosts`} valueClassName={count}>
+          {n}
+        </FactTile>
+        <FactTile
+          label="Physical · VMs"
           sub={n === 0 ? "—" : s.virtual === 0 ? "bare metal only" : s.physical === 0 ? "VMs only" : "mixed"}
-        />
-        <Tile title="Sites" value={s.sites.filter(([id]) => id).length} sub={s.sites.map(([id]) => siteLabel(id)).join(", ") || "—"} />
-        <Tile title="Clusters" value={s.clusters.length} sub={s.clusters.map(([, name]) => name).join(", ") || "none"} />
+          valueClassName={count}
+        >
+          {`${s.physical} · ${s.virtual}`}
+        </FactTile>
+        <FactTile label="Sites" sub={s.sites.map(([id]) => siteLabel(id)).join(", ") || "—"} valueClassName={count}>
+          {s.sites.filter(([id]) => id).length}
+        </FactTile>
+        <FactTile label="Clusters" sub={s.clusters.map(([, name]) => name).join(", ") || "none"} valueClassName={count}>
+          {s.clusters.length}
+        </FactTile>
       </div>
 
       <Section

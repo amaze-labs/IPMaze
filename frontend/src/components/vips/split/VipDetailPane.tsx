@@ -1,10 +1,11 @@
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import { format, formatDistanceToNow } from "date-fns";
 import { ArrowLeft, ArrowRight, Check, Copy, Pencil, Trash2, Waypoints } from "lucide-react";
 
 import type { Cluster, HostOverview, Network, Site, Vip } from "@/api/schemas";
 import { ClusterChip } from "@/components/common/ClusterChip";
+import { FactTile } from "@/components/common/FactTile";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { UuidChip } from "@/components/common/UuidChip";
 import { KindIcon } from "@/components/hosts/parts/HostBits";
@@ -38,16 +39,6 @@ function When({ label, iso }: { label: string; iso: string }) {
         {formatDistanceToNow(d, { addSuffix: true })}
       </span>
     </span>
-  );
-}
-
-function Tile({ title, children, sub }: { title: string; children: ReactNode; sub: ReactNode }) {
-  return (
-    <div className="min-w-0 rounded-[18px] border border-foreground/[0.06] bg-content1/60 px-4 py-3.5">
-      <p className={eyebrow}>{title}</p>
-      <div className="mt-1.5 truncate font-mono text-[17px] font-medium">{children}</div>
-      <p className="mt-0.5 truncate text-xs text-default-400">{sub}</p>
-    </div>
   );
 }
 
@@ -172,7 +163,7 @@ export default function VipDetailPane(p: VipDetailPaneProps) {
       </header>
 
       <div className="grid grid-cols-2 gap-3 border-b border-foreground/[0.06] px-4 py-4 sm:px-6 @3xl:grid-cols-4">
-        <Tile title="Network" sub={p.network ? [p.network.description, p.network.vlan != null ? `VLAN ${p.network.vlan}` : null].filter(Boolean).join(" · ") || "—" : "—"}>
+        <FactTile label="Network" sub={p.network ? [p.network.description, p.network.vlan != null ? `VLAN ${p.network.vlan}` : null].filter(Boolean).join(" · ") || "—" : "—"}>
           {p.network ? (
             <Link to={`/networks/${p.network.id}`} className="text-primary-300 hover:underline">
               {p.network.subnet}
@@ -180,8 +171,8 @@ export default function VipDetailPane(p: VipDetailPaneProps) {
           ) : (
             "—"
           )}
-        </Tile>
-        <Tile title="Site" sub="from its network">
+        </FactTile>
+        <FactTile label="Site" sub="from its network">
           {p.site ? (
             <Link to={`/sites/${p.site.id}`} className="font-sans hover:underline">
               {p.site.name}
@@ -189,8 +180,8 @@ export default function VipDetailPane(p: VipDetailPaneProps) {
           ) : (
             "—"
           )}
-        </Tile>
-        <Tile title="Cluster" sub={p.cluster ? plural(holders.length, "host") + " can hold it" : "not tied to one"}>
+        </FactTile>
+        <FactTile label="Cluster" sub={p.cluster ? plural(holders.length, "host") + " can hold it" : "not tied to one"}>
           {p.cluster ? (
             <Link to={`/clusters/${p.cluster.id}`} className="hover:underline">
               {p.cluster.name}
@@ -198,10 +189,10 @@ export default function VipDetailPane(p: VipDetailPaneProps) {
           ) : (
             "—"
           )}
-        </Tile>
-        <Tile title="MAC" sub={vip.mac ? "recorded" : "none recorded"}>
+        </FactTile>
+        <FactTile label="MAC" sub={vip.mac ? "recorded" : "none recorded"}>
           {vip.mac ?? "—"}
-        </Tile>
+        </FactTile>
       </div>
 
       <section className="border-b border-foreground/[0.06] px-4 py-5 sm:px-6">

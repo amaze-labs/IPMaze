@@ -1,12 +1,11 @@
-import type { ReactNode } from "react";
 import { ArrowDown, ArrowUp, Building2, Check, Copy, Gauge, Globe, Radar } from "lucide-react";
 
 import type { Site } from "@/api/schemas";
 import { useCopyOnClick } from "@/components/common/CopyableValue";
+import { FactTile } from "@/components/common/FactTile";
 import { Button } from "@/components/ui/Button";
 import { GBIT_THRESHOLD_MBPS, formatMbps, publicAddress, speedtestAge } from "@/lib/siteFormat";
 import { shortAgo } from "@/lib/shortAgo";
-import { cn } from "@/lib/utils";
 
 export interface SiteFactTilesProps {
   site: Site;
@@ -29,32 +28,8 @@ export const SPEEDTEST_README =
 
 const none = (text = "—") => <span className="font-medium text-default-400">{text}</span>;
 
-function Tile({
-  label,
-  icon,
-  children,
-  sub,
-  className,
-}: {
-  label: string;
-  icon: ReactNode;
-  children: ReactNode;
-  sub?: ReactNode;
-  className?: string;
-}) {
-  return (
-    <div className={cn("min-w-0 rounded-[20px] border border-foreground/[0.06] bg-content1/60 px-4 py-3", className)}>
-      <div className="mb-1 flex items-center gap-1.5 text-[10px] uppercase tracking-[0.18em] text-default-400">
-        {icon}
-        {label}
-      </div>
-      <div className="flex min-w-0 items-baseline gap-1.5 overflow-hidden whitespace-nowrap text-[17px] font-semibold leading-tight">
-        {children}
-      </div>
-      {sub != null && <div className="mt-1 truncate text-[11.5px] text-default-400">{sub}</div>}
-    </div>
-  );
-}
+/** Site values mix a mono number with a sans unit, on one line. */
+const oneLine = "flex items-baseline gap-1.5 overflow-hidden whitespace-nowrap font-sans font-semibold";
 
 function CopyButton({ value }: { value: string }) {
   const { copied, copy } = useCopyOnClick(value);
@@ -92,7 +67,8 @@ function SpeedTile({ label, up, measured, subscribed, gbit }: {
 }) {
   const pct = subscribed ? Math.round((measured / subscribed) * 100) : null;
   return (
-    <Tile
+    <FactTile
+      valueClassName={oneLine}
       label={label}
       icon={up ? <ArrowUp size={12} /> : <ArrowDown size={12} />}
       sub={
@@ -113,7 +89,7 @@ function SpeedTile({ label, up, measured, subscribed, gbit }: {
       {/* The unit is spelled out next to the number: drop formatMbps's "G". */}
       <span className="font-mono font-medium tabular-nums">{formatMbps(measured, gbit).replace(/G$/, "")}</span>
       <span className="text-xs font-normal text-default-400">{gbit ? "Gbit/s" : "Mbit/s"}</span>
-    </Tile>
+    </FactTile>
   );
 }
 
@@ -143,7 +119,8 @@ export function SiteFactTiles({
     : null;
 
   const publicTile = (
-    <Tile
+    <FactTile
+      valueClassName={oneLine}
       label="Public address"
       icon={<Globe size={12} />}
       className={st ? "order-last col-span-2 @3xl:order-none @3xl:col-span-1" : undefined}
@@ -165,7 +142,7 @@ export function SiteFactTiles({
       ) : (
         none()
       )}
-    </Tile>
+    </FactTile>
   );
 
   if (!st) {
@@ -176,7 +153,8 @@ export function SiteFactTiles({
     const fmt = (v: number | null) => (v == null ? "—" : formatMbps(v, subGbit));
     const sub = down != null || upMbps != null ? `${fmt(down)}↓ / ${fmt(upMbps)}↑` : null;
     const subscriptionTile = (
-      <Tile
+      <FactTile
+        valueClassName={oneLine}
         label="Subscription"
         icon={<Building2 size={12} />}
         sub={
@@ -198,7 +176,7 @@ export function SiteFactTiles({
         }
       >
         {sub ? <span className="font-mono font-medium tabular-nums">{sub}</span> : none()}
-      </Tile>
+      </FactTile>
     );
     if (speedtestAge(site, now).tone === "off") {
       return (
@@ -213,7 +191,7 @@ export function SiteFactTiles({
     return (
       <div className="@container mb-3.5">
         <div className="grid grid-cols-2 gap-2.5 @3xl:grid-cols-3 @5xl:grid-cols-5">
-          <div className="col-span-2 flex min-w-0 flex-wrap items-center gap-3.5 rounded-[20px] border border-foreground/[0.06] bg-content1/60 px-4 py-3 @3xl:col-span-3 @3xl:flex-nowrap">
+          <div className="col-span-2 flex min-w-0 flex-wrap items-center gap-3.5 rounded-[18px] border border-foreground/[0.06] bg-content1/60 px-4 py-3 @3xl:col-span-3 @3xl:flex-nowrap">
             <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-dashed border-default-300 text-default-400">
               <Radar size={16} aria-hidden />
             </div>
@@ -273,7 +251,7 @@ export function SiteFactTiles({
       <div className="grid grid-cols-2 gap-2.5 @3xl:grid-cols-3 @5xl:grid-cols-5">
         <SpeedTile label="Download" measured={st.download_mbps} subscribed={site.download_mbps} gbit={gbit} />
         <SpeedTile label="Upload" up measured={st.upload_mbps} subscribed={site.upload_mbps} gbit={gbit} />
-        <Tile label="Ping" icon={<Gauge size={12} />} sub={st.server || (ping == null ? "not reported" : undefined)}>
+        <FactTile valueClassName={oneLine} label="Ping" icon={<Gauge size={12} />} sub={st.server || (ping == null ? "not reported" : undefined)}>
           {ping == null ? (
             none()
           ) : (
@@ -282,11 +260,11 @@ export function SiteFactTiles({
               <span className="text-xs font-normal text-default-400">ms</span>
             </>
           )}
-        </Tile>
+        </FactTile>
         {publicTile}
-        <Tile label="ISP" icon={<Building2 size={12} />} sub={measuredAge ? `measured ${ago(measuredAge)}` : undefined}>
+        <FactTile valueClassName={oneLine} label="ISP" icon={<Building2 size={12} />} sub={measuredAge ? `measured ${ago(measuredAge)}` : undefined}>
           {st.isp ? <span className="truncate">{st.isp}</span> : none()}
-        </Tile>
+        </FactTile>
       </div>
     </div>
   );
