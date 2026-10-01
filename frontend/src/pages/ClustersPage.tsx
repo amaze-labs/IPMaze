@@ -1,300 +1,220 @@
-import { useMemo, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { useNavigate } from "react-router-dom";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Spinner } from "@heroui/react";
-import { Boxes, FilterX, Plus, RefreshCw } from "lucide-react";
+import { Boxes, Plus, RefreshCw, Trash2 } from "lucide-react";
 
-import { listClusters } from "@/api/endpoints/clusters";
-import { listHosts } from "@/api/endpoints/hosts";
-import { listInterfaces } from "@/api/endpoints/interfaces";
-import { listNetworks } from "@/api/endpoints/networks";
+import { deleteCluster, listClusters } from "@/api/endpoints/clusters";
+import { listHosts, listHostsOverview } from "@/api/endpoints/hosts";
 import { listSites } from "@/api/endpoints/sites";
 import { listVips } from "@/api/endpoints/vips";
-import { Cluster, Host, Vip } from "@/api/schemas";
-import { ClustersGrid } from "@/components/clusters/ClustersGrid";
+import type { Cluster, Host, HostOverview, Vip } from "@/api/schemas";
+import { useTenant } from "@/auth/TenantContext";
+import { ClusterBoard } from "@/components/clusters/board/ClusterBoard";
+import { ClusterInspector } from "@/components/clusters/board/ClusterInspector";
 import { ClusterFormModal } from "@/components/clusters/ClusterFormModal";
-import {
-  ClustersFilterBar,
-  ClustersFilters,
-  emptyClustersFilters,
-} from "@/components/clusters/ClustersFilterBar";
+import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { EmptyState } from "@/components/common/EmptyState";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
-import { useTenant } from "@/auth/TenantContext";
-import { useSiteScopedFilters } from "@/lib/useSiteScope";
 import { Button } from "@/components/ui/Button";
+import { boardSections, clusterFacts } from "@/lib/clusterBoard";
+import { clusterColor } from "@/lib/clusterColor";
+import { cn } from "@/lib/utils";
 
+const NO_CLUSTERS: Cluster[] = [];
+const NO_ROWS: HostOverview[] = [];
+const NO_VIPS: Vip[] = [];
+const NO_HOSTS: Host[] = [];
+
+/**
+ * Clusters board: every cluster at once — hypervisors as node columns with
+ * their guests inside, the others as cards. The selection IS the route
+ * (`/clusters/:clusterId`): it lights that cluster's hosts on the board and
+ * opens its inspector. A cluster stores only a name and a description; the
+ * rest comes from the hosts overview.
+ */
 export function ClustersPage() {
+  const { clusterId = null } = useParams<{ clusterId: string }>();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const { canWrite } = useTenant();
-  // Modal is now only for "Create cluster"; clicking an existing
-  // cluster navigates to its detail page.
-  const [createModalOpen, setCreateModalOpen] = useState(false);
-  const [filters, setFilters] = useSiteScopedFilters<ClustersFilters>(emptyClustersFilters);
 
-  const clustersQuery = useQuery({
-    queryKey: ["clusters"],
-    queryFn: listClusters,
+  const clustersQ = useQuery({ queryKey: ["clusters"], queryFn: listClusters });
+  const rowsQ = useQuery({ queryKey: ["hosts", "overview"], queryFn: listHostsOverview });
+  const vipsQ = useQuery({ queryKey: ["vips"], queryFn: listVips });
+  const sitesQ = useQuery({ queryKey: ["sites"], queryFn: listSites });
+  // The editor's member pickers take the plain lists.
+  const hostsQ = useQuery({ queryKey: ["hosts"], queryFn: listHosts });
+
+  const clusters = clustersQ.data ?? NO_CLUSTERS;
+  const rows = rowsQ.data ?? NO_ROWS;
+  const vips = vipsQ.data ?? NO_VIPS;
+  const facts = useMemo(() => clusterFacts(clusters, rows, vips), [clusters, rows, vips]);
+  const { hypervisors, others } = useMemo(() => boardSections(facts), [facts]);
+
+  const siteNames = useMemo(() => new Map((sitesQ.data ?? []).map((s) => [s.id, s.name])), [sitesQ.data]);
+  const siteName = useCallback((id: string) => siteNames.get(id), [siteNames]);
+  const hostnames = useMemo(() => new Map(rows.map((r) => [r.id, r.hostname])), [rows]);
+  const hostname = useCallback((id: string) => hostnames.get(id), [hostnames]);
+
+  const selected = facts.find((f) => f.cluster.id === clusterId);
+  const notFound = !!clusterId && clustersQ.isSuccess && !selected;
+
+  // The editor gets a SNAPSHOT taken on Edit: a refetch would reset the form.
+  const [formOpen, setFormOpen] = useState(false);
+  const [editing, setEditing] = useState<Cluster | null>(null);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  useEffect(() => setDeleteOpen(false), [clusterId]);
+
+  const deleteMutation = useMutation({
+    mutationFn: async (id: string) => deleteCluster(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["clusters"] });
+      // Members and VIPs lose their cluster_id.
+      queryClient.invalidateQueries({ queryKey: ["hosts"] });
+      queryClient.invalidateQueries({ queryKey: ["vips"] });
+      queryClient.invalidateQueries({ queryKey: ["networks"] });
+      // The site overview lists its clusters (name, members) and their VIPs count in the allocation.
+      queryClient.invalidateQueries({ queryKey: ["sites"] });
+      setDeleteOpen(false);
+      navigate("/clusters");
+    },
   });
-  const hostsQuery = useQuery({
-    queryKey: ["hosts"],
-    queryFn: listHosts,
-  });
-  const vipsQuery = useQuery({
-    queryKey: ["vips"],
-    queryFn: listVips,
-  });
-  // A cluster has no site of its own — the site filter walks
-  // host → interface → network → site, so those three lists come along.
-  const interfacesQuery = useQuery({
-    queryKey: ["interfaces"],
-    queryFn: listInterfaces,
-  });
-  const networksQuery = useQuery({
-    queryKey: ["networks"],
-    queryFn: listNetworks,
-  });
-  const sitesQuery = useQuery({
-    queryKey: ["sites"],
-    queryFn: listSites,
-  });
 
-  const clusters = clustersQuery.data ?? [];
-  const hosts = hostsQuery.data ?? [];
-  const vips = vipsQuery.data ?? [];
-  const interfaces = interfacesQuery.data ?? [];
-  const networks = networksQuery.data ?? [];
-  const sites = sitesQuery.data ?? [];
+  const openCreate = () => {
+    setEditing(null);
+    setFormOpen(true);
+  };
 
-  const isLoading =
-    clustersQuery.isLoading ||
-    hostsQuery.isLoading ||
-    vipsQuery.isLoading ||
-    interfacesQuery.isLoading ||
-    networksQuery.isLoading ||
-    sitesQuery.isLoading;
-  const isError =
-    clustersQuery.isError ||
-    hostsQuery.isError ||
-    vipsQuery.isError ||
-    interfacesQuery.isError ||
-    networksQuery.isError ||
-    sitesQuery.isError;
-  const error =
-    clustersQuery.error ??
-    hostsQuery.error ??
-    vipsQuery.error ??
-    interfacesQuery.error ??
-    networksQuery.error ??
-    sitesQuery.error;
+  const loading = clustersQ.isLoading || rowsQ.isLoading;
+  const error = clustersQ.error ?? rowsQ.error;
 
-  const openCreate = () => setCreateModalOpen(true);
-  const openDetail = (c: Cluster) => navigate(`/clusters/${c.id}`);
-
-  const hostsByCluster = useMemo(() => {
-    const m = new Map<string, Host[]>();
-    for (const h of hosts) {
-      if (!h.cluster_id) continue;
-      const list = m.get(h.cluster_id);
-      if (list) list.push(h);
-      else m.set(h.cluster_id, [h]);
-    }
-    return m;
-  }, [hosts]);
-  const vipsByCluster = useMemo(() => {
-    const m = new Map<string, Vip[]>();
-    for (const v of vips) {
-      if (!v.cluster_id) continue;
-      const list = m.get(v.cluster_id);
-      if (list) list.push(v);
-      else m.set(v.cluster_id, [v]);
-    }
-    return m;
-  }, [vips]);
-
-  // Site ids a cluster touches. Same derivation the site details page
-  // uses for its "clusters touching" counter: a host reaches its site
-  // through its interfaces' networks, a VIP through its own network.
-  // Union of both, so a stretched cluster matches every site it spans.
-  const siteIdsByCluster = useMemo(() => {
-    const siteByNetwork = new Map(networks.map((n) => [n.id, n.site_id]));
-    const clusterByHost = new Map<string, string>();
-    for (const h of hosts) {
-      if (h.cluster_id) clusterByHost.set(h.id, h.cluster_id);
-    }
-    const m = new Map<string, Set<string>>();
-    const add = (clusterId: string, siteId: string | undefined) => {
-      if (!siteId) return;
-      const set = m.get(clusterId);
-      if (set) set.add(siteId);
-      else m.set(clusterId, new Set([siteId]));
-    };
-    for (const i of interfaces) {
-      const clusterId = clusterByHost.get(i.host_id);
-      if (!clusterId || !i.network_id) continue;
-      add(clusterId, siteByNetwork.get(i.network_id));
-    }
-    for (const v of vips) {
-      if (!v.cluster_id) continue;
-      add(v.cluster_id, siteByNetwork.get(v.network_id));
-    }
-    return m;
-  }, [hosts, vips, interfaces, networks]);
-
-  const filteredClusters = useMemo(() => {
-    const q = filters.search.trim().toLowerCase();
-    return clusters.filter((c) => {
-      const clusterHosts = hostsByCluster.get(c.id) ?? [];
-      const clusterVips = vipsByCluster.get(c.id) ?? [];
-      const hasMembers = clusterHosts.length > 0 || clusterVips.length > 0;
-
-      if (filters.membership === "with-members" && !hasMembers) return false;
-      if (filters.membership === "empty" && hasMembers) return false;
-      if (
-        filters.hostsContains &&
-        !clusterHosts.some((h) => h.id === filters.hostsContains)
-      )
-        return false;
-
-      // A cluster with no members — or whose members have no network —
-      // reaches no site, so it drops out as soon as a site is picked.
-      if (
-        filters.siteId &&
-        !siteIdsByCluster.get(c.id)?.has(filters.siteId)
-      )
-        return false;
-
-      if (q) {
-        const matches =
-          c.name.toLowerCase().includes(q) ||
-          (c.description?.toLowerCase().includes(q) ?? false);
-        if (!matches) return false;
-      }
-      return true;
-    });
-  }, [clusters, filters, hostsByCluster, vipsByCluster, siteIdsByCluster]);
-
-  const totalCount = clusters.length;
-  const visibleCount = filteredClusters.length;
-  const isFiltered =
-    filters.search.trim() !== "" ||
-    filters.membership !== "all" ||
-    filters.hostsContains !== null ||
-    filters.siteId !== null;
+  let body;
+  if (loading) {
+    body = (
+      <div className="flex items-center justify-center py-24">
+        <Spinner color="accent" size="lg" />
+      </div>
+    );
+  } else if (error) {
+    body = (
+      <EmptyState
+        icon={<Boxes size={24} />}
+        title="Couldn't load the clusters"
+        description={(error as Error).message}
+        action={{
+          label: "Retry",
+          icon: <RefreshCw size={14} />,
+          onClick: () => {
+            void clustersQ.refetch();
+            void rowsQ.refetch();
+          },
+        }}
+      />
+    );
+  } else if (clusters.length === 0) {
+    body = (
+      <EmptyState
+        icon={<Boxes size={24} />}
+        title="No clusters yet"
+        description="Group the hosts that run one thing together: a Proxmox VE, a Kubernetes, a Patroni pair."
+        action={canWrite ? { label: "Add cluster", icon: <Plus size={14} />, onClick: openCreate } : undefined}
+      />
+    );
+  }
 
   return (
     <div className="animate-fade-in">
-      <header className="flex flex-col gap-4 pb-5 sm:pb-7">
-        <div className="flex items-start sm:items-end justify-between gap-3 sm:gap-4 flex-col sm:flex-row">
-          <div className="min-w-0">
-            <p className="text-[10px] uppercase tracking-[0.22em] text-default-400 font-medium mb-2.5 inline-flex items-center gap-2">
-              <span className="relative flex h-1.5 w-1.5">
-                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-primary opacity-75" />
-                <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-primary" />
-              </span>
-              Logical groups
-            </p>
-            <h1 className="text-2xl sm:text-3xl md:text-4xl font-semibold tracking-tight flex items-baseline gap-3">
-              <span className="bg-gradient-text bg-clip-text text-transparent">
-                Clusters
-              </span>
-              <span className="text-base text-default-400 font-mono tabular-nums">
-                {isFiltered
-                  ? `${String(visibleCount).padStart(2, "0")} / ${String(totalCount).padStart(2, "0")}`
-                  : String(totalCount).padStart(2, "0")}
-              </span>
-            </h1>
-            <p className="text-sm text-default-500 mt-2 leading-relaxed">
-              Logical groupings of hosts and VIPs — Proxmox / Kubernetes /
-              HA clusters, VRRP pairs. Independent of site and network.
-            </p>
-          </div>
-
-          <ReadOnlyTooltip show={!canWrite}>
-            <Button
-              variant="primary"
-              startContent={<Plus size={16} />}
-              className="!rounded-full shadow-glow-sm font-medium w-full sm:w-auto"
-              isDisabled={!canWrite}
-              onPress={openCreate}
-            >
-              New cluster
-            </Button>
-          </ReadOnlyTooltip>
-        </div>
+      <header className="flex items-center justify-between gap-3 pb-4 sm:pb-5">
+        <h1 className="flex items-baseline gap-2 text-2xl font-semibold tracking-tight">
+          Clusters
+          {!body && <span className="font-mono text-sm font-normal tabular-nums text-default-400">· {clusters.length}</span>}
+        </h1>
+        <ReadOnlyTooltip show={!canWrite}>
+          <Button variant="primary" startContent={<Plus size={16} />} isDisabled={!canWrite} aria-label="Add cluster" onPress={openCreate}>
+            <span className="hidden sm:inline">Add cluster</span>
+          </Button>
+        </ReadOnlyTooltip>
       </header>
 
-      {isLoading ? (
-        <div className="flex items-center justify-center py-24">
-          <Spinner color="accent" size="lg" />
-        </div>
-      ) : isError ? (
-        <EmptyState
-          icon={<Boxes size={24} />}
-          title="Couldn't load clusters"
-          description={(error as Error).message}
-          action={{
-            label: "Retry",
-            icon: <RefreshCw size={14} />,
-            onClick: () => {
-              clustersQuery.refetch();
-              hostsQuery.refetch();
-              vipsQuery.refetch();
-            },
-          }}
-        />
-      ) : clusters.length === 0 ? (
-        <EmptyState
-          icon={<Boxes size={24} />}
-          title="No clusters yet"
-          description="Group your hosts and VIPs into clusters: Proxmox nodes, k8s nodes, VRRP pairs, DB replica sets."
-          action={
-            canWrite
-              ? {
-                  label: "Create your first cluster",
-                  icon: <Plus size={14} />,
-                  onClick: openCreate,
-                }
-              : undefined
-          }
-        />
-      ) : (
+      {body ?? (
         <>
-          <ClustersFilterBar
-            value={filters}
-            onChange={setFilters}
-            hosts={hosts}
-            sites={sites}
-          />
+          <nav
+            aria-label="Clusters"
+            className="-mx-4 mb-5 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0"
+          >
+            {facts.map((f) => {
+              const on = f.cluster.id === clusterId;
+              const c = clusterColor(f.cluster.id);
+              return (
+                <Link
+                  key={f.cluster.id}
+                  to={on ? "/clusters" : `/clusters/${f.cluster.id}`}
+                  aria-current={on ? "page" : undefined}
+                  className={cn(
+                    "inline-flex h-[30px] shrink-0 items-center gap-2 rounded-full border px-3 font-mono text-xs font-medium",
+                    on ? "" : "border-foreground/[0.08] text-default-600 hover:border-foreground/20"
+                  )}
+                  style={on ? { borderColor: c.borderColor, background: c.fill, color: c.color } : undefined}
+                >
+                  <span aria-hidden className="h-2 w-2 rounded-[3px]" style={{ background: c.color }} />
+                  {f.cluster.name}
+                  <span className="text-[11px] text-default-400">{f.members.length}</span>
+                </Link>
+              );
+            })}
+          </nav>
 
-          {filteredClusters.length === 0 ? (
-            <EmptyState
-              icon={<Boxes size={24} />}
-              title="No clusters match these filters"
-              description="Try adjusting your search, or clear the filters to see all clusters."
-              action={{
-                label: "Clear filters",
-                icon: <FilterX size={14} />,
-                onClick: () => setFilters(emptyClustersFilters),
-              }}
-            />
-          ) : (
-            <ClustersGrid
-              clusters={filteredClusters}
-              hosts={hosts}
-              vips={vips}
-              onEdit={openDetail}
-            />
-          )}
+          <div className={cn("grid gap-5", (selected || notFound) && "xl:grid-cols-[minmax(0,1fr)_340px] xl:items-start")}>
+            <ClusterBoard hypervisors={hypervisors} others={others} selectedId={selected ? clusterId : null} siteName={siteName} />
+            {selected ? (
+              <ClusterInspector
+                f={selected}
+                hostname={hostname}
+                siteName={siteName}
+                canWrite={canWrite}
+                onEdit={() => {
+                  setEditing(selected.cluster);
+                  setFormOpen(true);
+                }}
+                onDelete={() => setDeleteOpen(true)}
+                onClose={() => navigate("/clusters")}
+              />
+            ) : notFound ? (
+              <aside className="order-first rounded-[22px] border border-foreground/[0.08] bg-content1 p-[18px] xl:order-none">
+                <p className="font-semibold">Cluster not found</p>
+                <p className="mt-1 text-sm text-default-400">It may have been deleted, or it is outside the current scope.</p>
+              </aside>
+            ) : null}
+          </div>
         </>
       )}
 
       <ClusterFormModal
-        isOpen={createModalOpen}
-        onClose={() => setCreateModalOpen(false)}
-        cluster={null}
-        hosts={hosts}
+        isOpen={formOpen}
+        onClose={() => setFormOpen(false)}
+        cluster={editing}
+        hosts={hostsQ.data ?? NO_HOSTS}
         vips={vips}
+        onCreated={(c) => navigate(`/clusters/${c.id}`)}
+        onDeleted={() => navigate("/clusters")}
+      />
+      <ConfirmDialog
+        isOpen={deleteOpen}
+        onClose={() => setDeleteOpen(false)}
+        onConfirm={() => selected && deleteMutation.mutate(selected.cluster.id)}
+        title={`Delete "${selected?.cluster.name ?? ""}"?`}
+        description={
+          <>
+            Member hosts and VIPs will be <span className="font-medium text-foreground">detached</span> (they survive —
+            only the grouping is gone). This action cannot be undone.
+          </>
+        }
+        confirmLabel="Delete cluster"
+        cancelLabel="Cancel"
+        variant="danger"
+        icon={<Trash2 size={18} strokeWidth={2} />}
+        isLoading={deleteMutation.isPending}
       />
     </div>
   );

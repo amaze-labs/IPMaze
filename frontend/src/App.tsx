@@ -14,7 +14,6 @@ import { HostDetailsPage } from "@/pages/HostDetailsPage";
 import { AppliancesPage } from "@/pages/AppliancesPage";
 import { VipsPage } from "@/pages/VipsPage";
 import { ClustersPage } from "@/pages/ClustersPage";
-import { ClusterDetailsPage } from "@/pages/ClusterDetailsPage";
 import { WifisPage } from "@/pages/WifisPage";
 import { WifiDetailsPage } from "@/pages/WifiDetailsPage";
 import { LabelsPage } from "@/pages/LabelsPage";
@@ -49,7 +48,7 @@ export default function App() {
         <Route path="/vips" element={<VipsPage />} />
         <Route path="/vips/:vipId" element={<VipsPage />} />
         <Route path="/clusters" element={<ClustersPage />} />
-        <Route path="/clusters/:clusterId" element={<ClusterDetailsPage />} />
+        <Route path="/clusters/:clusterId" element={<ClustersPage />} />
         <Route path="/wifis" element={<WifisPage />} />
         <Route path="/wifis/:wifiId" element={<WifiDetailsPage />} />
         <Route path="/labels" element={<LabelsPage />} />

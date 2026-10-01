@@ -40,6 +40,8 @@ interface ClusterFormModalProps {
   vips: Vip[];
   /** Fired with the freshly created cluster after a successful CREATE only. */
   onCreated?: (cluster: Cluster) => void;
+  /** Fired after the modal's own Delete succeeded. */
+  onDeleted?: () => void;
 }
 
 interface FormValues {
@@ -96,6 +98,7 @@ export function ClusterFormModal({
   hosts,
   vips,
   onCreated,
+  onDeleted,
 }: ClusterFormModalProps) {
   const queryClient = useQueryClient();
   const { canWrite } = useTenant();
@@ -174,6 +177,7 @@ export function ClusterFormModal({
       queryClient.invalidateQueries({ queryKey: ["sites"] });
       setConfirmDeleteOpen(false);
       onClose();
+      onDeleted?.();
     },
   });
 

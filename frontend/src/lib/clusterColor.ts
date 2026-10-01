@@ -22,6 +22,8 @@
 export interface ClusterPaletteEntry {
   borderColor: string; // CSS color string — apply via inline `style`
   color: string;
+  /** Faint wash of the same hue, for blocks (the Clusters board), not chips. */
+  fill: string;
 }
 
 function hashHue(s: string): number {
@@ -43,5 +45,6 @@ export function clusterColor(clusterId: string): ClusterPaletteEntry {
   return {
     borderColor: `hsl(${hue} 80% var(--chip-l) / 0.6)`,
     color: `hsl(${hue} 80% var(--chip-l))`,
+    fill: `hsl(${hue} 80% var(--chip-l) / 0.08)`,
   };
 }
