@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Spinner } from "@heroui/react";
 import { FilterX, Network as NetworkIcon, Plus, RefreshCw, Router, Wifi as WifiIcon } from "lucide-react";
@@ -23,6 +23,7 @@ import {
 import { usePersistedChoice } from "@/lib/usePersistedChoice";
 import { useSiteScopedFilters } from "@/lib/useSiteScope";
 import { SECURITY_RANK, bandNumber, parseBands, securityGroup, type SecurityGroup } from "@/lib/wifi";
+import { useSearchShortcut } from "@/lib/useSearchShortcut";
 
 const NO_WIFIS: Wifi[] = [];
 const NO_OVERVIEW: WifiOverview[] = [];
@@ -86,24 +87,7 @@ export function WifisPage() {
   }, [wifis, overviewById, filters, sort]);
 
   // "/" focuses the search, Esc clears it.
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      const el = document.activeElement;
-      if (el?.closest('[role="dialog"], [role="alertdialog"]')) return;
-      const typing =
-        el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || (el as HTMLElement | null)?.isContentEditable;
-      if (e.key === "/" && !typing && !e.metaKey && !e.ctrlKey && !e.altKey) {
-        // Capture phase + stop: the app-wide "/" palette must not open too.
-        e.preventDefault();
-        e.stopPropagation();
-        searchRef.current?.focus();
-      } else if (e.key === "Escape" && el === searchRef.current) {
-        setFilters({ ...filters, search: "" });
-      }
-    };
-    window.addEventListener("keydown", onKey, true);
-    return () => window.removeEventListener("keydown", onKey, true);
-  }, [filters, setFilters]);
+  useSearchShortcut(searchRef, { onEscape: () => setFilters({ ...filters, search: "" }) });
 
   const openCreate = () => {
     setEditing(null);

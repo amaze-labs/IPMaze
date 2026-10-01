@@ -25,6 +25,7 @@ import { ipInCidr } from "@/lib/ip";
 import { intToIp, ipToInt } from "@/lib/subnet";
 import { aggregateUsage } from "@/lib/utilization";
 import { advertisedNetworkIds, deriveSupernets, overlayNetworkIds } from "@/lib/overlaySupernets";
+import { useSearchShortcut } from "@/lib/useSearchShortcut";
 
 interface Filters {
   siteId: string | null;
@@ -192,8 +193,6 @@ export function NetworksPage() {
   const selectRef = useRef(select);
   selectRef.current = select;
   const hitNetworkId = hitNetwork?.id ?? null;
-  const hitNetworkIdRef = useRef(hitNetworkId);
-  hitNetworkIdRef.current = hitNetworkId;
   const prevIpQuery = useRef<string | null>(null);
   useEffect(() => {
     const had = prevIpQuery.current;
@@ -206,32 +205,18 @@ export function NetworksPage() {
     if (hitNetworkId && hitNetworkId !== networkIdRef.current && isSplit()) selectRef.current(hitNetworkId, true);
   }, [ipQuery, hitNetworkId]);
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      const el = document.activeElement;
-      // A modal owns the keyboard: "/" must not pull focus out from under it.
-      if (el?.closest('[role="dialog"], [role="alertdialog"]')) return;
-      const inSearch = el === searchInputRef.current;
-      const typing =
-        el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || (el as HTMLElement | null)?.isContentEditable;
-      if (e.key === "/" && !typing && !e.metaKey && !e.ctrlKey && !e.altKey) {
-        // Capture phase + stop: the app-wide "/" (search palette) must not
-        // also open on top of the list's own search box.
-        e.preventDefault();
-        e.stopPropagation();
-        searchInputRef.current?.focus();
-      } else if (e.key === "Escape" && inSearch) {
-        setSearch("");
-        setHighlightIp(null);
-      } else if (e.key === "Enter" && inSearch) {
-        const id = hitNetworkIdRef.current;
-        // Already open: a second push would only duplicate the history entry.
-        if (id && id !== networkIdRef.current) selectRef.current(id);
-      }
-    };
-    window.addEventListener("keydown", onKey, true);
-    return () => window.removeEventListener("keydown", onKey, true);
-  }, []);
+  // "/" focuses the search, Esc clears it, Enter opens the network the
+  // search hit.
+  useSearchShortcut(searchInputRef, {
+    onEscape: () => {
+      setSearch("");
+      setHighlightIp(null);
+    },
+    onEnter: () => {
+      // Already open: a second push would only duplicate the history entry.
+      if (hitNetworkId && hitNetworkId !== networkIdRef.current) selectRef.current(hitNetworkId);
+    },
+  });
 
   // A highlight only means something inside the network on screen (the map's
   // readout would otherwise offer "Add host here" for a foreign address).

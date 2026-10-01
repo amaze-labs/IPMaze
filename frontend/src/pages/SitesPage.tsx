@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import { Spinner } from "@heroui/react";
@@ -18,6 +18,7 @@ import { looksLikeIp } from "@/lib/ip";
 import { findSiteForIp, matchSite } from "@/lib/siteSearch";
 import { useNow } from "@/lib/useNow";
 import { usePersistedChoice } from "@/lib/usePersistedChoice";
+import { useSearchShortcut } from "@/lib/useSearchShortcut";
 
 const NO_SITES: Site[] = [];
 const NO_OVERVIEW: SiteOverview[] = [];
@@ -116,30 +117,13 @@ export function SitesPage() {
   }, [answer, sites, q, sort, overviewById]);
 
   // ---- keyboard: "/" focuses the search, Esc clears it, Enter opens a lone result
-  const keys = useRef({ only: null as string | null });
-  keys.current.only = q && shown.length === 1 ? shown[0].id : null;
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      const el = document.activeElement;
-      // A modal owns the keyboard: "/" must not pull focus out from under it.
-      if (el?.closest('[role="dialog"], [role="alertdialog"]')) return;
-      const inSearch = el === searchRef.current;
-      const typing =
-        el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || (el as HTMLElement | null)?.isContentEditable;
-      if (e.key === "/" && !typing && !e.metaKey && !e.ctrlKey && !e.altKey) {
-        // Capture phase + stop: the app-wide "/" palette must not open too.
-        e.preventDefault();
-        e.stopPropagation();
-        searchRef.current?.focus();
-      } else if (e.key === "Escape" && inSearch) {
-        setSearch("");
-      } else if (e.key === "Enter" && inSearch && keys.current.only) {
-        navigate(`/sites/${keys.current.only}`);
-      }
-    };
-    window.addEventListener("keydown", onKey, true);
-    return () => window.removeEventListener("keydown", onKey, true);
-  }, [navigate]);
+  const only = q && shown.length === 1 ? shown[0].id : null;
+  useSearchShortcut(searchRef, {
+    onEscape: () => setSearch(""),
+    onEnter: () => {
+      if (only) navigate(`/sites/${only}`);
+    },
+  });
 
   let body;
   if (sitesQuery.isLoading || overviewQuery.isLoading) {

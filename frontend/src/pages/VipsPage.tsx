@@ -17,6 +17,7 @@ import { useFullBleedLayout } from "@/components/layout/PageLayoutContext";
 import { VipFormModal } from "@/components/vips/VipFormModal";
 import VipDetailPane from "@/components/vips/split/VipDetailPane";
 import { VipListPane } from "@/components/vips/split/VipListPane";
+import { useSearchShortcut } from "@/lib/useSearchShortcut";
 
 const NO_VIPS: Vip[] = [];
 const NO_NETWORKS: Network[] = [];
@@ -86,24 +87,7 @@ export function VipsPage() {
   });
 
   // "/" focuses the search, Esc clears it.
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      const el = document.activeElement;
-      if (el?.closest('[role="dialog"], [role="alertdialog"]')) return;
-      const typing =
-        el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || (el as HTMLElement | null)?.isContentEditable;
-      if (e.key === "/" && !typing && !e.metaKey && !e.ctrlKey && !e.altKey) {
-        // Capture phase + stop: the app-wide "/" palette must not open too.
-        e.preventDefault();
-        e.stopPropagation();
-        searchRef.current?.focus();
-      } else if (e.key === "Escape" && el === searchRef.current) {
-        setSearch("");
-      }
-    };
-    window.addEventListener("keydown", onKey, true);
-    return () => window.removeEventListener("keydown", onKey, true);
-  }, []);
+  useSearchShortcut(searchRef, { onEscape: () => setSearch("") });
 
   if (vipsQ.isLoading || networksQ.isLoading) {
     return (

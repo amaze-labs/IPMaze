@@ -19,6 +19,7 @@ import { useHostsFilters } from "@/components/hosts/useHostsFilters";
 import { Button } from "@/components/ui/Button";
 import { ancestorsOf, buildHostTree, groupHosts, parentKeys, visibleWithContext, type GroupBy } from "@/lib/hostTree";
 import { usePersistedChoice } from "@/lib/usePersistedChoice";
+import { useSearchShortcut } from "@/lib/useSearchShortcut";
 
 const VIEWS = ["tree", "flat"] as const;
 const DENSITIES = ["comfortable", "compact"] as const;
@@ -155,30 +156,13 @@ export function HostsPage() {
   const closeEdit = useCallback(() => setEditingHost(null), []);
 
   // ---- keyboard: "/" focuses the search, Esc clears it, Enter opens the answer
-  const keys = useRef({ patch, owner: highlight?.hostId ?? null });
-  keys.current = { patch, owner: highlight?.hostId ?? null };
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      const el = document.activeElement;
-      // A modal owns the keyboard: "/" must not pull focus out from under it.
-      if (el?.closest('[role="dialog"], [role="alertdialog"]')) return;
-      const inSearch = el === searchRef.current;
-      const typing =
-        el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || (el as HTMLElement | null)?.isContentEditable;
-      if (e.key === "/" && !typing && !e.metaKey && !e.ctrlKey && !e.altKey) {
-        // Capture phase + stop: the app-wide "/" palette must not open too.
-        e.preventDefault();
-        e.stopPropagation();
-        searchRef.current?.focus();
-      } else if (e.key === "Escape" && inSearch) {
-        keys.current.patch({ search: "" });
-      } else if (e.key === "Enter" && inSearch && keys.current.owner) {
-        setOpenPanelId(keys.current.owner);
-      }
-    };
-    window.addEventListener("keydown", onKey, true);
-    return () => window.removeEventListener("keydown", onKey, true);
-  }, []);
+  const owner = highlight?.hostId ?? null;
+  useSearchShortcut(searchRef, {
+    onEscape: () => patch({ search: "" }),
+    onEnter: () => {
+      if (owner) setOpenPanelId(owner);
+    },
+  });
 
   // ---- counts and pills ---------------------------------------------------
   const labels = useMemo(() => {
