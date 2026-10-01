@@ -234,6 +234,11 @@ export function TextAreaInput({
         {...textAreaProps}
         onChange={onChange}
         rows={minRows}
+        // `field-sizing: content` ignores `rows`, so the floor is a
+        // min-height of minRows lines plus HeroUI's .textarea chrome (py-2
+        // and a 1px border): one row is its own 38px, three rows is three
+        // lines tall, and the field still grows with its content from there.
+        style={{ minHeight: `calc(${minRows}lh + 1rem + 2px)`, ...textAreaProps.style }}
         className={cn("field-sizing-content resize-none", inputClassName)}
       />
       {description != null && <Description>{description}</Description>}
