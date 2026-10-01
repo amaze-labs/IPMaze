@@ -76,7 +76,7 @@ function LinkLine({ site }: { site: Site }) {
     const gbit = Math.max(down ?? 0, up ?? 0) >= GBIT_THRESHOLD_MBPS;
     const fmt = (v: number | null | undefined) => (v != null ? formatMbps(v, gbit) : "—");
     const sub = down != null || up != null ? ` · subscribed ${fmt(down)}↓ / ${fmt(up)}↑` : " · no subscription recorded";
-    return <span className="truncate text-xs text-default-400">No agent{sub}</span>;
+    return <span className="truncate text-xs text-default-400">No speedtest{sub}</span>;
   }
   const m = "text-default-400";
   return (
@@ -103,7 +103,7 @@ function PublicLine({ site, now }: { site: Site; now: number }) {
     <>
       <span className="truncate font-mono text-[12.5px] tabular-nums">{pub.value}</span>
       <span className="whitespace-nowrap text-[10.5px] text-default-400">
-        {pub.source === "subscribed" ? "subscribed" : pub.age ? `agent · ${pub.age}` : "agent"}
+        {pub.source === "subscribed" ? "subscribed" : pub.age ? `reported · ${pub.age}` : "reported"}
       </span>
     </>
   );

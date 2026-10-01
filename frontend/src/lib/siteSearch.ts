@@ -4,7 +4,7 @@
  * - free text (`matchSite`): case-insensitive substring over name,
  *   description, ISP (from the latest speedtest) and the public addresses;
  * - an exact address (`findSiteForIp`): the site whose network, subscribed
- *   public subnet or agent-reported public IP contains it, so the page can
+ *   public subnet or reported public IP contains it, so the page can
  *   print "10.10.20.43 is in 10.10.20.0/24 at Azzate" in its answer strip.
  */
 import type { Network, Site } from "@/api/schemas";
@@ -32,8 +32,8 @@ export type SiteIpHit =
       site: Site;
       network?: undefined;
       /** `subscribed`: inside `site.public_subnet` (value = the subnet);
-       *  `agent`: equal to `site.current_public_ip` (value = that IP). */
-      public: { value: string; source: "subscribed" | "agent" };
+       *  `reported`: equal to `site.current_public_ip` (value = that IP). */
+      public: { value: string; source: "subscribed" | "reported" };
     };
 
 /** Comparable form of an address: canonical dotted IPv4, lowercased IPv6. */
@@ -47,7 +47,7 @@ function comparable(s: string): string {
  *  1. a network of one of `sites` containing it (longest prefix, via
  *     `findOwningNetwork`);
  *  2. a site whose subscribed `public_subnet` contains it;
- *  3. a site whose agent-reported `current_public_ip` equals it.
+ *  3. a site whose reported `current_public_ip` equals it.
  *  Ties within 2 / 3 go to the first site in `sites` order. */
 export function findSiteForIp(
   ip: string,
@@ -74,7 +74,7 @@ export function findSiteForIp(
   for (const site of sites) {
     const pub = site.current_public_ip?.trim();
     if (pub && comparable(pub) === want) {
-      return { site, public: { value: pub, source: "agent" } };
+      return { site, public: { value: pub, source: "reported" } };
     }
   }
   return null;

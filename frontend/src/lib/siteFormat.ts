@@ -70,7 +70,7 @@ export interface LinkLine {
 
 /** The card's link line: latest speedtest vs subscription, one unit for the
  *  whole line (Gbit/s as soon as any of its values reaches 10 000 Mbit/s).
- *  Null when the site has no speedtest — the caller prints "No agent". */
+ *  Null when the site has no speedtest — the caller prints "No speedtest". */
 export function linkLine(site: Site): LinkLine | null {
   const st = site.latest_speedtest;
   if (!st) return null;
@@ -91,24 +91,26 @@ export function linkLine(site: Site): LinkLine | null {
 
 export type SpeedtestTone = "fresh" | "stale" | "none";
 
-/** The photo-band chip: how long ago the agent last reported. `none` ("No
- *  agent") when the site has no speedtest; `stale` past 2 h. */
+/** The photo-band chip: how long ago the latest speedtest ran. `none` ("No
+ *  speedtest") when the site has none; `stale` past 2 h. */
 export function speedtestAge(
   site: Site,
   now: number | Date,
 ): { label: string; tone: SpeedtestTone } {
   const age = ageOf(site.latest_speedtest?.measured_at, now);
-  if (age == null) return { label: "No agent", tone: "none" };
+  if (age == null) return { label: "No speedtest", tone: "none" };
   return { label: formatAge(age), tone: age > SPEEDTEST_STALE_MS ? "stale" : "fresh" };
 }
 
-export type PublicAddressSource = "subscribed" | "agent";
+export type PublicAddressSource = "subscribed" | "reported";
 
 /** The site's public address and where it comes from. The subscribed
- *  `public_subnet` wins over the agent-reported `current_public_ip` (it is
- *  what the operator declared; the agent's IP is an observation). `age` is
- *  set only for the agent source, when the report time is known. Null when
- *  neither is recorded. */
+ *  `public_subnet` wins over the reported `current_public_ip` (it is what the
+ *  operator declared; the reported IP is an observation). `reported` makes no
+ *  claim about who sent it — the speedtest agent, an IP-only probe or a
+ *  script all write the same field (#182). `age` is set only for the
+ *  reported source, when the report time is known. Null when neither is
+ *  recorded. */
 export function publicAddress(
   site: Site,
   now: number | Date = Date.now(),
@@ -119,6 +121,6 @@ export function publicAddress(
   if (!ip) return null;
   const age = ageOf(site.public_ip_updated_at, now);
   return age == null
-    ? { value: ip, source: "agent" }
-    : { value: ip, source: "agent", age: formatAge(age) };
+    ? { value: ip, source: "reported" }
+    : { value: ip, source: "reported", age: formatAge(age) };
 }

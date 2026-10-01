@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 
 export interface SiteFactTilesProps {
   site: Site;
-  /** Opens the site editor from the "Subscription · add" hint (no-agent
+  /** Opens the site editor from the "Subscription · add" hint (no-speedtest
    *  layout). Omitted, or without write access, the hint has no link. */
   onEdit?: () => void;
   canWrite?: boolean;
@@ -63,7 +63,7 @@ function CopyButton({ value }: { value: string }) {
   );
 }
 
-/** `.2` for an agent IP in the same /24 as the subscribed subnet — the tile
+/** `.2` for a reported IP in the same /24 as the subscribed subnet — the tile
  *  is narrow and the first three octets are right above it. */
 const inSubnetShort = (ip: string, subnet: string) => {
   const head = (v: string) => v.split("/")[0].split(".").slice(0, 3).join(".");
@@ -120,7 +120,7 @@ export function SiteFactTiles({ site, onEdit, canWrite = false, now = Date.now()
   const pub = publicAddress(site, now);
   const measuredAge = st ? formatAge(now - Date.parse(st.measured_at)) : null;
   const ago = (a: string) => (a === "just now" ? a : `${a} ago`);
-  const agentIpAge = (() => {
+  const reportedIpAge = (() => {
     if (!site.public_ip_updated_at) return null;
     const t = Date.parse(site.public_ip_updated_at);
     return Number.isNaN(t) ? null : formatAge(now - t);
@@ -134,10 +134,10 @@ export function SiteFactTiles({ site, onEdit, canWrite = false, now = Date.now()
       sub={
         !pub
           ? "none recorded"
-          : pub.source === "agent"
-            ? `reported by agent${pub.age ? ` · ${ago(pub.age)}` : ""}`
+          : pub.source === "reported"
+            ? `reported${pub.age ? ` · ${ago(pub.age)}` : ""}`
             : site.current_public_ip
-              ? `subscribed · ${inSubnetShort(site.current_public_ip, pub.value)} seen${agentIpAge ? ` ${ago(agentIpAge)}` : ""}`
+              ? `subscribed · ${inSubnetShort(site.current_public_ip, pub.value)} seen${reportedIpAge ? ` ${ago(reportedIpAge)}` : ""}`
               : "subscribed"
       }
     >
@@ -167,7 +167,11 @@ export function SiteFactTiles({ site, onEdit, canWrite = false, now = Date.now()
               <Radar size={16} aria-hidden />
             </div>
             <div className="min-w-0 flex-1 basis-[calc(100%-3.5rem)] @3xl:basis-0">
-              <div className="text-sm font-semibold">No speedtest agent has reported for this site</div>
+              <div className="text-sm font-semibold">
+                {site.current_public_ip?.trim()
+                  ? `No speedtest yet — the public IP is reported${reportedIpAge ? ` (${ago(reportedIpAge)})` : ""}, but no speedtest has run here`
+                  : "No speedtest agent has reported for this site"}
+              </div>
               <p className="mt-0.5 text-xs text-default-400">
                 Nothing to compare against a subscription either. Run the{" "}
                 <span className="font-mono">ipmaze-speedtest</span> sidecar on this site's network with:

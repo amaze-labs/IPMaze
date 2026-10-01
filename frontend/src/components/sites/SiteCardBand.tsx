@@ -30,10 +30,10 @@ const DOT = {
 export function SiteCardBand({ site, now }: { site: Site; now: number }) {
   const age = speedtestAge(site, now);
   const label =
-    age.tone === "none" ? "No agent" : age.label === "just now" ? "Reported just now" : `Reported ${age.label} ago`;
+    age.tone === "none" ? "No speedtest" : age.label === "just now" ? "Reported just now" : `Reported ${age.label} ago`;
   const title =
     age.tone === "none"
-      ? "The speedtest agent has never reported for this site"
+      ? "No speedtest has been reported for this site"
       : `Latest speedtest ${age.label === "just now" ? "just now" : `${age.label} ago`}` +
         (age.tone === "stale" ? " — older than 2 h" : "");
 

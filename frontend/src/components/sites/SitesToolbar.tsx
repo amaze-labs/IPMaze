@@ -82,7 +82,7 @@ function HitText({ q, hit }: { q: ReactNode; hit: SiteIpHit }) {
       </>
     );
   }
-  return <>{q} is the public address of {site}, as reported by its speedtest agent.</>;
+  return <>{q} is the reported public address of {site}.</>;
 }
 
 export function SitesToolbar(p: SitesToolbarProps) {

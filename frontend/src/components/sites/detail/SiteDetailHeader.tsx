@@ -128,7 +128,7 @@ export function SiteDetailHeader({
               title={
                 site.latest_speedtest
                   ? `Latest speedtest: ${new Date(site.latest_speedtest.measured_at).toLocaleString()}`
-                  : "The speedtest agent has never reported for this site"
+                  : "No speedtest has been reported for this site"
               }
             >
               <span
@@ -138,7 +138,7 @@ export function SiteDetailHeader({
                   age.tone === "none" ? "border-[1.5px] border-default-400" : TONE_DOT[age.tone]
                 )}
               />
-              {age.tone === "none" ? "No agent" : age.label === "just now" ? "Reported just now" : `Reported ${age.label} ago`}
+              {age.tone === "none" ? "No speedtest" : age.label === "just now" ? "Reported just now" : `Reported ${age.label} ago`}
             </span>
 
             <CopyChip value={`${site.latitude}, ${site.longitude}`} label="coordinates">
@@ -151,7 +151,7 @@ export function SiteDetailHeader({
                 <Globe size={11} aria-hidden className="text-default-400" />
                 {pub.value}
                 <span className="font-sans text-default-400">
-                  · {pub.source === "subscribed" ? "subscribed" : pub.age ? `agent · ${pub.age}` : "agent"}
+                  · {pub.source === "subscribed" ? "subscribed" : pub.age ? `reported · ${pub.age}` : "reported"}
                 </span>
               </CopyChip>
             )}
