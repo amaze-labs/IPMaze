@@ -9,7 +9,7 @@ export function SiteSection({ title, count, hint, children, footer }: {
   title: string; count?: number; hint?: ReactNode; children: ReactNode; footer?: ReactNode;
 }) {
   return (
-    <section className="@container mb-3.5 overflow-hidden rounded-3xl border border-foreground/[0.06] bg-content1/60">
+    <section className="@container isolate mb-3.5 overflow-hidden rounded-3xl [clip-path:inset(0_round_1.5rem)] border border-foreground/[0.06] bg-content1/60">
       <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 px-4 pb-2.5 pt-3.5 sm:px-5">
         <h2 className="text-sm font-semibold">{title}</h2>
         {count != null && (

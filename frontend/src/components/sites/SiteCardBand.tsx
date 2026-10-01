@@ -37,8 +37,13 @@ export function SiteCardBand({ site, now }: { site: Site; now: number }) {
       : `Latest speedtest ${age.label === "just now" ? "just now" : `${age.label} ago`}` +
         (age.tone === "stale" ? " — older than 2 h" : "");
 
+  // The map is composited (a MapLibre WebGL canvas in Leaflet's translate3d
+  // panes), and some engines (Safari) clip a composited layer to the card's
+  // plain rectangle, ignoring its radius: the map came out square at the
+  // card's top corners. A clip-path is a real mask, so the band trims the
+  // map itself, to the card's inner radius (20px minus the 1px border).
   return (
-    <div className="relative h-24 shrink-0 overflow-hidden border-b border-foreground/[0.08] bg-content2">
+    <div className="relative isolate h-24 shrink-0 overflow-hidden border-b border-foreground/[0.08] bg-content2 [clip-path:inset(0_round_19px_19px_0_0)]">
       {/* Decorative: the card itself is the link, so the map must not take
           the click (or show Leaflet's grab cursor). */}
       <div aria-hidden className="pointer-events-none absolute inset-0">

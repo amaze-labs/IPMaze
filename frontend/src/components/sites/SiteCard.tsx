@@ -184,7 +184,7 @@ export const SiteCard = memo(function SiteCard({ site, overview, peers, now, hig
     <article
       onClick={open}
       className={cn(
-        "group relative flex cursor-pointer min-w-0 flex-col overflow-hidden rounded-[20px] border border-foreground/[0.08] bg-content1 transition-[border-color,box-shadow]",
+        "group relative isolate flex cursor-pointer min-w-0 flex-col overflow-hidden rounded-[20px] border border-foreground/[0.08] bg-content1 transition-[border-color,box-shadow]",
         "hover:border-primary/40 hover:shadow-lg",
         "has-[[data-card-link]:focus-visible]:ring-2 has-[[data-card-link]:focus-visible]:ring-primary"
       )}

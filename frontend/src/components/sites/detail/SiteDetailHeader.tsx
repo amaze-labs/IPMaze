@@ -112,7 +112,7 @@ export function SiteDetailHeader({
       </Link>
 
       <div className="flex flex-wrap items-start gap-4 sm:flex-nowrap">
-        <div className="h-14 w-14 shrink-0 overflow-hidden rounded-2xl border border-foreground/[0.08] bg-content2 sm:h-[76px] sm:w-[76px]">
+        <div className="isolate h-14 w-14 shrink-0 overflow-hidden rounded-2xl [clip-path:inset(0_round_1rem)] border border-foreground/[0.08] bg-content2 sm:h-[76px] sm:w-[76px]">
           <SiteThumb site={site} />
         </div>
 
