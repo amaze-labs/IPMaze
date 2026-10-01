@@ -1,6 +1,6 @@
 import type { ApplianceOverview, HostOverview } from "@/api/schemas";
 import { currentNodeId } from "@/lib/hostTree";
-import { COL, Drawing, vlanColor, type El } from "@/lib/infra/draw";
+import { COL, Drawing, textW, vlanColor, type El } from "@/lib/infra/draw";
 import type { InfraModel, SiteModel } from "@/lib/infra/model";
 
 /**
@@ -11,11 +11,15 @@ import type { InfraModel, SiteModel } from "@/lib/infra/model";
  * for the bond's device row, or — for a VM — the cable of the node it is
  * known to run on. A VLAN spanning three switches is one row, three cells.
  */
-const HW = 84, HH = 34, GAP = 8, PER = 6;
-const ROWHEAD = 440, COLW = PER * (HW + GAP) + 40, CG = 170;
+// HW / COLW are sized per site from its longest host and appliance names.
+let HW = 84, COLW = 6 * (84 + 8) + 40, ROWHEAD = 440;
+const HH = 34, GAP = 8, PER = 6, CG = 170;
 const NONE = "__none__";
 
 export function drawMatrixSite(d: Drawing, m: InfraModel, s: SiteModel): string {
+  HW = Math.min(240, Math.max(84, ...s.hosts.map((h) => textW(h.hostname, 12) + 14)));
+  COLW = Math.max(PER * (HW + GAP) + 40, ...s.appliances.map((a) => Math.max(textW(`▦  ${a.name}`, 32), textW(a.model ?? "", 18)) + 80));
+  ROWHEAD = Math.max(440, ...s.networks.map((n) => Math.max(textW(n.subnet, 34), textW(`${n.description ?? "Network"} · VLAN ${n.vlan ?? ""}`, 22)) + 60));
   // ---- which appliance each (host, network) goes through ----------------
   const hostById = m.hostById;
   const ifaceAppliance = (h: HostOverview, ifaceId: string): string | null => {
@@ -148,7 +152,7 @@ export function drawMatrixSite(d: Drawing, m: InfraModel, s: SiteModel): string 
         const phys = hst.kind === "physical";
         const hx = x + 30 + (k % PER) * (HW + GAP), hy = y + 52 + Math.floor(k / PER) * (HH + GAP);
         d.rect({ x: hx, y: hy, width: HW, height: HH, strokeColor: phys ? COL.phys : COL.vm, backgroundColor: phys ? COL.physBg : COL.vmBg });
-        d.text({ x: hx + 6, y: hy + 9, text: hst.hostname.length > 11 ? `${hst.hostname.slice(0, 10)}…` : hst.hostname, size: 12, link: `/hosts/${hst.id}` });
+        d.text({ x: hx + 6, y: hy + 9, text: hst.hostname, size: 12, link: `/hosts/${hst.id}` });
       });
     });
     y += h + 24;

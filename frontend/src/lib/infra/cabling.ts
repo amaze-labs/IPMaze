@@ -1,6 +1,6 @@
 import type { ApplianceOverview, HostOverview, OverviewPort } from "@/api/schemas";
 import { isCopper } from "@/lib/appliances";
-import { COL, Drawing, vlanColor } from "@/lib/infra/draw";
+import { COL, Drawing, textW, vlanColor } from "@/lib/infra/draw";
 import type { HostCable, InfraModel, SiteModel } from "@/lib/infra/model";
 import { resolvePanel } from "@/lib/panelLayout";
 
@@ -15,20 +15,44 @@ import { resolvePanel } from "@/lib/panelLayout";
  * host of its own (router, AP) sits at the port it is cabled to. VMs have no
  * cable: they are drawn inside the node they are known to run on.
  */
-const SLOT = 210, HOSTW = 176, HEAD = 300, PCOL = 54, GAPW = 30, PW = 44, PH = 32, FAN = 300, STUB = 26, SWH = 150;
+// SLOT / HOSTW / CHIPW are sized per site from its longest names (see sizeFor).
+let SLOT = 210, HOSTW = 176, CHIPW = 74, VM_PER_ROW = 2, LOOSEW = 98;
+const HEAD = 300, PCOL = 54, GAPW = 30, PW = 44, PH = 32, FAN = 300, STUB = 26, SWH = 150;
 
 type Occupant = { kind: "host"; host: HostOverview; cable: HostCable } | { kind: "appliance"; appliance: ApplianceOverview; port: OverviewPort };
 interface PortGeo { x: number; y: number; up: boolean }
 interface Band { a: ApplianceOverview; x: number; y: number; width: number; ports: Map<string, PortGeo>; spans: { above: [number, number, number]; below: [number, number, number] } }
 
+/** Box widths that fit every name of the site: hosts, appliances, VM chips. */
+function sizeFor(s: SiteModel) {
+  const vms = [...s.vmsByNode.values()].flat();
+  CHIPW = Math.max(74, ...vms.map((v) => textW(v.hostname, 11) + 14));
+  const sub = (c: HostCable) => `${c.port.role === "mgmt" ? "MGMT" : "p" + c.port.number} · ${c.ifName}${c.vlan != null ? ` · VLAN ${c.vlan}` : ""}`;
+  HOSTW = Math.min(
+    460,
+    Math.max(
+      176,
+      ...s.hosts.map((h) => textW(h.hostname, 20) + 36),
+      ...s.appliances.map((a) => Math.max(textW(a.name, 26), textW(a.model ?? "", 15)) + 34),
+      ...s.hostCables.map((c) => textW(sub(c), 13) + 30),
+      vms.length ? Math.min(2 * CHIPW + 34, 460) : 0
+    )
+  );
+  VM_PER_ROW = 2 * CHIPW + 34 <= HOSTW ? 2 : 1;
+  CHIPW = Math.min(CHIPW, HOSTW - 28);
+  SLOT = HOSTW + 34;
+  LOOSEW = Math.max(98, ...s.hosts.map((h) => textW(h.hostname, 12) + 14));
+}
+
 export function drawCablingSite(d: Drawing, m: InfraModel, s: SiteModel): string {
+  sizeFor(s);
   const cablesOf = new Map<string, HostCable[]>(); // appliance id → cables
   for (const c of s.hostCables) cablesOf.set(c.appliance.id, [...(cablesOf.get(c.appliance.id) ?? []), c]);
   const bands = s.appliances.filter((a) => cablesOf.has(a.id)).sort((x, y) => (cablesOf.get(y.id)!.length - cablesOf.get(x.id)!.length) || x.name.localeCompare(y.name));
   const bandIds = new Set(bands.map((a) => a.id));
 
   const vmCount = (h: HostOverview) => s.vmsByNode.get(h.id)?.length ?? 0;
-  const occH = (o: Occupant) => (o.kind === "appliance" ? 120 : vmCount(o.host) ? 70 + Math.ceil(vmCount(o.host) / 2) * 24 + 8 : 70);
+  const occH = (o: Occupant) => (o.kind === "appliance" ? 120 : vmCount(o.host) ? 70 + Math.ceil(vmCount(o.host) / VM_PER_ROW) * 24 + 8 : 70);
 
   // ---- who sits at which port (first come: a host / an appliance once) -----
   const placedHost = new Map<string, { band: string; port: string }>();
@@ -172,14 +196,14 @@ export function drawCablingSite(d: Drawing, m: InfraModel, s: SiteModel): string
   // ---- what has no place on a band ---------------------------------------
   const loose = (title: string, hosts: HostOverview[]) => {
     if (!hosts.length) return;
-    const WC = 10;
-    d.rect({ x: 0, y, width: WC * 104 + 40, height: Math.ceil(hosts.length / WC) * 40 + 90, strokeColor: COL.mute, backgroundColor: "transparent", strokeStyle: "dashed" });
+    const WC = Math.max(3, Math.floor(1100 / (LOOSEW + 6)));
+    d.rect({ x: 0, y, width: WC * (LOOSEW + 6) + 40, height: Math.ceil(hosts.length / WC) * 40 + 90, strokeColor: COL.mute, backgroundColor: "transparent", strokeStyle: "dashed" });
     d.text({ x: 20, y: y + 16, text: `${title} · ${hosts.length}`, size: 20, color: COL.mute });
     hosts.forEach((h, i) => {
-      const hx = 20 + (i % WC) * 104, hy = y + 60 + Math.floor(i / WC) * 40;
+      const hx = 20 + (i % WC) * (LOOSEW + 6), hy = y + 60 + Math.floor(i / WC) * 40;
       const vc = vlanColor(firstVlan(h));
-      d.rect({ x: hx, y: hy, width: 98, height: 32, strokeColor: vc, backgroundColor: h.kind === "virtual" ? COL.vmBg : COL.white });
-      d.text({ x: hx + 6, y: hy + 8, text: h.hostname.length > 12 ? `${h.hostname.slice(0, 11)}…` : h.hostname, size: 12, link: `/hosts/${h.id}` });
+      d.rect({ x: hx, y: hy, width: LOOSEW, height: 32, strokeColor: vc, backgroundColor: h.kind === "virtual" ? COL.vmBg : COL.white });
+      d.text({ x: hx + 6, y: hy + 8, text: h.hostname, size: 12, link: `/hosts/${h.id}` });
     });
     y += Math.ceil(hosts.length / WC) * 40 + 160;
   };
@@ -200,15 +224,15 @@ const cableColor = (c: HostCable) => vlanColor(c.vlan);
 function hostBox(d: Drawing, s: SiteModel, x: number, y: number, h: HostOverview, c: HostCable) {
   const vms = s.vmsByNode.get(h.id) ?? [];
   const vc = vlanColor(c.vlan ?? firstVlan(h));
-  const height = vms.length ? 70 + Math.ceil(vms.length / 2) * 24 + 8 : 70;
+  const height = vms.length ? 70 + Math.ceil(vms.length / VM_PER_ROW) * 24 + 8 : 70;
   d.rect({ x, y, width: HOSTW, height, strokeColor: vc, backgroundColor: COL.white, strokeWidth: 2 });
   d.rect({ x, y, width: 10, height, strokeColor: vc, backgroundColor: vc, roundness: null });
-  d.text({ x: x + 18, y: y + 10, text: h.hostname.length > 14 ? `${h.hostname.slice(0, 13)}…` : h.hostname, size: 20, link: `/hosts/${h.id}` });
+  d.text({ x: x + 18, y: y + 10, text: h.hostname, size: 20, link: `/hosts/${h.id}` });
   d.text({ x: x + 18, y: y + 40, text: `${c.port.role === "mgmt" ? "MGMT" : "p" + c.port.number} · ${c.ifName}${c.vlan != null ? ` · VLAN ${c.vlan}` : ""}`, size: 13, color: COL.mute });
   vms.forEach((v, k) => {
-    const vx = x + 14 + (k % 2) * 80, vy = y + 70 + Math.floor(k / 2) * 24;
-    d.rect({ x: vx, y: vy, width: 74, height: 20, strokeColor: vlanColor(firstVlan(v)), backgroundColor: COL.vmBg });
-    d.text({ x: vx + 5, y: vy + 3, text: v.hostname.length > 10 ? `${v.hostname.slice(0, 9)}…` : v.hostname, size: 11, link: `/hosts/${v.id}` });
+    const vx = x + 14 + (k % VM_PER_ROW) * (CHIPW + 6), vy = y + 70 + Math.floor(k / VM_PER_ROW) * 24;
+    d.rect({ x: vx, y: vy, width: CHIPW, height: 20, strokeColor: vlanColor(firstVlan(v)), backgroundColor: COL.vmBg });
+    d.text({ x: vx + 5, y: vy + 3, text: v.hostname, size: 11, link: `/hosts/${v.id}` });
   });
 }
 

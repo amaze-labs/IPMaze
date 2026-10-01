@@ -31,6 +31,10 @@ export const vlanColor = (vlan: number | null | undefined) =>
   vlan == null ? COL.mute : VLAN_PALETTE[Math.abs(Math.floor(vlan / 10) + vlan) % VLAN_PALETTE.length];
 
 export const LOGO_FILE_ID = "ipmaze-logo";
+
+/** Width of a one-line text in Excalifont, a little generous: boxes are
+ *  sized from it so a name is never cut or spills out of its box. */
+export const textW = (text: string, size: number) => Math.ceil(text.length * size * 0.6);
 const FONT = 5; // Excalifont
 
 export class Drawing {
@@ -92,7 +96,7 @@ export class Drawing {
       containerId: null,
       lineHeight: 1.25,
       autoResize: true,
-      width: Math.ceil(size * 0.6 * Math.max(...lines.map((l) => l.length))),
+      width: Math.max(...lines.map((l) => textW(l, size))),
       height: Math.ceil(size * 1.25 * lines.length),
       // Not Excalidraw's own `link` (it puts an icon on every element):
       // InfraCanvas opens `customData.href` on a click.

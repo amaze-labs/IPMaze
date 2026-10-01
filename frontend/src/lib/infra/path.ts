@@ -1,6 +1,6 @@
 import type { ApplianceOverview, HostOverview, OverviewPort } from "@/api/schemas";
 import { currentNodeId } from "@/lib/hostTree";
-import { COL, Drawing, vlanColor } from "@/lib/infra/draw";
+import { COL, Drawing, textW, vlanColor } from "@/lib/infra/draw";
 import type { InfraModel, SiteModel } from "@/lib/infra/model";
 import { resolvePanel } from "@/lib/panelLayout";
 
@@ -92,7 +92,15 @@ export function hostPath(m: InfraModel, s: SiteModel, h: HostOverview) {
 
 export function drawPath(d: Drawing, m: InfraModel, s: SiteModel, h: HostOverview, vertical: boolean) {
   const { answer, start, cables, hops, edges, router } = hostPath(m, s, h);
-  const W = { host: 380, switch: 540, router: 400, ap: 360, internet: 300 } as const;
+  // node widths fit their longest name
+  const applW = Math.max(0, ...hops.map((x) => Math.max(textW(x.a.name, 34), textW(x.a.model ?? "", 17)) + 50));
+  const W = {
+    host: Math.max(380, textW(h.hostname, answer.node ? 26 : 32) + 80, answer.node ? textW(answer.node.hostname, 32) + 50 : 0, textW(answer.ip, 22) + 50),
+    switch: Math.max(540, applW),
+    router: Math.max(400, applW, answer.gateway ? textW(`gateway ${answer.gateway} · VLAN ${answer.vlan ?? ""}`, 17) + 80 : 0),
+    ap: Math.max(360, applW),
+    internet: 300,
+  };
   const H = { host: answer.node ? 300 : 190, switch: 230, router: 200, ap: 180, internet: 150 } as const;
   const STEP = 300;
   const kindOf = (a: ApplianceOverview) => (a.kind === "switch" ? "switch" : a.kind === "router" ? "router" : "ap");
@@ -140,10 +148,10 @@ export function drawPath(d: Drawing, m: InfraModel, s: SiteModel, h: HostOvervie
       } else {
         d.rect({ x, y, width: 12, height: hh, strokeColor: vc, backgroundColor: vc, roundness: null });
         d.text({ x: x + 24, y: y + 16, text: h.hostname, size: 32, link: `/hosts/${h.id}` });
-        d.text({ x: x + 24, y: y + 58, text: `${h.kind}${h.description ? ` · ${h.description}` : ""}`.slice(0, 40), size: 16, color: COL.mute });
+        d.text({ x: x + 24, y: y + 58, text: `${h.kind}${h.description ? ` · ${h.description}` : ""}`, size: 16, color: COL.mute });
         d.text({ x: x + 24, y: y + 96, text: answer.ip, size: 22, color: COL.net });
         d.text({ x: x + 24, y: y + 132, text: answer.vlan != null ? `VLAN ${answer.vlan}` : "no VLAN", size: 18, color: vc });
-        d.text({ x: x + 24, y: y + 158, text: `NICs: ${start.interfaces.filter((i) => !i.represents_bond_id).map((i) => i.name).join(" · ")}`.slice(0, 44), size: 14, color: COL.mute });
+        d.text({ x: x + 24, y: y + 158, text: `NICs: ${start.interfaces.filter((i) => !i.represents_bond_id).map((i) => i.name).join(" · ")}`, size: 14, color: COL.mute });
       }
       continue;
     }
