@@ -4,6 +4,7 @@ import { format, formatDistanceToNow } from "date-fns";
 import { ArrowLeft, ArrowRight, Boxes, MapPin, Pencil, Tag, Trash2 } from "lucide-react";
 
 import type { HostOverview, Label } from "@/api/schemas";
+import { EmptyState } from "@/components/common/EmptyState";
 import { FactTile } from "@/components/common/FactTile";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { UuidChip } from "@/components/common/UuidChip";
@@ -59,17 +60,15 @@ const count = "text-2xl";
 export default function LabelDetailPane(p: LabelDetailPaneProps) {
   if (!p.label) {
     return (
-      <div className="flex flex-1 flex-col items-center justify-center gap-2 px-6 py-24 text-center">
-        <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-foreground/[0.08] bg-content1 text-primary-300">
-          <Tag size={22} aria-hidden />
-        </div>
-        <p className="mt-2 text-lg font-semibold">{p.notFound ? "Label not found" : "Select a label"}</p>
-        <p className="text-sm text-default-400">
-          {p.notFound
+      <EmptyState
+        icon={<Tag size={22} aria-hidden />}
+        title={p.notFound ? "Label not found" : "Select a label"}
+        description={
+          p.notFound
             ? "It may have been deleted, or it is outside the current scope."
-            : `${plural(p.labelCount, "label")} on ${plural(p.rows.length, "host")}`}
-        </p>
-      </div>
+            : `${plural(p.labelCount, "label")} on ${plural(p.rows.length, "host")}`
+        }
+      />
     );
   }
 

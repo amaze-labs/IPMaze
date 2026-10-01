@@ -5,6 +5,7 @@ import { ArrowLeft, ArrowRight, Check, Copy, Pencil, Trash2, Waypoints } from "l
 
 import type { Cluster, HostOverview, Network, Site, Vip } from "@/api/schemas";
 import { ClusterChip } from "@/components/common/ClusterChip";
+import { EmptyState } from "@/components/common/EmptyState";
 import { FactTile } from "@/components/common/FactTile";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { UuidChip } from "@/components/common/UuidChip";
@@ -109,15 +110,12 @@ export default function VipDetailPane(p: VipDetailPaneProps) {
   const [copied, setCopied] = useState(false);
   if (!p.vip) {
     return (
-      <div className="flex flex-1 flex-col items-center justify-center gap-2 px-6 py-24 text-center">
-        <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-foreground/[0.08] bg-content1 text-vip">
-          <Waypoints size={22} aria-hidden />
-        </div>
-        <p className="mt-2 text-lg font-semibold">{p.notFound ? "VIP not found" : "Select a VIP"}</p>
-        <p className="text-sm text-default-400">
-          {p.notFound ? "It may have been deleted, or it is outside the current scope." : plural(p.vipCount, "VIP")}
-        </p>
-      </div>
+      <EmptyState
+        icon={<Waypoints size={22} aria-hidden />}
+        iconClassName="text-vip"
+        title={p.notFound ? "VIP not found" : "Select a VIP"}
+        description={p.notFound ? "It may have been deleted, or it is outside the current scope." : plural(p.vipCount, "VIP")}
+      />
     );
   }
 

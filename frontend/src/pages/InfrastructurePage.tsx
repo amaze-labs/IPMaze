@@ -270,11 +270,12 @@ export function InfrastructurePage() {
             action={{ label: "Retry", icon: <RefreshCw size={14} />, onClick: () => queries.forEach((q) => void q.refetch()) }}
           />
         ) : view === "path" && !pathHost ? (
-          <div className="flex h-full flex-col items-center justify-center gap-2 px-6 text-center">
-            <Share2 size={22} className="text-default-400" aria-hidden />
-            <p className="text-lg font-semibold">Pick a host</p>
-            <p className="max-w-sm text-sm text-default-400">Its path to the Internet is drawn here: its cables, every switch on the way, the router, the WAN.</p>
-          </div>
+          <EmptyState
+            className="h-full"
+            icon={<Share2 size={22} aria-hidden />}
+            title="Pick a host"
+            description="Its path to the Internet is drawn here: its cables, every switch on the way, the router, the WAN."
+          />
         ) : (
           <Suspense
             fallback={

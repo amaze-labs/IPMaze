@@ -45,7 +45,7 @@ export default function NetworkDetailPane(props: NetworkDetailPaneProps) {
 
   if (notFound) {
     return (
-      <div className={ROOT}>
+      <div className={`${ROOT} flex flex-col`}>
         <EmptyState
           icon={<NetworkIcon size={24} />}
           title="Network not found"
@@ -60,7 +60,7 @@ export default function NetworkDetailPane(props: NetworkDetailPaneProps) {
     const n = aggregate?.networks ?? 0;
     const s = aggregate?.sites ?? 0;
     return (
-      <div className={ROOT}>
+      <div className={`${ROOT} flex flex-col`}>
         <EmptyState
           icon={<NetworkIcon size={24} />}
           title="Select a network"
