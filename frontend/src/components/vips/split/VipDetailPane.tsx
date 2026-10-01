@@ -14,7 +14,7 @@ import { KindIcon } from "@/components/hosts/parts/HostBits";
 import { Button } from "@/components/ui/Button";
 import { intToIp, ipToInt } from "@/lib/subnet";
 import { cn, copyToClipboard, plural } from "@/lib/utils";
-import { eyebrow } from "@/components/common/Section";
+import { detailTitle, eyebrow } from "@/components/common/Section";
 
 export interface VipDetailPaneProps {
   vip: Vip | undefined;
@@ -123,7 +123,7 @@ export default function VipDetailPane(p: VipDetailPaneProps) {
             <button type="button" onClick={p.onBack} aria-label="Back to the VIPs" className="text-default-400 hover:text-foreground md:hidden">
               <ArrowLeft size={20} />
             </button>
-            <h2 className="font-mono text-[26px] font-medium tracking-tight text-vip sm:text-[30px]">{vip.ip}</h2>
+            <h2 className={`text-vip ${detailTitle}`}>{vip.ip}</h2>
             <Button size="sm" variant="ghost" isIconOnly aria-label="Copy IP" className="text-default-400" onPress={copy}>
               {copied ? <Check size={14} /> : <Copy size={14} />}
             </Button>

@@ -21,7 +21,7 @@ import { WifiJoinSheet } from "@/components/wifis/WifiJoinSheet";
 import { BandChips, PASSWORD_MASK, PasswordText, SecurityChip } from "@/components/wifis/parts";
 import { buildWifiQrPayload, copyToClipboard, plural } from "@/lib/utils";
 import { bandNumber, parseBands } from "@/lib/wifi";
-import { eyebrow } from "@/components/common/Section";
+import { detailTitle, eyebrow } from "@/components/common/Section";
 import { BackLink } from "@/components/common/BackLink";
 import { Chip } from "@/components/common/Chip";
 import { Timestamps } from "@/components/common/Timestamps";
@@ -233,7 +233,7 @@ export function WifiDetailsPage() {
           <WifiIcon size={26} aria-hidden />
         </div>
         <div className="min-w-0 flex-1">
-          <h1 className="break-all font-mono text-[26px] font-medium leading-tight tracking-tight sm:text-[28px]">{wifi.ssid}</h1>
+          <h1 className={`break-all leading-tight ${detailTitle}`}>{wifi.ssid}</h1>
           <div className="mt-2 flex flex-wrap items-center gap-1.5">
             <SecurityChip security={wifi.security} />
             <BandChips band={wifi.band} />

@@ -8,6 +8,11 @@ export const eyebrow = "text-[10px] font-medium uppercase tracking-[0.18em] text
  *  a row of them reads as columns and not as headings. */
 export const tableHead = "text-[10px] font-medium uppercase tracking-[0.14em] text-default-400";
 
+/** The name or address at the top of a detail page (appliance, network,
+ *  Wi-Fi, VIP): mono, 26px, 32px from `sm`. A site's name is prose and
+ *  stays sans. */
+export const detailTitle = "font-mono text-[26px] font-semibold tracking-tight sm:text-[32px]";
+
 /** A clickable object on a list page: a site, a Wi-Fi, an appliance, a
  *  cluster card. A full surface, so it reads as a thing on the page. */
 export const card = "rounded-[20px] border border-foreground/[0.08] bg-content1";

@@ -18,6 +18,7 @@ import AddressMap from "./AddressMap";
 import AddressTable from "./AddressTable";
 import FactTiles from "./FactTiles";
 import UtilizationCard, { UtilizationCardSkeleton } from "./UtilizationCard";
+import { detailTitle } from "@/components/common/Section";
 
 export interface NetworkDetailPaneProps {
   network: Network | null;         // null ⇒ empty state
@@ -155,7 +156,7 @@ function NetworkDetail({
               their own line instead of squeezing the subnet to "1…" on a
               phone. */}
           <div className="min-w-48 flex-1">
-            <h1 className="font-mono tabular-nums text-2xl font-medium tracking-tight truncate">{network.subnet}</h1>
+            <h1 className={`truncate tabular-nums ${detailTitle}`}>{network.subnet}</h1>
             <div className="mt-1.5 flex items-center gap-2 flex-wrap text-[13px] text-default-400">
               {network.description ? (
                 <span className="text-foreground font-medium">{network.description}</span>

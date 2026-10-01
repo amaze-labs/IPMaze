@@ -34,7 +34,7 @@ import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { EmptyState } from "@/components/common/EmptyState";
 import { NotFound } from "@/components/common/NotFound";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
-import { Section, section } from "@/components/common/Section";
+import { detailTitle, section, Section } from "@/components/common/Section";
 import { Timestamps } from "@/components/common/Timestamps";
 import { UuidChip } from "@/components/common/UuidChip";
 import { KindIcon } from "@/components/hosts/parts/HostBits";
@@ -210,7 +210,7 @@ export function ApplianceDetailsPage() {
 
       <header className="mb-[18px] flex flex-wrap items-start gap-4">
         <div className="min-w-0 flex-1">
-          <h1 className="flex items-center gap-3 font-mono text-[26px] font-semibold tracking-tight sm:text-[32px]">
+          <h1 className={`flex items-center gap-3 ${detailTitle}`}>
             <ApplianceKindIcon kind={a.kind} size={26} />
             <span className="truncate">{a.name}</span>
           </h1>
