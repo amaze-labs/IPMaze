@@ -98,6 +98,45 @@ def test_bonds_both_sides(api):
     # The member carries no address: the host bond's device row does.
     assert (port2["peer"]["interface"], port2["peer"]["interface_ip"]) == ("eth1", None)
     assert (port2["peer"]["bond_name"], port2["peer"]["bond_ip"]) == ("bond0", "10.0.0.40")
+    assert (port2["peer"]["interface_addressing"], port2["peer"]["bond_addressing"]) == ("none", "static")
+
+
+def test_host_peer_carries_its_addressing(api):
+    """#176: a NULL address alone can't tell a DHCP lease from no address."""
+    site = api.site()
+    net = api.network(site["id"], "10.0.0.0/24", dhcp_start="10.0.0.100", dhcp_end="10.0.0.200")
+    sw = api.appliance(site["id"], "sw")
+    p = _ports(api, sw["id"])
+    static = api.interface(api.host("nas-01")["id"], "eth0", ip="10.0.0.7", network_id=net["id"])
+    dhcp = api.interface(api.host("cam-01")["id"], "eth0", addressing="dhcp", network_id=net["id"])
+    none = api.interface(api.host("pve-01")["id"], "eno1", addressing="none")
+    for n, iface in ((1, static), (2, dhcp), (3, none)):
+        _link(api, sw["id"], p[n]["id"], peer_interface_id=iface["id"])
+    core = api.appliance(site["id"], "core")
+    _link(api, sw["id"], p[4]["id"], peer_port_id=_ports(api, core["id"])[1]["id"])
+
+    by_n = {x["number"]: x["peer"] for x in _ov(api)["sw"]["ports"]}
+    got = {n: (by_n[n]["interface_ip"], by_n[n]["interface_addressing"], by_n[n]["bond_addressing"]) for n in (1, 2, 3)}
+    assert got == {1: ("10.0.0.7", "static", None), 2: (None, "dhcp", None), 3: (None, "none", None)}
+    # An appliance peer has no interface: both keys present, both null.
+    assert (by_n[4]["interface_addressing"], by_n[4]["bond_addressing"]) == (None, None)
+
+
+def test_bond_member_addressing_comes_from_the_device_row(api):
+    site = api.site()
+    net = api.network(site["id"], "10.0.0.0/24", dhcp_start="10.0.0.100", dhcp_end="10.0.0.200")
+    sw = api.appliance(site["id"], "sw")
+    p = _ports(api, sw["id"])
+    nas = api.host("nas-01", kind="physical")
+    eth0, eth1 = api.interface(nas["id"], "eth0"), api.interface(nas["id"], "eth1")
+    bond = api.bond(name="bond0", host_id=nas["id"], member_ids=[eth0["id"], eth1["id"]], network_id=net["id"])
+    r = api.c.put(f"/api/interfaces/{bond['interface_id']}", json={"addressing": "dhcp"})
+    assert r.status_code == 200, r.text
+    _link(api, sw["id"], p[1]["id"], peer_interface_id=eth0["id"])
+
+    peer = next(x for x in _ov(api)["sw"]["ports"] if x["number"] == 1)["peer"]
+    assert (peer["interface"], peer["interface_ip"], peer["interface_addressing"]) == ("eth0", None, "none")
+    assert (peer["bond_name"], peer["bond_ip"], peer["bond_addressing"]) == ("bond0", None, "dhcp")
 
 
 def test_ap_lists_the_wifis_it_broadcasts(api):

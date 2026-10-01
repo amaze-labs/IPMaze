@@ -74,10 +74,14 @@ class PortPeer(BaseModel):
     interface_id: Optional[UUID]
     interface: Optional[str]
     interface_ip: Optional[str]
+    # `static` / `dhcp` / `none` (#134): a NULL `interface_ip` alone can't
+    # tell a DHCP lease from no address at all.
+    interface_addressing: Optional[str]
     # The interface is a member of this host bond; its address lives on the
-    # bond's device row (`bond_ip`), not on the member.
+    # bond's device row (`bond_ip` / `bond_addressing`), not on the member.
     bond_name: Optional[str]
     bond_ip: Optional[str]
+    bond_addressing: Optional[str]
 
 
 class OverviewPort(BaseModel):
@@ -182,12 +186,12 @@ def read_appliances_overview(
     host_bond_ids = {i.bond_id for i in ifaces.values() if i.bond_id is not None}
     bonds = session.exec(scope_list(select(Bond), Bond, ctx)).all()
     bonds_by_id = {b.id: b for b in bonds if b.appliance_id in target_ids or b.id in host_bond_ids}
-    bond_ip: dict[UUID, Optional[str]] = {}
+    bond_device: dict[UUID, Interface] = {}
     if host_bond_ids:
         for dev in session.exec(
             scope_list(select(Interface), Interface, ctx).where(Interface.represents_bond_id.in_(host_bond_ids))
         ).all():
-            bond_ip[dev.represents_bond_id] = dev.ip
+            bond_device[dev.represents_bond_id] = dev
 
     networks = {n.id: n for n in session.exec(scope_list(select(Network), Network, ctx)).all()}
 
@@ -226,6 +230,7 @@ def read_appliances_overview(
             i = ifaces[far]
             h = hosts[i.host_id]
             b = bonds_by_id.get(i.bond_id) if i.bond_id else None
+            dev = bond_device.get(b.id) if b else None
             return PortPeer(
                 **{
                     **empty,
@@ -236,8 +241,10 @@ def read_appliances_overview(
                     "interface_id": i.id,
                     "interface": i.name,
                     "interface_ip": i.ip,
+                    "interface_addressing": i.addressing,
                     "bond_name": b.name if b else None,
-                    "bond_ip": bond_ip.get(b.id) if b else None,
+                    "bond_ip": dev.ip if dev else None,
+                    "bond_addressing": dev.addressing if dev else None,
                 }
             )
         return None
