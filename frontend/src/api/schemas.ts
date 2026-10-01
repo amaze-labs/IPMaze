@@ -1013,6 +1013,16 @@ export const ApplianceUpdateSchema = z.object({
   panel_layout: PanelLayoutSchema.optional().nullable(),
 });
 
+// PUT /api/appliances/{id}/panel (#177): the layout AND the ports it draws,
+// in one transaction — numbers in a block with no port yet are created with
+// `port_defaults`, ports outside every block are deleted. null = the default
+// drawing, which touches no port.
+export const AppliancePanelUpdateSchema = z.object({
+  panel_layout: PanelLayoutSchema.nullable(),
+  port_defaults: AppliancePortDefaultsSchema.optional().nullable(),
+});
+export type AppliancePanelUpdate = z.infer<typeof AppliancePanelUpdateSchema>;
+
 export type NetworkAppliance = z.infer<typeof NetworkApplianceSchema>;
 export type AppliancePort = z.infer<typeof AppliancePortSchema>;
 export type ApplianceLink = z.infer<typeof ApplianceLinkSchema>;

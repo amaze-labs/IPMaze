@@ -28,6 +28,7 @@ export function FrontPanel({
   selectedId,
   onSelect,
   onSplit,
+  newIds,
 }: {
   appliance: Pick<ApplianceOverview, "kind" | "ports" | "bonds" | "panel_layout">;
   /** A draft to draw instead of the saved layout (the editor's preview). */
@@ -36,6 +37,8 @@ export function FrontPanel({
   selectedId?: string | null;
   onSelect?: (port: OverviewPort) => void;
   onSplit?: (block: number, afterNumber: number) => void;
+  /** Ports the layout editor's draft creates on save: drawn dashed. */
+  newIds?: ReadonlySet<string>;
 }) {
   const lg = size === "lg";
   const panel = resolvePanel(appliance.ports, layout !== undefined ? layout : appliance.panel_layout);
@@ -81,7 +84,8 @@ export function FrontPanel({
   const cell = (c: Cell<OverviewPort>) => {
     const p = c.port;
     const cage = !isCopper(p);
-    const state = !p.peer ? "free" : p.peer.kind === "host" ? "host" : "appliance";
+    const fresh = !!newIds?.has(p.id);
+    const state = fresh ? "new" : !p.peer ? "free" : p.peer.kind === "host" ? "host" : "appliance";
     const cls = cn(
       "relative flex items-center justify-center font-mono font-semibold tabular-nums",
       lg ? "h-7 rounded-[6px] text-[10.5px]" : "h-3 rounded-[3px]",
@@ -89,6 +93,7 @@ export function FrontPanel({
       state === "free" && "bg-background text-default-400",
       state === "host" && "bg-success/85 text-black/70",
       state === "appliance" && "bg-appliance/90 text-black/70",
+      state === "new" && "bg-primary/10 text-primary-300 outline-1 outline-dashed -outline-offset-1 outline-primary-300",
       // One ring per port: `cn` is plain clsx, so two ring colours on the
       // same cell would leave the winner to stylesheet order.
       p.role === "wan"
@@ -118,7 +123,9 @@ export function FrontPanel({
     const tip = (
       <div className="flex max-w-64 flex-col gap-0.5 px-1 py-0.5 text-xs">
         <span className="font-medium">{spec}</span>
-        {p.peer ? (
+        {fresh ? (
+          <span className="text-primary-300">New: created on save</span>
+        ) : p.peer ? (
           <span className="font-mono text-default-600">
             → {peerLabel(p.peer)}
             {addr && <span className="text-default-400"> · {addr}</span>}
@@ -130,7 +137,7 @@ export function FrontPanel({
         {lag && <span className="font-mono text-cyan-400">LAG {lag}</span>}
       </div>
     );
-    const label = `${spec}: ${p.peer ? `connected to ${peerLabel(p.peer)}${addr ? `, ${addr}` : ""}` : "free"}`;
+    const label = `${spec}: ${fresh ? "new, created on save" : p.peer ? `connected to ${peerLabel(p.peer)}${addr ? `, ${addr}` : ""}` : "free"}`;
     return (
       <Tooltip
         key={p.id}

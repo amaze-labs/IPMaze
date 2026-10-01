@@ -282,26 +282,41 @@ export function ApplianceDetailsPage() {
         </p>
       </div>
 
-      {!isAp && (
-        <div className="mb-[18px]">
-          <Box
-            title="Front panel"
-            right={
-              <span className="flex items-center gap-3">
+      {/* Every kind, an access point too: the layout is where ports are added
+          and removed (#177). */}
+      <div className="mb-[18px]">
+        <Box
+          title="Front panel"
+          right={
+            <span className="flex items-center gap-3">
+              {a.ports.length > 0 && (
                 <span className="max-sm:hidden">{plural(a.ports.length, "port")} · point at one for what is plugged in</span>
-                {canWrite && a.ports.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => setLayoutOpen(true)}
-                    className="inline-flex items-center gap-1 font-medium text-primary-300 hover:underline"
-                  >
-                    <LayoutGrid size={12} aria-hidden />
-                    Edit layout
-                  </button>
-                )}
-              </span>
-            }
-          >
+              )}
+              {canWrite && a.ports.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setLayoutOpen(true)}
+                  className="inline-flex items-center gap-1 font-medium text-primary-300 hover:underline"
+                >
+                  <LayoutGrid size={12} aria-hidden />
+                  Edit layout
+                </button>
+              )}
+            </span>
+          }
+        >
+          {a.ports.length === 0 ? (
+            <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-dashed border-foreground/[0.12] px-4 py-5">
+              <p className="min-w-0 flex-1 text-[13px] text-default-500">
+                No ports yet. Draw the front panel: its blocks are the ports, created when you save it.
+              </p>
+              {canWrite && (
+                <Button size="sm" variant="primary" startContent={<LayoutGrid size={13} />} onPress={() => setLayoutOpen(true)}>
+                  Edit layout
+                </Button>
+              )}
+            </div>
+          ) : (
             <div className="grid gap-[18px] @4xl:grid-cols-[minmax(0,1fr)_300px] @4xl:items-start">
               <div className="flex min-w-0 flex-col gap-3.5">
                 <FrontPanel appliance={a} selectedId={selectedId} onSelect={select} />
@@ -322,9 +337,9 @@ export function ApplianceDetailsPage() {
                 onDisconnect={() => selected && setDisconnecting(selected)}
               />
             </div>
-          </Box>
-        </div>
-      )}
+          )}
+        </Box>
+      </div>
 
       <div className="mb-[18px] grid gap-[18px] @3xl:grid-cols-2">
         <Box title="Hosts" right={toHosts.length}>

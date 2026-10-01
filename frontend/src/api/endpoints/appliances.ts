@@ -5,6 +5,7 @@ import {
   NetworkApplianceSchema,
   ApplianceCreate,
   ApplianceUpdate,
+  AppliancePanelUpdate,
   AppliancePort,
   AppliancePortSchema,
   ApplianceLink,
@@ -63,6 +64,19 @@ export async function updateAppliance(
   input: ApplianceUpdate,
 ): Promise<NetworkAppliance> {
   const data = await apiFetch<unknown>(`/api/appliances/${id}`, {
+    method: "PUT",
+    json: input,
+  });
+  return NetworkApplianceSchema.parse(data);
+}
+
+/** Save the front-panel layout and make the ports match it (#177): the one
+ *  place the SPA adds and removes ports. */
+export async function updateAppliancePanel(
+  id: string,
+  input: AppliancePanelUpdate,
+): Promise<NetworkAppliance> {
+  const data = await apiFetch<unknown>(`/api/appliances/${id}/panel`, {
     method: "PUT",
     json: input,
   });

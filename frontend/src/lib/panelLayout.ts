@@ -1,5 +1,6 @@
-import type { OverviewPort, PanelBlock, PanelLayout } from "@/api/schemas";
+import type { ApplianceKind, OverviewPort, PanelBlock, PanelLayout } from "@/api/schemas";
 import { isCopper } from "@/lib/appliances";
+import { isIntrinsicUplink } from "@/lib/ports";
 
 /**
  * Front-panel geometry. A saved layout is blocks of port-NUMBER ranges, left
@@ -140,7 +141,8 @@ export const PRESETS: { id: PresetId; label: string; hint: string }[] = [
 
 /** A preset as explicit blocks: management ports first, each alone; then
  *  runs of the same media (copper / cage) in number order, chunked for the
- *  block presets. */
+ *  block presets. A hole in the numbering ends a run too: a block's range IS
+ *  the ports it holds (#177), so spanning the hole would create them. */
 export function presetBlocks(ports: Port[], id: PresetId): PanelBlock[] {
   const sorted = [...ports].sort(byNumber);
   const mgmt = sorted.filter((p) => p.role === "mgmt");
@@ -150,7 +152,7 @@ export function presetBlocks(ports: Port[], id: PresetId): PanelBlock[] {
   const runs: Port[][] = [];
   for (const p of data) {
     const last = runs[runs.length - 1];
-    if (last && isCopper(last[0]) === isCopper(p)) last.push(p);
+    if (last && isCopper(last[0]) === isCopper(p) && last[last.length - 1].number === p.number - 1) last.push(p);
     else runs.push([p]);
   }
   const chunk = id === "blocks12" ? 12 : id === "blocks8" ? 8 : Infinity;
@@ -176,16 +178,47 @@ export function splitBlock(blocks: PanelBlock[], index: number, afterNumber: num
   return [...blocks.slice(0, index), { ...b, last: afterNumber, gap_after: true }, { ...b, first: afterNumber + 1 }, ...blocks.slice(index + 1)];
 }
 
+/** The most ports a saved panel may hold (`models.PANEL_PORTS_MAX`). */
+export const PANEL_PORTS_MAX = 1024;
+
 /** What is wrong with a draft, in the server's terms (null = savable). */
 export function layoutProblem(blocks: PanelBlock[]): string | null {
   if (blocks.length === 0) return "Add at least one block, or reset to the default drawing.";
   for (const [i, b] of blocks.entries()) {
     if (!Number.isInteger(b.first) || !Number.isInteger(b.last)) return `Block ${i + 1}: ports must be whole numbers.`;
+    if (b.first < 0 || b.last > 65535) return `Block ${i + 1}: ports go from 0 to 65535.`;
     if (b.first > b.last) return `Block ${i + 1}: the first port is after the last.`;
   }
   const spans = blocks.map((b, i) => ({ ...b, i })).sort((a, b) => a.first - b.first);
   for (let k = 1; k < spans.length; k++) {
     if (spans[k].first <= spans[k - 1].last) return `Blocks ${spans[k - 1].i + 1} and ${spans[k].i + 1} cover the same port.`;
   }
+  // Disjoint by now, so the lengths add up to the ports the panel holds.
+  if (blocks.reduce((n, b) => n + b.last - b.first + 1, 0) > PANEL_PORTS_MAX)
+    return `A front panel holds at most ${PANEL_PORTS_MAX} ports.`;
   return null;
+}
+
+export interface PanelPlan<P extends Port> {
+  /** Ports that stay: inside a block, or an access point's uplink. */
+  kept: P[];
+  /** Numbers inside a block with no port yet: created on save. */
+  added: number[];
+  /** Ports outside every block: deleted on save. */
+  removed: P[];
+}
+
+/** What saving `blocks` does to the ports: the server's rule for
+ *  PUT /api/appliances/{id}/panel (#177). An AP's uplink is never touched.
+ *  Only for a valid draft (`layoutProblem` null). */
+export function panelPlan<P extends Port>(ports: P[], blocks: PanelBlock[], kind: ApplianceKind): PanelPlan<P> {
+  const inBlock = (n: number) => blocks.some((b) => n >= b.first && n <= b.last);
+  const intrinsic = (p: P) => isIntrinsicUplink(p, kind);
+  const kept = ports.filter((p) => intrinsic(p) || inBlock(p.number)).sort(byNumber);
+  const removed = ports.filter((p) => !intrinsic(p) && !inBlock(p.number)).sort(byNumber);
+  const have = new Set(ports.map((p) => p.number));
+  const added: number[] = [];
+  for (const b of [...blocks].sort((x, y) => x.first - y.first))
+    for (let n = b.first; n <= b.last; n++) if (!have.has(n) && !(kind === "ap" && n === 0)) added.push(n);
+  return { kept, added, removed };
 }
