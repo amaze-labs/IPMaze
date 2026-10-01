@@ -9,6 +9,7 @@ import { useMemo, type CSSProperties } from "react";
 import { ArrowUp, ChevronDown, Cpu, HardDrive, RefreshCw } from "lucide-react";
 
 import type { HostOverview } from "@/api/schemas";
+import { section } from "@/components/common/Section";
 import { groupHosts, type GroupBy, type HostGroup, type HostNames } from "@/lib/hostTree";
 import { ipToInt } from "@/lib/subnet";
 import { ClusterRefChip, type HostsById } from "../parts/HostBits";
@@ -240,7 +241,7 @@ export function HostFlatTable({
   const rowProps = { cols, colSpan, hostsById, siteName: siteNameById, density, canWrite, onEdit, onTogglePanel };
 
   return (
-    <div className="rounded-3xl max-md:rounded-[20px] border border-foreground/[0.08] bg-content1 overflow-hidden">
+    <div className={`${section} overflow-hidden`}>
       <div className="md:overflow-x-auto">
         <table
           className="max-md:block w-full md:min-w-(--flat-min) table-fixed border-separate border-spacing-0 text-sm"

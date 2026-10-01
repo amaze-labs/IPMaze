@@ -32,15 +32,13 @@ import { invalidateWiring } from "@/components/bonds/wiring";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { EmptyState } from "@/components/common/EmptyState";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
-import { Section } from "@/components/common/Section";
+import { Section, section } from "@/components/common/Section";
 import { UuidChip } from "@/components/common/UuidChip";
 import { KindIcon } from "@/components/hosts/parts/HostBits";
 import { Button } from "@/components/ui/Button";
 import { numberRanges, peerAddress, peerLabel, portsInUse, uplinkPort } from "@/lib/appliances";
 import { portName } from "@/lib/ports";
 import { plural } from "@/lib/utils";
-
-const box = "min-w-0 rounded-[22px] border border-foreground/[0.06] bg-content1/70 px-[18px] py-4";
 
 function Count({ n, label, className }: { n: ReactNode; label: string; className?: string }) {
   return (
@@ -238,7 +236,7 @@ export function ApplianceDetailsPage() {
         </div>
       </header>
 
-      <div className={`${box} mb-[18px] flex flex-wrap items-baseline gap-x-7 gap-y-3 px-[22px] py-[18px]`}>
+      <div className={`${section} mb-[18px] flex min-w-0 flex-wrap items-baseline gap-x-7 gap-y-3 px-[22px] py-[18px]`}>
         {isAp ? (
           <Count n={a.wifis.length} label={a.wifis.length === 1 ? "SSID" : "SSIDs"} />
         ) : (

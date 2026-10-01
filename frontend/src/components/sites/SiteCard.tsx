@@ -14,6 +14,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { ArrowLeftRight, ArrowRight, Gauge, Globe, Network as NetworkIcon, Router, Server } from "lucide-react";
 
 import type { Site, SiteOverview } from "@/api/schemas";
+import { card } from "@/components/common/Section";
 import { siteLabel } from "@/lib/siteEmoji";
 import {
   formatCoords,
@@ -198,7 +199,8 @@ export const SiteCard = memo(function SiteCard({ site, overview, peers, now, hig
     <article
       onClick={open}
       className={cn(
-        "group relative isolate flex cursor-pointer min-w-0 flex-col overflow-hidden rounded-[20px] border border-foreground/[0.08] bg-content1 transition-[border-color,box-shadow]",
+        card,
+        "group relative isolate flex cursor-pointer min-w-0 flex-col overflow-hidden transition-[border-color,box-shadow]",
         "hover:border-primary/40 hover:shadow-lg",
         "has-[[data-card-link]:focus-visible]:ring-2 has-[[data-card-link]:focus-visible]:ring-primary"
       )}

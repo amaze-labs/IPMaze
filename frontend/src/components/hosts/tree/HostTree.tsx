@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef } from "react";
 import { Folder, Layers, MapPin, Shuffle } from "lucide-react";
 
 import type { HostOverview } from "@/api/schemas";
+import { section } from "@/components/common/Section";
 import type { TreeNode } from "@/lib/hostTree";
 import { HostInlinePanel } from "../HostInlinePanel";
 import type { HostsById } from "../parts/HostBits";
@@ -268,7 +269,7 @@ export function HostTree(props: HostTreeProps) {
   if (tree.length === 0) return null;
 
   return (
-    <div className="overflow-hidden rounded-2xl md:rounded-3xl border border-foreground/[0.06] bg-content1/40 backdrop-blur-xl ring-inner-soft">
+    <div className={`${section} overflow-hidden`}>
       <div
         aria-hidden
         className={`hidden md:grid ${HEAD_GRID} h-[38px] items-center border-b border-foreground/[0.08] pl-4 pr-3 text-[10px] font-medium uppercase tracking-[0.18em] text-default-400`}

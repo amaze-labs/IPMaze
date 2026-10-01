@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { Check, Copy, LockOpen, MapPin, Network as NetworkIcon, Pencil, QrCode, Router } from "lucide-react";
 
 import type { Wifi, WifiOverview } from "@/api/schemas";
+import { card } from "@/components/common/Section";
 import { Button } from "@/components/ui/Button";
 import { cn, copyToClipboard } from "@/lib/utils";
 import { BandChips, SecurityChip } from "./parts";
@@ -74,7 +75,8 @@ export const WifiCard = memo(function WifiCard({ wifi, overview, canWrite, onJoi
     <article
       onClick={open}
       className={cn(
-        "group relative flex min-w-0 cursor-pointer flex-col overflow-hidden rounded-[20px] border border-foreground/[0.08] bg-content1 transition-[border-color,box-shadow]",
+        card,
+        "group relative flex min-w-0 cursor-pointer flex-col overflow-hidden transition-[border-color,box-shadow]",
         "hover:border-primary/40 hover:shadow-lg",
         "has-[[data-card-link]:focus-visible]:ring-2 has-[[data-card-link]:focus-visible]:ring-primary"
       )}

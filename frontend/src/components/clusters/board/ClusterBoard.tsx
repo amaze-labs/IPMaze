@@ -2,6 +2,7 @@ import type { CSSProperties } from "react";
 import { Link } from "react-router-dom";
 
 import type { HostOverview } from "@/api/schemas";
+import { card, section } from "@/components/common/Section";
 import { KindIcon } from "@/components/hosts/parts/HostBits";
 import { placeGuests, type ClusterFacts } from "@/lib/clusterBoard";
 import { clusterColor } from "@/lib/clusterColor";
@@ -68,7 +69,7 @@ function Band({ f, selectedId, siteName }: { f: ClusterFacts; selectedId: string
     )
   );
   return (
-    <div className="mb-4 rounded-[22px] border border-foreground/[0.06] bg-content1/70 p-4">
+    <div className={cn(section, "mb-4 p-4")}>
       <div className="mb-3.5 flex flex-wrap items-center gap-x-2.5 gap-y-1">
         <Swatch id={f.cluster.id} />
         <Link to={`/clusters/${f.cluster.id}`} className="font-mono text-[15px] font-semibold hover:underline">
@@ -127,7 +128,7 @@ const otherW = (f: ClusterFacts, siteName: (id: string) => string | undefined) =
 function OtherCard({ f, selectedId, siteName }: { f: ClusterFacts; selectedId: string | null; siteName: (id: string) => string | undefined }) {
   const lit = !selectedId || selectedId === f.cluster.id;
   return (
-    <div className={cn("min-w-0 rounded-[18px] border border-foreground/[0.06] bg-content1/70 p-3.5 transition-opacity", !lit && "opacity-35")}>
+    <div className={cn(card, "min-w-0 p-3.5 transition-opacity", !lit && "opacity-35")}>
       <div className="mb-2.5 flex items-center gap-2">
         <Swatch id={f.cluster.id} />
         <Link to={`/clusters/${f.cluster.id}`} className="whitespace-nowrap font-mono text-sm font-semibold hover:underline">

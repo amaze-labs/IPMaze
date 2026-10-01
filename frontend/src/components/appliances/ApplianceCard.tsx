@@ -4,6 +4,7 @@ import { ArrowRight, Wifi } from "lucide-react";
 import type { ApplianceOverview } from "@/api/schemas";
 import { FrontPanel } from "@/components/appliances/FrontPanel";
 import { ApplianceKindIcon, KindChip, SyncedChip } from "@/components/appliances/parts";
+import { card } from "@/components/common/Section";
 import { peerLabel, portsInUse, uplinkPort } from "@/lib/appliances";
 
 /** One appliance: what it is, where it is managed, its front panel (or, for
@@ -15,7 +16,7 @@ export function ApplianceCard({ a }: { a: ApplianceOverview }) {
   return (
     <Link
       to={`/appliances/${a.id}`}
-      className="flex min-w-0 flex-col gap-3 rounded-[22px] border border-foreground/[0.06] bg-content1/70 p-4 transition-colors hover:border-foreground/[0.14] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary/60"
+      className={`${card} flex min-w-0 flex-col gap-3 p-4 transition-colors hover:border-foreground/[0.16] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary/60`}
     >
       <div className="flex min-w-0 items-center gap-2">
         <ApplianceKindIcon kind={a.kind} />

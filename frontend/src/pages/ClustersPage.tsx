@@ -16,6 +16,7 @@ import { ClusterFormModal } from "@/components/clusters/ClusterFormModal";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { EmptyState } from "@/components/common/EmptyState";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
+import { section } from "@/components/common/Section";
 import { Button } from "@/components/ui/Button";
 import { boardSections, clusterFacts } from "@/lib/clusterBoard";
 import { clusterColor } from "@/lib/clusterColor";
@@ -181,7 +182,7 @@ export function ClustersPage() {
                 onClose={() => navigate("/clusters")}
               />
             ) : notFound ? (
-              <aside className="order-first rounded-[22px] border border-foreground/[0.08] bg-content1 p-[18px] xl:order-none">
+              <aside className={cn(section, "order-first p-[18px] xl:order-none")}>
                 <p className="font-semibold">Cluster not found</p>
                 <p className="mt-1 text-sm text-default-400">It may have been deleted, or it is outside the current scope.</p>
               </aside>

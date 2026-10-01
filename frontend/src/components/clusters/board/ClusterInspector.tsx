@@ -3,6 +3,7 @@ import { Pencil, Trash2, X } from "lucide-react";
 
 import type { HostOverview } from "@/api/schemas";
 import { ClusterChip } from "@/components/common/ClusterChip";
+import { section } from "@/components/common/Section";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { KindIcon } from "@/components/hosts/parts/HostBits";
 import { Button } from "@/components/ui/Button";
@@ -55,7 +56,7 @@ export function ClusterInspector({
   return (
     <aside
       aria-label={`Cluster ${f.cluster.name}`}
-      className="order-first flex min-w-0 flex-col gap-4 rounded-[22px] border border-foreground/[0.08] bg-content1 p-[18px] xl:sticky xl:top-6 xl:order-none"
+      className={`${section} order-first flex min-w-0 flex-col gap-4 p-[18px] xl:sticky xl:top-6 xl:order-none`}
     >
       <div>
         <div className="flex items-center gap-2.5">
