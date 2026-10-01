@@ -28,14 +28,16 @@ function sizeFor(s: SiteModel) {
   const vms = [...s.vmsByNode.values()].flat();
   CHIPW = Math.max(74, ...vms.map((v) => textW(v.hostname, 11) + 14));
   const sub = (c: HostCable) => `${c.port.role === "mgmt" ? "MGMT" : "p" + c.port.number} · ${c.ifName}${c.vlan != null ? ` · VLAN ${c.vlan}` : ""}`;
+  // capped so one absurd name can't blow the whole band up, but high enough
+  // for a long all-caps name: names are never cut
   HOSTW = Math.min(
-    460,
+    720,
     Math.max(
       176,
       ...s.hosts.map((h) => textW(h.hostname, 20) + 36),
       ...s.appliances.map((a) => Math.max(textW(a.name, 26), textW(a.model ?? "", 15)) + 34),
       ...s.hostCables.map((c) => textW(sub(c), 13) + 30),
-      vms.length ? Math.min(2 * CHIPW + 34, 460) : 0
+      vms.length ? Math.min(2 * CHIPW + 34, 720) : 0
     )
   );
   VM_PER_ROW = 2 * CHIPW + 34 <= HOSTW ? 2 : 1;
@@ -81,7 +83,9 @@ export function drawCablingSite(d: Drawing, m: InfraModel, s: SiteModel): string
   const geo = bands.map((a) => {
     const panel = resolvePanel(a.ports, a.panel_layout);
     const xs: number[] = [];
-    let x = HEAD;
+    // the panel starts past the band's own texts (drawn 18 in), never on them
+    const used = `${a.ports.filter((p) => p.peer).length}/${a.ports.length} ports in use`;
+    let x = Math.max(HEAD, 18 + Math.max(textW(a.name, 30), textW(a.model ?? a.kind, 17), textW(used, 15), textW("panel as drawn on its page", 13)) + 30);
     panel.tracks.forEach((t) => {
       xs.push(x);
       x += t === "gap" ? GAPW : PCOL;

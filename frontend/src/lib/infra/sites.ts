@@ -1,4 +1,4 @@
-import { COL, Drawing } from "@/lib/infra/draw";
+import { COL, Drawing, textW } from "@/lib/infra/draw";
 import type { InfraModel, SiteModel } from "@/lib/infra/model";
 
 /**
@@ -17,6 +17,7 @@ export function drawSites(
   title: string
 ) {
   const boxes = new Map<string, { x: number; y: number; w: number; h: number }>();
+  const PAD = 120, HEAD = 220, GAP = 700;
   // shelf packing in columns: the first (largest) site sets the column height
   const drawn = sites.map((s) => {
     const from = d.els.length;
@@ -24,9 +25,10 @@ export function drawSites(
     if (d.els.length === from) d.text({ x: 0, y: 0, text: "Nothing recorded here yet.", size: 22, color: COL.mute });
     const bb = d.bbox(from);
     d.shift(from, -bb.x, -bb.y); // normalise to (0, 0)
-    return { s, from, to: d.els.length, w: bb.w, h: bb.h, sub };
+    // the box also fits its own title and subtitle (drawn 50 in from its edge)
+    const w = Math.max(bb.w, textW(s.site.name, 64) + 100 - PAD * 2, textW(sub, 24) + 100 - PAD * 2);
+    return { s, from, to: d.els.length, w, h: bb.h, sub };
   });
-  const PAD = 120, HEAD = 220, GAP = 700;
   const order = [...drawn].sort((a, b) => b.w * b.h - a.w * a.h);
   const colHeight = order.length ? order[0].h + PAD * 2 + HEAD : 0;
   let x = 0, y = 0, colW = 0;

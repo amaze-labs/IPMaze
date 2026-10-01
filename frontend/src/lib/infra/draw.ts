@@ -34,7 +34,18 @@ export const LOGO_FILE_ID = "ipmaze-logo";
 
 /** Width of a one-line text in Excalifont, a little generous: boxes are
  *  sized from it so a name is never cut or spills out of its box. */
-export const textW = (text: string, size: number) => Math.ceil(text.length * size * 0.6);
+/**
+ * A text's width in Excalifont, estimated per character class from the
+ * font's measured advances (per em: lowercase ~0.52, digits ~0.61,
+ * uppercase ~0.69 up to 0.79 for W, symbols such as · — → ⇄ ~0.81), rounded
+ * up so a box sized from it never cuts a name. A flat 0.6 undersized
+ * all-caps names and the symbols.
+ */
+export const textW = (text: string, size: number) => {
+  let em = 0;
+  for (const ch of text) em += ch > "\u007f" ? 0.85 : ch >= "A" && ch <= "Z" ? 0.75 : 0.6;
+  return Math.ceil(em * size);
+};
 const FONT = 5; // Excalifont
 
 export class Drawing {
