@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Spinner } from "@heroui/react";
-import { Boxes, Plus, RefreshCw, Trash2 } from "lucide-react";
+import { Boxes, Layers, MapPin, Plus, RefreshCw, Trash2 } from "lucide-react";
 
 import { deleteCluster, listClusters } from "@/api/endpoints/clusters";
 import { listHosts, listHostsOverview } from "@/api/endpoints/hosts";
@@ -19,27 +19,40 @@ import { NotFound } from "@/components/common/NotFound";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { section } from "@/components/common/Section";
 import { Button } from "@/components/ui/Button";
-import { boardSections, clusterFacts } from "@/lib/clusterBoard";
+import { SelectInput, SelectItem } from "@/components/ui/fields";
+import { atSite, boardSections, clusterFacts } from "@/lib/clusterBoard";
 import { clusterColor } from "@/lib/clusterColor";
 import { cn } from "@/lib/utils";
+import { useKeepSite, useSiteScopedFilters } from "@/lib/useSiteScope";
 
 const NO_CLUSTERS: Cluster[] = [];
 const NO_ROWS: HostOverview[] = [];
 const NO_VIPS: Vip[] = [];
 const NO_HOSTS: Host[] = [];
+const ALL_SITES = "__all__";
+
+interface Filters {
+  siteId: string | null;
+}
 
 /**
  * Clusters board: every cluster at once — hypervisors as node columns with
  * their guests inside, the others as cards. The selection IS the route
  * (`/clusters/:clusterId`): it lights that cluster's hosts on the board and
  * opens its inspector. A cluster stores only a name and a description; the
- * rest comes from the hosts overview.
+ * rest comes from the hosts overview. `?site=` narrows the board to the
+ * clusters with a member at that site, drawing only those members; a
+ * selected cluster of another site stays in the inspector.
  */
 export function ClustersPage() {
   const { clusterId = null } = useParams<{ clusterId: string }>();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { canWrite } = useTenant();
+  const [filters, setFilters] = useSiteScopedFilters<Filters>({ siteId: null });
+  const siteId = filters.siteId;
+  const keepSite = useKeepSite();
+  const href = useCallback((id: string) => keepSite(`/clusters/${id}`), [keepSite]);
 
   const clustersQ = useQuery({ queryKey: ["clusters"], queryFn: listClusters });
   const rowsQ = useQuery({ queryKey: ["hosts", "overview"], queryFn: listHostsOverview });
@@ -54,12 +67,26 @@ export function ClustersPage() {
   const facts = useMemo(() => clusterFacts(clusters, rows, vips), [clusters, rows, vips]);
   const { hypervisors, others } = useMemo(() => boardSections(facts), [facts]);
 
-  const siteNames = useMemo(() => new Map((sitesQ.data ?? []).map((s) => [s.id, s.name])), [sitesQ.data]);
+  const sites = useMemo(
+    () => [...(sitesQ.data ?? [])].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" })),
+    [sitesQ.data]
+  );
+  const siteNames = useMemo(() => new Map(sites.map((s) => [s.id, s.name])), [sites]);
   const siteName = useCallback((id: string) => siteNames.get(id), [siteNames]);
   const hostnames = useMemo(() => new Map(rows.map((r) => [r.id, r.hostname])), [rows]);
   const hostname = useCallback((id: string) => hostnames.get(id), [hostnames]);
 
+  // Sections are decided on the whole inventory (a k8s of VMs has no card
+  // whatever the scope), then narrowed: a band or a card stays when one of
+  // its members is at the site.
+  const scoped = facts.filter((f) => atSite(f, siteId));
+  const shownHypervisors = hypervisors.filter((f) => atSite(f, siteId));
+  const shownOthers = others.filter((f) => atSite(f, siteId));
+  // Looked up in ALL clusters: a selected cluster of another site stays
+  // inspectable, and its pill stays so it can be toggled off.
   const selected = facts.find((f) => f.cluster.id === clusterId);
+  const pills = facts.filter((f) => atSite(f, siteId) || f.cluster.id === clusterId);
+  const scopeName = siteId ? siteName(siteId) : undefined;
   const notFound = !!clusterId && clustersQ.isSuccess && !selected;
 
   // The editor gets a SNAPSHOT taken on Edit: a refetch would reset the form.
@@ -79,7 +106,7 @@ export function ClustersPage() {
       // The site overview lists its clusters (name, members) and their VIPs count in the allocation.
       queryClient.invalidateQueries({ queryKey: ["sites"] });
       setDeleteOpen(false);
-      navigate("/clusters");
+      navigate(keepSite("/clusters"));
     },
   });
 
@@ -130,7 +157,11 @@ export function ClustersPage() {
       <header className="flex items-center justify-between gap-3 pb-4 sm:pb-5">
         <h1 className="flex items-baseline gap-2 text-2xl font-semibold tracking-tight">
           Clusters
-          {!body && <span className="font-mono text-sm font-normal tabular-nums text-default-400">· {clusters.length}</span>}
+          {!body && (
+            <span className="font-mono text-sm font-normal tabular-nums text-default-400">
+              · {siteId ? `${scoped.length} / ${clusters.length}` : clusters.length}
+            </span>
+          )}
         </h1>
         <ReadOnlyTooltip show={!canWrite}>
           <Button variant="primary" startContent={<Plus size={16} />} isDisabled={!canWrite} aria-label="Add cluster" onPress={openCreate}>
@@ -141,50 +172,94 @@ export function ClustersPage() {
 
       {body ?? (
         <>
-          <nav
-            aria-label="Clusters"
-            className="-mx-4 mb-5 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0"
-          >
-            {facts.map((f) => {
-              const on = f.cluster.id === clusterId;
-              const c = clusterColor(f.cluster.id);
-              return (
-                <Link
-                  key={f.cluster.id}
-                  to={on ? "/clusters" : `/clusters/${f.cluster.id}`}
-                  aria-current={on ? "page" : undefined}
-                  className={cn(
-                    "inline-flex h-[30px] shrink-0 items-center gap-2 rounded-full border px-3 font-mono text-xs font-medium",
-                    on ? "" : "border-foreground/[0.08] text-default-600 hover:border-foreground/20"
-                  )}
-                  style={on ? { borderColor: c.borderColor, background: c.fill, color: c.color } : undefined}
-                >
-                  <span aria-hidden className="h-2 w-2 rounded-[3px]" style={{ background: c.color }} />
-                  {f.cluster.name}
-                  <span className="text-[11px] text-default-400">{f.members.length}</span>
-                </Link>
-              );
-            })}
-          </nav>
+          <div className="mb-5 flex flex-col gap-2 md:flex-row md:items-start">
+            <SelectInput
+              aria-label="Filter by site"
+              size="sm"
+              placeholder="All sites"
+              value={siteId}
+              onChange={(k) => setFilters({ siteId: k == null || k === ALL_SITES ? null : String(k) })}
+              isClearable
+              isDisabled={sites.length === 0}
+              startContent={<MapPin size={13} className="text-default-400" />}
+              className="w-full md:w-52 md:shrink-0"
+            >
+              {[
+                <SelectItem key={ALL_SITES} id={ALL_SITES} textValue="All sites">
+                  All sites
+                </SelectItem>,
+                ...sites.map((s) => (
+                  <SelectItem key={s.id} id={s.id} textValue={s.name}>
+                    {s.name}
+                  </SelectItem>
+                )),
+              ]}
+            </SelectInput>
+            <nav
+              aria-label="Clusters"
+              className="-mx-4 flex min-w-0 gap-2 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0 md:flex-1 md:py-px"
+            >
+              {pills.map((f) => {
+                const on = f.cluster.id === clusterId;
+                const c = clusterColor(f.cluster.id);
+                return (
+                  <Link
+                    key={f.cluster.id}
+                    to={on ? keepSite("/clusters") : href(f.cluster.id)}
+                    aria-current={on ? "page" : undefined}
+                    className={cn(
+                      "inline-flex h-[30px] shrink-0 items-center gap-2 rounded-full border px-3 font-mono text-xs font-medium",
+                      on ? "" : "border-foreground/[0.08] text-default-600 hover:border-foreground/20"
+                    )}
+                    style={on ? { borderColor: c.borderColor, background: c.fill, color: c.color } : undefined}
+                  >
+                    <span aria-hidden className="h-2 w-2 rounded-[3px]" style={{ background: c.color }} />
+                    {f.cluster.name}
+                    <span className="text-[11px] text-default-400">{f.members.length}</span>
+                  </Link>
+                );
+              })}
+            </nav>
+          </div>
 
           <div className={cn("grid gap-5", (selected || notFound) && "xl:grid-cols-[minmax(0,1fr)_340px] xl:items-start")}>
-            <ClusterBoard hypervisors={hypervisors} others={others} selectedId={selected ? clusterId : null} siteName={siteName} />
+            {shownHypervisors.length + shownOthers.length > 0 ? (
+              <ClusterBoard
+                hypervisors={shownHypervisors}
+                others={shownOthers}
+                selectedId={selected ? clusterId : null}
+                siteId={siteId}
+                siteName={siteName}
+                href={href}
+              />
+            ) : (
+              // Empty because of the scope (the inventory is not): say which
+              // site, and offer the way out.
+              <EmptyState
+                icon={<MapPin size={24} />}
+                title={scopeName ? `Nothing at ${scopeName}` : "Nothing at this site"}
+                description={scopeName ? "No cluster has a member at this site." : "This site no longer exists."}
+                action={{ label: "Show all sites", icon: <Layers size={14} />, onClick: () => setFilters({ siteId: null }) }}
+                className="py-16"
+              />
+            )}
             {selected ? (
               <ClusterInspector
                 f={selected}
                 hostname={hostname}
                 siteName={siteName}
+                href={href}
                 canWrite={canWrite}
                 onEdit={() => {
                   setEditing(selected.cluster);
                   setFormOpen(true);
                 }}
                 onDelete={() => setDeleteOpen(true)}
-                onClose={() => navigate("/clusters")}
+                onClose={() => navigate(keepSite("/clusters"))}
               />
             ) : notFound ? (
               <aside className={cn(section, "order-first xl:order-none")}>
-                <NotFound icon={<Boxes size={22} />} what="Cluster" back={{ to: "/clusters", label: "Clusters" }} className="py-10" />
+                <NotFound icon={<Boxes size={22} />} what="Cluster" back={{ to: keepSite("/clusters"), label: "Clusters" }} className="py-10" />
               </aside>
             ) : null}
           </div>
@@ -197,8 +272,8 @@ export function ClustersPage() {
         cluster={editing}
         hosts={hostsQ.data ?? NO_HOSTS}
         vips={vips}
-        onCreated={(c) => navigate(`/clusters/${c.id}`)}
-        onDeleted={() => navigate("/clusters")}
+        onCreated={(c) => navigate(href(c.id))}
+        onDeleted={() => navigate(keepSite("/clusters"))}
       />
       <ConfirmDialog
         isOpen={deleteOpen}

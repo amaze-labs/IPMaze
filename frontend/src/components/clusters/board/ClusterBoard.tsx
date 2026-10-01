@@ -2,9 +2,10 @@ import type { CSSProperties } from "react";
 import { Link } from "react-router-dom";
 
 import type { HostOverview } from "@/api/schemas";
+import { Chip } from "@/components/common/Chip";
 import { card, eyebrow, section } from "@/components/common/Section";
 import { KindIcon } from "@/components/hosts/parts/HostBits";
-import { placeGuests, type ClusterFacts } from "@/lib/clusterBoard";
+import { elsewhereLabel, placeGuests, scopeMembers, type ClusterFacts } from "@/lib/clusterBoard";
 import { clusterColor } from "@/lib/clusterColor";
 import { cn, plural } from "@/lib/utils";
 
@@ -53,8 +54,19 @@ function Block({ host, lit, end }: { host: HostOverview; lit: boolean; end?: str
   );
 }
 
-function Band({ f, selectedId, siteName }: { f: ClusterFacts; selectedId: string | null; siteName: (id: string) => string | undefined }) {
-  const { nodes, unknown } = placeGuests(f);
+interface Common {
+  selectedId: string | null;
+  /** The site scope: only the members at it are drawn. */
+  siteId: string | null;
+  siteName: (id: string) => string | undefined;
+  /** A cluster's route, with the scope kept. */
+  href: (id: string) => string;
+}
+
+function Band({ f, selectedId, siteId, siteName, href }: Common & { f: ClusterFacts }) {
+  const { nodes, unknown } = placeGuests(f, siteId);
+  const guests = nodes.reduce((n, { vms }) => n + vms.length, unknown.length);
+  const elsewhere = elsewhereLabel(scopeMembers(f, siteId).hidden, siteName);
   const own = selectedId === f.cluster.id;
   const lit = (vm: HostOverview) => !selectedId || own || vm.cluster?.id === selectedId;
   const byId = new Map(f.members.map((m) => [m.id, m.hostname]));
@@ -70,13 +82,17 @@ function Band({ f, selectedId, siteName }: { f: ClusterFacts; selectedId: string
     <div className={cn(section, "mb-4 p-4")}>
       <div className="mb-3.5 flex flex-wrap items-center gap-x-2.5 gap-y-1">
         <Swatch id={f.cluster.id} />
-        <Link to={`/clusters/${f.cluster.id}`} className="font-mono text-[15px] font-semibold hover:underline">
+        <Link to={href(f.cluster.id)} className="font-mono text-[15px] font-semibold hover:underline">
           {f.cluster.name}
         </Link>
         {f.cluster.description && <span className="min-w-0 flex-1 truncate text-[12.5px] text-default-400">{f.cluster.description}</span>}
-        <span className="ml-auto text-xs text-default-400 max-sm:ml-0 max-sm:basis-full">
-          {plural(f.members.length, "node")} · {plural(f.guests.length, "guest")}
-          {f.siteIds.length > 0 && ` · ${f.siteIds.map((id) => siteName(id) ?? "—").join(", ")}`}
+        <span className="ml-auto flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-default-400 max-sm:ml-0 max-sm:basis-full">
+          <span>
+            {plural(nodes.length, "node")} · {plural(guests, "guest")}
+            {/* Scoped, the picker names the site; what it left out is said next. */}
+            {!siteId && f.siteIds.length > 0 && ` · ${f.siteIds.map((id) => siteName(id) ?? "—").join(", ")}`}
+          </span>
+          {elsewhere && <Chip tone="muted">{elsewhere}</Chip>}
         </span>
       </div>
       <div className={cn("grid gap-2.5", fitCols)} style={colVar(210, col)}>
@@ -115,29 +131,45 @@ function Band({ f, selectedId, siteName }: { f: ClusterFacts; selectedId: string
 
 /** An OtherCard's natural width: its header (swatch, name, sites) and its
  *  member blocks, plus the card's padding and border. */
-const otherW = (f: ClusterFacts, siteName: (id: string) => string | undefined) =>
-  Math.max(
-    10 + 8 + monoW(f.cluster.name, 14) + 8 + monoW(f.siteIds.map((id) => siteName(id) ?? "—").join(", ") || "no site", 11.5),
-    ...f.members.map((m) => blockW(m.hostname, firstIp(m)))
-  ) +
-  30 +
-  4;
+const otherW = (f: ClusterFacts, siteId: string | null, siteName: (id: string) => string | undefined) => {
+  const { shown, hidden } = scopeMembers(f, siteId);
+  return (
+    Math.max(
+      10 + 8 + monoW(f.cluster.name, 14) + 8 + monoW(otherWhere(f, siteId, siteName), 11.5) + (siteId && hidden.length ? 18 : 0),
+      ...shown.map((m) => blockW(m.hostname, firstIp(m)))
+    ) +
+    30 +
+    4
+  );
+};
 
-function OtherCard({ f, selectedId, siteName }: { f: ClusterFacts; selectedId: string | null; siteName: (id: string) => string | undefined }) {
+/** The card's right-hand line: its sites, or under a scope what was left
+ *  out ("also at SITE-B"), or just the scope's name when nothing was. */
+const otherWhere = (f: ClusterFacts, siteId: string | null, siteName: (id: string) => string | undefined) =>
+  siteId
+    ? (elsewhereLabel(scopeMembers(f, siteId).hidden, siteName) ?? siteName(siteId) ?? "—")
+    : f.siteIds.map((id) => siteName(id) ?? "—").join(", ") || "no site";
+
+function OtherCard({ f, selectedId, siteId, siteName, href }: Common & { f: ClusterFacts }) {
   const lit = !selectedId || selectedId === f.cluster.id;
+  const { shown, hidden } = scopeMembers(f, siteId);
   return (
     <div className={cn(card, "min-w-0 p-3.5 transition-opacity", !lit && "opacity-35")}>
       <div className="mb-2.5 flex items-center gap-2">
         <Swatch id={f.cluster.id} />
-        <Link to={`/clusters/${f.cluster.id}`} className="whitespace-nowrap font-mono text-sm font-semibold hover:underline">
+        <Link to={href(f.cluster.id)} className="whitespace-nowrap font-mono text-sm font-semibold hover:underline">
           {f.cluster.name}
         </Link>
-        <span className="ml-auto min-w-0 truncate text-[11.5px] text-default-400">
-          {f.siteIds.map((id) => siteName(id) ?? "—").join(", ") || "no site"}
-        </span>
+        {siteId && hidden.length > 0 ? (
+          <Chip tone="muted" className="ml-auto min-w-0">
+            <span className="min-w-0 truncate">{otherWhere(f, siteId, siteName)}</span>
+          </Chip>
+        ) : (
+          <span className="ml-auto min-w-0 truncate text-[11.5px] text-default-400">{otherWhere(f, siteId, siteName)}</span>
+        )}
       </div>
       <div className="flex flex-col gap-1.5">
-        {f.members.map((m) => (
+        {shown.map((m) => (
           <Block key={m.id} host={m} lit end={firstIp(m)} />
         ))}
         {f.members.length === 0 && (
@@ -150,18 +182,10 @@ function OtherCard({ f, selectedId, siteName }: { f: ClusterFacts; selectedId: s
 
 /** The whole cluster inventory at once: hypervisors as node columns with
  *  their guests inside, every other cluster as a card. A selection dims
- *  everything that is not that cluster. */
-export function ClusterBoard({
-  hypervisors,
-  others,
-  selectedId,
-  siteName,
-}: {
-  hypervisors: ClusterFacts[];
-  others: ClusterFacts[];
-  selectedId: string | null;
-  siteName: (id: string) => string | undefined;
-}) {
+ *  everything that is not that cluster. A site scope draws only the members
+ *  at that site, and each cluster says what it left out. */
+export function ClusterBoard({ hypervisors, others, ...common }: Common & { hypervisors: ClusterFacts[]; others: ClusterFacts[] }) {
+  const { siteId, siteName } = common;
   return (
     <div className="min-w-0">
       {hypervisors.length > 0 && (
@@ -173,7 +197,7 @@ export function ClusterBoard({
             </span>
           </div>
           {hypervisors.map((f) => (
-            <Band key={f.cluster.id} f={f} selectedId={selectedId} siteName={siteName} />
+            <Band key={f.cluster.id} f={f} {...common} />
           ))}
         </>
       )}
@@ -185,9 +209,9 @@ export function ClusterBoard({
               <span className="ml-auto font-mono text-xs text-default-400">{others.length}</span>
             </div>
           )}
-          <div className={cn("grid gap-3", fitCols)} style={colVar(240, Math.max(...others.map((f) => otherW(f, siteName))))}>
+          <div className={cn("grid gap-3", fitCols)} style={colVar(240, Math.max(...others.map((f) => otherW(f, siteId, siteName))))}>
             {others.map((f) => (
-              <OtherCard key={f.cluster.id} f={f} selectedId={selectedId} siteName={siteName} />
+              <OtherCard key={f.cluster.id} f={f} {...common} />
             ))}
           </div>
         </>

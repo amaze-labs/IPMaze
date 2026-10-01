@@ -32,6 +32,7 @@ export function ClusterInspector({
   f,
   hostname,
   siteName,
+  href,
   canWrite,
   onEdit,
   onDelete,
@@ -40,6 +41,8 @@ export function ClusterInspector({
   f: ClusterFacts;
   hostname: (id: string) => string | undefined;
   siteName: (id: string) => string | undefined;
+  /** A cluster's route, with the site scope kept. */
+  href: (id: string) => string;
   canWrite: boolean;
   onEdit: () => void;
   onDelete: () => void;
@@ -77,7 +80,7 @@ export function ClusterInspector({
         <p className="text-[12.5px] text-default-500">
           Runs on{" "}
           {f.runsOn.map((c) => (
-            <Link key={c.id} to={`/clusters/${c.id}`} className="mr-1 inline-block align-middle">
+            <Link key={c.id} to={href(c.id)} className="mr-1 inline-block align-middle">
               <ClusterChip cluster={c} />
             </Link>
           ))}

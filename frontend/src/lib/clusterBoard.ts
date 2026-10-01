@@ -38,16 +38,48 @@ export function clusterFacts(clusters: Cluster[], rows: HostOverview[], vips: Vi
     });
 }
 
+/** Whether a cluster has a member at the site (its `siteIds`, the overview's
+ *  `site_id` of its members). No site picked: every cluster is. */
+export const atSite = (f: ClusterFacts, siteId: string | null) => !siteId || f.siteIds.includes(siteId);
+
+/** A cluster's members split by the site scope: the ones drawn, and the
+ *  ones at another site (or at none) that the board must say it left out. */
+export function scopeMembers(f: ClusterFacts, siteId: string | null): { shown: HostOverview[]; hidden: HostOverview[] } {
+  if (!siteId) return { shown: f.members, hidden: [] };
+  return {
+    shown: f.members.filter((m) => m.site_id === siteId),
+    hidden: f.members.filter((m) => m.site_id !== siteId),
+  };
+}
+
+/** What the scope left out, said in one muted line: "also at SITE-B",
+ *  "1 with no site", or both. Null when nothing was. */
+export function elsewhereLabel(hidden: HostOverview[], siteName: (id: string) => string | undefined): string | null {
+  if (hidden.length === 0) return null;
+  const sites = [...new Set(hidden.flatMap((m) => (m.site_id ? [m.site_id] : [])))].map((id) => siteName(id) ?? "—");
+  const siteless = hidden.filter((m) => !m.site_id).length;
+  return [sites.length > 0 && `also at ${sites.join(", ")}`, siteless > 0 && `${siteless} with no site`].filter(Boolean).join(" · ");
+}
+
 /** A hypervisor's nodes with the VMs KNOWN to run on each (`currentNodeId`),
- *  plus the guests whose current node is unknown. Never guessed (#133). */
-export function placeGuests(f: ClusterFacts): { nodes: { node: HostOverview; vms: HostOverview[] }[]; unknown: HostOverview[] } {
-  const nodes = f.members.map((node) => ({ node, vms: [] as HostOverview[] }));
+ *  plus the guests whose current node is unknown. Never guessed (#133).
+ *  With a site picked, only the nodes at that site are drawn: a VM on a
+ *  node elsewhere goes with its node, and a VM whose node is unknown stays
+ *  while one of its eligible nodes is drawn. */
+export function placeGuests(
+  f: ClusterFacts,
+  siteId: string | null = null
+): { nodes: { node: HostOverview; vms: HostOverview[] }[]; unknown: HostOverview[] } {
+  const nodes = scopeMembers(f, siteId).shown.map((node) => ({ node, vms: [] as HostOverview[] }));
   const byId = new Map(nodes.map((n) => [n.node.id, n]));
+  const members = new Set(f.members.map((m) => m.id));
   const unknown: HostOverview[] = [];
   for (const g of f.guests) {
-    const at = byId.get(currentNodeId(g) ?? "");
+    const current = currentNodeId(g);
+    const at = byId.get(current ?? "");
     if (at) at.vms.push(g);
-    else unknown.push(g);
+    else if (current && members.has(current)) continue; // runs on a node at another site
+    else if (!siteId || g.parent_host_ids.some((id) => byId.has(id))) unknown.push(g);
   }
   return { nodes, unknown };
 }
