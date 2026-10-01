@@ -267,6 +267,8 @@ export interface MultiSelectProps extends SelectBaseProps {
   onChange: (value: Key[]) => void;
 }
 
+const valueText = "block min-w-0 flex-1 truncate";
+
 export function SelectInput(props: SingleSelectProps | MultiSelectProps) {
   const {
     id,
@@ -300,8 +302,23 @@ export function SelectInput(props: SingleSelectProps | MultiSelectProps) {
         {startContent != null && (
           <span className="flex shrink-0 items-center">{startContent}</span>
         )}
-        <Select.Value className="min-w-0 flex-1 truncate text-start text-sm">
-          {renderValue && hasValue ? renderValue() : undefined}
+        {/* One row whatever the value is. The selected item is rendered
+            from its own content (SelectItem: startContent, then the
+            label block), so the slot is a flex row: a block value would
+            put the icon on a line of its own and grow the trigger to two
+            lines. Text values (placeholder, a multiple selection's joined
+            names, renderValue) go in a truncating span, because a flex
+            container can't ellipsize a bare text node. The description
+            belongs to the list, not to the trigger. */}
+        <Select.Value className="flex min-w-0 flex-1 items-center gap-2 text-start text-sm [&_[data-slot=description]]:hidden">
+          {({ defaultChildren, isPlaceholder, selectedText }) => {
+            if (renderValue && hasValue) return <span className={valueText}>{renderValue()}</span>;
+            if (isPlaceholder) return <span className={valueText}>{defaultChildren}</span>;
+            if (props.selectionMode === "multiple") {
+              return <span className={valueText}>{selectedText}</span>;
+            }
+            return defaultChildren;
+          }}
         </Select.Value>
         {isClearable && hasValue && <Select.ClearButton />}
         <Select.Indicator />
