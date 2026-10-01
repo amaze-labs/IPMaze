@@ -15,7 +15,7 @@ import {
   PORT_SPEEDS,
 } from "@/api/schemas";
 import { updateAppliancePort } from "@/api/endpoints/appliances";
-import { ApiError } from "@/api/client";
+import { formatApiError } from "@/api/client";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { useTenant } from "@/auth/TenantContext";
 import { Button } from "@/components/ui/Button";
@@ -74,12 +74,6 @@ const fromPort = (p: AppliancePort): FormValues => ({
   role: p.role,
   poe: p.poe,
 });
-
-function formatApiError(err: unknown): string {
-  if (err instanceof ApiError) return err.message;
-  if (err instanceof Error) return err.message;
-  return "Unknown error";
-}
 
 export function AppliancePortFormModal({
   isOpen,

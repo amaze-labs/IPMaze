@@ -9,7 +9,7 @@ import {
 } from "@/api/endpoints/interfaces";
 import { listSites } from "@/api/endpoints/sites";
 import { getNextIp } from "@/api/endpoints/networks";
-import { ApiError } from "@/api/client";
+import { ApiError, formatApiError } from "@/api/client";
 import { networkSearchText } from "@/lib/networks";
 import { EntityAutocomplete } from "@/components/common/EntityAutocomplete";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
@@ -127,25 +127,6 @@ function buildPayload(values: FormValues, hostId: string): InterfaceCreate {
     tagged: values.tagged,
     addressing: values.addressing,
   };
-}
-
-function formatApiError(err: unknown): string {
-  if (err instanceof ApiError && err.status === 422 && err.detail) {
-    const detailArr = (err.detail as { detail?: unknown }).detail;
-    if (Array.isArray(detailArr)) {
-      return detailArr
-        .map((d: { loc?: unknown; msg?: string }) => {
-          const loc = Array.isArray(d.loc) ? d.loc[d.loc.length - 1] : "field";
-          return `${loc}: ${d.msg}`;
-        })
-        .join("  ·  ");
-    }
-  }
-  if (err instanceof ApiError && err.status === 409) {
-    return "An interface with this IP already exists in this network.";
-  }
-  if (err instanceof Error) return err.message;
-  return "Unknown error";
 }
 
 export function InterfaceFormModal({
@@ -538,7 +519,9 @@ export function InterfaceFormModal({
 
               {mutation.isError && (
                 <div className="rounded-lg bg-danger/10 border border-danger/20 px-3 py-2 text-xs text-danger">
-                  {formatApiError(mutation.error)}
+                  {formatApiError(mutation.error, {
+                      conflict: "An interface with this IP already exists in this network.",
+                    })}
                 </div>
               )}
             </form>

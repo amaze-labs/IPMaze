@@ -11,7 +11,7 @@ import {
 import { linkPort } from "@/api/endpoints/appliances";
 import { updateInterface } from "@/api/endpoints/interfaces";
 import { attachBridge, linkInterface } from "@/api/endpoints/hostLinks";
-import { ApiError } from "@/api/client";
+import { formatApiError } from "@/api/client";
 import { EntityAutocomplete } from "@/components/common/EntityAutocomplete";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { useTenant } from "@/auth/TenantContext";
@@ -65,14 +65,6 @@ interface ConnectInterfaceModalProps {
 
 const fieldLabel =
   "block text-[10px] uppercase tracking-[0.18em] text-default-500 font-medium pl-1 mb-1.5";
-
-function formatApiError(err: unknown): string {
-  if (err instanceof ApiError && (err.status === 409 || err.status === 422)) {
-    return err.message || "That connection isn't allowed.";
-  }
-  if (err instanceof Error) return err.message;
-  return "Unknown error";
-}
 
 export function ConnectInterfaceModal({
   isOpen,

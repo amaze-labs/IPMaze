@@ -11,7 +11,7 @@ import {
   updateNetwork,
   deleteNetwork,
 } from "@/api/endpoints/networks";
-import { ApiError } from "@/api/client";
+import { formatApiError } from "@/api/client";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { UuidChip } from "@/components/common/UuidChip";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
@@ -90,22 +90,6 @@ function buildPayload(values: FormValues): NetworkCreate {
     wifi_id: values.wifi_id || null,
   };
   return payload;
-}
-
-function formatApiError(err: unknown): string {
-  if (err instanceof ApiError && err.status === 422 && err.detail) {
-    const detailArr = (err.detail as { detail?: unknown }).detail;
-    if (Array.isArray(detailArr)) {
-      return detailArr
-        .map((d: { loc?: unknown; msg?: string }) => {
-          const loc = Array.isArray(d.loc) ? d.loc[d.loc.length - 1] : "field";
-          return `${loc}: ${d.msg}`;
-        })
-        .join("  ·  ");
-    }
-  }
-  if (err instanceof Error) return err.message;
-  return "Unknown error";
 }
 
 const DNS_PRESETS = ["1.1.1.1", "8.8.8.8", "9.9.9.9"];

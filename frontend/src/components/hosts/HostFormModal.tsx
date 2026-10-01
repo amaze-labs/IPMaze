@@ -54,7 +54,7 @@ import {
 import { listBonds, deleteBond } from "@/api/endpoints/bonds";
 import { listNetworks, getNextIp } from "@/api/endpoints/networks";
 import { listSites } from "@/api/endpoints/sites";
-import { ApiError } from "@/api/client";
+import { ApiError, formatApiError } from "@/api/client";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { UuidChip } from "@/components/common/UuidChip";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
@@ -178,28 +178,6 @@ function buildPayload(values: FormValues): HostCreate {
     parent_host_ids: isVm ? values.parent_host_ids : [],
     parent_host_id: isVm ? values.parent_host_id || null : null,
   };
-}
-
-function formatApiError(err: unknown): string {
-  if (err instanceof ApiError && err.status === 422 && err.detail) {
-    const detailArr = (err.detail as { detail?: unknown }).detail;
-    if (Array.isArray(detailArr)) {
-      return detailArr
-        .map((d: { loc?: unknown; msg?: string }) => {
-          const loc = Array.isArray(d.loc) ? d.loc[d.loc.length - 1] : "field";
-          return `${loc}: ${d.msg}`;
-        })
-        .join("  ·  ");
-    }
-  }
-  if (
-    err instanceof ApiError &&
-    err.status === 409
-  ) {
-    return "A host with this hostname already exists.";
-  }
-  if (err instanceof Error) return err.message;
-  return "Unknown error";
 }
 
 function blankStaged(): StagedIface {
@@ -1880,7 +1858,9 @@ export function HostFormModal({
 
                 {mutation.isError && (
                   <div className="rounded-lg bg-danger/10 border border-danger/20 px-3 py-2 text-xs text-danger">
-                    {formatApiError(mutation.error)}
+                    {formatApiError(mutation.error, {
+                      conflict: "A host with this hostname already exists.",
+                    })}
                   </div>
                 )}
 

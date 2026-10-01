@@ -11,7 +11,7 @@ import {
   WIFI_SECURITY,
 } from "@/api/schemas";
 import { createWifi, updateWifi, deleteWifi } from "@/api/endpoints/wifis";
-import { ApiError } from "@/api/client";
+import { formatApiError } from "@/api/client";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { UuidChip } from "@/components/common/UuidChip";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
@@ -72,22 +72,6 @@ function buildPayload(values: FormValues): WifiCreate {
       ? (values.security as (typeof WIFI_SECURITY)[number])
       : null,
   };
-}
-
-function formatApiError(err: unknown): string {
-  if (err instanceof ApiError && err.status === 422 && err.detail) {
-    const detailArr = (err.detail as { detail?: unknown }).detail;
-    if (Array.isArray(detailArr)) {
-      return detailArr
-        .map((d: { loc?: unknown; msg?: string }) => {
-          const loc = Array.isArray(d.loc) ? d.loc[d.loc.length - 1] : "field";
-          return `${loc}: ${d.msg}`;
-        })
-        .join("  ·  ");
-    }
-  }
-  if (err instanceof Error) return err.message;
-  return "Unknown error";
 }
 
 export function WifiFormModal({

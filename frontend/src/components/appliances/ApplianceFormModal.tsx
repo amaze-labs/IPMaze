@@ -43,7 +43,7 @@ import { listInterfaces } from "@/api/endpoints/interfaces";
 import { listHostLinks } from "@/api/endpoints/hostLinks";
 import { listHosts } from "@/api/endpoints/hosts";
 import { listBonds, deleteBond } from "@/api/endpoints/bonds";
-import { ApiError } from "@/api/client";
+import { formatApiError } from "@/api/client";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { networkSearchText } from "@/lib/networks";
 import { EntityAutocomplete } from "@/components/common/EntityAutocomplete";
@@ -142,27 +142,6 @@ const fromAppliance = (a: NetworkAppliance): FormValues => ({
   management_network_id: a.management_network_id ?? "",
   wifi_ids: a.wifi_ids ?? [],
 });
-
-function formatApiError(err: unknown): string {
-  if (err instanceof ApiError && err.status === 422 && err.detail) {
-    const detailArr = (err.detail as { detail?: unknown }).detail;
-    if (Array.isArray(detailArr)) {
-      return detailArr
-        .map((d: { loc?: unknown; msg?: string }) => {
-          const loc = Array.isArray(d.loc) ? d.loc[d.loc.length - 1] : "field";
-          return `${loc}: ${d.msg}`;
-        })
-        .join("  ·  ");
-    }
-    // String-detail 422 (e.g. "Only access points can broadcast Wi-Fi").
-    if (typeof err.message === "string") return err.message;
-  }
-  if (err instanceof ApiError && err.status === 409) {
-    return "An appliance with this name already exists.";
-  }
-  if (err instanceof Error) return err.message;
-  return "Unknown error";
-}
 
 export function ApplianceFormModal({
   isOpen,
@@ -1168,7 +1147,9 @@ export function ApplianceFormModal({
 
                 {mutation.isError && (
                   <div className="rounded-lg bg-danger/10 border border-danger/20 px-3 py-2 text-xs text-danger">
-                    {formatApiError(mutation.error)}
+                    {formatApiError(mutation.error, {
+                      conflict: "An appliance with this name already exists.",
+                    })}
                   </div>
                 )}
               </form>

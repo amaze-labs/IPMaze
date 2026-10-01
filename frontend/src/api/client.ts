@@ -20,6 +20,44 @@ export class ApiError extends Error {
   }
 }
 
+// FastAPI's generic answer for a unique-constraint violation (main.py's
+// IntegrityError handler). It names no field, so a form can swap in its
+// own sentence through `conflict`. Every other 409 is a message the backend
+// wrote for that case (an IP collision, a port already connected) and is
+// shown as is.
+const INTEGRITY_DETAIL = "Database integrity violation";
+
+/**
+ * One message for a failed mutation, for a form's error line.
+ *
+ * - 422 with a validation `detail[]`: `field: msg` per entry, joined.
+ * - 409 from the generic integrity handler: `opts.conflict` when given
+ *   (a duplicate name the backend can't name).
+ * - any other `ApiError`: the backend's `detail` string, or the
+ *   status-based fallback `apiFetch` already put in `message`.
+ */
+export function formatApiError(err: unknown, opts: { conflict?: string } = {}): string {
+  if (err instanceof ApiError) {
+    if (err.status === 422 && typeof err.detail === "object" && err.detail !== null) {
+      const items = (err.detail as { detail?: unknown }).detail;
+      if (Array.isArray(items)) {
+        return items
+          .map((d: { loc?: unknown; msg?: string }) => {
+            const loc = Array.isArray(d.loc) ? d.loc[d.loc.length - 1] : "field";
+            return `${String(loc)}: ${d.msg}`;
+          })
+          .join("  ·  ");
+      }
+    }
+    if (err.status === 409 && opts.conflict && err.message.startsWith(INTEGRITY_DETAIL)) {
+      return opts.conflict;
+    }
+    return err.message;
+  }
+  if (err instanceof Error) return err.message;
+  return "Unknown error";
+}
+
 // Narrowing helper: returns `detail.detail` only when the JSON body is a
 // plain object with a string `detail` field. Replaces a pair of `as any`
 // casts that bypassed the `unknown` typing on the parsed body.

@@ -21,7 +21,7 @@ import {
 import { listInterfaces } from "@/api/endpoints/interfaces";
 import { listNetworks } from "@/api/endpoints/networks";
 import { listSites } from "@/api/endpoints/sites";
-import { ApiError } from "@/api/client";
+import { formatApiError } from "@/api/client";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { UuidChip } from "@/components/common/UuidChip";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
@@ -81,14 +81,6 @@ function buildPayload(values: FormValues): ClusterCreate {
     host_ids: values.host_ids,
     vip_ids: values.vip_ids,
   };
-}
-
-function formatApiError(err: unknown): string {
-  if (err instanceof ApiError && err.status === 409) {
-    return "A cluster with this name already exists.";
-  }
-  if (err instanceof Error) return err.message;
-  return "Unknown error";
 }
 
 export function ClusterFormModal({
@@ -484,7 +476,9 @@ export function ClusterFormModal({
 
                 {mutation.isError && (
                   <div className="rounded-lg bg-danger/10 border border-danger/20 px-3 py-2 text-xs text-danger">
-                    {formatApiError(mutation.error)}
+                    {formatApiError(mutation.error, {
+                      conflict: "A cluster with this name already exists.",
+                    })}
                   </div>
                 )}
 

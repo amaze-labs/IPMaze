@@ -6,7 +6,7 @@ import { Bond, BOND_MODES, BondMode, Network } from "@/api/schemas";
 import { createBond, updateBond } from "@/api/endpoints/bonds";
 import { getNextIp } from "@/api/endpoints/networks";
 import { listSites } from "@/api/endpoints/sites";
-import { ApiError } from "@/api/client";
+import { ApiError, formatApiError } from "@/api/client";
 import { networkSearchText } from "@/lib/networks";
 import { EntityAutocomplete } from "@/components/common/EntityAutocomplete";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
@@ -51,20 +51,6 @@ const MODE_LABEL: Record<BondMode, string> = {
   static: "Static",
   "active-backup": "Active-backup",
 };
-
-function formatApiError(err: unknown): string {
-  if (err instanceof ApiError && err.status === 409) {
-    // 409 is either the name (unique per host / appliance) or the bond's
-    // IP colliding — the backend's detail tells which.
-    const detail = (err.detail as { detail?: unknown } | undefined)?.detail;
-    if (typeof detail === "string" && /IP .* already used/i.test(detail)) {
-      return detail;
-    }
-    return "A bond with this name already exists here.";
-  }
-  if (err instanceof Error) return err.message;
-  return "Unknown error";
-}
 
 // Only enforce IPv4 shape when a value is present (empty = no IP).
 const IPV4_RE = /^(?:\d{1,3}(?:\.\d{1,3}){3})?$/;
@@ -409,7 +395,9 @@ export function BondFormModal({
 
               {mutation.isError && (
                 <div className="rounded-lg bg-danger/10 border border-danger/20 px-3 py-2 text-xs text-danger">
-                  {formatApiError(mutation.error)}
+                  {formatApiError(mutation.error, {
+                      conflict: "A bond with this name already exists here.",
+                    })}
                 </div>
               )}
             </div>
