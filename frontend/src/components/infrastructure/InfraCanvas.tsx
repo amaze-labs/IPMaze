@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Excalidraw, exportToBlob, exportToSvg, serializeAsJSON, viewportCoordsToSceneCoords } from "@excalidraw/excalidraw";
+import { Excalidraw, exportToSvg, serializeAsJSON, viewportCoordsToSceneCoords } from "@excalidraw/excalidraw";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import "@excalidraw/excalidraw/index.css";
 
@@ -26,6 +26,33 @@ function loadLogo() {
     )
     .catch(() => ({}));
   return logoFile;
+}
+
+/**
+ * A PNG rasterized from the SVG export. Not Excalidraw's exportToBlob: it
+ * darkens its canvas with `ctx.filter`, which Chrome silently skips on a
+ * large canvas, so the dark PNG of a big site came out fully transparent.
+ * A canvas the browser refuses (too many pixels) is retried at half size.
+ */
+async function svgToPng(svg: SVGSVGElement): Promise<Blob> {
+  const url = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(svg)], { type: "image/svg+xml" }));
+  try {
+    const img = new Image();
+    img.src = url;
+    await img.decode();
+    const w = img.naturalWidth, h = img.naturalHeight;
+    for (let k = Math.min(1, Math.sqrt(2.5e8 / (w * h))); k > 0.05; k /= 2) {
+      const c = document.createElement("canvas");
+      c.width = Math.floor(w * k);
+      c.height = Math.floor(h * k);
+      c.getContext("2d")?.drawImage(img, 0, 0, c.width, c.height);
+      const blob = await new Promise<Blob | null>((ok) => c.toBlob(ok, "image/png"));
+      if (blob) return blob;
+    }
+    throw new Error("The drawing is too large to export as PNG.");
+  } finally {
+    URL.revokeObjectURL(url);
+  }
 }
 
 /**
@@ -112,13 +139,11 @@ export default function InfraCanvas({
       if (kind === "excalidraw") {
         blob = new Blob([serializeAsJSON(els, { ...api.getAppState(), ...appState }, fs, "local")], { type: "application/json" });
         ext = "excalidraw";
-      } else if (kind.startsWith("png")) {
-        blob = await exportToBlob({ elements: els, appState, files: fs, mimeType: "image/png", exportPadding: 60 });
-        ext = `${kind.endsWith("dark") ? "dark" : "light"}.png`;
       } else {
         const svg = await exportToSvg({ elements: els, appState, files: fs, exportPadding: 60 });
-        blob = new Blob([new XMLSerializer().serializeToString(svg)], { type: "image/svg+xml" });
-        ext = `${kind.endsWith("dark") ? "dark" : "light"}.svg`;
+        const png = kind.startsWith("png");
+        blob = png ? await svgToPng(svg) : new Blob([new XMLSerializer().serializeToString(svg)], { type: "image/svg+xml" });
+        ext = `${kind.endsWith("dark") ? "dark" : "light"}.${png ? "png" : "svg"}`;
       }
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
