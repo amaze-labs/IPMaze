@@ -14,6 +14,7 @@ import { ipToInt } from "@/lib/subnet";
 import { ClusterRefChip, type HostsById } from "../parts/HostBits";
 import type { SiteNameOf } from "../parts/HostInterfacesTable";
 import { HostFlatRow, type FlatColumns, type FlatDensity } from "./HostFlatRow";
+import { plural } from "@/lib/utils";
 
 export type { FlatDensity } from "./HostFlatRow";
 
@@ -105,7 +106,6 @@ function groupCounts(g: HostGroup) {
   return { hosts: all.length, vms: all.filter((h) => h.kind === "virtual").length };
 }
 
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 /** Hostname takes what the fixed columns leave, never less than this: the
  *  table's min width is this plus the visible fixed widths (it scrolls

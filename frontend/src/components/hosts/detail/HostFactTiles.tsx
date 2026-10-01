@@ -4,8 +4,8 @@ import { format, formatDistanceToNow } from "date-fns";
 import type { HostOverview } from "@/api/schemas";
 import { guestsOf, type HostsById } from "@/components/hosts/parts/HostBits";
 import { currentNodeId } from "@/lib/hostTree";
+import { plural } from "@/lib/utils";
 
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 const none = (text: string) => <span className="text-default-400 font-normal">{text}</span>;
 
 function Tile({

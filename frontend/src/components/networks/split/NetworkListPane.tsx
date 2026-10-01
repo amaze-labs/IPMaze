@@ -9,7 +9,7 @@ import { networkSearchText } from "@/lib/networks";
 import { supernetOwners, type Supernet } from "@/lib/overlaySupernets";
 import { ipToInt, parseSubnet, type ParsedSubnet } from "@/lib/subnet";
 import { aggregateUsage, utilizationPercent } from "@/lib/utilization";
-import { cn } from "@/lib/utils";
+import { cn, plural } from "@/lib/utils";
 
 import { NetworkListRow } from "./NetworkListRow";
 
@@ -85,7 +85,6 @@ const KEY_MOVES: Record<string, "next" | "prev" | "first" | "last"> = {
 /** The picker's "every site" item: never a real site id (those are UUIDs). */
 const ALL_SITES = "__all__";
 
-const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
 const byName = (a: string, b: string) => a.localeCompare(b, undefined, { sensitivity: "base" });
 
 export function NetworkListPane({

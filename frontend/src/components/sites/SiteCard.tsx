@@ -17,7 +17,7 @@ import type { Site, SiteOverview } from "@/api/schemas";
 import { siteLabel } from "@/lib/siteEmoji";
 import { formatAge, formatCoords, formatMbps, GBIT_THRESHOLD_MBPS, linkLine, publicAddress } from "@/lib/siteFormat";
 import { utilizationTone } from "@/lib/utilization";
-import { cn } from "@/lib/utils";
+import { cn, plural } from "@/lib/utils";
 import { SiteCardBand } from "./SiteCardBand";
 
 export interface SitePeer {
@@ -149,13 +149,13 @@ function Counts({ o }: { o: SiteOverview }) {
   const appliances = o.appliances.router + o.appliances.switch + o.appliances.ap;
   return (
     <div className="flex flex-wrap items-center gap-1.5">
-      <span className={CHIP} title={`${o.networks} network${o.networks === 1 ? "" : "s"}`}>
+      <span className={CHIP} title={plural(o.networks, "network")}>
         <NetworkIcon size={11} aria-hidden />
-        {o.networks} nets
+        {plural(o.networks, "net")}
       </span>
       <span className={CHIP} title={`${o.physical} physical, ${o.virtual} virtual`}>
         <Server size={11} aria-hidden />
-        {o.hosts} hosts · {o.virtual} VMs
+        {plural(o.hosts, "host")} · {plural(o.virtual, "VM")}
       </span>
       <span
         className={cn(CHIP, appliances === 0 && "text-default-400")}

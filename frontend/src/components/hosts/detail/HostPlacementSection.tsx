@@ -15,8 +15,8 @@ import {
   useHostHref,
   type HostsById,
 } from "@/components/hosts/parts/HostBits";
+import { plural } from "@/lib/utils";
 
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 const subh = "text-[10px] uppercase tracking-[0.18em] text-default-400 font-medium mb-2";
 const linkCls =
   "hover:text-primary-300 transition-colors underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary/50 rounded-sm";

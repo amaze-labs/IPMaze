@@ -8,7 +8,7 @@ import { Check, ChevronDown, Copy, Network, Pencil } from "lucide-react";
 import type { HostOverview } from "@/api/schemas";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { Button } from "@/components/ui/Button";
-import { copyToClipboard } from "@/lib/utils";
+import { copyToClipboard, plural } from "@/lib/utils";
 import { SITE_PARAM } from "@/lib/useSiteScope";
 import { HostAddresses } from "../parts/HostAddresses";
 import {
@@ -42,7 +42,6 @@ export interface RowFrame {
   compact: boolean;
 }
 
-export const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 const stop = (e: MouseEvent) => e.stopPropagation();
 

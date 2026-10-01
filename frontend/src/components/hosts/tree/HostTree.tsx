@@ -6,7 +6,8 @@ import type { TreeNode } from "@/lib/hostTree";
 import { HostInlinePanel } from "../HostInlinePanel";
 import type { HostsById } from "../parts/HostBits";
 import type { SiteNameOf } from "../parts/HostInterfacesTable";
-import { Caret, Guides, HEAD_GRID, HostTreeRow, ROW_GRID, plural, rowDescribedBy, type RowFrame } from "./HostTreeRow";
+import { plural } from "@/lib/utils";
+import { Caret, Guides, HEAD_GRID, HostTreeRow, ROW_GRID, rowDescribedBy, type RowFrame } from "./HostTreeRow";
 import { TREE_KEY_ATTR, useTreeKeyboard, type TreeItemInfo } from "./useTreeKeyboard";
 
 export interface HostTreeProps {

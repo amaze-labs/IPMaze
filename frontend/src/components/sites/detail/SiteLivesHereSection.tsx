@@ -6,6 +6,7 @@ import type { ApplianceKind, Network, NetworkAppliance, SiteOverview } from "@/a
 import { ClusterChip } from "@/components/common/ClusterChip";
 import { useCopyOnClick } from "@/components/common/CopyableValue";
 import { OpenInLink, SiteSection } from "./parts";
+import { plural } from "@/lib/utils";
 
 export interface SiteLivesHereSectionProps {
   siteId: string;
@@ -24,7 +25,6 @@ const KIND: Record<ApplianceKind, { label: string; short: string; icon: typeof R
 };
 const KIND_ORDER: ApplianceKind[] = ["router", "switch", "ap"];
 
-const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 function Stat({ label, icon, value, sub }: { label: string; icon: ReactNode; value: number; sub: ReactNode }) {
   return (
