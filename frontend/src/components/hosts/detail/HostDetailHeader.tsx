@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/Button";
 import { Tooltip } from "@/components/ui/Tooltip";
 import { ClusterRefChip, KindIcon, LabelChips } from "@/components/hosts/parts/HostBits";
 import { BackLink } from "@/components/common/BackLink";
+import { Chip } from "@/components/common/Chip";
 
 export interface HostDetailHeaderProps {
   row: HostOverview;
@@ -77,10 +78,10 @@ export function HostDetailHeader({
           </h1>
 
           <div className="flex flex-wrap items-center gap-1.5 mb-2">
-            <span className="inline-flex items-center gap-1 h-5 px-2 rounded-full border border-foreground/[0.10] text-[11px] text-default-500">
+            <Chip>
               <KindIcon kind={row.kind} size={11} />
               {row.kind === "virtual" ? "Virtual" : "Physical"}
-            </span>
+            </Chip>
             {row.cluster && (
               <Link to={`/clusters/${row.cluster.id}`} className={chipLink} title={`Cluster ${row.cluster.name}`}>
                 <ClusterRefChip cluster={row.cluster} />

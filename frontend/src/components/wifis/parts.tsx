@@ -1,30 +1,28 @@
 import { Lock, LockOpen } from "lucide-react";
 
+import { Chip, type ChipTone } from "@/components/common/Chip";
 import { bandNumber, parseBands, passwordRuns, securityGroup, type SecurityGroup } from "@/lib/wifi";
 import { cn } from "@/lib/utils";
 
 /* Pieces shared by the Wi-Fi cards, the join sheet and the Wi-Fi detail. */
 
-const CHIP =
-  "inline-flex h-5 shrink-0 items-center gap-1 whitespace-nowrap rounded-full border px-2 font-mono text-[10.5px] font-medium";
-
 // Security is described, not judged: the colour follows the scheme's
 // strength, there is no warning attached to it.
-const SECURITY_TONE: Record<SecurityGroup, string> = {
-  wpa3: "border-success/35 bg-success/[0.08] text-success",
-  wpa2: "border-foreground/[0.14] bg-foreground/[0.03] text-default-500",
-  legacy: "border-warning/40 bg-warning/[0.08] text-warning",
-  open: "border-danger/40 bg-danger/[0.07] text-danger",
+const SECURITY_TONE: Record<SecurityGroup, ChipTone> = {
+  wpa3: "success",
+  wpa2: "neutral",
+  legacy: "warning",
+  open: "danger",
 };
 
 export function SecurityChip({ security, className }: { security: string | null | undefined; className?: string }) {
   const group = securityGroup(security);
   const Icon = group === "open" ? LockOpen : Lock;
   return (
-    <span className={cn(CHIP, "uppercase tracking-wide", SECURITY_TONE[group], className)}>
+    <Chip mono uppercase tone={SECURITY_TONE[group]} className={className}>
       <Icon size={10} aria-hidden />
       {security || "open"}
-    </span>
+    </Chip>
   );
 }
 
@@ -32,9 +30,9 @@ export function BandChips({ band }: { band: string | null | undefined }) {
   return (
     <>
       {parseBands(band).map((b) => (
-        <span key={b} className={cn(CHIP, "border-foreground/[0.08] text-default-400")}>
+        <Chip key={b} mono tone="muted">
           {bandNumber(b)} GHz
-        </span>
+        </Chip>
       ))}
     </>
   );

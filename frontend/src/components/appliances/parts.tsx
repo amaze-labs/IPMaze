@@ -2,6 +2,7 @@ import { Network as NetworkIcon, RefreshCw, Router, Wifi } from "lucide-react";
 
 import type { ApplianceKind } from "@/api/schemas";
 import type { PeerAddress } from "@/lib/appliances";
+import { Chip } from "@/components/common/Chip";
 import { cn } from "@/lib/utils";
 
 export const KIND_LABEL: Record<ApplianceKind, string> = { router: "Router", switch: "Switch", ap: "AP" };
@@ -17,22 +18,19 @@ export function ApplianceKindIcon({ kind, size = 16, className }: { kind: Applia
 
 export function KindChip({ kind }: { kind: ApplianceKind }) {
   return (
-    <span className="inline-flex h-5 shrink-0 items-center rounded-full border border-foreground/[0.1] px-2 font-mono text-[10px] font-medium uppercase tracking-wider text-default-500">
+    <Chip mono uppercase>
       {KIND_LABEL[kind]}
-    </span>
+    </Chip>
   );
 }
 
 /** Mirrored from an integration (`external_source`): edits there win. */
 export function SyncedChip({ source }: { source: string }) {
   return (
-    <span
-      title={`Synced from ${source}`}
-      className="inline-flex h-5 shrink-0 items-center gap-1 rounded-full border border-dashed border-foreground/20 px-2 font-mono text-[10.5px] text-default-400"
-    >
+    <Chip mono dashed tone="muted" className="border-foreground/20" title={`Synced from ${source}`}>
       <RefreshCw size={10} aria-hidden />
       {source}
-    </span>
+    </Chip>
   );
 }
 

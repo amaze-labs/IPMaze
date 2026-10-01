@@ -23,6 +23,7 @@ import { buildWifiQrPayload, copyToClipboard, plural } from "@/lib/utils";
 import { bandNumber, parseBands } from "@/lib/wifi";
 import { eyebrow } from "@/components/common/Section";
 import { BackLink } from "@/components/common/BackLink";
+import { Chip } from "@/components/common/Chip";
 import { Timestamps } from "@/components/common/Timestamps";
 
 /** A missing, foreign (404) or malformed (422) id: nothing to show. */
@@ -238,9 +239,9 @@ export function WifiDetailsPage() {
             <BandChips band={wifi.band} />
             {overview && (
               <>
-                <span className="inline-flex h-5 items-center gap-1 rounded-full border border-foreground/[0.08] px-2 font-mono text-[10.5px] text-default-400">
+                <Chip mono tone="muted">
                   <MapPin size={10} aria-hidden /> {plural(overview.sites.length, "site")}
-                </span>
+                </Chip>
               </>
             )}
           </div>

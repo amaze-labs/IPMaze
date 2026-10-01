@@ -4,6 +4,7 @@ import { Cable, Cpu, HardDrive, Router, Waypoints, type LucideIcon } from "lucid
 
 import type { AddressKind, Network, NetworkAddress } from "@/api/schemas";
 import { ClusterChip } from "@/components/common/ClusterChip";
+import { Chip } from "@/components/common/Chip";
 import { CopyableValue } from "@/components/common/CopyableValue";
 import { ToggleSwitch } from "@/components/ui/fields";
 import { blockCount, blockRange } from "@/lib/ipSearch";
@@ -53,17 +54,18 @@ export const KIND_FILL: Record<AddressKind | "dhcp" | "pool" | "free", string> =
   free: "bg-content3",
 };
 
-const CHIP =
-  "inline-flex items-center h-5 px-2 rounded-full border text-[10px] uppercase tracking-wider font-medium whitespace-nowrap";
-
 /** Kind chip, plus a "+ GW" outline chip when the row also sits at the gateway. */
 export function KindChips({ row }: { row: NetworkAddress }) {
   const meta = KIND_META[row.kind];
   return (
     <span className="inline-flex items-center gap-1">
-      <span className={`${CHIP} ${meta.className}`}>{meta.label}</span>
+      <Chip uppercase className={meta.className}>
+        {meta.label}
+      </Chip>
       {row.gateway && row.kind !== "gateway" && (
-        <span className={`${CHIP} ${KIND_META.gateway.className}`}>+ GW</span>
+        <Chip uppercase className={KIND_META.gateway.className}>
+          + GW
+        </Chip>
       )}
     </span>
   );
@@ -235,9 +237,13 @@ const SCROLL_MARGIN = "scroll-mt-[calc(var(--detail-head,0px)+2.5rem)]";
 /** Chip for an unowned address: inside the DHCP pool, or free. */
 export function FreeChip({ inPool }: { inPool: boolean }) {
   return inPool ? (
-    <span className={`${CHIP} border-secondary/30 bg-secondary/10 text-secondary`}>DHCP pool</span>
+    <Chip uppercase tone="secondary">
+      DHCP pool
+    </Chip>
   ) : (
-    <span className={`${CHIP} border-foreground/[0.1] bg-foreground/[0.03] text-default-400`}>Free</span>
+    <Chip uppercase tone="muted" className="bg-foreground/[0.03]">
+      Free
+    </Chip>
   );
 }
 

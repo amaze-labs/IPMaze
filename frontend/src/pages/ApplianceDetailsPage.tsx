@@ -29,6 +29,7 @@ import { PanelLayoutModal } from "@/components/appliances/PanelLayoutModal";
 import { PortInspector } from "@/components/appliances/PortInspector";
 import { invalidateWiring } from "@/components/bonds/wiring";
 import { BackLink } from "@/components/common/BackLink";
+import { Chip } from "@/components/common/Chip";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { EmptyState } from "@/components/common/EmptyState";
 import { NotFound } from "@/components/common/NotFound";
@@ -70,9 +71,9 @@ function ConnectionRow({ a, p, onSelect }: { a: ApplianceOverview; p: OverviewPo
         {peerLabel(peer)}
       </Link>
       {p.bond_id && (
-        <span className="inline-flex h-5 shrink-0 items-center rounded-full border border-cyan-400/40 px-2 font-mono text-[10.5px] text-cyan-400">
+        <Chip mono tone="lag">
           {a.bonds.find((b) => b.id === p.bond_id)?.name ?? "LAG"}
-        </span>
+        </Chip>
       )}
       <span className="ml-auto shrink-0 font-mono text-xs text-default-400">
         <PeerAddressView address={addr} showNone />

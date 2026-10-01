@@ -4,6 +4,7 @@ import { ArrowRight, Wifi } from "lucide-react";
 import type { ApplianceOverview } from "@/api/schemas";
 import { FrontPanel } from "@/components/appliances/FrontPanel";
 import { ApplianceKindIcon, KindChip, SyncedChip } from "@/components/appliances/parts";
+import { Chip } from "@/components/common/Chip";
 import { card } from "@/components/common/Section";
 import { peerLabel, portsInUse, uplinkPort } from "@/lib/appliances";
 
@@ -35,10 +36,10 @@ export function ApplianceCard({ a }: { a: ApplianceOverview }) {
       {isAp ? (
         <div className="flex flex-wrap gap-1.5">
           {a.wifis.map((w) => (
-            <span key={w.id} className="inline-flex h-5 items-center gap-1 rounded-full border border-foreground/[0.08] px-2 font-mono text-[11px] text-default-500">
+            <Chip key={w.id} mono>
               <Wifi size={10} aria-hidden />
               {w.name}
-            </span>
+            </Chip>
           ))}
           {a.wifis.length === 0 && <span className="text-xs text-default-400">Broadcasts nothing recorded</span>}
         </div>

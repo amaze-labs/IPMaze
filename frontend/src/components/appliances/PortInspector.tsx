@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/Button";
 import { peerAddress, peerLabel } from "@/lib/appliances";
 import { portName } from "@/lib/ports";
 import { eyebrow } from "@/components/common/Section";
+import { Chip } from "@/components/common/Chip";
 
 /** The selected port: what it is, its LAG, and what is on the other end. */
 export function PortInspector({
@@ -46,9 +47,9 @@ export function PortInspector({
       <div className="flex items-center gap-2">
         <h3 className="truncate font-mono text-lg font-semibold">{portName(port, a.kind, { withLabel: true })}</h3>
         {port.role !== "access" && (
-          <span className="inline-flex h-5 shrink-0 items-center rounded-full border border-foreground/[0.1] px-2 font-mono text-[10px] uppercase tracking-wider text-default-500">
+          <Chip mono uppercase>
             {port.role}
-          </span>
+          </Chip>
         )}
         <Button size="sm" variant="ghost" isIconOnly aria-label="Close port" className="ml-auto text-default-400" onPress={onClose}>
           <X size={14} />

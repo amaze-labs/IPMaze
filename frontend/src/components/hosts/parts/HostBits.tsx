@@ -9,6 +9,7 @@ import { Cpu, HardDrive, RefreshCw, Tag as TagIcon } from "lucide-react";
 
 import type { HostKind, HostOverview, Ref } from "@/api/schemas";
 import { ClusterChip } from "@/components/common/ClusterChip";
+import { Chip } from "@/components/common/Chip";
 import { clusterColor } from "@/lib/clusterColor";
 import { currentNodeId } from "@/lib/hostTree";
 import { labelColor } from "@/lib/labelColor";
@@ -88,17 +89,12 @@ export function ClusterRefChip({
   derived?: boolean;
 }) {
   if (!derived) return <ClusterChip cluster={cluster} />;
-  const color = clusterColor(cluster.id);
   // Native title for the same reason as `SyncGlyph`: no tab stop per row.
   return (
-    <span
-      className="inline-flex items-center h-5 px-2 rounded-full border border-dashed text-[9px] uppercase tracking-wider font-medium whitespace-nowrap opacity-70"
-      style={{ borderColor: color.borderColor, color: color.color }}
-      title={`Runs on nodes of ${cluster.name}`}
-    >
+    <Chip uppercase dashed tone={clusterColor(cluster.id)} className="opacity-70" title={`Runs on nodes of ${cluster.name}`}>
       <span className="sr-only">runs on nodes of </span>
       {cluster.name}
-    </span>
+    </Chip>
   );
 }
 
@@ -110,26 +106,16 @@ export function LabelChips({ labels, max }: { labels: Ref[]; max?: number }) {
   const rest = labels.slice(shown.length);
   return (
     <span className="inline-flex flex-wrap items-center gap-1">
-      {shown.map((l) => {
-        const c = labelColor(l.id);
-        return (
-          <span
-            key={l.id}
-            className="inline-flex items-center gap-1 h-5 px-2 rounded-full border text-[9px] uppercase tracking-wider font-medium whitespace-nowrap"
-            style={{ borderColor: c.borderColor, color: c.color }}
-          >
-            <TagIcon size={9} aria-hidden />
-            {l.name}
-          </span>
-        );
-      })}
+      {shown.map((l) => (
+        <Chip key={l.id} uppercase tone={labelColor(l.id)}>
+          <TagIcon size={9} aria-hidden />
+          {l.name}
+        </Chip>
+      ))}
       {rest.length > 0 && (
-        <span
-          className="inline-flex items-center h-5 px-1.5 rounded-full border border-foreground/[0.10] text-[10px] text-default-400 font-mono"
-          title={rest.map((l) => l.name).join(", ")}
-        >
+        <Chip mono tone="muted" className="px-1.5 text-[10px]" title={rest.map((l) => l.name).join(", ")}>
           +{rest.length}
-        </span>
+        </Chip>
       )}
     </span>
   );

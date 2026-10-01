@@ -2,6 +2,7 @@ import { Suspense, lazy, type ReactNode } from "react";
 import { Check, Copy, Globe, MapPin, Network as NetworkIcon, Pencil, Trash2 } from "lucide-react";
 
 import type { Site, SiteOverview } from "@/api/schemas";
+import { Chip, chipClass } from "@/components/common/Chip";
 import { useCopyOnClick } from "@/components/common/CopyableValue";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { Button } from "@/components/ui/Button";
@@ -28,9 +29,6 @@ const MiniMap = lazy(() =>
   import("@/components/map/MiniMap").then((m) => ({ default: m.MiniMap }))
 );
 
-const CHIP =
-  "inline-flex h-5 items-center gap-1 whitespace-nowrap rounded-full border border-foreground/[0.08] px-2 text-[11px] text-default-500";
-
 /** A chip that copies `value`: a real button, so it is keyboard reachable. */
 function CopyChip({ value, label, children }: { value: string; label: string; children: ReactNode }) {
   const { copied, copy } = useCopyOnClick(value);
@@ -40,11 +38,10 @@ function CopyChip({ value, label, children }: { value: string; label: string; ch
       onClick={copy}
       title={copied ? "Copied" : `Copy ${label}`}
       aria-label={copied ? `${label} copied` : `Copy ${label} ${value}`}
-      className={cn(
-        CHIP,
-        "font-mono tabular-nums transition-colors hover:border-primary/40 hover:text-foreground",
-        "focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary/50"
-      )}
+      className={chipClass({
+        mono: true,
+        className: "transition-colors hover:border-primary/40 hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary/50",
+      })}
     >
       {children}
       {copied ? <Check size={11} className="text-success" /> : <Copy size={10} className="opacity-50" />}
@@ -154,15 +151,15 @@ export function SiteDetailHeader({
             )}
 
             {overview && overview.networks > 0 && (
-              <span className={cn(CHIP, "font-mono tabular-nums")}>
+              <Chip mono>
                 <NetworkIcon size={11} aria-hidden className="text-default-400" />
                 {plural(overview.networks, "net")} · {pct}%
-              </span>
+              </Chip>
             )}
             {overview && overview.networks_full > 0 && (
-              <span className={cn(CHIP, "border-danger/40 bg-danger/10 font-medium text-danger")}>
+              <Chip tone="danger" className="font-medium">
                 {overview.networks_full} full
-              </span>
+              </Chip>
             )}
           </div>
 

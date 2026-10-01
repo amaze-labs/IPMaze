@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Chip, Spinner, Table } from "@heroui/react";
+import { Spinner, Table } from "@heroui/react";
 import { useQuery } from "@tanstack/react-query";
 import { format, formatDistanceToNow } from "date-fns";
 import { ChevronLeft, ChevronRight, ScrollText } from "lucide-react";
@@ -9,6 +9,7 @@ import { listTenantAudit, listAuditActions } from "@/api/endpoints/audit";
 import { Button } from "@/components/ui/Button";
 import { SelectInput, SelectItem, TextInput } from "@/components/ui/fields";
 import { Tooltip } from "@/components/ui/Tooltip";
+import { Chip } from "@/components/common/Chip";
 
 interface AuditLogSectionProps {
   tenantId: string;
@@ -22,28 +23,15 @@ const tdClass =
   "bg-transparent rounded-none py-2.5 px-3 text-sm border-b border-foreground/[0.04] align-top";
 
 // security = amber (warning), application = accent (primary). No hex.
-const CATEGORY_CHIP: Record<string, { base: string; content: string }> = {
-  security: {
-    base: "h-5 bg-warning/15 border border-warning/30",
-    content:
-      "text-[9px] font-mono uppercase tracking-wider px-1.5 text-warning font-medium",
-  },
-  application: {
-    base: "h-5 bg-primary/15 border border-primary/30",
-    content:
-      "text-[9px] font-mono uppercase tracking-wider px-1.5 text-primary font-medium",
-  },
+const CATEGORY_CLASS: Record<string, string> = {
+  security: "border-warning/30 bg-warning/15 text-warning",
+  application: "border-primary/30 bg-primary/15 text-primary",
 };
 
 function categoryChip(category: string) {
-  const c = CATEGORY_CHIP[category] ?? {
-    base: "h-5 bg-foreground/[0.06] border border-foreground/[0.10]",
-    content:
-      "text-[9px] font-mono uppercase tracking-wider px-1.5 text-default-400 font-medium",
-  };
   return (
-    <Chip size="sm" variant="soft" className={`rounded-full ${c.base}`}>
-      <Chip.Label className={c.content}>{category}</Chip.Label>
+    <Chip mono uppercase tone="muted" className={CATEGORY_CLASS[category] ?? "bg-foreground/[0.06]"}>
+      {category}
     </Chip>
   );
 }

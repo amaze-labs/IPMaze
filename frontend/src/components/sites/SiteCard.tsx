@@ -15,6 +15,7 @@ import { ArrowLeftRight, ArrowRight, Gauge, Globe, Network as NetworkIcon, Route
 
 import type { Site, SiteOverview } from "@/api/schemas";
 import { card } from "@/components/common/Section";
+import { Chip } from "@/components/common/Chip";
 import { siteLabel } from "@/lib/siteEmoji";
 import {
   formatCoords,
@@ -48,9 +49,6 @@ export interface SiteCardProps {
 const TONE_FILL = { success: "bg-success", warning: "bg-warning", danger: "bg-danger" } as const;
 
 const stop = (e: MouseEvent) => e.stopPropagation();
-
-const CHIP =
-  "inline-flex h-5 items-center gap-1 whitespace-nowrap rounded-full border border-foreground/[0.08] px-2 font-mono text-[11px] tabular-nums text-default-500";
 
 function Marked({ text, query }: { text: string; query?: string }) {
   const q = query?.trim();
@@ -152,9 +150,9 @@ function Space({ o }: { o?: SiteOverview }) {
       </span>
       <span className="font-mono text-[11.5px] tabular-nums text-default-400">{pct}%</span>
       {o.networks_full > 0 && (
-        <span className="inline-flex h-5 shrink-0 items-center rounded-full border border-danger/40 bg-danger/10 px-2 text-[11px] font-medium text-danger">
+        <Chip tone="danger" className="font-medium">
           {o.networks_full} full
-        </span>
+        </Chip>
       )}
     </>
   );
@@ -164,21 +162,22 @@ function Counts({ o }: { o: SiteOverview }) {
   const appliances = o.appliances.router + o.appliances.switch + o.appliances.ap;
   return (
     <div className="flex flex-wrap items-center gap-1.5">
-      <span className={CHIP} title={plural(o.networks, "network")}>
+      <Chip mono title={plural(o.networks, "network")}>
         <NetworkIcon size={11} aria-hidden />
         {plural(o.networks, "net")}
-      </span>
-      <span className={CHIP} title={`${o.physical} physical, ${o.virtual} virtual`}>
+      </Chip>
+      <Chip mono title={`${o.physical} physical, ${o.virtual} virtual`}>
         <Server size={11} aria-hidden />
         {plural(o.hosts, "host")} · {plural(o.virtual, "VM")}
-      </span>
-      <span
-        className={cn(CHIP, appliances === 0 && "text-default-400")}
+      </Chip>
+      <Chip
+        mono
+        tone={appliances === 0 ? "muted" : "neutral"}
         title={`${o.appliances.router} routers, ${o.appliances.switch} switches, ${o.appliances.ap} access points`}
       >
         <Router size={11} aria-hidden />
         {appliances} appl.
-      </span>
+      </Chip>
     </div>
   );
 }
