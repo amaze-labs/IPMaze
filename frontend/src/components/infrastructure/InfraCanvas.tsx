@@ -85,28 +85,53 @@ export default function InfraCanvas({
     };
   }, []);
 
-  // Fit the scene to the canvas. Excalidraw only knows its size once laid
-  // out, so wait for a real width; refit when the container resizes.
-  const fit = useCallback(() => {
+  // Excalidraw loads `initialData` asynchronously after mount and then
+  // REPLACES the scene with it. A scene pushed before that is wiped: an empty
+  // canvas, fitted to nothing (the zoom ran to its maximum). So nothing is
+  // pushed until it reports the end of that load (`isLoading` starts true).
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
     if (!api) return;
+    if (!api.getAppState().isLoading) {
+      setReady(true);
+      return;
+    }
+    let off: (() => void) | null = null;
+    off = api.onChange((_els, st) => {
+      if (st.isLoading) return;
+      off?.();
+      off = null;
+      setReady(true);
+    });
+    return () => off?.();
+  }, [api]);
+
+  // Fit the scene to the canvas. Excalidraw only knows its size once laid
+  // out, so wait for a real width; refit when the container resizes. An
+  // empty scene is never fitted: its bounds are nothing and the zoom would
+  // run to its maximum.
+  const fit = useCallback(() => {
+    if (!api || !ready) return;
     const st = api.getAppState();
     if (st.width < 50 || st.height < 50) {
       setTimeout(fit, 120);
       return;
     }
-    api.scrollToContent(api.getSceneElements(), { fitToViewport: true, viewportZoomFactor: 0.95, animate: false });
-  }, [api]);
+    const shown = api.getSceneElements();
+    if (!shown.length) return;
+    api.scrollToContent(shown, { fitToViewport: true, viewportZoomFactor: 0.95, animate: false });
+  }, [api, ready]);
 
   // a new scene: replace it, then fit it
   useEffect(() => {
-    if (!api || !files) return;
+    if (!api || !ready || !files) return;
     api.addFiles(Object.values(files) as never);
     api.updateScene({ elements: elements as never });
     if (fitted.current !== elements) {
       fitted.current = elements;
       requestAnimationFrame(fit);
     }
-  }, [api, files, elements, fit]);
+  }, [api, ready, files, elements, fit]);
 
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
