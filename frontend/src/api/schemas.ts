@@ -823,6 +823,65 @@ export const AppliancePortSchema = z.object({
   updated_at: z.string(),
 });
 
+// =====================================================================
+// APPLIANCE OVERVIEW (read model: GET /api/appliances/overview[?appliance_id=])
+// =====================================================================
+//
+// One row per appliance for the cards and the detail: ports in number order
+// with the far end of the cable resolved, bonds in member order, the Wi-Fis
+// it broadcasts. Every key is always present — nullable, never optional.
+
+export const PortPeerSchema = z.object({
+  kind: z.enum(["appliance", "host"]),
+  appliance_id: z.string().uuid().nullable(),
+  appliance_name: z.string().nullable(),
+  appliance_kind: z.enum(APPLIANCE_KINDS).nullable(),
+  port_id: z.string().uuid().nullable(),
+  port_number: z.number().int().nullable(),
+  port_label: z.string().nullable(),
+  port_role: z.enum(PORT_ROLES).nullable(),
+  host_id: z.string().uuid().nullable(),
+  hostname: z.string().nullable(),
+  host_kind: z.enum(HOST_KINDS).nullable(),
+  interface_id: z.string().uuid().nullable(),
+  interface: z.string().nullable(),
+  interface_ip: z.string().nullable(),
+  // The interface is a member of this host bond; the address is the bond's.
+  bond_name: z.string().nullable(),
+  bond_ip: z.string().nullable(),
+});
+export type PortPeer = z.infer<typeof PortPeerSchema>;
+
+// A superset of AppliancePort, so a row goes straight to the port modals.
+export const OverviewPortSchema = AppliancePortSchema.extend({
+  peer: PortPeerSchema.nullable(),
+});
+export type OverviewPort = z.infer<typeof OverviewPortSchema>;
+
+export const ApplianceOverviewSchema = z.object({
+  id: z.string().uuid(),
+  kind: z.enum(APPLIANCE_KINDS),
+  name: z.string(),
+  model: z.string().nullable(),
+  description: z.string().nullable(),
+  site_id: z.string().uuid(),
+  management_ip: z.string().nullable(),
+  management_mac: z.string().nullable(),
+  management_network: z
+    .object({ id: z.string().uuid(), subnet: z.string(), vlan: z.number().int().nullable(), description: z.string().nullable() })
+    .nullable(),
+  external_source: z.string().nullable(),
+  external_id: z.string().nullable(),
+  created_at: z.string(),
+  updated_at: z.string(),
+  wifis: z.array(z.object({ id: z.string().uuid(), name: z.string() })),
+  ports: z.array(OverviewPortSchema),
+  bonds: z.array(
+    z.object({ id: z.string().uuid(), name: z.string(), mode: z.string(), member_ids: z.array(z.string().uuid()) })
+  ),
+});
+export type ApplianceOverview = z.infer<typeof ApplianceOverviewSchema>;
+
 export const ApplianceLinkSchema = z.object({
   id: z.string().uuid(),
   port_id: z.string().uuid(),

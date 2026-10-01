@@ -370,7 +370,9 @@ export function WifiDetailsPage() {
               <div key={a.id} className={`${row} grid-cols-[minmax(0,1fr)_auto] @xl:grid-cols-[180px_minmax(0,1fr)_160px]`}>
                 <span className="inline-flex min-w-0 items-center gap-2">
                   <Router size={14} className="shrink-0 text-appliance" aria-hidden />
-                  <span className="truncate font-mono">{a.name}</span>
+                  <Link to={`/appliances/${a.id}`} className="truncate font-mono hover:text-primary-300">
+                    {a.name}
+                  </Link>
                 </span>
                 <span className="truncate text-default-500 @max-xl:hidden">
                   access point{a.model ? ` · ${a.model}` : ""}

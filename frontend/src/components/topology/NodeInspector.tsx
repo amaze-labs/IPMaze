@@ -144,7 +144,7 @@ export function NodeInspector({
   const id = rawId(node.id);
   const pagePath =
     node.type === "appliance"
-      ? "/appliances"
+      ? `/appliances/${id}`
       : node.type === "site"
         ? `/sites/${id}`
         : node.type === "network"

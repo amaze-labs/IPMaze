@@ -17,8 +17,7 @@ import { intToIp, ipToInt } from "@/lib/subnet";
 export function rowLinkTarget(row: NetworkAddress): string | null {
   if (row.host_id) return `/hosts/${row.host_id}`;
   if (row.vip_id) return `/vips/${row.vip_id}`;
-  // No appliance detail route yet — link to the appliances list.
-  if (row.appliance_id) return `/appliances`;
+  if (row.appliance_id) return `/appliances/${row.appliance_id}`;
   return null;
 }
 

@@ -88,6 +88,10 @@ interface ApplianceFormModalProps {
   sites: Site[];
   networks: Network[];
   wifis: Wifi[];
+  /** Fired with the freshly created appliance after a successful CREATE only. */
+  onCreated?: (appliance: NetworkAppliance) => void;
+  /** Fired after the modal's own Delete succeeded. */
+  onDeleted?: () => void;
 }
 
 const KIND_META: Record<
@@ -196,6 +200,8 @@ export function ApplianceFormModal({
   sites,
   networks,
   wifis,
+  onCreated,
+  onDeleted,
 }: ApplianceFormModalProps) {
   const queryClient = useQueryClient();
   const { canWrite } = useTenant();
@@ -310,7 +316,7 @@ export function ApplianceFormModal({
             : null,
       });
     },
-    onSuccess: () => {
+    onSuccess: (saved) => {
       queryClient.invalidateQueries({ queryKey: ["appliances"] });
       queryClient.invalidateQueries({ queryKey: ["networks"] });
       // The site overview aggregates this (allocation, hosts, appliances).
@@ -318,6 +324,7 @@ export function ApplianceFormModal({
       // A cabled host interface shows the appliance's name and kind.
       queryClient.invalidateQueries({ queryKey: ["hosts"] });
       onClose();
+      if (!isEdit) onCreated?.(saved);
     },
   });
 
@@ -332,6 +339,7 @@ export function ApplianceFormModal({
       queryClient.invalidateQueries({ queryKey: ["hosts"] });
       setConfirmDeleteOpen(false);
       onClose();
+      onDeleted?.();
     },
   });
 

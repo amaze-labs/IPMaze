@@ -9,10 +9,32 @@ import {
   AppliancePortSchema,
   ApplianceLink,
   ApplianceLinkSchema,
+  ApplianceOverview,
+  ApplianceOverviewSchema,
   PortMedia,
   PortRole,
   PortSpeed,
 } from "@/api/schemas";
+
+// ---- Overview (read model) -------------------------------------------
+
+// Under ["appliances"], so every existing appliance / port / link / wiring
+// invalidation covers it.
+export const APPLIANCES_OVERVIEW_KEY = ["appliances", "overview"] as const;
+export const applianceOverviewKey = (id: string) => [...APPLIANCES_OVERVIEW_KEY, id] as const;
+
+/** Aggregated rows for every appliance in scope (GET /api/appliances/overview). */
+export async function listAppliancesOverview(): Promise<ApplianceOverview[]> {
+  const data = await apiFetch<unknown>("/api/appliances/overview");
+  return z.array(ApplianceOverviewSchema).parse(data);
+}
+
+/** One appliance's aggregated row; a missing or foreign id is a 404 ApiError. */
+export async function getApplianceOverview(id: string): Promise<ApplianceOverview> {
+  const data = await apiFetch<unknown>(`/api/appliances/overview?appliance_id=${encodeURIComponent(id)}`);
+  const [row] = z.array(ApplianceOverviewSchema).parse(data);
+  return row;
+}
 
 // ---- Appliances ------------------------------------------------------
 

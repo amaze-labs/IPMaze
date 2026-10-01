@@ -219,8 +219,7 @@ export function GlobalSearchModal({ isOpen, onClose }: GlobalSearchModalProps) {
           id: a.id,
           primary: a.name,
           secondary: `${a.kind} · ${a.management_ip ?? a.model ?? "—"}`,
-          // No appliance detail route yet — jump to the list view.
-          to: `/appliances`,
+          to: `/appliances/${a.id}`,
         });
       }
     }

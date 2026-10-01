@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { HTMLAttributes, ReactNode } from "react";
 import { Tooltip as HeroTooltip } from "@heroui/react";
 
 // twMerge, not `@/lib/utils` cn (plain clsx): a call site's className has to
@@ -15,6 +15,9 @@ export interface TooltipProps {
   /** The trigger wrapper HeroUI 3 puts around `children`. */
   className?: string;
   contentClassName?: string;
+  /** Extra attributes for that wrapper — it is already focusable and a
+   *  `role="button"`, so a clickable trigger goes here, not in a nested button. */
+  triggerProps?: HTMLAttributes<HTMLDivElement>;
 }
 
 /** HeroUI 2's `<Tooltip content=…>` shape over HeroUI 3's compound parts. */
@@ -26,10 +29,11 @@ export function Tooltip({
   isDisabled,
   className,
   contentClassName,
+  triggerProps,
 }: TooltipProps) {
   return (
     <HeroTooltip delay={delay} isDisabled={isDisabled}>
-      <HeroTooltip.Trigger className={cn("inline-flex", className)}>
+      <HeroTooltip.Trigger className={cn("inline-flex", className)} {...triggerProps}>
         {children}
       </HeroTooltip.Trigger>
       <HeroTooltip.Content
