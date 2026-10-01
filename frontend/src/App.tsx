@@ -54,6 +54,7 @@ export default function App() {
         <Route path="/wifis" element={<WifisPage />} />
         <Route path="/wifis/:wifiId" element={<WifiDetailsPage />} />
         <Route path="/labels" element={<LabelsPage />} />
+        <Route path="/labels/:labelId" element={<LabelsPage />} />
         <Route
           path="/infrastructure"
           element={

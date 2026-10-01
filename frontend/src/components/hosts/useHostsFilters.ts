@@ -10,6 +10,7 @@
  * and the page opens the path to the owner instead.
  */
 import { useCallback, useMemo } from "react";
+import { useSearchParams } from "react-router-dom";
 
 import type { HostKind, HostOverview, HostOverviewInterface } from "@/api/schemas";
 import { canonicalIp, findInterface, matchHost, normalizeMac } from "@/lib/hostSearch";
@@ -48,7 +49,12 @@ export interface AddressHit {
 const PARTIAL_IP = /^\d{1,3}\.(\d{1,3}\.){0,2}\d{0,3}$/;
 
 export function useHostsFilters(rows: HostOverview[], siteNameById: (id: string) => string | undefined) {
-  const [filters, setFilters] = useSiteScopedFilters<HostsFilters>(EMPTY_HOSTS_FILTERS);
+  // `?label=<id>` (the Labels page's "Open in Hosts") seeds the label pills.
+  const [params] = useSearchParams();
+  const urlLabel = params.get("label");
+  const [filters, setFilters] = useSiteScopedFilters<HostsFilters>(
+    urlLabel ? { ...EMPTY_HOSTS_FILTERS, labelIds: [urlLabel] } : EMPTY_HOSTS_FILTERS
+  );
 
   const patch = useCallback((p: Partial<HostsFilters>) => setFilters({ ...filters, ...p }), [filters, setFilters]);
   const clear = useCallback(() => setFilters({ ...EMPTY_HOSTS_FILTERS, siteId: filters.siteId }), [filters.siteId, setFilters]);

@@ -22,6 +22,8 @@ interface LabelFormModalProps {
   label?: Label | null;
   /** Fired with the freshly created label after a successful CREATE only. */
   onCreated?: (label: Label) => void;
+  /** Fired after the label was deleted from the editor. */
+  onDeleted?: () => void;
 }
 
 const fieldLabel =
@@ -32,6 +34,7 @@ export function LabelFormModal({
   onClose,
   label,
   onCreated,
+  onDeleted,
 }: LabelFormModalProps) {
   const queryClient = useQueryClient();
   const { canWrite } = useTenant();
@@ -88,6 +91,7 @@ export function LabelFormModal({
       queryClient.invalidateQueries({ queryKey: ["hosts"] });
       setConfirmDeleteOpen(false);
       onClose();
+      onDeleted?.();
     },
   });
 

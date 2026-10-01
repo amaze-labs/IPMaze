@@ -1,123 +1,200 @@
-import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useNavigate, useParams } from "react-router-dom";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Spinner } from "@heroui/react";
-import { Plus, Tag, RefreshCw } from "lucide-react";
+import { RefreshCw, Tag, Trash2 } from "lucide-react";
 
-import { listLabels } from "@/api/endpoints/labels";
-import { listHosts } from "@/api/endpoints/hosts";
-import { Label } from "@/api/schemas";
-import { LabelsGrid } from "@/components/labels/LabelsGrid";
-import { LabelFormModal } from "@/components/labels/LabelFormModal";
-import { EmptyState } from "@/components/common/EmptyState";
-import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
+import { deleteLabel, listLabels } from "@/api/endpoints/labels";
+import { listHostsOverview } from "@/api/endpoints/hosts";
+import { listSites } from "@/api/endpoints/sites";
+import type { HostOverview, Label } from "@/api/schemas";
 import { useTenant } from "@/auth/TenantContext";
-import { Button } from "@/components/ui/Button";
+import { ConfirmDialog } from "@/components/common/ConfirmDialog";
+import { EmptyState } from "@/components/common/EmptyState";
+import { useFullBleedLayout } from "@/components/layout/PageLayoutContext";
+import { LabelFormModal } from "@/components/labels/LabelFormModal";
+import LabelDetailPane from "@/components/labels/split/LabelDetailPane";
+import { LabelListPane } from "@/components/labels/split/LabelListPane";
+import { hostCounts } from "@/lib/labelStats";
 
+const NO_LABELS: Label[] = [];
+const NO_ROWS: HostOverview[] = [];
+
+/**
+ * Labels split view: the labels on the left, the selected one on the right.
+ * The selection IS the route (`/labels/:labelId`). A label stores only a
+ * name and a description; every number comes from the hosts overview.
+ */
 export function LabelsPage() {
+  useFullBleedLayout();
+  const { labelId = null } = useParams<{ labelId: string }>();
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const { canWrite } = useTenant();
+  const searchRef = useRef<HTMLInputElement>(null);
+  const [search, setSearch] = useState("");
+
+  const labelsQ = useQuery({ queryKey: ["labels"], queryFn: listLabels });
+  const rowsQ = useQuery({ queryKey: ["hosts", "overview"], queryFn: listHostsOverview });
+  const sitesQ = useQuery({ queryKey: ["sites"], queryFn: listSites });
+  const labels = labelsQ.data ?? NO_LABELS;
+  const rows = rowsQ.data ?? NO_ROWS;
+
+  const siteNames = useMemo(() => new Map((sitesQ.data ?? []).map((s) => [s.id, s.name])), [sitesQ.data]);
+  const siteName = useCallback((id: string) => siteNames.get(id), [siteNames]);
+  const counts = useMemo(() => hostCounts(rows), [rows]);
+
+  const shown = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    const matches = (l: Label) =>
+      !q ||
+      l.name.toLowerCase().includes(q) ||
+      (l.description ?? "").toLowerCase().includes(q) ||
+      rows.some((r) => r.hostname.toLowerCase().includes(q) && r.labels.some((x) => x.id === l.id));
+    return labels
+      .filter(matches)
+      .sort(
+        (a, b) =>
+          (counts.get(b.id) ?? 0) - (counts.get(a.id) ?? 0) ||
+          a.name.localeCompare(b.name, undefined, { sensitivity: "base" })
+      );
+  }, [labels, rows, counts, search]);
+
+  const selected = labels.find((l) => l.id === labelId);
+  const notFound = !!labelId && labelsQ.isSuccess && !selected;
+
+  // The editor gets a SNAPSHOT taken on Edit: a refetch would reset the form.
+  const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<Label | null>(null);
-  const [modalOpen, setModalOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  useEffect(() => setDeleteOpen(false), [labelId]);
 
-  const labelsQuery = useQuery({
-    queryKey: ["labels"],
-    queryFn: listLabels,
-  });
-  const hostsQuery = useQuery({
-    queryKey: ["hosts"],
-    queryFn: listHosts,
+  const deleteMutation = useMutation({
+    mutationFn: async (id: string) => deleteLabel(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["labels"] });
+      // Hosts carrying it lose the chip.
+      queryClient.invalidateQueries({ queryKey: ["hosts"] });
+      setDeleteOpen(false);
+      navigate("/labels");
+    },
   });
 
-  const labels = labelsQuery.data ?? [];
-  const hosts = hostsQuery.data ?? [];
+  // "/" focuses the search, Esc clears it.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const el = document.activeElement;
+      if (el?.closest('[role="dialog"], [role="alertdialog"]')) return;
+      const typing =
+        el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || (el as HTMLElement | null)?.isContentEditable;
+      if (e.key === "/" && !typing && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        // Capture phase + stop: the app-wide "/" palette must not open too.
+        e.preventDefault();
+        e.stopPropagation();
+        searchRef.current?.focus();
+      } else if (e.key === "Escape" && el === searchRef.current) {
+        setSearch("");
+      }
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, []);
 
   const openCreate = () => {
     setEditing(null);
-    setModalOpen(true);
-  };
-  const openEdit = (label: Label) => {
-    setEditing(label);
-    setModalOpen(true);
+    setFormOpen(true);
   };
 
-  const count = labels.length;
+  if (labelsQ.isLoading || rowsQ.isLoading) {
+    return (
+      <div className="flex flex-1 items-center justify-center py-24">
+        <Spinner color="accent" size="lg" />
+      </div>
+    );
+  }
+  if (labelsQ.isError || rowsQ.isError) {
+    const err = (labelsQ.error ?? rowsQ.error) as Error;
+    return (
+      <EmptyState
+        icon={<Tag size={24} />}
+        title="Couldn't load the labels"
+        description={err.message}
+        action={{
+          label: "Retry",
+          icon: <RefreshCw size={14} />,
+          onClick: () => {
+            void labelsQ.refetch();
+            void rowsQ.refetch();
+          },
+        }}
+      />
+    );
+  }
 
+  const detailOnPhone = !!labelId;
   return (
-    <div className="animate-fade-in">
-      <header className="flex flex-col gap-4 pb-5 sm:pb-7">
-        <div className="flex items-start sm:items-end justify-between gap-3 sm:gap-4 flex-col sm:flex-row">
-          <div>
-            <p className="text-[10px] uppercase tracking-[0.22em] text-default-400 font-medium mb-2.5 inline-flex items-center gap-2">
-              <span className="relative flex h-1.5 w-1.5">
-                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-primary opacity-75" />
-                <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-primary" />
-              </span>
-              Categorization
-            </p>
-            <h1 className="text-2xl sm:text-3xl md:text-4xl font-semibold tracking-tight flex items-baseline gap-3">
-              <span className="bg-gradient-text bg-clip-text text-transparent">
-                Labels
-              </span>
-              <span className="text-base text-default-400 font-mono tabular-nums">
-                {String(count).padStart(2, "0")}
-              </span>
-            </h1>
-            <p className="text-sm text-default-500 mt-2 leading-relaxed">
-              Tags to group and categorize your hosts.
-            </p>
-          </div>
-
-          <ReadOnlyTooltip show={!canWrite}>
-            <Button
-              variant="primary"
-              startContent={<Plus size={16} />}
-              className="!rounded-full shadow-glow-sm font-medium w-full sm:w-auto"
-              isDisabled={!canWrite}
-              onPress={openCreate}
-            >
-              New label
-            </Button>
-          </ReadOnlyTooltip>
-        </div>
-      </header>
-
-      {labelsQuery.isLoading ? (
-        <div className="flex items-center justify-center py-24">
-          <Spinner color="accent" size="lg" />
-        </div>
-      ) : labelsQuery.isError ? (
-        <EmptyState
-          icon={<Tag size={24} />}
-          title="Couldn't load labels"
-          description={(labelsQuery.error as Error).message}
-          action={{
-            label: "Retry",
-            icon: <RefreshCw size={14} />,
-            onClick: () => labelsQuery.refetch(),
+    // md+: the shell's full-bleed column is the viewport, so each pane
+    // scrolls on its own. Phones: one pane at a time, on the page scroll.
+    <div className="flex min-h-0 w-full flex-1">
+      <div className={detailOnPhone ? "hidden md:flex md:min-h-0 md:flex-col" : "flex w-full flex-col md:w-auto md:min-h-0"}>
+        <LabelListPane
+          labels={shown}
+          counts={counts}
+          totalHosts={rows.length}
+          selectedId={labelId}
+          search={search}
+          onSearch={setSearch}
+          searchRef={searchRef}
+          canWrite={canWrite}
+          onCreate={openCreate}
+        />
+      </div>
+      <div
+        className={
+          detailOnPhone
+            ? "flex min-w-0 flex-1 flex-col md:min-h-0"
+            : "hidden md:flex md:min-h-0 md:min-w-0 md:flex-1 md:flex-col"
+        }
+      >
+        <LabelDetailPane
+          label={selected}
+          notFound={notFound}
+          rows={rows}
+          siteName={siteName}
+          labelCount={labels.length}
+          canWrite={canWrite}
+          onEdit={() => {
+            setEditing(selected ?? null);
+            setFormOpen(true);
           }}
+          onDelete={() => setDeleteOpen(true)}
+          onBack={() => navigate("/labels")}
         />
-      ) : labels.length === 0 ? (
-        <EmptyState
-          icon={<Tag size={24} />}
-          title="No labels yet"
-          description="Create labels to categorize and quickly identify your hosts. Labels are reusable across your infrastructure."
-          action={
-            canWrite
-              ? {
-                  label: "Create your first label",
-                  icon: <Plus size={14} />,
-                  onClick: openCreate,
-                }
-              : undefined
-          }
-        />
-      ) : (
-        <LabelsGrid labels={labels} hosts={hosts} onEdit={openEdit} />
-      )}
+      </div>
 
       <LabelFormModal
-        isOpen={modalOpen}
-        onClose={() => setModalOpen(false)}
+        isOpen={formOpen}
+        onClose={() => setFormOpen(false)}
         label={editing}
+        onCreated={(l) => navigate(`/labels/${l.id}`)}
+        onDeleted={() => navigate("/labels")}
+      />
+      <ConfirmDialog
+        isOpen={deleteOpen}
+        onClose={() => setDeleteOpen(false)}
+        onConfirm={() => selected && deleteMutation.mutate(selected.id)}
+        title={`Delete "${selected?.name ?? ""}"?`}
+        description={
+          <>
+            Hosts currently using this label will be <span className="font-medium text-foreground">unlabelled</span> but
+            not deleted. This action cannot be undone.
+          </>
+        }
+        confirmLabel="Delete label"
+        cancelLabel="Cancel"
+        variant="danger"
+        icon={<Trash2 size={18} strokeWidth={2} />}
+        isLoading={deleteMutation.isPending}
       />
     </div>
   );

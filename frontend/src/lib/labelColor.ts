@@ -15,7 +15,7 @@ export interface LabelPaletteEntry {
   // both the dark and the light background.
   borderColor: string; // 'hsl(hue 80% var(--chip-l) / 0.6)' — for chip borders
   color: string;       // 'hsl(hue 80% var(--chip-l))'       — for text / icon glyph
-  bg: string;          // 'hsl(hue, 80%, 40%)'      — for the LabelCard tile
+  bg: string;          // 'hsl(hue, 80%, 40%)'      — a solid tile background
 }
 
 function hashHue(s: string): number {
