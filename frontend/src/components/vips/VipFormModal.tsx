@@ -29,6 +29,10 @@ interface VipFormModalProps {
   vip?: Vip | null;
   networks: Network[];
   clusters: Cluster[];
+  /** Fired with the freshly created VIP after a successful CREATE only. */
+  onCreated?: (vip: Vip) => void;
+  /** Fired after the VIP was deleted from the editor. */
+  onDeleted?: () => void;
 }
 
 interface FormValues {
@@ -99,6 +103,8 @@ export function VipFormModal({
   vip,
   networks,
   clusters,
+  onCreated,
+  onDeleted,
 }: VipFormModalProps) {
   const queryClient = useQueryClient();
   const { canWrite } = useTenant();
@@ -167,11 +173,12 @@ export function VipFormModal({
       const payload = buildPayload(values);
       return isEdit ? updateVip(vip!.id, payload) : createVip(payload);
     },
-    onSuccess: () => {
+    onSuccess: (saved) => {
       queryClient.invalidateQueries({ queryKey: ["vips"] });
       queryClient.invalidateQueries({ queryKey: ["networks"] });
       // VIP addresses count in the site overview's network allocation.
       queryClient.invalidateQueries({ queryKey: ["sites"] });
+      if (!isEdit) onCreated?.(saved);
       onClose();
     },
   });
@@ -185,6 +192,7 @@ export function VipFormModal({
       queryClient.invalidateQueries({ queryKey: ["sites"] });
       setConfirmDeleteOpen(false);
       onClose();
+      onDeleted?.();
     },
   });
 

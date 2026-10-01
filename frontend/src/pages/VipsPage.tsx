@@ -1,233 +1,207 @@
-import { useMemo, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { useNavigate } from "react-router-dom";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useNavigate, useParams } from "react-router-dom";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Spinner } from "@heroui/react";
-import { FilterX, Waypoints, Plus, RefreshCw } from "lucide-react";
+import { RefreshCw, Trash2, Waypoints } from "lucide-react";
 
-import { listVips } from "@/api/endpoints/vips";
+import { deleteVip, listVips } from "@/api/endpoints/vips";
 import { listNetworks } from "@/api/endpoints/networks";
-import { listClusters } from "@/api/endpoints/clusters";
 import { listSites } from "@/api/endpoints/sites";
-import { Vip } from "@/api/schemas";
-import { VipsGrid } from "@/components/vips/VipsGrid";
-import { VipFormModal } from "@/components/vips/VipFormModal";
-import {
-  VipsFilterBar,
-  VipsFilters,
-  emptyVipsFilters,
-} from "@/components/vips/VipsFilterBar";
-import { EmptyState } from "@/components/common/EmptyState";
-import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
-import { Button } from "@/components/ui/Button";
+import { listClusters } from "@/api/endpoints/clusters";
+import { listHostsOverview } from "@/api/endpoints/hosts";
+import type { Cluster, HostOverview, Network, Site, Vip } from "@/api/schemas";
 import { useTenant } from "@/auth/TenantContext";
-import { useSiteScopedFilters } from "@/lib/useSiteScope";
+import { ConfirmDialog } from "@/components/common/ConfirmDialog";
+import { EmptyState } from "@/components/common/EmptyState";
+import { useFullBleedLayout } from "@/components/layout/PageLayoutContext";
+import { VipFormModal } from "@/components/vips/VipFormModal";
+import VipDetailPane from "@/components/vips/split/VipDetailPane";
+import { VipListPane } from "@/components/vips/split/VipListPane";
 
+const NO_VIPS: Vip[] = [];
+const NO_NETWORKS: Network[] = [];
+const NO_SITES: Site[] = [];
+const NO_CLUSTERS: Cluster[] = [];
+const NO_ROWS: HostOverview[] = [];
+
+/**
+ * VIPs split view: the VIPs by site and network on the left, the selected
+ * one on the right. The selection IS the route (`/vips/:vipId`). Who can
+ * hold a VIP comes from the hosts overview: its cluster's members with an
+ * address on its network.
+ */
 export function VipsPage() {
+  useFullBleedLayout();
+  const { vipId = null } = useParams<{ vipId: string }>();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const { canWrite } = useTenant();
-  // VIPs now have a dedicated `/vips/:vipId` route — clicking a card
-  // navigates there instead of opening a modal. This gives uniform
-  // browser behaviour (deep links, middle-click in new tab) with the
-  // other resource types.
-  const [createModalOpen, setCreateModalOpen] = useState(false);
-  const [filters, setFilters] = useSiteScopedFilters<VipsFilters>(emptyVipsFilters);
+  const searchRef = useRef<HTMLInputElement>(null);
+  const [search, setSearch] = useState("");
 
-  const vipsQuery = useQuery({
-    queryKey: ["vips"],
-    queryFn: listVips,
+  const vipsQ = useQuery({ queryKey: ["vips"], queryFn: listVips });
+  const networksQ = useQuery({ queryKey: ["networks"], queryFn: listNetworks });
+  const sitesQ = useQuery({ queryKey: ["sites"], queryFn: listSites });
+  const clustersQ = useQuery({ queryKey: ["clusters"], queryFn: listClusters });
+  const rowsQ = useQuery({ queryKey: ["hosts", "overview"], queryFn: listHostsOverview });
+  const vips = vipsQ.data ?? NO_VIPS;
+  const networkList = networksQ.data ?? NO_NETWORKS;
+  const clusterList = clustersQ.data ?? NO_CLUSTERS;
+
+  const networks = useMemo(() => new Map(networkList.map((n) => [n.id, n])), [networkList]);
+  const sites = useMemo(() => new Map((sitesQ.data ?? NO_SITES).map((s) => [s.id, s])), [sitesQ.data]);
+  const clusters = useMemo(() => new Map(clusterList.map((c) => [c.id, c])), [clusterList]);
+
+  const shown = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return vips;
+    return vips.filter((v) =>
+      [v.hostname, v.ip, v.description ?? "", v.cluster_id ? (clusters.get(v.cluster_id)?.name ?? "") : "", networks.get(v.network_id)?.subnet ?? ""]
+        .join("\n")
+        .toLowerCase()
+        .includes(q)
+    );
+  }, [vips, search, clusters, networks]);
+
+  const selected = vips.find((v) => v.id === vipId);
+  const notFound = !!vipId && vipsQ.isSuccess && !selected;
+  const selectedNetwork = selected ? networks.get(selected.network_id) : undefined;
+
+  // The editor gets a SNAPSHOT taken on Edit: a refetch would reset the form.
+  const [formOpen, setFormOpen] = useState(false);
+  const [editing, setEditing] = useState<Vip | null>(null);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  useEffect(() => setDeleteOpen(false), [vipId]);
+
+  const deleteMutation = useMutation({
+    mutationFn: async (id: string) => deleteVip(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["vips"] });
+      queryClient.invalidateQueries({ queryKey: ["networks"] });
+      // VIP addresses count in the site overview's network allocation.
+      queryClient.invalidateQueries({ queryKey: ["sites"] });
+      setDeleteOpen(false);
+      navigate("/vips");
+    },
   });
-  const networksQuery = useQuery({
-    queryKey: ["networks"],
-    queryFn: listNetworks,
-  });
-  const clustersQuery = useQuery({
-    queryKey: ["clusters"],
-    queryFn: listClusters,
-  });
-  const sitesQuery = useQuery({
-    queryKey: ["sites"],
-    queryFn: listSites,
-  });
 
-  const vips = vipsQuery.data ?? [];
-  const networks = networksQuery.data ?? [];
-  const clusters = clustersQuery.data ?? [];
-  const sites = sitesQuery.data ?? [];
-
-  const isLoading =
-    vipsQuery.isLoading ||
-    networksQuery.isLoading ||
-    clustersQuery.isLoading ||
-    sitesQuery.isLoading;
-  const isError =
-    vipsQuery.isError ||
-    networksQuery.isError ||
-    clustersQuery.isError ||
-    sitesQuery.isError;
-  const error =
-    vipsQuery.error ??
-    networksQuery.error ??
-    clustersQuery.error ??
-    sitesQuery.error;
-
-  const openCreate = () => setCreateModalOpen(true);
-  const openDetail = (vip: Vip) => navigate(`/vips/${vip.id}`);
-
-  const networksById = useMemo(() => {
-    const m = new Map<string, (typeof networks)[number]>();
-    for (const n of networks) m.set(n.id, n);
-    return m;
-  }, [networks]);
-
-  const filteredVips = useMemo(() => {
-    const q = filters.search.trim().toLowerCase();
-    return vips.filter((v) => {
-      if (filters.networkId && v.network_id !== filters.networkId) return false;
-      if (filters.clusterId && v.cluster_id !== filters.clusterId) return false;
-      if (filters.siteId) {
-        const net = networksById.get(v.network_id);
-        if (!net || net.site_id !== filters.siteId) return false;
+  // "/" focuses the search, Esc clears it.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const el = document.activeElement;
+      if (el?.closest('[role="dialog"], [role="alertdialog"]')) return;
+      const typing =
+        el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || (el as HTMLElement | null)?.isContentEditable;
+      if (e.key === "/" && !typing && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        // Capture phase + stop: the app-wide "/" palette must not open too.
+        e.preventDefault();
+        e.stopPropagation();
+        searchRef.current?.focus();
+      } else if (e.key === "Escape" && el === searchRef.current) {
+        setSearch("");
       }
-      if (q) {
-        const matches =
-          v.hostname.toLowerCase().includes(q) ||
-          v.ip.toLowerCase().includes(q) ||
-          (v.description?.toLowerCase().includes(q) ?? false) ||
-          (v.mac?.toLowerCase().includes(q) ?? false);
-        if (!matches) return false;
-      }
-      return true;
-    });
-  }, [vips, filters, networksById]);
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, []);
 
-  const totalCount = vips.length;
-  const visibleCount = filteredVips.length;
-  const isFiltered =
-    filters.search.trim() !== "" ||
-    filters.siteId !== null ||
-    filters.networkId !== null ||
-    filters.clusterId !== null;
+  if (vipsQ.isLoading || networksQ.isLoading) {
+    return (
+      <div className="flex flex-1 items-center justify-center py-24">
+        <Spinner color="accent" size="lg" />
+      </div>
+    );
+  }
+  if (vipsQ.isError || networksQ.isError) {
+    const err = (vipsQ.error ?? networksQ.error) as Error;
+    return (
+      <EmptyState
+        icon={<Waypoints size={24} />}
+        title="Couldn't load the VIPs"
+        description={err.message}
+        action={{
+          label: "Retry",
+          icon: <RefreshCw size={14} />,
+          onClick: () => {
+            void vipsQ.refetch();
+            void networksQ.refetch();
+          },
+        }}
+      />
+    );
+  }
 
-  const noNetworks = !networksQuery.isLoading && networks.length === 0;
-
+  const detailOnPhone = !!vipId;
   return (
-    <div className="animate-fade-in">
-      <header className="flex flex-col gap-4 pb-5 sm:pb-7">
-        <div className="flex items-start sm:items-end justify-between gap-3 sm:gap-4 flex-col sm:flex-row">
-          <div className="min-w-0">
-            <p className="text-[10px] uppercase tracking-[0.22em] text-default-400 font-medium mb-2.5 inline-flex items-center gap-2">
-              <span className="relative flex h-1.5 w-1.5">
-                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-primary opacity-75" />
-                <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-primary" />
-              </span>
-              Floating endpoints
-            </p>
-            <h1 className="text-2xl sm:text-3xl md:text-4xl font-semibold tracking-tight flex items-baseline gap-3">
-              <span className="bg-gradient-text bg-clip-text text-transparent">
-                VIPs
-              </span>
-              <span className="text-base text-default-400 font-mono tabular-nums">
-                {isFiltered
-                  ? `${String(visibleCount).padStart(2, "0")} / ${String(totalCount).padStart(2, "0")}`
-                  : String(totalCount).padStart(2, "0")}
-              </span>
-            </h1>
-            <p className="text-sm text-default-500 mt-2 leading-relaxed">
-              Virtual / floating IPs not bound to a single machine —
-              load balancers, keepalived VRRP, kube-vip, Proxmox HA endpoints.
-            </p>
-          </div>
-
-          <ReadOnlyTooltip show={!canWrite}>
-            <Button
-              variant="primary"
-              startContent={<Plus size={16} />}
-              className="!rounded-full shadow-glow-sm font-medium w-full sm:w-auto"
-              onPress={openCreate}
-              isDisabled={!canWrite || noNetworks}
-            >
-              New VIP
-            </Button>
-          </ReadOnlyTooltip>
-        </div>
-      </header>
-
-      {isLoading ? (
-        <div className="flex items-center justify-center py-24">
-          <Spinner color="accent" size="lg" />
-        </div>
-      ) : isError ? (
-        <EmptyState
-          icon={<Waypoints size={24} />}
-          title="Couldn't load VIPs"
-          description={(error as Error).message}
-          action={{
-            label: "Retry",
-            icon: <RefreshCw size={14} />,
-            onClick: () => {
-              vipsQuery.refetch();
-              networksQuery.refetch();
-              clustersQuery.refetch();
-              sitesQuery.refetch();
-            },
+    // md+: the shell's full-bleed column is the viewport, so each pane
+    // scrolls on its own. Phones: one pane at a time, on the page scroll.
+    <div className="flex min-h-0 w-full flex-1">
+      <div className={detailOnPhone ? "hidden md:flex md:min-h-0 md:flex-col" : "flex w-full flex-col md:w-auto md:min-h-0"}>
+        <VipListPane
+          vips={shown}
+          networks={networks}
+          sites={sites}
+          clusters={clusters}
+          selectedId={vipId}
+          search={search}
+          onSearch={setSearch}
+          searchRef={searchRef}
+          canWrite={canWrite}
+          onCreate={() => {
+            setEditing(null);
+            setFormOpen(true);
           }}
         />
-      ) : noNetworks ? (
-        <EmptyState
-          icon={<Waypoints size={24} />}
-          title="Create a network first"
-          description="A VIP always lives inside a network. Create your first network, then come back here to assign a floating IP."
+      </div>
+      <div
+        className={
+          detailOnPhone ? "flex min-w-0 flex-1 flex-col md:min-h-0" : "hidden md:flex md:min-h-0 md:min-w-0 md:flex-1 md:flex-col"
+        }
+      >
+        <VipDetailPane
+          vip={selected}
+          notFound={notFound}
+          network={selectedNetwork}
+          site={selectedNetwork ? sites.get(selectedNetwork.site_id) : undefined}
+          cluster={selected?.cluster_id ? clusters.get(selected.cluster_id) : undefined}
+          rows={rowsQ.data ?? NO_ROWS}
+          vips={vips}
+          vipCount={vips.length}
+          canWrite={canWrite}
+          onEdit={() => {
+            setEditing(selected ?? null);
+            setFormOpen(true);
+          }}
+          onDelete={() => setDeleteOpen(true)}
+          onBack={() => navigate("/vips")}
         />
-      ) : vips.length === 0 ? (
-        <EmptyState
-          icon={<Waypoints size={24} />}
-          title="No VIPs yet"
-          description="Add your first virtual IP — a kube LoadBalancer endpoint, a VRRP floating IP, a Proxmox HA cluster IP, an anycast service."
-          action={
-            canWrite
-              ? {
-                  label: "Create your first VIP",
-                  icon: <Plus size={14} />,
-                  onClick: openCreate,
-                }
-              : undefined
-          }
-        />
-      ) : (
-        <>
-          <VipsFilterBar
-            value={filters}
-            onChange={setFilters}
-            sites={sites}
-            networks={networks}
-            clusters={clusters}
-          />
+      </div>
 
-          {filteredVips.length === 0 ? (
-            <EmptyState
-              icon={<Waypoints size={24} />}
-              title="No VIPs match these filters"
-              description="Try adjusting your search, or clear the filters to see all VIPs."
-              action={{
-                label: "Clear filters",
-                icon: <FilterX size={14} />,
-                onClick: () => setFilters(emptyVipsFilters),
-              }}
-            />
-          ) : (
-            <VipsGrid vips={filteredVips} networks={networks} onEdit={openDetail} />
-          )}
-        </>
-      )}
-
-      {/* Create flow only — read-only details and editing live on the
-          dedicated /vips/:vipId page. */}
       <VipFormModal
-        isOpen={createModalOpen}
-        onClose={() => setCreateModalOpen(false)}
-        vip={null}
-        networks={networks}
-        clusters={clusters}
+        isOpen={formOpen}
+        onClose={() => setFormOpen(false)}
+        vip={editing}
+        networks={networkList}
+        clusters={clusterList}
+        onCreated={(v) => navigate(`/vips/${v.id}`)}
+        onDeleted={() => navigate("/vips")}
+      />
+      <ConfirmDialog
+        isOpen={deleteOpen}
+        onClose={() => setDeleteOpen(false)}
+        onConfirm={() => selected && deleteMutation.mutate(selected.id)}
+        title={`Delete "${selected?.hostname ?? ""}"?`}
+        description={
+          <>
+            This removes <span className="font-mono text-foreground">{selected?.ip}</span> from its network. The cluster and
+            its hosts are not touched. This action cannot be undone.
+          </>
+        }
+        confirmLabel="Delete VIP"
+        cancelLabel="Cancel"
+        variant="danger"
+        icon={<Trash2 size={18} strokeWidth={2} />}
+        isLoading={deleteMutation.isPending}
       />
     </div>
   );
