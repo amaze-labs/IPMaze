@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Spinner } from "@heroui/react";
 import { Network as NetworkIcon, RefreshCw, Trash2 } from "lucide-react";
@@ -19,7 +19,7 @@ import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { EmptyState } from "@/components/common/EmptyState";
 import { useFullBleedLayout } from "@/components/layout/PageLayoutContext";
 import { useTenant } from "@/auth/TenantContext";
-import { SITE_PARAM, useSiteScopedFilters } from "@/lib/useSiteScope";
+import { useKeepSite, useSiteScopedFilters } from "@/lib/useSiteScope";
 import { findOwningNetwork, looksLikeIp } from "@/lib/ipSearch";
 import { ipInCidr } from "@/lib/ip";
 import { intToIp, ipToInt } from "@/lib/subnet";
@@ -50,7 +50,6 @@ export function NetworksPage() {
   useFullBleedLayout();
   const { networkId = null } = useParams<{ networkId: string }>();
   const navigate = useNavigate();
-  const [params] = useSearchParams();
   const queryClient = useQueryClient();
   const { canWrite } = useTenant();
   const [filters, setFilters] = useSiteScopedFilters<Filters>({ siteId: null });
@@ -109,11 +108,7 @@ export function NetworksPage() {
   });
 
   // ---- navigation (keeps ?site=) -------------------------------------------
-  const siteParam = params.get(SITE_PARAM);
-  const keepSite = useCallback(
-    (path: string) => (siteParam ? `${path}?${SITE_PARAM}=${encodeURIComponent(siteParam)}` : path),
-    [siteParam]
-  );
+  const keepSite = useKeepSite();
   const select = useCallback(
     (id: string, replace = false) => navigate(keepSite(`/networks/${id}`), { replace }),
     [navigate, keepSite]

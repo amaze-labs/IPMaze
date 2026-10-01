@@ -62,6 +62,23 @@ export function useSiteScopedFilters<T extends SiteScopable>(
 }
 
 /**
+ * A path on the same page with the current `?site=` kept.
+ *
+ * For split views and boards whose selection is the route
+ * (`/networks/:id`, `/vips/:id`, `/clusters/:id`): selecting a row must
+ * not drop the scope, or the list would widen to every site under the
+ * user's click.
+ */
+export function useKeepSite(): (path: string) => string {
+  const [params] = useSearchParams();
+  const site = params.get(SITE_PARAM);
+  return useCallback(
+    (path: string) => (site ? `${path}?${SITE_PARAM}=${encodeURIComponent(site)}` : path),
+    [site]
+  );
+}
+
+/**
  * Read `?site=` once and drop it from the URL.
  *
  * For pages that own their scope in their own state (the topology page
