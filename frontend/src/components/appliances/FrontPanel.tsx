@@ -55,10 +55,14 @@ export function FrontPanel({
       "relative flex items-center justify-center font-mono font-semibold tabular-nums",
       lg ? "h-7 rounded-[6px] text-[10.5px]" : "h-3 rounded-[3px]",
       cage && (lg ? "rounded-[3px]" : "rounded-[2px]"),
-      state === "free" && "bg-background text-default-400 ring-1 ring-inset ring-foreground/15",
+      state === "free" && "bg-background text-default-400",
       state === "host" && "bg-success/85 text-black/70",
       state === "appliance" && "bg-appliance/90 text-black/70",
-      p.role === "wan" && "ring-[1.5px] ring-inset ring-danger",
+      // One ring per port: `cn` is plain clsx, so two ring colours on the
+      // same cell would leave the winner to stylesheet order.
+      p.role === "wan"
+        ? cn("ring-inset ring-danger", lg ? "ring-2" : "ring-[1.5px]")
+        : state === "free" && "ring-1 ring-inset ring-foreground/15",
       p.id === selectedId && "outline-2 outline-offset-2 outline-primary"
     );
     const marks = (
@@ -123,7 +127,7 @@ export function FrontPanel({
       <div
         className={cn(
           "inline-grid border border-foreground/[0.08] bg-gradient-to-b from-content2 to-content1",
-          lg ? "w-full gap-x-1 gap-y-2 rounded-2xl p-3 pb-4 sm:gap-x-1.5" : "gap-[2px] rounded-[9px] p-1.5"
+          lg ? "w-full min-w-min gap-x-1 gap-y-2 rounded-2xl p-3 pb-4 sm:gap-x-1.5" : "gap-[2px] rounded-[9px] p-1.5"
         )}
         style={{ gridTemplateColumns: template, justifyContent: "start" }}
       >
