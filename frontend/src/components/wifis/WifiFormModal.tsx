@@ -28,6 +28,8 @@ interface WifiFormModalProps {
   wifi?: Wifi | null;
   /** Fired with the freshly created Wi-Fi after a successful CREATE only. */
   onCreated?: (wifi: Wifi) => void;
+  /** Fired after the Wi-Fi was deleted from the editor. */
+  onDeleted?: () => void;
 }
 
 interface FormValues {
@@ -93,6 +95,7 @@ export function WifiFormModal({
   onClose,
   wifi,
   onCreated,
+  onDeleted,
 }: WifiFormModalProps) {
   const queryClient = useQueryClient();
   const { canWrite } = useTenant();
@@ -156,8 +159,11 @@ export function WifiFormModal({
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["wifis"] });
       queryClient.invalidateQueries({ queryKey: ["networks"] });
+      // The APs that broadcast it lose it from their `wifi_ids`.
+      queryClient.invalidateQueries({ queryKey: ["appliances"] });
       setConfirmDeleteOpen(false);
       onClose();
+      onDeleted?.();
     },
   });
 

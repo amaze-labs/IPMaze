@@ -1,296 +1,237 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Spinner } from "@heroui/react";
-import { FilterX, Plus, Wifi as WifiIcon, RefreshCw } from "lucide-react";
+import { FilterX, Network as NetworkIcon, Plus, RefreshCw, Router, Users, Wifi as WifiIcon } from "lucide-react";
 
-import { listWifis } from "@/api/endpoints/wifis";
-import { listNetworks } from "@/api/endpoints/networks";
-import { listAppliances } from "@/api/endpoints/appliances";
+import { WIFIS_OVERVIEW_KEY, listWifis, listWifisOverview } from "@/api/endpoints/wifis";
 import { listSites } from "@/api/endpoints/sites";
-import { Wifi } from "@/api/schemas";
-import { WifiSiteRef } from "@/components/wifis/WifiCard";
-import { WifisGrid } from "@/components/wifis/WifisGrid";
-import { WifiFormModal } from "@/components/wifis/WifiFormModal";
-import {
-  WifisFilterBar,
-  WifisFilters,
-  emptyWifisFilters,
-} from "@/components/wifis/WifisFilterBar";
+import type { Site, Wifi, WifiOverview } from "@/api/schemas";
+import { useTenant } from "@/auth/TenantContext";
 import { EmptyState } from "@/components/common/EmptyState";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { Button } from "@/components/ui/Button";
-import { useTenant } from "@/auth/TenantContext";
+import { WifiCard } from "@/components/wifis/WifiCard";
+import { WifiFormModal } from "@/components/wifis/WifiFormModal";
+import { WifiJoinSheet } from "@/components/wifis/WifiJoinSheet";
+import {
+  WIFI_SORTS,
+  WifisToolbar,
+  emptyWifiFilters,
+  type WifiFilters,
+  type WifiSort,
+} from "@/components/wifis/WifisToolbar";
+import { usePersistedChoice } from "@/lib/usePersistedChoice";
 import { useSiteScopedFilters } from "@/lib/useSiteScope";
+import { SECURITY_RANK, bandNumber, parseBands, securityGroup, type SecurityGroup } from "@/lib/wifi";
+
+const NO_WIFIS: Wifi[] = [];
+const NO_OVERVIEW: WifiOverview[] = [];
+const NO_SITES: Site[] = [];
+const byName = (a: string, b: string) => a.localeCompare(b, undefined, { sensitivity: "base" });
 
 export function WifisPage() {
   const { canWrite } = useTenant();
+  const [filters, setFilters] = useSiteScopedFilters<WifiFilters>(emptyWifiFilters);
+  const patch = (p: Partial<WifiFilters>) => setFilters({ ...filters, ...p });
+  const [sort, setSort] = usePersistedChoice<WifiSort>("ipmaze.wifis.sort", WIFI_SORTS, "name");
+  const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<Wifi | null>(null);
-  const [modalOpen, setModalOpen] = useState(false);
-  const [filters, setFilters] = useSiteScopedFilters<WifisFilters>(emptyWifisFilters);
+  const [joining, setJoining] = useState<Wifi | null>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
 
-  const wifisQuery = useQuery({
-    queryKey: ["wifis"],
-    queryFn: listWifis,
-  });
-  const networksQuery = useQuery({
-    queryKey: ["networks"],
-    queryFn: listNetworks,
-  });
-  // An SSID reaches a site two ways — through the networks mapped to it
-  // and through the APs broadcasting it — so the appliance list comes
-  // along. `ApplianceRead` already carries `site_id` and `wifi_ids`, so
-  // this is one request, no extra endpoint.
-  const appliancesQuery = useQuery({
-    queryKey: ["appliances"],
-    queryFn: listAppliances,
-  });
-  const sitesQuery = useQuery({
-    queryKey: ["sites"],
-    queryFn: listSites,
-  });
+  const wifisQuery = useQuery({ queryKey: ["wifis"], queryFn: listWifis });
+  // The overview also moves when a network, AP, interface or host changes
+  // elsewhere; those writes don't all invalidate ["wifis"], so arriving on
+  // the page always asks again.
+  const overviewQuery = useQuery({ queryKey: WIFIS_OVERVIEW_KEY, queryFn: listWifisOverview, refetchOnMount: "always" });
+  const sitesQuery = useQuery({ queryKey: ["sites"], queryFn: listSites });
+  const wifis = wifisQuery.data ?? NO_WIFIS;
+  const overview = overviewQuery.data ?? NO_OVERVIEW;
+  const sites = sitesQuery.data ?? NO_SITES;
 
-  const wifis = wifisQuery.data ?? [];
-  const networks = networksQuery.data ?? [];
-  const appliances = appliancesQuery.data ?? [];
-  const sites = sitesQuery.data ?? [];
+  const overviewById = useMemo(() => new Map(overview.map((o) => [o.wifi_id, o])), [overview]);
 
-  // The cards read from all four lists — a card rendered before the
-  // networks/appliances land would flash "No site" and a 0 network
-  // count — so the spinner waits for the whole set.
-  const isLoading =
-    wifisQuery.isLoading ||
-    networksQuery.isLoading ||
-    appliancesQuery.isLoading ||
-    sitesQuery.isLoading;
-  const isError =
-    wifisQuery.isError ||
-    networksQuery.isError ||
-    appliancesQuery.isError ||
-    sitesQuery.isError;
-  const error =
-    wifisQuery.error ??
-    networksQuery.error ??
-    appliancesQuery.error ??
-    sitesQuery.error;
-  const refetchAll = () => {
-    void wifisQuery.refetch();
-    void networksQuery.refetch();
-    void appliancesQuery.refetch();
-    void sitesQuery.refetch();
-  };
+  // The site picker lists the sites some Wi-Fi reaches.
+  const reachedSites = useMemo(() => {
+    const reached = new Set(overview.flatMap((o) => o.sites.map((s) => s.site_id)));
+    return sites.filter((s) => reached.has(s.id)).sort((a, b) => byName(a.name, b.name));
+  }, [overview, sites]);
 
-  const assignedWifiIds = useMemo(() => {
-    const s = new Set<string>();
-    for (const n of networks) {
-      if (n.wifi_id) s.add(n.wifi_id);
-    }
-    return s;
-  }, [networks]);
+  const securityCounts = useMemo(() => {
+    const c: Record<SecurityGroup, number> = { wpa3: 0, wpa2: 0, legacy: 0, open: 0 };
+    for (const w of wifis) c[securityGroup(w.security)] += 1;
+    return c;
+  }, [wifis]);
 
-  // Sites per SSID, with the origin of each link so the card can say why
-  // a site is listed. Union of both paths: a Wifi mapped to networks in
-  // two sites, or broadcast by APs in two sites, belongs to both.
-  const sitesByWifi = useMemo(() => {
-    const siteById = new Map(sites.map((s) => [s.id, s]));
-    const acc = new Map<string, Map<string, WifiSiteRef>>();
-    const touch = (
-      wifiId: string,
-      siteId: string,
-      origin: "network" | "ap"
-    ) => {
-      const site = siteById.get(siteId);
-      if (!site) return;
-      let bySite = acc.get(wifiId);
-      if (!bySite) {
-        bySite = new Map();
-        acc.set(wifiId, bySite);
-      }
-      const ref = bySite.get(siteId) ?? {
-        id: site.id,
-        name: site.name,
-        viaNetwork: false,
-        viaAp: false,
-      };
-      if (origin === "network") ref.viaNetwork = true;
-      else ref.viaAp = true;
-      bySite.set(siteId, ref);
-    };
-
-    for (const n of networks) {
-      if (n.wifi_id) touch(n.wifi_id, n.site_id, "network");
-    }
-    for (const a of appliances) {
-      for (const wifiId of a.wifi_ids) touch(wifiId, a.site_id, "ap");
-    }
-
-    const out = new Map<string, WifiSiteRef[]>();
-    for (const [wifiId, bySite] of acc) {
-      out.set(
-        wifiId,
-        [...bySite.values()].sort((x, y) =>
-          x.name.localeCompare(y.name, undefined, { sensitivity: "base" })
-        )
-      );
-    }
-    return out;
-  }, [networks, appliances, sites]);
-
-  const filteredWifis = useMemo(() => {
+  const shown = useMemo(() => {
     const q = filters.search.trim().toLowerCase();
-    return wifis.filter((w) => {
-      if (filters.band) {
-        // The `band` column can store a comma-separated list when a
-        // single SSID broadcasts on multiple radios (e.g. "2.4 Ghz,
-        // 5 Ghz"). Split and trim before matching.
-        const bands = (w.band ?? "")
-          .split(",")
-          .map((b) => b.trim())
-          .filter(Boolean);
-        if (!bands.includes(filters.band)) return false;
-      }
-      if (filters.security && w.security !== filters.security) return false;
-      const isAssigned = assignedWifiIds.has(w.id);
-      if (filters.assigned === "yes" && !isAssigned) return false;
-      if (filters.assigned === "no" && isAssigned) return false;
-
-      // An SSID with no network and no AP reaches no site, so it drops
-      // out as soon as a site is picked.
-      if (
-        filters.siteId &&
-        !sitesByWifi.get(w.id)?.some((s) => s.id === filters.siteId)
-      )
-        return false;
-
+    const rows = wifis.filter((w) => {
+      const o = overviewById.get(w.id);
+      if (filters.security && securityGroup(w.security) !== filters.security) return false;
+      if (filters.band && !parseBands(w.band).some((b) => bandNumber(b) === filters.band)) return false;
+      if (filters.siteId && !o?.sites.some((s) => s.site_id === filters.siteId)) return false;
       if (q) {
-        const matches =
-          w.ssid.toLowerCase().includes(q) ||
-          (w.description?.toLowerCase().includes(q) ?? false);
-        if (!matches) return false;
+        const hay = [w.ssid, w.description ?? "", ...(o?.sites.map((s) => s.name) ?? [])].join("\n").toLowerCase();
+        if (!hay.includes(q)) return false;
       }
       return true;
     });
-  }, [wifis, filters, assignedWifiIds, sitesByWifi]);
+    const clients = (w: Wifi) => overviewById.get(w.id)?.clients ?? 0;
+    return rows.sort((a, b) => {
+      if (sort === "security") {
+        const d = SECURITY_RANK[securityGroup(a.security)] - SECURITY_RANK[securityGroup(b.security)];
+        if (d) return d;
+      } else if (sort === "clients") {
+        const d = clients(b) - clients(a);
+        if (d) return d;
+      }
+      return byName(a.ssid, b.ssid);
+    });
+  }, [wifis, overviewById, filters, sort]);
 
-  const totalCount = wifis.length;
-  const visibleCount = filteredWifis.length;
-  const isFiltered =
-    filters.search.trim() !== "" ||
-    filters.band !== null ||
-    filters.security !== null ||
-    filters.assigned !== "all" ||
-    filters.siteId !== null;
+  // "/" focuses the search, Esc clears it.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const el = document.activeElement;
+      if (el?.closest('[role="dialog"], [role="alertdialog"]')) return;
+      const typing =
+        el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || (el as HTMLElement | null)?.isContentEditable;
+      if (e.key === "/" && !typing && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        // Capture phase + stop: the app-wide "/" palette must not open too.
+        e.preventDefault();
+        e.stopPropagation();
+        searchRef.current?.focus();
+      } else if (e.key === "Escape" && el === searchRef.current) {
+        setFilters({ ...filters, search: "" });
+      }
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [filters, setFilters]);
 
   const openCreate = () => {
     setEditing(null);
-    setModalOpen(true);
+    setFormOpen(true);
   };
   const openEdit = (wifi: Wifi) => {
     setEditing(wifi);
-    setModalOpen(true);
+    setFormOpen(true);
   };
+
+  const filtered =
+    filters.search.trim() !== "" || filters.siteId !== null || filters.security !== null || filters.band !== null;
+
+  let body;
+  if (wifisQuery.isLoading || overviewQuery.isLoading) {
+    body = (
+      <div className="flex items-center justify-center py-24">
+        <Spinner color="accent" size="lg" />
+      </div>
+    );
+  } else if (wifisQuery.isError) {
+    body = (
+      <EmptyState
+        icon={<WifiIcon size={24} />}
+        title="Couldn't load Wi-Fi networks"
+        description={(wifisQuery.error as Error).message}
+        action={{ label: "Retry", icon: <RefreshCw size={14} />, onClick: () => void wifisQuery.refetch() }}
+      />
+    );
+  } else if (wifis.length === 0) {
+    body = (
+      <EmptyState
+        icon={<WifiIcon size={24} />}
+        title="No Wi-Fi networks yet"
+        description="Add an SSID, then map the networks its clients land on and tick it on the APs that broadcast it."
+        action={canWrite ? { label: "Add Wi-Fi", icon: <Plus size={14} />, onClick: openCreate } : undefined}
+      />
+    );
+  }
 
   return (
     <div className="animate-fade-in">
-      <header className="flex flex-col gap-4 pb-5 sm:pb-7">
-        <div className="flex items-start sm:items-end justify-between gap-3 sm:gap-4 flex-col sm:flex-row">
-          <div>
-            <p className="text-[10px] uppercase tracking-[0.22em] text-default-400 font-medium mb-2.5 inline-flex items-center gap-2">
-              <span className="relative flex h-1.5 w-1.5">
-                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-primary opacity-75" />
-                <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-primary" />
-              </span>
-              Wireless
-            </p>
-            <h1 className="text-2xl sm:text-3xl md:text-4xl font-semibold tracking-tight flex items-baseline gap-3">
-              <span className="bg-gradient-text bg-clip-text text-transparent">
-                Wi-Fi
-              </span>
-              <span className="text-base text-default-400 font-mono tabular-nums">
-                {isFiltered
-                  ? `${String(visibleCount).padStart(2, "0")} / ${String(totalCount).padStart(2, "0")}`
-                  : String(totalCount).padStart(2, "0")}
-              </span>
-            </h1>
-            <p className="text-sm text-default-500 mt-2 leading-relaxed">
-              SSID, bands and security profiles linked to your networks.
-            </p>
-          </div>
-
-          <ReadOnlyTooltip show={!canWrite}>
-            <Button
-              variant="primary"
-              startContent={<Plus size={16} />}
-              className="!rounded-full shadow-glow-sm font-medium w-full sm:w-auto"
-              isDisabled={!canWrite}
-              onPress={openCreate}
-            >
-              New Wi-Fi
-            </Button>
-          </ReadOnlyTooltip>
-        </div>
+      <header className="flex items-center justify-between gap-3 pb-4 sm:pb-5">
+        <h1 className="flex items-baseline gap-2 text-2xl font-semibold tracking-tight">
+          Wi-Fi
+          {!body && (
+            <span className="font-mono text-sm font-normal tabular-nums text-default-400">
+              · {filtered ? `${shown.length} / ${wifis.length}` : wifis.length}
+            </span>
+          )}
+        </h1>
+        <ReadOnlyTooltip show={!canWrite}>
+          <Button
+            variant="primary"
+            startContent={<Plus size={16} />}
+            isDisabled={!canWrite}
+            aria-label="Add Wi-Fi"
+            onPress={openCreate}
+          >
+            <span className="max-sm:hidden">Add Wi-Fi</span>
+          </Button>
+        </ReadOnlyTooltip>
       </header>
 
-      {isLoading ? (
-        <div className="flex items-center justify-center py-24">
-          <Spinner color="accent" size="lg" />
-        </div>
-      ) : isError ? (
-        <EmptyState
-          icon={<WifiIcon size={24} />}
-          title="Couldn't load Wi-Fi networks"
-          description={(error as Error).message}
-          action={{
-            label: "Retry",
-            icon: <RefreshCw size={14} />,
-            onClick: refetchAll,
-          }}
-        />
-      ) : wifis.length === 0 ? (
-        <EmptyState
-          icon={<WifiIcon size={24} />}
-          title="No Wi-Fi networks yet"
-          description="Add your first SSID to associate it later with one or more networks."
-          action={
-            canWrite
-              ? {
-                  label: "Create your first Wi-Fi",
-                  icon: <Plus size={14} />,
-                  onClick: openCreate,
-                }
-              : undefined
-          }
-        />
-      ) : (
+      {body ?? (
         <>
-          <WifisFilterBar value={filters} onChange={setFilters} sites={sites} />
-
-          {filteredWifis.length === 0 ? (
+          <WifisToolbar
+            filters={filters}
+            onPatch={patch}
+            searchRef={searchRef}
+            sort={sort}
+            onSort={setSort}
+            sites={reachedSites}
+            securityCounts={securityCounts}
+          />
+          {overviewQuery.isError && (
+            <p className="mb-3 flex flex-wrap items-center gap-x-2 gap-y-1 px-1 text-xs text-default-400">
+              <span>Couldn&apos;t load where each Wi-Fi reaches: sites, clients and APs are not shown.</span>
+              <button type="button" onClick={() => overviewQuery.refetch()} className="text-primary-300 hover:underline">
+                Retry
+              </button>
+            </p>
+          )}
+          {shown.length === 0 ? (
             <EmptyState
-              icon={<WifiIcon size={24} />}
-              title="No Wi-Fi networks match these filters"
-              description="Try adjusting your search, or clear the filters to see all SSIDs."
-              action={{
-                label: "Clear filters",
-                icon: <FilterX size={14} />,
-                onClick: () => setFilters(emptyWifisFilters),
-              }}
+              icon={<FilterX size={24} />}
+              title="No Wi-Fi matches"
+              description="Nothing matches these filters."
+              action={{ label: "Clear filters", icon: <FilterX size={14} />, onClick: () => setFilters(emptyWifiFilters) }}
             />
           ) : (
-            <WifisGrid
-              wifis={filteredWifis}
-              networks={networks}
-              sitesByWifi={sitesByWifi}
-              onEdit={openEdit}
-            />
+            <>
+              <div className="@container">
+                <div className="grid grid-cols-1 gap-3.5 @2xl:grid-cols-2 @5xl:grid-cols-3">
+                  {shown.map((w) => (
+                    <WifiCard
+                      key={w.id}
+                      wifi={w}
+                      overview={overviewById.get(w.id)}
+                      canWrite={canWrite}
+                      onJoin={setJoining}
+                      onEdit={openEdit}
+                    />
+                  ))}
+                </div>
+              </div>
+              <p className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 px-1 text-[11px] text-default-400">
+                <span className="inline-flex items-center gap-1.5">
+                  <Router size={12} aria-hidden /> reaches the site via an AP that broadcasts it
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <NetworkIcon size={12} aria-hidden /> via a network its clients land on
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <Users size={12} aria-hidden /> clients = hosts on those networks
+                </span>
+              </p>
+            </>
           )}
         </>
       )}
 
-      <WifiFormModal
-        isOpen={modalOpen}
-        onClose={() => setModalOpen(false)}
-        wifi={editing}
-      />
+      <WifiJoinSheet wifi={joining} onClose={() => setJoining(null)} />
+      <WifiFormModal isOpen={formOpen} onClose={() => setFormOpen(false)} wifi={editing} />
     </div>
   );
 }

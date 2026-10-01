@@ -17,6 +17,7 @@ import { VipDetailsPage } from "@/pages/VipDetailsPage";
 import { ClustersPage } from "@/pages/ClustersPage";
 import { ClusterDetailsPage } from "@/pages/ClusterDetailsPage";
 import { WifisPage } from "@/pages/WifisPage";
+import { WifiDetailsPage } from "@/pages/WifiDetailsPage";
 import { LabelsPage } from "@/pages/LabelsPage";
 import { TenantSettingsPage } from "@/pages/TenantSettingsPage";
 // Code-split: React Flow + elkjs are heavy and only this page needs them,
@@ -51,6 +52,7 @@ export default function App() {
         <Route path="/clusters" element={<ClustersPage />} />
         <Route path="/clusters/:clusterId" element={<ClusterDetailsPage />} />
         <Route path="/wifis" element={<WifisPage />} />
+        <Route path="/wifis/:wifiId" element={<WifiDetailsPage />} />
         <Route path="/labels" element={<LabelsPage />} />
         <Route
           path="/infrastructure"

@@ -287,6 +287,46 @@ export const WifiCreateSchema = WifiFieldsSchema.superRefine((v, ctx) => {
 export const WifiUpdateSchema = WifiFieldsSchema.partial();
 
 export type Wifi = z.infer<typeof WifiSchema>;
+
+// GET /api/wifis/overview — one aggregated row per Wi-Fi. A Wi-Fi has no
+// site of its own: each site it reaches says whether through the APs
+// broadcasting it or the networks mapped to it. Nullable-not-optional.
+export const WifiOverviewSiteSchema = z.object({
+  site_id: z.string().uuid(),
+  name: z.string(),
+  via_ap_ids: z.array(z.string().uuid()),
+  via_network_ids: z.array(z.string().uuid()),
+});
+export type WifiOverviewSite = z.infer<typeof WifiOverviewSiteSchema>;
+
+export const WifiOverviewNetworkSchema = z.object({
+  id: z.string().uuid(),
+  subnet: z.string(),
+  description: z.string().nullable(),
+  vlan: z.number().int().nullable(),
+  site_id: z.string().uuid(),
+  hosts: z.number().int(),
+});
+export type WifiOverviewNetwork = z.infer<typeof WifiOverviewNetworkSchema>;
+
+export const WifiOverviewApSchema = z.object({
+  id: z.string().uuid(),
+  name: z.string(),
+  model: z.string().nullable(),
+  site_id: z.string().uuid(),
+  management_ip: z.string().nullable(),
+});
+export type WifiOverviewAp = z.infer<typeof WifiOverviewApSchema>;
+
+export const WifiOverviewSchema = z.object({
+  wifi_id: z.string().uuid(),
+  sites: z.array(WifiOverviewSiteSchema),
+  networks: z.array(WifiOverviewNetworkSchema),
+  aps: z.array(WifiOverviewApSchema),
+  /** Distinct hosts with an interface on its networks. */
+  clients: z.number().int(),
+});
+export type WifiOverview = z.infer<typeof WifiOverviewSchema>;
 export type WifiCreate = z.infer<typeof WifiCreateSchema>;
 export type WifiUpdate = z.infer<typeof WifiUpdateSchema>;
 

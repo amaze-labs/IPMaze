@@ -1,270 +1,152 @@
-import { useState } from "react";
-import { Card, Chip, Pressable } from "@heroui/react";
-import {
-  Wifi as WifiIcon,
-  Lock,
-  MapPin,
-  Router,
-  ShieldOff,
-  Copy,
-  Check,
-  KeyRound,
-  Network as NetworkIcon,
-  QrCode,
-} from "lucide-react";
+import { memo, useState, type MouseEvent } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import { Check, Copy, LockOpen, MapPin, Network as NetworkIcon, Pencil, QrCode, Router, Users } from "lucide-react";
 
-import { Wifi } from "@/api/schemas";
-import { copyToClipboard } from "@/lib/utils";
-import { Tooltip } from "@/components/ui/Tooltip";
-import { WifiQrModal } from "./WifiQrModal";
+import type { Wifi, WifiOverview } from "@/api/schemas";
+import { Button } from "@/components/ui/Button";
+import { cn, copyToClipboard } from "@/lib/utils";
+import { BandChips, SecurityChip } from "./parts";
 
-/**
- * A site this SSID reaches, and how. A Wifi row has no site of its own:
- * it gets one through the networks mapped to it (`Network.wifi_id`) and
- * through the APs broadcasting it (`NetworkAppliance.wifi_ids`), which
- * is why both flags are carried — the card shows WHY a site is listed,
- * otherwise the site filter's result is unexplainable.
- */
-export interface WifiSiteRef {
-  id: string;
-  name: string;
-  viaNetwork: boolean;
-  viaAp: boolean;
-}
-
-interface WifiCardProps {
+export interface WifiCardProps {
   wifi: Wifi;
-  networkCount: number;
-  sites: WifiSiteRef[];
+  /** Undefined while the overview loads, or if it failed. */
+  overview: WifiOverview | undefined;
+  canWrite: boolean;
+  onJoin: (wifi: Wifi) => void;
   onEdit: (wifi: Wifi) => void;
-  index?: number;
 }
 
-function parseBands(band: string | null | undefined): string[] {
-  if (!band) return [];
-  return band
-    .split(",")
-    .map((b) => b.trim())
-    .filter((b) => b.length > 0);
+const stop = (e: MouseEvent) => e.stopPropagation();
+
+/** Where it reaches: each site with a glyph per path (AP, network). */
+function Reach({ o }: { o: WifiOverview }) {
+  if (o.sites.length === 0) return <span className="text-default-400">no site</span>;
+  return (
+    <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5">
+      {o.sites.map((s, i) => (
+        <span key={s.site_id} className="inline-flex items-center gap-1">
+          {i > 0 && <span className="text-default-400">·</span>}
+          <Link to={`/sites/${s.site_id}`} onClick={stop} className="font-medium text-foreground hover:underline underline-offset-2">
+            {s.name}
+          </Link>
+          <span className="inline-flex gap-0.5 text-default-400">
+            {s.via_ap_ids.length > 0 && <Router size={11} aria-label="via an AP" />}
+            {s.via_network_ids.length > 0 && <NetworkIcon size={11} aria-label="via a network" />}
+          </span>
+        </span>
+      ))}
+    </span>
+  );
 }
 
-export function WifiCard({
-  wifi,
-  networkCount,
-  sites,
-  onEdit,
-  index = 0,
-}: WifiCardProps) {
-  const bands = parseBands(wifi.band);
-  const hasSecurity = !!wifi.security;
-  const hasPassword = !!wifi.password;
+function Clients({ o }: { o: WifiOverview }) {
+  if (o.networks.length === 0) return <span className="text-default-400">no network mapped · not counted</span>;
+  return (
+    <span className="min-w-0 truncate">
+      <span className="font-mono font-medium tabular-nums text-foreground">{o.clients}</span>{" "}
+      <span className="text-default-400">{o.clients === 1 ? "client" : "clients"} on</span>{" "}
+      <span className="font-mono text-xs text-default-500">{o.networks.map((n) => n.subnet).join(", ")}</span>
+    </span>
+  );
+}
+
+export const WifiCard = memo(function WifiCard({ wifi, overview, canWrite, onJoin, onEdit }: WifiCardProps) {
+  const navigate = useNavigate();
   const [copied, setCopied] = useState(false);
-  const [qrOpen, setQrOpen] = useState(false);
-
-  const onCopyPassword = async (e: React.MouseEvent) => {
-    e.stopPropagation();
-    e.preventDefault();
-    if (!wifi.password) return;
-    const ok = await copyToClipboard(wifi.password);
-    if (ok) {
+  const open = () => {
+    // A drag that selected text is not a click on the card.
+    if (window.getSelection()?.toString()) return;
+    navigate(`/wifis/${wifi.id}`);
+  };
+  const copy = async () => {
+    if (wifi.password && (await copyToClipboard(wifi.password))) {
       setCopied(true);
-      setTimeout(() => setCopied(false), 1500);
+      window.setTimeout(() => setCopied(false), 1500);
     }
   };
 
   return (
-    <div
-      className="animate-slide-up"
-      style={{
-        animationDelay: `${Math.min(index * 50, 400)}ms`,
-        animationFillMode: "backwards",
-      }}
+    <article
+      onClick={open}
+      className={cn(
+        "group relative flex min-w-0 cursor-pointer flex-col overflow-hidden rounded-[20px] border border-foreground/[0.08] bg-content1 transition-[border-color,box-shadow]",
+        "hover:border-primary/40 hover:shadow-lg",
+        "has-[[data-card-link]:focus-visible]:ring-2 has-[[data-card-link]:focus-visible]:ring-primary"
+      )}
     >
-      <Pressable onPress={() => onEdit(wifi)}>
-        <Card
-          role="button"
-          tabIndex={0}
-          className="touch-pan-y group !rounded-[28px] bg-content1/60 border border-foreground/[0.06] hover:border-primary/40 transition-[border-color,box-shadow] duration-300 ease-out overflow-hidden shadow-none hover:shadow-glow-sm w-full ring-inner-soft p-0 gap-0 cursor-pointer text-start"
+      <div className="flex flex-1 flex-col gap-3 px-4 pb-3.5 pt-4">
+        <div className="min-w-0">
+          <h2 className="truncate font-mono text-lg font-medium leading-tight">
+            <Link to={`/wifis/${wifi.id}`} data-card-link onClick={stop} className="text-foreground outline-none">
+              {wifi.ssid}
+            </Link>
+          </h2>
+          {wifi.description && (
+            <p className="mt-0.5 truncate text-xs text-default-400" title={wifi.description}>
+              {wifi.description}
+            </p>
+          )}
+        </div>
+
+        <div className="flex flex-wrap gap-1.5">
+          <SecurityChip security={wifi.security} />
+          <BandChips band={wifi.band} />
+        </div>
+
+        {overview && (
+          <div className="grid grid-cols-[14px_minmax(0,1fr)] items-center gap-x-[9px] gap-y-[7px] text-[13px]">
+            <MapPin size={14} className="text-default-400" aria-label="Reaches" />
+            <Reach o={overview} />
+            <Users size={14} className="text-default-400" aria-label="Clients" />
+            <Clients o={overview} />
+            <Router size={14} className="text-default-400" aria-hidden />
+            <span className="min-w-0 truncate text-xs text-default-400">
+              {overview.aps.length > 0 ? (
+                <>
+                  Broadcast by{" "}
+                  <span className="font-mono text-default-500">{overview.aps.map((a) => a.name).join(", ")}</span>
+                </>
+              ) : (
+                "No AP recorded broadcasting it"
+              )}
+            </span>
+          </div>
+        )}
+      </div>
+
+      <div className="mt-auto flex items-center gap-1.5 border-t border-foreground/[0.06] px-3 py-2.5" onClick={stop}>
+        <Button
+          size="sm"
+          variant="ghost"
+          className="border border-primary/35 bg-primary/[0.13] text-primary-200 hover:bg-primary/20"
+          startContent={<QrCode size={13} />}
+          onPress={() => onJoin(wifi)}
         >
-          <Card.Content className="p-5 space-y-4">
-            {/* Header: icon + ssid + security */}
-            <div className="flex items-start gap-3">
-              <div className="relative shrink-0">
-                <div className="absolute inset-0 rounded-xl bg-gradient-primary blur-md opacity-40" />
-                <div className="relative w-10 h-10 rounded-xl bg-gradient-primary-vivid flex items-center justify-center text-white shadow-md shadow-primary/30 ring-inner-soft">
-                  <WifiIcon size={16} strokeWidth={1.75} />
-                </div>
-              </div>
-              <div className="min-w-0 flex-1">
-                <h3 className="text-base font-semibold tracking-tight line-clamp-1 leading-tight">
-                  {wifi.ssid}
-                </h3>
-                {wifi.description ? (
-                  <p className="text-xs text-default-500 line-clamp-1 mt-0.5 leading-tight">
-                    {wifi.description}
-                  </p>
-                ) : (
-                  <p className="text-xs text-default-400/60 italic mt-0.5 leading-tight">
-                    No description
-                  </p>
-                )}
-              </div>
-              {hasSecurity ? (
-                <Chip
-                  size="sm"
-                  variant="soft"
-                  className="h-6 rounded-full bg-primary/15 border border-primary/30 shrink-0"
-                >
-                  <Lock size={10} className="ml-1" />
-                  <Chip.Label className="text-[10px] font-mono uppercase tracking-wider px-1.5 text-primary-300">
-                    {wifi.security}
-                  </Chip.Label>
-                </Chip>
-              ) : (
-                <Chip
-                  size="sm"
-                  variant="soft"
-                  className="h-6 rounded-full bg-warning/15 border border-warning/30 shrink-0"
-                >
-                  <ShieldOff size={10} className="ml-1" />
-                  <Chip.Label className="text-[10px] font-mono uppercase tracking-wider px-1.5 text-warning">
-                    open
-                  </Chip.Label>
-                </Chip>
-              )}
-            </div>
-
-            {/* Bands — always render the row so every card has the same
-                height; show a soft N/A placeholder when no band is set. */}
-            <div className="flex flex-wrap gap-1.5 min-h-6">
-              {bands.length > 0 ? (
-                bands.map((b) => (
-                  <Chip
-                    key={b}
-                    size="sm"
-                    variant="soft"
-                    className="h-6 rounded-full bg-secondary/15 border border-secondary/30"
-                  >
-                    <Chip.Label className="text-[10px] font-mono uppercase tracking-wider px-1.5 text-secondary font-medium">
-                      {b}
-                    </Chip.Label>
-                  </Chip>
-                ))
-              ) : (
-                <span className="text-[10px] uppercase tracking-[0.18em] text-default-400/50 italic font-sans self-center">
-                  No band set
-                </span>
-              )}
-            </div>
-
-            {/* Sites — derived, never stored on the Wifi row. The glyph says
-                where the link comes from: a network mapped to this SSID, an
-                AP broadcasting it, or both. Same fixed-height treatment as
-                the bands row so cards stay aligned. */}
-            <div className="flex flex-wrap gap-1.5 min-h-6">
-              {sites.length > 0 ? (
-                sites.map((site) => {
-                  const Glyph =
-                    site.viaNetwork && site.viaAp
-                      ? MapPin
-                      : site.viaAp
-                        ? Router
-                        : NetworkIcon;
-                  const how =
-                    site.viaNetwork && site.viaAp
-                      ? "Mapped to a network here, and broadcast by an AP here"
-                      : site.viaAp
-                        ? "Broadcast by an AP at this site"
-                        : "Mapped to a network at this site";
-                  return (
-                    <Tooltip key={site.id} content={how} delay={400}>
-                      <Chip
-                        size="sm"
-                        variant="soft"
-                        className="h-6 rounded-full bg-foreground/[0.04] border border-foreground/[0.08] max-w-[160px]"
-                      >
-                        <Glyph size={10} className="ml-1 text-default-400" />
-                        <Chip.Label className="text-[10px] tracking-wider px-1.5 text-default-500 truncate">
-                          {site.name}
-                        </Chip.Label>
-                      </Chip>
-                    </Tooltip>
-                  );
-                })
-              ) : (
-                <span className="text-[10px] uppercase tracking-[0.18em] text-default-400/50 italic font-sans self-center">
-                  No site
-                </span>
-              )}
-            </div>
-
-            {/* Footer: networks count + quick actions (QR + copy password) */}
-            <div className="flex items-center justify-between gap-2 pt-3 border-t border-foreground/[0.05]">
-              <Chip
-                size="sm"
-                variant="soft"
-                className="h-6 rounded-full bg-foreground/[0.04] border border-foreground/[0.08]"
-              >
-                <NetworkIcon size={10} className="ml-1 text-primary-400" />
-                <Chip.Label className="text-[10px] font-mono uppercase tracking-wider px-1.5 text-default-500">
-                  {networkCount} {networkCount === 1 ? "network" : "networks"}
-                </Chip.Label>
-              </Chip>
-
-              <div className="flex items-center gap-1.5">
-                <Tooltip content="Show join QR code" delay={400}>
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      e.preventDefault();
-                      setQrOpen(true);
-                    }}
-                    className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full bg-foreground/[0.04] border border-foreground/[0.08] hover:bg-foreground/[0.07] hover:border-primary/40 transition-colors text-[10px] uppercase tracking-wider font-medium text-default-400 hover:text-foreground"
-                    aria-label={`Show QR code for ${wifi.ssid}`}
-                  >
-                    <QrCode size={11} />
-                    <span>QR</span>
-                  </button>
-                </Tooltip>
-
-                {hasPassword && (
-                  <Tooltip
-                    content={copied ? "Password copied" : "Copy password"}
-                    delay={400}
-                  >
-                    <button
-                      type="button"
-                      onClick={onCopyPassword}
-                      className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full bg-foreground/[0.04] border border-foreground/[0.08] hover:bg-foreground/[0.07] hover:border-primary/40 transition-colors text-[10px] uppercase tracking-wider font-medium text-default-400 hover:text-foreground"
-                      aria-label="Copy password"
-                    >
-                      <KeyRound size={11} />
-                      {copied ? (
-                        <>
-                          <Check size={11} className="text-success" />
-                          <span className="text-success">copied</span>
-                        </>
-                      ) : (
-                        <>
-                          <Copy size={11} />
-                          <span>password</span>
-                        </>
-                      )}
-                    </button>
-                  </Tooltip>
-                )}
-              </div>
-            </div>
-          </Card.Content>
-        </Card>
-      </Pressable>
-
-      <WifiQrModal
-        isOpen={qrOpen}
-        onClose={() => setQrOpen(false)}
-        wifi={wifi}
-      />
-    </div>
+          Show to join
+        </Button>
+        {wifi.password ? (
+          <Button size="sm" variant="outline" startContent={copied ? <Check size={13} /> : <Copy size={13} />} onPress={copy}>
+            {copied ? "Copied" : "Copy password"}
+          </Button>
+        ) : (
+          <Button size="sm" variant="outline" isDisabled startContent={<LockOpen size={13} />}>
+            No password
+          </Button>
+        )}
+        {canWrite && (
+          <Button
+            size="sm"
+            variant="ghost"
+            isIconOnly
+            aria-label={`Edit ${wifi.ssid}`}
+            className="ml-auto text-default-400"
+            onPress={() => onEdit(wifi)}
+          >
+            <Pencil size={14} />
+          </Button>
+        )}
+      </div>
+    </article>
   );
-}
+});
+
