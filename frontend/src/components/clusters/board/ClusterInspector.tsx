@@ -3,7 +3,7 @@ import { Pencil, Trash2, X } from "lucide-react";
 
 import type { HostOverview } from "@/api/schemas";
 import { ClusterChip } from "@/components/common/ClusterChip";
-import { section } from "@/components/common/Section";
+import { eyebrow, section } from "@/components/common/Section";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { KindIcon } from "@/components/hosts/parts/HostBits";
 import { Button } from "@/components/ui/Button";
@@ -11,8 +11,6 @@ import type { ClusterFacts } from "@/lib/clusterBoard";
 import { currentNodeId } from "@/lib/hostTree";
 import { plural } from "@/lib/utils";
 import { firstIp, Swatch } from "./ClusterBoard";
-
-const eyebrow = "text-[10px] font-medium uppercase tracking-[0.18em] text-default-400";
 
 const kindMix = (members: HostOverview[]) => {
   const physical = members.filter((m) => m.kind === "physical").length;

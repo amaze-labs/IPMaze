@@ -17,6 +17,7 @@ import { SiteVpnAddRow } from "@/components/sites/SiteVpnAddRow";
 import { cn, pluralWord } from "@/lib/utils";
 import { siteLabel } from "@/lib/siteEmoji";
 import { SiteSection } from "./parts";
+import { tableHead } from "@/components/common/Section";
 
 export interface SiteLinksSectionProps {
   /** The site being viewed ("this side" of every link). */
@@ -38,8 +39,7 @@ const STATE_UI: Record<OverlayRouteState, { dot: string; label: string }> = {
   down: { dot: "bg-danger", label: "down" },
 };
 
-const th =
-  "text-left px-2.5 py-2 text-[10px] uppercase tracking-[0.14em] font-medium text-default-400 whitespace-nowrap bg-content2 border-b border-foreground/[0.06]";
+const th = `text-left px-2.5 py-2 whitespace-nowrap bg-content2 border-b border-foreground/[0.06] ${tableHead}`;
 const td = "px-2.5 py-2 align-middle border-b border-foreground/[0.04] group-last:border-b-0";
 const mono = "font-mono tabular-nums";
 
@@ -194,7 +194,7 @@ export function SiteLinksSection({ siteId, overview, sites }: SiteLinksSectionPr
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
     <>
-      <dt className="text-[10px] uppercase tracking-[0.14em] text-default-400 pt-0.5">{label}</dt>
+      <dt className={`pt-0.5 ${tableHead}`}>{label}</dt>
       <dd className="min-w-0 break-words">{children}</dd>
     </>
   );

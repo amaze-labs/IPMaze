@@ -4,6 +4,7 @@ import { ExternalLink } from "lucide-react";
 import type { Site } from "@/api/schemas";
 import { CopyableValue } from "@/components/common/CopyableValue";
 import { SiteSection } from "./parts";
+import { tableHead } from "@/components/common/Section";
 
 // MiniMap is code-split: react-leaflet + leaflet (+ their CSS) only ship
 // once a page that mounts a map renders.
@@ -52,7 +53,7 @@ export function SiteLocationSection({ site }: SiteLocationSectionProps) {
             </Suspense>
           </div>
           <div className="px-5 sm:px-6 py-4 border-t @2xl:border-t-0 @2xl:border-l border-foreground/[0.05]">
-            <div className="text-[10px] uppercase tracking-[0.14em] text-default-400 mb-1">Coordinates</div>
+            <div className={`mb-1 ${tableHead}`}>Coordinates</div>
             <CopyableValue value={decimal} kind="coordinates" className="font-mono tabular-nums text-[13px] text-foreground">
               {hemi(lat, "N", "S", 4)}, {hemi(lon, "E", "W", 4)}
             </CopyableValue>

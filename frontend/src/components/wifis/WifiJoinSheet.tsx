@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/Button";
 import { Modal, ModalBody, ModalFooter } from "@/components/ui/Modal";
 import { buildWifiQrPayload, copyToClipboard } from "@/lib/utils";
 import { BandChips, PasswordText, SecurityChip } from "./parts";
+import { eyebrow } from "@/components/common/Section";
 
 /**
  * "Show to join": the screen handed to a guest. A large QR code the phone
@@ -54,13 +55,13 @@ export function WifiJoinSheet({ wifi, onClose }: { wifi: Wifi | null; onClose: (
                   Join Wi-Fi{wifi.description ? ` · ${wifi.description}` : ""}
                 </p>
                 <div>
-                  <p className="mb-1 text-[10px] font-medium uppercase tracking-[0.18em] text-default-400">Network</p>
+                  <p className={`mb-1 ${eyebrow}`}>Network</p>
                   <p className="break-all font-mono text-[26px] font-medium leading-tight tracking-[0.04em] sm:text-[30px]">
                     {wifi.ssid}
                   </p>
                 </div>
                 <div>
-                  <p className="mb-1 text-[10px] font-medium uppercase tracking-[0.18em] text-default-400">Password</p>
+                  <p className={`mb-1 ${eyebrow}`}>Password</p>
                   {wifi.password ? (
                     <div className="flex flex-wrap items-center gap-3">
                       <PasswordText

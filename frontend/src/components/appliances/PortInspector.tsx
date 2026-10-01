@@ -8,6 +8,7 @@ import { KindIcon } from "@/components/hosts/parts/HostBits";
 import { Button } from "@/components/ui/Button";
 import { peerAddress, peerLabel } from "@/lib/appliances";
 import { portName } from "@/lib/ports";
+import { eyebrow } from "@/components/common/Section";
 
 /** The selected port: what it is, its LAG, and what is on the other end. */
 export function PortInspector({
@@ -69,7 +70,7 @@ export function PortInspector({
       </div>
       {peer ? (
         <div className="flex flex-col gap-0.5 rounded-2xl border border-success/30 bg-success/[0.06] px-3 py-2.5 font-mono text-[12.5px]">
-          <span className="font-sans text-[10px] font-medium uppercase tracking-[0.16em] text-default-400">Connected to</span>
+          <span className={`font-sans ${eyebrow}`}>Connected to</span>
           <Link
             to={peer.kind === "host" ? `/hosts/${peer.host_id}` : `/appliances/${peer.appliance_id}`}
             className="flex items-center gap-1.5 text-sm text-foreground hover:text-primary-300"

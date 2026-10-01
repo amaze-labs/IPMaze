@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/Button";
 import { isFull, utilizationPercent } from "@/lib/utilization";
 
 import { KIND_FILL } from "./AddressTable";
+import { eyebrow } from "@/components/common/Section";
 
 export interface UtilizationCardProps {
   usage: NetworkUsage;
@@ -146,7 +147,7 @@ function NextFree({
             : "border-secondary/30 bg-secondary/[0.06]")
       }
     >
-      <span className="text-[10px] uppercase tracking-[0.18em] text-default-400">Next free</span>
+      <span className={eyebrow}>Next free</span>
       {ip ? (
         <>
           <span className="font-mono tabular-nums text-[22px] leading-tight font-medium tracking-tight">{ip}</span>

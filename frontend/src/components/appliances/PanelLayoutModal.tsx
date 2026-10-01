@@ -32,8 +32,7 @@ import {
 } from "@/lib/panelLayout";
 import { isIntrinsicUplink, portName } from "@/lib/ports";
 import { cn, plural } from "@/lib/utils";
-
-const eyebrow = "text-[10px] font-medium uppercase tracking-[0.18em] text-default-400";
+import { eyebrow } from "@/components/common/Section";
 
 interface Defaults {
   speed: string;

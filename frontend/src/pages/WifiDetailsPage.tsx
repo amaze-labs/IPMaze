@@ -35,12 +35,13 @@ import { WifiJoinSheet } from "@/components/wifis/WifiJoinSheet";
 import { BandChips, PASSWORD_MASK, PasswordText, SecurityChip } from "@/components/wifis/parts";
 import { buildWifiQrPayload, copyToClipboard, plural } from "@/lib/utils";
 import { bandNumber, parseBands } from "@/lib/wifi";
+import { eyebrow } from "@/components/common/Section";
 
 /** A missing, foreign (404) or malformed (422) id: nothing to show. */
 const isNotFound = (err: unknown) => err instanceof ApiError && (err.status === 404 || err.status === 422);
 const retryUnlessNotFound = (count: number, err: unknown) => !isNotFound(err) && count < 1;
 
-const eyebrow = "flex items-center gap-1.5 text-[10px] font-medium uppercase tracking-[0.18em] text-default-400";
+const eyebrowRow = `flex items-center gap-1.5 ${eyebrow}`;
 const tile = "min-w-0 rounded-3xl border border-foreground/[0.06] bg-content1/60 p-4 sm:p-5";
 
 function When({ label, iso }: { label: string; iso: string }) {
@@ -68,7 +69,7 @@ function JoinTile({ wifi, onJoin }: { wifi: Wifi; onJoin: () => void }) {
   const bands = parseBands(wifi.band).map((b) => `${bandNumber(b)} GHz`).join(" / ");
   return (
     <div className={tile}>
-      <p className={eyebrow}>
+      <p className={eyebrowRow}>
         <QrCode size={12} aria-hidden /> How to join
       </p>
       <div className="mt-3 flex gap-4">
@@ -86,7 +87,7 @@ function JoinTile({ wifi, onJoin }: { wifi: Wifi; onJoin: () => void }) {
           />
         </button>
         <div className="flex min-w-0 flex-1 flex-col gap-2.5">
-          <p className={eyebrow}>Password</p>
+          <p className={eyebrowRow}>Password</p>
           {wifi.password ? (
             <div className="flex min-w-0 items-center gap-1.5">
               <span className="min-w-0 flex-1 truncate font-mono text-base tracking-[0.02em] sm:tracking-[0.08em]">
@@ -129,7 +130,7 @@ function ReachTile({ site, overview }: { site: WifiOverview["sites"][number]; ov
   const nets = overview.networks.filter((n) => site.via_network_ids.includes(n.id));
   return (
     <div className={tile}>
-      <p className={eyebrow}>
+      <p className={eyebrowRow}>
         <MapPin size={12} aria-hidden /> Reaches
       </p>
       <Link to={`/sites/${site.site_id}`} className="mt-2 block truncate text-lg font-semibold hover:underline underline-offset-2">
@@ -311,7 +312,7 @@ export function WifiDetailsPage() {
               overview.sites.map((s) => <ReachTile key={s.site_id} site={s} overview={overview} />)
             ) : (
               <div className={tile}>
-                <p className={eyebrow}>
+                <p className={eyebrowRow}>
                   <MapPin size={12} aria-hidden /> Reaches
                 </p>
                 <p className="mt-2 text-lg font-semibold">No site</p>

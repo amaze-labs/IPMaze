@@ -21,6 +21,7 @@ import { blockCount, blockRange } from "@/lib/ipSearch";
 import { intToIp, ipToInt, parseSubnet } from "@/lib/subnet";
 
 import { ClusterChip, FreeChip, KIND_FILL, KIND_META, KindChips, ownerIcon, rowLinkTarget } from "./AddressTable";
+import { tableHead } from "@/components/common/Section";
 
 export interface AddressMapProps {
   network: Network;
@@ -390,7 +391,7 @@ function LegendDot({ className, label }: { className: string; label: string }) {
 function Fact({ label, children }: { label: string; children: ReactNode }) {
   return (
     <>
-      <dt className="text-default-400 uppercase tracking-[0.14em] text-[10px] leading-5">{label}</dt>
+      <dt className={`leading-5 ${tableHead}`}>{label}</dt>
       <dd className="min-w-0 leading-5">{children}</dd>
     </>
   );

@@ -7,6 +7,7 @@ import { ClusterChip } from "@/components/common/ClusterChip";
 import { useCopyOnClick } from "@/components/common/CopyableValue";
 import { OpenInLink, SiteSection } from "./parts";
 import { plural } from "@/lib/utils";
+import { eyebrow } from "@/components/common/Section";
 
 export interface SiteLivesHereSectionProps {
   siteId: string;
@@ -41,7 +42,7 @@ function Stat({ label, icon, value, sub }: { label: string; icon: ReactNode; val
 
 function SubHeader({ label, count, right }: { label: string; count: number; right?: ReactNode }) {
   return (
-    <div className="flex items-center gap-2 border-t border-foreground/[0.05] px-4 pb-1 pt-2.5 text-[10px] uppercase tracking-[0.18em] text-default-400 sm:px-5">
+    <div className={`flex items-center gap-2 border-t border-foreground/[0.05] px-4 pb-1 pt-2.5 sm:px-5 ${eyebrow}`}>
       {label}
       <span className="rounded-full border border-foreground/[0.08] px-1.5 font-mono text-[11px] normal-case leading-4 tracking-normal">
         {count}

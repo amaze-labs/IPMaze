@@ -13,6 +13,7 @@ import { TextInput } from "@/components/ui/fields";
 import type { SiteIpHit } from "@/lib/siteSearch";
 import { cn } from "@/lib/utils";
 import { siteLabel } from "@/lib/siteEmoji";
+import { eyebrow } from "@/components/common/Section";
 
 export const SITE_SORTS = ["name", "utilization", "seen"] as const;
 export type SiteSort = (typeof SITE_SORTS)[number];
@@ -112,7 +113,7 @@ export function SitesToolbar(p: SitesToolbarProps) {
           className="w-full min-w-0 md:w-auto md:min-w-[260px] md:flex-1"
         />
         <div className="flex items-center gap-2 max-md:w-full max-md:justify-between">
-          <span className="shrink-0 text-[10px] font-medium uppercase tracking-[0.18em] text-default-400">Sort</span>
+          <span className={`shrink-0 ${eyebrow}`}>Sort</span>
           <Segmented label="Sort sites" value={p.sort} onChange={p.onSort} options={SORT_OPTIONS} />
         </div>
       </div>

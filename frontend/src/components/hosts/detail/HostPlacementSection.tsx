@@ -16,8 +16,8 @@ import {
   type HostsById,
 } from "@/components/hosts/parts/HostBits";
 import { plural } from "@/lib/utils";
+import { eyebrow } from "@/components/common/Section";
 
-const subh = "text-[10px] uppercase tracking-[0.18em] text-default-400 font-medium mb-2";
 const linkCls =
   "hover:text-primary-300 transition-colors underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary/50 rounded-sm";
 
@@ -81,7 +81,7 @@ function RunsOnThisNode({ row, hostsById }: { row: HostOverview; hostsById: Host
       )}
       {eligible.length > 0 && (
         <div className="px-5 sm:px-6 pt-3 pb-4 border-t border-foreground/[0.05]">
-          <div className={subh}>Can fail over here · {eligible.length}</div>
+          <div className={`mb-2 ${eyebrow}`}>Can fail over here · {eligible.length}</div>
           <div className="flex flex-wrap gap-1.5">
             {eligible.map((vm) => (
               <HostChip

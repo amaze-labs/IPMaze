@@ -1,9 +1,9 @@
 import { format } from "date-fns";
 
 import type { SiteSpeedtest } from "@/api/schemas";
+import { tableHead } from "@/components/common/Section";
 
-const th =
-  "sticky top-0 text-left px-2 sm:px-2.5 py-2 text-[10px] uppercase tracking-[0.14em] font-medium text-default-400 whitespace-nowrap bg-content2 border-b border-foreground/[0.06]";
+const th = `sticky top-0 text-left px-2 sm:px-2.5 py-2 whitespace-nowrap bg-content2 border-b border-foreground/[0.06] ${tableHead}`;
 const td = "px-2 sm:px-2.5 py-1.5 whitespace-nowrap font-mono tabular-nums border-b border-foreground/[0.04]";
 
 /** The bandwidth section's table view: every run, newest first (the API's

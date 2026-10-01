@@ -9,7 +9,7 @@ import { useMemo, type CSSProperties } from "react";
 import { ArrowUp, ChevronDown, Cpu, HardDrive, RefreshCw } from "lucide-react";
 
 import type { HostOverview } from "@/api/schemas";
-import { section } from "@/components/common/Section";
+import { eyebrow, section } from "@/components/common/Section";
 import { groupHosts, type GroupBy, type HostGroup, type HostNames } from "@/lib/hostTree";
 import { ipToInt } from "@/lib/subnet";
 import { ClusterRefChip, type HostsById } from "../parts/HostBits";
@@ -261,7 +261,7 @@ export function HostFlatTable({
                     key={c.id}
                     scope="col"
                     aria-sort={active ? (sort.dir === "asc" ? "ascending" : "descending") : undefined}
-                    className="h-10 px-3 text-left text-[10px] uppercase tracking-[0.18em] font-medium text-default-400 whitespace-nowrap border-b border-foreground/[0.08]"
+                    className={`h-10 whitespace-nowrap border-b border-foreground/[0.08] px-3 text-left ${eyebrow}`}
                   >
                     {c.sort ? (
                       <button

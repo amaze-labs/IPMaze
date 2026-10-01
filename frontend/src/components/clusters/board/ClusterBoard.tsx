@@ -2,13 +2,11 @@ import type { CSSProperties } from "react";
 import { Link } from "react-router-dom";
 
 import type { HostOverview } from "@/api/schemas";
-import { card, section } from "@/components/common/Section";
+import { card, eyebrow, section } from "@/components/common/Section";
 import { KindIcon } from "@/components/hosts/parts/HostBits";
 import { placeGuests, type ClusterFacts } from "@/lib/clusterBoard";
 import { clusterColor } from "@/lib/clusterColor";
 import { cn, plural } from "@/lib/utils";
-
-const eyebrow = "text-[10px] font-medium uppercase tracking-[0.18em] text-default-400";
 
 export const firstIp = (h: HostOverview) => h.interfaces.find((i) => i.ip)?.ip ?? null;
 

@@ -12,6 +12,7 @@ import { labelColor } from "@/lib/labelColor";
 import { labelStats } from "@/lib/labelStats";
 import { plural } from "@/lib/utils";
 import { LabelBadge } from "../LabelBadge";
+import { eyebrow } from "@/components/common/Section";
 
 export interface LabelDetailPaneProps {
   label: Label | undefined;
@@ -25,8 +26,6 @@ export interface LabelDetailPaneProps {
   onDelete: () => void;
   onBack: () => void;
 }
-
-const eyebrow = "text-[10px] font-medium uppercase tracking-[0.18em] text-default-400";
 
 function When({ label, iso }: { label: string; iso: string }) {
   const d = new Date(iso);

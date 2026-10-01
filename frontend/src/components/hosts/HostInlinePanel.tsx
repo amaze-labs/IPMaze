@@ -16,6 +16,7 @@ import {
   type HostsById,
 } from "./parts/HostBits";
 import { HostInterfacesTable, type SiteNameOf } from "./parts/HostInterfacesTable";
+import { eyebrow } from "@/components/common/Section";
 
 export interface HostInlinePanelProps {
   row: HostOverview;
@@ -32,7 +33,6 @@ export interface HostInlinePanelProps {
  *  other key (`/`, Esc) still reaches the page. */
 const NAV_KEYS = new Set(["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Enter", " ", "Home", "End"]);
 
-const sec = "text-[10px] uppercase tracking-[0.18em] text-default-400 font-medium mt-4 mb-1.5";
 
 /** A guest's first address: its first IP, or "dhcp" when that is all it has. */
 function firstAddress(h: HostOverview): string | null {
@@ -79,7 +79,7 @@ function Placement({ row, hostsById }: { row: HostOverview; hostsById: HostsById
     const derived = row.derived_cluster && row.derived_cluster.id !== row.cluster?.id ? row.derived_cluster : null;
     return (
       <>
-        <div className={sec}>Runs on</div>
+        <div className={`mb-1.5 mt-4 ${eyebrow}`}>Runs on</div>
         {row.parent_host_ids.length === 0 ? (
           <p className="text-xs text-default-400 italic">No placement recorded.</p>
         ) : (
@@ -114,7 +114,7 @@ function Placement({ row, hostsById }: { row: HostOverview; hostsById: HostsById
   const { current, eligible } = guestsOf(row, hostsById);
   return (
     <>
-      <div className={sec}>Runs · {current.length}</div>
+      <div className={`mb-1.5 mt-4 ${eyebrow}`}>Runs · {current.length}</div>
       {current.length ? (
         <div className="flex flex-wrap gap-1.5">
           {current.map((g) => (
@@ -126,7 +126,7 @@ function Placement({ row, hostsById }: { row: HostOverview; hostsById: HostsById
       )}
       {eligible.length > 0 && (
         <>
-          <div className={sec}>Can fail over here · {eligible.length}</div>
+          <div className={`mb-1.5 mt-4 ${eyebrow}`}>Can fail over here · {eligible.length}</div>
           <div className="flex flex-wrap gap-1.5">
             {eligible.map((g) => (
               <HostRefChip key={g.id} host={g} href={href(g.id)} withAddress />
@@ -197,7 +197,7 @@ export function HostInlinePanel({ row, hostsById, siteName, onEdit, canWrite, ed
         <p className="mt-2 text-sm italic text-default-400">No description</p>
       )}
 
-      <div className={sec}>Interfaces · {row.interfaces.length}</div>
+      <div className={`mb-1.5 mt-4 ${eyebrow}`}>Interfaces · {row.interfaces.length}</div>
       <HostInterfacesTable row={row} siteName={siteName} />
 
       <Placement row={row} hostsById={hostsById} />

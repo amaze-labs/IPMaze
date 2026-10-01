@@ -14,7 +14,8 @@ import { ApplianceCard } from "@/components/appliances/ApplianceCard";
 import { ApplianceFormModal } from "@/components/appliances/ApplianceFormModal";
 import { ApplianceKindIcon, KIND_ORDER, KIND_PLURAL } from "@/components/appliances/parts";
 import { EmptyState } from "@/components/common/EmptyState";
-import { Pill, pillGroupLabel } from "@/components/common/Pill";
+import { Pill } from "@/components/common/Pill";
+import { eyebrow } from "@/components/common/Section";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { Button } from "@/components/ui/Button";
 import { SelectInput, SelectItem, TextInput } from "@/components/ui/fields";
@@ -164,7 +165,7 @@ export function AppliancesPage() {
               ]}
             </SelectInput>
             <div className="-mx-4 flex min-w-0 items-center gap-1.5 overflow-x-auto px-4 md:mx-0 md:overflow-visible md:px-0">
-              <span className={pillGroupLabel}>Kind</span>
+              <span className={`shrink-0 ${eyebrow}`}>Kind</span>
               {KIND_ORDER.map((k) => (
                 <Pill key={k} on={filters.kind === k} onToggle={() => patch({ kind: filters.kind === k ? null : k })}>
                   <ApplianceKindIcon kind={k} size={13} />

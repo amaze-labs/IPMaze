@@ -11,6 +11,7 @@ import { KindIcon } from "@/components/hosts/parts/HostBits";
 import { Button } from "@/components/ui/Button";
 import { intToIp, ipToInt } from "@/lib/subnet";
 import { cn, copyToClipboard, plural } from "@/lib/utils";
+import { eyebrow } from "@/components/common/Section";
 
 export interface VipDetailPaneProps {
   vip: Vip | undefined;
@@ -27,8 +28,6 @@ export interface VipDetailPaneProps {
   onDelete: () => void;
   onBack: () => void;
 }
-
-const eyebrow = "text-[10px] font-medium uppercase tracking-[0.18em] text-default-400";
 
 function When({ label, iso }: { label: string; iso: string }) {
   const d = new Date(iso);

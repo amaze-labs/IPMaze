@@ -22,6 +22,3 @@ export function Pill({ on, onToggle, children }: { on: boolean; onToggle: () => 
     </button>
   );
 }
-
-/** The small caps label in front of a group of pills ("Kind", "Security"). */
-export const pillGroupLabel = "text-[10px] font-medium uppercase tracking-[0.18em] text-default-400 shrink-0";

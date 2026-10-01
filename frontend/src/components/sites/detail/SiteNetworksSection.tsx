@@ -8,6 +8,7 @@ import { parseSubnet } from "@/lib/subnet";
 import { aggregateUsage, isFull, usedOf, utilizationPercent, utilizationTone } from "@/lib/utilization";
 import { cn, plural, pluralWord } from "@/lib/utils";
 import { OpenInLink, RetryNote, SiteSection } from "./parts";
+import { tableHead } from "@/components/common/Section";
 
 export interface SiteNetworksSectionProps {
   siteId: string;
@@ -205,7 +206,7 @@ export function SiteNetworksSection({ siteId, networks, usageById, overlayRoutes
       }
     >
       {errorNote}
-      <div className={cn(GRID, "hidden border-t border-foreground/[0.06] bg-content2/60 py-1.5 pl-5 pr-5 text-[10px] uppercase tracking-[0.14em] text-default-400 @3xl:grid")}>
+      <div className={cn(GRID, tableHead, "hidden border-t border-foreground/[0.06] bg-content2/60 py-1.5 pl-5 pr-5 @3xl:grid")}>
         <span>Subnet</span><span>Description</span><span>Utilization</span><span>Next free</span><span />
       </div>
       {items.map((it) =>

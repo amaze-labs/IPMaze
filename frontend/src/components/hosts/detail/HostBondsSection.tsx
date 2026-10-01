@@ -5,11 +5,12 @@ import type { HostOverview, HostOverviewBond, HostOverviewInterface } from "@/ap
 import { DetailsSection } from "@/components/common/DetailsSection";
 import { CabledToCell, useIfaceCtx, type IfaceCtx } from "@/components/hosts/parts/HostInterfaceCells";
 import type { SiteNameOf } from "@/components/hosts/parts/HostInterfacesTable";
+import { tableHead } from "@/components/common/Section";
 
 function Row({ k, children }: { k: string; children: ReactNode }) {
   return (
     <>
-      <dt className="text-[10px] uppercase tracking-[0.14em] text-default-400 pt-1">{k}</dt>
+      <dt className={`pt-1 ${tableHead}`}>{k}</dt>
       <dd className="flex flex-wrap items-center gap-x-2 gap-y-1.5 min-w-0 text-[13px]">{children}</dd>
     </>
   );

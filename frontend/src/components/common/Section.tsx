@@ -4,6 +4,10 @@ import { twMerge } from "tailwind-merge";
 /** The small caps heading of a section, a tile or a pill group. */
 export const eyebrow = "text-[10px] font-medium uppercase tracking-[0.18em] text-default-400";
 
+/** A table header cell or a `<dt>` label: the eyebrow, a little tighter, so
+ *  a row of them reads as columns and not as headings. */
+export const tableHead = "text-[10px] font-medium uppercase tracking-[0.14em] text-default-400";
+
 /** A clickable object on a list page: a site, a Wi-Fi, an appliance, a
  *  cluster card. A full surface, so it reads as a thing on the page. */
 export const card = "rounded-[20px] border border-foreground/[0.08] bg-content1";

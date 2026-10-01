@@ -16,7 +16,8 @@ import type { GroupBy } from "@/lib/hostTree";
 import { canonicalIp } from "@/lib/hostSearch";
 import { labelColor } from "@/lib/labelColor";
 import { cn } from "@/lib/utils";
-import { Pill, pillGroupLabel as groupLabel } from "@/components/common/Pill";
+import { Pill } from "@/components/common/Pill";
+import { eyebrow } from "@/components/common/Section";
 import type { HostSort, HostSortKey } from "./flat/HostFlatTable";
 import { useHostHref } from "./parts/HostBits";
 import type { AddressHit, HostsFilters } from "./useHostsFilters";
@@ -162,7 +163,7 @@ export function HostsToolbar(p: HostsToolbarProps) {
           </>
         ) : (
           <>
-            <span className={cn(groupLabel, "max-lg:hidden")}>Group by</span>
+            <span className={cn("shrink-0 max-lg:hidden", eyebrow)}>Group by</span>
             <Segmented label="Group by" value={p.groupBy} onChange={p.onGroupByChange} options={GROUP_OPTIONS} className="max-md:hidden" />
             <SelectInput
               aria-label="Group by"
@@ -244,14 +245,14 @@ export function HostsToolbar(p: HostsToolbarProps) {
           ]}
         </SelectInput>
         <div className="-mx-4 flex min-w-0 items-center gap-1.5 overflow-x-auto px-4 pb-0.5 md:mx-0 md:flex-1 md:flex-wrap md:overflow-visible md:px-0 md:pb-0">
-          <span className={groupLabel}>Kind</span>
+          <span className={`shrink-0 ${eyebrow}`}>Kind</span>
           <Pill on={filters.kind === "physical"} onToggle={() => toggleKind("physical")}>
             <HardDrive size={13} aria-hidden /> Physical
           </Pill>
           <Pill on={filters.kind === "virtual"} onToggle={() => toggleKind("virtual")}>
             <Cpu size={13} className="text-secondary" aria-hidden /> Virtual
           </Pill>
-          {p.labels.length > 0 && <span className={cn(groupLabel, "ml-2")}>Labels</span>}
+          {p.labels.length > 0 && <span className={cn("ml-2 shrink-0", eyebrow)}>Labels</span>}
           {p.labels.map((l) => (
             <Pill key={l.id} on={filters.labelIds.includes(l.id)} onToggle={() => toggleLabel(l.id)}>
               <span aria-hidden className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: labelColor(l.id).color }} />

@@ -7,7 +7,8 @@ import type { RefObject } from "react";
 import { MapPin, Search } from "lucide-react";
 
 import type { Site } from "@/api/schemas";
-import { Pill, pillGroupLabel } from "@/components/common/Pill";
+import { Pill } from "@/components/common/Pill";
+import { eyebrow } from "@/components/common/Section";
 import { Segmented } from "@/components/common/Segmented";
 import { SelectInput, SelectItem, TextInput } from "@/components/ui/fields";
 import { SECURITY_GROUPS, type SecurityGroup } from "@/lib/wifi";
@@ -68,7 +69,7 @@ export function WifisToolbar({ filters, onPatch, searchRef, sort, onSort, sites,
           className="w-full min-w-0 md:w-auto md:min-w-[260px] md:flex-1"
         />
         <div className="flex items-center gap-2 max-md:w-full max-md:justify-between">
-          <span className={pillGroupLabel}>Sort</span>
+          <span className={`shrink-0 ${eyebrow}`}>Sort</span>
           <Segmented label="Sort Wi-Fi" value={sort} onChange={onSort} options={SORT_OPTIONS} />
         </div>
       </div>
@@ -97,7 +98,7 @@ export function WifisToolbar({ filters, onPatch, searchRef, sort, onSort, sites,
           ]}
         </SelectInput>
         <div className="-mx-4 flex min-w-0 items-center gap-1.5 overflow-x-auto px-4 pb-0.5 md:mx-0 md:flex-1 md:flex-wrap md:overflow-visible md:px-0 md:pb-0">
-          <span className={pillGroupLabel}>Security</span>
+          <span className={`shrink-0 ${eyebrow}`}>Security</span>
           {SECURITY_GROUPS.filter((g) => securityCounts[g.id] > 0).map((g) => (
             <Pill
               key={g.id}
@@ -108,7 +109,7 @@ export function WifisToolbar({ filters, onPatch, searchRef, sort, onSort, sites,
               <span className="font-mono text-[11px] tabular-nums text-default-400">{securityCounts[g.id]}</span>
             </Pill>
           ))}
-          <span className={`${pillGroupLabel} ml-2`}>Band</span>
+          <span className={`ml-2 shrink-0 ${eyebrow}`}>Band</span>
           {WIFI_BAND_OPTIONS.map((b) => (
             <Pill key={b} on={filters.band === b} onToggle={() => onPatch({ band: filters.band === b ? null : b })}>
               <span className="font-mono">{b}</span>

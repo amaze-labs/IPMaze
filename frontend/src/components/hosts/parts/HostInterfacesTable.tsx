@@ -15,6 +15,7 @@ import {
   type IfaceCtx,
   type SiteNameOf,
 } from "./HostInterfaceCells";
+import { tableHead } from "@/components/common/Section";
 
 export type { SiteNameOf } from "./HostInterfaceCells";
 
@@ -39,8 +40,7 @@ function columnsFor(row: HostOverview, ctx: IfaceCtx) {
   };
 }
 
-const th =
-  "text-left px-2.5 py-2 text-[10px] uppercase tracking-[0.14em] font-medium text-default-400 whitespace-nowrap bg-content2 border-b border-foreground/[0.06]";
+const th = `text-left px-2.5 py-2 whitespace-nowrap bg-content2 border-b border-foreground/[0.06] ${tableHead}`;
 const td = "px-2.5 py-1.5 align-middle whitespace-nowrap border-b border-foreground/[0.04] group-last:border-b-0";
 
 /**
@@ -112,7 +112,7 @@ export function HostInterfacesTable({ row, siteName, actions }: HostInterfacesTa
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
     <>
-      <dt className="text-[10px] uppercase tracking-[0.14em] text-default-400 pt-0.5">{label}</dt>
+      <dt className={`pt-0.5 ${tableHead}`}>{label}</dt>
       <dd className="min-w-0">{children}</dd>
     </>
   );
