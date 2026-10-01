@@ -1,0 +1,309 @@
+"""GET /api/appliances/overview — one aggregated row per appliance for the
+appliance cards and the answer-first appliance detail.
+
+The row carries every port in number order with the far end of its cable
+already resolved — another appliance's port, or a host interface with its
+address (and, for a bond member, the host bond and the address its device row
+carries) — plus the appliance's bonds in member order and the Wi-Fis it
+broadcasts, so the SPA never stitches ports, links, interfaces, hosts and
+bonds together. Built from a FIXED number of bulk queries whatever the
+appliance count.
+
+Every key is always present (`null` / `[]`): the frontend schema is
+nullable-not-optional, so never serialize with `exclude_none`.
+
+Mounted in main.py BEFORE the appliances router: `/api/appliances/{id}` is
+UUID-typed and would otherwise answer 422 for "overview".
+"""
+
+from datetime import datetime
+from typing import Literal, Optional
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel
+from sqlmodel import Session, select
+
+from dependencies import RequestContext, get_context, get_session
+from models import (
+    ApplianceLink,
+    AppliancePort,
+    ApplianceWifi,
+    Bond,
+    Host,
+    Interface,
+    Network,
+    NetworkAppliance,
+    Wifi,
+)
+from routers._scope import scope_list
+
+router = APIRouter(dependencies=[Depends(get_context)])
+
+
+class Ref(BaseModel):
+    id: UUID
+    name: str
+
+
+class ApplianceNetwork(BaseModel):
+    id: UUID
+    subnet: str
+    vlan: Optional[int]
+    description: Optional[str]
+
+
+class PortPeer(BaseModel):
+    """The far end of a port's cable: another appliance's port (the
+    `appliance_*` / `port_*` keys set) or a host interface (`host_*` /
+    `interface_*` / `bond_*`). One shape so the frontend schema stays a
+    single object."""
+
+    kind: Literal["appliance", "host"]
+    appliance_id: Optional[UUID]
+    appliance_name: Optional[str]
+    appliance_kind: Optional[str]
+    port_id: Optional[UUID]
+    port_number: Optional[int]
+    port_label: Optional[str]
+    port_role: Optional[str]
+    host_id: Optional[UUID]
+    hostname: Optional[str]
+    host_kind: Optional[str]
+    interface_id: Optional[UUID]
+    interface: Optional[str]
+    interface_ip: Optional[str]
+    # The interface is a member of this host bond; its address lives on the
+    # bond's device row (`bond_ip`), not on the member.
+    bond_name: Optional[str]
+    bond_ip: Optional[str]
+
+
+class OverviewPort(BaseModel):
+    id: UUID
+    appliance_id: UUID
+    number: int
+    label: Optional[str]
+    speed: Optional[str]
+    media: Optional[str]
+    poe: bool
+    role: str
+    bond_id: Optional[UUID]
+    created_at: datetime
+    updated_at: datetime
+    peer: Optional[PortPeer]
+
+
+class OverviewBond(BaseModel):
+    id: UUID
+    name: str
+    mode: str
+    # Port ids in bond order: first = primary for active-backup.
+    member_ids: list[UUID]
+
+
+class ApplianceOverview(BaseModel):
+    id: UUID
+    kind: str
+    name: str
+    model: Optional[str]
+    description: Optional[str]
+    site_id: UUID
+    management_ip: Optional[str]
+    management_mac: Optional[str]
+    management_network: Optional[ApplianceNetwork]
+    external_source: Optional[str]
+    external_id: Optional[str]
+    created_at: datetime
+    updated_at: datetime
+    wifis: list[Ref]
+    ports: list[OverviewPort]
+    bonds: list[OverviewBond]
+
+
+@router.get("/api/appliances/overview", response_model=list[ApplianceOverview], tags=["appliances"])
+def read_appliances_overview(
+    appliance_id: Optional[UUID] = Query(None),
+    session: Session = Depends(get_session),
+    ctx: RequestContext = Depends(get_context),
+):
+    # Every in-scope appliance and port, once: the targets, but also the far
+    # end of a cable, which can sit outside an `?appliance_id=` filter.
+    appliances = {
+        a.id: a for a in session.exec(scope_list(select(NetworkAppliance), NetworkAppliance, ctx)).all()
+    }
+    if appliance_id is not None:
+        if appliance_id not in appliances:
+            raise HTTPException(status_code=404, detail="Appliance not found")
+        targets = [appliances[appliance_id]]
+    else:
+        targets = sorted(appliances.values(), key=lambda a: (a.name, str(a.id)))
+    if not targets:
+        return []
+    target_ids = {a.id for a in targets}
+
+    ports = {
+        p.id: p
+        for p in session.exec(scope_list(select(AppliancePort), AppliancePort, ctx)).all()
+        if p.appliance_id in appliances
+    }
+
+    # A link is stored once, from `port_id`; either side may be ours.
+    port_link: dict[UUID, tuple[str, UUID]] = {}
+    for link in session.exec(scope_list(select(ApplianceLink), ApplianceLink, ctx)).all():
+        if link.peer_port_id is not None:
+            port_link[link.port_id] = ("port", link.peer_port_id)
+            port_link[link.peer_port_id] = ("port", link.port_id)
+        elif link.peer_interface_id is not None:
+            port_link[link.port_id] = ("iface", link.peer_interface_id)
+
+    iface_ids = {peer for kind, peer in port_link.values() if kind == "iface"}
+    ifaces = (
+        {
+            i.id: i
+            for i in session.exec(
+                scope_list(select(Interface), Interface, ctx).where(Interface.id.in_(iface_ids))
+            ).all()
+        }
+        if iface_ids
+        else {}
+    )
+    host_ids = {i.host_id for i in ifaces.values()}
+    hosts = (
+        {h.id: h for h in session.exec(scope_list(select(Host), Host, ctx).where(Host.id.in_(host_ids))).all()}
+        if host_ids
+        else {}
+    )
+
+    # Bonds: the targets' own, and the host bonds the far interfaces belong to.
+    host_bond_ids = {i.bond_id for i in ifaces.values() if i.bond_id is not None}
+    bonds = session.exec(scope_list(select(Bond), Bond, ctx)).all()
+    bonds_by_id = {b.id: b for b in bonds if b.appliance_id in target_ids or b.id in host_bond_ids}
+    bond_ip: dict[UUID, Optional[str]] = {}
+    if host_bond_ids:
+        for dev in session.exec(
+            scope_list(select(Interface), Interface, ctx).where(Interface.represents_bond_id.in_(host_bond_ids))
+        ).all():
+            bond_ip[dev.represents_bond_id] = dev.ip
+
+    networks = {n.id: n for n in session.exec(scope_list(select(Network), Network, ctx)).all()}
+
+    wifis_by_appliance: dict[UUID, list[Ref]] = {aid: [] for aid in target_ids}
+    for aid, wifi in session.exec(
+        scope_list(
+            select(ApplianceWifi.appliance_id, Wifi)
+            .join(Wifi, Wifi.id == ApplianceWifi.wifi_id)
+            .where(ApplianceWifi.appliance_id.in_(target_ids)),
+            Wifi,
+            ctx,
+        )
+    ).all():
+        wifis_by_appliance[aid].append(Ref(id=wifi.id, name=wifi.ssid))
+
+    def _peer(port_id: UUID) -> Optional[PortPeer]:
+        kind, far = port_link.get(port_id, (None, None))
+        empty = dict.fromkeys(PortPeer.model_fields, None)
+        if kind == "port" and far in ports:
+            fp = ports[far]
+            fa = appliances[fp.appliance_id]
+            return PortPeer(
+                **{
+                    **empty,
+                    "kind": "appliance",
+                    "appliance_id": fa.id,
+                    "appliance_name": fa.name,
+                    "appliance_kind": fa.kind,
+                    "port_id": fp.id,
+                    "port_number": fp.number,
+                    "port_label": fp.label,
+                    "port_role": fp.role,
+                }
+            )
+        if kind == "iface" and far in ifaces and ifaces[far].host_id in hosts:
+            i = ifaces[far]
+            h = hosts[i.host_id]
+            b = bonds_by_id.get(i.bond_id) if i.bond_id else None
+            return PortPeer(
+                **{
+                    **empty,
+                    "kind": "host",
+                    "host_id": h.id,
+                    "hostname": h.hostname,
+                    "host_kind": h.kind,
+                    "interface_id": i.id,
+                    "interface": i.name,
+                    "interface_ip": i.ip,
+                    "bond_name": b.name if b else None,
+                    "bond_ip": bond_ip.get(b.id) if b else None,
+                }
+            )
+        return None
+
+    ports_by_appliance: dict[UUID, list[AppliancePort]] = {aid: [] for aid in target_ids}
+    for p in ports.values():
+        if p.appliance_id in target_ids:
+            ports_by_appliance[p.appliance_id].append(p)
+
+    out = []
+    for a in targets:
+        own = sorted(ports_by_appliance[a.id], key=lambda p: p.number)
+        own_bonds = sorted(
+            (b for b in bonds_by_id.values() if b.appliance_id == a.id), key=lambda b: (b.name, str(b.id))
+        )
+        net = networks.get(a.management_network_id) if a.management_network_id else None
+        out.append(
+            ApplianceOverview(
+                id=a.id,
+                kind=a.kind,
+                name=a.name,
+                model=a.model,
+                description=a.description,
+                site_id=a.site_id,
+                management_ip=a.management_ip,
+                management_mac=a.management_mac,
+                management_network=(
+                    ApplianceNetwork(id=net.id, subnet=net.subnet, vlan=net.vlan, description=net.description)
+                    if net
+                    else None
+                ),
+                external_source=a.external_source,
+                external_id=a.external_id,
+                created_at=a.created_at,
+                updated_at=a.updated_at,
+                wifis=sorted(wifis_by_appliance[a.id], key=lambda w: (w.name, str(w.id))),
+                ports=[
+                    OverviewPort(
+                        id=p.id,
+                        appliance_id=p.appliance_id,
+                        number=p.number,
+                        label=p.label,
+                        speed=p.speed,
+                        media=p.media,
+                        poe=p.poe,
+                        role=p.role,
+                        bond_id=p.bond_id,
+                        created_at=p.created_at,
+                        updated_at=p.updated_at,
+                        peer=_peer(p.id),
+                    )
+                    for p in own
+                ],
+                bonds=[
+                    OverviewBond(
+                        id=b.id,
+                        name=b.name,
+                        mode=b.mode,
+                        member_ids=[
+                            p.id
+                            for p in sorted(
+                                (p for p in own if p.bond_id == b.id),
+                                # Same order as routers/bonds.py: bond_order ASC NULLS LAST, then number.
+                                key=lambda p: (p.bond_order is None, p.bond_order or 0, p.number),
+                            )
+                        ],
+                    )
+                    for b in own_bonds
+                ],
+            )
+        )
+    return out

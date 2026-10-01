@@ -23,6 +23,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session
 
 from routers import (
+    appliance_overview,
     appliances,
     auth_oidc,
     bonds,
@@ -554,6 +555,8 @@ def get_version() -> dict:
 # ---------------------------------------------------------------------
 # Routers
 # ---------------------------------------------------------------------
+# Before appliances.router: /api/appliances/{appliance_id} is UUID-typed (see host_overview).
+app.include_router(appliance_overview.router)
 app.include_router(appliances.router)
 app.include_router(bonds.router)
 app.include_router(clusters.router)
