@@ -803,8 +803,25 @@ export const PORT_MEDIA = [
 ] as const;
 export type PortMedia = (typeof PORT_MEDIA)[number];
 
-export const PORT_ROLES = ["access", "uplink", "wan"] as const;
+export const PORT_ROLES = ["access", "uplink", "wan", "mgmt"] as const;
 export type PortRole = (typeof PORT_ROLES)[number];
+
+// Front-panel drawing (models.PanelLayout): blocks are RANGES of port
+// numbers, left to right. null = the default drawing. A port in no block is
+// still drawn, after the last one.
+export const PanelBlockSchema = z.object({
+  first: z.number().int().min(0).max(65535),
+  last: z.number().int().min(0).max(65535),
+  rows: z.union([z.literal(1), z.literal(2)]),
+  // columns: 1 over 2, 3 over 4; rows: 1..N on top, then the row below.
+  order: z.enum(["columns", "rows"]),
+  // A one-row block in a two-row panel: top, middle or bottom.
+  align: z.enum(["top", "middle", "bottom"]).nullable(),
+  gap_after: z.boolean(),
+});
+export type PanelBlock = z.infer<typeof PanelBlockSchema>;
+export const PanelLayoutSchema = z.object({ blocks: z.array(PanelBlockSchema) });
+export type PanelLayout = z.infer<typeof PanelLayoutSchema>;
 
 export const AppliancePortSchema = z.object({
   id: z.string().uuid(),
@@ -872,6 +889,7 @@ export const ApplianceOverviewSchema = z.object({
     .nullable(),
   external_source: z.string().nullable(),
   external_id: z.string().nullable(),
+  panel_layout: PanelLayoutSchema.nullable(),
   created_at: z.string(),
   updated_at: z.string(),
   wifis: z.array(z.object({ id: z.string().uuid(), name: z.string() })),
@@ -942,6 +960,7 @@ export const NetworkApplianceSchema = z.object({
   // hand are overwritten on its next cycle, so the UI says so.
   external_source: z.string().nullable().optional(),
   external_id: z.string().nullable().optional(),
+  panel_layout: PanelLayoutSchema.nullable().optional(),
 });
 
 export const AppliancePortDefaultsSchema = z.object({
@@ -981,6 +1000,7 @@ export const ApplianceUpdateSchema = z.object({
     .nullable(),
   management_network_id: z.string().uuid().optional().nullable(),
   wifi_ids: z.array(z.string().uuid()).optional(),
+  panel_layout: PanelLayoutSchema.optional().nullable(),
 });
 
 export type NetworkAppliance = z.infer<typeof NetworkApplianceSchema>;

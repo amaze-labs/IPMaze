@@ -1,0 +1,191 @@
+import type { OverviewPort, PanelBlock, PanelLayout } from "@/api/schemas";
+import { isCopper } from "@/lib/appliances";
+
+/**
+ * Front-panel geometry. A saved layout is blocks of port-NUMBER ranges, left
+ * to right (`models.PanelLayout`); without one, the default is all copper,
+ * then all cages. Either way the panel is resolved here into grid tracks and
+ * cells, so the detail page, the card thumbnail and the layout editor draw
+ * exactly the same thing.
+ */
+
+type Port = Pick<OverviewPort, "id" | "number" | "media" | "role">;
+
+export interface Group<P extends Port = Port> {
+  ports: P[];
+  rows: 1 | 2;
+  order: "columns" | "rows";
+  align: "top" | "middle" | "bottom" | null;
+  gapAfter: boolean;
+  /** Index of the saved block it comes from; null for the default drawing
+   *  and for the ports no block covers. */
+  block: number | null;
+}
+
+export type Track = "copper" | "cage" | "gap";
+
+export interface Cell<P extends Port = Port> {
+  port: P;
+  col: number; // 1-based grid column
+  row: number; // 1-based grid row
+  /** A lone port centred across both rows. */
+  span: boolean;
+}
+
+export interface ResolvedPanel<P extends Port = Port> {
+  rows: 1 | 2;
+  tracks: Track[];
+  cells: Cell<P>[];
+  /** Per group, the grid columns it fills (for the editor's split handles). */
+  groups: { group: Group<P>; cols: number[] }[];
+  /** Ports no saved block covers (always drawn, after the last block). */
+  unplaced: P[];
+}
+
+const byNumber = <P extends Port>(a: P, b: P) => a.number - b.number;
+
+/** The default drawing: management ports alone first (so they never shift
+ *  the 1-over-2 pairs), then all copper (two rows past 8), then all cages
+ *  (two rows when the copper is). */
+function defaultGroups<P extends Port>(ports: P[]): Group<P>[] {
+  const mgmt = ports.filter((p) => p.role === "mgmt").sort(byNumber);
+  const data = ports.filter((p) => p.role !== "mgmt");
+  const copper = data.filter(isCopper).sort(byNumber);
+  const cages = data.filter((p) => !isCopper(p)).sort(byNumber);
+  const rows = copper.length > 8 ? 2 : 1;
+  const out: Group<P>[] = mgmt.map((p) => ({
+    ports: [p],
+    rows: 1,
+    order: "columns",
+    align: rows === 2 ? "middle" : null,
+    gapAfter: true,
+    block: null,
+  }));
+  if (copper.length) out.push({ ports: copper, rows, order: "columns", align: null, gapAfter: true, block: null });
+  if (cages.length)
+    out.push({ ports: cages, rows: rows === 2 && cages.length > 1 ? 2 : 1, order: "columns", align: null, gapAfter: true, block: null });
+  return out;
+}
+
+export function groupsFor<P extends Port>(ports: P[], layout: PanelLayout | null | undefined): { groups: Group<P>[]; unplaced: P[] } {
+  if (!layout || layout.blocks.length === 0) return { groups: defaultGroups(ports), unplaced: [] };
+  const placed = new Set<string>();
+  const groups = layout.blocks.map((b, block) => {
+    const inBlock = ports.filter((p) => p.number >= b.first && p.number <= b.last && !placed.has(p.id)).sort(byNumber);
+    inBlock.forEach((p) => placed.add(p.id));
+    return { ports: inBlock, rows: b.rows, order: b.order, align: b.align, gapAfter: b.gap_after, block } as Group<P>;
+  });
+  const unplaced = ports.filter((p) => !placed.has(p.id)).sort(byNumber);
+  // Never hide a port: whatever no block covers is drawn after the last one.
+  if (unplaced.length) {
+    const rows = groups.some((g) => g.rows === 2) && unplaced.length > 1 ? 2 : 1;
+    groups.push({ ports: unplaced, rows, order: "columns", align: null, gapAfter: true, block: null });
+  }
+  return { groups, unplaced };
+}
+
+export function resolvePanel<P extends Port>(ports: P[], layout: PanelLayout | null | undefined): ResolvedPanel<P> {
+  const { groups, unplaced } = groupsFor(ports, layout);
+  const shown = groups.filter((g) => g.ports.length > 0);
+  const rows: 1 | 2 = shown.some((g) => g.rows === 2) ? 2 : 1;
+  const tracks: Track[] = [];
+  const cells: Cell<P>[] = [];
+  const out: ResolvedPanel<P>["groups"] = [];
+
+  shown.forEach((g, gi) => {
+    const n = g.ports.length;
+    const cols = g.rows === 2 ? Math.ceil(n / 2) : n;
+    const start = tracks.length; // 0-based index of this group's first column
+    const colCage = Array.from({ length: cols }, () => false);
+    g.ports.forEach((port, i) => {
+      let c: number, r: number, span = false;
+      if (g.rows === 2) {
+        [c, r] = g.order === "columns" ? [Math.floor(i / 2), i % 2] : [i % cols, Math.floor(i / cols)];
+        r += 1;
+      } else {
+        c = i;
+        if (rows === 2 && g.align === "bottom") r = 2;
+        else if (rows === 2 && g.align === "middle") [r, span] = [1, true];
+        else r = 1;
+      }
+      if (!isCopper(port)) colCage[c] = true;
+      cells.push({ port, col: start + c + 1, row: r, span });
+    });
+    colCage.forEach((cage) => tracks.push(cage ? "cage" : "copper"));
+    out.push({ group: g, cols: Array.from({ length: cols }, (_, k) => start + k + 1) });
+    if (g.gapAfter && gi < shown.length - 1) tracks.push("gap");
+  });
+  return { rows, tracks, cells, groups: out, unplaced };
+}
+
+// ---- Editor helpers --------------------------------------------------
+
+const block = (first: number, last: number, rows: 1 | 2, extra: Partial<PanelBlock> = {}): PanelBlock => ({
+  first,
+  last,
+  rows,
+  order: "columns",
+  align: null,
+  gap_after: true,
+  ...extra,
+});
+
+export type PresetId = "default" | "blocks12" | "blocks8" | "single";
+export const PRESETS: { id: PresetId; label: string; hint: string }[] = [
+  { id: "default", label: "Two rows", hint: "odd on top · the default" },
+  { id: "blocks12", label: "Blocks of 12", hint: "6 × 2, a gap every 12" },
+  { id: "blocks8", label: "Blocks of 8", hint: "4 × 2, a gap every 8" },
+  { id: "single", label: "Single row", hint: "1 → N left to right" },
+];
+
+/** A preset as explicit blocks: management ports first, each alone; then
+ *  runs of the same media (copper / cage) in number order, chunked for the
+ *  block presets. */
+export function presetBlocks(ports: Port[], id: PresetId): PanelBlock[] {
+  const sorted = [...ports].sort(byNumber);
+  const mgmt = sorted.filter((p) => p.role === "mgmt");
+  const data = sorted.filter((p) => p.role !== "mgmt");
+  const copperCount = data.filter(isCopper).length;
+  const twoRows = id !== "single" && copperCount > 8;
+  const runs: Port[][] = [];
+  for (const p of data) {
+    const last = runs[runs.length - 1];
+    if (last && isCopper(last[0]) === isCopper(p)) last.push(p);
+    else runs.push([p]);
+  }
+  const chunk = id === "blocks12" ? 12 : id === "blocks8" ? 8 : Infinity;
+  const out: PanelBlock[] = mgmt.map((p) => block(p.number, p.number, 1, { align: twoRows ? "middle" : null }));
+  for (const run of runs) {
+    const copper = isCopper(run[0]);
+    const size = copper ? chunk : Infinity;
+    for (let i = 0; i < run.length; i += size) {
+      const part = run.slice(i, i + size);
+      const rows: 1 | 2 = twoRows && part.length > 1 ? 2 : 1;
+      out.push(block(part[0].number, part[part.length - 1].number, rows));
+    }
+  }
+  if (out.length) out[out.length - 1] = { ...out[out.length - 1], gap_after: false };
+  return out;
+}
+
+/** Split block `index` right after port `afterNumber`: the left part keeps
+ *  a gap, the right part inherits the block's own settings. */
+export function splitBlock(blocks: PanelBlock[], index: number, afterNumber: number): PanelBlock[] {
+  const b = blocks[index];
+  if (!b || afterNumber < b.first || afterNumber >= b.last) return blocks;
+  return [...blocks.slice(0, index), { ...b, last: afterNumber, gap_after: true }, { ...b, first: afterNumber + 1 }, ...blocks.slice(index + 1)];
+}
+
+/** What is wrong with a draft, in the server's terms (null = savable). */
+export function layoutProblem(blocks: PanelBlock[]): string | null {
+  if (blocks.length === 0) return "Add at least one block, or reset to the default drawing.";
+  for (const [i, b] of blocks.entries()) {
+    if (!Number.isInteger(b.first) || !Number.isInteger(b.last)) return `Block ${i + 1}: ports must be whole numbers.`;
+    if (b.first > b.last) return `Block ${i + 1}: the first port is after the last.`;
+  }
+  const spans = blocks.map((b, i) => ({ ...b, i })).sort((a, b) => a.first - b.first);
+  for (let k = 1; k < spans.length; k++) {
+    if (spans[k].first <= spans[k - 1].last) return `Blocks ${spans[k - 1].i + 1} and ${spans[k].i + 1} cover the same port.`;
+  }
+  return null;
+}

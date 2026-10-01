@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Spinner } from "@heroui/react";
 import { format, formatDistanceToNow } from "date-fns";
-import { ArrowLeft, Pencil, RefreshCw, Router, Trash2, Unplug, Wifi } from "lucide-react";
+import { ArrowLeft, LayoutGrid, Pencil, RefreshCw, Router, Trash2, Unplug, Wifi } from "lucide-react";
 
 import {
   applianceOverviewKey,
@@ -26,6 +26,7 @@ import { AppliancePortFormModal } from "@/components/appliances/AppliancePortFor
 import { ConnectPortModal } from "@/components/appliances/ConnectPortModal";
 import { FrontPanel, FrontPanelLegend } from "@/components/appliances/FrontPanel";
 import { ApplianceKindIcon, KindChip, SyncedChip } from "@/components/appliances/parts";
+import { PanelLayoutModal } from "@/components/appliances/PanelLayoutModal";
 import { PortInspector } from "@/components/appliances/PortInspector";
 import { invalidateWiring } from "@/components/bonds/wiring";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
@@ -118,6 +119,7 @@ export function ApplianceDetailsPage() {
   const [connecting, setConnecting] = useState<OverviewPort | null>(null);
   const [disconnecting, setDisconnecting] = useState<OverviewPort | null>(null);
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const [layoutOpen, setLayoutOpen] = useState(false);
   const wiring = !!selected || !!editing;
   const appliancesQ = useQuery({ queryKey: ["appliances"], queryFn: listAppliances });
   const networksQ = useQuery({ queryKey: ["networks"], queryFn: listNetworks, enabled: wiring });
@@ -280,7 +282,24 @@ export function ApplianceDetailsPage() {
 
       {!isAp && (
         <div className="mb-[18px]">
-          <Box title="Front panel" right={`${plural(a.ports.length, "port")} · point at one for what is plugged in`}>
+          <Box
+            title="Front panel"
+            right={
+              <span className="flex items-center gap-3">
+                <span className="max-sm:hidden">{plural(a.ports.length, "port")} · point at one for what is plugged in</span>
+                {canWrite && a.ports.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setLayoutOpen(true)}
+                    className="inline-flex items-center gap-1 font-medium text-primary-300 hover:underline"
+                  >
+                    <LayoutGrid size={12} aria-hidden />
+                    Edit layout
+                  </button>
+                )}
+              </span>
+            }
+          >
             <div className="grid gap-[18px] @4xl:grid-cols-[minmax(0,1fr)_300px] @4xl:items-start">
               <div className="flex min-w-0 flex-col gap-3.5">
                 <FrontPanel appliance={a} selectedId={selectedId} onSelect={select} />
@@ -355,6 +374,7 @@ export function ApplianceDetailsPage() {
         wifis={wifisQ.data ?? []}
         onDeleted={() => navigate("/appliances")}
       />
+      <PanelLayoutModal a={a} isOpen={layoutOpen} onClose={() => setLayoutOpen(false)} />
       <AppliancePortFormModal
         isOpen={!!portEditing}
         onClose={() => setPortEditing(null)}

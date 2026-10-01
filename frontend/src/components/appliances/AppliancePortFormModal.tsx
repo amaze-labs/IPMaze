@@ -47,6 +47,7 @@ const ROLE_LABEL: Record<PortRole, string> = {
   access: "Access",
   uplink: "Uplink",
   wan: "WAN",
+  mgmt: "Management",
 };
 
 const FormSchema = z.object({

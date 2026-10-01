@@ -17,7 +17,7 @@ export const peerAddress = (peer: PortPeer) => peer.interface_ip ?? peer.bond_ip
 
 /** "Port 5 · RJ45 · 1G · PoE" — what the port itself is. */
 export function portSpec(a: Pick<ApplianceOverview, "kind">, p: OverviewPort): string {
-  return [portName(p, a.kind, { withLabel: true }), p.media, p.speed, p.poe && "PoE", p.role === "wan" && "WAN"]
+  return [portName(p, a.kind, { withLabel: true }), p.media, p.speed, p.poe && "PoE", p.role === "wan" && "WAN", p.role === "mgmt" && "MGMT"]
     .filter(Boolean)
     .join(" · ");
 }

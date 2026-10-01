@@ -1,55 +1,86 @@
 import type { CSSProperties } from "react";
+import { Plus } from "lucide-react";
 
-import type { ApplianceOverview, OverviewPort } from "@/api/schemas";
+import type { ApplianceOverview, OverviewPort, PanelLayout } from "@/api/schemas";
 import { Tooltip } from "@/components/ui/Tooltip";
 import { isCopper, peerAddress, peerLabel, portSpec } from "@/lib/appliances";
+import { resolvePanel, type Cell } from "@/lib/panelLayout";
 import { cn } from "@/lib/utils";
 
+type GridTrack = { kind: "copper" | "cage" | "gap" } | { kind: "handle"; block: number; after: number };
+
 /**
- * An appliance's front panel, drawn from its ports: copper on the left —
- * in two rows past 8 ports, odd on top and even below, the way switches
- * number them — and cages (SFP…) on the right. Columns shrink with the
+ * An appliance's front panel, drawn from its ports and its saved layout
+ * (`lib/panelLayout.ts`: blocks of port ranges; without one, all copper in
+ * two rows past 8, odd on top, then the cages). Columns shrink with the
  * container down to a floor, then the panel scrolls, so a 48-port switch
  * fits a detail column and still reads on a phone.
  *
  * `lg` is interactive: every port has a tooltip saying what it is cabled to,
  * and a click selects it. `sm` is the card thumbnail, no text, no tooltip.
+ * `onSplit` (the layout editor) puts a "+" between the columns of a block
+ * that splits it there.
  */
 export function FrontPanel({
   appliance,
+  layout,
   size = "lg",
   selectedId,
   onSelect,
+  onSplit,
 }: {
-  appliance: Pick<ApplianceOverview, "kind" | "ports" | "bonds">;
+  appliance: Pick<ApplianceOverview, "kind" | "ports" | "bonds" | "panel_layout">;
+  /** A draft to draw instead of the saved layout (the editor's preview). */
+  layout?: PanelLayout | null;
   size?: "sm" | "lg";
   selectedId?: string | null;
   onSelect?: (port: OverviewPort) => void;
+  onSplit?: (block: number, afterNumber: number) => void;
 }) {
-  const copper = appliance.ports.filter(isCopper);
-  const cages = appliance.ports.filter((p) => !isCopper(p));
-  const rows = copper.length > 8 ? 2 : 1;
-  const cuCols = Math.ceil(copper.length / rows);
-  const sfRows = rows === 2 && cages.length > 1 ? 2 : 1;
-  const sfCols = Math.ceil(cages.length / sfRows);
   const lg = size === "lg";
+  const panel = resolvePanel(appliance.ports, layout !== undefined ? layout : appliance.panel_layout);
   const bondName = new Map(appliance.bonds.map((b) => [b.id, b.name]));
+
+  // Interleave the editor's split handles between the columns of a block
+  // that a range can split: one row, or two rows numbered by column.
+  const grid: GridTrack[] = [];
+  const gridCol: number[] = []; // logical column (1-based) → grid column (1-based)
+  const lastNumber = new Map<number, number>(); // logical column → its highest port
+  for (const c of panel.cells) lastNumber.set(c.col, Math.max(lastNumber.get(c.col) ?? -1, c.port.number));
+  const handleAfter = new Map<number, number>(); // logical column → block index
+  if (onSplit) {
+    for (const { group, cols } of panel.groups) {
+      if (group.block === null || (group.rows === 2 && group.order !== "columns")) continue;
+      cols.slice(0, -1).forEach((c) => handleAfter.set(c, group.block!));
+    }
+  }
+  panel.tracks.forEach((kind, i) => {
+    grid.push({ kind });
+    gridCol[i + 1] = grid.length;
+    const block = handleAfter.get(i + 1);
+    if (block !== undefined) grid.push({ kind: "handle", block, after: lastNumber.get(i + 1)! });
+  });
 
   // Fixed tracks between a floor and a ceiling: the grid grows up to the
   // ceiling, shrinks to the floor, and the wrapper scrolls past that.
-  const cu = lg ? "minmax(20px,38px)" : "minmax(6px,14px)";
-  const sf = lg ? "minmax(26px,48px)" : "minmax(9px,19px)";
-  const template = [cuCols && `repeat(${cuCols},${cu})`, cages.length && cuCols && (lg ? "12px" : "4px"), sfCols && `repeat(${sfCols},${sf})`]
-    .filter(Boolean)
-    .join(" ");
-
-  const place = (p: OverviewPort, i: number, cage: boolean): CSSProperties => {
-    const r = cage ? sfRows : rows;
-    const col = Math.floor(i / r) + 1 + (cage && cuCols ? cuCols + 1 : 0);
-    return { gridColumn: col, gridRow: (i % r) + 1 };
+  // In the editor a gap is wider than a handle, or the blocks would not read.
+  const width = {
+    copper: lg ? "minmax(18px,38px)" : "minmax(6px,14px)",
+    cage: lg ? "minmax(26px,48px)" : "minmax(9px,19px)",
+    gap: lg ? (onSplit ? "22px" : "10px") : "4px",
+    handle: "6px",
   };
+  const template = grid.map((t) => width[t.kind]).join(" ");
 
-  const cell = (p: OverviewPort, i: number, cage: boolean) => {
+  const place = (c: Cell<OverviewPort>): CSSProperties => ({
+    gridColumn: gridCol[c.col],
+    gridRow: c.span ? "1 / span 2" : c.row,
+    alignSelf: c.span ? "center" : undefined,
+  });
+
+  const cell = (c: Cell<OverviewPort>) => {
+    const p = c.port;
+    const cage = !isCopper(p);
     const state = !p.peer ? "free" : p.peer.kind === "host" ? "host" : "appliance";
     const cls = cn(
       "relative flex items-center justify-center font-mono font-semibold tabular-nums",
@@ -67,14 +98,19 @@ export function FrontPanel({
     );
     const marks = (
       <>
-        {lg && <span>{appliance.kind === "ap" && p.number === 0 ? "UP" : p.number}</span>}
+        {lg &&
+          (p.role === "mgmt" ? (
+            <span className="text-[8px] tracking-wide">MGMT</span>
+          ) : (
+            <span>{appliance.kind === "ap" && p.number === 0 ? "UP" : p.number}</span>
+          ))}
         {lg && p.poe && <span aria-hidden className="absolute right-0.5 top-0.5 h-1 w-1 rounded-full bg-warning" />}
         {p.bond_id && (
           <span aria-hidden className={cn("absolute inset-x-0 rounded-full bg-cyan-400", lg ? "-bottom-[5px] h-0.5" : "-bottom-[3px] h-px")} />
         )}
       </>
     );
-    if (!lg) return <span key={p.id} className={cls} style={place(p, i, cage)} />;
+    if (!lg) return <span key={p.id} className={cls} style={place(c)} />;
 
     const spec = portSpec(appliance, p);
     const addr = p.peer ? peerAddress(p.peer) : null;
@@ -104,7 +140,7 @@ export function FrontPanel({
         triggerProps={{
           "aria-label": label,
           "aria-pressed": p.id === selectedId,
-          style: place(p, i, cage),
+          style: place(c),
           onClick: () => onSelect?.(p),
           onKeyDown: (e) => {
             if (e.key === "Enter" || e.key === " ") {
@@ -127,12 +163,28 @@ export function FrontPanel({
       <div
         className={cn(
           "inline-grid border border-foreground/[0.08] bg-gradient-to-b from-content2 to-content1",
-          lg ? "w-full min-w-min gap-x-1 gap-y-2 rounded-2xl p-3 pb-4 sm:gap-x-1.5" : "gap-[2px] rounded-[9px] p-1.5"
+          // min-w-min: past the floor the box grows with its tracks, so the
+          // panel scrolls whole instead of ports spilling out of it.
+          lg ? "w-full min-w-min gap-x-1 gap-y-2 rounded-2xl p-3 pb-4" : "gap-[2px] rounded-[9px] p-1.5"
         )}
-        style={{ gridTemplateColumns: template, justifyContent: "start" }}
+        style={{ gridTemplateColumns: template, gridTemplateRows: `repeat(${panel.rows}, auto)`, justifyContent: "start" }}
       >
-        {copper.map((p, i) => cell(p, i, false))}
-        {cages.map((p, i) => cell(p, i, true))}
+        {panel.cells.map(cell)}
+        {grid.map((t, i) =>
+          t.kind === "handle" ? (
+            <button
+              key={`h${i}`}
+              type="button"
+              aria-label={`Split the block after port ${t.after}`}
+              title={`Gap after port ${t.after}`}
+              onClick={() => onSplit?.(t.block, t.after)}
+              className="group relative flex items-center justify-center rounded-[4px] text-transparent hover:bg-primary/15 hover:text-primary-300 focus-visible:bg-primary/15 focus-visible:text-primary-300 focus-visible:outline-none"
+              style={{ gridColumn: i + 1, gridRow: `1 / span ${panel.rows}` }}
+            >
+              <Plus size={10} strokeWidth={3} aria-hidden />
+            </button>
+          ) : null
+        )}
       </div>
     </div>
   );
