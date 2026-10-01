@@ -95,10 +95,17 @@ export function ClusterInspector({
           <Link
             key={m.id}
             to={`/hosts/${m.id}`}
-            className="flex items-center gap-2.5 border-t border-foreground/[0.06] py-2 text-[12.5px] first-of-type:border-t-0 hover:text-primary-300"
+            className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 border-t border-foreground/[0.06] py-2 text-[12.5px] first-of-type:border-t-0 hover:text-primary-300"
           >
-            <KindIcon kind={m.kind} size={14} className="text-default-400" />
-            <span className="truncate font-mono">{m.hostname}</span>
+            {/* Icon and name stay together; what follows wraps under them
+                rather than cutting the name — it truncates only when it
+                alone is wider than the panel. */}
+            <span className="flex min-w-0 items-center gap-2.5">
+              <KindIcon kind={m.kind} size={14} className="shrink-0 text-default-400" />
+              <span className="min-w-0 truncate font-mono" title={m.hostname}>
+                {m.hostname}
+              </span>
+            </span>
             <span className="shrink-0 text-[11.5px] text-default-400">{where(m)}</span>
             <span className="ml-auto shrink-0 font-mono text-[11.5px] text-default-400">{firstIp(m)}</span>
           </Link>
@@ -115,10 +122,12 @@ export function ClusterInspector({
           <Link
             key={v.id}
             to={`/vips/${v.id}`}
-            className="flex items-center gap-2.5 border-t border-foreground/[0.06] py-2 text-[12.5px] first-of-type:border-t-0 hover:text-primary-300"
+            className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 border-t border-foreground/[0.06] py-2 text-[12.5px] first-of-type:border-t-0 hover:text-primary-300"
           >
-            <span className="font-mono text-[13px] font-medium text-vip">{v.ip}</span>
-            <span className="truncate font-mono text-default-500">{v.hostname}</span>
+            <span className="shrink-0 font-mono text-[13px] font-medium text-vip">{v.ip}</span>
+            <span className="min-w-0 truncate font-mono text-default-500" title={v.hostname ?? undefined}>
+              {v.hostname}
+            </span>
           </Link>
         ))}
         {f.vips.length === 0 && <p className="py-2 text-[12.5px] text-default-400">No VIP floats on this cluster.</p>}
