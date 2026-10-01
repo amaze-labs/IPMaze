@@ -72,11 +72,3 @@ export function parseSubnet(subnet: string): ParsedSubnet | null {
     hasBroadcastAddress,
   };
 }
-
-export function isIpInRange(
-  ipInt: number,
-  startInt: number,
-  endInt: number
-): boolean {
-  return ipInt >= startInt && ipInt <= endInt;
-}

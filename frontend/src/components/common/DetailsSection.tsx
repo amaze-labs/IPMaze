@@ -1,9 +1,8 @@
 import { ReactNode } from "react";
 
 /**
- * One titled section inside a `DetailsLayout`. Rounded card with a
- * small uppercase label on top. The body slot is arbitrary content
- * but works best when it's a grid of `DetailsField`s or a list.
+ * One titled section of a detail page. Rounded card with a small
+ * uppercase label on top. The body slot is arbitrary content.
  */
 
 interface DetailsSectionProps {

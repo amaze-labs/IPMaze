@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { Chip } from "@heroui/react";
 import { Check } from "lucide-react";
 
 import { copyToClipboard } from "@/lib/utils";
@@ -97,51 +96,5 @@ export function CopyableValue({
         <Check size={11} className="shrink-0 text-success" aria-hidden />
       )}
     </button>
-  );
-}
-
-interface CopyableChipProps {
-  value: string;
-  kind?: string;
-  size?: "sm" | "md";
-  startContent?: ReactNode;
-  /** Chip slot classes from the call site, so each chip keeps its size/tone. */
-  classNames: { base: string; content: string };
-  children?: ReactNode;
-}
-
-/**
- * Chip-shaped variant of {@link CopyableValue}, for the places that
- * already render the value as a HeroUI Chip (hosts table, host details).
- */
-export function CopyableChip({
-  value,
-  kind = "value",
-  size = "sm",
-  startContent,
-  classNames,
-  children,
-}: CopyableChipProps) {
-  const { copied, copy } = useCopyOnClick(value);
-
-  return (
-    <Chip<"button">
-      render={(props) => <button {...props} />}
-      type="button"
-      onClick={copy}
-      size={size}
-      variant="soft"
-      title={hint(kind, copied)}
-      aria-label={`Copy ${kind} ${value}`}
-      className={
-        "gap-0 rounded-full cursor-pointer hover:border-primary/40 focus-visible:outline-none " +
-        "focus-visible:ring-1 focus-visible:ring-primary/50 transition-colors " +
-        classNames.base
-      }
-    >
-      {startContent}
-      <Chip.Label className={classNames.content}>{children ?? value}</Chip.Label>
-      {copied && <Check size={10} className="mr-1 text-success" aria-hidden />}
-    </Chip>
   );
 }
