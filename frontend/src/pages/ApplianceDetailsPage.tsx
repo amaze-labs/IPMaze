@@ -32,6 +32,7 @@ import { invalidateWiring } from "@/components/bonds/wiring";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { EmptyState } from "@/components/common/EmptyState";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
+import { Section } from "@/components/common/Section";
 import { UuidChip } from "@/components/common/UuidChip";
 import { KindIcon } from "@/components/hosts/parts/HostBits";
 import { Button } from "@/components/ui/Button";
@@ -39,20 +40,7 @@ import { numberRanges, peerAddress, peerLabel, portsInUse, uplinkPort } from "@/
 import { portName } from "@/lib/ports";
 import { plural } from "@/lib/utils";
 
-const eyebrow = "text-[10px] font-medium uppercase tracking-[0.18em] text-default-400";
 const box = "min-w-0 rounded-[22px] border border-foreground/[0.06] bg-content1/70 px-[18px] py-4";
-
-function Box({ title, right, children }: { title: string; right?: ReactNode; children: ReactNode }) {
-  return (
-    <section className={box}>
-      <div className="mb-3 flex items-center gap-2">
-        <h2 className={eyebrow}>{title}</h2>
-        {right != null && <span className="ml-auto text-xs text-default-400">{right}</span>}
-      </div>
-      {children}
-    </section>
-  );
-}
 
 function Count({ n, label, className }: { n: ReactNode; label: string; className?: string }) {
   return (
@@ -295,7 +283,7 @@ export function ApplianceDetailsPage() {
       {/* Every kind, an access point too: the layout is where ports are added
           and removed (#177). */}
       <div className="mb-[18px]">
-        <Box
+        <Section
           title="Front panel"
           right={
             <span className="flex items-center gap-3">
@@ -348,27 +336,27 @@ export function ApplianceDetailsPage() {
               />
             </div>
           )}
-        </Box>
+        </Section>
       </div>
 
       <div className="mb-[18px] grid gap-[18px] @3xl:grid-cols-2">
-        <Box title="Hosts" right={toHosts.length}>
+        <Section title="Hosts" right={toHosts.length}>
           {toHosts.map((p) => (
             <ConnectionRow key={p.id} a={a} p={p} onSelect={() => select(p)} />
           ))}
           {toHosts.length === 0 && <p className="text-[13px] text-default-400">No host plugged in.</p>}
-        </Box>
-        <Box title={isAp ? "Uplink" : "Appliances"} right={toAppliances.length}>
+        </Section>
+        <Section title={isAp ? "Uplink" : "Appliances"} right={toAppliances.length}>
           {toAppliances.map((p) => (
             <ConnectionRow key={p.id} a={a} p={p} onSelect={() => select(p)} />
           ))}
           {toAppliances.length === 0 && <p className="text-[13px] text-default-400">{isAp ? "Not connected." : "None."}</p>}
-        </Box>
+        </Section>
       </div>
 
       {isAp && (
         <div className="mb-[18px]">
-          <Box title="Broadcasts" right={a.wifis.length}>
+          <Section title="Broadcasts" right={a.wifis.length}>
             <div className="flex flex-wrap gap-2">
               {a.wifis.map((w) => (
                 <Link
@@ -382,7 +370,7 @@ export function ApplianceDetailsPage() {
               ))}
               {a.wifis.length === 0 && <p className="text-[13px] text-default-400">No Wi-Fi recorded. Pick them from Edit.</p>}
             </div>
-          </Box>
+          </Section>
         </div>
       )}
 
