@@ -1,6 +1,5 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { format, formatDistanceToNow } from "date-fns";
 import { ArrowLeft, ArrowRight, Boxes, MapPin, Pencil, Tag, Trash2 } from "lucide-react";
 
 import type { HostOverview, Label } from "@/api/schemas";
@@ -8,6 +7,7 @@ import { EmptyState } from "@/components/common/EmptyState";
 import { NotFound } from "@/components/common/NotFound";
 import { FactTile } from "@/components/common/FactTile";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
+import { Timestamps } from "@/components/common/Timestamps";
 import { UuidChip } from "@/components/common/UuidChip";
 import { KindIcon } from "@/components/hosts/parts/HostBits";
 import { Button } from "@/components/ui/Button";
@@ -28,18 +28,6 @@ export interface LabelDetailPaneProps {
   onEdit: () => void;
   onDelete: () => void;
   onBack: () => void;
-}
-
-function When({ label, iso }: { label: string; iso: string }) {
-  const d = new Date(iso);
-  return (
-    <span>
-      {label}{" "}
-      <span className="text-default-500" title={format(d, "PPpp")}>
-        {formatDistanceToNow(d, { addSuffix: true })}
-      </span>
-    </span>
-  );
 }
 
 function Section({ title, hint, children }: { title: string; hint?: ReactNode; children: ReactNode }) {
@@ -221,11 +209,7 @@ export default function LabelDetailPane(p: LabelDetailPaneProps) {
         </Section>
       )}
 
-      <footer className="flex flex-wrap items-center gap-x-5 gap-y-2 px-4 py-4 text-[11.5px] text-default-400 sm:px-6">
-        <UuidChip value={label.id} truncate={false} />
-        <When label="Created" iso={label.created_at} />
-        <When label="Updated" iso={label.updated_at} />
-      </footer>
+      <Timestamps id={label.id} created={label.created_at} updated={label.updated_at} className="px-4 py-4 sm:px-6" />
     </div>
   );
 }

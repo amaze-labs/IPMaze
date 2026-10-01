@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Spinner } from "@heroui/react";
-import { format, formatDistanceToNow } from "date-fns";
 import { MapPin, RefreshCw, Trash2 } from "lucide-react";
 
 import { ApiError } from "@/api/client";
@@ -26,6 +25,7 @@ import { SiteBandwidthSection } from "@/components/sites/detail/SiteBandwidthSec
 import { SiteLocationSection } from "@/components/sites/detail/SiteLocationSection";
 import { RetryNote } from "@/components/sites/detail/parts";
 import { useNow } from "@/lib/useNow";
+import { Timestamps } from "@/components/common/Timestamps";
 
 const NO_SITES: Site[] = [];
 
@@ -35,18 +35,6 @@ const isNotFound = (err: unknown) =>
 
 /** A 404 will not become a 200 by asking again. */
 const retryUnlessNotFound = (count: number, err: unknown) => !isNotFound(err) && count < 1;
-
-function When({ label, iso }: { label: string; iso: string }) {
-  const d = new Date(iso);
-  return (
-    <span>
-      {label}{" "}
-      <span className="text-default-500" title={format(d, "PPpp")}>
-        {formatDistanceToNow(d, { addSuffix: true })}
-      </span>
-    </span>
-  );
-}
 
 /**
  * `/sites/:siteId` — the answer-first site detail (spec §3.3). Order:
@@ -224,11 +212,7 @@ export function SiteDetailsPage() {
 
       <SiteLocationSection site={site} />
 
-      <footer className="flex flex-wrap items-center gap-x-5 gap-y-2 px-1 text-[11.5px] text-default-400">
-        <UuidChip value={site.id} truncate={false} />
-        <When label="Created" iso={site.created_at} />
-        <When label="Updated" iso={site.updated_at} />
-      </footer>
+      <Timestamps id={site.id} created={site.created_at} updated={site.updated_at} className="px-1" />
 
       <SiteFormModal
         isOpen={editingSite !== null}

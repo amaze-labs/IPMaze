@@ -3,7 +3,6 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Spinner } from "@heroui/react";
 import { QRCodeSVG } from "qrcode.react";
-import { format, formatDistanceToNow } from "date-fns";
 import { Check, Copy, Eye, EyeOff, MapPin, Network as NetworkIcon, Pencil, QrCode, RefreshCw, Router, Trash2, Wifi as WifiIcon } from "lucide-react";
 
 import { ApiError } from "@/api/client";
@@ -24,6 +23,7 @@ import { buildWifiQrPayload, copyToClipboard, plural } from "@/lib/utils";
 import { bandNumber, parseBands } from "@/lib/wifi";
 import { eyebrow } from "@/components/common/Section";
 import { BackLink } from "@/components/common/BackLink";
+import { Timestamps } from "@/components/common/Timestamps";
 
 /** A missing, foreign (404) or malformed (422) id: nothing to show. */
 const isNotFound = (err: unknown) => err instanceof ApiError && (err.status === 404 || err.status === 422);
@@ -31,18 +31,6 @@ const retryUnlessNotFound = (count: number, err: unknown) => !isNotFound(err) &&
 
 const eyebrowRow = `flex items-center gap-1.5 ${eyebrow}`;
 const tile = "min-w-0 rounded-3xl border border-foreground/[0.06] bg-content1/60 p-4 sm:p-5";
-
-function When({ label, iso }: { label: string; iso: string }) {
-  const d = new Date(iso);
-  return (
-    <span>
-      {label}{" "}
-      <span className="text-default-500" title={format(d, "PPpp")}>
-        {formatDistanceToNow(d, { addSuffix: true })}
-      </span>
-    </span>
-  );
-}
 
 /** How to join: the QR, the password (masked until asked) and the join sheet. */
 function JoinTile({ wifi, onJoin }: { wifi: Wifi; onJoin: () => void }) {
@@ -375,11 +363,7 @@ export function WifiDetailsPage() {
         </SiteSection>
       )}
 
-      <footer className="mt-1 flex flex-wrap items-center gap-x-5 gap-y-2 px-1 text-[11.5px] text-default-400">
-        <UuidChip value={wifi.id} truncate={false} />
-        <When label="Created" iso={wifi.created_at} />
-        <When label="Updated" iso={wifi.updated_at} />
-      </footer>
+      <Timestamps id={wifi.id} created={wifi.created_at} updated={wifi.updated_at} className="mt-1 px-1" />
 
       <WifiJoinSheet wifi={joining} onClose={() => setJoining(null)} />
       <WifiFormModal

@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Spinner } from "@heroui/react";
-import { format, formatDistanceToNow } from "date-fns";
 import { LayoutGrid, Pencil, RefreshCw, Router, Trash2, Unplug, Wifi } from "lucide-react";
 
 import {
@@ -35,6 +34,7 @@ import { EmptyState } from "@/components/common/EmptyState";
 import { NotFound } from "@/components/common/NotFound";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { Section, section } from "@/components/common/Section";
+import { Timestamps } from "@/components/common/Timestamps";
 import { UuidChip } from "@/components/common/UuidChip";
 import { KindIcon } from "@/components/hosts/parts/HostBits";
 import { Button } from "@/components/ui/Button";
@@ -370,11 +370,7 @@ export function ApplianceDetailsPage() {
         </div>
       )}
 
-      <footer className="flex flex-wrap items-center gap-x-5 gap-y-2 py-2 text-[11.5px] text-default-400">
-        <UuidChip value={a.id} truncate={false} />
-        <span title={format(new Date(a.created_at), "PPpp")}>Created {formatDistanceToNow(new Date(a.created_at), { addSuffix: true })}</span>
-        <span title={format(new Date(a.updated_at), "PPpp")}>Updated {formatDistanceToNow(new Date(a.updated_at), { addSuffix: true })}</span>
-      </footer>
+      <Timestamps id={a.id} created={a.created_at} updated={a.updated_at} className="py-2" />
 
       <ApplianceFormModal
         isOpen={!!editing}

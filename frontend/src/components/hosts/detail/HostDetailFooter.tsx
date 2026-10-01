@@ -1,27 +1,12 @@
-import { format, formatDistanceToNow } from "date-fns";
 
 import type { HostOverview } from "@/api/schemas";
 import { UuidChip } from "@/components/common/UuidChip";
-
-function When({ label, iso }: { label: string; iso: string }) {
-  const d = new Date(iso);
-  return (
-    <span>
-      {label}{" "}
-      <span className="text-default-500" title={format(d, "PPpp")}>
-        {formatDistanceToNow(d, { addSuffix: true })}
-      </span>
-    </span>
-  );
-}
+import { Timestamps } from "@/components/common/Timestamps";
 
 /** §3.6 item 7: timestamps, the id, and where the row comes from. */
 export function HostDetailFooter({ row }: { row: HostOverview }) {
   return (
-    <footer className="flex flex-wrap items-center gap-x-5 gap-y-2 px-1 text-[11.5px] text-default-400">
-      <UuidChip value={row.id} truncate={false} />
-      <When label="Created" iso={row.created_at} />
-      <When label="Updated" iso={row.updated_at} />
+    <Timestamps id={row.id} created={row.created_at} updated={row.updated_at} className="px-1">
       <span>
         Source{" "}
         {row.external_source ? (
@@ -38,6 +23,6 @@ export function HostDetailFooter({ row }: { row: HostOverview }) {
           <span className="text-default-500">manual</span>
         )}
       </span>
-    </footer>
+    </Timestamps>
   );
 }

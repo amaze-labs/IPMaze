@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { format, formatDistanceToNow } from "date-fns";
 import { ArrowLeft, ArrowRight, Check, Copy, Pencil, Trash2, Waypoints } from "lucide-react";
 
 import type { Cluster, HostOverview, Network, Site, Vip } from "@/api/schemas";
@@ -9,6 +8,7 @@ import { EmptyState } from "@/components/common/EmptyState";
 import { NotFound } from "@/components/common/NotFound";
 import { FactTile } from "@/components/common/FactTile";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
+import { Timestamps } from "@/components/common/Timestamps";
 import { UuidChip } from "@/components/common/UuidChip";
 import { KindIcon } from "@/components/hosts/parts/HostBits";
 import { Button } from "@/components/ui/Button";
@@ -30,18 +30,6 @@ export interface VipDetailPaneProps {
   onEdit: () => void;
   onDelete: () => void;
   onBack: () => void;
-}
-
-function When({ label, iso }: { label: string; iso: string }) {
-  const d = new Date(iso);
-  return (
-    <span>
-      {label}{" "}
-      <span className="text-default-500" title={format(d, "PPpp")}>
-        {formatDistanceToNow(d, { addSuffix: true })}
-      </span>
-    </span>
-  );
 }
 
 /** The hosts that can hold a VIP: its cluster's members with an address on
@@ -242,11 +230,7 @@ export default function VipDetailPane(p: VipDetailPaneProps) {
         </section>
       )}
 
-      <footer className="flex flex-wrap items-center gap-x-5 gap-y-2 px-4 py-4 text-[11.5px] text-default-400 sm:px-6">
-        <UuidChip value={vip.id} truncate={false} />
-        <When label="Created" iso={vip.created_at} />
-        <When label="Updated" iso={vip.updated_at} />
-      </footer>
+      <Timestamps id={vip.id} created={vip.created_at} updated={vip.updated_at} className="px-4 py-4 sm:px-6" />
     </div>
   );
 }

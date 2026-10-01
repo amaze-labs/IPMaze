@@ -1,6 +1,5 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { Link } from "react-router-dom";
-import { format, formatDistanceToNow } from "date-fns";
 import { ArrowLeft, Check, Copy, MapPin, Network as NetworkIcon, Pencil, Trash2, Wifi as WifiIcon } from "lucide-react";
 
 import type { Network, NetworkAddress, NetworkUsage, Site, Wifi } from "@/api/schemas";
@@ -8,6 +7,7 @@ import { useCopyOnClick } from "@/components/common/CopyableValue";
 import { EmptyState } from "@/components/common/EmptyState";
 import { NotFound } from "@/components/common/NotFound";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
+import { Timestamps } from "@/components/common/Timestamps";
 import { UuidChip } from "@/components/common/UuidChip";
 import { Button } from "@/components/ui/Button";
 import { ipInCidr } from "@/lib/ip";
@@ -264,23 +264,7 @@ function NetworkDetail({
       </section>
 
       {/* 6. Metadata */}
-      <footer className="px-4 md:px-6 py-5 pb-8 flex items-center gap-x-5 gap-y-2 flex-wrap text-xs text-default-400">
-        <span>
-          Created{" "}
-          <span className="text-default-500" title={format(new Date(network.created_at), "PPpp")}>
-            {formatDistanceToNow(new Date(network.created_at), { addSuffix: true })}
-          </span>
-        </span>
-        <span>
-          Updated{" "}
-          <span className="text-default-500" title={format(new Date(network.updated_at), "PPpp")}>
-            {formatDistanceToNow(new Date(network.updated_at), { addSuffix: true })}
-          </span>
-        </span>
-        <span className="ml-auto">
-          <UuidChip value={network.id} />
-        </span>
-      </footer>
+      <Timestamps id={network.id} created={network.created_at} updated={network.updated_at} className="px-4 pb-8 pt-5 md:px-6" />
     </div>
   );
 }
