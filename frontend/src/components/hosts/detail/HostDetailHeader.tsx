@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { ArrowLeft, Check, Copy, MapPin, Pencil, RefreshCw, Trash2, X } from "lucide-react";
+import { Check, Copy, MapPin, Pencil, RefreshCw, Trash2, X } from "lucide-react";
 
 import type { HostOverview } from "@/api/schemas";
 import { useCopyOnClick } from "@/components/common/CopyableValue";
@@ -7,6 +7,7 @@ import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { Button } from "@/components/ui/Button";
 import { Tooltip } from "@/components/ui/Tooltip";
 import { ClusterRefChip, KindIcon, LabelChips } from "@/components/hosts/parts/HostBits";
+import { BackLink } from "@/components/common/BackLink";
 
 export interface HostDetailHeaderProps {
   row: HostOverview;
@@ -53,13 +54,7 @@ export function HostDetailHeader({
 
   return (
     <header className="pb-5">
-      <Link
-        to={backHref}
-        className="inline-flex items-center gap-1.5 text-[12.5px] text-default-400 hover:text-foreground transition-colors w-fit mb-3"
-      >
-        <ArrowLeft size={13} />
-        Hosts
-      </Link>
+      <BackLink to={backHref} label="Hosts" className="mb-3" />
 
       <div className="flex flex-col sm:flex-row sm:items-start gap-4">
         <div className="min-w-0 flex-1">

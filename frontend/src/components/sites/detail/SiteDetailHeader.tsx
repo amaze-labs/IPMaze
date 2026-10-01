@@ -1,6 +1,5 @@
 import { Suspense, lazy, type ReactNode } from "react";
-import { Link } from "react-router-dom";
-import { ArrowLeft, Check, Copy, Globe, MapPin, Network as NetworkIcon, Pencil, Trash2 } from "lucide-react";
+import { Check, Copy, Globe, MapPin, Network as NetworkIcon, Pencil, Trash2 } from "lucide-react";
 
 import type { Site, SiteOverview } from "@/api/schemas";
 import { useCopyOnClick } from "@/components/common/CopyableValue";
@@ -9,6 +8,7 @@ import { Button } from "@/components/ui/Button";
 import { formatCoords, publicAddress, speedtestAge } from "@/lib/siteFormat";
 import { siteImageSrc } from "@/lib/siteImage";
 import { cn, plural } from "@/lib/utils";
+import { BackLink } from "@/components/common/BackLink";
 
 export interface SiteDetailHeaderProps {
   site: Site;
@@ -103,13 +103,7 @@ export function SiteDetailHeader({
 
   return (
     <header className="pb-4">
-      <Link
-        to={backHref}
-        className="mb-3 inline-flex w-fit items-center gap-1.5 text-[12.5px] text-default-400 transition-colors hover:text-foreground"
-      >
-        <ArrowLeft size={13} />
-        Sites
-      </Link>
+      <BackLink to={backHref} label="Sites" className="mb-3" />
 
       <div className="flex flex-wrap items-start gap-4 sm:flex-nowrap">
         <div className="isolate h-14 w-14 shrink-0 overflow-hidden rounded-2xl [clip-path:inset(0_round_1rem)] border border-foreground/[0.08] bg-content2 sm:h-[76px] sm:w-[76px]">

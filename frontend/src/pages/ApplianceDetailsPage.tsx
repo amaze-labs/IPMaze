@@ -29,6 +29,7 @@ import { ApplianceKindIcon, KindChip, PeerAddressView, SyncedChip } from "@/comp
 import { PanelLayoutModal } from "@/components/appliances/PanelLayoutModal";
 import { PortInspector } from "@/components/appliances/PortInspector";
 import { invalidateWiring } from "@/components/bonds/wiring";
+import { BackLink } from "@/components/common/BackLink";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { EmptyState } from "@/components/common/EmptyState";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
@@ -204,10 +205,7 @@ export function ApplianceDetailsPage() {
 
   return (
     <div className="animate-fade-in @container">
-      <Link to="/appliances" className="mb-4 inline-flex items-center gap-1.5 text-[13px] text-default-400 hover:text-foreground">
-        <ArrowLeft size={14} />
-        Appliances{site ? ` · ${site.name}` : ""}
-      </Link>
+      <BackLink to="/appliances" label="Appliances" context={site?.name} className="mb-4" />
 
       <header className="mb-[18px] flex flex-wrap items-start gap-4">
         <div className="min-w-0 flex-1">

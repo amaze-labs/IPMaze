@@ -1,18 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
-import { useParams, useNavigate, Link } from "react-router-dom";
+import { useParams, useNavigate } from "react-router-dom";
 import { Spinner } from "@heroui/react";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-  ArrowLeft,
-  Building2,
-  LogOut,
-  Trash2,
-  UserMinus,
-  UserPlus,
-  Users,
-} from "lucide-react";
+import { Building2, LogOut, Trash2, UserMinus, UserPlus, Users } from "lucide-react";
 
 import {
   TenantUpdate,
@@ -50,6 +42,7 @@ import {
   fieldLabel,
   fieldLabelSuffix,
 } from "@/components/ui/fields";
+import { BackLink } from "@/components/common/BackLink";
 
 const ROLE_LABEL: Record<TenantRole, string> = {
   admin: "Admin",
@@ -245,13 +238,7 @@ export function TenantSettingsPage() {
   return (
 <div className="animate-fade-in pb-12 w-full max-w-6xl mx-auto">
       <header className="flex flex-col gap-5 pb-6 sm:pb-8">
-        <Link
-          to="/sites"
-          className="inline-flex items-center gap-1.5 text-[11px] uppercase tracking-[0.18em] text-default-400 hover:text-foreground transition-colors w-fit"
-        >
-          <ArrowLeft size={12} />
-          Back
-        </Link>
+        <BackLink to="/sites" label="Sites" />
         <div className="flex items-start gap-3">
           <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-primary text-white shrink-0 shadow-xs shadow-primary/40">
             <Building2 size={18} strokeWidth={2} />

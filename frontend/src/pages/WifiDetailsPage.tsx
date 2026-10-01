@@ -36,6 +36,7 @@ import { BandChips, PASSWORD_MASK, PasswordText, SecurityChip } from "@/componen
 import { buildWifiQrPayload, copyToClipboard, plural } from "@/lib/utils";
 import { bandNumber, parseBands } from "@/lib/wifi";
 import { eyebrow } from "@/components/common/Section";
+import { BackLink } from "@/components/common/BackLink";
 
 /** A missing, foreign (404) or malformed (422) id: nothing to show. */
 const isNotFound = (err: unknown) => err instanceof ApiError && (err.status === 404 || err.status === 422);
@@ -254,12 +255,7 @@ export function WifiDetailsPage() {
 
   return (
     <div className="animate-fade-in pb-12">
-      <Link
-        to="/wifis"
-        className="mb-4 inline-flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-[0.18em] text-default-400 hover:text-foreground"
-      >
-        <ArrowLeft size={13} aria-hidden /> Wi-Fi
-      </Link>
+      <BackLink to="/wifis" label="Wi-Fi" className="mb-4" />
 
       <header className="mb-5 flex flex-wrap items-start gap-4">
         <div className="flex h-[60px] w-[60px] shrink-0 items-center justify-center rounded-2xl border border-foreground/[0.08] bg-content1 text-primary-300">
