@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 
 import type { Network, NetworkAddress, NetworkUsage } from "@/api/schemas";
+import { plural } from "@/lib/utils";
 
 export interface FactTilesProps {
   network: Network;
@@ -95,7 +96,7 @@ export default function FactTiles({ network, gatewayRow, usage }: FactTilesProps
           label="DNS"
           value={dnsValue}
           title={dns.length ? dns.join(", ") : undefined}
-          sub={dns.length ? `${dns.length} resolver${dns.length === 1 ? "" : "s"}` : "not set"}
+          sub={dns.length ? plural(dns.length, "resolver") : "not set"}
         />
       </div>
     </div>

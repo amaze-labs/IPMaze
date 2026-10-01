@@ -8,7 +8,7 @@ import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { Button } from "@/components/ui/Button";
 import { formatCoords, publicAddress, speedtestAge } from "@/lib/siteFormat";
 import { siteImageSrc } from "@/lib/siteImage";
-import { cn } from "@/lib/utils";
+import { cn, plural } from "@/lib/utils";
 
 export interface SiteDetailHeaderProps {
   site: Site;
@@ -162,7 +162,7 @@ export function SiteDetailHeader({
             {overview && overview.networks > 0 && (
               <span className={cn(CHIP, "font-mono tabular-nums")}>
                 <NetworkIcon size={11} aria-hidden className="text-default-400" />
-                {overview.networks} net{overview.networks === 1 ? "" : "s"} · {pct}%
+                {plural(overview.networks, "net")} · {pct}%
               </span>
             )}
             {overview && overview.networks_full > 0 && (

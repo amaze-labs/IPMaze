@@ -13,6 +13,7 @@ import { clusterColor } from "@/lib/clusterColor";
 import { currentNodeId } from "@/lib/hostTree";
 import { labelColor } from "@/lib/labelColor";
 import { SITE_PARAM } from "@/lib/useSiteScope";
+import { plural } from "@/lib/utils";
 
 /** Every row map the pieces resolve other hosts through (node / guest
  *  hostnames, placement). */
@@ -173,11 +174,11 @@ export function RunsOn({ row, hostsById }: { row: HostOverview; hostsById: Hosts
     if (row.guest_ids.length === 0) return dash;
     const { current, eligible } = guestsOf(row, hostsById);
     const title =
-      `${current.length} VM${current.length === 1 ? "" : "s"} placed here` +
+      `${plural(current.length, "VM")} placed here` +
       (eligible.length ? `, ${eligible.length} more can fail over here` : "");
     return (
       <span className="text-xs text-default-400 whitespace-nowrap" title={title}>
-        node · {current.length} VM{current.length === 1 ? "" : "s"}
+        node · {plural(current.length, "VM")}
         {eligible.length > 0 && <span className="text-default-400/70"> · +{eligible.length} HA</span>}
       </span>
     );

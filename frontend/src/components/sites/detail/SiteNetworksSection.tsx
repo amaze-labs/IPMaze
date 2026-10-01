@@ -6,7 +6,7 @@ import type { Network, NetworkUsage, Overlay, SiteOverviewOverlayRoute } from "@
 import { advertisedNetworkIds, deriveSupernets, overlayNetworkIds, supernetOwners, type RouteLike } from "@/lib/overlaySupernets";
 import { parseSubnet } from "@/lib/subnet";
 import { aggregateUsage, isFull, usedOf, utilizationPercent, utilizationTone } from "@/lib/utilization";
-import { cn } from "@/lib/utils";
+import { cn, plural, pluralWord } from "@/lib/utils";
 import { OpenInLink, RetryNote, SiteSection } from "./parts";
 
 export interface SiteNetworksSectionProps {
@@ -99,7 +99,7 @@ function Row({ network, usage, nested, routeNames, isOverlay }: {
         ) : (
           <span
             className="font-sans text-default-400"
-            title={`No static address left · ${usage.dhcp_free.toLocaleString()} DHCP ${usage.dhcp_free === 1 ? "lease" : "leases"} available`}
+            title={`No static address left · ${usage.dhcp_free.toLocaleString()} DHCP ${pluralWord(usage.dhcp_free, "lease")} available`}
           >
             DHCP only
           </span>
@@ -218,7 +218,7 @@ export function SiteNetworksSection({ siteId, networks, usageById, overlayRoutes
             <Route size={13} aria-hidden className="text-secondary" />
             <span className="font-mono tabular-nums text-default-500">{it.subnet}</span>
             <span>supernet · advertised on <span className="font-medium text-default-500">{it.overlayName}</span></span>
-            <span>· {it.count} network{it.count === 1 ? "" : "s"} inside · matched by containment, not a Network row</span>
+            <span>· {plural(it.count, "network")} inside · matched by containment, not a Network row</span>
           </div>
         ) : (
           <Row

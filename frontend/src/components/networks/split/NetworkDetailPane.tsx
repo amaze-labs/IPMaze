@@ -11,6 +11,7 @@ import { UuidChip } from "@/components/common/UuidChip";
 import { Button } from "@/components/ui/Button";
 import { ipInCidr } from "@/lib/ip";
 import { blockCount, blockIndexOf } from "@/lib/ipSearch";
+import { plural } from "@/lib/utils";
 
 import AddressMap from "./AddressMap";
 import AddressTable from "./AddressTable";
@@ -65,7 +66,7 @@ export default function NetworkDetailPane(props: NetworkDetailPaneProps) {
           title="Select a network"
           description={
             aggregate
-              ? `${n} network${n === 1 ? "" : "s"} in ${s} site${s === 1 ? "" : "s"}, ${aggregate.percent}% used`
+              ? `${plural(n, "network")} in ${plural(s, "site")}, ${aggregate.percent}% used`
               : undefined
           }
         />

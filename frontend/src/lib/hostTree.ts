@@ -10,6 +10,7 @@
  * current node is unknown; then VMs with no placement at all.
  */
 import type { HostOverview, Ref } from "@/api/schemas";
+import { plural } from "@/lib/utils";
 
 export type TreeNode =
   | { type: "site"; key: string; siteId: string | null; name: string; hosts: number; vms: number; children: TreeNode[] }
@@ -390,7 +391,7 @@ export function groupHosts(
     return {
       key: `node:${node.id}`,
       label: node.hostname,
-      sub: `${vms.length} VM${vms.length === 1 ? "" : "s"}${failover ? ` · +${failover} HA` : ""}`,
+      sub: `${plural(vms.length, "VM")}${failover ? ` · +${failover} HA` : ""}`,
       rows: [node],
       nested: new Map([[node.id, vms]]),
       failover,

@@ -92,6 +92,7 @@ import {
   SiteMigrationConfirm,
   useSiteScopeGuard,
 } from "@/lib/siteScope";
+import { plural } from "@/lib/utils";
 
 interface HostFormModalProps {
   isOpen: boolean;
@@ -639,9 +640,7 @@ export function HostFormModal({
         siteGuard.request({
           siteName: siteNameById.get(newNet.site_id),
           lostItems: [
-            `${lostCount} other interface${
-              lostCount === 1 ? "" : "s"
-            } will be detached from their network`,
+            `${plural(lostCount, "other interface")} will be detached from their network`,
           ],
           apply: () =>
             setStaged((prev) =>

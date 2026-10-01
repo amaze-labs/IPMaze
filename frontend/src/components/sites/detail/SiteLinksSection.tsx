@@ -14,7 +14,7 @@ import { listSiteVpns } from "@/api/endpoints/siteVpns";
 import { useTenant } from "@/auth/TenantContext";
 import { SiteVpnRowActions } from "@/components/sites/SiteVpnSection";
 import { SiteVpnAddRow } from "@/components/sites/SiteVpnAddRow";
-import { cn } from "@/lib/utils";
+import { cn, pluralWord } from "@/lib/utils";
 import { siteLabel } from "@/lib/siteEmoji";
 import { SiteSection } from "./parts";
 
@@ -126,7 +126,7 @@ export function SiteLinksSection({ siteId, overview, sites }: SiteLinksSectionPr
       hint={
         rows.length > 0 && (
           <span className="text-[11px] text-default-400">
-            <span className={mono}>{peerCount}</span> peer site{peerCount === 1 ? "" : "s"}
+            <span className={mono}>{peerCount}</span> {pluralWord(peerCount, "peer site")}
             <span className="hidden sm:inline"> · state derived, never stored</span>
           </span>
         )

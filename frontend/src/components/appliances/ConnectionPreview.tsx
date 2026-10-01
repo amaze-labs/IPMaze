@@ -13,6 +13,8 @@
  * full Infrastructure diagram can reuse the same primitives.
  */
 
+import { plural } from "@/lib/utils";
+
 export interface PreviewMember {
   id: string;
   /** e.g. "Port 5" or "eth0". */
@@ -279,9 +281,7 @@ export function ConnectionPreview({
 
       {otherCount > 0 && (
         <p className="text-[10px] text-default-400 text-center pt-1">
-          + {otherCount} other{" "}
-          {focalKind === "host" ? "interface" : "port"}
-          {otherCount === 1 ? "" : "s"} (not connected)
+          + {plural(otherCount, focalKind === "host" ? "other interface" : "other port")} (not connected)
         </p>
       )}
     </div>

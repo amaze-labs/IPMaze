@@ -17,7 +17,7 @@ import type { Site, SiteSpeedtest } from "@/api/schemas";
 import { listSiteSpeedtests } from "@/api/endpoints/sites";
 import { Segmented } from "@/components/common/Segmented";
 import { GBIT_THRESHOLD_MBPS, formatMbps } from "@/lib/siteFormat";
-import { cn } from "@/lib/utils";
+import { cn, pluralWord } from "@/lib/utils";
 import { SiteSpeedtestTable } from "./SiteSpeedtestTable";
 import { SiteSection } from "./parts";
 import { type ChartPoint, withGaps } from "@/lib/speedtestGaps";
@@ -117,7 +117,7 @@ function Body({
         {!gbit && " Mbit/s"}
         {gaps.length > 0 && (
           <>
-            {" "}· <span className="font-mono tabular-nums">{gaps.length}</span> gap{gaps.length === 1 ? "" : "s"} in reporting
+            {" "}· <span className="font-mono tabular-nums">{gaps.length}</span> {pluralWord(gaps.length, "gap")} in reporting
           </>
         )}
       </p>

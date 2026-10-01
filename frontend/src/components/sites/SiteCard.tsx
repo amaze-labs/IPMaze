@@ -138,7 +138,7 @@ function Space({ o }: { o?: SiteOverview }) {
     (o.dhcp_pool > 0
       ? `, DHCP pools of ${o.dhcp_pool.toLocaleString()} (${o.dhcp_clients.toLocaleString()} DHCP clients, ${o.dhcp_free.toLocaleString()} leases free)`
       : "") +
-    `, ${o.free.toLocaleString()} free of ${o.usable.toLocaleString()} usable across ${o.networks} network${o.networks === 1 ? "" : "s"}`;
+    `, ${o.free.toLocaleString()} free of ${o.usable.toLocaleString()} usable across ${plural(o.networks, "network")}`;
   return (
     <>
       <span title={title} aria-hidden className="flex h-1 min-w-[60px] flex-1 overflow-hidden rounded-full bg-content3">

@@ -7,6 +7,7 @@ import { DetailsSection } from "@/components/common/DetailsSection";
 import { useHostHref } from "@/components/hosts/parts/HostBits";
 import type { SiteNameOf } from "@/components/hosts/parts/HostInterfacesTable";
 import { ipToInt } from "@/lib/subnet";
+import { plural } from "@/lib/utils";
 import { HostChip } from "./HostPlacementSection";
 
 /** Chips shown per network before the rest fold into "+N more". */
@@ -90,7 +91,7 @@ export function HostNeighboursSection({
                 </Link>
                 {meta.length > 0 && <span className="text-xs text-default-400">{meta.join(" · ")}</span>}
                 <span className="ml-auto text-[11px] text-default-400">
-                  {hosts.length} neighbour{hosts.length === 1 ? "" : "s"}
+                  {plural(hosts.length, "neighbour")}
                 </span>
               </div>
               <div className="flex flex-wrap gap-1.5">

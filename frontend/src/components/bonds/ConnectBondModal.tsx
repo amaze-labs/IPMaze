@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/Button";
 import { Modal, ModalBody, ModalFooter, ModalHeader } from "@/components/ui/Modal";
 import { invalidateWiring } from "@/components/bonds/wiring";
 import { fieldLabel } from "@/components/ui/fields";
+import { plural } from "@/lib/utils";
 
 interface ConnectBondModalProps {
   isOpen: boolean;
@@ -106,8 +107,7 @@ export function ConnectBondModal({
 
               {result && (
                 <div className="rounded-lg bg-success/10 border border-success/20 px-3 py-2 text-xs text-success">
-                  Created {result.created.length} cable
-                  {result.created.length === 1 ? "" : "s"}
+                  Created {plural(result.created.length, "cable")}
                   {result.skipped.length > 0
                     ? `, skipped ${result.skipped.length}`
                     : ""}
