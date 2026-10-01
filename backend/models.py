@@ -3110,6 +3110,26 @@ class ApplianceUpdate(SQLModel):
         return _normalize_mac(v)
 
 
+# The most ports a front panel may hold once its blocks are turned into ports
+# (same ceiling as `port_count` on create): a range is two numbers, and
+# 1..65535 would otherwise be a click away.
+PANEL_PORTS_MAX = 1024
+
+
+class AppliancePanelUpdate(BaseModel):
+    """PUT /api/appliances/{id}/panel (#177): the layout is where ports come
+    from. Saving stores the layout AND makes the ports match it, in one
+    transaction: every number inside a block that has no port yet is created
+    with `port_defaults`, every port outside every block is deleted (exactly
+    as the port DELETE does — its cable and its bond membership go with it).
+    An access point's intrinsic uplink is never created nor deleted here.
+
+    `panel_layout` is required: null goes back to the default drawing, which
+    draws every port, so it creates and deletes nothing."""
+    panel_layout: Optional[PanelLayout]
+    port_defaults: Optional[AppliancePortDefaults] = None
+
+
 # =====================================================================
 # Cross-resource validation helpers
 # =====================================================================

@@ -29,8 +29,10 @@ from models import (
     ApplianceLink,
     ApplianceLinkCreate,
     ApplianceLinkRead,
+    AppliancePanelUpdate,
     AppliancePort,
     AppliancePortCreate,
+    AppliancePortDefaults,
     AppliancePortRead,
     AppliancePortUpdate,
     ApplianceRead,
@@ -41,6 +43,7 @@ from models import (
     NetworkAppliance,
     NetworkApplianceCreate,
     ApplianceUpdate,
+    PANEL_PORTS_MAX,
     Site,
     Wifi,
     assert_ip_in_subnet,
@@ -176,6 +179,40 @@ def _is_intrinsic_uplink(appliance: NetworkAppliance, port: AppliancePort) -> bo
     return appliance.kind == "ap" and port.number == AP_UPLINK_PORT_NUMBER
 
 
+def _default_port(
+    appliance: NetworkAppliance,
+    number: int,
+    defaults: AppliancePortDefaults | None,
+    ctx: RequestContext,
+) -> AppliancePort:
+    """A new port with the bulk defaults (`port_count` on create, the panel
+    save): speed / media NULL and PoE off unless given, role access."""
+    d = defaults
+    return AppliancePort(
+        appliance_id=appliance.id,
+        number=number,
+        speed=d.speed if d else None,
+        media=d.media if d else None,
+        poe=bool(d.poe) if (d and d.poe is not None) else False,
+        tenant_id=ctx.tenant_id,
+        **owner_fields(ctx),
+    )
+
+
+def _delete_port(
+    session: Session, appliance: NetworkAppliance, port: AppliancePort
+) -> None:
+    """Delete one port of `appliance`, uncommitted. The DB cascade removes
+    any link it is an endpoint of; its bond membership goes with the row.
+    The ONE delete path: the port DELETE and the panel save both use it."""
+    if _is_intrinsic_uplink(appliance, port):
+        raise HTTPException(
+            status_code=409,
+            detail="An access point's uplink is intrinsic — it goes away with the AP",
+        )
+    session.delete(port)
+
+
 def _assert_wan_allowed(appliance: NetworkAppliance, role: str | None) -> None:
     """Only routers may have WAN ports."""
     if role == "wan" and appliance.kind != "router":
@@ -282,20 +319,11 @@ def create_appliance(
         )
 
     # Bulk-create client ports 1..port_count with the supplied defaults.
+    # (The SPA no longer sends it — a new appliance starts empty and gets its
+    # ports from the panel layout, #177 — but integrations and scripts do.)
     if payload.port_count:
-        d = payload.port_defaults
         for n in range(1, payload.port_count + 1):
-            session.add(
-                AppliancePort(
-                    appliance_id=db.id,
-                    number=n,
-                    speed=d.speed if d else None,
-                    media=d.media if d else None,
-                    poe=bool(d.poe) if (d and d.poe is not None) else False,
-                    tenant_id=ctx.tenant_id,
-                    **owner_fields(ctx),
-                )
-            )
+            session.add(_default_port(db, n, payload.port_defaults, ctx))
 
     for wid in set(payload.wifi_ids):
         session.add(ApplianceWifi(appliance_id=db.id, wifi_id=wid))
@@ -544,14 +572,74 @@ def delete_port(
     require_write(ctx)
     a = scoped_get(session, NetworkAppliance, appliance_id, ctx, "Appliance not found")
     port = _scoped_port_of_appliance(session, a, port_id)
-    if _is_intrinsic_uplink(a, port):
-        raise HTTPException(
-            status_code=409,
-            detail="An access point's uplink is intrinsic — it goes away with the AP",
-        )
-    session.delete(port)
+    _delete_port(session, a, port)
     session.commit()
     return {"message": "Port deleted"}
+
+
+# ---------------------------------------------------------------------
+# Front panel: layout + the ports it draws, in one transaction (#177)
+# ---------------------------------------------------------------------
+
+@router.put(
+    "/api/appliances/{appliance_id}/panel",
+    response_model=ApplianceRead,
+    tags=["appliances"],
+)
+def update_panel(
+    appliance_id: UUID,
+    payload: AppliancePanelUpdate,
+    session: Session = Depends(get_session),
+    ctx: RequestContext = Depends(get_context),
+):
+    """Store the front-panel layout and make the ports match it: create
+    every number inside a block that has no port yet (with
+    `port_defaults`), delete every port outside every block. All or
+    nothing — everything is checked before the first write, and a failure
+    after it rolls the whole save back.
+
+    `panel_layout: null` is the default drawing, which draws every port:
+    nothing is created or deleted. An access point's intrinsic uplink is
+    never touched. The port API stays the per-port path (integrations);
+    this is the one the SPA uses to add and remove ports."""
+    require_write(ctx)
+    a = scoped_get(session, NetworkAppliance, appliance_id, ctx, "Appliance not found")
+    layout = payload.panel_layout
+
+    to_create: list[int] = []
+    to_delete: list[AppliancePort] = []
+    if layout is not None:
+        wanted: set[int] = set()
+        for b in layout.blocks:
+            wanted.update(range(b.first, b.last + 1))
+            if len(wanted) > PANEL_PORTS_MAX:
+                raise HTTPException(
+                    status_code=422,
+                    detail=f"A front panel holds at most {PANEL_PORTS_MAX} ports",
+                )
+        ports = _ports_for_appliance(session, a.id)
+        have = {p.number for p in ports}
+        to_delete = [
+            p for p in ports
+            if p.number not in wanted and not _is_intrinsic_uplink(a, p)
+        ]
+        to_create = sorted(
+            n for n in wanted - have
+            if not (a.kind == "ap" and n == AP_UPLINK_PORT_NUMBER)
+        )
+
+    for port in to_delete:
+        _delete_port(session, a, port)
+    # Deletes first: a cascade must not meet a row this save just added.
+    session.flush()
+    for n in to_create:
+        session.add(_default_port(a, n, payload.port_defaults, ctx))
+
+    a.panel_layout = layout.model_dump() if layout is not None else None
+    session.add(a)
+    session.commit()
+    session.refresh(a)
+    return _serialize_appliance(session, a)
 
 
 # ---------------------------------------------------------------------
