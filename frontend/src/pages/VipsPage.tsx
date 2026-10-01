@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Spinner } from "@heroui/react";
@@ -17,6 +17,7 @@ import { useFullBleedLayout } from "@/components/layout/PageLayoutContext";
 import { VipFormModal } from "@/components/vips/VipFormModal";
 import VipDetailPane from "@/components/vips/split/VipDetailPane";
 import { VipListPane } from "@/components/vips/split/VipListPane";
+import { useKeepSite, useSiteScopedFilters } from "@/lib/useSiteScope";
 import { useSearchShortcut } from "@/lib/useSearchShortcut";
 
 const NO_VIPS: Vip[] = [];
@@ -25,11 +26,16 @@ const NO_SITES: Site[] = [];
 const NO_CLUSTERS: Cluster[] = [];
 const NO_ROWS: HostOverview[] = [];
 
+interface Filters {
+  siteId: string | null;
+}
+
 /**
  * VIPs split view: the VIPs by site and network on the left, the selected
  * one on the right. The selection IS the route (`/vips/:vipId`). Who can
  * hold a VIP comes from the hosts overview: its cluster's members with an
- * address on its network.
+ * address on its network. `?site=` narrows the list only (a VIP's site is
+ * its network's): a selected VIP of another site stays in the detail pane.
  */
 export function VipsPage() {
   useFullBleedLayout();
@@ -39,6 +45,9 @@ export function VipsPage() {
   const { canWrite } = useTenant();
   const searchRef = useRef<HTMLInputElement>(null);
   const [search, setSearch] = useState("");
+  const [filters, setFilters] = useSiteScopedFilters<Filters>({ siteId: null });
+  const onSiteChange = useCallback((siteId: string | null) => setFilters({ siteId }), [setFilters]);
+  const keepSite = useKeepSite();
 
   const vipsQ = useQuery({ queryKey: ["vips"], queryFn: listVips });
   const networksQ = useQuery({ queryKey: ["networks"], queryFn: listNetworks });
@@ -53,17 +62,23 @@ export function VipsPage() {
   const sites = useMemo(() => new Map((sitesQ.data ?? NO_SITES).map((s) => [s.id, s])), [sitesQ.data]);
   const clusters = useMemo(() => new Map(clusterList.map((c) => [c.id, c])), [clusterList]);
 
+  const scoped = useMemo(
+    () => (filters.siteId ? vips.filter((v) => networks.get(v.network_id)?.site_id === filters.siteId) : vips),
+    [vips, networks, filters.siteId]
+  );
   const shown = useMemo(() => {
     const q = search.trim().toLowerCase();
-    if (!q) return vips;
-    return vips.filter((v) =>
+    if (!q) return scoped;
+    return scoped.filter((v) =>
       [v.hostname, v.ip, v.description ?? "", v.cluster_id ? (clusters.get(v.cluster_id)?.name ?? "") : "", networks.get(v.network_id)?.subnet ?? ""]
         .join("\n")
         .toLowerCase()
         .includes(q)
     );
-  }, [vips, search, clusters, networks]);
+  }, [scoped, search, clusters, networks]);
 
+  // Looked up in ALL VIPs, not the scoped ones: `?site=A` with a selected
+  // VIP of site B keeps B in the detail pane.
   const selected = vips.find((v) => v.id === vipId);
   const notFound = !!vipId && vipsQ.isSuccess && !selected;
   const selectedNetwork = selected ? networks.get(selected.network_id) : undefined;
@@ -82,7 +97,7 @@ export function VipsPage() {
       // VIP addresses count in the site overview's network allocation.
       queryClient.invalidateQueries({ queryKey: ["sites"] });
       setDeleteOpen(false);
-      navigate("/vips");
+      navigate(keepSite("/vips"));
     },
   });
 
@@ -123,8 +138,12 @@ export function VipsPage() {
       <div className={detailOnPhone ? "hidden md:flex md:min-h-0 md:flex-col" : "flex w-full flex-col md:w-auto md:min-h-0"}>
         <VipListPane
           vips={shown}
+          scopedCount={scoped.length}
           networks={networks}
           sites={sites}
+          siteId={filters.siteId}
+          onSiteChange={onSiteChange}
+          vipHref={(id) => keepSite(`/vips/${id}`)}
           clusters={clusters}
           selectedId={vipId}
           search={search}
@@ -150,14 +169,14 @@ export function VipsPage() {
           cluster={selected?.cluster_id ? clusters.get(selected.cluster_id) : undefined}
           rows={rowsQ.data ?? NO_ROWS}
           vips={vips}
-          vipCount={vips.length}
+          vipCount={scoped.length}
           canWrite={canWrite}
           onEdit={() => {
             setEditing(selected ?? null);
             setFormOpen(true);
           }}
           onDelete={() => setDeleteOpen(true)}
-          onBack={() => navigate("/vips")}
+          onBack={() => navigate(keepSite("/vips"))}
         />
       </div>
 
@@ -167,8 +186,8 @@ export function VipsPage() {
         vip={editing}
         networks={networkList}
         clusters={clusterList}
-        onCreated={(v) => navigate(`/vips/${v.id}`)}
-        onDeleted={() => navigate("/vips")}
+        onCreated={(v) => navigate(keepSite(`/vips/${v.id}`))}
+        onDeleted={() => navigate(keepSite("/vips"))}
       />
       <ConfirmDialog
         isOpen={deleteOpen}

@@ -1,27 +1,38 @@
 import type { RefObject } from "react";
 import { Link } from "react-router-dom";
-import { MapPin, Network as NetworkIcon, Plus, Search, Waypoints } from "lucide-react";
+import { Layers, MapPin, Network as NetworkIcon, Plus, Search, Waypoints } from "lucide-react";
 
 import type { Cluster, Network, Site, Vip } from "@/api/schemas";
 import { ClusterChip } from "@/components/common/ClusterChip";
+import { EmptyState } from "@/components/common/EmptyState";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { Button } from "@/components/ui/Button";
-import { TextInput } from "@/components/ui/fields";
+import { SelectInput, SelectItem, TextInput } from "@/components/ui/fields";
 import { ipToInt } from "@/lib/subnet";
 import { cn, plural } from "@/lib/utils";
 
 export interface VipListPaneProps {
+  /** The VIPs to list: the site scope and the search applied. */
   vips: Vip[];
+  /** How many VIPs the site scope alone leaves (before the search). */
+  scopedCount: number;
   networks: Map<string, Network>;
   sites: Map<string, Site>;
   clusters: Map<string, Cluster>;
   selectedId: string | null;
+  /** The `?site=` scope, shown and changed by the picker. */
+  siteId: string | null;
+  onSiteChange: (siteId: string | null) => void;
+  /** A VIP's route, with the scope kept. */
+  vipHref: (id: string) => string;
   search: string;
   onSearch: (q: string) => void;
   searchRef: RefObject<HTMLInputElement | null>;
   canWrite: boolean;
   onCreate: () => void;
 }
+
+const ALL_SITES = "__all__";
 
 const natural = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" });
 
@@ -37,6 +48,8 @@ export function VipListPane(p: VipListPaneProps) {
   }
   const siteName = (id: string) => p.sites.get(id)?.name ?? "—";
   const groups = [...bySite].sort((a, b) => natural(siteName(a[0]), siteName(b[0])));
+  const sortedSites = [...p.sites.values()].sort((a, b) => natural(a.name, b.name));
+  const scopeName = p.siteId ? p.sites.get(p.siteId)?.name : undefined;
 
   return (
     <section
@@ -47,7 +60,7 @@ export function VipListPane(p: VipListPaneProps) {
         <div className="flex items-center gap-2">
           <h1 className="text-base font-semibold">VIPs</h1>
           <span className="text-xs text-default-400">
-            {p.vips.length} in {plural(groups.length, "site")}
+            {p.siteId ? plural(p.vips.length, "VIP") /* the picker names the site */ : `${p.vips.length} in ${plural(groups.length, "site")}`}
           </span>
           <ReadOnlyTooltip show={!p.canWrite}>
             <Button size="sm" variant="outline" className="ml-auto" startContent={<Plus size={13} />} isDisabled={!p.canWrite} onPress={p.onCreate}>
@@ -69,10 +82,44 @@ export function VipListPane(p: VipListPaneProps) {
           autoCorrect="off"
           spellCheck={false}
         />
+        {/* The ?site= scope, visible and clearable. "All sites" is an item
+            too, so clearing works from the list on a phone. */}
+        <SelectInput
+          aria-label="Filter by site"
+          size="sm"
+          placeholder="All sites"
+          value={p.siteId}
+          onChange={(k) => p.onSiteChange(k == null || k === ALL_SITES ? null : String(k))}
+          isClearable
+          isDisabled={sortedSites.length === 0}
+          startContent={<MapPin size={13} className="text-default-400" />}
+          className="w-full"
+        >
+          {[
+            <SelectItem key={ALL_SITES} id={ALL_SITES} textValue="All sites">
+              All sites
+            </SelectItem>,
+            ...sortedSites.map((s) => (
+              <SelectItem key={s.id} id={s.id} textValue={s.name}>
+                {s.name}
+              </SelectItem>
+            )),
+          ]}
+        </SelectInput>
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto pb-3">
-        {groups.length === 0 ? (
+        {p.siteId && p.scopedCount === 0 ? (
+          // Empty because of the scope, not because there are no VIPs: say
+          // which site, and offer the way out.
+          <EmptyState
+            icon={<MapPin size={24} />}
+            title={scopeName ? `Nothing at ${scopeName}` : "Nothing at this site"}
+            description={scopeName ? "No VIP lives on this site's networks." : "This site no longer exists."}
+            action={{ label: "Show all sites", icon: <Layers size={14} />, onClick: () => p.onSiteChange(null) }}
+            className="py-12"
+          />
+        ) : groups.length === 0 ? (
           <p className="flex items-center gap-2 px-4 py-6 text-sm text-default-400">
             <Waypoints size={14} aria-hidden /> {p.search ? "No VIP matches." : "No VIPs yet."}
           </p>
@@ -104,7 +151,7 @@ export function VipListPane(p: VipListPaneProps) {
                             return (
                               <Link
                                 key={v.id}
-                                to={`/vips/${v.id}`}
+                                to={p.vipHref(v.id)}
                                 aria-current={v.id === p.selectedId ? "page" : undefined}
                                 className={cn(
                                   "block border-l-2 py-2 pl-[30px] pr-4 transition-colors focus-visible:outline-none focus-visible:bg-foreground/[0.04]",
