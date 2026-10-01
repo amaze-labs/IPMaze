@@ -16,6 +16,7 @@ import type { GroupBy } from "@/lib/hostTree";
 import { canonicalIp } from "@/lib/hostSearch";
 import { labelColor } from "@/lib/labelColor";
 import { cn } from "@/lib/utils";
+import { Pill, pillGroupLabel as groupLabel } from "@/components/common/Pill";
 import type { HostSort, HostSortKey } from "./flat/HostFlatTable";
 import { useHostHref } from "./parts/HostBits";
 import type { AddressHit, HostsFilters } from "./useHostsFilters";
@@ -63,26 +64,6 @@ const SORT_OPTIONS: { id: HostSortKey; label: string }[] = [
 /** The picker's "every site" item: never a real site id (those are UUIDs). */
 const ALL_SITES = "__all__";
 
-function Pill({ on, onToggle, children }: { on: boolean; onToggle: () => void; children: ReactNode }) {
-  return (
-    <button
-      type="button"
-      aria-pressed={on}
-      onClick={onToggle}
-      className={cn(
-        "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3 text-xs whitespace-nowrap transition-colors",
-        "focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary/60",
-        on
-          ? "border-primary/60 bg-primary/10 text-foreground"
-          : "border-foreground/[0.08] text-default-500 hover:border-foreground/20 hover:text-foreground"
-      )}
-    >
-      {children}
-    </button>
-  );
-}
-
-const groupLabel = "text-[10px] font-medium uppercase tracking-[0.18em] text-default-400 shrink-0";
 
 /** "10.10.20.43 is eth0 on k8s-w-03 (Servers · VLAN 20)" / "no host owns …". */
 function AnswerStrip({ hit, onOpen }: { hit: AddressHit; onOpen: (hostId: string) => void }) {
