@@ -6,6 +6,7 @@ import { ArrowLeft, ArrowRight, Check, Copy, Pencil, Trash2, Waypoints } from "l
 import type { Cluster, HostOverview, Network, Site, Vip } from "@/api/schemas";
 import { ClusterChip } from "@/components/common/ClusterChip";
 import { EmptyState } from "@/components/common/EmptyState";
+import { NotFound } from "@/components/common/NotFound";
 import { FactTile } from "@/components/common/FactTile";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { UuidChip } from "@/components/common/UuidChip";
@@ -109,13 +110,11 @@ function AddressStrip({ vip, network, holders, vips }: { vip: Vip; network: Netw
 export default function VipDetailPane(p: VipDetailPaneProps) {
   const [copied, setCopied] = useState(false);
   if (!p.vip) {
-    return (
-      <EmptyState
-        icon={<Waypoints size={22} aria-hidden />}
-        iconClassName="text-vip"
-        title={p.notFound ? "VIP not found" : "Select a VIP"}
-        description={p.notFound ? "It may have been deleted, or it is outside the current scope." : plural(p.vipCount, "VIP")}
-      />
+    const icon = <Waypoints size={22} aria-hidden />;
+    return p.notFound ? (
+      <NotFound icon={icon} iconClassName="text-vip" what="VIP" back={{ onClick: p.onBack, label: "VIPs" }} />
+    ) : (
+      <EmptyState icon={icon} iconClassName="text-vip" title="Select a VIP" description={plural(p.vipCount, "VIP")} />
     );
   }
 

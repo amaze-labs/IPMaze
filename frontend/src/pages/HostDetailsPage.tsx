@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Spinner } from "@heroui/react";
-import { ArrowLeft, Cable, RefreshCw, Server, Trash2 } from "lucide-react";
+import { Cable, RefreshCw, Server, Trash2 } from "lucide-react";
 
 import { ApiError } from "@/api/client";
 import type { Cluster, Host, HostOverviewInterface, Label } from "@/api/schemas";
@@ -15,6 +15,7 @@ import { listClusters } from "@/api/endpoints/clusters";
 import { useTenant } from "@/auth/TenantContext";
 import { DetailsSection } from "@/components/common/DetailsSection";
 import { EmptyState } from "@/components/common/EmptyState";
+import { NotFound } from "@/components/common/NotFound";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { HostFormModal } from "@/components/hosts/HostFormModal";
 import { HostInterfacesTable } from "@/components/hosts/parts/HostInterfacesTable";
@@ -210,12 +211,7 @@ export function HostDetailsPage() {
   }
   if (notFound || (!row && !rowQuery.isError)) {
     return (
-      <EmptyState
-        icon={<Server size={24} />}
-        title="Host not found"
-        description="It may have been deleted, it is outside the current scope, or the link is stale."
-        action={{ label: "Back to hosts", icon: <ArrowLeft size={14} />, onClick: () => navigate(hostsHref) }}
-      />
+      <NotFound icon={<Server size={24} />} what="Host" back={{ to: hostsHref, label: "Hosts" }} />
     );
   }
   if (!row) {

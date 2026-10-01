@@ -3,7 +3,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Spinner } from "@heroui/react";
 import { format, formatDistanceToNow } from "date-fns";
-import { ArrowLeft, MapPin, RefreshCw, Trash2 } from "lucide-react";
+import { MapPin, RefreshCw, Trash2 } from "lucide-react";
 
 import { ApiError } from "@/api/client";
 import type { Site } from "@/api/schemas";
@@ -14,6 +14,7 @@ import { listOverlays } from "@/api/endpoints/overlays";
 import { useTenant } from "@/auth/TenantContext";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { EmptyState } from "@/components/common/EmptyState";
+import { NotFound } from "@/components/common/NotFound";
 import { UuidChip } from "@/components/common/UuidChip";
 import { SiteFormModal } from "@/components/sites/SiteFormModal";
 import { SiteDetailHeader } from "@/components/sites/detail/SiteDetailHeader";
@@ -141,12 +142,7 @@ export function SiteDetailsPage() {
   }
   if (notFound || (!site && !siteQuery.isError)) {
     return (
-      <EmptyState
-        icon={<MapPin size={24} />}
-        title="Site not found"
-        description="It may have been deleted, it is outside the current scope, or the link is stale."
-        action={{ label: "Back to sites", icon: <ArrowLeft size={14} />, onClick: () => navigate("/sites") }}
-      />
+      <NotFound icon={<MapPin size={24} />} what="Site" back={{ to: "/sites", label: "Sites" }} />
     );
   }
   if (!site) {

@@ -5,6 +5,7 @@ import { ArrowLeft, ArrowRight, Boxes, MapPin, Pencil, Tag, Trash2 } from "lucid
 
 import type { HostOverview, Label } from "@/api/schemas";
 import { EmptyState } from "@/components/common/EmptyState";
+import { NotFound } from "@/components/common/NotFound";
 import { FactTile } from "@/components/common/FactTile";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { UuidChip } from "@/components/common/UuidChip";
@@ -59,15 +60,13 @@ const count = "text-2xl";
 /** The selected label, answer-first: who carries it, where, and with what. */
 export default function LabelDetailPane(p: LabelDetailPaneProps) {
   if (!p.label) {
-    return (
+    return p.notFound ? (
+      <NotFound icon={<Tag size={22} aria-hidden />} what="Label" back={{ onClick: p.onBack, label: "Labels" }} />
+    ) : (
       <EmptyState
         icon={<Tag size={22} aria-hidden />}
-        title={p.notFound ? "Label not found" : "Select a label"}
-        description={
-          p.notFound
-            ? "It may have been deleted, or it is outside the current scope."
-            : `${plural(p.labelCount, "label")} on ${plural(p.rows.length, "host")}`
-        }
+        title="Select a label"
+        description={`${plural(p.labelCount, "label")} on ${plural(p.rows.length, "host")}`}
       />
     );
   }

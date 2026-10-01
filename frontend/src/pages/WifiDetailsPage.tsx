@@ -4,21 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Spinner } from "@heroui/react";
 import { QRCodeSVG } from "qrcode.react";
 import { format, formatDistanceToNow } from "date-fns";
-import {
-  ArrowLeft,
-  Check,
-  Copy,
-  Eye,
-  EyeOff,
-  MapPin,
-  Network as NetworkIcon,
-  Pencil,
-  QrCode,
-  RefreshCw,
-  Router,
-  Trash2,
-  Wifi as WifiIcon,
-} from "lucide-react";
+import { Check, Copy, Eye, EyeOff, MapPin, Network as NetworkIcon, Pencil, QrCode, RefreshCw, Router, Trash2, Wifi as WifiIcon } from "lucide-react";
 
 import { ApiError } from "@/api/client";
 import type { Wifi, WifiOverview } from "@/api/schemas";
@@ -26,6 +12,7 @@ import { deleteWifi, getWifi, getWifiOverview, wifiOverviewKey } from "@/api/end
 import { useTenant } from "@/auth/TenantContext";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { EmptyState } from "@/components/common/EmptyState";
+import { NotFound } from "@/components/common/NotFound";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { UuidChip } from "@/components/common/UuidChip";
 import { OpenInLink, RetryNote, SiteSection } from "@/components/sites/detail/parts";
@@ -231,12 +218,7 @@ export function WifiDetailsPage() {
   }
   if (notFound || (!wifi && !wifiQuery.isError)) {
     return (
-      <EmptyState
-        icon={<WifiIcon size={24} />}
-        title="Wi-Fi not found"
-        description="It may have been deleted, it is outside the current scope, or the link is stale."
-        action={{ label: "Back to Wi-Fi", icon: <ArrowLeft size={14} />, onClick: () => navigate("/wifis") }}
-      />
+      <NotFound icon={<WifiIcon size={24} />} what="Wi-Fi" back={{ to: "/wifis", label: "Wi-Fi" }} />
     );
   }
   if (!wifi) {

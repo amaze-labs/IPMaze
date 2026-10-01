@@ -15,6 +15,7 @@ import { ClusterInspector } from "@/components/clusters/board/ClusterInspector";
 import { ClusterFormModal } from "@/components/clusters/ClusterFormModal";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { EmptyState } from "@/components/common/EmptyState";
+import { NotFound } from "@/components/common/NotFound";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { section } from "@/components/common/Section";
 import { Button } from "@/components/ui/Button";
@@ -182,9 +183,8 @@ export function ClustersPage() {
                 onClose={() => navigate("/clusters")}
               />
             ) : notFound ? (
-              <aside className={cn(section, "order-first p-[18px] xl:order-none")}>
-                <p className="font-semibold">Cluster not found</p>
-                <p className="mt-1 text-sm text-default-400">It may have been deleted, or it is outside the current scope.</p>
+              <aside className={cn(section, "order-first xl:order-none")}>
+                <NotFound icon={<Boxes size={22} />} what="Cluster" back={{ to: "/clusters", label: "Clusters" }} className="py-10" />
               </aside>
             ) : null}
           </div>

@@ -6,6 +6,7 @@ import { ArrowLeft, Check, Copy, MapPin, Network as NetworkIcon, Pencil, Trash2,
 import type { Network, NetworkAddress, NetworkUsage, Site, Wifi } from "@/api/schemas";
 import { useCopyOnClick } from "@/components/common/CopyableValue";
 import { EmptyState } from "@/components/common/EmptyState";
+import { NotFound } from "@/components/common/NotFound";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { UuidChip } from "@/components/common/UuidChip";
 import { Button } from "@/components/ui/Button";
@@ -46,12 +47,7 @@ export default function NetworkDetailPane(props: NetworkDetailPaneProps) {
   if (notFound) {
     return (
       <div className={`${ROOT} flex flex-col`}>
-        <EmptyState
-          icon={<NetworkIcon size={24} />}
-          title="Network not found"
-          description="It may have been deleted, or it is outside the current scope."
-          action={{ label: "Back to networks", icon: <ArrowLeft size={14} />, onClick: onBack }}
-        />
+        <NotFound icon={<NetworkIcon size={24} />} what="Network" back={{ onClick: onBack, label: "Networks" }} />
       </div>
     );
   }

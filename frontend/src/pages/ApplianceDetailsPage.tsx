@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Spinner } from "@heroui/react";
 import { format, formatDistanceToNow } from "date-fns";
-import { ArrowLeft, LayoutGrid, Pencil, RefreshCw, Router, Trash2, Unplug, Wifi } from "lucide-react";
+import { LayoutGrid, Pencil, RefreshCw, Router, Trash2, Unplug, Wifi } from "lucide-react";
 
 import {
   applianceOverviewKey,
@@ -32,6 +32,7 @@ import { invalidateWiring } from "@/components/bonds/wiring";
 import { BackLink } from "@/components/common/BackLink";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { EmptyState } from "@/components/common/EmptyState";
+import { NotFound } from "@/components/common/NotFound";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { Section, section } from "@/components/common/Section";
 import { UuidChip } from "@/components/common/UuidChip";
@@ -173,16 +174,15 @@ export function ApplianceDetailsPage() {
   }
   if (!a) {
     const missing = (q.error as { status?: number } | null)?.status === 404;
+    if (missing) {
+      return <NotFound icon={<Router size={24} />} what="Appliance" back={{ to: "/appliances", label: "Appliances" }} />;
+    }
     return (
       <EmptyState
         icon={<Router size={24} />}
-        title={missing ? "Appliance not found" : "Couldn't load this appliance"}
-        description={missing ? "It may have been deleted, or it is outside the current scope." : (q.error as Error | null)?.message}
-        action={
-          missing
-            ? { label: "Back to appliances", icon: <ArrowLeft size={14} />, onClick: () => navigate("/appliances") }
-            : { label: "Retry", icon: <RefreshCw size={14} />, onClick: () => void q.refetch() }
-        }
+        title="Couldn't load this appliance"
+        description={(q.error as Error | null)?.message}
+        action={{ label: "Retry", icon: <RefreshCw size={14} />, onClick: () => void q.refetch() }}
       />
     );
   }
