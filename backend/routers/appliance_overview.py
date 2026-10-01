@@ -34,6 +34,7 @@ from models import (
     Interface,
     Network,
     NetworkAppliance,
+    PanelLayout,
     Wifi,
 )
 from routers._scope import scope_list
@@ -114,6 +115,8 @@ class ApplianceOverview(BaseModel):
     management_network: Optional[ApplianceNetwork]
     external_source: Optional[str]
     external_id: Optional[str]
+    # NULL = the default drawing (see models.PanelLayout).
+    panel_layout: Optional[PanelLayout]
     created_at: datetime
     updated_at: datetime
     wifis: list[Ref]
@@ -268,6 +271,7 @@ def read_appliances_overview(
                 ),
                 external_source=a.external_source,
                 external_id=a.external_id,
+                panel_layout=a.panel_layout,
                 created_at=a.created_at,
                 updated_at=a.updated_at,
                 wifis=sorted(wifis_by_appliance[a.id], key=lambda w: (w.name, str(w.id))),

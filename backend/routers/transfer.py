@@ -65,6 +65,7 @@ from models import (
     Network,
     NetworkAppliance,
     NetworkApplianceBase,
+    PanelLayout,
     NetworkBase,
     Overlay,
     OverlayBase,
@@ -328,6 +329,9 @@ class ApplianceIn(BaseModel):
     # Generic external-ownership tag (round-tripped verbatim).
     external_source: Optional[str] = None
     external_id: Optional[str] = None
+    # Front-panel drawing, validated like on the CRUD path (port NUMBERS, so
+    # it survives the remapping of every id).
+    panel_layout: Optional[PanelLayout] = None
 
 
 class AppliancePortIn(BaseModel):
@@ -779,6 +783,7 @@ def export_all(
                 "wifi_refs": sorted(appliance_wifi_refs.get(a.id, [])),
                 "external_source": a.external_source,
                 "external_id": a.external_id,
+                "panel_layout": a.panel_layout,
             }
             for a in appliances
         ],
@@ -2000,6 +2005,7 @@ def import_all(
             ),
             external_source=a.external_source,
             external_id=a.external_id,
+            panel_layout=a.panel_layout.model_dump() if a.panel_layout else None,
         )
         session.add(row)
         session.flush()

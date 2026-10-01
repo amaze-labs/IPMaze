@@ -136,6 +136,7 @@ def _serialize_appliance(session: Session, a: NetworkAppliance) -> dict:
         "management_ip": a.management_ip,
         "management_mac": a.management_mac,
         "management_network_id": a.management_network_id,
+        "panel_layout": a.panel_layout,
         "site_id": a.site_id,
         "user_id": a.user_id,
         "tenant_id": a.tenant_id,
@@ -261,6 +262,7 @@ def create_appliance(
         site_id=payload.site_id,
         external_source=payload.external_source,
         external_id=payload.external_id,
+        panel_layout=payload.panel_layout.model_dump() if payload.panel_layout else None,
         tenant_id=ctx.tenant_id,
         **owner_fields(ctx),
     )
@@ -348,6 +350,10 @@ def update_appliance(
 
     data = payload.model_dump(exclude_unset=True)
     new_wifi_ids = data.pop("wifi_ids", None)
+    # exclude_unset is recursive: store the layout whole, defaults included,
+    # so the row (and the export) never depends on the read model filling in.
+    if payload.panel_layout is not None:
+        data["panel_layout"] = payload.panel_layout.model_dump()
 
     if "site_id" in data and data["site_id"] is not None:
         scoped_get(session, Site, data["site_id"], ctx, "Site not found")
