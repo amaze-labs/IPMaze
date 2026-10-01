@@ -1,5 +1,5 @@
 /**
- * The Wi-Fi list's toolbar: search, the Name / Security / Clients sort, the
+ * The Wi-Fi list's toolbar: search, the Name / Security sort, the
  * `?site=` scope, and the security and band toggles with their counts.
  * Stateless: the page owns every value.
  */
@@ -12,13 +12,12 @@ import { Segmented } from "@/components/common/Segmented";
 import { SelectInput, SelectItem, TextInput } from "@/components/ui/fields";
 import { SECURITY_GROUPS, type SecurityGroup } from "@/lib/wifi";
 
-export const WIFI_SORTS = ["name", "security", "clients"] as const;
+export const WIFI_SORTS = ["name", "security"] as const;
 export type WifiSort = (typeof WIFI_SORTS)[number];
 
 const SORT_OPTIONS: { id: WifiSort; label: string }[] = [
   { id: "name", label: "Name" },
   { id: "security", label: "Security" },
-  { id: "clients", label: "Clients" },
 ];
 
 export const WIFI_BAND_OPTIONS = ["2.4", "5", "6"] as const;

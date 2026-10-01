@@ -1,6 +1,6 @@
 import { memo, useState, type MouseEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Check, Copy, LockOpen, MapPin, Network as NetworkIcon, Pencil, QrCode, Router, Users } from "lucide-react";
+import { Check, Copy, LockOpen, MapPin, Network as NetworkIcon, Pencil, QrCode, Router } from "lucide-react";
 
 import type { Wifi, WifiOverview } from "@/api/schemas";
 import { Button } from "@/components/ui/Button";
@@ -39,13 +39,18 @@ function Reach({ o }: { o: WifiOverview }) {
   );
 }
 
-function Clients({ o }: { o: WifiOverview }) {
-  if (o.networks.length === 0) return <span className="text-default-400">no network mapped · not counted</span>;
+/** The networks mapped to it: where its traffic lands. */
+function Networks({ o }: { o: WifiOverview }) {
+  if (o.networks.length === 0) return <span className="text-default-400">no network mapped</span>;
   return (
     <span className="min-w-0 truncate">
-      <span className="font-mono font-medium tabular-nums text-foreground">{o.clients}</span>{" "}
-      <span className="text-default-400">{o.clients === 1 ? "client" : "clients"} on</span>{" "}
-      <span className="font-mono text-xs text-default-500">{o.networks.map((n) => n.subnet).join(", ")}</span>
+      {o.networks.map((n, i) => (
+        <span key={n.id}>
+          {i > 0 && <span className="text-default-400">, </span>}
+          <span className="font-mono text-xs text-foreground">{n.subnet}</span>
+          {n.description && <span className="text-default-400"> {n.description}</span>}
+        </span>
+      ))}
     </span>
   );
 }
@@ -97,8 +102,8 @@ export const WifiCard = memo(function WifiCard({ wifi, overview, canWrite, onJoi
           <div className="grid grid-cols-[14px_minmax(0,1fr)] items-center gap-x-[9px] gap-y-[7px] text-[13px]">
             <MapPin size={14} className="text-default-400" aria-label="Reaches" />
             <Reach o={overview} />
-            <Users size={14} className="text-default-400" aria-label="Clients" />
-            <Clients o={overview} />
+            <NetworkIcon size={14} className="text-default-400" aria-label="Networks" />
+            <Networks o={overview} />
             <Router size={14} className="text-default-400" aria-hidden />
             <span className="min-w-0 truncate text-xs text-default-400">
               {overview.aps.length > 0 ? (

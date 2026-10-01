@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Spinner } from "@heroui/react";
-import { FilterX, Network as NetworkIcon, Plus, RefreshCw, Router, Users, Wifi as WifiIcon } from "lucide-react";
+import { FilterX, Network as NetworkIcon, Plus, RefreshCw, Router, Wifi as WifiIcon } from "lucide-react";
 
 import { WIFIS_OVERVIEW_KEY, listWifis, listWifisOverview } from "@/api/endpoints/wifis";
 import { listSites } from "@/api/endpoints/sites";
@@ -40,9 +40,9 @@ export function WifisPage() {
   const searchRef = useRef<HTMLInputElement>(null);
 
   const wifisQuery = useQuery({ queryKey: ["wifis"], queryFn: listWifis });
-  // The overview also moves when a network, AP, interface or host changes
-  // elsewhere; those writes don't all invalidate ["wifis"], so arriving on
-  // the page always asks again.
+  // The overview also moves when a network or an AP changes elsewhere;
+  // those writes don't invalidate ["wifis"], so arriving on the page always
+  // asks again.
   const overviewQuery = useQuery({ queryKey: WIFIS_OVERVIEW_KEY, queryFn: listWifisOverview, refetchOnMount: "always" });
   const sitesQuery = useQuery({ queryKey: ["sites"], queryFn: listSites });
   const wifis = wifisQuery.data ?? NO_WIFIS;
@@ -76,13 +76,9 @@ export function WifisPage() {
       }
       return true;
     });
-    const clients = (w: Wifi) => overviewById.get(w.id)?.clients ?? 0;
     return rows.sort((a, b) => {
       if (sort === "security") {
         const d = SECURITY_RANK[securityGroup(a.security)] - SECURITY_RANK[securityGroup(b.security)];
-        if (d) return d;
-      } else if (sort === "clients") {
-        const d = clients(b) - clients(a);
         if (d) return d;
       }
       return byName(a.ssid, b.ssid);
@@ -142,7 +138,7 @@ export function WifisPage() {
       <EmptyState
         icon={<WifiIcon size={24} />}
         title="No Wi-Fi networks yet"
-        description="Add an SSID, then map the networks its clients land on and tick it on the APs that broadcast it."
+        description="Add an SSID, then map the networks it feeds and tick it on the APs that broadcast it."
         action={canWrite ? { label: "Add Wi-Fi", icon: <Plus size={14} />, onClick: openCreate } : undefined}
       />
     );
@@ -185,7 +181,7 @@ export function WifisPage() {
           />
           {overviewQuery.isError && (
             <p className="mb-3 flex flex-wrap items-center gap-x-2 gap-y-1 px-1 text-xs text-default-400">
-              <span>Couldn&apos;t load where each Wi-Fi reaches: sites, clients and APs are not shown.</span>
+              <span>Couldn&apos;t load where each Wi-Fi reaches: sites, networks and APs are not shown.</span>
               <button type="button" onClick={() => overviewQuery.refetch()} className="text-primary-300 hover:underline">
                 Retry
               </button>
@@ -219,10 +215,7 @@ export function WifisPage() {
                   <Router size={12} aria-hidden /> reaches the site via an AP that broadcasts it
                 </span>
                 <span className="inline-flex items-center gap-1.5">
-                  <NetworkIcon size={12} aria-hidden /> via a network its clients land on
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <Users size={12} aria-hidden /> clients = hosts on those networks
+                  <NetworkIcon size={12} aria-hidden /> via a network mapped to it
                 </span>
               </p>
             </>

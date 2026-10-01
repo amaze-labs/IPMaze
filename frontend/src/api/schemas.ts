@@ -305,7 +305,6 @@ export const WifiOverviewNetworkSchema = z.object({
   description: z.string().nullable(),
   vlan: z.number().int().nullable(),
   site_id: z.string().uuid(),
-  hosts: z.number().int(),
 });
 export type WifiOverviewNetwork = z.infer<typeof WifiOverviewNetworkSchema>;
 
@@ -323,8 +322,6 @@ export const WifiOverviewSchema = z.object({
   sites: z.array(WifiOverviewSiteSchema),
   networks: z.array(WifiOverviewNetworkSchema),
   aps: z.array(WifiOverviewApSchema),
-  /** Distinct hosts with an interface on its networks. */
-  clients: z.number().int(),
 });
 export type WifiOverview = z.infer<typeof WifiOverviewSchema>;
 export type WifiCreate = z.infer<typeof WifiCreateSchema>;

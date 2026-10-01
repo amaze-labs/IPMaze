@@ -51,7 +51,6 @@ def test_orphan_carries_every_key(api):
         "sites": [],
         "networks": [],
         "aps": [],
-        "clients": 0,
     }
 
 
@@ -76,33 +75,10 @@ def test_sites_say_whether_they_come_from_aps_or_networks(api):
     assert [s["name"] for s in row["sites"]] == ["Azzate Lab", "Milano HQ"]
     assert row["networks"] == [{
         "id": staff["id"], "subnet": "10.10.20.0/24", "description": "Staff",
-        "vlan": None, "site_id": hq["id"], "hosts": 0,
+        "vlan": None, "site_id": hq["id"],
     }]
     assert {a["name"] for a in row["aps"]} == {"ap-hq-1", "ap-lab-1"}
     assert set(row["aps"][0]) == {"id", "name", "model", "site_id", "management_ip"}
-
-
-def test_clients_count_distinct_hosts_on_its_networks(api):
-    hq = api.site("HQ")
-    w = _wifi(api, "guest", password="welcome-2026", security="WPA2")
-    n1 = api.network(hq["id"], "10.10.90.0/24", wifi_id=w["id"])
-    n2 = api.network(hq["id"], "10.10.91.0/24", wifi_id=w["id"])
-    other = api.network(hq["id"], "10.10.92.0/24")
-
-    phone = api.host("phone")
-    api.interface(phone["id"], "wlan0", network_id=n1["id"], addressing="dhcp")
-    laptop = api.host("laptop")
-    # Two interfaces on two of the Wi-Fi's networks: still one client.
-    api.interface(laptop["id"], "wlan0", network_id=n1["id"], ip="10.10.90.10")
-    api.interface(laptop["id"], "wlan1", network_id=n2["id"], ip="10.10.91.10")
-    desk = api.host("desk")
-    api.interface(desk["id"], "eth0", network_id=other["id"], ip="10.10.92.10")
-
-    row = _ov(api)[w["id"]]
-    assert row["clients"] == 2
-    assert {n["subnet"]: n["hosts"] for n in row["networks"]} == {
-        "10.10.90.0/24": 2, "10.10.91.0/24": 1,
-    }
 
 
 def test_a_network_of_another_wifi_does_not_leak(api):

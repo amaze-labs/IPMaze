@@ -4,10 +4,8 @@ and the answer-first Wi-Fi detail.
 A Wi-Fi row has no site of its own: it REACHES a site through the networks
 mapped to it (`Network.wifi_id`) and through the access points broadcasting
 it (`ApplianceWifi`), and every site says which — `via_ap_ids` /
-`via_network_ids` — so the SPA never re-derives it. `clients` counts the
-distinct hosts with an interface on the Wi-Fi's networks (static or DHCP):
-a host on two of them is one client. Built from a fixed number of bulk
-queries whatever the Wi-Fi count.
+`via_network_ids` — so the SPA never re-derives it. Built from a fixed
+number of bulk queries whatever the Wi-Fi count.
 
 Every key is always present (`null` / `[]` / `0`): the frontend schema is
 nullable-not-optional, so never serialize with `exclude_none`.
@@ -26,7 +24,7 @@ from pydantic import BaseModel
 from sqlmodel import Session, select
 
 from dependencies import RequestContext, get_context, get_session
-from models import ApplianceWifi, Host, Interface, Network, NetworkAppliance, Site, Wifi
+from models import ApplianceWifi, Network, NetworkAppliance, Site, Wifi
 from routers._scope import scope_list
 
 router = APIRouter(dependencies=[Depends(get_context)])
@@ -45,7 +43,6 @@ class WifiNetwork(BaseModel):
     description: Optional[str]
     vlan: Optional[int]
     site_id: UUID
-    hosts: int
 
 
 class WifiAp(BaseModel):
@@ -61,7 +58,6 @@ class WifiOverview(BaseModel):
     sites: list[WifiSite]
     networks: list[WifiNetwork]
     aps: list[WifiAp]
-    clients: int
 
 
 def _subnet_key(subnet: str):
@@ -94,18 +90,6 @@ def read_wifis_overview(
     nets_by_wifi: dict[UUID, list[Network]] = defaultdict(list)
     for n in networks:
         nets_by_wifi[n.wifi_id].append(n)
-
-    # Hosts per network, and per Wi-Fi as a set so a host on two of its
-    # networks counts once. Only hosts in scope vote.
-    hosts_by_net: dict[UUID, set[UUID]] = defaultdict(set)
-    net_ids = [n.id for n in networks]
-    if net_ids:
-        scoped_hosts = {h for h in session.exec(scope_list(select(Host.id), Host, ctx)).all()}
-        for host_id, network_id in session.exec(
-            select(Interface.host_id, Interface.network_id).where(Interface.network_id.in_(net_ids))
-        ).all():
-            if host_id in scoped_hosts:
-                hosts_by_net[network_id].add(host_id)
 
     appliances = {
         a.id: a
@@ -151,7 +135,6 @@ def read_wifis_overview(
                         description=n.description,
                         vlan=n.vlan,
                         site_id=n.site_id,
-                        hosts=len(hosts_by_net[n.id]),
                     )
                     for n in nets
                 ],
@@ -165,7 +148,6 @@ def read_wifis_overview(
                     )
                     for a in aps
                 ],
-                clients=len(set().union(*(hosts_by_net[n.id] for n in nets))),
             )
         )
     return out

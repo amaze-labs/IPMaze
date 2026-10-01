@@ -17,7 +17,6 @@ import {
   RefreshCw,
   Router,
   Trash2,
-  Users,
   Wifi as WifiIcon,
 } from "lucide-react";
 
@@ -154,15 +153,14 @@ function ReachTile({ site, overview }: { site: WifiOverview["sites"][number]; ov
                 <Link to={`/networks/${n.id}`} className="font-mono text-primary-300 hover:underline">
                   {n.subnet}
                 </Link>
-                {n.description ? ` ${n.description}` : ""} · <span className="font-mono">{n.hosts}</span>{" "}
-                {n.hosts === 1 ? "host" : "hosts"}
+                {n.description ? ` ${n.description}` : ""}
               </span>
             </span>
           ))
         ) : (
           <>
             <NetworkIcon size={14} className="mt-0.5 text-default-400" aria-hidden />
-            <span className="text-default-400">no network mapped, clients not counted</span>
+            <span className="text-default-400">no network mapped</span>
           </>
         )}
       </div>
@@ -276,9 +274,6 @@ export function WifiDetailsPage() {
                 <span className="inline-flex h-5 items-center gap-1 rounded-full border border-foreground/[0.08] px-2 font-mono text-[10.5px] text-default-400">
                   <MapPin size={10} aria-hidden /> {plural(overview.sites.length, "site")}
                 </span>
-                <span className="inline-flex h-5 items-center gap-1 rounded-full border border-foreground/[0.08] px-2 font-mono text-[10.5px] text-default-400">
-                  <Users size={10} aria-hidden /> {plural(overview.clients, "client")}
-                </span>
               </>
             )}
           </div>
@@ -338,29 +333,27 @@ export function WifiDetailsPage() {
           count={overview.networks.length}
           hint={
             <>
-              {overview.networks.length > 0 && <span>{plural(overview.clients, "host")} across them</span>}
               <OpenInLink to="/networks">Open in Networks</OpenInLink>
             </>
           }
         >
           {overview.networks.length ? (
             overview.networks.map((n) => (
-              <div key={n.id} className={`${row} grid-cols-[minmax(0,1fr)_auto] @xl:grid-cols-[180px_minmax(0,1fr)_160px_90px]`}>
+              <div key={n.id} className={`${row} grid-cols-[minmax(0,1fr)_auto] @xl:grid-cols-[180px_minmax(0,1fr)_160px]`}>
                 <Link to={`/networks/${n.id}`} className="font-mono font-medium text-foreground hover:text-primary-300">
                   {n.subnet}
                   {n.vlan != null && <span className="ml-2 font-normal text-default-400">VLAN {n.vlan}</span>}
                 </Link>
                 <span className="truncate text-default-500 @max-xl:hidden">{n.description ?? "—"}</span>
-                <span className="inline-flex items-center gap-1.5 truncate text-default-500 @max-xl:hidden">
+                <span className="inline-flex items-center gap-1.5 truncate text-default-500">
                   <MapPin size={12} className="text-default-400" aria-hidden />
                   {siteName.get(n.site_id) ?? "—"}
                 </span>
-                <span className="text-right font-mono tabular-nums text-default-500">{plural(n.hosts, "host")}</span>
               </div>
             ))
           ) : (
             <p className="border-t border-foreground/[0.06] px-4 py-4 text-[13px] text-default-400 sm:px-5">
-              No network is mapped to {wifi.ssid}. Map the subnet its clients land on (Networks › Edit › Wi-Fi) to count them.
+              No network is mapped to {wifi.ssid}. Map its subnet in Networks › Edit › Wi-Fi.
             </p>
           )}
         </SiteSection>
