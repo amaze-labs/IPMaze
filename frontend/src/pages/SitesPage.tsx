@@ -2,13 +2,13 @@ import { useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import { Spinner } from "@heroui/react";
-import { MapPin, Plus, RefreshCw, SearchX } from "lucide-react";
+import { MapPin, Plus, RefreshCw } from "lucide-react";
 
 import { listNetworks } from "@/api/endpoints/networks";
 import { SITES_OVERVIEW_KEY, listSites, listSitesOverview } from "@/api/endpoints/sites";
 import type { Site, SiteOverview } from "@/api/schemas";
 import { useTenant } from "@/auth/TenantContext";
-import { EmptyState } from "@/components/common/EmptyState";
+import { EmptyState, NoMatches } from "@/components/common/EmptyState";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { SiteCard, type SitePeer } from "@/components/sites/SiteCard";
 import { SiteFormModal } from "@/components/sites/SiteFormModal";
@@ -193,11 +193,11 @@ export function SitesPage() {
             </p>
           )}
           {shown.length === 0 ? (
-            <EmptyState
-              icon={<SearchX size={24} />}
-              title="No sites match"
-              description={answer ? "No site owns this address." : "Nothing matches this search."}
-              action={{ label: "Clear search", icon: <SearchX size={14} />, onClick: () => setSearch("") }}
+            <NoMatches
+              plural="sites"
+              hint={answer ? "No site owns this address." : "Nothing matches this search."}
+              onClear={() => setSearch("")}
+              clearLabel="Clear search"
             />
           ) : (
             <div className="@container">

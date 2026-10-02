@@ -237,7 +237,7 @@ export function ClustersPage() {
               // site, and offer the way out.
               <EmptyState
                 icon={<MapPin size={24} />}
-                title={scopeName ? `Nothing at ${scopeName}` : "Nothing at this site"}
+                title={scopeName ? `No clusters in ${scopeName}` : "No clusters in this site"}
                 description={scopeName ? "No cluster has a member at this site." : "This site no longer exists."}
                 action={{ label: "Show all sites", icon: <Layers size={14} />, onClick: () => setFilters({ siteId: null }) }}
                 className="py-16"

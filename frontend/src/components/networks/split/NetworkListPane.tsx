@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { ArrowDownUp, ChevronDown, Layers, MapPin, Network as NetworkIcon, Plus, Search, SearchX } from "lucide-react";
+import { ArrowDownUp, ChevronDown, Layers, MapPin, Network as NetworkIcon, Plus, Search } from "lucide-react";
 
 import type { Network, NetworkAddress, NetworkUsage, Site, Wifi } from "@/api/schemas";
-import { EmptyState } from "@/components/common/EmptyState";
+import { EmptyState, NoMatches } from "@/components/common/EmptyState";
+import { SplitListHead, listCount, splitListPane } from "@/components/common/SplitList";
 import { Button } from "@/components/ui/Button";
 import { SelectInput, SelectItem, TextInput } from "@/components/ui/fields";
 import { networkSearchText } from "@/lib/networks";
@@ -41,7 +42,8 @@ export interface NetworkListPaneProps {
   /** The `?site=` scope: null ⇒ every site. The picker writes it back. */
   siteId: string | null;
   onSiteChange: (siteId: string | null) => void;
-  totalSites: number;
+  /** Every network, before the scope and the search. */
+  totalNetworks: number;
   canWrite: boolean;
   onAdd: () => void;
   onAddHostAt: (network: Network, ip: string | null) => void;
@@ -104,7 +106,7 @@ export function NetworkListPane({
   onSortChange,
   siteId,
   onSiteChange,
-  totalSites,
+  totalNetworks,
   canWrite,
   onAdd,
   onAddHostAt,
@@ -335,10 +337,12 @@ export function NetworkListPane({
     );
   } else if (visible.length === 0) {
     body = (
-      <EmptyState
-        icon={<SearchX size={26} />}
-        title="No networks match"
-        description={`Nothing matches “${search.trim()}”. Try a prefix, a VLAN number, a site or a full IP address.`}
+      <NoMatches
+        plural="networks"
+        hint="Nothing matches this search."
+        onClear={() => onSearchChange("")}
+        clearLabel="Clear search"
+        className="py-12"
       />
     );
   } else {
@@ -418,31 +422,25 @@ export function NetworkListPane({
   }
 
   return (
-    <section
-      aria-label="Network list"
-      className="flex h-full min-h-0 w-full flex-col bg-content1 md:w-[380px] md:shrink-0 md:border-r md:border-foreground/[0.06]"
-    >
+    <section aria-label="Network list" className={splitListPane}>
       <div className="shrink-0 border-b border-foreground/[0.06] px-4 pb-3 pt-4">
-        <div className="mb-3 flex items-center gap-2">
-          <h2 className="text-base font-semibold tracking-tight">Networks</h2>
-          <span className="truncate text-xs tabular-nums text-default-400">
-            {filtering
-              ? `${visible.length.toLocaleString()} of ${networks.length.toLocaleString()}`
-              : siteScoped
-                ? plural(networks.length, "network") // the picker names the site
-                : `${networks.length.toLocaleString()} in ${plural(totalSites, "site")}`}
-          </span>
-          <Button
-            variant="outline"
-            size="sm"
-            className="ml-auto shrink-0"
-            startContent={<Plus size={14} />}
-            isDisabled={!canWrite || sites.length === 0}
-            onPress={onAdd}
-          >
-            Add network
-          </Button>
-        </div>
+        <SplitListHead
+          className="mb-3"
+          title="Networks"
+          count={listCount(visible.length, totalNetworks, filtering || siteScoped)}
+          action={
+            <Button
+              variant="outline"
+              size="sm"
+              startContent={<Plus size={14} />}
+              isDisabled={!canWrite || sites.length === 0}
+              aria-label="Add network"
+              onPress={onAdd}
+            >
+              <span className="max-sm:hidden">Add network</span>
+            </Button>
+          }
+        />
 
         <TextInput
           ref={searchInputRef}

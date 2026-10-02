@@ -4,7 +4,7 @@
  * strip) and the Name / Utilization / Last seen sort. Stateless: the page
  * owns every value.
  */
-import type { ReactNode, RefObject } from "react";
+import { useSyncExternalStore, type ReactNode, type RefObject } from "react";
 import { Link } from "react-router-dom";
 import { Search } from "lucide-react";
 
@@ -40,6 +40,15 @@ export interface SitesToolbarProps {
 }
 
 const mono = "font-mono font-medium tabular-nums text-foreground";
+
+/** Tailwind's `sm:`: below it the long placeholder is cut mid-sentence. */
+const PHONE = "(max-width: 639.98px)";
+const subscribePhone = (cb: () => void) => {
+  const m = window.matchMedia?.(PHONE);
+  m?.addEventListener("change", cb);
+  return () => m?.removeEventListener("change", cb);
+};
+const isPhone = () => window.matchMedia?.(PHONE).matches === true;
 const link = "font-medium text-link hover:underline focus-visible:outline-none focus-visible:underline";
 
 function AnswerText({ answer }: { answer: SiteAnswer }) {
@@ -89,13 +98,14 @@ function HitText({ q, hit }: { q: ReactNode; hit: SiteIpHit }) {
 export function SitesToolbar(p: SitesToolbarProps) {
   const q = p.search;
   const addressy = /^[\d.:a-fA-F]+$/.test(q.trim()) && /\d/.test(q);
+  const phone = useSyncExternalStore(subscribePhone, isPhone, () => false);
   return (
     <div className="mb-4 flex flex-col gap-2.5">
       <div className="flex flex-wrap items-center gap-2">
         <TextInput
           ref={p.searchRef}
           aria-label="Search sites or look up an IP address"
-          placeholder="Search name, ISP, public IP — or type any IP to find its site"
+          placeholder={phone ? "Search sites or any IP" : "Search name, ISP, public IP — or type any IP to find its site"}
           value={q}
           onValueChange={p.onSearch}
           isClearable

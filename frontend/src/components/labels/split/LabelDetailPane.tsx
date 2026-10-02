@@ -84,7 +84,10 @@ export default function LabelDetailPane(p: LabelDetailPaneProps) {
             <button type="button" onClick={p.onBack} aria-label="Back to the labels" className="text-default-400 hover:text-foreground md:hidden">
               <ArrowLeft size={20} />
             </button>
-            <LabelBadge id={label.id} name={label.name} size="lg" />
+            {/* The selected item's heading (the page's h1 is the list pane's). */}
+            <h2 className="min-w-0">
+              <LabelBadge id={label.id} name={label.name} size="lg" />
+            </h2>
           </div>
           <p className="mt-2 text-sm text-default-500">{label.description || <span className="text-default-400">No description</span>}</p>
         </div>

@@ -32,7 +32,7 @@ export interface NetworkDetailPaneProps {
   overlay: boolean;
   highlightIp: string | null;      // from search or a map click
   onHighlight: (ip: string | null) => void;
-  aggregate?: { networks: number; sites: number; percent: number }; // for the empty state
+  aggregate?: { networks: number; sites: number; percent: number }; // for the empty state; undefined until known
   canWrite: boolean;
   onEdit: () => void;
   onDelete: () => void;
@@ -156,7 +156,8 @@ function NetworkDetail({
               their own line instead of squeezing the subnet to "1…" on a
               phone. */}
           <div className="min-w-48 flex-1">
-            <h1 className={`truncate tabular-nums ${detailTitle}`}>{network.subnet}</h1>
+            {/* The selected item's heading (the page's h1 is the list pane's). */}
+            <h2 className={`truncate tabular-nums ${detailTitle}`}>{network.subnet}</h2>
             <div className="mt-1.5 flex items-center gap-2 flex-wrap text-[13px] text-default-400">
               {network.description ? (
                 <span className="text-foreground font-medium">{network.description}</span>

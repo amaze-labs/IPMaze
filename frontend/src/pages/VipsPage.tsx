@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Spinner } from "@heroui/react";
 import { RefreshCw, Trash2, Waypoints } from "lucide-react";
 
 import { deleteVip, listVips } from "@/api/endpoints/vips";
@@ -13,6 +12,7 @@ import type { Cluster, HostOverview, Network, Site, Vip } from "@/api/schemas";
 import { useTenant } from "@/auth/TenantContext";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { EmptyState } from "@/components/common/EmptyState";
+import { SplitListShell } from "@/components/common/SplitList";
 import { useFullBleedLayout } from "@/components/layout/PageLayoutContext";
 import { VipFormModal } from "@/components/vips/VipFormModal";
 import VipDetailPane from "@/components/vips/split/VipDetailPane";
@@ -104,29 +104,32 @@ export function VipsPage() {
   // "/" focuses the search, Esc clears it.
   useSearchShortcut(searchRef, { onEscape: () => setSearch("") });
 
-  if (vipsQ.isLoading || networksQ.isLoading) {
+  // Loading and error keep the list pane's heading; the detail side waits.
+  const loading = vipsQ.isLoading || networksQ.isLoading;
+  if (loading || vipsQ.isError || networksQ.isError) {
+    const err = (vipsQ.error ?? networksQ.error) as Error | null;
     return (
-      <div className="flex flex-1 items-center justify-center py-24">
-        <Spinner color="accent" size="lg" />
+      <div className="flex min-h-0 w-full flex-1">
+        <div className="flex w-full flex-col md:w-auto md:min-h-0">
+          <SplitListShell title="VIPs" label="VIP list">
+            {loading ? undefined : (
+              <EmptyState
+                icon={<Waypoints size={24} />}
+                title="Couldn't load the VIPs"
+                description={err?.message}
+                action={{
+                  label: "Retry",
+                  icon: <RefreshCw size={14} />,
+                  onClick: () => {
+                    void vipsQ.refetch();
+                    void networksQ.refetch();
+                  },
+                }}
+              />
+            )}
+          </SplitListShell>
+        </div>
       </div>
-    );
-  }
-  if (vipsQ.isError || networksQ.isError) {
-    const err = (vipsQ.error ?? networksQ.error) as Error;
-    return (
-      <EmptyState
-        icon={<Waypoints size={24} />}
-        title="Couldn't load the VIPs"
-        description={err.message}
-        action={{
-          label: "Retry",
-          icon: <RefreshCw size={14} />,
-          onClick: () => {
-            void vipsQ.refetch();
-            void networksQ.refetch();
-          },
-        }}
-      />
     );
   }
 
@@ -139,6 +142,7 @@ export function VipsPage() {
         <VipListPane
           vips={shown}
           scopedCount={scoped.length}
+          total={vips.length}
           networks={networks}
           sites={sites}
           siteId={filters.siteId}

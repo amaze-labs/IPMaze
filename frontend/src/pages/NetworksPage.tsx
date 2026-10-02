@@ -17,6 +17,7 @@ import { NetworkFormModal } from "@/components/networks/NetworkFormModal";
 import { HostFormModal } from "@/components/hosts/HostFormModal";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { EmptyState } from "@/components/common/EmptyState";
+import { SplitListShell } from "@/components/common/SplitList";
 import { useFullBleedLayout } from "@/components/layout/PageLayoutContext";
 import { useTenant } from "@/auth/TenantContext";
 import { useKeepSite, useSiteScopedFilters } from "@/lib/useSiteScope";
@@ -245,10 +246,13 @@ export function NetworksPage() {
     },
   });
 
+  // Undefined until both the networks and their usage are in: before that
+  // "0 networks in 0 sites, 0% used" would be a false statement.
   const aggregate = useMemo(() => {
+    if (!networksQ.isSuccess || !usageQ.isSuccess) return undefined;
     const a = aggregateUsage(scoped.map((n) => usageById.get(n.id)).filter((u): u is NetworkUsage => !!u));
     return { networks: scoped.length, sites: new Set(scoped.map((n) => n.site_id)).size, percent: a.percent };
-  }, [scoped, usageById]);
+  }, [scoped, usageById, networksQ.isSuccess, usageQ.isSuccess]);
 
   const onAddHostAtList = useCallback((n: Network, ip: string | null) => setAddHost({ network_id: n.id, ip }), []);
   const onAddHostAtDetail = useCallback(
@@ -262,16 +266,10 @@ export function NetworksPage() {
   // ---- render ------------------------------------------------------------
   let listPane: ReactNode;
   if (networksQ.isLoading || sitesQ.isLoading) {
-    listPane = (
-      <PaneShell>
-        <div className="flex flex-1 items-center justify-center py-24">
-          <Spinner color="accent" size="lg" />
-        </div>
-      </PaneShell>
-    );
+    listPane = <SplitListShell title="Networks" label="Network list" />;
   } else if (networksQ.isError || sitesQ.isError) {
     listPane = (
-      <PaneShell>
+      <SplitListShell title="Networks" label="Network list">
         <EmptyState
           icon={<NetworkIcon size={24} />}
           title="Couldn't load networks"
@@ -286,7 +284,7 @@ export function NetworksPage() {
             },
           }}
         />
-      </PaneShell>
+      </SplitListShell>
     );
   } else {
     listPane = (
@@ -307,7 +305,7 @@ export function NetworksPage() {
         onSortChange={setSort}
         siteId={filters.siteId}
         onSiteChange={onSiteChange}
-        totalSites={aggregate.sites}
+        totalNetworks={networks.length}
         canWrite={canWrite}
         onAdd={() => setCreateOpen(true)}
         onAddHostAt={onAddHostAtList}
@@ -401,17 +399,5 @@ export function NetworksPage() {
         isLoading={deleteMutation.isPending}
       />
     </div>
-  );
-}
-
-/** Same frame as NetworkListPane, for its loading and error states. */
-function PaneShell({ children }: { children: ReactNode }) {
-  return (
-    <section
-      aria-label="Network list"
-      className="flex h-full min-h-0 w-full flex-col bg-content1 md:w-[380px] md:shrink-0 md:border-r md:border-foreground/[0.06]"
-    >
-      {children}
-    </section>
   );
 }

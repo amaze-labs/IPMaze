@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Spinner } from "@heroui/react";
-import { FilterX, Layers, MapPin, Plus, RefreshCw, SearchX, Server } from "lucide-react";
+import { Layers, MapPin, Plus, RefreshCw, Server } from "lucide-react";
 
 import { listHostsOverview } from "@/api/endpoints/hosts";
 import { listLabels } from "@/api/endpoints/labels";
@@ -9,7 +9,7 @@ import { listClusters } from "@/api/endpoints/clusters";
 import { listSites } from "@/api/endpoints/sites";
 import type { Cluster, Host, HostOverview, Label, Ref } from "@/api/schemas";
 import { useTenant } from "@/auth/TenantContext";
-import { EmptyState } from "@/components/common/EmptyState";
+import { EmptyState, NoMatches } from "@/components/common/EmptyState";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { HostFormModal } from "@/components/hosts/HostFormModal";
 import { HostsToolbar, type HostsDensity, type HostsView } from "@/components/hosts/HostsToolbar";
@@ -174,6 +174,7 @@ export function HostsPage() {
   const siteOwn = scoped ? f.scopedRows.filter((r) => r.site_id === filters.siteId).length : 0;
   const scopeName = filters.siteId ? siteNameById(filters.siteId) : undefined;
   const narrowed = f.matchActive || scoped;
+  const pillsSet = filters.kind !== null || filters.labelIds.length > 0 || filters.mirrored;
   const count = narrowed ? `${f.matched.length} / ${rows.length}` : String(rows.length);
   const showAllSites = { label: "Show all sites", icon: <Layers size={16} />, onClick: () => patch({ siteId: null }) };
 
@@ -225,11 +226,11 @@ export function HostsPage() {
     );
   } else if (f.matched.length === 0) {
     list = (
-      <EmptyState
-        icon={<SearchX size={24} />}
-        title="No hosts match"
-        description="Nothing matches this search and these filters."
-        action={f.hasFilters ? { label: "Clear filters", icon: <FilterX size={14} />, onClick: f.clear } : showAllSites}
+      <NoMatches
+        plural="hosts"
+        hint={pillsSet ? "Nothing matches these filters." : "Nothing matches this search."}
+        onClear={f.hasFilters ? f.clear : undefined}
+        clearLabel={pillsSet ? "Clear filters" : "Clear search"}
       />
     );
   } else {
@@ -299,9 +300,10 @@ export function HostsPage() {
             startContent={<Plus size={16} />}
             isDisabled={!canWrite}
             isLoading={createPending}
+            aria-label="Add host"
             onPress={() => setCreateOpen(true)}
           >
-            Add host
+            <span className="max-sm:hidden">Add host</span>
           </Button>
         </ReadOnlyTooltip>
       </header>

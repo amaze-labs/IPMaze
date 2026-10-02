@@ -3,7 +3,9 @@ import { Link } from "react-router-dom";
 import { Plus, Search, Tag } from "lucide-react";
 
 import type { Label } from "@/api/schemas";
+import { NoMatches } from "@/components/common/EmptyState";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
+import { SplitListHead, listCount, splitListPane } from "@/components/common/SplitList";
 import { Button } from "@/components/ui/Button";
 import { TextInput } from "@/components/ui/fields";
 import { cn, plural } from "@/lib/utils";
@@ -12,7 +14,8 @@ import { LabelBadge } from "../LabelBadge";
 export interface LabelListPaneProps {
   labels: Label[];
   counts: Map<string, number>;
-  totalHosts: number;
+  /** Every label, before the search. */
+  total: number;
   selectedId: string | null;
   search: string;
   onSearch: (q: string) => void;
@@ -24,29 +27,26 @@ export interface LabelListPaneProps {
 /** The labels, most-used first, each with the number of hosts carrying it. */
 export function LabelListPane(p: LabelListPaneProps) {
   return (
-    <section
-      aria-label="Label list"
-      className="flex h-full min-h-0 w-full flex-col bg-content1 md:w-[360px] md:shrink-0 md:border-r md:border-foreground/[0.06]"
-    >
+    <section aria-label="Label list" className={splitListPane}>
       <div className="flex flex-col gap-2.5 border-b border-foreground/[0.06] px-4 pb-3 pt-4">
-        <div className="flex items-center gap-2">
-          <h1 className="text-base font-semibold">Labels</h1>
-          <span className="text-xs text-default-400">
-            {p.labels.length} on {plural(p.totalHosts, "host")}
-          </span>
-          <ReadOnlyTooltip show={!p.canWrite}>
-            <Button
-              size="sm"
-              variant="outline"
-              className="ml-auto"
-              startContent={<Plus size={13} />}
-              isDisabled={!p.canWrite}
-              onPress={p.onCreate}
-            >
-              Add label
-            </Button>
-          </ReadOnlyTooltip>
-        </div>
+        <SplitListHead
+          title="Labels"
+          count={listCount(p.labels.length, p.total, p.search.trim() !== "")}
+          action={
+            <ReadOnlyTooltip show={!p.canWrite}>
+              <Button
+                size="sm"
+                variant="outline"
+                startContent={<Plus size={13} />}
+                isDisabled={!p.canWrite}
+                aria-label="Add label"
+                onPress={p.onCreate}
+              >
+                <span className="max-sm:hidden">Add label</span>
+              </Button>
+            </ReadOnlyTooltip>
+          }
+        />
         <TextInput
           ref={p.searchRef}
           aria-label="Search labels"
@@ -54,8 +54,12 @@ export function LabelListPane(p: LabelListPaneProps) {
           value={p.search}
           onValueChange={p.onSearch}
           isClearable
-          size="sm"
-          startContent={<Search size={14} />}
+          startContent={<Search size={16} />}
+          endContent={
+            p.search ? undefined : (
+              <kbd className="hidden rounded-small border border-foreground/[0.1] px-1.5 font-mono text-[11px] text-default-400 md:inline">/</kbd>
+            )
+          }
           autoComplete="off"
           autoCapitalize="off"
           autoCorrect="off"
@@ -64,9 +68,11 @@ export function LabelListPane(p: LabelListPaneProps) {
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto py-1.5">
-        {p.labels.length === 0 ? (
+        {p.labels.length === 0 && p.search.trim() ? (
+          <NoMatches plural="labels" hint="Nothing matches this search." onClear={() => p.onSearch("")} clearLabel="Clear search" className="py-12" />
+        ) : p.labels.length === 0 ? (
           <p className="flex items-center gap-2 px-4 py-6 text-sm text-default-400">
-            <Tag size={14} aria-hidden /> {p.search ? "No label matches." : "No labels yet."}
+            <Tag size={14} aria-hidden /> No labels yet.
           </p>
         ) : (
           p.labels.map((l) => {

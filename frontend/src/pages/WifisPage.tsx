@@ -1,13 +1,13 @@
 import { useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Spinner } from "@heroui/react";
-import { FilterX, Network as NetworkIcon, Plus, RefreshCw, Router, Wifi as WifiIcon } from "lucide-react";
+import { Network as NetworkIcon, Plus, RefreshCw, Router, Wifi as WifiIcon } from "lucide-react";
 
 import { WIFIS_OVERVIEW_KEY, listWifis, listWifisOverview } from "@/api/endpoints/wifis";
 import { listSites } from "@/api/endpoints/sites";
 import type { Site, Wifi, WifiOverview } from "@/api/schemas";
 import { useTenant } from "@/auth/TenantContext";
-import { EmptyState } from "@/components/common/EmptyState";
+import { EmptyState, NoMatches } from "@/components/common/EmptyState";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { Button } from "@/components/ui/Button";
 import { WifiCard } from "@/components/wifis/WifiCard";
@@ -98,8 +98,8 @@ export function WifisPage() {
     setFormOpen(true);
   };
 
-  const filtered =
-    filters.search.trim() !== "" || filters.siteId !== null || filters.security !== null || filters.band !== null;
+  const pillsSet = filters.siteId !== null || filters.security !== null || filters.band !== null;
+  const filtered = filters.search.trim() !== "" || pillsSet;
 
   let body;
   if (wifisQuery.isLoading || overviewQuery.isLoading) {
@@ -172,11 +172,11 @@ export function WifisPage() {
             </p>
           )}
           {shown.length === 0 ? (
-            <EmptyState
-              icon={<FilterX size={24} />}
-              title="No Wi-Fi matches"
-              description="Nothing matches these filters."
-              action={{ label: "Clear filters", icon: <FilterX size={14} />, onClick: () => setFilters(emptyWifiFilters) }}
+            <NoMatches
+              plural="Wi-Fi networks"
+              hint={pillsSet ? "Nothing matches these filters." : "Nothing matches this search."}
+              onClear={() => setFilters(emptyWifiFilters)}
+              clearLabel={pillsSet ? "Clear filters" : "Clear search"}
             />
           ) : (
             <>

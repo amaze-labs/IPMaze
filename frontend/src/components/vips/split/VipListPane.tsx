@@ -4,7 +4,8 @@ import { Layers, MapPin, Network as NetworkIcon, Plus, Search, Waypoints } from 
 
 import type { Cluster, Network, Site, Vip } from "@/api/schemas";
 import { ClusterChip } from "@/components/common/ClusterChip";
-import { EmptyState } from "@/components/common/EmptyState";
+import { EmptyState, NoMatches } from "@/components/common/EmptyState";
+import { SplitListHead, listCount, splitListPane } from "@/components/common/SplitList";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { Button } from "@/components/ui/Button";
 import { SelectInput, SelectItem, TextInput } from "@/components/ui/fields";
@@ -16,6 +17,8 @@ export interface VipListPaneProps {
   vips: Vip[];
   /** How many VIPs the site scope alone leaves (before the search). */
   scopedCount: number;
+  /** Every VIP, before the scope and the search. */
+  total: number;
   networks: Map<string, Network>;
   sites: Map<string, Site>;
   clusters: Map<string, Cluster>;
@@ -52,22 +55,19 @@ export function VipListPane(p: VipListPaneProps) {
   const scopeName = p.siteId ? p.sites.get(p.siteId)?.name : undefined;
 
   return (
-    <section
-      aria-label="VIP list"
-      className="flex h-full min-h-0 w-full flex-col bg-content1 md:w-[360px] md:shrink-0 md:border-r md:border-foreground/[0.06]"
-    >
+    <section aria-label="VIP list" className={splitListPane}>
       <div className="flex flex-col gap-2.5 border-b border-foreground/[0.06] px-4 pb-3 pt-4">
-        <div className="flex items-center gap-2">
-          <h1 className="text-base font-semibold">VIPs</h1>
-          <span className="text-xs text-default-400">
-            {p.siteId ? plural(p.vips.length, "VIP") /* the picker names the site */ : `${p.vips.length} in ${plural(groups.length, "site")}`}
-          </span>
-          <ReadOnlyTooltip show={!p.canWrite}>
-            <Button size="sm" variant="outline" className="ml-auto" startContent={<Plus size={13} />} isDisabled={!p.canWrite} onPress={p.onCreate}>
-              Add VIP
-            </Button>
-          </ReadOnlyTooltip>
-        </div>
+        <SplitListHead
+          title="VIPs"
+          count={listCount(p.vips.length, p.total, !!p.siteId || p.search.trim() !== "")}
+          action={
+            <ReadOnlyTooltip show={!p.canWrite}>
+              <Button size="sm" variant="outline" startContent={<Plus size={13} />} isDisabled={!p.canWrite} aria-label="Add VIP" onPress={p.onCreate}>
+                <span className="max-sm:hidden">Add VIP</span>
+              </Button>
+            </ReadOnlyTooltip>
+          }
+        />
         <TextInput
           ref={p.searchRef}
           aria-label="Search VIPs"
@@ -75,8 +75,12 @@ export function VipListPane(p: VipListPaneProps) {
           value={p.search}
           onValueChange={p.onSearch}
           isClearable
-          size="sm"
-          startContent={<Search size={14} />}
+          startContent={<Search size={16} />}
+          endContent={
+            p.search ? undefined : (
+              <kbd className="hidden rounded-small border border-foreground/[0.1] px-1.5 font-mono text-[11px] text-default-400 md:inline">/</kbd>
+            )
+          }
           autoComplete="off"
           autoCapitalize="off"
           autoCorrect="off"
@@ -114,14 +118,16 @@ export function VipListPane(p: VipListPaneProps) {
           // which site, and offer the way out.
           <EmptyState
             icon={<MapPin size={24} />}
-            title={scopeName ? `Nothing at ${scopeName}` : "Nothing at this site"}
+            title={scopeName ? `No VIPs in ${scopeName}` : "No VIPs in this site"}
             description={scopeName ? "No VIP lives on this site's networks." : "This site no longer exists."}
             action={{ label: "Show all sites", icon: <Layers size={14} />, onClick: () => p.onSiteChange(null) }}
             className="py-12"
           />
+        ) : groups.length === 0 && p.search.trim() ? (
+          <NoMatches plural="VIPs" hint="Nothing matches this search." onClear={() => p.onSearch("")} clearLabel="Clear search" className="py-12" />
         ) : groups.length === 0 ? (
           <p className="flex items-center gap-2 px-4 py-6 text-sm text-default-400">
-            <Waypoints size={14} aria-hidden /> {p.search ? "No VIP matches." : "No VIPs yet."}
+            <Waypoints size={14} aria-hidden /> No VIPs yet.
           </p>
         ) : (
           groups.map(([siteId, byNet]) => {

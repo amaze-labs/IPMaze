@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Spinner } from "@heroui/react";
 import { RefreshCw, Tag, Trash2 } from "lucide-react";
 
 import { deleteLabel, listLabels } from "@/api/endpoints/labels";
@@ -11,6 +10,7 @@ import type { HostOverview, Label } from "@/api/schemas";
 import { useTenant } from "@/auth/TenantContext";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { EmptyState } from "@/components/common/EmptyState";
+import { SplitListShell } from "@/components/common/SplitList";
 import { useFullBleedLayout } from "@/components/layout/PageLayoutContext";
 import { LabelFormModal } from "@/components/labels/LabelFormModal";
 import LabelDetailPane from "@/components/labels/split/LabelDetailPane";
@@ -89,29 +89,32 @@ export function LabelsPage() {
     setFormOpen(true);
   };
 
-  if (labelsQ.isLoading || rowsQ.isLoading) {
+  // Loading and error keep the list pane's heading; the detail side waits.
+  const loading = labelsQ.isLoading || rowsQ.isLoading;
+  if (loading || labelsQ.isError || rowsQ.isError) {
+    const err = (labelsQ.error ?? rowsQ.error) as Error | null;
     return (
-      <div className="flex flex-1 items-center justify-center py-24">
-        <Spinner color="accent" size="lg" />
+      <div className="flex min-h-0 w-full flex-1">
+        <div className="flex w-full flex-col md:w-auto md:min-h-0">
+          <SplitListShell title="Labels" label="Label list">
+            {loading ? undefined : (
+              <EmptyState
+                icon={<Tag size={24} />}
+                title="Couldn't load the labels"
+                description={err?.message}
+                action={{
+                  label: "Retry",
+                  icon: <RefreshCw size={14} />,
+                  onClick: () => {
+                    void labelsQ.refetch();
+                    void rowsQ.refetch();
+                  },
+                }}
+              />
+            )}
+          </SplitListShell>
+        </div>
       </div>
-    );
-  }
-  if (labelsQ.isError || rowsQ.isError) {
-    const err = (labelsQ.error ?? rowsQ.error) as Error;
-    return (
-      <EmptyState
-        icon={<Tag size={24} />}
-        title="Couldn't load the labels"
-        description={err.message}
-        action={{
-          label: "Retry",
-          icon: <RefreshCw size={14} />,
-          onClick: () => {
-            void labelsQ.refetch();
-            void rowsQ.refetch();
-          },
-        }}
-      />
     );
   }
 
@@ -124,7 +127,7 @@ export function LabelsPage() {
         <LabelListPane
           labels={shown}
           counts={counts}
-          totalHosts={rows.length}
+          total={labels.length}
           selectedId={labelId}
           search={search}
           onSearch={setSearch}

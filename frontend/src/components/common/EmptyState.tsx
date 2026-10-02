@@ -1,4 +1,5 @@
 import { ReactNode } from "react";
+import { SearchX, X } from "lucide-react";
 import { twMerge } from "tailwind-merge";
 
 import { Button } from "@/components/ui/Button";
@@ -43,5 +44,34 @@ export function EmptyState({ icon, title, description, action, children, iconCla
       )}
       {children}
     </div>
+  );
+}
+
+/** A list whose search or filters leave nothing, the same on every page:
+ *  "No {plural} match", one hint line, and Clear when there is something to
+ *  clear (a filter or a search). */
+export function NoMatches({
+  plural,
+  hint,
+  onClear,
+  clearLabel = "Clear filters",
+  className,
+}: {
+  /** "sites", "Wi-Fi networks", "VIPs". */
+  plural: string;
+  hint: ReactNode;
+  /** Omitted when nothing is set (the list is empty for another reason). */
+  onClear?: () => void;
+  clearLabel?: string;
+  className?: string;
+}) {
+  return (
+    <EmptyState
+      icon={<SearchX size={24} />}
+      title={`No ${plural} match`}
+      description={hint}
+      action={onClear ? { label: clearLabel, icon: <X size={14} />, onClick: onClear } : undefined}
+      className={className}
+    />
   );
 }

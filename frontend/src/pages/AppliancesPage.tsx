@@ -2,7 +2,7 @@ import { useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { Spinner } from "@heroui/react";
-import { FilterX, MapPin, Plus, RefreshCw, Router, Search } from "lucide-react";
+import { MapPin, Plus, RefreshCw, Router, Search } from "lucide-react";
 
 import { APPLIANCES_OVERVIEW_KEY, listAppliancesOverview } from "@/api/endpoints/appliances";
 import { listNetworks } from "@/api/endpoints/networks";
@@ -13,7 +13,7 @@ import { useTenant } from "@/auth/TenantContext";
 import { ApplianceCard } from "@/components/appliances/ApplianceCard";
 import { ApplianceFormModal } from "@/components/appliances/ApplianceFormModal";
 import { ApplianceKindIcon, KIND_ORDER, KIND_PLURAL } from "@/components/appliances/parts";
-import { EmptyState } from "@/components/common/EmptyState";
+import { EmptyState, NoMatches } from "@/components/common/EmptyState";
 import { Pill } from "@/components/common/Pill";
 import { eyebrow } from "@/components/common/Section";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
@@ -67,6 +67,7 @@ export function AppliancesPage() {
   const shown = scoped.filter((a) => !filters.kind || a.kind === filters.kind);
   const kindCount = (k: ApplianceKind) => scoped.filter((a) => a.kind === k).length;
   const filtered = shown.length !== rows.length;
+  const pillsSet = filters.siteId !== null || filters.kind !== null;
 
   const groups = sites
     .map((s) => ({ site: s, items: shown.filter((a) => a.site_id === s.id).sort(byKindThenName) }))
@@ -76,7 +77,9 @@ export function AppliancesPage() {
   useSearchShortcut(searchRef, { onEscape: () => setFilters({ ...filters, search: "" }) });
 
   let body;
-  if (rowsQ.isLoading) {
+  // The cards are grouped by site: until the sites load, every group is
+  // empty and the page would say "No appliances match".
+  if (rowsQ.isLoading || sitesQ.isLoading) {
     body = (
       <div className="flex items-center justify-center py-24">
         <Spinner color="accent" size="lg" />
@@ -177,11 +180,11 @@ export function AppliancesPage() {
           </div>
 
           {groups.length === 0 ? (
-            <EmptyState
-              icon={<FilterX size={24} />}
-              title="No appliance matches"
-              description="Try another search, site or kind."
-              action={{ label: "Clear filters", icon: <FilterX size={14} />, onClick: () => setFilters(EMPTY) }}
+            <NoMatches
+              plural="appliances"
+              hint={pillsSet ? "Nothing matches these filters." : "Nothing matches this search."}
+              onClear={() => setFilters(EMPTY)}
+              clearLabel={pillsSet ? "Clear filters" : "Clear search"}
             />
           ) : (
             groups.map(({ site, items }) => (
