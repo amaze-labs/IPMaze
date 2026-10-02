@@ -163,11 +163,7 @@ export function SiteDetailHeader({
             )}
           </div>
 
-          {site.description ? (
-            <p className="max-w-3xl text-sm text-default-500">{site.description}</p>
-          ) : (
-            <p className="text-sm italic text-default-400">No description</p>
-          )}
+          {site.description && <p className="max-w-3xl text-sm text-default-500">{site.description}</p>}
         </div>
 
         <div className="flex shrink-0 gap-2">

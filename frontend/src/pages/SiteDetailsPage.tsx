@@ -11,10 +11,11 @@ import { listNetworkUsage, listNetworks } from "@/api/endpoints/networks";
 import { listAppliances } from "@/api/endpoints/appliances";
 import { listOverlays } from "@/api/endpoints/overlays";
 import { useTenant } from "@/auth/TenantContext";
+import { BackLink } from "@/components/common/BackLink";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { EmptyState } from "@/components/common/EmptyState";
 import { NotFound } from "@/components/common/NotFound";
-import { UuidChip } from "@/components/common/UuidChip";
+import { section } from "@/components/common/Section";
 import { SiteFormModal } from "@/components/sites/SiteFormModal";
 import { SiteDetailHeader } from "@/components/sites/detail/SiteDetailHeader";
 import { SiteFactTiles } from "@/components/sites/detail/SiteFactTiles";
@@ -122,9 +123,13 @@ export function SiteDetailsPage() {
   const notFound = siteQuery.isError && isNotFound(siteQuery.error);
 
   if (siteQuery.isLoading) {
+    // The page's chrome stays (the way back), the content area spins.
     return (
-      <div className="flex items-center justify-center py-24">
-        <Spinner color="accent" size="lg" />
+      <div className="pb-12">
+        <BackLink to="/sites" label="Sites" className="mb-3" />
+        <div className="flex items-center justify-center py-24">
+          <Spinner color="accent" size="lg" />
+        </div>
       </div>
     );
   }
@@ -188,8 +193,8 @@ export function SiteDetailsPage() {
         // with a few rows, taller once stacked on a phone) so Bandwidth
         // doesn't jump when the overview lands.
         <div aria-busy="true" aria-label="Loading what lives here and the links">
-          <div className="mb-3.5 h-[320px] animate-pulse rounded-3xl border border-foreground/[0.06] bg-content1/60 sm:h-[200px]" />
-          <div className="mb-3.5 h-[260px] animate-pulse rounded-3xl border border-foreground/[0.06] bg-content1/60 sm:h-[200px]" />
+          <div className={`${section} mb-[18px] h-[320px] animate-pulse sm:h-[200px]`} />
+          <div className={`${section} mb-[18px] h-[260px] animate-pulse sm:h-[200px]`} />
         </div>
       ) : overviewQuery.isError && !isNotFound(overviewQuery.error) ? (
         <RetryNote error={overviewQuery.error} onRetry={() => void overviewQuery.refetch()}>

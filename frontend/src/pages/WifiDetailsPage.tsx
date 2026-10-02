@@ -14,14 +14,14 @@ import { EmptyState } from "@/components/common/EmptyState";
 import { NotFound } from "@/components/common/NotFound";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { UuidChip } from "@/components/common/UuidChip";
-import { OpenInLink, RetryNote, SiteSection } from "@/components/sites/detail/parts";
+import { OpenInLink, RetryNote } from "@/components/sites/detail/parts";
 import { Button } from "@/components/ui/Button";
 import { WifiFormModal } from "@/components/wifis/WifiFormModal";
 import { WifiJoinSheet } from "@/components/wifis/WifiJoinSheet";
 import { BandChips, PASSWORD_MASK, PasswordText, SecurityChip } from "@/components/wifis/parts";
 import { buildWifiQrPayload, copyToClipboard, plural } from "@/lib/utils";
 import { bandNumber, parseBands } from "@/lib/wifi";
-import { detailTitle, eyebrow } from "@/components/common/Section";
+import { detailTitle, eyebrow, section, Section } from "@/components/common/Section";
 import { BackLink } from "@/components/common/BackLink";
 import { Chip } from "@/components/common/Chip";
 import { Timestamps } from "@/components/common/Timestamps";
@@ -31,7 +31,7 @@ const isNotFound = (err: unknown) => err instanceof ApiError && (err.status === 
 const retryUnlessNotFound = (count: number, err: unknown) => !isNotFound(err) && count < 1;
 
 const eyebrowRow = `flex items-center gap-1.5 ${eyebrow}`;
-const tile = "min-w-0 rounded-3xl border border-foreground/[0.06] bg-content1/60 p-4 sm:p-5";
+const tile = `min-w-0 px-[18px] py-4 ${section}`;
 
 /** How to join: the QR, the password (masked until asked) and the join sheet. */
 function JoinTile({ wifi, onJoin }: { wifi: Wifi; onJoin: () => void }) {
@@ -146,7 +146,7 @@ function ReachTile({ site, overview }: { site: WifiOverview["sites"][number]; ov
   );
 }
 
-const row = "grid items-center gap-x-4 gap-y-0.5 border-t border-foreground/[0.06] px-4 py-3 text-[13px] sm:px-5";
+const row = "grid items-center gap-x-4 gap-y-0.5 border-t border-foreground/[0.06] py-2.5 text-[13px] first:border-t-0";
 
 /**
  * `/wifis/:wifiId` — the answer-first Wi-Fi detail: header → how to join +
@@ -268,9 +268,9 @@ export function WifiDetailsPage() {
         </div>
       </header>
 
-      <div className="@container mb-3.5">
+      <div className="@container mb-[18px]">
         <div
-          className="grid grid-cols-1 gap-3.5 @3xl:[grid-template-columns:var(--cols)]"
+          className="grid grid-cols-1 gap-[18px] @3xl:[grid-template-columns:var(--cols)]"
           style={{ "--cols": `minmax(0,1.45fr) repeat(${reachCols}, minmax(0,1fr))` } as React.CSSProperties}
         >
           <JoinTile wifi={wifi} onJoin={() => setJoining(wifi)} />
@@ -296,75 +296,85 @@ export function WifiDetailsPage() {
       )}
 
       {overview && (
-        <SiteSection
+        <Section
           title="Networks it feeds"
-          count={overview.networks.length}
-          hint={
-            <>
+          className="@container mb-[18px]"
+          right={
+            <span className="flex items-center gap-3">
               <OpenInLink to="/networks">Open in Networks</OpenInLink>
-            </>
+              <span className="font-mono tabular-nums">{overview.networks.length}</span>
+            </span>
           }
         >
           {overview.networks.length ? (
-            overview.networks.map((n) => (
-              <div key={n.id} className={`${row} grid-cols-[minmax(0,1fr)_auto] @xl:grid-cols-[180px_minmax(0,1fr)_160px]`}>
-                <Link to={`/networks/${n.id}`} className="font-mono font-medium text-foreground hover:text-link">
-                  {n.subnet}
-                  {n.vlan != null && <span className="ml-2 font-normal text-default-400">VLAN {n.vlan}</span>}
-                </Link>
-                <span className="truncate text-default-500 @max-xl:hidden">{n.description ?? "—"}</span>
-                <span className="inline-flex items-center gap-1.5 truncate text-default-500">
-                  <MapPin size={12} className="text-default-400" aria-hidden />
-                  {siteName.get(n.site_id) ?? "—"}
-                </span>
-              </div>
-            ))
+            <div>
+              {overview.networks.map((n) => (
+                <div key={n.id} className={`${row} grid-cols-[minmax(0,1fr)_auto] @xl:grid-cols-[180px_minmax(0,1fr)_160px]`}>
+                  <Link to={`/networks/${n.id}`} className="font-mono font-medium text-foreground hover:text-link">
+                    {n.subnet}
+                    {n.vlan != null && <span className="ml-2 font-normal text-default-400">VLAN {n.vlan}</span>}
+                  </Link>
+                  <span className="truncate text-default-500 @max-xl:hidden">{n.description ?? "—"}</span>
+                  <span className="inline-flex items-center gap-1.5 truncate text-default-500">
+                    <MapPin size={12} className="text-default-400" aria-hidden />
+                    {siteName.get(n.site_id) ?? "—"}
+                  </span>
+                </div>
+              ))}
+            </div>
           ) : (
-            <p className="border-t border-foreground/[0.06] px-4 py-4 text-[13px] text-default-400 sm:px-5">
+            <p className="text-[13px] text-default-400">
               No network is mapped to {wifi.ssid}. Map its subnet in Networks › Edit › Wi-Fi.
             </p>
           )}
-        </SiteSection>
+        </Section>
       )}
 
       {overview && (
-        <SiteSection
+        <Section
           title="Broadcast by"
-          count={overview.aps.length}
-          hint={<OpenInLink to="/appliances">Open in Appliances</OpenInLink>}
+          className="@container mb-[18px]"
+          right={
+            <span className="flex items-center gap-3">
+              <OpenInLink to="/appliances">Open in Appliances</OpenInLink>
+              <span className="font-mono tabular-nums">{overview.aps.length}</span>
+            </span>
+          }
         >
           {overview.aps.length ? (
-            overview.aps.map((a) => (
-              <div key={a.id} className={`${row} grid-cols-[minmax(0,1fr)_auto] @xl:grid-cols-[180px_minmax(0,1fr)_160px]`}>
-                <span className="inline-flex min-w-0 items-center gap-2">
-                  <Router size={14} className="shrink-0 text-appliance" aria-hidden />
-                  <Link to={`/appliances/${a.id}`} className="truncate font-mono hover:text-link">
-                    {a.name}
-                  </Link>
-                </span>
-                <span className="truncate text-default-500 @max-xl:hidden">
-                  access point{a.model ? ` · ${a.model}` : ""}
-                  {a.management_ip && (
-                    <>
-                      {" "}· mgmt <span className="font-mono">{a.management_ip}</span>
-                    </>
-                  )}
-                </span>
-                <span className="inline-flex items-center gap-1.5 truncate text-default-500">
-                  <MapPin size={12} className="text-default-400" aria-hidden />
-                  {siteName.get(a.site_id) ?? "—"}
-                </span>
-              </div>
-            ))
+            <div>
+              {overview.aps.map((a) => (
+                <div key={a.id} className={`${row} grid-cols-[minmax(0,1fr)_auto] @xl:grid-cols-[180px_minmax(0,1fr)_160px]`}>
+                  <span className="inline-flex min-w-0 items-center gap-2">
+                    <Router size={14} className="shrink-0 text-appliance" aria-hidden />
+                    <Link to={`/appliances/${a.id}`} className="truncate font-mono hover:text-link">
+                      {a.name}
+                    </Link>
+                  </span>
+                  <span className="truncate text-default-500 @max-xl:hidden">
+                    access point{a.model ? ` · ${a.model}` : ""}
+                    {a.management_ip && (
+                      <>
+                        {" "}· mgmt <span className="font-mono">{a.management_ip}</span>
+                      </>
+                    )}
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 truncate text-default-500">
+                    <MapPin size={12} className="text-default-400" aria-hidden />
+                    {siteName.get(a.site_id) ?? "—"}
+                  </span>
+                </div>
+              ))}
+            </div>
           ) : (
-            <p className="border-t border-foreground/[0.06] px-4 py-4 text-[13px] text-default-400 sm:px-5">
+            <p className="text-[13px] text-default-400">
               No access point is recorded broadcasting {wifi.ssid}. Tick it on the AP in Appliances.
             </p>
           )}
-        </SiteSection>
+        </Section>
       )}
 
-      <Timestamps id={wifi.id} created={wifi.created_at} updated={wifi.updated_at} className="mt-1 px-1" />
+      <Timestamps id={wifi.id} created={wifi.created_at} updated={wifi.updated_at} className="px-1" />
 
       <WifiJoinSheet wifi={joining} onClose={() => setJoining(null)} />
       <WifiFormModal

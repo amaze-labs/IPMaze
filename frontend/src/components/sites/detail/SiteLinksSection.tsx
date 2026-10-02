@@ -16,8 +16,7 @@ import { SiteVpnRowActions } from "@/components/sites/SiteVpnSection";
 import { SiteVpnAddRow } from "@/components/sites/SiteVpnAddRow";
 import { cn, pluralWord } from "@/lib/utils";
 import { siteLabel } from "@/lib/siteEmoji";
-import { SiteSection } from "./parts";
-import { tableHead } from "@/components/common/Section";
+import { Section, tableHead } from "@/components/common/Section";
 
 export interface SiteLinksSectionProps {
   /** The site being viewed ("this side" of every link). */
@@ -120,19 +119,22 @@ export function SiteLinksSection({ siteId, overview, sites }: SiteLinksSectionPr
     row.kind === "vpn" ? <SiteVpnRowActions vpnId={row.vpn.id} vpn={recordById.get(row.vpn.id)} /> : null;
 
   return (
-    <SiteSection
+    <Section
       title="Links to other sites"
-      count={rows.length > 0 ? rows.length : undefined}
-      hint={
-        rows.length > 0 && (
-          <span className="text-[11px] text-default-400">
-            <span className={mono}>{peerCount}</span> {pluralWord(peerCount, "peer site")}
-            <span className="hidden sm:inline"> · state derived, never stored</span>
+      className="mb-[18px]"
+      right={
+        rows.length > 0 ? (
+          <span className="flex items-center gap-3">
+            <span>
+              <span className={mono}>{peerCount}</span> {pluralWord(peerCount, "peer site")}
+              <span className="hidden sm:inline"> · state derived, never stored</span>
+            </span>
+            <span className={mono}>{rows.length}</span>
           </span>
-        )
+        ) : undefined
       }
     >
-      <div className="border-t border-foreground/[0.06] px-4 py-3.5 sm:px-5 @container space-y-3">
+      <div className="@container space-y-3">
         {rows.length === 0 ? (
           <p className="text-xs text-default-400">
             No links to other sites yet: no site-to-site VPN, and no overlay advertises a route here.
@@ -187,7 +189,7 @@ export function SiteLinksSection({ siteId, overview, sites }: SiteLinksSectionPr
 
         <SiteVpnAddRow siteId={siteId} />
       </div>
-    </SiteSection>
+    </Section>
   );
 }
 

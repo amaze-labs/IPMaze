@@ -5,9 +5,9 @@ import { Check, Copy, Layers, Network as NetworkIcon, Router, Server, Wifi } fro
 import type { ApplianceKind, Network, NetworkAppliance, SiteOverview } from "@/api/schemas";
 import { ClusterChip } from "@/components/common/ClusterChip";
 import { useCopyOnClick } from "@/components/common/CopyableValue";
-import { OpenInLink, SiteSection } from "./parts";
-import { plural } from "@/lib/utils";
-import { eyebrow } from "@/components/common/Section";
+import { OpenInLink } from "./parts";
+import { cn, plural } from "@/lib/utils";
+import { eyebrow, Section } from "@/components/common/Section";
 
 export interface SiteLivesHereSectionProps {
   siteId: string;
@@ -27,33 +27,39 @@ const KIND: Record<ApplianceKind, { label: string; short: string; icon: typeof R
 const KIND_ORDER: ApplianceKind[] = ["router", "switch", "ap"];
 
 
-function Stat({ label, icon, value, sub }: { label: string; icon: ReactNode; value: number; sub: ReactNode }) {
+/** A count, and what it is made of; a zero says nothing more ("0", not
+ *  "0 · none"). */
+function Stat({ label, icon, value, sub, className }: {
+  label: string; icon: ReactNode; value: number; sub: ReactNode; className?: string;
+}) {
   return (
-    <div className="min-w-0 border-foreground/[0.05] px-4 py-3 sm:px-5 @3xl:border-r @3xl:last:border-r-0">
-      <div className="flex items-center gap-1.5 text-[10px] uppercase tracking-[0.16em] text-default-400">
+    <div className={cn("min-w-0 border-foreground/[0.06] @3xl:pr-[18px]", className)}>
+      <div className={`flex items-center gap-1.5 ${eyebrow}`}>
         {icon}
         {label}
       </div>
       <div className="mt-0.5 font-mono text-xl font-medium tabular-nums">{value}</div>
-      <div className="truncate text-[11.5px] text-default-400">{sub}</div>
+      {value > 0 && <div className="truncate text-[11.5px] text-default-400">{sub}</div>}
     </div>
   );
 }
 
+/** A group inside the section: its eyebrow, then a link and the plain count
+ *  on the right, as on the section's own heading. */
 function SubHeader({ label, count, right }: { label: string; count: number; right?: ReactNode }) {
   return (
-    <div className={`flex items-center gap-2 border-t border-foreground/[0.05] px-4 pb-1 pt-2.5 sm:px-5 ${eyebrow}`}>
-      {label}
-      <span className="rounded-full border border-foreground/[0.08] px-1.5 font-mono text-[11px] normal-case leading-4 tracking-normal">
-        {count}
+    <div className="mt-3 flex items-center gap-2 border-t border-foreground/[0.06] pb-1 pt-3">
+      <h3 className={eyebrow}>{label}</h3>
+      <span className="ml-auto flex items-center gap-3 text-xs text-default-400">
+        {right}
+        <span className="font-mono tabular-nums">{count}</span>
       </span>
-      {right && <span className="ml-auto text-[11.5px] normal-case tracking-normal">{right}</span>}
     </div>
   );
 }
 
 const LROW =
-  "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-0.5 border-t border-foreground/[0.04] px-4 py-2 text-[12.5px] first-of-type:border-t-0 sm:px-5 @3xl:grid-cols-[minmax(10rem,14rem)_minmax(0,1fr)_auto]";
+  "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-0.5 border-t border-foreground/[0.06] py-2 text-[12.5px] first-of-type:border-t-0 @3xl:grid-cols-[minmax(10rem,14rem)_minmax(0,1fr)_auto]";
 
 function CopyIp({ ip }: { ip: string }) {
   const { copied, copy } = useCopyOnClick(ip);
@@ -98,31 +104,39 @@ export function SiteLivesHereSection({ siteId, overview, appliances, networks = 
   const byKind = KIND_ORDER.filter((k) => a[k] > 0).map((k) => `${a[k]} ${KIND[k].short}`);
 
   return (
-    <SiteSection
+    <Section
       title="What lives here"
-      hint={
-        <>
-          <span title="A host is at the site all its non-overlay interfaces are on">site derived from interfaces</span>
+      className="@container mb-[18px]"
+      right={
+        <span className="flex items-center gap-3">
+          <span className="max-sm:hidden" title="A host is at the site all its non-overlay interfaces are on">
+            site derived from interfaces
+          </span>
           <OpenInLink to={`/hosts?site=${siteId}`}>Open in Hosts</OpenInLink>
-        </>
+        </span>
       }
     >
-      <div className="grid grid-cols-2 border-t border-foreground/[0.05] @3xl:grid-cols-3">
+      <div className="grid grid-cols-2 gap-x-4 gap-y-3 @3xl:grid-cols-3 @3xl:gap-x-0">
         <Stat
           label="Hosts"
           icon={<Server size={12} />}
           value={overview.hosts}
-          sub={overview.hosts ? `${overview.physical} physical · ${plural(overview.virtual, "VM")}` : "none"}
+          sub={`${overview.physical} physical · ${plural(overview.virtual, "VM")}`}
         />
         <Stat
           label="Clusters"
           icon={<Layers size={12} />}
           value={clusters.length}
-          sub={clusters.length ? clusters.map((c) => c.name).join(" · ") : "none"}
+          sub={clusters.map((c) => c.name).join(" · ")}
+          className="@3xl:border-l @3xl:pl-[18px]"
         />
-        <div className="col-span-2 border-t border-foreground/[0.05] @3xl:col-span-1 @3xl:border-t-0">
-          <Stat label="Appliances" icon={<Router size={12} />} value={applianceTotal} sub={byKind.length ? byKind.join(" · ") : "none"} />
-        </div>
+        <Stat
+          label="Appliances"
+          icon={<Router size={12} />}
+          value={applianceTotal}
+          sub={byKind.join(" · ")}
+          className="col-span-2 border-t pt-3 @3xl:col-span-1 @3xl:border-l @3xl:border-t-0 @3xl:pl-[18px] @3xl:pt-0"
+        />
       </div>
 
       {clusters.length > 0 && (
@@ -159,9 +173,9 @@ export function SiteLivesHereSection({ siteId, overview, appliances, networks = 
         right={here.length > 0 ? <OpenInLink to={`/appliances?site=${siteId}`}>Open in Appliances</OpenInLink> : undefined}
       />
       {here.length === 0 ? (
-        <p className="px-4 pb-3.5 pt-1 text-xs text-default-400 sm:px-5">No appliances at this site.</p>
+        <p className="pt-1 text-xs text-default-400">No appliances at this site.</p>
       ) : (
-        <div className="pb-1">
+        <div>
           {here.map((app) => {
             const K = KIND[app.kind];
             const Icon = K.icon;
@@ -200,6 +214,6 @@ export function SiteLivesHereSection({ siteId, overview, appliances, networks = 
           })}
         </div>
       )}
-    </SiteSection>
+    </Section>
   );
 }

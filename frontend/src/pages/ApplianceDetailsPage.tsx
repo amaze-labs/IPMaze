@@ -401,15 +401,21 @@ export function ApplianceDetailsPage() {
 
       <div className="mb-[18px] grid gap-[18px] @3xl:grid-cols-2">
         <Section title="Hosts" right={toHosts.length}>
-          {toHosts.map((p) => (
-            <ConnectionRow key={p.id} a={a} p={p} onSelect={() => open(p.id)} />
-          ))}
+          {/* Wrapped, so the first row is :first-child and drops its rule. */}
+          <div>
+            {toHosts.map((p) => (
+              <ConnectionRow key={p.id} a={a} p={p} onSelect={() => open(p.id)} />
+            ))}
+          </div>
           {toHosts.length === 0 && <p className="text-[13px] text-default-400">No host plugged in.</p>}
         </Section>
         <Section title={isAp ? "Uplink" : "Appliances"} right={toAppliances.length}>
-          {toAppliances.map((p) => (
-            <ConnectionRow key={p.id} a={a} p={p} onSelect={() => open(p.id)} />
-          ))}
+          {/* Wrapped, so the first row is :first-child and drops its rule. */}
+          <div>
+            {toAppliances.map((p) => (
+              <ConnectionRow key={p.id} a={a} p={p} onSelect={() => open(p.id)} />
+            ))}
+          </div>
           {toAppliances.length === 0 && <p className="text-[13px] text-default-400">{isAp ? "Not connected." : "None."}</p>}
         </Section>
       </div>

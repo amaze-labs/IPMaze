@@ -3,8 +3,7 @@ import { ExternalLink } from "lucide-react";
 
 import type { Site } from "@/api/schemas";
 import { CopyableValue } from "@/components/common/CopyableValue";
-import { SiteSection } from "./parts";
-import { tableHead } from "@/components/common/Section";
+import { Section, tableHead } from "@/components/common/Section";
 
 // MiniMap is code-split: react-leaflet + leaflet (+ their CSS) only ship
 // once a page that mounts a map renders.
@@ -32,34 +31,34 @@ export function SiteLocationSection({ site }: SiteLocationSectionProps) {
   const osm = `https://www.openstreetmap.org/?mlat=${lat}&mlon=${lon}#map=13/${lat}/${lon}`;
 
   return (
-    <SiteSection
+    <Section
       title="Location"
-      hint={
+      className="@container mb-[18px]"
+      right={
         <a
           href={osm}
           target="_blank"
           rel="noreferrer"
-          className="inline-flex items-center gap-1 text-[11px] text-link hover:underline underline-offset-2"
+          className="inline-flex items-center gap-1 text-link hover:underline underline-offset-2"
         >
           OpenStreetMap <ExternalLink size={11} />
         </a>
       }
     >
-      <div className="@container border-t border-foreground/[0.06]">
-        <div className="grid @2xl:grid-cols-[minmax(0,1fr)_16rem]">
-          <div className="aspect-[4/3] @md:aspect-[16/7] w-full bg-content2">
-            <Suspense fallback={<div className="h-full w-full bg-content2/40 animate-pulse" />}>
-              <MiniMap latitude={lat} longitude={lon} showAttribution />
-            </Suspense>
-          </div>
-          <div className="px-5 sm:px-6 py-4 border-t @2xl:border-t-0 @2xl:border-l border-foreground/[0.05]">
-            <div className={`mb-1 ${tableHead}`}>Coordinates</div>
-            <CopyableValue value={decimal} kind="coordinates" className="font-mono tabular-nums text-[13px] text-foreground">
-              {hemi(lat, "N", "S", 4)}, {hemi(lon, "E", "W", 4)}
-            </CopyableValue>
-          </div>
+      <div className="grid gap-4 @2xl:grid-cols-[minmax(0,1fr)_16rem]">
+        {/* Clipped, not only rounded: the tiles are positioned layers. */}
+        <div className="isolate aspect-[4/3] w-full overflow-hidden rounded-2xl [clip-path:inset(0_round_1rem)] bg-content2 @md:aspect-[16/7]">
+          <Suspense fallback={<div className="h-full w-full bg-content2/40 animate-pulse" />}>
+            <MiniMap latitude={lat} longitude={lon} showAttribution />
+          </Suspense>
+        </div>
+        <div>
+          <div className={`mb-1 ${tableHead}`}>Coordinates</div>
+          <CopyableValue value={decimal} kind="coordinates" className="font-mono tabular-nums text-[13px] text-foreground">
+            {hemi(lat, "N", "S", 4)}, {hemi(lon, "E", "W", 4)}
+          </CopyableValue>
         </div>
       </div>
-    </SiteSection>
+    </Section>
   );
 }

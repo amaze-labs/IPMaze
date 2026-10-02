@@ -19,7 +19,7 @@ import { Segmented } from "@/components/common/Segmented";
 import { GBIT_THRESHOLD_MBPS, formatMbps } from "@/lib/siteFormat";
 import { cn, pluralWord } from "@/lib/utils";
 import { SiteSpeedtestTable } from "./SiteSpeedtestTable";
-import { SiteSection } from "./parts";
+import { Section } from "@/components/common/Section";
 import { type ChartPoint, withGaps } from "@/lib/speedtestGaps";
 
 // Line colours are fixed (download blue / upload red) on purpose: the
@@ -65,11 +65,11 @@ export function SiteBandwidthSection({ site }: SiteBandwidthSectionProps) {
   // up), so an empty chart section would only repeat it.
   if (historyQuery.isSuccess && !hasData) return null;
   return (
-    <SiteSection
+    <Section
       title="Bandwidth, 30 days"
-      hint={hasData ? <Segmented label="Chart or table" size="sm" value={view} onChange={setView} options={VIEWS} /> : undefined}
+      className="mb-[18px]"
+      right={hasData ? <Segmented label="Chart or table" size="sm" value={view} onChange={setView} options={VIEWS} /> : undefined}
     >
-      <div className="border-t border-foreground/[0.06] px-4 py-3.5 sm:px-5">
       {historyQuery.isLoading ? (
         <div className="h-[240px] rounded-2xl bg-content2/40 animate-pulse" aria-busy="true" />
       ) : historyQuery.isError ? (
@@ -77,8 +77,7 @@ export function SiteBandwidthSection({ site }: SiteBandwidthSectionProps) {
       ) : (
         <Body site={site} series={series} view={view} history={history ?? []} />
       )}
-      </div>
-    </SiteSection>
+    </Section>
   );
 }
 
