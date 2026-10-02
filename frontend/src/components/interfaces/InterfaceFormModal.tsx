@@ -8,15 +8,24 @@ import {
   updateInterface,
 } from "@/api/endpoints/interfaces";
 import { listSites } from "@/api/endpoints/sites";
+import { listHosts } from "@/api/endpoints/hosts";
 import { getNextIp } from "@/api/endpoints/networks";
 import { ApiError, formatApiError } from "@/api/client";
-import { networkSearchText } from "@/lib/networks";
+import { networkSearchText, networkLabel } from "@/lib/networks";
 import { EntityAutocomplete } from "@/components/common/EntityAutocomplete";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
+import { Segmented } from "@/components/common/Segmented";
 import { useTenant } from "@/auth/TenantContext";
 import { Button } from "@/components/ui/Button";
 import { TextInput, ToggleSwitch, fieldLabel, fieldLabelSuffix } from "@/components/ui/fields";
-import { Modal, ModalBody, ModalFooter, ModalHeader } from "@/components/ui/Modal";
+import {
+  Modal,
+  ModalBody,
+  ModalError,
+  ModalFooter,
+  ModalHeader,
+  ModalSection,
+} from "@/components/ui/Modal";
 
 // The normalized values handed back when STAGING an interface during host
 // creation (no host_id yet). Mirrors the persisted payload minus host_id.
@@ -226,12 +235,35 @@ export function InterfaceFormModal({
     return m;
   }, [sitesQuery.data]);
 
-  // Kept to just the subnet — extra context (site name, VLAN) lives
-  // in the dropdown row's `description` slot instead. textValue is
-  // what HeroUI shows in the trigger after pick, so anything else
-  // would pollute that display.
   const searchNetwork = (n: Network) =>
     networkSearchText(n, siteNameById.get(n.site_id));
+
+  // The host's name for the header, from the host list the host editor
+  // already holds in the cache. Absent while staging (no host yet).
+  const hostsQuery = useQuery({
+    queryKey: ["hosts"],
+    queryFn: listHosts,
+    enabled: isOpen && !!hostId,
+  });
+  const hostName = hostId
+    ? hostsQuery.data?.find((h) => h.id === hostId)?.hostname
+    : undefined;
+  const ifaceName = iface?.name ?? stagedValues?.name;
+  const context =
+    isEdit && ifaceName ? (
+      hostName ? (
+        <>
+          <span className="font-mono">{hostName}</span> ·{" "}
+          <span className="font-mono">{ifaceName}</span>
+        </>
+      ) : (
+        <span className="font-mono">{ifaceName}</span>
+      )
+    ) : hostName ? (
+      <span className="font-mono">{hostName}</span>
+    ) : (
+      "A network interface"
+    );
 
   return (
     <Modal
@@ -243,16 +275,10 @@ export function InterfaceFormModal({
     >
       {(close) => (
         <>
-          <ModalHeader className="flex flex-col gap-0.5 pb-4">
-            <span className="text-[10px] uppercase tracking-[0.22em] text-primary-300 font-medium">
-              {isEdit ? "Edit interface" : "New interface"}
-            </span>
-            <span className="text-xl font-semibold tracking-tight font-mono leading-tight">
-              {isEdit
-                ? iface?.name ?? stagedValues?.name ?? "Edit interface"
-                : "Add a new interface"}
-            </span>
-          </ModalHeader>
+          <ModalHeader
+            title={isEdit ? "Edit interface" : "New interface"}
+            context={context}
+          />
 
           <ModalBody className="py-5">
             <form
@@ -267,7 +293,7 @@ export function InterfaceFormModal({
                 }
                 mutation.mutate(values);
               })}
-              className="space-y-5"
+              className="flex flex-col gap-5"
             >
               {/* Name */}
               <div>
@@ -297,235 +323,222 @@ export function InterfaceFormModal({
                 />
               </div>
 
-              {/* Network */}
-              <div>
-                <label htmlFor="iface-network" className={fieldLabel}>
-                  Network{" "}
-                  <span className={fieldLabelSuffix}>
-                    (optional)
-                  </span>
-                </label>
-                <Controller
-                  control={control}
-                  name="network_id"
-                  render={({ field }) => (
-                    <EntityAutocomplete<Network>
-                      id="iface-network"
-                      ariaLabel="Network"
-                      items={networkItems}
-                      value={field.value}
-                      onChange={(id) => {
-                        const nid = id ?? "";
-                        field.onChange(nid);
-                        setNetworkFull(false);
-                        if (nid && addressingWatch === "static") {
-                          // Auto-fill (overwrite) the IP with the next free
-                          // address for the chosen network. Suppressed for
-                          // DHCP: the address is not ours to pick, and
-                          // filling it in was exactly what forced people to
-                          // delete it again (#134).
-                          nextIpMutation.mutate(nid);
-                        } else {
-                          // No network, or no address of our own ⇒ no IP.
-                          setValue("ip", "", { shouldValidate: true });
+              <ModalSection title="Addressing">
+                {/* Network */}
+                <div>
+                  <label htmlFor="iface-network" className={fieldLabel}>
+                    Network{" "}
+                    <span className={fieldLabelSuffix}>
+                      (optional)
+                    </span>
+                  </label>
+                  <Controller
+                    control={control}
+                    name="network_id"
+                    render={({ field }) => (
+                      <EntityAutocomplete<Network>
+                        id="iface-network"
+                        ariaLabel="Network"
+                        items={networkItems}
+                        value={field.value}
+                        onChange={(id) => {
+                          const nid = id ?? "";
+                          field.onChange(nid);
+                          setNetworkFull(false);
+                          if (nid && addressingWatch === "static") {
+                            // Auto-fill (overwrite) the IP with the next free
+                            // address for the chosen network. Suppressed for
+                            // DHCP: the address is not ours to pick, and
+                            // filling it in was exactly what forced people to
+                            // delete it again (#134).
+                            nextIpMutation.mutate(nid);
+                          } else {
+                            // No network, or no address of our own ⇒ no IP.
+                            setValue("ip", "", { shouldValidate: true });
+                          }
+                        }}
+                        getKey={(n) => n.id}
+                        searchText={searchNetwork}
+                        getLabel={networkLabel}
+                        inputClassName="font-mono"
+                        sortBy={(a, b) =>
+                          a.subnet.localeCompare(b.subnet, undefined, {
+                            sensitivity: "base",
+                          })
                         }
-                      }}
-                      getKey={(n) => n.id}
-                      searchText={searchNetwork}
-                      sortBy={(a, b) =>
-                        a.subnet.localeCompare(b.subnet, undefined, {
-                          sensitivity: "base",
-                        })
-                      }
-                      getTitle={(n) => (
-                        <span className="font-mono">{n.subnet}</span>
-                      )}
-                      getDescription={(n) => {
-                        const siteName = siteNameById.get(n.site_id);
-                        const parts = [
-                          siteName,
-                          n.vlan != null ? `VLAN ${n.vlan}` : null,
-                        ].filter(Boolean) as string[];
-                        return parts.length > 0
-                          ? parts.join("  ·  ")
-                          : undefined;
-                      }}
-                      placeholder="No network"
-                      emptyPlaceholder="No networks yet — create one first"
-                    />
-                  )}
-                />
-              </div>
+                        getTitle={(n) => (
+                          <span className="font-mono">{n.subnet}</span>
+                        )}
+                        getDescription={(n) => {
+                          const siteName = siteNameById.get(n.site_id);
+                          const parts = [
+                            siteName,
+                            n.vlan != null ? `VLAN ${n.vlan}` : null,
+                          ].filter(Boolean) as string[];
+                          return parts.length > 0
+                            ? parts.join("  ·  ")
+                            : undefined;
+                        }}
+                        placeholder="No network"
+                        emptyPlaceholder="No networks yet — create one first"
+                      />
+                    )}
+                  />
+                </div>
 
-              {/* Addressing — what a missing IP means here (#134). */}
-              <div>
-                <label className={fieldLabel}>Addressing</label>
-                <Controller
-                  control={control}
-                  name="addressing"
-                  render={({ field }) => (
-                    <div
-                      role="radiogroup"
-                      aria-label="Addressing"
-                      className="grid grid-cols-3 gap-1.5"
-                    >
-                      {ADDRESSING_MODES.map((m) => {
-                        const active = field.value === m.value;
-                        return (
-                          <button
-                            key={m.value}
-                            type="button"
-                            role="radio"
-                            aria-checked={active}
-                            title={m.hint}
-                            onClick={() => {
-                              field.onChange(m.value);
-                              if (m.value === "static") {
-                                // Coming back to static with a network
-                                // chosen: offer the next free address again.
-                                if (networkWatch) {
-                                  nextIpMutation.mutate(networkWatch);
-                                }
-                              } else {
-                                setValue("ip", "", { shouldValidate: true });
-                                setNetworkFull(false);
-                              }
-                            }}
-                            className={
-                              "rounded-lg border px-2 py-2 text-center text-xs transition-colors " +
-                              (active
-                                ? "border-primary/50 bg-primary/10 text-foreground"
-                                : "border-foreground/[0.08] bg-foreground/[0.02] text-default-500 hover:text-foreground hover:bg-foreground/[0.04]")
+                {/* Addressing — what a missing IP means here (#134). */}
+                <div>
+                  <label className={fieldLabel}>Mode</label>
+                  <Controller
+                    control={control}
+                    name="addressing"
+                    render={({ field }) => (
+                      <Segmented<Addressing>
+                        label="Addressing"
+                        value={field.value}
+                        onChange={(v) => {
+                          field.onChange(v);
+                          if (v === "static") {
+                            // Coming back to static with a network
+                            // chosen: offer the next free address again.
+                            if (networkWatch) {
+                              nextIpMutation.mutate(networkWatch);
                             }
-                          >
-                            {m.label}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
-                />
-                <p className="text-[11px] text-default-500/80 mt-1.5 pl-1">
-                  {
-                    ADDRESSING_MODES.find((m) => m.value === addressingWatch)
-                      ?.hint
-                  }
-                </p>
-              </div>
-
-              {/* IP + MAC */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label htmlFor="iface-ip" className={fieldLabel}>
-                    IP address{" "}
-                    <span className={fieldLabelSuffix}>
-                      (optional)
-                    </span>
-                  </label>
-                  <Controller
-                    control={control}
-                    name="ip"
-                    rules={{
-                      pattern: {
-                        // Allow an empty field; only enforce IPv4 shape when
-                        // a value is present.
-                        value: /^(?:\d{1,3}(?:\.\d{1,3}){3})?$/,
-                        message: "Must be a valid IPv4",
-                      },
-                    }}
-                    render={({ field }) => (
-                      <TextInput
-                        {...field}
-                        id="iface-ip"
-                        aria-label="IP address"
-                        // No network, or an address we don't own ⇒ the
-                        // field is not ours to fill.
-                        isDisabled={!ipEditable}
-                        isInvalid={!!errors.ip}
-                        errorMessage={errors.ip?.message}
-                        autoCapitalize="off"
-                        autoCorrect="off"
-                        spellCheck="false"
-                        placeholder={
-                          addressingWatch === "dhcp"
-                            ? "Assigned by DHCP"
-                            : addressingWatch === "none"
-                              ? "No address"
-                              : networkWatch
-                                ? undefined
-                                : "Select a network first"
-                        }
+                          } else {
+                            setValue("ip", "", { shouldValidate: true });
+                            setNetworkFull(false);
+                          }
+                        }}
+                        options={ADDRESSING_MODES.map((m) => ({
+                          id: m.value,
+                          label: m.label,
+                        }))}
                       />
                     )}
                   />
-                  {networkFull && (
-                    <p className="text-xs text-warning mt-1 pl-1">
-                      No free static address — enter an IP manually.
-                    </p>
-                  )}
+                  <p className="text-[11px] text-default-500/80 mt-1.5 pl-1">
+                    {
+                      ADDRESSING_MODES.find((m) => m.value === addressingWatch)
+                        ?.hint
+                    }
+                  </p>
                 </div>
+
+                {/* IP + MAC */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label htmlFor="iface-ip" className={fieldLabel}>
+                      IP address{" "}
+                      <span className={fieldLabelSuffix}>
+                        (optional)
+                      </span>
+                    </label>
+                    <Controller
+                      control={control}
+                      name="ip"
+                      rules={{
+                        pattern: {
+                          // Allow an empty field; only enforce IPv4 shape when
+                          // a value is present.
+                          value: /^(?:\d{1,3}(?:\.\d{1,3}){3})?$/,
+                          message: "Must be a valid IPv4",
+                        },
+                      }}
+                      render={({ field }) => (
+                        <TextInput
+                          {...field}
+                          id="iface-ip"
+                          aria-label="IP address"
+                          inputClassName="font-mono"
+                          // No network, or an address we don't own ⇒ the
+                          // field is not ours to fill.
+                          isDisabled={!ipEditable}
+                          isInvalid={!!errors.ip}
+                          errorMessage={errors.ip?.message}
+                          autoCapitalize="off"
+                          autoCorrect="off"
+                          spellCheck="false"
+                          placeholder={
+                            addressingWatch === "dhcp"
+                              ? "Assigned by DHCP"
+                              : addressingWatch === "none"
+                                ? "No address"
+                                : networkWatch
+                                  ? undefined
+                                  : "Select a network first"
+                          }
+                        />
+                      )}
+                    />
+                    {networkFull && (
+                      <p className="text-xs text-warning mt-1 pl-1">
+                        No free static address — enter an IP manually.
+                      </p>
+                    )}
+                  </div>
+                  <div>
+                    <label htmlFor="iface-mac" className={fieldLabel}>
+                      MAC{" "}
+                      <span className={fieldLabelSuffix}>
+                        (optional)
+                      </span>
+                    </label>
+                    <Controller
+                      control={control}
+                      name="mac"
+                      render={({ field }) => (
+                        <TextInput
+                          {...field}
+                          id="iface-mac"
+                          aria-label="MAC address"
+                          inputClassName="font-mono"
+                          isInvalid={!!errors.mac}
+                          errorMessage={errors.mac?.message}
+                          autoCapitalize="off"
+                          autoCorrect="off"
+                          spellCheck="false"
+                        />
+                      )}
+                    />
+                  </div>
+                </div>
+
+                {/* Tagged switch */}
                 <div>
-                  <label htmlFor="iface-mac" className={fieldLabel}>
-                    MAC{" "}
-                    <span className={fieldLabelSuffix}>
-                      (optional)
-                    </span>
-                  </label>
                   <Controller
                     control={control}
-                    name="mac"
+                    name="tagged"
                     render={({ field }) => (
-                      <TextInput
-                        {...field}
-                        id="iface-mac"
-                        aria-label="MAC address"
-                        isInvalid={!!errors.mac}
-                        errorMessage={errors.mac?.message}
-                        autoCapitalize="off"
-                        autoCorrect="off"
-                        spellCheck="false"
-                      />
-                    )}
-                  />
-                </div>
-              </div>
-
-              {/* Tagged switch */}
-              <div>
-                <Controller
-                  control={control}
-                  name="tagged"
-                  render={({ field }) => (
-                    <div className="flex items-center justify-between gap-4 p-4 rounded-2xl bg-foreground/[0.03] border border-foreground/[0.06]">
-                      <div className="leading-tight">
-                        <p className="text-sm font-medium">Tagged</p>
-                        <p className="text-xs text-default-500 mt-0.5">
-                          Traffic arrives with a VLAN tag (802.1Q). Leave off for untagged / access traffic.
-                        </p>
+                      <div className="flex items-center justify-between gap-4">
+                        <div className="leading-tight">
+                          <p className="text-sm font-medium">Tagged</p>
+                          <p className="text-xs text-default-500 mt-0.5">
+                            Traffic arrives with a VLAN tag (802.1Q). Leave off for untagged / access traffic.
+                          </p>
+                        </div>
+                        <ToggleSwitch
+                          size="md"
+                          isSelected={!!field.value}
+                          onValueChange={field.onChange}
+                          aria-label="Tagged"
+                        />
                       </div>
-                      <ToggleSwitch
-                        size="md"
-                        isSelected={!!field.value}
-                        onValueChange={field.onChange}
-                        aria-label="Tagged"
-                      />
-                    </div>
-                  )}
-                />
-              </div>
-
-              {mutation.isError && (
-                <div className="rounded-lg bg-danger/10 border border-danger/20 px-3 py-2 text-xs text-danger">
-                  {formatApiError(mutation.error, {
-                      conflict: "An interface with this IP already exists in this network.",
-                    })}
+                    )}
+                  />
                 </div>
-              )}
+              </ModalSection>
+
+              <ModalError>
+                {mutation.isError &&
+                  formatApiError(mutation.error, {
+                    conflict: "An interface with this IP already exists in this network.",
+                  })}
+              </ModalError>
             </form>
           </ModalBody>
 
-          <ModalFooter className="pt-4">
-            <Button variant="ghost" className="!rounded-2xl" onPress={close}>
+          <ModalFooter>
+            <Button variant="outline" onPress={close}>
               Cancel
             </Button>
             <ReadOnlyTooltip show={!canWrite}>
@@ -533,7 +546,6 @@ export function InterfaceFormModal({
                 type="submit"
                 form="interface-form"
                 variant="primary"
-                className="!rounded-2xl shadow-glow-sm font-medium"
                 isLoading={isSubmitting || mutation.isPending}
                 isDisabled={!canWrite}
               >

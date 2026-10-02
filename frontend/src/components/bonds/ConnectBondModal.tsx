@@ -9,7 +9,13 @@ import { EntityAutocomplete } from "@/components/common/EntityAutocomplete";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { useTenant } from "@/auth/TenantContext";
 import { Button } from "@/components/ui/Button";
-import { Modal, ModalBody, ModalFooter, ModalHeader } from "@/components/ui/Modal";
+import {
+  Modal,
+  ModalBody,
+  ModalError,
+  ModalFooter,
+  ModalHeader,
+} from "@/components/ui/Modal";
 import { invalidateWiring } from "@/components/bonds/wiring";
 import { fieldLabel } from "@/components/ui/fields";
 import { plural } from "@/lib/utils";
@@ -61,20 +67,21 @@ export function ConnectBondModal({
         if (!open) onClose();
       }}
       size="md"
+      fit
     >
       {(close) => (
         <>
-          <ModalHeader className="flex flex-col gap-0.5 pb-4">
-            <span className="text-[10px] uppercase tracking-[0.22em] text-primary-300 font-medium">
-              Connect bond
-            </span>
-            <span className="text-xl font-semibold tracking-tight font-mono leading-tight">
-              {bond ? bond.name : "Connect"}
-            </span>
-          </ModalHeader>
+          {/* The context is the bond as its owner names it ("sw-core ·
+              lag1"): the same label the peers are listed under. */}
+          <ModalHeader
+            title="Connect bond"
+            context={
+              bond ? <span className="font-mono">{peerLabel(bond)}</span> : undefined
+            }
+          />
 
           <ModalBody className="py-5">
-            <div className="space-y-5">
+            <div className="flex flex-col gap-5">
               <div>
                 <label htmlFor="peer-bond" className={fieldLabel}>
                   Peer bond
@@ -92,7 +99,8 @@ export function ConnectBondModal({
                       sensitivity: "base",
                     })
                   }
-                  getTitle={(b) => peerLabel(b)}
+                  getTitle={(b) => <span className="font-mono">{peerLabel(b)}</span>}
+                  inputClassName="font-mono"
                   getDescription={(b) =>
                     `${b.member_ids.length} members · ${b.mode}`
                   }
@@ -115,16 +123,12 @@ export function ConnectBondModal({
                 </div>
               )}
 
-              {mutation.isError && (
-                <div className="rounded-lg bg-danger/10 border border-danger/20 px-3 py-2 text-xs text-danger">
-                  {formatApiError(mutation.error)}
-                </div>
-              )}
+              <ModalError>{mutation.isError && formatApiError(mutation.error)}</ModalError>
             </div>
           </ModalBody>
 
-          <ModalFooter className="pt-4">
-            <Button variant="ghost" className="!rounded-2xl" onPress={close}>
+          <ModalFooter>
+            <Button variant="outline" onPress={close}>
               {result ? "Done" : "Cancel"}
             </Button>
             {!result && (
@@ -132,7 +136,6 @@ export function ConnectBondModal({
                 <Button
                   type="button"
                   variant="primary"
-                  className="!rounded-2xl shadow-glow-sm font-medium"
                   startContent={<Cable size={15} />}
                   isLoading={mutation.isPending}
                   isDisabled={!canWrite || !peerId}

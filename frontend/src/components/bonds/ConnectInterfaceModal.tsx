@@ -17,7 +17,13 @@ import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { useTenant } from "@/auth/TenantContext";
 import { Button } from "@/components/ui/Button";
 import { SelectInput, SelectItem, fieldLabel } from "@/components/ui/fields";
-import { Modal, ModalBody, ModalFooter, ModalHeader } from "@/components/ui/Modal";
+import {
+  Modal,
+  ModalBody,
+  ModalError,
+  ModalFooter,
+  ModalHeader,
+} from "@/components/ui/Modal";
 import { invalidateWiring } from "@/components/bonds/wiring";
 import { portName } from "@/lib/ports";
 
@@ -210,20 +216,29 @@ export function ConnectInterfaceModal({
         if (!open) onClose();
       }}
       size="md"
+      fit
     >
       {(close) => (
         <>
-          <ModalHeader className="flex flex-col gap-0.5 pb-4">
-            <span className="text-[10px] uppercase tracking-[0.22em] text-primary-300 font-medium">
-              Connect interface
-            </span>
-            <span className="text-xl font-semibold tracking-tight font-mono leading-tight">
-              {sourceInterface?.name ?? "Connect"}
-            </span>
-          </ModalHeader>
+          <ModalHeader
+            title="Connect interface"
+            context={
+              sourceInterface ? (
+                <>
+                  <span className="font-mono">{sourceInterface.name}</span>
+                  {sourceHost && (
+                    <>
+                      {" · "}
+                      <span className="font-mono">{sourceHost.hostname}</span>
+                    </>
+                  )}
+                </>
+              ) : undefined
+            }
+          />
 
           <ModalBody className="py-5">
-            <div className="space-y-4">
+            <div className="flex flex-col gap-4">
               {/* Connection type — physical (cable) vs virtual (bridge). */}
               <div>
                 <label htmlFor="ci-mode" className={fieldLabel}>
@@ -303,6 +318,9 @@ export function ConnectInterfaceModal({
                         searchText={(p) =>
                           `${portName(p, applianceKind)} ${p.label ?? ""} ${p.role}`
                         }
+                        getLabel={(p) =>
+                          `Port ${p.number}${p.label ? ` · ${p.label}` : ""}`
+                        }
                         sortBy={(a, b) => a.number - b.number}
                         getTitle={(p) => (
                           <span>
@@ -343,6 +361,8 @@ export function ConnectInterfaceModal({
                     searchText={(i) =>
                       `${ifaceLabelWithHost(i)} ${ifaceDesc(i)}`
                     }
+                    getLabel={ifaceLabelWithHost}
+                    inputClassName="font-mono"
                     sortBy={(a, b) =>
                       ifaceLabelWithHost(a).localeCompare(
                         ifaceLabelWithHost(b),
@@ -380,6 +400,8 @@ export function ConnectInterfaceModal({
                     onChange={(id) => setBridgePeerId(id ?? "")}
                     getKey={(i) => i.id}
                     searchText={(i) => `${bridgeTitle(i)} ${bridgeDesc(i)}`}
+                    getLabel={bridgeTitle}
+                    inputClassName="font-mono"
                     sortBy={(a, b) =>
                       bridgeTitle(a).localeCompare(bridgeTitle(b), undefined, {
                         sensitivity: "base",
@@ -405,23 +427,18 @@ export function ConnectInterfaceModal({
                 </div>
               )}
 
-              {mutation.isError && (
-                <div className="rounded-lg bg-danger/10 border border-danger/20 px-3 py-2 text-xs text-danger">
-                  {formatApiError(mutation.error)}
-                </div>
-              )}
+              <ModalError>{mutation.isError && formatApiError(mutation.error)}</ModalError>
             </div>
           </ModalBody>
 
-          <ModalFooter className="pt-4">
-            <Button variant="ghost" className="!rounded-2xl" onPress={close}>
+          <ModalFooter>
+            <Button variant="outline" onPress={close}>
               Cancel
             </Button>
             <ReadOnlyTooltip show={!canWrite}>
               <Button
                 type="button"
                 variant="primary"
-                className="!rounded-2xl shadow-glow-sm font-medium"
                 startContent={<Cable size={15} />}
                 isLoading={mutation.isPending}
                 isDisabled={!canWrite || !canSubmit}

@@ -6,10 +6,13 @@ import { Bond, BOND_MODES, BondMode, Network } from "@/api/schemas";
 import { createBond, updateBond } from "@/api/endpoints/bonds";
 import { getNextIp } from "@/api/endpoints/networks";
 import { listSites } from "@/api/endpoints/sites";
+import { listHosts } from "@/api/endpoints/hosts";
+import { listAppliances } from "@/api/endpoints/appliances";
 import { ApiError, formatApiError } from "@/api/client";
-import { networkSearchText } from "@/lib/networks";
+import { networkSearchText, networkLabel } from "@/lib/networks";
 import { EntityAutocomplete } from "@/components/common/EntityAutocomplete";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
+import { Chip } from "@/components/common/Chip";
 import { useTenant } from "@/auth/TenantContext";
 import { Button } from "@/components/ui/Button";
 import {
@@ -19,7 +22,14 @@ import {
   fieldLabel,
   fieldLabelSuffix,
 } from "@/components/ui/fields";
-import { Modal, ModalBody, ModalFooter, ModalHeader } from "@/components/ui/Modal";
+import {
+  Modal,
+  ModalBody,
+  ModalError,
+  ModalFooter,
+  ModalHeader,
+  ModalSection,
+} from "@/components/ui/Modal";
 import { invalidateWiring } from "@/components/bonds/wiring";
 
 /** A bond member as shown in the ordered list: the port / interface id plus
@@ -176,6 +186,24 @@ export function BondFormModal({
     },
   });
 
+  // The owner's name for the header, from the host / appliance list the
+  // parent editor already holds in the cache.
+  const hostId = parent?.host_id ?? bond?.host_id ?? null;
+  const applianceId = parent?.appliance_id ?? bond?.appliance_id ?? null;
+  const hostsQuery = useQuery({
+    queryKey: ["hosts"],
+    queryFn: listHosts,
+    enabled: isOpen && !!hostId,
+  });
+  const appliancesQuery = useQuery({
+    queryKey: ["appliances"],
+    queryFn: listAppliances,
+    enabled: isOpen && !hostId && !!applianceId,
+  });
+  const ownerName = hostId
+    ? hostsQuery.data?.find((h) => h.id === hostId)?.hostname
+    : appliancesQuery.data?.find((a) => a.id === applianceId)?.name;
+
   const memberCount = ordered.length || bond?.member_ids.length || 0;
   const memberNoun = isHostBond ? "interfaces" : "ports";
   const isActiveBackup = mode === "active-backup";
@@ -190,17 +218,31 @@ export function BondFormModal({
     >
       {(close) => (
         <>
-          <ModalHeader className="flex flex-col gap-0.5 pb-4">
-            <span className="text-[10px] uppercase tracking-[0.22em] text-primary-300 font-medium">
-              {isEdit ? "Edit bond" : "New bond"}
-            </span>
-            <span className="text-xl font-semibold tracking-tight font-mono leading-tight">
-              {isEdit ? bond!.name : `Bond ${memberCount} ${memberNoun}`}
-            </span>
-          </ModalHeader>
+          <ModalHeader
+            title={isEdit ? "Edit bond" : "New bond"}
+            context={
+              isEdit ? (
+                ownerName ? (
+                  <>
+                    <span className="font-mono">{ownerName}</span> ·{" "}
+                    <span className="font-mono">{bond!.name}</span>
+                  </>
+                ) : (
+                  <span className="font-mono">{bond!.name}</span>
+                )
+              ) : ownerName ? (
+                <>
+                  <span className="font-mono">{ownerName}</span> · {memberCount}{" "}
+                  {memberNoun}
+                </>
+              ) : (
+                `${memberCount} ${memberNoun} in one logical link`
+              )
+            }
+          />
 
           <ModalBody className="py-5">
-            <div className="space-y-5">
+            <div className="flex flex-col gap-5">
               <div>
                 <label htmlFor="bond-name" className={fieldLabel}>
                   Name
@@ -211,6 +253,7 @@ export function BondFormModal({
                   value={name}
                   onValueChange={setName}
                   placeholder="e.g. bond0 / lag1"
+                  inputClassName="font-mono"
                   autoFocus
                 />
               </div>
@@ -237,7 +280,7 @@ export function BondFormModal({
                   the host that can be bridged to, so no IP is a valid
                   state (Proxmox: vmbr0 carries the IP, bond0 doesn't). */}
               {showPlacement && (
-                <div className="space-y-3">
+                <ModalSection title="Addressing">
                   <div>
                     <label htmlFor="bond-network" className={fieldLabel}>
                       Network{" "}
@@ -261,6 +304,8 @@ export function BondFormModal({
                       searchText={(n) =>
                         networkSearchText(n, siteNameById.get(n.site_id))
                       }
+                      getLabel={networkLabel}
+                      inputClassName="font-mono"
                       sortBy={(a, b) =>
                         a.subnet.localeCompare(b.subnet, undefined, {
                           sensitivity: "base",
@@ -291,6 +336,7 @@ export function BondFormModal({
                     <TextInput
                       id="bond-ip"
                       aria-label="Bond IP address"
+                      inputClassName="font-mono"
                       value={ip}
                       onValueChange={setIp}
                       isDisabled={!canWrite || !networkId}
@@ -307,7 +353,7 @@ export function BondFormModal({
                       </p>
                     )}
                   </div>
-                </div>
+                </ModalSection>
               )}
 
               {/* Ordered members. For active-backup the first entry is the
@@ -315,75 +361,79 @@ export function BondFormModal({
                   the order also decides how members pair up when cabling
                   bond to bond. */}
               {ordered.length > 0 && (
-                <div>
-                  <label className={fieldLabel}>
-                    {isActiveBackup ? "Failover order" : "Members"}
-                  </label>
-                  <ol
-                    aria-label="Bond members in order"
-                    className="rounded-2xl bg-foreground/[0.02] border border-foreground/[0.06] divide-y divide-foreground/[0.05] overflow-hidden"
-                  >
-                    {ordered.map((m, i) => (
-                      <li
-                        key={m.id}
-                        className="px-3 py-2 flex items-center gap-2.5"
-                      >
-                        <span className="w-5 text-[10px] font-mono text-default-400 text-right tabular-nums shrink-0">
-                          {i + 1}
-                        </span>
-                        <span className="flex-1 min-w-0 font-mono text-xs font-medium truncate">
-                          {m.label}
-                        </span>
-                        {isActiveBackup && (
-                          <span
-                            className={
-                              i === 0
-                                ? "text-[9px] uppercase tracking-wider font-medium px-1.5 py-0.5 rounded-full bg-primary/15 border border-primary/30 text-primary"
-                                : "text-[9px] uppercase tracking-wider font-medium px-1.5 py-0.5 rounded-full bg-foreground/[0.04] border border-foreground/[0.08] text-default-500"
-                            }
-                          >
-                            {i === 0 ? "Primary" : `Backup ${i}`}
+                <ModalSection
+                  title={isActiveBackup ? "Failover order" : "Members"}
+                  right={
+                    <span className="font-mono text-[11px] tabular-nums text-default-400">
+                      {ordered.length}
+                    </span>
+                  }
+                >
+                  <div>
+                    <ol
+                      aria-label="Bond members in order"
+                      className="rounded-2xl bg-foreground/[0.02] border border-foreground/[0.06] divide-y divide-foreground/[0.05] overflow-hidden"
+                    >
+                      {ordered.map((m, i) => (
+                        <li
+                          key={m.id}
+                          className="px-3 py-2 flex items-center gap-2.5"
+                        >
+                          <span className="w-5 text-[10px] font-mono text-default-400 text-right tabular-nums shrink-0">
+                            {i + 1}
                           </span>
-                        )}
-                        <div className="flex items-center shrink-0">
-                          <Button
-                            type="button"
-                            isIconOnly
-                            size="sm"
-                            variant="ghost"
-                            className="rounded-full h-6 w-6 min-w-6 text-default-400 hover:text-foreground"
-                            isDisabled={!canWrite || i === 0}
-                            onPress={() =>
-                              setOrdered((prev) => moveItem(prev, i, i - 1))
-                            }
-                            aria-label={`Move ${m.label} up`}
-                          >
-                            <ChevronUp size={13} />
-                          </Button>
-                          <Button
-                            type="button"
-                            isIconOnly
-                            size="sm"
-                            variant="ghost"
-                            className="rounded-full h-6 w-6 min-w-6 text-default-400 hover:text-foreground"
-                            isDisabled={!canWrite || i === ordered.length - 1}
-                            onPress={() =>
-                              setOrdered((prev) => moveItem(prev, i, i + 1))
-                            }
-                            aria-label={`Move ${m.label} down`}
-                          >
-                            <ChevronDown size={13} />
-                          </Button>
-                        </div>
-                      </li>
-                    ))}
-                  </ol>
-                  <p className="text-[11px] text-default-500 pl-1 mt-1.5">
-                    {isActiveBackup
-                      ? `The first ${isHostBond ? "interface" : "port"} carries traffic; the others take over in this order.`
-                      : "Members pair up in this order when a bond is cabled to another bond."}
-                  </p>
-                </div>
+                          <span className="flex-1 min-w-0 font-mono text-xs font-medium truncate">
+                            {m.label}
+                          </span>
+                          {isActiveBackup && (
+                            <Chip
+                              uppercase
+                              tone={i === 0 ? "neutral" : "muted"}
+                              className={i === 0 ? "text-foreground" : undefined}
+                            >
+                              {i === 0 ? "Primary" : `Backup ${i}`}
+                            </Chip>
+                          )}
+                          <div className="flex items-center shrink-0">
+                            <Button
+                              type="button"
+                              isIconOnly
+                              size="sm"
+                              variant="ghost"
+                              className="rounded-full h-6 w-6 min-w-6 text-default-400 hover:text-foreground"
+                              isDisabled={!canWrite || i === 0}
+                              onPress={() =>
+                                setOrdered((prev) => moveItem(prev, i, i - 1))
+                              }
+                              aria-label={`Move ${m.label} up`}
+                            >
+                              <ChevronUp size={13} />
+                            </Button>
+                            <Button
+                              type="button"
+                              isIconOnly
+                              size="sm"
+                              variant="ghost"
+                              className="rounded-full h-6 w-6 min-w-6 text-default-400 hover:text-foreground"
+                              isDisabled={!canWrite || i === ordered.length - 1}
+                              onPress={() =>
+                                setOrdered((prev) => moveItem(prev, i, i + 1))
+                              }
+                              aria-label={`Move ${m.label} down`}
+                            >
+                              <ChevronDown size={13} />
+                            </Button>
+                          </div>
+                        </li>
+                      ))}
+                    </ol>
+                    <p className="text-[11px] text-default-500 pl-1 mt-1.5">
+                      {isActiveBackup
+                        ? `The first ${isHostBond ? "interface" : "port"} carries traffic; the others take over in this order.`
+                        : "Members pair up in this order when a bond is cabled to another bond."}
+                    </p>
+                  </div>
+                </ModalSection>
               )}
 
               {!isEdit && ordered.length === 0 && (
@@ -396,25 +446,23 @@ export function BondFormModal({
                 </p>
               )}
 
-              {mutation.isError && (
-                <div className="rounded-lg bg-danger/10 border border-danger/20 px-3 py-2 text-xs text-danger">
-                  {formatApiError(mutation.error, {
-                      conflict: "A bond with this name already exists here.",
-                    })}
-                </div>
-              )}
+              <ModalError>
+                {mutation.isError &&
+                  formatApiError(mutation.error, {
+                    conflict: "A bond with this name already exists here.",
+                  })}
+              </ModalError>
             </div>
           </ModalBody>
 
-          <ModalFooter className="pt-4">
-            <Button variant="ghost" className="!rounded-2xl" onPress={close}>
+          <ModalFooter>
+            <Button variant="outline" onPress={close}>
               Cancel
             </Button>
             <ReadOnlyTooltip show={!canWrite}>
               <Button
                 type="button"
                 variant="primary"
-                className="!rounded-2xl shadow-glow-sm font-medium"
                 isLoading={mutation.isPending}
                 isDisabled={!canWrite || name.trim() === "" || ipInvalid}
                 onPress={() => mutation.mutate()}
