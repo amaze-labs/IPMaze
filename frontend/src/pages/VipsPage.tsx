@@ -187,7 +187,6 @@ export function VipsPage() {
         networks={networkList}
         clusters={clusterList}
         onCreated={(v) => navigate(keepSite(`/vips/${v.id}`))}
-        onDeleted={() => navigate(keepSite("/vips"))}
       />
       <ConfirmDialog
         isOpen={deleteOpen}

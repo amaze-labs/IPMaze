@@ -273,7 +273,6 @@ export function ClustersPage() {
         hosts={hostsQ.data ?? NO_HOSTS}
         vips={vips}
         onCreated={(c) => navigate(href(c.id))}
-        onDeleted={() => navigate(keepSite("/clusters"))}
       />
       <ConfirmDialog
         isOpen={deleteOpen}

@@ -1,8 +1,6 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo } from "react";
 import { useForm, Controller } from "react-hook-form";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Trash2 } from "lucide-react";
-import { format, formatDistanceToNow } from "date-fns";
 
 import {
   Cluster,
@@ -13,24 +11,24 @@ import {
   Site,
   Vip,
 } from "@/api/schemas";
-import {
-  createCluster,
-  updateCluster,
-  deleteCluster,
-} from "@/api/endpoints/clusters";
+import { createCluster, updateCluster } from "@/api/endpoints/clusters";
 import { listInterfaces } from "@/api/endpoints/interfaces";
 import { listNetworks } from "@/api/endpoints/networks";
 import { listSites } from "@/api/endpoints/sites";
 import { formatApiError } from "@/api/client";
-import { ConfirmDialog } from "@/components/common/ConfirmDialog";
-import { UuidChip } from "@/components/common/UuidChip";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { useTenant } from "@/auth/TenantContext";
 import { EntityMultiPicker } from "@/components/common/EntityMultiPicker";
 import { Button } from "@/components/ui/Button";
 import { TextAreaInput, TextInput, fieldLabel, fieldLabelSuffix } from "@/components/ui/fields";
-import { Modal, ModalBody, ModalFooter, ModalHeader } from "@/components/ui/Modal";
-import { Tooltip } from "@/components/ui/Tooltip";
+import {
+  Modal,
+  ModalBody,
+  ModalError,
+  ModalFooter,
+  ModalHeader,
+  ModalSection,
+} from "@/components/ui/Modal";
 
 interface ClusterFormModalProps {
   isOpen: boolean;
@@ -40,8 +38,6 @@ interface ClusterFormModalProps {
   vips: Vip[];
   /** Fired with the freshly created cluster after a successful CREATE only. */
   onCreated?: (cluster: Cluster) => void;
-  /** Fired after the modal's own Delete succeeded. */
-  onDeleted?: () => void;
 }
 
 interface FormValues {
@@ -87,7 +83,6 @@ export function ClusterFormModal({
   hosts,
   vips,
   onCreated,
-  onDeleted,
 }: ClusterFormModalProps) {
   const queryClient = useQueryClient();
   const { canWrite } = useTenant();
@@ -99,8 +94,6 @@ export function ClusterFormModal({
     reset,
     formState: { errors, isSubmitting },
   } = useForm<FormValues>({ defaultValues: emptyForm() });
-
-  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
 
   // Sort hosts/vips alphabetically for the multi-select — stable order
   // makes it easier to scan a long list.
@@ -128,7 +121,6 @@ export function ClusterFormModal({
       reset(
         cluster ? fromCluster(cluster, hosts, vips) : emptyForm()
       );
-      setConfirmDeleteOpen(false);
     }
   }, [isOpen, cluster, hosts, vips, reset]);
 
@@ -150,23 +142,6 @@ export function ClusterFormModal({
       // The site overview lists its clusters (name, members) and their VIPs count in the allocation.
       queryClient.invalidateQueries({ queryKey: ["sites"] });
       onClose();
-    },
-  });
-
-  const deleteMutation = useMutation({
-    mutationFn: async () => deleteCluster(cluster!.id),
-    onSuccess: () => {
-      // Deleting the cluster nullifies cluster_id on members — invalidate
-      // hosts and vips too so the UI re-fetches them with the updated FK.
-      queryClient.invalidateQueries({ queryKey: ["clusters"] });
-      queryClient.invalidateQueries({ queryKey: ["hosts"] });
-      queryClient.invalidateQueries({ queryKey: ["vips"] });
-      queryClient.invalidateQueries({ queryKey: ["networks"] });
-      // The site overview lists its clusters (name, members) and their VIPs count in the allocation.
-      queryClient.invalidateQueries({ queryKey: ["sites"] });
-      setConfirmDeleteOpen(false);
-      onClose();
-      onDeleted?.();
     },
   });
 
@@ -269,84 +244,81 @@ export function ClusterFormModal({
   };
 
   return (
-    <>
-      <Modal
-        isOpen={isOpen}
-        onOpenChange={(open) => {
-          if (!open) onClose();
-        }}
-        size="lg"
-      >
-        {(close) => (
-          <>
-            <ModalHeader className="flex flex-col gap-2 pb-4">
-              <span className="text-[10px] uppercase tracking-[0.22em] text-primary-300 font-medium">
-                {isEdit ? "Edit cluster" : "New cluster"}
-              </span>
-              <span className="text-xl font-semibold tracking-tight leading-tight font-mono">
-                {isEdit ? cluster!.name : "Add a cluster"}
-              </span>
-              {isEdit && cluster && (
-                <div className="pt-0.5">
-                  <UuidChip value={cluster.id} truncate={false} />
-                </div>
-              )}
-            </ModalHeader>
+    <Modal
+      isOpen={isOpen}
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+      size="lg"
+    >
+      {(close) => (
+        <>
+          <ModalHeader
+            title={isEdit ? "Edit cluster" : "New cluster"}
+            context={
+              isEdit ? (
+                <span className="font-mono">{cluster!.name}</span>
+              ) : (
+                "Hosts and VIPs that run one thing together"
+              )
+            }
+          />
 
-            <ModalBody className="py-5">
-              <form
-                id="cluster-form"
-                onSubmit={handleSubmit((values) => mutation.mutate(values))}
-                className="space-y-5"
-              >
-                <div>
-                  <label htmlFor="cluster-name" className={fieldLabel}>
-                    Name
-                  </label>
-                  <Controller
-                    control={control}
-                    name="name"
-                    rules={{
-                      required: "Name is required",
-                      maxLength: { value: 120, message: "Max 120 characters" },
-                    }}
-                    render={({ field }) => (
-                      <TextInput
-                        {...field}
-                        id="cluster-name"
-                        aria-label="Name"
-                        isRequired
-                        isInvalid={!!errors.name}
-                        errorMessage={errors.name?.message}
-                        autoCapitalize="off"
-                        autoCorrect="off"
-                        spellCheck="false"
-                      />
-                    )}
-                  />
-                </div>
+          <ModalBody className="gap-5 py-5">
+            <form
+              id="cluster-form"
+              onSubmit={handleSubmit((values) => mutation.mutate(values))}
+              className="flex flex-col gap-5"
+            >
+              <div>
+                <label htmlFor="cluster-name" className={fieldLabel}>
+                  Name
+                </label>
+                <Controller
+                  control={control}
+                  name="name"
+                  rules={{
+                    required: "Name is required",
+                    maxLength: { value: 120, message: "Max 120 characters" },
+                  }}
+                  render={({ field }) => (
+                    <TextInput
+                      {...field}
+                      id="cluster-name"
+                      aria-label="Name"
+                      isRequired
+                      isInvalid={!!errors.name}
+                      errorMessage={errors.name?.message}
+                      autoCapitalize="off"
+                      autoCorrect="off"
+                      spellCheck="false"
+                    />
+                  )}
+                />
+              </div>
 
-                <div>
-                  <label htmlFor="cluster-description" className={fieldLabel}>
-                    Description{" "}
-                    <span className={fieldLabelSuffix}>
-                      (optional)
-                    </span>
-                  </label>
-                  <Controller
-                    control={control}
-                    name="description"
-                    render={({ field }) => (
-                      <TextAreaInput
-                        {...field}
-                        id="cluster-description"
-                        aria-label="Description"
-                        minRows={2}
-                      />
-                    )}
-                  />
-                </div>
+              <div>
+                <label htmlFor="cluster-description" className={fieldLabel}>
+                  Description{" "}
+                  <span className={fieldLabelSuffix}>
+                    (optional)
+                  </span>
+                </label>
+                <Controller
+                  control={control}
+                  name="description"
+                  render={({ field }) => (
+                    <TextAreaInput
+                      {...field}
+                      id="cluster-description"
+                      aria-label="Description"
+                      minRows={2}
+                    />
+                  )}
+                />
+              </div>
 
+              <ModalSection title="Members">
                 {/* Host members (multi-select). Hosts are filtered to the
                     user's own scope by the API; we list them all here so
                     the user can move a host from another cluster into
@@ -464,120 +436,42 @@ export function ClusterFormModal({
                           );
                         }}
                         renderChip={(v) => v.hostname}
+                        chipTone={() => "vip"}
                         placeholder="Add a VIP…"
                         emptyPlaceholder="No VIPs yet"
                       />
                     )}
                   />
                 </div>
+              </ModalSection>
 
-                {mutation.isError && (
-                  <div className="rounded-lg bg-danger/10 border border-danger/20 px-3 py-2 text-xs text-danger">
-                    {formatApiError(mutation.error, {
-                      conflict: "A cluster with this name already exists.",
-                    })}
-                  </div>
-                )}
+              <ModalError>
+                {mutation.isError &&
+                  formatApiError(mutation.error, {
+                    conflict: "A cluster with this name already exists.",
+                  })}
+              </ModalError>
+            </form>
+          </ModalBody>
 
-                {isEdit && cluster && (
-                  <div className="pt-4 mt-1 border-t border-foreground/[0.05] grid grid-cols-2 gap-4">
-                    <Tooltip
-                      content={format(new Date(cluster.created_at), "PPpp")}
-                    >
-                      <div className="flex flex-col gap-1 cursor-default">
-                        <span className="text-[10px] uppercase tracking-[0.18em] text-default-400 font-medium">
-                          Created
-                        </span>
-                        <span className="text-sm text-default-500 leading-tight">
-                          {formatDistanceToNow(new Date(cluster.created_at), {
-                            addSuffix: true,
-                          })}
-                        </span>
-                      </div>
-                    </Tooltip>
-                    <Tooltip
-                      content={format(new Date(cluster.updated_at), "PPpp")}
-                    >
-                      <div className="flex flex-col gap-1 cursor-default">
-                        <span className="text-[10px] uppercase tracking-[0.18em] text-default-400 font-medium">
-                          Updated
-                        </span>
-                        <span className="text-sm text-default-500 leading-tight">
-                          {formatDistanceToNow(new Date(cluster.updated_at), {
-                            addSuffix: true,
-                          })}
-                        </span>
-                      </div>
-                    </Tooltip>
-                  </div>
-                )}
-              </form>
-            </ModalBody>
-
-            <ModalFooter className="pt-4 flex items-center justify-between">
-              <div>
-                {isEdit && (
-                  <ReadOnlyTooltip show={!canWrite}>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      className="!rounded-2xl text-danger"
-                      startContent={<Trash2 size={14} />}
-                      isLoading={deleteMutation.isPending}
-                      isDisabled={!canWrite}
-                      onPress={() => setConfirmDeleteOpen(true)}
-                    >
-                      Delete
-                    </Button>
-                  </ReadOnlyTooltip>
-                )}
-              </div>
-              <div className="flex items-center gap-2">
-                <Button
-                  variant="ghost"
-                  className="!rounded-2xl"
-                  onPress={close}
-                >
-                  Cancel
-                </Button>
-                <ReadOnlyTooltip show={!canWrite}>
-                  <Button
-                    type="submit"
-                    form="cluster-form"
-                    variant="primary"
-                    className="!rounded-2xl shadow-glow-sm font-medium"
-                    isLoading={isSubmitting || mutation.isPending}
-                    isDisabled={!canWrite}
-                  >
-                    {isEdit ? "Save changes" : "Create cluster"}
-                  </Button>
-                </ReadOnlyTooltip>
-              </div>
-            </ModalFooter>
-          </>
-        )}
-      </Modal>
-
-      <ConfirmDialog
-        isOpen={confirmDeleteOpen}
-        onClose={() => setConfirmDeleteOpen(false)}
-        onConfirm={() => deleteMutation.mutate()}
-        title={
-          cluster ? `Delete cluster "${cluster.name}"?` : "Delete cluster?"
-        }
-        description={
-          <>
-            The cluster itself will be removed. Its host and VIP{" "}
-            <span className="text-foreground font-medium">members are kept</span>
-            ; they just lose their cluster reference.
-          </>
-        }
-        confirmLabel="Delete cluster"
-        cancelLabel="Cancel"
-        variant="danger"
-        icon={<Trash2 size={18} strokeWidth={2} />}
-        isLoading={deleteMutation.isPending}
-      />
-    </>
+          <ModalFooter>
+            <Button variant="outline" onPress={close}>
+              Cancel
+            </Button>
+            <ReadOnlyTooltip show={!canWrite}>
+              <Button
+                type="submit"
+                form="cluster-form"
+                variant="primary"
+                isLoading={isSubmitting || mutation.isPending}
+                isDisabled={!canWrite}
+              >
+                {isEdit ? "Save changes" : "Create cluster"}
+              </Button>
+            </ReadOnlyTooltip>
+          </ModalFooter>
+        </>
+      )}
+    </Modal>
   );
 }

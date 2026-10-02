@@ -22,3 +22,10 @@ export function networkSearchText(n: Network, siteName?: string): string {
     .filter(Boolean)
     .join(" ");
 }
+
+/** What a network picker shows once a network is picked: `10.10.0.0/24 ·
+ *  VLAN 10`, the subnet alone without a VLAN. Never the run-on search
+ *  words (description, site name). */
+export function networkLabel(n: Pick<Network, "subnet" | "vlan">): string {
+  return n.vlan != null ? `${n.subnet} · VLAN ${n.vlan}` : n.subnet;
+}
