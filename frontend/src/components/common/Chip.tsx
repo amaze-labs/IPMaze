@@ -15,9 +15,9 @@ const TONE: Record<ChipTone, string> = {
   warning: "border-warning/40 bg-warning/[0.08] text-warning",
   danger: "border-danger/40 bg-danger/10 text-danger",
   secondary: "border-secondary/30 bg-secondary/10 text-secondary",
-  appliance: "border-appliance/35 bg-appliance/10 text-appliance",
-  vip: "border-vip/35 bg-vip/10 text-vip",
-  lag: "border-cyan-400/40 text-cyan-400",
+  appliance: "border-appliance/35 bg-appliance/10 text-appliance-fg",
+  vip: "border-vip/35 bg-vip/10 text-vip-fg",
+  lag: "border-lag/40 text-lag-fg",
 };
 
 /** A categorical colour (the shape `clusterColor` / `labelColor` return). */

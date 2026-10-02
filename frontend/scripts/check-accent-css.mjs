@@ -14,7 +14,8 @@ const css = readdirSync(dir)
 
 // `--accent-*` feed our own gradients and glows; `--accent` and
 // `--accent-foreground` are HeroUI 3's accent, which our `primary` utilities
-// alias; `--primary-*` is the numbered scale behind `text-primary-300` & co.
+// alias; `--primary-*` is the numbered scale behind the `*-primary-<n>` utilities;
+// `--link-color` is the accent as text, written by ThemeContext too.
 const required = [
   [".bg-gradient-primary", "--accent-500"],
   [".bg-gradient-primary-vivid", "--accent-300"],
@@ -24,7 +25,7 @@ const required = [
   [".bg-primary", "var(--accent)"],
   [".text-primary", "var(--accent)"],
   [".text-primary-foreground", "var(--accent-foreground)"],
-  [".text-primary-300", "var(--primary-300)"],
+  [".text-link", "var(--link-color)"],
   [".button--primary", "var(--accent)"],
 ];
 

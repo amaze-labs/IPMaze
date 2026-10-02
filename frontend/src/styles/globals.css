@@ -73,6 +73,18 @@
   --danger: #f43f5e;
   --danger-foreground: #ffffff;
 
+  /* Text versions of the accent and of the categorical fills (#168), read
+     by `text-link`, `text-appliance-fg`, `text-vip-fg`, `text-lag-fg` and
+     `text-success-fg` (see `@theme inline` below). On the dark ground the
+     fill colour itself reads as text; the light block darkens them.
+     ThemeContext writes `--link-color` inline from the user's accent; this is the
+     violet before it hydrates. */
+  --link-color: var(--primary-300);
+  --appliance-fg: #f97316;
+  --vip-fg: #ec4899;
+  --lag-fg: #22d3ee;
+  --success-fg: var(--success);
+
   --border: color-mix(in srgb, var(--foreground) 8%, transparent);
   --separator: color-mix(in srgb, var(--foreground) 6%, transparent);
   --backdrop: color-mix(in srgb, var(--background) 70%, transparent);
@@ -109,6 +121,15 @@
   --warning: #d97706;
   --warning-foreground: #ffffff;
   --danger: #dc2626;
+
+  /* Orange-700, pink-700, cyan-700, emerald-700: 5-6:1 on white, where the
+     fills are 2-3.8:1 as text. `--link-color` is the readable 600 step of the
+     accent (ThemeContext darkens it further for the light presets). */
+  --link-color: var(--primary-600);
+  --appliance-fg: #c2410c;
+  --vip-fg: #be185d;
+  --lag-fg: #0e7490;
+  --success-fg: #047857;
 }
 
 /* Where content may start below the status bar of an installed iOS web app:
@@ -206,6 +227,25 @@
   /* Appliance addresses, same reasoning: a fixed orange, so an appliance cell
      never reads as a host, VIP or reserved cell under any accent preset. */
   --color-appliance: #f97316;
+
+  /* LAG (a bond's aggregate) on the front panel, the inspector and chips:
+     cyan, categorical like the two above. */
+  --color-lag: #22d3ee;
+
+  /* These three are FILLS (cells, bars, swatches, borders). As text they are
+     too pale on white, so text goes through the `-fg` tokens, which follow
+     the theme (palette blocks above). */
+  --color-appliance-fg: var(--appliance-fg);
+  --color-vip-fg: var(--vip-fg);
+  --color-lag-fg: var(--lag-fg);
+  /* A host as small text (a cable's far end): light `--success` is 3.8:1. */
+  --color-success-fg: var(--success-fg);
+
+  /* Links and accent text: the accent at a step that reads as text on the
+     theme's ground (`text-primary-300` was 2.3:1 on white). Overrides
+     HeroUI's own `--color-link` (its `--link` = foreground, left alone for
+     its link component). */
+  --color-link: var(--link-color);
 
   /* The Infrastructure canvas's own ground, light and dark: Excalidraw's white
      paper and the same white through its dark theme's invert(93%), so the
@@ -432,9 +472,14 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
-/* Subtle dot grid — the futuristic backbone */
+/* Subtle dot grid — the futuristic backbone. The dot is the foreground at
+   a low alpha, so it shows on the light ground too (it was white dots). */
 .grid-pattern {
-  background-image: radial-gradient(circle at center, rgba(255, 255, 255, 0.07) 1px, transparent 1px);
+  background-image: radial-gradient(
+    circle at center,
+    color-mix(in srgb, var(--foreground) 7%, transparent) 1px,
+    transparent 1px
+  );
   background-size: 32px 32px;
 }
 

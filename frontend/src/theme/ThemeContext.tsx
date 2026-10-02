@@ -136,6 +136,21 @@ function accentForeground(h: number, s: number, l: number): string {
   return onWhite >= onBlack ? "hsl(0 0% 100%)" : "hsl(0 0% 8%)";
 }
 
+/**
+ * `--link-color` (`text-link`, globals.css): the accent as TEXT on the theme's
+ * ground (#168). Dark reads the bright 300 step. Light starts at the 600
+ * step — 8:1 for violet, but only 2-3:1 for the green, teal, cyan and amber
+ * presets — and darkens it until it clears 4.5:1 on the near-white ground
+ * (4.8 against pure white leaves that margin).
+ */
+function linkColor(h: number, mode: ThemeMode): string {
+  if (mode === "dark") return "var(--primary-300)";
+  const s = S_PROFILE[6];
+  let l = L_PROFILE[6];
+  while (l > 15 && 1.05 / (luminance(h, s, l) + 0.05) < 4.8) l -= 1;
+  return `hsl(${h.toFixed(2)} ${s}% ${l}%)`;
+}
+
 function applyAccent(accent: AccentColor, mode: ThemeMode): void {
   const { h } = hexToHsl(accent.hex);
   const hue = h.toFixed(2);
@@ -170,6 +185,7 @@ function applyAccent(accent: AccentColor, mode: ThemeMode): void {
     "--accent-foreground",
     accentForeground(h, S_PROFILE[5], L_PROFILE[5])
   );
+  root.style.setProperty("--link-color", linkColor(h, mode));
 }
 
 function readInitialTheme(): ThemeMode {
