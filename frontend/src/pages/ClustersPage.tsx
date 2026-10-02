@@ -279,7 +279,7 @@ export function ClustersPage() {
         isOpen={deleteOpen}
         onClose={() => setDeleteOpen(false)}
         onConfirm={() => selected && deleteMutation.mutate(selected.cluster.id)}
-        title={`Delete "${selected?.cluster.name ?? ""}"?`}
+        title={<>Delete <span className="font-mono">{selected?.cluster.name}</span>?</>}
         description={
           <>
             Member hosts and VIPs will be <span className="font-medium text-foreground">detached</span> (they survive —

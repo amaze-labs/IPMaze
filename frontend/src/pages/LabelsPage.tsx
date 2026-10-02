@@ -167,7 +167,7 @@ export function LabelsPage() {
         isOpen={deleteOpen}
         onClose={() => setDeleteOpen(false)}
         onConfirm={() => selected && deleteMutation.mutate(selected.id)}
-        title={`Delete "${selected?.name ?? ""}"?`}
+        title={<>Delete <span className="font-mono">{selected?.name}</span>?</>}
         description={
           <>
             Hosts currently using this label will be <span className="font-medium text-foreground">unlabelled</span> but

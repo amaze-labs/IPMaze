@@ -318,7 +318,7 @@ export function HostDetailsPage() {
         isOpen={confirmDeleteOpen}
         onClose={() => setConfirmDeleteOpen(false)}
         onConfirm={() => deleteMutation.mutate()}
-        title={`Delete "${row.hostname}"?`}
+        title={<>Delete <span className="font-mono">{row.hostname}</span>?</>}
         description={
           <>
             This will permanently remove the host and{" "}

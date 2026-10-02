@@ -377,7 +377,7 @@ export function WifiDetailsPage() {
         isOpen={confirmDelete}
         onClose={() => setConfirmDelete(false)}
         onConfirm={() => deleteMutation.mutate()}
-        title={`Delete "${wifi.ssid}"?`}
+        title={<>Delete <span className="font-mono">{wifi.ssid}</span>?</>}
         description={
           <>
             Networks mapped to it keep their addresses but lose the link, and the APs that broadcast it stop listing it.

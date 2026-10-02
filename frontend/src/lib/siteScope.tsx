@@ -90,9 +90,7 @@ export function SiteMigrationConfirm({
       onClose={onClose}
       onConfirm={onConfirm}
       title={
-        pending?.siteName
-          ? `Move to "${pending.siteName}"?`
-          : "Change site?"
+        pending?.siteName ? `Move to ${pending.siteName}?` : "Change site?"
       }
       description={
         <>

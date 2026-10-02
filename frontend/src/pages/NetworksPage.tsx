@@ -386,7 +386,7 @@ export function NetworksPage() {
         isOpen={deleteOpen}
         onClose={() => setDeleteOpen(false)}
         onConfirm={() => selected && deleteMutation.mutate(selected.id)}
-        title={`Delete "${selected?.subnet ?? ""}"?`}
+        title={<>Delete <span className="font-mono">{selected?.subnet}</span>?</>}
         description={
           <>
             This will permanently remove the network and{" "}

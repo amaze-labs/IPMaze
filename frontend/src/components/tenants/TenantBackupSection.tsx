@@ -182,7 +182,7 @@ export function TenantBackupSection({
         isOpen={!!pendingImport}
         onClose={() => setPendingImport(null)}
         onConfirm={() => importMutation.mutate()}
-        title={`Replace all data in "${tenantName}"?`}
+        title={`Replace all data in ${tenantName}?`}
         description={
           <>
             This permanently deletes{" "}

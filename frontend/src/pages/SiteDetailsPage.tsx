@@ -226,12 +226,11 @@ export function SiteDetailsPage() {
         isOpen={confirmDeleteOpen}
         onClose={() => setConfirmDeleteOpen(false)}
         onConfirm={() => deleteMutation.mutate()}
-        title={`Delete "${site.name}"?`}
+        title={`Delete ${site.name}?`}
         description={
           <>
-            This will permanently remove the site and{" "}
-            <span className="text-foreground font-medium">cascade-delete</span> all networks (and their
-            interfaces) inside it. This action cannot be undone.
+            Its networks, appliances and site-to-site VPNs go with it, and so does every interface on
+            those networks. Hosts stay, without those addresses. This cannot be undone.
           </>
         }
         confirmLabel="Delete site"

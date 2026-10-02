@@ -298,7 +298,7 @@ export function TenantTokensSection({
         isOpen={!!confirmRevoke}
         onClose={() => setConfirmRevoke(null)}
         onConfirm={() => confirmRevoke && revokeMutation.mutate(confirmRevoke.id)}
-        title={`Revoke "${confirmRevoke?.name}"?`}
+        title={<>Revoke <span className="font-mono">{confirmRevoke?.name}</span>?</>}
         description={
           <>
             Any automation using this token will immediately stop working.

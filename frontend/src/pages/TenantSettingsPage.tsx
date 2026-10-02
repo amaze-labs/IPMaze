@@ -614,7 +614,7 @@ export function TenantSettingsPage() {
         isOpen={confirmLeave}
         onClose={() => setConfirmLeave(false)}
         onConfirm={() => leaveMutation.mutate()}
-        title={`Leave "${tenant.name}"?`}
+        title={`Leave ${tenant.name}?`}
         description="You'll need to be re-invited to regain access to this workspace."
         confirmLabel="Leave tenant"
         cancelLabel="Cancel"
@@ -627,7 +627,7 @@ export function TenantSettingsPage() {
         isOpen={confirmDelete}
         onClose={() => setConfirmDelete(false)}
         onConfirm={() => deleteMutation.mutate()}
-        title={`Delete "${tenant.name}"?`}
+        title={`Delete ${tenant.name}?`}
         description={
           <>
             This permanently deletes the tenant and{" "}
@@ -648,7 +648,7 @@ export function TenantSettingsPage() {
         isOpen={confirmConvert}
         onClose={() => setConfirmConvert(false)}
         onConfirm={() => convertMutation.mutate()}
-        title={`Convert "${tenant.name}" to personal?`}
+        title={`Convert ${tenant.name} to personal?`}
         description={
           <>
             All of this tenant's data moves into{" "}

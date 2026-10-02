@@ -11,7 +11,10 @@ interface ConfirmDialogProps {
   isOpen: boolean;
   onClose: () => void;
   onConfirm: () => void;
-  title: string;
+  /** An entity's name in it goes in `font-mono`, without quotes:
+   *  `<>Delete <span className="font-mono">sw-core</span>?</>`. A prose
+   *  name (a site, a tenant) stays sans. */
+  title: ReactNode;
   description?: ReactNode;
   confirmLabel?: string;
   cancelLabel?: string;
@@ -59,7 +62,7 @@ export function ConfirmDialog({
       hideCloseButton
       // A compact card at every width — not the full-screen sheet the
       // form modals turn into on phones.
-      className="!h-auto !max-h-[85vh] !rounded-3xl max-sm:!w-[calc(100%-2rem)]"
+      fit
     >
       {/* Header and footer are HeroUI's own parts, not the ruled-off
           ModalHeader/ModalFooter of the form modals: this dialog has no
@@ -70,7 +73,7 @@ export function ConfirmDialog({
         >
           {icon ?? styles.defaultIcon}
         </div>
-        <span className="text-lg font-semibold tracking-tight leading-tight">
+        <span className="min-w-0 break-words text-lg font-semibold tracking-tight leading-tight">
           {title}
         </span>
       </HeroModal.Header>
@@ -90,8 +93,7 @@ export function ConfirmDialog({
 
       <HeroModal.Footer className="m-0 pt-5 pb-5 px-6 gap-2">
         <Button
-          variant="ghost"
-          className="!rounded-2xl"
+          variant="outline"
           onPress={onClose}
           isDisabled={isLoading}
         >
@@ -99,11 +101,11 @@ export function ConfirmDialog({
         </Button>
         <Button
           variant={variant === "danger" ? "danger" : "primary"}
-          className={`!rounded-2xl font-medium ${
+          className={
             variant === "warning"
               ? "[--button-bg:var(--warning)] [--button-bg-hover:var(--warning-hover)] [--button-bg-pressed:var(--warning-hover)] [--button-fg:var(--warning-foreground)]"
-              : ""
-          }`}
+              : undefined
+          }
           onPress={onConfirm}
           isLoading={isLoading}
         >

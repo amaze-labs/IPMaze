@@ -193,7 +193,7 @@ export function VipsPage() {
         isOpen={deleteOpen}
         onClose={() => setDeleteOpen(false)}
         onConfirm={() => selected && deleteMutation.mutate(selected.id)}
-        title={`Delete "${selected?.hostname ?? ""}"?`}
+        title={<>Delete <span className="font-mono">{selected?.hostname}</span>?</>}
         description={
           <>
             This removes <span className="font-mono text-foreground">{selected?.ip}</span> from its network. The cluster and

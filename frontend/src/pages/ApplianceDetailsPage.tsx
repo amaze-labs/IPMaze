@@ -429,7 +429,7 @@ export function ApplianceDetailsPage() {
         isOpen={deleteOpen}
         onClose={() => setDeleteOpen(false)}
         onConfirm={() => remove.mutate()}
-        title={`Delete "${a.name}"?`}
+        title={<>Delete <span className="font-mono">{a.name}</span>?</>}
         description={
           <>
             Its ports and every cable plugged into them are removed; the hosts on the other end stay. This action cannot be

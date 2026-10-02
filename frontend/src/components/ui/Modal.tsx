@@ -1,5 +1,7 @@
-import type { ReactNode } from "react";
+import { createContext, useContext, type ReactNode } from "react";
 import { Modal as HeroModal } from "@heroui/react";
+
+import { eyebrow } from "@/components/common/Section";
 
 // twMerge, not `@/lib/utils` cn (plain clsx): a call site's className has to
 // win over the wrapper's own defaults when they touch the same property.
@@ -27,15 +29,22 @@ export interface ModalProps {
   isKeyboardDismissDisabled?: boolean;
   hideCloseButton?: boolean;
   "aria-label"?: string;
+  /** A short form (a port, a label, a connect): a card that sizes to its
+   *  content on phones too, instead of a mostly empty full-screen sheet. */
+  fit?: boolean;
   className?: string;
   /** A render function receives `close`, like HeroUI 2's ModalContent. */
   children: ReactNode | ((close: () => void) => ReactNode);
 }
 
+// A `fit` card has no status bar above it: its header and close button drop
+// the safe-area padding the full-screen sheet needs.
+const FitContext = createContext(false);
+
 /**
- * The app's one modal shape: blurred backdrop, full-screen sheet on phones,
- * a centred card from `sm` up, header and footer ruled off a body that
- * scrolls on its own.
+ * The app's one modal shape: blurred backdrop, full-screen sheet on phones
+ * (a card sized to its content with `fit`), a centred card from `sm` up,
+ * header and footer ruled off a body that scrolls on its own.
  */
 export function Modal({
   isOpen,
@@ -45,6 +54,7 @@ export function Modal({
   isKeyboardDismissDisabled,
   hideCloseButton,
   "aria-label": ariaLabel,
+  fit = false,
   className,
   children,
 }: ModalProps) {
@@ -60,23 +70,29 @@ export function Modal({
       <HeroModal.Container
         placement="center"
         scroll="inside"
-        className="w-full px-1 py-0 sm:p-4"
+        className="w-full p-0 sm:p-4"
       >
         <HeroModal.Dialog
           aria-label={ariaLabel}
           className={cn(
             "h-[100dvh] max-h-[100dvh] gap-0 rounded-none border border-foreground/[0.08] bg-content1/95 p-0 sm:h-auto sm:max-h-[85vh] sm:rounded-large",
+            fit && "max-sm:mx-4 max-sm:h-auto max-sm:max-h-[85dvh] max-sm:w-[calc(100%-2rem)] max-sm:rounded-large",
             WIDTH[size],
             className
           )}
         >
           {({ close }) => (
-            <>
+            <FitContext.Provider value={fit}>
               {!hideCloseButton && (
-                <HeroModal.CloseTrigger className="absolute end-1 top-safe-modal z-10 size-8 bg-transparent hover:bg-foreground/[0.06] sm:!top-2" />
+                <HeroModal.CloseTrigger
+                  className={cn(
+                    "absolute end-1 z-10 size-8 bg-transparent hover:bg-foreground/[0.06]",
+                    fit ? "top-2" : "top-safe-modal sm:!top-2"
+                  )}
+                />
               )}
               {typeof children === "function" ? children(close) : children}
-            </>
+            </FitContext.Provider>
           )}
         </HeroModal.Dialog>
       </HeroModal.Container>
@@ -86,24 +102,46 @@ export function Modal({
 
 // HeroUI 2's slot defaults plus the app's standard modal rules. HeroUI 3 pads
 // the dialog instead of the slots — which would push the header and footer
-// rules in from the edges — and gives its body muted small text. The header's
-// line-height is absolute on purpose: HeroUI 2's `text-large` was, and the
-// small eyebrow labels inside every header inherit it.
+// rules in from the edges — and gives its body muted small text.
+
+/**
+ * The header: a sans `title` saying what the modal does ("Edit port", "New
+ * network") over a muted `context` line naming what it acts on ("sw-core ·
+ * Port 1"). The title is prose, so it is never mono; an identifier in the
+ * context line wraps itself in `font-mono`. No eyebrow, no UUID: the ID and
+ * timestamps live on the page. `children` are for a header that is not a
+ * form's (Settings).
+ */
 export function ModalHeader({
+  title,
+  context,
   className,
   children,
 }: {
+  title?: ReactNode;
+  context?: ReactNode;
   className?: string;
   children?: ReactNode;
 }) {
+  const fit = useContext(FitContext);
   return (
     <HeroModal.Header
       className={cn(
-        "flex flex-initial flex-row gap-0 border-b border-foreground/[0.06] px-6 py-4 pt-safe-modal text-[1.125rem] leading-7 font-semibold sm:!pt-3",
+        "flex flex-initial flex-row gap-0 border-b border-foreground/[0.06] px-6 py-4 text-[1.125rem] leading-7 font-semibold",
+        fit ? "pt-3" : "pt-safe-modal sm:!pt-3",
+        // Clear of the close button.
+        title != null && "pe-12",
         className
       )}
     >
-      {children}
+      {title != null ? (
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <span className="text-lg font-semibold">{title}</span>
+          {context != null && <span className="min-w-0 break-words text-[13px] font-normal leading-5 text-default-400">{context}</span>}
+        </div>
+      ) : (
+        children
+      )}
     </HeroModal.Header>
   );
 }
@@ -127,6 +165,8 @@ export function ModalBody({
   );
 }
 
+/** The footer: an `outline` Cancel, then a plain `primary` submit, no
+ *  className on either. Delete is never here: it lives on the page. */
 export function ModalFooter({
   className,
   children,
@@ -134,14 +174,51 @@ export function ModalFooter({
   className?: string;
   children?: ReactNode;
 }) {
+  const fit = useContext(FitContext);
   return (
     <HeroModal.Footer
       className={cn(
-        "flex flex-row justify-end gap-2 border-t border-foreground/[0.06] px-6 py-4 pb-safe-modal sm:!pb-3",
+        "flex flex-row justify-end gap-2 border-t border-foreground/[0.06] px-6 py-4",
+        fit ? "pb-3" : "pb-safe-modal sm:!pb-3",
         className
       )}
     >
       {children}
     </HeroModal.Footer>
+  );
+}
+
+/** A section of a form modal: the PanelLayoutModal box with an eyebrow
+ *  heading ("Addressing", "Location"). */
+export function ModalSection({
+  title,
+  right,
+  className,
+  children,
+}: {
+  title: ReactNode;
+  /** A hint or a control, right-aligned on the heading row. */
+  right?: ReactNode;
+  className?: string;
+  children: ReactNode;
+}) {
+  return (
+    <section className={cn("flex flex-col gap-4 rounded-[18px] border border-foreground/[0.06] bg-background/60 p-4", className)}>
+      <div className="-mb-1 flex flex-wrap items-center gap-2">
+        <h3 className={eyebrow}>{title}</h3>
+        {right != null && <div className="ml-auto">{right}</div>}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+/** The one error line of a modal, above the footer. */
+export function ModalError({ children, className }: { children?: ReactNode; className?: string }) {
+  if (children == null || children === false || children === "") return null;
+  return (
+    <p role="alert" className={cn("text-sm text-danger", className)}>
+      {children}
+    </p>
   );
 }
