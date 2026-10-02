@@ -371,7 +371,6 @@ export function WifiDetailsPage() {
         isOpen={editing !== null}
         onClose={() => setEditing(null)}
         wifi={editing}
-        onDeleted={() => navigate("/wifis")}
       />
       <ConfirmDialog
         isOpen={confirmDelete}

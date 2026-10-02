@@ -161,7 +161,6 @@ export function LabelsPage() {
         onClose={() => setFormOpen(false)}
         label={editing}
         onCreated={(l) => navigate(`/labels/${l.id}`)}
-        onDeleted={() => navigate("/labels")}
       />
       <ConfirmDialog
         isOpen={deleteOpen}
