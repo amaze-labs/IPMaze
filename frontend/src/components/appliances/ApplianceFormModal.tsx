@@ -1,19 +1,11 @@
 import { useEffect, useState } from "react";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
-  ArrowRight,
-  Cable,
-  ChevronDown,
-  ChevronRight,
   LayoutGrid,
-  Layers,
   Network as NetworkIcon,
-  Pencil,
   Router,
-  Trash2,
-  Unplug,
   Wifi as WifiIcon,
 } from "lucide-react";
 import { z } from "zod";
@@ -21,47 +13,19 @@ import { z } from "zod";
 import {
   APPLIANCE_KINDS,
   ApplianceKind,
-  AppliancePort,
-  Bond,
-  Host,
-  Interface,
   NetworkAppliance,
   Network,
   Site,
   Wifi,
 } from "@/api/schemas";
-import {
-  createAppliance,
-  updateAppliance,
-  getAppliance,
-  listAppliances,
-  listApplianceLinks,
-  unlinkPort,
-} from "@/api/endpoints/appliances";
-import { listInterfaces } from "@/api/endpoints/interfaces";
-import { listHostLinks } from "@/api/endpoints/hostLinks";
-import { listHosts } from "@/api/endpoints/hosts";
-import { listBonds, deleteBond } from "@/api/endpoints/bonds";
+import { createAppliance, updateAppliance } from "@/api/endpoints/appliances";
 import { formatApiError } from "@/api/client";
-import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { networkSearchText, networkLabel } from "@/lib/networks";
 import { EntityAutocomplete } from "@/components/common/EntityAutocomplete";
 import { EntityMultiPicker } from "@/components/common/EntityMultiPicker";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
-import { eyebrow } from "@/components/common/Section";
 import { Segmented } from "@/components/common/Segmented";
 import { KindChip } from "@/components/appliances/parts";
-import { AppliancePortFormModal } from "@/components/appliances/AppliancePortFormModal";
-import { ConnectPortModal } from "@/components/appliances/ConnectPortModal";
-import { BondFormModal } from "@/components/bonds/BondFormModal";
-import { ConnectBondModal } from "@/components/bonds/ConnectBondModal";
-import { invalidateWiring } from "@/components/bonds/wiring";
-import { portName } from "@/lib/ports";
-import {
-  ConnectionPreview,
-  PreviewBond,
-  PreviewMember,
-} from "@/components/appliances/ConnectionPreview";
 import { useTenant } from "@/auth/TenantContext";
 import { Button } from "@/components/ui/Button";
 import { TextAreaInput, TextInput, fieldLabel, fieldLabelSuffix } from "@/components/ui/fields";
@@ -72,7 +36,6 @@ import {
   ModalFooter,
   ModalHeader,
   ModalSection,
-  modalSection,
 } from "@/components/ui/Modal";
 import {
   ShowAllSitesToggle,
@@ -90,7 +53,7 @@ interface ApplianceFormModalProps {
   /** Fired with the freshly created appliance after a successful CREATE only. */
   onCreated?: (appliance: NetworkAppliance) => void;
   /** Opens the front-panel layout, where ports are added and removed
-   *  (#177). Without it the hint below the port list just names it. */
+   *  (#177). Without it the edit-mode hint just names the appliance page. */
   onEditLayout?: () => void;
 }
 
@@ -266,255 +229,6 @@ export function ApplianceFormModal({
       queryClient.invalidateQueries({ queryKey: ["hosts"] });
       onClose();
       if (!isEdit) onCreated?.(saved);
-    },
-  });
-
-  // ---- Edit-mode port & connection management -----------------------
-  const applianceId = appliance?.id ?? "";
-  const editEnabled = isOpen && isEdit;
-
-  const [editingPort, setEditingPort] = useState<AppliancePort | null>(null);
-  const [connectingPort, setConnectingPort] = useState<AppliancePort | null>(
-    null,
-  );
-
-  // Bond state.
-  const [selectedPortIds, setSelectedPortIds] = useState<Set<string>>(
-    new Set(),
-  );
-  const [bondCreateOpen, setBondCreateOpen] = useState(false);
-  const [editingBond, setEditingBond] = useState<Bond | null>(null);
-  const [connectingBond, setConnectingBond] = useState<Bond | null>(null);
-  const [confirmDeleteBond, setConfirmDeleteBond] = useState<Bond | null>(null);
-  const [previewOpen, setPreviewOpen] = useState(true);
-
-  useEffect(() => {
-    if (isOpen) {
-      setEditingPort(null);
-      setConnectingPort(null);
-      setSelectedPortIds(new Set());
-      setBondCreateOpen(false);
-      setEditingBond(null);
-      setConnectingBond(null);
-      setConfirmDeleteBond(null);
-      setPreviewOpen(true);
-    }
-  }, [isOpen]);
-
-  // Fresh copy of THIS appliance (ports + its links), refetched after edits.
-  const detailQuery = useQuery({
-    queryKey: ["appliance", applianceId],
-    queryFn: () => getAppliance(applianceId),
-    enabled: editEnabled && !!applianceId,
-  });
-  // Everything else needed to resolve / pick connection peers.
-  const allAppliancesQuery = useQuery({
-    queryKey: ["appliances"],
-    queryFn: listAppliances,
-    enabled: editEnabled,
-  });
-  const interfacesQuery = useQuery({
-    queryKey: ["interfaces"],
-    queryFn: listInterfaces,
-    enabled: editEnabled,
-  });
-  const hostsQuery = useQuery({
-    queryKey: ["hosts"],
-    queryFn: listHosts,
-    enabled: editEnabled,
-  });
-  const allLinksQuery = useQuery({
-    queryKey: ["appliance-links"],
-    queryFn: listApplianceLinks,
-    enabled: editEnabled,
-  });
-  const hostLinksQuery = useQuery({
-    queryKey: ["host-links"],
-    queryFn: listHostLinks,
-    enabled: editEnabled,
-  });
-  const bondsQuery = useQuery({
-    queryKey: ["bonds"],
-    queryFn: () => listBonds(),
-    enabled: editEnabled,
-  });
-
-  const detail = detailQuery.data ?? appliance ?? null;
-  const ports = [...(detail?.ports ?? [])].sort((a, b) => a.number - b.number);
-  const myLinks = detail?.links ?? [];
-  const allAppliances = allAppliancesQuery.data ?? [];
-  const allInterfaces = interfacesQuery.data ?? [];
-  const allHosts = hostsQuery.data ?? [];
-  const allBonds = bondsQuery.data ?? [];
-  const bondById = new Map(allBonds.map((b) => [b.id, b]));
-  const myBonds = allBonds.filter((b) => b.appliance_id === applianceId);
-  // "Port 3" / "Port 3 · uplink" — how a member is named in the bond form
-  // and in the bond rows below.
-  const portMemberLabel = (portId: string) => {
-    const p = ports.find((x) => x.id === portId);
-    if (!p) return portId;
-    return portName(p, appliance?.kind, { withLabel: true });
-  };
-  // Peer label for the connect-bond picker: "<parent> · <bond name>".
-  const bondPeerLabel = (b: Bond) => {
-    if (b.appliance_id) {
-      const a = allAppliances.find((x) => x.id === b.appliance_id);
-      return `${a?.name ?? "appliance"} · ${b.name}`;
-    }
-    const h = allHosts.find((x) => x.id === b.host_id);
-    return `${h?.hostname ?? "host"} · ${b.name}`;
-  };
-  const togglePort = (id: string) =>
-    setSelectedPortIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  const allLinks = allLinksQuery.data ?? [];
-
-  // port_id -> { applianceName, number, label } across every appliance.
-  const portInfoById = new Map<
-    string,
-    { applianceName: string; number: number; portName: string; label: string | null }
-  >();
-  for (const a of allAppliances) {
-    for (const p of a.ports) {
-      portInfoById.set(p.id, {
-        portName: portName(p, a.kind),
-        applianceName: a.name,
-        number: p.number,
-        label: p.label ?? null,
-      });
-    }
-  }
-  const interfaceById = new Map(allInterfaces.map((i) => [i.id, i]));
-  const hostById = new Map(allHosts.map((h) => [h.id, h]));
-
-  // Endpoints already cabled anywhere — used to hide them in the picker. The
-  // "cabled once" rule spans appliance_link AND host_link (#74), so an
-  // interface cabled host-to-host must also be filtered out here.
-  const allHostLinks = hostLinksQuery.data ?? [];
-  const connectedInterfaceIds = new Set<string>();
-  const connectedPortIds = new Set<string>();
-  for (const l of allLinks) {
-    if (l.peer_interface_id) connectedInterfaceIds.add(l.peer_interface_id);
-    connectedPortIds.add(l.port_id);
-    if (l.peer_port_id) connectedPortIds.add(l.peer_port_id);
-  }
-  for (const hl of allHostLinks) {
-    connectedInterfaceIds.add(hl.interface_a_id);
-    connectedInterfaceIds.add(hl.interface_b_id);
-  }
-
-  // The link (if any) for a given port of THIS appliance, plus the peer.
-  const connectionFor = (port: AppliancePort) => {
-    const link = myLinks.find(
-      (l) => l.port_id === port.id || l.peer_port_id === port.id,
-    );
-    if (!link) return null;
-    // Resolve the OTHER endpoint relative to `port`.
-    if (link.port_id === port.id) {
-      if (link.peer_interface_id) {
-        return { kind: "iface" as const, id: link.peer_interface_id };
-      }
-      return { kind: "port" as const, id: link.peer_port_id! };
-    }
-    return { kind: "port" as const, id: link.port_id };
-  };
-
-  // ---- Live connection-preview model (reflects cached + just-applied edits) -
-  const previewMembers: PreviewMember[] = ports.map((p) => {
-    const conn = connectionFor(p);
-    let peer: PreviewMember["peer"] = null;
-    if (conn?.kind === "iface") {
-      const iface = interfaceById.get(conn.id);
-      const h = iface ? hostById.get(iface.host_id) : undefined;
-      peer = iface
-        ? { deviceName: h?.hostname ?? "host", portLabel: iface.name }
-        : null;
-    } else if (conn?.kind === "port") {
-      const info = portInfoById.get(conn.id);
-      peer = info
-        ? { deviceName: info.applianceName, portLabel: info.portName }
-        : null;
-    }
-    return {
-      id: p.id,
-      label: portName(p, appliance?.kind),
-      bondId: p.bond_id,
-      peer,
-    };
-  });
-  const previewBonds: PreviewBond[] = myBonds.map((b) => {
-    let peerDeviceName: string | null = null;
-    for (const mid of b.member_ids) {
-      const m = previewMembers.find((x) => x.id === mid);
-      if (m?.peer) {
-        peerDeviceName = m.peer.deviceName;
-        break;
-      }
-    }
-    return {
-      id: b.id,
-      name: b.name,
-      mode: b.mode,
-      memberIds: b.member_ids,
-      peerDeviceName,
-    };
-  });
-
-  const renderConnection = (port: AppliancePort) => {
-    const conn = connectionFor(port);
-    if (!conn) {
-      return (
-        <span className="text-default-400/60 italic text-[11px]">
-          Not connected
-        </span>
-      );
-    }
-    if (conn.kind === "iface") {
-      const iface = interfaceById.get(conn.id);
-      if (!iface) {
-        return (
-          <span className="text-default-400 text-[11px]">→ interface</span>
-        );
-      }
-      const host = hostById.get(iface.host_id);
-      const net = iface.network_id
-        ? networkById.get(iface.network_id)
-        : undefined;
-      return (
-        <span className="inline-flex items-center gap-1.5 text-[11px] text-foreground/80">
-          <ArrowRight size={11} className="text-primary shrink-0" />
-          <span className="font-mono">
-            {host?.hostname ?? "host"} · {iface.name} ({iface.ip ?? "no IP"}
-            {net ? ` · ${net.subnet}` : ""})
-          </span>
-        </span>
-      );
-    }
-    const info = portInfoById.get(conn.id);
-    return (
-      <span className="inline-flex items-center gap-1.5 text-[11px] text-foreground/80">
-        <ArrowRight size={11} className="text-primary shrink-0" />
-        <span className="font-mono">
-          {info ? `${info.applianceName} · ${info.portName}` : "appliance port"}
-        </span>
-      </span>
-    );
-  };
-
-  const unlinkMutation = useMutation({
-    mutationFn: async (portId: string) => unlinkPort(applianceId, portId),
-    onSuccess: () => invalidateWiring(queryClient),
-  });
-
-  const bondDeleteMutation = useMutation({
-    mutationFn: async (bondId: string) => deleteBond(bondId),
-    onSuccess: () => {
-      invalidateWiring(queryClient);
-      setConfirmDeleteBond(null);
     },
   });
 
@@ -853,293 +567,21 @@ export function ApplianceFormModal({
                   </div>
                 )}
 
-                {/* Ports + connections (edit mode) */}
+                {/* Edit: the board lives on the appliance page (#167) */}
                 {isEdit && (
-                  <ModalSection
-                    title={
-                      <>
-                        Ports{" "}
-                        <span className="font-mono normal-case tracking-normal">
-                          {ports.length}
-                        </span>
-                      </>
-                    }
-                    right={
-                      selectedPortIds.size >= 2 && canWrite ? (
-                        <Button
-                          variant="ghost"
-                          type="button"
-                          size="sm"
-                          startContent={<Layers size={14} />}
-                          className="bg-primary/15 text-primary hover:bg-primary/25 !rounded-full font-medium"
-                          onPress={() => setBondCreateOpen(true)}
-                        >
-                          Bond {selectedPortIds.size} ports
-                        </Button>
-                      ) : undefined
-                    }
-                    className="gap-3"
-                  >
-
-                    {detailQuery.isLoading ? (
-                      <div className="rounded-2xl bg-foreground/[0.02] border border-foreground/[0.06] p-4 text-center text-xs text-default-500">
-                        Loading ports…
-                      </div>
-                    ) : ports.length === 0 ? (
-                      <div className="rounded-2xl bg-foreground/[0.02] border border-foreground/[0.06] p-4 text-center text-xs text-default-500">
-                        No ports yet.
-                      </div>
-                    ) : (
-                      <div className="rounded-2xl bg-foreground/[0.02] border border-foreground/[0.06] divide-y divide-foreground/[0.05] overflow-hidden">
-                        {ports.map((port) => {
-                          const conn = connectionFor(port);
-                          const portBond = port.bond_id
-                            ? bondById.get(port.bond_id)
-                            : null;
-                          return (
-                            <div
-                              key={port.id}
-                              className="px-4 py-3 flex items-start gap-3 hover:bg-foreground/[0.025] transition-colors group"
-                            >
-                              {/* Select (only unbonded ports can be bonded) */}
-                              {canWrite && !portBond && (
-                                <input
-                                  type="checkbox"
-                                  className="mt-1 accent-primary shrink-0"
-                                  checked={selectedPortIds.has(port.id)}
-                                  onChange={() => togglePort(port.id)}
-                                  aria-label={`Select ${portName(port, appliance?.kind)}`}
-                                />
-                              )}
-                              <div className="flex-1 min-w-0 flex flex-col gap-1.5">
-                                {/* Row 1: number/label + chips */}
-                                <div className="flex items-center gap-2 flex-wrap">
-                                  <span className="font-mono text-xs font-medium">
-                                    {portName(port, appliance?.kind, {
-                                      withLabel: true,
-                                    })}
-                                  </span>
-                                  {portBond && (
-                                    <span className="inline-flex items-center gap-1 text-[9px] uppercase tracking-wider text-secondary font-medium px-1.5 py-0.5 rounded-full bg-secondary/15 border border-secondary/30">
-                                      <Layers size={9} />
-                                      {portBond.name} · {portBond.mode}
-                                    </span>
-                                  )}
-                                  {port.role === "uplink" && (
-                                    <span className="text-[9px] uppercase tracking-wider text-primary font-medium px-1.5 py-0.5 rounded-full bg-primary/15 border border-primary/30">
-                                      uplink
-                                    </span>
-                                  )}
-                                  {port.role === "wan" && (
-                                    <span className="text-[9px] uppercase tracking-wider text-warning font-medium px-1.5 py-0.5 rounded-full bg-warning/15 border border-warning/30">
-                                      wan
-                                    </span>
-                                  )}
-                                  {port.role === "mgmt" && (
-                                    <span className="text-[9px] uppercase tracking-wider text-default-500 font-medium px-1.5 py-0.5 rounded-full bg-foreground/[0.06] border border-foreground/[0.12]">
-                                      mgmt
-                                    </span>
-                                  )}
-                                  {(port.speed || port.media) && (
-                                    <span className="text-[10px] font-mono text-default-400">
-                                      {[port.speed, port.media]
-                                        .filter(Boolean)
-                                        .join(" · ")}
-                                    </span>
-                                  )}
-                                  {port.poe && (
-                                    <span className="text-[9px] uppercase tracking-wider text-warning font-medium px-1.5 py-0.5 rounded-full bg-warning/15 border border-warning/30">
-                                      PoE
-                                    </span>
-                                  )}
-                                </div>
-                                {/* Row 2: connection */}
-                                <div className="pl-0.5">
-                                  {renderConnection(port)}
-                                </div>
-                              </div>
-                              <div className="flex items-center gap-1 shrink-0">
-                                {conn ? (
-                                  <ReadOnlyTooltip show={!canWrite}>
-                                    <Button
-                                      variant="ghost"
-                                      type="button"
-                                      size="sm"
-                                      className="rounded-full h-7 px-2 min-w-0 text-default-400 hover:text-danger"
-                                      isDisabled={!canWrite}
-                                      isLoading={
-                                        unlinkMutation.isPending &&
-                                        unlinkMutation.variables === port.id
-                                      }
-                                      onPress={() =>
-                                        unlinkMutation.mutate(port.id)
-                                      }
-                                      startContent={<Unplug size={13} />}
-                                    >
-                                      <span className="text-[11px]">
-                                        Disconnect
-                                      </span>
-                                    </Button>
-                                  </ReadOnlyTooltip>
-                                ) : (
-                                  <ReadOnlyTooltip show={!canWrite}>
-                                    <Button
-                                      variant="ghost"
-                                      type="button"
-                                      size="sm"
-                                      className="rounded-full h-7 px-2 min-w-0 text-default-400 hover:text-primary"
-                                      isDisabled={!canWrite}
-                                      onPress={() => setConnectingPort(port)}
-                                      startContent={<Cable size={13} />}
-                                    >
-                                      <span className="text-[11px]">
-                                        Connect
-                                      </span>
-                                    </Button>
-                                  </ReadOnlyTooltip>
-                                )}
-                                <Button
-                                  variant="ghost"
-                                  type="button"
-                                  isIconOnly
-                                  size="sm"
-                                  className="rounded-full h-7 w-7 min-w-7 text-default-400 hover:text-foreground"
-                                  isDisabled={!canWrite}
-                                  onPress={() => setEditingPort(port)}
-                                  aria-label={`Edit ${portName(port, appliance?.kind)}`}
-                                >
-                                  <Pencil size={13} />
-                                </Button>
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
+                  <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1 pl-1 text-[11px] text-default-500">
+                    <LayoutGrid size={12} className="text-default-400" aria-hidden />
+                    Ports, cables and bonds are edited on the appliance page.
+                    {onEditLayout && canWrite && (
+                      <button
+                        type="button"
+                        onClick={onEditLayout}
+                        className="font-medium text-primary-300 hover:underline"
+                      >
+                        Edit layout
+                      </button>
                     )}
-                    <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1 pl-1 text-[11px] text-default-500">
-                      <LayoutGrid size={12} className="text-default-400" aria-hidden />
-                      Ports are added and removed from the front-panel layout.
-                      {onEditLayout && canWrite && (
-                        <button
-                          type="button"
-                          onClick={onEditLayout}
-                          className="font-medium text-primary-300 hover:underline"
-                        >
-                          Edit layout
-                        </button>
-                      )}
-                    </p>
-                  </ModalSection>
-                )}
-
-                {/* Bonds (edit mode) */}
-                {isEdit && myBonds.length > 0 && (
-                  <ModalSection
-                    title={
-                      <>
-                        Bonds{" "}
-                        <span className="font-mono normal-case tracking-normal">
-                          {myBonds.length}
-                        </span>
-                      </>
-                    }
-                    className="gap-3"
-                  >
-                    <div className="rounded-2xl bg-foreground/[0.02] border border-foreground/[0.06] divide-y divide-foreground/[0.05] overflow-hidden">
-                      {myBonds.map((bond) => (
-                        <div
-                          key={bond.id}
-                          className="px-4 py-3 flex items-center gap-3"
-                        >
-                          <div className="flex-1 min-w-0">
-                            <p className="text-xs font-mono font-medium truncate">
-                              {bond.name}{" "}
-                              <span className="text-secondary">
-                                · {bond.mode}
-                              </span>
-                            </p>
-                            <p className="text-[11px] text-default-500 truncate">
-                              {bond.member_ids.length} ports
-                              {bond.mode === "active-backup" &&
-                                bond.member_ids[0] && (
-                                  <>
-                                    {" · primary "}
-                                    <span className="font-mono text-foreground/80">
-                                      {portMemberLabel(bond.member_ids[0])}
-                                    </span>
-                                  </>
-                                )}
-                            </p>
-                          </div>
-                          <div className="flex items-center gap-1 shrink-0">
-                            <ReadOnlyTooltip show={!canWrite}>
-                              <Button
-                                variant="ghost"
-                                type="button"
-                                size="sm"
-                                className="rounded-full h-7 px-2 min-w-0 text-default-400 hover:text-primary"
-                                isDisabled={!canWrite}
-                                onPress={() => setConnectingBond(bond)}
-                                startContent={<Cable size={13} />}
-                              >
-                                <span className="text-[11px]">Connect</span>
-                              </Button>
-                            </ReadOnlyTooltip>
-                            <Button
-                              variant="ghost"
-                              type="button"
-                              isIconOnly
-                              size="sm"
-                              className="rounded-full h-7 w-7 min-w-7 text-default-400 hover:text-foreground"
-                              isDisabled={!canWrite}
-                              onPress={() => setEditingBond(bond)}
-                              aria-label={`Edit bond ${bond.name}`}
-                            >
-                              <Pencil size={13} />
-                            </Button>
-                            <Button
-                              variant="ghost"
-                              type="button"
-                              isIconOnly
-                              size="sm"
-                              className="rounded-full text-danger h-7 w-7 min-w-7"
-                              isDisabled={!canWrite}
-                              onPress={() => setConfirmDeleteBond(bond)}
-                              aria-label={`Remove bond ${bond.name}`}
-                            >
-                              <Trash2 size={13} />
-                            </Button>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  </ModalSection>
-                )}
-
-                {/* Live connection preview (read-only) */}
-                {isEdit && (
-                  <section className={`${modalSection} gap-3`}>
-                    <button
-                      type="button"
-                      onClick={() => setPreviewOpen((v) => !v)}
-                      className={`${eyebrow} -mb-1 flex items-center gap-1.5 self-start hover:text-foreground transition-colors`}
-                    >
-                      {previewOpen ? (
-                        <ChevronDown size={12} />
-                      ) : (
-                        <ChevronRight size={12} />
-                      )}
-                      Preview
-                    </button>
-                    {previewOpen && (
-                      <ConnectionPreview
-                        focalName={detail?.name ?? appliance?.name ?? ""}
-                        focalKind="appliance"
-                        members={previewMembers}
-                        bonds={previewBonds}
-                      />
-                    )}
-                  </section>
+                  </p>
                 )}
 
                 <ModalError>
@@ -1175,92 +617,6 @@ export function ApplianceFormModal({
         pending={siteGuard.pending}
         onConfirm={siteGuard.confirm}
         onClose={siteGuard.cancel}
-      />
-
-      {/* Port edit. No add, no delete: the layout owns which ports exist. */}
-      {isEdit && appliance && (
-        <AppliancePortFormModal
-          isOpen={!!editingPort}
-          onClose={() => setEditingPort(null)}
-          applianceId={appliance.id}
-          applianceName={appliance.name}
-          applianceKind={appliance.kind}
-          port={editingPort}
-        />
-      )}
-
-      {/* Connect a port to a host interface or another appliance port */}
-      {isEdit && appliance && (
-        <ConnectPortModal
-          isOpen={!!connectingPort}
-          onClose={() => setConnectingPort(null)}
-          applianceId={appliance.id}
-          port={connectingPort}
-          interfaces={allInterfaces}
-          hosts={allHosts}
-          networks={networks}
-          appliances={allAppliances}
-          connectedInterfaceIds={connectedInterfaceIds}
-          connectedPortIds={connectedPortIds}
-        />
-      )}
-
-      {/* Create a bond from the selected ports */}
-      {isEdit && appliance && (
-        <BondFormModal
-          isOpen={bondCreateOpen}
-          onClose={() => setBondCreateOpen(false)}
-          parent={{ appliance_id: appliance.id }}
-          members={[...selectedPortIds].map((id) => ({
-            id,
-            label: portMemberLabel(id),
-          }))}
-          onDone={() => setSelectedPortIds(new Set())}
-        />
-      )}
-
-      {/* Edit an existing bond (name / mode / member order) */}
-      <BondFormModal
-        isOpen={!!editingBond}
-        onClose={() => setEditingBond(null)}
-        bond={editingBond}
-        members={editingBond?.member_ids.map((id) => ({
-          id,
-          label: portMemberLabel(id),
-        }))}
-      />
-
-      {/* Connect this bond to a peer bond */}
-      <ConnectBondModal
-        isOpen={!!connectingBond}
-        onClose={() => setConnectingBond(null)}
-        bond={connectingBond}
-        peers={allBonds.filter((b) => b.id !== connectingBond?.id)}
-        peerLabel={bondPeerLabel}
-      />
-
-      <ConfirmDialog
-        isOpen={!!confirmDeleteBond}
-        onClose={() => setConfirmDeleteBond(null)}
-        onConfirm={() => {
-          if (confirmDeleteBond) bondDeleteMutation.mutate(confirmDeleteBond.id);
-        }}
-        title={
-          confirmDeleteBond
-            ? <>Remove bond <span className="font-mono">{confirmDeleteBond.name}</span>?</>
-            : "Remove bond?"
-        }
-        description={
-          <>
-            The bond is removed and its ports are ungrouped. Any cables on those
-            ports are kept.
-          </>
-        }
-        confirmLabel="Remove bond"
-        cancelLabel="Cancel"
-        variant="danger"
-        icon={<Trash2 size={18} strokeWidth={2} />}
-        isLoading={bondDeleteMutation.isPending}
       />
     </>
   );
