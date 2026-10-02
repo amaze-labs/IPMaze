@@ -1,5 +1,4 @@
 import { useMemo, useState } from "react";
-import { ComboBox, Description, Input, Label, ListBox } from "@heroui/react";
 import { Plus, ArrowLeftRight } from "lucide-react";
 import {
   QueryClient,
@@ -8,13 +7,13 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 
-import { Site } from "@/api/schemas";
+import type { Site } from "@/api/schemas";
 import { createSiteVpn } from "@/api/endpoints/siteVpns";
 import { SITES_OVERVIEW_KEY, listSites } from "@/api/endpoints/sites";
 import { useTenant } from "@/auth/TenantContext";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/Button";
-import { TextInput } from "@/components/ui/fields";
+import { ComboBoxInput, TextInput } from "@/components/ui/fields";
 import { Tooltip } from "@/components/ui/Tooltip";
 
 /** Every VPN write refreshes the VPN lists AND the sites overview, whose
@@ -25,29 +24,14 @@ export function invalidateSiteVpns(queryClient: QueryClient) {
   queryClient.invalidateQueries({ queryKey: SITES_OVERVIEW_KEY });
 }
 
-// Compact in-row inputs styled to blend with the pill container — no
-// borders, transparent background, subtle hover/focus tint. They make
-// the add-form visually match an existing tunnel row.
+// From `sm` the row is one line: the fields blend with the dashed pill — no
+// border, transparent ground, a subtle hover / focus tint — so the draft
+// reads like a saved tunnel row. Below `sm` it stacks (#171) and the fields
+// keep their normal shell, so each one reads as something to fill in.
 const compactInputClass =
-  "!min-h-0 h-7 px-1.5 py-0 rounded-medium !border-0 !bg-transparent !shadow-none hover:!bg-foreground/[0.04] focus:!bg-foreground/[0.05] text-xs sm:text-xs placeholder:text-default-500";
+  "sm:!min-h-0 sm:h-7 sm:px-1.5 sm:py-0 sm:rounded-medium sm:!border-0 sm:!bg-transparent sm:!shadow-none sm:hover:!bg-foreground/[0.04] sm:focus:!bg-foreground/[0.05] sm:!text-xs placeholder:text-default-500";
 
-// Compact popover for the peer-site picker — stays bright/blurred.
-const compactComboBoxPopoverClass =
-  "bg-content1/95 border border-foreground/[0.08] backdrop-blur-xl";
-
-// Mirror the global EntityAutocomplete / Picker per-item styling.
-const compactComboBoxItemClass = [
-  "!rounded-lg",
-  "!my-1.5",
-  "!p-3",
-  "!min-h-[48px]",
-  "!bg-content2",
-  "!border !border-foreground/[0.08]",
-  "data-[hovered=true]:!bg-foreground/[0.06]",
-  "data-[hovered=true]:!border-foreground/[0.15]",
-  "data-[focused=true]:!bg-foreground/[0.06]",
-  "transition-colors",
-].join(" ");
+const siteSub = (s: Site) => s.public_subnet ?? `${s.latitude.toFixed(2)}, ${s.longitude.toFixed(2)}`;
 
 /**
  * The "add a site-to-site VPN" row, from the perspective of `siteId`: this
@@ -120,92 +104,64 @@ export function SiteVpnAddRow({ siteId }: { siteId: string }) {
           row reads: thisIp ↔ peer · peerIp, then the Add icon button.
           Hidden entirely in a read-only (viewer) scope. */}
       {canWrite && (
-      <div className="flex items-center gap-2 rounded-xl bg-foreground/[0.02] border border-dashed border-foreground/[0.15] px-2 py-1.5">
-        <div className="flex-1 min-w-0 flex items-center gap-1.5">
-          <TextInput
-            aria-label="This site endpoint"
-            placeholder="This IP / FQDN"
-            value={draftThisIp}
-            onChange={(e) => setDraftThisIp(e.target.value)}
-            size="sm"
-            className="!w-auto flex-1 min-w-0"
-            inputClassName={cn(compactInputClass, "font-mono placeholder:font-sans")}
-            autoCapitalize="off"
-            autoCorrect="off"
-            spellCheck="false"
-            isDisabled={otherSites.length === 0}
-          />
-          <ArrowLeftRight
-            size={11}
-            className="text-default-400 shrink-0"
-          />
-          <ComboBox
-            aria-label="Peer site"
-            defaultItems={otherSites}
-            selectedKey={draftPeerId || null}
-            onSelectionChange={(key) => {
-              setDraftPeerId(key == null ? "" : String(key));
-            }}
-            className="flex-1 min-w-0"
-            isDisabled={otherSites.length === 0}
-          >
-            <ComboBox.InputGroup className="w-full">
-              <Input placeholder="Peer site" className={cn(compactInputClass, "w-full")} />
-              <ComboBox.Trigger />
-            </ComboBox.InputGroup>
-            <ComboBox.Popover className={compactComboBoxPopoverClass}>
-              <ListBox<Site> renderEmptyState={() => "No matches"}>
-                {(s) => {
-                  const sub =
-                    s.public_subnet ??
-                    `${s.latitude.toFixed(2)}, ${s.longitude.toFixed(2)}`;
-                  return (
-                    <ListBox.Item
-                      id={s.id}
-                      textValue={s.name}
-                      className={compactComboBoxItemClass}
-                    >
-                      <div className="flex min-w-0 flex-1 flex-col">
-                        <Label className="truncate font-normal">{s.name}</Label>
-                        <Description>{sub}</Description>
-                      </div>
-                      <ListBox.ItemIndicator />
-                    </ListBox.Item>
-                  );
-                }}
-              </ListBox>
-            </ComboBox.Popover>
-          </ComboBox>
-          <span className="text-default-400 shrink-0 text-xs">·</span>
-          <TextInput
-            aria-label="Peer site endpoint"
-            placeholder="Peer IP / FQDN"
-            value={draftPeerIp}
-            onChange={(e) => setDraftPeerIp(e.target.value)}
-            size="sm"
-            className="!w-auto flex-1 min-w-0"
-            inputClassName={cn(compactInputClass, "font-mono placeholder:font-sans")}
-            autoCapitalize="off"
-            autoCorrect="off"
-            spellCheck="false"
-            isDisabled={otherSites.length === 0}
-          />
+        <div className="flex flex-col gap-2 rounded-xl border border-dashed border-foreground/[0.15] bg-foreground/[0.02] p-2 sm:flex-row sm:items-center sm:gap-2 sm:px-2 sm:py-1.5">
+          <div className="flex min-w-0 flex-col gap-2 sm:flex-1 sm:flex-row sm:items-center sm:gap-1.5">
+            <TextInput
+              aria-label="This site endpoint"
+              placeholder="This IP / FQDN"
+              value={draftThisIp}
+              onChange={(e) => setDraftThisIp(e.target.value)}
+              className="min-w-0 sm:w-auto sm:flex-1"
+              inputClassName={cn(compactInputClass, "font-mono placeholder:font-sans")}
+              autoCapitalize="off"
+              autoCorrect="off"
+              spellCheck="false"
+              isDisabled={otherSites.length === 0}
+            />
+            <ArrowLeftRight size={11} aria-hidden className="hidden shrink-0 text-default-400 sm:block" />
+            <ComboBoxInput<Site>
+              aria-label="Peer site"
+              placeholder="Peer site"
+              items={otherSites}
+              getKey={(s) => s.id}
+              getLabel={(s) => s.name}
+              getDescription={siteSub}
+              selectedKey={draftPeerId || null}
+              onSelectionChange={(key) => setDraftPeerId(key ?? "")}
+              className="min-w-0 sm:w-auto sm:flex-1"
+              inputClassName={cn(compactInputClass, "w-full")}
+              isDisabled={otherSites.length === 0}
+            />
+            <span aria-hidden className="hidden shrink-0 text-xs text-default-400 sm:inline">·</span>
+            <TextInput
+              aria-label="Peer site endpoint"
+              placeholder="Peer IP / FQDN"
+              value={draftPeerIp}
+              onChange={(e) => setDraftPeerIp(e.target.value)}
+              className="min-w-0 sm:w-auto sm:flex-1"
+              inputClassName={cn(compactInputClass, "font-mono placeholder:font-sans")}
+              autoCapitalize="off"
+              autoCorrect="off"
+              spellCheck="false"
+              isDisabled={otherSites.length === 0}
+            />
+          </div>
+          {/* A labelled button on a phone, the round "+" in the line. */}
+          <Tooltip content="Add tunnel" className="shrink-0 max-sm:w-full">
+            <Button
+              size="sm"
+              variant="ghost"
+              className="shrink-0 text-primary max-sm:w-full sm:!h-7 sm:!w-7 sm:!min-w-0 sm:!rounded-full sm:!px-0"
+              onPress={onAdd}
+              isLoading={createMutation.isPending}
+              isDisabled={otherSites.length === 0}
+              aria-label="Add tunnel"
+              startContent={<Plus size={14} />}
+            >
+              <span className="sm:hidden">Add tunnel</span>
+            </Button>
+          </Tooltip>
         </div>
-        <Tooltip content="Add tunnel" className="shrink-0">
-          <Button
-            isIconOnly
-            size="sm"
-            variant="ghost"
-            className="!rounded-full !w-7 !h-7 !min-w-0 shrink-0 text-primary"
-            onPress={onAdd}
-            isLoading={createMutation.isPending}
-            isDisabled={otherSites.length === 0}
-            aria-label="Add tunnel"
-          >
-            <Plus size={14} />
-          </Button>
-        </Tooltip>
-      </div>
       )}
 
       {errorMsg && (
