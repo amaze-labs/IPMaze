@@ -1,19 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Chip, CloseButton } from "@heroui/react";
+import { CloseButton } from "@heroui/react";
 import { useForm, Controller, useWatch } from "react-hook-form";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Trash2 } from "lucide-react";
-import { format, formatDistanceToNow } from "date-fns";
 
 import { Network, NetworkCreate, Site, Wifi } from "@/api/schemas";
-import {
-  createNetwork,
-  updateNetwork,
-  deleteNetwork,
-} from "@/api/endpoints/networks";
+import { createNetwork, updateNetwork } from "@/api/endpoints/networks";
 import { formatApiError } from "@/api/client";
-import { ConfirmDialog } from "@/components/common/ConfirmDialog";
-import { UuidChip } from "@/components/common/UuidChip";
+import { Chip } from "@/components/common/Chip";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { useTenant } from "@/auth/TenantContext";
 import { EntityAutocomplete } from "@/components/common/EntityAutocomplete";
@@ -22,8 +15,14 @@ import { WifiFormModal } from "@/components/wifis/WifiFormModal";
 import { isValidIPv4, parseCidr, nthHost, lastHost } from "@/lib/net";
 import { Button } from "@/components/ui/Button";
 import { TextAreaInput, TextInput, fieldLabel, fieldLabelSuffix } from "@/components/ui/fields";
-import { Modal, ModalBody, ModalFooter, ModalHeader } from "@/components/ui/Modal";
-import { Tooltip } from "@/components/ui/Tooltip";
+import {
+  Modal,
+  ModalBody,
+  ModalError,
+  ModalFooter,
+  ModalHeader,
+  ModalSection,
+} from "@/components/ui/Modal";
 
 interface NetworkFormModalProps {
   isOpen: boolean;
@@ -129,20 +128,13 @@ function DnsChipsField({
       {value.length > 0 && (
         <div className="flex flex-wrap gap-1.5">
           {value.map((ip) => (
-            <Chip
-              key={ip}
-              size="sm"
-              variant="soft"
-              className="h-7 rounded-full bg-primary/15 border border-primary/30"
-            >
-              <Chip.Label className="text-[11px] font-medium tracking-wide text-primary-300 pl-1">
-                {ip}
-              </Chip.Label>
+            <Chip key={ip} mono className={disabled ? "h-6" : "h-6 gap-0.5 pe-0.5"}>
+              {ip}
               {!disabled && (
                 <CloseButton
-                  aria-label="Remove"
+                  aria-label={`Remove ${ip}`}
                   onPress={() => remove(ip)}
-                  className="size-4 text-primary-300 hover:text-primary-200 opacity-70 hover:opacity-100"
+                  className="size-4 bg-transparent text-current opacity-60 hover:opacity-100"
                 />
               )}
             </Chip>
@@ -168,6 +160,7 @@ function DnsChipsField({
         isDisabled={disabled}
         placeholder="Add a DNS server and press Enter"
         aria-label="Add DNS server"
+        inputClassName="font-mono"
         isInvalid={!!error}
         errorMessage={error ?? undefined}
         autoCapitalize="off"
@@ -182,7 +175,7 @@ function DnsChipsField({
               key={p}
               type="button"
               onClick={() => add(p)}
-              className="inline-flex items-center gap-1 rounded-full border border-foreground/[0.12] px-2.5 py-1 text-[11px] font-medium text-default-400 hover:text-primary-300 hover:border-primary/40 transition-colors"
+              className="inline-flex items-center gap-1 rounded-full border border-foreground/[0.12] px-2.5 py-1 font-mono text-[11px] font-medium text-default-400 hover:text-primary-300 hover:border-primary/40 transition-colors"
             >
               + {p}
             </button>
@@ -299,24 +292,8 @@ export function NetworkFormModal({
     },
   });
 
-  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
-
-  const deleteMutation = useMutation({
-    mutationFn: async () => deleteNetwork(network!.id),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["networks"] });
-      queryClient.invalidateQueries({ queryKey: ["interfaces"] });
-      queryClient.invalidateQueries({ queryKey: ["hosts"] });
-      // The site overview aggregates this (allocation, networks).
-      queryClient.invalidateQueries({ queryKey: ["sites"] });
-      setConfirmDeleteOpen(false);
-      onClose();
-    },
-  });
-
-  const onDeleteClick = () => {
-    if (network) setConfirmDeleteOpen(true);
-  };
+  // Edit context: the site it sits at, then the subnet.
+  const siteName = network ? allSites.find((st) => st.id === network.site_id)?.name : undefined;
 
   return (
     <>
@@ -329,25 +306,25 @@ export function NetworkFormModal({
       >
         {(close) => (
           <>
-            <ModalHeader className="flex flex-col gap-2 pb-4">
-              <span className="text-[10px] uppercase tracking-[0.22em] text-primary-300 font-medium">
-                {isEdit ? "Edit network" : "New network"}
-              </span>
-              <span className="text-xl font-semibold tracking-tight font-mono leading-tight">
-                {isEdit ? network!.subnet : "Add a new network"}
-              </span>
-              {isEdit && network && (
-                <div className="pt-0.5">
-                  <UuidChip value={network.id} truncate={false} />
-                </div>
-              )}
-            </ModalHeader>
+            <ModalHeader
+              title={isEdit ? "Edit network" : "New network"}
+              context={
+                isEdit && network ? (
+                  <>
+                    {siteName && <>{siteName} · </>}
+                    <span className="font-mono">{network.subnet}</span>
+                  </>
+                ) : (
+                  "A subnet at one site"
+                )
+              }
+            />
 
-            <ModalBody className="py-5">
+            <ModalBody className="gap-5 py-5">
               <form
                 id="network-form"
                 onSubmit={handleSubmit((values) => mutation.mutate(values))}
-                className="space-y-5"
+                className="flex flex-col gap-5"
               >
                 {/* Subnet */}
                 <div>
@@ -368,6 +345,7 @@ export function NetworkFormModal({
                       <TextInput
                         {...field}
                         id="net-subnet"
+                        inputClassName="font-mono"
                         aria-label="Subnet"
                         isRequired
                         isInvalid={!!errors.subnet}
@@ -402,93 +380,99 @@ export function NetworkFormModal({
                   />
                 </div>
 
-                {/* Gateway + VLAN */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label htmlFor="net-gateway" className={fieldLabel}>
-                      Gateway
-                    </label>
-                    <Controller
-                      control={control}
-                      name="gateway"
-                      render={({ field }) => (
-                        <TextInput
-                          {...field}
-                          id="net-gateway"
-                          aria-label="Gateway"
-                          isInvalid={!!errors.gateway}
-                          errorMessage={errors.gateway?.message}
-                        />
-                      )}
-                    />
+                <ModalSection title="Addressing">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label htmlFor="net-gateway" className={fieldLabel}>
+                        Gateway
+                      </label>
+                      <Controller
+                        control={control}
+                        name="gateway"
+                        render={({ field }) => (
+                          <TextInput
+                            {...field}
+                            id="net-gateway"
+                            inputClassName="font-mono"
+                            aria-label="Gateway"
+                            isInvalid={!!errors.gateway}
+                            errorMessage={errors.gateway?.message}
+                          />
+                        )}
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor="net-vlan" className={fieldLabel}>
+                        VLAN
+                      </label>
+                      <Controller
+                        control={control}
+                        name="vlan"
+                        render={({ field }) => (
+                          <TextInput
+                            {...field}
+                            id="net-vlan"
+                            inputClassName="font-mono"
+                            type="number"
+                            min={1}
+                            max={4094}
+                            aria-label="VLAN"
+                            isInvalid={!!errors.vlan}
+                            errorMessage={errors.vlan?.message}
+                          />
+                        )}
+                      />
+                    </div>
                   </div>
-                  <div>
-                    <label htmlFor="net-vlan" className={fieldLabel}>
-                      VLAN
-                    </label>
-                    <Controller
-                      control={control}
-                      name="vlan"
-                      render={({ field }) => (
-                        <TextInput
-                          {...field}
-                          id="net-vlan"
-                          type="number"
-                          min={1}
-                          max={4094}
-                          aria-label="VLAN"
-                          isInvalid={!!errors.vlan}
-                          errorMessage={errors.vlan?.message}
-                        />
-                      )}
-                    />
-                  </div>
-                </div>
+                </ModalSection>
 
-                {/* DHCP range */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label htmlFor="net-dhcp-start" className={fieldLabel}>
-                      DHCP start
-                    </label>
-                    <Controller
-                      control={control}
-                      name="dhcp_start"
-                      render={({ field }) => (
-                        <TextInput
-                          {...field}
-                          id="net-dhcp-start"
-                          aria-label="DHCP start"
-                        />
-                      )}
-                    />
+                <ModalSection title="DHCP">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label htmlFor="net-dhcp-start" className={fieldLabel}>
+                        Start
+                      </label>
+                      <Controller
+                        control={control}
+                        name="dhcp_start"
+                        render={({ field }) => (
+                          <TextInput
+                            {...field}
+                            id="net-dhcp-start"
+                            inputClassName="font-mono"
+                            aria-label="DHCP start"
+                          />
+                        )}
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor="net-dhcp-end" className={fieldLabel}>
+                        End
+                      </label>
+                      <Controller
+                        control={control}
+                        name="dhcp_end"
+                        render={({ field }) => (
+                          <TextInput
+                            {...field}
+                            id="net-dhcp-end"
+                            inputClassName="font-mono"
+                            aria-label="DHCP end"
+                          />
+                        )}
+                      />
+                    </div>
                   </div>
-                  <div>
-                    <label htmlFor="net-dhcp-end" className={fieldLabel}>
-                      DHCP end
-                    </label>
-                    <Controller
-                      control={control}
-                      name="dhcp_end"
-                      render={({ field }) => (
-                        <TextInput
-                          {...field}
-                          id="net-dhcp-end"
-                          aria-label="DHCP end"
-                        />
-                      )}
-                    />
-                  </div>
-                </div>
+                </ModalSection>
 
-                {/* DNS */}
-                <div>
-                  <label className={fieldLabel}>
-                    DNS servers{" "}
-                    <span className={fieldLabelSuffix}>
-                      (optional)
-                    </span>
-                  </label>
+                <ModalSection
+                  title={
+                    <>
+                      DNS servers{" "}
+                      <span className={fieldLabelSuffix}>(optional)</span>
+                    </>
+                  }
+                >
                   <Controller
                     control={control}
                     name="dhcp_dns"
@@ -500,9 +484,9 @@ export function NetworkFormModal({
                       />
                     )}
                   />
-                </div>
+                </ModalSection>
 
-                <div className="border-t border-foreground/[0.05] pt-5 space-y-5">
+                <ModalSection title="Placement">
                   {/* Site (required) */}
                   <div>
                     <label htmlFor="net-site" className={fieldLabel}>
@@ -600,107 +584,31 @@ export function NetworkFormModal({
                       )}
                     />
                   </div>
-                </div>
+                </ModalSection>
 
-                {mutation.isError && (
-                  <div className="rounded-lg bg-danger/10 border border-danger/20 px-3 py-2 text-xs text-danger">
-                    {formatApiError(mutation.error)}
-                  </div>
-                )}
-
-                {isEdit && network && (
-                  <div className="pt-4 mt-1 border-t border-foreground/[0.05] grid grid-cols-2 gap-4">
-                    <Tooltip
-                      content={format(new Date(network.created_at), "PPpp")}
-                    >
-                      <div className="flex flex-col gap-1 cursor-default">
-                        <span className="text-[10px] uppercase tracking-[0.18em] text-default-400 font-medium">
-                          Created
-                        </span>
-                        <span className="text-sm text-default-500 leading-tight">
-                          {formatDistanceToNow(new Date(network.created_at), {
-                            addSuffix: true,
-                          })}
-                        </span>
-                      </div>
-                    </Tooltip>
-                    <Tooltip
-                      content={format(new Date(network.updated_at), "PPpp")}
-                    >
-                      <div className="flex flex-col gap-1 cursor-default">
-                        <span className="text-[10px] uppercase tracking-[0.18em] text-default-400 font-medium">
-                          Updated
-                        </span>
-                        <span className="text-sm text-default-500 leading-tight">
-                          {formatDistanceToNow(new Date(network.updated_at), {
-                            addSuffix: true,
-                          })}
-                        </span>
-                      </div>
-                    </Tooltip>
-                  </div>
-                )}
+                <ModalError>{mutation.isError && formatApiError(mutation.error)}</ModalError>
               </form>
             </ModalBody>
 
-            <ModalFooter className="pt-4 flex items-center justify-between">
-              <div>
-                {isEdit && (
-                  <ReadOnlyTooltip show={!canWrite}>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      className="!rounded-2xl text-danger"
-                      startContent={<Trash2 size={14} />}
-                      isLoading={deleteMutation.isPending}
-                      isDisabled={!canWrite}
-                      onPress={onDeleteClick}
-                    >
-                      Delete
-                    </Button>
-                  </ReadOnlyTooltip>
-                )}
-              </div>
-              <div className="flex items-center gap-2">
-                <Button variant="ghost" className="!rounded-2xl" onPress={close}>
-                  Cancel
+            <ModalFooter>
+              <Button variant="outline" onPress={close}>
+                Cancel
+              </Button>
+              <ReadOnlyTooltip show={!canWrite}>
+                <Button
+                  type="submit"
+                  form="network-form"
+                  variant="primary"
+                  isLoading={isSubmitting || mutation.isPending}
+                  isDisabled={!canWrite}
+                >
+                  {isEdit ? "Save changes" : "Create network"}
                 </Button>
-                <ReadOnlyTooltip show={!canWrite}>
-                  <Button
-                    type="submit"
-                    form="network-form"
-                    variant="primary"
-                    className="!rounded-2xl shadow-glow-sm font-medium"
-                    isLoading={isSubmitting || mutation.isPending}
-                    isDisabled={!canWrite}
-                  >
-                    {isEdit ? "Save changes" : "Create network"}
-                  </Button>
-                </ReadOnlyTooltip>
-              </div>
+              </ReadOnlyTooltip>
             </ModalFooter>
           </>
         )}
       </Modal>
-
-      <ConfirmDialog
-        isOpen={confirmDeleteOpen}
-        onClose={() => setConfirmDeleteOpen(false)}
-        onConfirm={() => deleteMutation.mutate()}
-        title={network ? `Delete "${network.subnet}"?` : "Delete network?"}
-        description={
-          <>
-            This will permanently remove the network and{" "}
-            <span className="text-foreground font-medium">cascade-delete</span>{" "}
-            all interfaces inside it. This action cannot be undone.
-          </>
-        }
-        confirmLabel="Delete network"
-        cancelLabel="Cancel"
-        variant="danger"
-        icon={<Trash2 size={18} strokeWidth={2} />}
-        isLoading={deleteMutation.isPending}
-      />
 
       <SiteFormModal
         isOpen={siteModalOpen}
