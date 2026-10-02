@@ -3,10 +3,11 @@ import { ChevronDown } from "lucide-react";
 import type { HostOverview } from "@/api/schemas";
 import { HostAddresses } from "../parts/HostAddresses";
 import { KindIcon, SyncGlyph } from "../parts/HostBits";
+import type { FlatDensity } from "./HostFlatRow";
 
 /**
- * A flat-table row on a phone (§3.4): hostname, kind, site and the first two
- * addresses (`+N` for the rest). Rendered inside the row's own `<tr>`,
+ * A flat-table row on a phone (§3.4): hostname, kind, site and its addresses
+ * (every one, or one and `+N` when compact). Rendered inside the row's own `<tr>`,
  * so the click / keyboard / panel behaviour is the desktop row's.
  */
 export function HostFlatCard({
@@ -16,6 +17,7 @@ export function HostFlatCard({
   tree,
   isNode,
   hitIfaceId,
+  density,
 }: {
   row: HostOverview;
   /** Resolved name; undefined with a `site_id` = a site we cannot name. */
@@ -24,6 +26,7 @@ export function HostFlatCard({
   tree: "mid" | "last" | null;
   isNode: boolean;
   hitIfaceId: string | null;
+  density: FlatDensity;
 }) {
   const line = tree
     ? `pl-[46px] pr-4 relative before:absolute before:left-7 before:top-0 before:border-l before:border-default-300 ${
@@ -43,7 +46,7 @@ export function HostFlatCard({
         Site · {row.site_id ? (siteName ?? "Unknown site") : "Unplaced"}
       </div>
       <div className="mt-1">
-        <HostAddresses row={row} highlightIfaceId={hitIfaceId} lines="one" />
+        <HostAddresses row={row} highlightIfaceId={hitIfaceId} lines={density === "compact" ? "one" : "addressed"} />
       </div>
     </div>
   );

@@ -204,7 +204,9 @@ export function HostsToolbar(p: HostsToolbarProps) {
           variant="outline"
           size="sm"
           isIconOnly
-          aria-label="Compact rows"
+          // Compact rows show one address and +N; comfortable rows every
+          // address (#189).
+          aria-label="Compact rows: one address each"
           aria-pressed={p.density === "compact"}
           onPress={() => p.onDensityChange(nextDensity)}
           className={cn("ml-auto md:ml-0", p.density === "compact" && "border-primary/60 bg-primary/10")}

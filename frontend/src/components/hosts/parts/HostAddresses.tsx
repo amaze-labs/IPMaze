@@ -80,11 +80,14 @@ function More({ others }: { others: HostOverviewInterface[] }) {
 /**
  * The Addresses column (§3.3), in the backend's order (by IP, IP-less last).
  *
- * - `lines="one"` (the list rows): ONE address — the search hit when there is
- *   one, else the first interface that has an address or a DHCP lease — and
- *   `+N` for the others, so every row has the same height. Interfaces with
- *   no address at all (bond members, bridge ports, `addressing: none`) are
- *   left out of the row entirely; the inline panel and the detail list them.
+ * - `lines="one"` (compact list rows): ONE address — the search hit when
+ *   there is one, else the first interface that has an address or a DHCP
+ *   lease — and `+N` for the others, so every row has the same height.
+ * - `lines="addressed"` (comfortable list rows, #189): every address on its
+ *   own line.
+ * - In both, interfaces with no address at all (bond members, bridge ports,
+ *   `addressing: none`) are left out of the row while the host has any
+ *   address; the inline panel and the detail list them.
  * - `compact`: the first two lines (plus the hit), the rest folded into `+N`.
  * - default: every interface on its own line.
  */
@@ -97,16 +100,25 @@ export function HostAddresses({
   row: HostOverview;
   highlightIfaceId?: string | null;
   compact?: boolean;
-  lines?: "all" | "one";
+  lines?: "all" | "addressed" | "one";
 }) {
   const ifaces = row.interfaces;
   if (ifaces.length === 0) {
     return <span className="text-xs italic text-default-400/70">no interfaces</span>;
   }
 
+  const addressed = ifaces.filter((i) => i.addressing !== "none" || i.ip);
+  const pool = addressed.length > 0 ? addressed : ifaces;
+  if (lines === "addressed") {
+    return (
+      <span className="flex flex-col min-w-0">
+        {pool.map((iface) => (
+          <Line key={iface.id} iface={iface} highlighted={iface.id === highlightIfaceId} />
+        ))}
+      </span>
+    );
+  }
   if (lines === "one") {
-    const addressed = ifaces.filter((i) => i.addressing !== "none" || i.ip);
-    const pool = addressed.length > 0 ? addressed : ifaces;
     const primary = (highlightIfaceId && pool.find((i) => i.id === highlightIfaceId)) || pool[0];
     const others = addressed.filter((i) => i !== primary);
     return (

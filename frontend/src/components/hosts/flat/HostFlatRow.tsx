@@ -203,7 +203,7 @@ function HostFlatRowImpl(props: HostFlatRowProps) {
         )}
         {cols.addresses && (
           <td className={`${td} whitespace-normal`}>
-            <HostAddresses row={row} highlightIfaceId={hitIfaceId} lines="one" />
+            <HostAddresses row={row} highlightIfaceId={hitIfaceId} lines={density === "compact" ? "one" : "addressed"} />
           </td>
         )}
         {cols.labels && (
@@ -224,7 +224,7 @@ function HostFlatRowImpl(props: HostFlatRowProps) {
         )}
         {/* Phone (<md): the desktop cells hide and this one card stands in. */}
         <td className="hidden max-md:block border-b border-foreground/[0.05]">
-          <HostFlatCard row={row} siteName={site} open={open} tree={tree} isNode={isNode} hitIfaceId={hitIfaceId} />
+          <HostFlatCard row={row} siteName={site} open={open} tree={tree} isNode={isNode} hitIfaceId={hitIfaceId} density={density} />
         </td>
       </tr>
       {open && (
