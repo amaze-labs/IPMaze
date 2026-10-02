@@ -71,21 +71,42 @@ def run_migrations_offline() -> None:
         context.run_migrations()
 
 
+def _sqlite_foreign_keys(connection, on: bool) -> None:
+    # PRAGMA foreign_keys is a no-op inside a transaction, so it is issued
+    # on its own and committed before the migrations' transaction begins.
+    connection.exec_driver_sql(f"PRAGMA foreign_keys={'ON' if on else 'OFF'}")
+    connection.commit()
+
+
 def run_migrations_online() -> None:
     """Run migrations in 'online' mode against the app's own engine."""
     with engine.connect() as connection:
-        context.configure(
-            connection=connection,
-            target_metadata=target_metadata,
-            # True solo su SQLite (vedi note in cima al file); su Postgres
-            # è disattivato perché il batch mode non serve.
-            render_as_batch=_render_as_batch,
-            compare_type=True,
-            compare_server_default=True,
-        )
+        # The app engine turns SQLite foreign keys ON for every connection
+        # (dependencies.py). A batch migration that has to rebuild a table
+        # (alter_column, a new constraint…) copies it, DROPs the original and
+        # renames the copy — and with foreign keys on, that DROP runs every
+        # ON DELETE CASCADE / SET NULL pointing at it: rebuilding `site`
+        # wiped every network, appliance and site VPN. Off for the
+        # migrations, back on before the pooled connection goes back to the
+        # app. Pinned by tests/test_migrations_keep_rows.py.
+        if engine.dialect.name == "sqlite":
+            _sqlite_foreign_keys(connection, False)
+        try:
+            context.configure(
+                connection=connection,
+                target_metadata=target_metadata,
+                # True solo su SQLite (vedi note in cima al file); su Postgres
+                # è disattivato perché il batch mode non serve.
+                render_as_batch=_render_as_batch,
+                compare_type=True,
+                compare_server_default=True,
+            )
 
-        with context.begin_transaction():
-            context.run_migrations()
+            with context.begin_transaction():
+                context.run_migrations()
+        finally:
+            if engine.dialect.name == "sqlite":
+                _sqlite_foreign_keys(connection, True)
 
 
 if context.is_offline_mode():

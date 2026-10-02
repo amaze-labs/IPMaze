@@ -1,0 +1,84 @@
+"""Migrating a POPULATED SQLite database keeps every row.
+
+The rest of the suite migrates an empty database, so it can't see this:
+a batch migration that rebuilds a table DROPs the original, and with
+foreign keys on that DROP runs every ON DELETE CASCADE / SET NULL that
+points at it. `alembic/env.py` turns SQLite foreign keys off for the
+migrations; this test pins it by rebuilding `site` (083ac310176c alters
+its server_default) under a site that owns a network, an appliance and
+a site VPN.
+
+Alembic runs in a subprocess: the app engine is built at import time
+from DATABASE_FILE, and this process's engine already points at the
+session's test database.
+"""
+
+from __future__ import annotations
+
+import os
+import pathlib
+import sqlite3
+import subprocess
+import sys
+import uuid
+
+BACKEND = pathlib.Path(__file__).resolve().parent.parent
+BEFORE = "ef615e72d86d"  # the revision before the `site` rebuild
+
+
+def _alembic(db: pathlib.Path, *args: str) -> None:
+    env = {**os.environ, "DATABASE_FILE": str(db)}
+    env.pop("DATABASE_URL", None)
+    subprocess.run(
+        [sys.executable, "-m", "alembic", *args],
+        cwd=BACKEND,
+        env=env,
+        check=True,
+        capture_output=True,
+    )
+
+
+def _insert(con: sqlite3.Connection, table: str, **values: object) -> None:
+    """Insert a row, filling every other NOT NULL column without a default
+    with a neutral value — the test is about rows surviving, not about the
+    columns' content."""
+    for _, name, type_, notnull, default, pk in con.execute(f"PRAGMA table_info({table})"):
+        if name in values or not notnull or default is not None:
+            continue
+        t = (type_ or "").upper()
+        if pk or t.startswith("CHAR(32)"):
+            values[name] = uuid.uuid4().hex
+        elif "INT" in t or "BOOL" in t:
+            values[name] = 0
+        elif "FLOAT" in t or "REAL" in t or "NUMERIC" in t:
+            values[name] = 0.0
+        elif "DATETIME" in t:
+            values[name] = "2026-01-01 00:00:00.000000"
+        else:
+            values[name] = f"{table}-{name}"
+    cols = ", ".join(values)
+    marks = ", ".join("?" for _ in values)
+    con.execute(f"INSERT INTO {table} ({cols}) VALUES ({marks})", list(values.values()))
+
+
+def test_rebuilding_site_keeps_its_children(tmp_path):
+    db = tmp_path / "populated.db"
+    _alembic(db, "upgrade", BEFORE)
+
+    con = sqlite3.connect(db)
+    user, site_a, site_b = (uuid.uuid4().hex for _ in range(3))
+    _insert(con, "user", id=user, username="migration-probe")
+    _insert(con, "site", id=site_a, name="A", user_id=user, latitude=0.0, longitude=0.0)
+    _insert(con, "site", id=site_b, name="B", user_id=user, latitude=0.0, longitude=0.0)
+    _insert(con, "network", site_id=site_a, user_id=user, subnet="10.0.10.0/24")
+    _insert(con, "network_appliance", site_id=site_a, user_id=user, name="sw-probe", kind="switch")
+    _insert(con, "site_vpn", site_a_id=site_a, site_b_id=site_b, user_id=user, ip_a="198.51.100.1", ip_b="198.51.100.2")
+    con.commit()
+    con.close()
+
+    _alembic(db, "upgrade", "head")
+
+    con = sqlite3.connect(db)
+    counts = {t: con.execute(f"SELECT count(*) FROM {t}").fetchone()[0] for t in ("site", "network", "network_appliance", "site_vpn")}
+    con.close()
+    assert counts == {"site": 2, "network": 1, "network_appliance": 1, "site_vpn": 1}
