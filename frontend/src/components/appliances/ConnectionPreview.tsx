@@ -161,7 +161,7 @@ export function ConnectionPreview({
   if (rows.length === 0) {
     return (
       <div className="rounded-2xl bg-foreground/[0.02] border border-foreground/[0.06] p-6 text-center text-xs text-default-500">
-        No connections yet. Cable a {focalKind === "host" ? "interface" : "port"}{" "}
+        No connections yet. Cable {focalKind === "host" ? "an interface" : "a port"}{" "}
         or create a bond to see the preview.
       </div>
     );
@@ -170,7 +170,9 @@ export function ConnectionPreview({
   const focalH = HEADER_H + rows.length * ROW_H + 8;
   const neighborsH =
     neighbors.length * NEIGH_H + Math.max(0, neighbors.length - 1) * NEIGH_GAP;
-  const height = Math.max(focalH, neighborsH + TOP * 2, 60);
+  // Both columns start at TOP: the box is as tall as the taller one plus a
+  // margin above and below, or its last row (a bond's last member) is cut.
+  const height = Math.max(focalH, neighborsH) + TOP * 2;
 
   const rowY = (i: number) => TOP + HEADER_H + i * ROW_H + ROW_H / 2;
   const neighborY = (j: number) =>
@@ -179,136 +181,141 @@ export function ConnectionPreview({
 
   return (
     <div className="rounded-2xl bg-foreground/[0.02] border border-foreground/[0.06] p-2">
-      <svg
-        viewBox={`0 0 ${VIEW_W} ${height}`}
-        width="100%"
-        role="img"
-        aria-label="Connection preview"
-        className="block"
-      >
-        {/* Edges (behind nodes) */}
-        <g>
-          {rows.map((r, i) => {
-            if (!r.edgeTo) return null;
-            const j = neighborIndex(r.edgeTo);
-            if (j < 0) return null;
-            const x1 = FOCAL_X + FOCAL_W;
-            const y1 = rowY(i);
-            const x2 = NEIGH_X;
-            const y2 = neighborY(j);
-            const mx = (x1 + x2) / 2;
-            const aggregate = r.edgeLabel === "LAG";
-            const tone = EDGE_CLASS[aggregate ? "lag" : (r.edgeKind ?? "appliance")];
+      {/* Never drawn narrower than its viewBox: on a phone it scrolls
+          sideways at 1:1 instead of shrinking its text to ~7px. */}
+      <div className="overflow-x-auto">
+        <svg
+          viewBox={`0 0 ${VIEW_W} ${height}`}
+          width="100%"
+          role="img"
+          aria-label="Connection preview"
+          className="block"
+          style={{ minWidth: VIEW_W }}
+        >
+          {/* Edges (behind nodes) */}
+          <g>
+            {rows.map((r, i) => {
+              if (!r.edgeTo) return null;
+              const j = neighborIndex(r.edgeTo);
+              if (j < 0) return null;
+              const x1 = FOCAL_X + FOCAL_W;
+              const y1 = rowY(i);
+              const x2 = NEIGH_X;
+              const y2 = neighborY(j);
+              const mx = (x1 + x2) / 2;
+              const aggregate = r.edgeLabel === "LAG";
+              const tone = EDGE_CLASS[aggregate ? "lag" : (r.edgeKind ?? "appliance")];
+              return (
+                <g key={`edge-${r.key}`} className={tone}>
+                  <path
+                    d={`M ${x1} ${y1} C ${mx} ${y1}, ${mx} ${y2}, ${x2} ${y2}`}
+                    fill="none"
+                    stroke="currentColor"
+                    strokeOpacity={0.55}
+                    strokeWidth={aggregate ? 2.5 : 1.25}
+                    strokeDasharray={r.edgeVirtual ? "4 3" : undefined}
+                  />
+                  {r.edgeLabel && (
+                    <text
+                      x={mx}
+                      y={(y1 + y2) / 2 - 3}
+                      textAnchor="middle"
+                      fill="currentColor"
+                      fillOpacity={0.85}
+                      style={{ fontSize: 8 }}
+                    >
+                      {r.edgeLabel}
+                    </text>
+                  )}
+                </g>
+              );
+            })}
+          </g>
+
+          {/* Focal node */}
+          <g className="text-foreground">
+            <rect
+              x={FOCAL_X}
+              y={TOP}
+              width={FOCAL_W}
+              height={focalH}
+              rx={10}
+              fill="currentColor"
+              fillOpacity={0.04}
+              stroke="currentColor"
+              strokeOpacity={0.18}
+            />
+            <text
+              x={FOCAL_X + 12}
+              y={TOP + 17}
+              fill="currentColor"
+              style={{ fontSize: 11, fontWeight: 600 }}
+            >
+              {focalName}
+            </text>
+            <text
+              x={FOCAL_X + FOCAL_W - 12}
+              y={TOP + 17}
+              textAnchor="end"
+              fill="currentColor"
+              fillOpacity={0.45}
+              style={{ fontSize: 8 }}
+            >
+              {focalKind}
+            </text>
+            {rows.map((r, i) => {
+              const isBond = r.key.startsWith("bond-");
+              return (
+                <text
+                  key={`row-${r.key}`}
+                  x={FOCAL_X + 12 + (r.indent ? 12 : 0)}
+                  y={rowY(i) + 3}
+                  fill="currentColor"
+                  fillOpacity={r.muted ? 0.5 : 0.9}
+                  style={{
+                    fontSize: 9.5,
+                    fontFamily: isBond ? undefined : "var(--font-mono, monospace)",
+                    fontWeight: isBond ? 600 : 400,
+                  }}
+                  className={isBond ? "text-secondary" : undefined}
+                >
+                  {r.indent ? "↳ " : ""}
+                  {r.label}
+                </text>
+              );
+            })}
+          </g>
+
+          {/* Neighbor nodes */}
+          {neighbors.map((name, j) => {
+            const y = TOP + j * (NEIGH_H + NEIGH_GAP);
             return (
-              <g key={`edge-${r.key}`} className={tone}>
-                <path
-                  d={`M ${x1} ${y1} C ${mx} ${y1}, ${mx} ${y2}, ${x2} ${y2}`}
-                  fill="none"
+              <g key={`n-${name}`} className="text-foreground">
+                <rect
+                  x={NEIGH_X}
+                  y={y}
+                  width={NEIGH_W}
+                  height={NEIGH_H}
+                  rx={9}
+                  fill="currentColor"
+                  fillOpacity={0.04}
                   stroke="currentColor"
-                  strokeOpacity={0.55}
-                  strokeWidth={aggregate ? 2.5 : 1.25}
-                  strokeDasharray={r.edgeVirtual ? "4 3" : undefined}
+                  strokeOpacity={0.18}
                 />
-                {r.edgeLabel && (
-                  <text
-                    x={mx}
-                    y={(y1 + y2) / 2 - 3}
-                    textAnchor="middle"
-                    fill="currentColor"
-                    fillOpacity={0.85}
-                    style={{ fontSize: 8 }}
-                  >
-                    {r.edgeLabel}
-                  </text>
-                )}
+                <text
+                  x={NEIGH_X + 12}
+                  y={y + NEIGH_H / 2 + 3.5}
+                  fill="currentColor"
+                  fillOpacity={0.9}
+                  style={{ fontSize: 10, fontWeight: 500 }}
+                >
+                  {name}
+                </text>
               </g>
             );
           })}
-        </g>
-
-        {/* Focal node */}
-        <g className="text-foreground">
-          <rect
-            x={FOCAL_X}
-            y={TOP}
-            width={FOCAL_W}
-            height={focalH}
-            rx={10}
-            fill="currentColor"
-            fillOpacity={0.04}
-            stroke="currentColor"
-            strokeOpacity={0.18}
-          />
-          <text
-            x={FOCAL_X + 12}
-            y={TOP + 17}
-            fill="currentColor"
-            style={{ fontSize: 11, fontWeight: 600 }}
-          >
-            {focalName}
-          </text>
-          <text
-            x={FOCAL_X + FOCAL_W - 12}
-            y={TOP + 17}
-            textAnchor="end"
-            fill="currentColor"
-            fillOpacity={0.45}
-            style={{ fontSize: 8 }}
-          >
-            {focalKind}
-          </text>
-          {rows.map((r, i) => {
-            const isBond = r.key.startsWith("bond-");
-            return (
-              <text
-                key={`row-${r.key}`}
-                x={FOCAL_X + 12 + (r.indent ? 12 : 0)}
-                y={rowY(i) + 3}
-                fill="currentColor"
-                fillOpacity={r.muted ? 0.5 : 0.9}
-                style={{
-                  fontSize: 9.5,
-                  fontFamily: isBond ? undefined : "var(--font-mono, monospace)",
-                  fontWeight: isBond ? 600 : 400,
-                }}
-                className={isBond ? "text-secondary" : undefined}
-              >
-                {r.indent ? "↳ " : ""}
-                {r.label}
-              </text>
-            );
-          })}
-        </g>
-
-        {/* Neighbor nodes */}
-        {neighbors.map((name, j) => {
-          const y = TOP + j * (NEIGH_H + NEIGH_GAP);
-          return (
-            <g key={`n-${name}`} className="text-foreground">
-              <rect
-                x={NEIGH_X}
-                y={y}
-                width={NEIGH_W}
-                height={NEIGH_H}
-                rx={9}
-                fill="currentColor"
-                fillOpacity={0.04}
-                stroke="currentColor"
-                strokeOpacity={0.18}
-              />
-              <text
-                x={NEIGH_X + 12}
-                y={y + NEIGH_H / 2 + 3.5}
-                fill="currentColor"
-                fillOpacity={0.9}
-                style={{ fontSize: 10, fontWeight: 500 }}
-              >
-                {name}
-              </text>
-            </g>
-          );
-        })}
-      </svg>
+        </svg>
+      </div>
 
       {otherCount > 0 && (
         <p className="text-[10px] text-default-400 text-center pt-1">

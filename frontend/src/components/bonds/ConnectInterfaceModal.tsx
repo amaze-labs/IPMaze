@@ -97,19 +97,21 @@ export function ConnectInterfaceModal({
     setBridgePeerId("");
   };
 
+  const isVm = sourceHost?.kind === "virtual";
+
+  // A VM's interface is bridged, not cabled: open on the mode it can use.
   useEffect(() => {
     if (isOpen) {
-      setMode("appliance");
+      setMode(isVm ? "bridge" : "appliance");
       reset();
     }
-  }, [isOpen]);
+  }, [isOpen, isVm]);
 
   const hostsById = useMemo(
     () => new Map(hosts.map((h) => [h.id, h])),
     [hosts],
   );
 
-  const isVm = sourceHost?.kind === "virtual";
   const parentIds = useMemo(
     () => new Set(sourceHost?.parent_host_ids ?? []),
     [sourceHost],
