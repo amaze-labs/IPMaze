@@ -8,6 +8,7 @@ import type {
 } from "react";
 import {
   CloseButton,
+  ComboBox,
   Description,
   FieldError,
   Input,
@@ -448,5 +449,155 @@ export function ToggleSwitch({
         {children}
       </Switch.Content>
     </Switch>
+  );
+}
+
+export interface ComboBoxInputProps<T extends object> {
+  items: T[];
+  getKey: (item: T) => string;
+  /** What the input shows once the item is picked ("10.10.0.0/24 · VLAN
+   *  10"). Typing filters on it AND on `searchText`. */
+  getLabel: (item: T) => string;
+  /** Extra words the user may type to find the item (a site name). */
+  searchText?: (item: T) => string;
+  /** Fills the option's title slot; defaults to the label. */
+  getTitle?: (item: T) => ReactNode;
+  getDescription?: (item: T) => ReactNode | null | undefined;
+  selectedKey: string | null;
+  onSelectionChange: (key: string | null) => void;
+  /** Controlled text, for a picker that clears itself after a pick. */
+  inputValue?: string;
+  onInputChange?: (value: string) => void;
+  placeholder?: string;
+  isDisabled?: boolean;
+  isRequired?: boolean;
+  isInvalid?: boolean;
+  errorMessage?: ReactNode;
+  /** Adds a clear button once something is picked. */
+  onClear?: () => void;
+  id?: string;
+  "aria-label"?: string;
+  className?: string;
+  inputClassName?: string;
+}
+
+// React Aria's ListBox renders items in normal block flow, so margin,
+// padding and min-height behave. `pe-8` keeps the text clear of the
+// selected-item checkmark, which HeroUI 3 positions absolutely.
+const comboItemClass = [
+  "!rounded-lg",
+  "!my-1.5",
+  "!py-3 !ps-3 !pe-8",
+  "!min-h-[52px]",
+  "!bg-content2",
+  "!border !border-foreground/[0.08]",
+  "data-[hovered=true]:!bg-foreground/[0.06]",
+  "data-[hovered=true]:!border-foreground/[0.15]",
+  "data-[focused=true]:!bg-foreground/[0.06]",
+  "transition-colors",
+].join(" ");
+
+/** Every word typed, wherever it is: "vlan 10 milano" finds
+ *  "10.10.0.0/24 · VLAN 10" at Milano HQ. The `·` of a label is not a word. */
+function matchesWords(haystack: string, query: string) {
+  const h = haystack.toLocaleLowerCase();
+  return query
+    .toLocaleLowerCase()
+    .split(/[\s·]+/)
+    .every((w) => h.includes(w));
+}
+
+/**
+ * A searchable single-select: HeroUI 3's ComboBox shell (input, clear,
+ * trigger, popover, list) the one way the forms lay it out, so the
+ * `--field-*` look applies. The entity pickers (`EntityAutocomplete`,
+ * `EntityMultiPicker`) are built on it.
+ */
+export function ComboBoxInput<T extends object>({
+  items,
+  getKey,
+  getLabel,
+  searchText,
+  getTitle,
+  getDescription,
+  selectedKey,
+  onSelectionChange,
+  inputValue,
+  onInputChange,
+  placeholder,
+  isDisabled,
+  isRequired,
+  isInvalid,
+  errorMessage,
+  onClear,
+  id,
+  "aria-label": ariaLabel,
+  className,
+  inputClassName,
+}: ComboBoxInputProps<T>) {
+  // The option's textValue is the label (it is what the input shows after a
+  // pick); the filter gets only that string back, so it looks the search
+  // words up by label. Two items sharing a label share their words.
+  const words = new Map<string, string>();
+  for (const it of items) {
+    const label = getLabel(it);
+    words.set(label, `${words.get(label) ?? ""} ${label} ${searchText?.(it) ?? ""}`);
+  }
+  const showClear = !!onClear && selectedKey != null && !isDisabled;
+
+  return (
+    <ComboBox
+      id={id}
+      aria-label={ariaLabel}
+      defaultItems={items}
+      selectedKey={selectedKey}
+      onSelectionChange={(key) => onSelectionChange(key == null ? null : String(key))}
+      inputValue={inputValue}
+      onInputChange={onInputChange}
+      defaultFilter={(text, query) => matchesWords(words.get(text) ?? text, query)}
+      isDisabled={isDisabled}
+      isRequired={isRequired}
+      isInvalid={isInvalid}
+      // Keep the popover open on a query with no match, so "No matches"
+      // shows instead of the list silently closing.
+      allowsEmptyCollection
+      fullWidth
+      className={className}
+    >
+      <ComboBox.InputGroup>
+        <Input
+          placeholder={placeholder}
+          className={cn("text-sm placeholder:font-sans placeholder:text-default-500", showClear && "!pe-14", inputClassName)}
+        />
+        {showClear && (
+          <CloseButton
+            aria-label="Clear"
+            onPress={onClear}
+            className="absolute end-7 top-1/2 -translate-y-1/2 bg-transparent text-default-400"
+          />
+        )}
+        {/* The trigger must stay the group's last child: HeroUI injects
+            the group props into it. */}
+        <ComboBox.Trigger />
+      </ComboBox.InputGroup>
+      <FieldError>{errorMessage}</FieldError>
+      <ComboBox.Popover className="border border-foreground/[0.08] bg-content1/95 backdrop-blur-xl">
+        <ListBox
+          className="max-h-64 overflow-y-auto p-2"
+          renderEmptyState={() => <div className="px-3 py-2 text-sm text-default-500">No matches</div>}
+        >
+          {(item: T) => (
+            <SelectItem
+              id={getKey(item)}
+              textValue={getLabel(item)}
+              description={getDescription?.(item) ?? undefined}
+              className={comboItemClass}
+            >
+              {getTitle ? getTitle(item) : getLabel(item)}
+            </SelectItem>
+          )}
+        </ListBox>
+      </ComboBox.Popover>
+    </ComboBox>
   );
 }

@@ -1,8 +1,9 @@
 import { ReactNode, useMemo, useState } from "react";
-import { Chip, CloseButton, ComboBox, Input, ListBox } from "@heroui/react";
+import { CloseButton } from "@heroui/react";
 import { Plus } from "lucide-react";
 
-import { SelectItem } from "@/components/ui/fields";
+import { Chip, type ChipColor, type ChipTone } from "@/components/common/Chip";
+import { ComboBoxInput } from "@/components/ui/fields";
 
 /**
  * Searchable multi-select picker.
@@ -10,7 +11,9 @@ import { SelectItem } from "@/components/ui/fields";
  * Composed out of two primitives, which reads better than a chip-in-input
  * multi-select for these entity lists:
  *
- *   1. A row of removable `Chip`s showing the currently selected items.
+ *   1. A row of removable `Chip`s showing the currently selected items,
+ *      each in its entity's own colour (`chipTone`) — never the accent,
+ *      which would read as "selected" and make every kind look alike.
  *   2. A single-select `ComboBox` listing the items that are NOT
  *      currently selected. Picking one appends it; the input clears
  *      itself ready for the next addition.
@@ -51,6 +54,10 @@ interface EntityMultiPickerProps<T extends object> {
   /** Compact representation rendered inside a Chip. */
   renderChip: (item: T) => ReactNode;
 
+  /** The chip's colour: a VIP `"vip"`, a cluster `clusterColor(id)`, a
+   *  label `labelColor(id)`. Neutral otherwise. */
+  chipTone?: (item: T) => ChipTone | ChipColor;
+
   placeholder?: string;
   /** Shown when `items` is empty. */
   emptyPlaceholder?: string;
@@ -71,22 +78,6 @@ interface EntityMultiPickerProps<T extends object> {
   createLabel?: string;
 }
 
-// Per-item styling. React Aria's ListBox renders items in normal block
-// flow (no virtualizer unless one is asked for), so margin / padding /
-// min-height all behave normally.
-const itemBaseClass = [
-  "!rounded-lg",
-  "!my-1.5",
-  "!p-3",
-  "!min-h-[52px]",
-  "!bg-content2",
-  "!border !border-foreground/[0.08]",
-  "data-[hovered=true]:!bg-foreground/[0.06]",
-  "data-[hovered=true]:!border-foreground/[0.15]",
-  "data-[focused=true]:!bg-foreground/[0.06]",
-  "transition-colors",
-].join(" ");
-
 export function EntityMultiPicker<T extends object>({
   items,
   selectedIds,
@@ -96,6 +87,7 @@ export function EntityMultiPicker<T extends object>({
   getTitle,
   getDescription,
   renderChip,
+  chipTone,
   placeholder,
   emptyPlaceholder,
   isDisabled,
@@ -147,19 +139,12 @@ export function EntityMultiPicker<T extends object>({
           {selectedItems.map((item) => {
             const key = getKey(item);
             return (
-              <Chip
-                key={key}
-                size="sm"
-                variant="soft"
-                className="h-7 gap-0 rounded-full bg-primary/15 border border-primary/30"
-              >
-                <Chip.Label className="text-[11px] font-medium tracking-wide text-primary-300 pl-1">
-                  {renderChip(item)}
-                </Chip.Label>
+              <Chip key={key} mono tone={chipTone?.(item) ?? "neutral"} className="h-6 gap-0.5 pe-0.5">
+                {renderChip(item)}
                 <CloseButton
                   aria-label="Remove"
                   onPress={() => remove(key)}
-                  className="size-4 bg-transparent text-primary-300 hover:text-primary-200 opacity-70 hover:opacity-100"
+                  className="size-4 bg-transparent text-current opacity-60 hover:opacity-100"
                 />
               </Chip>
             );
@@ -167,66 +152,35 @@ export function EntityMultiPicker<T extends object>({
         </div>
       )}
 
-      <ComboBox
+      <ComboBoxInput<T>
         id={id}
         aria-label={ariaLabel}
-        defaultItems={availableItems}
+        items={availableItems}
         // Force re-mount when selection changes so the internal filter
         // resets and doesn't show "no matches" after a pick.
         key={selectedIds.length}
+        getKey={getKey}
+        getLabel={searchText}
+        getTitle={getTitle}
+        getDescription={getDescription}
         inputValue={inputValue}
         onInputChange={setInputValue}
         selectedKey={null}
         onSelectionChange={(key) => {
           if (key != null) {
-            add(String(key));
+            add(key);
             setInputValue("");
           }
         }}
         isDisabled={isDisabled ?? (disabledFromEmpty || allPicked)}
-        // Keep the popover open on a query with no match, so "No matches"
-        // shows instead of the list silently closing.
-        allowsEmptyCollection
-        fullWidth
-      >
-        <ComboBox.InputGroup>
-          <Input
-            placeholder={
-              disabledFromEmpty
-                ? emptyPlaceholder ?? "No items available"
-                : allPicked
-                  ? "All items selected"
-                  : placeholder
-            }
-            className="text-sm placeholder:text-default-500"
-          />
-          <ComboBox.Trigger />
-        </ComboBox.InputGroup>
-        <ComboBox.Popover className="border border-foreground/[0.08] bg-content1/95 backdrop-blur-xl">
-          <ListBox
-            className="p-2 max-h-64 overflow-y-auto"
-            renderEmptyState={() => (
-              <div className="px-3 py-2 text-sm text-default-500">No matches</div>
-            )}
-          >
-            {(item: T) => {
-              const description = getDescription
-                ? getDescription(item)
-                : undefined;
-              return (
-                <SelectItem
-                  id={getKey(item)}
-                  textValue={searchText(item)}
-                  description={description ?? undefined}
-                  className={itemBaseClass}
-                >
-                  {getTitle(item)}
-                </SelectItem>
-              );
-            }}
-          </ListBox>
-        </ComboBox.Popover>
-      </ComboBox>
+        placeholder={
+          disabledFromEmpty
+            ? emptyPlaceholder ?? "No items available"
+            : allPicked
+              ? "All items selected"
+              : placeholder
+        }
+      />
 
       {showCreate && (
         <button

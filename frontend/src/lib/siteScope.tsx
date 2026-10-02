@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Globe } from "lucide-react";
 
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
-import { ToggleSwitch } from "@/components/ui/fields";
+import { Pill } from "@/components/common/Pill";
 
 /**
  * Shared building blocks for "scope a form's relational pickers to one site".
@@ -15,7 +15,7 @@ import { ToggleSwitch } from "@/components/ui/fields";
  * confirmation step before a site change drops cross-site selections.
  */
 
-/** A small "Show all sites" switch, styled to sit above a scoped picker. */
+/** A small "Show all sites" pill, to sit above a scoped picker. */
 export function ShowAllSitesToggle({
   isSelected,
   onValueChange,
@@ -26,15 +26,10 @@ export function ShowAllSitesToggle({
   isDisabled?: boolean;
 }) {
   return (
-    <ToggleSwitch
-      size="sm"
-      isSelected={isSelected}
-      onValueChange={onValueChange}
-      isDisabled={isDisabled}
-      thumbIcon={() => <Globe size={10} />}
-    >
-      <span className="text-[11px] text-default-500">Show all sites</span>
-    </ToggleSwitch>
+    <Pill size="sm" on={isSelected} onToggle={() => onValueChange(!isSelected)} isDisabled={isDisabled}>
+      <Globe size={11} aria-hidden />
+      Show all sites
+    </Pill>
   );
 }
 

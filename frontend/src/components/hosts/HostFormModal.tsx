@@ -86,6 +86,7 @@ import {
 import { networkSearchText } from "@/lib/networks";
 import { EntityAutocomplete } from "@/components/common/EntityAutocomplete";
 import { EntityMultiPicker } from "@/components/common/EntityMultiPicker";
+import { labelColor } from "@/lib/labelColor";
 import { ClusterFormModal } from "@/components/clusters/ClusterFormModal";
 import { LabelFormModal } from "@/components/labels/LabelFormModal";
 import {
@@ -1110,6 +1111,7 @@ export function HostFormModal({
                         getTitle={(l) => l.name}
                         getDescription={(l) => l.description ?? undefined}
                         renderChip={(l) => l.name}
+                        chipTone={(l) => labelColor(l.id)}
                         placeholder="Add a label…"
                         emptyPlaceholder="No labels yet"
                       />

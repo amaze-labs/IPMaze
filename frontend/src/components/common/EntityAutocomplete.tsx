@@ -1,20 +1,13 @@
 import { ReactNode } from "react";
-import {
-  CloseButton,
-  ComboBox,
-  FieldError,
-  Input,
-  ListBox,
-} from "@heroui/react";
 import { Plus } from "lucide-react";
 
-import { SelectItem } from "@/components/ui/fields";
+import { ComboBoxInput } from "@/components/ui/fields";
 
 /**
  * Searchable single-select picker over a list of entities.
  *
- * Thin wrapper around HeroUI's `ComboBox` (an inline text input that
- * filters the list as you type — HeroUI 2's `Autocomplete` behaviour).
+ * Thin wrapper around `ComboBoxInput` (an inline text input that filters
+ * the list as you type — HeroUI 2's `Autocomplete` behaviour).
  * Each option keeps separate title + description slots (the shared
  * `SelectItem`: a `ListBox.Item` with `Label` + `Description`) rather
  * than packing both lines into one node, so very short sub-text (e.g. a
@@ -42,12 +35,17 @@ interface EntityAutocompleteProps<T extends object> {
   getKey: (item: T) => string;
 
   /**
-   * Plain-text representation of the entity used for filtering AND for
-   * what the trigger shows once an option is picked. Should include any
-   * sub-context that the user might search for (e.g. site name for a
-   * network: `"192.168.1.0/24 Milano HQ"`).
+   * Plain-text words the user might type to find the entity, sub-context
+   * included (the site of a network: `"192.168.1.0/24 Milano HQ"`). Also
+   * what the input shows once an option is picked, unless `getLabel` says
+   * otherwise.
    */
   searchText: (item: T) => string;
+
+  /** What the input shows once an option is picked, when that is not the
+   *  whole `searchText`: `10.10.0.0/24 · VLAN 10`, not the run-on
+   *  "10.10.0.0/24 Servers VLAN 10 Milano HQ". */
+  getLabel?: (item: T) => string;
 
   /** Main label, fills the option's title slot. */
   getTitle: (item: T) => ReactNode;
@@ -74,6 +72,8 @@ interface EntityAutocompleteProps<T extends object> {
   ariaLabel?: string;
   /** Optional `(a, b) => number` to control option order. */
   sortBy?: (a: T, b: T) => number;
+  /** For an address or identifier label: `font-mono`. */
+  inputClassName?: string;
 
   /**
    * When provided, renders a small "+ {createLabel}" action below the field
@@ -88,29 +88,13 @@ interface EntityAutocompleteProps<T extends object> {
   createLabel?: string;
 }
 
-// Per-item styling. React Aria's ListBox renders items in normal block
-// flow (no virtualizer unless one is asked for), so margin / padding /
-// min-height behave as expected. `pe-8` keeps the text clear of the
-// selected-item checkmark, which HeroUI 3 positions absolutely.
-const itemBaseClass = [
-  "!rounded-lg",
-  "!my-1.5",
-  "!py-3 !ps-3 !pe-8",
-  "!min-h-[52px]",
-  "!bg-content2",
-  "!border !border-foreground/[0.08]",
-  "data-[hovered=true]:!bg-foreground/[0.06]",
-  "data-[hovered=true]:!border-foreground/[0.15]",
-  "data-[focused=true]:!bg-foreground/[0.06]",
-  "transition-colors",
-].join(" ");
-
 export function EntityAutocomplete<T extends object>({
   items,
   value,
   onChange,
   getKey,
   searchText,
+  getLabel,
   getTitle,
   getDescription,
   placeholder,
@@ -123,6 +107,7 @@ export function EntityAutocomplete<T extends object>({
   id,
   ariaLabel,
   sortBy,
+  inputClassName,
   onCreateNew,
   createLabel,
 }: EntityAutocompleteProps<T>) {
@@ -133,67 +118,27 @@ export function EntityAutocomplete<T extends object>({
   const showCreate = !!onCreateNew && !isDisabled;
 
   const disabled = isDisabled ?? disabledFromEmpty;
-  const showClear = isClearable && !!value && !disabled;
 
   const picker = (
-    <ComboBox
+    <ComboBoxInput<T>
       id={id}
       aria-label={ariaLabel}
-      defaultItems={sorted}
+      items={sorted}
+      getKey={getKey}
+      getLabel={getLabel ?? searchText}
+      searchText={getLabel ? searchText : undefined}
+      getTitle={getTitle}
+      getDescription={getDescription}
       selectedKey={value ? value : null}
-      onSelectionChange={(key) => {
-        onChange(key == null ? null : String(key));
-      }}
+      onSelectionChange={onChange}
+      onClear={isClearable ? () => onChange(null) : undefined}
+      placeholder={disabledFromEmpty && emptyPlaceholder ? emptyPlaceholder : placeholder}
       isDisabled={disabled}
       isRequired={isRequired}
       isInvalid={isInvalid}
-      // Keep the popover open on a query with no match, so "No matches"
-      // shows instead of the list silently closing.
-      allowsEmptyCollection
-      fullWidth
-    >
-      <ComboBox.InputGroup>
-        <Input
-          placeholder={
-            disabledFromEmpty && emptyPlaceholder ? emptyPlaceholder : placeholder
-          }
-          className={`text-sm placeholder:text-default-500 ${showClear ? "!pe-14" : ""}`}
-        />
-        {showClear && (
-          <CloseButton
-            aria-label="Clear"
-            onPress={() => onChange(null)}
-            className="absolute end-7 top-1/2 -translate-y-1/2 bg-transparent text-default-400"
-          />
-        )}
-        {/* The trigger must stay the group's last child: HeroUI injects
-            the group props into it. */}
-        <ComboBox.Trigger />
-      </ComboBox.InputGroup>
-      <FieldError>{errorMessage}</FieldError>
-      <ComboBox.Popover className="border border-foreground/[0.08] bg-content1/95 backdrop-blur-xl">
-        <ListBox
-          className="p-2 max-h-64 overflow-y-auto"
-          renderEmptyState={() => (
-            <div className="px-3 py-2 text-sm text-default-500">No matches</div>
-          )}
-        >
-          {(item: T) => {
-            const description = getDescription ? getDescription(item) : undefined;
-            return (
-              <SelectItem
-                id={getKey(item)}
-                textValue={searchText(item)}
-                description={description ?? undefined}
-                className={itemBaseClass}
-              >
-                {getTitle(item)}
-              </SelectItem>
-            );
-          }}
-        </ListBox>
-      </ComboBox.Popover>
-    </ComboBox>
+      errorMessage={errorMessage}
+      inputClassName={inputClassName}
+    />
   );
 
   if (!showCreate) return picker;
