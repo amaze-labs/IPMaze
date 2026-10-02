@@ -119,13 +119,14 @@ class SiteIn(BaseModel):
     download_mbps: Optional[float] = None
     upload_mbps: Optional[float] = None
     public_subnet: Optional[str] = None
-    # Missing (or null) in a pre-#180 backup = true (today's behaviour).
-    speedtest_expected: bool = True
+    # Missing (or null) in an older backup = false: the alert is opt-in
+    # (#190), the same default a new site gets.
+    speedtest_expected: bool = False
 
     @field_validator("speedtest_expected", mode="before")
     @classmethod
-    def _expected_defaults_true(cls, v):
-        return True if v is None else v
+    def _expected_defaults_false(cls, v):
+        return False if v is None else v
 
     @field_validator("image_base64")
     @classmethod

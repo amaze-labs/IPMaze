@@ -722,13 +722,14 @@ class SiteBase(SQLModel):
     # "203.0.113.42/32" for a single IP). Optional — many homelabs have
     # only a dynamic CGNAT address and no public range.
     public_subnet: Optional[str] = Field(default=None, max_length=SUBNET_MAX)
-    # False = "no speedtest agent will ever report here" (#180): the SPA
-    # stops drawing the agent set-up panel and the "No speedtest" state.
-    # It only replaces the nothing-reported state — a report is still
-    # accepted and, once history exists, it renders as usual. The
-    # server_default mirrors the migration (existing rows keep true).
+    # Opt-in alert (#190): true = "a speedtest agent should be reporting
+    # here", and only then does a missing or stale speedtest raise a
+    # warning in the SPA. Off (the default) the site simply shows its
+    # speedtest history when there is one and nothing when there isn't —
+    # integration data is shown only when it exists. A report is accepted
+    # either way. The server_default mirrors the #190 migration.
     speedtest_expected: bool = Field(
-        default=True, nullable=False, sa_column_kwargs={"server_default": "1"}
+        default=False, nullable=False, sa_column_kwargs={"server_default": "0"}
     )
 
     @field_validator("image_base64")
