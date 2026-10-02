@@ -1,13 +1,19 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { Check, Eye, EyeOff, ArrowRight, KeyRound, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Eye, EyeOff } from "lucide-react";
 
 import { useAuth } from "@/auth/AuthContext";
 import { ApiError } from "@/api/client";
 import { getPasswordPolicy } from "@/api/endpoints/auth";
 import { allOk, checkPassword } from "@/auth/passwordPolicy";
-import { AuroraBackground } from "@/components/common/AuroraBackground";
+import {
+  AuthConnecting,
+  AuthShell,
+  authButton,
+  authCard,
+} from "@/components/auth/AuthShell";
+import { PasswordChecklist } from "@/components/auth/PasswordChecklist";
 import { Button, buttonClass } from "@/components/ui/Button";
 import { TextInput, fieldLabel, fieldLabelSuffix } from "@/components/ui/fields";
 
@@ -80,227 +86,162 @@ export function RegisterPage() {
     }
   }
 
-  const heading = (
-    <div className="flex flex-col items-center gap-4 mb-10">
-      <div className="relative">
-        <div className="absolute inset-0 rounded-2xl bg-gradient-primary blur-2xl opacity-70 animate-pulse-glow" />
-        <img
-          src="/logo.jpg"
-          alt="IPMaze logo"
-          className="relative w-14 h-14 rounded-2xl object-cover shadow-lg shadow-primary/40 ring-inner-soft"
-        />
-      </div>
-      <div className="text-center">
-        <h1 className="text-2xl font-semibold tracking-tight bg-gradient-text bg-clip-text text-transparent">
-          Create your account
-        </h1>
-        <p className="text-sm text-default-400 mt-1.5">
-          Get started in seconds
-        </p>
-      </div>
-    </div>
-  );
+  const title = "Create your account";
+  const subtitle = "Get started in seconds";
 
   // Until the config arrives we keep the page blank rather than render a
   // form that may turn out to be disabled. AuthContext keeps `config`
   // at null on fetch failure (no silent fallback), so this spinner is
   // also the "backend unreachable" state.
-  if (!config) {
-    return (
-      <div className="relative min-h-dvh flex items-center justify-center px-4 py-10 overflow-hidden">
-        <AuroraBackground />
-        <div className="relative w-full max-w-sm animate-fade-in">
-          <div className="rounded-2xl bg-content1/70 border border-foreground/[0.08] backdrop-blur-2xl p-6 shadow-2xl shadow-background/40 ring-inner-soft h-[260px] flex flex-col items-center justify-center gap-3">
-            <div className="h-8 w-8 rounded-full border-2 border-default-300 border-t-primary animate-spin" />
-            <span className="text-xs text-default-500 uppercase tracking-[0.18em]">
-              Connecting…
-            </span>
-          </div>
-        </div>
-      </div>
-    );
-  }
+  if (!config) return <AuthConnecting label="Connecting…" />;
 
   if (config.mode === "oidc" || !config.registration_enabled) {
     return (
-      <div className="relative min-h-dvh flex items-center justify-center px-4 py-10 overflow-hidden">
-        <AuroraBackground />
-        <div className="relative w-full max-w-sm animate-slide-up">
-          {heading}
-          <div className="rounded-2xl bg-content1/70 border border-foreground/[0.08] backdrop-blur-2xl p-6 shadow-2xl shadow-background/40 ring-inner-soft space-y-5">
-            <p className="text-sm text-default-300 leading-relaxed text-center">
-              {config.mode === "oidc"
-                ? "Account creation is managed by your identity provider — sign in instead."
-                : "Registration is disabled on this instance — contact your administrator."}
-            </p>
-            <Link
-              to="/login"
-              className={buttonClass(
-                { variant: "primary", size: "lg", fullWidth: true },
-                "!rounded-2xl !h-[52px] shadow-glow font-semibold text-[15px]"
-              )}
-            >
-              <KeyRound size={16} />
-              Go to sign in
-            </Link>
-          </div>
+      <AuthShell title={title} subtitle={subtitle}>
+        <div className={`${authCard} space-y-5`}>
+          <p className="text-sm text-default-500 leading-relaxed text-center">
+            {config.mode === "oidc"
+              ? "Account creation is managed by your identity provider — sign in instead."
+              : "Registration is disabled on this instance — contact your administrator."}
+          </p>
+          <Link
+            to="/login"
+            className={buttonClass(
+              { variant: "primary", size: "lg", fullWidth: true },
+              authButton,
+            )}
+          >
+            <ArrowLeft size={16} />
+            Go to sign in
+          </Link>
         </div>
-      </div>
+      </AuthShell>
     );
   }
 
   return (
-    <div className="relative min-h-dvh flex items-center justify-center px-4 py-10 overflow-hidden">
-      <AuroraBackground />
-      <div className="relative w-full max-w-sm animate-slide-up">
-        {heading}
-
-        <form
-          onSubmit={onSubmit}
-          className="rounded-2xl bg-content1/70 border border-foreground/[0.08] backdrop-blur-2xl p-6 shadow-2xl shadow-background/40 ring-inner-soft">
-          <div className="space-y-5">
-            <div>
-              <label htmlFor="reg-username" className={fieldLabel}>
-                Username
-              </label>
-              <TextInput
-                id="reg-username"
-                aria-label="Username"
-                value={username}
-                onValueChange={setUsername}
-                isRequired
-                autoCapitalize="off"
-                autoCorrect="off"
-                spellCheck="false"
-              />
-            </div>
-
-            <div>
-              <label htmlFor="reg-fullname" className={fieldLabel}>
-                Full name{" "}
-                <span className={fieldLabelSuffix}>
-                  (optional)
-                </span>
-              </label>
-              <TextInput
-                id="reg-fullname"
-                aria-label="Full name"
-                value={fullName}
-                onValueChange={setFullName}
-              />
-            </div>
-
-            <div>
-              <label htmlFor="reg-email" className={fieldLabel}>
-                Email{" "}
-                <span className={fieldLabelSuffix}>
-                  (optional, used for Gravatar)
-                </span>
-              </label>
-              <TextInput
-                id="reg-email"
-                aria-label="Email"
-                type="email"
-                value={email}
-                onValueChange={setEmail}
-                autoCapitalize="off"
-                autoCorrect="off"
-                spellCheck="false"
-              />
-            </div>
-
-            <div>
-              <label htmlFor="reg-password" className={fieldLabel}>
-                Password
-              </label>
-              <TextInput
-                id="reg-password"
-                aria-label="Password"
-                type={showPw ? "text" : "password"}
-                value={password}
-                onValueChange={setPassword}
-                isRequired
-                endContent={
-                  <button
-                    type="button"
-                    onClick={() => setShowPw((v) => !v)}
-                    className="text-default-400 hover:text-default-200 transition-colors"
-                    aria-label={showPw ? "Hide password" : "Show password"}>
-                    {showPw ? <EyeOff size={16} /> : <Eye size={16} />}
-                  </button>
-                }
-              />
-              {policyChecks.length > 0 && (
-                <ul
-                  className="mt-2 space-y-1 pl-1"
-                  aria-label="Password requirements">
-                  {policyChecks.map((c) => (
-                    <li
-                      key={c.label}
-                      className={`flex items-center gap-1.5 text-[11px] transition-colors ${
-                        c.ok ? "text-success" : "text-default-500"
-                      }`}>
-                      {c.ok ? (
-                        <Check size={12} strokeWidth={2.5} />
-                      ) : (
-                        <X size={12} strokeWidth={2.5} />
-                      )}
-                      <span>{c.label}</span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-              {policyQuery.data?.breach_check_enabled && (
-                <p className="text-[10px] text-default-500 italic mt-1.5 pl-1">
-                  Passwords are also checked against known data breaches on
-                  submit.
-                </p>
-              )}
-            </div>
-
-            <div>
-              <label htmlFor="reg-confirm" className={fieldLabel}>
-                Confirm password
-              </label>
-              <TextInput
-                id="reg-confirm"
-                aria-label="Confirm password"
-                type={showPw ? "text" : "password"}
-                value={confirm}
-                onValueChange={setConfirm}
-                isRequired
-              />
-            </div>
-
-            {error && (
-              <div className="rounded-lg bg-danger/10 border border-danger/20 px-3 py-2 text-xs text-danger animate-fade-in">
-                {error}
-              </div>
-            )}
-
-            <Button
-              type="submit"
-              variant="primary"
-              size="lg"
-              fullWidth
-              className="!rounded-2xl !h-[52px] shadow-glow font-semibold text-[15px]"
-              isLoading={submitting}
-              isDisabled={!policySatisfied}
-              endContent={!submitting && <ArrowRight size={16} />}>
-              Create account
-            </Button>
+    <AuthShell title={title} subtitle={subtitle}>
+      <form onSubmit={onSubmit} className={authCard}>
+        <div className="space-y-5">
+          <div>
+            <label htmlFor="reg-username" className={fieldLabel}>
+              Username
+            </label>
+            <TextInput
+              id="reg-username"
+              aria-label="Username"
+              value={username}
+              onValueChange={setUsername}
+              isRequired
+              autoCapitalize="off"
+              autoCorrect="off"
+              spellCheck="false"
+            />
           </div>
-        </form>
 
-        <p className="text-center text-xs text-default-400 mt-7">
-          Already have an account?{" "}
-          <Link
-            to="/login"
-            className="text-link hover:underline font-medium transition-colors">
-            Sign in
-          </Link>
-        </p>
-      </div>
-    </div>
+          <div>
+            <label htmlFor="reg-fullname" className={fieldLabel}>
+              Full name{" "}
+              <span className={fieldLabelSuffix}>
+                (optional)
+              </span>
+            </label>
+            <TextInput
+              id="reg-fullname"
+              aria-label="Full name"
+              value={fullName}
+              onValueChange={setFullName}
+            />
+          </div>
+
+          <div>
+            <label htmlFor="reg-email" className={fieldLabel}>
+              Email{" "}
+              <span className={fieldLabelSuffix}>
+                (optional, used for Gravatar)
+              </span>
+            </label>
+            <TextInput
+              id="reg-email"
+              aria-label="Email"
+              type="email"
+              value={email}
+              onValueChange={setEmail}
+              autoCapitalize="off"
+              autoCorrect="off"
+              spellCheck="false"
+            />
+          </div>
+
+          <div>
+            <label htmlFor="reg-password" className={fieldLabel}>
+              Password
+            </label>
+            <TextInput
+              id="reg-password"
+              aria-label="Password"
+              type={showPw ? "text" : "password"}
+              value={password}
+              onValueChange={setPassword}
+              isRequired
+              endContent={
+                <button
+                  type="button"
+                  onClick={() => setShowPw((v) => !v)}
+                  className="text-default-400 hover:text-default-200 transition-colors"
+                  aria-label={showPw ? "Hide password" : "Show password"}>
+                  {showPw ? <EyeOff size={16} /> : <Eye size={16} />}
+                </button>
+              }
+            />
+            <PasswordChecklist
+              checks={policyChecks}
+              breachCheck={!!policyQuery.data?.breach_check_enabled}
+            />
+          </div>
+
+          <div>
+            <label htmlFor="reg-confirm" className={fieldLabel}>
+              Confirm password
+            </label>
+            <TextInput
+              id="reg-confirm"
+              aria-label="Confirm password"
+              type={showPw ? "text" : "password"}
+              value={confirm}
+              onValueChange={setConfirm}
+              isRequired
+            />
+          </div>
+
+          {error && (
+            <div className="rounded-lg bg-danger/10 border border-danger/20 px-3 py-2 text-xs text-danger animate-fade-in">
+              {error}
+            </div>
+          )}
+
+          <Button
+            type="submit"
+            variant="primary"
+            size="lg"
+            fullWidth
+            className={authButton}
+            isLoading={submitting}
+            isDisabled={!policySatisfied}
+            endContent={!submitting && <ArrowRight size={16} />}>
+            Create account
+          </Button>
+        </div>
+      </form>
+
+      <p className="text-center text-xs text-default-400 mt-7">
+        Already have an account?{" "}
+        <Link
+          to="/login"
+          className="text-link hover:underline font-medium transition-colors">
+          Sign in
+        </Link>
+      </p>
+    </AuthShell>
   );
 }

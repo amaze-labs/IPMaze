@@ -11,7 +11,12 @@ import {
 
 import { useAuth, OIDC_AUTOLOGIN_FLAG } from "@/auth/AuthContext";
 import { ApiError } from "@/api/client";
-import { AuroraBackground } from "@/components/common/AuroraBackground";
+import {
+  AuthConnecting,
+  AuthShell,
+  authButton,
+  authCard,
+} from "@/components/auth/AuthShell";
 import { Button, buttonClass } from "@/components/ui/Button";
 import { TextInput, fieldLabel } from "@/components/ui/fields";
 
@@ -189,243 +194,85 @@ window.location.replace(OIDC_LOGIN_URL);
   // render the password form or the SSO button. Showing a spinner is
   // honest; falling back to "local" silently would render the password
   // form on an OIDC-only instance and confuse the user.
-  if (!config) {
-    return (
-      <div className="relative min-h-dvh flex items-center justify-center px-4 overflow-hidden">
-        <AuroraBackground />
-        <div className="relative w-full max-w-sm animate-fade-in">
-          <div className="rounded-2xl bg-content1/70 border border-foreground/[0.08] backdrop-blur-2xl p-6 shadow-2xl shadow-background/40 ring-inner-soft h-[260px] flex flex-col items-center justify-center gap-3">
-            <div className="h-8 w-8 rounded-full border-2 border-default-300 border-t-primary animate-spin" />
-            <span className="text-xs text-default-500 uppercase tracking-[0.18em]">
-              Connecting…
-            </span>
-          </div>
-        </div>
-      </div>
-    );
-  }
+  if (!config) return <AuthConnecting label="Connecting…" />;
 
-  const heading = (
-    <div className="flex flex-col items-center gap-4 mb-10">
-      <div className="relative">
-        <div className="absolute inset-0 rounded-2xl bg-gradient-primary blur-2xl opacity-70 animate-pulse-glow" />
-        <img
-          src="/logo.jpg"
-          alt="IPMaze logo"
-          className="relative w-14 h-14 rounded-2xl object-cover shadow-lg shadow-primary/40 ring-inner-soft"
-        />
-      </div>
-      <div className="text-center">
-        <h1 className="text-2xl font-semibold tracking-tight bg-gradient-text bg-clip-text text-transparent">
-          Welcome to IPMaze
-        </h1>
-        <p className="text-sm text-default-400 mt-1.5">
-          Sign in to your workspace
-        </p>
-      </div>
-    </div>
-  );
+  const title = "Welcome to IPMaze";
+  const subtitle = "Sign in to your workspace";
 
   if (config.mode === "oidc") {
     const label = config.oidc?.button_label ?? "Sign in with SSO";
     // Silent re-auth in flight — show a connecting state, not the button.
-    if (autoRedirecting) {
-      return (
-        <div className="relative min-h-dvh flex items-center justify-center px-4 overflow-hidden">
-          <AuroraBackground />
-          <div className="relative w-full max-w-sm animate-fade-in">
-            <div className="rounded-2xl bg-content1/70 border border-foreground/[0.08] backdrop-blur-2xl p-6 shadow-2xl shadow-background/40 ring-inner-soft h-[260px] flex flex-col items-center justify-center gap-3">
-              <div className="h-8 w-8 rounded-full border-2 border-default-300 border-t-primary animate-spin" />
-              <span className="text-xs text-default-500 uppercase tracking-[0.18em]">
-                Signing you in…
-              </span>
-            </div>
-          </div>
-        </div>
-      );
-    }
+    if (autoRedirecting) return <AuthConnecting label="Signing you in…" />;
     return (
-      <div className="relative min-h-dvh flex items-center justify-center px-4 overflow-hidden">
-        <AuroraBackground />
-        <div className="relative w-full max-w-sm animate-slide-up">
-          {heading}
-          <div className="rounded-2xl bg-content1/70 border border-foreground/[0.08] backdrop-blur-2xl p-6 shadow-2xl shadow-background/40 ring-inner-soft space-y-5">
-            <p className="text-xs text-default-400 leading-relaxed text-center">
-              Authentication for this instance is managed by your identity
-              provider.
-            </p>
-            {oidcError && (
-              <div className="rounded-lg bg-danger/10 border border-danger/20 px-3 py-2 text-xs text-danger animate-fade-in">
-                {oidcError}
-              </div>
+      <AuthShell title={title} subtitle={subtitle}>
+        <div className={`${authCard} space-y-5`}>
+          <p className="text-xs text-default-400 leading-relaxed text-center">
+            Authentication for this instance is managed by your identity
+            provider.
+          </p>
+          {oidcError && (
+            <div className="rounded-lg bg-danger/10 border border-danger/20 px-3 py-2 text-xs text-danger animate-fade-in">
+              {oidcError}
+            </div>
+          )}
+          <a
+            href={OIDC_LOGIN_URL}
+            className={buttonClass(
+              { variant: "primary", size: "lg", fullWidth: true },
+              authButton
             )}
-            <a
-              href={OIDC_LOGIN_URL}
-              className={buttonClass(
-                { variant: "primary", size: "lg", fullWidth: true },
-                "!rounded-2xl !h-[52px] shadow-glow font-semibold text-[15px]"
-              )}
-            >
-              <KeyRound size={16} />
-              {label}
-            </a>
-          </div>
+          >
+            <KeyRound size={16} />
+            {label}
+          </a>
         </div>
-      </div>
+      </AuthShell>
     );
   }
 
   if (step === "mfa") {
     return (
-      <div className="relative min-h-dvh flex items-center justify-center px-4 overflow-hidden">
-        <AuroraBackground />
-
-        <div className="relative w-full max-w-sm animate-slide-up">
-          {heading}
-
-          <form
-            onSubmit={onMfaSubmit}
-            className="rounded-2xl bg-content1/70 border border-foreground/[0.08] backdrop-blur-2xl p-6 shadow-2xl shadow-background/40 ring-inner-soft"
-          >
-            <div className="space-y-5">
-              <div className="flex items-start gap-3">
-                <div className="shrink-0 h-9 w-9 rounded-xl bg-primary/15 border border-primary/30 flex items-center justify-center text-primary">
-                  <ShieldCheck size={18} />
-                </div>
-                <div className="leading-tight">
-                  <p className="text-sm font-semibold">Two-factor authentication</p>
-                  <p className="text-xs text-default-400 mt-1">
-                    {useRecovery
-                      ? "Enter one of your recovery codes."
-                      : `Enter the 6-digit code from your authenticator app for ${username}.`}
-                  </p>
-                </div>
+      <AuthShell title={title} subtitle={subtitle}>
+        <form onSubmit={onMfaSubmit} className={authCard}>
+          <div className="space-y-5">
+            <div className="flex items-start gap-3">
+              <div className="shrink-0 h-9 w-9 rounded-xl bg-primary/15 border border-primary/30 flex items-center justify-center text-primary">
+                <ShieldCheck size={18} />
               </div>
-
-              <div>
-                <label htmlFor="login-mfa-code" className={fieldLabel}>
-                  {useRecovery ? "Recovery code" : "Authentication code"}
-                </label>
-                <TextInput
-                  id="login-mfa-code"
-                  aria-label={useRecovery ? "Recovery code" : "Authentication code"}
-                  value={code}
-                  onValueChange={setCode}
-                  isRequired
-                  autoFocus
-                  inputMode={useRecovery ? "text" : "numeric"}
-                  autoComplete="one-time-code"
-                  autoCapitalize="off"
-                  autoCorrect="off"
-                  spellCheck="false"
-                  placeholder={useRecovery ? "xxxxx-xxxxx" : "123456"}
-                  inputClassName="font-mono tracking-[0.3em]"
-                />
-              </div>
-
-              {mfaError && (
-                <div className="rounded-lg bg-danger/10 border border-danger/20 px-3 py-2 text-xs text-danger animate-fade-in">
-                  {mfaError}
-                </div>
-              )}
-
-              <Button
-                type="submit"
-                variant="primary"
-                size="lg"
-                fullWidth
-                className="!rounded-2xl !h-[52px] shadow-glow font-semibold text-[15px]"
-                isLoading={submitting}
-                isDisabled={code.trim().length === 0}
-                endContent={!submitting && <ArrowRight size={16} />}
-              >
-                Verify
-              </Button>
-
-              <div className="flex items-center justify-between text-xs">
-                <button
-                  type="button"
-                  onClick={backToCredentials}
-                  className="inline-flex items-center gap-1 text-default-400 hover:text-foreground transition-colors"
-                >
-                  <ArrowLeft size={12} /> Back
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setUseRecovery((v) => !v);
-                    setCode("");
-                    setMfaError(null);
-                  }}
-                  className="text-link hover:underline font-medium transition-colors"
-                >
-                  {useRecovery ? "Use authenticator code" : "Use a recovery code"}
-                </button>
+              <div className="leading-tight">
+                <p className="text-sm font-semibold">Two-factor authentication</p>
+                <p className="text-xs text-default-400 mt-1">
+                  {useRecovery
+                    ? "Enter one of your recovery codes."
+                    : `Enter the 6-digit code from your authenticator app for ${username}.`}
+                </p>
               </div>
             </div>
-          </form>
-        </div>
-      </div>
-    );
-  }
 
-  return (
-    <div className="relative min-h-dvh flex items-center justify-center px-4 overflow-hidden">
-      <AuroraBackground />
-
-      <div className="relative w-full max-w-sm animate-slide-up">
-        {heading}
-
-        <form
-          onSubmit={onSubmit}
-          className="rounded-2xl bg-content1/70 border border-foreground/[0.08] backdrop-blur-2xl p-6 shadow-2xl shadow-background/40 ring-inner-soft"
-        >
-          <div className="space-y-5">
             <div>
-              <label htmlFor="login-username" className={fieldLabel}>
-                Username
+              <label htmlFor="login-mfa-code" className={fieldLabel}>
+                {useRecovery ? "Recovery code" : "Authentication code"}
               </label>
               <TextInput
-                id="login-username"
-                aria-label="Username"
-                value={username}
-                onValueChange={setUsername}
+                id="login-mfa-code"
+                aria-label={useRecovery ? "Recovery code" : "Authentication code"}
+                value={code}
+                onValueChange={setCode}
                 isRequired
-                autoComplete="username"
+                autoFocus
+                inputMode={useRecovery ? "text" : "numeric"}
+                autoComplete="one-time-code"
                 autoCapitalize="off"
                 autoCorrect="off"
                 spellCheck="false"
+                placeholder={useRecovery ? "xxxxx-xxxxx" : "123456"}
+                inputClassName="font-mono tracking-[0.3em]"
               />
             </div>
 
-            <div>
-              <label htmlFor="login-password" className={fieldLabel}>
-                Password
-              </label>
-              <TextInput
-                id="login-password"
-                aria-label="Password"
-                type={showPw ? "text" : "password"}
-                value={password}
-                onValueChange={setPassword}
-                isRequired
-                autoComplete="current-password"
-                endContent={
-                  <button
-                    type="button"
-                    onClick={() => setShowPw((v) => !v)}
-                    className="text-default-400 hover:text-default-200 transition-colors"
-                    aria-label={showPw ? "Hide password" : "Show password"}
-                  >
-                    {showPw ? <EyeOff size={16} /> : <Eye size={16} />}
-                  </button>
-                }
-              />
-            </div>
-
-            {(error || oidcError) && (
+            {mfaError && (
               <div className="rounded-lg bg-danger/10 border border-danger/20 px-3 py-2 text-xs text-danger animate-fade-in">
-                {error ?? oidcError}
+                {mfaError}
               </div>
             )}
 
@@ -434,38 +281,128 @@ window.location.replace(OIDC_LOGIN_URL);
               variant="primary"
               size="lg"
               fullWidth
-              className="!rounded-2xl !h-[52px] shadow-glow font-semibold text-[15px]"
+              className={authButton}
               isLoading={submitting}
+              isDisabled={code.trim().length === 0}
               endContent={!submitting && <ArrowRight size={16} />}
             >
-              Sign in
+              Verify
             </Button>
+
+            <div className="flex items-center justify-between text-xs">
+              <button
+                type="button"
+                onClick={backToCredentials}
+                className="inline-flex items-center gap-1 text-default-400 hover:text-foreground transition-colors"
+              >
+                <ArrowLeft size={12} /> Back
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setUseRecovery((v) => !v);
+                  setCode("");
+                  setMfaError(null);
+                }}
+                className="text-link hover:underline font-medium transition-colors"
+              >
+                {useRecovery ? "Use authenticator code" : "Use a recovery code"}
+              </button>
+            </div>
           </div>
         </form>
+      </AuthShell>
+    );
+  }
 
-        {config.mode === "local" && config.password_reset_enabled && (
-          <p className="text-center text-xs text-default-400 mt-5">
-            <Link
-              to="/forgot-password"
-              className="text-link hover:underline font-medium transition-colors"
-            >
-              Forgot your password?
-            </Link>
-          </p>
-        )}
+  return (
+    <AuthShell title={title} subtitle={subtitle}>
+      <form onSubmit={onSubmit} className={authCard}>
+        <div className="space-y-5">
+          <div>
+            <label htmlFor="login-username" className={fieldLabel}>
+              Username
+            </label>
+            <TextInput
+              id="login-username"
+              aria-label="Username"
+              value={username}
+              onValueChange={setUsername}
+              isRequired
+              autoComplete="username"
+              autoCapitalize="off"
+              autoCorrect="off"
+              spellCheck="false"
+            />
+          </div>
 
-        {config.registration_enabled && (
-          <p className="text-center text-xs text-default-400 mt-7">
-            New to IPMaze?{" "}
-            <Link
-              to="/register"
-              className="text-link hover:underline font-medium transition-colors"
-            >
-              Create an account
-            </Link>
-          </p>
-        )}
-      </div>
-    </div>
+          <div>
+            <label htmlFor="login-password" className={fieldLabel}>
+              Password
+            </label>
+            <TextInput
+              id="login-password"
+              aria-label="Password"
+              type={showPw ? "text" : "password"}
+              value={password}
+              onValueChange={setPassword}
+              isRequired
+              autoComplete="current-password"
+              endContent={
+                <button
+                  type="button"
+                  onClick={() => setShowPw((v) => !v)}
+                  className="text-default-400 hover:text-default-200 transition-colors"
+                  aria-label={showPw ? "Hide password" : "Show password"}
+                >
+                  {showPw ? <EyeOff size={16} /> : <Eye size={16} />}
+                </button>
+              }
+            />
+          </div>
+
+          {(error || oidcError) && (
+            <div className="rounded-lg bg-danger/10 border border-danger/20 px-3 py-2 text-xs text-danger animate-fade-in">
+              {error ?? oidcError}
+            </div>
+          )}
+
+          <Button
+            type="submit"
+            variant="primary"
+            size="lg"
+            fullWidth
+            className={authButton}
+            isLoading={submitting}
+            endContent={!submitting && <ArrowRight size={16} />}
+          >
+            Sign in
+          </Button>
+        </div>
+      </form>
+
+      {config.mode === "local" && config.password_reset_enabled && (
+        <p className="text-center text-xs text-default-400 mt-5">
+          <Link
+            to="/forgot-password"
+            className="text-link hover:underline font-medium transition-colors"
+          >
+            Forgot your password?
+          </Link>
+        </p>
+      )}
+
+      {config.registration_enabled && (
+        <p className="text-center text-xs text-default-400 mt-7">
+          New to IPMaze?{" "}
+          <Link
+            to="/register"
+            className="text-link hover:underline font-medium transition-colors"
+          >
+            Create an account
+          </Link>
+        </p>
+      )}
+    </AuthShell>
   );
 }
