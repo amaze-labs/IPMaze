@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Spinner, Table } from "@heroui/react";
 import { useQuery } from "@tanstack/react-query";
 import { format, formatDistanceToNow } from "date-fns";
-import { ChevronLeft, ChevronRight, ScrollText } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 
 import { AUDIT_CATEGORIES, AuditEvent } from "@/api/schemas";
 import { listTenantAudit, listAuditActions } from "@/api/endpoints/audit";
@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/Button";
 import { SelectInput, SelectItem, TextInput } from "@/components/ui/fields";
 import { Tooltip } from "@/components/ui/Tooltip";
 import { Chip } from "@/components/common/Chip";
+import { Section, tableHead } from "@/components/common/Section";
 
 interface AuditLogSectionProps {
   tenantId: string;
@@ -17,8 +18,7 @@ interface AuditLogSectionProps {
 
 const PAGE_SIZES = [25, 50, 100] as const;
 
-const thClass =
-  "h-9 py-0 bg-transparent rounded-none after:hidden whitespace-nowrap text-[10px] uppercase tracking-[0.16em] font-medium text-default-400 border-b border-foreground/[0.06] px-3";
+const thClass = `h-9 py-0 bg-transparent rounded-none after:hidden whitespace-nowrap ${tableHead} border-b border-foreground/[0.06] px-3`;
 const tdClass =
   "bg-transparent rounded-none py-2.5 px-3 text-sm border-b border-foreground/[0.04] align-top";
 
@@ -88,17 +88,8 @@ export function AuditLogSection({ tenantId }: AuditLogSectionProps) {
   const canNext = offset + pageSize < total;
 
   return (
-    <section className="rounded-2xl bg-content1/40 border border-foreground/[0.06] p-5 sm:p-6">
-      <div className="flex items-center gap-2 mb-1">
-        <ScrollText size={16} className="text-primary" />
-        <h2 className="text-sm font-semibold tracking-tight">
-          Audit log{" "}
-          <span className="text-default-400 font-mono">
-            {total > 0 ? total : ""}
-          </span>
-        </h2>
-      </div>
-      <p className="text-xs leading-relaxed text-default-500 mb-5 pl-0.5">
+    <Section title="Audit log" right={total > 0 ? total : undefined}>
+      <p className="text-xs leading-relaxed text-default-500 mb-5">
         Read-only activity for this tenant. Account-level events (logins,
         password &amp; API-token changes) by{" "}
         <span className="text-foreground font-medium">members of this tenant</span>{" "}
@@ -302,6 +293,6 @@ export function AuditLogSection({ tenantId }: AuditLogSectionProps) {
           </div>
         </div>
       )}
-    </section>
+    </Section>
   );
 }

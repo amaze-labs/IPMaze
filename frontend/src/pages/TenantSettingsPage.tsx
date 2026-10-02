@@ -4,7 +4,7 @@ import { Spinner } from "@heroui/react";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Building2, LogOut, Trash2, UserMinus, UserPlus, Users } from "lucide-react";
+import { Building2, LogOut, Trash2, UserMinus, UserPlus } from "lucide-react";
 
 import {
   TenantUpdate,
@@ -43,6 +43,7 @@ import {
   fieldLabelSuffix,
 } from "@/components/ui/fields";
 import { BackLink } from "@/components/common/BackLink";
+import { Section } from "@/components/common/Section";
 
 const ROLE_LABEL: Record<TenantRole, string> = {
   admin: "Admin",
@@ -211,10 +212,14 @@ export function TenantSettingsPage() {
     },
   });
 
+  // The way back stays on screen while the tenant loads.
   if (tenantQuery.isLoading) {
     return (
-      <div className="flex items-center justify-center py-24">
-        <Spinner color="accent" size="lg" />
+      <div className="animate-fade-in pb-12 w-full max-w-6xl mx-auto">
+        <BackLink to="/sites" label="Sites" />
+        <div className="flex items-center justify-center py-24">
+          <Spinner color="accent" size="lg" />
+        </div>
       </div>
     );
   }
@@ -236,28 +241,18 @@ export function TenantSettingsPage() {
   const tenant = tenantQuery.data!;
 
   return (
-<div className="animate-fade-in pb-12 w-full max-w-6xl mx-auto">
-      <header className="flex flex-col gap-5 pb-6 sm:pb-8">
-        <BackLink to="/sites" label="Sites" />
-        <div className="flex items-start gap-3">
-          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-primary text-white shrink-0 shadow-xs shadow-primary/40">
-            <Building2 size={18} strokeWidth={2} />
+    <div className="animate-fade-in pb-12 w-full max-w-6xl mx-auto">
+      <header className="pb-6 sm:pb-8">
+        <BackLink to="/sites" label="Sites" className="mb-3" />
+        <h1 className="break-words text-2xl font-semibold tracking-tight">
+          {tenant.name}
+        </h1>
+        <p className="text-sm text-default-500 mt-1">
+          Tenant settings · your role{" "}
+          <span className="text-foreground font-medium">
+            {myRole ? ROLE_LABEL[myRole] : "—"}
           </span>
-          <div className="min-w-0">
-            <p className="text-[10px] uppercase tracking-[0.22em] text-link font-medium mb-1">
-              Tenant settings
-            </p>
-            <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight leading-tight break-words">
-              {tenant.name}
-            </h1>
-            <p className="text-sm text-default-500 mt-1">
-              Your role:{" "}
-              <span className="text-foreground font-medium">
-                {myRole ? ROLE_LABEL[myRole] : "—"}
-              </span>
-            </p>
-          </div>
-        </div>
+        </p>
       </header>
 
       {actionError && (
@@ -279,8 +274,7 @@ export function TenantSettingsPage() {
           the full width. */}
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-6 items-start">
         {/* ---- Details (inline edit, admin only) ---- */}
-        <section className="rounded-2xl bg-content1/40 border border-foreground/[0.06] p-5 sm:p-6">
-        <h2 className="text-sm font-semibold tracking-tight mb-4">Details</h2>
+        <Section title="Details">
         {isAdmin ? (
           <form
             onSubmit={handleSubmit((data) => updateMutation.mutate(data))}
@@ -331,7 +325,7 @@ export function TenantSettingsPage() {
               <Button
                 type="submit"
                 variant="primary"
-                className="!rounded-2xl font-medium"
+                className="font-medium"
                 isDisabled={!isDirty}
                 isLoading={updateMutation.isPending}
               >
@@ -353,19 +347,13 @@ export function TenantSettingsPage() {
             </div>
           </dl>
         )}
-      </section>
+      </Section>
 
       {/* ---- Members ---- */}
-      <section className="rounded-2xl bg-content1/40 border border-foreground/[0.06] p-5 sm:p-6">
-        <div className="flex items-center gap-2 mb-4">
-          <Users size={16} className="text-primary" />
-          <h2 className="text-sm font-semibold tracking-tight">
-            Members{" "}
-            <span className="text-default-400 font-mono">
-              {members.length > 0 ? members.length : ""}
-            </span>
-          </h2>
-        </div>
+      <Section
+        title="Members"
+        right={members.length > 0 ? members.length : undefined}
+      >
 
         {/* Add member (admin only) */}
         {isAdmin && (
@@ -413,8 +401,8 @@ export function TenantSettingsPage() {
               />
               <Button
                 type="submit"
-                variant="primary"
-                className="!rounded-2xl font-medium sm:shrink-0"
+                variant="outline"
+                className="font-medium sm:shrink-0"
                 startContent={<UserPlus size={15} />}
                 isLoading={addMutation.isPending}
               >
@@ -520,7 +508,7 @@ export function TenantSettingsPage() {
             })}
           </ul>
         )}
-      </section>
+      </Section>
 
       {/* ---- Service accounts / API tokens (admin only) ---- */}
       {isAdmin && (
@@ -544,11 +532,8 @@ export function TenantSettingsPage() {
       )}
 
       {/* ---- Danger zone ---- */}
-      <section className="xl:col-span-2 rounded-2xl bg-danger/[0.04] border border-danger/15 p-5 sm:p-6">
-        <h2 className="text-sm font-semibold tracking-tight text-danger mb-1">
-          Danger zone
-        </h2>
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mt-4">
+      <Section title="Danger zone" className="xl:col-span-2">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <p className="text-sm font-medium">Leave this tenant</p>
             <p className="text-xs text-default-500 mt-0.5">
@@ -559,7 +544,7 @@ export function TenantSettingsPage() {
           </div>
           <Button
             variant="danger-soft"
-            className="!rounded-2xl shrink-0"
+            className="shrink-0"
             startContent={<LogOut size={15} />}
             isDisabled={isLastAdmin}
             onPress={() => setConfirmLeave(true)}
@@ -569,7 +554,7 @@ export function TenantSettingsPage() {
         </div>
 
         {isAdmin && (
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mt-5 pt-5 border-t border-danger/10">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mt-4 pt-4 border-t border-foreground/[0.06]">
             <div>
               <p className="text-sm font-medium">Convert to personal workspace</p>
               <p className="text-xs text-default-500 mt-0.5">
@@ -579,7 +564,7 @@ export function TenantSettingsPage() {
             </div>
             <Button
               variant="danger-soft"
-              className="!rounded-2xl shrink-0 font-medium"
+              className="shrink-0 font-medium"
               startContent={<UserMinus size={15} />}
               isLoading={convertMutation.isPending}
               onPress={() => setConfirmConvert(true)}
@@ -590,7 +575,7 @@ export function TenantSettingsPage() {
         )}
 
         {isAdmin && (
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mt-5 pt-5 border-t border-danger/10">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mt-4 pt-4 border-t border-foreground/[0.06]">
             <div>
               <p className="text-sm font-medium">Delete this tenant</p>
               <p className="text-xs text-default-500 mt-0.5">
@@ -599,7 +584,7 @@ export function TenantSettingsPage() {
             </div>
             <Button
               variant="danger"
-              className="!rounded-2xl shrink-0 font-medium"
+              className="shrink-0 font-medium"
               startContent={<Trash2 size={15} />}
               onPress={() => setConfirmDelete(true)}
             >
@@ -607,7 +592,7 @@ export function TenantSettingsPage() {
             </Button>
           </div>
         )}
-      </section>
+      </Section>
       </div>
 
       <ConfirmDialog

@@ -13,11 +13,12 @@ import { MfaChallengeModal } from "@/components/settings/MfaChallengeModal";
 import { MfaSetupModal } from "@/components/settings/MfaSetupModal";
 import { RecoveryCodes } from "@/components/settings/RecoveryCodes";
 import { Button } from "@/components/ui/Button";
-import { Modal, ModalBody, ModalHeader } from "@/components/ui/Modal";
-
-const sectionTitle =
-  "text-[10px] uppercase tracking-[0.18em] text-default-500 font-medium pl-1 mb-2";
-const dividerSection = "pt-4 mt-4 border-t border-foreground/[0.06]";
+import {
+  Modal,
+  ModalBody,
+  ModalHeader,
+  ModalSection,
+} from "@/components/ui/Modal";
 
 /** Settings → Account → Two-factor authentication. Local mode only (the
  *  caller gates on that); status comes from GET /api/users/me/mfa. */
@@ -57,13 +58,12 @@ export function MfaSection() {
   const account = user ? <span className="font-mono">{user.username}</span> : undefined;
 
   return (
-    <section className={dividerSection}>
-      <h3 className={sectionTitle}>Two-factor authentication</h3>
+    <ModalSection title="Two-factor authentication">
 
       {statusQuery.isLoading ? (
         <p className="text-xs italic text-default-500">Loading…</p>
       ) : statusQuery.isError ? (
-        <p className="text-[11px] text-danger pl-1">
+        <p className="text-[11px] text-danger">
           Could not load two-factor status.
         </p>
       ) : status?.enabled ? (
@@ -89,10 +89,10 @@ export function MfaSection() {
           <div className="flex flex-wrap gap-2">
             <Button
               type="button"
-              variant="tertiary"
+              variant="outline"
               size="sm"
               startContent={<RotateCw size={12} />}
-              className="!rounded-2xl font-medium"
+              className="font-medium"
               onPress={() => setRegenOpen(true)}
             >
               Regenerate recovery codes
@@ -102,7 +102,7 @@ export function MfaSection() {
               variant="ghost"
               size="sm"
               startContent={<ShieldOff size={12} />}
-              className="!rounded-2xl font-medium text-danger"
+              className="font-medium text-danger"
               onPress={() => setDisableOpen(true)}
             >
               Turn off
@@ -111,16 +111,16 @@ export function MfaSection() {
         </div>
       ) : (
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-xs text-default-500 leading-relaxed pl-1">
+          <p className="text-xs text-default-500 leading-relaxed">
             Add a second step to sign-in: a 6-digit code from an authenticator
             app, plus recovery codes in case you lose it.
           </p>
           <Button
             type="button"
-            variant="primary"
+            variant="outline"
             size="sm"
             startContent={<ShieldCheck size={14} />}
-            className="!rounded-2xl shadow-glow-sm font-medium shrink-0"
+            className="font-medium shrink-0"
             onPress={() => setSetupOpen(true)}
           >
             Set up
@@ -177,6 +177,6 @@ export function MfaSection() {
           )}
         </ModalBody>
       </Modal>
-    </section>
+    </ModalSection>
   );
 }

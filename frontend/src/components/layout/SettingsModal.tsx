@@ -51,7 +51,13 @@ import {
   ToggleSwitch,
   fieldLabel,
 } from "@/components/ui/fields";
-import { Modal, ModalBody, ModalFooter, ModalHeader } from "@/components/ui/Modal";
+import {
+  Modal,
+  ModalBody,
+  ModalFooter,
+  ModalHeader,
+  ModalSection,
+} from "@/components/ui/Modal";
 import { Tooltip } from "@/components/ui/Tooltip";
 
 interface SettingsModalProps {
@@ -61,10 +67,6 @@ interface SettingsModalProps {
   onThemeChange: (isDark: boolean) => void;
 }
 
-const sectionTitle =
-  "text-[10px] uppercase tracking-[0.18em] text-default-500 font-medium pl-1 mb-2";
-
-const dividerSection = "pt-4 mt-4 border-t border-foreground/[0.06]";
 
 // HeroUI 2's "underlined" tabs: content-width tabs on a hairline, muted
 // until selected, an accent underline under the active one.
@@ -76,6 +78,9 @@ const TABS = [
 const tabClassName =
   "w-auto px-2 h-9 font-normal text-default-400 data-[selected=true]:font-medium data-[selected=true]:text-foreground";
 const panelClassName = "mt-0 px-0 pt-4 pb-3";
+// Each tab is a column of hairline boxes (ModalSection): the eyebrow is the
+// box's heading only, field labels are the shared `fieldLabel`.
+const panelStack = "flex flex-col gap-3";
 
 const WORKSPACE_ROLE_LABEL: Record<string, string> = {
   admin: "Admin",
@@ -403,9 +408,13 @@ export function SettingsModal({
   // including the current-password field, which has no row of its own.
   const passwordsMatch =
     confirmPassword.length > 0 && newPassword === confirmPassword;
+  // The match row appears once the confirm field has input: before that
+  // it would read as a failure the user hasn't had a chance to make.
   const passwordChecks: PolicyCheck[] = [
     ...policyChecks,
-    { label: "Passwords match", ok: passwordsMatch },
+    ...(confirmPassword.length > 0
+      ? [{ label: "Passwords match", ok: passwordsMatch }]
+      : []),
   ];
   const passwordBlocker = !oldPassword
     ? "Enter your current password"
@@ -596,16 +605,15 @@ export function SettingsModal({
           if (!open) onClose();
         }}
         size="xl"
-        // The one departure from the standard modal: a rounder corner.
-        className="sm:!rounded-3xl"
+        // The one departure from the standard modal: a rounder corner. The
+        // height is fixed from `sm` up, so switching tabs never resizes the
+        // dialog and moves the tab bar under the pointer; a taller tab
+        // scrolls inside the body.
+        className="sm:!rounded-3xl sm:h-[min(85vh,760px)]"
       >
         {(close) => (
           <>
-            <ModalHeader className="pb-3">
-              <span className="text-base font-semibold tracking-tight">
-                Settings
-              </span>
-            </ModalHeader>
+            <ModalHeader title="Settings" />
 
             <ModalBody className="py-4">
               <Tabs
@@ -628,10 +636,9 @@ export function SettingsModal({
                 </Tabs.ListContainer>
                 {/* ============================ ACCOUNT ============================ */}
                 <Tabs.Panel id="account" className={panelClassName}>
-                  <div>
+                  <div className={panelStack}>
                     {/* Profile -------------------------------------------- */}
-                    <section>
-                      <h3 className={sectionTitle}>Profile</h3>
+                    <ModalSection title="Profile">
 
                       {/* Avatar + form fields on one row. The avatar itself
                           is the upload affordance — hover/focus shows an
@@ -669,7 +676,7 @@ export function SettingsModal({
                                 className="object-cover w-16 h-16 rounded-full ring-1 ring-foreground/10"
                               />
                             ) : (
-                              <div className="flex items-center justify-center w-16 h-16 text-lg font-semibold text-primary-foreground rounded-full bg-gradient-primary-vivid ring-1 ring-foreground/10">
+                              <div className="flex items-center justify-center w-16 h-16 text-lg font-semibold text-primary-600 rounded-full bg-primary/15 ring-1 ring-inset ring-primary/25">
                                 {getInitials(
                                   user?.full_name ?? user?.username,
                                   "??",
@@ -776,26 +783,27 @@ export function SettingsModal({
                         </div>
                       </div>
                       {showManagedProfileNotice && (
-                        <p className="text-[11px] text-default-500 mt-2 pl-1">
+                        <p className="text-[11px] text-default-500">
                           This setting is managed by your organization.
                         </p>
                       )}
                       {avatarError && (
-                        <p className="text-[11px] text-danger mt-2 pl-1">
+                        <p className="text-[11px] text-danger">
                           {avatarError}
                         </p>
                       )}
                       {accountError && (
-                        <p className="text-[11px] text-danger mt-2 pl-1">
+                        <p className="text-[11px] text-danger">
                           {accountError}
                         </p>
                       )}
                       {profileEditingAllowed && (
-                        <div className="flex justify-end mt-3">
+                        <div className="flex justify-end">
+                          {/* The Account tab's one primary. */}
                           <Button
                             variant="primary"
                             size="sm"
-                            className="!rounded-2xl shadow-glow-sm font-medium"
+                            className="font-medium"
                             isLoading={accountMutation.isPending}
                             isDisabled={!accountChanged}
                             onPress={() => accountMutation.mutate()}
@@ -806,12 +814,11 @@ export function SettingsModal({
                           </Button>
                         </div>
                       )}
-                    </section>
+                    </ModalSection>
 
                     {/* Default workspace --------------------------------- */}
-                    <section className={dividerSection}>
-                      <h3 className={sectionTitle}>Default workspace</h3>
-                      <p className="pl-1 mb-3 text-xs leading-relaxed text-default-500">
+                    <ModalSection title="Default workspace">
+                      <p className="-mt-2 text-xs leading-relaxed text-default-500">
                         The workspace you land in when you sign in. Changes
                         apply on your next login.
                       </p>
@@ -852,16 +859,15 @@ export function SettingsModal({
                         ))}
                       </SelectInput>
                       {workspaceError && (
-                        <p className="text-[11px] text-danger mt-2 pl-1">
+                        <p className="text-[11px] text-danger">
                           {workspaceError}
                         </p>
                       )}
-                    </section>
+                    </ModalSection>
 
                     {/* Change password (hidden in OIDC mode) -------------- */}
                     {showPasswordSection && (
-                      <section className={dividerSection}>
-                        <h3 className={sectionTitle}>Change password</h3>
+                      <ModalSection title="Change password">
                         <form
                           onSubmit={onPasswordSubmit}
                           className="space-y-2.5">
@@ -929,7 +935,7 @@ export function SettingsModal({
                           </div>
                           {passwordChecks.length > 0 && (
                             <ul
-                              className="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-0.5 pl-1"
+                              className="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-0.5"
                               aria-label="Password requirements">
                               {passwordChecks.map((c) => (
                                 <li
@@ -948,13 +954,13 @@ export function SettingsModal({
                             </ul>
                           )}
                           {policyQuery.data?.breach_check_enabled && (
-                            <p className="text-[10px] text-default-500 italic mt-1.5 pl-1">
+                            <p className="text-[10px] text-default-500 italic mt-1.5">
                               Passwords are also checked against known data
                               breaches on submit.
                             </p>
                           )}
                           {passwordError && (
-                            <p className="text-[11px] text-danger pl-1">
+                            <p className="text-[11px] text-danger">
                               {passwordError}
                             </p>
                           )}
@@ -966,9 +972,9 @@ export function SettingsModal({
                             )}
                             <Button
                               type="submit"
-                              variant="primary"
+                              variant="outline"
                               size="sm"
-                              className="!rounded-2xl shadow-glow-sm font-medium"
+                              className="font-medium"
                               isLoading={passwordMutation.isPending}
                               isDisabled={
                                 !oldPassword ||
@@ -984,7 +990,7 @@ export function SettingsModal({
                             </Button>
                           </div>
                         </form>
-                      </section>
+                      </ModalSection>
                     )}
 
                     {/* Two-factor authentication (local accounts only —
@@ -992,9 +998,8 @@ export function SettingsModal({
                     {showPasswordSection && <MfaSection />}
 
                     {/* API token ------------------------------------------ */}
-                    <section className={dividerSection}>
-                      <h3 className={sectionTitle}>API token</h3>
-                      <p className="pl-1 mb-3 text-xs leading-relaxed text-default-500">
+                    <ModalSection title="API token">
+                      <p className="-mt-2 text-xs leading-relaxed text-default-500">
                         Use this token in the{" "}
                         <code className="font-mono text-default-400">
                           Authorization: Bearer
@@ -1003,7 +1008,7 @@ export function SettingsModal({
                       </p>
 
                       {tokenError && (
-                        <p className="text-[11px] text-danger mb-2 pl-1">
+                        <p className="text-[11px] text-danger">
                           {tokenError}
                         </p>
                       )}
@@ -1040,8 +1045,8 @@ export function SettingsModal({
 
                           <Button
                             type="button"
-                            variant="primary"
-                            className="!rounded-2xl w-full font-medium"
+                            variant="outline"
+                            className="w-full font-medium"
                             startContent={
                               tokenCopied ? (
                                 <Check size={16} />
@@ -1056,10 +1061,10 @@ export function SettingsModal({
                           <div className="flex flex-wrap gap-2">
                             <Button
                               type="button"
-                              variant="ghost"
+                              variant="outline"
                               size="sm"
                               startContent={<RotateCw size={12} />}
-                              className="!rounded-2xl font-medium bg-warning/15 text-warning hover:bg-warning/25"
+                              className="font-medium"
                               isLoading={resetTokenMutation.isPending}
                               onPress={() => setShowResetTokenConfirm(true)}>
                               Reset
@@ -1069,7 +1074,7 @@ export function SettingsModal({
                               variant="ghost"
                               size="sm"
                               startContent={<Trash2 size={12} />}
-                              className="!rounded-2xl font-medium text-danger"
+                              className="font-medium text-danger"
                               isLoading={revokeTokenMutation.isPending}
                               onPress={() => setShowRevokeTokenConfirm(true)}>
                               Revoke
@@ -1077,66 +1082,58 @@ export function SettingsModal({
                           </div>
                         </div>
                       ) : (
-                        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-                          <p className="text-xs italic text-default-500">
-                            No token generated yet.
-                          </p>
-                          <Button
-                            type="button"
-                            variant="primary"
-                            size="sm"
-                            startContent={<Key size={14} />}
-                            className="!rounded-2xl shadow-glow-sm font-medium"
-                            isLoading={resetTokenMutation.isPending}
-                            onPress={() => resetTokenMutation.mutate()}>
-                            Generate token
-                          </Button>
-                        </div>
+                        // No token yet: the button alone says so.
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          startContent={<Key size={14} />}
+                          className="self-start font-medium"
+                          isLoading={resetTokenMutation.isPending}
+                          onPress={() => resetTokenMutation.mutate()}>
+                          Generate token
+                        </Button>
                       )}
-                    </section>
+                    </ModalSection>
                   </div>
                 </Tabs.Panel>
 
                 {/* ========================= APPEARANCE ========================= */}
                 <Tabs.Panel id="appearance" className={panelClassName}>
-                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
+                  <div className={panelStack}>
                     {/* Theme ---------------------------------------------- */}
-                    <div className="flex items-center justify-between gap-4">
-                      <div className="flex items-center gap-3">
-                        <div className="w-9 h-9 rounded-xl bg-foreground/[0.04] border border-foreground/[0.06] flex items-center justify-center text-default-500">
-                          {isDark ? (
-                            <Moon size={16} strokeWidth={1.75} />
-                          ) : (
-                            <Sun size={16} strokeWidth={1.75} />
-                          )}
-                        </div>
-                        <div className="leading-tight">
-                          <p className="text-sm font-medium">Theme</p>
-                          <p className="text-xs text-default-500 mt-0.5">
+                    <ModalSection title="Theme">
+                      <div className="flex items-center justify-between gap-4">
+                        <div className="flex items-center gap-3">
+                          <div className="w-9 h-9 rounded-xl bg-foreground/[0.04] border border-foreground/[0.06] flex items-center justify-center text-default-500">
+                            {isDark ? (
+                              <Moon size={16} strokeWidth={1.75} />
+                            ) : (
+                              <Sun size={16} strokeWidth={1.75} />
+                            )}
+                          </div>
+                          <p className="text-sm font-medium">
                             {isDark ? "Dark mode" : "Light mode"}
                           </p>
                         </div>
+                        <ToggleSwitch
+                          size="md"
+                          aria-label="Dark mode"
+                          isSelected={isDark}
+                          onValueChange={onThemeChange}
+                          thumbIcon={({ isSelected }) =>
+                            isSelected ? <Moon size={10} /> : <Sun size={10} />
+                          }
+                        />
                       </div>
-                      <ToggleSwitch
-                        size="md"
-                        aria-label="Dark mode"
-                        isSelected={isDark}
-                        onValueChange={onThemeChange}
-                        thumbIcon={({ isSelected }) =>
-                          isSelected ? <Moon size={10} /> : <Sun size={10} />
-                        }
-                      />
-                    </div>
+                    </ModalSection>
 
                     {/* Accent --------------------------------------------- */}
-                    <div>
-                      <div className="mb-3 leading-tight">
-                        <p className="text-sm font-medium">Accent</p>
-                        <p className="text-xs text-default-500 mt-0.5 leading-relaxed">
-                          Pick a base color. The app generates a matching
-                          palette and applies it everywhere.
-                        </p>
-                      </div>
+                    <ModalSection title="Accent">
+                      <p className="-mt-2 text-xs text-default-500 leading-relaxed">
+                        Pick a base color. The app generates a matching
+                        palette and applies it everywhere.
+                      </p>
                       <div className="flex flex-wrap gap-2.5">
                         {ACCENT_PRESETS.map((preset) => {
                           const selected =
@@ -1202,25 +1199,22 @@ export function SettingsModal({
                           </Popover.Content>
                         </Popover>
                       </div>
-                      <p className="text-[10px] text-default-500 mt-3">
+                      <p className="text-[10px] text-default-500">
                         Selected:{" "}
                         <span className="font-medium text-foreground">
                           {accent.name}
                         </span>{" "}
                         ({accent.hex.toUpperCase()})
                       </p>
-                    </div>
+                    </ModalSection>
                   </div>
                 </Tabs.Panel>
 
                 {/* ============================= DATA ============================= */}
                 <Tabs.Panel id="data" className={panelClassName}>
-                  <div className="space-y-3">
-                    <div className="flex items-start gap-3">
-                      <div className="w-9 h-9 rounded-xl bg-foreground/[0.04] border border-foreground/[0.06] flex items-center justify-center text-default-500 shrink-0">
-                        <Database size={16} strokeWidth={1.75} />
-                      </div>
-                      <p className="text-xs leading-relaxed text-default-500">
+                  <div className={panelStack}>
+                    <ModalSection title="Backup & restore">
+                      <p className="-mt-2 text-xs leading-relaxed text-default-500">
                         Export a JSON snapshot of every site, network, Wi-Fi,
                         host, interface and label in{" "}
                         <span className="text-foreground font-medium">
@@ -1232,119 +1226,114 @@ export function SettingsModal({
                         in your personal workspace — the file holds no real IDs,
                         so it's safe to share or move between accounts.
                       </p>
-                    </div>
 
-                    {dataError && (
-                      <p className="text-[11px] text-danger pl-1">
-                        {dataError}
-                      </p>
-                    )}
-                    {importResult && (
-                      <p className="text-[11px] text-success pl-1">
-                        Imported {importResult.sites} sites,{" "}
-                        {importResult.wifis} Wi-Fi, {importResult.labels}{" "}
-                        labels, {importResult.clusters} clusters,{" "}
-                        {importResult.networks} networks, {importResult.hosts}{" "}
-                        hosts, {importResult.interfaces} interfaces,{" "}
-                        {importResult.vips} VIPs.
-                      </p>
-                    )}
-                    {importResult && importResult.warnings.length > 0 && (
-                      <ul
-                        aria-label="Import warnings"
-                        className="rounded-lg bg-warning/10 border border-warning/25 px-3 py-2 text-[11px] text-warning space-y-1"
-                      >
-                        {importResult.warnings.map((w) => (
-                          <li key={w}>{w}</li>
-                        ))}
-                      </ul>
-                    )}
-
-                    <div className="flex flex-wrap gap-2">
-                      <Button
-                        type="button"
-                        variant="primary"
-                        size="sm"
-                        startContent={<Download size={14} />}
-                        className="!rounded-2xl shadow-glow-sm font-medium"
-                        isLoading={isExporting}
-                        onPress={onExport}>
-                        Export to JSON
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        startContent={<Upload size={14} />}
-                        className="!rounded-2xl font-medium"
-                        isDisabled={importMutation.isPending}
-                        onPress={() => fileInputRef.current?.click()}>
-                        Import from JSON…
-                      </Button>
-                      <input
-                        ref={fileInputRef}
-                        type="file"
-                        accept="application/json,.json"
-                        hidden
-                        onChange={onFileSelected}
-                      />
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-1">
-                      {/* Convert to tenant (personal scope only) -------- */}
-                      {activeTenantId === null && (
-                        <section>
-                          <h3 className={sectionTitle}>Convert to tenant</h3>
-                          <p className="pl-1 mb-3 text-xs leading-relaxed text-default-500">
-                            Move everything in your personal workspace into a
-                            new shared tenant where you'll be the admin —
-                            useful when a side project grows into something you
-                            want to share. Your personal workspace ends up
-                            empty.
-                          </p>
-                          <Button
-                            type="button"
-                            variant="primary"
-                            size="sm"
-                            startContent={<Building2 size={14} />}
-                            className="!rounded-2xl shadow-glow-sm font-medium"
-                            onPress={() => setShowConvertToTenant(true)}>
-                            Convert to tenant…
-                          </Button>
-                        </section>
+                      {dataError && (
+                        <p className="text-[11px] text-danger">
+                          {dataError}
+                        </p>
+                      )}
+                      {importResult && (
+                        <p className="text-[11px] text-success">
+                          Imported {importResult.sites} sites,{" "}
+                          {importResult.wifis} Wi-Fi, {importResult.labels}{" "}
+                          labels, {importResult.clusters} clusters,{" "}
+                          {importResult.networks} networks, {importResult.hosts}{" "}
+                          hosts, {importResult.interfaces} interfaces,{" "}
+                          {importResult.vips} VIPs.
+                        </p>
+                      )}
+                      {importResult && importResult.warnings.length > 0 && (
+                        <ul
+                          aria-label="Import warnings"
+                          className="rounded-lg bg-warning/10 border border-warning/25 px-3 py-2 text-[11px] text-warning space-y-1"
+                        >
+                          {importResult.warnings.map((w) => (
+                            <li key={w}>{w}</li>
+                          ))}
+                        </ul>
                       )}
 
-                      {/* Danger zone — delete personal workspace -------- */}
-                      <section>
-                        <h3 className={`${sectionTitle} text-danger`}>
-                          Danger zone
-                        </h3>
-                        <p className="pl-1 mb-3 text-xs leading-relaxed text-default-500">
-                          Permanently delete every site, network, Wi-Fi, host,
-                          interface, label and cluster in{" "}
-                          <span className="text-foreground font-medium">
-                            your personal workspace
-                          </span>
-                          . Your account stays active and any tenant workspaces
-                          you belong to are unaffected. This cannot be undone.
-                        </p>
-                        {personalDeleted && (
-                          <p className="text-[11px] text-success mb-2 pl-1">
-                            Personal workspace deleted.
-                          </p>
-                        )}
+                      <div className="flex flex-wrap gap-2">
+                        {/* The Data tab's one primary. */}
                         <Button
                           type="button"
-                          variant="danger-soft"
+                          variant="primary"
                           size="sm"
-                          startContent={<Trash2 size={14} />}
-                          className="!rounded-2xl font-medium"
-                          isLoading={deletePersonalMutation.isPending}
-                          onPress={() => setShowDeletePersonalConfirm(true)}>
-                          Delete personal workspace
+                          startContent={<Download size={14} />}
+                          className="font-medium"
+                          isLoading={isExporting}
+                          onPress={onExport}>
+                          Export to JSON
                         </Button>
-                      </section>
-                    </div>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          startContent={<Upload size={14} />}
+                          className="font-medium"
+                          isDisabled={importMutation.isPending}
+                          onPress={() => fileInputRef.current?.click()}>
+                          Import from JSON…
+                        </Button>
+                        <input
+                          ref={fileInputRef}
+                          type="file"
+                          accept="application/json,.json"
+                          hidden
+                          onChange={onFileSelected}
+                        />
+                      </div>
+                    </ModalSection>
+
+                    {/* Convert to tenant (personal scope only) -------- */}
+                    {activeTenantId === null && (
+                      <ModalSection title="Convert to tenant">
+                        <p className="-mt-2 text-xs leading-relaxed text-default-500">
+                          Move everything in your personal workspace into a
+                          new shared tenant where you'll be the admin —
+                          useful when a side project grows into something you
+                          want to share. Your personal workspace ends up
+                          empty.
+                        </p>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          startContent={<Building2 size={14} />}
+                          className="self-start font-medium"
+                          onPress={() => setShowConvertToTenant(true)}>
+                          Convert to tenant…
+                        </Button>
+                      </ModalSection>
+                    )}
+
+                    {/* Danger zone — delete personal workspace -------- */}
+                    <ModalSection title="Danger zone">
+                      <p className="-mt-2 text-xs leading-relaxed text-default-500">
+                        Permanently delete every site, network, Wi-Fi, host,
+                        interface, label and cluster in{" "}
+                        <span className="text-foreground font-medium">
+                          your personal workspace
+                        </span>
+                        . Your account stays active and any tenant workspaces
+                        you belong to are unaffected. This cannot be undone.
+                      </p>
+                      {personalDeleted && (
+                        <p className="text-[11px] text-success">
+                          Personal workspace deleted.
+                        </p>
+                      )}
+                      <Button
+                        type="button"
+                        variant="danger-soft"
+                        size="sm"
+                        startContent={<Trash2 size={14} />}
+                        className="self-start font-medium"
+                        isLoading={deletePersonalMutation.isPending}
+                        onPress={() => setShowDeletePersonalConfirm(true)}>
+                        Delete personal workspace
+                      </Button>
+                    </ModalSection>
                   </div>
                 </Tabs.Panel>
               </Tabs>
@@ -1354,16 +1343,12 @@ export function SettingsModal({
               <Button
                 variant="ghost"
                 size="sm"
-                className="!rounded-2xl text-danger"
+                className="text-danger"
                 startContent={<LogOut size={14} />}
                 onPress={onSignOut}>
                 Sign out
               </Button>
-              <Button
-                variant="ghost"
-                size="sm"
-                className="!rounded-2xl"
-                onPress={close}>
+              <Button variant="outline" size="sm" onPress={close}>
                 Done
               </Button>
             </ModalFooter>

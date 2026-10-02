@@ -4,7 +4,7 @@ import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
-import { Check, Copy, Eye, EyeOff, KeyRound, Plus, Trash2 } from "lucide-react";
+import { Check, Copy, Eye, EyeOff, Plus, Trash2 } from "lucide-react";
 
 import {
   TenantToken,
@@ -20,6 +20,7 @@ import {
 } from "@/api/endpoints/tenants";
 import { ApiError } from "@/api/client";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
+import { Section } from "@/components/common/Section";
 import { Button } from "@/components/ui/Button";
 import { SelectInput, SelectItem, TextInput, fieldLabel } from "@/components/ui/fields";
 import { cn, copyToClipboard } from "@/lib/utils";
@@ -110,17 +111,11 @@ export function TenantTokensSection({
   });
 
   return (
-    <section className="rounded-2xl bg-content1/40 border border-foreground/[0.06] p-5 sm:p-6">
-      <div className="flex items-center gap-2 mb-1">
-        <KeyRound size={16} className="text-primary" />
-        <h2 className="text-sm font-semibold tracking-tight">
-          Service accounts &amp; API tokens{" "}
-          <span className="text-default-400 font-mono">
-            {tokens.length > 0 ? tokens.length : ""}
-          </span>
-        </h2>
-      </div>
-      <p className="text-xs leading-relaxed text-default-500 mb-5 pl-0.5">
+    <Section
+      title="Service accounts & API tokens"
+      right={tokens.length > 0 ? tokens.length : undefined}
+    >
+      <p className="text-xs leading-relaxed text-default-500 mb-5">
         Long-lived tokens for automation, CLIs and agents. Each carries the
         chosen role within{" "}
         <span className="text-foreground font-medium">this tenant only</span>{" "}
@@ -167,8 +162,8 @@ export function TenantTokensSection({
         />
         <Button
           type="submit"
-          variant="primary"
-          className="!rounded-2xl font-medium"
+          variant="outline"
+          className="font-medium"
           startContent={<Plus size={15} />}
           isLoading={createMutation.isPending}
         >
@@ -181,7 +176,7 @@ export function TenantTokensSection({
           <Spinner color="accent" size="md" />
         </div>
       ) : tokens.length === 0 ? (
-        <p className="text-xs italic text-default-500 pl-0.5">
+        <p className="text-xs text-default-500">
           No tokens yet. Create one above to let automation act in this tenant.
         </p>
       ) : (
@@ -272,7 +267,7 @@ export function TenantTokensSection({
                     variant={copiedId === t.id ? "ghost" : "tertiary"}
                     size="sm"
                     className={cn(
-                      "!rounded-2xl shrink-0 font-medium self-stretch h-auto",
+                      "shrink-0 font-medium self-stretch h-auto",
                       copiedId === t.id &&
                         "bg-success/15 text-success hover:bg-success/25"
                     )}
@@ -313,6 +308,6 @@ export function TenantTokensSection({
         icon={<Trash2 size={18} strokeWidth={2} />}
         isLoading={revokeMutation.isPending}
       />
-    </section>
+    </Section>
   );
 }

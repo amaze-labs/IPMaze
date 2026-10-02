@@ -1,10 +1,11 @@
 import { useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Database, Download, Upload } from "lucide-react";
+import { Download, Upload } from "lucide-react";
 
 import { exportAll, importAll } from "@/api/endpoints/transfer";
 import { ApiError } from "@/api/client";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
+import { Section } from "@/components/common/Section";
 import { Button } from "@/components/ui/Button";
 
 interface TenantBackupSectionProps {
@@ -120,14 +121,8 @@ export function TenantBackupSection({
   });
 
   return (
-    <section className="rounded-2xl bg-content1/40 border border-foreground/[0.06] p-5 sm:p-6">
-      <div className="flex items-center gap-2 mb-1">
-        <Database size={16} className="text-primary" />
-        <h2 className="text-sm font-semibold tracking-tight">
-          Backup &amp; restore
-        </h2>
-      </div>
-      <p className="text-xs leading-relaxed text-default-500 mb-4 pl-0.5">
+    <Section title="Backup & restore">
+      <p className="text-xs leading-relaxed text-default-500 mb-4">
         Export a JSON snapshot of every site, network, Wi-Fi, host, interface
         and label in{" "}
         <span className="text-foreground font-medium">{tenantName}</span>.
@@ -138,7 +133,7 @@ export function TenantBackupSection({
       </p>
 
       {importResult && (
-        <p className="text-[11px] text-success mb-3 pl-0.5">
+        <p className="text-[11px] text-success mb-3">
           Imported {importResult.sites} sites, {importResult.wifis} Wi-Fi,{" "}
           {importResult.labels} labels, {importResult.clusters} clusters,{" "}
           {importResult.networks} networks, {importResult.hosts} hosts,{" "}
@@ -149,10 +144,10 @@ export function TenantBackupSection({
       <div className="flex flex-wrap gap-2">
         <Button
           type="button"
-          variant="primary"
+          variant="outline"
           size="sm"
           startContent={<Download size={14} />}
-          className="!rounded-2xl shadow-glow-sm font-medium"
+          className="font-medium"
           isLoading={isExporting}
           onPress={onExport}
         >
@@ -163,7 +158,7 @@ export function TenantBackupSection({
           variant="outline"
           size="sm"
           startContent={<Upload size={14} />}
-          className="!rounded-2xl font-medium"
+          className="font-medium"
           isDisabled={importMutation.isPending}
           onPress={() => fileInputRef.current?.click()}
         >
@@ -199,6 +194,6 @@ export function TenantBackupSection({
         icon={<Upload size={18} strokeWidth={2} />}
         isLoading={importMutation.isPending}
       />
-    </section>
+    </Section>
   );
 }

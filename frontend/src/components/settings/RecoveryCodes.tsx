@@ -71,7 +71,7 @@ export function RecoveryCodes({
           type="button"
           variant="tertiary"
           size="sm"
-          className="!rounded-2xl font-medium"
+          className="font-medium"
           startContent={copied ? <Check size={14} /> : <Copy size={14} />}
           onPress={onCopy}
         >
@@ -81,7 +81,7 @@ export function RecoveryCodes({
           type="button"
           variant="tertiary"
           size="sm"
-          className="!rounded-2xl font-medium"
+          className="font-medium"
           startContent={<Download size={14} />}
           onPress={onDownload}
         >
@@ -91,7 +91,7 @@ export function RecoveryCodes({
           type="button"
           variant="primary"
           size="sm"
-          className="!rounded-2xl font-medium ml-auto"
+          className="font-medium ml-auto"
           onPress={onDone}
         >
           {doneLabel}
