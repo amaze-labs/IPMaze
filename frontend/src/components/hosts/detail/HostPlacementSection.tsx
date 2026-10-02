@@ -19,7 +19,7 @@ import { plural } from "@/lib/utils";
 import { eyebrow } from "@/components/common/Section";
 
 const linkCls =
-  "hover:text-primary-300 transition-colors underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary/50 rounded-sm";
+  "hover:text-link transition-colors underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary/50 rounded-sm";
 
 /** A host as a rounded chip linking to its detail, with an optional note. */
 export function HostChip({ host, href, note }: { host: HostOverview; href: string; note?: ReactNode }) {
@@ -151,7 +151,7 @@ function Placement({ row, hostsById }: { row: HostOverview; hostsById: HostsById
                 <>
                   {node.cluster && <span className={noteCls}>{node.cluster.name}</span>}
                   {node.id === currentId && n > 1 && (
-                    <span className="text-[9px] uppercase tracking-wider font-semibold text-primary-300">current</span>
+                    <span className="text-[9px] uppercase tracking-wider font-semibold text-link">current</span>
                   )}
                 </>
               }

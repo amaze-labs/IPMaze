@@ -85,7 +85,7 @@ export function HostNeighboursSection({
               <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 mb-2">
                 <Link
                   to={`/networks/${net.id}`}
-                  className="font-mono tabular-nums text-[13px] font-medium text-primary-300 hover:underline underline-offset-2"
+                  className="font-mono tabular-nums text-[13px] font-medium text-link hover:underline underline-offset-2"
                 >
                   {net.subnet}
                 </Link>

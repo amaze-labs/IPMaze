@@ -159,7 +159,7 @@ export function VipListPane(p: VipListPaneProps) {
                                 )}
                               >
                                 <span className="flex items-center gap-2">
-                                  <span className="font-mono text-[13.5px] font-medium text-vip">{v.ip}</span>
+                                  <span className="font-mono text-[13.5px] font-medium text-vip-fg">{v.ip}</span>
                                   {cluster && (
                                     <span className="ml-auto">
                                       <ClusterChip cluster={cluster} />

@@ -149,7 +149,7 @@ export function EntityAutocomplete<T extends object>({
       <button
         type="button"
         onClick={onCreateNew}
-        className="mt-1.5 inline-flex items-center gap-1 pl-1 text-xs font-medium text-primary-400 hover:text-primary-300 transition-colors"
+        className="mt-1.5 inline-flex items-center gap-1 pl-1 text-xs font-medium text-link hover:underline transition-colors"
       >
         <Plus size={13} strokeWidth={2.5} />
         {createLabel ?? "Create new"}

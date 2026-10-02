@@ -39,7 +39,7 @@ function Block({ host, lit, end }: { host: HostOverview; lit: boolean; end?: str
       className={cn(
         "flex h-8 min-w-0 items-center gap-2 rounded-[10px] border px-2.5 font-mono text-[12.5px] transition-opacity hover:brightness-125",
         !c && "border-foreground/[0.08] bg-foreground/[0.04]",
-        !lit && "opacity-30"
+        !lit && "opacity-55 dark:opacity-30"
       )}
       style={c ? { borderColor: c.borderColor, background: c.fill } : undefined}
     >
@@ -100,7 +100,7 @@ function Band({ f, selectedId, siteId, siteName, href }: Common & { f: ClusterFa
           <div key={node.id} className="min-w-0 rounded-2xl border border-foreground/[0.08] bg-content1 p-2.5">
             <Link
               to={`/hosts/${node.id}`}
-              className={cn("flex items-center gap-2 px-0.5 pb-1.5 font-mono text-[12.5px] font-medium hover:underline", selectedId && !own && "opacity-30")}
+              className={cn("flex items-center gap-2 px-0.5 pb-1.5 font-mono text-[12.5px] font-medium hover:underline", selectedId && !own && "opacity-55 dark:opacity-30")}
             >
               <KindIcon kind={node.kind} size={13} className="text-default-400" />
               <span className="min-w-0 truncate" title={node.hostname}>
@@ -154,7 +154,7 @@ function OtherCard({ f, selectedId, siteId, siteName, href }: Common & { f: Clus
   const lit = !selectedId || selectedId === f.cluster.id;
   const { shown, hidden } = scopeMembers(f, siteId);
   return (
-    <div className={cn(card, "min-w-0 p-3.5 transition-opacity", !lit && "opacity-35")}>
+    <div className={cn(card, "min-w-0 p-3.5 transition-opacity", !lit && "opacity-55 dark:opacity-35")}>
       <div className="mb-2.5 flex items-center gap-2">
         <Swatch id={f.cluster.id} />
         <Link to={href(f.cluster.id)} className="whitespace-nowrap font-mono text-sm font-semibold hover:underline">

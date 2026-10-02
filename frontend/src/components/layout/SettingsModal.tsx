@@ -669,7 +669,7 @@ export function SettingsModal({
                                 className="object-cover w-16 h-16 rounded-full ring-1 ring-foreground/10"
                               />
                             ) : (
-                              <div className="flex items-center justify-center w-16 h-16 text-lg font-semibold text-white rounded-full bg-gradient-primary-vivid ring-1 ring-foreground/10">
+                              <div className="flex items-center justify-center w-16 h-16 text-lg font-semibold text-primary-foreground rounded-full bg-gradient-primary-vivid ring-1 ring-foreground/10">
                                 {getInitials(
                                   user?.full_name ?? user?.username,
                                   "??",

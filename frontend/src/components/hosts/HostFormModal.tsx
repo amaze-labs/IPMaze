@@ -374,7 +374,7 @@ function InlineInterfaceRow({
             <button
               type="button"
               onClick={() => onChange({ ip: suggestedIp })}
-              className="text-[11px] text-primary-400 hover:text-primary-300 mt-1 pl-1 transition-colors"
+              className="text-[11px] text-link hover:underline mt-1 pl-1 transition-colors"
             >
               next free: {suggestedIp}
             </button>
@@ -984,7 +984,7 @@ export function HostFormModal({
         {(close) => (
           <>
             <ModalHeader className="flex flex-col gap-2 pb-4">
-              <span className="text-[10px] uppercase tracking-[0.22em] text-primary-300 font-medium">
+              <span className="text-[10px] uppercase tracking-[0.22em] text-link font-medium">
                 {isEdit ? "Edit host" : "New host"}
               </span>
               <span className="text-xl font-semibold tracking-tight font-mono leading-tight">

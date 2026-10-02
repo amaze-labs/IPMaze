@@ -39,7 +39,7 @@ export function SiteLocationSection({ site }: SiteLocationSectionProps) {
           href={osm}
           target="_blank"
           rel="noreferrer"
-          className="inline-flex items-center gap-1 text-[11px] text-primary-300 hover:underline underline-offset-2"
+          className="inline-flex items-center gap-1 text-[11px] text-link hover:underline underline-offset-2"
         >
           OpenStreetMap <ExternalLink size={11} />
         </a>

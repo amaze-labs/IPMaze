@@ -552,7 +552,7 @@ export function ApplianceFormModal({
                   <div className="flex items-start gap-3 rounded-2xl bg-foreground/[0.02] border border-foreground/[0.06] px-4 py-3">
                     <LayoutGrid
                       size={16}
-                      className="mt-0.5 shrink-0 text-primary-300"
+                      className="mt-0.5 shrink-0 text-link"
                       aria-hidden
                     />
                     <p className="text-xs text-default-500 leading-relaxed">
@@ -576,7 +576,7 @@ export function ApplianceFormModal({
                       <button
                         type="button"
                         onClick={onEditLayout}
-                        className="font-medium text-primary-300 hover:underline"
+                        className="font-medium text-link hover:underline"
                       >
                         Edit layout
                       </button>

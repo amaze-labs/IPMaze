@@ -92,8 +92,8 @@ export function WifiJoinSheet({ wifi, onClose }: { wifi: Wifi | null; onClose: (
             <ModalFooter className="justify-between gap-4">
               {wifi.password ? (
                 <p className="text-xs text-default-400">
-                  Digits in <span className="text-cyan-300">cyan</span>, symbols in{" "}
-                  <span className="text-fuchsia-300">pink</span>, so it reads aloud without mistakes.
+                  Digits in <span className="text-cyan-700 dark:text-cyan-300">cyan</span>, symbols in{" "}
+                  <span className="text-fuchsia-700 dark:text-fuchsia-300">pink</span>, so it reads aloud without mistakes.
                 </p>
               ) : (
                 <span />

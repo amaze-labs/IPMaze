@@ -240,7 +240,7 @@ export function HostsPage() {
             <span>
               No hosts in {scopeName ?? "this site"}: only the Unplaced ones, which show in every scope.
             </span>
-            <button type="button" onClick={showAllSites.onClick} className="text-primary-300 hover:underline">
+            <button type="button" onClick={showAllSites.onClick} className="text-link hover:underline">
               Show all sites
             </button>
           </p>

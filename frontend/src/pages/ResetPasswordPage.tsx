@@ -115,7 +115,7 @@ export function ResetPasswordPage() {
           <div className={`${card} space-y-5`}>
             <p className="text-sm text-default-300 leading-relaxed text-center">
               This link is missing its token. Open the link from the email, or{" "}
-              <Link to="/forgot-password" className="text-primary-300 hover:text-primary-200">
+              <Link to="/forgot-password" className="text-link hover:underline">
                 request a new one
               </Link>
               .

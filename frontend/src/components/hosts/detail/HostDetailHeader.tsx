@@ -103,7 +103,7 @@ export function HostDetailHeader({
             ) : siteName ? (
               <Link
                 to={`/sites/${row.site_id}`}
-                className="inline-flex items-center gap-1 text-xs text-primary-300 hover:underline underline-offset-2"
+                className="inline-flex items-center gap-1 text-xs text-link hover:underline underline-offset-2"
               >
                 <MapPin size={12} className="text-default-400" />
                 {siteName}

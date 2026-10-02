@@ -127,7 +127,7 @@ export default function LabelDetailPane(p: LabelDetailPaneProps) {
           n > 0 && (
             <>
               <span>by site, then cluster</span>
-              <Link to={`/hosts?label=${label.id}`} className="inline-flex items-center gap-1 font-medium text-primary-300 hover:underline">
+              <Link to={`/hosts?label=${label.id}`} className="inline-flex items-center gap-1 font-medium text-link hover:underline">
                 Open in Hosts <ArrowRight size={12} aria-hidden />
               </Link>
             </>
@@ -165,7 +165,7 @@ export default function LabelDetailPane(p: LabelDetailPaneProps) {
                           .map((h) => (
                             <div key={h.id} className="flex min-h-[38px] items-center gap-2.5 border-t border-foreground/[0.06] py-1.5 pl-12 pr-3.5 text-[13px]">
                               <KindIcon kind={h.kind} size={13} />
-                              <Link to={`/hosts/${h.id}`} className="min-w-0 truncate font-mono hover:text-primary-300">
+                              <Link to={`/hosts/${h.id}`} className="min-w-0 truncate font-mono hover:text-link">
                                 {h.hostname}
                               </Link>
                               <span className="ml-auto flex flex-wrap justify-end gap-1">

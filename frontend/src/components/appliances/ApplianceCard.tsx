@@ -30,7 +30,7 @@ export function ApplianceCard({ a }: { a: ApplianceOverview }) {
       <p className="-mt-1.5 truncate text-[12.5px] text-default-400">
         {a.model ?? "—"}
         {" · "}
-        {a.management_ip ? <span className="font-mono text-appliance">{a.management_ip}</span> : "no management IP"}
+        {a.management_ip ? <span className="font-mono text-appliance-fg">{a.management_ip}</span> : "no management IP"}
       </p>
 
       {isAp ? (

@@ -24,7 +24,7 @@ export function PeerLink({ peer, className }: { peer: PortPeer; className?: stri
       to={peerHref(peer)}
       className={cn(
         "inline-flex min-w-0 items-center gap-1.5 font-mono hover:underline",
-        peer.kind === "host" ? "text-success" : "text-appliance",
+        peer.kind === "host" ? "text-success-fg" : "text-appliance-fg",
         className
       )}
     >
@@ -59,10 +59,10 @@ function BondBox({
 }) {
   const byId = new Map(a.ports.map((p) => [p.id, p]));
   return (
-    <div className="flex flex-col gap-2 rounded-2xl border border-cyan-400/30 bg-cyan-400/[0.05] px-3 py-2.5">
+    <div className="flex flex-col gap-2 rounded-2xl border border-lag/30 bg-lag/[0.05] px-3 py-2.5">
       <div className="flex items-baseline gap-2">
         <span className={eyebrow}>LAG</span>
-        <span className="min-w-0 truncate font-mono text-sm text-cyan-400">{bond.name}</span>
+        <span className="min-w-0 truncate font-mono text-sm text-lag-fg">{bond.name}</span>
         <span className="ml-auto shrink-0 font-mono text-[11.5px] text-default-400">{bond.mode}</span>
       </div>
       <ol className="flex flex-col gap-1 text-[12.5px]">

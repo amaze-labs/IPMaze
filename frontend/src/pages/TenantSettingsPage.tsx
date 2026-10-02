@@ -244,7 +244,7 @@ export function TenantSettingsPage() {
             <Building2 size={18} strokeWidth={2} />
           </span>
           <div className="min-w-0">
-            <p className="text-[10px] uppercase tracking-[0.22em] text-primary-300 font-medium mb-1">
+            <p className="text-[10px] uppercase tracking-[0.22em] text-link font-medium mb-1">
               Tenant settings
             </p>
             <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight leading-tight break-words">

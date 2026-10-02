@@ -165,7 +165,7 @@ export function MfaSetupModal({ isOpen, onClose, onEnabled }: MfaSetupModalProps
                   <button
                     type="button"
                     onClick={() => setShowSecret((v) => !v)}
-                    className="text-[11px] text-primary-300 hover:text-primary-200 transition-colors"
+                    className="text-[11px] text-link hover:underline transition-colors"
                   >
                     {showSecret ? "Hide setup key" : "Can't scan? Show the setup key"}
                   </button>

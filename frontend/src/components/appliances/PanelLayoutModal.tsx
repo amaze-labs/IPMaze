@@ -334,7 +334,7 @@ export function PanelLayoutModal({ a, isOpen, onClose }: { a: ApplianceOverview;
               <section>
                 <div className="mb-2 flex items-center gap-2">
                   <h3 className={eyebrow}>Blocks, left to right</h3>
-                  <Button size="sm" variant="ghost" className="ml-auto text-primary-300" startContent={<Plus size={13} />} onPress={addBlock}>
+                  <Button size="sm" variant="ghost" className="ml-auto text-link" startContent={<Plus size={13} />} onPress={addBlock}>
                     Add block
                   </Button>
                 </div>

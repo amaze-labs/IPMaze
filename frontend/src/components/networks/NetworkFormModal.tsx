@@ -175,7 +175,7 @@ function DnsChipsField({
               key={p}
               type="button"
               onClick={() => add(p)}
-              className="inline-flex items-center gap-1 rounded-full border border-foreground/[0.12] px-2.5 py-1 font-mono text-[11px] font-medium text-default-400 hover:text-primary-300 hover:border-primary/40 transition-colors"
+              className="inline-flex items-center gap-1 rounded-full border border-foreground/[0.12] px-2.5 py-1 font-mono text-[11px] font-medium text-default-400 hover:text-link hover:border-primary/40 transition-colors"
             >
               + {p}
             </button>

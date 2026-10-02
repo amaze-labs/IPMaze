@@ -40,7 +40,7 @@ export interface SitesToolbarProps {
 }
 
 const mono = "font-mono font-medium tabular-nums text-foreground";
-const link = "font-medium text-primary-300 hover:underline focus-visible:outline-none focus-visible:underline";
+const link = "font-medium text-link hover:underline focus-visible:outline-none focus-visible:underline";
 
 function AnswerText({ answer }: { answer: SiteAnswer }) {
   const q = <span className={mono}>{answer.query}</span>;

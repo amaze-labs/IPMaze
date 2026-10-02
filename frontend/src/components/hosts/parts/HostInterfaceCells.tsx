@@ -44,13 +44,13 @@ export function useIfaceCtx(row: HostOverview, siteName: SiteNameOf): IfaceCtx {
 export const dash = <span className="text-default-400/60 text-xs">—</span>;
 
 const linkCls =
-  "hover:text-primary-300 transition-colors underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary/50 rounded-sm";
+  "hover:text-link transition-colors underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary/50 rounded-sm";
 const sub = "text-[11px] text-default-400";
 
 function Tag({ children, tone = "default" }: { children: ReactNode; tone?: "default" | "primary" | "secondary" }) {
   const cls = {
     default: "border-foreground/[0.10] text-default-500",
-    primary: "border-primary/30 text-primary-300",
+    primary: "border-primary/30 text-link",
     secondary: "border-secondary/30 text-secondary",
   }[tone];
   return (
@@ -97,7 +97,7 @@ export function NetworkCell({ iface, ctx }: { iface: HostOverviewInterface; ctx:
   }
   return (
     <span className="flex flex-col min-w-0">
-      <Link to={`/networks/${n.id}`} className={`font-mono tabular-nums text-xs text-primary-300 ${linkCls}`}>
+      <Link to={`/networks/${n.id}`} className={`font-mono tabular-nums text-xs text-link ${linkCls}`}>
         {n.subnet}
       </Link>
       {bits.length > 0 && (

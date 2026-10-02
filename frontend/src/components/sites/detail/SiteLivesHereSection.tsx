@@ -182,7 +182,7 @@ export function SiteLivesHereSection({ siteId, overview, appliances, networks = 
                       {net && (
                         <>
                           {" on "}
-                          <Link to={`/networks/${net.id}`} className="font-mono tabular-nums text-primary-300 hover:underline underline-offset-2">
+                          <Link to={`/networks/${net.id}`} className="font-mono tabular-nums text-link hover:underline underline-offset-2">
                             {net.subnet}
                           </Link>
                         </>

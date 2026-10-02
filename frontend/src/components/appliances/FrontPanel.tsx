@@ -92,10 +92,10 @@ export function FrontPanel({
       "relative flex items-center justify-center font-mono font-semibold tabular-nums",
       lg ? "h-7 rounded-[6px] text-[10.5px]" : "h-3 rounded-[3px]",
       cage && (lg ? "rounded-[3px]" : "rounded-[2px]"),
-      state === "free" && "bg-background text-default-400",
+      state === "free" && "bg-background text-default-500 dark:text-default-400",
       state === "host" && "bg-success/85 text-black/70",
       state === "appliance" && "bg-appliance/90 text-black/70",
-      state === "new" && "bg-primary/10 text-primary-300 outline-1 outline-dashed -outline-offset-1 outline-primary-300",
+      state === "new" && "bg-primary/10 text-link outline-1 outline-dashed -outline-offset-1 outline-link",
       // One ring per port: `cn` is plain clsx, so two ring colours on the
       // same cell would leave the winner to stylesheet order.
       p.role === "wan"
@@ -113,7 +113,7 @@ export function FrontPanel({
           ))}
         {lg && p.poe && <span aria-hidden className="absolute right-0.5 top-0.5 h-1 w-1 rounded-full bg-warning" />}
         {p.bond_id && (
-          <span aria-hidden className={cn("absolute inset-x-0 rounded-full bg-cyan-400", lg ? "-bottom-[5px] h-0.5" : "-bottom-[3px] h-px")} />
+          <span aria-hidden className={cn("absolute inset-x-0 rounded-full bg-lag", lg ? "-bottom-[5px] h-0.5" : "-bottom-[3px] h-px")} />
         )}
       </>
     );
@@ -126,7 +126,7 @@ export function FrontPanel({
       <div className="flex max-w-64 flex-col gap-0.5 px-1 py-0.5 text-xs">
         <span className="font-medium">{spec}</span>
         {fresh ? (
-          <span className="text-primary-300">New: created on save</span>
+          <span className="text-link">New: created on save</span>
         ) : p.peer ? (
           <span className="font-mono text-default-600">
             → {peerLabel(p.peer)}
@@ -136,7 +136,7 @@ export function FrontPanel({
         ) : (
           <span className="text-default-400">Free</span>
         )}
-        {lag && <span className="font-mono text-cyan-400">LAG {lag}</span>}
+        {lag && <span className="font-mono text-lag-fg">LAG {lag}</span>}
       </div>
     );
     const label = `${spec}: ${fresh ? "new, created on save" : p.peer ? `connected to ${peerLabel(p.peer)}${addr ? `, ${addr}` : ""}` : "free"}`;
@@ -145,7 +145,16 @@ export function FrontPanel({
         key={p.id}
         content={tip}
         delay={120}
-        className={cn(cls, "min-w-0 cursor-pointer transition-[filter] hover:brightness-125 focus-visible:outline-2 focus-visible:outline-primary")}
+        className={cn(
+          cls,
+          "min-w-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-primary",
+          // A brightness hover lightens a free port's number and hairline to
+          // nothing on the white ground, so free ports darken their own ring
+          // and lift the cell instead.
+          state === "free"
+            ? cn("transition-colors hover:bg-content2", p.role !== "wan" && "hover:ring-foreground/30")
+            : "transition-[filter] hover:brightness-125"
+        )}
         triggerProps={{
           "aria-label": label,
           "aria-pressed": !!selectedIds?.has(p.id),
@@ -188,7 +197,7 @@ export function FrontPanel({
               aria-label={`Split the block after port ${t.after}`}
               title={`Gap after port ${t.after}`}
               onClick={() => onSplit?.(t.block, t.after)}
-              className="group relative flex items-center justify-center rounded-[4px] text-transparent hover:bg-primary/15 hover:text-primary-300 focus-visible:bg-primary/15 focus-visible:text-primary-300 focus-visible:outline-none"
+              className="group relative flex items-center justify-center rounded-[4px] text-transparent hover:bg-primary/15 hover:text-link focus-visible:bg-primary/15 focus-visible:text-link focus-visible:outline-none"
               style={{ gridColumn: i + 1, gridRow: `1 / span ${panel.rows}` }}
             >
               <Plus size={10} strokeWidth={3} aria-hidden />
@@ -213,7 +222,7 @@ export function FrontPanelLegend() {
       {item("h-2.5 w-2.5 rounded-[3px] bg-appliance", "to an appliance")}
       {item("h-2.5 w-2.5 rounded-[3px] ring-1 ring-inset ring-foreground/25", "free")}
       {item("h-1.5 w-1.5 rounded-full bg-warning", "PoE")}
-      {item("h-0.5 w-3 rounded-full bg-cyan-400", "LAG")}
+      {item("h-0.5 w-3 rounded-full bg-lag", "LAG")}
       {item("h-2.5 w-2.5 rounded-[3px] ring-[1.5px] ring-inset ring-danger", "WAN")}
     </div>
   );

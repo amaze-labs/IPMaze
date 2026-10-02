@@ -128,7 +128,7 @@ function ReachTile({ site, overview }: { site: WifiOverview["sites"][number]; ov
               <NetworkIcon size={14} className="mt-0.5 text-default-400" aria-hidden />
               <span className="min-w-0 text-default-500">
                 via{" "}
-                <Link to={`/networks/${n.id}`} className="font-mono text-primary-300 hover:underline">
+                <Link to={`/networks/${n.id}`} className="font-mono text-link hover:underline">
                   {n.subnet}
                 </Link>
                 {n.description ? ` ${n.description}` : ""}
@@ -229,7 +229,7 @@ export function WifiDetailsPage() {
       <BackLink to="/wifis" label="Wi-Fi" className="mb-4" />
 
       <header className="mb-5 flex flex-wrap items-start gap-4">
-        <div className="flex h-[60px] w-[60px] shrink-0 items-center justify-center rounded-2xl border border-foreground/[0.08] bg-content1 text-primary-300">
+        <div className="flex h-[60px] w-[60px] shrink-0 items-center justify-center rounded-2xl border border-foreground/[0.08] bg-content1 text-link">
           <WifiIcon size={26} aria-hidden />
         </div>
         <div className="min-w-0 flex-1">
@@ -308,7 +308,7 @@ export function WifiDetailsPage() {
           {overview.networks.length ? (
             overview.networks.map((n) => (
               <div key={n.id} className={`${row} grid-cols-[minmax(0,1fr)_auto] @xl:grid-cols-[180px_minmax(0,1fr)_160px]`}>
-                <Link to={`/networks/${n.id}`} className="font-mono font-medium text-foreground hover:text-primary-300">
+                <Link to={`/networks/${n.id}`} className="font-mono font-medium text-foreground hover:text-link">
                   {n.subnet}
                   {n.vlan != null && <span className="ml-2 font-normal text-default-400">VLAN {n.vlan}</span>}
                 </Link>
@@ -338,7 +338,7 @@ export function WifiDetailsPage() {
               <div key={a.id} className={`${row} grid-cols-[minmax(0,1fr)_auto] @xl:grid-cols-[180px_minmax(0,1fr)_160px]`}>
                 <span className="inline-flex min-w-0 items-center gap-2">
                   <Router size={14} className="shrink-0 text-appliance" aria-hidden />
-                  <Link to={`/appliances/${a.id}`} className="truncate font-mono hover:text-primary-300">
+                  <Link to={`/appliances/${a.id}`} className="truncate font-mono hover:text-link">
                     {a.name}
                   </Link>
                 </span>

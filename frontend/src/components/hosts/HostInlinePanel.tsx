@@ -91,7 +91,7 @@ function Placement({ row, hostsById }: { row: HostOverview; hostsById: HostsById
                 href={href(n.id)}
                 mark={
                   n.id === currentId && row.parent_host_ids.length > 1 ? (
-                    <span className="text-[9px] uppercase tracking-wider font-semibold text-primary-300">current</span>
+                    <span className="text-[9px] uppercase tracking-wider font-semibold text-link">current</span>
                   ) : undefined
                 }
               />

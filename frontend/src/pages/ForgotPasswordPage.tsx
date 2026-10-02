@@ -156,7 +156,7 @@ export function ForgotPasswordPage() {
             Remembered it?{" "}
             <Link
               to="/login"
-              className="text-primary-300 hover:text-primary-200 font-medium transition-colors">
+              className="text-link hover:underline font-medium transition-colors">
               Sign in
             </Link>
           </p>

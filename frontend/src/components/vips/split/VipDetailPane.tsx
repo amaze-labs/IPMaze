@@ -64,9 +64,9 @@ function AddressStrip({ vip, network, holders, vips }: { vip: Vip; network: Netw
   const tone: Record<Cell, string> = {
     vip: "bg-vip ring-2 ring-vip/35",
     holder: "bg-success",
-    other: "bg-vip/35",
+    other: "bg-vip/55 dark:bg-vip/35",
     gateway: "ring-1 ring-inset ring-foreground",
-    reserved: "bg-warning",
+    reserved: "bg-default-400 dark:bg-default-400/55",
     "": "bg-foreground/[0.05]",
   };
   return (
@@ -80,9 +80,9 @@ function AddressStrip({ vip, network, holders, vips }: { vip: Vip; network: Netw
         {[
           ["bg-vip", "this VIP"],
           ["bg-success", "hosts that can hold it"],
-          ["bg-vip/35", "other VIPs"],
+          ["bg-vip/55 dark:bg-vip/35", "other VIPs"],
           ["ring-1 ring-inset ring-foreground", "gateway"],
-          ["bg-warning", "reserved"],
+          ["bg-default-400 dark:bg-default-400/55", "reserved"],
         ].map(([cls, label]) => (
           <span key={label} className="inline-flex items-center gap-1.5">
             <span aria-hidden className={cn("h-2.5 w-2.5 rounded-[3px]", cls)} />
@@ -150,7 +150,7 @@ export default function VipDetailPane(p: VipDetailPaneProps) {
       <div className="grid grid-cols-2 gap-3 border-b border-foreground/[0.06] px-4 py-4 sm:px-6 @3xl:grid-cols-4">
         <FactTile label="Network" sub={p.network ? [p.network.description, p.network.vlan != null ? `VLAN ${p.network.vlan}` : null].filter(Boolean).join(" · ") || "—" : "—"}>
           {p.network ? (
-            <Link to={`/networks/${p.network.id}`} className="text-primary-300 hover:underline">
+            <Link to={`/networks/${p.network.id}`} className="text-link hover:underline">
               {p.network.subnet}
             </Link>
           ) : (
@@ -202,7 +202,7 @@ export default function VipDetailPane(p: VipDetailPaneProps) {
             holders.map(({ host, ip }) => (
               <div key={host.id} className="flex items-center gap-3 border-t border-foreground/[0.06] px-3.5 py-2.5 text-[13px] first:border-t-0">
                 <KindIcon kind={host.kind} size={14} />
-                <Link to={`/hosts/${host.id}`} className="font-mono hover:text-primary-300">
+                <Link to={`/hosts/${host.id}`} className="font-mono hover:text-link">
                   {host.hostname}
                 </Link>
                 <span className="text-xs text-default-400">{host.kind}</span>
@@ -222,7 +222,7 @@ export default function VipDetailPane(p: VipDetailPaneProps) {
         <section className="border-b border-foreground/[0.06] px-4 py-5 sm:px-6">
           <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1">
             <h3 className={eyebrow}>On the address map</h3>
-            <Link to={`/networks/${p.network.id}`} className="ml-auto inline-flex items-center gap-1 text-xs font-medium text-primary-300 hover:underline">
+            <Link to={`/networks/${p.network.id}`} className="ml-auto inline-flex items-center gap-1 text-xs font-medium text-link hover:underline">
               Open in Networks <ArrowRight size={12} aria-hidden />
             </Link>
           </div>

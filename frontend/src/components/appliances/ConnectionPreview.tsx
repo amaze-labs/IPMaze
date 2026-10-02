@@ -9,7 +9,7 @@
  * The component is purely presentational and theme-aware: it draws with
  * `currentColor` inside token-coloured groups, with no hardcoded hex. Wires use
  * the front-panel legend (FrontPanel.tsx): to a host `text-success`, to an
- * appliance `text-appliance`, a bond's aggregate LAG edge `text-cyan-400` —
+ * appliance `text-appliance`, a bond's aggregate LAG edge `text-lag` —
  * categorical, never the accent.
  * It's intentionally data-shape-agnostic (a normalized model) so the future
  * full Infrastructure diagram can reuse the same primitives.
@@ -77,7 +77,7 @@ function peerKindOf(peer: NonNullable<PreviewMember["peer"]>): PeerKind {
 const EDGE_CLASS: Record<PeerKind | "lag", string> = {
   host: "text-success",
   appliance: "text-appliance",
-  lag: "text-cyan-400",
+  lag: "text-lag",
 };
 
 const VIEW_W = 520;

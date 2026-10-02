@@ -166,7 +166,7 @@ export function SiteFactTiles({
               {onEdit && canWrite && (
                 <>
                   {" · "}
-                  <button type="button" onClick={onEdit} className="text-primary-300 hover:underline underline-offset-2">
+                  <button type="button" onClick={onEdit} className="text-link hover:underline underline-offset-2">
                     add
                   </button>
                 </>
@@ -215,7 +215,7 @@ export function SiteFactTiles({
                 href={SPEEDTEST_README}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex h-9 shrink-0 items-center justify-center rounded-xl border border-primary/30 bg-primary/10 px-3.5 text-[13px] font-medium text-primary-300 transition-colors hover:bg-primary/15"
+                className="inline-flex h-9 shrink-0 items-center justify-center rounded-xl border border-primary/30 bg-primary/10 px-3.5 text-[13px] font-medium text-link transition-colors hover:bg-primary/15"
               >
                 Set up agent
               </a>

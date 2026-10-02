@@ -125,7 +125,7 @@ export const WifiCard = memo(function WifiCard({ wifi, overview, canWrite, onJoi
         <Button
           size="sm"
           variant="ghost"
-          className="border border-primary/35 bg-primary/[0.13] text-primary-200 hover:bg-primary/20"
+          className="border border-primary/35 bg-primary/[0.13] text-link hover:bg-primary/20"
           startContent={<QrCode size={13} />}
           onPress={() => onJoin(wifi)}
         >

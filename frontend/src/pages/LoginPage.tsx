@@ -357,7 +357,7 @@ window.location.replace(OIDC_LOGIN_URL);
                     setCode("");
                     setMfaError(null);
                   }}
-                  className="text-primary-300 hover:text-primary-200 font-medium transition-colors"
+                  className="text-link hover:underline font-medium transition-colors"
                 >
                   {useRecovery ? "Use authenticator code" : "Use a recovery code"}
                 </button>
@@ -447,7 +447,7 @@ window.location.replace(OIDC_LOGIN_URL);
           <p className="text-center text-xs text-default-400 mt-5">
             <Link
               to="/forgot-password"
-              className="text-primary-300 hover:text-primary-200 font-medium transition-colors"
+              className="text-link hover:underline font-medium transition-colors"
             >
               Forgot your password?
             </Link>
@@ -459,7 +459,7 @@ window.location.replace(OIDC_LOGIN_URL);
             New to IPMaze?{" "}
             <Link
               to="/register"
-              className="text-primary-300 hover:text-primary-200 font-medium transition-colors"
+              className="text-link hover:underline font-medium transition-colors"
             >
               Create an account
             </Link>

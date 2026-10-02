@@ -187,7 +187,7 @@ export function SitesPage() {
           {overviewQuery.isError && (
             <p className="mb-3 flex flex-wrap items-center gap-x-2 gap-y-1 px-1 text-xs text-default-400">
               <span>Couldn&apos;t load the sites&apos; totals: networks, hosts and tunnels are not shown.</span>
-              <button type="button" onClick={() => overviewQuery.refetch()} className="text-primary-300 hover:underline">
+              <button type="button" onClick={() => overviewQuery.refetch()} className="text-link hover:underline">
                 Retry
               </button>
             </p>

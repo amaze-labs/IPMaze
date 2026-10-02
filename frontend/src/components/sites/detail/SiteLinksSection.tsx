@@ -98,7 +98,7 @@ export function SiteLinksSection({ siteId, overview, sites }: SiteLinksSectionPr
     <Link
       key={id}
       to={`/sites/${id}`}
-      className="text-primary-300 hover:underline underline-offset-2 whitespace-nowrap"
+      className="text-link hover:underline underline-offset-2 whitespace-nowrap"
     >
       {labelOf(id) ?? "Unknown site"}
     </Link>
@@ -242,7 +242,7 @@ function AddressCell({ row }: { row: Row }) {
   // A link only on an exact CIDR match; anything else (a supernet, a
   // subnet IPMaze does not model) stays plain text.
   return network_id ? (
-    <Link to={`/networks/${network_id}`} className={cn(mono, "text-primary-300 hover:underline underline-offset-2")}>
+    <Link to={`/networks/${network_id}`} className={cn(mono, "text-link hover:underline underline-offset-2")}>
       {subnet}
     </Link>
   ) : (

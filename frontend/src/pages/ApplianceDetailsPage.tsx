@@ -288,7 +288,7 @@ export function ApplianceDetailsPage() {
           </>
         )}
         <div>
-          <b className="mr-1.5 font-mono text-xl font-semibold text-appliance">{a.management_ip ?? "—"}</b>
+          <b className="mr-1.5 font-mono text-xl font-semibold text-appliance-fg">{a.management_ip ?? "—"}</b>
           <span className="text-[13px] text-default-400">{a.management_network?.subnet ?? (a.management_ip ? "" : "no management IP")}</span>
         </div>
         <p className="basis-full text-[13.5px] text-default-600">
@@ -339,7 +339,7 @@ export function ApplianceDetailsPage() {
                 <button
                   type="button"
                   onClick={() => setLayoutOpen(true)}
-                  className="inline-flex items-center gap-1 font-medium text-primary-300 hover:underline"
+                  className="inline-flex items-center gap-1 font-medium text-link hover:underline"
                 >
                   <LayoutGrid size={12} aria-hidden />
                   Edit layout

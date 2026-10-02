@@ -46,7 +46,7 @@ export function PasswordText({ password, className }: { password: string; classN
       {passwordRuns(password).map((r, i) => (
         <span
           key={i}
-          className={r.kind === "digit" ? "text-cyan-300" : r.kind === "symbol" ? "text-fuchsia-300" : undefined}
+          className={r.kind === "digit" ? "text-cyan-700 dark:text-cyan-300" : r.kind === "symbol" ? "text-fuchsia-700 dark:text-fuchsia-300" : undefined}
         >
           {r.text}
         </span>

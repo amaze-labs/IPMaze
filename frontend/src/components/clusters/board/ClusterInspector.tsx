@@ -73,7 +73,7 @@ export function ClusterInspector({
       <div className="grid grid-cols-3 gap-2">
         <Stat n={f.members.length} label="members" />
         <Stat n={f.guests.length} label="guests" />
-        <Stat n={f.vips.length} label="VIPs" className="text-vip" />
+        <Stat n={f.vips.length} label="VIPs" className="text-vip-fg" />
       </div>
 
       {f.runsOn.length > 0 && (
@@ -97,7 +97,7 @@ export function ClusterInspector({
           <Link
             key={m.id}
             to={`/hosts/${m.id}`}
-            className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 border-t border-foreground/[0.06] py-2 text-[12.5px] first-of-type:border-t-0 hover:text-primary-300"
+            className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 border-t border-foreground/[0.06] py-2 text-[12.5px] first-of-type:border-t-0 hover:text-link"
           >
             {/* Icon and name stay together; what follows wraps under them
                 rather than cutting the name — it truncates only when it
@@ -124,9 +124,9 @@ export function ClusterInspector({
           <Link
             key={v.id}
             to={`/vips/${v.id}`}
-            className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 border-t border-foreground/[0.06] py-2 text-[12.5px] first-of-type:border-t-0 hover:text-primary-300"
+            className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 border-t border-foreground/[0.06] py-2 text-[12.5px] first-of-type:border-t-0 hover:text-link"
           >
-            <span className="shrink-0 font-mono text-[13px] font-medium text-vip">{v.ip}</span>
+            <span className="shrink-0 font-mono text-[13px] font-medium text-vip-fg">{v.ip}</span>
             <span className="min-w-0 truncate font-mono text-default-500" title={v.hostname ?? undefined}>
               {v.hostname}
             </span>

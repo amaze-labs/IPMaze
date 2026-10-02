@@ -92,7 +92,7 @@ function AnswerStrip({ hit, onOpen }: { hit: AddressHit; onOpen: (hostId: string
         // Not drawn, so there is no panel to open under it: go to the host.
         <Link
           to={hostHref(host.id)}
-          className="font-mono font-medium text-primary-300 hover:underline focus-visible:outline-none focus-visible:underline"
+          className="font-mono font-medium text-link hover:underline focus-visible:outline-none focus-visible:underline"
         >
           {host.hostname}
         </Link>
@@ -100,7 +100,7 @@ function AnswerStrip({ hit, onOpen }: { hit: AddressHit; onOpen: (hostId: string
         <button
           type="button"
           onClick={() => onOpen(host.id)}
-          className="font-mono font-medium text-primary-300 hover:underline focus-visible:outline-none focus-visible:underline"
+          className="font-mono font-medium text-link hover:underline focus-visible:outline-none focus-visible:underline"
         >
           {host.hostname}
         </button>

@@ -28,13 +28,15 @@ export { ClusterChip } from "@/components/common/ClusterChip";
 /** Status chip look per address kind. Categorical colours never follow the
  *  accent (VIP pink, appliance orange); gateway is a foreground outline, never
  *  a colour, so it stays distinct from all of them whatever accent the user
- *  picked. */
+ *  picked. Reserved is not an owner, so it is neutral grey, not a hue (the
+ *  light warning amber read as the appliance orange). Text goes through the
+ *  `-fg` tokens: the fills are too pale as text on white. */
 export const KIND_META: Record<AddressKind, { label: string; className: string }> = {
-  reserved: { label: "Reserved", className: "border-warning/35 bg-warning/10 text-warning" },
+  reserved: { label: "Reserved", className: "border-default-400/40 bg-default-400/10 text-default-500" },
   gateway: { label: "Gateway", className: "border-foreground/50 bg-transparent text-foreground" },
-  host: { label: "Host", className: "border-success/35 bg-success/10 text-success" },
-  vip: { label: "VIP", className: "border-vip/35 bg-vip/10 text-vip" },
-  appliance: { label: "Appliance", className: "border-appliance/35 bg-appliance/10 text-appliance" },
+  host: { label: "Host", className: "border-success/35 bg-success/10 text-success-fg" },
+  vip: { label: "VIP", className: "border-vip/35 bg-vip/10 text-vip-fg" },
+  appliance: { label: "Appliance", className: "border-appliance/35 bg-appliance/10 text-appliance-fg" },
 };
 
 /** Solid fill per address kind, plus the unowned DHCP pool and free: one
@@ -48,9 +50,11 @@ export const KIND_FILL: Record<AddressKind | "dhcp" | "pool" | "free", string> =
   vip: "bg-vip",
   appliance: "bg-appliance",
   gateway: "bg-foreground/70",
-  reserved: "bg-warning",
+  // Neutral, not a hue; dimmer in dark so it never reads as the gateway's
+  // foreground/70 segment in the bar.
+  reserved: "bg-default-400 dark:bg-default-400/55",
   dhcp: "bg-secondary",
-  pool: "bg-secondary/30",
+  pool: "bg-secondary/45 dark:bg-secondary/30",
   free: "bg-content3",
 };
 

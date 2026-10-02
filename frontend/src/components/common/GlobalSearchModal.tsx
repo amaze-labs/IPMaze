@@ -67,14 +67,14 @@ const KIND_META: Record<
   Kind,
   { label: string; icon: typeof Search; tint: string }
 > = {
-  site: { label: "Sites", icon: MapPin, tint: "text-primary-300" },
-  network: { label: "Networks", icon: NetworkIcon, tint: "text-primary-300" },
+  site: { label: "Sites", icon: MapPin, tint: "text-link" },
+  network: { label: "Networks", icon: NetworkIcon, tint: "text-link" },
   host: { label: "Hosts", icon: Server, tint: "text-default-500" },
-  appliance: { label: "Appliances", icon: Router, tint: "text-primary-300" },
+  appliance: { label: "Appliances", icon: Router, tint: "text-link" },
   vip: { label: "VIPs", icon: Waypoints, tint: "text-pink-400" },
   cluster: { label: "Clusters", icon: Boxes, tint: "text-secondary" },
   wifi: { label: "Wi-Fis", icon: WifiIcon, tint: "text-success" },
-  label: { label: "Labels", icon: Tag, tint: "text-primary-300" },
+  label: { label: "Labels", icon: Tag, tint: "text-link" },
 };
 
 /** Order in which categories appear in the result list. */

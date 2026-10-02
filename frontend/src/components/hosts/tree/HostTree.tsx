@@ -51,7 +51,7 @@ function GroupRow({ node, frame }: { node: Exclude<TreeNode, { type: "host" }>; 
   let pill: number | null = null;
   let agg: string;
   if (node.type === "site") {
-    icon = <MapPin size={15} className="shrink-0 text-primary-300" aria-hidden />;
+    icon = <MapPin size={15} className="shrink-0 text-link" aria-hidden />;
     name = <span className="truncate text-[13.5px] font-semibold text-foreground">{node.name}</span>;
     pill = node.hosts;
     agg = plural(node.hosts, "host") + (node.vms ? ` · ${plural(node.vms, "VM")}` : "");
