@@ -157,7 +157,7 @@ export default function VipDetailPane(p: VipDetailPaneProps) {
             "—"
           )}
         </FactTile>
-        <FactTile label="Site" sub="from its network">
+        <FactTile label="Site" sub="from its network" empty={p.site ? undefined : "No site"}>
           {p.site ? (
             <Link to={`/sites/${p.site.id}`} className="font-sans hover:underline">
               {p.site.name}

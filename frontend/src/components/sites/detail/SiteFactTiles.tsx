@@ -26,8 +26,6 @@ export interface SiteFactTilesProps {
 export const SPEEDTEST_README =
   "https://github.com/IPMaze/IPMaze/blob/main/integrations/speedtest/README.md";
 
-const none = (text = "—") => <span className="font-medium text-default-400">{text}</span>;
-
 /** Site values mix a mono number with a sans unit, on one line. */
 const oneLine = "flex items-baseline gap-1.5 overflow-hidden whitespace-nowrap font-sans font-semibold";
 
@@ -124,9 +122,10 @@ export function SiteFactTiles({
       label="Public address"
       icon={<Globe size={12} />}
       className={st ? "order-last col-span-2 @3xl:order-none @3xl:col-span-1" : undefined}
+      empty={pub ? undefined : "None recorded"}
       sub={
         !pub
-          ? "none recorded"
+          ? undefined
           : pub.source === "reported"
             ? `reported${pub.age ? ` · ${ago(pub.age)}` : ""}`
             : site.current_public_ip
@@ -134,13 +133,11 @@ export function SiteFactTiles({
               : "subscribed"
       }
     >
-      {pub ? (
+      {pub && (
         <>
           <span className="truncate font-mono text-[15.5px] font-medium tabular-nums">{pub.value}</span>
           <CopyButton value={pub.value} />
         </>
-      ) : (
-        none()
       )}
     </FactTile>
   );
@@ -157,12 +154,11 @@ export function SiteFactTiles({
         valueClassName={oneLine}
         label="Subscription"
         icon={<Building2 size={12} />}
-        sub={
-          sub ? (
-            `subscribed down / up, ${subGbit ? "Gbit/s" : "Mbit/s"}`
-          ) : (
+        sub={sub ? `subscribed down / up, ${subGbit ? "Gbit/s" : "Mbit/s"}` : undefined}
+        empty={
+          sub ? undefined : (
             <>
-              not recorded
+              Not recorded
               {onEdit && canWrite && (
                 <>
                   {" · "}
@@ -175,12 +171,12 @@ export function SiteFactTiles({
           )
         }
       >
-        {sub ? <span className="font-mono font-medium tabular-nums">{sub}</span> : none()}
+        {sub && <span className="font-mono font-medium tabular-nums">{sub}</span>}
       </FactTile>
     );
     if (speedtestAge(site, now).tone === "off") {
       return (
-        <div className="@container mb-3.5">
+        <div className="@container mb-[18px]">
           <div className="grid grid-cols-2 gap-2.5">
             {publicTile}
             {subscriptionTile}
@@ -189,7 +185,7 @@ export function SiteFactTiles({
       );
     }
     return (
-      <div className="@container mb-3.5">
+      <div className="@container mb-[18px]">
         <div className="grid grid-cols-2 gap-2.5 @3xl:grid-cols-3 @5xl:grid-cols-5">
           <div className="col-span-2 flex min-w-0 flex-wrap items-center gap-3.5 rounded-[18px] border border-foreground/[0.06] bg-content1/60 px-4 py-3 @3xl:col-span-3 @3xl:flex-nowrap">
             <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-dashed border-default-300 text-default-400">
@@ -247,14 +243,18 @@ export function SiteFactTiles({
   const ping = st.ping_ms;
   const gbit = inGbit(st.download_mbps, st.upload_mbps, site.download_mbps, site.upload_mbps);
   return (
-    <div className="@container mb-3.5">
+    <div className="@container mb-[18px]">
       <div className="grid grid-cols-2 gap-2.5 @3xl:grid-cols-3 @5xl:grid-cols-5">
         <SpeedTile label="Download" measured={st.download_mbps} subscribed={site.download_mbps} gbit={gbit} />
         <SpeedTile label="Upload" up measured={st.upload_mbps} subscribed={site.upload_mbps} gbit={gbit} />
-        <FactTile valueClassName={oneLine} label="Ping" icon={<Gauge size={12} />} sub={st.server || (ping == null ? "not reported" : undefined)}>
-          {ping == null ? (
-            none()
-          ) : (
+        <FactTile
+          valueClassName={oneLine}
+          label="Ping"
+          icon={<Gauge size={12} />}
+          sub={st.server || undefined}
+          empty={ping == null ? "Not reported" : undefined}
+        >
+          {ping != null && (
             <>
               <span className="font-mono font-medium tabular-nums">{ping < 1 ? "<1" : Math.round(ping)}</span>
               <span className="text-xs font-normal text-default-400">ms</span>
@@ -262,8 +262,14 @@ export function SiteFactTiles({
           )}
         </FactTile>
         {publicTile}
-        <FactTile valueClassName={oneLine} label="ISP" icon={<Building2 size={12} />} sub={measuredAge ? `measured ${ago(measuredAge)}` : undefined}>
-          {st.isp ? <span className="truncate">{st.isp}</span> : none()}
+        <FactTile
+          valueClassName={oneLine}
+          label="ISP"
+          icon={<Building2 size={12} />}
+          sub={measuredAge ? `measured ${ago(measuredAge)}` : undefined}
+          empty={st.isp ? undefined : "Not reported"}
+        >
+          {st.isp && <span className="truncate">{st.isp}</span>}
         </FactTile>
       </div>
     </div>
