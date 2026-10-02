@@ -63,6 +63,31 @@ const START_COUNT: Record<ApplianceOverview["kind"], string> = { switch: "24", r
  *  Saving creates every number inside a block that has no port yet and
  *  deletes every port outside every block (behind a confirm), in one
  *  transaction server-side. */
+/** True while the FrontPanel inside `host` (its own scroller is the first
+ *  child) has more ports to the right than the modal shows. FrontPanel stays
+ *  untouched: the modal measures it from the outside. */
+function useMoreToTheRight(host: HTMLElement | null) {
+  const [more, setMore] = useState(false);
+  useEffect(() => {
+    const el = host?.firstElementChild as HTMLElement | null | undefined;
+    if (!el) {
+      setMore(false);
+      return;
+    }
+    const update = () => setMore(el.scrollWidth - el.clientWidth - el.scrollLeft > 1);
+    update();
+    el.addEventListener("scroll", update, { passive: true });
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    if (el.firstElementChild) ro.observe(el.firstElementChild);
+    return () => {
+      el.removeEventListener("scroll", update);
+      ro.disconnect();
+    };
+  }, [host]);
+  return more;
+}
+
 export function PanelLayoutModal({ a, isOpen, onClose }: { a: ApplianceOverview; isOpen: boolean; onClose: () => void }) {
   const queryClient = useQueryClient();
   const [blocks, setBlocks] = useState<PanelBlock[]>([]);
@@ -199,6 +224,9 @@ export function PanelLayoutModal({ a, isOpen, onClose }: { a: ApplianceOverview;
     );
   })();
 
+  const [previewHost, setPreviewHost] = useState<HTMLDivElement | null>(null);
+  const moreRight = useMoreToTheRight(previewHost);
+
   return (
     <>
       <Modal isOpen={isOpen} onOpenChange={(o) => !o && onClose()} size="5xl" aria-label="Front panel layout">
@@ -223,15 +251,32 @@ export function PanelLayoutModal({ a, isOpen, onClose }: { a: ApplianceOverview;
                     No ports yet. Pick how many and a starting point below, or add a block: its range becomes the ports.
                   </p>
                 ) : (
-                  <FrontPanel
-                    appliance={{ ...a, ports: draftPorts }}
-                    layout={problem ? null : { blocks }}
-                    newIds={newIds}
-                    onSplit={(i, after) => {
-                      setPreset(null);
-                      setBlocks((bs) => splitBlock(bs, i, after));
-                    }}
-                  />
+                  <div className="flex flex-col gap-1">
+                    {/* On a phone the panel is wider than the sheet: fade its
+                        right edge and say it scrolls, while it does. */}
+                    <div
+                      ref={setPreviewHost}
+                      className={cn(
+                        moreRight &&
+                          "max-sm:[mask-image:linear-gradient(to_right,black_calc(100%_-_40px),transparent)]"
+                      )}
+                    >
+                      <FrontPanel
+                        appliance={{ ...a, ports: draftPorts }}
+                        layout={problem ? null : { blocks }}
+                        newIds={newIds}
+                        onSplit={(i, after) => {
+                          setPreset(null);
+                          setBlocks((bs) => splitBlock(bs, i, after));
+                        }}
+                      />
+                    </div>
+                    {moreRight && (
+                      <p aria-hidden className="self-end text-[11px] text-default-400 sm:hidden">
+                        scroll →
+                      </p>
+                    )}
+                  </div>
                 )}
                 <p className="text-xs text-default-400">
                   {removed.length > 0 && (
@@ -439,7 +484,10 @@ export function PanelLayoutModal({ a, isOpen, onClose }: { a: ApplianceOverview;
                 onPress={() => save.mutate(null)}
                 className="mr-auto"
               >
-                Reset<span className="max-sm:hidden"> to default</span>
+                {/* One flex item, so the button's gap doesn't add to the space. */}
+                <span>
+                  Reset<span className="max-sm:hidden"> to default</span>
+                </span>
               </Button>
               <Button variant="outline" onPress={close}>
                 Cancel

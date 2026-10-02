@@ -205,90 +205,87 @@ export function AppliancePortFormModal({
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div>
-                  <label className={fieldLabel}>Speed</label>
-                  <Controller
-                    control={control}
-                    name="speed"
-                    render={({ field }) => (
-                      <SelectInput
-                        aria-label="Speed"
-                        value={field.value || null}
-                        onChange={(k) => field.onChange(k == null ? "" : String(k))}
-                        isClearable
-                        placeholder="—"
-                      >
-                        {PORT_SPEEDS.map((s) => (
-                          <SelectItem key={s} id={s} textValue={s} />
-                        ))}
-                      </SelectInput>
-                    )}
-                  />
-                </div>
-                <div>
-                  <label className={fieldLabel}>Media</label>
-                  <Controller
-                    control={control}
-                    name="media"
-                    render={({ field }) => (
-                      <SelectInput
-                        aria-label="Media"
-                        value={field.value || null}
-                        onChange={(k) => field.onChange(k == null ? "" : String(k))}
-                        isClearable
-                        placeholder="—"
-                      >
-                        {PORT_MEDIA.map((m) => (
-                          <SelectItem key={m} id={m} textValue={m} />
-                        ))}
-                      </SelectInput>
-                    )}
-                  />
-                </div>
-                <div>
-                  <label className={fieldLabel}>Role</label>
-                  <Controller
-                    control={control}
-                    name="role"
-                    render={({ field }) => (
-                      <SelectInput
-                        isDisabled={isIntrinsic}
-                        aria-label="Role"
-                        value={field.value}
-                        onChange={(k) => {
-                          if (k != null) field.onChange(String(k));
-                        }}
-                      >
-                        {roleOptions.map((r) => (
-                          <SelectItem key={r} id={r} textValue={ROLE_LABEL[r]} />
-                        ))}
-                      </SelectInput>
-                    )}
-                  />
-                </div>
-              </div>
-
-              <Controller
-                control={control}
-                name="poe"
-                render={({ field }) => (
-                  <div className="flex items-center justify-between gap-4 p-4 rounded-2xl bg-foreground/[0.03] border border-foreground/[0.06]">
-                    <div className="leading-tight">
-                      <p className="text-sm font-medium">PoE</p>
-                      <p className="text-xs text-default-500 mt-0.5">
-                        Port supplies Power over Ethernet.
-                      </p>
-                    </div>
-                    <ToggleSwitch
-                      size="md"
-                      isSelected={field.value}
-                      onValueChange={field.onChange}
-                      aria-label="PoE"
+              <div className="space-y-3">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div>
+                    <label className={fieldLabel}>Speed</label>
+                    <Controller
+                      control={control}
+                      name="speed"
+                      render={({ field }) => (
+                        <SelectInput
+                          aria-label="Speed"
+                          value={field.value || null}
+                          onChange={(k) => field.onChange(k == null ? "" : String(k))}
+                          isClearable
+                          placeholder="—"
+                        >
+                          {PORT_SPEEDS.map((s) => (
+                            <SelectItem key={s} id={s} textValue={s} />
+                          ))}
+                        </SelectInput>
+                      )}
                     />
                   </div>
-                )}
-              />
+                  <div>
+                    <label className={fieldLabel}>Media</label>
+                    <Controller
+                      control={control}
+                      name="media"
+                      render={({ field }) => (
+                        <SelectInput
+                          aria-label="Media"
+                          value={field.value || null}
+                          onChange={(k) => field.onChange(k == null ? "" : String(k))}
+                          isClearable
+                          placeholder="—"
+                        >
+                          {PORT_MEDIA.map((m) => (
+                            <SelectItem key={m} id={m} textValue={m} />
+                          ))}
+                        </SelectInput>
+                      )}
+                    />
+                  </div>
+                  <div>
+                    <label className={fieldLabel}>Role</label>
+                    <Controller
+                      control={control}
+                      name="role"
+                      render={({ field }) => (
+                        <SelectInput
+                          isDisabled={isIntrinsic}
+                          aria-label="Role"
+                          value={field.value}
+                          onChange={(k) => {
+                            if (k != null) field.onChange(String(k));
+                          }}
+                        >
+                          {roleOptions.map((r) => (
+                            <SelectItem key={r} id={r} textValue={ROLE_LABEL[r]} />
+                          ))}
+                        </SelectInput>
+                      )}
+                    />
+                  </div>
+                </div>
+
+                {/* PoE sits in the row, small, as "Gap after" does in the
+                    layout editor — a PoE port is just an amber dot elsewhere. */}
+                <Controller
+                  control={control}
+                  name="poe"
+                  render={({ field }) => (
+                    <ToggleSwitch
+                      size="sm"
+                      isSelected={field.value}
+                      onValueChange={field.onChange}
+                    >
+                      <span className="text-xs text-default-500">PoE</span>
+                    </ToggleSwitch>
+                  )}
+                />
+              </div>
 
               <ModalError>{mutation.isError && formatApiError(mutation.error)}</ModalError>
             </form>

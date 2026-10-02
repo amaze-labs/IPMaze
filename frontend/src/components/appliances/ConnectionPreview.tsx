@@ -7,8 +7,10 @@
  * with a single labeled aggregate edge when the whole bond is connected.
  *
  * The component is purely presentational and theme-aware: it draws with
- * `currentColor` inside `text-foreground` / `text-primary` / `text-default-400`
- * groups, so it follows the accent + dark/light theme with no hardcoded hex.
+ * `currentColor` inside token-coloured groups, with no hardcoded hex. Wires use
+ * the front-panel legend (FrontPanel.tsx): to a host `text-success`, to an
+ * appliance `text-appliance`, a bond's aggregate LAG edge `text-cyan-400` —
+ * categorical, never the accent.
  * It's intentionally data-shape-agnostic (a normalized model) so the future
  * full Infrastructure diagram can reuse the same primitives.
  */
@@ -22,9 +24,17 @@ export interface PreviewMember {
   bondId?: string | null;
   /** The 1-hop neighbor this member is cabled to, if any. `virtual` marks a
    *  logical connection (bridge attachment / intra-host bridge) — rendered as
-   *  a dashed edge instead of a solid cable. */
-  peer?: { deviceName: string; portLabel: string; virtual?: boolean } | null;
+   *  a dashed edge instead of a solid cable. `kind` says what the neighbor
+   *  is; when omitted it is inferred (see `peerKindOf`). */
+  peer?: {
+    deviceName: string;
+    portLabel: string;
+    virtual?: boolean;
+    kind?: PeerKind;
+  } | null;
 }
+
+export type PeerKind = "host" | "appliance";
 
 export interface PreviewBond {
   id: string;
@@ -51,7 +61,24 @@ interface Row {
   edgeTo?: string; // neighbor device name
   edgeLabel?: string; // remote port/interface, or "LAG"
   edgeVirtual?: boolean; // logical (bridge) connection → dashed edge
+  edgeKind?: PeerKind; // what the neighbor is → the wire's colour
 }
+
+/** What a member's neighbor is. An explicit `kind` wins; otherwise a virtual
+ *  (bridge) peer is always a host — an interface of this host or the node a
+ *  VM is attached to — and a physical cable from a host can only end on an
+ *  appliance port (host-to-host cables are not drawn here). An appliance's
+ *  cable with no `kind` is ambiguous and falls back to "appliance". */
+function peerKindOf(peer: NonNullable<PreviewMember["peer"]>): PeerKind {
+  if (peer.kind) return peer.kind;
+  return peer.virtual ? "host" : "appliance";
+}
+
+const EDGE_CLASS: Record<PeerKind | "lag", string> = {
+  host: "text-success",
+  appliance: "text-appliance",
+  lag: "text-cyan-400",
+};
 
 const VIEW_W = 520;
 const FOCAL_X = 8;
@@ -98,6 +125,8 @@ export function ConnectionPreview({
         edgeTo: aggregate ? undefined : m.peer?.deviceName,
         edgeLabel: aggregate ? undefined : m.peer?.portLabel,
         edgeVirtual: aggregate ? undefined : m.peer?.virtual,
+        edgeKind:
+          aggregate || !m.peer ? undefined : peerKindOf(m.peer),
       });
     }
   }
@@ -114,6 +143,7 @@ export function ConnectionPreview({
       edgeTo: m.peer.deviceName,
       edgeLabel: m.peer.portLabel,
       edgeVirtual: m.peer.virtual,
+      edgeKind: peerKindOf(m.peer),
     });
   }
 
@@ -157,7 +187,7 @@ export function ConnectionPreview({
         className="block"
       >
         {/* Edges (behind nodes) */}
-        <g className="text-primary">
+        <g>
           {rows.map((r, i) => {
             if (!r.edgeTo) return null;
             const j = neighborIndex(r.edgeTo);
@@ -168,8 +198,9 @@ export function ConnectionPreview({
             const y2 = neighborY(j);
             const mx = (x1 + x2) / 2;
             const aggregate = r.edgeLabel === "LAG";
+            const tone = EDGE_CLASS[aggregate ? "lag" : (r.edgeKind ?? "appliance")];
             return (
-              <g key={`edge-${r.key}`}>
+              <g key={`edge-${r.key}`} className={tone}>
                 <path
                   d={`M ${x1} ${y1} C ${mx} ${y1}, ${mx} ${y2}, ${x2} ${y2}`}
                   fill="none"
