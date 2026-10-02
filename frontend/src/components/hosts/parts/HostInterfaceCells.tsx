@@ -7,6 +7,8 @@ import { useMemo, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 
 import type { HostOverview, HostOverviewBond, HostOverviewInterface } from "@/api/schemas";
+import { ApplianceKindIcon } from "@/components/appliances/parts";
+import { Chip } from "@/components/common/Chip";
 import { CopyableValue } from "@/components/common/CopyableValue";
 import { portName } from "@/lib/ports";
 import { useHostHref } from "./HostBits";
@@ -47,10 +49,9 @@ const linkCls =
   "hover:text-link transition-colors underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary/50 rounded-sm";
 const sub = "text-[11px] text-default-400";
 
-function Tag({ children, tone = "default" }: { children: ReactNode; tone?: "default" | "primary" | "secondary" }) {
+function Tag({ children, tone = "default" }: { children: ReactNode; tone?: "default" | "secondary" }) {
   const cls = {
     default: "border-foreground/[0.10] text-default-500",
-    primary: "border-primary/30 text-link",
     secondary: "border-secondary/30 text-secondary",
   }[tone];
   return (
@@ -60,13 +61,18 @@ function Tag({ children, tone = "default" }: { children: ReactNode; tone?: "defa
   );
 }
 
-/** Name + Bond (the bond's device row) / Bridge (stacked on another
- *  interface of this host) / Tagged chips. */
+/** Name + Bond (the bond's device row, in the LAG colour as on the
+ *  appliance page) / Bridge (stacked on another interface of this host) /
+ *  Tagged chips. */
 export function NameCell({ iface }: { iface: HostOverviewInterface }) {
   return (
     <span className="inline-flex flex-wrap items-center gap-1.5">
       <span className="font-mono text-xs font-medium text-foreground">{iface.name}</span>
-      {iface.represents_bond_id && <Tag tone="primary">Bond</Tag>}
+      {iface.represents_bond_id && (
+        <Chip mono tone="lag" className="h-4 px-1.5 text-[10px]">
+          bond
+        </Chip>
+      )}
       {iface.bridged_to_interface_id && <Tag tone="secondary">Bridge</Tag>}
       {iface.tagged && <Tag>Tagged</Tag>}
     </span>
@@ -150,10 +156,9 @@ export function bondBridgeParts(iface: HostOverviewInterface, ctx: IfaceCtx): Re
   if (iface.bond_id) {
     const bond = ctx.bondsById.get(iface.bond_id);
     parts.push(
-      <span key="in">
-        <span className={sub}>in </span>
-        <span className={mono}>{bond?.name ?? "a bond"}</span>
-      </span>
+      <Chip key="in" mono tone="lag" title="Member of this bond">
+        {bond?.name ?? "bond"}
+      </Chip>
     );
   }
   if (iface.bridged_to_interface_id) {
@@ -192,8 +197,9 @@ export function BondBridgeCell({ iface, ctx }: { iface: HostOverviewInterface; c
   return parts.length ? <span className="inline-flex flex-wrap items-baseline gap-x-2">{parts}</span> : dash;
 }
 
-/** `sw-core-01 · Port 1` (an AP's intrinsic port 0 reads "Uplink"), or
- *  `nas-01 · eth1` linking to that host. */
+/** `sw-core-01 · Port 1` (an AP's intrinsic port 0 reads "Uplink") linking
+ *  to the appliance, or `nas-01 · eth1` linking to that host — in the
+ *  front-panel colours (appliance orange, host green), as `PeerLink`. */
 export function CabledToCell({ iface, ctx }: { iface: HostOverviewInterface; ctx: IfaceCtx }) {
   const c = iface.cabled_to;
   if (!c) return dash;
@@ -202,25 +208,37 @@ export function CabledToCell({ iface, ctx }: { iface: HostOverviewInterface; ctx
       c.port_number !== null
         ? portName({ number: c.port_number, label: c.port_label, role: c.port_role ?? "access" }, c.appliance_kind ?? undefined, { withLabel: true })
         : null;
-    return (
-      <span className="font-mono text-xs text-foreground">
-        {c.appliance_name ?? "appliance"}
-        {port && <span className="text-default-400"> · {port}</span>}
-      </span>
+    const body = (
+      <>
+        {c.appliance_kind && <ApplianceKindIcon kind={c.appliance_kind} size={12} />}
+        <span className="truncate">
+          {c.appliance_name ?? "appliance"}
+          {port && <> · {port}</>}
+        </span>
+      </>
+    );
+    const cls = "inline-flex min-w-0 max-w-full items-center gap-1.5 font-mono text-xs text-appliance-fg";
+    return c.appliance_id ? (
+      <Link to={`/appliances/${c.appliance_id}`} className={`${cls} hover:underline underline-offset-2`}>
+        {body}
+      </Link>
+    ) : (
+      <span className={cls}>{body}</span>
     );
   }
   const label = (
-    <>
+    <span className="truncate">
       {c.hostname ?? "host"}
-      {c.interface && <span className="text-default-400"> · {c.interface}</span>}
-    </>
+      {c.interface && <> · {c.interface}</>}
+    </span>
   );
+  const cls = "inline-flex min-w-0 max-w-full font-mono text-xs text-success-fg";
   return c.host_id ? (
-    <Link to={ctx.hostHref(c.host_id)} className={`font-mono text-xs text-foreground ${linkCls}`}>
+    <Link to={ctx.hostHref(c.host_id)} className={`${cls} hover:underline underline-offset-2`}>
       {label}
     </Link>
   ) : (
-    <span className="font-mono text-xs text-foreground">{label}</span>
+    <span className={cls}>{label}</span>
   );
 }
 

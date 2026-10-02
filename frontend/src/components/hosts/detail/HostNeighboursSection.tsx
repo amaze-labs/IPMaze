@@ -1,9 +1,8 @@
 import { useMemo } from "react";
 import { Link } from "react-router-dom";
-import { Network as NetworkIcon } from "lucide-react";
 
 import type { HostOverview, HostOverviewInterface, HostOverviewNetwork } from "@/api/schemas";
-import { DetailsSection } from "@/components/common/DetailsSection";
+import { Section } from "@/components/common/Section";
 import { useHostHref } from "@/components/hosts/parts/HostBits";
 import type { SiteNameOf } from "@/components/hosts/parts/HostInterfacesTable";
 import { ipToInt } from "@/lib/subnet";
@@ -70,18 +69,13 @@ export function HostNeighboursSection({
   if (groups.length === 0) return null;
 
   return (
-    <DetailsSection
-      title="On the same networks"
-      icon={<NetworkIcon size={12} />}
-      rightSlot={<span className="text-[10px] font-mono text-default-500">{groups.length}</span>}
-      padded={false}
-    >
-      <div className="divide-y divide-foreground/[0.05]">
+    <Section title="On the same networks" right={groups.length}>
+      <div>
         {groups.map(({ net, hosts }) => {
           const site = siteName(net.site_id);
           const meta = [net.description, net.vlan !== null ? `VLAN ${net.vlan}` : null, site].filter(Boolean);
           return (
-            <div key={net.id} className="px-5 sm:px-6 py-3">
+            <div key={net.id} className="border-t border-foreground/[0.06] py-2.5 first:border-t-0 first:pt-0">
               <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 mb-2">
                 <Link
                   to={`/networks/${net.id}`}
@@ -112,7 +106,7 @@ export function HostNeighboursSection({
                 {hosts.length > CAP && (
                   <Link
                     to={`/networks/${net.id}`}
-                    className="inline-flex items-center h-7 px-2.5 rounded-full border border-foreground/[0.08] text-xs text-default-400 hover:text-foreground hover:border-primary/40 transition-colors"
+                    className="inline-flex items-center h-7 px-2.5 rounded-full border border-foreground/[0.08] text-xs text-default-400 hover:text-foreground hover:border-foreground/20 transition-colors"
                   >
                     +{hosts.length - CAP} more on the network page
                   </Link>
@@ -122,6 +116,6 @@ export function HostNeighboursSection({
           );
         })}
       </div>
-    </DetailsSection>
+    </Section>
   );
 }

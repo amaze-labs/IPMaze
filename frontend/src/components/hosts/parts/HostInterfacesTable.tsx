@@ -40,30 +40,27 @@ function columnsFor(row: HostOverview, ctx: IfaceCtx) {
   };
 }
 
-const th = `text-left px-2.5 py-2 whitespace-nowrap bg-content2 border-b border-foreground/[0.06] ${tableHead}`;
-const td = "px-2.5 py-1.5 align-middle whitespace-nowrap border-b border-foreground/[0.04] group-last:border-b-0";
+const th = `text-left px-2.5 pb-2 whitespace-nowrap ${tableHead}`;
+const td = "px-2.5 py-2 align-middle whitespace-nowrap border-t border-foreground/[0.06]";
 
 /**
- * A host's interfaces (§3.5 / §3.6 item 3). Container-query driven: a table
- * from `@2xl` of the SURROUNDING pane (an inline panel under a tree row is
- * narrower than the viewport), one card per interface below it.
+ * A host's interfaces (§3.5 / §3.6 item 3), as hairline rows straight in the
+ * surrounding section — no frame of their own. Container-query driven: a
+ * table from `@2xl` of the SURROUNDING pane (an inline panel under a tree row
+ * is narrower than the viewport), one compact row per interface below it.
  */
 export function HostInterfacesTable({ row, siteName, actions }: HostInterfacesTableProps) {
   const ctx = useIfaceCtx(row, siteName);
 
   if (row.interfaces.length === 0) {
-    return (
-      <div className="rounded-2xl border border-dashed border-foreground/[0.10] px-4 py-5 text-center text-xs text-default-400">
-        No interfaces recorded for this host.
-      </div>
-    );
+    return <p className="text-[13px] text-default-400">No interfaces recorded for this host.</p>;
   }
 
   const cols = columnsFor(row, ctx);
 
   return (
     <div className="@container">
-      <div className="hidden @2xl:block overflow-x-auto rounded-2xl border border-foreground/[0.06] bg-content1">
+      <div className="hidden @2xl:block overflow-x-auto -mx-2.5">
         <table className="w-full border-separate border-spacing-0 text-xs">
           <thead>
             <tr>
@@ -84,7 +81,7 @@ export function HostInterfacesTable({ row, siteName, actions }: HostInterfacesTa
           </thead>
           <tbody>
             {row.interfaces.map((iface) => (
-              <tr key={iface.id} className="group">
+              <tr key={iface.id}>
                 <td className={td}><NameCell iface={iface} /></td>
                 <td className={td}><IpCell iface={iface} /></td>
                 <td className={td}><NetworkCell iface={iface} ctx={ctx} /></td>
@@ -100,52 +97,46 @@ export function HostInterfacesTable({ row, siteName, actions }: HostInterfacesTa
         </table>
       </div>
 
-      <ul className="@2xl:hidden flex flex-col gap-2">
+      <ul className="@2xl:hidden">
         {row.interfaces.map((iface) => (
-          <InterfaceCard key={iface.id} iface={iface} ctx={ctx} cols={cols} actions={actions} />
+          <InterfaceRow key={iface.id} iface={iface} ctx={ctx} actions={actions} />
         ))}
       </ul>
     </div>
   );
 }
 
-function Field({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <>
-      <dt className={`pt-0.5 ${tableHead}`}>{label}</dt>
-      <dd className="min-w-0">{children}</dd>
-    </>
-  );
-}
-
-/** Narrow-pane layout: the same cells as the table, stacked. Empty
- *  relational fields are skipped rather than printed as a dash. */
-function InterfaceCard({
+/** Narrow-pane layout, one hairline row per interface: the name and its
+ *  address, then where it lands (network, bond / bridge, cable, VM bridges,
+ *  MAC). Only what the interface has is printed — never a dash. */
+function InterfaceRow({
   iface,
   ctx,
-  cols,
   actions,
 }: {
   iface: HostOverviewInterface;
   ctx: IfaceCtx;
-  cols: ReturnType<typeof columnsFor>;
   actions?: (iface: HostOverviewInterface) => ReactNode;
 }) {
+  const hasAddress = !!iface.ip || iface.addressing === "dhcp";
+  const lands: ReactNode[] = [];
+  if (iface.network) lands.push(<NetworkCell key="n" iface={iface} ctx={ctx} />);
+  if (hasBondBridge(iface, ctx)) lands.push(<BondBridgeCell key="b" iface={iface} ctx={ctx} />);
+  if (iface.cabled_to) lands.push(<CabledToCell key="c" iface={iface} ctx={ctx} />);
+  if (iface.bridges.length > 0) lands.push(<VmBridgesCell key="v" iface={iface} ctx={ctx} />);
+  if (iface.mac) lands.push(<MacCell key="m" iface={iface} />);
+  const act = actions?.(iface);
+
   return (
-    <li className="rounded-xl border border-foreground/[0.06] bg-content1 px-3 py-2.5">
-      <div className="flex items-center justify-between gap-2">
+    <li className="flex flex-col gap-1 border-t border-foreground/[0.06] py-2 first:border-t-0 first:pt-0">
+      <div className="flex min-w-0 items-center gap-2.5">
         <NameCell iface={iface} />
-        <AddressingCell iface={iface} />
+        {hasAddress && <IpCell iface={iface} />}
+        {act && <span className="ml-auto flex shrink-0 flex-wrap justify-end gap-1">{act}</span>}
       </div>
-      <dl className="mt-2 grid grid-cols-[5.5rem_minmax(0,1fr)] gap-x-3 gap-y-1.5">
-        <Field label="IP"><IpCell iface={iface} /></Field>
-        <Field label="Network"><NetworkCell iface={iface} ctx={ctx} /></Field>
-        <Field label="MAC"><MacCell iface={iface} /></Field>
-        {cols.bond && hasBondBridge(iface, ctx) && <Field label="Bond / bridge"><BondBridgeCell iface={iface} ctx={ctx} /></Field>}
-        {iface.cabled_to && <Field label="Cabled to"><CabledToCell iface={iface} ctx={ctx} /></Field>}
-        {iface.bridges.length > 0 && <Field label="VM bridges"><VmBridgesCell iface={iface} ctx={ctx} /></Field>}
-      </dl>
-      {actions && <div className="mt-2 flex flex-wrap justify-end gap-1.5">{actions(iface)}</div>}
+      {lands.length > 0 && (
+        <div className="flex min-w-0 flex-wrap items-start gap-x-3 gap-y-1">{lands}</div>
+      )}
     </li>
   );
 }

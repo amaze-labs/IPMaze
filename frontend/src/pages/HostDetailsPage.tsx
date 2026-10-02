@@ -2,34 +2,36 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Spinner } from "@heroui/react";
-import { Cable, RefreshCw, Server, Trash2 } from "lucide-react";
+import { RefreshCw, Server, Trash2, Unplug } from "lucide-react";
 
 import { ApiError } from "@/api/client";
 import type { Cluster, Host, HostOverviewInterface, Label } from "@/api/schemas";
 import { deleteHost, getHost, getHostOverview, listHostsOverview } from "@/api/endpoints/hosts";
-import { listAppliances } from "@/api/endpoints/appliances";
+import { listAppliances, unlinkPort } from "@/api/endpoints/appliances";
 import { detachBridge, unlinkInterface } from "@/api/endpoints/hostLinks";
 import { listSites } from "@/api/endpoints/sites";
 import { listLabels } from "@/api/endpoints/labels";
 import { listClusters } from "@/api/endpoints/clusters";
 import { useTenant } from "@/auth/TenantContext";
-import { DetailsSection } from "@/components/common/DetailsSection";
 import { EmptyState } from "@/components/common/EmptyState";
 import { NotFound } from "@/components/common/NotFound";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
+import { Section } from "@/components/common/Section";
+import { Timestamps } from "@/components/common/Timestamps";
 import { HostFormModal } from "@/components/hosts/HostFormModal";
 import { HostInterfacesTable } from "@/components/hosts/parts/HostInterfacesTable";
 import { HostDetailHeader } from "@/components/hosts/detail/HostDetailHeader";
-import { HostFactTiles } from "@/components/hosts/detail/HostFactTiles";
+import { HostAnswer } from "@/components/hosts/detail/HostAnswer";
 import { HostPlacementSection } from "@/components/hosts/detail/HostPlacementSection";
 import { HostBondsSection } from "@/components/hosts/detail/HostBondsSection";
 import { HostNeighboursSection } from "@/components/hosts/detail/HostNeighboursSection";
-import { HostDetailFooter } from "@/components/hosts/detail/HostDetailFooter";
 import { InterfaceActions } from "@/components/hosts/detail/InterfaceActions";
 import {
   ConnectInterfaceModal,
   type ConnectIface,
 } from "@/components/bonds/ConnectInterfaceModal";
+import { invalidateWiring } from "@/components/bonds/wiring";
+import { portName } from "@/lib/ports";
 import { SITE_PARAM } from "@/lib/useSiteScope";
 
 const NO_LABELS: Label[] = [];
@@ -50,10 +52,34 @@ const asConnectIface = (hostId: string, i: HostOverviewInterface): ConnectIface 
   bridged_to_interface_id: i.bridged_to_interface_id,
 });
 
+/** The far end the unplug confirm names: `sw-core · Port 5`, `nas-01 ·
+ *  eth1`, `pve-01 · vmbr0`. */
+function unplugTarget(u: Unplugging): string {
+  if (u.kind === "bridge") {
+    const b = u.iface.bridges.find((x) => x.bridge_interface_id === u.bridgeInterfaceId);
+    return b ? `${b.hostname} · ${b.interface}` : "its bridge";
+  }
+  const c = u.iface.cabled_to;
+  if (!c) return "its peer";
+  if (c.kind === "host") return `${c.hostname ?? "host"} · ${c.interface ?? "interface"}`;
+  const port =
+    c.port_number !== null
+      ? portName({ number: c.port_number, label: c.port_label, role: c.port_role ?? "access" }, c.appliance_kind ?? undefined)
+      : null;
+  return `${c.appliance_name ?? "appliance"}${port ? ` · ${port}` : ""}`;
+}
+
+/** What the unplug confirm is about: an interface's cable, or one of a VM
+ *  interface's bridges. */
+type Unplugging =
+  | { kind: "cable"; iface: HostOverviewInterface }
+  | { kind: "bridge"; iface: HostOverviewInterface; bridgeInterfaceId: string };
+
 /**
  * `/hosts/:hostId` — the answer-first host detail (§3.6), read from the
- * overview endpoint. Order: header → fact tiles → interfaces (with the wiring
- * actions) → placement → bonds → neighbours → footer.
+ * overview endpoint and laid out like the appliance page. Order: header →
+ * answer box → interfaces (with the wiring actions) → placement → bonds →
+ * neighbours → id and timestamps.
  */
 export function HostDetailsPage() {
   const { hostId } = useParams<{ hostId: string }>();
@@ -82,6 +108,7 @@ export function HostDetailsPage() {
 
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
   const [connectIface, setConnectIface] = useState<HostOverviewInterface | null>(null);
+  const [unplugging, setUnplugging] = useState<Unplugging | null>(null);
 
   // The editor's host is a SNAPSHOT taken when Edit is pressed, as on the
   // hosts page: a wiring change made from inside the editor refetches
@@ -132,7 +159,7 @@ export function HostDetailsPage() {
 
   const row = rowQuery.data;
   // A refetch that fails keeps the last good `data`: after a delete (from
-  // the editor, another tab) or a tenant switch the query 404s while `row`
+  // another tab) or a tenant switch the query 404s while `row`
   // still holds the old host. The error decides, not the stale row.
   const notFound = rowQuery.isError && isNotFound(rowQuery.error);
   // Guests, eligible nodes and their names come from the full list: until it
@@ -179,15 +206,25 @@ export function HostDetailsPage() {
     },
   });
 
+  // A cable to another host goes from the interface side; one to an
+  // appliance port from the port side (two delete paths, by design).
   const unlinkMutation = useMutation({
-    mutationFn: async (interfaceId: string) => unlinkInterface(interfaceId),
+    mutationFn: async (iface: HostOverviewInterface) => {
+      const c = iface.cabled_to;
+      if (c?.kind === "host") return unlinkInterface(iface.id);
+      const owner = appliances.find((a) => a.id === c?.appliance_id);
+      const link =
+        owner?.links.find((l) => l.peer_interface_id === iface.id) ??
+        appliances.flatMap((a) => a.links).find((l) => l.peer_interface_id === iface.id);
+      const ownerId = owner?.id ?? appliances.find((a) => a.ports.some((p) => p.id === link?.port_id))?.id;
+      if (!link || !ownerId) throw new Error("This cable's appliance port could not be found.");
+      return unlinkPort(ownerId, link.port_id);
+    },
     onSuccess: () => {
+      invalidateWiring(queryClient);
       queryClient.invalidateQueries({ queryKey: ["host-links"] });
-      queryClient.invalidateQueries({ queryKey: ["interfaces"] });
-      queryClient.invalidateQueries({ queryKey: ["networks"] });
       queryClient.invalidateQueries({ queryKey: ["topology"] });
-      // The overview rows carry `cabled_to` on both ends.
-      queryClient.invalidateQueries({ queryKey: ["hosts"] });
+      setUnplugging(null);
     },
   });
 
@@ -199,6 +236,7 @@ export function HostDetailsPage() {
       queryClient.invalidateQueries({ queryKey: ["topology"] });
       // The overview rows carry each VM interface's `bridges`.
       queryClient.invalidateQueries({ queryKey: ["hosts"] });
+      setUnplugging(null);
     },
   });
 
@@ -225,18 +263,13 @@ export function HostDetailsPage() {
     );
   }
 
-  const addresses = row.interfaces.filter((i) => i.ip).length;
-  // A VM's interfaces are bridged, not cabled: count what applies.
-  const wired =
-    row.kind === "virtual"
-      ? `${row.interfaces.filter((i) => i.bridges.length > 0).length} bridged`
-      : `${row.interfaces.filter((i) => i.cabled_to).length} cabled`;
+  const siteLabel = row.site_id ? siteName(row.site_id) : undefined;
 
   return (
-    <div className="animate-fade-in pb-12">
+    <div className="animate-fade-in @container pb-12">
       <HostDetailHeader
         row={row}
-        siteName={row.site_id ? siteName(row.site_id) : undefined}
+        siteName={siteLabel}
         backHref={hostsHref}
         canWrite={canWrite}
         onEdit={openEdit}
@@ -247,24 +280,10 @@ export function HostDetailsPage() {
         isDeleting={deleteMutation.isPending}
       />
 
-      <HostFactTiles
-        row={row}
-        hostsById={hostsById}
-        peersKnown={peersKnown}
-        siteName={row.site_id ? siteName(row.site_id) : undefined}
-      />
+      <HostAnswer row={row} hostsById={hostsById} peersKnown={peersKnown} />
 
-      <div className="space-y-5">
-        <DetailsSection
-          title="Interfaces"
-          icon={<Cable size={12} />}
-          rightSlot={
-            <span className="text-[11px] text-default-400">
-              {addresses} address{addresses === 1 ? "" : "es"} · {wired} ·{" "}
-              <span className="font-mono text-default-500">{row.interfaces.length}</span>
-            </span>
-          }
-        >
+      <div className="mb-[18px] flex flex-col gap-[18px]">
+        <Section title="Interfaces" right={row.interfaces.length}>
           <HostInterfacesTable
             row={row}
             siteName={siteName}
@@ -274,22 +293,19 @@ export function HostDetailsPage() {
                 hostKind={row.kind}
                 canWrite={canWrite}
                 onConnect={setConnectIface}
-                onDisconnect={(i) => unlinkMutation.mutate(i.id)}
-                onDetach={(i, bridgeInterfaceId) =>
-                  detachMutation.mutate({ vmInterfaceId: i.id, bridgeInterfaceId })
-                }
-                disconnectingId={unlinkMutation.isPending ? unlinkMutation.variables : undefined}
-                detaching={detachMutation.isPending ? detachMutation.variables : undefined}
+                onDisconnect={(i) => setUnplugging({ kind: "cable", iface: i })}
+                onDetach={(i, bridgeInterfaceId) => setUnplugging({ kind: "bridge", iface: i, bridgeInterfaceId })}
               />
             )}
           />
-        </DetailsSection>
+        </Section>
 
         <HostPlacementSection row={row} hostsById={hostsById} peersKnown={peersKnown} />
         <HostBondsSection row={row} siteName={siteName} />
         <HostNeighboursSection row={row} rows={rows} siteName={siteName} />
-        <HostDetailFooter row={row} />
       </div>
+
+      <Timestamps id={row.id} created={row.created_at} updated={row.updated_at} className="py-2" />
 
       <HostFormModal
         isOpen={editingHost !== null}
@@ -297,8 +313,6 @@ export function HostDetailsPage() {
         host={editingHost}
         labels={labelsQuery.data ?? NO_LABELS}
         clusters={clustersQuery.data ?? NO_CLUSTERS}
-        // Deleted from the editor: this page has nothing left to show.
-        onDeleted={() => navigate(hostsHref)}
       />
 
       <ConnectInterfaceModal
@@ -312,6 +326,37 @@ export function HostDetailsPage() {
         connectedPortIds={connectedPortIds}
         connectedInterfaceIds={connectedInterfaceIds}
         attachedBridgeIds={new Set((connectIface?.bridges ?? []).map((b) => b.bridge_interface_id))}
+      />
+
+      <ConfirmDialog
+        isOpen={!!unplugging}
+        onClose={() => setUnplugging(null)}
+        onConfirm={() => {
+          if (unplugging?.kind === "cable") unlinkMutation.mutate(unplugging.iface);
+          else if (unplugging) {
+            detachMutation.mutate({ vmInterfaceId: unplugging.iface.id, bridgeInterfaceId: unplugging.bridgeInterfaceId });
+          }
+        }}
+        title={
+          <>
+            {unplugging?.kind === "bridge" ? "Detach" : "Disconnect"}{" "}
+            <span className="font-mono">{unplugging?.iface.name}</span>?
+          </>
+        }
+        description={
+          unplugging ? (
+            <>
+              {unplugging.kind === "cable" ? "The cable to " : "The bridge to "}
+              <span className="font-mono text-foreground">{unplugTarget(unplugging)}</span> is removed. Both ends stay;
+              only the {unplugging.kind === "cable" ? "link" : "attachment"} is gone.
+            </>
+          ) : null
+        }
+        confirmLabel={unplugging?.kind === "bridge" ? "Detach" : "Disconnect"}
+        cancelLabel="Cancel"
+        variant="danger"
+        icon={<Unplug size={18} strokeWidth={2} />}
+        isLoading={unlinkMutation.isPending || detachMutation.isPending}
       />
 
       <ConfirmDialog

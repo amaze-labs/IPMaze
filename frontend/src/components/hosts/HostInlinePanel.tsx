@@ -1,11 +1,13 @@
 import type { KeyboardEvent, ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { ExternalLink, Pencil, RefreshCw } from "lucide-react";
+import { ExternalLink, Pencil } from "lucide-react";
 
 import type { HostOverview } from "@/api/schemas";
 import { currentNodeId } from "@/lib/hostTree";
 import { CopyableValue } from "@/components/common/CopyableValue";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
+import { SyncedChip } from "@/components/appliances/parts";
+import { Tooltip } from "@/components/ui/Tooltip";
 import { Button, buttonClass } from "@/components/ui/Button";
 import {
   ClusterRefChip,
@@ -16,6 +18,7 @@ import {
   type HostsById,
 } from "./parts/HostBits";
 import { HostInterfacesTable, type SiteNameOf } from "./parts/HostInterfacesTable";
+import { CurrentMark, HaChip } from "./detail/HostPlacementSection";
 import { eyebrow } from "@/components/common/Section";
 
 export interface HostInlinePanelProps {
@@ -33,6 +36,16 @@ export interface HostInlinePanelProps {
  *  other key (`/`, Esc) still reaches the page. */
 const NAV_KEYS = new Set(["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Enter", " ", "Home", "End"]);
 
+/** A heading as the detail page's `Section` draws it: the eyebrow, then a
+ *  plain count on the right. */
+function Heading({ title, count }: { title: string; count?: number }) {
+  return (
+    <div className="mb-1.5 mt-4 flex items-center gap-2">
+      <h3 className={eyebrow}>{title}</h3>
+      {count !== undefined && <span className="ml-auto text-xs text-default-400">{count}</span>}
+    </div>
+  );
+}
 
 /** A guest's first address: its first IP, or "dhcp" when that is all it has. */
 function firstAddress(h: HostOverview): string | null {
@@ -56,7 +69,7 @@ function HostRefChip({
   return (
     <Link
       to={href}
-      className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full border border-foreground/[0.08] bg-content1 hover:border-primary/40 transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary/50"
+      className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full border border-foreground/[0.08] bg-content1 hover:border-foreground/20 transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary/50"
     >
       <KindIcon kind={host.kind} size={12} />
       <span className="font-mono text-xs text-foreground">{host.hostname}</span>
@@ -79,7 +92,7 @@ function Placement({ row, hostsById }: { row: HostOverview; hostsById: HostsById
     const derived = row.derived_cluster && row.derived_cluster.id !== row.cluster?.id ? row.derived_cluster : null;
     return (
       <>
-        <div className={`mb-1.5 mt-4 ${eyebrow}`}>Runs on</div>
+        <Heading title="Placement" count={row.parent_host_ids.length} />
         {row.parent_host_ids.length === 0 ? (
           <p className="text-xs text-default-400 italic">No placement recorded.</p>
         ) : (
@@ -89,15 +102,11 @@ function Placement({ row, hostsById }: { row: HostOverview; hostsById: HostsById
                 key={n.id}
                 host={n}
                 href={href(n.id)}
-                mark={
-                  n.id === currentId && row.parent_host_ids.length > 1 ? (
-                    <span className="text-[9px] uppercase tracking-wider font-semibold text-link">current</span>
-                  ) : undefined
-                }
+                mark={n.id === currentId && row.parent_host_ids.length > 1 ? <CurrentMark /> : undefined}
               />
             ))}
-            {currentId === null && (
-              <span className="text-xs text-warning">current node unknown — HA</span>
+            {row.parent_host_ids.length > 1 && (
+              <HaChip n={row.parent_host_ids.length} unknown={currentId === null} />
             )}
             {derived && (
               <span className="inline-flex items-center gap-1.5 text-xs text-default-400">
@@ -114,7 +123,7 @@ function Placement({ row, hostsById }: { row: HostOverview; hostsById: HostsById
   const { current, eligible } = guestsOf(row, hostsById);
   return (
     <>
-      <div className={`mb-1.5 mt-4 ${eyebrow}`}>Runs · {current.length}</div>
+      <Heading title="Runs on this node" count={current.length} />
       {current.length ? (
         <div className="flex flex-wrap gap-1.5">
           {current.map((g) => (
@@ -126,7 +135,7 @@ function Placement({ row, hostsById }: { row: HostOverview; hostsById: HostsById
       )}
       {eligible.length > 0 && (
         <>
-          <div className={`mb-1.5 mt-4 ${eyebrow}`}>Can fail over here · {eligible.length}</div>
+          <Heading title="Can fail over here" count={eligible.length} />
           <div className="flex flex-wrap gap-1.5">
             {eligible.map((g) => (
               <HostRefChip key={g.id} host={g} href={href(g.id)} withAddress />
@@ -164,6 +173,14 @@ export function HostInlinePanel({ row, hostsById, siteName, onEdit, canWrite, ed
             the interfaces below). */}
         <CopyableValue value={row.hostname} kind="hostname" className="font-mono text-[15px] font-medium text-foreground" />
         <span className="text-xs text-default-500">{meta}</span>
+        {row.external_source && (
+          <Tooltip
+            content={`Mirrored by ${row.external_source}: manual edits are overwritten on its next sync.`}
+            contentClassName="max-w-xs text-xs"
+          >
+            <SyncedChip source={row.external_source} />
+          </Tooltip>
+        )}
         <span className="flex gap-1.5 w-full sm:w-auto sm:ml-auto">
           <Link to={href(row.id)} className={buttonClass({ variant: "outline", size: "sm" })}>
             <ExternalLink size={13} />
@@ -184,20 +201,9 @@ export function HostInlinePanel({ row, hostsById, siteName, onEdit, canWrite, ed
         </span>
       </div>
 
-      {row.external_source && (
-        <div className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-secondary/40 bg-secondary/10 px-2.5 py-1 text-[11.5px] text-foreground">
-          <RefreshCw size={12} className="text-secondary" aria-hidden />
-          Mirrored by {row.external_source} — manual edits are overwritten on its next sync
-        </div>
-      )}
+      {row.description && <p className="mt-2 max-w-3xl text-sm text-default-500">{row.description}</p>}
 
-      {row.description ? (
-        <p className="mt-2 max-w-3xl text-sm text-default-500">{row.description}</p>
-      ) : (
-        <p className="mt-2 text-sm italic text-default-400">No description</p>
-      )}
-
-      <div className={`mb-1.5 mt-4 ${eyebrow}`}>Interfaces · {row.interfaces.length}</div>
+      <Heading title="Interfaces" count={row.interfaces.length} />
       <HostInterfacesTable row={row} siteName={siteName} />
 
       <Placement row={row} hostsById={hostsById} />
