@@ -27,13 +27,15 @@ import {
   fieldLabel,
   fieldLabelSuffix,
 } from "@/components/ui/fields";
-import { Modal, ModalBody, ModalFooter, ModalHeader } from "@/components/ui/Modal";
+import { Modal, ModalBody, ModalError, ModalFooter, ModalHeader } from "@/components/ui/Modal";
 import { isIntrinsicUplink, portName } from "@/lib/ports";
 
 interface AppliancePortFormModalProps {
   isOpen: boolean;
   onClose: () => void;
   applianceId: string;
+  /** Names the appliance on the header's context line. */
+  applianceName?: string;
   // Parent appliance kind — gates the "WAN" role, which only routers may use.
   applianceKind: ApplianceKind;
   /** The port to edit; null while closed. There is no "new port" here: the
@@ -78,6 +80,7 @@ export function AppliancePortFormModal({
   isOpen,
   onClose,
   applianceId,
+  applianceName,
   applianceKind,
   port,
 }: AppliancePortFormModalProps) {
@@ -136,17 +139,25 @@ export function AppliancePortFormModal({
         if (!open) onClose();
       }}
       size="lg"
+      fit
     >
       {(close) => (
         <>
-          <ModalHeader className="flex flex-col gap-0.5 pb-4">
-            <span className="text-[10px] uppercase tracking-[0.22em] text-primary-300 font-medium">
-              Edit port
-            </span>
-            <span className="text-xl font-semibold tracking-tight font-mono leading-tight">
-              {port ? portName(port, applianceKind) : ""}
-            </span>
-          </ModalHeader>
+          <ModalHeader
+            title="Edit port"
+            context={
+              port && (
+                <>
+                  {applianceName && (
+                    <>
+                      <span className="font-mono">{applianceName}</span> ·{" "}
+                    </>
+                  )}
+                  {portName(port, applianceKind)}
+                </>
+              )
+            }
+          />
 
           <ModalBody className="py-5">
             <form
@@ -279,16 +290,12 @@ export function AppliancePortFormModal({
                 )}
               />
 
-              {mutation.isError && (
-                <div className="rounded-lg bg-danger/10 border border-danger/20 px-3 py-2 text-xs text-danger">
-                  {formatApiError(mutation.error)}
-                </div>
-              )}
+              <ModalError>{mutation.isError && formatApiError(mutation.error)}</ModalError>
             </form>
           </ModalBody>
 
-          <ModalFooter className="pt-4">
-            <Button variant="ghost" className="!rounded-2xl" onPress={close}>
+          <ModalFooter>
+            <Button variant="outline" onPress={close}>
               Cancel
             </Button>
             <ReadOnlyTooltip show={!canWrite}>
@@ -296,7 +303,6 @@ export function AppliancePortFormModal({
                 type="submit"
                 form="port-form"
                 variant="primary"
-                className="!rounded-2xl shadow-glow-sm font-medium"
                 isLoading={isSubmitting || mutation.isPending}
                 isDisabled={!canWrite}
               >

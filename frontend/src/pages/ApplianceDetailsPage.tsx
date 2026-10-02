@@ -380,7 +380,6 @@ export function ApplianceDetailsPage() {
         sites={sitesQ.data ?? []}
         networks={networksQ.data ?? []}
         wifis={wifisQ.data ?? []}
-        onDeleted={() => navigate("/appliances")}
         onEditLayout={() => {
           setEditing(null);
           setLayoutOpen(true);
@@ -391,6 +390,7 @@ export function ApplianceDetailsPage() {
         isOpen={!!portEditing}
         onClose={() => setPortEditing(null)}
         applianceId={a.id}
+        applianceName={a.name}
         applianceKind={a.kind}
         port={portEditing}
       />

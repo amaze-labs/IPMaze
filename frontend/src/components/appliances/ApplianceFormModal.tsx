@@ -33,7 +33,6 @@ import {
 import {
   createAppliance,
   updateAppliance,
-  deleteAppliance,
   getAppliance,
   listAppliances,
   listApplianceLinks,
@@ -45,10 +44,13 @@ import { listHosts } from "@/api/endpoints/hosts";
 import { listBonds, deleteBond } from "@/api/endpoints/bonds";
 import { formatApiError } from "@/api/client";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
-import { networkSearchText } from "@/lib/networks";
+import { networkSearchText, networkLabel } from "@/lib/networks";
 import { EntityAutocomplete } from "@/components/common/EntityAutocomplete";
 import { EntityMultiPicker } from "@/components/common/EntityMultiPicker";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
+import { eyebrow } from "@/components/common/Section";
+import { Segmented } from "@/components/common/Segmented";
+import { KindChip } from "@/components/appliances/parts";
 import { AppliancePortFormModal } from "@/components/appliances/AppliancePortFormModal";
 import { ConnectPortModal } from "@/components/appliances/ConnectPortModal";
 import { BondFormModal } from "@/components/bonds/BondFormModal";
@@ -63,7 +65,15 @@ import {
 import { useTenant } from "@/auth/TenantContext";
 import { Button } from "@/components/ui/Button";
 import { TextAreaInput, TextInput, fieldLabel, fieldLabelSuffix } from "@/components/ui/fields";
-import { Modal, ModalBody, ModalFooter, ModalHeader } from "@/components/ui/Modal";
+import {
+  Modal,
+  ModalBody,
+  ModalError,
+  ModalFooter,
+  ModalHeader,
+  ModalSection,
+  modalSection,
+} from "@/components/ui/Modal";
 import {
   ShowAllSitesToggle,
   SiteMigrationConfirm,
@@ -79,8 +89,6 @@ interface ApplianceFormModalProps {
   wifis: Wifi[];
   /** Fired with the freshly created appliance after a successful CREATE only. */
   onCreated?: (appliance: NetworkAppliance) => void;
-  /** Fired after the modal's own Delete succeeded. */
-  onDeleted?: () => void;
   /** Opens the front-panel layout, where ports are added and removed
    *  (#177). Without it the hint below the port list just names it. */
   onEditLayout?: () => void;
@@ -148,13 +156,11 @@ export function ApplianceFormModal({
   networks,
   wifis,
   onCreated,
-  onDeleted,
   onEditLayout,
 }: ApplianceFormModalProps) {
   const queryClient = useQueryClient();
   const { canWrite } = useTenant();
   const isEdit = !!appliance;
-  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
 
   const {
     control,
@@ -260,21 +266,6 @@ export function ApplianceFormModal({
       queryClient.invalidateQueries({ queryKey: ["hosts"] });
       onClose();
       if (!isEdit) onCreated?.(saved);
-    },
-  });
-
-  const deleteMutation = useMutation({
-    mutationFn: async () => deleteAppliance(appliance!.id),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["appliances"] });
-      queryClient.invalidateQueries({ queryKey: ["networks"] });
-      // The site overview aggregates this (allocation, hosts, appliances).
-      queryClient.invalidateQueries({ queryKey: ["sites"] });
-      // Its cables go with it: host interfaces lose their `cabled_to`.
-      queryClient.invalidateQueries({ queryKey: ["hosts"] });
-      setConfirmDeleteOpen(false);
-      onClose();
-      onDeleted?.();
     },
   });
 
@@ -538,352 +529,357 @@ export function ApplianceFormModal({
       >
         {(close) => (
           <>
-            <ModalHeader className="flex flex-col gap-2 pb-4">
-              <span className="text-[10px] uppercase tracking-[0.22em] text-primary-300 font-medium">
-                {isEdit ? "Edit appliance" : "New appliance"}
-              </span>
-              <span className="text-xl font-semibold tracking-tight font-mono leading-tight">
-                {isEdit ? appliance!.name : "Add a new appliance"}
-              </span>
-            </ModalHeader>
+            <ModalHeader
+              title={isEdit ? "Edit appliance" : "New appliance"}
+              context={
+                isEdit ? (
+                  <>
+                    <span className="font-mono">{appliance!.name}</span>
+                    {siteNameById.get(appliance!.site_id) && <> · {siteNameById.get(appliance!.site_id)}</>}
+                  </>
+                ) : (
+                  "A router, a switch or an access point at one site"
+                )
+              }
+            />
 
             <ModalBody className="py-5">
               <form
                 id="appliance-form"
                 onSubmit={handleSubmit((values) => mutation.mutate(values))}
-                className="space-y-5"
+                className="flex flex-col gap-5"
               >
-                {/* Kind (segmented). Immutable once created. */}
-                <div>
-                  <label className={fieldLabel}>Type</label>
-                  <Controller
-                    control={control}
-                    name="kind"
-                    render={({ field }) => (
-                      <div className="grid grid-cols-3 gap-2">
-                        {APPLIANCE_KINDS.map((k) => {
-                          const meta = KIND_META[k];
-                          const Icon = meta.icon;
-                          const selected = field.value === k;
-                          return (
-                            <button
-                              key={k}
-                              type="button"
-                              disabled={isEdit}
-                              onClick={() => field.onChange(k)}
-                              className={
-                                "flex flex-col items-center justify-center gap-1.5 rounded-2xl border p-3 transition-colors " +
-                                (selected
-                                  ? "border-primary/60 bg-primary/10 text-primary"
-                                  : "border-foreground/[0.08] bg-foreground/[0.03] text-default-500 hover:text-foreground hover:bg-foreground/[0.05]") +
-                                (isEdit ? " opacity-60 cursor-not-allowed" : "")
-                              }
-                              aria-pressed={selected}
-                            >
-                              <Icon size={18} strokeWidth={1.75} />
-                              <span className="text-xs font-medium">
-                                {meta.label}
-                              </span>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    )}
-                  />
-                </div>
-
-                {/* Name */}
-                <div>
-                  <label htmlFor="appliance-name" className={fieldLabel}>
-                    Name
-                  </label>
-                  <Controller
-                    control={control}
-                    name="name"
-                    render={({ field }) => (
-                      <TextInput
-                        {...field}
-                        id="appliance-name"
-                        aria-label="Name"
-                        isRequired
-                        isInvalid={!!errors.name}
-                        errorMessage={errors.name?.message}
-                        autoCapitalize="off"
-                        autoCorrect="off"
-                        spellCheck="false"
-                      />
-                    )}
-                  />
-                </div>
-
-                {/* Model */}
-                <div>
-                  <label htmlFor="appliance-model" className={fieldLabel}>
-                    Model{" "}
-                    <span className={fieldLabelSuffix}>
-                      (optional)
-                    </span>
-                  </label>
-                  <Controller
-                    control={control}
-                    name="model"
-                    render={({ field }) => (
-                      <TextInput
-                        {...field}
-                        id="appliance-model"
-                        aria-label="Model"
-                        isInvalid={!!errors.model}
-                        errorMessage={errors.model?.message}
-                      />
-                    )}
-                  />
-                </div>
-
-                {/* Description */}
-                <div>
-                  <label
-                    htmlFor="appliance-description"
-                    className={fieldLabel}
-                  >
-                    Description{" "}
-                    <span className={fieldLabelSuffix}>
-                      (optional)
-                    </span>
-                  </label>
-                  <Controller
-                    control={control}
-                    name="description"
-                    render={({ field }) => (
-                      <TextAreaInput
-                        {...field}
-                        id="appliance-description"
-                        aria-label="Description"
-                        minRows={2}
-                      />
-                    )}
-                  />
-                </div>
-
-                {/* Site */}
-                <div>
-                  <label htmlFor="appliance-site" className={fieldLabel}>
-                    Site
-                  </label>
-                  <Controller
-                    control={control}
-                    name="site_id"
-                    render={({ field }) => (
-                      <EntityAutocomplete<Site>
-                        id="appliance-site"
-                        ariaLabel="Site"
-                        isRequired
-                        items={sites}
-                        value={field.value}
-                        onChange={(id) => handleSiteChange(id ?? "")}
-                        getKey={(s) => s.id}
-                        searchText={(s) => s.name}
-                        sortBy={(a, b) =>
-                          a.name.localeCompare(b.name, undefined, {
-                            sensitivity: "base",
-                          })
-                        }
-                        getTitle={(s) => s.name}
-                        placeholder="Select a site"
-                        emptyPlaceholder="No sites yet — create one first"
-                        isInvalid={!!errors.site_id}
-                        errorMessage={errors.site_id?.message}
-                      />
-                    )}
-                  />
-                </div>
-
-                {/* Management IP + MAC */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label htmlFor="appliance-ip" className={fieldLabel}>
-                      Management IP{" "}
-                      <span className={fieldLabelSuffix}>
-                        (optional)
-                      </span>
-                    </label>
-                    <Controller
-                      control={control}
-                      name="management_ip"
-                      render={({ field }) => (
-                        <TextInput
-                          {...field}
-                          id="appliance-ip"
-                          aria-label="Management IP"
-                          isInvalid={!!errors.management_ip}
-                          errorMessage={errors.management_ip?.message}
-                          autoCapitalize="off"
-                          autoCorrect="off"
-                          spellCheck="false"
-                        />
-                      )}
-                    />
-                  </div>
-                  <div>
-                    <label htmlFor="appliance-mac" className={fieldLabel}>
-                      Management MAC{" "}
-                      <span className={fieldLabelSuffix}>
-                        (optional)
-                      </span>
-                    </label>
-                    <Controller
-                      control={control}
-                      name="management_mac"
-                      render={({ field }) => (
-                        <TextInput
-                          {...field}
-                          id="appliance-mac"
-                          aria-label="Management MAC"
-                          isInvalid={!!errors.management_mac}
-                          errorMessage={errors.management_mac?.message}
-                          autoCapitalize="off"
-                          autoCorrect="off"
-                          spellCheck="false"
-                        />
-                      )}
-                    />
-                  </div>
-                </div>
-
-                {/* Management network */}
-                <div>
-                  <div className="flex items-center justify-between gap-2 mb-1.5">
-                    <label
-                      htmlFor="appliance-network"
-                      className={`${fieldLabel} mb-0`}
-                    >
-                      Management network{" "}
-                      <span className={fieldLabelSuffix}>
-                        (optional)
-                      </span>
-                    </label>
-                    <ShowAllSitesToggle
-                      isSelected={showAllSites}
-                      onValueChange={setShowAllSites}
-                    />
-                  </div>
-                  <Controller
-                    control={control}
-                    name="management_network_id"
-                    render={({ field }) => (
-                      <EntityAutocomplete<Network>
-                        id="appliance-network"
-                        ariaLabel="Management network"
-                        items={scopedNetworks}
-                        value={field.value}
-                        onChange={(id) => field.onChange(id ?? "")}
-                        getKey={(n) => n.id}
-                        searchText={(n) =>
-                          networkSearchText(n, siteNameById.get(n.site_id))
-                        }
-                        sortBy={(a, b) =>
-                          a.subnet.localeCompare(b.subnet, undefined, {
-                            sensitivity: "base",
-                          })
-                        }
-                        getTitle={(n) => (
-                          <span className="font-mono">{n.subnet}</span>
+                <ModalSection title="Identity">
+                  {/* Kind. Immutable once created: a read-only chip then. */}
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <span className={`${fieldLabel} mb-0`}>Type</span>
+                    {isEdit ? (
+                      <KindChip kind={appliance!.kind} />
+                    ) : (
+                      <Controller
+                        control={control}
+                        name="kind"
+                        render={({ field }) => (
+                          <Segmented<ApplianceKind>
+                            label="Appliance type"
+                            value={field.value}
+                            onChange={field.onChange}
+                            size="sm"
+                            options={APPLIANCE_KINDS.map((k) => {
+                              const Icon = KIND_META[k].icon;
+                              return {
+                                id: k,
+                                label: KIND_META[k].label,
+                                icon: <Icon size={12} aria-hidden />,
+                              };
+                            })}
+                          />
                         )}
-                        getDescription={(n) =>
-                          showAllSites
-                            ? siteNameById.get(n.site_id) ?? undefined
-                            : undefined
-                        }
-                        placeholder="No management network"
-                        emptyPlaceholder="No networks yet"
                       />
                     )}
-                  />
-                </div>
+                  </div>
 
-                {/* AP only: Wi-Fi multi-select */}
-                {watchedKind === "ap" && (
+                  {/* Name */}
                   <div>
-                    <label htmlFor="appliance-wifis" className={fieldLabel}>
-                      Wi-Fi networks broadcast{" "}
+                    <label htmlFor="appliance-name" className={fieldLabel}>
+                      Name
+                    </label>
+                    <Controller
+                      control={control}
+                      name="name"
+                      render={({ field }) => (
+                        <TextInput
+                          {...field}
+                          id="appliance-name"
+                          aria-label="Name"
+                          isRequired
+                          isInvalid={!!errors.name}
+                          errorMessage={errors.name?.message}
+                          autoCapitalize="off"
+                          autoCorrect="off"
+                          spellCheck="false"
+                        />
+                      )}
+                    />
+                  </div>
+
+                  {/* Model */}
+                  <div>
+                    <label htmlFor="appliance-model" className={fieldLabel}>
+                      Model{" "}
                       <span className={fieldLabelSuffix}>
-                        (optional, select one or more)
+                        (optional)
                       </span>
                     </label>
                     <Controller
                       control={control}
-                      name="wifi_ids"
+                      name="model"
                       render={({ field }) => (
-                        <EntityMultiPicker<Wifi>
-                          id="appliance-wifis"
-                          ariaLabel="Wi-Fi networks"
-                          items={wifis}
-                          selectedIds={field.value}
-                          onChange={field.onChange}
-                          getKey={(w) => w.id}
-                          searchText={(w) => w.ssid}
+                        <TextInput
+                          {...field}
+                          id="appliance-model"
+                          aria-label="Model"
+                          isInvalid={!!errors.model}
+                          errorMessage={errors.model?.message}
+                        />
+                      )}
+                    />
+                  </div>
+
+                  {/* Description */}
+                  <div>
+                    <label
+                      htmlFor="appliance-description"
+                      className={fieldLabel}
+                    >
+                      Description{" "}
+                      <span className={fieldLabelSuffix}>
+                        (optional)
+                      </span>
+                    </label>
+                    <Controller
+                      control={control}
+                      name="description"
+                      render={({ field }) => (
+                        <TextAreaInput
+                          {...field}
+                          id="appliance-description"
+                          aria-label="Description"
+                          minRows={2}
+                        />
+                      )}
+                    />
+                  </div>
+
+                  {/* Site */}
+                  <div>
+                    <label htmlFor="appliance-site" className={fieldLabel}>
+                      Site
+                    </label>
+                    <Controller
+                      control={control}
+                      name="site_id"
+                      render={({ field }) => (
+                        <EntityAutocomplete<Site>
+                          id="appliance-site"
+                          ariaLabel="Site"
+                          isRequired
+                          items={sites}
+                          value={field.value}
+                          onChange={(id) => handleSiteChange(id ?? "")}
+                          getKey={(s) => s.id}
+                          searchText={(s) => s.name}
                           sortBy={(a, b) =>
-                            a.ssid.localeCompare(b.ssid, undefined, {
+                            a.name.localeCompare(b.name, undefined, {
                               sensitivity: "base",
                             })
                           }
-                          getTitle={(w) => w.ssid}
-                          getDescription={(w) => w.band ?? undefined}
-                          renderChip={(w) => w.ssid}
-                          placeholder="Add a Wi-Fi…"
-                          emptyPlaceholder="No Wi-Fi networks yet"
+                          getTitle={(s) => s.name}
+                          placeholder="Select a site"
+                          emptyPlaceholder="No sites yet — create one first"
+                          isInvalid={!!errors.site_id}
+                          errorMessage={errors.site_id?.message}
                         />
                       )}
                     />
                   </div>
+                </ModalSection>
+
+                <ModalSection title="Management">
+                  {/* Management IP + MAC */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label htmlFor="appliance-ip" className={fieldLabel}>
+                        IP{" "}
+                        <span className={fieldLabelSuffix}>
+                          (optional)
+                        </span>
+                      </label>
+                      <Controller
+                        control={control}
+                        name="management_ip"
+                        render={({ field }) => (
+                          <TextInput
+                            {...field}
+                            id="appliance-ip"
+                            aria-label="Management IP"
+                            isInvalid={!!errors.management_ip}
+                            errorMessage={errors.management_ip?.message}
+                            inputClassName="font-mono"
+                            autoCapitalize="off"
+                            autoCorrect="off"
+                            spellCheck="false"
+                          />
+                        )}
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor="appliance-mac" className={fieldLabel}>
+                        MAC{" "}
+                        <span className={fieldLabelSuffix}>
+                          (optional)
+                        </span>
+                      </label>
+                      <Controller
+                        control={control}
+                        name="management_mac"
+                        render={({ field }) => (
+                          <TextInput
+                            {...field}
+                            id="appliance-mac"
+                            aria-label="Management MAC"
+                            isInvalid={!!errors.management_mac}
+                            errorMessage={errors.management_mac?.message}
+                            inputClassName="font-mono"
+                            autoCapitalize="off"
+                            autoCorrect="off"
+                            spellCheck="false"
+                          />
+                        )}
+                      />
+                    </div>
+                  </div>
+
+                  {/* Management network */}
+                  <div>
+                    <div className="flex items-center justify-between gap-2 mb-1.5">
+                      <label
+                        htmlFor="appliance-network"
+                        className={`${fieldLabel} mb-0`}
+                      >
+                        Network{" "}
+                        <span className={fieldLabelSuffix}>
+                          (optional)
+                        </span>
+                      </label>
+                      <ShowAllSitesToggle
+                        isSelected={showAllSites}
+                        onValueChange={setShowAllSites}
+                      />
+                    </div>
+                    <Controller
+                      control={control}
+                      name="management_network_id"
+                      render={({ field }) => (
+                        <EntityAutocomplete<Network>
+                          id="appliance-network"
+                          ariaLabel="Management network"
+                          items={scopedNetworks}
+                          value={field.value}
+                          onChange={(id) => field.onChange(id ?? "")}
+                          getKey={(n) => n.id}
+                          searchText={(n) =>
+                            networkSearchText(n, siteNameById.get(n.site_id))
+                          }
+                          getLabel={networkLabel}
+                          inputClassName="font-mono"
+                          sortBy={(a, b) =>
+                            a.subnet.localeCompare(b.subnet, undefined, {
+                              sensitivity: "base",
+                            })
+                          }
+                          getTitle={(n) => (
+                            <span className="font-mono">{n.subnet}</span>
+                          )}
+                          getDescription={(n) =>
+                            showAllSites
+                              ? siteNameById.get(n.site_id) ?? undefined
+                              : undefined
+                          }
+                          placeholder="No management network"
+                          emptyPlaceholder="No networks yet"
+                        />
+                      )}
+                    />
+                  </div>
+                </ModalSection>
+
+                {/* AP only: Wi-Fi multi-select */}
+                {watchedKind === "ap" && (
+                  <ModalSection title="Wi-Fi">
+                    <div>
+                      <label htmlFor="appliance-wifis" className={fieldLabel}>
+                        Networks broadcast{" "}
+                        <span className={fieldLabelSuffix}>
+                          (optional, select one or more)
+                        </span>
+                      </label>
+                      <Controller
+                        control={control}
+                        name="wifi_ids"
+                        render={({ field }) => (
+                          <EntityMultiPicker<Wifi>
+                            id="appliance-wifis"
+                            ariaLabel="Wi-Fi networks"
+                            items={wifis}
+                            selectedIds={field.value}
+                            onChange={field.onChange}
+                            getKey={(w) => w.id}
+                            searchText={(w) => w.ssid}
+                            sortBy={(a, b) =>
+                              a.ssid.localeCompare(b.ssid, undefined, {
+                                sensitivity: "base",
+                              })
+                            }
+                            getTitle={(w) => w.ssid}
+                            getDescription={(w) => w.band ?? undefined}
+                            renderChip={(w) => w.ssid}
+                            placeholder="Add a Wi-Fi…"
+                            emptyPlaceholder="No Wi-Fi networks yet"
+                          />
+                        )}
+                      />
+                    </div>
+                  </ModalSection>
                 )}
 
                 {/* Create only: ports come from the layout, next (#177) */}
                 {!isEdit && (
-                  <div className="pt-5 mt-1 border-t border-foreground/[0.05]">
-                    <div className="flex items-start gap-3 rounded-2xl bg-foreground/[0.02] border border-foreground/[0.06] px-4 py-3">
-                      <LayoutGrid
-                        size={16}
-                        className="mt-0.5 shrink-0 text-primary-300"
-                        aria-hidden
-                      />
-                      <p className="text-xs text-default-500 leading-relaxed">
-                        <span className="font-medium text-foreground">
-                          Ports come next.
-                        </span>{" "}
-                        Once it is created, its front-panel layout opens: the
-                        blocks you draw there become its ports.
-                        {watchedKind === "ap" &&
-                          " An access point's uplink is built in."}
-                      </p>
-                    </div>
+                  <div className="flex items-start gap-3 rounded-2xl bg-foreground/[0.02] border border-foreground/[0.06] px-4 py-3">
+                    <LayoutGrid
+                      size={16}
+                      className="mt-0.5 shrink-0 text-primary-300"
+                      aria-hidden
+                    />
+                    <p className="text-xs text-default-500 leading-relaxed">
+                      <span className="font-medium text-foreground">
+                        Ports come next.
+                      </span>{" "}
+                      Once it is created, its front-panel layout opens: the
+                      blocks you draw there become its ports.
+                      {watchedKind === "ap" &&
+                        " An access point's uplink is built in."}
+                    </p>
                   </div>
                 )}
 
                 {/* Ports + connections (edit mode) */}
                 {isEdit && (
-                  <div className="pt-5 mt-1 border-t border-foreground/[0.05] space-y-3">
-                    <div className="flex items-center justify-between">
-                      <h3 className="text-[10px] uppercase tracking-[0.18em] text-default-500 font-medium pl-1">
+                  <ModalSection
+                    title={
+                      <>
                         Ports{" "}
-                        <span className="text-default-400 font-mono normal-case tracking-normal">
-                          ({ports.length})
+                        <span className="font-mono normal-case tracking-normal">
+                          {ports.length}
                         </span>
-                      </h3>
-                      <div className="flex items-center gap-2">
-                        {selectedPortIds.size >= 2 && canWrite && (
-                          <Button
-                            variant="ghost"
-                            type="button"
-                            size="sm"
-                            startContent={<Layers size={14} />}
-                            className="bg-primary/15 text-primary hover:bg-primary/25 !rounded-full font-medium"
-                            onPress={() => setBondCreateOpen(true)}
-                          >
-                            Bond {selectedPortIds.size} ports
-                          </Button>
-                        )}
-                      </div>
-                    </div>
+                      </>
+                    }
+                    right={
+                      selectedPortIds.size >= 2 && canWrite ? (
+                        <Button
+                          variant="ghost"
+                          type="button"
+                          size="sm"
+                          startContent={<Layers size={14} />}
+                          className="bg-primary/15 text-primary hover:bg-primary/25 !rounded-full font-medium"
+                          onPress={() => setBondCreateOpen(true)}
+                        >
+                          Bond {selectedPortIds.size} ports
+                        </Button>
+                      ) : undefined
+                    }
+                    className="gap-3"
+                  >
 
                     {detailQuery.isLoading ? (
                       <div className="rounded-2xl bg-foreground/[0.02] border border-foreground/[0.06] p-4 text-center text-xs text-default-500">
@@ -1033,18 +1029,22 @@ export function ApplianceFormModal({
                         </button>
                       )}
                     </p>
-                  </div>
+                  </ModalSection>
                 )}
 
                 {/* Bonds (edit mode) */}
                 {isEdit && myBonds.length > 0 && (
-                  <div className="pt-5 mt-1 border-t border-foreground/[0.05] space-y-3">
-                    <h3 className="text-[10px] uppercase tracking-[0.18em] text-default-500 font-medium pl-1 inline-flex items-center gap-1.5">
-                      <Layers size={12} /> Bonds{" "}
-                      <span className="text-default-400 font-mono normal-case tracking-normal">
-                        ({myBonds.length})
-                      </span>
-                    </h3>
+                  <ModalSection
+                    title={
+                      <>
+                        Bonds{" "}
+                        <span className="font-mono normal-case tracking-normal">
+                          {myBonds.length}
+                        </span>
+                      </>
+                    }
+                    className="gap-3"
+                  >
                     <div className="rounded-2xl bg-foreground/[0.02] border border-foreground/[0.06] divide-y divide-foreground/[0.05] overflow-hidden">
                       {myBonds.map((bond) => (
                         <div
@@ -1113,16 +1113,16 @@ export function ApplianceFormModal({
                         </div>
                       ))}
                     </div>
-                  </div>
+                  </ModalSection>
                 )}
 
                 {/* Live connection preview (read-only) */}
                 {isEdit && (
-                  <div className="pt-5 mt-1 border-t border-foreground/[0.05] space-y-3">
+                  <section className={`${modalSection} gap-3`}>
                     <button
                       type="button"
                       onClick={() => setPreviewOpen((v) => !v)}
-                      className="flex items-center gap-1.5 text-[10px] uppercase tracking-[0.18em] text-default-500 font-medium pl-1 hover:text-foreground transition-colors"
+                      className={`${eyebrow} -mb-1 flex items-center gap-1.5 self-start hover:text-foreground transition-colors`}
                     >
                       {previewOpen ? (
                         <ChevronDown size={12} />
@@ -1139,58 +1139,33 @@ export function ApplianceFormModal({
                         bonds={previewBonds}
                       />
                     )}
-                  </div>
+                  </section>
                 )}
 
-                {mutation.isError && (
-                  <div className="rounded-lg bg-danger/10 border border-danger/20 px-3 py-2 text-xs text-danger">
-                    {formatApiError(mutation.error, {
+                <ModalError>
+                  {mutation.isError &&
+                    formatApiError(mutation.error, {
                       conflict: "An appliance with this name already exists.",
                     })}
-                  </div>
-                )}
+                </ModalError>
               </form>
             </ModalBody>
 
-            <ModalFooter className="pt-4 flex items-center justify-between">
-              <div>
-                {isEdit && (
-                  <ReadOnlyTooltip show={!canWrite}>
-                    <Button
-                      variant="ghost"
-                      type="button"
-                      className="text-danger !rounded-2xl"
-                      startContent={<Trash2 size={14} />}
-                      isLoading={deleteMutation.isPending}
-                      isDisabled={!canWrite}
-                      onPress={() => setConfirmDeleteOpen(true)}
-                    >
-                      Delete
-                    </Button>
-                  </ReadOnlyTooltip>
-                )}
-              </div>
-              <div className="flex items-center gap-2">
+            <ModalFooter>
+              <Button variant="outline" onPress={close}>
+                Cancel
+              </Button>
+              <ReadOnlyTooltip show={!canWrite}>
                 <Button
-                  variant="ghost"
-                  className="!rounded-2xl"
-                  onPress={close}
+                  variant="primary"
+                  type="submit"
+                  form="appliance-form"
+                  isLoading={isSubmitting || mutation.isPending}
+                  isDisabled={!canWrite}
                 >
-                  Cancel
+                  {isEdit ? "Save changes" : "Create appliance"}
                 </Button>
-                <ReadOnlyTooltip show={!canWrite}>
-                  <Button
-                    variant="primary"
-                    type="submit"
-                    form="appliance-form"
-                    className="!rounded-2xl shadow-glow-sm font-medium"
-                    isLoading={isSubmitting || mutation.isPending}
-                    isDisabled={!canWrite}
-                  >
-                    {isEdit ? "Save changes" : "Create appliance"}
-                  </Button>
-                </ReadOnlyTooltip>
-              </div>
+              </ReadOnlyTooltip>
             </ModalFooter>
           </>
         )}
@@ -1202,31 +1177,13 @@ export function ApplianceFormModal({
         onClose={siteGuard.cancel}
       />
 
-      <ConfirmDialog
-        isOpen={confirmDeleteOpen}
-        onClose={() => setConfirmDeleteOpen(false)}
-        onConfirm={() => deleteMutation.mutate()}
-        title={appliance ? `Delete "${appliance.name}"?` : "Delete appliance?"}
-        description={
-          <>
-            This permanently removes the appliance and{" "}
-            <span className="text-foreground font-medium">cascade-deletes</span>{" "}
-            its ports and connections. This action cannot be undone.
-          </>
-        }
-        confirmLabel="Delete appliance"
-        cancelLabel="Cancel"
-        variant="danger"
-        icon={<Trash2 size={18} strokeWidth={2} />}
-        isLoading={deleteMutation.isPending}
-      />
-
       {/* Port edit. No add, no delete: the layout owns which ports exist. */}
       {isEdit && appliance && (
         <AppliancePortFormModal
           isOpen={!!editingPort}
           onClose={() => setEditingPort(null)}
           applianceId={appliance.id}
+          applianceName={appliance.name}
           applianceKind={appliance.kind}
           port={editingPort}
         />
@@ -1290,7 +1247,7 @@ export function ApplianceFormModal({
         }}
         title={
           confirmDeleteBond
-            ? `Remove bond "${confirmDeleteBond.name}"?`
+            ? <>Remove bond <span className="font-mono">{confirmDeleteBond.name}</span>?</>
             : "Remove bond?"
         }
         description={

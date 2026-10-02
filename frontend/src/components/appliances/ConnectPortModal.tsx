@@ -15,7 +15,8 @@ import { EntityAutocomplete } from "@/components/common/EntityAutocomplete";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { useTenant } from "@/auth/TenantContext";
 import { Button } from "@/components/ui/Button";
-import { Modal, ModalBody, ModalFooter, ModalHeader } from "@/components/ui/Modal";
+import { Segmented } from "@/components/common/Segmented";
+import { Modal, ModalBody, ModalError, ModalFooter, ModalHeader } from "@/components/ui/Modal";
 import { portName } from "@/lib/ports";
 import { fieldLabel } from "@/components/ui/fields";
 
@@ -88,7 +89,8 @@ export function ConnectPortModal({
 
   // The appliance whose port we are cabling, and the peer's — both needed to
   // name a port, since only an AP's port 0 is its intrinsic uplink (#136).
-  const sourceKind = appliances.find((a) => a.id === applianceId)?.kind;
+  const source = appliances.find((a) => a.id === applianceId);
+  const sourceKind = source?.kind;
   const peerKind = appliances.find((a) => a.id === peerApplianceId)?.kind;
 
   // Free ports of the selected peer appliance (excluding the source port).
@@ -138,52 +140,41 @@ export function ConnectPortModal({
         if (!open) onClose();
       }}
       size="lg"
+      fit
     >
       {(close) => (
         <>
-          <ModalHeader className="flex flex-col gap-0.5 pb-4">
-            <span className="text-[10px] uppercase tracking-[0.22em] text-primary-300 font-medium">
-              Connect port
-            </span>
-            <span className="text-xl font-semibold tracking-tight font-mono leading-tight">
-              {port
-                ? portName(port, sourceKind, { withLabel: true })
-                : "Connect"}
-            </span>
-          </ModalHeader>
+          <ModalHeader
+            title="Connect port"
+            context={
+              port && (
+                <>
+                  {source && (
+                    <>
+                      <span className="font-mono">{source.name}</span> ·{" "}
+                    </>
+                  )}
+                  {portName(port, sourceKind, { withLabel: true })}
+                </>
+              )
+            }
+          />
 
           <ModalBody className="py-5">
             <div className="space-y-5">
               {/* Target type toggle */}
-              <div>
-                <label className={fieldLabel}>Connect to</label>
-                <div className="grid grid-cols-2 gap-2">
-                  {(
-                    [
-                      { key: "interface", label: "Host interface", icon: Server },
-                      { key: "port", label: "Appliance port", icon: NetworkIcon },
-                    ] as const
-                  ).map(({ key, label, icon: Icon }) => {
-                    const selected = targetType === key;
-                    return (
-                      <button
-                        key={key}
-                        type="button"
-                        onClick={() => setTargetType(key)}
-                        className={
-                          "flex items-center justify-center gap-2 rounded-2xl border p-3 transition-colors " +
-                          (selected
-                            ? "border-primary/60 bg-primary/10 text-primary"
-                            : "border-foreground/[0.08] bg-foreground/[0.03] text-default-500 hover:text-foreground hover:bg-foreground/[0.05]")
-                        }
-                        aria-pressed={selected}
-                      >
-                        <Icon size={16} strokeWidth={1.75} />
-                        <span className="text-sm font-medium">{label}</span>
-                      </button>
-                    );
-                  })}
-                </div>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <span className={`${fieldLabel} mb-0`}>Connect to</span>
+                <Segmented<TargetType>
+                  label="Connect to"
+                  value={targetType}
+                  onChange={setTargetType}
+                  size="sm"
+                  options={[
+                    { id: "interface", label: "Host interface", icon: <Server size={12} aria-hidden /> },
+                    { id: "port", label: "Appliance port", icon: <NetworkIcon size={12} aria-hidden /> },
+                  ]}
+                />
               </div>
 
               {targetType === "interface" ? (
@@ -282,23 +273,18 @@ export function ConnectPortModal({
                 Already-connected ports and interfaces are hidden.
               </p>
 
-              {mutation.isError && (
-                <div className="rounded-lg bg-danger/10 border border-danger/20 px-3 py-2 text-xs text-danger">
-                  {formatApiError(mutation.error)}
-                </div>
-              )}
+              <ModalError>{mutation.isError && formatApiError(mutation.error)}</ModalError>
             </div>
           </ModalBody>
 
-          <ModalFooter className="pt-4">
-            <Button variant="ghost" className="!rounded-2xl" onPress={close}>
+          <ModalFooter>
+            <Button variant="outline" onPress={close}>
               Cancel
             </Button>
             <ReadOnlyTooltip show={!canWrite}>
               <Button
                 type="button"
                 variant="primary"
-                className="!rounded-2xl shadow-glow-sm font-medium"
                 isLoading={mutation.isPending}
                 isDisabled={!canWrite || !canSubmit}
                 onPress={() => mutation.mutate()}
