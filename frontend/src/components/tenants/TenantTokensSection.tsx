@@ -135,7 +135,7 @@ export function TenantTokensSection({
               <TextInput
                 {...field}
                 aria-label="Token name"
-                placeholder="Name (e.g. speedtest-agent)"
+                placeholder="Name (e.g. backup-script)"
                 isInvalid={!!errors.name}
                 errorMessage={errors.name?.message}
               />

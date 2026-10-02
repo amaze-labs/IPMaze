@@ -3,13 +3,19 @@
  * label / integration-owned pills, and the search box — free text, or an
  * exact IPv4 / MAC answered by the interface that owns it.
  *
+ * Integration-owned rows (`external_source`) exist only when a sync runs, so
+ * the integration-owned pill exists only while some host — any row, not just
+ * the scoped ones — carries one (`anyMirrored`, #190); a `mirrored` filter
+ * left on when the last such host goes is reset, never left narrowing the
+ * list to nothing behind a pill that is gone.
+ *
  * The scope is structural (it decides which rows the tree is built from);
  * the pills and the text are a *match* the tree applies with
  * `visibleWithContext`, so a non-matching node above a match stays as
  * context. An address query matches nothing by itself: the list stays whole
  * and the page opens the path to the owner instead.
  */
-import { useCallback, useMemo } from "react";
+import { useCallback, useEffect, useMemo } from "react";
 import { useSearchParams } from "react-router-dom";
 
 import type { HostKind, HostOverview, HostOverviewInterface } from "@/api/schemas";
@@ -22,7 +28,8 @@ export interface HostsFilters {
   kind: HostKind | null;
   /** AND: a host must carry every one. */
   labelIds: string[];
-  /** Integration-owned rows only (`external_source` set). */
+  /** Integration-owned rows only (`external_source` set). Only offered,
+   *  and only kept, while some host has one (`anyMirrored`). */
   mirrored: boolean;
 }
 
@@ -59,7 +66,14 @@ export function useHostsFilters(rows: HostOverview[], siteNameById: (id: string)
   const patch = useCallback((p: Partial<HostsFilters>) => setFilters({ ...filters, ...p }), [filters, setFilters]);
   const clear = useCallback(() => setFilters({ ...EMPTY_HOSTS_FILTERS, siteId: filters.siteId }), [filters.siteId, setFilters]);
 
-  const { siteId, kind, labelIds, mirrored } = filters;
+  // Over every row, not the scoped ones: the pill is about the inventory.
+  const anyMirrored = useMemo(() => rows.some((r) => r.external_source != null), [rows]);
+  useEffect(() => {
+    if (filters.mirrored && !anyMirrored) setFilters({ ...filters, mirrored: false });
+  }, [anyMirrored, filters, setFilters]);
+
+  const { siteId, kind, labelIds } = filters;
+  const mirrored = filters.mirrored && anyMirrored;
   const query = filters.search.trim();
   const isAddress = query !== "" && (canonicalIp(query) !== null || normalizeMac(query) !== null);
   const text = isAddress ? "" : query;
@@ -115,5 +129,7 @@ export function useHostsFilters(rows: HostOverview[], siteNameById: (id: string)
     hit,
     /** Something beyond the scope narrows the list (for "Clear filters"). */
     hasFilters: pillsActive || query !== "",
+    /** Some host is integration-owned: the toolbar offers that pill. */
+    anyMirrored,
   };
 }

@@ -239,6 +239,9 @@ export function HostFlatTable({
     );
 
   const rowProps = { cols, colSpan, hostsById, siteName: siteNameById, density, canWrite, onEdit, onTogglePanel };
+  // The legend explains only the glyphs on screen: "mirrored" exists only
+  // when an integration fills some row (#190).
+  const anyMirrored = useMemo(() => rows.some((r) => r.external_source != null), [rows]);
 
   return (
     <div className={`${section} overflow-hidden`}>
@@ -333,7 +336,9 @@ export function HostFlatTable({
       <div className="max-md:hidden flex flex-wrap items-center gap-4 px-4 py-2.5 border-t border-foreground/[0.08] text-[11px] text-default-400">
         <span className="inline-flex items-center gap-1.5"><HardDrive size={12} aria-hidden />physical</span>
         <span className="inline-flex items-center gap-1.5"><Cpu size={12} className="text-secondary" aria-hidden />virtual</span>
-        <span className="inline-flex items-center gap-1.5"><RefreshCw size={12} className="text-secondary" aria-hidden />mirrored by an integration</span>
+        {anyMirrored && (
+          <span className="inline-flex items-center gap-1.5"><RefreshCw size={12} className="text-secondary" aria-hidden />mirrored by an integration</span>
+        )}
         <span className="inline-flex items-center gap-1.5">
           <i className="inline-block w-3.5 border-t border-dashed border-default-400" aria-hidden />
           derived hypervisor cluster

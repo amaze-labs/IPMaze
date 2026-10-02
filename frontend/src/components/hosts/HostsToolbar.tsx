@@ -2,7 +2,8 @@
  * The hosts list's toolbar (spec §3.2): search with the IP / MAC answer
  * strip, Tree | Flat, Expand / Collapse all (tree) or Group by + phone sort
  * (flat), density; then the site scope and the kind / label /
- * integration-owned pills. Stateless: the page owns every value.
+ * integration-owned pills — the last only when some host is mirrored by an
+ * integration (`withMirrored`, #190). Stateless: the page owns every value.
  */
 import type { ReactNode, RefObject } from "react";
 import { Link } from "react-router-dom";
@@ -33,6 +34,9 @@ export interface HostsToolbarProps {
   onOpenHit: (hostId: string) => void;
   /** Labels carried by at least one host, by name. */
   labels: Ref[];
+  /** Some host (any, not just the scoped ones) has `external_source`:
+   *  offers the integration-owned pill. */
+  withMirrored: boolean;
   sites: Site[];
   view: HostsView;
   onViewChange: (v: HostsView) => void;
@@ -261,10 +265,14 @@ export function HostsToolbar(p: HostsToolbarProps) {
               {l.name}
             </Pill>
           ))}
-          <span className="ml-2" />
-          <Pill on={filters.mirrored} onToggle={() => onPatch({ mirrored: !filters.mirrored })}>
-            <RefreshCw size={12} className="text-secondary" aria-hidden /> Integration-owned
-          </Pill>
+          {p.withMirrored && (
+            <>
+              <span className="ml-2" />
+              <Pill on={filters.mirrored} onToggle={() => onPatch({ mirrored: !filters.mirrored })}>
+                <RefreshCw size={12} className="text-secondary" aria-hidden /> Integration-owned
+              </Pill>
+            </>
+          )}
         </div>
       </div>
     </div>

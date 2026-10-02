@@ -317,6 +317,7 @@ export function HostsPage() {
             hit={f.hit}
             onOpenHit={setOpenPanelId}
             labels={labels}
+            withMirrored={f.anyMirrored}
             sites={sites}
             view={view}
             onViewChange={setView}
