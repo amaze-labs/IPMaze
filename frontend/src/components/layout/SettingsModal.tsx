@@ -20,7 +20,6 @@ import {
   Trash2,
   Upload,
   User as UserIcon,
-  X,
 } from "lucide-react";
 
 import { useAuth } from "@/auth/AuthContext";
@@ -38,6 +37,7 @@ import { exportAll, importAll } from "@/api/endpoints/transfer";
 import { deletePersonalWorkspace } from "@/api/endpoints/workspace";
 import { ConvertToTenantModal } from "@/components/layout/ConvertToTenantModal";
 import { MfaSection } from "@/components/settings/MfaSection";
+import { PasswordChecklist } from "@/components/auth/PasswordChecklist";
 import { ApiError } from "@/api/client";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { ACCENT_PRESETS, useTheme } from "@/theme/ThemeContext";
@@ -605,11 +605,10 @@ export function SettingsModal({
           if (!open) onClose();
         }}
         size="xl"
-        // The one departure from the standard modal: a rounder corner. The
-        // height is fixed from `sm` up, so switching tabs never resizes the
-        // dialog and moves the tab bar under the pointer; a taller tab
+        // The height is fixed from `sm` up, so switching tabs never resizes
+        // the dialog and moves the tab bar under the pointer; a taller tab
         // scrolls inside the body.
-        className="sm:!rounded-3xl sm:h-[min(85vh,760px)]"
+        className="sm:h-[min(85vh,760px)]"
       >
         {(close) => (
           <>
@@ -933,32 +932,11 @@ export function SettingsModal({
                               />
                             </div>
                           </div>
-                          {passwordChecks.length > 0 && (
-                            <ul
-                              className="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-0.5"
-                              aria-label="Password requirements">
-                              {passwordChecks.map((c) => (
-                                <li
-                                  key={c.label}
-                                  className={`flex items-center gap-1.5 text-[11px] transition-colors ${
-                                    c.ok ? "text-success" : "text-default-500"
-                                  }`}>
-                                  {c.ok ? (
-                                    <Check size={12} strokeWidth={2.5} />
-                                  ) : (
-                                    <X size={12} strokeWidth={2.5} />
-                                  )}
-                                  <span>{c.label}</span>
-                                </li>
-                              ))}
-                            </ul>
-                          )}
-                          {policyQuery.data?.breach_check_enabled && (
-                            <p className="text-[10px] text-default-500 italic mt-1.5">
-                              Passwords are also checked against known data
-                              breaches on submit.
-                            </p>
-                          )}
+                          <PasswordChecklist
+                            checks={passwordChecks}
+                            breachCheck={!!policyQuery.data?.breach_check_enabled}
+                            columns={2}
+                          />
                           {passwordError && (
                             <p className="text-[11px] text-danger">
                               {passwordError}
