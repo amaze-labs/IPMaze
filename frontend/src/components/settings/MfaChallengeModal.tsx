@@ -4,13 +4,14 @@ import { ApiError } from "@/api/client";
 import { codeInputClassName, fieldLabel } from "@/components/settings/mfaStyles";
 import { Button } from "@/components/ui/Button";
 import { TextInput } from "@/components/ui/fields";
-import { Modal, ModalBody, ModalFooter, ModalHeader } from "@/components/ui/Modal";
+import { Modal, ModalBody, ModalError, ModalFooter, ModalHeader } from "@/components/ui/Modal";
 
 interface MfaChallengeModalProps {
   isOpen: boolean;
   onClose: () => void;
-  eyebrow: string;
   title: string;
+  /** The muted line under the title: what the action applies to. */
+  context?: ReactNode;
   description: ReactNode;
   /** Ask for the account password as well (turning MFA off does). */
   needsPassword?: boolean;
@@ -27,8 +28,8 @@ interface MfaChallengeModalProps {
 export function MfaChallengeModal({
   isOpen,
   onClose,
-  eyebrow,
   title,
+  context,
   description,
   needsPassword = false,
   allowRecoveryCode = false,
@@ -79,17 +80,11 @@ export function MfaChallengeModal({
         if (!open) onClose();
       }}
       size="sm"
+      fit
     >
       {(close) => (
         <>
-          <ModalHeader className="flex flex-col gap-0.5 pb-4">
-            <span className="text-[10px] uppercase tracking-[0.22em] text-primary-300 font-medium">
-              {eyebrow}
-            </span>
-            <span className="text-xl font-semibold tracking-tight leading-tight">
-              {title}
-            </span>
-          </ModalHeader>
+          <ModalHeader title={title} context={context} />
           <ModalBody className="py-5">
             <form
               id="mfa-challenge-form"
@@ -137,22 +132,17 @@ export function MfaChallengeModal({
                   inputClassName={codeInputClassName}
                 />
               </div>
-              {error && (
-                <div className="rounded-lg bg-danger/10 border border-danger/20 px-3 py-2 text-xs text-danger">
-                  {error}
-                </div>
-              )}
+              <ModalError>{error}</ModalError>
             </form>
           </ModalBody>
-          <ModalFooter className="pt-4">
-            <Button variant="ghost" className="!rounded-2xl" onPress={close}>
+          <ModalFooter>
+            <Button variant="outline" onPress={close}>
               Cancel
             </Button>
             <Button
               type="submit"
               form="mfa-challenge-form"
               variant={submitColor}
-              className="!rounded-2xl font-medium"
               isLoading={submitting}
               isDisabled={!canSubmit}
             >

@@ -23,7 +23,7 @@ const dividerSection = "pt-4 mt-4 border-t border-foreground/[0.06]";
  *  caller gates on that); status comes from GET /api/users/me/mfa. */
 export function MfaSection() {
   const queryClient = useQueryClient();
-  const { refresh } = useAuth();
+  const { user, refresh } = useAuth();
   const statusQuery = useQuery({ queryKey: ["mfa-status"], queryFn: getMfaStatus });
 
   const [setupOpen, setSetupOpen] = useState(false);
@@ -53,6 +53,8 @@ export function MfaSection() {
   const status = statusQuery.data;
   const remaining = status?.recovery_codes_remaining ?? 0;
   const lowOnCodes = !!status?.enabled && remaining <= 2;
+  // The modals' context line: the account they act on.
+  const account = user ? <span className="font-mono">{user.username}</span> : undefined;
 
   return (
     <section className={dividerSection}>
@@ -135,8 +137,8 @@ export function MfaSection() {
       <MfaChallengeModal
         isOpen={disableOpen}
         onClose={() => setDisableOpen(false)}
-        eyebrow="Turn off"
         title="Turn off two-factor authentication?"
+        context={account}
         description="Your account will be protected by the password alone. Confirm with your password and a current code (a recovery code works too)."
         needsPassword
         allowRecoveryCode
@@ -148,8 +150,8 @@ export function MfaSection() {
       <MfaChallengeModal
         isOpen={regenOpen}
         onClose={() => setRegenOpen(false)}
-        eyebrow="Recovery codes"
-        title="Generate a new set?"
+        title="Generate new recovery codes?"
+        context={account}
         description="The 10 codes you have now stop working and a fresh set is shown once. Confirm with a code from your authenticator app."
         submitLabel="Generate"
         onSubmit={async (_password, code) => {
@@ -163,18 +165,12 @@ export function MfaSection() {
           if (!open) setNewCodes(null);
         }}
         size="md"
+        fit
         isDismissable={false}
         isKeyboardDismissDisabled
         hideCloseButton
       >
-        <ModalHeader className="flex flex-col gap-0.5 pb-4">
-          <span className="text-[10px] uppercase tracking-[0.22em] text-primary-300 font-medium">
-            Recovery codes
-          </span>
-          <span className="text-xl font-semibold tracking-tight leading-tight">
-            Your new recovery codes
-          </span>
-        </ModalHeader>
+        <ModalHeader title="Your new recovery codes" context={account} />
         <ModalBody className="py-5">
           {newCodes && (
             <RecoveryCodes codes={newCodes} onDone={() => setNewCodes(null)} />

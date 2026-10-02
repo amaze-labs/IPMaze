@@ -7,7 +7,7 @@ import { RecoveryCodes } from "@/components/settings/RecoveryCodes";
 import { codeInputClassName, fieldLabel } from "@/components/settings/mfaStyles";
 import { Button } from "@/components/ui/Button";
 import { TextInput } from "@/components/ui/fields";
-import { Modal, ModalBody, ModalFooter, ModalHeader } from "@/components/ui/Modal";
+import { Modal, ModalBody, ModalError, ModalFooter, ModalHeader } from "@/components/ui/Modal";
 
 interface MfaSetupModalProps {
   isOpen: boolean;
@@ -94,6 +94,7 @@ export function MfaSetupModal({ isOpen, onClose, onEnabled }: MfaSetupModalProps
         if (!open) onClose();
       }}
       size="md"
+      fit
       // Step 3 shows the recovery codes once: no click-away, no Esc.
       isDismissable={step !== "codes"}
       isKeyboardDismissDisabled={step === "codes"}
@@ -101,14 +102,7 @@ export function MfaSetupModal({ isOpen, onClose, onEnabled }: MfaSetupModalProps
     >
       {(close) => (
         <>
-          <ModalHeader className="flex flex-col gap-0.5 pb-4">
-            <span className="text-[10px] uppercase tracking-[0.22em] text-primary-300 font-medium">
-              {STEP_LABEL[step]}
-            </span>
-            <span className="text-xl font-semibold tracking-tight leading-tight">
-              Two-factor authentication
-            </span>
-          </ModalHeader>
+          <ModalHeader title="Turn on two-factor authentication" context={STEP_LABEL[step]} />
 
           <ModalBody className="py-5">
             {step === "password" && (
@@ -139,11 +133,7 @@ export function MfaSetupModal({ isOpen, onClose, onEnabled }: MfaSetupModalProps
                     autoFocus
                   />
                 </div>
-                {error && (
-                  <div className="rounded-lg bg-danger/10 border border-danger/20 px-3 py-2 text-xs text-danger">
-                    {error}
-                  </div>
-                )}
+                <ModalError>{error}</ModalError>
               </form>
             )}
 
@@ -159,7 +149,7 @@ export function MfaSetupModal({ isOpen, onClose, onEnabled }: MfaSetupModalProps
                 <div className="flex flex-col items-center gap-3">
                   {/* White ground on purpose — scanners assume dark modules
                       on light background (same as the Wi-Fi QR). */}
-                  <div className="bg-white p-4 rounded-2xl shadow-glow-sm ring-inner-soft">
+                  <div className="bg-white p-4 rounded-2xl ring-inner-soft">
                     <QRCodeSVG
                       value={setup.otpauth_uri}
                       size={176}
@@ -204,11 +194,7 @@ export function MfaSetupModal({ isOpen, onClose, onEnabled }: MfaSetupModalProps
                     inputClassName={codeInputClassName}
                   />
                 </div>
-                {error && (
-                  <div className="rounded-lg bg-danger/10 border border-danger/20 px-3 py-2 text-xs text-danger">
-                    {error}
-                  </div>
-                )}
+                <ModalError>{error}</ModalError>
               </form>
             )}
 
@@ -218,15 +204,14 @@ export function MfaSetupModal({ isOpen, onClose, onEnabled }: MfaSetupModalProps
           </ModalBody>
 
           {step !== "codes" && (
-            <ModalFooter className="pt-4">
-              <Button variant="ghost" className="!rounded-2xl" onPress={close}>
+            <ModalFooter>
+              <Button variant="outline" onPress={close}>
                 Cancel
               </Button>
               <Button
                 type="submit"
                 form="mfa-setup-form"
                 variant="primary"
-                className="!rounded-2xl shadow-glow-sm font-medium"
                 isLoading={submitting}
                 isDisabled={step === "password" ? !password : !code.trim()}
               >

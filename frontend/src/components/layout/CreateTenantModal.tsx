@@ -3,12 +3,13 @@ import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation } from "@tanstack/react-query";
 
+import { formatApiError } from "@/api/client";
 import { TenantCreate, TenantCreateSchema } from "@/api/schemas";
 import { createTenant } from "@/api/endpoints/tenants";
 import { useTenant } from "@/auth/TenantContext";
 import { Button } from "@/components/ui/Button";
 import { TextAreaInput, TextInput, fieldLabel, fieldLabelSuffix } from "@/components/ui/fields";
-import { Modal, ModalBody, ModalFooter, ModalHeader } from "@/components/ui/Modal";
+import { Modal, ModalBody, ModalError, ModalFooter, ModalHeader } from "@/components/ui/Modal";
 
 interface CreateTenantModalProps {
   isOpen: boolean;
@@ -50,21 +51,14 @@ export function CreateTenantModal({ isOpen, onClose }: CreateTenantModalProps) {
         if (!open) onClose();
       }}
       size="md"
+      fit
     >
       {(close) => (
         <>
-          <ModalHeader className="flex flex-col gap-2 pb-4">
-            <span className="text-[10px] uppercase tracking-[0.22em] text-primary-300 font-medium">
-              New workspace
-            </span>
-            <span className="text-xl font-semibold tracking-tight leading-tight">
-              Create a tenant
-            </span>
-            <span className="text-sm text-default-500 font-normal tracking-normal normal-case leading-relaxed">
-              A shared workspace you can invite others into. You'll be its
-              first admin.
-            </span>
-          </ModalHeader>
+          <ModalHeader
+            title="New tenant"
+            context="A shared workspace you can invite others into. You'll be its first admin."
+          />
 
           <ModalBody className="py-5">
             <form
@@ -117,23 +111,18 @@ export function CreateTenantModal({ isOpen, onClose }: CreateTenantModalProps) {
                 />
               </div>
 
-              {mutation.isError && (
-                <div className="rounded-lg bg-danger/10 border border-danger/20 px-3 py-2 text-xs text-danger">
-                  {(mutation.error as Error).message}
-                </div>
-              )}
+              <ModalError>{mutation.isError && formatApiError(mutation.error)}</ModalError>
             </form>
           </ModalBody>
 
-          <ModalFooter className="pt-4 flex items-center justify-end gap-2">
-            <Button variant="ghost" className="!rounded-2xl" onPress={close}>
+          <ModalFooter>
+            <Button variant="outline" onPress={close}>
               Cancel
             </Button>
             <Button
               type="submit"
               form="create-tenant-form"
               variant="primary"
-              className="!rounded-2xl shadow-glow-sm font-medium"
               isLoading={isSubmitting || mutation.isPending}
             >
               Create tenant
