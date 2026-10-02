@@ -188,6 +188,10 @@ export function ModalFooter({
   );
 }
 
+/** The box of a form modal's section, for one whose heading row is its own
+ *  (a field that brings a Segmented with its eyebrow). */
+export const modalSection = "flex flex-col gap-4 rounded-[18px] border border-foreground/[0.06] bg-background/60 p-4";
+
 /** A section of a form modal: the PanelLayoutModal box with an eyebrow
  *  heading ("Addressing", "Location"). */
 export function ModalSection({
@@ -203,7 +207,7 @@ export function ModalSection({
   children: ReactNode;
 }) {
   return (
-    <section className={cn("flex flex-col gap-4 rounded-[18px] border border-foreground/[0.06] bg-background/60 p-4", className)}>
+    <section className={cn(modalSection, className)}>
       <div className="-mb-1 flex flex-wrap items-center gap-2">
         <h3 className={eyebrow}>{title}</h3>
         {right != null && <div className="ml-auto">{right}</div>}

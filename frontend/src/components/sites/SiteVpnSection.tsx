@@ -14,7 +14,7 @@ import { Button } from "@/components/ui/Button";
 import { Tooltip } from "@/components/ui/Tooltip";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { SiteVpnAddRow, invalidateSiteVpns } from "./SiteVpnAddRow";
-import { fieldLabel } from "@/components/ui/fields";
+import { ModalSection } from "@/components/ui/Modal";
 
 /**
  * The per-tunnel actions: swap the stored A/B roles, and delete. `vpn` is
@@ -120,13 +120,7 @@ export function SiteVpnSection({ siteId }: { siteId: string }) {
   }, [sitesQuery.data]);
 
   return (
-    <div className="space-y-3">
-      <div className="flex items-baseline justify-between">
-        <span className={fieldLabel + " !mb-0"}>Site-to-site VPNs</span>
-        <span className="text-[10px] text-default-500 font-mono">
-          {vpns.length}
-        </span>
-      </div>
+    <ModalSection title="Site-to-site VPNs" right={<span className="text-xs text-default-400">{vpns.length}</span>}>
 
       {/* Existing tunnels */}
       {vpns.length > 0 && (
@@ -166,6 +160,6 @@ export function SiteVpnSection({ siteId }: { siteId: string }) {
       )}
 
       <SiteVpnAddRow siteId={siteId} />
-    </div>
+    </ModalSection>
   );
 }

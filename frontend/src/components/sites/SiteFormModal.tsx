@@ -2,13 +2,11 @@ import { useEffect, useState } from "react";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Trash2 } from "lucide-react";
-import { format, formatDistanceToNow } from "date-fns";
 
+import { formatApiError } from "@/api/client";
 import { Site, SiteCreate, SiteCreateSchema } from "@/api/schemas";
-import { createSite, updateSite, deleteSite } from "@/api/endpoints/sites";
-import { ConfirmDialog } from "@/components/common/ConfirmDialog";
-import { UuidChip } from "@/components/common/UuidChip";
+import { createSite, updateSite } from "@/api/endpoints/sites";
+import { eyebrow } from "@/components/common/Section";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { useTenant } from "@/auth/TenantContext";
 import { Button } from "@/components/ui/Button";
@@ -19,8 +17,15 @@ import {
   fieldLabel,
   fieldLabelSuffix,
 } from "@/components/ui/fields";
-import { Modal, ModalBody, ModalFooter, ModalHeader } from "@/components/ui/Modal";
-import { Tooltip } from "@/components/ui/Tooltip";
+import {
+  Modal,
+  ModalBody,
+  ModalError,
+  ModalFooter,
+  ModalHeader,
+  ModalSection,
+  modalSection,
+} from "@/components/ui/Modal";
 import { SiteLookField, siteLookMode, type SiteLookMode } from "./SiteLookField";
 import { SiteVpnSection } from "./SiteVpnSection";
 
@@ -33,9 +38,6 @@ interface SiteFormModalProps {
    * update). Lets a parent form select a site it just created inline.
    */
   onCreated?: (site: Site) => void;
-  /** Fired after the site was deleted from the editor: a page showing that
-   *  site (its detail) has nothing left to show and can navigate away. */
-  onDeleted?: () => void;
 }
 
 export function SiteFormModal({
@@ -43,7 +45,6 @@ export function SiteFormModal({
   onClose,
   site,
   onCreated,
-  onDeleted,
 }: SiteFormModalProps) {
   const queryClient = useQueryClient();
   const { canWrite } = useTenant();
@@ -119,8 +120,6 @@ export function SiteFormModal({
     },
   });
 
-  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
-
   const onSubmit = (data: SiteCreate) => {
     let look: Pick<SiteCreate, "icon_emoji" | "image_base64">;
     if (lookMode === "emoji") {
@@ -137,28 +136,7 @@ export function SiteFormModal({
     mutation.mutate({ ...data, ...look });
   };
 
-  const deleteMutation = useMutation({
-    mutationFn: async () => deleteSite(site!.id),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["sites"] });
-      // The DB cascades the site's networks (and their interfaces): the
-      // networks list and its usage / addresses must not keep showing them.
-      queryClient.invalidateQueries({ queryKey: ["networks"] });
-      queryClient.invalidateQueries({ queryKey: ["interfaces"] });
-      queryClient.invalidateQueries({ queryKey: ["hosts"] });
-      queryClient.invalidateQueries({ queryKey: ["topology"] });
-      setConfirmDeleteOpen(false);
-      onClose();
-      onDeleted?.();
-    },
-  });
-
-  const onDeleteClick = () => {
-    if (site) setConfirmDeleteOpen(true);
-  };
-
   return (
-    <>
     <Modal
       isOpen={isOpen}
       onOpenChange={(open) => {
@@ -168,25 +146,16 @@ export function SiteFormModal({
     >
       {(close) => (
         <>
-          <ModalHeader className="flex flex-col gap-2 pb-4">
-            <span className="text-[10px] uppercase tracking-[0.22em] text-primary-300 font-medium">
-              {isEdit ? "Edit site" : "New site"}
-            </span>
-            <span className="text-xl font-semibold tracking-tight leading-tight">
-              {isEdit ? site!.name : "Add a new physical location"}
-            </span>
-            {isEdit && site && (
-              <div className="pt-0.5">
-                <UuidChip value={site.id} truncate={false} />
-              </div>
-            )}
-          </ModalHeader>
+          <ModalHeader
+            title={isEdit ? "Edit site" : "New site"}
+            context={isEdit ? site!.name : "A physical location"}
+          />
 
-          <ModalBody className="py-5">
+          <ModalBody className="gap-5 py-5">
             <form
               id="site-form"
               onSubmit={handleSubmit(onSubmit)}
-              className="space-y-5"
+              className="flex flex-col gap-5"
             >
               <div>
                 <label htmlFor="site-name" className={fieldLabel}>
@@ -232,318 +201,248 @@ export function SiteFormModal({
                 />
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label htmlFor="site-lat" className={fieldLabel}>
-                    Latitude
-                  </label>
-                  <Controller
-                    control={control}
-                    name="latitude"
-                    render={({ field }) => (
-                      <TextInput
-                        id="site-lat"
-                        aria-label="Latitude"
-                        value={
-                          field.value === undefined || Number.isNaN(field.value)
-                            ? ""
-                            : String(field.value)
-                        }
-                        onChange={(e) => {
-                          const v = e.target.value;
-                          field.onChange(v === "" ? undefined : parseFloat(v));
-                        }}
-                        type="number"
-                        step="any"
-                        isRequired
-                        isInvalid={!!errors.latitude}
-                        errorMessage={errors.latitude?.message}
-                      />
-                    )}
-                  />
+              <ModalSection title="Location">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label htmlFor="site-lat" className={fieldLabel}>
+                      Latitude
+                    </label>
+                    <Controller
+                      control={control}
+                      name="latitude"
+                      render={({ field }) => (
+                        <TextInput
+                          id="site-lat"
+                          aria-label="Latitude"
+                          value={
+                            field.value === undefined || Number.isNaN(field.value)
+                              ? ""
+                              : String(field.value)
+                          }
+                          onChange={(e) => {
+                            const v = e.target.value;
+                            field.onChange(v === "" ? undefined : parseFloat(v));
+                          }}
+                          type="number"
+                          step="any"
+                          inputClassName="font-mono"
+                          isRequired
+                          isInvalid={!!errors.latitude}
+                          errorMessage={errors.latitude?.message}
+                        />
+                      )}
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="site-lng" className={fieldLabel}>
+                      Longitude
+                    </label>
+                    <Controller
+                      control={control}
+                      name="longitude"
+                      render={({ field }) => (
+                        <TextInput
+                          id="site-lng"
+                          aria-label="Longitude"
+                          value={
+                            field.value === undefined || Number.isNaN(field.value)
+                              ? ""
+                              : String(field.value)
+                          }
+                          onChange={(e) => {
+                            const v = e.target.value;
+                            field.onChange(v === "" ? undefined : parseFloat(v));
+                          }}
+                          type="number"
+                          step="any"
+                          inputClassName="font-mono"
+                          isRequired
+                          isInvalid={!!errors.longitude}
+                          errorMessage={errors.longitude?.message}
+                        />
+                      )}
+                    />
+                  </div>
                 </div>
-                <div>
-                  <label htmlFor="site-lng" className={fieldLabel}>
-                    Longitude
-                  </label>
-                  <Controller
-                    control={control}
-                    name="longitude"
-                    render={({ field }) => (
-                      <TextInput
-                        id="site-lng"
-                        aria-label="Longitude"
-                        value={
-                          field.value === undefined || Number.isNaN(field.value)
-                            ? ""
-                            : String(field.value)
-                        }
-                        onChange={(e) => {
-                          const v = e.target.value;
-                          field.onChange(v === "" ? undefined : parseFloat(v));
-                        }}
-                        type="number"
-                        step="any"
-                        isRequired
-                        isInvalid={!!errors.longitude}
-                        errorMessage={errors.longitude?.message}
-                      />
-                    )}
-                  />
-                </div>
-              </div>
 
-              {/* Bandwidth */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              </ModalSection>
+
+              <ModalSection title="Uplink">
+                {/* Bandwidth */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label htmlFor="site-download" className={fieldLabel}>
+                      Download (Mbps){" "}
+                      <span className={fieldLabelSuffix}>
+                        (optional)
+                      </span>
+                    </label>
+                    <Controller
+                      control={control}
+                      name="download_mbps"
+                      render={({ field }) => (
+                        <TextInput
+                          id="site-download"
+                          aria-label="Download Mbps"
+                          value={
+                            field.value === undefined ||
+                            field.value === null ||
+                            Number.isNaN(field.value)
+                              ? ""
+                              : String(field.value)
+                          }
+                          onChange={(e) => {
+                            const v = e.target.value;
+                            field.onChange(v === "" ? null : parseFloat(v));
+                          }}
+                          type="number"
+                          step="any"
+                          min={0}
+                          isInvalid={!!errors.download_mbps}
+                          errorMessage={errors.download_mbps?.message}
+                        />
+                      )}
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="site-upload" className={fieldLabel}>
+                      Upload (Mbps){" "}
+                      <span className={fieldLabelSuffix}>
+                        (optional)
+                      </span>
+                    </label>
+                    <Controller
+                      control={control}
+                      name="upload_mbps"
+                      render={({ field }) => (
+                        <TextInput
+                          id="site-upload"
+                          aria-label="Upload Mbps"
+                          value={
+                            field.value === undefined ||
+                            field.value === null ||
+                            Number.isNaN(field.value)
+                              ? ""
+                              : String(field.value)
+                          }
+                          onChange={(e) => {
+                            const v = e.target.value;
+                            field.onChange(v === "" ? null : parseFloat(v));
+                          }}
+                          type="number"
+                          step="any"
+                          min={0}
+                          isInvalid={!!errors.upload_mbps}
+                          errorMessage={errors.upload_mbps?.message}
+                        />
+                      )}
+                    />
+                  </div>
+                </div>
+
+                {/* Public subnet (CIDR) */}
                 <div>
-                  <label htmlFor="site-download" className={fieldLabel}>
-                    Download (Mbps){" "}
+                  <label htmlFor="site-public-subnet" className={fieldLabel}>
+                    Public subnet (CIDR){" "}
                     <span className={fieldLabelSuffix}>
                       (optional)
                     </span>
                   </label>
                   <Controller
                     control={control}
-                    name="download_mbps"
+                    name="public_subnet"
                     render={({ field }) => (
                       <TextInput
-                        id="site-download"
-                        aria-label="Download Mbps"
-                        value={
-                          field.value === undefined ||
-                          field.value === null ||
-                          Number.isNaN(field.value)
-                            ? ""
-                            : String(field.value)
-                        }
-                        onChange={(e) => {
-                          const v = e.target.value;
-                          field.onChange(v === "" ? null : parseFloat(v));
-                        }}
-                        type="number"
-                        step="any"
-                        min={0}
-                        isInvalid={!!errors.download_mbps}
-                        errorMessage={errors.download_mbps?.message}
+                        id="site-public-subnet"
+                        aria-label="Public subnet"
+                        value={field.value ?? ""}
+                        onChange={(e) => field.onChange(e.target.value)}
+                        isInvalid={!!errors.public_subnet}
+                        errorMessage={errors.public_subnet?.message}
+                        inputClassName="font-mono"
+                        autoCapitalize="off"
+                        autoCorrect="off"
+                        spellCheck="false"
                       />
                     )}
                   />
                 </div>
-                <div>
-                  <label htmlFor="site-upload" className={fieldLabel}>
-                    Upload (Mbps){" "}
-                    <span className={fieldLabelSuffix}>
-                      (optional)
-                    </span>
-                  </label>
-                  <Controller
-                    control={control}
-                    name="upload_mbps"
-                    render={({ field }) => (
-                      <TextInput
-                        id="site-upload"
-                        aria-label="Upload Mbps"
-                        value={
-                          field.value === undefined ||
-                          field.value === null ||
-                          Number.isNaN(field.value)
-                            ? ""
-                            : String(field.value)
-                        }
-                        onChange={(e) => {
-                          const v = e.target.value;
-                          field.onChange(v === "" ? null : parseFloat(v));
-                        }}
-                        type="number"
-                        step="any"
-                        min={0}
-                        isInvalid={!!errors.upload_mbps}
-                        errorMessage={errors.upload_mbps?.message}
-                      />
-                    )}
-                  />
-                </div>
-              </div>
 
-              {/* Public subnet (CIDR) */}
-              <div>
-                <label htmlFor="site-public-subnet" className={fieldLabel}>
-                  Public subnet (CIDR){" "}
-                  <span className={fieldLabelSuffix}>
-                    (optional)
-                  </span>
-                </label>
+                {/* #180: off = no speedtest agent will run here, so the
+                    site stops showing the set-up panel and "No speedtest".
+                    Once an agent reports, the history shows regardless. */}
                 <Controller
                   control={control}
-                  name="public_subnet"
+                  name="speedtest_expected"
                   render={({ field }) => (
-                    <TextInput
-                      id="site-public-subnet"
-                      aria-label="Public subnet"
-                      value={field.value ?? ""}
-                      onChange={(e) => field.onChange(e.target.value)}
-                      isInvalid={!!errors.public_subnet}
-                      errorMessage={errors.public_subnet?.message}
-                      autoCapitalize="off"
-                      autoCorrect="off"
-                      spellCheck="false"
-                    />
+                    // The text is the switch's own label: it names it and
+                    // takes the click.
+                    <ToggleSwitch
+                      isSelected={field.value ?? true}
+                      onValueChange={field.onChange}
+                      className="py-1"
+                    >
+                      <span className="ml-1 flex min-w-0 flex-col">
+                        <span className="text-sm font-medium">Speedtest agent expected</span>
+                        <span className="text-xs text-default-400">
+                          Off hides the agent set-up panel and the "No speedtest" state until one reports.
+                        </span>
+                      </span>
+                    </ToggleSwitch>
                   )}
                 />
+
+              </ModalSection>
+
+              <div className={modalSection}>
+                <SiteLookField
+                  key={lookNonce}
+                  mode={lookMode}
+                  onModeChange={onLookModeChange}
+                  emoji={emoji}
+                  onEmojiChange={(e) => {
+                    setEmoji(e);
+                    setLookError(null);
+                  }}
+                  image={image}
+                  onImageChange={(i) => {
+                    setImage(i);
+                    setLookError(null);
+                  }}
+                  error={lookError}
+                  labelClassName={eyebrow}
+                />
+
               </div>
 
-              {/* #180: off = no speedtest agent will run here, so the
-                  site stops showing the set-up panel and "No speedtest".
-                  Once an agent reports, the history shows regardless. */}
-              <Controller
-                control={control}
-                name="speedtest_expected"
-                render={({ field }) => (
-                  // The text is the switch's own label: it names it and
-                  // takes the click.
-                  <ToggleSwitch
-                    isSelected={field.value ?? true}
-                    onValueChange={field.onChange}
-                    className="rounded-xl border border-foreground/[0.06] px-3 py-2.5"
-                  >
-                    <span className="ml-1 flex min-w-0 flex-col">
-                      <span className="text-sm font-medium">Speedtest agent expected</span>
-                      <span className="text-xs text-default-400">
-                        Off hides the agent set-up panel and the "No speedtest" state until one reports.
-                      </span>
-                    </span>
-                  </ToggleSwitch>
-                )}
-              />
-
-              <SiteLookField
-                key={lookNonce}
-                mode={lookMode}
-                onModeChange={onLookModeChange}
-                emoji={emoji}
-                onEmojiChange={(e) => {
-                  setEmoji(e);
-                  setLookError(null);
-                }}
-                image={image}
-                onImageChange={(i) => {
-                  setImage(i);
-                  setLookError(null);
-                }}
-                error={lookError}
-                labelClassName={fieldLabel}
-              />
-
-              {mutation.isError && (
-                <div className="rounded-lg bg-danger/10 border border-danger/20 px-3 py-2 text-xs text-danger">
-                  {(mutation.error as Error).message}
-                </div>
-              )}
+              <ModalError>{mutation.isError && formatApiError(mutation.error)}</ModalError>
             </form>
 
-            {/* The next two blocks live OUTSIDE the site form on
-                purpose: the VPN section has its own inputs and pressing
-                Enter there must NOT submit the parent site form. They
-                still belong to ModalBody so they scroll with the rest. */}
-
-            {isEdit && site && (
-              <div className="pt-5 mt-5 border-t border-foreground/[0.05]">
-                <SiteVpnSection siteId={site.id} />
-              </div>
-            )}
-
-            {isEdit && site && (
-              <div className="pt-4 mt-5 border-t border-foreground/[0.05] grid grid-cols-2 gap-4">
-                <Tooltip
-                  content={format(new Date(site.created_at), "PPpp")}
-                >
-                  <div className="flex flex-col gap-1 cursor-default">
-                    <span className="text-[10px] uppercase tracking-[0.18em] text-default-400 font-medium">
-                      Created
-                    </span>
-                    <span className="text-sm text-default-500 leading-tight">
-                      {formatDistanceToNow(new Date(site.created_at), {
-                        addSuffix: true,
-                      })}
-                    </span>
-                  </div>
-                </Tooltip>
-                <Tooltip
-                  content={format(new Date(site.updated_at), "PPpp")}
-                >
-                  <div className="flex flex-col gap-1 cursor-default">
-                    <span className="text-[10px] uppercase tracking-[0.18em] text-default-400 font-medium">
-                      Updated
-                    </span>
-                    <span className="text-sm text-default-500 leading-tight">
-                      {formatDistanceToNow(new Date(site.updated_at), {
-                        addSuffix: true,
-                      })}
-                    </span>
-                  </div>
-                </Tooltip>
-              </div>
-            )}
+            {/* Outside the site form on purpose: the VPN section has its
+                own inputs and pressing Enter there must NOT submit the
+                parent site form. It still belongs to ModalBody so it
+                scrolls with the rest. */}
+            {isEdit && site && <SiteVpnSection siteId={site.id} />}
           </ModalBody>
 
-          <ModalFooter className="pt-4 flex items-center justify-between">
-            <div>
-              {isEdit && (
-                <ReadOnlyTooltip show={!canWrite}>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    className="!rounded-2xl text-danger"
-                    startContent={<Trash2 size={14} />}
-                    isLoading={deleteMutation.isPending}
-                    isDisabled={!canWrite}
-                    onPress={onDeleteClick}
-                  >
-                    Delete
-                  </Button>
-                </ReadOnlyTooltip>
-              )}
-            </div>
-            <div className="flex items-center gap-2">
-              <Button variant="ghost" className="!rounded-2xl" onPress={close}>
-                Cancel
+          <ModalFooter>
+            <Button variant="outline" onPress={close}>
+              Cancel
+            </Button>
+            <ReadOnlyTooltip show={!canWrite}>
+              <Button
+                type="submit"
+                form="site-form"
+                variant="primary"
+                isLoading={isSubmitting || mutation.isPending}
+                isDisabled={!canWrite}
+              >
+                {isEdit ? "Save changes" : "Create site"}
               </Button>
-              <ReadOnlyTooltip show={!canWrite}>
-                <Button
-                  type="submit"
-                  form="site-form"
-                  variant="primary"
-                  className="!rounded-2xl shadow-glow-sm font-medium"
-                  isLoading={isSubmitting || mutation.isPending}
-                  isDisabled={!canWrite}
-                >
-                  {isEdit ? "Save changes" : "Create site"}
-                </Button>
-              </ReadOnlyTooltip>
-            </div>
+            </ReadOnlyTooltip>
           </ModalFooter>
         </>
       )}
     </Modal>
-
-    <ConfirmDialog
-      isOpen={confirmDeleteOpen}
-      onClose={() => setConfirmDeleteOpen(false)}
-      onConfirm={() => deleteMutation.mutate()}
-      title={site ? `Delete "${site.name}"?` : "Delete site?"}
-      description={
-        <>
-          This will permanently remove the site and{" "}
-          <span className="text-foreground font-medium">cascade-delete</span> all
-          its networks and interfaces. This action cannot be undone.
-        </>
-      }
-      confirmLabel="Delete site"
-      cancelLabel="Cancel"
-      variant="danger"
-      icon={<Trash2 size={18} strokeWidth={2} />}
-      isLoading={deleteMutation.isPending}
-    />
-    </>
   );
 }

@@ -219,7 +219,6 @@ export function SiteDetailsPage() {
         onClose={() => setEditingSite(null)}
         site={editingSite}
         // Deleted from the editor: this page has nothing left to show.
-        onDeleted={() => navigate("/sites")}
       />
 
       <ConfirmDialog
