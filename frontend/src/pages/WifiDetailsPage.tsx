@@ -13,7 +13,6 @@ import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { EmptyState } from "@/components/common/EmptyState";
 import { NotFound } from "@/components/common/NotFound";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
-import { UuidChip } from "@/components/common/UuidChip";
 import { OpenInLink, RetryNote } from "@/components/sites/detail/parts";
 import { Button } from "@/components/ui/Button";
 import { WifiFormModal } from "@/components/wifis/WifiFormModal";

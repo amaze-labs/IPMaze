@@ -40,7 +40,6 @@ import { Pill } from "@/components/common/Pill";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { detailTitle, section, Section } from "@/components/common/Section";
 import { Timestamps } from "@/components/common/Timestamps";
-import { UuidChip } from "@/components/common/UuidChip";
 import { Button } from "@/components/ui/Button";
 import { numberRanges, peerAddress, peerLabel, portsInUse, uplinkPort } from "@/lib/appliances";
 import { portName } from "@/lib/ports";

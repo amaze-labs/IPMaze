@@ -32,7 +32,6 @@ export function WifiJoinSheet({ wifi, onClose }: { wifi: Wifi | null; onClose: (
       }}
       size="3xl"
       aria-label={wifi ? `Join ${wifi.ssid}` : "Join Wi-Fi"}
-      className="sm:!rounded-3xl"
     >
       {(close) =>
         wifi && (

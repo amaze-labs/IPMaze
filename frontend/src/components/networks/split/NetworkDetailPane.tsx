@@ -8,7 +8,6 @@ import { EmptyState } from "@/components/common/EmptyState";
 import { NotFound } from "@/components/common/NotFound";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { Timestamps } from "@/components/common/Timestamps";
-import { UuidChip } from "@/components/common/UuidChip";
 import { Button } from "@/components/ui/Button";
 import { ipInCidr } from "@/lib/ip";
 import { blockCount, blockIndexOf } from "@/lib/ipSearch";
