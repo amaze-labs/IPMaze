@@ -62,7 +62,8 @@ export const KIND_FILL: Record<AddressKind | "dhcp" | "pool" | "free", string> =
 export function KindChips({ row }: { row: NetworkAddress }) {
   const meta = KIND_META[row.kind];
   return (
-    <span className="inline-flex items-center gap-1">
+    // Wraps rather than spill into the Host column if a pair outgrows it.
+    <span className="inline-flex max-w-full flex-wrap items-center gap-1">
       <Chip uppercase className={meta.className}>
         {meta.label}
       </Chip>
@@ -226,8 +227,10 @@ export default function AddressTable({
  * column is last at that pane width. Host has no width: it takes the rest.
  */
 const COLUMNS = [
-  { label: "IP", th: "w-[150px]", cell: "pl-6 pr-3" },
-  { label: "Status", th: "w-[128px]", cell: "px-3" },
+  // Wide enough for the longest IPv4 in 13px mono, plus the copied tick.
+  { label: "IP", th: "w-[176px]", cell: "pl-6 pr-3" },
+  // Wide enough for the longest pair, APPLIANCE + GW.
+  { label: "Status", th: "w-[164px]", cell: "px-3" },
   { label: "Host", th: "", cell: "px-3" },
   { label: "Interface", th: "w-[108px] @3xl:w-[96px]", cell: "pl-3 pr-6 @3xl:pr-3" },
   { label: "MAC", th: "w-[172px] @4xl:w-[160px]", cell: "hidden @3xl:table-cell pl-3 pr-6 @4xl:pr-3" },
