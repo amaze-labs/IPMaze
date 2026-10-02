@@ -7,9 +7,11 @@
  *
  * The component is kept (and the name kept "AuroraBackground") so we can
  * bring the orbs back later with a single edit if we change our mind.
+ *
+ * Hidden below `sm`: on a phone the pages are flat, like the references.
  */
 export function AuroraBackground() {
   return (
-    <div className="pointer-events-none fixed inset-0 -z-10 grid-pattern opacity-50" />
+    <div className="pointer-events-none fixed inset-0 -z-10 hidden grid-pattern opacity-50 sm:block" />
   );
 }

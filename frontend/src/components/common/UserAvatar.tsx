@@ -21,9 +21,9 @@ const SIZES = {
 } as const;
 
 /**
- * Unified user avatar: uploaded image → Gravatar → initials on the primary
- * gradient. Matches the Settings/Sidebar treatment (gradient blur halo,
- * rounded-full, subtle ring) so every user icon in the app looks the same.
+ * Unified user avatar: uploaded image → Gravatar → initials on a flat
+ * accent tint. Flat, with a hairline ring and no halo, so every user icon
+ * in the app looks the same.
  */
 export function UserAvatar({
   avatarBase64,
@@ -37,23 +37,22 @@ export function UserAvatar({
 
   return (
     <div className={cn("relative shrink-0", className)}>
-      <div className="absolute inset-0 rounded-full bg-gradient-primary blur-md opacity-50" />
       {src ? (
         <img
           src={src}
           alt=""
           className={cn(
-            "relative rounded-full object-cover ring-1 ring-foreground/10",
+            "rounded-full object-cover ring-1 ring-foreground/10",
             box
           )}
         />
       ) : (
         <Avatar
           size="sm"
-          className={cn("relative rounded-full bg-gradient-primary-vivid", box)}
+          className={cn("rounded-full bg-primary/15 ring-1 ring-inset ring-primary/25", box)}
         >
           <Avatar.Fallback
-            className={cn("bg-transparent text-white font-semibold", text)}
+            className={cn("bg-transparent text-primary-600 font-semibold", text)}
           >
             {getInitials(name, "??")}
           </Avatar.Fallback>

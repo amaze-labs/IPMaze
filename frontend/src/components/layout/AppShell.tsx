@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Outlet, useLocation } from "react-router-dom";
-import { Menu } from "lucide-react";
+import { Menu, Search } from "lucide-react";
 
 import { Sidebar } from "./Sidebar";
 import { AuroraBackground } from "@/components/common/AuroraBackground";
@@ -78,16 +78,22 @@ function AppShellInner() {
             <Menu size={20} />
           </button>
           <div className="flex items-center gap-2.5">
-            <div className="relative">
-              <div className="absolute inset-0 rounded-lg bg-gradient-primary blur-md opacity-60" />
-              <img
-                src="/logo.jpg"
-                alt="IPMaze logo"
-                className="relative w-8 h-8 rounded-lg object-cover shadow-md shadow-primary/30 ring-inner-soft"
-              />
-            </div>
+            <img
+              src="/logo.jpg"
+              alt="IPMaze logo"
+              className="w-8 h-8 rounded-lg object-cover ring-1 ring-foreground/10"
+            />
             <p className="text-sm font-semibold tracking-tight">IPMaze</p>
           </div>
+          {/* The palette, the same one the drawer's search trigger opens. */}
+          <button
+            type="button"
+            onClick={() => setSearchOpen(true)}
+            aria-label="Open global search"
+            className="ml-auto w-10 h-10 rounded-xl flex items-center justify-center text-default-500 hover:text-foreground hover:bg-foreground/[0.06] transition-colors"
+          >
+            <Search size={19} />
+          </button>
         </header>
 
         <div

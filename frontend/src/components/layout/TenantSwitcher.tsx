@@ -3,15 +3,20 @@ import {
   Building2,
   Check,
   ChevronsUpDown,
+  Home,
   Plus,
   Settings2,
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
 import { useTenant } from "@/auth/TenantContext";
-import { useAuth } from "@/auth/AuthContext";
-import { UserAvatar } from "@/components/common/UserAvatar";
+import { eyebrow } from "@/components/common/Section";
 import { TenantRole } from "@/api/schemas";
+import { cn } from "@/lib/utils";
+
+/** The trigger's workspace tile: flat, hairline ring, no glow. */
+const workspaceIcon =
+  "flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-primary/15 text-primary-600 ring-1 ring-inset ring-primary/25";
 
 const ROLE_LABEL: Record<TenantRole, string> = {
   admin: "Admin",
@@ -34,7 +39,6 @@ interface TenantSwitcherProps {
 
 export function TenantSwitcher({ onCreate, onSelect }: TenantSwitcherProps) {
   const { tenants, activeTenantId, setActiveTenant } = useTenant();
-  const { user } = useAuth();
   const navigate = useNavigate();
   const active = tenants.find((t) => t.id === activeTenantId) ?? null;
 
@@ -56,23 +60,21 @@ export function TenantSwitcher({ onCreate, onSelect }: TenantSwitcherProps) {
   return (
     <Dropdown>
       <Dropdown.Trigger className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl bg-foreground/[0.03] border border-foreground/[0.06] hover:bg-foreground/[0.05] transition-colors text-left outline-none focus-visible:ring-2 focus-visible:ring-primary/50">
-        {active ? (
-          <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-primary text-white shrink-0 shadow-xs shadow-primary/40">
-            <Building2 size={15} strokeWidth={2} />
-          </span>
-        ) : (
-          <UserAvatar
-            size="sm"
-            avatarBase64={user?.avatar_base64}
-            gravatarUrl={user?.gravatar_url}
-            name={user?.full_name ?? user?.username}
-          />
-        )}
+        {/* A flat tile with a hairline ring: a building for a tenant, a
+            home for Personal — never the user's avatar, which the footer
+            card already shows. */}
+        <span className={workspaceIcon}>
+          {active ? (
+            <Building2 size={15} strokeWidth={1.75} />
+          ) : (
+            <Home size={15} strokeWidth={1.75} />
+          )}
+        </span>
         <span className="flex-1 min-w-0">
           <span className="block text-sm font-medium truncate text-foreground tracking-tight">
             {active ? active.name : "Personal"}
           </span>
-          <span className="block text-[10px] uppercase tracking-[0.16em] text-default-400">
+          <span className={cn(eyebrow, "block")}>
             {active ? ROLE_LABEL[active.role] : "Workspace"}
           </span>
         </span>
@@ -85,14 +87,9 @@ export function TenantSwitcher({ onCreate, onSelect }: TenantSwitcherProps) {
       >
         <Dropdown.Menu aria-label="Switch workspace" onAction={handleAction}>
           <Dropdown.Section>
-            <Header>Workspace</Header>
+            <Header className={eyebrow}>Workspace</Header>
             <Dropdown.Item id={PERSONAL_KEY} textValue="Personal">
-              <UserAvatar
-                size="sm"
-                avatarBase64={user?.avatar_base64}
-                gravatarUrl={user?.gravatar_url}
-                name={user?.full_name ?? user?.username}
-              />
+              <Home size={16} className="text-default-500 shrink-0" />
               <Label className="flex-1 font-normal">Personal</Label>
               {activeTenantId === null ? (
                 <Check size={16} className="text-primary" />

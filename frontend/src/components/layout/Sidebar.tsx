@@ -30,6 +30,7 @@ import {
 import { cn } from "@/lib/utils";
 import { SITE_PARAM } from "@/lib/useSiteScope";
 import { UserAvatar } from "@/components/common/UserAvatar";
+import { eyebrow } from "@/components/common/Section";
 import { useBodyScrollLock } from "@/lib/useBodyScrollLock";
 import { useAuth } from "@/auth/AuthContext";
 import { useTheme } from "@/theme/ThemeContext";
@@ -191,23 +192,17 @@ export function Sidebar({
   // estate from the brand row on small viewports.
   const content = (
     <>
-      {/* right edge gradient seam (desktop only — drawer has its own border) */}
-      <div className="pointer-events-none absolute top-0 bottom-0 right-0 w-px bg-gradient-to-b from-transparent via-primary/25 to-transparent hidden md:block" />
-
       {/* Brand */}
       <div className="flex items-center gap-3 px-2 py-1 mb-9">
-        <div className="relative">
-          <div className="absolute inset-0 rounded-xl bg-gradient-primary blur-md opacity-60 animate-pulse-glow" />
-          <img
-            src="/logo.jpg"
-            alt="IPMaze logo"
-            className="relative w-10 h-10 rounded-xl object-cover shadow-lg shadow-primary/40 ring-inner-soft"
-          />
-        </div>
+        <img
+          src="/logo.jpg"
+          alt="IPMaze logo"
+          className="w-10 h-10 rounded-xl object-cover ring-1 ring-foreground/10"
+        />
         <div className="leading-tight">
           <p className="text-xl font-semibold tracking-tight">IPMaze</p>
           {appVersion && (
-            <p className="text-[9px] uppercase tracking-[0.22em] text-default-400 font-medium mt-0.5">
+            <p className={cn(eyebrow, "mt-0.5")}>
               {appVersion}
             </p>
           )}
@@ -243,7 +238,7 @@ export function Sidebar({
         />
       )}
 
-      <p className="text-[9px] uppercase tracking-[0.22em] text-default-400 font-medium px-3 mb-2">
+      <p className={cn(eyebrow, "px-3 mb-2")}>
         Inventory
       </p>
 
@@ -268,7 +263,7 @@ export function Sidebar({
             {({ isActive }) => (
               <>
                 {isActive && (
-                  <span className="absolute left-0 top-2 bottom-2 w-0.5 rounded-full bg-gradient-primary shadow-glow-sm" />
+                  <span className="absolute left-0 top-2 bottom-2 w-0.5 rounded-full bg-primary" />
                 )}
                 <Icon
                   size={17}
