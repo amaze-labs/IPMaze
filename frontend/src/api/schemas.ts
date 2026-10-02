@@ -103,10 +103,10 @@ export const SiteSchema = z.object({
   download_mbps: z.number().min(0).nullable().optional(),
   upload_mbps: z.number().min(0).nullable().optional(),
   public_subnet: z.string().nullable().optional(),
-  // False = no speedtest agent is expected here (#180): only replaces the
-  // nothing-reported state, see `speedtestAge`. `catch` keeps an older
-  // backend (no flag in the payload) parsing as today.
-  speedtest_expected: z.boolean().catch(true),
+  // Opt-in alert (#190): true = an agent should report here, so a missing
+  // or stale speedtest is a warning — see `speedtestAge`. `catch` keeps an
+  // older backend (no flag in the payload) parsing, with the alert off.
+  speedtest_expected: z.boolean().catch(false),
   // Read-only: refreshed by the speedtest agent on every cycle.
   current_public_ip: z.string().nullable().optional(),
   public_ip_updated_at: z.string().nullable().optional(),
@@ -171,7 +171,7 @@ export const SiteCreateSchema = z.object({
     ])
     .optional()
     .nullable(),
-  // Omitted = the API's default (true). Never null: the column is NOT NULL.
+  // Omitted = the API's default (false). Never null: the column is NOT NULL.
   speedtest_expected: z.boolean().optional(),
 });
 

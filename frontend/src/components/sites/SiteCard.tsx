@@ -2,7 +2,8 @@
  * One site in the /sites grid (spec §3.2): photo band + freshness chip,
  * name and description, then aligned rows in the Networks / Hosts idiom —
  * link line, public address, aggregate utilization — count chips, peer
- * chips and two scoped links into Networks / Hosts.
+ * chips and two scoped links into Networks / Hosts. The link and public
+ * rows are drawn only when they have something to say (#190).
  *
  * A click anywhere on the card opens `/sites/:id`; the name is the real
  * link (keyboard, middle-click, "open in new tab") and the card's focus
@@ -23,7 +24,7 @@ import {
   GBIT_THRESHOLD_MBPS,
   linkLine,
   publicAddress,
-  speedtestAge,
+  type LinkLine as LinkLineData,
 } from "@/lib/siteFormat";
 import { shortAgo } from "@/lib/shortAgo";
 import { utilizationTone } from "@/lib/utilization";
@@ -74,23 +75,19 @@ function Row({ icon, label, children }: { icon: ReactNode; label: string; childr
   );
 }
 
-function LinkLine({ site, now }: { site: Site; now: number }) {
-  const line = linkLine(site);
-  if (!line) {
-    const down = site.download_mbps;
-    const up = site.upload_mbps;
-    // One unit for the pair: a 10G site reads `10G↓ / 10G↑`, never `10000↓`.
-    const gbit = Math.max(down ?? 0, up ?? 0) >= GBIT_THRESHOLD_MBPS;
-    const fmt = (v: number | null | undefined) => (v != null ? formatMbps(v, gbit) : "—");
-    const subscribed = down != null || up != null ? `subscribed ${fmt(down)}↓ / ${fmt(up)}↑` : null;
-    // No agent expected here (#180): just the subscription, or a muted dash
-    // — never "No speedtest", which reads like something is missing.
-    if (speedtestAge(site, now).tone === "off") {
-      return <span className="truncate text-xs text-default-400">{subscribed ?? "—"}</span>;
-    }
-    const sub = subscribed ? ` · ${subscribed}` : " · no subscription recorded";
-    return <span className="truncate text-xs text-default-400">No speedtest{sub}</span>;
-  }
+/** The subscription alone, `subscribed 1000↓ / 300↑` — what the link row
+ *  says without a speedtest. Null when none is recorded either. */
+function subscriptionText(site: Site): string | null {
+  const down = site.download_mbps;
+  const up = site.upload_mbps;
+  if (down == null && up == null) return null;
+  // One unit for the pair: a 10G site reads `10G↓ / 10G↑`, never `10000↓`.
+  const gbit = Math.max(down ?? 0, up ?? 0) >= GBIT_THRESHOLD_MBPS;
+  const fmt = (v: number | null | undefined) => (v != null ? formatMbps(v, gbit) : "—");
+  return `subscribed ${fmt(down)}↓ / ${fmt(up)}↑`;
+}
+
+function LinkLine({ line }: { line: LinkLineData }) {
   const m = "text-default-400";
   return (
     <span
@@ -109,9 +106,7 @@ function LinkLine({ site, now }: { site: Site; now: number }) {
   );
 }
 
-function PublicLine({ site, now }: { site: Site; now: number }) {
-  const pub = publicAddress(site, now);
-  if (!pub) return <span className="text-xs text-default-400">none recorded</span>;
+function PublicLine({ pub }: { pub: NonNullable<ReturnType<typeof publicAddress>> }) {
   return (
     <>
       <span className="truncate font-mono text-[12.5px] tabular-nums">{pub.value}</span>
@@ -189,6 +184,9 @@ const GHOST =
 export const SiteCard = memo(function SiteCard({ site, overview, peers, now, highlight }: SiteCardProps) {
   const navigate = useNavigate();
   const updated = shortAgo(site.updated_at, now);
+  const line = linkLine(site);
+  const subscription = line ? null : subscriptionText(site);
+  const pub = publicAddress(site, now);
   const open = () => {
     // A drag that selected text is not a click on the card.
     if (window.getSelection()?.toString()) return;
@@ -236,12 +234,23 @@ export const SiteCard = memo(function SiteCard({ site, overview, peers, now, hig
         </div>
 
         <div className="grid grid-cols-[14px_minmax(0,1fr)] items-center gap-x-[9px] gap-y-[7px]">
-          <Row icon={<Gauge size={14} />} label="Link: latest speedtest vs subscribed · ping">
-            <LinkLine site={site} now={now} />
-          </Row>
-          <Row icon={<Globe size={14} />} label="Public address">
-            <PublicLine site={site} now={now} />
-          </Row>
+          {/* Empty slots are not drawn (#190): the speedtest line only with a
+              speedtest, else the subscription alone, else no row; the public
+              address only when one is subscribed or reported. */}
+          {line ? (
+            <Row icon={<Gauge size={14} />} label="Link: latest speedtest vs subscribed · ping">
+              <LinkLine line={line} />
+            </Row>
+          ) : subscription ? (
+            <Row icon={<Gauge size={14} />} label="Subscription: download / upload">
+              <span className="truncate text-xs text-default-400">{subscription}</span>
+            </Row>
+          ) : null}
+          {pub && (
+            <Row icon={<Globe size={14} />} label="Public address">
+              <PublicLine pub={pub} />
+            </Row>
+          )}
           <Row icon={<NetworkIcon size={14} />} label="Address space: every network at this site">
             <Space o={overview} />
           </Row>

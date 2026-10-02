@@ -44,11 +44,17 @@ const mono = "font-mono tabular-nums";
 
 /**
  * §3.3 item 5 — links to other sites: every site-to-site VPN touching the
- * site and every overlay route advertised here. VPNs have no live state in
- * IPMaze ("state not tracked", hollow dot); a route's up / degraded / down
- * and `redundant` come from the overview, derived from the router members,
- * never stored. The VPN add / swap / delete actions are the ones the site
- * form had (`SiteVpnAddRow` / `SiteVpnRowActions`, same mutations).
+ * site and every overlay route advertised here. A route's up / degraded /
+ * down and `redundant` come from the overview, derived from the router
+ * members, never stored. The VPN add / swap / delete actions are the ones
+ * the site form had (`SiteVpnAddRow` / `SiteVpnRowActions`, same mutations).
+ *
+ * Overlay routes come only from an integration, so everything about them is
+ * drawn only when the site has at least one (#190): the Kind and State
+ * columns (and the phone card's kind line and State field), "state not
+ * tracked" on the VPN rows (a VPN has no live state in IPMaze — only worth
+ * saying next to a route that has one) and the "state derived, never
+ * stored" hint. VPNs alone read Peer site · Name · Addresses.
  *
  * Omitted when there is nothing to show and nothing the viewer may add.
  */
@@ -92,6 +98,7 @@ export function SiteLinksSection({ siteId, overview, sites }: SiteLinksSectionPr
   }, [overview]);
 
   if (rows.length === 0 && !canWrite) return null;
+  const hasRoutes = overview.overlay_routes.length > 0;
 
   const peerLink = (id: string) => (
     <Link
@@ -127,7 +134,7 @@ export function SiteLinksSection({ siteId, overview, sites }: SiteLinksSectionPr
           <span className="flex items-center gap-3">
             <span>
               <span className={mono}>{peerCount}</span> {pluralWord(peerCount, "peer site")}
-              <span className="hidden sm:inline"> · state derived, never stored</span>
+              {hasRoutes && <span className="hidden sm:inline"> · state derived, never stored</span>}
             </span>
             <span className={mono}>{rows.length}</span>
           </span>
@@ -136,31 +143,29 @@ export function SiteLinksSection({ siteId, overview, sites }: SiteLinksSectionPr
     >
       <div className="@container space-y-3">
         {rows.length === 0 ? (
-          <p className="text-xs text-default-400">
-            No links to other sites yet: no site-to-site VPN, and no overlay advertises a route here.
-          </p>
+          <p className="text-xs text-default-400">No site-to-site VPN yet.</p>
         ) : (
           <>
             <div className="hidden @2xl:block overflow-x-auto rounded-2xl border border-foreground/[0.06] bg-content1">
               <table className="w-full border-separate border-spacing-0 text-xs">
                 <thead>
                   <tr>
-                    <th className={th}>Kind</th>
+                    {hasRoutes && <th className={th}>Kind</th>}
                     <th className={th}>Peer site</th>
                     <th className={th}>Name</th>
-                    <th className={th}>Addresses / routes</th>
-                    <th className={th}>State</th>
+                    <th className={th}>{hasRoutes ? "Addresses / routes" : "Addresses"}</th>
+                    {hasRoutes && <th className={th}>State</th>}
                     <th className={th}><span className="sr-only">Actions</span></th>
                   </tr>
                 </thead>
                 <tbody>
                   {rows.map((row) => (
                     <tr key={row.key} className="group">
-                      <td className={cn(td, "whitespace-nowrap")}><KindCell row={row} /></td>
+                      {hasRoutes && <td className={cn(td, "whitespace-nowrap")}><KindCell row={row} /></td>}
                       <td className={td}>{peersOf(row)}</td>
                       <td className={cn(td, "whitespace-nowrap")}><NameCell row={row} /></td>
                       <td className={td}><AddressCell row={row} /></td>
-                      <td className={cn(td, "whitespace-nowrap")}><StateCell row={row} /></td>
+                      {hasRoutes && <td className={cn(td, "whitespace-nowrap")}><StateCell row={row} /></td>}
                       <td className={cn(td, "text-right w-0")}>{actionsOf(row)}</td>
                     </tr>
                   ))}
@@ -171,15 +176,20 @@ export function SiteLinksSection({ siteId, overview, sites }: SiteLinksSectionPr
             <ul className="@2xl:hidden flex flex-col gap-2">
               {rows.map((row) => (
                 <li key={row.key} className="rounded-xl border border-foreground/[0.06] bg-content1 px-3 py-2.5 text-xs">
-                  <div className="flex items-center justify-between gap-2">
-                    <KindCell row={row} />
-                    {actionsOf(row)}
-                  </div>
-                  <dl className="mt-2 grid grid-cols-[5.5rem_minmax(0,1fr)] gap-x-3 gap-y-1.5">
+                  {hasRoutes ? (
+                    <div className="mb-2 flex items-center justify-between gap-2">
+                      <KindCell row={row} />
+                      {actionsOf(row)}
+                    </div>
+                  ) : (
+                    // VPNs only: no kind line, the actions sit on the peer row.
+                    <div className="float-right -mt-1 ml-2">{actionsOf(row)}</div>
+                  )}
+                  <dl className="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-x-3 gap-y-1.5">
                     <Field label="Peer site">{peersOf(row)}</Field>
                     <Field label={row.kind === "vpn" ? "This ↔ peer" : "Route"}><AddressCell row={row} /></Field>
                     {(row.kind === "route" || row.vpn.name) && <Field label="Name"><NameCell row={row} /></Field>}
-                    <Field label="State"><StateCell row={row} /></Field>
+                    {hasRoutes && <Field label="State"><StateCell row={row} /></Field>}
                   </dl>
                 </li>
               ))}

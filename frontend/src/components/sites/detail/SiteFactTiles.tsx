@@ -1,30 +1,21 @@
-import { ArrowDown, ArrowUp, Building2, Check, Copy, Gauge, Globe, Radar } from "lucide-react";
+import { ArrowDown, ArrowUp, Building2, Check, Clock, Copy, Gauge, Globe } from "lucide-react";
 
 import type { Site } from "@/api/schemas";
 import { useCopyOnClick } from "@/components/common/CopyableValue";
 import { FactTile } from "@/components/common/FactTile";
-import { Button } from "@/components/ui/Button";
-import { GBIT_THRESHOLD_MBPS, formatMbps, publicAddress, speedtestAge } from "@/lib/siteFormat";
+import { GBIT_THRESHOLD_MBPS, formatMbps, publicAddress } from "@/lib/siteFormat";
 import { shortAgo } from "@/lib/shortAgo";
 
 export interface SiteFactTilesProps {
   site: Site;
-  /** Opens the site editor from the "Subscription · add" hint (no-speedtest
-   *  layout). Omitted, or without write access, the hint has no link. */
+  /** Opens the site editor from the "Not recorded · add" hints (public
+   *  address, subscription). Omitted, or without write access, the hints
+   *  have no link. */
   onEdit?: () => void;
   canWrite?: boolean;
-  /** "Don't expect an agent here" (#180): turns the site's
-   *  `speedtest_expected` off. Omitted, or without write access, the
-   *  set-up panel has no such action. */
-  onAgentNotExpected?: () => void;
-  agentNotExpectedPending?: boolean;
-  agentNotExpectedError?: string | null;
   /** Pin "now" (checks, screenshots). Defaults to the render time. */
   now?: number;
 }
-
-export const SPEEDTEST_README =
-  "https://github.com/IPMaze/IPMaze/blob/main/integrations/speedtest/README.md";
 
 /** Site values mix a mono number with a sans unit, on one line. */
 const oneLine = "flex items-baseline gap-1.5 overflow-hidden whitespace-nowrap font-sans font-semibold";
@@ -91,21 +82,38 @@ function SpeedTile({ label, up, measured, subscribed, gbit }: {
   );
 }
 
+/** "Not recorded · add": a manual slot that is empty, an invitation to
+ *  fill it in the editor (#190) — the link only with write access. */
+function NotRecorded({ onEdit, canWrite }: { onEdit?: () => void; canWrite: boolean }) {
+  return (
+    <>
+      Not recorded
+      {onEdit && canWrite && (
+        <>
+          {" · "}
+          <button type="button" onClick={onEdit} className="text-link hover:underline underline-offset-2">
+            add
+          </button>
+        </>
+      )}
+    </>
+  );
+}
+
 /**
  * §3.3 item 2: what the link does right now. With a speedtest: Download,
- * Upload (each vs subscribed), Ping, Public address + age, ISP. Without one:
- * a single wide tile saying how to run the agent — never four zeros that read
- * like an outage — then the public address and the subscription. When no
- * agent is expected here (`speedtestAge` → `off`, #180) the wide tile is not
- * drawn: the public address and the subscription share the row.
+ * Upload (each vs subscribed), Ping, Public address + age, ISP — Ping and
+ * ISP only when the agent reported them; without an ISP its tile becomes
+ * "Measured" (when, and against which server), so the age always has a
+ * tile. Without a speedtest — speedtest data is shown only when it exists
+ * (#190), never four zeros that read like an outage, never a set-up prompt
+ * (that lives in the site editor) — the public address and the
+ * subscription share the row, each "Not recorded · add" when empty.
  */
 export function SiteFactTiles({
   site,
   onEdit,
   canWrite = false,
-  onAgentNotExpected,
-  agentNotExpectedPending = false,
-  agentNotExpectedError,
   now = Date.now(),
 }: SiteFactTilesProps) {
   const st = site.latest_speedtest ?? null;
@@ -115,14 +123,18 @@ export function SiteFactTiles({
   const reportedIpAge = site.public_ip_updated_at && !Number.isNaN(Date.parse(site.public_ip_updated_at))
     ? shortAgo(site.public_ip_updated_at, now)
     : null;
+  const ping = st?.ping_ms ?? null;
+  // Five tiles with a ping, four without: the wide public tile (last on a
+  // phone, spanning the row) only fills a hole in the five-tile grid.
+  const five = ping != null;
 
   const publicTile = (
     <FactTile
       valueClassName={oneLine}
       label="Public address"
       icon={<Globe size={12} />}
-      className={st ? "order-last col-span-2 @3xl:order-none @3xl:col-span-1" : undefined}
-      empty={pub ? undefined : "None recorded"}
+      className={st && five ? "order-last col-span-2 @3xl:order-none @3xl:col-span-1" : undefined}
+      empty={pub ? undefined : <NotRecorded onEdit={onEdit} canWrite={canWrite} />}
       sub={
         !pub
           ? undefined
@@ -143,134 +155,66 @@ export function SiteFactTiles({
   );
 
   if (!st) {
-    const env = `IPMAZE_URL=${window.location.origin}\nIPMAZE_SITE_ID=${site.id}\nIPMAZE_TOKEN=ipmz_…`;
     const down = site.download_mbps ?? null;
     const upMbps = site.upload_mbps ?? null;
     const subGbit = inGbit(down, upMbps);
     const fmt = (v: number | null) => (v == null ? "—" : formatMbps(v, subGbit));
     const sub = down != null || upMbps != null ? `${fmt(down)}↓ / ${fmt(upMbps)}↑` : null;
-    const subscriptionTile = (
-      <FactTile
-        valueClassName={oneLine}
-        label="Subscription"
-        icon={<Building2 size={12} />}
-        sub={sub ? `subscribed down / up, ${subGbit ? "Gbit/s" : "Mbit/s"}` : undefined}
-        empty={
-          sub ? undefined : (
-            <>
-              Not recorded
-              {onEdit && canWrite && (
-                <>
-                  {" · "}
-                  <button type="button" onClick={onEdit} className="text-link hover:underline underline-offset-2">
-                    add
-                  </button>
-                </>
-              )}
-            </>
-          )
-        }
-      >
-        {sub && <span className="font-mono font-medium tabular-nums">{sub}</span>}
-      </FactTile>
-    );
-    if (speedtestAge(site, now).tone === "off") {
-      return (
-        <div className="@container mb-[18px]">
-          <div className="grid grid-cols-2 gap-2.5">
-            {publicTile}
-            {subscriptionTile}
-          </div>
-        </div>
-      );
-    }
     return (
       <div className="@container mb-[18px]">
-        <div className="grid grid-cols-2 gap-2.5 @3xl:grid-cols-3 @5xl:grid-cols-5">
-          <div className="col-span-2 flex min-w-0 flex-wrap items-center gap-3.5 rounded-[18px] border border-foreground/[0.06] bg-content1/60 px-4 py-3 @3xl:col-span-3 @3xl:flex-nowrap">
-            <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-dashed border-default-300 text-default-400">
-              <Radar size={16} aria-hidden />
-            </div>
-            <div className="min-w-0 flex-1 basis-[calc(100%-3.5rem)] @3xl:basis-0">
-              <div className="text-sm font-semibold">
-                {site.current_public_ip?.trim()
-                  ? `No speedtest yet — the public IP is reported${reportedIpAge ? ` (${ago(reportedIpAge)})` : ""}, but no speedtest has run here`
-                  : "No speedtest agent has reported for this site"}
-              </div>
-              <p className="mt-0.5 text-xs text-default-400">
-                Nothing to compare against a subscription either. Run the{" "}
-                <span className="font-mono">ipmaze-speedtest</span> sidecar on this site's network with:
-              </p>
-              <div className="mt-1.5 flex items-start gap-1 rounded-lg bg-content2/70 px-2.5 py-1.5">
-                <pre className="min-w-0 flex-1 overflow-x-auto font-mono text-[11.5px] leading-relaxed text-default-500">{env}</pre>
-                <CopyButton value={env} />
-              </div>
-            </div>
-            <div className="flex shrink-0 flex-wrap items-center gap-1.5 @3xl:flex-col @3xl:items-stretch">
-              <a
-                href={SPEEDTEST_README}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex h-9 shrink-0 items-center justify-center rounded-xl border border-primary/30 bg-primary/10 px-3.5 text-[13px] font-medium text-link transition-colors hover:bg-primary/15"
-              >
-                Set up agent
-              </a>
-              {onAgentNotExpected && canWrite && (
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  onPress={onAgentNotExpected}
-                  isLoading={agentNotExpectedPending}
-                  className="text-default-500"
-                >
-                  Don't expect an agent here
-                </Button>
-              )}
-              {agentNotExpectedError && (
-                <span role="alert" className="max-w-56 text-[11px] text-danger">
-                  {agentNotExpectedError}
-                </span>
-              )}
-            </div>
-          </div>
+        <div className="grid grid-cols-2 gap-2.5">
           {publicTile}
-          {subscriptionTile}
+          <FactTile
+            valueClassName={oneLine}
+            label="Subscription"
+            icon={<Building2 size={12} />}
+            sub={sub ? `subscribed down / up, ${subGbit ? "Gbit/s" : "Mbit/s"}` : undefined}
+            empty={sub ? undefined : <NotRecorded onEdit={onEdit} canWrite={canWrite} />}
+          >
+            {sub && <span className="font-mono font-medium tabular-nums">{sub}</span>}
+          </FactTile>
         </div>
       </div>
     );
   }
 
-  const ping = st.ping_ms;
   const gbit = inGbit(st.download_mbps, st.upload_mbps, site.download_mbps, site.upload_mbps);
+  const measured = measuredAge ? `measured ${ago(measuredAge)}` : undefined;
   return (
     <div className="@container mb-[18px]">
-      <div className="grid grid-cols-2 gap-2.5 @3xl:grid-cols-3 @5xl:grid-cols-5">
+      <div
+        className={
+          five
+            ? "grid grid-cols-2 gap-2.5 @3xl:grid-cols-3 @5xl:grid-cols-5"
+            : "grid grid-cols-2 gap-2.5 @3xl:grid-cols-4"
+        }
+      >
         <SpeedTile label="Download" measured={st.download_mbps} subscribed={site.download_mbps} gbit={gbit} />
         <SpeedTile label="Upload" up measured={st.upload_mbps} subscribed={site.upload_mbps} gbit={gbit} />
-        <FactTile
-          valueClassName={oneLine}
-          label="Ping"
-          icon={<Gauge size={12} />}
-          sub={st.server || undefined}
-          empty={ping == null ? "Not reported" : undefined}
-        >
-          {ping != null && (
-            <>
-              <span className="font-mono font-medium tabular-nums">{ping < 1 ? "<1" : Math.round(ping)}</span>
-              <span className="text-xs font-normal text-default-400">ms</span>
-            </>
-          )}
-        </FactTile>
+        {ping != null && (
+          <FactTile valueClassName={oneLine} label="Ping" icon={<Gauge size={12} />} sub={st.server || undefined}>
+            <span className="font-mono font-medium tabular-nums">{ping < 1 ? "<1" : Math.round(ping)}</span>
+            <span className="text-xs font-normal text-default-400">ms</span>
+          </FactTile>
+        )}
         {publicTile}
-        <FactTile
-          valueClassName={oneLine}
-          label="ISP"
-          icon={<Building2 size={12} />}
-          sub={measuredAge ? `measured ${ago(measuredAge)}` : undefined}
-          empty={st.isp ? undefined : "Not reported"}
-        >
-          {st.isp && <span className="truncate">{st.isp}</span>}
-        </FactTile>
+        {st.isp ? (
+          <FactTile valueClassName={oneLine} label="ISP" icon={<Building2 size={12} />} sub={measured}>
+            <span className="truncate">{st.isp}</span>
+          </FactTile>
+        ) : (
+          // No ISP reported: the age keeps a tile of its own (and the
+          // server, when no Ping tile carries it).
+          <FactTile
+            valueClassName={oneLine}
+            label="Measured"
+            icon={<Clock size={12} />}
+            sub={ping == null ? st.server || undefined : undefined}
+            title={new Date(st.measured_at).toLocaleString()}
+          >
+            <span className="truncate">{measuredAge ? ago(measuredAge) : "—"}</span>
+          </FactTile>
+        )}
       </div>
     </div>
   );

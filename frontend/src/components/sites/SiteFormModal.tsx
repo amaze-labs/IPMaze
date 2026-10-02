@@ -13,7 +13,6 @@ import { Button } from "@/components/ui/Button";
 import {
   TextAreaInput,
   TextInput,
-  ToggleSwitch,
   fieldLabel,
   fieldLabelSuffix,
 } from "@/components/ui/fields";
@@ -27,6 +26,7 @@ import {
   modalSection,
 } from "@/components/ui/Modal";
 import { SiteLookField, siteLookMode, type SiteLookMode } from "./SiteLookField";
+import { SiteSpeedtestAgentSection } from "./SiteSpeedtestAgentSection";
 import { SiteVpnSection } from "./SiteVpnSection";
 
 interface SiteFormModalProps {
@@ -74,6 +74,8 @@ export function SiteFormModal({
   // Bumped on every open, AFTER the look state above is reset: remounts the
   // field so its free-text draft starts from the site's own emoji.
   const [lookNonce, setLookNonce] = useState(0);
+  // The "Speedtest agent" section, collapsed on every open.
+  const [agentOpen, setAgentOpen] = useState(false);
 
   const onLookModeChange = (m: SiteLookMode) => {
     setLookMode(m);
@@ -87,6 +89,7 @@ export function SiteFormModal({
       setImage(site?.image_base64 ?? null);
       setLookError(null);
       setLookNonce((n) => n + 1);
+      setAgentOpen(false);
       reset(
         site
           ? {
@@ -103,7 +106,7 @@ export function SiteFormModal({
               name: "",
               description: "",
               public_subnet: "",
-              speedtest_expected: true,
+              speedtest_expected: false,
               // latitude and longitude omitted on create so fields render empty
             } as Partial<SiteCreate> as SiteCreate)
       );
@@ -368,31 +371,19 @@ export function SiteFormModal({
                   />
                 </div>
 
-                {/* #180: off = no speedtest agent will run here, so the
-                    site stops showing the set-up panel and "No speedtest".
-                    Once an agent reports, the history shows regardless. */}
-                <Controller
-                  control={control}
-                  name="speedtest_expected"
-                  render={({ field }) => (
-                    // The text is the switch's own label: it names it and
-                    // takes the click.
-                    <ToggleSwitch
-                      isSelected={field.value ?? true}
-                      onValueChange={field.onChange}
-                      className="py-1"
-                    >
-                      <span className="ml-1 flex min-w-0 flex-col">
-                        <span className="text-sm font-medium">Speedtest agent expected</span>
-                        <span className="text-xs text-default-400">
-                          Off hides the agent set-up panel and the "No speedtest" state until one reports.
-                        </span>
-                      </span>
-                    </ToggleSwitch>
-                  )}
-                />
-
               </ModalSection>
+
+              {/* The agent's set-up and its opt-in alert (#190): edit only,
+                  the env block needs the site's id. A new site starts with
+                  the alert off, the API default. */}
+              {isEdit && site && (
+                <SiteSpeedtestAgentSection
+                  siteId={site.id}
+                  control={control}
+                  open={agentOpen}
+                  onOpenChange={setAgentOpen}
+                />
+              )}
 
               <div className={modalSection}>
                 <SiteLookField

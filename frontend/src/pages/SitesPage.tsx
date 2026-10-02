@@ -57,7 +57,7 @@ export function SitesPage() {
 
   const [createOpen, setCreateOpen] = useState(false);
   const [search, setSearch] = useState("");
-  const [sort, setSort] = usePersistedChoice<SiteSort>("ipmaze.sites.sort", SITE_SORTS, "name");
+  const [storedSort, setSort] = usePersistedChoice<SiteSort>("ipmaze.sites.sort", SITE_SORTS, "name");
 
   const sitesQuery = useQuery({ queryKey: ["sites"], queryFn: listSites });
   const overviewQuery = useQuery({ queryKey: SITES_OVERVIEW_KEY, queryFn: listSitesOverview });
@@ -73,6 +73,13 @@ export function SitesPage() {
   const sitesById = useMemo(() => new Map(sites.map((s) => [s.id, s])), [sites]);
   const overviewById = useMemo(() => new Map(overview.map((o) => [o.site_id, o])), [overview]);
   const peers = useMemo(() => peersBySite(overview, sitesById), [overview, sitesById]);
+
+  // Speedtest data comes only from the agent (#190): "Last speedtest" is
+  // offered only when some site has one, and a stored choice of it reads as
+  // Name meanwhile (kept, not overwritten: it comes back with the data).
+  const withSpeedtest = useMemo(() => sites.some((s) => s.latest_speedtest), [sites]);
+  const withIsp = useMemo(() => sites.some((s) => s.latest_speedtest?.isp), [sites]);
+  const sort: SiteSort = storedSort === "seen" && !withSpeedtest ? "name" : storedSort;
 
   const answer = useMemo<SiteAnswer | null>(() => {
     if (!ipQuery) return null;
@@ -183,6 +190,8 @@ export function SitesPage() {
             sort={sort}
             onSort={setSort}
             answer={answer}
+            withSpeedtest={withSpeedtest}
+            withIsp={withIsp}
           />
           {overviewQuery.isError && (
             <p className="mb-3 flex flex-wrap items-center gap-x-2 gap-y-1 px-1 text-xs text-default-400">

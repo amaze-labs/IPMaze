@@ -14,7 +14,8 @@ import { shortAgo } from "@/lib/shortAgo";
 /** Speeds at or above this many Mbit/s read in Gbit/s (spec §3.2). */
 export const GBIT_THRESHOLD_MBPS = 10_000;
 
-/** A speedtest older than this is shown in the warning tone. */
+/** A speedtest older than this is `stale` (a warning) on a site that
+ *  expects an agent, `old` (just its age) on one that doesn't. */
 export const SPEEDTEST_STALE_MS = 2 * 60 * 60 * 1000;
 
 /** Compact link speed: `912`, `4.7`, or `8.93G` / `10G` in Gbit/s. `gbit`
@@ -57,8 +58,8 @@ export interface LinkLine {
 
 /** The card's link line: latest speedtest vs subscription, one unit for the
  *  whole line (Gbit/s as soon as any of its values reaches 10 000 Mbit/s).
- *  Null when the site has no speedtest — the caller prints "No speedtest"
- *  (or nothing, when `speedtestAge` says `off`). */
+ *  Null when the site has no speedtest — the caller shows the subscription
+ *  alone, or no line at all (#190). */
 export function linkLine(site: Site): LinkLine | null {
   const st = site.latest_speedtest;
   if (!st) return null;
@@ -77,22 +78,48 @@ export function linkLine(site: Site): LinkLine | null {
   };
 }
 
-export type SpeedtestTone = "fresh" | "stale" | "none" | "off";
+/** `fresh` within 2 h; `old` past 2 h with no agent expected (neutral: just
+ *  the age); `stale` past 2 h on a site that expects an agent (warning);
+ *  `missing` no speedtest at all on a site that expects one (warning). */
+export type SpeedtestTone = "fresh" | "old" | "stale" | "missing";
 
-/** The photo-band chip: how long ago the latest speedtest ran. `none` ("No
- *  speedtest") when the site has none; `stale` past 2 h. `off` (empty label)
- *  when it has none AND no agent is expected there (#180): the caller shows
- *  nothing — no chip, no set-up panel, no "No speedtest". This is the ONE
- *  place that decides it; as soon as a speedtest exists the flag no longer
- *  matters (data wins over the flag). */
-export function speedtestAge(
-  site: Site,
-  now: number | Date,
-): { label: string; tone: SpeedtestTone } {
-  if (!site.latest_speedtest && !site.speedtest_expected) return { label: "", tone: "off" };
+export interface SpeedtestAge {
+  /** `5m`, `3h`… — empty for `missing`. */
+  label: string;
+  tone: SpeedtestTone;
+  /** True for the two tones the opt-in alert raises (`stale`, `missing`). */
+  warning: boolean;
+}
+
+/** The speedtest freshness chip on the card band and the detail header.
+ *  This is the ONE place that decides it (#190): speedtest data comes only
+ *  from the agent, so it is shown only when it exists — no speedtest and no
+ *  agent expected (`speedtest_expected` off, the default) is null: draw
+ *  nothing, no chip, no "No speedtest". `speedtest_expected` is an opt-in
+ *  alert: on, a missing (`missing`) or older-than-2-h (`stale`) speedtest
+ *  is a warning; off, an old one just shows its age (`old`). */
+export function speedtestAge(site: Site, now: number | Date): SpeedtestAge | null {
+  const expected = site.speedtest_expected;
   const age = ageOf(site.latest_speedtest?.measured_at, now);
-  if (age == null) return { label: "No speedtest", tone: "none" };
-  return { label: shortAgo(toMs(now) - age, now), tone: age > SPEEDTEST_STALE_MS ? "stale" : "fresh" };
+  if (age == null) return expected ? { label: "", tone: "missing", warning: true } : null;
+  const label = shortAgo(toMs(now) - age, now);
+  if (age <= SPEEDTEST_STALE_MS) return { label, tone: "fresh", warning: false };
+  return expected ? { label, tone: "stale", warning: true } : { label, tone: "old", warning: false };
+}
+
+/** The chip's text for a `speedtestAge` result: "Reported 5m ago", or
+ *  "No speedtest yet" for the expected agent that never reported. */
+export function speedtestChipLabel(age: SpeedtestAge): string {
+  if (age.tone === "missing") return "No speedtest yet";
+  return age.label === "just now" ? "Reported just now" : `Reported ${age.label} ago`;
+}
+
+/** Its tooltip. `missing` / `stale` say why it is a warning: the site
+ *  expects an agent (the opt-in in the site editor). */
+export function speedtestChipTitle(age: SpeedtestAge): string {
+  if (age.tone === "missing") return "An agent is expected here, and it hasn't reported a speedtest yet";
+  const when = `Latest speedtest ${age.label === "just now" ? "just now" : `${age.label} ago`}`;
+  return age.tone === "stale" ? `${when} — older than 2 h, and an agent is expected here` : when;
 }
 
 export type PublicAddressSource = "subscribed" | "reported";

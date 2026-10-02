@@ -17,6 +17,9 @@ export interface SiteLivesHereSectionProps {
   appliances: NetworkAppliance[];
   /** Every network in scope, to name an appliance's management network. */
   networks?: Network[];
+  /** Some overlay exists (`["overlays"]`): only then does the tooltip say
+   *  overlay interfaces don't count (#190). */
+  hasOverlays?: boolean;
 }
 
 const KIND: Record<ApplianceKind, { label: string; short: string; icon: typeof Router }> = {
@@ -82,7 +85,13 @@ function CopyIp({ ip }: { ip: string }) {
  * recomputed here); the appliance list from `["appliances"]`. Omitted when
  * nothing lives at the site.
  */
-export function SiteLivesHereSection({ siteId, overview, appliances, networks = [] }: SiteLivesHereSectionProps) {
+export function SiteLivesHereSection({
+  siteId,
+  overview,
+  appliances,
+  networks = [],
+  hasOverlays = false,
+}: SiteLivesHereSectionProps) {
   const here = useMemo(
     () =>
       appliances
@@ -109,7 +118,7 @@ export function SiteLivesHereSection({ siteId, overview, appliances, networks = 
       className="@container mb-[18px]"
       right={
         <span className="flex items-center gap-3">
-          <span className="max-sm:hidden" title="A host is at the site all its non-overlay interfaces are on">
+          <span className="max-sm:hidden" title={`A host is at the site all its ${hasOverlays ? "non-overlay " : ""}interfaces are on`}>
             site derived from interfaces
           </span>
           <OpenInLink to={`/hosts?site=${siteId}`}>Open in Hosts</OpenInLink>

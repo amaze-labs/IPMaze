@@ -37,16 +37,21 @@ const VIEWS: { id: View; label: string }[] = [
 
 export interface SiteBandwidthSectionProps {
   /** The site: its id keys the history query, `download_mbps` /
-   *  `upload_mbps` (the subscription) draw the dashed reference lines. */
-  site: Pick<Site, "id" | "download_mbps" | "upload_mbps">;
+   *  `upload_mbps` (the subscription) draw the dashed reference lines,
+   *  `latest_speedtest` says whether there is any history to ask for. */
+  site: Pick<Site, "id" | "download_mbps" | "upload_mbps" | "latest_speedtest">;
 }
 
 /**
  * §3.3 item 6 — 30 days of speedtests on one Mbit/s axis. Where the agent
  * did not report, the lines break (a null point in the gap, see
  * `withGaps`) and the silence is shaded, instead of a straight segment that
- * would claim measurements nobody took. Chart | Table toggle; an empty
- * state when the agent has never reported.
+ * would claim measurements nobody took. Chart | Table toggle.
+ *
+ * Speedtest history comes only from the agent, so the section exists only
+ * when it does (#190): without a `latest_speedtest` there is no query, no
+ * polling, no skeleton and no error — nothing is drawn. The history itself
+ * can still come back empty (pruned past 30 days): nothing either.
  */
 export function SiteBandwidthSection({ site }: SiteBandwidthSectionProps) {
   // Retention is enforced server-side (30 d, pruned on every agent
@@ -54,6 +59,7 @@ export function SiteBandwidthSection({ site }: SiteBandwidthSectionProps) {
   const historyQuery = useQuery({
     queryKey: ["site-speedtests", site.id, "history"],
     queryFn: () => listSiteSpeedtests(site.id, { limit: 1000 }),
+    enabled: !!site.latest_speedtest,
     refetchInterval: 60_000,
   });
   const [view, setView] = useState<View>("chart");
@@ -61,8 +67,7 @@ export function SiteBandwidthSection({ site }: SiteBandwidthSectionProps) {
   const series = useMemo(() => withGaps(history ?? []), [history]);
 
   const hasData = series.samples.length > 0;
-  // Never reported: the fact tiles already say so (and how to set the agent
-  // up), so an empty chart section would only repeat it.
+  if (!site.latest_speedtest) return null;
   if (historyQuery.isSuccess && !hasData) return null;
   return (
     <Section

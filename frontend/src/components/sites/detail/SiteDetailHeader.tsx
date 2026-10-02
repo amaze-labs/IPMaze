@@ -6,7 +6,7 @@ import { Chip, chipClass } from "@/components/common/Chip";
 import { useCopyOnClick } from "@/components/common/CopyableValue";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { Button } from "@/components/ui/Button";
-import { formatCoords, publicAddress, speedtestAge } from "@/lib/siteFormat";
+import { formatCoords, publicAddress, speedtestAge, speedtestChipLabel, speedtestChipTitle } from "@/lib/siteFormat";
 import { siteImageSrc } from "@/lib/siteImage";
 import { cn, plural } from "@/lib/utils";
 import { BackLink } from "@/components/common/BackLink";
@@ -49,7 +49,12 @@ function CopyChip({ value, label, children }: { value: string; label: string; ch
   );
 }
 
-const TONE_DOT = { fresh: "bg-success", stale: "bg-warning", none: "", off: "" } as const;
+const TONE_DOT = {
+  fresh: "bg-success",
+  old: "bg-default-400",
+  stale: "bg-warning",
+  missing: "border-[1.5px] border-warning",
+} as const;
 
 /**
  * The header's thumbnail: the site's photo, else its emoji on a tinted
@@ -111,27 +116,23 @@ export function SiteDetailHeader({
           <h1 className="mb-1.5 break-words text-2xl font-semibold tracking-tight">{site.name}</h1>
 
           <div className="mb-2 flex flex-wrap items-center gap-1.5">
-            {/* No agent expected and none reported: no chip at all (#180). */}
-            {age.tone !== "off" && (
+            {/* Without a speedtest, no chip at all — unless the site expects
+                an agent: then the "No speedtest yet" warning (#190). */}
+            {age && (
               <span
                 className={cn(
                   "inline-flex h-[22px] items-center gap-1.5 rounded-full border border-foreground/[0.08] bg-content1 pl-2 pr-2.5 text-[11px] font-medium",
-                  age.tone === "none" ? "text-default-400" : "text-foreground"
+                  age.warning ? "text-warning" : "text-foreground"
                 )}
                 title={
                   site.latest_speedtest
-                    ? `Latest speedtest: ${new Date(site.latest_speedtest.measured_at).toLocaleString()}`
-                    : "No speedtest has been reported for this site"
+                    ? `Latest speedtest: ${new Date(site.latest_speedtest.measured_at).toLocaleString()}` +
+                      (age.tone === "stale" ? " — older than 2 h, and an agent is expected here" : "")
+                    : speedtestChipTitle(age)
                 }
               >
-                <span
-                  aria-hidden
-                  className={cn(
-                    "h-[7px] w-[7px] rounded-full",
-                    age.tone === "none" ? "border-[1.5px] border-default-400" : TONE_DOT[age.tone]
-                  )}
-                />
-                {age.tone === "none" ? "No speedtest" : age.label === "just now" ? "Reported just now" : `Reported ${age.label} ago`}
+                <span aria-hidden className={cn("h-[7px] w-[7px] rounded-full", TONE_DOT[age.tone])} />
+                {speedtestChipLabel(age)}
               </span>
             )}
 

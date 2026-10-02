@@ -1,8 +1,10 @@
 /**
  * The sites list's toolbar (spec §3.2): search (name, description, ISP,
  * public IP — an address finds the site it belongs to and answers in a
- * strip) and the Name / Utilization / Last seen sort. Stateless: the page
- * owns every value.
+ * strip) and the Name / Utilization / Last speedtest sort. Speedtest data
+ * comes only from the agent, so "Last speedtest" is offered, and the
+ * placeholder mentions ISP, only when some site has one (#190). Stateless:
+ * the page owns every value.
  */
 import { useSyncExternalStore, type ReactNode, type RefObject } from "react";
 import { Link } from "react-router-dom";
@@ -21,8 +23,9 @@ export type SiteSort = (typeof SITE_SORTS)[number];
 const SORT_OPTIONS: { id: SiteSort; label: string }[] = [
   { id: "name", label: "Name" },
   { id: "utilization", label: "Utilization" },
-  { id: "seen", label: "Last seen" },
+  { id: "seen", label: "Last speedtest" },
 ];
+const SORT_OPTIONS_NO_SPEEDTEST = SORT_OPTIONS.filter((o) => o.id !== "seen");
 
 /** What the answer strip says about an address query. */
 export type SiteAnswer =
@@ -37,6 +40,10 @@ export interface SitesToolbarProps {
   sort: SiteSort;
   onSort: (s: SiteSort) => void;
   answer: SiteAnswer | null;
+  /** Some site has a speedtest: offers the "Last speedtest" sort. */
+  withSpeedtest: boolean;
+  /** Some site's speedtest names its ISP: the placeholder mentions it. */
+  withIsp: boolean;
 }
 
 const mono = "font-mono font-medium tabular-nums text-foreground";
@@ -105,7 +112,11 @@ export function SitesToolbar(p: SitesToolbarProps) {
         <TextInput
           ref={p.searchRef}
           aria-label="Search sites or look up an IP address"
-          placeholder={phone ? "Search sites or any IP" : "Search name, ISP, public IP — or type any IP to find its site"}
+          placeholder={
+            phone
+              ? "Search sites or any IP"
+              : `Search name, ${p.withIsp ? "ISP, " : ""}public IP — or type any IP to find its site`
+          }
           value={q}
           onValueChange={p.onSearch}
           isClearable
@@ -124,7 +135,12 @@ export function SitesToolbar(p: SitesToolbarProps) {
         />
         <div className="flex items-center gap-2 max-md:w-full max-md:justify-between">
           <span className={`shrink-0 ${eyebrow}`}>Sort</span>
-          <Segmented label="Sort sites" value={p.sort} onChange={p.onSort} options={SORT_OPTIONS} />
+          <Segmented
+            label="Sort sites"
+            value={p.sort}
+            onChange={p.onSort}
+            options={p.withSpeedtest ? SORT_OPTIONS : SORT_OPTIONS_NO_SPEEDTEST}
+          />
         </div>
       </div>
 
