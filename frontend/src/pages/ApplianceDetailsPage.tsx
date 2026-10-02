@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Spinner } from "@heroui/react";
-import { LayoutGrid, Pencil, RefreshCw, Router, Trash2, Unplug, Wifi } from "lucide-react";
+import { Layers, LayoutGrid, MousePointerClick, Pencil, RefreshCw, Router, Trash2, Unplug, Wifi } from "lucide-react";
 
 import {
   applianceOverviewKey,
@@ -12,13 +12,14 @@ import {
   listAppliances,
   unlinkPort,
 } from "@/api/endpoints/appliances";
+import { deleteBond, listBonds } from "@/api/endpoints/bonds";
 import { listHostLinks } from "@/api/endpoints/hostLinks";
 import { listHosts } from "@/api/endpoints/hosts";
 import { listInterfaces } from "@/api/endpoints/interfaces";
 import { listNetworks } from "@/api/endpoints/networks";
 import { listSites } from "@/api/endpoints/sites";
 import { listWifis } from "@/api/endpoints/wifis";
-import type { ApplianceOverview, NetworkAppliance, OverviewPort } from "@/api/schemas";
+import type { ApplianceOverview, Bond, NetworkAppliance, OverviewPort } from "@/api/schemas";
 import { useTenant } from "@/auth/TenantContext";
 import { ApplianceFormModal } from "@/components/appliances/ApplianceFormModal";
 import { AppliancePortFormModal } from "@/components/appliances/AppliancePortFormModal";
@@ -26,18 +27,20 @@ import { ConnectPortModal } from "@/components/appliances/ConnectPortModal";
 import { FrontPanel, FrontPanelLegend } from "@/components/appliances/FrontPanel";
 import { ApplianceKindIcon, KindChip, PeerAddressView, SyncedChip } from "@/components/appliances/parts";
 import { PanelLayoutModal } from "@/components/appliances/PanelLayoutModal";
-import { PortInspector } from "@/components/appliances/PortInspector";
+import { PeerLink, PortInspector, SelectionInspector } from "@/components/appliances/PortInspector";
+import { BondFormModal } from "@/components/bonds/BondFormModal";
+import { ConnectBondModal } from "@/components/bonds/ConnectBondModal";
 import { invalidateWiring } from "@/components/bonds/wiring";
 import { BackLink } from "@/components/common/BackLink";
 import { Chip } from "@/components/common/Chip";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { EmptyState } from "@/components/common/EmptyState";
 import { NotFound } from "@/components/common/NotFound";
+import { Pill } from "@/components/common/Pill";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { detailTitle, section, Section } from "@/components/common/Section";
 import { Timestamps } from "@/components/common/Timestamps";
 import { UuidChip } from "@/components/common/UuidChip";
-import { KindIcon } from "@/components/hosts/parts/HostBits";
 import { Button } from "@/components/ui/Button";
 import { numberRanges, peerAddress, peerLabel, portsInUse, uplinkPort } from "@/lib/appliances";
 import { portName } from "@/lib/ports";
@@ -61,15 +64,7 @@ function ConnectionRow({ a, p, onSelect }: { a: ApplianceOverview; p: OverviewPo
       <button type="button" onClick={onSelect} className="w-[60px] shrink-0 text-left font-mono text-[11.5px] text-default-400 hover:text-foreground">
         {portName(p, a.kind)}
       </button>
-      {peer.kind === "host"
-        ? peer.host_kind && <KindIcon kind={peer.host_kind} size={13} className="text-default-400" />
-        : peer.appliance_kind && <ApplianceKindIcon kind={peer.appliance_kind} size={13} />}
-      <Link
-        to={peer.kind === "host" ? `/hosts/${peer.host_id}` : `/appliances/${peer.appliance_id}`}
-        className="min-w-0 truncate font-mono hover:text-primary-300"
-      >
-        {peerLabel(peer)}
-      </Link>
+      <PeerLink peer={peer} />
       {p.bond_id && (
         <Chip mono tone="lag">
           {a.bonds.find((b) => b.id === p.bond_id)?.name ?? "LAG"}
@@ -99,9 +94,19 @@ export function ApplianceDetailsPage() {
   const sitesQ = useQuery({ queryKey: ["sites"], queryFn: listSites });
   const a = q.data;
 
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-  useEffect(() => setSelectedId(null), [applianceId]);
-  const selected = a?.ports.find((p) => p.id === selectedId) ?? null;
+  // One port open in the inspector, or 2+ picked for a bond (shift / cmd
+  // click, or every click while "Select ports" is on). The order of the
+  // picks is the bond's member order.
+  const [pickedIds, setPickedIds] = useState<string[]>([]);
+  const [selectMode, setSelectMode] = useState(false);
+  useEffect(() => {
+    setPickedIds([]);
+    setSelectMode(false);
+  }, [applianceId]);
+  // A port deleted elsewhere (a layout save) drops out of the selection.
+  const picked = pickedIds.filter((id) => a?.ports.some((p) => p.id === id));
+  const selected = picked.length === 1 ? (a?.ports.find((p) => p.id === picked[0]) ?? null) : null;
+  const pickedSet = new Set(picked);
 
   // The editor and the port modals take the plain lists; load them once a
   // port is open or the editor is (they are cached app-wide anyway).
@@ -111,6 +116,10 @@ export function ApplianceDetailsPage() {
   const [disconnecting, setDisconnecting] = useState<OverviewPort | null>(null);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [layoutOpen, setLayoutOpen] = useState(false);
+  const [bondCreateOpen, setBondCreateOpen] = useState(false);
+  // The overview's bond (id, name, mode, members); the modals take the full
+  // row from ["bonds"].
+  const [bondAction, setBondAction] = useState<{ kind: "edit" | "connect" | "delete"; id: string } | null>(null);
   // A new appliance starts empty (#177): the create flow lands here with
   // `editLayout` so its ports get drawn right away. Consumed once, so a
   // reload or a back navigation doesn't reopen it.
@@ -126,7 +135,8 @@ export function ApplianceDetailsPage() {
   const networksQ = useQuery({ queryKey: ["networks"], queryFn: listNetworks, enabled: wiring });
   const wifisQ = useQuery({ queryKey: ["wifis"], queryFn: listWifis, enabled: !!editing });
   const interfacesQ = useQuery({ queryKey: ["interfaces"], queryFn: listInterfaces, enabled: !!selected });
-  const hostsQ = useQuery({ queryKey: ["hosts"], queryFn: listHosts, enabled: !!selected });
+  const hostsQ = useQuery({ queryKey: ["hosts"], queryFn: listHosts, enabled: !!selected || !!bondAction });
+  const bondsQ = useQuery({ queryKey: ["bonds"], queryFn: () => listBonds(), enabled: !!bondAction });
   const linksQ = useQuery({ queryKey: ["appliance-links"], queryFn: listApplianceLinks, enabled: !!selected });
   const hostLinksQ = useQuery({ queryKey: ["host-links"], queryFn: listHostLinks, enabled: !!selected });
 
@@ -151,6 +161,13 @@ export function ApplianceDetailsPage() {
     onSuccess: () => {
       invalidateWiring(queryClient);
       setDisconnecting(null);
+    },
+  });
+  const removeBond = useMutation({
+    mutationFn: async (bondId: string) => deleteBond(bondId),
+    onSuccess: () => {
+      invalidateWiring(queryClient);
+      setBondAction(null);
     },
   });
   const remove = useMutation({
@@ -195,7 +212,24 @@ export function ApplianceDetailsPage() {
   const toAppliances = cabledPorts.filter((p) => p.peer!.kind === "appliance");
   const free = a.ports.filter((p) => !p.peer).map((p) => p.number);
   const up = uplinkPort(a);
-  const select = (p: OverviewPort) => setSelectedId((cur) => (cur === p.id ? null : p.id));
+  const select = (p: OverviewPort, additive: boolean) =>
+    setPickedIds((cur) => {
+      const live = cur.filter((id) => pickedSet.has(id));
+      if (selectMode || additive) return live.includes(p.id) ? live.filter((id) => id !== p.id) : [...live, p.id];
+      return live.length === 1 && live[0] === p.id ? [] : [p.id];
+    });
+  const open = (portId: string) => setPickedIds([portId]);
+  const memberLabel = (id: string) => {
+    const p = a.ports.find((x) => x.id === id);
+    return p ? portName(p, a.kind, { withLabel: true }) : id;
+  };
+  const fullBond = bondAction ? (bondsQ.data?.find((b) => b.id === bondAction.id) ?? null) : null;
+  const overviewBond = bondAction ? a.bonds.find((b) => b.id === bondAction.id) : undefined;
+  // "<owner> · <bond>", for the connect-bond picker.
+  const bondPeerLabel = (b: Bond) => {
+    if (b.appliance_id) return `${appliancesQ.data?.find((x) => x.id === b.appliance_id)?.name ?? "appliance"} · ${b.name}`;
+    return `${hostsQ.data?.find((x) => x.id === b.host_id)?.hostname ?? "host"} · ${b.name}`;
+  };
   const plain = appliancesQ.data?.find((x) => x.id === a.id) ?? null;
 
   const uplinkText = up?.peer ? (
@@ -287,6 +321,20 @@ export function ApplianceDetailsPage() {
               {a.ports.length > 0 && (
                 <span className="max-sm:hidden">{plural(a.ports.length, "port")} · point at one for what is plugged in</span>
               )}
+              {canWrite && a.ports.length > 1 && (
+                <Pill
+                  size="sm"
+                  on={selectMode}
+                  onToggle={() => {
+                    // Leaving it keeps a lone open port, drops a bond pick.
+                    if (selectMode && picked.length > 1) setPickedIds([]);
+                    setSelectMode(!selectMode);
+                  }}
+                >
+                  <MousePointerClick size={11} aria-hidden />
+                  Select ports
+                </Pill>
+              )}
               {canWrite && a.ports.length > 0 && (
                 <button
                   type="button"
@@ -314,7 +362,7 @@ export function ApplianceDetailsPage() {
           ) : (
             <div className="grid gap-[18px] @4xl:grid-cols-[minmax(0,1fr)_300px] @4xl:items-start">
               <div className="flex min-w-0 flex-col gap-3.5">
-                <FrontPanel appliance={a} selectedId={selectedId} onSelect={select} />
+                <FrontPanel appliance={a} selectedIds={pickedSet} onSelect={select} />
                 <FrontPanelLegend />
                 {free.length > 0 && (
                   <p className="text-xs text-default-400">
@@ -322,15 +370,30 @@ export function ApplianceDetailsPage() {
                   </p>
                 )}
               </div>
-              <PortInspector
-                a={a}
-                port={selected}
-                canWrite={canWrite}
-                onClose={() => setSelectedId(null)}
-                onEdit={() => selected && setPortEditing(selected)}
-                onConnect={() => selected && setConnecting(selected)}
-                onDisconnect={() => selected && setDisconnecting(selected)}
-              />
+              {picked.length > 1 ? (
+                <SelectionInspector
+                  a={a}
+                  ids={picked}
+                  canWrite={canWrite}
+                  onClear={() => setPickedIds([])}
+                  onRemove={(id) => setPickedIds((cur) => cur.filter((x) => x !== id))}
+                  onBond={() => setBondCreateOpen(true)}
+                />
+              ) : (
+                <PortInspector
+                  a={a}
+                  port={selected}
+                  canWrite={canWrite}
+                  onClose={() => setPickedIds([])}
+                  onEdit={() => selected && setPortEditing(selected)}
+                  onConnect={() => selected && setConnecting(selected)}
+                  onDisconnect={() => selected && setDisconnecting(selected)}
+                  onSelectPort={open}
+                  onEditBond={(b) => setBondAction({ kind: "edit", id: b.id })}
+                  onConnectBond={(b) => setBondAction({ kind: "connect", id: b.id })}
+                  onDeleteBond={(b) => setBondAction({ kind: "delete", id: b.id })}
+                />
+              )}
             </div>
           )}
         </Section>
@@ -339,13 +402,13 @@ export function ApplianceDetailsPage() {
       <div className="mb-[18px] grid gap-[18px] @3xl:grid-cols-2">
         <Section title="Hosts" right={toHosts.length}>
           {toHosts.map((p) => (
-            <ConnectionRow key={p.id} a={a} p={p} onSelect={() => select(p)} />
+            <ConnectionRow key={p.id} a={a} p={p} onSelect={() => open(p.id)} />
           ))}
           {toHosts.length === 0 && <p className="text-[13px] text-default-400">No host plugged in.</p>}
         </Section>
         <Section title={isAp ? "Uplink" : "Appliances"} right={toAppliances.length}>
           {toAppliances.map((p) => (
-            <ConnectionRow key={p.id} a={a} p={p} onSelect={() => select(p)} />
+            <ConnectionRow key={p.id} a={a} p={p} onSelect={() => open(p.id)} />
           ))}
           {toAppliances.length === 0 && <p className="text-[13px] text-default-400">{isAp ? "Not connected." : "None."}</p>}
         </Section>
@@ -405,6 +468,46 @@ export function ApplianceDetailsPage() {
         appliances={appliancesQ.data ?? []}
         connectedInterfaceIds={cabled.ifaces}
         connectedPortIds={cabled.ports}
+      />
+      <BondFormModal
+        isOpen={bondCreateOpen}
+        onClose={() => setBondCreateOpen(false)}
+        parent={{ appliance_id: a.id }}
+        members={picked.map((id) => ({ id, label: memberLabel(id) }))}
+        onDone={() => {
+          // Open the first member: the inspector then shows the new LAG.
+          setPickedIds(picked.slice(0, 1));
+          setSelectMode(false);
+        }}
+      />
+      <BondFormModal
+        isOpen={bondAction?.kind === "edit" && !!fullBond}
+        onClose={() => setBondAction(null)}
+        bond={bondAction?.kind === "edit" ? fullBond : null}
+        members={fullBond?.member_ids.map((id) => ({ id, label: memberLabel(id) }))}
+      />
+      <ConnectBondModal
+        isOpen={bondAction?.kind === "connect" && !!fullBond}
+        onClose={() => setBondAction(null)}
+        bond={bondAction?.kind === "connect" ? fullBond : null}
+        peers={(bondsQ.data ?? []).filter((b) => b.id !== fullBond?.id)}
+        peerLabel={bondPeerLabel}
+      />
+      <ConfirmDialog
+        isOpen={bondAction?.kind === "delete"}
+        onClose={() => setBondAction(null)}
+        onConfirm={() => bondAction && removeBond.mutate(bondAction.id)}
+        title={
+          <>
+            Delete bond <span className="font-mono">{overviewBond?.name}</span>?
+          </>
+        }
+        description={<>Its {overviewBond ? plural(overviewBond.member_ids.length, "port") : "ports"} are ungrouped. The cables on them stay.</>}
+        confirmLabel="Delete bond"
+        cancelLabel="Cancel"
+        variant="danger"
+        icon={<Layers size={18} strokeWidth={2} />}
+        isLoading={removeBond.isPending}
       />
       <ConfirmDialog
         isOpen={!!disconnecting}

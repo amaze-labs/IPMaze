@@ -17,7 +17,8 @@ type GridTrack = { kind: "copper" | "cage" | "gap" } | { kind: "handle"; block: 
  * fits a detail column and still reads on a phone.
  *
  * `lg` is interactive: every port has a tooltip saying what it is cabled to,
- * and a click selects it. `sm` is the card thumbnail, no text, no tooltip.
+ * and a click selects it; `onSelect` is told whether the click asked to add
+ * to the selection (shift / cmd / ctrl), for picking a bond's members. `sm` is the card thumbnail, no text, no tooltip.
  * `onSplit` (the layout editor) puts a "+" between the columns of a block
  * that splits it there.
  */
@@ -25,7 +26,7 @@ export function FrontPanel({
   appliance,
   layout,
   size = "lg",
-  selectedId,
+  selectedIds,
   onSelect,
   onSplit,
   newIds,
@@ -34,8 +35,9 @@ export function FrontPanel({
   /** A draft to draw instead of the saved layout (the editor's preview). */
   layout?: PanelLayout | null;
   size?: "sm" | "lg";
-  selectedId?: string | null;
-  onSelect?: (port: OverviewPort) => void;
+  /** The selected port, or a bond's members being picked. */
+  selectedIds?: ReadonlySet<string>;
+  onSelect?: (port: OverviewPort, additive: boolean) => void;
   onSplit?: (block: number, afterNumber: number) => void;
   /** Ports the layout editor's draft creates on save: drawn dashed. */
   newIds?: ReadonlySet<string>;
@@ -99,7 +101,7 @@ export function FrontPanel({
       p.role === "wan"
         ? cn("ring-inset ring-danger", lg ? "ring-2" : "ring-[1.5px]")
         : state === "free" && "ring-1 ring-inset ring-foreground/15",
-      p.id === selectedId && "outline-2 outline-offset-2 outline-primary"
+      selectedIds?.has(p.id) && "outline-2 outline-offset-2 outline-primary"
     );
     const marks = (
       <>
@@ -146,13 +148,13 @@ export function FrontPanel({
         className={cn(cls, "min-w-0 cursor-pointer transition-[filter] hover:brightness-125 focus-visible:outline-2 focus-visible:outline-primary")}
         triggerProps={{
           "aria-label": label,
-          "aria-pressed": p.id === selectedId,
+          "aria-pressed": !!selectedIds?.has(p.id),
           style: place(c),
-          onClick: () => onSelect?.(p),
+          onClick: (e) => onSelect?.(p, e.shiftKey || e.metaKey || e.ctrlKey),
           onKeyDown: (e) => {
             if (e.key === "Enter" || e.key === " ") {
               e.preventDefault();
-              onSelect?.(p);
+              onSelect?.(p, e.shiftKey || e.metaKey || e.ctrlKey);
             }
           },
         }}
@@ -169,7 +171,8 @@ export function FrontPanel({
     <div className="max-w-full overflow-x-auto [scrollbar-width:thin]">
       <div
         className={cn(
-          "inline-grid border border-foreground/[0.08] bg-gradient-to-b from-content2 to-content1",
+          // select-none: a shift-click picks a port, not the text of its number.
+          "inline-grid select-none border border-foreground/[0.08] bg-gradient-to-b from-content2 to-content1",
           // min-w-min: past the floor the box grows with its tracks, so the
           // panel scrolls whole instead of ports spilling out of it.
           lg ? "w-full min-w-min gap-x-1 gap-y-2 rounded-2xl p-3 pb-4" : "gap-[2px] rounded-[9px] p-1.5"
