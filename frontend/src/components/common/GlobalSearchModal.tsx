@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -17,12 +17,15 @@ import {
 
 import { listSites } from "@/api/endpoints/sites";
 import { listNetworks } from "@/api/endpoints/networks";
-import { listHosts } from "@/api/endpoints/hosts";
+import { listHostsOverview } from "@/api/endpoints/hosts";
 import { listAppliances } from "@/api/endpoints/appliances";
 import { listVips } from "@/api/endpoints/vips";
 import { listClusters } from "@/api/endpoints/clusters";
 import { listWifis } from "@/api/endpoints/wifis";
 import { listLabels } from "@/api/endpoints/labels";
+import { KIND_ICON as APPLIANCE_ICON, KIND_LABEL as APPLIANCE_LABEL } from "@/components/appliances/parts";
+import { eyebrow } from "@/components/common/Section";
+import { Modal } from "@/components/ui/Modal";
 import { cn } from "@/lib/utils";
 import { siteLabel } from "@/lib/siteEmoji";
 
@@ -31,10 +34,10 @@ import { siteLabel } from "@/lib/siteEmoji";
  * or by clicking the search-trigger in the sidebar.
  *
  * Searches every resource type and groups results by category so the
- * distinction stays clear. Resources that have a detail page (Site,
- * Network, Host, VIP, Cluster) link to that page; Wi-Fi and Label
- * results link to the corresponding list page (they have no dedicated
- * detail route).
+ * distinction stays clear. Every result opens its own page (a split
+ * view selects it). A host matches on its hostname, its description
+ * and the IPs of its interfaces, read off the hosts overview (the
+ * Hosts page's cache).
  */
 
 interface GlobalSearchModalProps {
@@ -57,25 +60,35 @@ interface SearchHit {
   id: string;
   /** Primary text shown on the row. */
   primary: string;
-  /** Optional secondary line (description, IP, subnet…). */
-  secondary?: string;
+  /** Mono for an address or a hostname-like name; a site or a label
+   *  name is prose and stays sans. */
+  mono: boolean;
+  /** Optional secondary line (description, IP, subnet…); an address in
+   *  it wraps itself in `font-mono`. */
+  secondary?: ReactNode;
+  /** The row's icon when it is not the category's (an appliance's kind). */
+  icon?: typeof Search;
   /** Where to navigate when this row is picked. */
   to: string;
 }
 
+/** Category colours are fixed: appliance and VIP keep their entity
+ *  colours, every other kind is neutral. Never the accent. */
 const KIND_META: Record<
   Kind,
-  { label: string; icon: typeof Search; tint: string }
+  { label: string; icon: typeof Search; tint?: string }
 > = {
-  site: { label: "Sites", icon: MapPin, tint: "text-link" },
-  network: { label: "Networks", icon: NetworkIcon, tint: "text-link" },
-  host: { label: "Hosts", icon: Server, tint: "text-default-500" },
-  appliance: { label: "Appliances", icon: Router, tint: "text-link" },
-  vip: { label: "VIPs", icon: Waypoints, tint: "text-pink-400" },
-  cluster: { label: "Clusters", icon: Boxes, tint: "text-secondary" },
-  wifi: { label: "Wi-Fis", icon: WifiIcon, tint: "text-success" },
-  label: { label: "Labels", icon: Tag, tint: "text-link" },
+  site: { label: "Sites", icon: MapPin },
+  network: { label: "Networks", icon: NetworkIcon },
+  host: { label: "Hosts", icon: Server },
+  appliance: { label: "Appliances", icon: Router, tint: "text-appliance-fg" },
+  vip: { label: "VIPs", icon: Waypoints, tint: "text-vip-fg" },
+  cluster: { label: "Clusters", icon: Boxes },
+  wifi: { label: "Wi-Fis", icon: WifiIcon },
+  label: { label: "Labels", icon: Tag },
 };
+
+const Mono = ({ children }: { children: ReactNode }) => <span className="font-mono">{children}</span>;
 
 /** Order in which categories appear in the result list. */
 const KIND_ORDER: Kind[] = [
@@ -112,9 +125,11 @@ export function GlobalSearchModal({ isOpen, onClose }: GlobalSearchModalProps) {
     queryFn: listNetworks,
     enabled: isOpen,
   });
+  // The overview, not /api/hosts: it carries the interfaces (so a host
+  // is found by IP) and it is the Hosts page's cache.
   const hostsQuery = useQuery({
-    queryKey: ["hosts"],
-    queryFn: listHosts,
+    queryKey: ["hosts", "overview"],
+    queryFn: listHostsOverview,
     enabled: isOpen,
   });
   const appliancesQuery = useQuery({
@@ -180,7 +195,8 @@ export function GlobalSearchModal({ isOpen, onClose }: GlobalSearchModalProps) {
           kind: "site",
           id: s.id,
           primary: siteLabel(s),
-          secondary: s.public_subnet ?? s.description ?? undefined,
+          mono: false,
+          secondary: s.public_subnet ? <Mono>{s.public_subnet}</Mono> : s.description ?? undefined,
           to: `/sites/${s.id}`,
         });
       }
@@ -191,34 +207,53 @@ export function GlobalSearchModal({ isOpen, onClose }: GlobalSearchModalProps) {
           kind: "network",
           id: n.id,
           primary: n.subnet,
+          mono: true,
           secondary:
-            n.vlan != null
-              ? `VLAN ${n.vlan}${n.gateway ? ` · gw ${n.gateway}` : ""}`
-              : n.gateway
-                ? `gw ${n.gateway}`
-                : undefined,
+            n.vlan != null || n.gateway ? (
+              <>
+                {n.vlan != null && `VLAN ${n.vlan}`}
+                {n.vlan != null && n.gateway && " · "}
+                {n.gateway && (
+                  <>
+                    gw <Mono>{n.gateway}</Mono>
+                  </>
+                )}
+              </>
+            ) : undefined,
           to: `/networks/${n.id}`,
         });
       }
     }
     for (const h of hostsQuery.data ?? []) {
-      if (matches([h.hostname, h.description])) {
+      const ips = h.interfaces.flatMap((i) => (i.ip ? [i.ip] : []));
+      if (matches([h.hostname, h.description, ...ips])) {
+        // Found by an address: show that one, it is what was asked for.
+        const hitIp = q ? ips.find((ip) => ip.toLowerCase().includes(q)) : undefined;
+        const shownIp = hitIp ?? (h.description ? undefined : ips[0]);
         out.host.push({
           kind: "host",
           id: h.id,
           primary: h.hostname,
-          secondary: h.description ?? h.kind,
+          mono: true,
+          secondary: shownIp ? <Mono>{shownIp}</Mono> : h.description ?? h.kind,
           to: `/hosts/${h.id}`,
         });
       }
     }
     for (const a of appliancesQuery.data ?? []) {
-      if (matches([a.name, a.model, a.management_ip, a.kind])) {
+      const kindLabel = APPLIANCE_LABEL[a.kind];
+      if (matches([a.name, a.model, a.management_ip, kindLabel])) {
         out.appliance.push({
           kind: "appliance",
           id: a.id,
           primary: a.name,
-          secondary: `${a.kind} · ${a.management_ip ?? a.model ?? "—"}`,
+          mono: true,
+          icon: APPLIANCE_ICON[a.kind],
+          secondary: (
+            <>
+              {kindLabel} · {a.management_ip ? <Mono>{a.management_ip}</Mono> : a.model ?? "no management IP"}
+            </>
+          ),
           to: `/appliances/${a.id}`,
         });
       }
@@ -229,7 +264,8 @@ export function GlobalSearchModal({ isOpen, onClose }: GlobalSearchModalProps) {
           kind: "vip",
           id: v.id,
           primary: v.hostname,
-          secondary: v.ip,
+          mono: true,
+          secondary: <Mono>{v.ip}</Mono>,
           to: `/vips/${v.id}`,
         });
       }
@@ -240,6 +276,7 @@ export function GlobalSearchModal({ isOpen, onClose }: GlobalSearchModalProps) {
           kind: "cluster",
           id: c.id,
           primary: c.name,
+          mono: true,
           secondary: c.description ?? undefined,
           to: `/clusters/${c.id}`,
         });
@@ -251,11 +288,11 @@ export function GlobalSearchModal({ isOpen, onClose }: GlobalSearchModalProps) {
           kind: "wifi",
           id: w.id,
           primary: w.ssid,
+          mono: true,
           secondary: [w.security, w.band].filter(Boolean).join(" · ") ||
             w.description ||
             undefined,
-          // Wi-Fis don't have a detail page — jump to the list view.
-          to: `/wifis`,
+          to: `/wifis/${w.id}`,
         });
       }
     }
@@ -265,8 +302,9 @@ export function GlobalSearchModal({ isOpen, onClose }: GlobalSearchModalProps) {
           kind: "label",
           id: l.id,
           primary: l.name,
+          mono: false,
           secondary: l.description ?? undefined,
-          to: `/labels`,
+          to: `/labels/${l.id}`,
         });
       }
     }
@@ -302,6 +340,12 @@ export function GlobalSearchModal({ isOpen, onClose }: GlobalSearchModalProps) {
 
   const totalCount = flatHits.length;
 
+  // The card has a fixed height: keep the row the arrows reach in view.
+  const listRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    listRef.current?.querySelector('[data-active="true"]')?.scrollIntoView({ block: "nearest" });
+  }, [activeIdx]);
+
   const pickHit = (hit: SearchHit) => {
     onClose();
     navigate(hit.to);
@@ -329,149 +373,141 @@ export function GlobalSearchModal({ isOpen, onClose }: GlobalSearchModalProps) {
     }
   };
 
-  if (!isOpen) return null;
-
   return (
-    <div
-      className="fixed inset-0 z-[60] flex items-start justify-center pt-[10vh] px-4"
-      role="dialog"
-      aria-modal="true"
+    <Modal
+      isOpen={isOpen}
+      onOpenChange={(open) => !open && onClose()}
       aria-label="Global search"
+      hideCloseButton
+      // A fixed height from `sm` up: the centred card must not jump while
+      // the result list grows and shrinks under the typing.
+      className="sm:h-[min(560px,80vh)] sm:max-w-[640px]"
     >
-      {/* Backdrop */}
-      <button
-        type="button"
-        aria-label="Close search"
-        onClick={onClose}
-        className="absolute inset-0 bg-background/70 backdrop-blur-md cursor-default"
-      />
+      {/* Input row */}
+      <div className="flex shrink-0 items-center gap-3 px-5 pt-safe-modal sm:!pt-4 pb-3 border-b border-foreground/[0.06]">
+        <Search size={18} className="text-default-400 shrink-0" />
+        <input
+          ref={inputRef}
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          onKeyDown={onKeyDown}
+          placeholder="Search names, addresses, descriptions…"
+          aria-label="Search"
+          className="flex-1 min-w-0 bg-transparent outline-none text-base text-foreground placeholder:text-default-500"
+          autoCapitalize="off"
+          autoCorrect="off"
+          spellCheck="false"
+          autoFocus
+        />
+        <kbd className="hidden sm:inline-flex items-center justify-center h-6 px-2 rounded-md bg-foreground/[0.06] border border-foreground/[0.10] text-[10px] font-mono uppercase tracking-wider text-default-500">
+          Esc
+        </kbd>
+        <button
+          type="button"
+          aria-label="Close search"
+          onClick={onClose}
+          className="sm:hidden w-8 h-8 rounded-full flex items-center justify-center text-default-400 hover:text-foreground hover:bg-foreground/[0.06] transition-colors"
+        >
+          <X size={16} />
+        </button>
+      </div>
 
-      {/* Panel */}
-      <div className="relative w-full max-w-[640px] rounded-3xl bg-content1/95 border border-foreground/[0.08] shadow-2xl shadow-primary/10 ring-inner-soft overflow-hidden flex flex-col max-h-[calc(80vh-20px)]">
-        {/* Input row */}
-        <div className="flex items-center gap-3 px-5 pt-safe-modal sm:!pt-4 pb-3 border-b border-foreground/[0.06]">
-          <Search size={18} className="text-default-400 shrink-0" />
-          <input
-            ref={inputRef}
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            onKeyDown={onKeyDown}
-            placeholder="Search sites, networks, hosts, appliances, VIPs…"
-            className="flex-1 bg-transparent outline-none text-base text-foreground placeholder:text-default-500"
-            autoCapitalize="off"
-            autoCorrect="off"
-            spellCheck="false"
-          />
-          <kbd className="hidden sm:inline-flex items-center justify-center h-6 px-2 rounded-md bg-foreground/[0.06] border border-foreground/[0.10] text-[10px] font-mono uppercase tracking-wider text-default-500">
-            Esc
-          </kbd>
-          <button
-            type="button"
-            aria-label="Close search"
-            onClick={onClose}
-            className="sm:hidden w-8 h-8 rounded-full flex items-center justify-center text-default-400 hover:text-foreground hover:bg-foreground/[0.06] transition-colors"
-          >
-            <X size={16} />
-          </button>
-        </div>
-
-        {/* Results */}
-        <div className="flex-1 overflow-y-auto py-2">
-          {totalCount === 0 ? (
-            <div className="px-5 py-10 text-center text-sm text-default-500">
-              {query.trim() ? "No matches." : "Start typing to search."}
-            </div>
-          ) : (
-            <>
-              {KIND_ORDER.map((kind) => {
-                const hits = groups[kind];
-                if (hits.length === 0) return null;
-                const meta = KIND_META[kind];
-                const KindIcon = meta.icon;
-                return (
-                  <div key={kind} className="mb-2 last:mb-0">
-                    <div className="flex items-center gap-2 px-5 pt-2 pb-1.5">
-                      <KindIcon size={11} className={meta.tint} />
-                      <span className="text-[10px] uppercase tracking-[0.22em] text-default-400 font-medium">
-                        {meta.label}
-                      </span>
-                      <span className="text-[10px] font-mono text-default-500">
-                        {hits.length}
-                      </span>
-                    </div>
-                    <ul>
-                      {hits.map((hit) => {
-                        const idx = flatHits.indexOf(hit);
-                        const isActive = idx === activeIdx;
-                        return (
-                          <li key={`${hit.kind}:${hit.id}`}>
-                            <button
-                              type="button"
-                              onClick={() => pickHit(hit)}
-                              onMouseEnter={() => setActiveIdx(idx)}
-                              className={cn(
-                                "w-full text-left px-5 py-2 flex items-center gap-3 transition-colors",
-                                isActive
-                                  ? "bg-foreground/[0.06]"
-                                  : "hover:bg-foreground/[0.03]"
-                              )}
-                            >
-                              <KindIcon
-                                size={14}
-                                className={cn(
-                                  "shrink-0",
-                                  isActive ? meta.tint : "text-default-400"
-                                )}
-                              />
-                              <div className="min-w-0 flex-1">
-                                <div className="font-mono text-sm text-foreground truncate">
-                                  {hit.primary}
-                                </div>
-                                {hit.secondary ? (
-                                  <div className="text-[11px] text-default-500 truncate">
-                                    {hit.secondary}
-                                  </div>
-                                ) : null}
-                              </div>
-                              {isActive && (
-                                <CornerDownLeft
-                                  size={12}
-                                  className="text-default-400 shrink-0"
-                                />
-                              )}
-                            </button>
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  </div>
-                );
-              })}
-            </>
-          )}
-        </div>
-
-        {/* Footer hint strip */}
-        <div className="flex items-center justify-between gap-3 px-5 py-2 pb-safe-modal sm:!pb-2 border-t border-foreground/[0.06] bg-foreground/[0.02]">
-          <div className="flex items-center gap-3 text-[10px] text-default-500 font-medium">
-            <span className="inline-flex items-center gap-1">
-              <kbd className="inline-flex items-center justify-center h-5 px-1.5 rounded bg-foreground/[0.06] border border-foreground/[0.10] font-mono">
-                ↑↓
-              </kbd>
-              navigate
-            </span>
-            <span className="inline-flex items-center gap-1">
-              <kbd className="inline-flex items-center justify-center h-5 px-1.5 rounded bg-foreground/[0.06] border border-foreground/[0.10] font-mono">
-                ↵
-              </kbd>
-              open
-            </span>
+      {/* Results */}
+      <div ref={listRef} className="min-h-0 flex-1 overflow-y-auto py-2 pb-safe-modal sm:!pb-2">
+        {totalCount === 0 ? (
+          <div className="px-5 py-10 text-center text-sm text-default-500">
+            {query.trim() ? "No matches." : "Start typing to search."}
           </div>
-          <span className="text-[10px] font-mono text-default-500 tabular-nums">
-            {totalCount} {totalCount === 1 ? "result" : "results"}
+        ) : (
+          <>
+            {KIND_ORDER.map((kind) => {
+              const hits = groups[kind];
+              if (hits.length === 0) return null;
+              const meta = KIND_META[kind];
+              const KindIcon = meta.icon;
+              return (
+                <div key={kind} className="mb-2 last:mb-0">
+                  <div className="flex items-center gap-2 px-5 pt-2 pb-1.5">
+                    <KindIcon size={11} className={meta.tint ?? "text-default-400"} />
+                    <h3 className={eyebrow}>{meta.label}</h3>
+                    <span className="text-[10px] font-mono text-default-500">
+                      {hits.length}
+                    </span>
+                  </div>
+                  <ul>
+                    {hits.map((hit) => {
+                      const idx = flatHits.indexOf(hit);
+                      const isActive = idx === activeIdx;
+                      const RowIcon = hit.icon ?? KindIcon;
+                      return (
+                        <li key={`${hit.kind}:${hit.id}`}>
+                          <button
+                            type="button"
+                            onClick={() => pickHit(hit)}
+                            onMouseEnter={() => setActiveIdx(idx)}
+                            data-active={isActive || undefined}
+                            className={cn(
+                              "w-full text-left px-5 py-2 flex items-center gap-3 transition-colors",
+                              isActive
+                                ? "bg-foreground/[0.06]"
+                                : "hover:bg-foreground/[0.03]"
+                            )}
+                          >
+                            <RowIcon
+                              size={14}
+                              className={cn(
+                                "shrink-0",
+                                meta.tint ?? (isActive ? "text-foreground" : "text-default-400")
+                              )}
+                            />
+                            <div className="min-w-0 flex-1">
+                              <div className={cn("text-sm text-foreground truncate", hit.mono && "font-mono")}>
+                                {hit.primary}
+                              </div>
+                              {hit.secondary ? (
+                                <div className="text-[11px] text-default-500 truncate">
+                                  {hit.secondary}
+                                </div>
+                              ) : null}
+                            </div>
+                            {isActive && (
+                              <CornerDownLeft
+                                size={12}
+                                className="text-default-400 shrink-0"
+                              />
+                            )}
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              );
+            })}
+          </>
+        )}
+      </div>
+
+      {/* Footer hint strip: keyboard hints, so not on a phone. */}
+      <div className="hidden sm:flex shrink-0 items-center justify-between gap-3 px-5 py-2 border-t border-foreground/[0.06] bg-foreground/[0.02]">
+        <div className="flex items-center gap-3 text-[10px] text-default-500 font-medium">
+          <span className="inline-flex items-center gap-1">
+            <kbd className="inline-flex items-center justify-center h-5 px-1.5 rounded bg-foreground/[0.06] border border-foreground/[0.10] font-mono">
+              ↑↓
+            </kbd>
+            navigate
+          </span>
+          <span className="inline-flex items-center gap-1">
+            <kbd className="inline-flex items-center justify-center h-5 px-1.5 rounded bg-foreground/[0.06] border border-foreground/[0.10] font-mono">
+              ↵
+            </kbd>
+            open
           </span>
         </div>
+        <span className="text-[10px] font-mono text-default-500 tabular-nums">
+          {totalCount} {totalCount === 1 ? "result" : "results"}
+        </span>
       </div>
-    </div>
+    </Modal>
   );
 }

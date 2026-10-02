@@ -6,7 +6,7 @@ import { Chip } from "@/components/common/Chip";
 import { cn } from "@/lib/utils";
 
 export const KIND_LABEL: Record<ApplianceKind, string> = { router: "Router", switch: "Switch", ap: "AP" };
-const KIND_ICON = { router: Router, switch: NetworkIcon, ap: Wifi } as const;
+export const KIND_ICON = { router: Router, switch: NetworkIcon, ap: Wifi } as const;
 export const KIND_PLURAL: Record<ApplianceKind, string> = { router: "Routers", switch: "Switches", ap: "APs" };
 export const KIND_ORDER: ApplianceKind[] = ["router", "switch", "ap"];
 
