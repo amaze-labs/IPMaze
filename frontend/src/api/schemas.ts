@@ -819,8 +819,9 @@ export const PanelBlockSchema = z.object({
   first: z.number().int().min(0).max(65535),
   last: z.number().int().min(0).max(65535),
   rows: z.union([z.literal(1), z.literal(2)]),
-  // columns: 1 over 2, 3 over 4; rows: 1..N on top, then the row below.
-  order: z.enum(["columns", "rows"]),
+  // columns: 1 over 2, 3 over 4; columns_odd_bottom: 2 over 1, 4 over 3
+  // (#193); rows: 1..N on top, then the row below.
+  order: z.enum(["columns", "columns_odd_bottom", "rows"]),
   // A one-row block in a two-row panel: top, middle or bottom.
   align: z.enum(["top", "middle", "bottom"]).nullable(),
   gap_after: z.boolean(),

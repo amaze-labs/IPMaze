@@ -66,11 +66,13 @@ const holds = (b: PanelBlock, n: number) => n >= b.first && n <= b.last;
 
 /** A block's starting defaults: what the ports already inside its range are,
  *  else what the draft block it replaces had (a preset, a re-open), else
- *  `fallback`. */
+ *  `fallback`. A preset also keeps that block's "2 over 1" (#193): the
+ *  switch numbers that way whatever the chunking. */
 function seed(b: PanelBlock, ports: OverviewPort[], prev: DraftBlock[], fallback: Defaults): DraftBlock {
-  const defaults =
-    commonDefaults(ports.filter((p) => holds(b, p.number))) ?? prev.find((d) => holds(d, b.first))?.defaults ?? fallback;
-  return { ...b, defaults };
+  const was = prev.find((d) => holds(d, b.first));
+  const defaults = commonDefaults(ports.filter((p) => holds(b, p.number))) ?? was?.defaults ?? fallback;
+  const order = b.order === "columns" && was?.order === "columns_odd_bottom" ? was.order : b.order;
+  return { ...b, order, defaults };
 }
 
 const asSaved = (blocks: DraftBlock[]): PanelBlock[] => blocks.map(({ defaults: _, ...b }) => b);
@@ -431,6 +433,7 @@ export function PanelLayoutModal({ a, isOpen, onClose }: { a: ApplianceOverview;
                             onChange={(v) => patch(i, { order: v })}
                             options={[
                               { id: "columns", label: "1 over 2" },
+                              { id: "columns_odd_bottom", label: "2 over 1" },
                               { id: "rows", label: "1 → N" },
                             ]}
                           />

@@ -47,7 +47,8 @@ export function FrontPanel({
   const bondName = new Map(appliance.bonds.map((b) => [b.id, b.name]));
 
   // Interleave the editor's split handles between the columns of a block
-  // that a range can split: one row, or two rows numbered by column.
+  // that a range can split: one row, or two rows numbered by column (1 over
+  // 2 or 2 over 1).
   const grid: GridTrack[] = [];
   const gridCol: number[] = []; // logical column (1-based) → grid column (1-based)
   const lastNumber = new Map<number, number>(); // logical column → its highest port
@@ -55,7 +56,7 @@ export function FrontPanel({
   const handleAfter = new Map<number, number>(); // logical column → block index
   if (onSplit) {
     for (const { group, cols } of panel.groups) {
-      if (group.block === null || (group.rows === 2 && group.order !== "columns")) continue;
+      if (group.block === null || (group.rows === 2 && group.order === "rows")) continue;
       cols.slice(0, -1).forEach((c) => handleAfter.set(c, group.block!));
     }
   }

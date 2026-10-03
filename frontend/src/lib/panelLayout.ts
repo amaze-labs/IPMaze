@@ -15,7 +15,7 @@ type Port = Pick<OverviewPort, "id" | "number" | "media" | "role">;
 export interface Group<P extends Port = Port> {
   ports: P[];
   rows: 1 | 2;
-  order: "columns" | "rows";
+  order: PanelBlock["order"];
   align: "top" | "middle" | "bottom" | null;
   gapAfter: boolean;
   /** Index of the saved block it comes from; null for the default drawing
@@ -101,7 +101,9 @@ export function resolvePanel<P extends Port>(ports: P[], layout: PanelLayout | n
     g.ports.forEach((port, i) => {
       let c: number, r: number, span = false;
       if (g.rows === 2) {
-        [c, r] = g.order === "columns" ? [Math.floor(i / 2), i % 2] : [i % cols, Math.floor(i / cols)];
+        [c, r] = g.order === "rows" ? [i % cols, Math.floor(i / cols)] : [Math.floor(i / 2), i % 2];
+        // 2 over 1: the same columns, the first port of each on the lower row.
+        if (g.order === "columns_odd_bottom") r = 1 - r;
         r += 1;
       } else {
         c = i;
