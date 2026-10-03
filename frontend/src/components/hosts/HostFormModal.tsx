@@ -25,7 +25,9 @@ import {
   Cluster,
   Host,
   HostCreate,
+  HOST_ROLES,
   HostKind,
+  HostRole,
   Interface,
   Label,
   Network,
@@ -67,12 +69,15 @@ import { Segmented } from "@/components/common/Segmented";
 import { useTenant } from "@/auth/TenantContext";
 import { Button } from "@/components/ui/Button";
 import {
+  SelectInput,
+  SelectItem,
   TextAreaInput,
   TextInput,
   ToggleSwitch,
   fieldLabel,
   fieldLabelSuffix,
 } from "@/components/ui/fields";
+import { ROLE_HINT, ROLE_META } from "@/lib/hostRoles";
 import {
   Modal,
   ModalBody,
@@ -132,6 +137,7 @@ interface FormValues {
   description: string;
   label_ids: string[];
   kind: HostKind;
+  role: HostRole | null; // null = not set (#211)
   cluster_id: string; // "" means "no cluster"
   parent_host_id: string; // PRIMARY node ("" = none); always within parent_host_ids
   parent_host_ids: string[]; // eligible HA placement set (#69)
@@ -175,6 +181,7 @@ const emptyForm = (): FormValues => ({
   description: "",
   label_ids: [],
   kind: "physical",
+  role: null,
   cluster_id: "",
   parent_host_id: "",
   parent_host_ids: [],
@@ -185,6 +192,7 @@ const fromHost = (h: Host): FormValues => ({
   description: h.description ?? "",
   label_ids: h.label_ids ?? [],
   kind: h.kind ?? "physical",
+  role: h.role ?? null,
   cluster_id: h.cluster_id ?? "",
   parent_host_id: h.parent_host_id ?? "",
   parent_host_ids: h.parent_host_ids ?? [],
@@ -200,6 +208,9 @@ function buildPayload(values: FormValues): HostCreate {
     description: values.description.trim() || null,
     label_ids: values.label_ids,
     kind: values.kind,
+    // Sent as is, a VM's included: the picker is shown for physical hosts
+    // only, but a role set through the API is not dropped by an edit.
+    role: values.role,
     cluster_id: values.cluster_id || null,
     parent_host_ids: isVm ? values.parent_host_ids : [],
     parent_host_id: isVm ? values.parent_host_id || null : null,
@@ -1239,6 +1250,54 @@ export function HostFormModal({
                     )}
                   />
                 </div>
+
+                {/* Role (#211): what the machine is. Drawn by the Hosts
+                    tree for the hosts with no cluster; never guessed from
+                    the hostname, so "Not set" is a real answer. */}
+                {watchedKind === "physical" && (
+                  <div>
+                    <label htmlFor="host-role" className={fieldLabel}>
+                      Role{" "}
+                      <span className={fieldLabelSuffix}>
+                        (optional)
+                      </span>
+                    </label>
+                    <Controller
+                      control={control}
+                      name="role"
+                      render={({ field }) => (
+                        <>
+                          <SelectInput
+                            id="host-role"
+                            aria-label="Role"
+                            placeholder="Not set"
+                            isClearable
+                            value={field.value}
+                            onChange={(k) => field.onChange((k as HostRole | null) ?? null)}
+                          >
+                            {HOST_ROLES.map((r) => {
+                              const RoleIcon = ROLE_META[r].icon;
+                              return (
+                                <SelectItem
+                                  key={r}
+                                  id={r}
+                                  textValue={ROLE_META[r].label}
+                                  description={ROLE_HINT[r]}
+                                  startContent={<RoleIcon size={14} strokeWidth={1.75} className="shrink-0 text-default-400" aria-hidden />}
+                                />
+                              );
+                            })}
+                          </SelectInput>
+                          {field.value && (
+                            <p className="text-[11px] text-default-500/80 mt-1.5 pl-1">
+                              {ROLE_HINT[field.value]}
+                            </p>
+                          )}
+                        </>
+                      )}
+                    />
+                  </div>
+                )}
 
                 {/* Eligible HA placement nodes (#133) — for every VM, no
                     matter which cluster the VM itself belongs to: the

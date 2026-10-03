@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useRef } from "react";
-import { Folder, Layers, MapPin, Shuffle } from "lucide-react";
+import { CircleDashed, Folder, Layers, MapPin, Shuffle } from "lucide-react";
 
 import type { HostOverview } from "@/api/schemas";
 import { eyebrow, section } from "@/components/common/Section";
@@ -7,6 +7,7 @@ import type { TreeNode } from "@/lib/hostTree";
 import { HostInlinePanel } from "../HostInlinePanel";
 import type { HostsById } from "../parts/HostBits";
 import type { SiteNameOf } from "../parts/HostInterfacesTable";
+import { ROLE_META } from "@/lib/hostRoles";
 import { plural } from "@/lib/utils";
 import { Caret, Guides, HEAD_GRID, HostTreeRow, ROW_GRID, rowDescribedBy, type RowFrame } from "./HostTreeRow";
 import { TREE_KEY_ATTR, useTreeKeyboard, type TreeItemInfo } from "./useTreeKeyboard";
@@ -41,8 +42,9 @@ function vmsIn(nodes: TreeNode[]): number {
 const countPill =
   "inline-flex items-center h-[18px] px-1.5 rounded-full border border-foreground/[0.10] font-mono tabular-nums text-[11px] text-default-400 whitespace-nowrap";
 
-/** Site, cluster ("Standalone") and "any of …" header rows, with their
- *  aggregates: the count of what is under them, as drawn. */
+/** Site, cluster ("Standalone"), role (inside Standalone) and "any of …"
+ *  header rows, with their aggregates: the count of what is under them, as
+ *  drawn. */
 function GroupRow({ node, frame }: { node: Exclude<TreeNode, { type: "host" }>; frame: RowFrame }) {
   let icon;
   let name;
@@ -71,6 +73,18 @@ function GroupRow({ node, frame }: { node: Exclude<TreeNode, { type: "host" }>; 
       const nodes = node.hosts - vms;
       agg = [nodes ? plural(nodes, "node") : "", vms ? plural(vms, "VM") : ""].filter(Boolean).join(" · ");
     }
+  } else if (node.type === "role") {
+    // Like a node row: a neutral glyph, never the accent.
+    const Icon = node.role ? ROLE_META[node.role].icon : CircleDashed;
+    const vms = vmsIn(node.children);
+    icon = <Icon size={15} strokeWidth={1.75} className="shrink-0 text-default-400" aria-hidden />;
+    name = (
+      <span className={`truncate text-[13px] font-semibold ${node.role ? "text-foreground" : "text-default-500"}`}>
+        {node.name}
+      </span>
+    );
+    pill = node.hosts;
+    agg = plural(node.hosts - vms, "host") + (vms ? ` · ${plural(vms, "VM")}` : "");
   } else {
     icon = <Shuffle size={15} className="shrink-0 text-warning" aria-hidden />;
     name = (
@@ -114,6 +128,7 @@ interface Ctx {
   parentKey: string | null;
   clusterId: string | null;
   inAnyOf: boolean;
+  inRole: boolean;
 }
 
 /**
@@ -200,6 +215,7 @@ export function HostTree(props: HostTreeProps) {
         parentKey: n.key,
         clusterId: n.type === "cluster" ? n.clusterId : ctx.clusterId,
         inAnyOf: ctx.inAnyOf || n.type === "any-of",
+        inRole: ctx.inRole || n.type === "role",
       };
       const host = n.type === "host" ? n.host : null;
       const label = n.type === "host" ? n.host.hostname : n.type === "any-of" ? n.label : n.name;
@@ -226,6 +242,7 @@ export function HostTree(props: HostTreeProps) {
               hostsById={props.hostsById}
               groupClusterId={ctx.clusterId}
               inAnyOf={ctx.inAnyOf}
+              inRole={ctx.inRole}
               guestCount={host.kind === "physical" ? n.children.length : 0}
               panelOpen={openPanelId === host.id}
               onTogglePanel={() => onTogglePanel(host.id)}
@@ -274,7 +291,7 @@ export function HostTree(props: HostTreeProps) {
         onFocus={onFocus}
         onBlur={onBlur}
       >
-        {render(tree, { depth: 0, lines: [], parentKey: null, clusterId: null, inAnyOf: false })}
+        {render(tree, { depth: 0, lines: [], parentKey: null, clusterId: null, inAnyOf: false, inRole: false })}
       </div>
     </div>
   );

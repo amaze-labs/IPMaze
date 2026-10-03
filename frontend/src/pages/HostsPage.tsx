@@ -37,6 +37,7 @@ function hostFromOverview(row: HostOverview): Host {
     description: row.description,
     label_ids: row.labels.map((l) => l.id),
     kind: row.kind,
+    role: row.role,
     cluster_id: row.cluster?.id ?? null,
     parent_host_id: row.parent_host_id,
     parent_host_ids: row.parent_host_ids,

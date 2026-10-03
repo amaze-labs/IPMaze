@@ -7,14 +7,18 @@
  * Tree: Site (or "Unplaced") → Cluster (or "Standalone") → physical node →
  * the VMs on it (current node, or sole eligible node); then one "any of A ·
  * B" pseudo-node per distinct eligible set of 2+ nodes for HA VMs whose
- * current node is unknown; then VMs with no placement at all.
+ * current node is unknown; then VMs with no placement at all. Inside
+ * Standalone the physical hosts sit one level lower, under their role
+ * (#211), as soon as any of them has one.
  */
-import type { HostOverview, Ref } from "@/api/schemas";
+import type { HostOverview, HostRole, Ref } from "@/api/schemas";
+import { ROLE_META, roleRank } from "@/lib/hostRoles";
 import { plural } from "@/lib/utils";
 
 export type TreeNode =
   | { type: "site"; key: string; siteId: string | null; name: string; hosts: number; vms: number; children: TreeNode[] }
   | { type: "cluster"; key: string; clusterId: string | null; name: string; hosts: number; children: TreeNode[] }
+  | { type: "role"; key: string; role: HostRole | null; name: string; hosts: number; children: TreeNode[] }
   | { type: "host"; key: string; host: HostOverview; children: TreeNode[] }
   | { type: "any-of"; key: string; nodeIds: string[]; label: string; children: TreeNode[] };
 
@@ -37,6 +41,7 @@ export interface HostGroup {
 
 const UNPLACED = "Unplaced";
 const STANDALONE = "Standalone";
+const ROLE_NOT_SET = "Not set";
 
 /** Natural order: pve-2 before pve-10, case-insensitive. */
 const natural = (a: string, b: string) =>
@@ -170,6 +175,29 @@ const hostLeaf = (host: HostOverview, children: TreeNode[] = []): TreeNode => ({
   children,
 });
 
+/**
+ * Standalone's physical hosts, one group per role in the catalogue's order,
+ * "Not set" last (#211). Left as they are while none has a role: a site
+ * nobody has given roles to reads as before, with no lone "Not set". The
+ * role is the host's own field, never guessed from its name.
+ */
+function byRole(leaves: TreeNode[], sKey: string): TreeNode[] {
+  const roleOf = (n: TreeNode) => (n.type === "host" ? n.host.role : null);
+  if (leaves.every((n) => roleOf(n) === null)) return leaves;
+  const groups = new Map<HostRole | null, TreeNode[]>();
+  for (const n of leaves) groups.set(roleOf(n), [...(groups.get(roleOf(n)) ?? []), n]);
+  return [...groups.entries()]
+    .sort(([a], [b]) => roleRank(a) - roleRank(b))
+    .map(([role, children]): TreeNode => ({
+      type: "role",
+      key: `role:${sKey}:${role ?? "none"}`,
+      role,
+      name: role === null ? ROLE_NOT_SET : ROLE_META[role].group,
+      hosts: countHosts(children).hosts,
+      children,
+    }));
+}
+
 function countHosts(nodes: TreeNode[]): { hosts: number; vms: number } {
   let hosts = 0;
   let vms = 0;
@@ -224,12 +252,14 @@ export function buildHostTree(
     const sKey = site.id ?? "none";
     const clusterNodes: TreeNode[] = [];
     for (const c of sortGroups([...site.clusters.values()])) {
-      // Physical hosts (each with its current guests), then the any-of
-      // pseudo-nodes, then VMs with no placement.
+      // Physical hosts (each with its current guests) — in Standalone,
+      // under their role once any has one — then the any-of pseudo-nodes,
+      // then VMs with no placement.
+      const physical = c.top
+        .filter((h) => h.kind === "physical")
+        .map((h) => hostLeaf(h, (guests.get(h.id) ?? []).map((g) => hostLeaf(g))));
       const children: TreeNode[] = [
-        ...c.top
-          .filter((h) => h.kind === "physical")
-          .map((h) => hostLeaf(h, (guests.get(h.id) ?? []).map((g) => hostLeaf(g)))),
+        ...(c.id === null ? byRole(physical, sKey) : physical),
         ...c.anyOf
           .sort((a, b) => natural(a.label, b.label))
           .map((e): TreeNode => ({
@@ -263,8 +293,8 @@ export function buildHostTree(
  * descendant does. Returned sets are of node keys:
  * - `dimmed`: row-like nodes — hosts and "any of" pseudo-nodes — kept only
  *   as context for a matching descendant. A pseudo-node is not a host, so
- *   it never matches itself and is always dimmed when it stays. Site and
- *   cluster headers are never dimmed; they are dropped when empty;
+ *   it never matches itself and is always dimmed when it stays. Site,
+ *   cluster and role headers are never dimmed; they are dropped when empty;
  * - `expand`: every ancestor of a match, so the path to it opens.
  * A matching host keeps only its matching children. Group counts are
  * recomputed over what stays visible (context rows included).
@@ -286,7 +316,7 @@ export function visibleWithContext(
     if (self) for (const a of ancestors) expand.add(a);
     if (!self && (node.type === "host" || node.type === "any-of")) dimmed.add(node.key);
     if (node.type === "site") return { ...node, ...countHosts(children), children };
-    if (node.type === "cluster") return { ...node, hosts: countHosts(children).hosts, children };
+    if (node.type === "cluster" || node.type === "role") return { ...node, hosts: countHosts(children).hosts, children };
     return { ...node, children };
   };
 

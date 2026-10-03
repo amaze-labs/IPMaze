@@ -515,12 +515,24 @@ export type OverlayRoute = z.infer<typeof OverlayRouteSchema>;
 export const HOST_KINDS = ["physical", "virtual"] as const;
 export type HostKind = (typeof HOST_KINDS)[number];
 
+/** What a host IS for its owner (#211), `models.HOST_ROLES`: optional, never
+ *  inferred from the hostname. This order is the order of the Standalone
+ *  sub-groups in the Hosts tree (`lib/hostRoles.ts`). */
+export const HOST_ROLES = [
+  "server", "storage", "power", "workstation", "printer",
+  "media", "smart_home", "mobile", "other",
+] as const;
+export type HostRole = (typeof HOST_ROLES)[number];
+
 export const HostSchema = z.object({
   id: z.string().uuid(),
   hostname: z.string().min(1).max(64),
   description: z.string().max(500).nullable().optional(),
   label_ids: z.array(z.string().uuid()).default([]),
   kind: z.enum(HOST_KINDS).default("physical"),
+  // Required in the type (the API always sends it): an editor snapshot built
+  // without it would clear the role on save.
+  role: z.enum(HOST_ROLES).nullable().default(null),
   cluster_id: z.string().uuid().nullable().optional(),
   // Hypervisor pointer — set on a VM to record which physical host
   // it runs on. Independent from cluster_id (a Proxmox HA VM has
@@ -549,6 +561,7 @@ export const HostCreateSchema = z.object({
   description: z.string().max(500).optional().nullable(),
   label_ids: z.array(z.string().uuid()).default([]),
   kind: z.enum(HOST_KINDS).default("physical"),
+  role: z.enum(HOST_ROLES).optional().nullable(),
   cluster_id: z.string().uuid().optional().nullable(),
   parent_host_id: z.string().uuid().optional().nullable(),
   parent_host_ids: z.array(z.string().uuid()).optional(),
@@ -1227,6 +1240,7 @@ export const HostOverviewSchema = z.object({
   hostname: z.string(),
   description: z.string().nullable(),
   kind: z.enum(HOST_KINDS),
+  role: z.enum(HOST_ROLES).nullable(),
   external_source: z.string().nullable(),
   external_id: z.string().nullable(),
   created_at: z.string(),

@@ -203,6 +203,8 @@ export interface HostTreeRowProps {
   /** Cluster the enclosing group already names (`null` = Standalone). */
   groupClusterId: string | null;
   inAnyOf: boolean;
+  /** Under a Standalone role group (#211): the icon says the role. */
+  inRole: boolean;
   /** VMs drawn under this node (the ones known to run here). */
   guestCount: number;
   panelOpen: boolean;
@@ -236,7 +238,7 @@ export function HostTreeRow(p: HostTreeRowProps): ReactNode {
             instead of wrapping away from its caret and icon. */}
         <span className="flex min-w-0 max-w-full items-center gap-1.5">
           <Caret frame={frame} label={row.hostname} />
-          <KindIcon kind={row.kind} size={14} />
+          <KindIcon kind={row.kind} role={p.inRole ? row.role : null} size={14} />
           <span className="min-w-0 truncate font-mono text-[13px] font-medium text-foreground" title={row.hostname}>{row.hostname}</span>
           {row.external_source && <SyncGlyph source={row.external_source} />}
         </span>

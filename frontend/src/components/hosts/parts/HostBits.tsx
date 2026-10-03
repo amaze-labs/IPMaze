@@ -7,10 +7,11 @@ import { useCallback } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Cpu, HardDrive, RefreshCw, Tag as TagIcon } from "lucide-react";
 
-import type { HostKind, HostOverview, Ref } from "@/api/schemas";
+import type { HostKind, HostOverview, HostRole, Ref } from "@/api/schemas";
 import { ClusterChip } from "@/components/common/ClusterChip";
 import { Chip } from "@/components/common/Chip";
 import { clusterColor } from "@/lib/clusterColor";
+import { ROLE_META } from "@/lib/hostRoles";
 import { currentNodeId } from "@/lib/hostTree";
 import { labelColor } from "@/lib/labelColor";
 import { SITE_PARAM } from "@/lib/useSiteScope";
@@ -36,24 +37,28 @@ export function useHostHref(): (hostId: string) => string {
 }
 
 /** Kind glyph, as the old hosts table drew it: physical = grey HardDrive,
- *  virtual = secondary Cpu. */
+ *  virtual = secondary Cpu. A physical host drawn with its `role` (#211)
+ *  gets the role's glyph instead, in the same grey. */
 export function KindIcon({
   kind,
+  role = null,
   size = 14,
   className = "",
 }: {
   kind: HostKind;
+  role?: HostRole | null;
   size?: number;
   className?: string;
 }) {
-  const Icon = kind === "virtual" ? Cpu : HardDrive;
+  const asRole = kind === "physical" && role ? ROLE_META[role] : null;
+  const Icon = asRole ? asRole.icon : kind === "virtual" ? Cpu : HardDrive;
   const tone = kind === "virtual" ? "text-secondary" : "text-default-400";
   return (
     <Icon
       size={size}
       strokeWidth={1.75}
       className={`shrink-0 ${tone} ${className}`}
-      aria-label={kind === "virtual" ? "Virtual" : "Physical"}
+      aria-label={asRole ? asRole.label : kind === "virtual" ? "Virtual" : "Physical"}
       role="img"
     />
   );
