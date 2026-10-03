@@ -5,6 +5,7 @@
 import {
   BatteryCharging,
   Box,
+  Cctv,
   Database,
   HardDrive,
   Lightbulb,
@@ -24,6 +25,7 @@ export const ROLE_META: Record<HostRole, { label: string; group: string; icon: L
   workstation: { label: "Workstation", group: "Workstations", icon: Monitor },
   printer: { label: "Printer", group: "Printers", icon: Printer },
   media: { label: "Media", group: "Media", icon: Tv },
+  surveillance: { label: "Surveillance", group: "Surveillance", icon: Cctv },
   smart_home: { label: "Smart home", group: "Smart home", icon: Lightbulb },
   mobile: { label: "Mobile", group: "Mobile", icon: Smartphone },
   other: { label: "Other", group: "Other", icon: Box },
@@ -41,6 +43,7 @@ export const ROLE_HINT: Record<HostRole, string> = {
   workstation: "A desktop or a laptop",
   printer: "A printer or a scanner",
   media: "A TV, a streamer or a speaker",
+  surveillance: "A camera, an NVR or a doorbell",
   smart_home: "A plug, a switch, a sensor, a bridge",
   mobile: "A phone or a tablet",
   other: "Anything else",

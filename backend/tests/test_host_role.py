@@ -26,6 +26,9 @@ def test_role_round_trips_through_crud_and_overview(api):
     [row] = api.c.get("/api/hosts/overview").json()
     assert row["role"] == "media"
 
+    # #213: surveillance gear has its own role.
+    assert api.c.put(f"/api/hosts/{h['id']}", json={"role": "surveillance"}).json()["role"] == "surveillance"
+
 
 def test_an_unknown_role_is_refused(api):
     assert api.c.post("/api/hosts", json={"hostname": "x", "role": "toaster"}).status_code == 422

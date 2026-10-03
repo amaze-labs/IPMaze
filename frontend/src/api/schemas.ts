@@ -520,7 +520,7 @@ export type HostKind = (typeof HOST_KINDS)[number];
  *  sub-groups in the Hosts tree (`lib/hostRoles.ts`). */
 export const HOST_ROLES = [
   "server", "storage", "power", "workstation", "printer",
-  "media", "smart_home", "mobile", "other",
+  "media", "surveillance", "smart_home", "mobile", "other",
 ] as const;
 export type HostRole = (typeof HOST_ROLES)[number];
 

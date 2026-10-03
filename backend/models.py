@@ -62,7 +62,7 @@ HOST_KIND_DEFAULT = "physical"
 # is the order of the sub-groups.
 HOST_ROLES = (
     "server", "storage", "power", "workstation", "printer",
-    "media", "smart_home", "mobile", "other",
+    "media", "surveillance", "smart_home", "mobile", "other",
 )
 ALLOWED_HOST_ROLES = set(HOST_ROLES)
 
