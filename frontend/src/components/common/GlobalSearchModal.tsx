@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import {
   Boxes,
@@ -27,6 +27,9 @@ import { KIND_ICON as APPLIANCE_ICON, KIND_LABEL as APPLIANCE_LABEL } from "@/co
 import { eyebrow } from "@/components/common/Section";
 import { Modal } from "@/components/ui/Modal";
 import { cn } from "@/lib/utils";
+import { ipInCidr, looksLikeIp } from "@/lib/ip";
+import { normalizeMac } from "@/lib/hostSearch";
+import { findSiteForIp } from "@/lib/siteSearch";
 import { siteLabel } from "@/lib/siteEmoji";
 
 /**
@@ -38,6 +41,11 @@ import { siteLabel } from "@/lib/siteEmoji";
  * view selects it). A host matches on its hostname, its description
  * and the IPs of its interfaces, read off the hosts overview (the
  * Hosts page's cache).
+ *
+ * The ONE search of the app (#206): the pages have no field of their own.
+ * The current page's group comes first (`groupOrder`), and an address
+ * finds the network holding it and the site owning it — the lookups the
+ * Networks and Sites fields used to do.
  */
 
 interface GlobalSearchModalProps {
@@ -90,6 +98,24 @@ const KIND_META: Record<
 
 const Mono = ({ children }: { children: ReactNode }) => <span className="font-mono">{children}</span>;
 
+/** The category a route is the page of, if any (`/vips/…` → `vip`). */
+const ROUTE_KIND: Record<string, Kind> = {
+  sites: "site",
+  networks: "network",
+  hosts: "host",
+  appliances: "appliance",
+  vips: "vip",
+  clusters: "cluster",
+  wifis: "wifi",
+  labels: "label",
+};
+
+/** The usual order, with the current page's category first (#206). */
+function groupOrder(pathname: string): Kind[] {
+  const here = ROUTE_KIND[pathname.split("/")[1] ?? ""];
+  return here ? [here, ...KIND_ORDER.filter((k) => k !== here)] : KIND_ORDER;
+}
+
 /** Order in which categories appear in the result list. */
 const KIND_ORDER: Kind[] = [
   "site",
@@ -108,6 +134,8 @@ const PER_GROUP_LIMIT = 8;
 
 export function GlobalSearchModal({ isOpen, onClose }: GlobalSearchModalProps) {
   const navigate = useNavigate();
+  const { pathname } = useLocation();
+  const order = useMemo(() => groupOrder(pathname), [pathname]);
   const [query, setQuery] = useState("");
   const [activeIdx, setActiveIdx] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -189,7 +217,30 @@ export function GlobalSearchModal({ isOpen, onClose }: GlobalSearchModalProps) {
       label: [],
     };
 
+    // An address: the network holding it, and the site that owns it
+    // (network first, then its public subnet or reported public IP).
+    const ip = looksLikeIp(query.trim()) ? query.trim() : null;
+    const owner = ip ? findSiteForIp(ip, sitesQuery.data ?? [], networksQuery.data ?? []) : null;
+    if (owner) {
+      out.site.push({
+        kind: "site",
+        id: owner.site.id,
+        primary: siteLabel(owner.site),
+        mono: false,
+        secondary: owner.network ? (
+          <>
+            owns <Mono>{ip}</Mono> · in <Mono>{owner.network.subnet}</Mono>
+          </>
+        ) : (
+          <>
+            owns <Mono>{ip}</Mono> · its {owner.public.source === "subscribed" ? "public subnet" : "public IP"}
+          </>
+        ),
+        to: `/sites/${owner.site.id}`,
+      });
+    }
     for (const s of sitesQuery.data ?? []) {
+      if (s.id === owner?.site.id) continue;
       if (matches([s.name, s.description, s.public_subnet])) {
         out.site.push({
           kind: "site",
@@ -202,13 +253,19 @@ export function GlobalSearchModal({ isOpen, onClose }: GlobalSearchModalProps) {
       }
     }
     for (const n of networksQuery.data ?? []) {
-      if (matches([n.subnet, n.gateway, String(n.vlan ?? "")])) {
+      const holds = !!ip && ipInCidr(ip, n.subnet);
+      if (matches([n.subnet, n.gateway, String(n.vlan ?? "")]) || holds) {
         out.network.push({
           kind: "network",
           id: n.id,
           primary: n.subnet,
           mono: true,
-          secondary:
+          secondary: holds ? (
+            <>
+              holds <Mono>{ip}</Mono>
+              {n.vlan != null && ` · VLAN ${n.vlan}`}
+            </>
+          ) :
             n.vlan != null || n.gateway ? (
               <>
                 {n.vlan != null && `VLAN ${n.vlan}`}
@@ -220,13 +277,18 @@ export function GlobalSearchModal({ isOpen, onClose }: GlobalSearchModalProps) {
                 )}
               </>
             ) : undefined,
-          to: `/networks/${n.id}`,
+          // found by an address: the network page points at it (#206)
+          to: holds ? `/networks/${n.id}?ip=${encodeURIComponent(ip!)}` : `/networks/${n.id}`,
         });
       }
     }
+    // A MAC in any notation finds its host too (what the Hosts page's own
+    // field did before #206).
+    const mac = normalizeMac(query);
     for (const h of hostsQuery.data ?? []) {
       const ips = h.interfaces.flatMap((i) => (i.ip ? [i.ip] : []));
-      if (matches([h.hostname, h.description, ...ips])) {
+      const macHit = mac ? h.interfaces.find((i) => i.mac && normalizeMac(i.mac) === mac) : undefined;
+      if (macHit || matches([h.hostname, h.description, ...ips])) {
         // Found by an address: show that one, it is what was asked for.
         const hitIp = q ? ips.find((ip) => ip.toLowerCase().includes(q)) : undefined;
         const shownIp = hitIp ?? (h.description ? undefined : ips[0]);
@@ -235,7 +297,15 @@ export function GlobalSearchModal({ isOpen, onClose }: GlobalSearchModalProps) {
           id: h.id,
           primary: h.hostname,
           mono: true,
-          secondary: shownIp ? <Mono>{shownIp}</Mono> : h.description ?? h.kind,
+          secondary: macHit ? (
+            <>
+              <Mono>{macHit.mac}</Mono> · {macHit.label}
+            </>
+          ) : shownIp ? (
+            <Mono>{shownIp}</Mono>
+          ) : (
+            h.description ?? h.kind
+          ),
           to: `/hosts/${h.id}`,
         });
       }
@@ -329,9 +399,9 @@ export function GlobalSearchModal({ isOpen, onClose }: GlobalSearchModalProps) {
   // Flat list of hits in display order — used for keyboard navigation.
   const flatHits = useMemo(() => {
     const arr: SearchHit[] = [];
-    for (const k of KIND_ORDER) arr.push(...groups[k]);
+    for (const k of order) arr.push(...groups[k]);
     return arr;
-  }, [groups]);
+  }, [groups, order]);
 
   // Keep activeIdx in range when the list shrinks.
   useEffect(() => {
@@ -420,7 +490,7 @@ export function GlobalSearchModal({ isOpen, onClose }: GlobalSearchModalProps) {
           </div>
         ) : (
           <>
-            {KIND_ORDER.map((kind) => {
+            {order.map((kind) => {
               const hits = groups[kind];
               if (hits.length === 0) return null;
               const meta = KIND_META[kind];
