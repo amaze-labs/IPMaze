@@ -35,7 +35,9 @@ function columnsFor(row: HostOverview, ctx: IfaceCtx) {
   const ifs = row.interfaces;
   return {
     bond: ifs.some((i) => hasBondBridge(i, ctx)),
-    cabled: row.kind === "physical" || ifs.some((i) => i.cabled_to !== null),
+    cabled: row.kind === "physical" || ifs.some((i) => i.cabled_to !== null || i.wifi !== null),
+    // a Wi-Fi is a connection, not a cable (#204)
+    wireless: ifs.some((i) => i.wifi !== null),
     bridges: row.kind === "virtual" || ifs.some((i) => i.bridges.length > 0),
   };
 }
@@ -70,7 +72,7 @@ export function HostInterfacesTable({ row, siteName, actions }: HostInterfacesTa
               <th className={th}>MAC</th>
               <th className={th}>Addressing</th>
               {cols.bond && <th className={th}>Bond / bridge</th>}
-              {cols.cabled && <th className={th}>Cabled to</th>}
+              {cols.cabled && <th className={th}>{cols.wireless ? "Connected to" : "Cabled to"}</th>}
               {cols.bridges && <th className={th}>VM bridges</th>}
               {actions && (
                 <th className={th}>
@@ -122,7 +124,7 @@ function InterfaceRow({
   const lands: ReactNode[] = [];
   if (iface.network) lands.push(<NetworkCell key="n" iface={iface} ctx={ctx} />);
   if (hasBondBridge(iface, ctx)) lands.push(<BondBridgeCell key="b" iface={iface} ctx={ctx} />);
-  if (iface.cabled_to) lands.push(<CabledToCell key="c" iface={iface} ctx={ctx} />);
+  if (iface.cabled_to || iface.wifi) lands.push(<CabledToCell key="c" iface={iface} ctx={ctx} />);
   if (iface.bridges.length > 0) lands.push(<VmBridgesCell key="v" iface={iface} ctx={ctx} />);
   if (iface.mac) lands.push(<MacCell key="m" iface={iface} />);
   const act = actions?.(iface);

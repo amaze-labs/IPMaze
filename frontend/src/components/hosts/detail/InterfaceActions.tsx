@@ -3,6 +3,7 @@ import { Plug, Unplug } from "lucide-react";
 import type { HostKind, HostOverviewInterface } from "@/api/schemas";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { Button } from "@/components/ui/Button";
+import { wifiConnection } from "@/lib/interfaces";
 import { cabledPortName } from "@/lib/ports";
 
 export interface InterfaceActionsProps {
@@ -10,7 +11,7 @@ export interface InterfaceActionsProps {
   hostKind: HostKind;
   canWrite: boolean;
   onConnect: (iface: HostOverviewInterface) => void;
-  /** Its cable (to an appliance port or another host) is to be removed. */
+  /** Its cable (to an appliance port or another host) or its Wi-Fi is to be removed. */
   onDisconnect: (iface: HostOverviewInterface) => void;
   /** One of a VM interface's bridges is to be detached. */
   onDetach: (iface: HostOverviewInterface, bridgeInterfaceId: string) => void;
@@ -21,7 +22,7 @@ const actionCls = "text-default-400 hover:text-danger";
 /**
  * The detail page's wiring actions for one interface — the same set as the
  * editor's: Connect only when it has no cable, Disconnect when it has one
- * (to an appliance or to another host), and a VM interface detaches from
+ * (to an appliance or to another host) or is on a Wi-Fi (#204), and a VM interface detaches from
  * each of its bridges and can still be bridged to another (bridges are
  * many-to-many). A bond's device row (bond0) has none: a bond is cabled
  * through its members, and connected to a LAG from the editor's Bonds row.
@@ -49,9 +50,10 @@ export function InterfaceActions({ iface, hostKind, canWrite, onConnect, onDisco
   );
 
   const c = iface.cabled_to;
-  if (c) {
-    const peer =
-      c.kind === "host"
+  if (c || iface.wifi) {
+    const peer = !c
+      ? `Wi-Fi ${wifiConnection(iface.wifi!)}`
+      : c.kind === "host"
         ? `${c.hostname ?? "host"} · ${c.interface ?? "interface"}`
         : `${c.appliance_name ?? "appliance"}${c.port_number !== null ? ` · ${cabledPortName(c, { lower: true })}` : ""}`;
     const label = `Disconnect ${iface.label} from ${peer}`;

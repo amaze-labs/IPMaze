@@ -28,6 +28,18 @@ export interface ApplianceLink {
   bPort: OverviewPort;
 }
 
+/** A host interface on a Wi-Fi instead of a cable (#204). */
+export interface WifiClient {
+  host: HostOverview;
+  ifName: string;
+  vlan: number | null;
+  wifiId: string;
+  ssid: string;
+  /** The AP it is pinned to; null = any AP broadcasting the Wi-Fi. */
+  apId: string | null;
+  apName: string | null;
+}
+
 export interface SiteModel {
   site: Site;
   appliances: ApplianceOverview[];
@@ -39,6 +51,8 @@ export interface SiteModel {
   vmsByNode: Map<string, HostOverview[]>;
   /** VMs of this site whose node is unknown (HA, no current node). */
   vmsUnplaced: HostOverview[];
+  /** Its hosts' interfaces on a Wi-Fi. */
+  wifiClients: WifiClient[];
 }
 
 export interface InfraModel {
@@ -108,6 +122,19 @@ export function buildInfraModel(input: {
       if (node && hostById.has(node)) vmsByNode.set(node, [...(vmsByNode.get(node) ?? []), h]);
       else vmsUnplaced.push(h);
     }
+    const wifiClients = hosts.flatMap((h) =>
+      h.interfaces
+        .filter((i) => i.wifi)
+        .map((i): WifiClient => ({
+          host: h,
+          ifName: i.label,
+          vlan: i.network?.vlan ?? null,
+          wifiId: i.wifi!.wifi_id,
+          ssid: i.wifi!.ssid,
+          apId: i.wifi!.ap_id,
+          apName: i.wifi!.ap_name,
+        }))
+    );
     return {
       site,
       appliances,
@@ -117,6 +144,7 @@ export function buildInfraModel(input: {
       links: links.filter((l) => ids.has(l.a.id) || ids.has(l.b.id)),
       vmsByNode,
       vmsUnplaced,
+      wifiClients,
     };
   });
 

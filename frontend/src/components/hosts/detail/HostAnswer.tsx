@@ -5,6 +5,7 @@ import { section } from "@/components/common/Section";
 import { guestsOf, type HostsById } from "@/components/hosts/parts/HostBits";
 import { currentNodeId } from "@/lib/hostTree";
 import { plural } from "@/lib/utils";
+import { wifiConnection } from "@/lib/interfaces";
 import { cabledPortName } from "@/lib/ports";
 
 /** One figure of the box: a big mono number and what it counts, as on the
@@ -67,6 +68,14 @@ function via(iface: HostOverviewInterface, row: HostOverview, byId: Map<string, 
       <>
         {" "}
         via {name(iface.label)} to {name(cableText(iface.cabled_to))}
+      </>
+    );
+  }
+  if (iface.wifi) {
+    return (
+      <>
+        {" "}
+        via {name(iface.label)} on Wi-Fi {name(wifiConnection(iface.wifi))}
       </>
     );
   }
@@ -146,6 +155,8 @@ export function HostAnswer({
   const wired = isVm
     ? row.interfaces.filter((i) => i.bridges.length > 0).length
     : row.interfaces.filter((i) => i.cabled_to).length;
+  // On the air (#204): counted apart, and only when there is any.
+  const wireless = isVm ? 0 : row.interfaces.filter((i) => i.wifi).length;
   const guests = !isVm && row.guest_ids.length > 0 && peersKnown ? guestsOf(row, hostsById) : null;
 
   const parts: ReactNode[] = [];
@@ -184,7 +195,8 @@ export function HostAnswer({
         </b>
         <span className="text-[13px] text-default-400">{primary?.network?.subnet ?? (primary ? "" : "no address")}</span>
       </div>
-      <Count n={wired} label={isVm ? "bridged" : "cabled"} />
+      {(wired > 0 || wireless === 0) && <Count n={wired} label={isVm ? "bridged" : "cabled"} />}
+      {wireless > 0 && <Count n={wireless} label="on Wi-Fi" />}
       {!isVm && row.guest_ids.length > 0 && (
         <Count n={guests ? guests.current.length : "—"} label={guests?.current.length === 1 ? "VM" : "VMs"} />
       )}

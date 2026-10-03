@@ -17,3 +17,9 @@ export function interfaceLabel(
   if (i.mac) return `NIC ${i.mac.slice(-5)}`;
   return "NIC";
 }
+
+/** An interface's wireless connection (#204), as one line: `home-wifi · any
+ *  AP`, or `home-wifi · ap-hall` when it is pinned to one. */
+export function wifiConnection(w: { ssid: string; ap_name: string | null }): string {
+  return `${w.ssid} · ${w.ap_name ?? "any AP"}`;
+}

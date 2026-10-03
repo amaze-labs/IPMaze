@@ -81,6 +81,24 @@ function ConnectionRow({ a, p, onSelect }: { a: ApplianceOverview; p: OverviewPo
   );
 }
 
+/** A host interface on one of the AP's Wi-Fis (#204): pinned to this AP, or
+ *  roaming on any AP broadcasting it. */
+function WifiClientRow({ c }: { c: ApplianceOverview["wifi_clients"][number] }) {
+  return (
+    <div className="flex min-w-0 items-center gap-2.5 border-t border-foreground/[0.06] py-2 text-[13px] first:border-t-0">
+      <Link to={`/hosts/${c.host_id}`} className="min-w-0 truncate font-mono hover:text-link">
+        {c.hostname}
+      </Link>
+      <span className="shrink-0 font-mono text-xs text-default-400">{c.interface}</span>
+      <Chip mono>{c.ssid}</Chip>
+      <span className="text-xs text-default-400">{c.pinned ? "pinned here" : "any AP"}</span>
+      <span className="ml-auto shrink-0 font-mono text-xs text-default-400">
+        {c.ip ?? (c.addressing === "dhcp" ? "DHCP" : "—")}
+      </span>
+    </div>
+  );
+}
+
 /** One appliance, answer-first: how much of it is used and where it hangs,
  *  then its front panel with a port inspector, then everything cabled to it. */
 export function ApplianceDetailsPage() {
@@ -275,7 +293,10 @@ export function ApplianceDetailsPage() {
 
       <div className={`${section} mb-[18px] flex min-w-0 flex-wrap items-baseline gap-x-7 gap-y-3 px-[22px] py-[18px]`}>
         {isAp ? (
-          <Count n={a.wifis.length} label={a.wifis.length === 1 ? "SSID" : "SSIDs"} />
+          <>
+            <Count n={a.wifis.length} label={a.wifis.length === 1 ? "SSID" : "SSIDs"} />
+            <Count n={a.wifi_clients.length} label={a.wifi_clients.length === 1 ? "Wi-Fi client" : "Wi-Fi clients"} />
+          </>
         ) : (
           <>
             <Count
@@ -305,7 +326,9 @@ export function ApplianceDetailsPage() {
         <p className="basis-full text-[13.5px] text-default-600">
           {isAp ? (
             <>
-              Broadcasts {plural(a.wifis.length, "SSID")}, {uplinkText ?? "uplink not connected"}.
+              Broadcasts {plural(a.wifis.length, "SSID")}
+              {a.wifi_clients.length > 0 && <> to {plural(a.wifi_clients.length, "recorded client")}</>},{" "}
+              {uplinkText ?? "uplink not connected"}.
             </>
           ) : (
             <>
@@ -432,7 +455,7 @@ export function ApplianceDetailsPage() {
       </div>
 
       {isAp && (
-        <div className="mb-[18px]">
+        <div className="mb-[18px] grid gap-[18px] @3xl:grid-cols-2">
           <Section title="Broadcasts" right={a.wifis.length}>
             <div className="flex flex-wrap gap-2">
               {a.wifis.map((w) => (
@@ -447,6 +470,19 @@ export function ApplianceDetailsPage() {
               ))}
               {a.wifis.length === 0 && <p className="text-[13px] text-default-400">No Wi-Fi recorded. Pick them from Edit.</p>}
             </div>
+          </Section>
+          <Section title="Wi-Fi clients" right={a.wifi_clients.length}>
+            {/* Wrapped, so the first row is :first-child and drops its rule. */}
+            <div>
+              {a.wifi_clients.map((c) => (
+                <WifiClientRow key={c.interface_id} c={c} />
+              ))}
+            </div>
+            {a.wifi_clients.length === 0 && (
+              <p className="text-[13px] text-default-400">
+                No client recorded. Connect a host's interface to one of its Wi-Fis from the host page.
+              </p>
+            )}
           </Section>
         </div>
       )}

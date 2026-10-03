@@ -15,6 +15,7 @@ import {
   Trash2,
   ExternalLink,
   Unplug,
+  Wifi as WifiIcon,
 } from "lucide-react";
 
 import {
@@ -54,13 +55,14 @@ import {
 } from "@/api/endpoints/hostLinks";
 import { listBonds, deleteBond } from "@/api/endpoints/bonds";
 import { listNetworks, getNextIp } from "@/api/endpoints/networks";
+import { listWifis } from "@/api/endpoints/wifis";
 import { listSites } from "@/api/endpoints/sites";
 import { ApiError, formatApiError } from "@/api/client";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { Chip } from "@/components/common/Chip";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { ReorderControls, moveItem, useDragReorder } from "@/components/common/Reorder";
-import { interfaceLabel } from "@/lib/interfaces";
+import { interfaceLabel, wifiConnection } from "@/lib/interfaces";
 import { Segmented } from "@/components/common/Segmented";
 import { useTenant } from "@/auth/TenantContext";
 import { Button } from "@/components/ui/Button";
@@ -162,7 +164,7 @@ const STAGED_ADDRESSING: { value: Addressing; label: string }[] = [
 /** A connection the editor is about to remove, once confirmed. `target`
  *  names the far end for the dialog (`sw-core · Port 5`). */
 type Unplugging = {
-  what: "cable" | "hostlink" | "unbridge" | "detach";
+  what: "cable" | "hostlink" | "wifi" | "unbridge" | "detach";
   iface: Interface;
   target: string;
   bridgeInterfaceId?: string;
@@ -578,6 +580,12 @@ export function HostFormModal({
     queryFn: listAppliances,
     enabled: isEdit && isOpen,
   });
+  // SSIDs, for an interface on a Wi-Fi (#204).
+  const wifisQuery = useQuery({
+    queryKey: ["wifis"],
+    queryFn: listWifis,
+    enabled: isEdit && isOpen,
+  });
   const linksQuery = useQuery({
     queryKey: ["appliance-links"],
     queryFn: listApplianceLinks,
@@ -734,6 +742,20 @@ export function HostFormModal({
   for (const l of allLinks) {
     if (l.peer_interface_id) connectedInterfaceIds.add(l.peer_interface_id);
   }
+  // …and an interface on a Wi-Fi is connected too (#204): never a cable's end.
+  for (const i of interfacesQuery.data ?? []) {
+    if (i.wifi_id) connectedInterfaceIds.add(i.id);
+  }
+  const ssidOf = new Map((wifisQuery.data ?? []).map((w) => [w.id, w.ssid]));
+  const applianceNameOf = new Map((appliancesQuery.data ?? []).map((a) => [a.id, a.name]));
+  /** `home-wifi · any AP` / `home-wifi · ap-hall`, or null when not on the air. */
+  const airOf = (i: Interface | null | undefined) =>
+    i?.wifi_id
+      ? wifiConnection({
+          ssid: ssidOf.get(i.wifi_id) ?? "Wi-Fi",
+          ap_name: i.wifi_ap_id ? (applianceNameOf.get(i.wifi_ap_id) ?? "an AP") : null,
+        })
+      : null;
   // interface id -> the interface at the other end of its host-to-host cable.
   const hostLinkPeer = new Map<string, string>();
   for (const hl of allHostLinks) {
@@ -841,6 +863,8 @@ export function HostFormModal({
         await unlinkPort(info.applianceId, link.port_id);
       } else if (u.what === "hostlink") {
         await unlinkInterface(u.iface.id);
+      } else if (u.what === "wifi") {
+        await updateInterface(u.iface.id, { wifi_id: null, wifi_ap_id: null });
       } else if (u.what === "unbridge") {
         await updateInterface(u.iface.id, { bridged_to_interface_id: null });
       } else if (u.bridgeInterfaceId) {
@@ -851,6 +875,7 @@ export function HostFormModal({
       invalidateWiring(queryClient);
       queryClient.invalidateQueries({ queryKey: ["host-links"] });
       queryClient.invalidateQueries({ queryKey: ["interface-bridges"] });
+      queryClient.invalidateQueries({ queryKey: ["wifis"] });
       setUnplugging(null);
     },
   });
@@ -1504,6 +1529,7 @@ export function HostFormModal({
                             ? `${hostsById.get(hostPeer.host_id)?.hostname ?? "host"} · ${hostPeer.name}`
                             : "another host";
                           const cabled = !!link || !!hostPeerId;
+                          const air = airOf(iface);
                           // Virtual wiring: intra-host bridge pointer +
                           // (VMs) bridge attachments on parent nodes.
                           const bridgedToIface = iface?.bridged_to_interface_id
@@ -1514,6 +1540,7 @@ export function HostFormModal({
                             : [];
                           const hasConnection =
                             cabled ||
+                            !!air ||
                             !!bridgedToIface ||
                             ifaceBridges.length > 0;
                           return (
@@ -1636,6 +1663,12 @@ export function HostFormModal({
                                         </span>
                                       </span>
                                     )}
+                                    {air && (
+                                      <span className="flex min-w-0 items-center gap-1.5 font-mono text-[11px] text-foreground/80">
+                                        <WifiIcon size={11} className="shrink-0 text-default-500" />
+                                        <span className="truncate">{air}</span>
+                                      </span>
+                                    )}
                                     {hostPeerId && (
                                       <span className="flex min-w-0 items-center gap-1.5 font-mono text-[11px] text-success-fg">
                                         <ArrowRight size={11} className="shrink-0" />
@@ -1745,7 +1778,7 @@ export function HostFormModal({
                                 {isEdit &&
                                   iface &&
                                   !iface.represents_bond_id &&
-                                  (cabled ? (
+                                  (cabled || air ? (
                                     <ReadOnlyTooltip show={!canWrite}>
                                       <Button
                                         type="button"
@@ -1755,7 +1788,9 @@ export function HostFormModal({
                                         isDisabled={!canWrite}
                                         onPress={() =>
                                           setUnplugging(
-                                            linkPortInfo
+                                            air
+                                              ? { what: "wifi", iface, target: `Wi-Fi ${air}` }
+                                              : linkPortInfo
                                               ? {
                                                   what: "cable",
                                                   iface,
@@ -2095,7 +2130,7 @@ export function HostFormModal({
         onConfirm={() => unplugging && unplugMutation.mutate(unplugging)}
         title={
           <>
-            {unplugging?.what === "cable" || unplugging?.what === "hostlink"
+            {unplugging?.what === "cable" || unplugging?.what === "hostlink" || unplugging?.what === "wifi"
               ? "Disconnect"
               : "Detach"}{" "}
             <span className="font-mono">{unplugging ? labelOf(unplugging.iface) : ""}</span>?
@@ -2104,22 +2139,26 @@ export function HostFormModal({
         description={
           unplugging ? (
             <>
-              {unplugging.what === "cable" || unplugging.what === "hostlink"
-                ? "The cable to "
-                : "The bridge to "}
+              {unplugging.what === "wifi"
+                ? "The connection to "
+                : unplugging.what === "cable" || unplugging.what === "hostlink"
+                  ? "The cable to "
+                  : "The bridge to "}
               <span className="font-mono text-foreground">
                 {unplugging.target}
               </span>{" "}
               is removed. Both ends stay; only the{" "}
-              {unplugging.what === "cable" || unplugging.what === "hostlink"
-                ? "link"
-                : "attachment"}{" "}
+              {unplugging.what === "wifi"
+                ? "connection"
+                : unplugging.what === "cable" || unplugging.what === "hostlink"
+                  ? "link"
+                  : "attachment"}{" "}
               is gone.
             </>
           ) : null
         }
         confirmLabel={
-          unplugging?.what === "cable" || unplugging?.what === "hostlink"
+          unplugging?.what === "cable" || unplugging?.what === "hostlink" || unplugging?.what === "wifi"
             ? "Disconnect"
             : "Detach"
         }

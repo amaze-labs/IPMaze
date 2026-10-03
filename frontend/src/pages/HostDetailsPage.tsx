@@ -9,6 +9,7 @@ import type { Cluster, Host, HostOverviewInterface, Label } from "@/api/schemas"
 import { deleteHost, getHost, getHostOverview, listHostsOverview } from "@/api/endpoints/hosts";
 import { listAppliances, unlinkPort } from "@/api/endpoints/appliances";
 import { detachBridge, unlinkInterface } from "@/api/endpoints/hostLinks";
+import { updateInterface } from "@/api/endpoints/interfaces";
 import { listSites } from "@/api/endpoints/sites";
 import { listLabels } from "@/api/endpoints/labels";
 import { listClusters } from "@/api/endpoints/clusters";
@@ -31,6 +32,7 @@ import {
   type ConnectIface,
 } from "@/components/bonds/ConnectInterfaceModal";
 import { invalidateWiring } from "@/components/bonds/wiring";
+import { wifiConnection } from "@/lib/interfaces";
 import { cabledPortName } from "@/lib/ports";
 import { SITE_PARAM } from "@/lib/useSiteScope";
 
@@ -51,6 +53,8 @@ const asConnectIface = (hostId: string, i: HostOverviewInterface): ConnectIface 
   ip: i.ip,
   bond_id: i.bond_id,
   bridged_to_interface_id: i.bridged_to_interface_id,
+  network_id: i.network?.id ?? null,
+  wifi_id: i.wifi?.wifi_id ?? null,
 });
 
 /** The far end the unplug confirm names: `sw-core · Port 5`, `nas-01 ·
@@ -60,6 +64,7 @@ function unplugTarget(u: Unplugging): string {
     const b = u.iface.bridges.find((x) => x.bridge_interface_id === u.bridgeInterfaceId);
     return b ? `${b.hostname} · ${b.interface}` : "its bridge";
   }
+  if (u.iface.wifi) return `Wi-Fi ${wifiConnection(u.iface.wifi)}`;
   const c = u.iface.cabled_to;
   if (!c) return "its peer";
   if (c.kind === "host") return `${c.hostname ?? "host"} · ${c.interface ?? "interface"}`;
@@ -177,7 +182,7 @@ export function HostDetailsPage() {
     [rows]
   );
   const connectedInterfaceIds = useMemo(
-    () => new Set(rows.flatMap((r) => r.interfaces.filter((i) => i.cabled_to).map((i) => i.id))),
+    () => new Set(rows.flatMap((r) => r.interfaces.filter((i) => i.cabled_to || i.wifi).map((i) => i.id))),
     [rows]
   );
   const appliances = useMemo(() => appliancesQuery.data ?? [], [appliancesQuery.data]);
@@ -208,6 +213,7 @@ export function HostDetailsPage() {
   // appliance port from the port side (two delete paths, by design).
   const unlinkMutation = useMutation({
     mutationFn: async (iface: HostOverviewInterface) => {
+      if (iface.wifi) return updateInterface(iface.id, { wifi_id: null, wifi_ap_id: null });
       const c = iface.cabled_to;
       if (c?.kind === "host") return unlinkInterface(iface.id);
       const owner = appliances.find((a) => a.id === c?.appliance_id);
@@ -222,6 +228,7 @@ export function HostDetailsPage() {
       invalidateWiring(queryClient);
       queryClient.invalidateQueries({ queryKey: ["host-links"] });
       queryClient.invalidateQueries({ queryKey: ["topology"] });
+      queryClient.invalidateQueries({ queryKey: ["wifis"] });
       setUnplugging(null);
     },
   });
@@ -344,9 +351,9 @@ export function HostDetailsPage() {
         description={
           unplugging ? (
             <>
-              {unplugging.kind === "cable" ? "The cable to " : "The bridge to "}
+              {unplugging.kind === "bridge" ? "The bridge to " : unplugging.iface.wifi ? "The connection to " : "The cable to "}
               <span className="font-mono text-foreground">{unplugTarget(unplugging)}</span> is removed. Both ends stay;
-              only the {unplugging.kind === "cable" ? "link" : "attachment"} is gone.
+              only the {unplugging.kind === "bridge" ? "attachment" : unplugging.iface.wifi ? "connection" : "link"} is gone.
             </>
           ) : null
         }

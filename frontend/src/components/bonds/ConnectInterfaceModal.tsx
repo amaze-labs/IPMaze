@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Cable, Network as NetworkIcon, Server } from "lucide-react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Cable, Network as NetworkIcon, Server, Wifi as WifiIcon } from "lucide-react";
 
 import {
   AppliancePort,
@@ -10,6 +10,8 @@ import {
 } from "@/api/schemas";
 import { linkPort } from "@/api/endpoints/appliances";
 import { updateInterface } from "@/api/endpoints/interfaces";
+import { listNetworks } from "@/api/endpoints/networks";
+import { listWifis } from "@/api/endpoints/wifis";
 import { attachBridge, linkInterface } from "@/api/endpoints/hostLinks";
 import { formatApiError } from "@/api/client";
 import { EntityAutocomplete } from "@/components/common/EntityAutocomplete";
@@ -27,21 +29,25 @@ import {
 import { invalidateWiring } from "@/components/bonds/wiring";
 import { portName } from "@/lib/ports";
 
-// The three ways an interface can be connected. The first two are real
-// (point-to-point) cables; the third is a logical Proxmox-style bridge.
-type ConnMode = "appliance" | "host" | "bridge";
+// The ways an interface can be connected. The first two are real
+// (point-to-point) cables, the third a logical Proxmox-style bridge, the
+// last the air (#204): a Wi-Fi, through any AP broadcasting it or one.
+type ConnMode = "appliance" | "host" | "bridge" | "wifi";
 
 const MODE_LABEL: Record<ConnMode, string> = {
   appliance: "Physical — appliance port",
   host: "Physical — host interface",
   bridge: "Virtual — bridge",
+  wifi: "Wireless — Wi-Fi",
 };
+
+const ANY_AP = "any";
 
 /** What the modal reads of an interface: a full `Interface` fits, and so does
  *  one built from a `/api/hosts/overview` row (the host detail page). */
 export type ConnectIface = Pick<
   Interface,
-  "id" | "host_id" | "name" | "ip" | "bond_id" | "bridged_to_interface_id"
+  "id" | "host_id" | "name" | "ip" | "bond_id" | "bridged_to_interface_id" | "network_id" | "wifi_id"
 > & {
   /** What to call it on screen (#201) — required where `name` may be null. */
   label: string;
@@ -92,15 +98,35 @@ export function ConnectInterfaceModal({
   const [portId, setPortId] = useState("");
   const [hostPeerId, setHostPeerId] = useState("");
   const [bridgePeerId, setBridgePeerId] = useState("");
+  const [apId, setApId] = useState(ANY_AP);
 
   const reset = () => {
     setApplianceId("");
     setPortId("");
     setHostPeerId("");
     setBridgePeerId("");
+    setApId(ANY_AP);
   };
 
   const isVm = sourceHost?.kind === "virtual";
+  // A VM is bridged and a bond member cabled: neither goes on the air.
+  const canAir = !isVm && !sourceInterface?.bond_id;
+
+  // The Wi-Fi is decided by the interface's network (#204: the network must
+  // be one of the Wi-Fi's networks, and a network belongs to one Wi-Fi).
+  const networksQ = useQuery({ queryKey: ["networks"], queryFn: listNetworks, enabled: isOpen && canAir });
+  const wifisQ = useQuery({ queryKey: ["wifis"], queryFn: listWifis, enabled: isOpen && canAir });
+  const ifaceNetwork = networksQ.data?.find((n) => n.id === sourceInterface?.network_id);
+  const wifi = ifaceNetwork?.wifi_id ? wifisQ.data?.find((w) => w.id === ifaceNetwork.wifi_id) : undefined;
+  const wifiAps = useMemo(
+    () =>
+      wifi
+        ? appliances
+            .filter((a) => a.kind === "ap" && a.wifi_ids.includes(wifi.id))
+            .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" }))
+        : [],
+    [appliances, wifi],
+  );
 
   // A VM's interface is bridged, not cabled: open on the mode it can use.
   useEffect(() => {
@@ -138,7 +164,8 @@ export function ConnectInterfaceModal({
       (i) =>
         i.id !== sourceInterface.id &&
         i.host_id !== sourceInterface.host_id &&
-        !connectedInterfaceIds.has(i.id),
+        !connectedInterfaceIds.has(i.id) &&
+        !i.wifi_id,
     );
   }, [interfaces, sourceInterface, connectedInterfaceIds]);
 
@@ -188,6 +215,12 @@ export function ConnectInterfaceModal({
       if (mode === "host") {
         return linkInterface(sourceInterface.id, hostPeerId);
       }
+      if (mode === "wifi") {
+        return updateInterface(sourceInterface.id, {
+          wifi_id: wifi!.id,
+          wifi_ap_id: apId === ANY_AP ? null : apId,
+        });
+      }
       // bridge
       const peer = interfaces.find((i) => i.id === bridgePeerId);
       if (peer && peer.host_id === sourceInterface.host_id) {
@@ -203,6 +236,7 @@ export function ConnectInterfaceModal({
       invalidateWiring(queryClient);
       queryClient.invalidateQueries({ queryKey: ["interface-bridges"] });
       queryClient.invalidateQueries({ queryKey: ["host-links"] });
+      queryClient.invalidateQueries({ queryKey: ["wifis"] });
       onClose();
     },
   });
@@ -212,7 +246,9 @@ export function ConnectInterfaceModal({
       ? !!portId
       : mode === "host"
         ? !!hostPeerId
-        : !!bridgePeerId;
+        : mode === "wifi"
+          ? !!wifi
+          : !!bridgePeerId;
 
   return (
     <Modal
@@ -230,7 +266,7 @@ export function ConnectInterfaceModal({
             context={
               sourceInterface ? (
                 <>
-                  <span className="font-mono">{sourceInterface.name}</span>
+                  <span className="font-mono">{sourceInterface.label}</span>
                   {sourceHost && (
                     <>
                       {" · "}
@@ -276,6 +312,13 @@ export function ConnectInterfaceModal({
                     textValue={MODE_LABEL.bridge}
                     startContent={<NetworkIcon size={14} />}
                   />
+                  {canAir ? (
+                    <SelectItem
+                      id="wifi"
+                      textValue={MODE_LABEL.wifi}
+                      startContent={<WifiIcon size={14} />}
+                    />
+                  ) : null}
                 </SelectInput>
               </div>
 
@@ -424,6 +467,56 @@ export function ConnectInterfaceModal({
                   </p>
                 </div>
               )}
+
+              {/* --- Wireless · Wi-Fi --- */}
+              {mode === "wifi" &&
+                (wifi ? (
+                  <>
+                    <div>
+                      <span className={fieldLabel}>Wi-Fi</span>
+                      <p className="text-sm">
+                        <span className="font-mono">{wifi.ssid}</span>
+                        <span className="text-default-500">
+                          {" · the Wi-Fi of "}
+                          <span className="font-mono">{ifaceNetwork!.subnet}</span>
+                        </span>
+                      </p>
+                    </div>
+                    <div>
+                      <label htmlFor="ci-ap" className={fieldLabel}>
+                        Access point
+                      </label>
+                      <SelectInput
+                        id="ci-ap"
+                        aria-label="Access point"
+                        value={apId}
+                        onChange={(k) => setApId((k as string | null) ?? ANY_AP)}
+                      >
+                        <SelectItem id={ANY_AP} textValue="Any AP broadcasting it" />
+                        {wifiAps.map((a) => (
+                          <SelectItem key={a.id} id={a.id} textValue={a.name} />
+                        ))}
+                      </SelectInput>
+                      <p className="text-[11px] text-default-500 pl-1 pt-1.5">
+                        {wifiAps.length
+                          ? "Clients roam: leave it on any AP unless this one only ever joins one."
+                          : "No access point is recorded broadcasting it yet."}
+                      </p>
+                    </div>
+                  </>
+                ) : (
+                  <p className="text-[13px] text-default-500">
+                    {networksQ.isPending || wifisQ.isPending
+                      ? "Loading…"
+                      : ifaceNetwork
+                        ? <>
+                            <span className="font-mono">{ifaceNetwork.subnet}</span> is not the network of a Wi-Fi. An
+                            interface joins the Wi-Fi of its network: tie the network to a Wi-Fi, or put the interface on
+                            one that is.
+                          </>
+                        : "This interface has no network. An interface joins the Wi-Fi of its network: give it one first."}
+                  </p>
+                ))}
 
               <ModalError>{mutation.isError && formatApiError(mutation.error)}</ModalError>
             </div>

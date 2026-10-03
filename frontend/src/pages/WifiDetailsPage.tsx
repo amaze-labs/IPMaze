@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Spinner } from "@heroui/react";
 import { QRCodeSVG } from "qrcode.react";
-import { Check, Copy, Eye, EyeOff, MapPin, Network as NetworkIcon, Pencil, QrCode, RefreshCw, Router, Trash2, Wifi as WifiIcon } from "lucide-react";
+import { Check, Copy, Eye, EyeOff, LaptopMinimal, MapPin, Network as NetworkIcon, Pencil, QrCode, RefreshCw, Router, Trash2, Wifi as WifiIcon } from "lucide-react";
 
 import { ApiError } from "@/api/client";
 import type { Wifi, WifiOverview } from "@/api/schemas";
@@ -368,6 +368,49 @@ export function WifiDetailsPage() {
           ) : (
             <p className="text-[13px] text-default-400">
               No access point is recorded broadcasting {wifi.ssid}. Tick it on the AP in Appliances.
+            </p>
+          )}
+        </Section>
+      )}
+
+      {overview && (
+        <Section
+          title="Clients"
+          className="@container mb-[18px]"
+          right={<span className="font-mono tabular-nums">{overview.clients.length}</span>}
+        >
+          {overview.clients.length ? (
+            <div>
+              {overview.clients.map((c) => (
+                <div key={c.interface_id} className={`${row} grid-cols-[minmax(0,1fr)_auto] @xl:grid-cols-[180px_minmax(0,1fr)_160px]`}>
+                  <span className="inline-flex min-w-0 items-center gap-2">
+                    <LaptopMinimal size={14} className="shrink-0 text-default-400" aria-hidden />
+                    <Link to={`/hosts/${c.host_id}`} className="truncate font-mono hover:text-link">
+                      {c.hostname}
+                    </Link>
+                  </span>
+                  <span className="truncate text-default-500 @max-xl:hidden">
+                    <span className="font-mono">{c.interface}</span> ·{" "}
+                    {c.ap_id ? (
+                      <>
+                        pinned to{" "}
+                        <Link to={`/appliances/${c.ap_id}`} className="font-mono hover:text-link">
+                          {c.ap_name}
+                        </Link>
+                      </>
+                    ) : (
+                      "any AP"
+                    )}
+                  </span>
+                  <span className="truncate font-mono text-default-500">
+                    {c.ip ?? (c.addressing === "dhcp" ? "DHCP" : "—")}
+                  </span>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="text-[13px] text-default-400">
+              No client recorded. Connect a host&apos;s interface on one of its networks from the host page.
             </p>
           )}
         </Section>

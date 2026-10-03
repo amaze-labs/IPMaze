@@ -1,6 +1,6 @@
 import { memo, useState, type MouseEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Check, Copy, LockOpen, MapPin, Network as NetworkIcon, Pencil, QrCode, Router } from "lucide-react";
+import { Check, Copy, LaptopMinimal, LockOpen, MapPin, Network as NetworkIcon, Pencil, QrCode, Router } from "lucide-react";
 
 import type { Wifi, WifiOverview } from "@/api/schemas";
 import { card } from "@/components/common/Section";
@@ -117,6 +117,16 @@ export const WifiCard = memo(function WifiCard({ wifi, overview, canWrite, onJoi
                 "No AP recorded broadcasting it"
               )}
             </span>
+            {/* Clients are recorded by hand (#204): a line only when there are some. */}
+            {overview.clients.length > 0 && (
+              <>
+                <LaptopMinimal size={14} className="text-default-400" aria-hidden />
+                <span className="text-xs text-default-500">
+                  <span className="font-mono">{overview.clients.length}</span> recorded{" "}
+                  {overview.clients.length === 1 ? "client" : "clients"}
+                </span>
+              </>
+            )}
           </div>
         )}
       </div>

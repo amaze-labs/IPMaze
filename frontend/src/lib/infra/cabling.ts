@@ -1,7 +1,7 @@
 import type { ApplianceOverview, HostOverview, OverviewPort, PortPeer } from "@/api/schemas";
 import { isCopper, peerLabel } from "@/lib/appliances";
 import { COL, Drawing, textW, vlanColor } from "@/lib/infra/draw";
-import type { HostCable, InfraModel, SiteModel } from "@/lib/infra/model";
+import type { HostCable, InfraModel, SiteModel, WifiClient } from "@/lib/infra/model";
 import { resolvePanel, type Cell } from "@/lib/panelLayout";
 import { portName, portTag } from "@/lib/ports";
 
@@ -21,7 +21,9 @@ import { portName, portTag } from "@/lib/ports";
  * track per cable (reused where two don't overlap), crossing from the top
  * strip to the bottom one in the gap between two columns. So a cable never
  * crosses a box, and its label has its own track. VMs have no cable: they
- * are drawn inside the node they are known to run on.
+ * are drawn inside the node they are known to run on. A host on a Wi-Fi
+ * (#204) has no cable either: inside the AP it is pinned to (dashed), or
+ * grouped under its Wi-Fi when it roams on any AP.
  */
 const HEAD = 300, PCOL = 54, GAPW = 30, PW = 44, PH = 32, SWH = 150, STUB = 22;
 // channels: an empty one is just the ports' stubs; a track leaves room for its label
@@ -70,11 +72,17 @@ function hostSize(s: SiteModel, h: HostOverview, c: HostCable): BoxSize {
 const applWhere = (port: OverviewPort | null, a: ApplianceOverview, far: PortPeer | null) =>
   port ? portName(port, a.kind, { lower: true }) : far ? `→ ${peerLabel(far)}` : "not cabled";
 
-function applSize(a: ApplianceOverview, where: string): BoxSize {
-  return { w: Math.max(150, textW(a.name, 26) + 32, textW(a.model ?? a.kind, 15) + 32, textW(where, 14) + 32), h: 110, chipW: 0, perRow: 1 };
+/** An appliance box; an AP also lists the Wi-Fi clients pinned to it. */
+function applSize(a: ApplianceOverview, where: string, clients: WifiClient[] = []): BoxSize {
+  const perRow = clients.length > 1 ? 2 : 1;
+  const chip = Math.max(60, ...clients.map((c) => textW(c.host.hostname, 11) + 16));
+  const w = Math.min(720, Math.max(150, textW(a.name, 26) + 32, textW(a.model ?? a.kind, 15) + 32, textW(where, 14) + 32, clients.length ? perRow * (chip + 6) + 22 : 0));
+  return { w, h: clients.length ? 104 + Math.ceil(clients.length / perRow) * 24 + 6 : 110, chipW: Math.min(chip, (w - 22) / perRow - 6), perRow };
 }
 
 export function drawCablingSite(d: Drawing, m: InfraModel, s: SiteModel): string {
+  const siteApIds = new Set(s.appliances.filter((a) => a.kind === "ap").map((a) => a.id));
+  const pinnedTo = (a: ApplianceOverview) => s.wifiClients.filter((c) => c.apId === a.id);
   const cablesOf = new Map<string, HostCable[]>(); // appliance id → cables
   for (const c of s.hostCables) cablesOf.set(c.appliance.id, [...(cablesOf.get(c.appliance.id) ?? []), c]);
   // A switch or router with any cable is a column; drawing one only for its
@@ -160,7 +168,7 @@ export function drawCablingSite(d: Drawing, m: InfraModel, s: SiteModel): string
         .sort((p, q) => ports.get(p.port.id)!.x - ports.get(q.port.id)!.x)
         .map((c) => {
           const o = here.get(c.port.id)!;
-          const size = o.kind === "host" ? hostSize(s, o.host, o.cable) : applSize(o.appliance, applWhere(o.port, o.appliance, null));
+          const size = o.kind === "host" ? hostSize(s, o.host, o.cable) : applSize(o.appliance, applWhere(o.port, o.appliance, null), pinnedTo(o.appliance));
           // a router drawn here carries its Internet beyond its box
           const extra = o.kind === "appliance" && wanPort(o.appliance) ? CLOUD.h + CLOUD.gap : 0;
           return { o, port: c.port, up, x: 0, w: size.w, h: size.h, extra, size };
@@ -380,7 +388,7 @@ export function drawCablingSite(d: Drawing, m: InfraModel, s: SiteModel): string
       for (const sl of c.slots[up ? "up" : "down"]) {
         const bx = c.x + sl.x, by = up ? edge - sl.h : edge;
         if (sl.o.kind === "host") hostBox(d, s, bx, by, sl.o.host, sl.o.cable, sl.size);
-        else applBox(d, bx, by, sl.o.appliance, sl.o.port, null, sl.size);
+        else applBox(d, bx, by, sl.o.appliance, sl.o.port, null, sl.size, pinnedTo(sl.o.appliance));
         if (sl.extra) internet(d, bx + sl.w / 2, up ? by : by + sl.h, up, wanPort((sl.o as { appliance: ApplianceOverview }).appliance)!);
         top = Math.min(top, by - (up ? sl.extra : 0));
         bottom = Math.max(bottom, by + sl.h + (up ? 0 : sl.extra));
@@ -416,8 +424,9 @@ export function drawCablingSite(d: Drawing, m: InfraModel, s: SiteModel): string
     const cw = Math.max(98, ...hosts.map((h) => textW(h.hostname, 12) + 14));
     const per = Math.max(3, Math.floor((width - 40) / (cw + 6)));
     const rows = Math.ceil(hosts.length / per);
-    d.rect({ x: minX, y, width: Math.min(per, hosts.length) * (cw + 6) + 34, height: rows * 40 + 80, strokeColor: COL.mute, backgroundColor: "transparent", strokeStyle: "dashed" });
-    d.text({ x: minX + 20, y: y + 16, text: `${title} · ${hosts.length}`, size: 20, color: COL.mute });
+    const head = `${title} · ${hosts.length}`;
+    d.rect({ x: minX, y, width: Math.max(Math.min(per, hosts.length) * (cw + 6) + 34, textW(head, 20) + 40), height: rows * 40 + 80, strokeColor: COL.mute, backgroundColor: "transparent", strokeStyle: "dashed" });
+    d.text({ x: minX + 20, y: y + 16, text: head, size: 20, color: COL.mute });
     hosts.forEach((h, i) => {
       const hx = minX + 20 + (i % per) * (cw + 6), hy = y + 56 + Math.floor(i / per) * 40;
       d.rect({ x: hx, y: hy, width: cw, height: 32, strokeColor: vlanColor(firstVlan(h)), backgroundColor: h.kind === "virtual" ? COL.vmBg : COL.white });
@@ -426,14 +435,26 @@ export function drawCablingSite(d: Drawing, m: InfraModel, s: SiteModel): string
     y += rows * 40 + 140;
   };
   const vmsOnShownNodes = new Set([...s.vmsByNode.entries()].filter(([node]) => slotOf.has(node)).flatMap(([, vms]) => vms.map((v) => v.id)));
-  loose("no cable recorded", s.hosts.filter((h) => h.kind === "physical" && !placedHost.has(h.id)));
+  // On the air (#204): roaming clients grouped per Wi-Fi (and the few pinned
+  // to an AP not drawn here, per AP); every pinned one is in its AP's box.
+  const onAir = new Set(s.wifiClients.map((c) => c.host.id));
+  const groups = new Map<string, { title: string; hosts: HostOverview[] }>();
+  for (const c of s.wifiClients) {
+    if (c.apId && siteApIds.has(c.apId)) continue;
+    const key = `${c.wifiId}:${c.apId ?? ""}`;
+    const g = groups.get(key) ?? { title: `on Wi-Fi ${c.ssid} · ${c.apName ?? "any AP"}`, hosts: [] };
+    if (!g.hosts.includes(c.host)) g.hosts.push(c.host);
+    groups.set(key, g);
+  }
+  [...groups.values()].sort((a, b) => a.title.localeCompare(b.title)).forEach((g) => loose(g.title, g.hosts));
+  loose("no cable recorded", s.hosts.filter((h) => h.kind === "physical" && !placedHost.has(h.id) && !onAir.has(h.id)));
   loose("VMs whose node is not drawn here", s.hosts.filter((h) => h.kind === "virtual" && !vmsOnShownNodes.has(h.id)));
   // Left over: really uncabled, or (an AP on an AP) cabled to no column.
   let lx = minX;
   for (const a of s.appliances.filter((x) => !bandIds.has(x.id) && !placedAppl.has(x.id))) {
     const far = a.ports.find((p) => p.peer)?.peer ?? null;
-    const size = applSize(a, applWhere(null, a, far));
-    applBox(d, lx, y, a, null, far, size);
+    const size = applSize(a, applWhere(null, a, far), pinnedTo(a));
+    applBox(d, lx, y, a, null, far, size, pinnedTo(a));
     lx += size.w + BOXGAP;
   }
 
@@ -458,11 +479,17 @@ function hostBox(d: Drawing, s: SiteModel, x: number, y: number, h: HostOverview
   });
 }
 
-function applBox(d: Drawing, x: number, y: number, a: ApplianceOverview, port: OverviewPort | null, far: PortPeer | null, size: BoxSize) {
+function applBox(d: Drawing, x: number, y: number, a: ApplianceOverview, port: OverviewPort | null, far: PortPeer | null, size: BoxSize, clients: WifiClient[] = []) {
   d.rect({ x, y, width: size.w, height: size.h, strokeColor: COL.appl, backgroundColor: COL.applBg, strokeWidth: 2 });
   d.text({ x: x + 16, y: y + 12, text: a.name, size: 26, link: `/appliances/${a.id}` });
   d.text({ x: x + 16, y: y + 48, text: a.model ?? a.kind, size: 15, color: COL.mute });
   d.text({ x: x + 16, y: y + 76, text: applWhere(port, a, far), size: 14, color: COL.appl });
+  // Wi-Fi clients pinned here: dashed, they hang on no cable
+  clients.forEach((c, k) => {
+    const cx = x + 16 + (k % size.perRow) * (size.chipW + 6), cy = y + 104 + Math.floor(k / size.perRow) * 24;
+    d.rect({ x: cx, y: cy, width: size.chipW, height: 20, strokeColor: vlanColor(c.vlan), backgroundColor: COL.white, strokeStyle: "dashed" });
+    d.text({ x: cx + 6, y: cy + 3, text: c.host.hostname, size: 11, link: `/hosts/${c.host.id}` });
+  });
 }
 
 /** The Internet beyond a router's box: above it, or below a box drawn below. */

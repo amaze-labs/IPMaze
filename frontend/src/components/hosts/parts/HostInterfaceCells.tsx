@@ -5,11 +5,13 @@
  */
 import { useMemo, type ReactNode } from "react";
 import { Link } from "react-router-dom";
+import { Wifi } from "lucide-react";
 
 import type { HostOverview, HostOverviewBond, HostOverviewInterface } from "@/api/schemas";
 import { ApplianceKindIcon } from "@/components/appliances/parts";
 import { Chip } from "@/components/common/Chip";
 import { CopyableValue } from "@/components/common/CopyableValue";
+import { wifiConnection } from "@/lib/interfaces";
 import { cabledPortName } from "@/lib/ports";
 import { useHostHref } from "./HostBits";
 
@@ -209,6 +211,18 @@ export function BondBridgeCell({ iface, ctx }: { iface: HostOverviewInterface; c
  *  front-panel colours (appliance orange, host green), as `PeerLink`. */
 export function CabledToCell({ iface, ctx }: { iface: HostOverviewInterface; ctx: IfaceCtx }) {
   const c = iface.cabled_to;
+  // On the air instead of a cable (#204): the Wi-Fi, and the AP it is pinned to.
+  if (!c && iface.wifi) {
+    return (
+      <Link
+        to={`/wifis/${iface.wifi.wifi_id}`}
+        className="inline-flex min-w-0 max-w-full items-center gap-1.5 font-mono text-xs text-foreground hover:underline underline-offset-2"
+      >
+        <Wifi size={12} className="shrink-0 text-default-500" aria-label="Wi-Fi" />
+        <span className="truncate">{wifiConnection(iface.wifi)}</span>
+      </Link>
+    );
+  }
   if (!c) return dash;
   if (c.kind === "appliance") {
     const port = cabledPortName(c);
