@@ -118,14 +118,16 @@ export function ConnectInterfaceModal({
   const wifisQ = useQuery({ queryKey: ["wifis"], queryFn: listWifis, enabled: isOpen && canAir });
   const ifaceNetwork = networksQ.data?.find((n) => n.id === sourceInterface?.network_id);
   const wifi = ifaceNetwork?.wifi_id ? wifisQ.data?.find((w) => w.id === ifaceNetwork.wifi_id) : undefined;
+  // An AP carries the Wi-Fi's subnet only on its own site (#207): the same
+  // SSID at another site is delivered on that site's network.
   const wifiAps = useMemo(
     () =>
-      wifi
+      wifi && ifaceNetwork
         ? appliances
-            .filter((a) => a.kind === "ap" && a.wifi_ids.includes(wifi.id))
+            .filter((a) => a.kind === "ap" && a.wifi_ids.includes(wifi.id) && a.site_id === ifaceNetwork.site_id)
             .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" }))
         : [],
-    [appliances, wifi],
+    [appliances, wifi, ifaceNetwork],
   );
 
   // A VM's interface is bridged, not cabled: open on the mode it can use.
@@ -492,7 +494,7 @@ export function ConnectInterfaceModal({
                         value={apId}
                         onChange={(k) => setApId((k as string | null) ?? ANY_AP)}
                       >
-                        <SelectItem id={ANY_AP} textValue="Any AP broadcasting it" />
+                        <SelectItem id={ANY_AP} textValue="Any AP broadcasting it on this site" />
                         {wifiAps.map((a) => (
                           <SelectItem key={a.id} id={a.id} textValue={a.name} />
                         ))}
@@ -500,7 +502,7 @@ export function ConnectInterfaceModal({
                       <p className="text-[11px] text-default-500 pl-1 pt-1.5">
                         {wifiAps.length
                           ? "Clients roam: leave it on any AP unless this one only ever joins one."
-                          : "No access point is recorded broadcasting it yet."}
+                          : "No access point on this network's site is recorded broadcasting it yet."}
                       </p>
                     </div>
                   </>
