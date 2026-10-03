@@ -22,8 +22,12 @@ import { portName, portTag } from "@/lib/ports";
  * strip to the bottom one in the gap between two columns. So a cable never
  * crosses a box, and its label has its own track. VMs have no cable: they
  * are drawn inside the node they are known to run on. A host on a Wi-Fi
- * (#204) has no cable either: inside the AP it is pinned to (dashed), or
- * grouped under its Wi-Fi when it roams on any AP.
+ * (#204) has no cable either (#210): when it reaches the site through ONE
+ * AP — pinned to it, or roaming on a Wi-Fi only that AP broadcasts on its
+ * network's site — it sits in a Wi-Fi box inside that AP; when it roams
+ * across several, in a block that joins them (their names, then the
+ * clients), since a frame around APs cabled to different ports would cut
+ * through the drawing.
  */
 const HEAD = 300, PCOL = 54, GAPW = 30, PW = 44, PH = 32, SWH = 150, STUB = 22;
 // channels: an empty one is just the ports' stubs; a track leaves room for its label
@@ -72,17 +76,46 @@ function hostSize(s: SiteModel, h: HostOverview, c: HostCable): BoxSize {
 const applWhere = (port: OverviewPort | null, a: ApplianceOverview, far: PortPeer | null) =>
   port ? portName(port, a.kind, { lower: true }) : far ? `→ ${peerLabel(far)}` : "not cabled";
 
-/** An appliance box; an AP also lists the Wi-Fi clients pinned to it. */
+/** The head of an AP's Wi-Fi box: `Wi-Fi home-wifi · 3`. */
+const wifiHead = (clients: WifiClient[]) => `Wi-Fi ${[...new Set(clients.map((c) => c.ssid))].join(" · ")} · ${clients.length}`;
+
+/** An appliance box; an AP also holds a Wi-Fi box with the clients that
+ *  reach the site through it alone. */
 function applSize(a: ApplianceOverview, where: string, clients: WifiClient[] = []): BoxSize {
   const perRow = clients.length > 1 ? 2 : 1;
   const chip = Math.max(60, ...clients.map((c) => textW(c.host.hostname, 11) + 16));
-  const w = Math.min(720, Math.max(150, textW(a.name, 26) + 32, textW(a.model ?? a.kind, 15) + 32, textW(where, 14) + 32, clients.length ? perRow * (chip + 6) + 22 : 0));
-  return { w, h: clients.length ? 104 + Math.ceil(clients.length / perRow) * 24 + 6 : 110, chipW: Math.min(chip, (w - 22) / perRow - 6), perRow };
+  const head = clients.length ? textW(wifiHead(clients), 12) + 36 : 0;
+  const w = Math.min(720, Math.max(150, textW(a.name, 26) + 32, textW(a.model ?? a.kind, 15) + 32, textW(where, 14) + 32, head, clients.length ? perRow * (chip + 6) + 38 : 0));
+  const inner = 30 + Math.ceil(clients.length / perRow) * 24 + 4;
+  return { w, h: clients.length ? 102 + inner + 12 : 110, chipW: Math.min(chip, (w - 38) / perRow - 6), perRow };
 }
 
 export function drawCablingSite(d: Drawing, m: InfraModel, s: SiteModel): string {
-  const siteApIds = new Set(s.appliances.filter((a) => a.kind === "ap").map((a) => a.id));
-  const pinnedTo = (a: ApplianceOverview) => s.wifiClients.filter((c) => c.apId === a.id);
+  // ---- Wi-Fi clients (#210): the APs each one reaches the site through --
+  const siteAps = s.appliances.filter((a) => a.kind === "ap");
+  const apsOf = (c: WifiClient) =>
+    c.apId
+      ? siteAps.filter((a) => a.id === c.apId)
+      : siteAps.filter((a) => a.site_id === c.siteId && a.wifis.some((w) => w.id === c.wifiId));
+  const throughOne = new Map<string, WifiClient[]>(); // AP id → its clients alone
+  const roaming = new Map<string, { title: string; aps: ApplianceOverview[]; hosts: HostOverview[] }>();
+  for (const c of s.wifiClients) {
+    const aps = apsOf(c);
+    if (aps.length === 1) {
+      const list = throughOne.get(aps[0].id) ?? [];
+      if (!list.some((x) => x.host.id === c.host.id)) list.push(c);
+      throughOne.set(aps[0].id, list);
+      continue;
+    }
+    const key = `${c.wifiId}:${aps.map((a) => a.id).sort().join(",") || (c.apId ?? "none")}`;
+    const title = aps.length
+      ? `${c.ssid} · roams across ${aps.map((a) => a.name).join(" + ")}`
+      : `on Wi-Fi ${c.ssid} · ${c.apName ?? "no AP recorded"}`;
+    const g = roaming.get(key) ?? { title, aps, hosts: [] };
+    if (!g.hosts.includes(c.host)) g.hosts.push(c.host);
+    roaming.set(key, g);
+  }
+  const pinnedTo = (a: ApplianceOverview) => throughOne.get(a.id) ?? [];
   const cablesOf = new Map<string, HostCable[]>(); // appliance id → cables
   for (const c of s.hostCables) cablesOf.set(c.appliance.id, [...(cablesOf.get(c.appliance.id) ?? []), c]);
   // A switch or router with any cable is a column; drawing one only for its
@@ -320,8 +353,12 @@ export function drawCablingSite(d: Drawing, m: InfraModel, s: SiteModel): string
     });
     d.line(pts, o);
   };
+  // A cable leaves its port, not the panel's border (#209): the stretch
+  // inside the panel is drawn again over the panel's fill.
+  const stubs: { x: number; y1: number; y2: number; color: string; width: number }[] = [];
   const fanLine = (px: number, py: number, up: boolean, edge: number, hx: number, color: string, width: number) => {
     const ch = up ? -chUp : SWH + chDown, dir = up ? 1 : -1;
+    stubs.push({ x: px, y1: py, y2: up ? 0 : SWH, color, width });
     line([[px, py], [px, ch], [hx, edge + dir * STUB], [hx, edge]], { strokeColor: color, strokeWidth: width });
   };
   for (const c of cols) {
@@ -354,6 +391,9 @@ export function drawCablingSite(d: Drawing, m: InfraModel, s: SiteModel): string
     } else pts.push([x2, T1]);
     pts.push([x2, y2]);
     line(pts, { strokeColor: r.color, strokeWidth: r.width });
+    for (const [e, x, y] of [[r.s, x1, y1], [r.e, x2, y2]] as const) {
+      if (e.port) stubs.push({ x, y1: y, y2: e.port.up ? 0 : SWH, color: r.color, width: r.width });
+    }
     if (r.label) {
       // along its own track, at the first stretch no vertical crosses (within
       // what the track packing claimed for it)
@@ -376,6 +416,9 @@ export function drawCablingSite(d: Drawing, m: InfraModel, s: SiteModel): string
     d.text({ x: x0 + 18, y: 54, text: c.a.model ?? c.a.kind, size: 17, color: COL.mute });
     d.text({ x: x0 + 18, y: 96, text: `${c.a.ports.filter((p) => p.peer).length}/${c.a.ports.length} ports in use`, size: 15, color: COL.appl });
     d.text({ x: x0 + 18, y: 118, text: "panel as drawn on its page", size: 13, color: COL.mute });
+    for (const st of stubs) {
+      if (st.x > x0 && st.x < x0 + c.swW) d.line([[st.x, st.y1], [st.x, st.y2]], { strokeColor: st.color, strokeWidth: st.width });
+    }
     for (const g of c.ports.values()) {
       const p = g.cell.port, busy = !!p.peer, px = c.x + g.rx;
       d.rect({ x: px, y: g.ry, width: PW, height: PH, strokeColor: busy ? COL.ink : COL.mute, backgroundColor: busy ? (p.peer?.kind === "appliance" ? COL.appl : "#86efac") : COL.white, roundness: isCopper(p) ? { type: 3 } : null });
@@ -419,34 +462,38 @@ export function drawCablingSite(d: Drawing, m: InfraModel, s: SiteModel): string
   // ---- what has no place on a column ---------------------------------------
   const width = Math.max(1100, maxX - minX);
   let y = bottom + (cols.length ? 180 : 0);
-  const loose = (title: string, hosts: HostOverview[]) => {
+  /** A dashed group of host chips; `aps` (a roaming block) heads it with
+   *  the APs its clients move between, and its chips are dashed too. */
+  const loose = (title: string, hosts: HostOverview[], aps: ApplianceOverview[] = []) => {
     if (!hosts.length) return;
+    const air = aps.length > 0;
     const cw = Math.max(98, ...hosts.map((h) => textW(h.hostname, 12) + 14));
     const per = Math.max(3, Math.floor((width - 40) / (cw + 6)));
     const rows = Math.ceil(hosts.length / per);
     const head = `${title} · ${hosts.length}`;
-    d.rect({ x: minX, y, width: Math.max(Math.min(per, hosts.length) * (cw + 6) + 34, textW(head, 20) + 40), height: rows * 40 + 80, strokeColor: COL.mute, backgroundColor: "transparent", strokeStyle: "dashed" });
+    const apW = aps.map((a) => textW(a.name, 13) + 18);
+    const apRow = air ? 40 : 0;
+    const w = Math.max(Math.min(per, hosts.length) * (cw + 6) + 34, textW(head, 20) + 40, apW.reduce((t, x) => t + x + 6, 34));
+    d.rect({ x: minX, y, width: w, height: apRow + rows * 40 + 80, strokeColor: air ? COL.appl : COL.mute, backgroundColor: "transparent", strokeStyle: "dashed" });
     d.text({ x: minX + 20, y: y + 16, text: head, size: 20, color: COL.mute });
+    let ax = minX + 20;
+    aps.forEach((a, i) => {
+      d.rect({ x: ax, y: y + 54, width: apW[i], height: 30, strokeColor: COL.appl, backgroundColor: COL.applBg });
+      d.text({ x: ax + 9, y: y + 61, text: a.name, size: 13, link: `/appliances/${a.id}` });
+      ax += apW[i] + 6;
+    });
     hosts.forEach((h, i) => {
-      const hx = minX + 20 + (i % per) * (cw + 6), hy = y + 56 + Math.floor(i / per) * 40;
-      d.rect({ x: hx, y: hy, width: cw, height: 32, strokeColor: vlanColor(firstVlan(h)), backgroundColor: h.kind === "virtual" ? COL.vmBg : COL.white });
+      const hx = minX + 20 + (i % per) * (cw + 6), hy = y + 56 + apRow + Math.floor(i / per) * 40;
+      d.rect({ x: hx, y: hy, width: cw, height: 32, strokeColor: vlanColor(firstVlan(h)), backgroundColor: h.kind === "virtual" ? COL.vmBg : COL.white, strokeStyle: air ? "dashed" : "solid" });
       d.text({ x: hx + 6, y: hy + 8, text: h.hostname, size: 12, link: `/hosts/${h.id}` });
     });
-    y += rows * 40 + 140;
+    y += apRow + rows * 40 + 140;
   };
   const vmsOnShownNodes = new Set([...s.vmsByNode.entries()].filter(([node]) => slotOf.has(node)).flatMap(([, vms]) => vms.map((v) => v.id)));
-  // On the air (#204): roaming clients grouped per Wi-Fi (and the few pinned
-  // to an AP not drawn here, per AP); every pinned one is in its AP's box.
+  // On the air: clients roaming across several APs, in a block that names
+  // them (or with no AP recorded); the rest sit in their AP's box.
   const onAir = new Set(s.wifiClients.map((c) => c.host.id));
-  const groups = new Map<string, { title: string; hosts: HostOverview[] }>();
-  for (const c of s.wifiClients) {
-    if (c.apId && siteApIds.has(c.apId)) continue;
-    const key = `${c.wifiId}:${c.apId ?? ""}`;
-    const g = groups.get(key) ?? { title: `on Wi-Fi ${c.ssid} · ${c.apName ?? "any AP"}`, hosts: [] };
-    if (!g.hosts.includes(c.host)) g.hosts.push(c.host);
-    groups.set(key, g);
-  }
-  [...groups.values()].sort((a, b) => a.title.localeCompare(b.title)).forEach((g) => loose(g.title, g.hosts));
+  [...roaming.values()].sort((a, b) => a.title.localeCompare(b.title)).forEach((g) => loose(g.title, g.hosts, g.aps));
   loose("no cable recorded", s.hosts.filter((h) => h.kind === "physical" && !placedHost.has(h.id) && !onAir.has(h.id)));
   loose("VMs whose node is not drawn here", s.hosts.filter((h) => h.kind === "virtual" && !vmsOnShownNodes.has(h.id)));
   // Left over: really uncabled, or (an AP on an AP) cabled to no column.
@@ -484,9 +531,13 @@ function applBox(d: Drawing, x: number, y: number, a: ApplianceOverview, port: O
   d.text({ x: x + 16, y: y + 12, text: a.name, size: 26, link: `/appliances/${a.id}` });
   d.text({ x: x + 16, y: y + 48, text: a.model ?? a.kind, size: 15, color: COL.mute });
   d.text({ x: x + 16, y: y + 76, text: applWhere(port, a, far), size: 14, color: COL.appl });
-  // Wi-Fi clients pinned here: dashed, they hang on no cable
+  // The clients that reach the site through this AP alone, in its Wi-Fi
+  // box: dashed, they hang on no cable.
+  if (!clients.length) return;
+  d.rect({ x: x + 10, y: y + 100, width: size.w - 20, height: size.h - 112, strokeColor: COL.appl, backgroundColor: COL.white, strokeStyle: "dashed" });
+  d.text({ x: x + 18, y: y + 106, text: wifiHead(clients), size: 12, color: COL.mute });
   clients.forEach((c, k) => {
-    const cx = x + 16 + (k % size.perRow) * (size.chipW + 6), cy = y + 104 + Math.floor(k / size.perRow) * 24;
+    const cx = x + 18 + (k % size.perRow) * (size.chipW + 6), cy = y + 130 + Math.floor(k / size.perRow) * 24;
     d.rect({ x: cx, y: cy, width: size.chipW, height: 20, strokeColor: vlanColor(c.vlan), backgroundColor: COL.white, strokeStyle: "dashed" });
     d.text({ x: cx + 6, y: cy + 3, text: c.host.hostname, size: 11, link: `/hosts/${c.host.id}` });
   });

@@ -35,6 +35,8 @@ export interface WifiClient {
   vlan: number | null;
   wifiId: string;
   ssid: string;
+  /** Its network's site: an AP carries the Wi-Fi's subnet only there (#207). */
+  siteId: string | null;
   /** The AP it is pinned to; null = any AP broadcasting the Wi-Fi. */
   apId: string | null;
   apName: string | null;
@@ -131,6 +133,7 @@ export function buildInfraModel(input: {
           vlan: i.network?.vlan ?? null,
           wifiId: i.wifi!.wifi_id,
           ssid: i.wifi!.ssid,
+          siteId: i.network?.site_id ?? null,
           apId: i.wifi!.ap_id,
           apName: i.wifi!.ap_name,
         }))
