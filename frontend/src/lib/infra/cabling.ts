@@ -2,78 +2,125 @@ import type { ApplianceOverview, HostOverview, OverviewPort, PortPeer } from "@/
 import { isCopper, peerLabel } from "@/lib/appliances";
 import { COL, Drawing, textW, vlanColor } from "@/lib/infra/draw";
 import type { HostCable, InfraModel, SiteModel } from "@/lib/infra/model";
-import { resolvePanel } from "@/lib/panelLayout";
+import { resolvePanel, type Cell } from "@/lib/panelLayout";
 import { portName, portTag } from "@/lib/ports";
 
 /**
- * The physical cabling of one site. Every switch or router with a cable —
- * to a host or to another appliance (#198) — is a band: the appliance at its
- * real panel proportions (the SAME `resolvePanel` the appliance page draws
- * with), the hosts of its top-row ports fanned out above, the bottom-row
- * ones below, in port order so a row's cables never cross. A host appears
- * once, with ALL its cables: a second cable on the same side fans in from
- * the same box, any other one runs out to the lane on the right and into
- * its port; a cable between two bands runs through the same lane. An access
- * point sits as a box at the port it is cabled to. VMs have no cable: they
+ * The physical cabling of one site, laid out sideways (#203). Every switch
+ * or router with a cable — to a host or to another appliance (#198) — is a
+ * column: the appliance at its real panel proportions (the SAME
+ * `resolvePanel` the appliance page draws with), the hosts of its top-row
+ * ports fanned out above, the bottom-row ones below, in port order so a
+ * row's cables never cross. Every panel sits on ONE row, routers with a WAN
+ * first, then their neighbours along the recorded cables.
+ *
+ * A host appears once, with ALL its cables. Whatever is not a straight fan —
+ * a host's other cables, a cable between two columns, a router or AP drawn
+ * at one column and cabled to another — runs in a channel: the strip right
+ * above or below the panel row, between the panels and their boxes, one
+ * track per cable (reused where two don't overlap), crossing from the top
+ * strip to the bottom one in the gap between two columns. So a cable never
+ * crosses a box, and its label has its own track. VMs have no cable: they
  * are drawn inside the node they are known to run on.
  */
-// SLOT / HOSTW / CHIPW are sized per site from its longest names (see sizeFor).
-let SLOT = 210, HOSTW = 176, CHIPW = 74, VM_PER_ROW = 2, LOOSEW = 98;
-const HEAD = 300, PCOL = 54, GAPW = 30, PW = 44, PH = 32, FAN = 300, STUB = 26, SWH = 150;
+const HEAD = 300, PCOL = 54, GAPW = 30, PW = 44, PH = 32, SWH = 150, STUB = 22;
+// channels: an empty one is just the ports' stubs; a track leaves room for its label
+const CH0 = 34, TRACK0 = 30, TRACK = 24;
+// boxes in a fan, columns, verticals in a gap between two columns
+const BOXGAP = 24, COLGAP = 110, VSTEP = 16, FANGAP = 60;
+const CLOUD = { w: 280, h: 104, gap: 60 };
 
 type Occupant = { kind: "host"; host: HostOverview; cable: HostCable } | { kind: "appliance"; appliance: ApplianceOverview; port: OverviewPort };
-interface PortGeo { x: number; y: number; up: boolean }
-interface Band { a: ApplianceOverview; x: number; y: number; width: number; ports: Map<string, PortGeo>; spans: { above: [number, number, number]; below: [number, number, number] } }
+/** A port: x from the column's left edge, y from the panel's top. */
+interface PortGeo { x: number; y: number; up: boolean; rx: number; ry: number; cell: Cell<OverviewPort> }
+/** A box in a fan: x from the column's left edge. */
+interface Slot { o: Occupant; port: OverviewPort; up: boolean; x: number; w: number; h: number; extra: number; size: BoxSize }
+type Span = [number, number];
+interface Column {
+  a: ApplianceOverview;
+  /** What it takes on the panel row, above it and below it (from its left edge). */
+  layers: { panel: Span; up: Span | null; down: Span | null };
+  x: number;
+  panelX: number;
+  swW: number;
+  ports: Map<string, PortGeo>;
+  slots: { up: Slot[]; down: Slot[] };
+  depth: { up: number; down: number };
+  wan: "up" | "down" | "left" | null;
+}
+/** One end of a channel cable: a port, or the panel-facing edge of a box. */
+interface End { col: number; x: number; up: boolean; port?: PortGeo; slot?: Slot }
+interface Route { s: End; e: End; color: string; width: number; label?: string; gap?: number; gx?: number; t1?: number; t2?: number; labelOn2?: boolean }
 
-/** Box widths that fit every name of the site: hosts, appliances, VM chips. */
-function sizeFor(s: SiteModel) {
-  const vms = [...s.vmsByNode.values()].flat();
-  CHIPW = Math.max(74, ...vms.map((v) => textW(v.hostname, 11) + 14));
-  const sub = (c: HostCable) => `${c.port.role === "mgmt" && !c.port.label ? "MGMT" : portTag(c.port, "p")} · ${c.ifName}${c.vlan != null ? ` · VLAN ${c.vlan}` : ""}`;
-  // capped so one absurd name can't blow the whole band up, but high enough
-  // for a long all-caps name: names are never cut
-  HOSTW = Math.min(
-    720,
-    Math.max(
-      176,
-      ...s.hosts.map((h) => textW(h.hostname, 20) + 36),
-      ...s.appliances.map((a) => Math.max(textW(a.name, 26), textW(a.model ?? "", 15)) + 34),
-      ...s.hostCables.map((c) => textW(sub(c), 13) + 30),
-      vms.length ? Math.min(2 * CHIPW + 34, 720) : 0
-    )
-  );
-  VM_PER_ROW = 2 * CHIPW + 34 <= HOSTW ? 2 : 1;
-  CHIPW = Math.min(CHIPW, HOSTW - 28);
-  SLOT = HOSTW + 34;
-  LOOSEW = Math.max(98, ...s.hosts.map((h) => textW(h.hostname, 12) + 14));
+interface BoxSize { w: number; h: number; chipW: number; perRow: number }
+
+const wanPort = (a: ApplianceOverview) => (a.kind === "router" ? a.ports.find((p) => p.role === "wan") ?? null : null);
+const cableSub = (c: HostCable) => `${c.port.role === "mgmt" && !c.port.label ? "MGMT" : portTag(c.port, "p")} · ${c.ifName}${c.vlan != null ? ` · VLAN ${c.vlan}` : ""}`;
+
+/** A host box as wide as ITS texts, its VMs two (three past six) per row. */
+function hostSize(s: SiteModel, h: HostOverview, c: HostCable): BoxSize {
+  const vms = s.vmsByNode.get(h.id) ?? [];
+  const perRow = vms.length > 6 ? 3 : vms.length > 1 ? 2 : 1;
+  const chip = Math.max(60, ...vms.map((v) => textW(v.hostname, 11) + 16));
+  // capped so one absurd name can't blow the column up; names are never cut
+  const w = Math.min(720, Math.max(150, textW(h.hostname, 20) + 36, textW(cableSub(c), 13) + 30, vms.length ? perRow * (chip + 6) + 22 : 0));
+  return { w, h: vms.length ? 64 + Math.ceil(vms.length / perRow) * 24 + 6 : 64, chipW: Math.min(chip, (w - 22) / perRow - 6), perRow };
+}
+
+const applWhere = (port: OverviewPort | null, a: ApplianceOverview, far: PortPeer | null) =>
+  port ? portName(port, a.kind, { lower: true }) : far ? `→ ${peerLabel(far)}` : "not cabled";
+
+function applSize(a: ApplianceOverview, where: string): BoxSize {
+  return { w: Math.max(150, textW(a.name, 26) + 32, textW(a.model ?? a.kind, 15) + 32, textW(where, 14) + 32), h: 110, chipW: 0, perRow: 1 };
 }
 
 export function drawCablingSite(d: Drawing, m: InfraModel, s: SiteModel): string {
-  sizeFor(s);
   const cablesOf = new Map<string, HostCable[]>(); // appliance id → cables
   for (const c of s.hostCables) cablesOf.set(c.appliance.id, [...(cablesOf.get(c.appliance.id) ?? []), c]);
-  // A switch or router with any cable is a band, the ones with hosts first;
-  // drawing one only for its hosts left a chain of switches as boxes whose
-  // own cables were never followed (#198).
+  // A switch or router with any cable is a column; drawing one only for its
+  // hosts left a chain of switches as boxes whose own cables were never
+  // followed (#198).
   const linked = new Set(s.links.flatMap((l) => [l.a.id, l.b.id]));
   const hostCount = (a: ApplianceOverview) => cablesOf.get(a.id)?.length ?? 0;
-  const bands = s.appliances
-    .filter((a) => cablesOf.has(a.id) || (a.kind !== "ap" && linked.has(a.id)))
-    .sort((x, y) => hostCount(y) - hostCount(x) || x.name.localeCompare(y.name));
+  const bands = s.appliances.filter((a) => cablesOf.has(a.id) || (a.kind !== "ap" && linked.has(a.id)));
   const bandIds = new Set(bands.map((a) => a.id));
 
-  const vmCount = (h: HostOverview) => s.vmsByNode.get(h.id)?.length ?? 0;
-  const occH = (o: Occupant) => (o.kind === "appliance" ? 120 : vmCount(o.host) ? 70 + Math.ceil(vmCount(o.host) / VM_PER_ROW) * 24 + 8 : 70);
+  // ---- column order: routers with a WAN first, then along the cables -------
+  const rank = (x: ApplianceOverview, y: ApplianceOverview) =>
+    Number(!!wanPort(y)) - Number(!!wanPort(x)) || hostCount(y) - hostCount(x) || x.name.localeCompare(y.name);
+  const byId = new Map(bands.map((a) => [a.id, a]));
+  const nbrs = new Map<string, ApplianceOverview[]>();
+  for (const l of s.links) {
+    if (l.a.id === l.b.id || !bandIds.has(l.a.id) || !bandIds.has(l.b.id)) continue;
+    nbrs.set(l.a.id, [...(nbrs.get(l.a.id) ?? []), byId.get(l.b.id)!]);
+    nbrs.set(l.b.id, [...(nbrs.get(l.b.id) ?? []), byId.get(l.a.id)!]);
+  }
+  const order: ApplianceOverview[] = [];
+  const seen = new Set<string>();
+  for (const start of [...bands].sort(rank)) {
+    if (seen.has(start.id)) continue;
+    seen.add(start.id);
+    const queue = [start];
+    while (queue.length) {
+      const a = queue.shift()!;
+      order.push(a);
+      for (const n of [...(nbrs.get(a.id) ?? [])].sort(rank)) {
+        if (seen.has(n.id)) continue;
+        seen.add(n.id);
+        queue.push(n);
+      }
+    }
+  }
 
   // ---- who sits at which port (first come: a host / an appliance once) -----
   const placedHost = new Map<string, { band: string; port: string }>();
   const placedAppl = new Map<string, { band: string; port: string }>();
-  const extras: { cable: HostCable }[] = [];
+  const extras: HostCable[] = [];
   const occ = new Map<string, Map<string, Occupant>>(); // band → port id → occupant
-  for (const a of bands) {
+  for (const a of order) {
     const here = new Map<string, Occupant>();
     for (const c of cablesOf.get(a.id) ?? []) {
-      if (placedHost.has(c.host.id)) extras.push({ cable: c });
+      if (placedHost.has(c.host.id)) extras.push(c);
       else {
         placedHost.set(c.host.id, { band: a.id, port: c.port.id });
         here.set(c.port.id, { kind: "host", host: c.host, cable: c });
@@ -88,150 +135,307 @@ export function drawCablingSite(d: Drawing, m: InfraModel, s: SiteModel): string
     occ.set(a.id, here);
   }
 
-  // ---- geometry of each band ---------------------------------------------
-  const geo = bands.map((a) => {
+  // ---- each column: its panel, its fans ------------------------------------
+  const cols: Column[] = order.map((a) => {
     const panel = resolvePanel(a.ports, a.panel_layout);
-    const xs: number[] = [];
-    // the panel starts past the band's own texts (drawn 18 in), never on them
+    const here = occ.get(a.id)!;
+    // the panel starts past the column's own texts (drawn 18 in), never on them
     const used = `${a.ports.filter((p) => p.peer).length}/${a.ports.length} ports in use`;
     let x = Math.max(HEAD, 18 + Math.max(textW(a.name, 30), textW(a.model ?? a.kind, 17), textW(used, 15), textW("panel as drawn on its page", 13)) + 30);
-    panel.tracks.forEach((t) => {
-      xs.push(x);
+    const xs = panel.tracks.map((t) => {
+      const at = x;
       x += t === "gap" ? GAPW : PCOL;
+      return at;
     });
     const swW = x + 20;
-    const side = (up: boolean) => panel.cells.filter((c) => (c.row === 1 || c.span) === up && occ.get(a.id)!.has(c.port.id));
-    const tall = (up: boolean) => Math.max(70, ...side(up).map((c) => occH(occ.get(a.id)!.get(c.port.id)!)));
-    // Room above / below the band: its fan when it has occupants there; else
-    // just enough for the lane's cables to turn in (and, above a router with
-    // a WAN port, for the Internet) — a switch with only uplinks is no
-    // reason for a screenful of nothing (#198).
-    const wan = a.kind === "router" && a.ports.some((p) => p.role === "wan");
-    const room = (up: boolean) => (side(up).length ? tall(up) + FAN : up && wan ? 300 : 120);
-    const width = Math.max(swW, side(true).length * SLOT, side(false).length * SLOT);
-    return { a, panel, xs, swW, side, tall, room, width };
-  });
-  const half = Math.max(0, ...geo.map((g) => g.width / 2));
-  const cx = half;
-  let y = 0;
-  const bandOf = new Map<string, Band>();
-  const at = new Map<string, { x: number; y: number; h: number; up: boolean }>(); // host / appliance id → box
-  for (const g of geo) {
-    const swY = y + g.room(true);
-    const x0 = cx - g.swW / 2;
-    // the appliance, its ports as its panel draws them
-    d.rect({ x: x0, y: swY, width: g.swW, height: SWH, strokeColor: COL.appl, backgroundColor: COL.applBg, strokeWidth: 2 });
-    d.text({ x: x0 + 18, y: swY + 14, text: g.a.name, size: 30, link: `/appliances/${g.a.id}` });
-    d.text({ x: x0 + 18, y: swY + 54, text: g.a.model ?? g.a.kind, size: 17, color: COL.mute });
-    d.text({ x: x0 + 18, y: swY + 96, text: `${g.a.ports.filter((p) => p.peer).length}/${g.a.ports.length} ports in use`, size: 15, color: COL.appl });
-    d.text({ x: x0 + 18, y: swY + 118, text: "panel as drawn on its page", size: 13, color: COL.mute });
     const ports = new Map<string, PortGeo>();
-    for (const c of g.panel.cells) {
-      const p = c.port, busy = !!p.peer;
-      const px = x0 + g.xs[c.col - 1] + (PCOL - PW) / 2, py = c.span ? swY + 59 : swY + (c.row === 1 ? 34 : 84);
-      d.rect({ x: px, y: py, width: PW, height: PH, strokeColor: busy ? COL.ink : COL.mute, backgroundColor: busy ? (p.peer?.kind === "appliance" ? COL.appl : "#86efac") : COL.white, roundness: isCopper(p) ? { type: 3 } : null });
-      const lbl = p.role === "mgmt" ? "MGMT" : String(p.number);
-      d.text({ x: px + (lbl.length === 1 ? 17 : lbl.length === 2 ? 11 : lbl.length === 3 ? 7 : 4), y: py + 8, text: lbl, size: lbl.length > 3 ? 11 : 13 });
-      ports.set(p.id, { x: px + PW / 2, y: c.row === 1 || c.span ? py : py + PH, up: c.row === 1 || !!c.span });
+    for (const c of panel.cells) {
+      const rx = xs[c.col - 1] + (PCOL - PW) / 2, ry = c.span ? 59 : c.row === 1 ? 34 : 84;
+      const up = c.row === 1 || !!c.span;
+      ports.set(c.port.id, { x: rx + PW / 2, y: up ? ry : ry + PH, up, rx, ry, cell: c });
     }
-    // the occupants, fanned out in port order
-    const spans = { above: [0, 0, 0] as [number, number, number], below: [0, 0, 0] as [number, number, number] };
-    for (const up of [true, false]) {
-      const list = g.side(up).sort((p, q) => ports.get(p.port.id)!.x - ports.get(q.port.id)!.x);
-      const sx = cx - (list.length * SLOT) / 2;
-      spans[up ? "above" : "below"] = [sx, sx + list.length * SLOT, g.tall(up)];
-      list.forEach((c, i) => {
-        const o = occ.get(g.a.id)!.get(c.port.id)!;
-        const h = occH(o), bx = sx + i * SLOT + (SLOT - HOSTW) / 2, by = up ? swY - FAN - h : swY + SWH + FAN;
-        if (o.kind === "host") hostBox(d, s, bx, by, o.host, o.cable);
-        else applBox(d, bx, by, o.appliance, o.port);
-        at.set(o.kind === "host" ? o.host.id : o.appliance.id, { x: bx, y: by, h, up });
-        const pg = ports.get(c.port.id)!, edge = up ? by + h : by, dir = up ? -1 : 1, hc = bx + HOSTW / 2;
-        const color = o.kind === "host" ? cableColor(o.cable) : COL.ink;
-        d.line([[pg.x, pg.y], [pg.x, pg.y + dir * STUB], [hc, edge - dir * STUB], [hc, edge]], { strokeColor: color, strokeWidth: o.kind === "host" ? 2 : 3 });
-        if (o.kind === "appliance") d.text({ x: hc + 10, y: up ? edge + 12 : edge - 34, text: `${portTag(c.port)} ⇄ ${portTag(o.port)}`, size: 15, color: COL.mute });
-      });
+    const fan = (up: boolean): Slot[] =>
+      panel.cells
+        .filter((c) => (c.row === 1 || !!c.span) === up && here.has(c.port.id))
+        .sort((p, q) => ports.get(p.port.id)!.x - ports.get(q.port.id)!.x)
+        .map((c) => {
+          const o = here.get(c.port.id)!;
+          const size = o.kind === "host" ? hostSize(s, o.host, o.cable) : applSize(o.appliance, applWhere(o.port, o.appliance, null));
+          // a router drawn here carries its Internet beyond its box
+          const extra = o.kind === "appliance" && wanPort(o.appliance) ? CLOUD.h + CLOUD.gap : 0;
+          return { o, port: c.port, up, x: 0, w: size.w, h: size.h, extra, size };
+        });
+    const slots = { up: fan(true), down: fan(false) };
+    const fanW = (l: Slot[]) => l.reduce((t, sl) => t + sl.w, 0) + Math.max(0, l.length - 1) * BOXGAP;
+    // the Internet: above the panel when nothing is there, else below, else beside
+    const wan = wanPort(a) ? (!slots.up.length ? "up" : !slots.down.length ? "down" : "left") : null;
+    const left = wan === "left" ? CLOUD.w + 80 : 0;
+    const inner = Math.max(swW, fanW(slots.up), fanW(slots.down), wan && wan !== "left" ? CLOUD.w : 0);
+    const mid = left + inner / 2, panelX = mid - swW / 2;
+    for (const g of ports.values()) {
+      g.x += panelX;
+      g.rx += panelX;
     }
-    bandOf.set(g.a.id, { a: g.a, x: x0, y: swY, width: g.swW, ports, spans });
-    y = swY + SWH + g.room(false) + 260;
-  }
+    for (const l of [slots.up, slots.down]) {
+      let sx = mid - fanW(l) / 2;
+      for (const sl of l) {
+        sl.x = sx;
+        sx += sl.w + BOXGAP;
+      }
+    }
+    // a fan only as deep as its spread needs: steep enough that two
+    // neighbouring cables stay apart, not a fixed screenful
+    const depth = (l: Slot[]) => (l.length ? Math.min(280, Math.max(90, ...l.map((sl) => Math.abs(sl.x + sl.w / 2 - ports.get(sl.port.id)!.x) * 0.3))) : 0);
+    const wx = wanPort(a) && ports.get(wanPort(a)!.id) ? ports.get(wanPort(a)!.id)!.x : mid;
+    const fanSpan = (l: Slot[], cloud: boolean): Span | null =>
+      l.length ? [l[0].x, l[l.length - 1].x + l[l.length - 1].w] : cloud ? [wx - CLOUD.w / 2, wx + CLOUD.w / 2] : null;
+    const layers = { panel: [panelX - left, panelX + swW] as Span, up: fanSpan(slots.up, wan === "up"), down: fanSpan(slots.down, wan === "down") };
+    return { a, layers, x: 0, panelX, swW, ports, slots, depth: { up: depth(slots.up), down: depth(slots.down) }, wan };
+  });
+  const colOf = new Map(cols.map((c, i) => [c.a.id, i]));
+  const slotOf = new Map<string, { col: number; slot: Slot }>(); // host / appliance id → its box
+  cols.forEach((c, i) => [...c.slots.up, ...c.slots.down].forEach((sl) => slotOf.set(sl.o.kind === "host" ? sl.o.host.id : sl.o.appliance.id, { col: i, slot: sl })));
 
-  // ---- everything that is not a straight fan: the lane on the right ---------
-  const laneBase = cx + half + 160;
-  let k = 0;
-  const viaLane = (from: [number, number], fromDir: number, to: PortGeo, toBand: Band, color: string, width: number, label?: string) => {
-    const lx = laneBase + k * 28, ty = to.up ? toBand.y - 40 - (k % 6) * 10 : toBand.y + SWH + 40 + (k % 6) * 10;
-    const fy = from[1] + fromDir * (STUB + (k % 6) * 8);
-    d.line([from, [from[0], fy], [lx, fy], [lx, ty], [to.x, ty], [to.x, to.y]], { strokeColor: color, strokeWidth: width });
-    if (label) d.text({ x: lx + 12, y: (fy + ty) / 2, text: label, size: 15, color });
-    k += 1;
+  // ---- what runs in the channels -------------------------------------------
+  const routes: Route[] = [];
+  const direct: { col: number; port: PortGeo; slot: Slot; dx: number; color: string }[] = [];
+  const extraCount = new Map<string, number>();
+  const boxEnd = (id: string): End | null => {
+    const b = slotOf.get(id);
+    if (!b) return null;
+    const k = (extraCount.get(id) ?? 0) + 1;
+    extraCount.set(id, k);
+    return { col: b.col, x: b.slot.x + b.slot.w / 2 + Math.min(16 + 14 * k, b.slot.w / 2 - 8), up: b.slot.up, slot: b.slot };
   };
-  for (const { cable } of extras) {
-    const box = at.get(cable.host.id), band = bandOf.get(cable.appliance.id);
-    const to = band?.ports.get(cable.port.id);
-    if (!box || !band || !to) continue;
-    const color = cableColor(cable), hc = box.x + HOSTW / 2 + 36;
-    const sameSide = placedHost.get(cable.host.id)!.band === cable.appliance.id && to.up === box.up;
-    if (sameSide) {
-      const edge = box.up ? box.y + box.h : box.y, dir = box.up ? -1 : 1;
-      d.line([[to.x, to.y], [to.x, to.y + dir * STUB], [hc, edge - dir * STUB], [hc, edge]], { strokeColor: color, strokeWidth: 2 });
-    } else {
-      viaLane([hc, box.up ? box.y : box.y + box.h], box.up ? -1 : 1, to, band, color, 2, `${cable.host.hostname} ${cable.ifName} → ${cable.appliance.name} ${portTag(cable.port)}`);
-    }
+  const portEnd = (applianceId: string, portId: string): End | null => {
+    const col = colOf.get(applianceId);
+    const port = col == null ? undefined : cols[col].ports.get(portId);
+    return col == null || !port ? null : { col, x: port.x, up: port.up, port };
+  };
+  for (const cable of extras) {
+    const s0 = boxEnd(cable.host.id), e = portEnd(cable.appliance.id, cable.port.id);
+    if (!s0 || !e) continue;
+    if (s0.col === e.col && s0.up === e.up) direct.push({ col: e.col, port: e.port!, slot: s0.slot!, dx: s0.x - s0.slot!.x, color: vlanColor(cable.vlan) });
+    else routes.push({ s: s0, e, color: vlanColor(cable.vlan), width: 2, label: `${cable.host.hostname} ${cable.ifName} → ${cable.appliance.name} ${portTag(cable.port)}` });
   }
   for (const l of s.links) {
-    const A = bandOf.get(l.a.id), B = bandOf.get(l.b.id);
     const lag = !!(l.aPort.bond_id && l.bPort.bond_id);
-    const color = lag ? COL.lag : COL.ink, w = lag ? 4 : 3;
-    if (A && B) {
-      const pa = A.ports.get(l.aPort.id)!, pb = B.ports.get(l.bPort.id)!;
-      viaLane([pa.x, pa.y], pa.up ? -1 : 1, pb, B, color, w, `${l.a.name} ${portTag(l.aPort)} ⇄ ${portTag(l.bPort)} ${l.b.name}`);
+    const color = lag ? COL.lag : COL.ink, width = lag ? 4 : 3;
+    const pa = portEnd(l.a.id, l.aPort.id), pb = portEnd(l.b.id, l.bPort.id);
+    if (pa && pb) {
+      routes.push({ s: pa, e: pb, color, width, label: `${l.a.name} ${portTag(l.aPort)} ⇄ ${portTag(l.bPort)} ${l.b.name}` });
       continue;
     }
-    // a placed appliance (router, AP) cabled to a second band
-    for (const [appl, band, bp, ap] of [[l.a, B, l.bPort, l.aPort], [l.b, A, l.aPort, l.bPort]] as const) {
-      const box = at.get(appl.id), placed = placedAppl.get(appl.id);
-      if (!box || !band || !placed || placed.band === band.a.id) continue;
-      const to = band.ports.get(bp.id)!;
-      viaLane([box.x + HOSTW / 2 + 36, box.up ? box.y : box.y + box.h], box.up ? -1 : 1, to, band, color, w, `${appl.name} ${portTag(ap)} ⇄ ${portTag(bp)}`);
+    // a router or AP drawn at one column, cabled to another
+    for (const [appl, to, ap] of [[l.a, pb, l.aPort], [l.b, pa, l.bPort]] as const) {
+      const placed = placedAppl.get(appl.id);
+      if (!to || !placed || placed.band === cols[to.col].a.id) continue;
+      const from = boxEnd(appl.id);
+      if (from) routes.push({ s: from, e: to, color, width, label: `${appl.name} ${portTag(ap)} ⇄ ${portTag(to.port!.cell.port)}` });
     }
-  }
-  // Internet above every router with a WAN port, wherever it was drawn
-  for (const a of s.appliances.filter((x) => x.kind === "router" && x.ports.some((p) => p.role === "wan"))) {
-    const box = at.get(a.id) ?? (bandOf.get(a.id) ? { x: bandOf.get(a.id)!.x + 40, y: bandOf.get(a.id)!.y, h: SWH, up: true } : null);
-    if (!box) continue;
-    const wan = a.ports.find((p) => p.role === "wan")!;
-    const cxb = box.x + HOSTW / 2, top = box.up ? box.y : box.y + box.h;
-    if (box.up) {
-      d.cloud(cxb, top - 230);
-      d.line([[cxb, top - 126], [cxb, top]], { strokeStyle: "dashed", strokeColor: COL.mute, strokeWidth: 1 });
-    } else {
-      d.cloud(cxb, top + 110);
-      d.line([[cxb, top], [cxb, top + 110]], { strokeStyle: "dashed", strokeColor: COL.mute, strokeWidth: 1 });
-    }
-    d.text({ x: cxb + 12, y: box.up ? top - 80 : top + 40, text: portTag(wan, "WAN "), size: 15, color: COL.mute });
   }
 
-  // ---- what has no place on a band ---------------------------------------
+  // a cable from the top strip to the bottom one crosses in the gap next to
+  // its far end (gap g is left of column g)
+  const gapN = new Array<number>(cols.length + 1).fill(0);
+  for (const r of routes) {
+    if (r.s.up === r.e.up) continue;
+    r.gap = r.e.col > r.s.col ? r.e.col : r.e.col + 1;
+    r.gx = gapN[r.gap]++;
+  }
+  const gapW = (g: number) => (gapN[g] ? COLGAP + (gapN[g] - 1) * VSTEP : g === 0 || g === cols.length ? 0 : COLGAP);
+  // Columns packed per layer: panels keep their gap (and its verticals), a
+  // fan may reach over a neighbour's panel when nothing of it is up there.
+  const LAYERS = ["panel", "up", "down"] as const;
+  cols.forEach((c, i) => {
+    c.x = i === 0 ? gapW(0) - c.layers.panel[0] : -Infinity;
+    for (let j = 0; j < i; j++) {
+      for (const k of LAYERS) {
+        const a = cols[j].layers[k], b = c.layers[k];
+        if (a && b) c.x = Math.max(c.x, cols[j].x + a[1] + (k !== "panel" ? FANGAP : j === i - 1 ? gapW(i) : COLGAP) - b[0]);
+      }
+    }
+  });
+  const extent = (side: 0 | 1) =>
+    cols.flatMap((c) => LAYERS.map((k) => c.layers[k]).filter((v): v is Span => !!v).map((v) => c.x + v[side]));
+  const minX = Math.min(0, ...extent(0)), maxX = Math.max(0, ...extent(1));
+  const gapX = (g: number, j: number) => {
+    const lo = g === 0 ? cols[0].x + cols[0].layers.panel[0] - gapW(0) : cols[g - 1].x + cols[g - 1].layers.panel[1];
+    const hi = g === cols.length ? lo + gapW(g) : cols[g].x + cols[g].layers.panel[0];
+    return (lo + hi) / 2 - ((gapN[g] - 1) * VSTEP) / 2 + j * VSTEP;
+  };
+  const absX = (e: End) => cols[e.col].x + e.x;
+
+  // tracks: greedy, nearest the panel first; a label widens its track's claim
+  const claims: Record<"up" | "down", { lo: number; hi: number; set: (t: number) => void }[]> = { up: [], down: [] };
+  for (const r of routes) {
+    const x1 = absX(r.s), x2 = absX(r.e);
+    const labelW = r.label ? textW(r.label, 13) + 24 : 0;
+    const claim = (up: boolean, a: number, b: number, label: boolean, set: (t: number) => void) => {
+      const lo = Math.min(a, b);
+      claims[up ? "up" : "down"].push({ lo, hi: Math.max(a, b, label ? lo + labelW : 0), set });
+    };
+    if (r.gap == null) claim(r.s.up, x1, x2, true, (t) => (r.t1 = t));
+    else {
+      const g = gapX(r.gap, r.gx!);
+      // the label goes on the longer of its two runs
+      r.labelOn2 = Math.abs(x2 - g) > Math.abs(x1 - g);
+      claim(r.s.up, x1, g, !r.labelOn2, (t) => (r.t1 = t));
+      claim(r.e.up, g, x2, r.labelOn2, (t) => (r.t2 = t));
+    }
+  }
+  const tracks = { up: 0, down: 0 };
+  for (const side of ["up", "down"] as const) {
+    const ends: number[] = [];
+    for (const c of claims[side].sort((p, q) => p.lo - q.lo)) {
+      let t = ends.findIndex((hi) => hi + 16 < c.lo);
+      if (t < 0) t = ends.push(0) - 1;
+      ends[t] = c.hi;
+      c.set(t);
+    }
+    tracks[side] = ends.length;
+  }
+  const chUp = tracks.up ? TRACK0 + tracks.up * TRACK + 2 : CH0;
+  const chDown = tracks.down ? TRACK0 + tracks.down * TRACK + 2 : CH0;
+  const trackY = (up: boolean, t: number) => (up ? -(TRACK0 + t * TRACK) : SWH + TRACK0 + t * TRACK);
+  // the panel-facing edge of a column's boxes
+  const fanEdge = (c: Column, up: boolean) => (up ? -chUp - c.depth.up : SWH + chDown + c.depth.down);
+  const endY = (e: End) => (e.port ? e.port.y : fanEdge(cols[e.col], e.up));
+
+  // ---- draw: cables first, then panels and boxes over them, labels last -----
+  const labels: (() => void)[] = [];
+  // every vertical run through the channels, so a label can sit clear of them
+  const verticals: { x: number; y1: number; y2: number }[] = [];
+  const line = (pts: [number, number][], o: Parameters<Drawing["line"]>[1]) => {
+    pts.slice(1).forEach(([x, y], i) => {
+      if (x === pts[i][0]) verticals.push({ x, y1: Math.min(y, pts[i][1]), y2: Math.max(y, pts[i][1]) });
+    });
+    d.line(pts, o);
+  };
+  const fanLine = (px: number, py: number, up: boolean, edge: number, hx: number, color: string, width: number) => {
+    const ch = up ? -chUp : SWH + chDown, dir = up ? 1 : -1;
+    line([[px, py], [px, ch], [hx, edge + dir * STUB], [hx, edge]], { strokeColor: color, strokeWidth: width });
+  };
+  for (const c of cols) {
+    for (const up of [true, false]) {
+      for (const sl of c.slots[up ? "up" : "down"]) {
+        const pg = c.ports.get(sl.port.id)!, hx = c.x + sl.x + sl.w / 2, edge = fanEdge(c, up);
+        const host = sl.o.kind === "host";
+        fanLine(c.x + pg.x, pg.y, up, edge, hx, host ? vlanColor((sl.o as { cable: HostCable }).cable.vlan) : COL.ink, host ? 2 : 3);
+        if (sl.o.kind === "appliance") {
+          const text = `${portTag(sl.port)} ⇄ ${portTag(sl.o.port)}`;
+          labels.push(() => d.text({ x: hx + 8, y: up ? edge + 2 : edge - 19, text, size: 13, color: COL.mute }));
+        }
+      }
+    }
+  }
+  for (const x of direct) {
+    const c = cols[x.col];
+    fanLine(c.x + x.port.x, x.port.y, x.slot.up, fanEdge(c, x.slot.up), c.x + x.slot.x + x.dx, x.color, 2);
+  }
+  for (const r of routes) {
+    const x1 = absX(r.s), y1 = endY(r.s), x2 = absX(r.e), y2 = endY(r.e);
+    const T1 = trackY(r.s.up, r.t1!);
+    const pts: [number, number][] = [[x1, y1], [x1, T1]];
+    // the run that carries the label: its ends, its track, its side
+    let run = { a: x1, b: x2, y: T1, up: r.s.up };
+    if (r.gap != null) {
+      const g = gapX(r.gap, r.gx!), T2 = trackY(r.e.up, r.t2!);
+      pts.push([g, T1], [g, T2], [x2, T2]);
+      run = r.labelOn2 ? { a: g, b: x2, y: T2, up: r.e.up } : { a: x1, b: g, y: T1, up: r.s.up };
+    } else pts.push([x2, T1]);
+    pts.push([x2, y2]);
+    line(pts, { strokeColor: r.color, strokeWidth: r.width });
+    if (r.label) {
+      // along its own track, at the first stretch no vertical crosses (within
+      // what the track packing claimed for it)
+      const text = r.label, w = textW(text, 13), lo = Math.min(run.a, run.b);
+      const ly = run.up ? run.y - 19 : run.y + 3, last = Math.max(Math.max(run.a, run.b) - 10, lo + 10 + w) - w;
+      labels.push(() => {
+        const clear = (lx: number) => !verticals.some((v) => v.x > lx - 6 && v.x < lx + w + 6 && v.y1 < ly + 17 && v.y2 > ly - 1);
+        const lx = [lo + 10, ...verticals.map((v) => v.x + 8).filter((x) => x > lo + 10 && x <= last).sort((a, b) => a - b)].find(clear) ?? lo + 10;
+        d.text({ x: lx, y: ly, text, size: 13, color: r.color });
+      });
+    }
+  }
+
+  let top = 0, bottom = SWH;
+  for (const c of cols) {
+    const x0 = c.x + c.panelX;
+    // the appliance, its ports as its panel draws them
+    d.rect({ x: x0, y: 0, width: c.swW, height: SWH, strokeColor: COL.appl, backgroundColor: COL.applBg, strokeWidth: 2 });
+    d.text({ x: x0 + 18, y: 14, text: c.a.name, size: 30, link: `/appliances/${c.a.id}` });
+    d.text({ x: x0 + 18, y: 54, text: c.a.model ?? c.a.kind, size: 17, color: COL.mute });
+    d.text({ x: x0 + 18, y: 96, text: `${c.a.ports.filter((p) => p.peer).length}/${c.a.ports.length} ports in use`, size: 15, color: COL.appl });
+    d.text({ x: x0 + 18, y: 118, text: "panel as drawn on its page", size: 13, color: COL.mute });
+    for (const g of c.ports.values()) {
+      const p = g.cell.port, busy = !!p.peer, px = c.x + g.rx;
+      d.rect({ x: px, y: g.ry, width: PW, height: PH, strokeColor: busy ? COL.ink : COL.mute, backgroundColor: busy ? (p.peer?.kind === "appliance" ? COL.appl : "#86efac") : COL.white, roundness: isCopper(p) ? { type: 3 } : null });
+      const lbl = p.role === "mgmt" ? "MGMT" : String(p.number);
+      d.text({ x: px + (lbl.length === 1 ? 17 : lbl.length === 2 ? 11 : lbl.length === 3 ? 7 : 4), y: g.ry + 8, text: lbl, size: lbl.length > 3 ? 11 : 13 });
+    }
+    // the occupants, at the edge of their fan
+    for (const up of [true, false]) {
+      const edge = fanEdge(c, up);
+      for (const sl of c.slots[up ? "up" : "down"]) {
+        const bx = c.x + sl.x, by = up ? edge - sl.h : edge;
+        if (sl.o.kind === "host") hostBox(d, s, bx, by, sl.o.host, sl.o.cable, sl.size);
+        else applBox(d, bx, by, sl.o.appliance, sl.o.port, null, sl.size);
+        if (sl.extra) internet(d, bx + sl.w / 2, up ? by : by + sl.h, up, wanPort((sl.o as { appliance: ApplianceOverview }).appliance)!);
+        top = Math.min(top, by - (up ? sl.extra : 0));
+        bottom = Math.max(bottom, by + sl.h + (up ? 0 : sl.extra));
+      }
+    }
+    // the Internet at a router drawn as a column
+    const wan = wanPort(c.a);
+    if (c.wan && wan) {
+      const g = c.ports.get(wan.id);
+      if (c.wan === "left") {
+        const ex = x0 - 80;
+        d.line([[ex, SWH / 2], [x0, SWH / 2]], { strokeStyle: "dashed", strokeColor: COL.mute, strokeWidth: 1 });
+        d.cloud(ex - CLOUD.w / 2, SWH / 2 - CLOUD.h / 2);
+        d.text({ x: ex - 70, y: SWH / 2 - CLOUD.h / 2 - 24, text: portTag(wan, "WAN "), size: 15, color: COL.mute });
+      } else {
+        const up = c.wan === "up", px = g ? c.x + g.x : x0 + c.swW / 2;
+        const edge = up ? -chUp - CLOUD.gap : SWH + chDown + CLOUD.gap;
+        d.line([[px, g ? (up ? g.ry : g.ry + PH) : up ? 0 : SWH], [px, edge]], { strokeStyle: "dashed", strokeColor: COL.mute, strokeWidth: 1 });
+        d.cloud(px, up ? edge - CLOUD.h : edge);
+        d.text({ x: px + 10, y: up ? edge + 4 : edge - 22, text: portTag(wan, "WAN "), size: 15, color: COL.mute });
+        top = Math.min(top, edge - CLOUD.h);
+        bottom = Math.max(bottom, edge + CLOUD.h);
+      }
+    }
+  }
+  labels.forEach((f) => f());
+
+  // ---- what has no place on a column ---------------------------------------
+  const width = Math.max(1100, maxX - minX);
+  let y = bottom + (cols.length ? 180 : 0);
   const loose = (title: string, hosts: HostOverview[]) => {
     if (!hosts.length) return;
-    const WC = Math.max(3, Math.floor(1100 / (LOOSEW + 6)));
-    d.rect({ x: 0, y, width: WC * (LOOSEW + 6) + 40, height: Math.ceil(hosts.length / WC) * 40 + 90, strokeColor: COL.mute, backgroundColor: "transparent", strokeStyle: "dashed" });
-    d.text({ x: 20, y: y + 16, text: `${title} · ${hosts.length}`, size: 20, color: COL.mute });
+    const cw = Math.max(98, ...hosts.map((h) => textW(h.hostname, 12) + 14));
+    const per = Math.max(3, Math.floor((width - 40) / (cw + 6)));
+    const rows = Math.ceil(hosts.length / per);
+    d.rect({ x: minX, y, width: Math.min(per, hosts.length) * (cw + 6) + 34, height: rows * 40 + 80, strokeColor: COL.mute, backgroundColor: "transparent", strokeStyle: "dashed" });
+    d.text({ x: minX + 20, y: y + 16, text: `${title} · ${hosts.length}`, size: 20, color: COL.mute });
     hosts.forEach((h, i) => {
-      const hx = 20 + (i % WC) * (LOOSEW + 6), hy = y + 60 + Math.floor(i / WC) * 40;
-      const vc = vlanColor(firstVlan(h));
-      d.rect({ x: hx, y: hy, width: LOOSEW, height: 32, strokeColor: vc, backgroundColor: h.kind === "virtual" ? COL.vmBg : COL.white });
+      const hx = minX + 20 + (i % per) * (cw + 6), hy = y + 56 + Math.floor(i / per) * 40;
+      d.rect({ x: hx, y: hy, width: cw, height: 32, strokeColor: vlanColor(firstVlan(h)), backgroundColor: h.kind === "virtual" ? COL.vmBg : COL.white });
       d.text({ x: hx + 6, y: hy + 8, text: h.hostname, size: 12, link: `/hosts/${h.id}` });
     });
-    y += Math.ceil(hosts.length / WC) * 40 + 160;
+    y += rows * 40 + 140;
   };
-  const vmsOnShownNodes = new Set([...s.vmsByNode.entries()].filter(([node]) => at.has(node)).flatMap(([, vms]) => vms.map((v) => v.id)));
+  const vmsOnShownNodes = new Set([...s.vmsByNode.entries()].filter(([node]) => slotOf.has(node)).flatMap(([, vms]) => vms.map((v) => v.id)));
   loose("no cable recorded", s.hosts.filter((h) => h.kind === "physical" && !placedHost.has(h.id)));
   loose("VMs whose node is not drawn here", s.hosts.filter((h) => h.kind === "virtual" && !vmsOnShownNodes.has(h.id)));
-  const lonely = s.appliances.filter((a) => !bandIds.has(a.id) && !placedAppl.has(a.id));
-  // Left over: really uncabled, or (an AP on an AP) cabled to no band.
-  lonely.forEach((a, i) => applBox(d, i * 220, y, a, null, a.ports.find((p) => p.peer)?.peer ?? null));
+  // Left over: really uncabled, or (an AP on an AP) cabled to no column.
+  let lx = minX;
+  for (const a of s.appliances.filter((x) => !bandIds.has(x.id) && !placedAppl.has(x.id))) {
+    const far = a.ports.find((p) => p.peer)?.peer ?? null;
+    const size = applSize(a, applWhere(null, a, far));
+    applBox(d, lx, y, a, null, far, size);
+    lx += size.w + BOXGAP;
+  }
 
   const cables = s.hostCables.length;
   const multi = [...new Set(s.hostCables.map((c) => c.host.id))].filter((id) => s.hostCables.filter((c) => c.host.id === id).length > 1).length;
@@ -239,27 +443,32 @@ export function drawCablingSite(d: Drawing, m: InfraModel, s: SiteModel): string
 }
 
 const firstVlan = (h: HostOverview) => h.interfaces.find((i) => i.network)?.network?.vlan ?? null;
-const cableColor = (c: HostCable) => vlanColor(c.vlan);
 
-function hostBox(d: Drawing, s: SiteModel, x: number, y: number, h: HostOverview, c: HostCable) {
+function hostBox(d: Drawing, s: SiteModel, x: number, y: number, h: HostOverview, c: HostCable, size: BoxSize) {
   const vms = s.vmsByNode.get(h.id) ?? [];
   const vc = vlanColor(c.vlan ?? firstVlan(h));
-  const height = vms.length ? 70 + Math.ceil(vms.length / VM_PER_ROW) * 24 + 8 : 70;
-  d.rect({ x, y, width: HOSTW, height, strokeColor: vc, backgroundColor: COL.white, strokeWidth: 2 });
-  d.rect({ x, y, width: 10, height, strokeColor: vc, backgroundColor: vc, roundness: null });
-  d.text({ x: x + 18, y: y + 10, text: h.hostname, size: 20, link: `/hosts/${h.id}` });
-  d.text({ x: x + 18, y: y + 40, text: `${c.port.role === "mgmt" && !c.port.label ? "MGMT" : portTag(c.port, "p")} · ${c.ifName}${c.vlan != null ? ` · VLAN ${c.vlan}` : ""}`, size: 13, color: COL.mute });
+  d.rect({ x, y, width: size.w, height: size.h, strokeColor: vc, backgroundColor: COL.white, strokeWidth: 2 });
+  d.rect({ x, y, width: 10, height: size.h, strokeColor: vc, backgroundColor: vc, roundness: null });
+  d.text({ x: x + 18, y: y + 8, text: h.hostname, size: 20, link: `/hosts/${h.id}` });
+  d.text({ x: x + 18, y: y + 38, text: cableSub(c), size: 13, color: COL.mute });
   vms.forEach((v, k) => {
-    const vx = x + 14 + (k % VM_PER_ROW) * (CHIPW + 6), vy = y + 70 + Math.floor(k / VM_PER_ROW) * 24;
-    d.rect({ x: vx, y: vy, width: CHIPW, height: 20, strokeColor: vlanColor(firstVlan(v)), backgroundColor: COL.vmBg });
-    d.text({ x: vx + 5, y: vy + 3, text: v.hostname, size: 11, link: `/hosts/${v.id}` });
+    const vx = x + 16 + (k % size.perRow) * (size.chipW + 6), vy = y + 64 + Math.floor(k / size.perRow) * 24;
+    d.rect({ x: vx, y: vy, width: size.chipW, height: 20, strokeColor: vlanColor(firstVlan(v)), backgroundColor: COL.vmBg });
+    d.text({ x: vx + 6, y: vy + 3, text: v.hostname, size: 11, link: `/hosts/${v.id}` });
   });
 }
 
-function applBox(d: Drawing, x: number, y: number, a: ApplianceOverview, port: OverviewPort | null, far: PortPeer | null = null) {
-  d.rect({ x, y, width: HOSTW, height: 120, strokeColor: COL.appl, backgroundColor: COL.applBg, strokeWidth: 2 });
-  d.text({ x: x + 16, y: y + 14, text: a.name, size: 26, link: `/appliances/${a.id}` });
-  d.text({ x: x + 16, y: y + 50, text: a.model ?? a.kind, size: 15, color: COL.mute });
-  const where = port ? portName(port, a.kind, { lower: true }) : far ? `→ ${peerLabel(far)}` : "not cabled";
-  d.text({ x: x + 16, y: y + 78, text: where, size: 14, color: COL.appl });
+function applBox(d: Drawing, x: number, y: number, a: ApplianceOverview, port: OverviewPort | null, far: PortPeer | null, size: BoxSize) {
+  d.rect({ x, y, width: size.w, height: size.h, strokeColor: COL.appl, backgroundColor: COL.applBg, strokeWidth: 2 });
+  d.text({ x: x + 16, y: y + 12, text: a.name, size: 26, link: `/appliances/${a.id}` });
+  d.text({ x: x + 16, y: y + 48, text: a.model ?? a.kind, size: 15, color: COL.mute });
+  d.text({ x: x + 16, y: y + 76, text: applWhere(port, a, far), size: 14, color: COL.appl });
+}
+
+/** The Internet beyond a router's box: above it, or below a box drawn below. */
+function internet(d: Drawing, cx: number, edge: number, up: boolean, wan: OverviewPort) {
+  const far = up ? edge - CLOUD.gap : edge + CLOUD.gap;
+  d.line([[cx, edge], [cx, far]], { strokeStyle: "dashed", strokeColor: COL.mute, strokeWidth: 1 });
+  d.cloud(cx, up ? far - CLOUD.h : far);
+  d.text({ x: cx + 10, y: up ? far + 4 : edge + 4, text: portTag(wan, "WAN "), size: 15, color: COL.mute });
 }
