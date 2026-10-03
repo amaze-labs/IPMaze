@@ -14,12 +14,13 @@ import { groupHosts, type GroupBy, type HostGroup, type HostNames } from "@/lib/
 import { ipToInt } from "@/lib/subnet";
 import { ClusterRefChip, type HostsById } from "../parts/HostBits";
 import type { SiteNameOf } from "../parts/HostInterfacesTable";
+import { addressLines } from "../parts/HostAddresses";
 import { HostFlatRow, type FlatColumns, type FlatDensity } from "./HostFlatRow";
 import { plural } from "@/lib/utils";
 
 export type { FlatDensity } from "./HostFlatRow";
 
-export type HostSortKey = "hostname" | "kind" | "site" | "cluster" | "ip" | "updated";
+export type HostSortKey = "hostname" | "site" | "cluster" | "ip" | "mac" | "updated";
 export interface HostSort {
   key: HostSortKey;
   dir: "asc" | "desc";
@@ -63,8 +64,6 @@ function sortValue(row: HostOverview, key: HostSortKey, siteName: SiteNameOf): S
   switch (key) {
     case "hostname":
       return row.hostname;
-    case "kind":
-      return row.kind;
     case "site":
       return row.site_id ? (siteName(row.site_id) ?? null) : null;
     case "cluster":
@@ -77,6 +76,10 @@ function sortValue(row: HostOverview, key: HostSortKey, siteName: SiteNameOf): S
       const n = ip ? ipToInt(ip) : Number.NaN;
       return Number.isNaN(n) ? null : n;
     }
+    case "mac":
+      // The MAC of the line the row leads with (its first address), as the
+      // MAC column draws it.
+      return addressLines(row, "one").shown[0]?.mac ?? null;
     case "updated": {
       const t = Date.parse(row.updated_at);
       return Number.isNaN(t) ? null : t;
@@ -114,13 +117,14 @@ const HOSTNAME_MIN = 180;
 
 const COLUMNS: { id: keyof FlatColumns | "hostname"; label: string; sort?: HostSortKey; width?: number }[] = [
   { id: "hostname", label: "Hostname", sort: "hostname" },
-  { id: "kind", label: "Kind", sort: "kind", width: 76 },
   { id: "site", label: "Site", sort: "site", width: 100 },
-  { id: "cluster", label: "Cluster", sort: "cluster", width: 132 },
-  { id: "runsOn", label: "Runs on", width: 132 },
-  { id: "addresses", label: "Addresses", sort: "ip", width: 252 },
-  { id: "labels", label: "Labels", width: 120 },
-  { id: "updated", label: "Updated", sort: "updated", width: 104 },
+  { id: "cluster", label: "Cluster", sort: "cluster", width: 120 },
+  { id: "runsOn", label: "Runs on", width: 120 },
+  { id: "addresses", label: "Addresses", sort: "ip", width: 236 },
+  { id: "mac", label: "MAC", sort: "mac", width: 138 },
+  { id: "labels", label: "Labels", width: 104 },
+  // Wide enough for the three row actions drawn over it on hover.
+  { id: "updated", label: "Updated", sort: "updated", width: 100 },
 ];
 
 function GroupHeader({
@@ -196,11 +200,11 @@ export function HostFlatTable({
   // rows are memo'd and compare it by reference.
   const cols = useMemo<FlatColumns>(
     () => ({
-      kind: true,
       site: groupBy !== "site",
       cluster: true,
       runsOn: groupBy !== "node",
       addresses: true,
+      mac: true,
       labels: true,
       updated: true,
     }),

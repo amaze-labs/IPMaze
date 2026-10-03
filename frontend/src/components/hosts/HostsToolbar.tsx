@@ -52,10 +52,10 @@ const GROUP_OPTIONS: { id: GroupBy; label: string }[] = [
 
 const SORT_OPTIONS: { id: HostSortKey; label: string }[] = [
   { id: "hostname", label: "Hostname" },
-  { id: "kind", label: "Kind" },
   { id: "site", label: "Site" },
   { id: "cluster", label: "Cluster" },
   { id: "ip", label: "IP" },
+  { id: "mac", label: "MAC" },
   { id: "updated", label: "Updated" },
 ];
 

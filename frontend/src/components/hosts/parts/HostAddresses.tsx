@@ -71,6 +71,44 @@ function More({ others }: { others: HostOverviewInterface[] }) {
 }
 
 /**
+ * The interfaces a list row draws one line each for, in the backend's order:
+ * every addressed one (`addressed`), or the first of them with the others
+ * folded into `+N` (`one`). Address-less interfaces only while the host has
+ * no address at all. ONE rule, so a column beside Addresses (the flat
+ * table's MAC) lines up with it line for line.
+ */
+export function addressLines(
+  row: HostOverview,
+  lines: "addressed" | "one",
+): { shown: HostOverviewInterface[]; others: HostOverviewInterface[] } {
+  const ifaces = row.interfaces;
+  const addressed = ifaces.filter((i) => i.addressing !== "none" || i.ip);
+  const pool = addressed.length > 0 ? addressed : ifaces;
+  if (lines === "addressed") return { shown: pool, others: [] };
+  const primary = pool.slice(0, 1);
+  return { shown: primary, others: addressed.filter((i) => i !== primary[0]) };
+}
+
+/** The MAC of each line `HostAddresses` draws, at the same line height, so
+ *  each sits beside its address; `—` where none is recorded. */
+export function HostMacs({ row, lines }: { row: HostOverview; lines: "addressed" | "one" }) {
+  if (row.interfaces.length === 0) return null;
+  return (
+    <span className="flex flex-col min-w-0">
+      {addressLines(row, lines).shown.map((iface) =>
+        iface.mac ? (
+          <span key={iface.id} className="font-mono tabular-nums text-[11px] leading-5 text-default-500" title={iface.label}>
+            {iface.mac}
+          </span>
+        ) : (
+          <span key={iface.id} className="text-xs leading-5 text-default-400/60">—</span>
+        )
+      )}
+    </span>
+  );
+}
+
+/**
  * The Addresses column (§3.3), in the backend's order (by IP, IP-less last).
  *
  * - `lines="one"` (compact list rows): ONE address — the first interface
@@ -97,20 +135,17 @@ export function HostAddresses({
     return <span className="text-xs italic text-default-400/70">no interfaces</span>;
   }
 
-  const addressed = ifaces.filter((i) => i.addressing !== "none" || i.ip);
-  const pool = addressed.length > 0 ? addressed : ifaces;
   if (lines === "addressed") {
     return (
       <span className="flex flex-col min-w-0">
-        {pool.map((iface) => (
+        {addressLines(row, lines).shown.map((iface) => (
           <Line key={iface.id} iface={iface} />
         ))}
       </span>
     );
   }
   if (lines === "one") {
-    const primary = pool[0];
-    const others = addressed.filter((i) => i !== primary);
+    const { shown: [primary], others } = addressLines(row, lines);
     return (
       <span className="flex min-w-0">
         <Line iface={primary} extra={<More others={others} />} />

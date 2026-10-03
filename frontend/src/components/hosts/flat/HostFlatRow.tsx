@@ -7,7 +7,7 @@ import { Check, ChevronDown, Copy, Network as NetworkIcon, Pencil } from "lucide
 import type { HostOverview } from "@/api/schemas";
 import { useCopyOnClick } from "@/components/common/CopyableValue";
 import { HostInlinePanel } from "../HostInlinePanel";
-import { HostAddresses } from "../parts/HostAddresses";
+import { HostAddresses, HostMacs } from "../parts/HostAddresses";
 import { ClusterRefChip, KindIcon, LabelChips, RunsOn, SyncGlyph, type HostsById } from "../parts/HostBits";
 import type { SiteNameOf } from "../parts/HostInterfacesTable";
 import { HostFlatCard } from "./HostFlatCard";
@@ -17,11 +17,11 @@ export type FlatDensity = "comfortable" | "compact";
 
 /** Which optional columns are on (Hostname always is). */
 export interface FlatColumns {
-  kind: boolean;
   site: boolean;
   cluster: boolean;
   runsOn: boolean;
   addresses: boolean;
+  mac: boolean;
   labels: boolean;
   updated: boolean;
 }
@@ -164,11 +164,6 @@ function HostFlatRowImpl(props: HostFlatRowProps) {
             />
           </span>
         </td>
-        {cols.kind && (
-          <td className={td}>
-            <span className="text-xs leading-5 text-default-500">{row.kind}</span>
-          </td>
-        )}
         {cols.site && (
           <td className={td}>
             {row.site_id ? (
@@ -197,6 +192,11 @@ function HostFlatRowImpl(props: HostFlatRowProps) {
         {cols.addresses && (
           <td className={`${td} whitespace-normal`}>
             <HostAddresses row={row} lines={density === "compact" ? "one" : "addressed"} />
+          </td>
+        )}
+        {cols.mac && (
+          <td className={td}>
+            <HostMacs row={row} lines={density === "compact" ? "one" : "addressed"} />
           </td>
         )}
         {cols.labels && (
