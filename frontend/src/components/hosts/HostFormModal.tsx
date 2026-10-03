@@ -38,6 +38,7 @@ import {
   createInterface,
   deleteInterface,
   listInterfaces,
+  setHostInterfaceOrder,
   updateInterface,
 } from "@/api/endpoints/interfaces";
 import {
@@ -58,6 +59,7 @@ import { ApiError, formatApiError } from "@/api/client";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { Chip } from "@/components/common/Chip";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
+import { ReorderControls, moveItem, useDragReorder } from "@/components/common/Reorder";
 import { Segmented } from "@/components/common/Segmented";
 import { useTenant } from "@/auth/TenantContext";
 import { Button } from "@/components/ui/Button";
@@ -100,7 +102,7 @@ import {
   SiteMigrationConfirm,
   useSiteScopeGuard,
 } from "@/lib/siteScope";
-import { plural } from "@/lib/utils";
+import { cn, plural } from "@/lib/utils";
 
 interface HostFormModalProps {
   isOpen: boolean;
@@ -632,6 +634,21 @@ export function HostFormModal({
     ? allInterfaces.filter((i) => i.host_id === host.id)
     : [];
 
+  // The order the user is arranging (#199), local until Save. Seeded once per
+  // opening from the server's order; an interface added meanwhile (the
+  // sub-modal saves at once) joins at the end, a deleted one drops out.
+  const [ifaceOrder, setIfaceOrder] = useState<string[] | null>(null);
+  const serverOrder = hostInterfaces.map((i) => i.id);
+  useEffect(() => {
+    if (isOpen && isEdit && ifaceOrder === null && interfacesQuery.isSuccess) setIfaceOrder(serverOrder);
+  }, [isOpen, isEdit, ifaceOrder, interfacesQuery.isSuccess]); // eslint-disable-line react-hooks/exhaustive-deps
+  const orderedIds = ifaceOrder
+    ? [...ifaceOrder.filter((id) => serverOrder.includes(id)), ...serverOrder.filter((id) => !ifaceOrder.includes(id))]
+    : serverOrder;
+  const orderChanged = orderedIds.join() !== serverOrder.join();
+  const moveIface = (from: number, to: number) => setIfaceOrder(moveItem(orderedIds, from, to));
+  const ifaceDrag = useDragReorder(orderedIds, moveIface);
+
   // Network pickers in this form are NOT scoped to the host's site (#138).
   // The site was derived from the interfaces already on a network, the picker
   // was filtered to it silently, and the only thing on screen was the escape
@@ -851,6 +868,7 @@ export function HostFormModal({
   useEffect(() => {
     if (isOpen) {
       reset(host ? fromHost(host) : emptyForm());
+      setIfaceOrder(null);
       setIfaceModalOpen(false);
       setEditingIface(null);
       setEditingStaged(null);
@@ -907,7 +925,7 @@ export function HostFormModal({
   // Normalized rows for the interfaces list — persisted (edit) or staged
   // (create) — so the list renders once regardless of mode.
   const displayIfaces = isEdit
-    ? hostInterfaces.map((i) => ({
+    ? orderedIds.map((id) => ifaceById.get(id)!).map((i) => ({
         key: i.id,
         name: i.name,
         ip: i.ip,
@@ -941,7 +959,11 @@ export function HostFormModal({
     mutationFn: async (values: FormValues) => {
       const payload = buildPayload(values);
       if (isEdit) {
-        return updateHost(host!.id, payload);
+        const updated = await updateHost(host!.id, payload);
+        // Only when it changed: an untouched host keeps NULL positions,
+        // i.e. the IP order (#199).
+        if (orderChanged) await setHostInterfaceOrder(host!.id, orderedIds);
+        return updated;
       }
       // Create the host first, then persist each staged interface against the
       // new host id, sequentially. On the first interface failure we stop and
@@ -1462,7 +1484,7 @@ export function HostFormModal({
                       </div>
                     ) : (
                       <div className="rounded-2xl bg-foreground/[0.02] border border-foreground/[0.06] divide-y divide-foreground/[0.05] overflow-hidden">
-                        {displayIfaces.map((row) => {
+                        {displayIfaces.map((row, rowIndex) => {
                           const network = row.network_id
                             ? networksById.get(row.network_id)
                             : undefined;
@@ -1506,8 +1528,24 @@ export function HostFormModal({
                           return (
                             <div
                               key={row.key}
-                              className="px-4 py-3 flex items-start gap-3 hover:bg-foreground/[0.025] transition-colors group"
+                              ref={ifaceDrag.rowRef(row.key)}
+                              className={cn(
+                                "px-4 py-3 flex items-start gap-3 hover:bg-foreground/[0.025] transition-colors group",
+                                ifaceDrag.dragging === row.key && "bg-primary/[0.06]"
+                              )}
                             >
+                              {/* The order is the one every list uses —
+                                  the Hosts list's compact row shows the
+                                  first address (#199). */}
+                              {isEdit && canWrite && displayIfaces.length > 1 && (
+                                <ReorderControls
+                                  name={row.name}
+                                  index={rowIndex}
+                                  count={displayIfaces.length}
+                                  onMove={moveIface}
+                                  handle={ifaceDrag.handleProps(row.key)}
+                                />
+                              )}
                               {isEdit &&
                                 canWrite &&
                                 !ifaceBond &&

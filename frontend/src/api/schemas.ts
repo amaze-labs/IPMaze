@@ -580,6 +580,8 @@ export const InterfaceSchema = z.object({
   // the bond's network + IP) — managed through the bond, never a member of
   // one, and not deletable on its own. Distinct from `bond_id` (member of).
   represents_bond_id: z.string().uuid().nullable().optional(),
+  // Place among the host's interfaces (#199); null = never placed.
+  position: z.number().int().nullable().optional(),
   user_id: z.string().uuid(),
   tenant_id: tenantIdField,
   created_at: z.string(),
