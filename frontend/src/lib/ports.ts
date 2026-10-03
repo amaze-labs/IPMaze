@@ -26,15 +26,43 @@ export function isIntrinsicUplink(
   );
 }
 
-/** "Uplink" for an AP's intrinsic port, "Port N" otherwise; with the label
- *  appended when asked ("Port 3 · uplink to core"). */
+/** What a port is called (#196): the name the user gave it, else "Uplink"
+ *  for an AP's intrinsic port, else "Port N". A named port is never called
+ *  by its number — the number is its PLACE (front-panel cells, layout
+ *  ranges), not its name. `lower` for the middle of a sentence ("port 25",
+ *  "uplink"); a label is the user's and keeps its case. */
 export function portName(
   port: Pick<AppliancePort, "number" | "role" | "label">,
   applianceKind: ApplianceKind | undefined,
-  opts: { withLabel?: boolean } = {},
+  opts: { lower?: boolean } = {},
 ): string {
-  const base = isIntrinsicUplink(port, applianceKind)
-    ? "Uplink"
-    : `Port ${port.number}`;
-  return opts.withLabel && port.label ? `${base} · ${port.label}` : base;
+  if (port.label) return port.label;
+  const base = isIntrinsicUplink(port, applianceKind) ? "Uplink" : `Port ${port.number}`;
+  return opts.lower ? base.toLowerCase() : base;
+}
+
+/** `portName` for the flat cable shapes (`CabledTo`, `PortPeer`), which
+ *  carry the far port as `port_number` / `port_label` / `port_role`. Null
+ *  when no port is recorded. */
+export function cabledPortName(
+  c: {
+    port_number: number | null;
+    port_label: string | null;
+    port_role: AppliancePort["role"] | null;
+    appliance_kind: ApplianceKind | null;
+  },
+  opts: { lower?: boolean } = {},
+): string | null {
+  if (c.port_number === null) return null;
+  return portName(
+    { number: c.port_number, label: c.port_label, role: c.port_role ?? "access" },
+    c.appliance_kind ?? undefined,
+    opts,
+  );
+}
+
+/** A port in a drawing's tight spots: its name, else its bare number with
+ *  `prefix` ("p3", "WAN 1"). */
+export function portTag(port: Pick<AppliancePort, "number" | "label">, prefix = ""): string {
+  return port.label || `${prefix}${port.number}`;
 }

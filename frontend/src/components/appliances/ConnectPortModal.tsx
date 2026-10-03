@@ -154,7 +154,7 @@ export function ConnectPortModal({
                       <span className="font-mono">{source.name}</span> ·{" "}
                     </>
                   )}
-                  {portName(port, sourceKind, { withLabel: true })}
+                  {portName(port, sourceKind)}
                 </>
               )
             }
@@ -246,15 +246,11 @@ export function ConnectPortModal({
                         onChange={(id) => setPeerPortId(id ?? "")}
                         getKey={(p) => p.id}
                         searchText={(p) =>
-                          `${portName(p, peerKind)} ${p.label ?? ""} ${p.role}`
+                          `${portName(p, peerKind)} ${p.number} ${p.role}`
                         }
+                        getLabel={(p) => portName(p, peerKind)}
                         sortBy={(a, b) => a.number - b.number}
-                        getTitle={(p) => (
-                          <span>
-                            Port {p.number}
-                            {p.label ? ` · ${p.label}` : ""}
-                          </span>
-                        )}
+                        getTitle={(p) => <span>{portName(p, peerKind)}</span>}
                         getDescription={(p) =>
                           [p.speed, p.media, p.role]
                             .filter(Boolean)

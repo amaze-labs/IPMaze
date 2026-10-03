@@ -31,7 +31,7 @@ import {
   type ConnectIface,
 } from "@/components/bonds/ConnectInterfaceModal";
 import { invalidateWiring } from "@/components/bonds/wiring";
-import { portName } from "@/lib/ports";
+import { cabledPortName } from "@/lib/ports";
 import { SITE_PARAM } from "@/lib/useSiteScope";
 
 const NO_LABELS: Label[] = [];
@@ -62,10 +62,7 @@ function unplugTarget(u: Unplugging): string {
   const c = u.iface.cabled_to;
   if (!c) return "its peer";
   if (c.kind === "host") return `${c.hostname ?? "host"} · ${c.interface ?? "interface"}`;
-  const port =
-    c.port_number !== null
-      ? portName({ number: c.port_number, label: c.port_label, role: c.port_role ?? "access" }, c.appliance_kind ?? undefined)
-      : null;
+  const port = cabledPortName(c);
   return `${c.appliance_name ?? "appliance"}${port ? ` · ${port}` : ""}`;
 }
 

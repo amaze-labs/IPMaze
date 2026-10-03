@@ -5,6 +5,7 @@ import { section } from "@/components/common/Section";
 import { guestsOf, type HostsById } from "@/components/hosts/parts/HostBits";
 import { currentNodeId } from "@/lib/hostTree";
 import { plural } from "@/lib/utils";
+import { cabledPortName } from "@/lib/ports";
 
 /** One figure of the box: a big mono number and what it counts, as on the
  *  appliance page. */
@@ -21,10 +22,17 @@ const name = (s: ReactNode) => <span className="font-mono text-foreground">{s}</
 
 const MODE: Record<string, string> = { lacp: "LACP", static: "static", "active-backup": "active-backup" };
 
-/** `sw-core port 1`, `nas-01 · eth1`. */
+/** `sw-core port 1`, `sw-core uplink-a` (a named port, #196), `nas-01 · eth1`. */
 function cableText(c: CabledTo): string {
   if (c.kind === "host") return `${c.hostname ?? "a host"}${c.interface ? ` · ${c.interface}` : ""}`;
-  return `${c.appliance_name ?? "an appliance"}${c.port_number !== null ? ` port ${c.port_number}` : ""}`;
+  return `${c.appliance_name ?? "an appliance"}${c.port_number !== null ? ` ${cabledPortName(c, { lower: true })}` : ""}`;
+}
+
+/** A LAG's ports on one switch, in bond order: `port 5+6`, or the names
+ *  when any is named (`uplink-a + uplink-b`). */
+function lagPorts(cables: CabledTo[]): string {
+  if (cables.every((c) => !c.port_label)) return `port ${cables.map((c) => c.port_number).join("+")}`;
+  return cables.map((c) => cabledPortName(c, { lower: true })).join(" + ");
 }
 
 /** How the address reaches the wire: `via bond0 (LACP to sw-core port 5+6)`,
@@ -47,7 +55,7 @@ function via(iface: HostOverviewInterface, row: HostOverview, byId: Map<string, 
         {oneSwitch && (
           <>
             {" "}
-            to {name(first.appliance_name ?? "an appliance")} port {cables.map((c) => c!.port_number).join("+")}
+            to {name(first.appliance_name ?? "an appliance")} {lagPorts(cables as CabledTo[])}
           </>
         )}
         )

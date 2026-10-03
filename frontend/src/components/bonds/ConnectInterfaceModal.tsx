@@ -318,18 +318,11 @@ export function ConnectInterfaceModal({
                         onChange={(id) => setPortId(id ?? "")}
                         getKey={(p) => p.id}
                         searchText={(p) =>
-                          `${portName(p, applianceKind)} ${p.label ?? ""} ${p.role}`
+                          `${portName(p, applianceKind)} ${p.number} ${p.role}`
                         }
-                        getLabel={(p) =>
-                          `Port ${p.number}${p.label ? ` · ${p.label}` : ""}`
-                        }
+                        getLabel={(p) => portName(p, applianceKind)}
                         sortBy={(a, b) => a.number - b.number}
-                        getTitle={(p) => (
-                          <span>
-                            Port {p.number}
-                            {p.label ? ` · ${p.label}` : ""}
-                          </span>
-                        )}
+                        getTitle={(p) => <span>{portName(p, applianceKind)}</span>}
                         getDescription={(p) =>
                           [p.speed, p.media, p.role]
                             .filter(Boolean)

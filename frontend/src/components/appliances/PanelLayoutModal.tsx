@@ -226,7 +226,7 @@ export function PanelLayoutModal({ a, isOpen, onClose }: { a: ApplianceOverview;
   // "Port 23 is cabled to host-a · eth1 and will be disconnected."
   const consequence = (p: OverviewPort) => {
     const bond = p.bond_id ? (a.bonds.find((b) => b.id === p.bond_id)?.name ?? "its bond") : null;
-    const name = portName(p, a.kind, { withLabel: true });
+    const name = portName(p, a.kind);
     if (p.peer && bond) return `${name} is cabled to ${peerLabel(p.peer)} and will be disconnected; it leaves bond ${bond}.`;
     if (p.peer) return `${name} is cabled to ${peerLabel(p.peer)} and will be disconnected.`;
     if (bond) return `${name} is in bond ${bond} and leaves it.`;

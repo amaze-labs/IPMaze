@@ -3,6 +3,7 @@ import { currentNodeId } from "@/lib/hostTree";
 import { COL, Drawing, textW, vlanColor } from "@/lib/infra/draw";
 import type { InfraModel, SiteModel } from "@/lib/infra/model";
 import { resolvePanel } from "@/lib/panelLayout";
+import { portTag } from "@/lib/ports";
 
 /**
  * The path of ONE host to the Internet: the host (inside the node it runs on
@@ -216,13 +217,13 @@ export function drawPath(d: Drawing, m: InfraModel, s: SiteModel, h: HostOvervie
   for (const c of cables) byAppliance.set(c.appliance.id, [...(byAppliance.get(c.appliance.id) ?? []), c]);
   for (const [aid, cs] of byAppliance) {
     const lag = cs.length > 1;
-    join("host", aid, cs.length, lag ? COL.lag : vlanColor(cs[0].vlan), cs.map((c) => `${c.ifName} → ${c.port.role === "mgmt" ? "MGMT" : c.port.number}`).join("\n"), lag ? `bond · ${cs.length} links` : cs[0].vlan != null ? `VLAN ${cs[0].vlan}` : "");
+    join("host", aid, cs.length, lag ? COL.lag : vlanColor(cs[0].vlan), cs.map((c) => `${c.ifName} → ${c.port.role === "mgmt" && !c.port.label ? "MGMT" : portTag(c.port)}`).join("\n"), lag ? `bond · ${cs.length} links` : cs[0].vlan != null ? `VLAN ${cs[0].vlan}` : "");
   }
   for (const e of edges) {
     const lag = e.ports.length > 1;
-    join(e.from, e.to, e.ports.length, lag ? COL.lag : COL.ink, e.ports.map(([p, q]) => `${p.number} ⇄ ${q.number}`).join("\n"), lag ? `LAG · ${e.ports.length} links` : "uplink");
+    join(e.from, e.to, e.ports.length, lag ? COL.lag : COL.ink, e.ports.map(([p, q]) => `${portTag(p)} ⇄ ${portTag(q)}`).join("\n"), lag ? `LAG · ${e.ports.length} links` : "uplink");
   }
-  if (router && wan) join(router.id, "net", 1, COL.mute, `WAN ${wan.number}`, "to the provider", true);
+  if (router && wan) join(router.id, "net", 1, COL.mute, portTag(wan, "WAN "), "to the provider", true);
   if (!cables.length) {
     const b = box.get("host")!;
     d.text({ x: vertical ? b.x : b.x + b.w + 60, y: vertical ? b.y + b.h + 60 : b.y + b.h / 2 - 20, text: answer.note, size: 24, color: COL.mute });

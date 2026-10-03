@@ -10,7 +10,7 @@ import type { HostOverview, HostOverviewBond, HostOverviewInterface } from "@/ap
 import { ApplianceKindIcon } from "@/components/appliances/parts";
 import { Chip } from "@/components/common/Chip";
 import { CopyableValue } from "@/components/common/CopyableValue";
-import { portName } from "@/lib/ports";
+import { cabledPortName } from "@/lib/ports";
 import { useHostHref } from "./HostBits";
 
 /** Site id → its name, for the network's site link. */
@@ -204,10 +204,7 @@ export function CabledToCell({ iface, ctx }: { iface: HostOverviewInterface; ctx
   const c = iface.cabled_to;
   if (!c) return dash;
   if (c.kind === "appliance") {
-    const port =
-      c.port_number !== null
-        ? portName({ number: c.port_number, label: c.port_label, role: c.port_role ?? "access" }, c.appliance_kind ?? undefined, { withLabel: true })
-        : null;
+    const port = cabledPortName(c);
     const body = (
       <>
         {c.appliance_kind && <ApplianceKindIcon kind={c.appliance_kind} size={12} />}

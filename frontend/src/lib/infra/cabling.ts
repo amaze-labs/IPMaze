@@ -3,6 +3,7 @@ import { isCopper } from "@/lib/appliances";
 import { COL, Drawing, textW, vlanColor } from "@/lib/infra/draw";
 import type { HostCable, InfraModel, SiteModel } from "@/lib/infra/model";
 import { resolvePanel } from "@/lib/panelLayout";
+import { portName, portTag } from "@/lib/ports";
 
 /**
  * The physical cabling of one site. Every appliance that has a host cabled
@@ -27,7 +28,7 @@ interface Band { a: ApplianceOverview; x: number; y: number; width: number; port
 function sizeFor(s: SiteModel) {
   const vms = [...s.vmsByNode.values()].flat();
   CHIPW = Math.max(74, ...vms.map((v) => textW(v.hostname, 11) + 14));
-  const sub = (c: HostCable) => `${c.port.role === "mgmt" ? "MGMT" : "p" + c.port.number} · ${c.ifName}${c.vlan != null ? ` · VLAN ${c.vlan}` : ""}`;
+  const sub = (c: HostCable) => `${c.port.role === "mgmt" && !c.port.label ? "MGMT" : portTag(c.port, "p")} · ${c.ifName}${c.vlan != null ? ` · VLAN ${c.vlan}` : ""}`;
   // capped so one absurd name can't blow the whole band up, but high enough
   // for a long all-caps name: names are never cut
   HOSTW = Math.min(
@@ -134,7 +135,7 @@ export function drawCablingSite(d: Drawing, m: InfraModel, s: SiteModel): string
         const pg = ports.get(c.port.id)!, edge = up ? by + h : by, dir = up ? -1 : 1, hc = bx + HOSTW / 2;
         const color = o.kind === "host" ? cableColor(o.cable) : COL.ink;
         d.line([[pg.x, pg.y], [pg.x, pg.y + dir * STUB], [hc, edge - dir * STUB], [hc, edge]], { strokeColor: color, strokeWidth: o.kind === "host" ? 2 : 3 });
-        if (o.kind === "appliance") d.text({ x: hc + 10, y: up ? edge + 12 : edge - 34, text: `${c.port.number} ⇄ ${o.port.number}`, size: 15, color: COL.mute });
+        if (o.kind === "appliance") d.text({ x: hc + 10, y: up ? edge + 12 : edge - 34, text: `${portTag(c.port)} ⇄ ${portTag(o.port)}`, size: 15, color: COL.mute });
       });
     }
     bandOf.set(g.a.id, { a: g.a, x: x0, y: swY, width: g.swW, ports, spans });
@@ -161,7 +162,7 @@ export function drawCablingSite(d: Drawing, m: InfraModel, s: SiteModel): string
       const edge = box.up ? box.y + box.h : box.y, dir = box.up ? -1 : 1;
       d.line([[to.x, to.y], [to.x, to.y + dir * STUB], [hc, edge - dir * STUB], [hc, edge]], { strokeColor: color, strokeWidth: 2 });
     } else {
-      viaLane([hc, box.up ? box.y : box.y + box.h], box.up ? -1 : 1, to, band, color, 2, `${cable.host.hostname} ${cable.ifName} → ${cable.appliance.name} ${cable.port.number}`);
+      viaLane([hc, box.up ? box.y : box.y + box.h], box.up ? -1 : 1, to, band, color, 2, `${cable.host.hostname} ${cable.ifName} → ${cable.appliance.name} ${portTag(cable.port)}`);
     }
   }
   for (const l of s.links) {
@@ -170,7 +171,7 @@ export function drawCablingSite(d: Drawing, m: InfraModel, s: SiteModel): string
     const color = lag ? COL.lag : COL.ink, w = lag ? 4 : 3;
     if (A && B) {
       const pa = A.ports.get(l.aPort.id)!, pb = B.ports.get(l.bPort.id)!;
-      viaLane([pa.x, pa.y], pa.up ? -1 : 1, pb, B, color, w, `${l.a.name} ${l.aPort.number} ⇄ ${l.bPort.number} ${l.b.name}`);
+      viaLane([pa.x, pa.y], pa.up ? -1 : 1, pb, B, color, w, `${l.a.name} ${portTag(l.aPort)} ⇄ ${portTag(l.bPort)} ${l.b.name}`);
       continue;
     }
     // a placed appliance (router, AP) cabled to a second band
@@ -178,7 +179,7 @@ export function drawCablingSite(d: Drawing, m: InfraModel, s: SiteModel): string
       const box = at.get(appl.id), placed = placedAppl.get(appl.id);
       if (!box || !band || !placed || placed.band === band.a.id) continue;
       const to = band.ports.get(bp.id)!;
-      viaLane([box.x + HOSTW / 2 + 36, box.up ? box.y : box.y + box.h], box.up ? -1 : 1, to, band, color, w, `${appl.name} ${ap.number} ⇄ ${bp.number}`);
+      viaLane([box.x + HOSTW / 2 + 36, box.up ? box.y : box.y + box.h], box.up ? -1 : 1, to, band, color, w, `${appl.name} ${portTag(ap)} ⇄ ${portTag(bp)}`);
     }
   }
   // Internet above every router with a WAN port, wherever it was drawn
@@ -194,7 +195,7 @@ export function drawCablingSite(d: Drawing, m: InfraModel, s: SiteModel): string
       d.cloud(cxb, top + 110);
       d.line([[cxb, top], [cxb, top + 110]], { strokeStyle: "dashed", strokeColor: COL.mute, strokeWidth: 1 });
     }
-    d.text({ x: cxb + 12, y: box.up ? top - 80 : top + 40, text: `WAN ${wan.number}`, size: 15, color: COL.mute });
+    d.text({ x: cxb + 12, y: box.up ? top - 80 : top + 40, text: portTag(wan, "WAN "), size: 15, color: COL.mute });
   }
 
   // ---- what has no place on a band ---------------------------------------
@@ -232,7 +233,7 @@ function hostBox(d: Drawing, s: SiteModel, x: number, y: number, h: HostOverview
   d.rect({ x, y, width: HOSTW, height, strokeColor: vc, backgroundColor: COL.white, strokeWidth: 2 });
   d.rect({ x, y, width: 10, height, strokeColor: vc, backgroundColor: vc, roundness: null });
   d.text({ x: x + 18, y: y + 10, text: h.hostname, size: 20, link: `/hosts/${h.id}` });
-  d.text({ x: x + 18, y: y + 40, text: `${c.port.role === "mgmt" ? "MGMT" : "p" + c.port.number} · ${c.ifName}${c.vlan != null ? ` · VLAN ${c.vlan}` : ""}`, size: 13, color: COL.mute });
+  d.text({ x: x + 18, y: y + 40, text: `${c.port.role === "mgmt" && !c.port.label ? "MGMT" : portTag(c.port, "p")} · ${c.ifName}${c.vlan != null ? ` · VLAN ${c.vlan}` : ""}`, size: 13, color: COL.mute });
   vms.forEach((v, k) => {
     const vx = x + 14 + (k % VM_PER_ROW) * (CHIPW + 6), vy = y + 70 + Math.floor(k / VM_PER_ROW) * 24;
     d.rect({ x: vx, y: vy, width: CHIPW, height: 20, strokeColor: vlanColor(firstVlan(v)), backgroundColor: COL.vmBg });
@@ -244,5 +245,5 @@ function applBox(d: Drawing, x: number, y: number, a: ApplianceOverview, port: O
   d.rect({ x, y, width: HOSTW, height: 120, strokeColor: COL.appl, backgroundColor: COL.applBg, strokeWidth: 2 });
   d.text({ x: x + 16, y: y + 14, text: a.name, size: 26, link: `/appliances/${a.id}` });
   d.text({ x: x + 16, y: y + 50, text: a.model ?? a.kind, size: 15, color: COL.mute });
-  d.text({ x: x + 16, y: y + 78, text: port ? (port.role === "uplink" && a.kind === "ap" ? "uplink" : `port ${port.number}`) : "not cabled", size: 14, color: COL.appl });
+  d.text({ x: x + 16, y: y + 78, text: port ? portName(port, a.kind, { lower: true }) : "not cabled", size: 14, color: COL.appl });
 }

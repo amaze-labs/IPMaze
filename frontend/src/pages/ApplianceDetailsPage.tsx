@@ -60,7 +60,12 @@ function ConnectionRow({ a, p, onSelect }: { a: ApplianceOverview; p: OverviewPo
   const addr = peerAddress(peer);
   return (
     <div className="flex items-center gap-2.5 border-t border-foreground/[0.06] py-2 text-[13px] first:border-t-0">
-      <button type="button" onClick={onSelect} className="w-[60px] shrink-0 text-left font-mono text-[11.5px] text-default-400 hover:text-foreground">
+      <button
+        type="button"
+        onClick={onSelect}
+        title={portName(p, a.kind)}
+        className="min-w-[60px] max-w-[40%] shrink-0 truncate text-left font-mono text-[11.5px] text-default-400 hover:text-foreground"
+      >
         {portName(p, a.kind)}
       </button>
       <PeerLink peer={peer} />
@@ -220,7 +225,7 @@ export function ApplianceDetailsPage() {
   const open = (portId: string) => setPickedIds([portId]);
   const memberLabel = (id: string) => {
     const p = a.ports.find((x) => x.id === id);
-    return p ? portName(p, a.kind, { withLabel: true }) : id;
+    return p ? portName(p, a.kind) : id;
   };
   const fullBond = bondAction ? (bondsQ.data?.find((b) => b.id === bondAction.id) ?? null) : null;
   const overviewBond = bondAction ? a.bonds.find((b) => b.id === bondAction.id) : undefined;

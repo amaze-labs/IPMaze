@@ -2,6 +2,7 @@ import type { ApplianceOverview, HostOverview } from "@/api/schemas";
 import { currentNodeId } from "@/lib/hostTree";
 import { COL, Drawing, textW, vlanColor, type El } from "@/lib/infra/draw";
 import type { InfraModel, SiteModel } from "@/lib/infra/model";
+import { portTag } from "@/lib/ports";
 
 /**
  * Switch × VLAN matrix of one site. Columns are the appliances hosts are
@@ -96,13 +97,13 @@ export function drawMatrixSite(d: Drawing, m: InfraModel, s: SiteModel): string 
     d.cloud(cx, b.y - 240);
     d.line([[cx, b.y - 136], [cx, b.y]], { strokeStyle: "dashed", strokeColor: COL.mute, strokeWidth: 1 });
     const wan = a.ports.find((p) => p.role === "wan")!;
-    d.text({ x: cx + 12, y: b.y - 90, text: `WAN ${wan.number}`, size: 15, color: COL.mute });
+    d.text({ x: cx + 12, y: b.y - 90, text: portTag(wan, "WAN "), size: 15, color: COL.mute });
   }
   // cables between appliances
   s.links.forEach((l, k) => {
     const A = boxOf.get(l.a.id), B = boxOf.get(l.b.id);
     if (!A || !B) return;
-    const lbl = `${l.aPort.number} ⇄ ${l.bPort.number}`;
+    const lbl = `${portTag(l.aPort)} ⇄ ${portTag(l.bPort)}`;
     const lag = !!(l.aPort.bond_id && l.bPort.bond_id);
     const style = lag ? { strokeColor: COL.lag, strokeWidth: 4 } : { strokeWidth: 2 };
     if (A.y === B.y) {

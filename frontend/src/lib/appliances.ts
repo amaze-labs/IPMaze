@@ -1,15 +1,14 @@
 import type { ApplianceOverview, OverviewPort, PortPeer } from "@/api/schemas";
-import { portName } from "@/lib/ports";
+import { cabledPortName, portName } from "@/lib/ports";
 
 /** A port with no media recorded is drawn as copper: it is what most are. */
 export const isCopper = (p: Pick<OverviewPort, "media">) => p.media == null || p.media === "RJ45";
 
-/** "nas-01 · eth0", "core · port 25", "ap-hq-1 · uplink". */
+/** "nas-01 · eth0", "core · port 25", "core · uplink-a" (a named port,
+ *  #196), "ap-hq-1 · uplink". */
 export function peerLabel(peer: PortPeer): string {
   if (peer.kind === "host") return `${peer.hostname} · ${peer.interface}`;
-  const far =
-    peer.appliance_kind === "ap" && peer.port_number === 0 && peer.port_role === "uplink" ? "uplink" : `port ${peer.port_number}`;
-  return `${peer.appliance_name} · ${far}`;
+  return `${peer.appliance_name} · ${cabledPortName(peer, { lower: true })}`;
 }
 
 /** What sits at the far end's address (#176): an IP we own, a DHCP lease,
@@ -31,9 +30,10 @@ export function peerAddress(peer: PortPeer): PeerAddress | null {
 /** The address in words — "10.0.0.7", "DHCP" — or null when there is none. */
 export const peerAddressText = (a: PeerAddress | null) => (a?.kind === "static" ? a.ip : a?.kind === "dhcp" ? "DHCP" : null);
 
-/** "Port 5 · RJ45 · 1G · PoE" — what the port itself is. */
+/** "Port 5 · RJ45 · 1G · PoE" — what the port itself is (its name first,
+ *  when it has one). */
 export function portSpec(a: Pick<ApplianceOverview, "kind">, p: OverviewPort): string {
-  return [portName(p, a.kind, { withLabel: true }), p.media, p.speed, p.poe && "PoE", p.role === "wan" && "WAN", p.role === "mgmt" && "MGMT"]
+  return [portName(p, a.kind), p.media, p.speed, p.poe && "PoE", p.role === "wan" && "WAN", p.role === "mgmt" && "MGMT"]
     .filter(Boolean)
     .join(" · ");
 }

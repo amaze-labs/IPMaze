@@ -3,6 +3,7 @@ import { Plug, Unplug } from "lucide-react";
 import type { HostKind, HostOverviewInterface } from "@/api/schemas";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { Button } from "@/components/ui/Button";
+import { cabledPortName } from "@/lib/ports";
 
 export interface InterfaceActionsProps {
   iface: HostOverviewInterface;
@@ -52,7 +53,7 @@ export function InterfaceActions({ iface, hostKind, canWrite, onConnect, onDisco
     const peer =
       c.kind === "host"
         ? `${c.hostname ?? "host"} · ${c.interface ?? "interface"}`
-        : `${c.appliance_name ?? "appliance"}${c.port_number !== null ? ` · port ${c.port_number}` : ""}`;
+        : `${c.appliance_name ?? "appliance"}${c.port_number !== null ? ` · ${cabledPortName(c, { lower: true })}` : ""}`;
     const label = `Disconnect ${iface.name} from ${peer}`;
     return (
       <ReadOnlyTooltip show={!canWrite}>

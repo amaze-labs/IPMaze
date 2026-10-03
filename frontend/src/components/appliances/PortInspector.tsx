@@ -75,8 +75,9 @@ function BondBox({
                 type="button"
                 onClick={() => onSelectPort(id)}
                 aria-current={id === current || undefined}
+                title={portName(p, a.kind)}
                 className={cn(
-                  "w-[58px] shrink-0 text-left font-mono hover:text-foreground",
+                  "min-w-[58px] max-w-[45%] shrink-0 truncate text-left font-mono hover:text-foreground",
                   id === current ? "text-foreground" : "text-default-400"
                 )}
               >
@@ -156,7 +157,7 @@ export function PortInspector({
   return (
     <div className="flex min-w-0 flex-col gap-3 rounded-[18px] border border-foreground/[0.08] bg-content1 p-3.5">
       <div className="flex items-center gap-2">
-        <h3 className="truncate font-mono text-lg font-semibold">{portName(port, a.kind, { withLabel: true })}</h3>
+        <h3 className="truncate font-mono text-lg font-semibold">{portName(port, a.kind)}</h3>
         {port.role !== "access" && (
           <Chip mono uppercase>
             {port.role}
@@ -258,7 +259,9 @@ export function SelectionInspector({
         {picked.map((p, i) => (
           <li key={p.id} className="flex min-w-0 items-center gap-2">
             <span className="w-4 shrink-0 text-right font-mono text-default-400">{i + 1}</span>
-            <span className="w-[58px] shrink-0 font-mono">{portName(p, a.kind)}</span>
+            <span title={portName(p, a.kind)} className="min-w-[58px] max-w-[45%] shrink-0 truncate font-mono">
+              {portName(p, a.kind)}
+            </span>
             {p.bond_id ? (
               <Chip mono tone="lag">
                 {bondName(p)}
