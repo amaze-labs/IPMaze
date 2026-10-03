@@ -1,14 +1,13 @@
-import type { RefObject } from "react";
 import { Link } from "react-router-dom";
-import { Layers, MapPin, Network as NetworkIcon, Plus, Search, Waypoints } from "lucide-react";
+import { Layers, MapPin, Network as NetworkIcon, Plus, Waypoints } from "lucide-react";
 
 import type { Cluster, Network, Site, Vip } from "@/api/schemas";
 import { ClusterChip } from "@/components/common/ClusterChip";
-import { EmptyState, NoMatches } from "@/components/common/EmptyState";
+import { EmptyState } from "@/components/common/EmptyState";
 import { SplitListHead, listCount, splitListPane } from "@/components/common/SplitList";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { Button } from "@/components/ui/Button";
-import { SelectInput, SelectItem, TextInput } from "@/components/ui/fields";
+import { SelectInput, SelectItem } from "@/components/ui/fields";
 import { ipToInt } from "@/lib/subnet";
 import { cn, plural } from "@/lib/utils";
 
@@ -28,9 +27,6 @@ export interface VipListPaneProps {
   onSiteChange: (siteId: string | null) => void;
   /** A VIP's route, with the scope kept. */
   vipHref: (id: string) => string;
-  search: string;
-  onSearch: (q: string) => void;
-  searchRef: RefObject<HTMLInputElement | null>;
   canWrite: boolean;
   onCreate: () => void;
 }
@@ -59,7 +55,7 @@ export function VipListPane(p: VipListPaneProps) {
       <div className="flex flex-col gap-2.5 border-b border-foreground/[0.06] px-4 pb-3 pt-4">
         <SplitListHead
           title="VIPs"
-          count={listCount(p.vips.length, p.total, !!p.siteId || p.search.trim() !== "")}
+          count={listCount(p.vips.length, p.total, !!p.siteId)}
           action={
             <ReadOnlyTooltip show={!p.canWrite}>
               <Button size="sm" variant="outline" startContent={<Plus size={13} />} isDisabled={!p.canWrite} aria-label="Add VIP" onPress={p.onCreate}>
@@ -67,24 +63,6 @@ export function VipListPane(p: VipListPaneProps) {
               </Button>
             </ReadOnlyTooltip>
           }
-        />
-        <TextInput
-          ref={p.searchRef}
-          aria-label="Search VIPs"
-          placeholder="Name, IP, cluster or network"
-          value={p.search}
-          onValueChange={p.onSearch}
-          isClearable
-          startContent={<Search size={16} />}
-          endContent={
-            p.search ? undefined : (
-              <kbd className="hidden rounded-small border border-foreground/[0.1] px-1.5 font-mono text-[11px] text-default-400 md:inline">/</kbd>
-            )
-          }
-          autoComplete="off"
-          autoCapitalize="off"
-          autoCorrect="off"
-          spellCheck={false}
         />
         {/* The ?site= scope, visible and clearable. "All sites" is an item
             too, so clearing works from the list on a phone. */}
@@ -123,8 +101,6 @@ export function VipListPane(p: VipListPaneProps) {
             action={{ label: "Show all sites", icon: <Layers size={14} />, onClick: () => p.onSiteChange(null) }}
             className="py-12"
           />
-        ) : groups.length === 0 && p.search.trim() ? (
-          <NoMatches plural="VIPs" hint="Nothing matches this search." onClear={() => p.onSearch("")} clearLabel="Clear search" className="py-12" />
         ) : groups.length === 0 ? (
           <p className="flex items-center gap-2 px-4 py-6 text-sm text-default-400">
             <Waypoints size={14} aria-hidden /> No VIPs yet.

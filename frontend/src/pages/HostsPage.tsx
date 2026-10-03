@@ -17,9 +17,8 @@ import { HostFlatTable, type HostSort } from "@/components/hosts/flat/HostFlatTa
 import { HostTree } from "@/components/hosts/tree/HostTree";
 import { useHostsFilters } from "@/components/hosts/useHostsFilters";
 import { Button } from "@/components/ui/Button";
-import { ancestorsOf, buildHostTree, groupHosts, parentKeys, visibleWithContext, type GroupBy } from "@/lib/hostTree";
+import { buildHostTree, parentKeys, visibleWithContext, type GroupBy } from "@/lib/hostTree";
 import { usePersistedChoice } from "@/lib/usePersistedChoice";
-import { useSearchShortcut } from "@/lib/useSearchShortcut";
 
 const VIEWS = ["tree", "flat"] as const;
 const DENSITIES = ["comfortable", "compact"] as const;
@@ -51,7 +50,6 @@ function hostFromOverview(row: HostOverview): Host {
 
 export function HostsPage() {
   const { canWrite } = useTenant();
-  const searchRef = useRef<HTMLInputElement>(null);
 
   const overviewQuery = useQuery({ queryKey: ["hosts", "overview"], queryFn: listHostsOverview });
   const sitesQuery = useQuery({ queryKey: ["sites"], queryFn: listSites });
@@ -63,7 +61,7 @@ export function HostsPage() {
   const sitesMap = useMemo(() => new Map(sites.map((s) => [s.id, { name: s.name }])), [sites]);
   const siteNameById = useCallback((id: string) => sitesMap.get(id)?.name, [sitesMap]);
 
-  const f = useHostsFilters(rows, siteNameById);
+  const f = useHostsFilters(rows);
   const { filters, patch } = f;
 
   const [view, setView] = usePersistedChoice<HostsView>("ipmaze.hosts.view", VIEWS, "tree");
@@ -91,10 +89,6 @@ export function HostsPage() {
     () => (f.matchActive ? visibleWithContext(fullTree, f.match) : { tree: fullTree, dimmed: NO_KEYS, expand: NO_KEYS }),
     [f.matchActive, f.match, fullTree]
   );
-  const highlight = useMemo(
-    () => (f.hit?.owner && !f.hit.hidden ? { hostId: f.hit.owner.host.id, ifaceId: f.hit.owner.iface.id } : null),
-    [f.hit]
-  );
   // Collapse all closes every parent of the FULL tree, so clearing a filter
   // afterwards does not reopen the branches it had hidden.
   const allParents = useMemo(() => parentKeys(fullTree), [fullTree]);
@@ -102,32 +96,15 @@ export function HostsPage() {
   // Everything is open by default; the set records what the user closed.
   const expanded = useMemo(() => new Set(shownParents.filter((k) => !collapsedTree.has(k))), [shownParents, collapsedTree]);
 
-  // A new search / filter / address answer opens the paths to what it found.
+  // A new filter opens the paths to what it found.
   const toOpen = useRef<string[]>([]);
-  toOpen.current = [...shown.expand, ...(highlight ? ancestorsOf(shown.tree, `host:${highlight.hostId}`) : [])];
-  const matchSignature = [f.matchActive && filters.search, filters.kind, filters.labelIds.join(), filters.mirrored, highlight?.hostId].join("|");
+  toOpen.current = [...shown.expand];
+  const matchSignature = [filters.kind, filters.labelIds.join(), filters.mirrored].join("|");
   useEffect(() => {
     const keys = toOpen.current;
     if (keys.length === 0) return;
     setCollapsedTree((prev) => (keys.some((k) => prev.has(k)) ? new Set([...prev].filter((k) => !keys.includes(k))) : prev));
   }, [matchSignature]);
-
-  // Flat: the owner's group opens; nothing else moves.
-  useEffect(() => {
-    if (!highlight) return;
-    const group = groupHosts(f.matched, groupBy, sitesMap, hostsById).find(
-      (g) => g.rows.some((r) => r.id === highlight.hostId) || [...(g.nested?.values() ?? [])].some((vms) => vms.some((r) => r.id === highlight.hostId))
-    );
-    if (!group) return;
-    setCollapsedGroups((prev) => {
-      if (!prev.has(group.key)) return prev;
-      const next = new Set(prev);
-      next.delete(group.key);
-      return next;
-    });
-    // Only on a new answer or regrouping, not on every refetch.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [highlight?.hostId, groupBy]);
 
   // ---- callbacks (stable: rows are memoised) ------------------------------
   const toggleTree = useCallback(
@@ -155,15 +132,6 @@ export function HostsPage() {
   const closeCreate = useCallback(() => setCreateOpen(false), []);
   const closeEdit = useCallback(() => setEditingHost(null), []);
 
-  // ---- keyboard: "/" focuses the search, Esc clears it, Enter opens the answer
-  const owner = highlight?.hostId ?? null;
-  useSearchShortcut(searchRef, {
-    onEscape: () => patch({ search: "" }),
-    onEnter: () => {
-      if (owner) setOpenPanelId(owner);
-    },
-  });
-
   // ---- counts and pills ---------------------------------------------------
   const labels = useMemo(() => {
     const m = new Map<string, Ref>();
@@ -174,7 +142,6 @@ export function HostsPage() {
   const siteOwn = scoped ? f.scopedRows.filter((r) => r.site_id === filters.siteId).length : 0;
   const scopeName = filters.siteId ? siteNameById(filters.siteId) : undefined;
   const narrowed = f.matchActive || scoped;
-  const pillsSet = filters.kind !== null || filters.labelIds.length > 0 || filters.mirrored;
   const count = narrowed ? `${f.matched.length} / ${rows.length}` : String(rows.length);
   const showAllSites = { label: "Show all sites", icon: <Layers size={16} />, onClick: () => patch({ siteId: null }) };
 
@@ -228,9 +195,9 @@ export function HostsPage() {
     list = (
       <NoMatches
         plural="hosts"
-        hint={pillsSet ? "Nothing matches these filters." : "Nothing matches this search."}
+        hint="Nothing matches these filters."
         onClear={f.hasFilters ? f.clear : undefined}
-        clearLabel={pillsSet ? "Clear filters" : "Clear search"}
+        clearLabel="Clear filters"
       />
     );
   } else {
@@ -254,7 +221,6 @@ export function HostsPage() {
             onToggle={toggleTree}
             openPanelId={openPanelId}
             onTogglePanel={togglePanel}
-            highlight={highlight}
             hostsById={hostsById}
             siteNameById={siteNameById}
             density={density}
@@ -272,7 +238,6 @@ export function HostsPage() {
             onToggleGroup={toggleGroup}
             openPanelId={openPanelId}
             onTogglePanel={togglePanel}
-            highlight={highlight}
             hostsById={hostsById}
             siteNameById={siteNameById}
             density={density}
@@ -313,9 +278,6 @@ export function HostsPage() {
           <HostsToolbar
             filters={filters}
             onPatch={patch}
-            searchRef={searchRef}
-            hit={f.hit}
-            onOpenHit={setOpenPanelId}
             labels={labels}
             withMirrored={f.anyMirrored}
             sites={sites}

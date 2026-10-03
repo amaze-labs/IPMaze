@@ -1,14 +1,13 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { ArrowDownUp, ChevronDown, Layers, MapPin, Network as NetworkIcon, Plus, Search } from "lucide-react";
+import { ArrowDownUp, ChevronDown, Layers, MapPin, Network as NetworkIcon, Plus } from "lucide-react";
 
-import type { Network, NetworkAddress, NetworkUsage, Site, Wifi } from "@/api/schemas";
-import { EmptyState, NoMatches } from "@/components/common/EmptyState";
+import type { Network, NetworkUsage, Site } from "@/api/schemas";
+import { EmptyState } from "@/components/common/EmptyState";
 import { SplitListHead, listCount, splitListPane } from "@/components/common/SplitList";
 import { Button } from "@/components/ui/Button";
-import { SelectInput, SelectItem, TextInput } from "@/components/ui/fields";
-import { networkSearchText } from "@/lib/networks";
+import { SelectInput, SelectItem } from "@/components/ui/fields";
 import { supernetOwners, type Supernet } from "@/lib/overlaySupernets";
-import { ipToInt, parseSubnet, type ParsedSubnet } from "@/lib/subnet";
+import { parseSubnet, type ParsedSubnet } from "@/lib/subnet";
 import { aggregateUsage, utilizationPercent } from "@/lib/utilization";
 import { cn, plural } from "@/lib/utils";
 
@@ -16,27 +15,15 @@ import { NetworkListRow } from "./NetworkListRow";
 
 export type NetworkSort = "site" | "prefix" | "vlan" | "utilization";
 
-export interface IpSearchHit {
-  ip: string;
-  network: Network | null;          // null = no network contains it
-  address: NetworkAddress | null;   // owner row when known (page fills it from the addresses query)
-  pending?: boolean;                // the network's addresses are still loading: owner unknown yet
-  failed?: boolean;                 // the addresses query failed: owner unknown, and it says so
-}
-
 export interface NetworkListPaneProps {
   networks: Network[];              // already site-scoped by the page
   sites: Site[];
-  wifis: Wifi[];                    // the SSID a network carries is searchable text
   usageById: Map<string, NetworkUsage>;
   supernets: Supernet[];
   advertisedIds: Set<string>;
   overlayIds: Set<string>;
   selectedId: string | null;
   onSelect: (id: string) => void;
-  search: string;
-  onSearchChange: (q: string) => void;
-  searchHit: IpSearchHit | null;
   sort: NetworkSort;
   onSortChange: (s: NetworkSort) => void;
   /** The `?site=` scope: null ⇒ every site. The picker writes it back. */
@@ -47,7 +34,6 @@ export interface NetworkListPaneProps {
   canWrite: boolean;
   onAdd: () => void;
   onAddHostAt: (network: Network, ip: string | null) => void;
-  searchInputRef: React.RefObject<HTMLInputElement | null>;
 }
 
 const SORT_OPTIONS: { id: NetworkSort; label: string }[] = [
@@ -56,14 +42,6 @@ const SORT_OPTIONS: { id: NetworkSort; label: string }[] = [
   { id: "vlan", label: "VLAN" },
   { id: "utilization", label: "Utilization" },
 ];
-
-const KIND_LABEL: Record<NetworkAddress["kind"], string> = {
-  host: "host",
-  vip: "VIP",
-  appliance: "appliance",
-  gateway: "gateway",
-  reserved: "reserved",
-};
 
 type Item =
   | { type: "supernet"; supernet: Supernet; count: number }
@@ -92,16 +70,12 @@ const byName = (a: string, b: string) => a.localeCompare(b, undefined, { sensiti
 export function NetworkListPane({
   networks,
   sites,
-  wifis,
   usageById,
   supernets,
   advertisedIds,
   overlayIds,
   selectedId,
   onSelect,
-  search,
-  onSearchChange,
-  searchHit,
   sort,
   onSortChange,
   siteId,
@@ -110,7 +84,6 @@ export function NetworkListPane({
   canWrite,
   onAdd,
   onAddHostAt,
-  searchInputRef,
 }: NetworkListPaneProps) {
   const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
   const rowRefs = useRef(new Map<string, HTMLButtonElement>());
@@ -118,28 +91,13 @@ export function NetworkListPane({
   const siteScoped = siteId != null; // ⇒ one group, header hidden
   const siteById = useMemo(() => new Map(sites.map((s) => [s.id, s])), [sites]);
   const sortedSites = useMemo(() => [...sites].sort((a, b) => byName(a.name, b.name)), [sites]);
-  const ssidById = useMemo(() => new Map(wifis.map((w) => [w.id, w.ssid])), [wifis]);
   const parsedById = useMemo(
     () => new Map<string, ParsedSubnet | null>(networks.map((n) => [n.id, parseSubnet(n.subnet)])),
     [networks]
   );
 
-  // ---- filter: free text only. A dotted quad selects its network instead
-  // (the page resolves it into `searchHit`), so the whole list stays visible.
-  const query = search.trim().toLowerCase();
-  const filtering = searchHit == null && query !== "";
-  const visible = useMemo(() => {
-    if (!filtering) return networks;
-    const tokens = query.split(/\s+/);
-    return networks.filter((n) => {
-      // The detail header shows the SSID, so it is typeable here too.
-      const hay = [networkSearchText(n, siteById.get(n.site_id)?.name), n.gateway, n.wifi_id && ssidById.get(n.wifi_id)]
-        .filter(Boolean)
-        .join(" ")
-        .toLowerCase();
-      return tokens.every((t) => hay.includes(t));
-    });
-  }, [filtering, query, networks, siteById, ssidById]);
+  // No text filter of its own (#206): the global search finds a network.
+  const visible = networks;
 
   // ---- layout: groups (site sort) or one flat, headerless group.
   const groups = useMemo(() => {
@@ -247,24 +205,24 @@ export function NetworkListPane({
   const showSite = sort !== "site" && !siteScoped;
   const tabStopId = selectedId && order.includes(selectedId) ? selectedId : (order[0] ?? null);
 
-  // A search hit inside a collapsed group opens that group.
-  const hitSiteId = searchHit?.network?.site_id ?? null;
-  const hitNetworkId = searchHit?.network?.id ?? null;
+  // A selection inside a collapsed group (a deep link, a global search
+  // hit) opens that group.
+  const selectedSiteId = networks.find((n) => n.id === selectedId)?.site_id ?? null;
   useEffect(() => {
-    if (!hitSiteId) return;
+    if (!selectedSiteId) return;
     setCollapsed((prev) => {
-      if (!prev.has(hitSiteId)) return prev;
+      if (!prev.has(selectedSiteId)) return prev;
       const next = new Set(prev);
-      next.delete(hitSiteId);
+      next.delete(selectedSiteId);
       return next;
     });
-  }, [hitSiteId, hitNetworkId]);
+  }, [selectedSiteId, selectedId]);
 
   // Keep the selection on screen (deep link, search hit, sort change).
   useEffect(() => {
     if (!selectedId) return;
     rowRefs.current.get(selectedId)?.scrollIntoView?.({ block: "nearest" });
-  }, [selectedId, sort, hitNetworkId]);
+  }, [selectedId, sort]);
 
   const toggleGroup = (siteId: string) =>
     setCollapsed((prev) => {
@@ -299,13 +257,6 @@ export function NetworkListPane({
     move(to, true);
   };
 
-  const onSearchKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
-    if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
-    e.preventDefault();
-    move(e.key === "ArrowDown" ? "next" : "prev", false);
-  };
-
-  const ipish = /^[\d.]+$/.test(search.trim());
 
   let body: ReactNode;
   if (networks.length === 0 && siteScoped) {
@@ -333,16 +284,6 @@ export function NetworkListPane({
             : "Add a network to start tracking its addresses."
         }
         action={canWrite && sites.length > 0 ? { label: "Add network", onClick: onAdd, icon: <Plus size={16} /> } : undefined}
-      />
-    );
-  } else if (visible.length === 0) {
-    body = (
-      <NoMatches
-        plural="networks"
-        hint="Nothing matches this search."
-        onClear={() => onSearchChange("")}
-        clearLabel="Clear search"
-        className="py-12"
       />
     );
   } else {
@@ -427,7 +368,7 @@ export function NetworkListPane({
         <SplitListHead
           className="mb-3"
           title="Networks"
-          count={listCount(visible.length, totalNetworks, filtering || siteScoped)}
+          count={listCount(visible.length, totalNetworks, siteScoped)}
           action={
             <Button
               variant="outline"
@@ -441,35 +382,6 @@ export function NetworkListPane({
             </Button>
           }
         />
-
-        <TextInput
-          ref={searchInputRef}
-          aria-label="Search networks"
-          placeholder="Search, or type an IP like 10.10.20.43"
-          value={search}
-          onValueChange={onSearchChange}
-          onKeyDown={onSearchKeyDown}
-          isClearable
-          startContent={<Search size={16} />}
-          endContent={
-            search ? undefined : (
-              <kbd className="hidden rounded-small border border-foreground/[0.1] px-1.5 font-mono text-[11px] text-default-400 md:inline">
-                /
-              </kbd>
-            )
-          }
-          inputClassName={ipish ? "font-mono text-[13px] tabular-nums" : undefined}
-          autoComplete="off"
-          autoCapitalize="off"
-          autoCorrect="off"
-          spellCheck={false}
-        />
-
-        {searchHit && (
-          <p aria-live="polite" className="px-0.5 pt-2 text-xs leading-relaxed text-default-400">
-            <SearchAnswer hit={searchHit} canWrite={canWrite} onAddHostAt={onAddHostAt} />
-          </p>
-        )}
 
         <div className="mt-2.5 flex items-center gap-2">
           {/* The ?site= scope, visible and clearable. "All sites" is an item
@@ -519,115 +431,5 @@ export function NetworkListPane({
         {body}
       </div>
     </section>
-  );
-}
-
-/** The one-line answer under the search box for a dotted-quad query. */
-function SearchAnswer({
-  hit,
-  canWrite,
-  onAddHostAt,
-}: {
-  hit: IpSearchHit;
-  canWrite: boolean;
-  onAddHostAt: (network: Network, ip: string | null) => void;
-}) {
-  const ip = <span className="font-mono font-medium tabular-nums text-foreground">{hit.ip}</span>;
-  const net = hit.network;
-  if (!net) {
-    return (
-      <>
-        {ip} <span className="text-warning">is not in any network</span>
-      </>
-    );
-  }
-
-  const where = (
-    <>
-      {net.description && <span className="font-medium text-foreground">{net.description}</span>}
-      {net.description && " "}
-      <span className="font-mono tabular-nums text-default-500">{net.subnet}</span>
-    </>
-  );
-
-  const a = hit.address;
-  if (a) {
-    const who =
-      a.kind === "reserved" ? (
-        (a.label ?? "reserved")
-      ) : (
-        <>
-          {KIND_LABEL[a.kind]}
-          {a.hostname && (
-            <>
-              {" "}
-              <span className="font-medium text-foreground">{a.hostname}</span>
-            </>
-          )}
-          {a.interface && (
-            <>
-              {" on "}
-              <span className="font-mono text-default-500">{a.interface}</span>
-            </>
-          )}
-          {a.gateway && a.kind !== "gateway" && " (gateway)"}
-        </>
-      );
-    return (
-      <>
-        {ip} is in {where}, {who}
-      </>
-    );
-  }
-
-  // Owner unknown until the network's addresses load: never call it free yet.
-  if (hit.pending) {
-    return (
-      <>
-        {ip} is in {where}, <span className="text-default-400">checking…</span>
-      </>
-    );
-  }
-  if (hit.failed) {
-    return (
-      <>
-        {ip} is in {where}, <span className="text-warning">couldn't check the owner</span>
-      </>
-    );
-  }
-
-  // No owner row: answer what the network row alone can tell before calling
-  // the address free.
-  const n = ipToInt(hit.ip);
-  const p = parseSubnet(net.subnet);
-  const poolStart = net.dhcp_start ? ipToInt(net.dhcp_start) : Number.NaN;
-  const poolEnd = net.dhcp_end ? ipToInt(net.dhcp_end) : Number.NaN;
-  let status: string | null = null;
-  if (p && p.hasNetworkAddress && n === p.startInt) status = "network address";
-  else if (p && p.hasBroadcastAddress && n === p.endInt) status = "broadcast address";
-  else if (net.gateway && net.gateway === hit.ip) status = "gateway";
-  else if (!Number.isNaN(poolStart) && !Number.isNaN(poolEnd) && n >= poolStart && n <= poolEnd)
-    status = "in the DHCP pool";
-
-  if (status) {
-    return (
-      <>
-        {ip} is in {where}, {status}
-      </>
-    );
-  }
-  return (
-    <>
-      {ip} is in {where}, <span className="text-success">free</span> ·{" "}
-      <Button
-        variant="ghost"
-        size="sm"
-        className="-my-1 h-6 min-h-0 px-2"
-        isDisabled={!canWrite}
-        onPress={() => onAddHostAt(net, hit.ip)}
-      >
-        Add host here
-      </Button>
-    </>
   );
 }

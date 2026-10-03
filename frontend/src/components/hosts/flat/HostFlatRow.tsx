@@ -1,4 +1,4 @@
-import { Fragment, memo, useEffect, useRef, useState, type FocusEvent, type KeyboardEvent, type MouseEvent } from "react";
+import { Fragment, memo, useRef, useState, type FocusEvent, type KeyboardEvent, type MouseEvent } from "react";
 import { Link } from "react-router-dom";
 import { Spinner } from "@heroui/react";
 import { format } from "date-fns";
@@ -35,7 +35,6 @@ export interface HostFlatRowProps {
   /** Node grouping: the node the group is about. */
   isNode: boolean;
   open: boolean;
-  hitIfaceId: string | null;
   hostsById: HostsById;
   siteName: SiteNameOf;
   density: FlatDensity;
@@ -105,19 +104,13 @@ function RowActions({
 }
 
 function HostFlatRowImpl(props: HostFlatRowProps) {
-  const { row, cols, colSpan, tree, isNode, open, hitIfaceId, hostsById, siteName, density, canWrite, onEdit, editPending, onTogglePanel } = props;
+  const { row, cols, colSpan, tree, isNode, open, hostsById, siteName, density, canWrite, onEdit, editPending, onTogglePanel } = props;
   const ref = useRef<HTMLTableRowElement>(null);
-  const hit = hitIfaceId !== null;
   // Focus is on the row or one of its actions: the actions join the tab order.
   const [focusIn, setFocusIn] = useState(false);
   const onRowBlur = (e: FocusEvent<HTMLTableRowElement>) => {
     if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setFocusIn(false);
   };
-
-  // An exact IP/MAC search lands on this row: bring it into view.
-  useEffect(() => {
-    if (hit) ref.current?.scrollIntoView({ block: "nearest" });
-  }, [hit, hitIfaceId]);
 
   const toggle = () => onTogglePanel(row.id);
   const onClick = () => {
@@ -135,7 +128,7 @@ function HostFlatRowImpl(props: HostFlatRowProps) {
 
   const pad = density === "compact" ? "py-1" : "py-2";
   const td = `max-md:hidden px-3 ${pad} align-top whitespace-nowrap border-b border-foreground/[0.05]`;
-  const bg = hit ? "bg-primary/[0.11]" : open ? "bg-primary/[0.06]" : "hover:bg-foreground/[0.03]";
+  const bg = open ? "bg-primary/[0.06]" : "hover:bg-foreground/[0.03]";
   // Tree line from the node row down to this guest; the tick meets the
   // hostname's line (padding + half of the 20px line).
   const tick = density === "compact" ? "after:top-[14px]" : "after:top-[18px]";
@@ -159,7 +152,7 @@ function HostFlatRowImpl(props: HostFlatRowProps) {
         onBlur={onRowBlur}
         className={`group/row max-md:block cursor-pointer transition-colors focus-visible:outline focus-visible:outline-1 focus-visible:-outline-offset-1 focus-visible:outline-primary/60 ${bg}`}
       >
-        <td className={`${td} ${line} ${hit ? "shadow-[inset_3px_0_0_var(--accent)]" : ""}`}>
+        <td className={`${td} ${line}`}>
           <span className="flex items-center gap-2 min-w-0 leading-5">
             <KindIcon kind={row.kind} size={15} />
             <span className={`font-mono text-[13px] text-foreground truncate ${isNode ? "font-semibold" : "font-medium"}`}>{row.hostname}</span>
@@ -203,7 +196,7 @@ function HostFlatRowImpl(props: HostFlatRowProps) {
         )}
         {cols.addresses && (
           <td className={`${td} whitespace-normal`}>
-            <HostAddresses row={row} highlightIfaceId={hitIfaceId} lines={density === "compact" ? "one" : "addressed"} />
+            <HostAddresses row={row} lines={density === "compact" ? "one" : "addressed"} />
           </td>
         )}
         {cols.labels && (
@@ -224,7 +217,7 @@ function HostFlatRowImpl(props: HostFlatRowProps) {
         )}
         {/* Phone (<md): the desktop cells hide and this one card stands in. */}
         <td className="hidden max-md:block border-b border-foreground/[0.05]">
-          <HostFlatCard row={row} siteName={site} open={open} tree={tree} isNode={isNode} hitIfaceId={hitIfaceId} density={density} />
+          <HostFlatCard row={row} siteName={site} open={open} tree={tree} isNode={isNode} density={density} />
         </td>
       </tr>
       {open && (

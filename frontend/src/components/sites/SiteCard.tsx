@@ -43,26 +43,11 @@ export interface SiteCardProps {
   overview?: SiteOverview;
   peers: SitePeer[];
   now: number;
-  /** Free-text query to mark in the name. */
-  highlight?: string;
 }
 
 const TONE_FILL = { success: "bg-success", warning: "bg-warning", danger: "bg-danger" } as const;
 
 const stop = (e: MouseEvent) => e.stopPropagation();
-
-function Marked({ text, query }: { text: string; query?: string }) {
-  const q = query?.trim();
-  const at = q ? text.toLowerCase().indexOf(q.toLowerCase()) : -1;
-  if (!q || at < 0) return <>{text}</>;
-  return (
-    <>
-      {text.slice(0, at)}
-      <mark className="rounded-[3px] bg-primary/35 px-px text-inherit">{text.slice(at, at + q.length)}</mark>
-      {text.slice(at + q.length)}
-    </>
-  );
-}
 
 function Row({ icon, label, children }: { icon: ReactNode; label: string; children: ReactNode }) {
   return (
@@ -181,7 +166,7 @@ const GHOST =
   "inline-flex h-[30px] items-center gap-1.5 rounded-small px-2.5 text-xs font-medium text-default-500 transition-colors " +
   "hover:bg-content2 hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary/60";
 
-export const SiteCard = memo(function SiteCard({ site, overview, peers, now, highlight }: SiteCardProps) {
+export const SiteCard = memo(function SiteCard({ site, overview, peers, now }: SiteCardProps) {
   const navigate = useNavigate();
   const updated = shortAgo(site.updated_at, now);
   const line = linkLine(site);
@@ -219,7 +204,7 @@ export const SiteCard = memo(function SiteCard({ site, overview, peers, now, hig
                     {site.icon_emoji}
                   </span>
                 )}
-                <Marked text={site.name} query={highlight} />
+                {site.name}
               </Link>
             </h2>
             <span className="ml-auto shrink-0 whitespace-nowrap font-mono text-[11px] tabular-nums text-default-400">

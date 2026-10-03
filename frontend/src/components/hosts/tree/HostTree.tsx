@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef } from "react";
+import { useCallback, useMemo, useRef } from "react";
 import { Folder, Layers, MapPin, Shuffle } from "lucide-react";
 
 import type { HostOverview } from "@/api/schemas";
@@ -22,8 +22,6 @@ export interface HostTreeProps {
   /** Host id whose inline panel is open under its row. */
   openPanelId: string | null;
   onTogglePanel: (hostId: string) => void;
-  /** An exact IP / MAC answer: the owning host's row and interface line. */
-  highlight: { hostId: string; ifaceId: string | null } | null;
   hostsById: HostsById;
   /** Site id → name, the resolver `HostInlinePanel` takes. */
   siteNameById: SiteNameOf;
@@ -126,7 +124,7 @@ interface Ctx {
  * panel and a `group` of its children.
  */
 export function HostTree(props: HostTreeProps) {
-  const { tree, dimmed, expanded, onToggle, openPanelId, onTogglePanel, highlight, density } = props;
+  const { tree, dimmed, expanded, onToggle, openPanelId, onTogglePanel, density } = props;
   const containerRef = useRef<HTMLDivElement>(null);
   const compact = density === "compact";
 
@@ -181,14 +179,6 @@ export function HostTree(props: HostTreeProps) {
   );
   const { tabbableKey, onKeyDown, onFocus, onBlur } = useTreeKeyboard({ items, parents, containerRef, onToggle, onActivate });
 
-  // An IP / MAC answer brings its row into view once the page opened the path.
-  const hitId = highlight?.hostId ?? null;
-  useEffect(() => {
-    if (!hitId) return;
-    const el = containerRef.current?.querySelector(`[${TREE_KEY_ATTR}="${CSS.escape(`host:${hitId}`)}"] > [data-row]`);
-    el?.scrollIntoView({ block: "center" });
-  }, [hitId]);
-
   const render = (nodes: TreeNode[], ctx: Ctx) =>
     nodes.map((n, i) => {
       const last = i === nodes.length - 1;
@@ -237,8 +227,6 @@ export function HostTree(props: HostTreeProps) {
               groupClusterId={ctx.clusterId}
               inAnyOf={ctx.inAnyOf}
               guestCount={host.kind === "physical" ? n.children.length : 0}
-              highlighted={highlight?.hostId === host.id}
-              highlightIfaceId={highlight?.hostId === host.id ? highlight.ifaceId : null}
               panelOpen={openPanelId === host.id}
               onTogglePanel={() => onTogglePanel(host.id)}
               onEdit={props.onEdit}

@@ -22,15 +22,7 @@ function lineTitle(iface: HostOverviewInterface): string {
   return parts.join(" · ");
 }
 
-function Line({
-  iface,
-  highlighted,
-  extra,
-}: {
-  iface: HostOverviewInterface;
-  highlighted: boolean;
-  extra?: ReactNode;
-}) {
+function Line({ iface, extra }: { iface: HostOverviewInterface; extra?: ReactNode }) {
   let addr: ReactNode;
   let tag: string | null;
   // `VLAN 20` / a subnet is a number to scan down a column: mono. The
@@ -51,10 +43,7 @@ function Line({
   }
   return (
     <span
-      className={
-        "flex flex-1 items-baseline gap-2 min-w-0 rounded px-1 -mx-1 " +
-        (highlighted ? "bg-primary/10 ring-1 ring-primary/30" : "")
-      }
+      className="flex flex-1 items-baseline gap-2 min-w-0 rounded px-1 -mx-1"
       title={lineTitle(iface)}
     >
       <span className="font-mono tabular-nums text-[13px] leading-5 min-w-[15ch] shrink-0">{addr}</span>
@@ -81,25 +70,22 @@ function More({ others }: { others: HostOverviewInterface[] }) {
 /**
  * The Addresses column (§3.3), in the backend's order (by IP, IP-less last).
  *
- * - `lines="one"` (compact list rows): ONE address — the search hit when
- *   there is one, else the first interface that has an address or a DHCP
- *   lease — and `+N` for the others, so every row has the same height.
+ * - `lines="one"` (compact list rows): ONE address — the first interface
+ *   that has an address or a DHCP lease — and `+N` for the others, so every row has the same height.
  * - `lines="addressed"` (comfortable list rows, #189): every address on its
  *   own line.
  * - In both, interfaces with no address at all (bond members, bridge ports,
  *   `addressing: none`) are left out of the row while the host has any
  *   address; the inline panel and the detail list them.
- * - `compact`: the first two lines (plus the hit), the rest folded into `+N`.
+ * - `compact`: the first two lines, the rest folded into `+N`.
  * - default: every interface on its own line.
  */
 export function HostAddresses({
   row,
-  highlightIfaceId,
   compact = false,
   lines = "all",
 }: {
   row: HostOverview;
-  highlightIfaceId?: string | null;
   compact?: boolean;
   lines?: "all" | "addressed" | "one";
 }) {
@@ -114,21 +100,17 @@ export function HostAddresses({
     return (
       <span className="flex flex-col min-w-0">
         {pool.map((iface) => (
-          <Line key={iface.id} iface={iface} highlighted={iface.id === highlightIfaceId} />
+          <Line key={iface.id} iface={iface} />
         ))}
       </span>
     );
   }
   if (lines === "one") {
-    const primary = (highlightIfaceId && pool.find((i) => i.id === highlightIfaceId)) || pool[0];
+    const primary = pool[0];
     const others = addressed.filter((i) => i !== primary);
     return (
       <span className="flex min-w-0">
-        <Line
-          iface={primary}
-          highlighted={primary.id === highlightIfaceId}
-          extra={<More others={others} />}
-        />
+        <Line iface={primary} extra={<More others={others} />} />
       </span>
     );
   }
@@ -136,15 +118,13 @@ export function HostAddresses({
   let shown = ifaces;
   if (compact && ifaces.length > COMPACT_LINES) {
     shown = ifaces.slice(0, COMPACT_LINES);
-    const hit = highlightIfaceId ? ifaces.find((i) => i.id === highlightIfaceId) : undefined;
-    if (hit && !shown.includes(hit)) shown = [...shown, hit];
   }
   const hidden = ifaces.length - shown.length;
 
   return (
     <span className="flex flex-col min-w-0">
       {shown.map((iface) => (
-        <Line key={iface.id} iface={iface} highlighted={iface.id === highlightIfaceId} />
+        <Line key={iface.id} iface={iface} />
       ))}
       {hidden > 0 && (
         <span

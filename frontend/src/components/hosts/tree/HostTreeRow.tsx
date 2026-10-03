@@ -205,8 +205,6 @@ export interface HostTreeRowProps {
   inAnyOf: boolean;
   /** VMs drawn under this node (the ones known to run here). */
   guestCount: number;
-  highlighted: boolean;
-  highlightIfaceId: string | null;
   panelOpen: boolean;
   onTogglePanel: () => void;
   onEdit: (row: HostOverview) => void;
@@ -224,11 +222,7 @@ export function HostTreeRow(p: HostTreeRowProps): ReactNode {
   const upd = updatedAgo(row.updated_at);
   const guests = row.kind === "physical" && p.guestCount > 0;
   const fade = frame.dimmed ? "opacity-50" : "";
-  const tone = p.highlighted
-    ? "bg-primary/10 shadow-[inset_3px_0_0_var(--accent)]"
-    : p.panelOpen
-      ? "bg-primary/[0.06]"
-      : "hover:bg-foreground/[0.03]";
+  const tone = p.panelOpen ? "bg-primary/[0.06]" : "hover:bg-foreground/[0.03]";
 
   return (
     <div
@@ -263,7 +257,7 @@ export function HostTreeRow(p: HostTreeRowProps): ReactNode {
       </div>
       {/* 46px = caret + icon + their gaps: phone addresses line up under the hostname. */}
       <div id={addrId(row.id)} className={`col-start-2 md:col-start-auto flex min-w-0 flex-col justify-center pb-2 pl-[46px] md:pl-0 md:pr-2 ${frame.compact ? "md:py-0.5" : "md:py-1.5"} ${fade}`}>
-        <HostAddresses row={row} highlightIfaceId={p.highlightIfaceId} lines={frame.compact ? "one" : "addressed"} />
+        <HostAddresses row={row} lines={frame.compact ? "one" : "addressed"} />
       </div>
       <div className={`relative hidden md:flex items-center justify-end ${fade}`}>
         {upd && (

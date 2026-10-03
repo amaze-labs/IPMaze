@@ -1,16 +1,15 @@
 /**
- * The Wi-Fi list's toolbar: search, the Name / Security sort, the
+ * The Wi-Fi list's toolbar: the Name / Security sort, the
  * `?site=` scope, and the security and band toggles with their counts.
  * Stateless: the page owns every value.
  */
-import type { RefObject } from "react";
-import { MapPin, Search } from "lucide-react";
+import { MapPin } from "lucide-react";
 
 import type { Site } from "@/api/schemas";
 import { Pill } from "@/components/common/Pill";
 import { eyebrow } from "@/components/common/Section";
 import { Segmented } from "@/components/common/Segmented";
-import { SelectInput, SelectItem, TextInput } from "@/components/ui/fields";
+import { SelectInput, SelectItem } from "@/components/ui/fields";
 import { SECURITY_GROUPS, type SecurityGroup } from "@/lib/wifi";
 
 export const WIFI_SORTS = ["name", "security"] as const;
@@ -24,20 +23,18 @@ const SORT_OPTIONS: { id: WifiSort; label: string }[] = [
 export const WIFI_BAND_OPTIONS = ["2.4", "5", "6"] as const;
 
 export interface WifiFilters {
-  search: string;
   siteId: string | null;
   security: SecurityGroup | null;
   band: string | null;
 }
 
-export const emptyWifiFilters: WifiFilters = { search: "", siteId: null, security: null, band: null };
+export const emptyWifiFilters: WifiFilters = { siteId: null, security: null, band: null };
 
 const ALL_SITES = "__all__";
 
 export interface WifisToolbarProps {
   filters: WifiFilters;
   onPatch: (patch: Partial<WifiFilters>) => void;
-  searchRef: RefObject<HTMLInputElement | null>;
   sort: WifiSort;
   onSort: (s: WifiSort) => void;
   /** Sites some Wi-Fi reaches, by name. */
@@ -45,29 +42,10 @@ export interface WifisToolbarProps {
   securityCounts: Record<SecurityGroup, number>;
 }
 
-export function WifisToolbar({ filters, onPatch, searchRef, sort, onSort, sites, securityCounts }: WifisToolbarProps) {
+export function WifisToolbar({ filters, onPatch, sort, onSort, sites, securityCounts }: WifisToolbarProps) {
   return (
     <div className="mb-4 flex flex-col gap-2.5">
       <div className="flex flex-wrap items-center gap-2">
-        <TextInput
-          ref={searchRef}
-          aria-label="Search Wi-Fi"
-          placeholder="Search SSID, description or site"
-          value={filters.search}
-          onValueChange={(search) => onPatch({ search })}
-          isClearable
-          startContent={<Search size={16} />}
-          endContent={
-            filters.search ? undefined : (
-              <kbd className="hidden rounded-small border border-foreground/[0.1] px-1.5 font-mono text-[11px] text-default-400 md:inline">/</kbd>
-            )
-          }
-          autoComplete="off"
-          autoCapitalize="off"
-          autoCorrect="off"
-          spellCheck={false}
-          className="w-full min-w-0 md:w-auto md:min-w-[260px] md:flex-1"
-        />
         <div className="flex items-center gap-2 max-md:w-full max-md:justify-between">
           <span className={`shrink-0 ${eyebrow}`}>Sort</span>
           <Segmented label="Sort Wi-Fi" value={sort} onChange={onSort} options={SORT_OPTIONS} />

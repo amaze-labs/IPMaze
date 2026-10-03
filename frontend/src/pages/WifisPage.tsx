@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Spinner } from "@heroui/react";
 import { Network as NetworkIcon, Plus, RefreshCw, Router, Wifi as WifiIcon } from "lucide-react";
@@ -23,7 +23,6 @@ import {
 import { usePersistedChoice } from "@/lib/usePersistedChoice";
 import { useSiteScopedFilters } from "@/lib/useSiteScope";
 import { SECURITY_RANK, bandNumber, parseBands, securityGroup, type SecurityGroup } from "@/lib/wifi";
-import { useSearchShortcut } from "@/lib/useSearchShortcut";
 
 const NO_WIFIS: Wifi[] = [];
 const NO_OVERVIEW: WifiOverview[] = [];
@@ -38,7 +37,6 @@ export function WifisPage() {
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<Wifi | null>(null);
   const [joining, setJoining] = useState<Wifi | null>(null);
-  const searchRef = useRef<HTMLInputElement>(null);
 
   const wifisQuery = useQuery({ queryKey: ["wifis"], queryFn: listWifis });
   // The overview also moves when a network or an AP changes elsewhere;
@@ -65,16 +63,11 @@ export function WifisPage() {
   }, [wifis]);
 
   const shown = useMemo(() => {
-    const q = filters.search.trim().toLowerCase();
     const rows = wifis.filter((w) => {
       const o = overviewById.get(w.id);
       if (filters.security && securityGroup(w.security) !== filters.security) return false;
       if (filters.band && !parseBands(w.band).some((b) => bandNumber(b) === filters.band)) return false;
       if (filters.siteId && !o?.sites.some((s) => s.site_id === filters.siteId)) return false;
-      if (q) {
-        const hay = [w.ssid, w.description ?? "", ...(o?.sites.map((s) => s.name) ?? [])].join("\n").toLowerCase();
-        if (!hay.includes(q)) return false;
-      }
       return true;
     });
     return rows.sort((a, b) => {
@@ -86,9 +79,6 @@ export function WifisPage() {
     });
   }, [wifis, overviewById, filters, sort]);
 
-  // "/" focuses the search, Esc clears it.
-  useSearchShortcut(searchRef, { onEscape: () => setFilters({ ...filters, search: "" }) });
-
   const openCreate = () => {
     setEditing(null);
     setFormOpen(true);
@@ -99,7 +89,7 @@ export function WifisPage() {
   };
 
   const pillsSet = filters.siteId !== null || filters.security !== null || filters.band !== null;
-  const filtered = filters.search.trim() !== "" || pillsSet;
+  const filtered = pillsSet;
 
   let body;
   if (wifisQuery.isLoading || overviewQuery.isLoading) {
@@ -157,7 +147,6 @@ export function WifisPage() {
           <WifisToolbar
             filters={filters}
             onPatch={patch}
-            searchRef={searchRef}
             sort={sort}
             onSort={setSort}
             sites={reachedSites}
@@ -174,9 +163,9 @@ export function WifisPage() {
           {shown.length === 0 ? (
             <NoMatches
               plural="Wi-Fi networks"
-              hint={pillsSet ? "Nothing matches these filters." : "Nothing matches this search."}
+              hint="Nothing matches these filters."
               onClear={() => setFilters(emptyWifiFilters)}
-              clearLabel={pillsSet ? "Clear filters" : "Clear search"}
+              clearLabel="Clear filters"
             />
           ) : (
             <>

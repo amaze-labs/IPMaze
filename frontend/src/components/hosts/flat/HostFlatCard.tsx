@@ -16,7 +16,6 @@ export function HostFlatCard({
   open,
   tree,
   isNode,
-  hitIfaceId,
   density,
 }: {
   row: HostOverview;
@@ -25,7 +24,6 @@ export function HostFlatCard({
   open: boolean;
   tree: "mid" | "last" | null;
   isNode: boolean;
-  hitIfaceId: string | null;
   density: FlatDensity;
 }) {
   const line = tree
@@ -34,7 +32,7 @@ export function HostFlatCard({
       } after:absolute after:left-7 after:top-5 after:w-2.5 after:border-t after:border-default-300`
     : "px-4";
   return (
-    <div className={`py-2.5 ${line} ${hitIfaceId ? "shadow-[inset_3px_0_0_var(--accent)]" : ""}`}>
+    <div className={`py-2.5 ${line}`}>
       <div className="flex items-center gap-2 min-w-0">
         <KindIcon kind={row.kind} size={15} />
         <span className={`font-mono text-[13px] text-foreground truncate ${isNode ? "font-semibold" : "font-medium"}`}>{row.hostname}</span>
@@ -46,7 +44,7 @@ export function HostFlatCard({
         Site · {row.site_id ? (siteName ?? "Unknown site") : "Unplaced"}
       </div>
       <div className="mt-1">
-        <HostAddresses row={row} highlightIfaceId={hitIfaceId} lines={density === "compact" ? "one" : "addressed"} />
+        <HostAddresses row={row} lines={density === "compact" ? "one" : "addressed"} />
       </div>
     </div>
   );

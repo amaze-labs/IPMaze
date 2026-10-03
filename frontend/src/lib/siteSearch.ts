@@ -1,30 +1,13 @@
 /**
- * Search over sites (spec §3.2 toolbar). Pure: no React, no I/O.
- *
- * - free text (`matchSite`): case-insensitive substring over name,
- *   description, ISP (from the latest speedtest) and the public addresses;
- * - an exact address (`findSiteForIp`): the site whose network, subscribed
- *   public subnet or reported public IP contains it, so the page can
- *   print "10.10.20.43 is in 10.10.20.0/24 at Azzate" in its answer strip.
+ * The site an address belongs to (`findSiteForIp`): the one whose network,
+ * subscribed public subnet or reported public IP contains it — what the
+ * global search lists under Sites for an address (#206). Pure: no React,
+ * no I/O.
  */
 import type { Network, Site } from "@/api/schemas";
 import { canonicalIp } from "@/lib/hostSearch";
 import { ipInCidr, looksLikeIp } from "@/lib/ip";
 import { findOwningNetwork } from "@/lib/ipSearch";
-
-/** Free-text match. An empty (or blank) query matches everything. */
-export function matchSite(site: Site, text: string): boolean {
-  const q = text.trim().toLowerCase();
-  if (!q) return true;
-  const hay: (string | null | undefined)[] = [
-    site.name,
-    site.description,
-    site.latest_speedtest?.isp,
-    site.current_public_ip,
-    site.public_subnet,
-  ];
-  return hay.some((h) => !!h && h.toLowerCase().includes(q));
-}
 
 export type SiteIpHit =
   | { site: Site; network: Network; public?: undefined }

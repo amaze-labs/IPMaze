@@ -1,24 +1,19 @@
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { useNavigate } from "react-router-dom";
 import { Spinner } from "@heroui/react";
 import { MapPin, Plus, RefreshCw } from "lucide-react";
 
-import { listNetworks } from "@/api/endpoints/networks";
 import { SITES_OVERVIEW_KEY, listSites, listSitesOverview } from "@/api/endpoints/sites";
 import type { Site, SiteOverview } from "@/api/schemas";
 import { useTenant } from "@/auth/TenantContext";
-import { EmptyState, NoMatches } from "@/components/common/EmptyState";
+import { EmptyState } from "@/components/common/EmptyState";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { SiteCard, type SitePeer } from "@/components/sites/SiteCard";
 import { SiteFormModal } from "@/components/sites/SiteFormModal";
-import { SITE_SORTS, SitesToolbar, type SiteAnswer, type SiteSort } from "@/components/sites/SitesToolbar";
+import { SITE_SORTS, SitesToolbar, type SiteSort } from "@/components/sites/SitesToolbar";
 import { Button } from "@/components/ui/Button";
-import { looksLikeIp } from "@/lib/ip";
-import { findSiteForIp, matchSite } from "@/lib/siteSearch";
 import { useNow } from "@/lib/useNow";
 import { usePersistedChoice } from "@/lib/usePersistedChoice";
-import { useSearchShortcut } from "@/lib/useSearchShortcut";
 
 const NO_SITES: Site[] = [];
 const NO_OVERVIEW: SiteOverview[] = [];
@@ -50,25 +45,16 @@ function peersBySite(overview: SiteOverview[], sites: Map<string, Site>): Map<st
 const NO_PEERS: SitePeer[] = [];
 
 export function SitesPage() {
-  const navigate = useNavigate();
   const { canWrite } = useTenant();
-  const searchRef = useRef<HTMLInputElement>(null);
   const now = useNow();
 
   const [createOpen, setCreateOpen] = useState(false);
-  const [search, setSearch] = useState("");
   const [storedSort, setSort] = usePersistedChoice<SiteSort>("ipmaze.sites.sort", SITE_SORTS, "name");
 
   const sitesQuery = useQuery({ queryKey: ["sites"], queryFn: listSites });
   const overviewQuery = useQuery({ queryKey: SITES_OVERVIEW_KEY, queryFn: listSitesOverview });
   const sites = sitesQuery.data ?? NO_SITES;
   const overview = overviewQuery.data ?? NO_OVERVIEW;
-
-  // An address query needs the networks to say which site owns it. Fetched
-  // only then (and cached under the key the Networks page already uses).
-  const q = search.trim();
-  const ipQuery = looksLikeIp(q);
-  const networksQuery = useQuery({ queryKey: ["networks"], queryFn: listNetworks, enabled: ipQuery });
 
   const sitesById = useMemo(() => new Map(sites.map((s) => [s.id, s])), [sites]);
   const overviewById = useMemo(() => new Map(overview.map((o) => [o.site_id, o])), [overview]);
@@ -78,30 +64,10 @@ export function SitesPage() {
   // offered only when some site has one, and a stored choice of it reads as
   // Name meanwhile (kept, not overwritten: it comes back with the data).
   const withSpeedtest = useMemo(() => sites.some((s) => s.latest_speedtest), [sites]);
-  const withIsp = useMemo(() => sites.some((s) => s.latest_speedtest?.isp), [sites]);
   const sort: SiteSort = storedSort === "seen" && !withSpeedtest ? "name" : storedSort;
 
-  const answer = useMemo<SiteAnswer | null>(() => {
-    if (!ipQuery) return null;
-    if (!networksQuery.data) {
-      if (!networksQuery.isError) return { state: "pending", query: q };
-      // The networks failed to load: the public addresses can still answer.
-      const hit = findSiteForIp(q, sites, []);
-      return hit
-        ? { state: "hit", query: q, hit, networksUnchecked: true }
-        : { state: "miss", query: q, networksUnchecked: true };
-    }
-    const hit = findSiteForIp(q, sites, networksQuery.data);
-    return hit ? { state: "hit", query: q, hit } : { state: "miss", query: q };
-  }, [ipQuery, q, sites, networksQuery.data, networksQuery.isError]);
-
   const shown = useMemo(() => {
-    let list: Site[];
-    if (answer?.state === "hit") list = [answer.hit.site];
-    else if (answer?.state === "miss") list = [];
-    else if (answer?.state === "pending") list = [...sites];
-    else list = sites.filter((s) => matchSite(s, q));
-
+    const list = [...sites];
     const pct = (s: Site) => {
       const o = overviewById.get(s.id);
       return o && o.usable > 0 ? o.allocated / o.usable : -1;
@@ -121,16 +87,7 @@ export function SitesPage() {
       seen: (a, b) => seen(b) - seen(a) || byName(a, b),
     };
     return list.sort(cmp[sort]);
-  }, [answer, sites, q, sort, overviewById]);
-
-  // ---- keyboard: "/" focuses the search, Esc clears it, Enter opens a lone result
-  const only = q && shown.length === 1 ? shown[0].id : null;
-  useSearchShortcut(searchRef, {
-    onEscape: () => setSearch(""),
-    onEnter: () => {
-      if (only) navigate(`/sites/${only}`);
-    },
-  });
+  }, [sites, sort, overviewById]);
 
   let body;
   if (sitesQuery.isLoading || overviewQuery.isLoading) {
@@ -159,7 +116,7 @@ export function SitesPage() {
     );
   }
 
-  const count = q ? `${shown.length} / ${sites.length}` : String(sites.length);
+  const count = String(sites.length);
 
   return (
     <div className="animate-fade-in">
@@ -183,16 +140,7 @@ export function SitesPage() {
 
       {body ?? (
         <>
-          <SitesToolbar
-            search={search}
-            onSearch={setSearch}
-            searchRef={searchRef}
-            sort={sort}
-            onSort={setSort}
-            answer={answer}
-            withSpeedtest={withSpeedtest}
-            withIsp={withIsp}
-          />
+          <SitesToolbar sort={sort} onSort={setSort} withSpeedtest={withSpeedtest} />
           {overviewQuery.isError && (
             <p className="mb-3 flex flex-wrap items-center gap-x-2 gap-y-1 px-1 text-xs text-default-400">
               <span>Couldn&apos;t load the sites&apos; totals: networks, hosts and tunnels are not shown.</span>
@@ -201,29 +149,19 @@ export function SitesPage() {
               </button>
             </p>
           )}
-          {shown.length === 0 ? (
-            <NoMatches
-              plural="sites"
-              hint={answer ? "No site owns this address." : "Nothing matches this search."}
-              onClear={() => setSearch("")}
-              clearLabel="Clear search"
-            />
-          ) : (
-            <div className="@container">
-              <div className="grid grid-cols-1 gap-3.5 @2xl:grid-cols-2 @5xl:grid-cols-3">
-                {shown.map((site) => (
-                  <SiteCard
-                    key={site.id}
-                    site={site}
-                    overview={overviewById.get(site.id)}
-                    peers={peers.get(site.id) ?? NO_PEERS}
-                    now={now}
-                    highlight={ipQuery ? undefined : q}
-                  />
-                ))}
-              </div>
+          <div className="@container">
+            <div className="grid grid-cols-1 gap-3.5 @2xl:grid-cols-2 @5xl:grid-cols-3">
+              {shown.map((site) => (
+                <SiteCard
+                  key={site.id}
+                  site={site}
+                  overview={overviewById.get(site.id)}
+                  peers={peers.get(site.id) ?? NO_PEERS}
+                  now={now}
+                />
+              ))}
             </div>
-          )}
+          </div>
         </>
       )}
 

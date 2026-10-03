@@ -2,7 +2,7 @@
  * Flat mode of the hosts list (spec §3.4, exploration A's rows): one dense
  * sortable table, optionally grouped by Site / Cluster / Hypervisor node
  * (`groupHosts`). The page owns every piece of state — sort, collapsed
- * groups, the open panel, the search highlight — so switching Tree ↔ Flat
+ * groups, the open panel — so switching Tree ↔ Flat
  * or regrouping never loses it.
  */
 import { useMemo, type CSSProperties } from "react";
@@ -36,8 +36,6 @@ export interface HostFlatTableProps {
   onToggleGroup: (key: string) => void;
   openPanelId: string | null;
   onTogglePanel: (hostId: string) => void;
-  /** Exact IP/MAC search hit: that row is marked and the line highlighted. */
-  highlight: { hostId: string; ifaceId: string } | null;
   /** The UNFILTERED overview by id: node names, guests, placement. */
   hostsById: HostsById;
   /** Site id → name (same resolver the inline panel takes). Keep it stable. */
@@ -187,7 +185,6 @@ export function HostFlatTable({
   onToggleGroup,
   openPanelId,
   onTogglePanel,
-  highlight,
   hostsById,
   siteNameById,
   density,
@@ -315,7 +312,6 @@ export function HostFlatTable({
                         isNode={isNode}
                         open={openPanelId === h.id}
                         editPending={editPendingId === h.id}
-                        hitIfaceId={highlight?.hostId === h.id ? highlight.ifaceId : null}
                       />
                     );
                     // An "any of" group has no node row: its header is the

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Spinner } from "@heroui/react";
 import { Network as NetworkIcon, RefreshCw, Trash2 } from "lucide-react";
@@ -11,7 +11,7 @@ import { listWifis } from "@/api/endpoints/wifis";
 import { listLabels } from "@/api/endpoints/labels";
 import { listClusters } from "@/api/endpoints/clusters";
 import type { Network, NetworkUsage, OverlayRoute } from "@/api/schemas";
-import { NetworkListPane, type IpSearchHit, type NetworkSort } from "@/components/networks/split/NetworkListPane";
+import { NetworkListPane, type NetworkSort } from "@/components/networks/split/NetworkListPane";
 import NetworkDetailPane from "@/components/networks/split/NetworkDetailPane";
 import { NetworkFormModal } from "@/components/networks/NetworkFormModal";
 import { HostFormModal } from "@/components/hosts/HostFormModal";
@@ -21,12 +21,11 @@ import { SplitListShell } from "@/components/common/SplitList";
 import { useFullBleedLayout } from "@/components/layout/PageLayoutContext";
 import { useTenant } from "@/auth/TenantContext";
 import { useKeepSite, useSiteScopedFilters } from "@/lib/useSiteScope";
-import { findOwningNetwork, looksLikeIp } from "@/lib/ipSearch";
+import { looksLikeIp } from "@/lib/ipSearch";
 import { ipInCidr } from "@/lib/ip";
 import { intToIp, ipToInt } from "@/lib/subnet";
 import { aggregateUsage } from "@/lib/utilization";
 import { advertisedNetworkIds, deriveSupernets, overlayNetworkIds } from "@/lib/overlaySupernets";
-import { useSearchShortcut } from "@/lib/useSearchShortcut";
 
 interface Filters {
   siteId: string | null;
@@ -140,79 +139,21 @@ export function NetworksPage() {
     window.scrollTo(0, networkId ? 0 : listScrollY.current);
   }, [networkId]);
 
-  // ---- search ------------------------------------------------------------
-  const [search, setSearch] = useState("");
+  // ---- an address to point at ----------------------------------------------
+  // The global search opens a network found by an address as
+  // `/networks/:id?ip=…` (#206): that address is highlighted on its map.
   const [sort, setSort] = useState<NetworkSort>("site");
-  const [highlightIp, setHighlightIp] = useState<string | null>(null);
-  const searchInputRef = useRef<HTMLInputElement | null>(null);
-
-  const trimmed = search.trim();
-  // Canonical once (`10.10.20.044` → `10.10.20.44`): the owner compare, the
-  // highlight and the answer all use the form the API returns. Anything that
-  // is not a valid IPv4 (IPv6, `999.1.1.1`) stays as typed and simply finds
-  // no network.
-  const ipQuery = useMemo(() => {
-    if (!looksLikeIp(trimmed)) return null;
-    const n = ipToInt(trimmed);
-    return Number.isNaN(n) ? trimmed : intToIp(n);
-  }, [trimmed]);
-  // Searched across every network, so an IP of another site still resolves.
-  // A network being deleted is no hit: its addresses would refetch into a 404.
-  const hitNetwork = useMemo(() => {
-    const n = ipQuery ? findOwningNetwork(ipQuery, networks) : null;
-    return n && n.id === deletedId ? null : n;
-  }, [ipQuery, networks, deletedId]);
-  // The owner comes from the HIT network's addresses, which is the selected
-  // network's query whenever the two are the same (one cache entry).
-  const hitAddressesQ = useQuery({
-    queryKey: ["networks", hitNetwork?.id ?? null, "addresses"],
-    queryFn: () => listNetworkAddresses(hitNetwork!.id),
-    enabled: !!hitNetwork,
-  });
-  const searchHit: IpSearchHit | null = useMemo(() => {
-    if (!ipQuery) return null;
-    const address = hitNetwork ? hitAddressesQ.data?.find((a) => a.ip === ipQuery) ?? null : null;
-    const pending = !!hitNetwork && hitAddressesQ.isLoading;
-    // A failed owner lookup is not "free" either, and not "checking…" forever:
-    // it says so (a refetch that succeeds clears it).
-    const failed = !!hitNetwork && !address && hitAddressesQ.isError;
-    return { ip: ipQuery, network: hitNetwork, address, pending, failed };
-  }, [ipQuery, hitNetwork, hitAddressesQ.data, hitAddressesQ.isLoading, hitAddressesQ.isError]);
-
-  // A dotted quad selects its network — once per query, so clicking another
-  // row afterwards is not undone. `replace`: typing an address is not a trail
-  // of history entries. On phones the list IS the page, so the selection
-  // there waits for Enter (below) instead of whisking the search box away.
-  // Refs, not deps: `navigate` (hence `select`) changes identity on every
-  // navigation, and re-running this on a row click would bounce the
-  // selection straight back to the search hit.
-  const selectRef = useRef(select);
-  selectRef.current = select;
-  const hitNetworkId = hitNetwork?.id ?? null;
-  const prevIpQuery = useRef<string | null>(null);
-  useEffect(() => {
-    const had = prevIpQuery.current;
-    prevIpQuery.current = ipQuery;
-    if (!ipQuery) {
-      if (had) setHighlightIp(null);
-      return;
-    }
-    setHighlightIp(hitNetworkId ? ipQuery : null);
-    if (hitNetworkId && hitNetworkId !== networkIdRef.current && isSplit()) selectRef.current(hitNetworkId, true);
-  }, [ipQuery, hitNetworkId]);
-
-  // "/" focuses the search, Esc clears it, Enter opens the network the
-  // search hit.
-  useSearchShortcut(searchInputRef, {
-    onEscape: () => {
-      setSearch("");
-      setHighlightIp(null);
-    },
-    onEnter: () => {
-      // Already open: a second push would only duplicate the history entry.
-      if (hitNetworkId && hitNetworkId !== networkIdRef.current) selectRef.current(hitNetworkId);
-    },
-  });
+  const [params] = useSearchParams();
+  const ipParam = useMemo(() => {
+    const raw = params.get("ip")?.trim() ?? "";
+    if (!looksLikeIp(raw)) return null;
+    // Canonical (`10.10.20.044` → `10.10.20.44`), the form the API returns.
+    const n = ipToInt(raw);
+    return Number.isNaN(n) ? null : intToIp(n);
+  }, [params]);
+  // The map also points at an address on a click; the link seeds it.
+  const [highlightIp, setHighlightIp] = useState<string | null>(ipParam);
+  useEffect(() => setHighlightIp(ipParam), [ipParam]);
 
   // A highlight only means something inside the network on screen (the map's
   // readout would otherwise offer "Add host here" for a foreign address).
@@ -291,16 +232,12 @@ export function NetworksPage() {
       <NetworkListPane
         networks={scoped}
         sites={sites}
-        wifis={wifis}
         usageById={usageById}
         supernets={supernets}
         advertisedIds={advertisedIds}
         overlayIds={overlayIds}
         selectedId={networkId}
         onSelect={select}
-        search={search}
-        onSearchChange={setSearch}
-        searchHit={searchHit}
         sort={sort}
         onSortChange={setSort}
         siteId={filters.siteId}
@@ -309,7 +246,6 @@ export function NetworksPage() {
         canWrite={canWrite}
         onAdd={() => setCreateOpen(true)}
         onAddHostAt={onAddHostAtList}
-        searchInputRef={searchInputRef}
       />
     );
   }

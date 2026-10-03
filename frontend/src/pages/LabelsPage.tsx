@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { RefreshCw, Tag, Trash2 } from "lucide-react";
@@ -16,7 +16,6 @@ import { LabelFormModal } from "@/components/labels/LabelFormModal";
 import LabelDetailPane from "@/components/labels/split/LabelDetailPane";
 import { LabelListPane } from "@/components/labels/split/LabelListPane";
 import { hostCounts } from "@/lib/labelStats";
-import { useSearchShortcut } from "@/lib/useSearchShortcut";
 
 const NO_LABELS: Label[] = [];
 const NO_ROWS: HostOverview[] = [];
@@ -32,8 +31,6 @@ export function LabelsPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { canWrite } = useTenant();
-  const searchRef = useRef<HTMLInputElement>(null);
-  const [search, setSearch] = useState("");
 
   const labelsQ = useQuery({ queryKey: ["labels"], queryFn: listLabels });
   const rowsQ = useQuery({ queryKey: ["hosts", "overview"], queryFn: listHostsOverview });
@@ -46,20 +43,13 @@ export function LabelsPage() {
   const counts = useMemo(() => hostCounts(rows), [rows]);
 
   const shown = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    const matches = (l: Label) =>
-      !q ||
-      l.name.toLowerCase().includes(q) ||
-      (l.description ?? "").toLowerCase().includes(q) ||
-      rows.some((r) => r.hostname.toLowerCase().includes(q) && r.labels.some((x) => x.id === l.id));
-    return labels
-      .filter(matches)
+    return [...labels]
       .sort(
         (a, b) =>
           (counts.get(b.id) ?? 0) - (counts.get(a.id) ?? 0) ||
           a.name.localeCompare(b.name, undefined, { sensitivity: "base" })
       );
-  }, [labels, rows, counts, search]);
+  }, [labels, counts]);
 
   const selected = labels.find((l) => l.id === labelId);
   const notFound = !!labelId && labelsQ.isSuccess && !selected;
@@ -80,9 +70,6 @@ export function LabelsPage() {
       navigate("/labels");
     },
   });
-
-  // "/" focuses the search, Esc clears it.
-  useSearchShortcut(searchRef, { onEscape: () => setSearch("") });
 
   const openCreate = () => {
     setEditing(null);
@@ -129,9 +116,6 @@ export function LabelsPage() {
           counts={counts}
           total={labels.length}
           selectedId={labelId}
-          search={search}
-          onSearch={setSearch}
-          searchRef={searchRef}
           canWrite={canWrite}
           onCreate={openCreate}
         />

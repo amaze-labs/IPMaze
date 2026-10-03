@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { RefreshCw, Trash2, Waypoints } from "lucide-react";
@@ -18,7 +18,6 @@ import { VipFormModal } from "@/components/vips/VipFormModal";
 import VipDetailPane from "@/components/vips/split/VipDetailPane";
 import { VipListPane } from "@/components/vips/split/VipListPane";
 import { useKeepSite, useSiteScopedFilters } from "@/lib/useSiteScope";
-import { useSearchShortcut } from "@/lib/useSearchShortcut";
 
 const NO_VIPS: Vip[] = [];
 const NO_NETWORKS: Network[] = [];
@@ -43,8 +42,6 @@ export function VipsPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { canWrite } = useTenant();
-  const searchRef = useRef<HTMLInputElement>(null);
-  const [search, setSearch] = useState("");
   const [filters, setFilters] = useSiteScopedFilters<Filters>({ siteId: null });
   const onSiteChange = useCallback((siteId: string | null) => setFilters({ siteId }), [setFilters]);
   const keepSite = useKeepSite();
@@ -66,16 +63,6 @@ export function VipsPage() {
     () => (filters.siteId ? vips.filter((v) => networks.get(v.network_id)?.site_id === filters.siteId) : vips),
     [vips, networks, filters.siteId]
   );
-  const shown = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    if (!q) return scoped;
-    return scoped.filter((v) =>
-      [v.hostname, v.ip, v.description ?? "", v.cluster_id ? (clusters.get(v.cluster_id)?.name ?? "") : "", networks.get(v.network_id)?.subnet ?? ""]
-        .join("\n")
-        .toLowerCase()
-        .includes(q)
-    );
-  }, [scoped, search, clusters, networks]);
 
   // Looked up in ALL VIPs, not the scoped ones: `?site=A` with a selected
   // VIP of site B keeps B in the detail pane.
@@ -100,9 +87,6 @@ export function VipsPage() {
       navigate(keepSite("/vips"));
     },
   });
-
-  // "/" focuses the search, Esc clears it.
-  useSearchShortcut(searchRef, { onEscape: () => setSearch("") });
 
   // Loading and error keep the list pane's heading; the detail side waits.
   const loading = vipsQ.isLoading || networksQ.isLoading;
@@ -140,7 +124,7 @@ export function VipsPage() {
     <div className="flex min-h-0 w-full flex-1">
       <div className={detailOnPhone ? "hidden md:flex md:min-h-0 md:flex-col" : "flex w-full flex-col md:w-auto md:min-h-0"}>
         <VipListPane
-          vips={shown}
+          vips={scoped}
           scopedCount={scoped.length}
           total={vips.length}
           networks={networks}
@@ -150,9 +134,6 @@ export function VipsPage() {
           vipHref={(id) => keepSite(`/vips/${id}`)}
           clusters={clusters}
           selectedId={vipId}
-          search={search}
-          onSearch={setSearch}
-          searchRef={searchRef}
           canWrite={canWrite}
           onCreate={() => {
             setEditing(null);

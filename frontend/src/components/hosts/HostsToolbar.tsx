@@ -1,27 +1,23 @@
 /**
- * The hosts list's toolbar (spec §3.2): search with the IP / MAC answer
- * strip, Tree | Flat, Expand / Collapse all (tree) or Group by + phone sort
+ * The hosts list's toolbar (spec §3.2): Tree | Flat, Expand / Collapse all (tree) or Group by + phone sort
  * (flat), density; then the site scope and the kind / label /
  * integration-owned pills — the last only when some host is mirrored by an
- * integration (`withMirrored`, #190). Stateless: the page owns every value.
+ * integration (`withMirrored`, #190). No search of its own (#206): the
+ * global search finds a host. Stateless: the page owns every value.
  */
-import type { ReactNode, RefObject } from "react";
-import { Link } from "react-router-dom";
-import { ArrowDownUp, ChevronsDownUp, ChevronsUpDown, Cpu, HardDrive, ListTree, MapPin, RefreshCw, Rows3, Rows4, Search, Table2 } from "lucide-react";
+import { ArrowDownUp, ChevronsDownUp, ChevronsUpDown, Cpu, HardDrive, ListTree, MapPin, RefreshCw, Rows3, Rows4, Table2 } from "lucide-react";
 
 import type { HostKind, Ref, Site } from "@/api/schemas";
 import { Segmented } from "@/components/common/Segmented";
 import { Button } from "@/components/ui/Button";
-import { SelectInput, SelectItem, TextInput } from "@/components/ui/fields";
+import { SelectInput, SelectItem } from "@/components/ui/fields";
 import type { GroupBy } from "@/lib/hostTree";
-import { canonicalIp } from "@/lib/hostSearch";
 import { labelColor } from "@/lib/labelColor";
 import { cn } from "@/lib/utils";
 import { Pill } from "@/components/common/Pill";
 import { eyebrow } from "@/components/common/Section";
 import type { HostSort, HostSortKey } from "./flat/HostFlatTable";
-import { useHostHref } from "./parts/HostBits";
-import type { AddressHit, HostsFilters } from "./useHostsFilters";
+import type { HostsFilters } from "./useHostsFilters";
 
 export type HostsView = "tree" | "flat";
 export type HostsDensity = "comfortable" | "compact";
@@ -29,9 +25,6 @@ export type HostsDensity = "comfortable" | "compact";
 export interface HostsToolbarProps {
   filters: HostsFilters;
   onPatch: (p: Partial<HostsFilters>) => void;
-  searchRef: RefObject<HTMLInputElement | null>;
-  hit: AddressHit | null;
-  onOpenHit: (hostId: string) => void;
   /** Labels carried by at least one host, by name. */
   labels: Ref[];
   /** Some host (any, not just the scoped ones) has `external_source`:
@@ -70,54 +63,8 @@ const SORT_OPTIONS: { id: HostSortKey; label: string }[] = [
 const ALL_SITES = "__all__";
 
 
-/** "10.10.20.43 is eth0 on k8s-w-03 (Servers · VLAN 20)" / "no host owns …". */
-function AnswerStrip({ hit, onOpen }: { hit: AddressHit; onOpen: (hostId: string) => void }) {
-  const hostHref = useHostHref();
-  const mono = "font-mono font-medium tabular-nums text-foreground";
-  if (!hit.owner) {
-    return (
-      <>
-        <span className="text-warning">no host owns</span> <span className={mono}>{hit.query}</span>
-      </>
-    );
-  }
-  const { host, iface } = hit.owner;
-  const net = iface.network;
-  const where = net
-    ? [net.description || net.subnet, net.vlan !== null ? `VLAN ${net.vlan}` : net.description ? net.subnet : null]
-        .filter(Boolean)
-        .join(" · ")
-    : "no network";
-  return (
-    <>
-      <span className={mono}>{canonicalIp(hit.query) ? iface.ip : (iface.mac ?? hit.query)}</span> is{" "}
-      <code className="rounded-small bg-foreground/[0.06] px-1 font-mono text-foreground">{iface.label}</code> on{" "}
-      {hit.hidden ? (
-        // Not drawn, so there is no panel to open under it: go to the host.
-        <Link
-          to={hostHref(host.id)}
-          className="font-mono font-medium text-link hover:underline focus-visible:outline-none focus-visible:underline"
-        >
-          {host.hostname}
-        </Link>
-      ) : (
-        <button
-          type="button"
-          onClick={() => onOpen(host.id)}
-          className="font-mono font-medium text-link hover:underline focus-visible:outline-none focus-visible:underline"
-        >
-          {host.hostname}
-        </button>
-      )}{" "}
-      ({where})
-      {hit.hidden && <span className="text-default-400"> — hidden by the current filters</span>}
-    </>
-  );
-}
-
 export function HostsToolbar(p: HostsToolbarProps) {
   const { filters, onPatch } = p;
-  const q = filters.search;
   const toggleLabel = (id: string) =>
     onPatch({ labelIds: filters.labelIds.includes(id) ? filters.labelIds.filter((x) => x !== id) : [...filters.labelIds, id] });
   const toggleKind = (k: HostKind) => onPatch({ kind: filters.kind === k ? null : k });
@@ -127,26 +74,6 @@ export function HostsToolbar(p: HostsToolbarProps) {
   return (
     <div className="mb-4 flex flex-col gap-2.5">
       <div className="flex flex-wrap items-center gap-2">
-        <TextInput
-          ref={p.searchRef}
-          aria-label="Search hosts"
-          placeholder="Search hostname, IP, MAC or label"
-          value={q}
-          onValueChange={(v) => onPatch({ search: v })}
-          isClearable
-          startContent={<Search size={16} />}
-          endContent={
-            q ? undefined : (
-              <kbd className="hidden rounded-small border border-foreground/[0.1] px-1.5 font-mono text-[11px] text-default-400 md:inline">/</kbd>
-            )
-          }
-          inputClassName={/^[\d.:a-fA-F-]+$/.test(q.trim()) && /\d/.test(q) ? "font-mono text-[13px] tabular-nums" : undefined}
-          autoComplete="off"
-          autoCapitalize="off"
-          autoCorrect="off"
-          spellCheck={false}
-          className="w-full min-w-0 md:w-auto md:min-w-[260px] md:flex-1"
-        />
         <Segmented
           label="View"
           value={p.view}
@@ -219,11 +146,6 @@ export function HostsToolbar(p: HostsToolbarProps) {
         </Button>
       </div>
 
-      {p.hit && (
-        <p aria-live="polite" className="px-1 text-xs leading-relaxed text-default-400">
-          <AnswerStrip hit={p.hit} onOpen={p.onOpenHit} />
-        </p>
-      )}
 
       <div className="flex flex-col gap-2 md:flex-row md:flex-wrap md:items-center">
         {/* The ?site= scope, visible and clearable; "All sites" is an item
