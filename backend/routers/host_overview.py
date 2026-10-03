@@ -41,6 +41,7 @@ from models import (
     Overlay,
 )
 from routers._host_site import derive_host_sites
+from routers._iface_label import interface_label
 from routers._iface_order import interface_sort_key
 from routers._scope import scope_list
 
@@ -87,7 +88,10 @@ class OverviewBridge(BaseModel):
 
 class OverviewInterface(BaseModel):
     id: UUID
-    name: str
+    # The recorded name, null when the device exposes none (#201); `label`
+    # is what to call it on screen (`routers/_iface_label.py`).
+    name: Optional[str]
+    label: str
     ip: Optional[str]
     mac: Optional[str]
     addressing: str
@@ -131,7 +135,7 @@ class HostOverview(BaseModel):
 def _member_sort_key(i: Interface):
     """Same order as `routers/bonds.py` `_members`: bond_order ASC NULLS
     LAST, then name, then ip."""
-    return (i.bond_order is None, i.bond_order or 0, i.name, i.ip or "")
+    return (i.bond_order is None, i.bond_order or 0, i.name or "", i.ip or "")
 
 
 @router.get("/api/hosts/overview", response_model=list[HostOverview], tags=["hosts"])
@@ -276,7 +280,7 @@ def read_hosts_overview(
             host_id=peer_host.id,
             hostname=peer_host.hostname,
             interface_id=peer.id,
-            interface=peer.name,
+            interface=interface_label(peer, networks_by_id.get(peer.network_id)),
         )
 
     bridges_by_iface: dict[UUID, list[OverviewBridge]] = {}
@@ -290,7 +294,7 @@ def read_hosts_overview(
                 bridge_interface_id=br.id,
                 host_id=br_host.id,
                 hostname=br_host.hostname,
-                interface=br.name,
+                interface=interface_label(br, networks_by_id.get(br.network_id)),
             )
         )
     for lst in bridges_by_iface.values():
@@ -342,6 +346,7 @@ def read_hosts_overview(
             OverviewInterface(
                 id=i.id,
                 name=i.name,
+                label=interface_label(i, networks_by_id.get(i.network_id)),
                 ip=i.ip,
                 mac=i.mac,
                 addressing=i.addressing,

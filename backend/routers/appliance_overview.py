@@ -37,6 +37,7 @@ from models import (
     PanelLayout,
     Wifi,
 )
+from routers._iface_label import interface_label
 from routers._scope import scope_list
 
 router = APIRouter(dependencies=[Depends(get_context)])
@@ -239,7 +240,7 @@ def read_appliances_overview(
                     "hostname": h.hostname,
                     "host_kind": h.kind,
                     "interface_id": i.id,
-                    "interface": i.name,
+                    "interface": interface_label(i, networks.get(i.network_id)),
                     "interface_ip": i.ip,
                     "interface_addressing": i.addressing,
                     "bond_name": b.name if b else None,

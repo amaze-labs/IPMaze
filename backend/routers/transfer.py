@@ -227,7 +227,8 @@ class InterfaceIn(BaseModel):
     # Optional `_ref` so an interface can be the target of an appliance link.
     # Older documents have none; such interfaces simply aren't link-able.
     ref: Optional[str] = Field(default=None, alias="_ref")
-    name: str
+    # Optional since #201: many devices expose no interface name.
+    name: Optional[str] = None
     ip: Optional[str] = None
     mac: Optional[str] = None
     tagged: bool = False
@@ -1035,7 +1036,7 @@ def import_all(
                     else {}
                 ),
             },
-            f"Interface #{idx} ({iface.name})",
+            f"Interface #{idx} ({iface.name or 'unnamed'})",
         )
     for idx, v in enumerate(payload.vips):
         _crud_validate(
@@ -1290,19 +1291,19 @@ def import_all(
         if iface.host_ref not in host_refs:
             raise HTTPException(
                 status_code=422,
-                detail=f"Interface #{idx} ({iface.name}): host_ref '{iface.host_ref}' does not match any host",
+                detail=f"Interface #{idx} ({iface.name or 'unnamed'}): host_ref '{iface.host_ref}' does not match any host",
             )
         if iface.network_ref is None:
             # No network ⇒ no IP (nothing to validate/de-duplicate against).
             if iface.ip is not None:
                 raise HTTPException(
                     status_code=422,
-                    detail=f"Interface #{idx} ({iface.name}): an IP requires a network",
+                    detail=f"Interface #{idx} ({iface.name or 'unnamed'}): an IP requires a network",
                 )
         elif iface.network_ref not in network_refs:
             raise HTTPException(
                 status_code=422,
-                detail=f"Interface #{idx} ({iface.name}): network_ref '{iface.network_ref}' does not match any network",
+                detail=f"Interface #{idx} ({iface.name or 'unnamed'}): network_ref '{iface.network_ref}' does not match any network",
             )
         # Same addressing invariants the API enforces, so a document cannot
         # describe a row the API itself would refuse to create.
@@ -1310,17 +1311,17 @@ def import_all(
             if iface.network_ref is None:
                 raise HTTPException(
                     status_code=422,
-                    detail=f"Interface #{idx} ({iface.name}): a DHCP interface must be on a network",
+                    detail=f"Interface #{idx} ({iface.name or 'unnamed'}): a DHCP interface must be on a network",
                 )
             if iface.ip is not None:
                 raise HTTPException(
                     status_code=422,
-                    detail=f"Interface #{idx} ({iface.name}): a DHCP interface cannot carry a static IP",
+                    detail=f"Interface #{idx} ({iface.name or 'unnamed'}): a DHCP interface cannot carry a static IP",
                 )
         elif iface.addressing == "none" and iface.ip is not None:
             raise HTTPException(
                 status_code=422,
-                detail=f"Interface #{idx} ({iface.name}): an interface with no addressing cannot carry an IP",
+                detail=f"Interface #{idx} ({iface.name or 'unnamed'}): an interface with no addressing cannot carry an IP",
             )
         # Intra-host bridge pointer: target must be a referenced interface on
         # the SAME host, and the document's chain must not loop.
@@ -1329,17 +1330,17 @@ def import_all(
             if target is None:
                 raise HTTPException(
                     status_code=422,
-                    detail=f"Interface #{idx} ({iface.name}): bridged_to_ref '{iface.bridged_to_ref}' does not match any interface",
+                    detail=f"Interface #{idx} ({iface.name or 'unnamed'}): bridged_to_ref '{iface.bridged_to_ref}' does not match any interface",
                 )
             if iface.ref is not None and iface.bridged_to_ref == iface.ref:
                 raise HTTPException(
                     status_code=422,
-                    detail=f"Interface #{idx} ({iface.name}): an interface cannot be bridged to itself",
+                    detail=f"Interface #{idx} ({iface.name or 'unnamed'}): an interface cannot be bridged to itself",
                 )
             if target.host_ref != iface.host_ref:
                 raise HTTPException(
                     status_code=422,
-                    detail=f"Interface #{idx} ({iface.name}): bridged_to interface must be on the same host",
+                    detail=f"Interface #{idx} ({iface.name or 'unnamed'}): bridged_to interface must be on the same host",
                 )
             # Walk the document chain to reject cycles (A → B → A).
             visited = {iface.ref} if iface.ref is not None else set()
@@ -1349,7 +1350,7 @@ def import_all(
                     if cursor.ref in visited:
                         raise HTTPException(
                             status_code=422,
-                            detail=f"Interface #{idx} ({iface.name}): bridge chain would form a cycle",
+                            detail=f"Interface #{idx} ({iface.name or 'unnamed'}): bridge chain would form a cycle",
                         )
                     visited.add(cursor.ref)
                 if cursor.bridged_to_ref is None:
@@ -1361,7 +1362,7 @@ def import_all(
             else:
                 raise HTTPException(
                     status_code=422,
-                    detail=f"Interface #{idx} ({iface.name}): bridge chain exceeds 32 hops",
+                    detail=f"Interface #{idx} ({iface.name or 'unnamed'}): bridge chain exceeds 32 hops",
                 )
 
     for idx, v in enumerate(payload.vips):
@@ -1714,7 +1715,7 @@ def import_all(
         except ValueError as e:
             raise HTTPException(
                 status_code=422,
-                detail=f"Interface #{idx} ({iface.name}): {e}",
+                detail=f"Interface #{idx} ({iface.name or 'unnamed'}): {e}",
             )
 
     for idx, v in enumerate(payload.vips):

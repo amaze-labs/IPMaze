@@ -1269,10 +1269,21 @@ class NetworkUpdate(SQLModel):
 # INTERFACE
 # =====================================================================
 
+def _blank_name_to_none(v):
+    """An interface name nobody typed is NULL, not "" (#201): many devices
+    never expose one, and an empty string would pass for a recorded name."""
+    if v is None or (isinstance(v, str) and not v.strip()):
+        return None
+    return v.strip()
+
+
 class InterfaceBase(SQLModel):
     ip: Optional[str] = Field(default=None, max_length=IP_MAX)
     mac: Optional[str] = Field(default=None, max_length=MAC_MAX)
-    name: str = Field(max_length=NAME_MAX)
+    # Optional (#201): a printer or a phone has no name we can know. Where an
+    # unnamed interface is shown it is called by what IS recorded —
+    # `routers/_iface_label.py` — never by an invented `eth0`.
+    name: Optional[str] = Field(default=None, max_length=NAME_MAX)
     tagged: bool = False
     # See ALLOWED_INTERFACE_ADDRESSING. The column default is `static` so the
     # migration can add it without touching a single existing row; the rows
@@ -1281,6 +1292,11 @@ class InterfaceBase(SQLModel):
     addressing: str = Field(
         default=INTERFACE_ADDRESSING_DEFAULT, max_length=8
     )
+
+    @field_validator("name")
+    @classmethod
+    def _name(cls, v):
+        return _blank_name_to_none(v)
 
     @field_validator("addressing")
     @classmethod
@@ -1437,6 +1453,11 @@ class InterfaceUpdate(SQLModel):
     # Intra-host bridge pointer. exclude_unset semantics: omit to leave
     # untouched, send null to detach.
     bridged_to_interface_id: Optional[UUID] = None
+
+    @field_validator("name")
+    @classmethod
+    def _name(cls, v):
+        return _blank_name_to_none(v)
 
     @field_validator("ip")
     @classmethod

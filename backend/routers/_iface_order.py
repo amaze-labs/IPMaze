@@ -15,5 +15,5 @@ def interface_sort_key(i: Interface):
         i.position if i.position is not None else 0,
         i.ip is None,
         int(ip_address(i.ip)) if i.ip else 0,
-        i.name,
+        i.name or "",
     )

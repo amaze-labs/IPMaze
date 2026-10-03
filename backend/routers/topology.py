@@ -56,6 +56,7 @@ from models import (
     SiteVpn,
     Vip,
 )
+from routers._iface_label import interface_label
 from routers._scope import scope_list, scoped_get
 from routers._host_site import derive_host_sites
 from routers._overlay_state import (
@@ -403,7 +404,7 @@ def get_topology(
                 "interfaces": [
                     {
                         "id": str(i.id),
-                        "name": i.name,
+                        "name": interface_label(i, networks_by_id.get(i.network_id)),
                         "ip": i.ip,
                         "network_id": str(i.network_id),
                         "bond_id": str(i.bond_id) if i.bond_id else None,

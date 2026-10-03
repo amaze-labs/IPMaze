@@ -21,6 +21,7 @@ from models import (
     assert_network_coherent,
 )
 from dependencies import get_session, get_context, require_write, RequestContext
+from routers._iface_label import interface_label
 from routers._ip_validation import load_used_ips, network_allocation
 from routers._scope import owner_fields, scope_list, scoped_get
 
@@ -313,7 +314,7 @@ def read_network_addresses(
         ip = str(ip_address(iface.ip))
         rows[ip] = AddressRow(
             ip=ip, kind="host", hostname=host.hostname, host_id=host.id,
-            host_kind=host.kind, interface_id=iface.id, interface=iface.name,
+            host_kind=host.kind, interface_id=iface.id, interface=interface_label(iface, net),
             mac=iface.mac, cluster=cluster_ref(host.cluster_id),
         )
     for vip in session.exec(select(Vip).where(Vip.network_id == net.id)).all():
