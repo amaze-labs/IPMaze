@@ -16,7 +16,7 @@ import { Segmented } from "@/components/common/Segmented";
 import type { ExportKind } from "@/components/infrastructure/InfraCanvas";
 import { useFullBleedLayout } from "@/components/layout/PageLayoutContext";
 import { SelectInput, SelectItem } from "@/components/ui/fields";
-import { drawCablingSite } from "@/lib/infra/cabling";
+import { cablingLegend, drawCablingSite } from "@/lib/infra/cabling";
 import { Drawing, vlanColor } from "@/lib/infra/draw";
 import { drawMatrixSite, matrixLegend } from "@/lib/infra/matrix";
 import { buildInfraModel } from "@/lib/infra/model";
@@ -122,6 +122,7 @@ export function InfrastructurePage() {
       drawSites(d, model, shownSites, (s) => (view === "matrix" ? drawMatrixSite(d, model, s) : drawCablingSite(d, model, s)), view === "matrix" ? "Infrastructure · switch × VLAN" : "Infrastructure · cabling");
       const top = d.bbox().y;
       if (view === "matrix") matrixLegend(d, 1500, top + 20);
+      else cablingLegend(d, 1500, top + 20);
     }
     return { elements: d.els, answer };
   }, [model, view, shownSites, pathHost, narrow]);

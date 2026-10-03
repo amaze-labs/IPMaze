@@ -19,6 +19,10 @@ export const COL = {
   vm: "#2563eb",
   vmBg: "#dbeafe",
   lag: "#0891b2",
+  // a port's marks, as the appliance page draws them (FrontPanel)
+  hostPort: "#86efac",
+  wan: "#dc2626",
+  poe: "#f59e0b",
   net: "#4f46e5",
   lit: "#8b5cf6",
   paper: "#fafafa",

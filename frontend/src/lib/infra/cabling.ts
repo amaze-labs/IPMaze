@@ -208,8 +208,14 @@ export function drawCablingSite(d: Drawing, m: InfraModel, s: SiteModel): string
         });
     const slots = { up: fan(true), down: fan(false) };
     const fanW = (l: Slot[]) => l.reduce((t, sl) => t + sl.w, 0) + Math.max(0, l.length - 1) * BOXGAP;
-    // the Internet: above the panel when nothing is there, else below, else beside
-    const wan = wanPort(a) ? (!slots.up.length ? "up" : !slots.down.length ? "down" : "left") : null;
+    // The Internet leaves the WAN port's own row (#215): a cloud on the other
+    // side would run its line across the other row's port and its cable.
+    // Beside the panel when that side has a fan; a WAN with no row of its
+    // own (centred, or not drawn) takes whichever side is free.
+    const wp = wanPort(a), wg = wp ? ports.get(wp.id) : undefined;
+    const own = !wg || wg.cell.span ? null : wg.up ? "up" : "down";
+    const freeSide = (side: "up" | "down") => !slots[side].length;
+    const wan = !wp ? null : own ? (freeSide(own) ? own : "left") : freeSide("up") ? "up" : freeSide("down") ? "down" : "left";
     const left = wan === "left" ? CLOUD.w + 80 : 0;
     const inner = Math.max(swW, fanW(slots.up), fanW(slots.down), wan && wan !== "left" ? CLOUD.w : 0);
     const mid = left + inner / 2, panelX = mid - swW / 2;
@@ -420,8 +426,8 @@ export function drawCablingSite(d: Drawing, m: InfraModel, s: SiteModel): string
       if (st.x > x0 && st.x < x0 + c.swW) d.line([[st.x, st.y1], [st.x, st.y2]], { strokeColor: st.color, strokeWidth: st.width });
     }
     for (const g of c.ports.values()) {
-      const p = g.cell.port, busy = !!p.peer, px = c.x + g.rx;
-      d.rect({ x: px, y: g.ry, width: PW, height: PH, strokeColor: busy ? COL.ink : COL.mute, backgroundColor: busy ? (p.peer?.kind === "appliance" ? COL.appl : "#86efac") : COL.white, roundness: isCopper(p) ? { type: 3 } : null });
+      const p = g.cell.port, px = c.x + g.rx;
+      portCell(d, px, g.ry, p);
       const lbl = p.role === "mgmt" ? "MGMT" : String(p.number);
       d.text({ x: px + (lbl.length === 1 ? 17 : lbl.length === 2 ? 11 : lbl.length === 3 ? 7 : 4), y: g.ry + 8, text: lbl, size: lbl.length > 3 ? 11 : 13 });
     }
@@ -508,6 +514,43 @@ export function drawCablingSite(d: Drawing, m: InfraModel, s: SiteModel): string
   const cables = s.hostCables.length;
   const multi = [...new Set(s.hostCables.map((c) => c.host.id))].filter((id) => s.hostCables.filter((c) => c.host.id === id).length > 1).length;
   return `${s.appliances.length} appliances · ${s.hosts.length} hosts — ${placedHost.size} cabled with ${cables} cables${multi ? ` (${multi} with more than one)` : ""}`;
+}
+
+/** A port as the appliance page draws it (FrontPanel, #215): its fill says
+ *  what it is cabled to, a red border the WAN, an amber dot PoE, a cyan bar
+ *  under it a LAG member. */
+function portCell(d: Drawing, x: number, y: number, p: Pick<OverviewPort, "peer" | "role" | "poe" | "bond_id" | "media">) {
+  const fill = !p.peer ? COL.white : p.peer.kind === "appliance" ? COL.appl : COL.hostPort;
+  const wan = p.role === "wan";
+  d.rect({
+    x, y, width: PW, height: PH,
+    strokeColor: wan ? COL.wan : p.peer ? COL.ink : COL.mute,
+    strokeWidth: wan ? 3 : 1,
+    backgroundColor: fill,
+    roundness: isCopper(p) ? { type: 3 } : null,
+  });
+  if (p.poe) d.ellipse({ x: x + PW - 11, y: y + 4, width: 7, height: 7, strokeColor: COL.poe, backgroundColor: COL.poe });
+  if (p.bond_id) d.line([[x + 3, y + PH + 6], [x + PW - 3, y + PH + 6]], { strokeColor: COL.lag, strokeWidth: 3 });
+}
+
+/** The appliance page's port legend (FrontPanelLegend), above the drawing. */
+export function cablingLegend(d: Drawing, x: number, y: number) {
+  const port = (o: Partial<Pick<OverviewPort, "peer" | "role" | "poe" | "bond_id">>) =>
+    ({ peer: null, role: "access", poe: false, bond_id: null, media: "RJ45", ...o }) as const;
+  const items: [string, ReturnType<typeof port>][] = [
+    ["to a host", port({ peer: { kind: "host" } as PortPeer })],
+    ["to an appliance", port({ peer: { kind: "appliance" } as PortPeer })],
+    ["free", port({})],
+    ["PoE", port({ poe: true })],
+    ["LAG", port({ bond_id: "lag" })],
+    ["WAN", port({ role: "wan" })],
+  ];
+  let lx = x;
+  for (const [label, p] of items) {
+    portCell(d, lx, y, p);
+    d.text({ x: lx + PW + 12, y: y + 4, text: label, size: 20 });
+    lx += PW + 12 + textW(label, 20) + 48;
+  }
 }
 
 const firstVlan = (h: HostOverview) => h.interfaces.find((i) => i.network)?.network?.vlan ?? null;
