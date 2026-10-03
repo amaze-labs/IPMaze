@@ -161,3 +161,28 @@ def test_round_trip_keeps_the_connection(api, air, make_client):
     w0 = next(i for i in bad["interfaces"] if i["name"] == "wlan0")
     w0["wifi_ap_ref"] = next(a["_ref"] for a in doc["appliances"] if a["name"] == "ap-guest")
     assert other.post("/api/import", json=bad).status_code == 422
+
+
+def test_an_ap_carries_the_wifi_only_on_its_own_site(api, air):
+    """#207: one SSID at two sites, each on its own network — an AP of the
+    other site broadcasts the SSID but not this subnet."""
+    other = api.site("SITE-B")
+    api.network(other["id"], "10.40.30.0/24", wifi_id=air["wifi"]["id"])
+    far = api.appliance(other["id"], "ap-far", kind="ap", ports=None)
+    assert api.c.put(f"/api/appliances/{far['id']}", json={"wifi_ids": [air["wifi"]["id"]]}).status_code == 200
+
+    # pinning to it is refused; any AP is fine
+    assert _put(api, air["wlan"]["id"], wifi_id=air["wifi"]["id"], wifi_ap_id=far["id"]).status_code == 422
+    assert _put(api, air["wlan"]["id"], wifi_id=air["wifi"]["id"]).status_code == 200
+    # the roaming client shows on its site's APs, not on the far one
+    aps = {a["name"]: a for a in api.c.get("/api/appliances/overview").json()}
+    assert [c["hostname"] for c in aps["ap-hall"]["wifi_clients"]] == ["laptop-01"]
+    assert aps["ap-far"]["wifi_clients"] == []
+
+    # a pinned client keeps its AP and network on one site: neither moves alone
+    hall = air["aps"]["ap-hall"]["id"]
+    assert _put(api, air["wlan"]["id"], wifi_ap_id=hall).status_code == 200
+    assert api.c.put(f"/api/appliances/{hall}", json={"site_id": other["id"]}).status_code == 409
+    assert api.c.put(f"/api/networks/{air['net']['id']}", json={"site_id": other["id"]}).status_code == 409
+    # an AP with no pinned client moves freely
+    assert api.c.put(f"/api/appliances/{air['aps']['ap-garden']['id']}", json={"site_id": other["id"]}).status_code == 200

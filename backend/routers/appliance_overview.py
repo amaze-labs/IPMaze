@@ -226,7 +226,8 @@ def read_appliances_overview(
         wifis_by_appliance[aid].append(Ref(id=wifi.id, name=wifi.ssid))
 
     # Wi-Fi clients: every interface on a Wi-Fi one of the targets broadcasts,
-    # kept by the AP it is pinned to, or by every AP when it is not.
+    # kept by the AP it is pinned to, or — unpinned — by every AP of its
+    # network's site (#207: an AP carries a subnet only where it stands).
     clients_by_appliance: dict[UUID, list[WifiClient]] = {aid: [] for aid in target_ids}
     on_air = {w.id for refs in wifis_by_appliance.values() for w in refs}
     if on_air:
@@ -242,6 +243,9 @@ def read_appliances_overview(
             for i in wireless:
                 h = w_hosts.get(i.host_id)
                 if h is None or i.wifi_id not in ssid or i.wifi_ap_id not in (None, aid):
+                    continue
+                net = networks.get(i.network_id)
+                if i.wifi_ap_id is None and (net is None or net.site_id != appliances[aid].site_id):
                     continue
                 clients_by_appliance[aid].append(
                     WifiClient(

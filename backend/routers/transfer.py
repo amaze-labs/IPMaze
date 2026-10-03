@@ -1655,6 +1655,7 @@ def import_all(
 
     # ---- Wireless connections (#204): the API's rules, document-wide ----
     net_wifi_ref = {n.ref: n.wifi_ref for n in payload.networks}
+    net_site_ref = {n.ref: n.site_ref for n in payload.networks}
     host_kind_ref = {h.ref: h.kind for h in payload.hosts}
     appliance_by_ref = {a.ref: a for a in payload.appliances}
     bonded_refs = member_refs_all | set(device_refs)
@@ -1680,6 +1681,8 @@ def import_all(
                 raise HTTPException(status_code=422, detail=f"{what}: wifi_ap_ref '{iface.wifi_ap_ref}' is not an access point")
             if iface.wifi_ref not in ap.wifi_refs:
                 raise HTTPException(status_code=422, detail=f"{what}: that access point does not broadcast this Wi-Fi")
+            if ap.site_ref != net_site_ref.get(iface.network_ref):
+                raise HTTPException(status_code=422, detail=f"{what}: that access point is on another site than its network")
 
     # Document-level IP-in-network uniqueness: an IP can appear at most
     # once per (network_ref) across BOTH interfaces and vips. This catches

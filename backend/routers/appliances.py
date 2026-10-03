@@ -49,7 +49,7 @@ from models import (
     assert_ip_in_subnet,
     find_ip_collision_in_network,
 )
-from routers._iface_wifi import interface_on_wifi, wifi_users_pinned
+from routers._iface_wifi import interface_on_wifi, pinned_off_site, wifi_users_pinned
 from routers._scope import owner_fields, scope_list, scoped_get
 from appliance_maintenance import intrinsic_uplink_values
 from models import AP_UPLINK_PORT_NUMBER
@@ -388,6 +388,14 @@ def update_appliance(
 
     if "site_id" in data and data["site_id"] is not None:
         scoped_get(session, Site, data["site_id"], ctx, "Site not found")
+        # an AP carries its pinned clients' networks only on their site (#207)
+        if data["site_id"] != a.site_id:
+            n = pinned_off_site(session, ap_id=a.id, site_id=data["site_id"])
+            if n:
+                raise HTTPException(
+                    status_code=409,
+                    detail=f"{n} interface{'s are' if n > 1 else ' is'} pinned to this access point on a network of its site: move {'them' if n > 1 else 'it'} first",
+                )
 
     # Re-validate the management IP whenever the IP or its network changes,
     # using the merged (effective) values.
