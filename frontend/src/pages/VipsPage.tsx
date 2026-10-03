@@ -188,6 +188,7 @@ export function VipsPage() {
         isOpen={formOpen}
         onClose={() => setFormOpen(false)}
         vip={editing}
+        preferredSiteId={filters.siteId}
         networks={networkList}
         clusters={clusterList}
         onCreated={(v) => navigate(keepSite(`/vips/${v.id}`))}

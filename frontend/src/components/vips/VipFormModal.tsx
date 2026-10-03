@@ -19,7 +19,7 @@ import {
   ModalHeader,
   ModalSection,
 } from "@/components/ui/Modal";
-import { networkSearchText, networkLabel } from "@/lib/networks";
+import { networkSearchText, networkLabel, networkOrder } from "@/lib/networks";
 import { EntityAutocomplete } from "@/components/common/EntityAutocomplete";
 import { NetworkFormModal } from "@/components/networks/NetworkFormModal";
 import { ClusterFormModal } from "@/components/clusters/ClusterFormModal";
@@ -31,6 +31,9 @@ interface VipFormModalProps {
   vip?: Vip | null;
   networks: Network[];
   clusters: Cluster[];
+  /** Create mode only: the site the page is filtered to. Its networks lead
+   *  the network picker (#191). */
+  preferredSiteId?: string | null;
   /** Fired with the freshly created VIP after a successful CREATE only. */
   onCreated?: (vip: Vip) => void;
 }
@@ -79,6 +82,7 @@ export function VipFormModal({
   vip,
   networks,
   clusters,
+  preferredSiteId = null,
   onCreated,
 }: VipFormModalProps) {
   const queryClient = useQueryClient();
@@ -282,11 +286,7 @@ export function VipFormModal({
                           searchText={searchNetwork}
                           getLabel={networkLabel}
                           inputClassName="font-mono"
-                          sortBy={(a, b) =>
-                            a.subnet.localeCompare(b.subnet, undefined, {
-                              numeric: true,
-                            })
-                          }
+                          sortBy={networkOrder(isEdit ? null : preferredSiteId)}
                           getTitle={(n) => (
                             <span className="font-mono">{n.subnet}</span>
                           )}

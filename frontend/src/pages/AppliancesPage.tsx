@@ -212,6 +212,7 @@ export function AppliancesPage() {
         sites={sitesQ.data ?? []}
         networks={networksQ.data ?? []}
         wifis={wifisQ.data ?? []}
+        defaultSiteId={filters.siteId}
         // A new appliance starts empty (#177): open its layout editor next.
         onCreated={(a) => navigate(`/appliances/${a.id}`, { state: { editLayout: true } })}
       />

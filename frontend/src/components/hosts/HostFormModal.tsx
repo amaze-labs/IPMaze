@@ -90,7 +90,7 @@ import {
   PreviewMember,
 } from "@/components/appliances/ConnectionPreview";
 import { ApplianceKindIcon } from "@/components/appliances/parts";
-import { networkLabel, networkSearchText } from "@/lib/networks";
+import { networkLabel, networkOrder, networkSearchText } from "@/lib/networks";
 import { EntityAutocomplete } from "@/components/common/EntityAutocomplete";
 import { EntityMultiPicker } from "@/components/common/EntityMultiPicker";
 import { labelColor } from "@/lib/labelColor";
@@ -117,6 +117,9 @@ interface HostFormModalProps {
   /** Create mode only: seed the first staged interface with this network
    *  and address ("Add host here" from a network's next-free card). */
   initialInterface?: { network_id: string; ip: string | null } | null;
+  /** Create mode only: the site the page is filtered to. Its networks lead
+   *  the interface pickers (#191). */
+  preferredSiteId?: string | null;
 }
 
 interface FormValues {
@@ -225,6 +228,7 @@ function InlineInterfaceRow({
   row,
   index,
   networkItems,
+  preferredSiteId,
   siteNameById,
   canWrite,
   onChange,
@@ -233,6 +237,7 @@ function InlineInterfaceRow({
   row: StagedIface;
   index: number;
   networkItems: Network[];
+  preferredSiteId: string | null;
   siteNameById: Map<string, string>;
   canWrite: boolean;
   onChange: (patch: Partial<StagedIface>) => void;
@@ -299,9 +304,7 @@ function InlineInterfaceRow({
         searchText={(n) => networkSearchText(n, siteNameById.get(n.site_id))}
         getLabel={networkLabel}
         inputClassName="font-mono"
-        sortBy={(a, b) =>
-          a.subnet.localeCompare(b.subnet, undefined, { sensitivity: "base" })
-        }
+        sortBy={networkOrder(preferredSiteId)}
         getTitle={(n) => <span className="font-mono">{n.subnet}</span>}
         getDescription={(n) => {
           const parts = [
@@ -434,6 +437,7 @@ export function HostFormModal({
   labels,
   clusters,
   initialInterface = null,
+  preferredSiteId = null,
 }: HostFormModalProps) {
   const queryClient = useQueryClient();
   const { canWrite } = useTenant();
@@ -1430,6 +1434,7 @@ export function HostFormModal({
                             row={row}
                             index={i}
                             networkItems={networks}
+                            preferredSiteId={preferredSiteId}
                             siteNameById={siteNameById}
                             canWrite={canWrite}
                             onChange={(patch) =>

@@ -29,3 +29,17 @@ export function networkSearchText(n: Network, siteName?: string): string {
 export function networkLabel(n: Pick<Network, "subnet" | "vlan">): string {
   return n.vlan != null ? `${n.subnet} · VLAN ${n.vlan}` : n.subnet;
 }
+
+/** A network picker's order: by subnet, with the networks of `siteId` — the
+ *  site the page is filtered to — first (#191). The others stay in the list:
+ *  a host's interfaces may span sites, so the filter only leads, it never
+ *  hides. */
+export function networkOrder(siteId?: string | null) {
+  return (a: Network, b: Network): number => {
+    if (siteId) {
+      const lead = Number(b.site_id === siteId) - Number(a.site_id === siteId);
+      if (lead) return lead;
+    }
+    return a.subnet.localeCompare(b.subnet, undefined, { numeric: true, sensitivity: "base" });
+  };
+}

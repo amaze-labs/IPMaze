@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -50,6 +50,9 @@ interface ApplianceFormModalProps {
   sites: Site[];
   networks: Network[];
   wifis: Wifi[];
+  /** Create mode only: the site the page is filtered to, picked up front
+   *  (#191). Ignored when it is no longer a site. */
+  defaultSiteId?: string | null;
   /** Fired with the freshly created appliance after a successful CREATE only. */
   onCreated?: (appliance: NetworkAppliance) => void;
   /** Opens the front-panel layout, where ports are added and removed
@@ -118,6 +121,7 @@ export function ApplianceFormModal({
   sites,
   networks,
   wifis,
+  defaultSiteId = null,
   onCreated,
   onEditLayout,
 }: ApplianceFormModalProps) {
@@ -180,11 +184,16 @@ export function ApplianceFormModal({
     });
   };
 
+  // `sites` is read at open time only: a refetch while the form is open must
+  // not reset what the user typed.
+  const sitesRef = useRef(sites);
+  sitesRef.current = sites;
   useEffect(() => {
     if (isOpen) {
-      reset(appliance ? fromAppliance(appliance) : emptyForm());
+      const siteId = defaultSiteId && sitesRef.current.some((s) => s.id === defaultSiteId) ? defaultSiteId : "";
+      reset(appliance ? fromAppliance(appliance) : { ...emptyForm(), site_id: siteId });
     }
-  }, [isOpen, appliance, reset]);
+  }, [isOpen, appliance, reset, defaultSiteId]);
 
   const mutation = useMutation({
     mutationFn: async (values: FormValues) => {

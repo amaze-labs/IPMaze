@@ -338,6 +338,7 @@ export function HostsPage() {
         isOpen={createOpen && lookupsReady}
         onClose={closeCreate}
         host={null}
+        preferredSiteId={filters.siteId}
         labels={labelsQuery.data ?? NO_LABELS}
         clusters={clustersQuery.data ?? NO_CLUSTERS}
       />
