@@ -29,8 +29,10 @@ export const COL = {
   white: "#ffffff",
 };
 
-/** One categorical colour per VLAN (stable: the VLAN id picks it). */
-const VLAN_PALETTE = ["#e11d48", "#ea580c", "#ca8a04", "#16a34a", "#0d9488", "#0284c7", "#4f46e5", "#9333ea", "#db2777", "#64748b", "#a16207", "#0f766e"];
+/** One categorical colour per VLAN (stable: the VLAN id picks it). No grey
+ *  in it: grey (`COL.mute`) is "no VLAN", and the legend (#216) set the two
+ *  side by side. */
+const VLAN_PALETTE = ["#e11d48", "#ea580c", "#ca8a04", "#16a34a", "#0d9488", "#0284c7", "#4f46e5", "#9333ea", "#db2777", "#65a30d", "#a16207", "#0f766e"];
 export const vlanColor = (vlan: number | null | undefined) =>
   vlan == null ? COL.mute : VLAN_PALETTE[Math.abs(Math.floor(vlan / 10) + vlan) % VLAN_PALETTE.length];
 

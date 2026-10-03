@@ -533,8 +533,23 @@ function portCell(d: Drawing, x: number, y: number, p: Pick<OverviewPort, "peer"
   if (p.bond_id) d.line([[x + 3, y + PH + 6], [x + PW - 3, y + PH + 6]], { strokeColor: COL.lag, strokeWidth: 3 });
 }
 
-/** The appliance page's port legend (FrontPanelLegend), above the drawing. */
-export function cablingLegend(d: Drawing, x: number, y: number) {
+/** The VLANs the cabling drawing colours something by (#216): the host
+ *  cables, each host's first network (boxes, VM and loose chips) and the
+ *  Wi-Fi clients. VLAN order, `null` (no VLAN) last. */
+export function cablingVlans(sites: SiteModel[]): (number | null)[] {
+  const set = new Set<number | null>();
+  for (const s of sites) {
+    for (const c of s.hostCables) set.add(c.vlan);
+    for (const h of s.hosts) set.add(firstVlan(h));
+    for (const c of s.wifiClients) set.add(c.vlan);
+  }
+  return [...set].sort((a, b) => (a === null ? 1 : b === null ? -1 : a - b));
+}
+
+/** The appliance page's port legend (FrontPanelLegend), above the drawing,
+ *  then the VLAN colours of the cables and boxes (#216), wrapped to its
+ *  width. */
+export function cablingLegend(d: Drawing, x: number, y: number, vlans: (number | null)[] = []) {
   const port = (o: Partial<Pick<OverviewPort, "peer" | "role" | "poe" | "bond_id">>) =>
     ({ peer: null, role: "access", poe: false, bond_id: null, media: "RJ45", ...o }) as const;
   const items: [string, ReturnType<typeof port>][] = [
@@ -550,6 +565,20 @@ export function cablingLegend(d: Drawing, x: number, y: number) {
     portCell(d, lx, y, p);
     d.text({ x: lx + PW + 12, y: y + 4, text: label, size: 20 });
     lx += PW + 12 + textW(label, 20) + 48;
+  }
+  // a stretch of cable in each colour, as wide a row as the ports' one
+  const right = Math.max(lx, x + 900);
+  let vx = x, vy = y + PH + 26;
+  for (const v of vlans) {
+    const label = v === null ? "no VLAN" : `VLAN ${v}`;
+    const w = 40 + 10 + textW(label, 20) + 40;
+    if (vx > x && vx + w > right) {
+      vx = x;
+      vy += 36;
+    }
+    d.line([[vx, vy + 14], [vx + 40, vy + 14]], { strokeColor: vlanColor(v), strokeWidth: 4 });
+    d.text({ x: vx + 50, y: vy + 2, text: label, size: 20 });
+    vx += w;
   }
 }
 
