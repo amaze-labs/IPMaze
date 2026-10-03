@@ -47,9 +47,11 @@ export function ApplianceCard({ a }: { a: ApplianceOverview }) {
         <FrontPanel appliance={a} size="sm" />
       )}
 
-      <div className="mt-auto flex flex-wrap items-center gap-x-2.5 gap-y-1 border-t border-foreground/[0.06] pt-2.5 text-xs text-default-400">
+      {/* One line, always (#197): the far end's name gives way, truncated,
+          with the whole name on hover. */}
+      <div className="mt-auto flex min-w-0 items-center gap-x-2.5 border-t border-foreground/[0.06] pt-2.5 text-xs text-default-400">
         {isAp ? (
-          <span className="truncate">
+          <span className="truncate" title={up?.peer ? `uplink → ${peerLabel(up.peer)}` : undefined}>
             {up?.peer ? (
               <>
                 uplink → <span className="font-mono text-default-600">{peerLabel(up.peer)}</span>
@@ -60,21 +62,21 @@ export function ApplianceCard({ a }: { a: ApplianceOverview }) {
           </span>
         ) : (
           <>
-            <span>
+            <span className="shrink-0 whitespace-nowrap">
               <span className="font-mono tabular-nums text-default-600">
                 {used}/{a.ports.length}
               </span>{" "}
               ports in use
             </span>
             {a.ports.length > 0 && (
-              <span aria-hidden className="h-1 w-14 overflow-hidden rounded-full bg-foreground/[0.06]">
+              <span aria-hidden className="h-1 w-14 shrink-0 overflow-hidden rounded-full bg-foreground/[0.06]">
                 <span className="block h-full bg-success" style={{ width: `${Math.round((used / a.ports.length) * 100)}%` }} />
               </span>
             )}
             {up?.peer?.kind === "appliance" && (
-              <span className="ml-auto inline-flex items-center gap-1 font-mono text-default-600">
-                <ArrowRight size={12} aria-hidden className="text-default-400" />
-                {up.peer.appliance_name}
+              <span className="ml-auto inline-flex min-w-0 items-center gap-1 font-mono text-default-600" title={up.peer.appliance_name ?? undefined}>
+                <ArrowRight size={12} aria-hidden className="shrink-0 text-default-400" />
+                <span className="truncate">{up.peer.appliance_name}</span>
               </span>
             )}
           </>
