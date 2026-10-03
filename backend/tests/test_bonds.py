@@ -163,7 +163,8 @@ def test_bond_ip_collision_is_409(api, lan):
     assert r.status_code == 409, r.text
     # Nothing half-created: no bond, no dangling bond0 interface.
     assert api.c.get("/api/bonds").json() == []
-    assert [i["name"] for i in api.c.get("/api/interfaces").json()] == ["eth0", "eth1", "eth9"]
+    # Nothing created, nothing lost (order is #199's, not the point here).
+    assert sorted(i["name"] for i in api.c.get("/api/interfaces").json()) == ["eth0", "eth1", "eth9"]
 
 
 def test_bond_ip_outside_subnet_is_422(api, lan):

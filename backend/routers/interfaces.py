@@ -10,8 +10,10 @@ from models import (
     InterfaceRead,
     InterfaceUpdate,
     Host,
+    HostInterfaceOrder,
 )
 from dependencies import get_session, get_context, require_write, RequestContext
+from routers._iface_order import interface_sort_key
 from routers._ip_validation import validate_interface_placement
 from routers._scope import owner_fields, scope_list, scoped_get
 
@@ -178,7 +180,46 @@ def read_interfaces(
     ctx: RequestContext = Depends(get_context),
 ):
     statement = scope_list(select(Interface), Interface, ctx)
-    return session.exec(statement).all()
+    # Each host's interfaces in their order (#199), hosts kept together.
+    return sorted(
+        session.exec(statement).all(),
+        key=lambda i: (str(i.host_id), *interface_sort_key(i)),
+    )
+
+
+@router.put(
+    "/api/hosts/{host_id}/interfaces/order",
+    response_model=list[InterfaceRead],
+    tags=["interfaces"],
+)
+def order_host_interfaces(
+    host_id: UUID,
+    payload: HostInterfaceOrder,
+    session: Session = Depends(get_session),
+    ctx: RequestContext = Depends(get_context),
+):
+    """Put a host's interfaces in this order (#199): `interface_ids` must be
+    exactly the host's interfaces, each once — a partial list would leave
+    the rest's place undefined. An action, so 200."""
+    require_write(ctx)
+    scoped_get(session, Host, host_id, ctx, "Host not found")
+    rows = session.exec(
+        scope_list(select(Interface), Interface, ctx).where(Interface.host_id == host_id)
+    ).all()
+    by_id = {i.id: i for i in rows}
+    ids = payload.interface_ids
+    if len(set(ids)) != len(ids) or set(ids) != set(by_id):
+        raise HTTPException(
+            status_code=422,
+            detail="interface_ids must list every interface of this host exactly once",
+        )
+    for position, iid in enumerate(ids):
+        iface = by_id[iid]
+        if iface.position != position:
+            iface.position = position
+            session.add(iface)
+    session.commit()
+    return [by_id[i] for i in ids]
 
 
 @router.get("/api/interfaces/{interface_id}", response_model=InterfaceRead, tags=["interfaces"])

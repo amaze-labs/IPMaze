@@ -1349,6 +1349,10 @@ class Interface(InterfaceBase, table=True):
     # is the primary and the rest are the failover order; for every mode it
     # also makes bond-to-bond cabling (/connect) pair members deterministically.
     bond_order: Optional[int] = Field(default=None)
+    # Place among the host's interfaces (#199), 0 = first, set only by
+    # PUT /api/hosts/{id}/interfaces/order. NULL = never placed: sorts after
+    # every placed one, then by IP and name (`routers/_iface_order.py`).
+    position: Optional[int] = Field(default=None)
     # Intra-host virtual stacking (Proxmox-style): the interface this one is
     # bridged to ON THE SAME HOST — e.g. vmbr0 → vlan69. Combined with a VM's
     # InterfaceBridge attachment this yields the full chain
@@ -1411,8 +1415,15 @@ class InterfaceRead(InterfaceBase):
     bond_id: Optional[UUID] = None
     bridged_to_interface_id: Optional[UUID] = None
     represents_bond_id: Optional[UUID] = None
+    position: Optional[int] = None
     created_at: datetime
     updated_at: datetime
+
+
+class HostInterfaceOrder(BaseModel):
+    """PUT /api/hosts/{id}/interfaces/order (#199): every interface of the
+    host, first to last — bond device rows included."""
+    interface_ids: List[UUID] = Field(max_length=1024)
 
 
 class InterfaceUpdate(SQLModel):

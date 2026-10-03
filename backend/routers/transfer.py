@@ -242,6 +242,8 @@ class InterfaceIn(BaseModel):
     # Intra-host virtual stacking: the SAME-HOST interface this one is bridged
     # to (vmbr0 → vlan69). Optional; validated below.
     bridged_to_ref: Optional[str] = None
+    # Place among the host's interfaces (#199); absent in older documents.
+    position: Optional[int] = Field(default=None, ge=0, le=1023)
 
     @field_validator("ip")
     @classmethod
@@ -706,6 +708,7 @@ def export_all(
                 "bridged_to_ref": interface_ref.get(i.bridged_to_interface_id)
                 if i.bridged_to_interface_id
                 else None,
+                "position": i.position,
             }
             for i in interfaces
         ],
@@ -1942,6 +1945,7 @@ def import_all(
             ip=iface.ip,
             mac=iface.mac,
             tagged=iface.tagged,
+            position=iface.position,
             addressing=(
                 iface.addressing
                 if iface.addressing is not None

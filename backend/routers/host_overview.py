@@ -15,7 +15,6 @@ UUID-typed and would otherwise answer 422 for "overview".
 """
 
 from datetime import datetime
-from ipaddress import ip_address
 from typing import Literal, Optional
 from uuid import UUID
 
@@ -42,6 +41,7 @@ from models import (
     Overlay,
 )
 from routers._host_site import derive_host_sites
+from routers._iface_order import interface_sort_key
 from routers._scope import scope_list
 
 router = APIRouter(dependencies=[Depends(get_context)])
@@ -126,11 +126,6 @@ class HostOverview(BaseModel):
     guest_ids: list[UUID]
     interfaces: list[OverviewInterface]
     bonds: list[OverviewBond]
-
-
-def _iface_sort_key(i: Interface):
-    """Integer IP, IP-less last, then name."""
-    return (i.ip is None, int(ip_address(i.ip)) if i.ip else 0, i.name)
 
 
 def _member_sort_key(i: Interface):
@@ -359,7 +354,7 @@ def read_hosts_overview(
                 or (_host_cable(host_peer[i.id]) if i.id in host_peer else None),
                 bridges=bridges_by_iface.get(i.id, []),
             )
-            for i in sorted(ifaces_by_host[h.id], key=_iface_sort_key)
+            for i in sorted(ifaces_by_host[h.id], key=interface_sort_key)
         ]
         out.append(
             HostOverview(
