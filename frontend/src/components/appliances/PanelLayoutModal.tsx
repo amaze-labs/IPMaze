@@ -40,20 +40,40 @@ interface Defaults {
   poe: boolean;
 }
 
-/** What most of the appliance's ports already are: the natural default for
- *  the ones a block adds. Blank on an empty appliance. */
-function commonDefaults(a: ApplianceOverview): Defaults {
+/** A block of the draft, with the speed / media / PoE of the ports IT
+ *  creates (#192). The defaults never reach the saved layout: they go out as
+ *  `range_defaults`, the layout stays a drawing. */
+type DraftBlock = PanelBlock & { defaults: Defaults };
+
+const BLANK: Defaults = { speed: "", media: "", poe: false };
+
+/** What most of these ports already are: the natural default for the ones a
+ *  block adds. Null when none is an access port. */
+function commonDefaults(ports: OverviewPort[]): Defaults | null {
   const counts = new Map<string, number>();
-  for (const p of a.ports) {
+  for (const p of ports) {
     if (p.role !== "access") continue;
     const k = JSON.stringify([p.speed ?? "", p.media ?? "", p.poe]);
     counts.set(k, (counts.get(k) ?? 0) + 1);
   }
   const best = [...counts.entries()].sort((x, y) => y[1] - x[1])[0]?.[0];
-  if (!best) return { speed: "", media: "", poe: false };
+  if (!best) return null;
   const [speed, media, poe] = JSON.parse(best) as [string, string, boolean];
   return { speed, media, poe };
 }
+
+const holds = (b: PanelBlock, n: number) => n >= b.first && n <= b.last;
+
+/** A block's starting defaults: what the ports already inside its range are,
+ *  else what the draft block it replaces had (a preset, a re-open), else
+ *  `fallback`. */
+function seed(b: PanelBlock, ports: OverviewPort[], prev: DraftBlock[], fallback: Defaults): DraftBlock {
+  const defaults =
+    commonDefaults(ports.filter((p) => holds(b, p.number))) ?? prev.find((d) => holds(d, b.first))?.defaults ?? fallback;
+  return { ...b, defaults };
+}
+
+const asSaved = (blocks: DraftBlock[]): PanelBlock[] => blocks.map(({ defaults: _, ...b }) => b);
 
 /** How many ports to start a fresh appliance's presets from. */
 const START_COUNT: Record<ApplianceOverview["kind"], string> = { switch: "24", router: "5", ap: "0" };
@@ -90,10 +110,9 @@ function useMoreToTheRight(host: HTMLElement | null) {
 
 export function PanelLayoutModal({ a, isOpen, onClose }: { a: ApplianceOverview; isOpen: boolean; onClose: () => void }) {
   const queryClient = useQueryClient();
-  const [blocks, setBlocks] = useState<PanelBlock[]>([]);
+  const [blocks, setBlocks] = useState<DraftBlock[]>([]);
   const [preset, setPreset] = useState<PresetId | null>(null);
   const [active, setActive] = useState<number | null>(null);
-  const [defaults, setDefaults] = useState<Defaults>({ speed: "", media: "", poe: false });
   const [count, setCount] = useState("");
   const [confirmOpen, setConfirmOpen] = useState(false);
 
@@ -102,31 +121,39 @@ export function PanelLayoutModal({ a, isOpen, onClose }: { a: ApplianceOverview;
 
   // A fresh draft every time it opens: the saved blocks, or the default
   // drawing spelled out as blocks (nothing at all on an empty appliance).
+  // The appliance-wide commonest kind of port: where a block with no port of
+  // its own starts.
+  const fallback = commonDefaults(a.ports) ?? BLANK;
+  const seeded = (bs: PanelBlock[], prev: DraftBlock[] = []) => bs.map((b) => seed(b, a.ports, prev, fallback));
+
   useEffect(() => {
     if (!isOpen) return;
-    setBlocks(a.panel_layout?.blocks ?? presetBlocks(a.ports, "default"));
+    setBlocks(seeded(a.panel_layout?.blocks ?? presetBlocks(a.ports, "default")));
     setPreset(a.panel_layout || empty ? null : "default");
     setActive(null);
-    setDefaults(commonDefaults(a));
     setCount(START_COUNT[a.kind]);
     setConfirmOpen(false);
   }, [isOpen]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // A port a block would create, as the preview draws it.
-  const virtual = (n: number): OverviewPort => ({
-    id: `new-${n}`,
-    appliance_id: a.id,
-    number: n,
-    label: null,
-    speed: (defaults.speed || null) as PortSpeed | null,
-    media: (defaults.media || null) as PortMedia | null,
-    poe: defaults.poe,
-    role: "access",
-    bond_id: null,
-    created_at: "",
-    updated_at: "",
-    peer: null,
-  });
+  // A port a block would create, as the preview draws it: with the defaults
+  // of the block that creates it, so a block set to SFP+ is drawn as cages.
+  const virtual = (n: number): OverviewPort => {
+    const d = blocks.find((b) => holds(b, n))?.defaults ?? fallback;
+    return {
+      id: `new-${n}`,
+      appliance_id: a.id,
+      number: n,
+      label: null,
+      speed: (d.speed || null) as PortSpeed | null,
+      media: (d.media || null) as PortMedia | null,
+      poe: d.poe,
+      role: "access",
+      bond_id: null,
+      created_at: "",
+      updated_at: "",
+      peer: null,
+    };
+  };
 
   const problem = layoutProblem(blocks);
   const plan = useMemo(() => (problem ? null : panelPlan(a.ports, blocks, a.kind)), [problem, a.ports, blocks, a.kind]);
@@ -143,14 +170,16 @@ export function PanelLayoutModal({ a, isOpen, onClose }: { a: ApplianceOverview;
     empty ? [...a.ports, ...Array.from({ length: countOk ? countN : 0 }, (_, i) => virtual(i + 1))] : draftPorts;
 
   const save = useMutation({
-    mutationFn: (layout: { blocks: PanelBlock[] } | null) =>
+    mutationFn: (draft: DraftBlock[] | null) =>
       updateAppliancePanel(a.id, {
-        panel_layout: layout,
-        port_defaults: {
-          speed: (defaults.speed || null) as PortSpeed | null,
-          media: (defaults.media || null) as PortMedia | null,
-          poe: defaults.poe,
-        },
+        panel_layout: draft ? { blocks: asSaved(draft) } : null,
+        range_defaults: (draft ?? []).map((b) => ({
+          first: b.first,
+          last: b.last,
+          speed: (b.defaults.speed || null) as PortSpeed | null,
+          media: (b.defaults.media || null) as PortMedia | null,
+          poe: b.defaults.poe,
+        })),
       }),
     onSuccess: () => {
       // Ports come and go with their cables and bond memberships.
@@ -160,7 +189,7 @@ export function PanelLayoutModal({ a, isOpen, onClose }: { a: ApplianceOverview;
     },
   });
 
-  const patch = (i: number, p: Partial<PanelBlock>) => {
+  const patch = (i: number, p: Partial<DraftBlock>) => {
     setPreset(null);
     setBlocks((bs) =>
       bs.map((b, k) => {
@@ -184,10 +213,10 @@ export function PanelLayoutModal({ a, isOpen, onClose }: { a: ApplianceOverview;
       .sort((x, y) => x - y);
     const first = free[0] ?? (blocks.length ? top + 1 : 1);
     const last = free.length ? free[free.length - 1] : first + (a.kind === "ap" ? 3 : 7);
-    setBlocks((bs) => [
-      ...bs.map((b, k) => (k === bs.length - 1 ? { ...b, gap_after: true } : b)),
-      { first, last, rows: twoRowPanel ? 2 : 1, order: "columns", align: null, gap_after: false },
-    ]);
+    const b: PanelBlock = { first, last, rows: twoRowPanel ? 2 : 1, order: "columns", align: null, gap_after: false };
+    // Ports it already holds decide; else it carries on from the block before.
+    const next = seed(b, a.ports, [], blocks[blocks.length - 1]?.defaults ?? fallback);
+    setBlocks((bs) => [...bs.map((x, k) => (k === bs.length - 1 ? { ...x, gap_after: true } : x)), next]);
     setActive(blocks.length);
   };
   const error = save.error instanceof ApiError ? save.error.message : save.error ? (save.error as Error).message : null;
@@ -263,7 +292,7 @@ export function PanelLayoutModal({ a, isOpen, onClose }: { a: ApplianceOverview;
                     >
                       <FrontPanel
                         appliance={{ ...a, ports: draftPorts }}
-                        layout={problem ? null : { blocks }}
+                        layout={problem ? null : { blocks: asSaved(blocks) }}
                         newIds={newIds}
                         onSplit={(i, after) => {
                           setPreset(null);
@@ -316,7 +345,7 @@ export function PanelLayoutModal({ a, isOpen, onClose }: { a: ApplianceOverview;
                       disabled={!countOk}
                       onClick={() => {
                         setPreset(p.id);
-                        setBlocks(presetBlocks(presetSource(), p.id));
+                        setBlocks((bs) => seeded(presetBlocks(presetSource(), p.id), bs));
                         setActive(null);
                       }}
                       className={cn(
@@ -341,6 +370,8 @@ export function PanelLayoutModal({ a, isOpen, onClose }: { a: ApplianceOverview;
                 <ol className="overflow-hidden rounded-2xl border border-foreground/[0.06]">
                   {blocks.map((b, i) => {
                     const single = b.first === b.last;
+                    const adds = plan?.added.filter((n) => holds(b, n)) ?? [];
+                    const setDefaults = (d: Partial<Defaults>) => patch(i, { defaults: { ...b.defaults, ...d } });
                     return (
                       <li
                         key={i}
@@ -425,55 +456,61 @@ export function PanelLayoutModal({ a, isOpen, onClose }: { a: ApplianceOverview;
                             <Trash2 size={13} />
                           </Button>
                         </span>
+                        {/* What the ports this block creates are (#192): a
+                            switch is 24 copper ports AND 4 cages. */}
+                        {adds.length > 0 && (
+                          <div className="flex basis-full flex-wrap items-center gap-2 pl-8">
+                            <span className="text-xs text-default-500">
+                              New <span className="font-mono">{numberRanges(adds)}</span>
+                            </span>
+                            <SelectInput
+                              aria-label={`Block ${i + 1} new ports' speed`}
+                              size="sm"
+                              placeholder="Speed"
+                              value={b.defaults.speed || null}
+                              onChange={(k) => setDefaults({ speed: k == null ? "" : String(k) })}
+                              isClearable
+                              className="w-[110px]"
+                            >
+                              {PORT_SPEEDS.map((sp) => (
+                                <SelectItem key={sp} id={sp} textValue={sp} />
+                              ))}
+                            </SelectInput>
+                            <SelectInput
+                              aria-label={`Block ${i + 1} new ports' media`}
+                              size="sm"
+                              placeholder="Media"
+                              value={b.defaults.media || null}
+                              onChange={(k) => setDefaults({ media: k == null ? "" : String(k) })}
+                              isClearable
+                              className="w-[110px]"
+                            >
+                              {PORT_MEDIA.map((m) => (
+                                <SelectItem key={m} id={m} textValue={m} />
+                              ))}
+                            </SelectInput>
+                            <ToggleSwitch
+                              size="sm"
+                              isSelected={b.defaults.poe}
+                              onValueChange={(v) => setDefaults({ poe: v })}
+                              aria-label={`Block ${i + 1} new ports' PoE`}
+                            >
+                              <span className="text-xs text-default-500">PoE</span>
+                            </ToggleSwitch>
+                          </div>
+                        )}
                       </li>
                     );
                   })}
                   {blocks.length === 0 && <li className="px-3.5 py-3 text-[13px] text-default-400">No block: add one, or start from a preset.</li>}
                 </ol>
                 <p className="mt-2 text-xs text-default-400">
-                  The ranges are the appliance's ports: a number inside a block gets a port on save, a port outside every block is
-                  deleted. A management port (role MGMT) gets a block of its own, one row, in the middle.
+                  The ranges are the appliance's ports: a number inside a block gets a port on save, with the speed, media and PoE
+                  set on that block; a port outside every block is deleted. Each port stays editable afterwards, from its inspector.
+                  A management port (role MGMT) gets a block of its own, one row, in the middle.
                 </p>
               </section>
 
-              <section>
-                <h3 className={`${eyebrow} mb-2`}>New ports</h3>
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                  <SelectInput
-                    aria-label="New ports' speed"
-                    placeholder="Speed"
-                    value={defaults.speed || null}
-                    onChange={(k) => setDefaults((d) => ({ ...d, speed: k == null ? "" : String(k) }))}
-                    isClearable
-                  >
-                    {PORT_SPEEDS.map((s) => (
-                      <SelectItem key={s} id={s} textValue={s} />
-                    ))}
-                  </SelectInput>
-                  <SelectInput
-                    aria-label="New ports' media"
-                    placeholder="Media"
-                    value={defaults.media || null}
-                    onChange={(k) => setDefaults((d) => ({ ...d, media: k == null ? "" : String(k) }))}
-                    isClearable
-                  >
-                    {PORT_MEDIA.map((m) => (
-                      <SelectItem key={m} id={m} textValue={m} />
-                    ))}
-                  </SelectInput>
-                  <div className="flex h-10 items-center rounded-xl border border-foreground/[0.08] bg-foreground/[0.03] px-3">
-                    <ToggleSwitch size="sm" isSelected={defaults.poe} onValueChange={(v) => setDefaults((d) => ({ ...d, poe: v }))} aria-label="New ports' PoE">
-                      <span className="text-xs text-default-500">PoE</span>
-                    </ToggleSwitch>
-                  </div>
-                </div>
-                <p className="mt-2 text-xs text-default-400">
-                  {plan?.added.length
-                    ? `Applied to the ${plural(plan.added.length, "port")} this save creates (${numberRanges(plan.added)}).`
-                    : "Applied to every port a block adds."}{" "}
-                  Each port stays editable afterwards, from Edit.
-                </p>
-              </section>
               {error && <p className="text-sm text-danger">{error}</p>}
             </ModalBody>
             <ModalFooter>
@@ -496,7 +533,7 @@ export function PanelLayoutModal({ a, isOpen, onClose }: { a: ApplianceOverview;
                 variant="primary"
                 isDisabled={!!problem}
                 isLoading={save.isPending && !confirmOpen}
-                onPress={() => (removed.length ? setConfirmOpen(true) : save.mutate({ blocks }))}
+                onPress={() => (removed.length ? setConfirmOpen(true) : save.mutate(blocks))}
               >
                 Save layout
               </Button>
@@ -508,7 +545,7 @@ export function PanelLayoutModal({ a, isOpen, onClose }: { a: ApplianceOverview;
       <ConfirmDialog
         isOpen={confirmOpen}
         onClose={() => setConfirmOpen(false)}
-        onConfirm={() => save.mutate({ blocks })}
+        onConfirm={() => save.mutate(blocks)}
         title={`Delete ${plural(removed.length, "port")}?`}
         description={
           <div className="flex flex-col gap-2.5">

@@ -171,8 +171,9 @@ export function presetBlocks(ports: Port[], id: PresetId): PanelBlock[] {
 }
 
 /** Split block `index` right after port `afterNumber`: the left part keeps
- *  a gap, the right part inherits the block's own settings. */
-export function splitBlock(blocks: PanelBlock[], index: number, afterNumber: number): PanelBlock[] {
+ *  a gap, the right part inherits the block's own settings (and anything a
+ *  draft carries on it, like the editor's new-port defaults). */
+export function splitBlock<B extends PanelBlock>(blocks: B[], index: number, afterNumber: number): B[] {
   const b = blocks[index];
   if (!b || afterNumber < b.first || afterNumber >= b.last) return blocks;
   return [...blocks.slice(0, index), { ...b, last: afterNumber, gap_after: true }, { ...b, first: afterNumber + 1 }, ...blocks.slice(index + 1)];
