@@ -46,16 +46,18 @@ export function vipHolders(vip: Vip, rows: HostOverview[]): { members: number; h
 
 type Cell = "vip" | "holder" | "other" | "gateway" | "reserved" | "";
 
-/** The 64-address block of the network holding the VIP, the way the
- *  Networks address map colours it. */
+/** The network's 64-address blocks that hold the VIP or one of the hosts
+ *  that can hold it, in address order, coloured the way the Networks address
+ *  map colours them: the holders are on the map wherever they sit. */
 function AddressStrip({ vip, network, holders, vips }: { vip: Vip; network: Network; holders: string[]; vips: Vip[] }) {
   const [base, prefix] = network.subnet.split("/");
   const start = ipToInt(base);
   const size = 2 ** (32 - Number(prefix));
   const own = ipToInt(vip.ip);
-  const block = Math.min(start + Math.floor((own - start) / 64) * 64, start + Math.max(size - 64, 0));
-  const len = Math.min(64, size);
   const holderSet = new Set(holders.map(ipToInt));
+  const blockOf = (n: number) => Math.min(start + Math.floor((n - start) / 64) * 64, start + Math.max(size - 64, 0));
+  const blocks = [...new Set([own, ...holderSet].map(blockOf))].sort((a, b) => a - b);
+  const len = Math.min(64, size);
   const others = new Set(vips.filter((v) => v.network_id === network.id && v.id !== vip.id).map((v) => ipToInt(v.ip)));
   const gateway = network.gateway ? ipToInt(network.gateway) : null;
   const cell = (n: number): Cell =>
@@ -70,11 +72,16 @@ function AddressStrip({ vip, network, holders, vips }: { vip: Vip; network: Netw
   };
   return (
     <div className="flex flex-col gap-2.5 rounded-2xl border border-foreground/[0.06] bg-content1/60 p-3.5">
-      <div className="grid grid-cols-16 gap-[3px] @xl:grid-cols-32">
-        {Array.from({ length: len }, (_, i) => block + i).map((n) => (
-          <span key={n} title={intToIp(n)} className={cn("h-3 rounded-[3px]", tone[cell(n)])} />
-        ))}
-      </div>
+      {blocks.map((block) => (
+        <div key={block} className="flex flex-col gap-1">
+          {blocks.length > 1 && <span className="font-mono text-[10px] text-default-400">{intToIp(block)}</span>}
+          <div className="grid grid-cols-16 gap-[3px] @xl:grid-cols-32">
+            {Array.from({ length: len }, (_, i) => block + i).map((n) => (
+              <span key={n} title={intToIp(n)} className={cn("h-3 rounded-[3px]", tone[cell(n)])} />
+            ))}
+          </div>
+        </div>
+      ))}
       <div className="flex flex-wrap gap-x-3.5 gap-y-1 text-[11px] text-default-400">
         {[
           ["bg-vip", "this VIP"],
