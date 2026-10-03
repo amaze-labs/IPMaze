@@ -5,10 +5,16 @@ import type { HostOverview, HostOverviewInterface } from "@/api/schemas";
 /** Lines kept in `compact` mode before the rest fold into `+N`. */
 const COMPACT_LINES = 2;
 
-/** What an address line says after the address: `VLAN 20`, or the subnet
- *  when the network has no VLAN. */
-const netTag = (iface: HostOverviewInterface) =>
-  iface.network ? (iface.network.vlan !== null ? `VLAN ${iface.network.vlan}` : iface.network.subnet) : null;
+/** The network an address line names, the same on every line (#212): its
+ *  `VLAN N` (or its subnet when it has none), mono, then its description. */
+function NetTag({ network }: { network: NonNullable<HostOverviewInterface["network"]> }) {
+  return (
+    <span className="min-w-0 truncate text-[11px] text-default-400">
+      <span className="font-mono tabular-nums">{network.vlan !== null ? `VLAN ${network.vlan}` : network.subnet}</span>
+      {network.description && ` · ${network.description}`}
+    </span>
+  );
+}
 
 function lineTitle(iface: HostOverviewInterface): string {
   const n = iface.network;
@@ -24,22 +30,13 @@ function lineTitle(iface: HostOverviewInterface): string {
 
 function Line({ iface, extra }: { iface: HostOverviewInterface; extra?: ReactNode }) {
   let addr: ReactNode;
-  let tag: string | null;
-  // `VLAN 20` / a subnet is a number to scan down a column: mono. The
-  // `· name` forms are words.
-  let mono = false;
   if (iface.addressing === "dhcp") {
-    // The address is real but the DHCP server owns it (#134): say so, and
-    // name the network by what a human calls it.
+    // The address is real but the DHCP server owns it (#134).
     addr = <span className="text-secondary">dhcp</span>;
-    tag = iface.network ? `· ${iface.network.description || iface.network.subnet}` : null;
   } else if (iface.ip) {
     addr = <span className="text-foreground">{iface.ip}</span>;
-    tag = netTag(iface);
-    mono = true;
   } else {
     addr = <span className="text-default-400/60">—</span>;
-    tag = `· ${iface.label}`;
   }
   return (
     <span
@@ -47,7 +44,13 @@ function Line({ iface, extra }: { iface: HostOverviewInterface; extra?: ReactNod
       title={lineTitle(iface)}
     >
       <span className="font-mono tabular-nums text-[13px] leading-5 min-w-[15ch] shrink-0">{addr}</span>
-      {tag && <span className={`text-[11px] text-default-400 truncate ${mono ? "font-mono tabular-nums" : ""}`}>{tag}</span>}
+      {iface.network ? (
+        <NetTag network={iface.network} />
+      ) : (
+        // No network to name: the interface — italic when the label stands
+        // in for a name nobody recorded (#201).
+        <span className={`min-w-0 truncate font-mono text-[11px] text-default-400 ${iface.name ? "" : "italic"}`}>{iface.label}</span>
+      )}
       {extra}
     </span>
   );
