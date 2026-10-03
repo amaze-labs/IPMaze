@@ -207,6 +207,8 @@ class HostIn(BaseModel):
     # "physical" | "virtual" — defaults to "physical" if omitted so
     # documents produced before the field existed still import cleanly.
     kind: str = "physical"
+    # Optional (#211); a document from before the field imports with none.
+    role: Optional[str] = None
     label_refs: List[str] = Field(default_factory=list)
     cluster_ref: Optional[str] = None
     # Optional pointer at another host in the SAME document (the PRIMARY/current
@@ -689,6 +691,7 @@ def export_all(
                 "hostname": h.hostname,
                 "description": h.description,
                 "kind": h.kind,
+                "role": h.role,
                 "label_refs": sorted(host_label_refs.get(h.id, [])),
                 "cluster_ref": cluster_ref.get(h.cluster_id) if h.cluster_id else None,
                 "parent_host_ref": host_ref.get(h.parent_host_id)
@@ -1025,7 +1028,8 @@ def import_all(
             HostBase, h,
             {
                 "hostname": h.hostname, "description": h.description,
-                "kind": h.kind, "external_source": h.external_source,
+                "kind": h.kind, "role": h.role,
+                "external_source": h.external_source,
                 "external_id": h.external_id,
             },
             f"Host '{h.hostname}'",
@@ -1934,6 +1938,7 @@ def import_all(
             hostname=h.hostname,
             description=h.description,
             kind=h.kind,
+            role=h.role,
             cluster_id=cluster_uuid[h.cluster_ref] if h.cluster_ref else None,
             external_source=h.external_source,
             external_id=h.external_id,

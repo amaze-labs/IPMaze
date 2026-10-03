@@ -256,7 +256,7 @@ def test_overview_row_carries_every_key(api):
     h = api.host("keys")
     api.interface(h["id"], "eth0", network_id=net["id"], ip="10.65.0.2")
     row = _ov(api)["keys"]
-    assert set(row) == {"id", "hostname", "description", "kind", "external_source", "external_id",
+    assert set(row) == {"id", "hostname", "description", "kind", "role", "external_source", "external_id",
                         "created_at", "updated_at", "site_id", "cluster", "derived_cluster", "labels",
                         "parent_host_id", "parent_host_ids", "guest_ids", "interfaces", "bonds"}
     assert set(row["interfaces"][0]) == {"id", "name", "label", "ip", "mac", "addressing", "tagged", "network",

@@ -129,6 +129,7 @@ class HostOverview(BaseModel):
     hostname: str
     description: Optional[str]
     kind: str
+    role: Optional[str]
     external_source: Optional[str]
     external_id: Optional[str]
     created_at: datetime
@@ -391,6 +392,7 @@ def read_hosts_overview(
                 hostname=h.hostname,
                 description=h.description,
                 kind=h.kind,
+                role=h.role,
                 external_source=h.external_source,
                 external_id=h.external_id,
                 created_at=h.created_at,

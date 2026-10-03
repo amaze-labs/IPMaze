@@ -55,6 +55,17 @@ ALLOWED_SECURITY = {"WEP", "WPA", "WPA2", "WPA3", "WPA2/WPA3"}
 ALLOWED_HOST_KINDS = {"physical", "virtual"}
 HOST_KIND_DEFAULT = "physical"
 
+# What a host IS for its owner (#211): the Hosts tree draws its icon and,
+# inside a site's Standalone group, one sub-group per role. Optional (NULL =
+# not set) and never inferred from the hostname. A CLOSED set because the
+# icon and the grouping branch on it. Independent of `kind`. The order here
+# is the order of the sub-groups.
+HOST_ROLES = (
+    "server", "storage", "power", "workstation", "printer",
+    "media", "smart_home", "mobile", "other",
+)
+ALLOWED_HOST_ROLES = set(HOST_ROLES)
+
 # Overlay shape. `mesh` = any-to-any (every WireGuard-derived overlay);
 # `hub_spoke` = members reach each other only through a router (classic
 # IPsec branch networks). It is a CLOSED set because topology.py branches
@@ -1635,6 +1646,8 @@ class HostBase(SQLModel):
     # in ALLOWED_HOST_KINDS; the default is "physical" so importing legacy
     # data that omits the field keeps working.
     kind: str = Field(default=HOST_KIND_DEFAULT, max_length=10)
+    # See HOST_ROLES. NULL = not set.
+    role: Optional[str] = Field(default=None, max_length=16)
     # Optional logical grouping. When the cluster is deleted, the FK is
     # set to NULL — the host itself survives.
     cluster_id: Optional[UUID] = Field(
@@ -1673,6 +1686,17 @@ class HostBase(SQLModel):
                 f"kind must be one of {sorted(ALLOWED_HOST_KINDS)}"
             )
         return v
+
+    @field_validator("role")
+    @classmethod
+    def _validate_role(cls, v):
+        return _check_host_role(v)
+
+
+def _check_host_role(v: Optional[str]) -> Optional[str]:
+    if v is not None and v not in ALLOWED_HOST_ROLES:
+        raise ValueError(f"role must be one of {list(HOST_ROLES)} or null")
+    return v
 
 
 class Host(HostBase, table=True):
@@ -1758,6 +1782,8 @@ class HostUpdate(SQLModel):
     hostname: Optional[str] = Field(default=None, max_length=HOSTNAME_MAX)
     description: Optional[str] = Field(default=None, max_length=DESCRIPTION_MAX)
     kind: Optional[str] = Field(default=None, max_length=10)
+    # exclude_unset semantics: omit to leave untouched, send null to clear.
+    role: Optional[str] = Field(default=None, max_length=16)
     label_ids: Optional[List[UUID]] = None
     # Send `null` to detach from any cluster; omit the field to leave it
     # untouched (Pydantic exclude_unset distinguishes the two).
@@ -1781,6 +1807,11 @@ class HostUpdate(SQLModel):
                 f"kind must be one of {sorted(ALLOWED_HOST_KINDS)}"
             )
         return v
+
+    @field_validator("role")
+    @classmethod
+    def _validate_role(cls, v):
+        return _check_host_role(v)
 
 
 # =====================================================================
