@@ -1393,6 +1393,19 @@ class Interface(InterfaceBase, table=True):
         unique=True,
         ondelete="CASCADE",
     )
+    # Wireless connection (#204), the alternative to a cable — never both:
+    # the Wi-Fi this interface is on, and optionally the ONE AP it is pinned
+    # to (NULL = through any AP broadcasting it). The interface's network
+    # must be one of the Wi-Fi's networks and the AP must broadcast it —
+    # `validate_interface_wifi` in routers/_iface_wifi.py. Deleting the
+    # Wi-Fi drops the connection (the wifis router clears the AP with it);
+    # deleting the AP leaves the client on "any AP".
+    wifi_id: Optional[UUID] = Field(
+        default=None, foreign_key="wifi.id", index=True, ondelete="SET NULL"
+    )
+    wifi_ap_id: Optional[UUID] = Field(
+        default=None, foreign_key="network_appliance.id", index=True, ondelete="SET NULL"
+    )
     created_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
     updated_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
 
@@ -1400,6 +1413,8 @@ class Interface(InterfaceBase, table=True):
 class InterfaceCreate(InterfaceBase):
     network_id: Optional[UUID] = None
     host_id: UUID
+    wifi_id: Optional[UUID] = None
+    wifi_ap_id: Optional[UUID] = None
 
     @model_validator(mode="after")
     def _ip_requires_network(self):
@@ -1432,6 +1447,8 @@ class InterfaceRead(InterfaceBase):
     bridged_to_interface_id: Optional[UUID] = None
     represents_bond_id: Optional[UUID] = None
     position: Optional[int] = None
+    wifi_id: Optional[UUID] = None
+    wifi_ap_id: Optional[UUID] = None
     created_at: datetime
     updated_at: datetime
 
@@ -1453,6 +1470,9 @@ class InterfaceUpdate(SQLModel):
     # Intra-host bridge pointer. exclude_unset semantics: omit to leave
     # untouched, send null to detach.
     bridged_to_interface_id: Optional[UUID] = None
+    # Wireless connection (#204): same semantics, null disconnects.
+    wifi_id: Optional[UUID] = None
+    wifi_ap_id: Optional[UUID] = None
 
     @field_validator("name")
     @classmethod

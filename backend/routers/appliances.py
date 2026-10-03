@@ -49,6 +49,7 @@ from models import (
     assert_ip_in_subnet,
     find_ip_collision_in_network,
 )
+from routers._iface_wifi import interface_on_wifi, wifi_users_pinned
 from routers._scope import owner_fields, scope_list, scoped_get
 from appliance_maintenance import intrinsic_uplink_values
 from models import AP_UPLINK_PORT_NUMBER
@@ -240,7 +241,9 @@ def _port_is_linked(
 def _interface_is_linked(session: Session, interface_id: UUID) -> bool:
     """True if `interface_id` is cabled by EITHER an appliance link (as the
     host peer) OR a host-to-host link. The "cabled at most once" rule spans
-    both tables (#74)."""
+    both tables (#74) — and an interface on a Wi-Fi is connected too (#204)."""
+    if interface_on_wifi(session, interface_id):
+        return True
     appliance_cabled = (
         session.exec(
             select(ApplianceLink).where(
@@ -404,6 +407,14 @@ def update_appliance(
             )
         for wid in set(new_wifi_ids):
             scoped_get(session, Wifi, wid, ctx, f"Wifi {wid} not found")
+        # A client pinned to this AP on a Wi-Fi it stops broadcasting (#204)
+        dropped = set(_wifi_ids_for_appliance(session, a.id)) - set(new_wifi_ids)
+        n = wifi_users_pinned(session, a.id, dropped)
+        if n:
+            raise HTTPException(
+                status_code=409,
+                detail=f"{n} interface{'s are' if n > 1 else ' is'} pinned to this access point on a Wi-Fi it would stop broadcasting: move {'them' if n > 1 else 'it'} first",
+            )
         _replace_appliance_wifis(session, a.id, new_wifi_ids)
 
     for key, value in data.items():

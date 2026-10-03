@@ -100,6 +100,21 @@ class OverviewPort(BaseModel):
     peer: Optional[PortPeer]
 
 
+class WifiClient(BaseModel):
+    """A host interface on one of an AP's Wi-Fis (#204): pinned to this AP,
+    or through any AP broadcasting it (`pinned` false)."""
+
+    wifi_id: UUID
+    ssid: str
+    pinned: bool
+    host_id: UUID
+    hostname: str
+    interface_id: UUID
+    interface: str
+    ip: Optional[str]
+    addressing: str
+
+
 class OverviewBond(BaseModel):
     id: UUID
     name: str
@@ -125,6 +140,8 @@ class ApplianceOverview(BaseModel):
     created_at: datetime
     updated_at: datetime
     wifis: list[Ref]
+    # An AP's recorded Wi-Fi clients; empty for every other kind.
+    wifi_clients: list[WifiClient]
     ports: list[OverviewPort]
     bonds: list[OverviewBond]
 
@@ -208,6 +225,33 @@ def read_appliances_overview(
     ).all():
         wifis_by_appliance[aid].append(Ref(id=wifi.id, name=wifi.ssid))
 
+    # Wi-Fi clients: every interface on a Wi-Fi one of the targets broadcasts,
+    # kept by the AP it is pinned to, or by every AP when it is not.
+    clients_by_appliance: dict[UUID, list[WifiClient]] = {aid: [] for aid in target_ids}
+    on_air = {w.id for refs in wifis_by_appliance.values() for w in refs}
+    if on_air:
+        wireless = session.exec(scope_list(select(Interface), Interface, ctx).where(Interface.wifi_id.in_(on_air))).all()
+        w_hosts = {
+            h.id: h
+            for h in session.exec(
+                scope_list(select(Host), Host, ctx).where(Host.id.in_({i.host_id for i in wireless}))
+            ).all()
+        } if wireless else {}
+        for aid in target_ids:
+            ssid = {w.id: w.name for w in wifis_by_appliance[aid]}
+            for i in wireless:
+                h = w_hosts.get(i.host_id)
+                if h is None or i.wifi_id not in ssid or i.wifi_ap_id not in (None, aid):
+                    continue
+                clients_by_appliance[aid].append(
+                    WifiClient(
+                        wifi_id=i.wifi_id, ssid=ssid[i.wifi_id], pinned=i.wifi_ap_id == aid,
+                        host_id=h.id, hostname=h.hostname, interface_id=i.id,
+                        interface=interface_label(i, networks.get(i.network_id)),
+                        ip=i.ip, addressing=i.addressing,
+                    )
+                )
+
     def _peer(port_id: UUID) -> Optional[PortPeer]:
         kind, far = port_link.get(port_id, (None, None))
         empty = dict.fromkeys(PortPeer.model_fields, None)
@@ -283,6 +327,7 @@ def read_appliances_overview(
                 created_at=a.created_at,
                 updated_at=a.updated_at,
                 wifis=sorted(wifis_by_appliance[a.id], key=lambda w: (w.name, str(w.id))),
+                wifi_clients=sorted(clients_by_appliance[a.id], key=lambda c: (c.hostname, c.interface, str(c.interface_id))),
                 ports=[
                     OverviewPort(
                         id=p.id,

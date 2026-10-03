@@ -24,7 +24,8 @@ from pydantic import BaseModel
 from sqlmodel import Session, select
 
 from dependencies import RequestContext, get_context, get_session
-from models import ApplianceWifi, Network, NetworkAppliance, Site, Wifi
+from models import ApplianceWifi, Host, Interface, Network, NetworkAppliance, Site, Wifi
+from routers._iface_label import interface_label
 from routers._scope import scope_list
 
 router = APIRouter(dependencies=[Depends(get_context)])
@@ -53,11 +54,27 @@ class WifiAp(BaseModel):
     management_ip: Optional[str]
 
 
+class WifiClient(BaseModel):
+    """A host interface recorded on this Wi-Fi (#204); `ap_id` null =
+    through any AP broadcasting it."""
+
+    host_id: UUID
+    hostname: str
+    interface_id: UUID
+    interface: str
+    ip: Optional[str]
+    addressing: str
+    network_id: Optional[UUID]
+    ap_id: Optional[UUID]
+    ap_name: Optional[str]
+
+
 class WifiOverview(BaseModel):
     wifi_id: UUID
     sites: list[WifiSite]
     networks: list[WifiNetwork]
     aps: list[WifiAp]
+    clients: list[WifiClient]
 
 
 def _subnet_key(subnet: str):
@@ -104,6 +121,28 @@ def read_wifis_overview(
         if appliance_id in appliances:
             aps_by_wifi[wid].append(appliances[appliance_id])
 
+    clients_by_wifi: dict[UUID, list[WifiClient]] = defaultdict(list)
+    wireless = session.exec(scope_list(select(Interface), Interface, ctx).where(Interface.wifi_id.in_(target_ids))).all()
+    if wireless:
+        hosts = {
+            h.id: h
+            for h in session.exec(scope_list(select(Host), Host, ctx).where(Host.id.in_({i.host_id for i in wireless}))).all()
+        }
+        net_by_id = {n.id: n for n in networks}
+        for i in wireless:
+            h = hosts.get(i.host_id)
+            if h is None:
+                continue
+            ap = appliances.get(i.wifi_ap_id) if i.wifi_ap_id else None
+            clients_by_wifi[i.wifi_id].append(
+                WifiClient(
+                    host_id=h.id, hostname=h.hostname, interface_id=i.id,
+                    interface=interface_label(i, net_by_id.get(i.network_id)),
+                    ip=i.ip, addressing=i.addressing, network_id=i.network_id,
+                    ap_id=ap.id if ap else None, ap_name=ap.name if ap else None,
+                )
+            )
+
     out = []
     for w in targets:
         nets = sorted(nets_by_wifi[w.id], key=lambda n: _subnet_key(n.subnet))
@@ -148,6 +187,7 @@ def read_wifis_overview(
                     )
                     for a in aps
                 ],
+                clients=sorted(clients_by_wifi[w.id], key=lambda c: (c.hostname, c.interface, str(c.interface_id))),
             )
         )
     return out

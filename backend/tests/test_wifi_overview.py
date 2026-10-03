@@ -51,6 +51,7 @@ def test_orphan_carries_every_key(api):
         "sites": [],
         "networks": [],
         "aps": [],
+        "clients": [],
     }
 
 

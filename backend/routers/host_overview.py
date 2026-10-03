@@ -39,6 +39,7 @@ from models import (
     Network,
     NetworkAppliance,
     Overlay,
+    Wifi,
 )
 from routers._host_site import derive_host_sites
 from routers._iface_label import interface_label
@@ -79,6 +80,16 @@ class CabledTo(BaseModel):
     interface: Optional[str]
 
 
+class OverviewWifi(BaseModel):
+    """An interface's wireless connection (#204): the Wi-Fi, and the AP it
+    is pinned to — `ap_id` null = through any AP broadcasting it."""
+
+    wifi_id: UUID
+    ssid: str
+    ap_id: Optional[UUID]
+    ap_name: Optional[str]
+
+
 class OverviewBridge(BaseModel):
     bridge_interface_id: UUID
     host_id: UUID
@@ -101,6 +112,7 @@ class OverviewInterface(BaseModel):
     represents_bond_id: Optional[UUID]
     bridged_to_interface_id: Optional[UUID]
     cabled_to: Optional[CabledTo]
+    wifi: Optional[OverviewWifi]
     bridges: list[OverviewBridge]
 
 
@@ -165,6 +177,17 @@ def read_hosts_overview(
         if o.network_id is not None
     }
     clusters = {c.id: c for c in session.exec(scope_list(select(Cluster), Cluster, ctx)).all()}
+    wifis_by_id = {w.id: w for w in session.exec(scope_list(select(Wifi), Wifi, ctx)).all()}
+    ap_names = {
+        a.id: a.name
+        for a in session.exec(scope_list(select(NetworkAppliance), NetworkAppliance, ctx).where(NetworkAppliance.kind == "ap")).all()
+    }
+
+    def _wifi(i: Interface) -> Optional[OverviewWifi]:
+        w = wifis_by_id.get(i.wifi_id) if i.wifi_id is not None else None
+        if w is None:
+            return None
+        return OverviewWifi(wifi_id=w.id, ssid=w.ssid, ap_id=i.wifi_ap_id, ap_name=ap_names.get(i.wifi_ap_id) if i.wifi_ap_id else None)
 
     labels_by_host: dict[UUID, list[Ref]] = {hid: [] for hid in target_ids}
     for hid, label in session.exec(
@@ -357,6 +380,7 @@ def read_hosts_overview(
                 bridged_to_interface_id=i.bridged_to_interface_id,
                 cabled_to=appliance_cable.get(i.id)
                 or (_host_cable(host_peer[i.id]) if i.id in host_peer else None),
+                wifi=_wifi(i),
                 bridges=bridges_by_iface.get(i.id, []),
             )
             for i in sorted(ifaces_by_host[h.id], key=interface_sort_key)

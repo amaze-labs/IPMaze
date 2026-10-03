@@ -4,6 +4,7 @@ from fastapi import APIRouter, HTTPException, Depends
 from sqlmodel import Session, select
 
 from models import (
+    Interface,
     Wifi,
     WifiCreate,
     WifiRead,
@@ -88,9 +89,15 @@ def delete_wifi(
     ctx: RequestContext = Depends(get_context),
 ):
     """DB-level FK action: any Network referencing this Wifi has its
-    `wifi_id` reset to NULL. No 409 anymore."""
+    `wifi_id` reset to NULL. No 409 anymore. The interfaces on it lose their
+    wireless connection (#204): the FK clears `wifi_id`, the AP pin goes
+    with it here so no row is left pinned to an AP of no Wi-Fi."""
     require_write(ctx)
     wifi_db = scoped_get(session, Wifi, wifi_id, ctx, "Wifi not found")
+    for iface in session.exec(select(Interface).where(Interface.wifi_id == wifi_db.id)).all():
+        iface.wifi_id = None
+        iface.wifi_ap_id = None
+        session.add(iface)
 
     session.delete(wifi_db)
     session.commit()

@@ -33,6 +33,7 @@ from models import (
     InterfaceBridgeCreate,
     InterfaceBridgeRead,
 )
+from routers._iface_wifi import interface_on_wifi
 from routers._scope import owner_fields, scope_list, scoped_get
 
 router = APIRouter(dependencies=[Depends(get_context)], tags=["host-links"])
@@ -45,7 +46,10 @@ def _interface_cabled(
 ) -> bool:
     """True if `interface_id` is already an endpoint of ANY cable — an
     appliance link (as the host peer) or a host-to-host link. `exclude_*`
-    skips a specific host_link row (unused today; kept for symmetry)."""
+    skips a specific host_link row (unused today; kept for symmetry). An
+    interface on a Wi-Fi is connected too (#204)."""
+    if interface_on_wifi(session, interface_id):
+        return True
     appliance_cabled = (
         session.exec(
             select(ApplianceLink).where(

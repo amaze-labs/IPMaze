@@ -31,6 +31,7 @@ from models import (
     Interface,
     NetworkAppliance,
 )
+from routers._iface_wifi import interface_on_wifi
 from routers._ip_validation import validate_interface_placement
 from routers._scope import ctx_owns, owner_fields, scope_list, scoped_get
 
@@ -233,6 +234,11 @@ def _collect_members(
                 status_code=422,
                 detail=f"Member {mid} is a bond's own interface and can't be bonded",
             )
+        if getattr(m, "wifi_id", None) is not None:
+            raise HTTPException(
+                status_code=422,
+                detail=f"Member {mid} is on a Wi-Fi: a bond's members are cabled",
+            )
         objs.append(m)
     return objs
 
@@ -252,6 +258,8 @@ def _port_is_linked(session: Session, port_id: UUID) -> bool:
 
 
 def _interface_is_linked(session: Session, interface_id: UUID) -> bool:
+    if interface_on_wifi(session, interface_id):
+        return True
     return (
         session.exec(
             select(ApplianceLink).where(

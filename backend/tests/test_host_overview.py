@@ -261,7 +261,7 @@ def test_overview_row_carries_every_key(api):
                         "parent_host_id", "parent_host_ids", "guest_ids", "interfaces", "bonds"}
     assert set(row["interfaces"][0]) == {"id", "name", "label", "ip", "mac", "addressing", "tagged", "network",
                                           "bond_id", "represents_bond_id", "bridged_to_interface_id",
-                                          "cabled_to", "bridges"}
+                                          "cabled_to", "wifi", "bridges"}
 
 
 def _count_overview_queries(api) -> int:

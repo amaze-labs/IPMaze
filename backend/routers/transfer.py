@@ -245,6 +245,10 @@ class InterfaceIn(BaseModel):
     bridged_to_ref: Optional[str] = None
     # Place among the host's interfaces (#199); absent in older documents.
     position: Optional[int] = Field(default=None, ge=0, le=1023)
+    # Wireless connection (#204): the Wi-Fi, and the one AP it is pinned to
+    # (absent = any AP broadcasting it). Same rules as the API, below.
+    wifi_ref: Optional[str] = None
+    wifi_ap_ref: Optional[str] = None
 
     @field_validator("ip")
     @classmethod
@@ -710,6 +714,8 @@ def export_all(
                 if i.bridged_to_interface_id
                 else None,
                 "position": i.position,
+                "wifi_ref": wifi_ref.get(i.wifi_id) if i.wifi_id else None,
+                "wifi_ap_ref": appliance_ref.get(i.wifi_ap_id) if i.wifi_ap_id else None,
             }
             for i in interfaces
         ],
@@ -1647,6 +1653,34 @@ def import_all(
                 detail=f"Interface '{dref}' is a bond's device and can't be a member of a bond",
             )
 
+    # ---- Wireless connections (#204): the API's rules, document-wide ----
+    net_wifi_ref = {n.ref: n.wifi_ref for n in payload.networks}
+    host_kind_ref = {h.ref: h.kind for h in payload.hosts}
+    appliance_by_ref = {a.ref: a for a in payload.appliances}
+    bonded_refs = member_refs_all | set(device_refs)
+    for idx, iface in enumerate(payload.interfaces):
+        what = f"Interface #{idx} ({iface.name or 'unnamed'})"
+        if iface.wifi_ref is None:
+            if iface.wifi_ap_ref is not None:
+                raise HTTPException(status_code=422, detail=f"{what}: an access point needs a Wi-Fi")
+            continue
+        if iface.wifi_ref not in wifi_refs:
+            raise HTTPException(status_code=422, detail=f"{what}: wifi_ref '{iface.wifi_ref}' does not match any Wi-Fi")
+        if iface.network_ref is None or net_wifi_ref.get(iface.network_ref) != iface.wifi_ref:
+            raise HTTPException(status_code=422, detail=f"{what}: its network must be one of the Wi-Fi's networks")
+        if host_kind_ref.get(iface.host_ref) == "virtual":
+            raise HTTPException(status_code=422, detail=f"{what}: a VM's interface is bridged, not on a Wi-Fi")
+        if iface.ref is not None and iface.ref in bonded_refs:
+            raise HTTPException(status_code=422, detail=f"{what}: a bond and its members are cabled, not on a Wi-Fi")
+        if iface.ref is not None and (iface.ref in appliance_peer_iface_refs or iface.ref in seen_hostlink_iface_refs):
+            raise HTTPException(status_code=422, detail=f"{what}: a cabled interface is not on a Wi-Fi")
+        if iface.wifi_ap_ref is not None:
+            ap = appliance_by_ref.get(iface.wifi_ap_ref)
+            if ap is None or ap.kind != "ap":
+                raise HTTPException(status_code=422, detail=f"{what}: wifi_ap_ref '{iface.wifi_ap_ref}' is not an access point")
+            if iface.wifi_ref not in ap.wifi_refs:
+                raise HTTPException(status_code=422, detail=f"{what}: that access point does not broadcast this Wi-Fi")
+
     # Document-level IP-in-network uniqueness: an IP can appear at most
     # once per (network_ref) across BOTH interfaces and vips. This catches
     # a malformed payload before we even touch the DB.
@@ -1956,6 +1990,7 @@ def import_all(
             network_id=(
                 network_uuid[iface.network_ref] if iface.network_ref else None
             ),
+            wifi_id=wifi_uuid[iface.wifi_ref] if iface.wifi_ref else None,
         )
         session.add(row)
         iface_rows.append((iface, row))
@@ -2030,6 +2065,12 @@ def import_all(
             session.add(
                 ApplianceWifi(appliance_id=row.id, wifi_id=wifi_uuid[wref])
             )
+
+    # An interface pinned to an AP (#204) — the appliances exist now.
+    for iface, row in iface_rows:
+        if iface.wifi_ap_ref is not None:
+            row.wifi_ap_id = appliance_uuid[iface.wifi_ap_ref]
+            session.add(row)
 
     for p in payload.appliance_ports:
         row = AppliancePort(

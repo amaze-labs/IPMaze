@@ -22,6 +22,7 @@ from models import (
 )
 from dependencies import get_session, get_context, require_write, RequestContext
 from routers._iface_label import interface_label
+from routers._iface_wifi import wifi_users_on_network
 from routers._ip_validation import load_used_ips, network_allocation
 from routers._scope import owner_fields, scope_list, scoped_get
 
@@ -80,6 +81,19 @@ def update_network(
         scoped_get(session, Site, update_data["site_id"], ctx, "Site not found")
     if "wifi_id" in update_data and update_data["wifi_id"] is not None:
         scoped_get(session, Wifi, update_data["wifi_id"], ctx, "Wifi not found")
+    # Interfaces on the old Wi-Fi through this network would be left on a
+    # Wi-Fi their network no longer belongs to (#204): ask, don't rewrite.
+    if (
+        "wifi_id" in update_data
+        and network_db.wifi_id is not None
+        and update_data["wifi_id"] != network_db.wifi_id
+    ):
+        n = wifi_users_on_network(session, network_db.id, network_db.wifi_id)
+        if n:
+            raise HTTPException(
+                status_code=409,
+                detail=f"{n} interface{'s are' if n > 1 else ' is'} on this network's Wi-Fi: disconnect {'them' if n > 1 else 'it'} first",
+            )
 
     # Tenant subnet uniqueness (see create_network) — only when the subnet is
     # actually changing. Personal scope is handled by the DB partial index.

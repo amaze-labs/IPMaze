@@ -14,6 +14,7 @@ from models import (
 )
 from dependencies import get_session, get_context, require_write, RequestContext
 from routers._iface_order import interface_sort_key
+from routers._iface_wifi import validate_interface_wifi
 from routers._ip_validation import validate_interface_placement
 from routers._scope import owner_fields, scope_list, scoped_get
 
@@ -35,6 +36,11 @@ def create_interface(
     validate_interface_placement(
         session, ctx, interface.network_id, interface.ip,
         addressing=interface.addressing,
+    )
+    validate_interface_wifi(
+        session, ctx, interface_id=None, host_id=interface.host_id,
+        network_id=interface.network_id, wifi_id=interface.wifi_id,
+        wifi_ap_id=interface.wifi_ap_id,
     )
 
     db_interface = Interface(
@@ -102,6 +108,17 @@ def update_interface(
         session, ctx, final_network_id, final_ip,
         exclude_interface_id=interface_db.id,
         addressing=final_addressing,
+    )
+    # The wireless connection (#204) holds against the final row: a network
+    # or host change can break it as surely as a new Wi-Fi can.
+    validate_interface_wifi(
+        session, ctx, interface_id=interface_db.id,
+        host_id=update_data.get("host_id", interface_db.host_id),
+        network_id=final_network_id,
+        wifi_id=update_data.get("wifi_id", interface_db.wifi_id),
+        wifi_ap_id=update_data.get("wifi_ap_id", interface_db.wifi_ap_id),
+        bond_id=interface_db.bond_id,
+        represents_bond_id=interface_db.represents_bond_id,
     )
 
     # Intra-host bridge pointer (vmbr0 → vlan69): the target must be another
