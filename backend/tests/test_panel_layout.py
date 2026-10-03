@@ -8,7 +8,8 @@ LAYOUT = {
     "blocks": [
         {"first": 0, "last": 0, "rows": 1, "align": "middle", "gap_after": True},
         {"first": 1, "last": 12, "rows": 2, "order": "columns"},
-        {"first": 13, "last": 24},
+        # Odd ports on the lower row (#193).
+        {"first": 13, "last": 24, "order": "columns_odd_bottom"},
     ]
 }
 # What the API stores and returns: every key, defaults filled in.
@@ -16,7 +17,7 @@ STORED = {
     "blocks": [
         {"first": 0, "last": 0, "rows": 1, "order": "columns", "align": "middle", "gap_after": True},
         {"first": 1, "last": 12, "rows": 2, "order": "columns", "align": None, "gap_after": True},
-        {"first": 13, "last": 24, "rows": 2, "order": "columns", "align": None, "gap_after": True},
+        {"first": 13, "last": 24, "rows": 2, "order": "columns_odd_bottom", "align": None, "gap_after": True},
     ]
 }
 

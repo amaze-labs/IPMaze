@@ -2368,7 +2368,7 @@ class OverlayRouteUpdate(SQLModel):
 # port numbers, never coordinates: adding, removing or re-syncing ports keeps
 # the layout meaningful, and a port in no block is still drawn after the last
 # one by the frontend — a layout can never hide a port.
-ALLOWED_PANEL_ORDERS = {"columns", "rows"}
+ALLOWED_PANEL_ORDERS = {"columns", "columns_odd_bottom", "rows"}
 ALLOWED_PANEL_ALIGNS = {"top", "middle", "bottom"}
 PANEL_BLOCKS_MAX = 64
 
@@ -2377,8 +2377,9 @@ class PanelBlock(BaseModel):
     first: int = Field(ge=0, le=65535)
     last: int = Field(ge=0, le=65535)
     rows: int = Field(default=2, ge=1, le=2)
-    # `columns`: 1 over 2, 3 over 4 (how switches number); `rows`: 1..N on
-    # top, then the row below.
+    # `columns`: 1 over 2, 3 over 4 (how most switches number);
+    # `columns_odd_bottom`: 2 over 1, 4 over 3 (#193, odd ports on the lower
+    # row); `rows`: 1..N on top, then the row below.
     order: str = "columns"
     # A one-row block in a two-row panel sits top, middle or bottom (a lone
     # MGMT port). Only for rows == 1.
