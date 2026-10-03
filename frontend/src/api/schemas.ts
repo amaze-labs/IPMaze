@@ -564,7 +564,8 @@ export const InterfaceSchema = z.object({
   id: z.string().uuid(),
   ip: z.string().nullable().optional(),
   mac: z.string().nullable().optional(),
-  name: z.string(),
+  // Optional since #201: many devices expose no interface name.
+  name: z.string().nullable(),
   tagged: z.boolean().default(false),
   addressing: AddressingSchema.default("static"),
   // The network is optional — an interface need not be on one (and with no
@@ -597,10 +598,9 @@ const InterfaceWriteObject = z.object({
     .union([z.string().regex(macRegex, "Must be a valid MAC address"), z.literal("")])
     .optional()
     .nullable(),
-  name: z
-    .string()
-    .min(1, "Name is required")
-    .max(120, "Max 120 characters"),
+  // Optional (#201): blank is sent as null, which the backend stores as
+  // "no name" — never an invented `eth0`.
+  name: z.string().max(120, "Max 120 characters").optional().nullable(),
   tagged: z.boolean().default(false),
   // Omitted ⇒ the backend infers it from the IP (present ⇒ static, absent ⇒
   // none), which is what keeps older clients coherent.
@@ -1146,7 +1146,10 @@ export type HostOverviewBridge = z.infer<typeof HostOverviewBridgeSchema>;
 
 export const HostOverviewInterfaceSchema = z.object({
   id: z.string().uuid(),
-  name: z.string(),
+  // The recorded name, null when the device exposes none (#201); `label` is
+  // what to call it on screen — the backend's `interface_label`.
+  name: z.string().nullable(),
+  label: z.string(),
   ip: z.string().nullable(),
   mac: z.string().nullable(),
   addressing: AddressingSchema,

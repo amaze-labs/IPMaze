@@ -152,7 +152,7 @@ export function drawPath(d: Drawing, m: InfraModel, s: SiteModel, h: HostOvervie
         d.text({ x: x + 24, y: y + 58, text: `${h.kind}${h.description ? ` · ${h.description}` : ""}`, size: 16, color: COL.mute });
         d.text({ x: x + 24, y: y + 96, text: answer.ip, size: 22, color: COL.net });
         d.text({ x: x + 24, y: y + 132, text: answer.vlan != null ? `VLAN ${answer.vlan}` : "no VLAN", size: 18, color: vc });
-        d.text({ x: x + 24, y: y + 158, text: `NICs: ${start.interfaces.filter((i) => !i.represents_bond_id).map((i) => i.name).join(" · ")}`, size: 14, color: COL.mute });
+        d.text({ x: x + 24, y: y + 158, text: `NICs: ${start.interfaces.filter((i) => !i.represents_bond_id).map((i) => i.label).join(" · ")}`, size: 14, color: COL.mute });
       }
       continue;
     }

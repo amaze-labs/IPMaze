@@ -35,8 +35,8 @@ export function useIfaceCtx(row: HostOverview, siteName: SiteNameOf): IfaceCtx {
     for (const i of row.interfaces) {
       if (!i.bridged_to_interface_id) continue;
       const list = bridgedBy.get(i.bridged_to_interface_id);
-      if (list) list.push(i.name);
-      else bridgedBy.set(i.bridged_to_interface_id, [i.name]);
+      if (list) list.push(i.label);
+      else bridgedBy.set(i.bridged_to_interface_id, [i.label]);
     }
     return { byId, bondsById, bridgedBy };
   }, [row]);
@@ -67,7 +67,14 @@ function Tag({ children, tone = "default" }: { children: ReactNode; tone?: "defa
 export function NameCell({ iface }: { iface: HostOverviewInterface }) {
   return (
     <span className="inline-flex flex-wrap items-center gap-1.5">
-      <span className="font-mono text-xs font-medium text-foreground">{iface.name}</span>
+      {/* No name recorded (#201): what is known about it, muted. */}
+      {iface.name ? (
+        <span className="font-mono text-xs font-medium text-foreground">{iface.name}</span>
+      ) : (
+        <span className="font-mono text-xs italic text-default-400" title="No interface name recorded">
+          {iface.label}
+        </span>
+      )}
       {iface.represents_bond_id && (
         <Chip mono tone="lag" className="h-4 px-1.5 text-[10px]">
           bond

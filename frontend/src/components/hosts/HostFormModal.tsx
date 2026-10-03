@@ -60,6 +60,7 @@ import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { Chip } from "@/components/common/Chip";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { ReorderControls, moveItem, useDragReorder } from "@/components/common/Reorder";
+import { interfaceLabel } from "@/lib/interfaces";
 import { Segmented } from "@/components/common/Segmented";
 import { useTenant } from "@/auth/TenantContext";
 import { Button } from "@/components/ui/Button";
@@ -270,7 +271,7 @@ function InlineInterfaceRow({
           value={row.name}
           onChange={(e) => onChange({ name: e.target.value })}
           isDisabled={!canWrite}
-          placeholder="Interface name (e.g. eth0)"
+          placeholder="Interface name (optional, e.g. eth0)"
           aria-label={`Interface ${index + 1} name`}
           size="sm"
           autoCapitalize="off"
@@ -603,6 +604,9 @@ export function HostFormModal({
   const allInterfaces = interfacesQuery.data ?? [];
   const networks = networksQuery.data ?? [];
   const networksById = new Map(networks.map((n) => [n.id, n]));
+  // What an interface is called on screen when it has no name (#201).
+  const labelOf = (i: Pick<Interface, "name" | "mac" | "network_id">) =>
+    interfaceLabel(i, i.network_id ? networksById.get(i.network_id) : null);
   const siteNameById = new Map(
     (sitesQuery.data ?? []).map((s) => [s.id, s.name])
   );
@@ -757,7 +761,7 @@ export function HostFormModal({
     const info = link ? portInfo.get(link.port_id) : undefined;
     previewMembers.push({
       id: iface.id,
-      label: iface.name,
+      label: labelOf(iface),
       bondId: iface.bond_id,
       peer: info
         ? { deviceName: info.applianceName, portLabel: info.portName }
@@ -770,10 +774,10 @@ export function HostFormModal({
     if (bridgedTo) {
       previewMembers.push({
         id: `${iface.id}:bridged`,
-        label: iface.name,
+        label: labelOf(iface),
         bondId: null,
         peer: {
-          deviceName: bridgedTo.name,
+          deviceName: labelOf(bridgedTo),
           portLabel: "bridged to",
           virtual: true,
         },
@@ -789,11 +793,11 @@ export function HostFormModal({
         : undefined;
       previewMembers.push({
         id: `${iface.id}:bridge:${bridgeIfaceId}`,
-        label: iface.name,
+        label: labelOf(iface),
         bondId: null,
         peer: {
           deviceName: node?.hostname ?? "node",
-          portLabel: `${bridgeIface.name}${chainEnd ? ` → ${chainEnd.name}` : ""}`,
+          portLabel: `${labelOf(bridgeIface)}${chainEnd ? ` → ${labelOf(chainEnd)}` : ""}`,
           virtual: true,
         },
       });
@@ -922,6 +926,7 @@ export function HostFormModal({
     ? orderedIds.map((id) => ifaceById.get(id)!).map((i) => ({
         key: i.id,
         name: i.name,
+        label: labelOf(i),
         ip: i.ip,
         addressing: i.addressing,
         tagged: !!i.tagged,
@@ -936,6 +941,7 @@ export function HostFormModal({
     : staged.map((s) => ({
         key: s.tmpId,
         name: s.name,
+        label: s.name || "unnamed",
         ip: s.ip,
         addressing: s.addressing,
         tagged: s.tagged,
@@ -965,7 +971,7 @@ export function HostFormModal({
       const newHost = await createHost(payload);
       for (const s of staged.filter(stagedHasContent)) {
         await createInterface({
-          name: s.name.trim(),
+          name: s.name.trim() || null,
           // No network ⇒ no IP, and only a static interface has one at all
           // (mirrors the staging contract).
           ip:
@@ -1035,17 +1041,8 @@ export function HostFormModal({
               <form
                 id="host-form"
                 onSubmit={handleSubmit((values) => {
-                  if (!isEdit) {
-                    // Every staged interface that carries data needs a name.
-                    const unnamed = staged
-                      .filter(stagedHasContent)
-                      .some((s) => !s.name.trim());
-                    if (unnamed) {
-                      setStagedError("Each interface needs a name.");
-                      return;
-                    }
-                    setStagedError(null);
-                  }
+                  // An interface needs no name (#201).
+                  if (!isEdit) setStagedError(null);
                   mutation.mutate(values);
                 })}
                 className="space-y-5"
@@ -1533,7 +1530,7 @@ export function HostFormModal({
                                   first address (#199). */}
                               {isEdit && canWrite && displayIfaces.length > 1 && (
                                 <ReorderControls
-                                  name={row.name}
+                                  name={row.label}
                                   index={rowIndex}
                                   count={displayIfaces.length}
                                   onMove={moveIface}
@@ -1553,7 +1550,7 @@ export function HostFormModal({
                                   onChange={() =>
                                     iface && toggleIface(iface.id)
                                   }
-                                  aria-label={`Select ${row.name}`}
+                                  aria-label={`Select ${row.label}`}
                                 />
                               )}
                               <div className="flex-1 min-w-0 flex flex-col gap-1.5">
@@ -1565,9 +1562,21 @@ export function HostFormModal({
                                       size={12}
                                       className="text-default-400 shrink-0"
                                     />
-                                    <span className="font-mono text-xs font-medium">
-                                      {row.name}
-                                    </span>
+                                    {/* No name recorded (#201): what
+                                        is known about it, muted, so it
+                                        never passes for a name. */}
+                                    {row.name ? (
+                                      <span className="font-mono text-xs font-medium">
+                                        {row.name}
+                                      </span>
+                                    ) : (
+                                      <span
+                                        className="font-mono text-xs italic text-default-400"
+                                        title="No interface name recorded"
+                                      >
+                                        {row.label}
+                                      </span>
+                                    )}
                                   </div>
                                   {(row.ip || row.addressing === "dhcp") && (
                                     <span className="font-mono text-xs text-foreground/90">
@@ -1651,7 +1660,7 @@ export function HostFormModal({
                                               setUnplugging({
                                                 what: "unbridge",
                                                 iface,
-                                                target: bridgedToIface.name,
+                                                target: labelOf(bridgedToIface),
                                               })
                                             }
                                             className="shrink-0 text-default-400 hover:text-danger transition-colors"
@@ -1760,7 +1769,7 @@ export function HostFormModal({
                                           )
                                         }
                                         startContent={<Unplug size={13} />}
-                                        aria-label={`Disconnect ${row.name}`}
+                                        aria-label={`Disconnect ${row.label}`}
                                       >
                                         <span className="text-[11px]">
                                           Disconnect
@@ -1779,7 +1788,7 @@ export function HostFormModal({
                                           setConnectingInterfaceId(iface.id)
                                         }
                                         startContent={<Cable size={13} />}
-                                        aria-label={`Connect ${row.name}`}
+                                        aria-label={`Connect ${row.label}`}
                                       >
                                         <span className="text-[11px]">
                                           Connect
@@ -1795,7 +1804,7 @@ export function HostFormModal({
                                   className="h-7 w-7 min-w-7 text-default-400 hover:text-foreground rounded-full"
                                   isDisabled={!canWrite}
                                   onPress={row.onEdit}
-                                  aria-label={`Edit ${row.name}`}
+                                  aria-label={`Edit ${row.label}`}
                                 >
                                   <Pencil size={13} />
                                 </Button>
@@ -1808,7 +1817,7 @@ export function HostFormModal({
                                     className="h-7 w-7 min-w-7 text-danger rounded-full"
                                     isDisabled={!canWrite}
                                     onPress={row.onDelete}
-                                    aria-label={`Delete ${row.name}`}
+                                    aria-label={`Delete ${row.label}`}
                                   >
                                     <Trash2 size={13} />
                                   </Button>
@@ -2025,12 +2034,13 @@ export function HostFormModal({
         <ConnectInterfaceModal
           isOpen={!!connectingInterfaceId}
           onClose={() => setConnectingInterfaceId(null)}
-          sourceInterface={
-            hostInterfaces.find((i) => i.id === connectingInterfaceId) ?? null
-          }
+          sourceInterface={(() => {
+            const i = hostInterfaces.find((x) => x.id === connectingInterfaceId);
+            return i ? { ...i, label: labelOf(i) } : null;
+          })()}
           sourceHost={host}
           appliances={appliances}
-          interfaces={allInterfaces}
+          interfaces={allInterfaces.map((i) => ({ ...i, label: labelOf(i) }))}
           hosts={allHosts}
           connectedPortIds={connectedPortIds}
           connectedInterfaceIds={connectedInterfaceIds}
@@ -2088,7 +2098,7 @@ export function HostFormModal({
             {unplugging?.what === "cable" || unplugging?.what === "hostlink"
               ? "Disconnect"
               : "Detach"}{" "}
-            <span className="font-mono">{unplugging?.iface.name}</span>?
+            <span className="font-mono">{unplugging ? labelOf(unplugging.iface) : ""}</span>?
           </>
         }
         description={

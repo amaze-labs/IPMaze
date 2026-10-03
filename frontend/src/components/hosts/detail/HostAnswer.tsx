@@ -51,7 +51,7 @@ function via(iface: HostOverviewInterface, row: HostOverview, byId: Map<string, 
     return (
       <>
         {" "}
-        via {name(iface.name)} ({mode}
+        via {name(iface.label)} ({mode}
         {oneSwitch && (
           <>
             {" "}
@@ -66,7 +66,7 @@ function via(iface: HostOverviewInterface, row: HostOverview, byId: Map<string, 
     return (
       <>
         {" "}
-        via {name(iface.name)} to {name(cableText(iface.cabled_to))}
+        via {name(iface.label)} to {name(cableText(iface.cabled_to))}
       </>
     );
   }
@@ -75,7 +75,7 @@ function via(iface: HostOverviewInterface, row: HostOverview, byId: Map<string, 
     return (
       <>
         {" "}
-        via {name(iface.name)}, bridged on{" "}
+        via {name(iface.label)}, bridged on{" "}
         {iface.bridges.length === 1 ? name(`${b.hostname} · ${b.interface}`) : plural(iface.bridges.length, "node")}
       </>
     );
@@ -85,12 +85,12 @@ function via(iface: HostOverviewInterface, row: HostOverview, byId: Map<string, 
     return (
       <>
         {" "}
-        via {name(iface.name)} on {name(target.name)}
+        via {name(iface.label)} on {name(target.label)}
         {target.cabled_to && <> to {name(cableText(target.cabled_to))}</>}
       </>
     );
   }
-  return <> via {name(iface.name)}</>;
+  return <> via {name(iface.label)}</>;
 }
 
 /** Where a VM runs, said once on the page (#133: the current node only when

@@ -1,0 +1,19 @@
+/**
+ * What an interface is called on screen (#201): its name, or — most devices
+ * expose none — what IS recorded about it: its network's VLAN (or subnet),
+ * else the tail of its MAC, else `NIC`. Never an invented `eth0`.
+ *
+ * The frontend twin of the backend's `interface_label`
+ * (`routers/_iface_label.py`): read models already carry the result as
+ * `label` (or in their flat `interface` fields); this is for the editors,
+ * which hold CRUD rows. Keep the two in step.
+ */
+export function interfaceLabel(
+  i: { name: string | null; mac?: string | null },
+  network?: { vlan?: number | null; subnet: string } | null,
+): string {
+  if (i.name) return i.name;
+  if (network) return network.vlan != null ? `VLAN ${network.vlan}` : network.subnet;
+  if (i.mac) return `NIC ${i.mac.slice(-5)}`;
+  return "NIC";
+}

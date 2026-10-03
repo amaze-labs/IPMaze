@@ -41,7 +41,7 @@ export function InterfaceActions({ iface, hostKind, canWrite, onConnect, onDisco
         isDisabled={!canWrite}
         startContent={<Plug size={12} />}
         onPress={() => onConnect(iface)}
-        aria-label={`Connect ${iface.name}`}
+        aria-label={`Connect ${iface.label}`}
       >
         Connect
       </Button>
@@ -54,7 +54,7 @@ export function InterfaceActions({ iface, hostKind, canWrite, onConnect, onDisco
       c.kind === "host"
         ? `${c.hostname ?? "host"} · ${c.interface ?? "interface"}`
         : `${c.appliance_name ?? "appliance"}${c.port_number !== null ? ` · ${cabledPortName(c, { lower: true })}` : ""}`;
-    const label = `Disconnect ${iface.name} from ${peer}`;
+    const label = `Disconnect ${iface.label} from ${peer}`;
     return (
       <ReadOnlyTooltip show={!canWrite}>
         <span title={label} className="inline-flex">
@@ -78,7 +78,7 @@ export function InterfaceActions({ iface, hostKind, canWrite, onConnect, onDisco
     return (
       <span className="inline-flex flex-wrap items-center justify-end gap-1">
         {iface.bridges.map((b) => {
-          const label = `Detach ${iface.name} from ${b.hostname} · ${b.interface}`;
+          const label = `Detach ${iface.label} from ${b.hostname} · ${b.interface}`;
           return (
             <ReadOnlyTooltip key={b.bridge_interface_id} show={!canWrite}>
               <span title={label} className="inline-flex">

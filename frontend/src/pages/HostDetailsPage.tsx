@@ -47,6 +47,7 @@ const asConnectIface = (hostId: string, i: HostOverviewInterface): ConnectIface 
   id: i.id,
   host_id: hostId,
   name: i.name,
+  label: i.label,
   ip: i.ip,
   bond_id: i.bond_id,
   bridged_to_interface_id: i.bridged_to_interface_id,
@@ -337,7 +338,7 @@ export function HostDetailsPage() {
         title={
           <>
             {unplugging?.kind === "bridge" ? "Detach" : "Disconnect"}{" "}
-            <span className="font-mono">{unplugging?.iface.name}</span>?
+            <span className="font-mono">{unplugging?.iface.label}</span>?
           </>
         }
         description={

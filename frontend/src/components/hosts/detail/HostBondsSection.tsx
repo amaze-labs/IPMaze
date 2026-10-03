@@ -27,7 +27,7 @@ function BondRow({ bond, row, ctx }: { bond: HostOverviewBond; row: HostOverview
         ) : (
           members.map((m, i) => (
             <span key={m.id} className="inline-flex min-w-0 items-center gap-1.5">
-              <span className="font-mono text-xs text-default-500">{m.name}</span>
+              <span className="font-mono text-xs text-default-500">{m.label}</span>
               {i === 0 && bond.mode === "active-backup" && (
                 <Chip uppercase className="text-foreground">
                   primary
@@ -47,7 +47,7 @@ function BondRow({ bond, row, ctx }: { bond: HostOverviewBond; row: HostOverview
           "no address"
         )}
         {device?.network && <span className="tabular-nums"> · {device.network.subnet}</span>}
-        {bridgedBy.length > 0 && <> · bridged by {bridgedBy.map((b) => b.name).join(", ")}</>}
+        {bridgedBy.length > 0 && <> · bridged by {bridgedBy.map((b) => b.label).join(", ")}</>}
       </span>
     </div>
   );

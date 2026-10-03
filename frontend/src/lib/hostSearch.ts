@@ -47,7 +47,7 @@ export function matchHost(
     row.derived_cluster?.name,
     siteName,
     ...row.labels.map((l) => l.name),
-    ...row.interfaces.map((i) => i.name),
+    ...row.interfaces.map((i) => i.label),
   ];
   return hay.some((h) => !!h && h.toLowerCase().includes(q));
 }

@@ -42,7 +42,10 @@ const MODE_LABEL: Record<ConnMode, string> = {
 export type ConnectIface = Pick<
   Interface,
   "id" | "host_id" | "name" | "ip" | "bond_id" | "bridged_to_interface_id"
->;
+> & {
+  /** What to call it on screen (#201) — required where `name` may be null. */
+  label: string;
+};
 /** What the modal reads of a host (a `Host` or an overview row). */
 export type ConnectHost = Pick<Host, "id" | "hostname" | "kind" | "parent_host_ids">;
 
@@ -157,13 +160,13 @@ export function ConnectInterfaceModal({
 
   const ifaceLabelWithHost = (i: ConnectIface) => {
     const h = hostsById.get(i.host_id);
-    return `${h?.hostname ?? "host"} · ${i.name}`;
+    return `${h?.hostname ?? "host"} · ${i.label}`;
   };
   const ifaceDesc = (i: ConnectIface) =>
     [i.ip ?? undefined].filter(Boolean).join("  ·  ");
 
   const bridgeTitle = (i: ConnectIface) =>
-    i.host_id === sourceInterface?.host_id ? i.name : ifaceLabelWithHost(i);
+    i.host_id === sourceInterface?.host_id ? i.label : ifaceLabelWithHost(i);
   const bridgeDesc = (i: ConnectIface) =>
     [
       i.host_id === sourceInterface?.host_id

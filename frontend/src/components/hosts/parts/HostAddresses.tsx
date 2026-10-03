@@ -12,7 +12,8 @@ const netTag = (iface: HostOverviewInterface) =>
 
 function lineTitle(iface: HostOverviewInterface): string {
   const n = iface.network;
-  const parts = [iface.name];
+  // Unnamed and on a network (#201): the label IS the network, said below.
+  const parts = iface.name || !n ? [iface.label] : [];
   if (n) {
     parts.push(n.subnet);
     if (n.description) parts.push(n.description);
@@ -46,7 +47,7 @@ function Line({
     mono = true;
   } else {
     addr = <span className="text-default-400/60">—</span>;
-    tag = `· ${iface.name}`;
+    tag = `· ${iface.label}`;
   }
   return (
     <span
@@ -70,7 +71,7 @@ function More({ others }: { others: HostOverviewInterface[] }) {
   return (
     <span
       className="ml-auto shrink-0 rounded-full border border-foreground/[0.10] px-1.5 font-mono text-[10px] leading-4 text-default-400"
-      title={others.map((i) => `${i.name}  ${i.ip ?? i.addressing}`).join("\n")}
+      title={others.map((i) => `${i.label}  ${i.ip ?? i.addressing}`).join("\n")}
     >
       +{others.length}
     </span>
@@ -150,7 +151,7 @@ export function HostAddresses({
           className="text-[11px] text-default-400 font-mono leading-5"
           title={ifaces
             .filter((i) => !shown.includes(i))
-            .map((i) => `${i.name} ${i.ip ?? i.addressing}`)
+            .map((i) => `${i.label} ${i.ip ?? i.addressing}`)
             .join("\n")}
         >
           +{hidden}

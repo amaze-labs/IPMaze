@@ -71,7 +71,7 @@ export function buildInfraModel(input: {
     const bondNet = new Map(h.interfaces.filter((i) => i.represents_bond_id).map((i) => [i.represents_bond_id!, i.network]));
     for (const i of h.interfaces) {
       const net = i.network ?? (i.bond_id ? bondNet.get(i.bond_id) ?? null : null);
-      ifaceInfo.set(i.id, { host: h, name: i.name, vlan: net?.vlan ?? null, networkId: net?.id ?? null });
+      ifaceInfo.set(i.id, { host: h, name: i.label, vlan: net?.vlan ?? null, networkId: net?.id ?? null });
     }
   }
 

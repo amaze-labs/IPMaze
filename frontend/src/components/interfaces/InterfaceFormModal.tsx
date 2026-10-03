@@ -89,7 +89,7 @@ const emptyForm = (): FormValues => ({
 });
 
 const fromInterface = (i: Interface): FormValues => ({
-  name: i.name,
+  name: i.name ?? "",
   ip: i.ip ?? "",
   mac: i.mac ?? "",
   network_id: i.network_id ?? "",
@@ -125,7 +125,8 @@ const toStaged = (values: FormValues): StagedInterfaceValues => ({
 
 function buildPayload(values: FormValues, hostId: string): InterfaceCreate {
   return {
-    name: values.name.trim(),
+    // Blank = no name recorded (#201): most devices expose none.
+    name: values.name.trim() || null,
     ip: outboundIp(values),
     mac: values.mac.trim() || null,
     network_id: values.network_id || null,
@@ -298,13 +299,18 @@ export function InterfaceFormModal({
               {/* Name */}
               <div>
                 <label htmlFor="iface-name" className={fieldLabel}>
-                  Name
+                  Name{" "}
+                  <span className={fieldLabelSuffix}>
+                    (optional)
+                  </span>
                 </label>
+                {/* Optional (#201): a printer or a phone exposes no
+                    interface name. Left blank, it is called by its
+                    network or MAC — never by an invented one. */}
                 <Controller
                   control={control}
                   name="name"
                   rules={{
-                    required: "Name is required",
                     maxLength: { value: 120, message: "Max 120 characters" },
                   }}
                   render={({ field }) => (
@@ -312,7 +318,7 @@ export function InterfaceFormModal({
                       {...field}
                       id="iface-name"
                       aria-label="Name"
-                      isRequired
+                      placeholder="e.g. eth0 — leave blank if the device doesn't say"
                       isInvalid={!!errors.name}
                       errorMessage={errors.name?.message}
                       autoCapitalize="off"

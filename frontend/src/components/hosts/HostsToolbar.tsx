@@ -91,7 +91,7 @@ function AnswerStrip({ hit, onOpen }: { hit: AddressHit; onOpen: (hostId: string
   return (
     <>
       <span className={mono}>{canonicalIp(hit.query) ? iface.ip : (iface.mac ?? hit.query)}</span> is{" "}
-      <code className="rounded-small bg-foreground/[0.06] px-1 font-mono text-foreground">{iface.name}</code> on{" "}
+      <code className="rounded-small bg-foreground/[0.06] px-1 font-mono text-foreground">{iface.label}</code> on{" "}
       {hit.hidden ? (
         // Not drawn, so there is no panel to open under it: go to the host.
         <Link
