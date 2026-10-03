@@ -1,20 +1,21 @@
-import type { ApplianceOverview, HostOverview, OverviewPort } from "@/api/schemas";
-import { isCopper } from "@/lib/appliances";
+import type { ApplianceOverview, HostOverview, OverviewPort, PortPeer } from "@/api/schemas";
+import { isCopper, peerLabel } from "@/lib/appliances";
 import { COL, Drawing, textW, vlanColor } from "@/lib/infra/draw";
 import type { HostCable, InfraModel, SiteModel } from "@/lib/infra/model";
 import { resolvePanel } from "@/lib/panelLayout";
 import { portName, portTag } from "@/lib/ports";
 
 /**
- * The physical cabling of one site. Every appliance that has a host cabled
- * is a band: the appliance at its real panel proportions (the SAME
- * `resolvePanel` the appliance page draws with), the hosts of its top-row
- * ports fanned out above, the bottom-row ones below, in port order so a
- * row's cables never cross. A host appears once, with ALL its cables: a
- * second cable on the same side fans in from the same box, any other one
- * runs out to the lane on the right and into its port. An appliance with no
- * host of its own (router, AP) sits at the port it is cabled to. VMs have no
- * cable: they are drawn inside the node they are known to run on.
+ * The physical cabling of one site. Every switch or router with a cable —
+ * to a host or to another appliance (#198) — is a band: the appliance at its
+ * real panel proportions (the SAME `resolvePanel` the appliance page draws
+ * with), the hosts of its top-row ports fanned out above, the bottom-row
+ * ones below, in port order so a row's cables never cross. A host appears
+ * once, with ALL its cables: a second cable on the same side fans in from
+ * the same box, any other one runs out to the lane on the right and into
+ * its port; a cable between two bands runs through the same lane. An access
+ * point sits as a box at the port it is cabled to. VMs have no cable: they
+ * are drawn inside the node they are known to run on.
  */
 // SLOT / HOSTW / CHIPW are sized per site from its longest names (see sizeFor).
 let SLOT = 210, HOSTW = 176, CHIPW = 74, VM_PER_ROW = 2, LOOSEW = 98;
@@ -51,7 +52,14 @@ export function drawCablingSite(d: Drawing, m: InfraModel, s: SiteModel): string
   sizeFor(s);
   const cablesOf = new Map<string, HostCable[]>(); // appliance id → cables
   for (const c of s.hostCables) cablesOf.set(c.appliance.id, [...(cablesOf.get(c.appliance.id) ?? []), c]);
-  const bands = s.appliances.filter((a) => cablesOf.has(a.id)).sort((x, y) => (cablesOf.get(y.id)!.length - cablesOf.get(x.id)!.length) || x.name.localeCompare(y.name));
+  // A switch or router with any cable is a band, the ones with hosts first;
+  // drawing one only for its hosts left a chain of switches as boxes whose
+  // own cables were never followed (#198).
+  const linked = new Set(s.links.flatMap((l) => [l.a.id, l.b.id]));
+  const hostCount = (a: ApplianceOverview) => cablesOf.get(a.id)?.length ?? 0;
+  const bands = s.appliances
+    .filter((a) => cablesOf.has(a.id) || (a.kind !== "ap" && linked.has(a.id)))
+    .sort((x, y) => hostCount(y) - hostCount(x) || x.name.localeCompare(y.name));
   const bandIds = new Set(bands.map((a) => a.id));
 
   const vmCount = (h: HostOverview) => s.vmsByNode.get(h.id)?.length ?? 0;
@@ -64,7 +72,7 @@ export function drawCablingSite(d: Drawing, m: InfraModel, s: SiteModel): string
   const occ = new Map<string, Map<string, Occupant>>(); // band → port id → occupant
   for (const a of bands) {
     const here = new Map<string, Occupant>();
-    for (const c of cablesOf.get(a.id)!) {
+    for (const c of cablesOf.get(a.id) ?? []) {
       if (placedHost.has(c.host.id)) extras.push({ cable: c });
       else {
         placedHost.set(c.host.id, { band: a.id, port: c.port.id });
@@ -94,8 +102,14 @@ export function drawCablingSite(d: Drawing, m: InfraModel, s: SiteModel): string
     const swW = x + 20;
     const side = (up: boolean) => panel.cells.filter((c) => (c.row === 1 || c.span) === up && occ.get(a.id)!.has(c.port.id));
     const tall = (up: boolean) => Math.max(70, ...side(up).map((c) => occH(occ.get(a.id)!.get(c.port.id)!)));
+    // Room above / below the band: its fan when it has occupants there; else
+    // just enough for the lane's cables to turn in (and, above a router with
+    // a WAN port, for the Internet) — a switch with only uplinks is no
+    // reason for a screenful of nothing (#198).
+    const wan = a.kind === "router" && a.ports.some((p) => p.role === "wan");
+    const room = (up: boolean) => (side(up).length ? tall(up) + FAN : up && wan ? 300 : 120);
     const width = Math.max(swW, side(true).length * SLOT, side(false).length * SLOT);
-    return { a, panel, xs, swW, side, tall, width };
+    return { a, panel, xs, swW, side, tall, room, width };
   });
   const half = Math.max(0, ...geo.map((g) => g.width / 2));
   const cx = half;
@@ -103,7 +117,7 @@ export function drawCablingSite(d: Drawing, m: InfraModel, s: SiteModel): string
   const bandOf = new Map<string, Band>();
   const at = new Map<string, { x: number; y: number; h: number; up: boolean }>(); // host / appliance id → box
   for (const g of geo) {
-    const swY = y + g.tall(true) + FAN;
+    const swY = y + g.room(true);
     const x0 = cx - g.swW / 2;
     // the appliance, its ports as its panel draws them
     d.rect({ x: x0, y: swY, width: g.swW, height: SWH, strokeColor: COL.appl, backgroundColor: COL.applBg, strokeWidth: 2 });
@@ -139,7 +153,7 @@ export function drawCablingSite(d: Drawing, m: InfraModel, s: SiteModel): string
       });
     }
     bandOf.set(g.a.id, { a: g.a, x: x0, y: swY, width: g.swW, ports, spans });
-    y = swY + SWH + FAN + g.tall(false) + 260;
+    y = swY + SWH + g.room(false) + 260;
   }
 
   // ---- everything that is not a straight fan: the lane on the right ---------
@@ -216,7 +230,8 @@ export function drawCablingSite(d: Drawing, m: InfraModel, s: SiteModel): string
   loose("no cable recorded", s.hosts.filter((h) => h.kind === "physical" && !placedHost.has(h.id)));
   loose("VMs whose node is not drawn here", s.hosts.filter((h) => h.kind === "virtual" && !vmsOnShownNodes.has(h.id)));
   const lonely = s.appliances.filter((a) => !bandIds.has(a.id) && !placedAppl.has(a.id));
-  lonely.forEach((a, i) => applBox(d, i * 220, y, a, null));
+  // Left over: really uncabled, or (an AP on an AP) cabled to no band.
+  lonely.forEach((a, i) => applBox(d, i * 220, y, a, null, a.ports.find((p) => p.peer)?.peer ?? null));
 
   const cables = s.hostCables.length;
   const multi = [...new Set(s.hostCables.map((c) => c.host.id))].filter((id) => s.hostCables.filter((c) => c.host.id === id).length > 1).length;
@@ -241,9 +256,10 @@ function hostBox(d: Drawing, s: SiteModel, x: number, y: number, h: HostOverview
   });
 }
 
-function applBox(d: Drawing, x: number, y: number, a: ApplianceOverview, port: OverviewPort | null) {
+function applBox(d: Drawing, x: number, y: number, a: ApplianceOverview, port: OverviewPort | null, far: PortPeer | null = null) {
   d.rect({ x, y, width: HOSTW, height: 120, strokeColor: COL.appl, backgroundColor: COL.applBg, strokeWidth: 2 });
   d.text({ x: x + 16, y: y + 14, text: a.name, size: 26, link: `/appliances/${a.id}` });
   d.text({ x: x + 16, y: y + 50, text: a.model ?? a.kind, size: 15, color: COL.mute });
-  d.text({ x: x + 16, y: y + 78, text: port ? portName(port, a.kind, { lower: true }) : "not cabled", size: 14, color: COL.appl });
+  const where = port ? portName(port, a.kind, { lower: true }) : far ? `→ ${peerLabel(far)}` : "not cabled";
+  d.text({ x: x + 16, y: y + 78, text: where, size: 14, color: COL.appl });
 }
