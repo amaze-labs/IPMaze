@@ -289,6 +289,13 @@ export function ApplianceDetailsPage() {
         <div>
           <b className="mr-1.5 font-mono text-xl font-semibold text-appliance-fg">{a.management_ip ?? "—"}</b>
           <span className="text-[13px] text-default-400">{a.management_network?.subnet ?? (a.management_ip ? "" : "no management IP")}</span>
+          {/* Only when recorded (#195): no MAC, no placeholder. */}
+          {a.management_mac && (
+            <span className="text-[13px] text-default-400">
+              {(a.management_network || !a.management_ip) && " · "}
+              <span className="font-mono">{a.management_mac}</span>
+            </span>
+          )}
         </div>
         <p className="basis-full text-[13.5px] text-default-600">
           {isAp ? (
