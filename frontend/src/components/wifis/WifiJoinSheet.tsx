@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
-import { Camera, Check, Copy, Wifi as WifiIcon } from "lucide-react";
+import { Check, Copy, Wifi as WifiIcon } from "lucide-react";
 
 import type { Wifi } from "@/api/schemas";
 import { Button } from "@/components/ui/Button";
@@ -78,13 +78,6 @@ export function WifiJoinSheet({ wifi, onClose }: { wifi: Wifi | null; onClose: (
                 <div className="flex flex-wrap gap-1.5">
                   <SecurityChip security={wifi.security} />
                   <BandChips band={wifi.band} />
-                </div>
-                <div className="flex gap-3 rounded-2xl border border-foreground/[0.08] bg-content2/60 p-3.5 text-sm">
-                  <Camera size={18} className="mt-0.5 shrink-0 text-default-400" aria-hidden />
-                  <p className="text-default-500">
-                    <span className="block font-medium text-foreground">iPhone or Android</span>
-                    Open the Camera, point it at the code, tap the Wi-Fi banner. No camera? Type the name and password above.
-                  </p>
                 </div>
               </div>
             </ModalBody>
