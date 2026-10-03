@@ -30,6 +30,18 @@ export function networkLabel(n: Pick<Network, "subnet" | "vlan">): string {
   return n.vlan != null ? `${n.subnet} · VLAN ${n.vlan}` : n.subnet;
 }
 
+/** The line under a network in a picker (#200): `site-a · VLAN 20 ·
+ *  Servers`, each part only when there is one. The description is how most
+ *  networks are remembered, so a list of look-alike /24s needs it on screen,
+ *  not just in the search words. Undefined when there is nothing to say. */
+export function networkDetail(
+  n: Pick<Network, "vlan" | "description">,
+  siteName?: string | null,
+): string | undefined {
+  const parts = [siteName, n.vlan != null ? `VLAN ${n.vlan}` : null, n.description?.trim() || null].filter(Boolean);
+  return parts.length ? parts.join("  ·  ") : undefined;
+}
+
 /** A network picker's order: by subnet, with the networks of `siteId` — the
  *  site the page is filtered to — first (#191). The others stay in the list:
  *  a host's interfaces may span sites, so the filter only leads, it never

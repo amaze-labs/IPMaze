@@ -11,7 +11,7 @@ import { listSites } from "@/api/endpoints/sites";
 import { listHosts } from "@/api/endpoints/hosts";
 import { getNextIp } from "@/api/endpoints/networks";
 import { ApiError, formatApiError } from "@/api/client";
-import { networkSearchText, networkLabel } from "@/lib/networks";
+import { networkDetail, networkSearchText, networkLabel } from "@/lib/networks";
 import { EntityAutocomplete } from "@/components/common/EntityAutocomplete";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { Segmented } from "@/components/common/Segmented";
@@ -369,16 +369,7 @@ export function InterfaceFormModal({
                         getTitle={(n) => (
                           <span className="font-mono">{n.subnet}</span>
                         )}
-                        getDescription={(n) => {
-                          const siteName = siteNameById.get(n.site_id);
-                          const parts = [
-                            siteName,
-                            n.vlan != null ? `VLAN ${n.vlan}` : null,
-                          ].filter(Boolean) as string[];
-                          return parts.length > 0
-                            ? parts.join("  ·  ")
-                            : undefined;
-                        }}
+                        getDescription={(n) => networkDetail(n, siteNameById.get(n.site_id))}
                         placeholder="No network"
                         emptyPlaceholder="No networks yet — create one first"
                       />

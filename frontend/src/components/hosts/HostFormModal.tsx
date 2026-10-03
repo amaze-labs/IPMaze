@@ -92,7 +92,7 @@ import {
   PreviewMember,
 } from "@/components/appliances/ConnectionPreview";
 import { ApplianceKindIcon } from "@/components/appliances/parts";
-import { networkLabel, networkOrder, networkSearchText } from "@/lib/networks";
+import { networkDetail, networkLabel, networkOrder, networkSearchText } from "@/lib/networks";
 import { EntityAutocomplete } from "@/components/common/EntityAutocomplete";
 import { EntityMultiPicker } from "@/components/common/EntityMultiPicker";
 import { labelColor } from "@/lib/labelColor";
@@ -308,13 +308,7 @@ function InlineInterfaceRow({
         inputClassName="font-mono"
         sortBy={networkOrder(preferredSiteId)}
         getTitle={(n) => <span className="font-mono">{n.subnet}</span>}
-        getDescription={(n) => {
-          const parts = [
-            siteNameById.get(n.site_id),
-            n.vlan != null ? `VLAN ${n.vlan}` : null,
-          ].filter(Boolean) as string[];
-          return parts.length > 0 ? parts.join("  ·  ") : undefined;
-        }}
+        getDescription={(n) => networkDetail(n, siteNameById.get(n.site_id))}
         placeholder="No network"
         emptyPlaceholder="No networks yet"
         isDisabled={!canWrite}

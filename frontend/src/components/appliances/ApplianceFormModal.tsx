@@ -20,7 +20,7 @@ import {
 } from "@/api/schemas";
 import { createAppliance, updateAppliance } from "@/api/endpoints/appliances";
 import { formatApiError } from "@/api/client";
-import { networkSearchText, networkLabel } from "@/lib/networks";
+import { networkDetail, networkSearchText, networkLabel } from "@/lib/networks";
 import { EntityAutocomplete } from "@/components/common/EntityAutocomplete";
 import { EntityMultiPicker } from "@/components/common/EntityMultiPicker";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
@@ -505,9 +505,8 @@ export function ApplianceFormModal({
                             <span className="font-mono">{n.subnet}</span>
                           )}
                           getDescription={(n) =>
-                            showAllSites
-                              ? siteNameById.get(n.site_id) ?? undefined
-                              : undefined
+                            // The site only once the picker spans sites.
+                            networkDetail(n, showAllSites ? siteNameById.get(n.site_id) : undefined)
                           }
                           placeholder="No management network"
                           emptyPlaceholder="No networks yet"

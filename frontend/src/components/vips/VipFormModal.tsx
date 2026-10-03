@@ -19,7 +19,7 @@ import {
   ModalHeader,
   ModalSection,
 } from "@/components/ui/Modal";
-import { networkSearchText, networkLabel, networkOrder } from "@/lib/networks";
+import { networkDetail, networkSearchText, networkLabel, networkOrder } from "@/lib/networks";
 import { EntityAutocomplete } from "@/components/common/EntityAutocomplete";
 import { NetworkFormModal } from "@/components/networks/NetworkFormModal";
 import { ClusterFormModal } from "@/components/clusters/ClusterFormModal";
@@ -290,16 +290,7 @@ export function VipFormModal({
                           getTitle={(n) => (
                             <span className="font-mono">{n.subnet}</span>
                           )}
-                          getDescription={(n) => {
-                            const siteName = siteNameById.get(n.site_id);
-                            const parts = [
-                              siteName,
-                              n.vlan != null ? `VLAN ${n.vlan}` : null,
-                            ].filter(Boolean) as string[];
-                            return parts.length > 0
-                              ? parts.join("  ·  ")
-                              : undefined;
-                          }}
+                          getDescription={(n) => networkDetail(n, siteNameById.get(n.site_id))}
                           placeholder="Select a network"
                           emptyPlaceholder="No networks yet — create one first"
                           isInvalid={!!errors.network_id}
