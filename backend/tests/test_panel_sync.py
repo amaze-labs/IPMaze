@@ -11,10 +11,12 @@ def _blocks(*spans, **kw):
     return {"blocks": [{"first": f, "last": l, **kw} for f, l in spans]}
 
 
-def _panel(api, appliance_id, layout, defaults=None):
+def _panel(api, appliance_id, layout, defaults=None, ranges=None):
     body = {"panel_layout": layout}
     if defaults is not None:
         body["port_defaults"] = defaults
+    if ranges is not None:
+        body["range_defaults"] = ranges
     return api.c.put(f"/api/appliances/{appliance_id}/panel", json=body)
 
 
@@ -68,6 +70,55 @@ def test_extending_a_block_only_adds_the_new_numbers(api):
     assert r.status_code == 200, r.text
     p7 = _port(api, sw["id"], 7)
     assert (p7["speed"], p7["media"], p7["poe"], p7["role"]) == (None, None, False, "access")
+
+
+def test_each_range_gives_the_ports_it_creates_their_own_defaults(api):
+    site = api.site()
+    sw = api.appliance(site["id"], "sw", ports=None)
+    copper = {"speed": "1G", "media": "RJ45", "poe": True}
+    cages = {"speed": "10G", "media": "SFP+", "poe": False}
+    r = _panel(
+        api, sw["id"], _blocks((1, 24), (25, 28), (29, 29), rows=1),
+        defaults={"speed": "100M"},
+        ranges=[{"first": 25, "last": 28, **cages}, {"first": 1, "last": 24, **copper}],
+    )
+    assert r.status_code == 200, r.text
+    ports = _ports(api, sw["id"])
+    assert [p["number"] for p in ports] == list(range(1, 30))
+    for p in ports[:24]:
+        assert (p["speed"], p["media"], p["poe"]) == ("1G", "RJ45", True)
+    for p in ports[24:28]:
+        assert (p["speed"], p["media"], p["poe"]) == ("10G", "SFP+", False)
+    # In no range: `port_defaults`.
+    assert (ports[28]["speed"], ports[28]["media"], ports[28]["poe"]) == ("100M", None, False)
+    # Ranges are not part of the drawing.
+    assert "range_defaults" not in str(r.json()["panel_layout"])
+
+    # A range only reaches the ports the save CREATES: 1..24 keep what they are.
+    r = _panel(
+        api, sw["id"], _blocks((1, 32), rows=2),
+        ranges=[{"first": 1, "last": 32, **cages}],
+    )
+    assert r.status_code == 200, r.text
+    ports = _ports(api, sw["id"])
+    assert {p["media"] for p in ports[:24]} == {"RJ45"}
+    assert ports[28]["media"] is None
+    assert [p["media"] for p in ports[29:]] == ["SFP+"] * 3
+
+
+def test_bad_default_ranges_are_refused_before_any_write(api):
+    site = api.site()
+    sw = api.appliance(site["id"], "sw", ports=4)
+    before = _ports(api, sw["id"])
+    layout = _blocks((1, 8))
+    for ranges in (
+        [{"first": 1, "last": 6}, {"first": 6, "last": 8}],  # overlap
+        [{"first": 8, "last": 5}],  # backwards
+        [{"first": 5, "last": 8, "media": "coax"}],  # not a medium
+    ):
+        r = _panel(api, sw["id"], layout, ranges=ranges)
+        assert r.status_code == 422, (ranges, r.text)
+    assert _ports(api, sw["id"]) == before
 
 
 def _cabled_and_bonded_switch(api, site, name):

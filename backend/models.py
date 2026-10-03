@@ -2442,6 +2442,20 @@ class AppliancePortDefaults(BaseModel):
         return v
 
 
+class AppliancePortRangeDefaults(AppliancePortDefaults):
+    """`AppliancePortDefaults` for the ports a panel save creates inside
+    `first..last` (#192): one per block, so 24 copper ports and 4 cages come
+    out of one save each with their own speed / media / PoE."""
+    first: int = Field(ge=0, le=65535)
+    last: int = Field(ge=0, le=65535)
+
+    @model_validator(mode="after")
+    def _check_range(self):
+        if self.first > self.last:
+            raise ValueError("A range's first port must not be after its last")
+        return self
+
+
 class NetworkApplianceBase(SQLModel):
     kind: str = Field(max_length=10)
     name: str = Field(max_length=NAME_MAX)
@@ -3126,9 +3140,24 @@ class AppliancePanelUpdate(BaseModel):
     An access point's intrinsic uplink is never created nor deleted here.
 
     `panel_layout` is required: null goes back to the default drawing, which
-    draws every port, so it creates and deletes nothing."""
+    draws every port, so it creates and deletes nothing.
+
+    `range_defaults` (#192) gives the ports created inside a range their own
+    defaults; a created port in no range takes `port_defaults`. The ranges
+    are not stored — the layout stays a drawing."""
     panel_layout: Optional[PanelLayout]
     port_defaults: Optional[AppliancePortDefaults] = None
+    range_defaults: List[AppliancePortRangeDefaults] = Field(
+        default=[], max_length=PANEL_BLOCKS_MAX
+    )
+
+    @model_validator(mode="after")
+    def _ranges_disjoint(self):
+        spans = sorted((r.first, r.last) for r in self.range_defaults)
+        for (_, prev_last), (first, _) in zip(spans, spans[1:]):
+            if first <= prev_last:
+                raise ValueError("Two default ranges cover the same port")
+        return self
 
 
 # =====================================================================

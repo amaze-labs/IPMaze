@@ -593,10 +593,11 @@ def update_panel(
     ctx: RequestContext = Depends(get_context),
 ):
     """Store the front-panel layout and make the ports match it: create
-    every number inside a block that has no port yet (with
-    `port_defaults`), delete every port outside every block. All or
-    nothing — everything is checked before the first write, and a failure
-    after it rolls the whole save back.
+    every number inside a block that has no port yet (with the
+    `range_defaults` entry holding its number, else `port_defaults`),
+    delete every port outside every block. All or nothing — everything is
+    checked before the first write, and a failure after it rolls the whole
+    save back.
 
     `panel_layout: null` is the default drawing, which draws every port:
     nothing is created or deleted. An access point's intrinsic uplink is
@@ -633,7 +634,11 @@ def update_panel(
     # Deletes first: a cascade must not meet a row this save just added.
     session.flush()
     for n in to_create:
-        session.add(_default_port(a, n, payload.port_defaults, ctx))
+        defaults = next(
+            (r for r in payload.range_defaults if r.first <= n <= r.last),
+            payload.port_defaults,
+        )
+        session.add(_default_port(a, n, defaults, ctx))
 
     a.panel_layout = layout.model_dump() if layout is not None else None
     session.add(a)
