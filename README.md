@@ -491,7 +491,7 @@ screen" prompt appears after a few seconds; on **iOS Safari** use
 Share → "Add to Home Screen"; on **desktop Chrome / Edge** the install
 icon shows up in the omnibox. Once installed the app opens
 full-screen with the manifest icon, no browser chrome. Icons are
-regenerated from `frontend/public/logo.jpg` via
+regenerated from `frontend/public/logo.svg` via
 `npm run generate-pwa-assets`.
 
 ## License

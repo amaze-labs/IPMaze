@@ -79,7 +79,7 @@ function AppShellInner() {
           </button>
           <div className="flex items-center gap-2.5">
             <img
-              src="/logo.jpg"
+              src="/logo.svg"
               alt="IPMaze logo"
               className="w-8 h-8 rounded-lg object-cover ring-1 ring-foreground/10"
             />

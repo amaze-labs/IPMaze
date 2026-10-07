@@ -195,7 +195,7 @@ export function Sidebar({
       {/* Brand */}
       <div className="flex items-center gap-3 px-2 py-1 mb-9">
         <img
-          src="/logo.jpg"
+          src="/logo.svg"
           alt="IPMaze logo"
           className="w-10 h-10 rounded-xl object-cover ring-1 ring-foreground/10"
         />

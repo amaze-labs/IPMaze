@@ -648,7 +648,7 @@ if _STATIC_DIR:
             ):
                 raise HTTPException(status_code=404)
 
-            # Serve real static files at the root (logo.jpg, favicon.ico,
+            # Serve real static files at the root (logo.svg, favicon.ico,
             # manifest.webmanifest, apple-touch-icon-*.png, pwa-*.png,
             # maskable-icon-*.png, sw.js, registerSW.js, ...) BEFORE
             # falling back to the SPA index. Without this, every

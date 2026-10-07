@@ -12,15 +12,15 @@ import { LOGO_FILE_ID, type El } from "@/lib/infra/draw";
 export type ExportKind = "png-light" | "png-dark" | "svg-light" | "svg-dark" | "excalidraw";
 
 let logoFile: Promise<Record<string, unknown>> | null = null;
-/** The IPMaze logo as an Excalidraw image file (read once from /logo.jpg). */
+/** The IPMaze logo as an Excalidraw image file (read once from /logo.svg). */
 function loadLogo() {
-  logoFile ??= fetch("/logo.jpg")
+  logoFile ??= fetch("/logo.svg")
     .then((r) => r.blob())
     .then(
       (b) =>
         new Promise<Record<string, unknown>>((resolve) => {
           const fr = new FileReader();
-          fr.onload = () => resolve({ [LOGO_FILE_ID]: { id: LOGO_FILE_ID, mimeType: "image/jpeg", dataURL: fr.result, created: 1 } });
+          fr.onload = () => resolve({ [LOGO_FILE_ID]: { id: LOGO_FILE_ID, mimeType: "image/svg+xml", dataURL: fr.result, created: 1 } });
           fr.readAsDataURL(b);
         })
     )

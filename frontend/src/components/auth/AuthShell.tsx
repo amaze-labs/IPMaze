@@ -50,7 +50,7 @@ export function AuthShell({
             <div className="relative">
               <div className="absolute inset-0 rounded-2xl bg-gradient-primary blur-2xl opacity-70 animate-pulse-glow" />
               <img
-                src="/logo.jpg"
+                src="/logo.svg"
                 alt="IPMaze logo"
                 className="relative w-14 h-14 rounded-2xl object-cover shadow-lg shadow-primary/40 ring-inner-soft"
               />
