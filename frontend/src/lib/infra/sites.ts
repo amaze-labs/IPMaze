@@ -80,4 +80,5 @@ export function drawSites(
   d.text({ x: 130, y: top, text: title, size: 48 });
   const vpnCount = m.vpns.filter((v) => boxes.has(v.a) && boxes.has(v.b)).length;
   d.text({ x: 130, y: top + 66, text: `${sites.length} ${sites.length === 1 ? "site" : "sites"}${sites.length > 1 ? ` · ${vpnCount} site ${vpnCount === 1 ? "VPN" : "VPNs"}` : ""} · read-only, from the inventory`, size: 22, color: COL.mute });
+  d.sign(130, top + 104, 20);
 }

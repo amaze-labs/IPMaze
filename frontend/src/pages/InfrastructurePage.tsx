@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Dropdown, Spinner } from "@heroui/react";
 import { Download, MapPin, Moon, RefreshCw, Share2, Sun, SunMoon } from "lucide-react";
 
+import { getAppVersion } from "@/api/endpoints/auth";
 import { APPLIANCES_OVERVIEW_KEY, listAppliancesOverview } from "@/api/endpoints/appliances";
 import { listHostsOverview } from "@/api/endpoints/hosts";
 import { listNetworks } from "@/api/endpoints/networks";
@@ -96,6 +97,8 @@ export function InfrastructurePage() {
   // Host renames elsewhere don't invalidate ["appliances"] (see the appliance pages).
   const appliancesQ = useQuery({ queryKey: APPLIANCES_OVERVIEW_KEY, queryFn: listAppliancesOverview, refetchOnMount: "always" });
   const vpnsQ = useQuery({ queryKey: ["site-vpns"], queryFn: () => listSiteVpns() });
+  // Same cache entry as the sidebar's tag: immutable for the session.
+  const version = useQuery({ queryKey: ["app-version"], queryFn: getAppVersion, staleTime: Infinity, gcTime: Infinity, retry: false }).data?.version ?? null;
   const queries = [sitesQ, networksQ, hostsQ, appliancesQ, vpnsQ];
   const loading = queries.some((q) => q.isLoading);
   const error = queries.find((q) => q.error)?.error as Error | undefined;
@@ -112,7 +115,7 @@ export function InfrastructurePage() {
 
   const scene = useMemo(() => {
     if (!model) return null;
-    const d = new Drawing(view);
+    const d = new Drawing(view, version);
     let answer: PathAnswer | null = null;
     if (view === "path") {
       const s = pathHost && model.sites.find((x) => x.site.id === pathHost.site_id);
@@ -125,7 +128,7 @@ export function InfrastructurePage() {
       else cablingLegend(d, 1500, top + 20, cablingVlans(shownSites));
     }
     return { elements: d.els, answer };
-  }, [model, view, shownSites, pathHost, narrow]);
+  }, [model, view, shownSites, pathHost, narrow, version]);
 
   const exporter = useRef<((k: ExportKind) => Promise<void>) | null>(null);
   const onReady = useCallback((fn: (k: ExportKind) => Promise<void>) => {

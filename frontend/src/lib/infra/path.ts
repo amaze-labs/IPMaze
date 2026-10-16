@@ -231,8 +231,9 @@ export function drawPath(d: Drawing, m: InfraModel, s: SiteModel, h: HostOvervie
 
   // the logo + title, in the corner
   const minX = Math.min(...[...box.values()].map((b) => b.x)), minY = Math.min(...[...box.values()].map((b) => b.y));
-  d.image(minX, minY - 160, 90);
-  d.text({ x: minX + 110, y: minY - 150, text: `path of ${h.hostname}`, size: 36 });
-  d.text({ x: minX + 110, y: minY - 100, text: `${s.site.name} · read-only, from the inventory`, size: 16, color: COL.mute });
+  d.image(minX, minY - 184, 90);
+  d.text({ x: minX + 110, y: minY - 174, text: `path of ${h.hostname}`, size: 36 });
+  d.text({ x: minX + 110, y: minY - 124, text: `${s.site.name} · read-only, from the inventory`, size: 16, color: COL.mute });
+  d.sign(minX + 110, minY - 98, 16);
   return answer;
 }

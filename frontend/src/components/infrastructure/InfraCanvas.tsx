@@ -142,7 +142,8 @@ export default function InfraCanvas({
   }, [fit]);
 
   // A click (not a drag) on a name opens its page: the element under the
-  // pointer that carries `customData.href`, hit-tested by its box.
+  // pointer that carries `customData.href`, hit-tested by its box; an
+  // external one (the signature's project link) opens in a new tab.
   const down = useRef<[number, number] | null>(null);
   const hrefAt = (clientX: number, clientY: number) => {
     if (!api) return null;
@@ -193,7 +194,8 @@ export default function InfraCanvas({
         down.current = null;
         if (!d0 || Math.hypot(e.clientX - d0[0], e.clientY - d0[1]) > 5) return;
         const href = hrefAt(e.clientX, e.clientY);
-        if (href) navigate(href);
+        if (href?.startsWith("https://")) window.open(href, "_blank", "noopener");
+        else if (href) navigate(href);
       }}
       onPointerMove={(e) => {
         if (e.buttons || !api) return;
