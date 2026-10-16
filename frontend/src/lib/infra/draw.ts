@@ -37,6 +37,8 @@ export const vlanColor = (vlan: number | null | undefined) =>
   vlan == null ? COL.mute : VLAN_PALETTE[Math.abs(Math.floor(vlan / 10) + vlan) % VLAN_PALETTE.length];
 
 export const LOGO_FILE_ID = "ipmaze-logo";
+/** Where an exported drawing says it came from (#221). */
+export const PROJECT_URL = "https://github.com/amaze-labs/IPMaze";
 
 /** Width of a one-line text in Excalifont, a little generous: boxes are
  *  sized from it so a name is never cut or spills out of its box. */
@@ -57,7 +59,8 @@ const FONT = 5; // Excalifont
 export class Drawing {
   els: El[] = [];
   private seq = 0;
-  constructor(private prefix = "x") {}
+  /** `version`: the app's `APP_VERSION`, put in the signature; null hides it. */
+  constructor(private prefix = "x", private version: string | null = null) {}
 
   private base(kind: string) {
     this.seq += 1;
@@ -122,6 +125,14 @@ export class Drawing {
     } as El;
     this.els.push(e);
     return e;
+  }
+
+  /** The "Made with IPMaze" line under a scene's title (#221): a scene
+   *  element, so every export carries it; the URL is readable in a static
+   *  export and opens through `customData.href` in the canvas. */
+  sign(x: number, y: number, size: number): El {
+    const v = this.version ? ` ${this.version}` : "";
+    return this.text({ x, y, text: `Made with IPMaze${v} · ${PROJECT_URL.replace(/^https:\/\//, "")}`, size, color: COL.mute, link: PROJECT_URL });
   }
 
   /** A text centred on x. */
