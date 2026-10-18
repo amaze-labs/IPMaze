@@ -28,6 +28,7 @@ Project context for Claude Code working on **IPMaze** — a lightweight IPAM (IP
 3. **Push when the work is done** — commit on the current branch and push it. (This replaces an earlier "never push" rule.)
 4. **Work on the current branch**.
 5. **Tracked issues close themselves**: reference the issue from every commit that implements it, and make the LAST one `Closes #<n>` so the push closes it. List the full SHAs in the issue too when a close needs explaining.
+6. **Issue first, and nothing personal in it**: open the issue before writing the code that answers it (with the `file:line` evidence), and reference related issues too, closed ones included (`Refs #<n>`). The repo is public: issues, commits and PR bodies carry nothing read off the user's screenshots or network — no real hostnames, site names, IPs, MACs, device models or port names, no names or emails. When an example helps, invent a neutral one (`sw-core`, `site-a`, `10.20.0.0/24`, "24 × 1G RJ45 PoE + 4 × SFP+").
 
 ## Local dev quick reference
 
