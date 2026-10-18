@@ -2,9 +2,10 @@
 #   1. compute the next version from the latest semver tag plus the commits after
 #      it (type!: major, feat: minor, anything else: patch — see
 #      .github/scripts/next-version.sh);
-#   2. publish ALL FOUR images (API, speedtest, netbird, omada) as <version> and
-#      latest. Each one is rebuilt when something that ends up in it changed
-#      since the previous release, otherwise the previous release is retagged;
+#   2. publish ALL FIVE images (API, speedtest, netbird, omada, mazedns) as
+#      <version> and latest. Each one is rebuilt when something that ends up
+#      in it changed since the previous release, otherwise the previous
+#      release is retagged;
 #   3. only once every image is published, create and push the git tag
 #      <version> (no "v" prefix).
 #
@@ -77,7 +78,7 @@ jobs:
 
       # The comparison is against the last RELEASED version, not the previous
       # push: a release that failed halfway leaves no tag behind. A git tag only
-      # exists once every image was published (see the `tag` job), so all four
+      # exists once every image was published (see the `tag` job), so all the
       # images of `previous` are guaranteed to exist and can be retagged.
       #
       # `paths` lists what ends up in each image. Err on the side of too many: an
@@ -98,7 +99,9 @@ jobs:
               {"key": "netbird", "name": "ipmaze-netbird", "context": "integrations/netbird",
                "paths": "integrations/netbird"},
               {"key": "omada", "name": "ipmaze-omada", "context": "integrations/omada",
-               "paths": "integrations/omada"}
+               "paths": "integrations/omada"},
+              {"key": "mazedns", "name": "ipmaze-mazedns", "context": "integrations/mazedns",
+               "paths": "integrations/mazedns"}
             ]
         run: |
           set -eu

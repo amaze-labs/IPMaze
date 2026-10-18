@@ -125,23 +125,24 @@ and what it leaves to that layer:
 Every push to `main` is a release (`.github/workflows/release.yml`). The
 version is computed from the latest semver tag and the commit subjects
 after it — `type!:` bumps the major, `feat:` the minor, anything else the
-patch — and all four images are published under it and under `latest`:
+patch — and all five images are published under it and under `latest`:
 
     ghcr.io/<owner>/ipmaze:<version>
     ghcr.io/<owner>/ipmaze-speedtest:<version>
     ghcr.io/<owner>/ipmaze-netbird:<version>
     ghcr.io/<owner>/ipmaze-omada:<version>
+    ghcr.io/<owner>/ipmaze-mazedns:<version>
 
 An image is rebuilt only when something that ends up in it changed since
 the previous release; otherwise the previous release's image is retagged,
-so the four always share a version. The git tag (`1.2.3`, no `v`) is
+so the five always share a version. The git tag (`1.2.3`, no `v`) is
 pushed last, once every image is published. The API image bakes the
 version into `APP_VERSION` (sidebar tag, `GET /api/version`).
 
 Test builds stay manual: "Build test image" and one workflow per
 integration publish `ipmaze:dev`, `ipmaze-speedtest:dev`,
-`ipmaze-netbird:dev` and `ipmaze-omada:dev` from any branch, each with its
-own cache scope so the builds don't fight each other.
+`ipmaze-netbird:dev`, `ipmaze-omada:dev` and `ipmaze-mazedns:dev` from any
+branch, each with its own cache scope so the builds don't fight each other.
 
 Every build and release workflow fans out across a matrix: one `linux/amd64` job on
 `ubuntu-latest` and one `linux/arm64` job on GitHub's native

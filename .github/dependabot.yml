@@ -94,6 +94,23 @@ updates:
           - "minor"
           - "patch"
 
+  - package-ecosystem: "uv"
+    directory: "/integrations/mazedns"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "06:00"
+      timezone: "Europe/Rome"
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "ci"
+      include: "scope"
+    groups:
+      mazedns-minor-patch:
+        update-types:
+          - "minor"
+          - "patch"
+
   - package-ecosystem: "gomod"
     directory: "/integrations/speedtest"
     schedule:

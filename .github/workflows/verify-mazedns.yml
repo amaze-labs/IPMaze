@@ -1,0 +1,103 @@
+name: Verify mazedns integration
+
+# Publishing images stays MANUAL in this repo (see build-mazedns-test.yml and
+# the note in CLAUDE.md). This workflow publishes nothing — it only proves the
+# integration still works before a change lands: its unit tests pass, the
+# package installs the way the Dockerfile installs it, and the image builds.
+on:
+  pull_request:
+    paths:
+      - "integrations/mazedns/**"
+      - ".github/workflows/verify-mazedns.yml"
+  push:
+    branches: [main]
+    paths:
+      - "integrations/mazedns/**"
+      - ".github/workflows/verify-mazedns.yml"
+  workflow_dispatch: {}
+
+concurrency:
+  group: verify-mazedns-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  # Opt-in to Node.js 24 runtime for all JavaScript actions. See the API
+  # workflow for the rationale and link to the GitHub changelog.
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: "true"
+
+jobs:
+  test:
+    name: Unit tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: integrations/mazedns
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # No setup-python: ubuntu-latest already ships a Python that satisfies
+      # `requires-python = ">=3.11"`, and installing the package the same way
+      # the Dockerfile does (`pip install .`) doubles as a check that the
+      # build metadata is intact — a broken pyproject or a missing README
+      # fails here rather than in the image build.
+      - name: Show interpreter
+        run: python3 --version
+
+      - name: Install the package
+        run: pip install .
+
+      - name: Run tests
+        run: python3 -m unittest discover -s tests -v
+
+  build:
+    name: Image builds
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Build (no push)
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: ./integrations/mazedns
+          # One architecture is enough to catch a broken Dockerfile; the
+          # manual publish workflow is what exercises both.
+          platforms: linux/amd64
+          push: false
+          load: true
+          tags: ipmaze-mazedns:ci
+          # A cache scope of its own — sharing one with the publish workflow
+          # would let a CI build poison a released image's layers.
+          cache-from: type=gha,scope=mazedns-verify
+          cache-to: type=gha,mode=max,scope=mazedns-verify
+          provenance: false
+          sbom: false
+
+      - name: Smoke-test the image
+        # With no configuration the entrypoint must fail fast with exit code 2
+        # and name every missing variable. This catches an image that builds
+        # but cannot start — a missing module, a bad ENTRYPOINT, an unimportable
+        # dependency — which a build alone would not.
+        run: |
+          set +e
+          output=$(docker run --rm ipmaze-mazedns:ci 2>&1)
+          status=$?
+          echo "$output"
+          if [ "$status" -ne 2 ]; then
+            echo "::error::expected exit code 2 (configuration error), got $status"
+            exit 1
+          fi
+          for var in IPMAZE_URL MAZEDNS_URL MAZEDNS_DOMAIN MAZEDNS_LABEL; do
+            case "$output" in
+              *"$var is required"*) ;;
+              *) echo "::error::config error did not mention $var"; exit 1 ;;
+            esac
+          done
+          echo "Image starts and reports its configuration requirements."
