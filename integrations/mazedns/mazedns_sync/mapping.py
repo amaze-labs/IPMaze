@@ -1,0 +1,115 @@
+"""IPMaze read models → the records MazeDNS should serve.
+
+Pure (no I/O), so every rule is unit-tested on plain dicts:
+
+- a HOST is published only when it carries the label `MAZEDNS_LABEL`, by its
+  FIRST interface — in the host's own order, as the overview returns them —
+  that has a static address on a network that is not an overlay's;
+- an APPLIANCE (with `MAZEDNS_APPLIANCES`) by its management IP;
+- the name is `dns_label(name).<domain>`, the type follows the address (A /
+  AAAA);
+- two objects with the same name publish neither.
+
+Every object gives at most ONE record, keyed by its `external_id`
+(`host:<uuid>` / `appliance:<uuid>`), which MazeDNS stores next to it.
+"""
+from __future__ import annotations
+
+import ipaddress
+from dataclasses import dataclass, field
+from typing import Optional
+
+from .config import Config
+from .naming import dns_label, fqdn
+
+
+@dataclass(frozen=True)
+class Record:
+    external_id: str
+    domain: str
+    rrtype: str
+    value: str
+    # What it is, for the logs: "host srv-01", "appliance sw-core".
+    what: str
+
+
+@dataclass
+class Desired:
+    records: dict[str, Record] = field(default_factory=dict)
+    # Operator-facing lines: why something was NOT published.
+    skipped: list[str] = field(default_factory=list)
+
+
+def _address(ip: Optional[str]) -> Optional[tuple[str, str]]:
+    """(rrtype, canonical value) for an address, None when it isn't one."""
+    if not ip:
+        return None
+    try:
+        addr = ipaddress.ip_address(ip)
+    except ValueError:
+        return None
+    return ("A" if addr.version == 4 else "AAAA", str(addr))
+
+
+def _network_id(net: Optional[dict]) -> Optional[str]:
+    return str(net["id"]) if net and net.get("id") else None
+
+
+def host_address(host: dict, overlay_networks: set[str]) -> Optional[str]:
+    """The address a host is published by: its first static, non-overlay
+    interface address. DHCP (the lease moves) and `none` are passed over."""
+    for iface in host.get("interfaces") or []:
+        if iface.get("addressing") != "static" or not iface.get("ip"):
+            continue
+        if _network_id(iface.get("network")) in overlay_networks:
+            continue
+        return iface["ip"]
+    return None
+
+
+def build_desired(
+    cfg: Config,
+    hosts: list[dict],
+    appliances: list[dict],
+    overlay_networks: set[str],
+) -> Desired:
+    out = Desired()
+    candidates: list[Record] = []
+
+    def add(kind: str, obj_id: str, name: str, ip: Optional[str]) -> None:
+        what = f"{kind} {name!r}"
+        addr = _address(ip)
+        if addr is None:
+            # No address is the normal case for most hosts — not worth a line.
+            return
+        label = dns_label(name)
+        full = fqdn(label, cfg.domain) if label else None
+        if full is None:
+            out.skipped.append(f"{what}: the name can't be a DNS label")
+            return
+        rrtype, value = addr
+        candidates.append(Record(f"{kind}:{obj_id}", full, rrtype, value, what))
+
+    for h in hosts:
+        if not any(lbl.get("name") == cfg.label for lbl in h.get("labels") or []):
+            continue
+        add("host", str(h["id"]), h.get("hostname") or "",
+            host_address(h, overlay_networks))
+
+    if cfg.appliances:
+        for a in appliances:
+            if _network_id(a.get("management_network")) in overlay_networks:
+                continue
+            add("appliance", str(a["id"]), a.get("name") or "",
+                a.get("management_ip"))
+
+    by_name: dict[str, list[Record]] = {}
+    for r in candidates:
+        by_name.setdefault(r.domain, []).append(r)
+    for name, recs in sorted(by_name.items()):
+        if len(recs) > 1:
+            whos = ", ".join(sorted(r.what for r in recs))
+            out.skipped.append(f"{name}: claimed by {whos} — none published")
+            continue
+        out.records[recs[0].external_id] = recs[0]
+    return out
