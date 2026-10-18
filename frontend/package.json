@@ -55,10 +55,14 @@
     },
     "lodash-es": "^4.18.1",
     "@excalidraw/excalidraw": {
-      "nanoid": "^3.3.19"
+      "nanoid": "^3.3.19",
+      "sass": "^1.105.2"
     },
     "@excalidraw/mermaid-to-excalidraw": {
       "nanoid": "^5.1.16"
+    },
+    "mermaid": {
+      "katex": "^0.18.2"
     }
   }
 }
