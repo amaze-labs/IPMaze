@@ -36,6 +36,13 @@ const VLAN_PALETTE = ["#e11d48", "#ea580c", "#ca8a04", "#16a34a", "#0d9488", "#0
 export const vlanColor = (vlan: number | null | undefined) =>
   vlan == null ? COL.mute : VLAN_PALETTE[Math.abs(Math.floor(vlan / 10) + vlan) % VLAN_PALETTE.length];
 
+/** One categorical colour per cable of a path (#237), shared by the wire,
+ *  its label line and the port at each end. Kept clear of the marks that
+ *  already mean something here: violet (a lit port), cyan (a LAG), orange
+ *  (an appliance), grey (muted). */
+const CABLE_PALETTE = ["#2563eb", "#e11d48", "#16a34a", "#ca8a04", "#db2777", "#65a30d", "#92400e", "#1e3a8a"];
+export const cableColor = (n: number) => CABLE_PALETTE[n % CABLE_PALETTE.length];
+
 export const LOGO_FILE_ID = "ipmaze-logo";
 /** Where an exported drawing says it came from (#221). */
 export const PROJECT_URL = "https://github.com/amaze-labs/IPMaze";
