@@ -18,7 +18,7 @@ def cfg(**over) -> Config:
         ipmaze_url="http://ipmaze", ipmaze_token="ipmz_x",
         mazedns_url="http://dns", mazedns_token="mzd_x",
         domain="lab.example.internal", label="dns",
-        ipmaze_tenant_id=None, appliances=True, source="ipmaze",
+        ipmaze_tenant_id=None, appliances=True, vips=True, source="ipmaze",
         mazedns_verify_tls=True, sync_interval_seconds=300,
         dry_run=False, run_once=True, log_level="WARNING",
     )
@@ -41,6 +41,14 @@ def host(hostname: str, *ifaces: dict, labels=("dns",), host_id: Optional[str] =
         "hostname": hostname,
         "labels": [{"id": str(uuid.uuid4()), "name": n} for n in labels],
         "interfaces": list(ifaces),
+    }
+
+
+def vip(hostname: str, ip: str, network: str = LAN,
+        vip_id: Optional[str] = None) -> dict:
+    return {
+        "id": vip_id or f"22222222-0000-0000-0000-{next(_ids):012d}",
+        "hostname": hostname, "ip": ip, "network_id": network,
     }
 
 

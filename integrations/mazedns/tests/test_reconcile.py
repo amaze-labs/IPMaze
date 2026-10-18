@@ -17,7 +17,7 @@ from mazedns_sync.mazedns_client import MazeDNSTooOld
 from mazedns_sync.reconcile import Reconciler
 
 from tests.fake_mazedns import FakeMazeDNS
-from tests.fixtures import cfg, host, iface
+from tests.fixtures import cfg, host, iface, vip
 
 NAME = "srv-01.lab.example.internal"
 HID = "00000000-0000-0000-0000-0000000000aa"
@@ -27,9 +27,9 @@ def _srv(ip="10.20.30.10", hostname="srv-01", labels=("dns",)):
     return host(hostname, iface(None, "dhcp"), iface(ip), labels=labels, host_id=HID)
 
 
-def _sync(dns, hosts, **over):
+def _sync(dns, hosts, vs=(), **over):
     c = cfg(**over)
-    return Reconciler(dns, c).run(build_desired(c, hosts, [], set()))
+    return Reconciler(dns, c).run(build_desired(c, hosts, [], set(), list(vs)))
 
 
 class ReconcileTests(unittest.TestCase):
@@ -131,6 +131,16 @@ class ReconcileTests(unittest.TestCase):
         with self.assertRaises(MazeDNSTooOld):
             _sync(dns, [_srv()])
         self.assertEqual(dns.writes, [])
+
+    def test_vips_switched_off_deletes_their_records(self):
+        dns = FakeMazeDNS()
+        vs = [vip("k8s-api.example.internal", "10.20.30.40")]
+        s = _sync(dns, [], vs)
+        self.assertEqual(s.created, 1)
+        self.assertEqual(len(dns.find("k8s-api.example.internal")), 1)
+        s = _sync(dns, [], vs, vips=False)
+        self.assertEqual(s.deleted, 1)
+        self.assertEqual(dns.find("k8s-api.example.internal"), [])
 
     def test_only_our_source_is_ours(self):
         # Same external_id, another source: not ours, never deleted.

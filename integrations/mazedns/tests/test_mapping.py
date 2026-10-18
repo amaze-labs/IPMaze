@@ -5,11 +5,11 @@ import unittest
 
 from mazedns_sync.mapping import build_desired
 
-from tests.fixtures import VPN, appliance, cfg, host, iface
+from tests.fixtures import VPN, appliance, cfg, host, iface, vip
 
 
-def _records(hosts=(), aps=(), overlays=frozenset(), **over):
-    d = build_desired(cfg(**over), list(hosts), list(aps), set(overlays))
+def _records(hosts=(), aps=(), overlays=frozenset(), vs=(), **over):
+    d = build_desired(cfg(**over), list(hosts), list(aps), set(overlays), list(vs))
     return {(r.domain, r.rrtype, r.value) for r in d.records.values()}, d
 
 
@@ -84,6 +84,53 @@ class MappingTests(unittest.TestCase):
         _, d = _records(hosts=[host("srv-01", iface("10.20.30.10"), host_id="h-1")],
                         aps=[appliance("sw-core", "10.20.30.2", appliance_id="a-1")])
         self.assertEqual(set(d.records), {"host:h-1", "appliance:a-1"})
+
+
+class VipMappingTests(unittest.TestCase):
+    """#236: every VIP, a full name as it is, a short one + the domain."""
+
+    def test_issue_example(self):
+        recs, d = _records(vs=[
+            vip("k8s-api.example.internal", "10.20.30.40"),
+            vip("pve", "10.20.30.30"),
+            vip("bad..name.example", "10.20.30.50"),
+        ])
+        self.assertEqual(recs, {
+            ("k8s-api.example.internal", "A", "10.20.30.40"),
+            ("pve.lab.example.internal", "A", "10.20.30.30"),
+        })
+        self.assertEqual(len(d.skipped), 1)
+        self.assertIn("bad..name.example", d.skipped[0])
+
+    def test_full_name_lowercased_trailing_dot_dropped(self):
+        recs, _ = _records(vs=[vip("K8S.Example.Internal.", "10.20.30.40")])
+        self.assertEqual(recs, {("k8s.example.internal", "A", "10.20.30.40")})
+
+    def test_full_name_never_rewritten(self):
+        recs, _ = _records(vs=[vip("my_vip.example.internal", "10.20.30.40")])
+        self.assertEqual(recs, set())
+
+    def test_switch_off(self):
+        recs, _ = _records(vs=[vip("pve", "10.20.30.30")], vips=False)
+        self.assertEqual(recs, set())
+
+    def test_overlay_vip_passed_over(self):
+        recs, _ = _records(vs=[vip("pve", "100.64.0.9", network=VPN)], overlays={VPN})
+        self.assertEqual(recs, set())
+
+    def test_vip_and_host_collide(self):
+        recs, d = _records(hosts=[host("pve", iface("10.20.30.31"))],
+                           vs=[vip("pve.lab.example.internal", "10.20.30.30")])
+        self.assertEqual(recs, set())
+        self.assertIn("vip", d.skipped[0])
+
+    def test_host_dotted_name_still_skipped(self):
+        recs, _ = _records(hosts=[host("srv-01.example.internal", iface("10.20.30.10"))])
+        self.assertEqual(recs, set())
+
+    def test_external_id(self):
+        _, d = _records(vs=[vip("pve", "10.20.30.30", vip_id="v-1")])
+        self.assertEqual(set(d.records), {"vip:v-1"})
 
 
 if __name__ == "__main__":

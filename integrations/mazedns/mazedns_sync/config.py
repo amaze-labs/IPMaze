@@ -39,6 +39,7 @@ class Config:
     # ---- Optional ----
     ipmaze_tenant_id: Optional[str]
     appliances: bool
+    vips: bool
     source: str
     mazedns_verify_tls: bool
     sync_interval_seconds: int
@@ -123,6 +124,7 @@ def load_config(environ: Optional[Mapping] = None) -> Config:
         )
 
     appliances = _get_bool(env, "MAZEDNS_APPLIANCES", True, errors)
+    vips = _get_bool(env, "MAZEDNS_VIPS", True, errors)
     source = (env.get("MAZEDNS_SOURCE") or "ipmaze").strip() or "ipmaze"
     if not _SOURCE_RE.match(source):
         errors.append(
@@ -146,6 +148,7 @@ def load_config(environ: Optional[Mapping] = None) -> Config:
         label=label,
         ipmaze_tenant_id=ipmaze_tenant_id,
         appliances=appliances,
+        vips=vips,
         source=source,
         mazedns_verify_tls=mazedns_verify_tls,
         sync_interval_seconds=sync_interval_seconds,

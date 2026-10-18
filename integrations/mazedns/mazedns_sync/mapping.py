@@ -6,21 +6,24 @@ Pure (no I/O), so every rule is unit-tested on plain dicts:
   FIRST interface — in the host's own order, as the overview returns them —
   that has a static address on a network that is not an overlay's;
 - an APPLIANCE (with `MAZEDNS_APPLIANCES`) by its management IP;
-- the name is `dns_label(name).<domain>`, the type follows the address (A /
-  AAAA);
+- a VIP (with `MAZEDNS_VIPS`, #236) by its address;
+- the name is `dns_label(name).<domain>`, except a VIP's dotted hostname,
+  which is already a full name and is published as it is (`vip_name`); the
+  type follows the address (A / AAAA);
 - two objects with the same name publish neither.
 
 Every object gives at most ONE record, keyed by its `external_id`
-(`host:<uuid>` / `appliance:<uuid>`), which MazeDNS stores next to it.
+(`host:<uuid>` / `appliance:<uuid>` / `vip:<uuid>`), which MazeDNS stores
+next to it.
 """
 from __future__ import annotations
 
 import ipaddress
 from dataclasses import dataclass, field
-from typing import Optional
+from typing import Callable, Iterable, Optional
 
 from .config import Config
-from .naming import dns_label, fqdn
+from .naming import dns_label, fqdn, vip_name
 
 
 @dataclass(frozen=True)
@@ -67,25 +70,31 @@ def host_address(host: dict, overlay_networks: set[str]) -> Optional[str]:
     return None
 
 
+def _host_name(name: str, domain: str) -> Optional[str]:
+    label = dns_label(name)
+    return fqdn(label, domain) if label else None
+
+
 def build_desired(
     cfg: Config,
     hosts: list[dict],
     appliances: list[dict],
     overlay_networks: set[str],
+    vips: Iterable[dict] = (),
 ) -> Desired:
     out = Desired()
     candidates: list[Record] = []
 
-    def add(kind: str, obj_id: str, name: str, ip: Optional[str]) -> None:
+    def add(kind: str, obj_id: str, name: str, ip: Optional[str],
+            naming: Callable[[str, str], Optional[str]] = _host_name) -> None:
         what = f"{kind} {name!r}"
         addr = _address(ip)
         if addr is None:
             # No address is the normal case for most hosts — not worth a line.
             return
-        label = dns_label(name)
-        full = fqdn(label, cfg.domain) if label else None
+        full = naming(name, cfg.domain)
         if full is None:
-            out.skipped.append(f"{what}: the name can't be a DNS label")
+            out.skipped.append(f"{what}: the name can't be a DNS name")
             return
         rrtype, value = addr
         candidates.append(Record(f"{kind}:{obj_id}", full, rrtype, value, what))
@@ -102,6 +111,13 @@ def build_desired(
                 continue
             add("appliance", str(a["id"]), a.get("name") or "",
                 a.get("management_ip"))
+
+    if cfg.vips:
+        for v in vips:
+            if v.get("network_id") and str(v["network_id"]) in overlay_networks:
+                continue
+            add("vip", str(v["id"]), v.get("hostname") or "", v.get("ip"),
+                vip_name)
 
     by_name: dict[str, list[Record]] = {}
     for r in candidates:

@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import unittest
 
-from mazedns_sync.naming import dns_label, fqdn, valid_domain
+from mazedns_sync.naming import dns_label, fqdn, valid_domain, vip_name
 
 
 class DnsLabelTests(unittest.TestCase):
@@ -46,6 +46,23 @@ class DomainTests(unittest.TestCase):
     def test_fqdn_length(self):
         self.assertEqual(fqdn("srv-01", "lab.example.internal"), "srv-01.lab.example.internal")
         self.assertIsNone(fqdn("a" * 63, ".".join(["b" * 63] * 3)))
+
+
+class VipNameTests(unittest.TestCase):
+    def test_full_name_as_it_is(self):
+        self.assertEqual(vip_name("k8s.example.internal", "lab.example.internal"),
+                         "k8s.example.internal")
+
+    def test_lowercase_and_trailing_dot(self):
+        self.assertEqual(vip_name("K8S.Example.Internal.", "lab"), "k8s.example.internal")
+
+    def test_short_name_gets_the_domain(self):
+        self.assertEqual(vip_name("PVE Cluster", "lab.example.internal"),
+                         "pve-cluster.lab.example.internal")
+
+    def test_invalid_full_name_is_none(self):
+        for n in ("bad..name.example", "my_vip.example", "-x.example", "a." + "b" * 64):
+            self.assertIsNone(vip_name(n, "lab"), n)
 
 
 if __name__ == "__main__":

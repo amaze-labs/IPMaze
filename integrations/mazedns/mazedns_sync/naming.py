@@ -53,3 +53,24 @@ def fqdn(label: str, domain: str) -> Optional[str]:
     """`label.domain`, or None when the whole name would be too long."""
     name = f"{label}.{domain}"
     return name if len(name) <= FQDN_MAX else None
+
+
+def vip_name(hostname: str, domain: str) -> Optional[str]:
+    """A VIP's record name (#236).
+
+    A hostname with a dot is ALREADY a full name — the operator recorded that
+    name for that address — and is published as it is, even outside `domain`:
+    only lowercased and stripped of a trailing dot, never otherwise rewritten.
+    One that isn't a valid DNS name is None. A hostname without a dot follows
+    the host rule, `dns_label(hostname).<domain>`."""
+    name = (hostname or "").strip()
+    if "." not in name:
+        label = dns_label(name)
+        return fqdn(label, domain) if label else None
+    name = name.lower().rstrip(".")
+    if len(name) > FQDN_MAX or not all(
+        _LABEL_RE.match(part) and len(part) <= LABEL_MAX
+        for part in name.split(".")
+    ):
+        return None
+    return name

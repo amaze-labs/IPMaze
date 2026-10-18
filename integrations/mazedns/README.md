@@ -1,6 +1,6 @@
 # IPMaze → MazeDNS sync
 
-Standalone sidecar that publishes the hosts and appliances recorded in IPMaze
+Standalone sidecar that publishes the hosts, appliances and VIPs recorded in IPMaze
 as **MazeDNS Local DNS** records, so a host added or readdressed in IPMaze
 resolves by name without editing DNS by hand. One-way: IPMaze → MazeDNS.
 
@@ -86,6 +86,7 @@ python -m unittest discover -s tests -t .
 | `MAZEDNS_DOMAIN` | yes | — | Every name is `<name>.<domain>`. |
 | `MAZEDNS_LABEL` | yes | — | Only hosts carrying this IPMaze label (exact name) are published. |
 | `MAZEDNS_APPLIANCES` | no | `true` | Also publish appliances by their management IP. |
+| `MAZEDNS_VIPS` | no | `true` | Also publish every VIP (see [VIPs](#vips)). |
 | `MAZEDNS_SOURCE` | no | `ipmaze` | The `source` on every record. Keep it stable. |
 | `MAZEDNS_VERIFY_TLS` | no | `true` | `false` only for a self-signed MazeDNS on a trusted network. |
 | `IPMAZE_TENANT_ID` | no | — | `X-Tenant-ID` for an `ipmz_` token reading a tenant. Never with `ipmzt_`. |
@@ -112,6 +113,10 @@ host), whose addressing is `static` and whose network is not an overlay's.
 **Appliances** (with `MAZEDNS_APPLIANCES=true`) by their management IP,
 unless it sits on an overlay network.
 
+**VIPs** (with `MAZEDNS_VIPS=true`, every one of them — a VIP has no labels)
+by their address, unless it sits on an overlay network. See [VIPs](#vips)
+for their name.
+
 The record type follows the address: IPv4 → `A`, IPv6 → `AAAA`.
 
 **The name** is `<label>.<MAZEDNS_DOMAIN>`, where the label comes from the
@@ -128,14 +133,33 @@ logged** — never shortened or guessed.
 **Two objects with the same name** (two hosts, or a host and an appliance)
 publish **neither**; a warning names both, every cycle, until one is renamed.
 
-Example (made up): `MAZEDNS_DOMAIN=lab.example.internal`,
-`MAZEDNS_LABEL=dns`.
+### VIPs
+
+A VIP's `hostname` is often already a full name (`k8s-api.example.internal`):
+the operator recorded that name for that floating address. So, for a VIP
+only:
+
+- a hostname **with a dot** is published **as it is**, even outside
+  `MAZEDNS_DOMAIN` — only lowercased and stripped of a trailing dot. It must
+  be a valid DNS name (labels of `a-z 0-9 -`, ≤ 63 characters each, ≤ 253 in
+  all); otherwise it is skipped and logged, never rewritten;
+- a hostname **without a dot** follows the host rule:
+  `<label>.<MAZEDNS_DOMAIN>`.
+
+Hosts and appliances keep their rule: a dotted name is skipped for them.
+A VIP's full name takes part in the same collision rule as everything else.
+
+### Example
+
+Made up: `MAZEDNS_DOMAIN=lab.example.internal`, `MAZEDNS_LABEL=dns`.
 
 | In IPMaze | In MazeDNS |
 |---|---|
 | host `srv-01`, label `dns`, `eth0` DHCP, `eth1` static `10.20.30.10` | `srv-01.lab.example.internal A 10.20.30.10` |
 | host `srv-02`, no label | nothing |
 | switch `sw-core`, management IP `10.20.30.2` | `sw-core.lab.example.internal A 10.20.30.2` |
+| VIP `k8s-api.example.internal`, `10.20.30.40` | `k8s-api.example.internal A 10.20.30.40` |
+| VIP `pve`, `10.20.30.30` | `pve.lab.example.internal A 10.20.30.30` |
 
 ## Ownership
 
@@ -143,7 +167,7 @@ Ownership lives in MazeDNS, so the sync keeps no state of its own: losing the
 container loses nothing.
 
 - Every record it writes carries `source` (`MAZEDNS_SOURCE`) and
-  `external_id` (`host:<uuid>` / `appliance:<uuid>`).
+  `external_id` (`host:<uuid>` / `appliance:<uuid>` / `vip:<uuid>`).
 - Each cycle it reads every rewrite. Rows with its source are **its own**;
   every other row only tells it which names are taken.
 - A name another owner (a manual rewrite or another sync) already serves to

@@ -21,6 +21,7 @@ class ConfigTests(unittest.TestCase):
         self.assertEqual(cfg.ipmaze_url, "https://ipmaze.example.com")
         self.assertEqual(cfg.domain, "lab.example.internal")
         self.assertTrue(cfg.appliances)
+        self.assertTrue(cfg.vips)
         self.assertEqual(cfg.source, "ipmaze")
         self.assertEqual(cfg.sync_interval_seconds, 300)
 

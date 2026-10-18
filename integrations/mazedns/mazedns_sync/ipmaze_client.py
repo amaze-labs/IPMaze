@@ -78,6 +78,9 @@ class IPMazeClient:
     def appliances_overview(self) -> list[dict]:
         return self._get("/api/appliances/overview")
 
+    def vips(self) -> list[dict]:
+        return self._get("/api/vips")
+
     def overlay_network_ids(self) -> set[str]:
         """The networks some overlay lives on. An address there is a VPN
         address, not where the host is reached on its LAN — skipped, as it is

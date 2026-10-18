@@ -112,10 +112,11 @@ def run_cycle(cfg: Config) -> None:
     with _ipmaze(cfg) as ipmaze, _mazedns(cfg) as dns:
         hosts = ipmaze.hosts_overview()
         appliances = ipmaze.appliances_overview() if cfg.appliances else []
+        vips = ipmaze.vips() if cfg.vips else []
         overlay_networks = ipmaze.overlay_network_ids()
-        desired = build_desired(cfg, hosts, appliances, overlay_networks)
-        log.info("Read IPMaze: %d host(s), %d appliance(s) → %d record(s)",
-                 len(hosts), len(appliances), len(desired.records))
+        desired = build_desired(cfg, hosts, appliances, overlay_networks, vips)
+        log.info("Read IPMaze: %d host(s), %d appliance(s), %d VIP(s) → %d record(s)",
+                 len(hosts), len(appliances), len(vips), len(desired.records))
         summary = Reconciler(dns, cfg).run(desired)
         verb = "planned (dry-run)" if cfg.dry_run else "applied"
         log.info("Sync %s — %s", verb, " | ".join(summary.as_lines()))
@@ -189,9 +190,9 @@ def main(argv: list[str] | None = None) -> int:
     configure_logging(cfg.log_level)
     log.info(
         "mazedns_sync starting (dry_run=%s, interval=%ss, domain=%r, "
-        "label=%r, appliances=%s, source=%r)",
+        "label=%r, appliances=%s, vips=%s, source=%r)",
         cfg.dry_run, cfg.sync_interval_seconds, cfg.domain,
-        cfg.label, cfg.appliances, cfg.source,
+        cfg.label, cfg.appliances, cfg.vips, cfg.source,
     )
 
     if args.check:
