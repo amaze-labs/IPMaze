@@ -1,7 +1,7 @@
-import type { ApplianceOverview, HostOverview, OverviewPort } from "@/api/schemas";
+import type { ApplianceOverview, HostOverview, HostOverviewInterface, OverviewPort } from "@/api/schemas";
 import { currentNodeId } from "@/lib/hostTree";
 import { cableColor, COL, Drawing, textW, vlanColor } from "@/lib/infra/draw";
-import type { InfraModel, SiteModel } from "@/lib/infra/model";
+import type { HostCable, InfraModel, SiteModel } from "@/lib/infra/model";
 import { resolvePanel } from "@/lib/panelLayout";
 import { portTag } from "@/lib/ports";
 
@@ -10,7 +10,8 @@ import { portTag } from "@/lib/ports";
  * when it is a VM), its cables, then — along the recorded appliance links —
  * the shortest way from each appliance it is cabled to up to a router, and
  * the router's WAN. Every hop is a real record; when one is missing the path
- * stops there and says so.
+ * stops there and says so. Of the start's cables, the path is the ones that
+ * carry the address (#238); the others are drawn, grey, off the path.
  */
 export interface PathAnswer {
   host: HostOverview;
@@ -23,13 +24,52 @@ export interface PathAnswer {
 }
 
 interface Hop { a: ApplianceOverview; col: number }
+
+/**
+ * The interfaces whose cables carry `iface`'s address (#238), from the
+ * records only: a VM's interface → the bridge it is attached to on its node,
+ * then `bridged_to_interface_id` down to a bond device (→ its members) or a
+ * plain interface. `names` is the chain as walked (`vmbr0 → eth0`). Null when
+ * a link of it is not recorded — never guessed.
+ */
+function carriers(h: HostOverview, node: HostOverview | null, iface: HostOverviewInterface | undefined) {
+  if (!iface) return null;
+  const host = node ?? h;
+  const bridge = node ? iface.bridges.find((b) => b.host_id === node.id) : undefined;
+  let cur = node ? host.interfaces.find((i) => i.id === bridge?.bridge_interface_id) : iface;
+  const names: string[] = [];
+  const seen = new Set<string>();
+  while (cur && !seen.has(cur.id)) {
+    seen.add(cur.id);
+    names.push(cur.label);
+    const next: string | null = cur.bridged_to_interface_id;
+    if (!next) break;
+    cur = host.interfaces.find((i) => i.id === next);
+  }
+  if (!cur) return null;
+  if (cur.represents_bond_id) {
+    const members = host.bonds.find((b) => b.id === cur!.represents_bond_id)?.member_ids ?? [];
+    return members.length ? { names, ids: new Set(members) } : null;
+  }
+  return { names, ids: new Set([cur.id]) };
+}
+
+/** Cables that are a recorded host bond: 2+ members of the same one. */
+const isBond = (cs: HostCable[]) => cs.length > 1 && cs.every((c) => c.bondId && c.bondId === cs[0].bondId);
 interface Edge { from: string; to: string; ports: [OverviewPort, OverviewPort][] }
 
 export function hostPath(m: InfraModel, s: SiteModel, h: HostOverview) {
   const nodeId = h.kind === "virtual" ? currentNodeId(h) : null;
   const node = nodeId ? m.hostById.get(nodeId) ?? null : null;
   const start = node ?? h;
-  const cables = s.hostCables.filter((c) => c.host.id === start.id);
+  const all = s.hostCables.filter((c) => c.host.id === start.id);
+  // the cables that carry the address; when the chain is not recorded, all of
+  // them stay on the path, as nothing says which one does
+  const iface = h.interfaces.find((i) => i.ip) ?? h.interfaces.find((i) => i.network);
+  const via = carriers(h, node, iface);
+  const carried = via ? all.filter((c) => via.ids.has(c.ifaceId)) : [];
+  const cables = carried.length ? carried : all;
+  const others = carried.length ? all.filter((c) => !via!.ids.has(c.ifaceId)) : [];
   // appliance graph of the site (a LAG is several links between one pair)
   const adj = new Map<string, { to: ApplianceOverview; mine: OverviewPort; theirs: OverviewPort }[]>();
   for (const l of s.links) {
@@ -55,6 +95,8 @@ export function hostPath(m: InfraModel, s: SiteModel, h: HostOverview) {
   const chains = firsts.map(toRouter);
   const col = new Map<string, number>();
   for (const ch of chains) ch.forEach((a, i) => col.set(a.id, Math.max(col.get(a.id) ?? 0, i + 1)));
+  // an appliance reached only by an off-path cable keeps its box, no chain
+  for (const c of others) if (!col.has(c.appliance.id)) col.set(c.appliance.id, 1);
   const hops: Hop[] = [...col.entries()].map(([id, c]) => ({ a: m.applianceById.get(id)!, col: c }));
   const edges: Edge[] = [];
   const edge = (from: string, to: string, p: [OverviewPort, OverviewPort]) => {
@@ -65,13 +107,15 @@ export function hostPath(m: InfraModel, s: SiteModel, h: HostOverview) {
   for (const ch of chains) for (let i = 0; i + 1 < ch.length; i++) {
     for (const n of adj.get(ch[i].id) ?? []) if (n.to.id === ch[i + 1].id) edge(ch[i].id, ch[i + 1].id, [n.mine, n.theirs]);
   }
-  const router = hops.filter((x) => x.a.kind === "router").sort((p, q) => q.col - p.col)[0]?.a ?? null;
+  const router = chains.map((ch) => ch[ch.length - 1]).filter((a) => a.kind === "router").sort((p, q) => (col.get(q.id) ?? 0) - (col.get(p.id) ?? 0))[0] ?? null;
 
   // where independent paths first meet: the first appliance of the first
   // chain that every chain reaches
   const meet = chains.length > 1 ? chains[0].find((a) => chains.every((c) => c.some((x) => x.id === a.id))) ?? null : null;
   // the answer line
-  const iface = h.interfaces.find((i) => i.ip) ?? h.interfaces.find((i) => i.network);
+  const bond = isBond(cables);
+  const chain = via && carried.length ? `${via.names.join(" → ")}${bond ? `, a bond of ${cables.map((c) => c.ifName).join(" + ")}` : ""}` : null;
+  const its = node ? "its node's" : "its";
   const net = iface?.network ? m.networkById.get(iface.network.id) : undefined;
   const answer: PathAnswer = {
     host: h,
@@ -86,13 +130,15 @@ export function hostPath(m: InfraModel, s: SiteModel, h: HostOverview) {
         : "No cable recorded for it, so there is no path to draw."
       : firsts.length > 1
         ? `${firsts.length} independent paths${meet ? `, they meet at ${meet.name}` : ""}.`
-        : `${cables.length} ${cables.length === 1 ? "link" : "links"} from ${node ? "its node" : "it"}${cables.length > 1 ? " (a bond)" : ""}${router ? "" : " · no router recorded beyond it"}.`,
+        : chain
+          ? `Through ${chain}${others.length ? `, ${cables.length} of ${its} ${all.length} cables` : ""}${router ? "" : " · no router recorded beyond it"}.`
+          : `${cables.length} ${cables.length === 1 ? "link" : "links"} from ${node ? "its node" : "it"}${bond ? " (a bond)" : ""}${cables.length > 1 ? " · which one carries the address is not recorded" : ""}${router ? "" : " · no router recorded beyond it"}.`,
   };
-  return { answer, start, cables, hops, edges, router };
+  return { answer, start, cables, others, chain: via && carried.length ? via.names : null, hops, edges, router };
 }
 
 export function drawPath(d: Drawing, m: InfraModel, s: SiteModel, h: HostOverview, vertical: boolean) {
-  const { answer, start, cables, hops, edges, router } = hostPath(m, s, h);
+  const { answer, start, cables, others, chain, hops, edges, router } = hostPath(m, s, h);
   // node widths fit their longest name
   const applW = Math.max(0, ...hops.map((x) => Math.max(textW(x.a.name, 34), textW(x.a.model ?? "", 17)) + 50));
   const W = {
@@ -135,11 +181,20 @@ export function drawPath(d: Drawing, m: InfraModel, s: SiteModel, h: HostOvervie
   for (const c of cables) cableCol.set(c.port.id, cableColor(nth++));
   for (const e of edges) for (const [p, q] of e.ports) { const k = cableColor(nth++); cableCol.set(p.id, k); cableCol.set(q.id, k); }
   const nicCol = new Map(cables.map((c) => [c.ifName, cableCol.get(c.port.id)!]));
+  // the start's other cables: drawn, off the path
+  const offIds = new Set(others.map((c) => c.port.id));
   /** Texts side by side on one line, each in its own colour. Advanced by
    *  `textW` minus what it overcounts on spaces and commas (~0.3 em, not
    *  0.6), or the pieces drift apart. */
   const run = (x: number, y: number, parts: [string, string][], size: number) => {
-    for (const [text, color] of parts) {
+    // adjacent pieces of one colour as one text: fewer estimates to add up
+    const merged = parts.reduce<[string, string][]>((acc, [t, c]) => {
+      const last = acc[acc.length - 1];
+      if (last && last[1] === c) last[0] += t;
+      else acc.push([t, c]);
+      return acc;
+    }, []);
+    for (const [text, color] of merged) {
       d.text({ x, y, text, size, color });
       x += textW(text, size) - (text.match(/[ ,]/g)?.length ?? 0) * 0.3 * size;
     }
@@ -156,7 +211,8 @@ export function drawPath(d: Drawing, m: InfraModel, s: SiteModel, h: HostOvervie
     for (const c of panel.cells) {
       const isWan = c.port.id === wan?.id;
       const k = cableCol.get(c.port.id) ?? (isWan ? COL.mute : null);
-      d.rect({ x: xs[c.col - 1], y: c.span ? y + 15 : y + 6 + (c.row - 1) * 16, width: 14, height: 12, strokeColor: isWan ? COL.wan : k ?? "#a1a1aa", backgroundColor: k ?? COL.white, strokeWidth: k ? 2 : 1 });
+      const off = offIds.has(c.port.id);
+      d.rect({ x: xs[c.col - 1], y: c.span ? y + 15 : y + 6 + (c.row - 1) * 16, width: 14, height: 12, strokeColor: isWan ? COL.wan : k ?? "#a1a1aa", backgroundColor: k ?? (off ? COL.hair : COL.white), strokeWidth: k ? 2 : 1 });
     }
     const on = a.ports.filter((p) => cableCol.has(p.id) || p.id === wan?.id);
     run(x + 22, y + 66, [["ports on this path: ", COL.mute], ...on.flatMap((p, i): [string, string][] => [
@@ -181,7 +237,10 @@ export function drawPath(d: Drawing, m: InfraModel, s: SiteModel, h: HostOvervie
         d.rect({ x: x + 22, y: y + 96, width: w - 44, height: 110, strokeColor: vc, backgroundColor: COL.vmBg, strokeWidth: 2 });
         d.text({ x: x + 40, y: y + 108, text: `${h.hostname} · VM`, size: 26, link: `/hosts/${h.id}` });
         d.text({ x: x + 40, y: y + 146, text: `${answer.ip}${answer.vlan != null ? ` · VLAN ${answer.vlan}` : ""}`, size: 16, color: COL.mute });
-        run(x + 22, y + 226, [[`${cables.length} ${cables.length === 1 ? "cable" : "cables"}: ${cables.length ? "" : "none recorded"}`, COL.mute], ...nics(cables.map((c) => c.ifName))], 16);
+        if (chain) run(x + 40, y + 172, [["via ", COL.mute], ...chain.flatMap((n, i): [string, string][] => [...(i ? [[" → ", COL.mute] as [string, string]] : []), [n, nicCol.get(n) ?? COL.mute]])], 14);
+        // every cable of the node, the ones off the path grey
+        const nodeCables = [...cables, ...others];
+        run(x + 22, y + 226, [[`${nodeCables.length} ${nodeCables.length === 1 ? "cable" : "cables"}: ${nodeCables.length ? "" : "none recorded"}`, COL.mute], ...nics(nodeCables.map((c) => c.ifName))], 16);
       } else {
         d.rect({ x, y, width: 12, height: hh, strokeColor: vc, backgroundColor: vc, roundness: null });
         d.text({ x: x + 24, y: y + 16, text: h.hostname, size: 32, link: `/hosts/${h.id}` });
@@ -209,11 +268,12 @@ export function drawPath(d: Drawing, m: InfraModel, s: SiteModel, h: HostOvervie
   const lowest = Math.max(...[...box.values()].map((b) => b.y + b.h));
   const rightmost = Math.max(...[...box.values()].map((b) => b.x + b.w));
   let low = 0;
-  const join = (from: string, to: string, colors: string[], lines: string[], bottom: string, bundle: boolean, dashed = false) => {
+  // `dim`: per wire, a cable of the start that is not on the path (#238)
+  const join = (from: string, to: string, colors: string[], lines: string[], bottom: string, bundle: boolean, dashed = false, dim: boolean[] = []) => {
     const A = box.get(from)!, B = box.get(to)!;
     const wires = colors.length;
     const spread = (wires - 1) * 8; // half the bundle's width
-    const wire = (k: number, pts: [number, number][]) => d.line(pts, { strokeColor: colors[k], strokeWidth: wires > 1 ? 4 : 3, strokeStyle: dashed ? "dashed" : "solid" });
+    const wire = (k: number, pts: [number, number][]) => d.line(pts, { strokeColor: colors[k], strokeWidth: dim[k] ? 2 : wires > 1 ? 4 : 3, strokeStyle: dashed ? "dashed" : "solid" });
     // a bond / LAG: its wires gathered by a cyan ring, the LAG mark of the panels
     const ring = (cx: number, cy: number, across: "x" | "y") => {
       if (!bundle) return;
@@ -262,15 +322,26 @@ export function drawPath(d: Drawing, m: InfraModel, s: SiteModel, h: HostOvervie
       under(A.x + A.w + 18, mid + gap);
     }
   };
-  const byAppliance = new Map<string, typeof cables>();
-  for (const c of cables) byAppliance.set(c.appliance.id, [...(byAppliance.get(c.appliance.id) ?? []), c]);
+  // the start's cables per appliance: the path's first, then the others
+  const byAppliance = new Map<string, HostCable[]>();
+  for (const c of [...cables, ...others]) byAppliance.set(c.appliance.id, [...(byAppliance.get(c.appliance.id) ?? []), c]);
+  const OFF = "#a1a1aa";
   for (const [aid, cs] of byAppliance) {
-    const lag = cs.length > 1;
-    join("host", aid, cs.map((c) => cableCol.get(c.port.id)!), cs.map((c) => `${c.ifName} → ${c.port.role === "mgmt" && !c.port.label ? "MGMT" : portTag(c.port)}`), lag ? `bond · ${cs.length} links` : cs[0].vlan != null ? `VLAN ${cs[0].vlan}` : "", lag);
+    const on = cs.filter((c) => !offIds.has(c.port.id));
+    const lag = on.length === cs.length && isBond(cs);
+    const to = (c: HostCable) => `${c.ifName} → ${c.port.role === "mgmt" && !c.port.label ? "MGMT" : portTag(c.port)}`;
+    join(
+      "host", aid,
+      cs.map((c) => cableCol.get(c.port.id) ?? OFF),
+      cs.map((c) => (offIds.has(c.port.id) ? `${to(c)} · not on this path` : to(c))),
+      lag ? `bond · ${cs.length} links` : !on.length ? "" : on.length === 1 && on[0].vlan != null ? `VLAN ${on[0].vlan}` : "",
+      lag, false, cs.map((c) => offIds.has(c.port.id)),
+    );
   }
   for (const e of edges) {
-    const lag = e.ports.length > 1;
-    join(e.from, e.to, e.ports.map(([p]) => cableCol.get(p.id)!), e.ports.map(([p, q]) => `${portTag(p)} ⇄ ${portTag(q)}`), lag ? `LAG · ${e.ports.length} links` : "uplink", lag);
+    // a LAG only when recorded: both ports of every link in an appliance bond
+    const lag = e.ports.length > 1 && e.ports.every(([p, q]) => p.bond_id && q.bond_id);
+    join(e.from, e.to, e.ports.map(([p]) => cableCol.get(p.id)!), e.ports.map(([p, q]) => `${portTag(p)} ⇄ ${portTag(q)}`), lag ? `LAG · ${e.ports.length} links` : e.ports.length > 1 ? `${e.ports.length} links` : "uplink", lag);
   }
   if (router && wan) join(router.id, "net", [COL.mute], [portTag(wan, "WAN ")], "to the provider", false, true);
   if (!cables.length) {
