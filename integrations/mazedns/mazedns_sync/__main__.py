@@ -121,6 +121,18 @@ def run_cycle(cfg: Config) -> None:
         log.info("Sync %s — %s", verb, " | ".join(summary.as_lines()))
 
 
+def _describe(exc: Exception) -> str:
+    """An httpx error says only "timed out": add the request, so the log
+    tells WHICH end didn't answer."""
+    if isinstance(exc, httpx.HTTPError):
+        try:
+            req = exc.request
+        except RuntimeError:
+            return str(exc) or type(exc).__name__
+        return f"{exc or type(exc).__name__} on {req.method} {req.url}"
+    return str(exc)
+
+
 def run_loop(cfg: Config) -> int:
     """Run cycles until RUN_ONCE / SIGTERM.
 
@@ -136,7 +148,8 @@ def run_loop(cfg: Config) -> int:
             log.error("Fatal: %s", exc)
             return 1
         except (IPMazeError, MazeDNSError, httpx.HTTPError) as exc:
-            log.warning("Sync cycle failed (will retry next interval): %s", exc)
+            log.warning("Sync cycle failed (will retry next interval): %s",
+                        _describe(exc))
             failed = True
         except Exception as exc:  # noqa: BLE001 - never crash the loop
             log.error("Sync cycle errored unexpectedly (will retry): %s", exc)
