@@ -66,7 +66,7 @@ export function HostsPage() {
   const { filters, patch } = f;
 
   const [view, setView] = usePersistedChoice<HostsView>("ipmaze.hosts.view", VIEWS, "tree");
-  const [density, setDensity] = usePersistedChoice<HostsDensity>("ipmaze.hosts.density", DENSITIES, "comfortable");
+  const [density, setDensity] = usePersistedChoice<HostsDensity>("ipmaze.hosts.density", DENSITIES, "compact");
   const [groupBy, setGroupBy] = useState<GroupBy>("site");
   const [sort, setSort] = useState<HostSort>({ key: "hostname", dir: "asc" });
   const [collapsedTree, setCollapsedTree] = useState<Set<string>>(() => new Set());
