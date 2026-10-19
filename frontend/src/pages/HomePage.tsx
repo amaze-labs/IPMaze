@@ -1,0 +1,222 @@
+/**
+ * The Home on `/` (#239): what the inventory holds and where, one click from
+ * every section. Counters, the map of sites, address space by network, the
+ * sites table and hosts by role.
+ *
+ * No endpoint of its own: the same queries (and cache keys) as the pages it
+ * opens, so it warms them. No state either — nothing is coloured up / down,
+ * the page shows what is recorded, not health we don't track.
+ */
+import { Suspense, lazy, useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { Spinner } from "@heroui/react";
+import { MapPin, Network as NetworkIcon, Plus, RefreshCw, Router, Server, Waypoints, Wifi } from "lucide-react";
+
+import { listHostsOverview } from "@/api/endpoints/hosts";
+import { listNetworkUsage, listNetworks } from "@/api/endpoints/networks";
+import { SITES_OVERVIEW_KEY, listSites, listSitesOverview } from "@/api/endpoints/sites";
+import { listVips } from "@/api/endpoints/vips";
+import { WIFIS_OVERVIEW_KEY, listWifisOverview } from "@/api/endpoints/wifis";
+import { useTenant } from "@/auth/TenantContext";
+import { EmptyState } from "@/components/common/EmptyState";
+import { AddressSpace, Counters, Failed, RolesBars, SitesTable, type Counter } from "@/components/home/parts";
+import type { MapLink, MapSite } from "@/components/home/HomeMap";
+import { SiteFormModal } from "@/components/sites/SiteFormModal";
+import { section } from "@/components/common/Section";
+import { utilizationPercent } from "@/lib/utilization";
+import { cn, plural } from "@/lib/utils";
+
+const HomeMap = lazy(() => import("@/components/home/HomeMap").then((m) => ({ default: m.HomeMap })));
+
+const MAP_BOX = "h-[300px] overflow-hidden sm:h-[420px]";
+
+export function HomePage() {
+  const { canWrite } = useTenant();
+  const [createOpen, setCreateOpen] = useState(false);
+
+  const sitesQ = useQuery({ queryKey: ["sites"], queryFn: listSites });
+  const overviewQ = useQuery({ queryKey: SITES_OVERVIEW_KEY, queryFn: listSitesOverview });
+  const networksQ = useQuery({ queryKey: ["networks"], queryFn: listNetworks });
+  const usageQ = useQuery({ queryKey: ["networks", "usage"], queryFn: listNetworkUsage });
+  const hostsQ = useQuery({ queryKey: ["hosts", "overview"], queryFn: listHostsOverview });
+  const vipsQ = useQuery({ queryKey: ["vips"], queryFn: listVips });
+  const wifisQ = useQuery({ queryKey: WIFIS_OVERVIEW_KEY, queryFn: listWifisOverview, refetchOnMount: "always" });
+
+  const sites = useMemo(
+    () => [...(sitesQ.data ?? [])].sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" })),
+    [sitesQ.data]
+  );
+  const overview = useMemo(
+    () => (overviewQ.data ? new Map(overviewQ.data.map((o) => [o.site_id, o])) : null),
+    [overviewQ.data]
+  );
+  const usage = useMemo(() => new Map((usageQ.data ?? []).map((u) => [u.network_id, u])), [usageQ.data]);
+
+  // Lines on the map. A VPN is listed from both of its sites: once is enough.
+  const { vpns, overlays } = useMemo(() => {
+    const vpns = new Map<string, MapLink>();
+    const overlays = new Map<string, MapLink>();
+    for (const o of overviewQ.data ?? []) {
+      for (const v of o.vpns)
+        if (!vpns.has(v.id)) vpns.set(v.id, { a: o.site_id, b: v.peer_site_id, label: `${v.local_ip} ↔ ${v.peer_ip}` });
+      for (const r of o.overlay_routes)
+        for (const p of r.peer_site_ids) {
+          if (p === o.site_id) continue;
+          const key = [o.site_id, p].sort().join(":");
+          overlays.set(key, { a: o.site_id, b: p, label: null });
+        }
+    }
+    return { vpns: [...vpns.values()], overlays: [...overlays.values()] };
+  }, [overviewQ.data]);
+
+  const queries = [sitesQ, overviewQ, networksQ, usageQ, hostsQ, vipsQ, wifisQ];
+  if (queries.some((q) => q.isLoading)) {
+    return (
+      <div className="flex items-center justify-center py-24">
+        <Spinner color="accent" size="lg" />
+      </div>
+    );
+  }
+  if (sitesQ.isError) {
+    return (
+      <EmptyState
+        icon={<MapPin size={24} />}
+        title="Couldn't load sites"
+        description={(sitesQ.error as Error).message}
+        action={{ label: "Retry", icon: <RefreshCw size={14} />, onClick: () => sitesQ.refetch() }}
+      />
+    );
+  }
+  if (sites.length === 0) {
+    return (
+      <>
+        <EmptyState
+          icon={<MapPin size={24} />}
+          title="No sites yet"
+          description="Add your first physical location to start mapping your network infrastructure."
+          action={canWrite ? { label: "Add site", icon: <Plus size={14} />, onClick: () => setCreateOpen(true) } : undefined}
+        />
+        <SiteFormModal isOpen={createOpen} onClose={() => setCreateOpen(false)} site={null} />
+      </>
+    );
+  }
+
+  const ov = overviewQ.data ?? [];
+  const sum = (f: (o: (typeof ov)[number]) => number) => ov.reduce((t, o) => t + f(o), 0);
+  const routes = sum((o) => o.overlay_routes.length);
+  const usageRows = usageQ.data ?? [];
+  const full = usageRows.filter((u) => u.full).length;
+  const fullest = usageRows.reduce((m, u) => Math.max(m, utilizationPercent(u)), 0);
+  const hosts = hostsQ.data;
+  const physical = hosts?.filter((h) => h.kind === "physical").length ?? 0;
+  const appl = { router: sum((o) => o.appliances.router), sw: sum((o) => o.appliances.switch), ap: sum((o) => o.appliances.ap) };
+  const vips = vipsQ.data;
+  const wifis = wifisQ.data;
+
+  const counters: Counter[] = [
+    {
+      to: "/sites",
+      label: "Sites",
+      icon: MapPin,
+      value: sites.length,
+      line: overviewQ.isError ? "" : (
+        <>
+          {plural(vpns.length, "site VPN")}
+          {routes > 0 && <> · {plural(routes, "overlay route")}</>}
+        </>
+      ),
+    },
+    {
+      to: "/networks",
+      label: "Networks",
+      icon: NetworkIcon,
+      value: networksQ.data?.length ?? null,
+      line: usageQ.isError ? "" : full > 0 ? (
+        <span className="font-medium text-danger">{full} full</span>
+      ) : (
+        `none full · fullest ${fullest}%`
+      ),
+    },
+    {
+      to: "/hosts",
+      label: "Hosts",
+      icon: Server,
+      value: hosts?.length ?? null,
+      line: hosts ? `${physical} physical · ${plural(hosts.length - physical, "VM")}` : "",
+    },
+    {
+      to: "/appliances",
+      label: "Appliances",
+      icon: Router,
+      value: overviewQ.isError ? null : appl.router + appl.sw + appl.ap,
+      line: `${plural(appl.router, "router")} · ${appl.sw} sw · ${appl.ap} AP`,
+    },
+    {
+      to: "/vips",
+      label: "VIPs",
+      icon: Waypoints,
+      value: vips?.length ?? null,
+      line: vips ? `on ${plural(new Set(vips.map((v) => v.network_id)).size, "network")}` : "",
+    },
+    {
+      to: "/wifis",
+      label: "Wi-Fi",
+      icon: Wifi,
+      value: wifis?.length ?? null,
+      line: wifis ? `${plural(wifis.reduce((t, w) => t + w.clients.length, 0), "client")} recorded` : "",
+    },
+  ];
+
+  const failed = (
+    [
+      [overviewQ, "the sites' totals"],
+      [networksQ, "networks"],
+      [usageQ, "network usage"],
+      [hostsQ, "hosts"],
+      [vipsQ, "VIPs"],
+      [wifisQ, "Wi-Fi"],
+    ] as const
+  ).filter(([q]) => q.isError);
+
+  const mapSites: MapSite[] = sites.map((s) => {
+    const o = overview?.get(s.id);
+    return {
+      id: s.id,
+      name: s.name,
+      emoji: s.icon_emoji ?? null,
+      lat: s.latitude,
+      lon: s.longitude,
+      hosts: o?.hosts ?? null,
+      networks: o?.networks ?? null,
+    };
+  });
+
+  return (
+    <div className="flex animate-fade-in flex-col gap-4 sm:gap-5">
+      <h1 className="sr-only">Home</h1>
+      <Counters items={counters} />
+      {failed.length > 0 && (
+        <Failed
+          what={failed.map(([, what]) => what).join(", ")}
+          onRetry={() => failed.forEach(([q]) => q.refetch())}
+        />
+      )}
+
+      <div className={cn(section, MAP_BOX, "p-0")}>
+        <Suspense fallback={<div className="h-full w-full bg-content2" />}>
+          <HomeMap sites={mapSites} vpns={vpns} overlays={overlays} hosts={hosts?.length ?? null} />
+        </Suspense>
+      </div>
+
+      {networksQ.isError || usageQ.isError ? (
+        <Failed what="the address space" onRetry={() => { networksQ.refetch(); usageQ.refetch(); }} />
+      ) : (
+        <AddressSpace sites={sites} networks={networksQ.data ?? []} usage={usage} />
+      )}
+
+      <SitesTable sites={sites} overview={overview} />
+
+      {hosts?.some((h) => h.role) && <RolesBars sites={sites} hosts={hosts} />}
+    </div>
+  );
+}

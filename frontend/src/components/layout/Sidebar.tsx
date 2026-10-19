@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { NavLink, useLocation } from "react-router-dom";
+import { Link, NavLink, useLocation } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import {
   Activity,
@@ -192,8 +192,13 @@ export function Sidebar({
   // estate from the brand row on small viewports.
   const content = (
     <>
-      {/* Brand */}
-      <div className="flex items-center gap-3 px-2 py-1 mb-9">
+      {/* Brand — the way to the Home (#239), which has no nav item. */}
+      <Link
+        to="/"
+        onClick={handleNavClick}
+        aria-label="IPMaze home"
+        className="flex items-center gap-3 px-2 py-1 mb-9 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+      >
         <img
           src="/logo.svg"
           alt="IPMaze logo"
@@ -207,7 +212,7 @@ export function Sidebar({
             </p>
           )}
         </div>
-      </div>
+      </Link>
 
       {/* Workspace switcher — Personal + every tenant the user belongs to.
           Selecting re-scopes every API call (X-Tenant-ID) and refetches

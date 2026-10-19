@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Outlet, useLocation } from "react-router-dom";
+import { Link, Outlet, useLocation } from "react-router-dom";
 import { Menu, Search } from "lucide-react";
 
 import { Sidebar } from "./Sidebar";
@@ -77,14 +77,14 @@ function AppShellInner() {
           >
             <Menu size={20} />
           </button>
-          <div className="flex items-center gap-2.5">
+          <Link to="/" aria-label="IPMaze home" className="flex items-center gap-2.5 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
             <img
               src="/logo.svg"
               alt="IPMaze logo"
               className="w-8 h-8 rounded-lg object-cover ring-1 ring-foreground/10"
             />
             <p className="text-sm font-semibold tracking-tight">IPMaze</p>
-          </div>
+          </Link>
           {/* The palette, the same one the drawer's search trigger opens. */}
           <button
             type="button"

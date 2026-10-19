@@ -6,6 +6,7 @@ import { LoginPage } from "@/pages/LoginPage";
 import { RegisterPage } from "@/pages/RegisterPage";
 import { ForgotPasswordPage } from "@/pages/ForgotPasswordPage";
 import { ResetPasswordPage } from "@/pages/ResetPasswordPage";
+import { HomePage } from "@/pages/HomePage";
 import { SitesPage } from "@/pages/SitesPage";
 import { SiteDetailsPage } from "@/pages/SiteDetailsPage";
 import { NetworksPage } from "@/pages/NetworksPage";
@@ -38,7 +39,7 @@ export default function App() {
       <Route path="/forgot-password" element={<ForgotPasswordPage />} />
       <Route path="/reset-password" element={<ResetPasswordPage />} />
       <Route element={<ProtectedRoute><AppShell /></ProtectedRoute>}>
-        <Route index element={<Navigate to="/sites" replace />} />
+        <Route index element={<HomePage />} />
         <Route path="/sites" element={<SitesPage />} />
         <Route path="/sites/:siteId" element={<SiteDetailsPage />} />
         <Route path="/networks" element={<NetworksPage />} />

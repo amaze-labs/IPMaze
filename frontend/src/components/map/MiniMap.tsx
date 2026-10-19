@@ -48,8 +48,8 @@ const PIN_SVG = `
 </svg>
 `;
 
-const LIGHT_STYLE = "https://tiles.openfreemap.org/styles/positron";
-const DARK_STYLE = "https://tiles.openfreemap.org/styles/dark";
+export const LIGHT_STYLE = "https://tiles.openfreemap.org/styles/positron";
+export const DARK_STYLE = "https://tiles.openfreemap.org/styles/dark";
 
 /**
  * Recenters the Leaflet map whenever the lat/lng/zoom props change.
@@ -117,26 +117,31 @@ export function MiniMap({
           clear the tile canvas. With a high value the label painted over
           modal backdrops (HeroUI's overlay sits at z-50), and the wrapper
           above isolates its own stacking context so it can't leak again. */}
-      {showAttribution && (
-        <span className="absolute bottom-0.5 left-1 z-[2] select-none text-[9px] text-foreground-500">
-          <a
-            href="https://www.openmaptiles.org/"
-            target="_blank"
-            rel="noreferrer"
-            className="underline-offset-2 hover:underline"
-          >
-            © OpenMapTiles
-          </a>{" "}
-          <a
-            href="https://www.openstreetmap.org/copyright"
-            target="_blank"
-            rel="noreferrer"
-            className="underline-offset-2 hover:underline"
-          >
-            © OpenStreetMap
-          </a>
-        </span>
-      )}
+      {showAttribution && <MapAttribution />}
     </div>
+  );
+}
+
+/** The basemap credit, drawn over any map a user can explore. */
+export function MapAttribution({ className = "left-1" }: { className?: string }) {
+  return (
+    <span className={`absolute bottom-0.5 z-[2] select-none text-[9px] text-foreground-500 ${className}`}>
+      <a
+        href="https://www.openmaptiles.org/"
+        target="_blank"
+        rel="noreferrer"
+        className="underline-offset-2 hover:underline"
+      >
+        © OpenMapTiles
+      </a>{" "}
+      <a
+        href="https://www.openstreetmap.org/copyright"
+        target="_blank"
+        rel="noreferrer"
+        className="underline-offset-2 hover:underline"
+      >
+        © OpenStreetMap
+      </a>
+    </span>
   );
 }

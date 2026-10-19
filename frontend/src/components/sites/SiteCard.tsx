@@ -62,7 +62,7 @@ function Row({ icon, label, children }: { icon: ReactNode; label: string; childr
 
 /** The subscription alone, `subscribed 1000↓ / 300↑` — what the link row
  *  says without a speedtest. Null when none is recorded either. */
-function subscriptionText(site: Site): string | null {
+export function subscriptionText(site: Site): string | null {
   const down = site.download_mbps;
   const up = site.upload_mbps;
   if (down == null && up == null) return null;
@@ -72,7 +72,7 @@ function subscriptionText(site: Site): string | null {
   return `subscribed ${fmt(down)}↓ / ${fmt(up)}↑`;
 }
 
-function LinkLine({ line }: { line: LinkLineData }) {
+export function LinkLine({ line }: { line: LinkLineData }) {
   const m = "text-default-400";
   return (
     <span
@@ -102,7 +102,9 @@ function PublicLine({ pub }: { pub: NonNullable<ReturnType<typeof publicAddress>
   );
 }
 
-function Space({ o }: { o?: SiteOverview }) {
+/** The address-space bar; `compact` (the Home's sites table) drops the
+ *  used/usable figures and keeps the percentage. */
+export function Space({ o, compact = false }: { o?: SiteOverview; compact?: boolean }) {
   if (!o) return <span className="font-mono text-[11.5px] text-default-400">—</span>;
   if (o.networks === 0 || o.usable <= 0) return <span className="text-xs text-default-400">No networks</span>;
   // Same anatomy as a network row: used (static + DHCP clients, #163) in the
@@ -125,9 +127,11 @@ function Space({ o }: { o?: SiteOverview }) {
         {poolW > 0 && <span className="h-full bg-secondary/40" style={{ width: `${poolW}%` }} />}
       </span>
       <span className="sr-only">{title}</span>
-      <span className="whitespace-nowrap font-mono text-[11.5px] tabular-nums text-default-500">
-        {o.allocated.toLocaleString()}/{o.usable.toLocaleString()}
-      </span>
+      {!compact && (
+        <span className="whitespace-nowrap font-mono text-[11.5px] tabular-nums text-default-500">
+          {o.allocated.toLocaleString()}/{o.usable.toLocaleString()}
+        </span>
+      )}
       <span className="font-mono text-[11.5px] tabular-nums text-default-400">{pct}%</span>
       {o.networks_full > 0 && (
         <Chip tone="danger" className="font-medium">

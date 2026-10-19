@@ -85,6 +85,20 @@
   --lag-fg: #22d3ee;
   --success-fg: var(--success);
 
+  /* Host roles (#211) on the Home's role bars: categorical fills, fixed,
+     never the accent. One per `HOST_ROLES` entry, read as
+     `var(--role-<role>)`; "Not set" is a dashed empty segment, no colour. */
+  --role-server: #60a5fa;
+  --role-storage: #818cf8;
+  --role-power: #fbbf24;
+  --role-workstation: #2dd4bf;
+  --role-printer: #a3e635;
+  --role-media: #e879f9;
+  --role-surveillance: #fb923c;
+  --role-smart_home: #34d399;
+  --role-mobile: #38bdf8;
+  --role-other: #a8a29e;
+
   --border: color-mix(in srgb, var(--foreground) 8%, transparent);
   --separator: color-mix(in srgb, var(--foreground) 6%, transparent);
   --backdrop: color-mix(in srgb, var(--background) 70%, transparent);
@@ -130,6 +144,17 @@
   --vip-fg: #be185d;
   --lag-fg: #0e7490;
   --success-fg: #047857;
+
+  --role-server: #2563eb;
+  --role-storage: #4f46e5;
+  --role-power: #d97706;
+  --role-workstation: #0d9488;
+  --role-printer: #65a30d;
+  --role-media: #c026d3;
+  --role-surveillance: #ea580c;
+  --role-smart_home: #059669;
+  --role-mobile: #0284c7;
+  --role-other: #78716c;
 }
 
 /* Where content may start below the status bar of an installed iOS web app:
