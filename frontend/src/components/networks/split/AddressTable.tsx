@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Cable, Cpu, HardDrive, Router, Waypoints, type LucideIcon } from "lucide-react";
+import { Bookmark, Cable, Cpu, HardDrive, Router, Waypoints, type LucideIcon } from "lucide-react";
 
 import type { AddressKind, Network, NetworkAddress } from "@/api/schemas";
 import { ClusterChip } from "@/components/common/ClusterChip";
@@ -37,6 +37,9 @@ export const KIND_META: Record<AddressKind, { label: string; className: string }
   host: { label: "Host", className: "border-success/35 bg-success/10 text-success-fg" },
   vip: { label: "VIP", className: "border-vip/35 bg-vip/10 text-vip-fg" },
   appliance: { label: "Appliance", className: "border-appliance/35 bg-appliance/10 text-appliance-fg" },
+  // Kept for later (#246): not an owner either, so neutral like reserved —
+  // dashed, because nothing is there yet.
+  reservation: { label: "Reservation", className: "border-dashed border-default-400/70 bg-transparent text-default-500" },
 };
 
 /** Solid fill per address kind, plus the unowned DHCP pool and free: one
@@ -53,6 +56,8 @@ export const KIND_FILL: Record<AddressKind | "dhcp" | "pool" | "free", string> =
   // Neutral, not a hue; dimmer in dark so it never reads as the gateway's
   // foreground/70 segment in the bar.
   reserved: "bg-default-400 dark:bg-default-400/55",
+  // A reservation is hollow and dashed: the place is taken, nothing is in it.
+  reservation: "bg-default-400/15 outline-1 -outline-offset-1 outline-dashed outline-default-400",
   dhcp: "bg-secondary",
   pool: "bg-secondary/45 dark:bg-secondary/30",
   free: "bg-content3",
@@ -78,6 +83,7 @@ export function KindChips({ row }: { row: NetworkAddress }) {
 
 /** Icon for the owner of an address. */
 export function ownerIcon(row: NetworkAddress): LucideIcon {
+  if (row.kind === "reservation") return Bookmark;
   if (row.kind === "vip") return Waypoints;
   if (row.kind === "appliance" || row.kind === "gateway") return Router;
   return row.host_kind === "virtual" ? Cpu : HardDrive;

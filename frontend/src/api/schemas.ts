@@ -421,6 +421,7 @@ export const NetworkUsageSchema = z.object({
   appliances: z.number().int(),
   gateway: z.number().int(),
   reserved: z.number().int(),
+  reservations: z.number().int(),
   dhcp_pool: z.number().int(),
   dhcp_clients: z.number().int(),
   // #163: the DHCP pool is capacity, not usage. `dhcp_leased` = the pool
@@ -438,7 +439,9 @@ export const NetworkUsageSchema = z.object({
 });
 export type NetworkUsage = z.infer<typeof NetworkUsageSchema>;
 
-export const ADDRESS_KINDS = ["reserved", "gateway", "host", "vip", "appliance"] as const;
+// `reserved` is the network / broadcast address; `reservation` an address a
+// user kept for later, with a note (#246).
+export const ADDRESS_KINDS = ["reserved", "gateway", "host", "vip", "appliance", "reservation"] as const;
 export type AddressKind = (typeof ADDRESS_KINDS)[number];
 
 export const NetworkAddressSchema = z.object({
@@ -453,6 +456,7 @@ export const NetworkAddressSchema = z.object({
   host_kind: z.string().nullable(),
   vip_id: z.string().uuid().nullable(),
   appliance_id: z.string().uuid().nullable(),
+  reservation_id: z.string().uuid().nullable(),
   interface_id: z.string().uuid().nullable(),
   interface: z.string().nullable(),
   mac: z.string().nullable(),
@@ -460,6 +464,17 @@ export const NetworkAddressSchema = z.object({
   cluster: z.object({ id: z.string().uuid(), name: z.string() }).nullable(),
 });
 export type NetworkAddress = z.infer<typeof NetworkAddressSchema>;
+
+// An address kept for later (#246): one IP on one network, with a note.
+export const IpReservationSchema = z.object({
+  id: z.string().uuid(),
+  network_id: z.string().uuid(),
+  ip: z.string(),
+  note: z.string(),
+  created_at: z.string(),
+  updated_at: z.string(),
+});
+export type IpReservation = z.infer<typeof IpReservationSchema>;
 
 // =====================================================================
 // OVERLAYS (provider-agnostic: `provider` is a free string)

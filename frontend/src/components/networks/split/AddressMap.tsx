@@ -21,6 +21,7 @@ import { blockCount, blockRange } from "@/lib/ipSearch";
 import { intToIp, ipToInt, parseSubnet } from "@/lib/subnet";
 
 import { ClusterChip, FreeChip, KIND_FILL, KIND_META, KindChips, ownerIcon, rowLinkTarget } from "./AddressTable";
+import { ReservationControls, ReserveButton } from "./ReservationActions";
 import { tableHead } from "@/components/common/Section";
 
 export interface AddressMapProps {
@@ -360,6 +361,7 @@ export default function AddressMap({
               Gateway
             </span>
             <LegendDot className={KIND_FILL.reserved} label="Reserved" />
+            {addresses.some((a) => a.kind === "reservation") && <LegendDot className={KIND_FILL.reservation} label="Reservation" />}
             {hasPool && <LegendDot className={KIND_FILL.pool} label="DHCP pool" />}
             <LegendDot className={KIND_FILL.free} label="Free" />
           </div>
@@ -463,8 +465,13 @@ function Readout({
       </div>
 
       {row && row.kind === "reserved" && <p className="mt-1.5 text-default-400">{row.label ?? "Reserved"}</p>}
+      {row && row.kind === "reservation" && (
+        <p className="mt-1.5 text-default-400">
+          Kept for <span className="text-foreground">{row.label}</span>
+        </p>
+      )}
 
-      {row && row.kind !== "reserved" && (
+      {row && row.kind !== "reserved" && row.kind !== "reservation" && (
         <dl className="mt-2 grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 text-xs">
           <Fact label={row.vip_id ? "VIP" : row.appliance_id ? "Appliance" : "Host"}>
             <span className="inline-flex items-center gap-1.5 min-w-0 text-foreground font-medium">
@@ -522,7 +529,8 @@ function Readout({
       )}
 
       <div className="mt-2.5 flex gap-1.5 flex-wrap">
-        {!row && !checking && !inPool && onAddHostAt && (
+        {/* A reservation is what "Add host here" is for: the host uses it up. */}
+        {((!row && !checking && !inPool) || row?.kind === "reservation") && onAddHostAt && (
           <ReadOnlyTooltip show={!canWrite}>
             <Button
               variant="primary"
@@ -535,6 +543,8 @@ function Readout({
             </Button>
           </ReadOnlyTooltip>
         )}
+        {!row && !checking && !inPool && <ReserveButton network={network} ip={highlightIp} canWrite={canWrite} />}
+        {row?.kind === "reservation" && <ReservationControls network={network} row={row} canWrite={canWrite} />}
         {copyButton}
         {linkTo && (
           <Link

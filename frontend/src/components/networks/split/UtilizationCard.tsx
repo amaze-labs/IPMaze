@@ -31,6 +31,7 @@ export default function UtilizationCard({ usage, onAddHostAt, canWrite = true }:
     { key: "appliances", value: usage.appliances, className: KIND_FILL.appliance, label: usage.appliances === 1 ? "appliance" : "appliances" },
     { key: "gateway", value: usage.gateway, className: KIND_FILL.gateway, label: "gateway" },
     { key: "reserved", value: usage.reserved, className: KIND_FILL.reserved, label: "reserved" },
+    { key: "reservations", value: usage.reservations, className: KIND_FILL.reservation, label: usage.reservations === 1 ? "reservation" : "reservations" },
     {
       key: "dhcp",
       value: usage.dhcp_leased,
@@ -75,7 +76,7 @@ export default function UtilizationCard({ usage, onAddHostAt, canWrite = true }:
           </div>
 
           <div className="flex flex-wrap gap-x-4 gap-y-1.5 mt-2.5 text-xs text-default-400">
-            {segments.slice(0, 5).map((s) =>
+            {segments.filter((s) => s.key !== "dhcp" && s.key !== "pool").map((s) =>
               s.value > 0 ? <LegendItem key={s.key} dot={s.className} count={s.value} label={s.label} /> : null
             )}
             <LegendItem dot={KIND_FILL.free} count={usage.free} label="free" />

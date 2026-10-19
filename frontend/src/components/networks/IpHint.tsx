@@ -51,6 +51,8 @@ export function ipHint(
     if (row.kind === "host") return { tone: "error", text: `used by ${row.hostname} · ${row.interface}` };
     if (row.kind === "vip") return { tone: "error", text: `used by VIP ${row.hostname}` };
     if (row.kind === "appliance") return { tone: "error", text: `management IP of ${row.hostname}` };
+    // An owner taking a reservation uses it up (#246): allowed, but said.
+    if (row.kind === "reservation") return { tone: "warning", text: `reserved: ${row.label} — saving uses it` };
   }
   // The gateway, owned by nobody else: an interface can't take it, a VIP
   // (CARP/VRRP) or the router's own management address can.
