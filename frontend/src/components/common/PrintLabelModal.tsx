@@ -128,38 +128,47 @@ export function PrintLabelModal({
         target && (
           <>
             <ModalHeader title="Print label" context={context} />
-            <ModalBody className="grid gap-5 py-4 sm:grid-cols-[260px_minmax(0,1fr)]">
-              <div className="flex flex-col gap-3">
-                <ModalSection title="Label size">
-                  <Segmented
-                    label="Label size"
-                    value={size}
-                    onChange={setSize}
-                    options={SIZE_IDS.map((id) => ({ id, label: `${SIZES[id][0]} × ${SIZES[id][1]}` }))}
-                    size="sm"
-                    className="self-start"
-                  />
-                  <p className="-mt-2 text-xs text-default-400">
-                    {w} × {h} mm · {SIZE_HINT[size]}
+            <ModalBody className="py-4">
+              {/* A grid of its own inside the body, not the body itself: the
+                  body is squeezed to the sheet's height on a phone and would
+                  squeeze a tall preview with it (#244); this one keeps its
+                  content's height and the body scrolls. */}
+              <div className="grid gap-5 sm:grid-cols-[260px_minmax(0,1fr)]">
+                <div className="flex flex-col gap-3">
+                  <ModalSection title="Label size">
+                    <Segmented
+                      label="Label size"
+                      value={size}
+                      onChange={setSize}
+                      options={SIZE_IDS.map((id) => ({ id, label: `${SIZES[id][0]} × ${SIZES[id][1]}` }))}
+                      size="sm"
+                      className="self-start"
+                    />
+                    <p className="-mt-2 text-xs text-default-400">
+                      {w} × {h} mm · {SIZE_HINT[size]}
+                    </p>
+                  </ModalSection>
+                  <ModalSection title="On the label">
+                    {fields
+                      .filter(([, , has]) => has)
+                      .map(([f, text]) => (
+                        <ToggleSwitch key={f} size="sm" isSelected={show[f]} onValueChange={(v) => setShow((s) => ({ ...s, [f]: v }))}>
+                          <span className="text-[13px] text-default-600">{text}</span>
+                        </ToggleSwitch>
+                      ))}
+                  </ModalSection>
+                  <p className="text-xs leading-relaxed text-default-400">
+                    Printed by the browser: pick the label printer and this size in the print dialog. The QR code opens this page.
                   </p>
-                </ModalSection>
-                <ModalSection title="On the label">
-                  {fields
-                    .filter(([, , has]) => has)
-                    .map(([f, text]) => (
-                      <ToggleSwitch key={f} size="sm" isSelected={show[f]} onValueChange={(v) => setShow((s) => ({ ...s, [f]: v }))}>
-                        <span className="text-[13px] text-default-600">{text}</span>
-                      </ToggleSwitch>
-                    ))}
-                </ModalSection>
-                <p className="text-xs leading-relaxed text-default-400">
-                  Printed by the browser: pick the label printer and this size in the print dialog. The QR code opens this page.
-                </p>
-              </div>
-              <div className="flex min-h-[260px] items-center justify-center overflow-auto rounded-[18px] bg-default-200/60 p-6 max-sm:order-first">
-                <div className="shadow-lg">
-                  {/* 4.6 px a millimetre, less when an 89 mm label would not fit a phone. */}
-                  <Sticker t={target} size={size} show={show} mm={`min(4.6px, (100vw - 6rem) / ${w})`} />
+                </div>
+                <div className="flex min-h-[260px] overflow-auto rounded-[18px] bg-default-200/60 p-6 max-sm:order-first">
+                  {/* m-auto, not the box's flex centring: a label taller than the
+                      box would be pushed out at the top, past where it scrolls (#244). */}
+                  <div className="m-auto shadow-lg">
+                    {/* 4.6 px a millimetre, less when the label would not fit a
+                        phone: 89 mm across, or 100 mm down. */}
+                    <Sticker t={target} size={size} show={show} mm={`min(4.6px, (100vw - 6rem) / ${w}, 55dvh / ${h})`} />
+                  </div>
                 </div>
               </div>
             </ModalBody>
