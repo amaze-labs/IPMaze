@@ -149,7 +149,7 @@ export function HomePage() {
       label: "Appliances",
       icon: Router,
       value: overviewQ.isError ? null : appl.router + appl.sw + appl.ap,
-      line: `${plural(appl.router, "router")} · ${appl.sw} sw · ${appl.ap} AP`,
+      line: overviewQ.isError ? "" : `${plural(appl.router, "router")} · ${appl.sw} sw · ${appl.ap} AP`,
     },
     {
       to: "/vips",
