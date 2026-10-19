@@ -717,6 +717,30 @@ class TenantTokenUpdate(BaseModel):
 # SITE
 # =====================================================================
 
+# A site's colour (#247): a CLOSED set of palette keys, stored, never hashed
+# (sites are few, and a hash can land two of them on one colour). The SPA
+# draws each key with two hand-picked values, one per theme (`--site-<key>`
+# in globals.css). Kept apart from the fixed categorical colours (host
+# green, appliance orange, VIP pink, LAG cyan) and never the accent.
+SITE_COLORS = ("blue", "yellow", "red", "lime", "stone", "slate")
+
+
+def next_site_color(in_use) -> str:
+    """The least-used colour among `in_use` (the scope's sites), ties broken
+    by palette order: what a site gets when nobody picked one."""
+    counts = {c: 0 for c in SITE_COLORS}
+    for c in in_use:
+        if c in counts:
+            counts[c] += 1
+    return min(SITE_COLORS, key=lambda c: (counts[c], SITE_COLORS.index(c)))
+
+
+def _validate_site_color(v):
+    if v is not None and v not in SITE_COLORS:
+        raise ValueError(f"color must be one of {list(SITE_COLORS)}")
+    return v
+
+
 class SiteBase(SQLModel):
     name: str = Field(max_length=NAME_MAX)
     description: Optional[str] = Field(default=None, max_length=DESCRIPTION_MAX)
@@ -742,6 +766,14 @@ class SiteBase(SQLModel):
     speedtest_expected: bool = Field(
         default=False, nullable=False, sa_column_kwargs={"server_default": "0"}
     )
+    # NULL only in a request (the router assigns `next_site_color`) or in
+    # data written around the API; the SPA draws a missing one as slate.
+    color: Optional[str] = Field(default=None, max_length=10)
+
+    @field_validator("color")
+    @classmethod
+    def _check_color(cls, v):
+        return _validate_site_color(v)
 
     @field_validator("image_base64")
     @classmethod
@@ -875,6 +907,12 @@ class SiteUpdate(SQLModel):
     upload_mbps: Optional[float] = None
     public_subnet: Optional[str] = Field(default=None, max_length=SUBNET_MAX)
     speedtest_expected: Optional[bool] = None
+    color: Optional[str] = Field(default=None, max_length=10)
+
+    @field_validator("color")
+    @classmethod
+    def _check_color(cls, v):
+        return _validate_site_color(v)
 
     @field_validator("image_base64")
     @classmethod

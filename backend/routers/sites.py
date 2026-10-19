@@ -7,6 +7,7 @@ from fastapi import APIRouter, HTTPException, Depends, Query, Response
 from sqlmodel import Session, select, delete as sql_delete
 
 from models import (
+    next_site_color,
     ROLE_VIEWER,
     AgentReport,
     Site,
@@ -121,9 +122,10 @@ def create_site(
     require_write(ctx)
     if site.icon_emoji is not None and site.image_base64 is not None:
         raise HTTPException(status_code=422, detail=_LOOK_CONFLICT)
-    db_site = Site(
-        **site.model_dump(), tenant_id=ctx.tenant_id, **owner_fields(ctx)
-    )
+    data = site.model_dump()
+    if data["color"] is None:
+        data["color"] = next_site_color(session.exec(scope_list(select(Site.color), Site, ctx)).all())
+    db_site = Site(**data, tenant_id=ctx.tenant_id, **owner_fields(ctx))
     session.add(db_site)
     session.commit()
     session.refresh(db_site)
@@ -141,6 +143,9 @@ def update_site(
     site_db = scoped_get(session, Site, site_id, ctx, "Site not found")
 
     changes = site.model_dump(exclude_unset=True)
+    # A site always has a colour: null means "leave it", like an omitted field.
+    if changes.get("color", "") is None:
+        changes.pop("color")
     # A site's look is the emoji OR the photo: setting one clears the
     # other, asking for both at once is a contradiction.
     new_emoji = changes.get("icon_emoji")

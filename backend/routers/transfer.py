@@ -86,6 +86,7 @@ from models import (
     assert_ip_in_subnet,
     assert_network_coherent,
     find_ip_collision_in_network,
+    next_site_color,
 )
 from appliance_maintenance import intrinsic_uplink_values
 from models import AP_UPLINK_PORT_NUMBER
@@ -121,6 +122,8 @@ class SiteIn(BaseModel):
     download_mbps: Optional[float] = None
     upload_mbps: Optional[float] = None
     public_subnet: Optional[str] = None
+    # Missing in an older backup: assigned on import like a new site (#247).
+    color: Optional[str] = None
     # Missing (or null) in an older backup = false: the alert is opt-in
     # (#190), the same default a new site gets.
     speedtest_expected: bool = False
@@ -652,6 +655,7 @@ def export_all(
                 "upload_mbps": s.upload_mbps,
                 "public_subnet": s.public_subnet,
                 "speedtest_expected": s.speedtest_expected,
+                "color": s.color,
             }
             for s in sites
         ],
@@ -1004,6 +1008,7 @@ def import_all(
                 "upload_mbps": s.upload_mbps,
                 "public_subnet": s.public_subnet,
                 "speedtest_expected": s.speedtest_expected,
+                "color": s.color,
             },
             f"Site '{s.name}'",
         )
@@ -1889,6 +1894,8 @@ def import_all(
     appliance_uuid: dict[str, UUID] = {}
     port_uuid: dict[str, UUID] = {}
 
+    # Colours already in the scope (a merge import keeps the existing sites).
+    site_colors = list(session.exec(scope_list(select(Site.color), Site, ctx)).all())
     for s in payload.sites:
         row = Site(
             tenant_id=tenant_id,
@@ -1903,7 +1910,9 @@ def import_all(
             upload_mbps=s.upload_mbps,
             public_subnet=s.public_subnet,
             speedtest_expected=s.speedtest_expected,
+            color=s.color or next_site_color(site_colors),
         )
+        site_colors.append(row.color)
         session.add(row)
         session.flush()
         site_uuid[s.ref] = row.id
