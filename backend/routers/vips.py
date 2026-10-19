@@ -23,7 +23,7 @@ from models import (
     VipUpdate,
     find_ip_collision_in_network,
 )
-from routers._ip_validation import validate_ip_in_network
+from routers._ip_validation import consume_reservation, validate_ip_in_network
 from routers._scope import owner_fields, scope_list, scoped_get
 
 router = APIRouter(dependencies=[Depends(get_context)])
@@ -41,6 +41,7 @@ def create_vip(
     collision = find_ip_collision_in_network(session, vip.network_id, vip.ip)
     if collision:
         raise HTTPException(status_code=409, detail=collision)
+    consume_reservation(session, vip.network_id, vip.ip)
     if vip.cluster_id is not None:
         scoped_get(session, Cluster, vip.cluster_id, ctx, f"Cluster {vip.cluster_id} not found")
 
@@ -78,6 +79,7 @@ def update_vip(
         )
         if collision:
             raise HTTPException(status_code=409, detail=collision)
+        consume_reservation(session, final_network_id, final_ip)
 
     if (
         "cluster_id" in update_data

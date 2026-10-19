@@ -10,6 +10,7 @@ from models import (
     Cluster,
     Host,
     Interface,
+    IpReservation,
     Network,
     NetworkAppliance,
     NetworkCreate,
@@ -163,6 +164,8 @@ class NetworkUsage(BaseModel):
     appliances: int
     gateway: int
     reserved: int
+    # Addresses kept for later (#246): counted in `used` like an owner.
+    reservations: int
     dhcp_pool: int
     dhcp_clients: int
     # #163: the DHCP pool is capacity, not usage. `dhcp_leased` is the part
@@ -224,9 +227,15 @@ def read_networks_usage(
         if ip:
             appliance_ips[nid].add(str(ip_address(ip)))
 
+    reserved_ips: dict[UUID, set[str]] = {i: set() for i in ids}
+    for nid, ip in session.exec(
+        select(IpReservation.network_id, IpReservation.ip).where(IpReservation.network_id.in_(ids))
+    ).all():
+        reserved_ips[nid].add(str(ip_address(ip)))
+
     out: list[NetworkUsage] = []
     for net in networks:
-        used = host_ips[net.id] | vip_ips[net.id] | appliance_ips[net.id]
+        used = host_ips[net.id] | vip_ips[net.id] | appliance_ips[net.id] | reserved_ips[net.id]
         alloc = network_allocation(net, used)
         out.append(
             NetworkUsage(
@@ -237,6 +246,7 @@ def read_networks_usage(
                 appliances=len(appliance_ips[net.id]),
                 gateway=1 if alloc.gateway_is_free() else 0,
                 reserved=len(alloc.endpoints),
+                reservations=len(reserved_ips[net.id]),
                 dhcp_pool=alloc.pool_size(),
                 dhcp_clients=dhcp_clients[net.id],
                 dhcp_leased=alloc.dhcp_leased(dhcp_clients[net.id]),
@@ -286,7 +296,7 @@ class AddressRow(BaseModel):
     # Every field is always serialised (no exclude_none): the frontend's zod
     # schema is one object with explicit nulls, whatever the kind.
     ip: str
-    kind: Literal["reserved", "gateway", "host", "vip", "appliance"]
+    kind: Literal["reserved", "gateway", "host", "vip", "appliance", "reservation"]
     gateway: bool = False
     label: Optional[str] = None
     hostname: Optional[str] = None
@@ -294,6 +304,7 @@ class AddressRow(BaseModel):
     host_kind: Optional[str] = None
     vip_id: Optional[UUID] = None
     appliance_id: Optional[UUID] = None
+    reservation_id: Optional[UUID] = None
     interface_id: Optional[UUID] = None
     interface: Optional[str] = None
     mac: Optional[str] = None
@@ -359,6 +370,12 @@ def read_network_addresses(
             ip=ip, kind="appliance", hostname=app.name, appliance_id=app.id,
             interface="mgmt", mac=app.management_mac, model=app.model,
         ))
+
+    # A reservation (#246) only where nothing owns the address: an owner
+    # consumes it, so the two meet only in data written around the API.
+    for r in session.exec(select(IpReservation).where(IpReservation.network_id == net.id)).all():
+        ip = str(ip_address(r.ip))
+        rows.setdefault(ip, AddressRow(ip=ip, kind="reservation", label=r.note, reservation_id=r.id))
 
     alloc = network_allocation(net, set(rows))
     # Network/broadcast win over any owner (an appliance management IP is

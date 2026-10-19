@@ -60,6 +60,8 @@ from models import (
     Interface,
     InterfaceBase,
     InterfaceBridge,
+    IpReservation,
+    IpReservationBase,
     Label,
     LabelBase,
     Network,
@@ -276,6 +278,14 @@ class VipIn(BaseModel):
     cluster_ref: Optional[str] = None
 
 
+class IpReservationIn(BaseModel):
+    model_config = _COMMON_CFG
+    # An address kept for later (#246): a leaf, referenced by nothing.
+    network_ref: str
+    ip: str
+    note: str
+
+
 class SiteVpnIn(BaseModel):
     model_config = _COMMON_CFG
     # No `_ref` — site-VPNs are leaf records (nothing else references
@@ -422,6 +432,7 @@ class ImportPayload(BaseModel):
     hosts: List[HostIn] = Field(default_factory=list, max_length=_IMPORT_LIST_MAX)
     interfaces: List[InterfaceIn] = Field(default_factory=list, max_length=_IMPORT_LIST_MAX)
     vips: List[VipIn] = Field(default_factory=list, max_length=_IMPORT_LIST_MAX)
+    ip_reservations: List[IpReservationIn] = Field(default_factory=list, max_length=_IMPORT_LIST_MAX)
     site_vpns: List[SiteVpnIn] = Field(default_factory=list, max_length=_IMPORT_LIST_MAX)
     appliances: List[ApplianceIn] = Field(default_factory=list, max_length=_IMPORT_LIST_MAX)
     appliance_ports: List[AppliancePortIn] = Field(default_factory=list, max_length=_IMPORT_LIST_MAX)
@@ -487,6 +498,9 @@ def export_all(
     ).all()
     vips = session.exec(
         scope_list(select(Vip), Vip, ctx).order_by(Vip.created_at)
+    ).all()
+    ip_reservations = session.exec(
+        scope_list(select(IpReservation), IpReservation, ctx).order_by(IpReservation.created_at)
     ).all()
     site_vpns = session.exec(
         scope_list(select(SiteVpn), SiteVpn, ctx).order_by(SiteVpn.created_at)
@@ -732,6 +746,10 @@ def export_all(
                 "cluster_ref": cluster_ref.get(v.cluster_id) if v.cluster_id else None,
             }
             for v in vips
+        ],
+        "ip_reservations": [
+            {"network_ref": network_ref.get(r.network_id), "ip": r.ip, "note": r.note}
+            for r in ip_reservations
         ],
         "site_vpns": [
             {
@@ -1056,6 +1074,12 @@ def import_all(
                 "ip": v.ip, "mac": v.mac,
             },
             f"VIP #{idx} ({v.hostname})",
+        )
+    for idx, r in enumerate(payload.ip_reservations):
+        _crud_validate(
+            IpReservationBase, r,
+            {"ip": r.ip, "note": r.note},
+            f"Reservation #{idx} ({r.ip})",
         )
     for idx, t in enumerate(payload.site_vpns):
         _crud_validate(
@@ -1386,6 +1410,17 @@ def import_all(
                 status_code=422,
                 detail=f"VIP #{idx} ({v.hostname}): cluster_ref '{v.cluster_ref}' does not match any cluster",
             )
+
+    for idx, r in enumerate(payload.ip_reservations):
+        if r.network_ref not in network_refs:
+            raise HTTPException(
+                status_code=422,
+                detail=f"Reservation #{idx} ({r.ip}): network_ref '{r.network_ref}' does not match any network",
+            )
+        try:
+            assert_ip_in_subnet(r.ip, subnet_by_network_ref[r.network_ref])
+        except ValueError as e:
+            raise HTTPException(status_code=422, detail=f"Reservation #{idx}: {e}")
 
     for idx, t in enumerate(payload.site_vpns):
         if t.site_a_ref not in site_refs:
@@ -2258,6 +2293,29 @@ def import_all(
             )
         )
 
+    # Reservations last: one whose address an imported owner holds was
+    # consumed by it (#246), and is skipped like the API would have.
+    owned_by_ref = {(i.network_ref, i.ip) for i in payload.interfaces if i.network_ref and i.ip}
+    owned_by_ref |= {(v.network_ref, v.ip) for v in payload.vips}
+    owned_by_ref |= {
+        (a.management_network_ref, a.management_ip)
+        for a in payload.appliances
+        if a.management_network_ref and a.management_ip
+    }
+    for r in payload.ip_reservations:
+        if (r.network_ref, r.ip) in owned_by_ref:
+            continue
+        owned_by_ref.add((r.network_ref, r.ip))
+        session.add(
+            IpReservation(
+                tenant_id=tenant_id,
+                **owner,
+                network_id=network_uuid[r.network_ref],
+                ip=r.ip,
+                note=r.note,
+            )
+        )
+
     imported = {
         "sites": len(payload.sites),
         "wifis": len(payload.wifis),
@@ -2267,6 +2325,7 @@ def import_all(
         "hosts": len(payload.hosts),
         "interfaces": len(payload.interfaces),
         "vips": len(payload.vips),
+        "ip_reservations": len(payload.ip_reservations),
         "site_vpns": len(payload.site_vpns),
         "appliances": len(payload.appliances),
         "appliance_ports": len(payload.appliance_ports),

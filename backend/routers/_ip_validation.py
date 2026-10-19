@@ -26,7 +26,7 @@ from uuid import UUID
 from fastapi import HTTPException
 from sqlmodel import Session, select
 
-from models import Interface, Network, NetworkAppliance, Vip, assert_ip_in_subnet
+from models import Interface, IpReservation, Network, NetworkAppliance, Vip, assert_ip_in_subnet
 
 
 def _reserved_endpoints(subnet: str) -> tuple[str, str] | None:
@@ -189,10 +189,14 @@ class NetworkAllocation:
 
 
 def load_used_ips(session: Session, network_id: UUID) -> set[str]:
-    """Every address claimed on this network by an interface, a VIP or an
-    appliance management IP. Keyed on network_id, which the caller has
-    already scope-checked (mirrors find_ip_collision_in_network)."""
-    used: set[str] = set()
+    """Every address claimed on this network by an interface, a VIP, an
+    appliance management IP or a reservation (#246). Keyed on network_id,
+    which the caller has already scope-checked (mirrors
+    find_ip_collision_in_network)."""
+    used: set[str] = {
+        str(ip_address(ip))
+        for ip in session.exec(select(IpReservation.ip).where(IpReservation.network_id == network_id)).all()
+    }
     for ip in session.exec(
         select(Interface.ip).where(Interface.network_id == network_id, Interface.ip.is_not(None))
     ).all():
@@ -209,6 +213,19 @@ def load_used_ips(session: Session, network_id: UUID) -> set[str]:
         if ip:
             used.add(str(ip_address(ip)))
     return used
+
+
+def consume_reservation(session: Session, network_id: Optional[UUID], ip: Optional[str]) -> None:
+    """An owner (interface, bond device, VIP, appliance management IP) taking
+    a reserved address uses the reservation up (#246): it is deleted in the
+    owner's own transaction, so a failed save keeps it. Called where each
+    owner kind is validated, after its own checks passed."""
+    if network_id is None or ip is None:
+        return
+    for r in session.exec(
+        select(IpReservation).where(IpReservation.network_id == network_id, IpReservation.ip == ip)
+    ).all():
+        session.delete(r)
 
 
 def network_allocation(net: Network, used: set[str]) -> NetworkAllocation:
@@ -396,3 +413,4 @@ def validate_interface_placement(
     )
     if collision:
         raise HTTPException(status_code=409, detail=collision)
+    consume_reservation(session, network_id, ip)

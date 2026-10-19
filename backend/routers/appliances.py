@@ -50,6 +50,7 @@ from models import (
     find_ip_collision_in_network,
 )
 from routers._iface_wifi import interface_on_wifi, pinned_off_site, wifi_users_pinned
+from routers._ip_validation import consume_reservation
 from routers._scope import owner_fields, scope_list, scoped_get
 from appliance_maintenance import intrinsic_uplink_values
 from models import AP_UPLINK_PORT_NUMBER
@@ -89,6 +90,7 @@ def _validate_mgmt_ip(
     )
     if collision:
         raise HTTPException(status_code=409, detail=collision)
+    consume_reservation(session, network_id, ip)
 
 
 def _ports_for_appliance(session: Session, appliance_id: UUID) -> list[AppliancePort]:

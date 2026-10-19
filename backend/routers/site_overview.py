@@ -31,6 +31,7 @@ from models import (
     Host,
     HostParent,
     Interface,
+    IpReservation,
     Network,
     NetworkAppliance,
     Overlay,
@@ -161,6 +162,14 @@ def read_sites_overview(
             if ip:
                 appliance_ips[nid].add(str(ip_address(ip)))
 
+    # Reservations (#246) are used space, like an owner's address.
+    reserved_ips: dict[UUID, set[str]] = defaultdict(set)
+    if net_ids:
+        for nid, ip in session.exec(
+            select(IpReservation.network_id, IpReservation.ip).where(IpReservation.network_id.in_(net_ids))
+        ).all():
+            reserved_ips[nid].add(str(ip_address(ip)))
+
     net_totals: dict[UUID, dict[str, int]] = defaultdict(
         lambda: dict(
             networks=0, networks_full=0, usable=0, allocated=0,
@@ -168,7 +177,7 @@ def read_sites_overview(
         )
     )
     for net in networks:
-        used = host_ips[net.id] | vip_ips[net.id] | appliance_ips[net.id]
+        used = host_ips[net.id] | vip_ips[net.id] | appliance_ips[net.id] | reserved_ips[net.id]
         alloc = network_allocation(net, used)
         t = net_totals[net.site_id]
         t["networks"] += 1

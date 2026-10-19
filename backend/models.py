@@ -1699,6 +1699,76 @@ def _check_host_role(v: Optional[str]) -> Optional[str]:
     return v
 
 
+# An address kept for later (#246): one IP on one network, with a note.
+# Used space everywhere an owner's address is (next-ip, usage, the address
+# map), and CONSUMED by the interface / VIP / appliance that takes it — the
+# row is deleted where that owner is validated, never left stale under it.
+class IpReservationBase(SQLModel):
+    ip: str = Field(max_length=IP_MAX)
+    note: str = Field(min_length=1, max_length=255)
+
+    @field_validator("ip")
+    @classmethod
+    def _validate_ip(cls, v: str) -> str:
+        try:
+            return _normalize_ipv4(v)
+        except ValueError:
+            raise ValueError("Must be a valid IPv4 address")
+
+    @field_validator("note")
+    @classmethod
+    def _strip_note(cls, v: str) -> str:
+        v = v.strip()
+        if not v:
+            raise ValueError("A reservation needs a note")
+        return v
+
+
+class IpReservation(IpReservationBase, table=True):
+    __tablename__ = "ip_reservation"
+    __table_args__ = (
+        UniqueConstraint("network_id", "ip", name="uq_ip_reservation_network_ip"),
+    )
+    id: UUID = Field(default_factory=uuid4, primary_key=True)
+    network_id: UUID = Field(
+        foreign_key="network.id", index=True, ondelete="CASCADE"
+    )
+    user_id: Optional[UUID] = Field(
+        default=None, foreign_key="user.id", index=True, ondelete="CASCADE"
+    )
+    tenant_id: Optional[UUID] = Field(
+        default=None, foreign_key="tenant.id", index=True, ondelete="CASCADE"
+    )
+    created_by_token_id: Optional[UUID] = Field(
+        default=None, foreign_key="tenant_token.id", index=True, ondelete="SET NULL"
+    )
+    created_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
+    updated_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
+
+
+class IpReservationCreate(IpReservationBase):
+    network_id: UUID
+
+
+class IpReservationRead(IpReservationBase):
+    id: UUID
+    network_id: UUID
+    created_at: datetime
+    updated_at: datetime
+
+
+class IpReservationUpdate(SQLModel):
+    note: str = Field(min_length=1, max_length=255)
+
+    @field_validator("note")
+    @classmethod
+    def _strip_note(cls, v: str) -> str:
+        v = v.strip()
+        if not v:
+            raise ValueError("A reservation needs a note")
+        return v
+
+
 class Host(HostBase, table=True):
     __table_args__ = (
         Index(
@@ -3486,6 +3556,7 @@ OWNED_MODELS = (
     Network,
     Interface,
     Vip,
+    IpReservation,
     Host,
     Label,
     Cluster,

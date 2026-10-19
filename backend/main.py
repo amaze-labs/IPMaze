@@ -38,6 +38,7 @@ from routers import (
     networks,
     overlays,
     password_reset,
+    reservations,
     site_overview,
     wifi_overview,
     site_vpns,
@@ -582,6 +583,7 @@ app.include_router(ui.router)
 app.include_router(users.router)
 app.include_router(mfa.router)
 app.include_router(password_reset.router)
+app.include_router(reservations.router)
 app.include_router(vips.router)
 # Before wifis.router: /api/wifis/{wifi_id} is UUID-typed (see host_overview).
 app.include_router(wifi_overview.router)

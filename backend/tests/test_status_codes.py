@@ -10,6 +10,7 @@ CREATES = {
     ("post", "/api/interfaces"),
     ("post", "/api/hosts"),
     ("post", "/api/vips"),
+    ("post", "/api/reservations"),
     ("post", "/api/clusters"),
     ("post", "/api/labels"),
     ("post", "/api/bonds"),
