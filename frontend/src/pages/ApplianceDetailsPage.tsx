@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Spinner } from "@heroui/react";
-import { Layers, LayoutGrid, MousePointerClick, Pencil, RefreshCw, Router, Trash2, Unplug, Wifi } from "lucide-react";
+import { Layers, LayoutGrid, MousePointerClick, Pencil, Printer, RefreshCw, Router, Trash2, Unplug, Wifi } from "lucide-react";
 
 import {
   applianceOverviewKey,
@@ -25,7 +25,7 @@ import { ApplianceFormModal } from "@/components/appliances/ApplianceFormModal";
 import { AppliancePortFormModal } from "@/components/appliances/AppliancePortFormModal";
 import { ConnectPortModal } from "@/components/appliances/ConnectPortModal";
 import { FrontPanel, FrontPanelLegend } from "@/components/appliances/FrontPanel";
-import { ApplianceKindIcon, KindChip, PeerAddressView, SyncedChip } from "@/components/appliances/parts";
+import { ApplianceKindIcon, KIND_LABEL, KindChip, PeerAddressView, SyncedChip } from "@/components/appliances/parts";
 import { PanelLayoutModal } from "@/components/appliances/PanelLayoutModal";
 import { PeerLink, PortInspector, SelectionInspector } from "@/components/appliances/PortInspector";
 import { BondFormModal } from "@/components/bonds/BondFormModal";
@@ -36,6 +36,7 @@ import { Chip } from "@/components/common/Chip";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { EmptyState } from "@/components/common/EmptyState";
 import { NotFound } from "@/components/common/NotFound";
+import { PrintLabelModal } from "@/components/common/PrintLabelModal";
 import { Pill } from "@/components/common/Pill";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { detailTitle, section, Section } from "@/components/common/Section";
@@ -137,6 +138,7 @@ export function ApplianceDetailsPage() {
   const [connecting, setConnecting] = useState<OverviewPort | null>(null);
   const [disconnecting, setDisconnecting] = useState<OverviewPort | null>(null);
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const [printOpen, setPrintOpen] = useState(false);
   const [layoutOpen, setLayoutOpen] = useState(false);
   const [bondCreateOpen, setBondCreateOpen] = useState(false);
   // The overview's bond (id, name, mode, members); the modals take the full
@@ -283,6 +285,9 @@ export function ApplianceDetailsPage() {
               Edit
             </Button>
           </ReadOnlyTooltip>
+          <Button variant="outline" size="sm" startContent={<Printer size={13} />} onPress={() => setPrintOpen(true)}>
+            Print label
+          </Button>
           <ReadOnlyTooltip show={!canWrite}>
             <Button variant="danger-soft" size="sm" startContent={<Trash2 size={13} />} isDisabled={!canWrite} onPress={() => setDeleteOpen(true)}>
               Delete
@@ -545,6 +550,28 @@ export function ApplianceDetailsPage() {
         bond={bondAction?.kind === "connect" ? fullBond : null}
         peers={(bondsQ.data ?? []).filter((b) => b.id !== fullBond?.id)}
         peerLabel={bondPeerLabel}
+      />
+      <PrintLabelModal
+        target={
+          printOpen
+            ? {
+                name: a.name,
+                path: `/appliances/${a.id}`,
+                address: a.management_ip,
+                site: site?.name ?? null,
+                extra: [a.model, a.description].filter(Boolean).join(" · ") || null,
+                kind: KIND_LABEL[a.kind],
+              }
+            : null
+        }
+        context={
+          <>
+            <span className="font-mono">{a.name}</span>
+            {site && ` · ${site.name}`}
+          </>
+        }
+        extraLabel="Model and description"
+        onClose={() => setPrintOpen(false)}
       />
       <ConfirmDialog
         isOpen={bondAction?.kind === "delete"}

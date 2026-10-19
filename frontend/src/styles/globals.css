@@ -704,3 +704,28 @@ html.light::before {
   border-radius: 8px;
 }
 
+
+/* Print label (#242): while the modal is open its sticker sits in a
+   `.print-only` portal on <body>; printing shows that and nothing else, on
+   the `@page` the modal sizes to the label. */
+.print-only {
+  display: none;
+}
+@media print {
+  html::before,
+  body > :not(.print-only) {
+    display: none !important;
+  }
+  /* Exactly one page: Chrome rounds the @page to whole px, so a label
+     drawn at its full mm size can spill a sliver onto a second page. */
+  .print-only {
+    display: block;
+    width: 100vw;
+    height: 100vh;
+    overflow: hidden;
+  }
+  html,
+  body {
+    background: #fff !important;
+  }
+}

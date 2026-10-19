@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { Check, Copy, Pencil, Trash2, X } from "lucide-react";
+import { Check, Copy, Pencil, Printer, Trash2, X } from "lucide-react";
 
 import type { HostOverview } from "@/api/schemas";
 import { SyncedChip } from "@/components/appliances/parts";
@@ -20,6 +20,8 @@ export interface HostDetailHeaderProps {
   canWrite: boolean;
   onEdit: () => void;
   onDelete: () => void;
+  /** Physical hosts only (#242): a VM has nothing to stick a label on. */
+  onPrintLabel?: () => void;
   isEditLoading?: boolean;
   /** Why the editor could not open (its host, labels or clusters failed). */
   editError?: string | null;
@@ -43,6 +45,7 @@ export function HostDetailHeader({
   canWrite,
   onEdit,
   onDelete,
+  onPrintLabel,
   isEditLoading,
   editError,
   onDismissEditError,
@@ -121,6 +124,11 @@ export function HostDetailHeader({
               Edit
             </Button>
           </ReadOnlyTooltip>
+          {onPrintLabel && (
+            <Button variant="outline" size="sm" onPress={onPrintLabel} startContent={<Printer size={13} />}>
+              Print label
+            </Button>
+          )}
           <ReadOnlyTooltip show={!canWrite}>
             <Button
               variant="danger-soft"

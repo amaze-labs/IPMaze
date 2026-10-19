@@ -22,6 +22,8 @@ import { Timestamps } from "@/components/common/Timestamps";
 import { HostFormModal } from "@/components/hosts/HostFormModal";
 import { HostInterfacesTable } from "@/components/hosts/parts/HostInterfacesTable";
 import { HostDetailHeader } from "@/components/hosts/detail/HostDetailHeader";
+import { PrintLabelModal } from "@/components/common/PrintLabelModal";
+import { ROLE_META } from "@/lib/hostRoles";
 import { HostAnswer } from "@/components/hosts/detail/HostAnswer";
 import { HostPlacementSection } from "@/components/hosts/detail/HostPlacementSection";
 import { HostBondsSection } from "@/components/hosts/detail/HostBondsSection";
@@ -110,6 +112,7 @@ export function HostDetailsPage() {
   const appliancesQuery = useQuery({ queryKey: ["appliances"], queryFn: listAppliances });
 
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
+  const [printOpen, setPrintOpen] = useState(false);
   const [connectIface, setConnectIface] = useState<HostOverviewInterface | null>(null);
   const [unplugging, setUnplugging] = useState<Unplugging | null>(null);
 
@@ -279,6 +282,7 @@ export function HostDetailsPage() {
         canWrite={canWrite}
         onEdit={openEdit}
         onDelete={() => setConfirmDeleteOpen(true)}
+        onPrintLabel={row.kind === "physical" ? () => setPrintOpen(true) : undefined}
         isEditLoading={editPending}
         editError={editError}
         onDismissEditError={() => setEditError(null)}
@@ -286,6 +290,32 @@ export function HostDetailsPage() {
       />
 
       <HostAnswer row={row} hostsById={hostsById} peersKnown={peersKnown} />
+
+      <PrintLabelModal
+        target={
+          printOpen
+            ? {
+                name: row.hostname,
+                path: `/hosts/${row.id}`,
+                // The address the page leads with (HostAnswer): its first IP.
+                address:
+                  row.interfaces.find((i) => i.ip)?.ip ??
+                  (row.interfaces.some((i) => i.addressing === "dhcp") ? "DHCP" : null),
+                site: siteLabel ?? null,
+                extra: row.cluster ? `cluster ${row.cluster.name}` : null,
+                kind: row.role ? ROLE_META[row.role].label : "Host",
+              }
+            : null
+        }
+        context={
+          <>
+            <span className="font-mono">{row.hostname}</span>
+            {siteLabel && ` · ${siteLabel}`}
+          </>
+        }
+        extraLabel="Cluster"
+        onClose={() => setPrintOpen(false)}
+      />
 
       <div className="mb-[18px] flex flex-col gap-[18px]">
         <Section title="Interfaces" right={row.interfaces.length}>
