@@ -30,6 +30,7 @@ from routers import (
     clusters,
     host_links,
     host_overview,
+    inventory,
     hosts,
     interfaces,
     labels,
@@ -566,6 +567,7 @@ app.include_router(host_links.router)
 app.include_router(host_overview.router)
 app.include_router(hosts.router)
 app.include_router(interfaces.router)
+app.include_router(inventory.router)
 app.include_router(labels.router)
 app.include_router(networks.router)
 app.include_router(overlays.router)

@@ -2,7 +2,8 @@
 
 ONE function decides it, so the README, the tests and the reconcile never
 disagree. A name that does not survive is skipped by the caller and logged —
-never shortened, never guessed.
+never shortened, never guessed. The backend's ssh_config / Ansible files use a
+copy (`backend/routers/inventory.py` `dns_label`): keep the two in step.
 """
 from __future__ import annotations
 

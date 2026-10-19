@@ -1,0 +1,115 @@
+"""Ansible inventory and ssh_config derived from a label (#240)."""
+
+from tests.conftest import login, register
+
+
+def _setup(api):
+    site = api.site("Site A")
+    lan = api.network(site["id"], "10.20.0.0/24")
+    mesh_net = api.network(site["id"], "100.64.0.0/24")
+    r = api.c.post("/api/overlays", json={"name": "mesh", "provider": "p", "network_id": mesh_net["id"]})
+    assert r.status_code == 201, r.text
+    ssh = api._post("/api/labels", {"name": "ssh"})
+    mon = api._post("/api/labels", {"name": "monitoring"})
+    cl = api._post("/api/clusters", {"name": "PVE Lab"})
+    return site, lan, mesh_net, ssh, mon, cl
+
+
+def test_ssh_config_lists_labelled_hosts_by_first_static_address(api):
+    _, lan, mesh_net, ssh, _, _ = _setup(api)
+    a = api.host("Srv 01", label_ids=[ssh["id"]])
+    # The overlay address comes first in the host's order but never counts.
+    api.interface(a["id"], "wt0", network_id=mesh_net["id"], ip="100.64.0.5")
+    api.interface(a["id"], "eth0", network_id=lan["id"], ip="10.20.0.11")
+    dhcp = api.host("laptop", label_ids=[ssh["id"]])
+    api.interface(dhcp["id"], "wlan0", network_id=lan["id"], addressing="dhcp")
+    api.interface(api.host("unlabelled")["id"], "eth0", network_id=lan["id"], ip="10.20.0.12")
+    dotted = api.host("nas.lab", label_ids=[ssh["id"]])
+    api.interface(dotted["id"], "eth0", network_id=lan["id"], ip="10.20.0.13")
+
+    r = api.c.get("/api/inventory/ssh-config", params={"label": "ssh"})
+    assert r.status_code == 200, r.text
+    assert r.text == (
+        '# ssh_config from IPMaze, label "ssh" · 1 host\n'
+        '# skipped: "nas.lab" (not a usable name)\n'
+        "\n"
+        "Host srv-01\n"
+        "    HostName 10.20.0.11\n"
+    )
+
+
+def test_unknown_label_is_404_and_label_is_required(api):
+    assert api.c.get("/api/inventory/ssh-config", params={"label": "nope"}).status_code == 404
+    assert api.c.get("/api/inventory/ansible", params={"label": "nope"}).status_code == 404
+    assert api.c.get("/api/inventory/ansible").status_code == 422
+
+
+def test_two_hosts_with_the_same_name_are_both_left_out(api):
+    _, lan, _, ssh, _, _ = _setup(api)
+    for name, ip in (("web 1", "10.20.0.21"), ("web_1", "10.20.0.22")):
+        h = api.host(name, label_ids=[ssh["id"]])
+        api.interface(h["id"], "eth0", network_id=lan["id"], ip=ip)
+    text = api.c.get("/api/inventory/ssh-config", params={"label": "ssh"}).text
+    assert "# skipped: web-1 (2 hosts give this name)" in text
+    assert "Host " not in text
+
+
+def test_ansible_groups(api):
+    site, lan, _, ssh, mon, cl = _setup(api)
+    h = api.host("pve-01", label_ids=[ssh["id"], mon["id"]], cluster_id=cl["id"], role="server")
+    api.interface(h["id"], "eth0", network_id=lan["id"], ip="10.20.0.31")
+    num = api.host("123", label_ids=[ssh["id"]], kind="virtual")
+    api.interface(num["id"], "eth0", network_id=lan["id"], ip="10.20.0.32")
+
+    r = api.c.get("/api/inventory/ansible", params={"label": "ssh"})
+    assert r.status_code == 200 and r.headers["content-type"].startswith("application/yaml")
+    assert r.text == (
+        '# Ansible inventory from IPMaze, label "ssh" · 2 hosts\n'
+        "all:\n"
+        "  hosts:\n"
+        '    "123":\n'
+        '      ansible_host: "10.20.0.32"\n'
+        '    "pve-01":\n'
+        '      ansible_host: "10.20.0.31"\n'
+        "  children:\n"
+        "    cluster_pve_lab:\n"
+        "      hosts:\n"
+        '        "pve-01":\n'
+        "    label_monitoring:\n"
+        "      hosts:\n"
+        '        "pve-01":\n'
+        "    physical:\n"
+        "      hosts:\n"
+        '        "pve-01":\n'
+        "    role_server:\n"
+        "      hosts:\n"
+        '        "pve-01":\n'
+        "    site_site_a:\n"
+        "      hosts:\n"
+        '        "123":\n'
+        '        "pve-01":\n'
+        "    virtual:\n"
+        "      hosts:\n"
+        '        "123":\n'
+    )
+
+
+def test_groups_folding_to_one_name_are_dropped(api):
+    _, lan, _, ssh, _, _ = _setup(api)
+    for i, name in enumerate(("Team A", "team-a")):
+        lb = api._post("/api/labels", {"name": name})
+        h = api.host(f"h{i}", label_ids=[ssh["id"], lb["id"]])
+        api.interface(h["id"], "eth0", network_id=lan["id"], ip=f"10.20.0.4{i}")
+    text = api.c.get("/api/inventory/ansible", params={"label": "ssh"}).text
+    assert "# skipped: group label_team_a (2 names fold to it)" in text
+    assert "label_team_a:" not in text
+
+
+def test_inventory_is_scoped(api, make_client):
+    _, lan, _, ssh, _, _ = _setup(api)
+    h = api.host("srv", label_ids=[ssh["id"]])
+    api.interface(h["id"], "eth0", network_id=lan["id"], ip="10.20.0.50")
+    other = make_client()
+    register(other, "mallory")
+    login(other, "mallory")
+    assert other.get("/api/inventory/ssh-config", params={"label": "ssh"}).status_code == 404

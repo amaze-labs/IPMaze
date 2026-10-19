@@ -361,6 +361,29 @@ revoke or rotate it from the same panel. Static tokens are the
 the header are rejected with a 401. They stay valid in either
 `AUTH_MODE`.
 
+### Ansible inventory and ssh_config
+
+The hosts carrying one label, as files built from the inventory (also
+downloadable from the label's page). Only hosts with a static address
+are listed, by their first one (overlay networks skipped); names follow
+the MazeDNS rule, and a name that can't be used is listed in a `#`
+comment. An unknown label is a 404, so `curl -f` never writes an empty
+file:
+
+```bash
+curl -fsS -H "Authorization: Bearer $IPMAZE_TOKEN" -G \
+  --data-urlencode label=ssh https://ipmaze.example.com/api/inventory/ssh-config \
+  -o ~/.ssh/ipmaze.conf.new && mv ~/.ssh/ipmaze.conf.new ~/.ssh/ipmaze.conf
+# ~/.ssh/config: `Include ipmaze.conf` first, then your own `Host *` (User, Port…)
+
+curl -fsS -H "Authorization: Bearer $IPMAZE_TOKEN" -G \
+  --data-urlencode label=ansible https://ipmaze.example.com/api/inventory/ansible -o inventory.yml
+```
+
+The Ansible inventory sets `ansible_host` and groups each host by
+`site_*`, `cluster_*`, `label_*` (its other labels), `role_*` and
+`physical` / `virtual`.
+
 ## Operations
 
 - **Health:** `GET /health` returns `{"status":"ok","db":true}` on a
