@@ -8,21 +8,24 @@
  * the page shows what is recorded, not health we don't track.
  */
 import { Suspense, lazy, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { Spinner } from "@heroui/react";
-import { MapPin, Network as NetworkIcon, Plus, RefreshCw, Router, Server, Waypoints, Wifi } from "lucide-react";
+import { ArrowRight, MapPin, Network as NetworkIcon, Plus, RefreshCw, Router, Server, Waypoints, Wifi } from "lucide-react";
 
+import { APPLIANCES_OVERVIEW_KEY, listAppliancesOverview } from "@/api/endpoints/appliances";
 import { listHostsOverview } from "@/api/endpoints/hosts";
 import { listNetworkUsage, listNetworks } from "@/api/endpoints/networks";
 import { SITES_OVERVIEW_KEY, listSites, listSitesOverview } from "@/api/endpoints/sites";
 import { listVips } from "@/api/endpoints/vips";
-import { WIFIS_OVERVIEW_KEY, listWifisOverview } from "@/api/endpoints/wifis";
+import { WIFIS_OVERVIEW_KEY, listWifis, listWifisOverview } from "@/api/endpoints/wifis";
 import { useTenant } from "@/auth/TenantContext";
 import { EmptyState } from "@/components/common/EmptyState";
 import { AddressSpace, Counters, Failed, RolesBars, SitesTable, type Counter } from "@/components/home/parts";
 import type { MapLink, MapSite } from "@/components/home/HomeMap";
 import { SiteFormModal } from "@/components/sites/SiteFormModal";
 import { section } from "@/components/common/Section";
+import { computeGaps, gapObjects } from "@/lib/gaps";
 import { utilizationPercent } from "@/lib/utilization";
 import { cn, plural } from "@/lib/utils";
 
@@ -41,6 +44,9 @@ export function HomePage() {
   const hostsQ = useQuery({ queryKey: ["hosts", "overview"], queryFn: listHostsOverview });
   const vipsQ = useQuery({ queryKey: ["vips"], queryFn: listVips });
   const wifisQ = useQuery({ queryKey: WIFIS_OVERVIEW_KEY, queryFn: listWifisOverview, refetchOnMount: "always" });
+  // Only for the Gaps line (#241): it never holds the page.
+  const appliancesQ = useQuery({ queryKey: APPLIANCES_OVERVIEW_KEY, queryFn: listAppliancesOverview });
+  const wifiListQ = useQuery({ queryKey: ["wifis"], queryFn: listWifis });
 
   const sites = useMemo(
     () => [...(sitesQ.data ?? [])].sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" })),
@@ -49,6 +55,13 @@ export function HomePage() {
   const overview = useMemo(
     () => (overviewQ.data ? new Map(overviewQ.data.map((o) => [o.site_id, o])) : null),
     [overviewQ.data]
+  );
+  const gaps = useMemo(
+    () =>
+      hostsQ.data && appliancesQ.data && wifiListQ.data && wifisQ.data
+        ? gapObjects(computeGaps(hostsQ.data, appliancesQ.data, wifiListQ.data, wifisQ.data))
+        : 0,
+    [hostsQ.data, appliancesQ.data, wifiListQ.data, wifisQ.data]
   );
   const usage = useMemo(() => new Map((usageQ.data ?? []).map((u) => [u.network_id, u])), [usageQ.data]);
 
@@ -195,6 +208,13 @@ export function HomePage() {
     <div className="flex animate-fade-in flex-col gap-4 sm:gap-5">
       <h1 className="sr-only">Home</h1>
       <Counters items={counters} />
+      {/* One neutral line, not an alert list (#239): it only says where to look. */}
+      {gaps > 0 && (
+        <Link to="/gaps" className="-mt-1 inline-flex items-center gap-1.5 self-start text-[13px] text-default-400 hover:text-foreground">
+          {gaps === 1 ? "1 record is incomplete" : `${gaps} records are incomplete`}
+          <ArrowRight size={13} aria-hidden />
+        </Link>
+      )}
       {failed.length > 0 && (
         <Failed
           what={failed.map(([, what]) => what).join(", ")}

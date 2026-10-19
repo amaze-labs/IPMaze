@@ -6,6 +6,7 @@ import { LoginPage } from "@/pages/LoginPage";
 import { RegisterPage } from "@/pages/RegisterPage";
 import { ForgotPasswordPage } from "@/pages/ForgotPasswordPage";
 import { ResetPasswordPage } from "@/pages/ResetPasswordPage";
+import { GapsPage } from "@/pages/GapsPage";
 import { HomePage } from "@/pages/HomePage";
 import { SitesPage } from "@/pages/SitesPage";
 import { SiteDetailsPage } from "@/pages/SiteDetailsPage";
@@ -56,6 +57,7 @@ export default function App() {
         <Route path="/wifis/:wifiId" element={<WifiDetailsPage />} />
         <Route path="/labels" element={<LabelsPage />} />
         <Route path="/labels/:labelId" element={<LabelsPage />} />
+        <Route path="/gaps" element={<GapsPage />} />
         <Route
           path="/infrastructure"
           element={
