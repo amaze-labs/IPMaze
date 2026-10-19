@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
+import { siteColorVar } from "@/components/common/SiteBand";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { formatApiError } from "@/api/client";
-import { Site, SiteCreate, SiteCreateSchema } from "@/api/schemas";
+import { Site, SiteCreate, SiteCreateSchema, SITE_COLORS, type SiteColor } from "@/api/schemas";
 import { createSite, updateSite } from "@/api/endpoints/sites";
 import { eyebrow } from "@/components/common/Section";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
@@ -101,12 +102,14 @@ export function SiteFormModal({
               upload_mbps: site.upload_mbps ?? undefined,
               public_subnet: site.public_subnet ?? "",
               speedtest_expected: site.speedtest_expected,
+              color: site.color ?? undefined,
             }
           : ({
               name: "",
               description: "",
               public_subnet: "",
               speedtest_expected: false,
+              // color omitted = Auto: the API picks the least-used one.
               // latitude and longitude omitted on create so fields render empty
             } as Partial<SiteCreate> as SiteCreate)
       );
@@ -202,6 +205,20 @@ export function SiteFormModal({
                     />
                   )}
                 />
+              </div>
+
+              <div>
+                <span className={fieldLabel}>Colour</span>
+                <Controller
+                  control={control}
+                  name="color"
+                  render={({ field }) => (
+                    <SiteColorPicker value={field.value} onChange={field.onChange} allowAuto={!isEdit} />
+                  )}
+                />
+                <p className="mt-1.5 text-xs text-default-400">
+                  The band down this site&apos;s groups on the other pages, and the ring of its pin on the map.
+                </p>
               </div>
 
               <ModalSection title="Location">
@@ -435,5 +452,54 @@ export function SiteFormModal({
         </>
       )}
     </Modal>
+  );
+}
+
+const COLOR_NAMES: Record<SiteColor, string> = {
+  blue: "Blue",
+  yellow: "Yellow",
+  red: "Red",
+  lime: "Lime",
+  stone: "Stone",
+  slate: "Slate",
+};
+
+/** The six site colours (#247) as swatches; "Auto" (create only) leaves it
+ *  to the API, which picks the least-used one. */
+function SiteColorPicker({
+  value,
+  onChange,
+  allowAuto,
+}: {
+  value: SiteColor | undefined;
+  onChange: (v: SiteColor | undefined) => void;
+  allowAuto: boolean;
+}) {
+  const ring = "ring-2 ring-foreground ring-offset-2 ring-offset-content1";
+  return (
+    <div role="group" aria-label="Colour" className="flex flex-wrap items-center gap-2.5">
+      {SITE_COLORS.map((c) => (
+        <button
+          key={c}
+          type="button"
+          aria-label={COLOR_NAMES[c]}
+          aria-pressed={value === c}
+          title={COLOR_NAMES[c]}
+          onClick={() => onChange(c)}
+          className={`h-7 w-7 rounded-full transition-shadow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${value === c ? ring : ""}`}
+          style={{ background: siteColorVar(c) }}
+        />
+      ))}
+      {allowAuto && (
+        <button
+          type="button"
+          aria-pressed={value === undefined}
+          onClick={() => onChange(undefined)}
+          className={`h-7 rounded-full border border-dashed border-foreground/20 px-3 text-xs text-default-500 ${value === undefined ? ring : ""}`}
+        >
+          Auto
+        </button>
+      )}
+    </div>
   );
 }

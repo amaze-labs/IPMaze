@@ -13,6 +13,7 @@
 import { memo, type MouseEvent, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { ArrowLeftRight, ArrowRight, Gauge, Globe, Network as NetworkIcon, Router, Server } from "lucide-react";
+import { SiteBand } from "@/components/common/SiteBand";
 
 import type { Site, SiteOverview } from "@/api/schemas";
 import { card } from "@/components/common/Section";
@@ -191,6 +192,7 @@ export const SiteCard = memo(function SiteCard({ site, overview, peers, now }: S
         "has-[[data-card-link]:focus-visible]:ring-2 has-[[data-card-link]:focus-visible]:ring-primary"
       )}
     >
+      <SiteBand color={site.color} />
       <SiteCardBand site={site} now={now} />
 
       <div className="flex flex-1 flex-col gap-[11px] px-4 pb-3 pt-3.5">

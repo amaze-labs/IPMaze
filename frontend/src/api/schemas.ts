@@ -91,6 +91,10 @@ const tenantIdField = z.string().uuid().nullable().optional();
 // the regex here is just to catch obvious typos in the form.
 const publicSubnetRegex = /^\d{1,3}(?:\.\d{1,3}){3}\/\d{1,2}$/;
 
+// A site's colour (#247): a closed set, stored by the API (models.SITE_COLORS).
+export const SITE_COLORS = ["blue", "yellow", "red", "lime", "stone", "slate"] as const;
+export type SiteColor = (typeof SITE_COLORS)[number];
+
 export const SiteSchema = z.object({
   id: z.string().uuid(),
   name: z.string().min(1).max(120),
@@ -107,6 +111,9 @@ export const SiteSchema = z.object({
   // or stale speedtest is a warning — see `speedtestAge`. `catch` keeps an
   // older backend (no flag in the payload) parsing, with the alert off.
   speedtest_expected: z.boolean().catch(false),
+  // `catch`: an older backend (no field) or a row written around the API
+  // draws as slate (`siteColorVar`).
+  color: z.enum(SITE_COLORS).nullable().catch(null),
   // Read-only: refreshed by the speedtest agent on every cycle.
   current_public_ip: z.string().nullable().optional(),
   public_ip_updated_at: z.string().nullable().optional(),
@@ -173,6 +180,8 @@ export const SiteCreateSchema = z.object({
     .nullable(),
   // Omitted = the API's default (false). Never null: the column is NOT NULL.
   speedtest_expected: z.boolean().optional(),
+  // Omitted on create = the API picks the least-used one.
+  color: z.enum(SITE_COLORS).optional(),
 });
 
 export const SiteUpdateSchema = SiteCreateSchema.partial();

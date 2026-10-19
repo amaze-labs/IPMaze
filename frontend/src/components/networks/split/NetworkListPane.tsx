@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { ArrowDownUp, ChevronDown, Layers, MapPin, Network as NetworkIcon, Plus } from "lucide-react";
+import { SiteBand } from "@/components/common/SiteBand";
 
 import type { Network, NetworkUsage, Site } from "@/api/schemas";
 import { EmptyState } from "@/components/common/EmptyState";
@@ -292,7 +293,8 @@ export function NetworkListPane({
         {groups.map((g) => {
           const isCollapsed = showHeaders && collapsed.has(g.siteId);
           return (
-            <div key={g.siteId || "all"} role="group" aria-label={showHeaders ? g.name : "Networks"} className="mb-1.5">
+            <div key={g.siteId || "all"} role="group" aria-label={showHeaders ? g.name : "Networks"} className="relative mb-1.5">
+              {showHeaders && g.siteId && <SiteBand color={siteById.get(g.siteId)?.color} />}
               {showHeaders && (
                 <button
                   type="button"

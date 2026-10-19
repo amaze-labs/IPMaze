@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { Spinner } from "@heroui/react";
 import { MapPin, Plus, RefreshCw, Router } from "lucide-react";
+import { SiteBand } from "@/components/common/SiteBand";
 
 import { APPLIANCES_OVERVIEW_KEY, listAppliancesOverview } from "@/api/endpoints/appliances";
 import { listNetworks } from "@/api/endpoints/networks";
@@ -154,7 +155,8 @@ export function AppliancesPage() {
             />
           ) : (
             groups.map(({ site, items }) => (
-              <section key={site.id} className="mb-6">
+              <section key={site.id} className="relative mb-6 pl-4">
+                <SiteBand color={site.color} />
                 <h2 className="mb-2.5 flex items-center gap-2 text-[13px] font-semibold text-default-600">
                   <MapPin size={13} aria-hidden className="text-default-400" />
                   {site.name}

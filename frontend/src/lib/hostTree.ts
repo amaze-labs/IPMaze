@@ -11,12 +11,12 @@
  * Standalone the physical hosts sit one level lower, under their role
  * (#211), as soon as any of them has one.
  */
-import type { HostOverview, HostRole, Ref } from "@/api/schemas";
+import type { HostOverview, HostRole, Ref, SiteColor } from "@/api/schemas";
 import { ROLE_META, roleRank } from "@/lib/hostRoles";
 import { plural } from "@/lib/utils";
 
 export type TreeNode =
-  | { type: "site"; key: string; siteId: string | null; name: string; hosts: number; vms: number; children: TreeNode[] }
+  | { type: "site"; key: string; siteId: string | null; name: string; color: SiteColor | null; hosts: number; vms: number; children: TreeNode[] }
   | { type: "cluster"; key: string; clusterId: string | null; name: string; hosts: number; children: TreeNode[] }
   | { type: "role"; key: string; role: HostRole | null; name: string; hosts: number; children: TreeNode[] }
   | { type: "host"; key: string; host: HostOverview; children: TreeNode[] }
@@ -222,7 +222,7 @@ interface ClusterBucket {
 
 export function buildHostTree(
   rows: HostOverview[],
-  sites: Map<string, { name: string }>,
+  sites: Map<string, { name: string; color?: SiteColor | null }>,
   names?: HostNames,
 ): TreeNode[] {
   const { top, guests, anyOf } = place(rows, names);
@@ -283,7 +283,8 @@ export function buildHostTree(
     }
     if (clusterNodes.length === 0) continue;
     const { hosts, vms } = countHosts(clusterNodes);
-    out.push({ type: "site", key: `site:${sKey}`, siteId: site.id, name: site.name, hosts, vms, children: clusterNodes });
+    const color = site.id ? (sites.get(site.id)?.color ?? null) : null;
+    out.push({ type: "site", key: `site:${sKey}`, siteId: site.id, name: site.name, color, hosts, vms, children: clusterNodes });
   }
   return out;
 }

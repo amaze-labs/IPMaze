@@ -19,6 +19,8 @@ import { MapLibreTileLayer } from "@/components/map/MapLibreTileLayer";
 import { eyebrow } from "@/components/common/Section";
 import { useTheme } from "@/theme/ThemeContext";
 import { cn, plural } from "@/lib/utils";
+import type { SiteColor } from "@/api/schemas";
+import { siteColorVar } from "@/components/common/SiteBand";
 
 export interface MapSite {
   id: string;
@@ -28,6 +30,7 @@ export interface MapSite {
   lon: number;
   hosts: number | null;
   networks: number | null;
+  color: SiteColor | null;
 }
 
 /** A line between two sites: a site VPN (with its endpoints) or an overlay. */
@@ -62,7 +65,8 @@ function pinIcon(s: MapSite): L.DivIcon {
     iconSize: [36, 36],
     iconAnchor: [18, 18],
     html:
-      `<div class="relative flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-default-400/70 bg-content1 text-base text-default-500 shadow-md">` +
+      // The ring is the site's colour (#247), the one mark it has here.
+      `<div class="relative flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border-2 bg-content1 text-base text-default-500 shadow-md" style="border-color:${siteColorVar(s.color)}">` +
       (s.emoji ? `<span aria-hidden="true">${esc(s.emoji)}</span>` : PIN_GLYPH) +
       `<span class="absolute left-1/2 top-full mt-1 -translate-x-1/2 whitespace-nowrap rounded-md bg-content1/90 px-1.5 py-0.5 text-[11px] font-semibold text-foreground shadow-sm">` +
       `${esc(s.name)}${counts}</span></div>`,

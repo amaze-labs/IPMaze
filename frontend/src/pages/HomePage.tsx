@@ -197,6 +197,7 @@ export function HomePage() {
       id: s.id,
       name: s.name,
       emoji: s.icon_emoji ?? null,
+      color: s.color,
       lat: s.latitude,
       lon: s.longitude,
       hosts: o?.hosts ?? null,

@@ -59,7 +59,7 @@ export function HostsPage() {
 
   // Stable maps and resolvers: the flat rows are memoised on them.
   const hostsById = useMemo(() => new Map(rows.map((r) => [r.id, r])), [rows]);
-  const sitesMap = useMemo(() => new Map(sites.map((s) => [s.id, { name: s.name }])), [sites]);
+  const sitesMap = useMemo(() => new Map(sites.map((s) => [s.id, { name: s.name, color: s.color }])), [sites]);
   const siteNameById = useCallback((id: string) => sitesMap.get(id)?.name, [sitesMap]);
 
   const f = useHostsFilters(rows);

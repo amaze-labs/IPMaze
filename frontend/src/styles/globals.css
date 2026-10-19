@@ -102,9 +102,26 @@
   --border: color-mix(in srgb, var(--foreground) 8%, transparent);
   --separator: color-mix(in srgb, var(--foreground) 6%, transparent);
   --backdrop: color-mix(in srgb, var(--background) 70%, transparent);
+
+  /* A site's colour (#247): hand-picked per theme, never derived from
+     --chip-l (tuned for chip TEXT: it turned yellow olive on white). Drawn
+     as a band, so it only has to be seen. Categorical, never the accent. */
+  --site-blue: #60a5fa;
+  --site-yellow: #facc15;
+  --site-red: #f87171;
+  --site-lime: #a3e635;
+  --site-stone: #a8a29e;
+  --site-slate: #94a3b8;
 }
 
 .light {
+  --site-blue: #3b82f6;
+  --site-yellow: #eab308;
+  --site-red: #ef4444;
+  --site-lime: #84cc16;
+  --site-stone: #78716c;
+  --site-slate: #64748b;
+
   --background: #fafafc;
   --foreground: #0a0a0f;
 

@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useRef } from "react";
 import { CircleDashed, Folder, Layers, MapPin, Shuffle } from "lucide-react";
+import { SiteBand } from "@/components/common/SiteBand";
 
 import type { HostOverview } from "@/api/schemas";
 import { eyebrow, section } from "@/components/common/Section";
@@ -233,8 +234,10 @@ export function HostTree(props: HostTreeProps) {
           aria-expanded={hasChildren ? open : undefined}
           aria-selected={host ? openPanelId === host.id : undefined}
           tabIndex={tabbableKey === n.key ? 0 : -1}
-          className="outline-none"
+          className={n.type === "site" ? "relative outline-none" : "outline-none"}
         >
+          {/* The site's colour down its whole subtree (#247). */}
+          {n.type === "site" && n.siteId && <SiteBand color={n.color} />}
           {host ? (
             <HostTreeRow
               frame={frame}
