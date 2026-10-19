@@ -1,7 +1,9 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { ArrowLeft, ArrowRight, Boxes, MapPin, Pencil, Tag, Trash2 } from "lucide-react";
+import { ArrowLeft, ArrowRight, Boxes, Download, MapPin, Pencil, Tag, Trash2 } from "lucide-react";
 
+import { formatApiError } from "@/api/client";
+import { getInventory, type InventoryKind } from "@/api/endpoints/inventory";
 import type { HostOverview, Label } from "@/api/schemas";
 import { EmptyState } from "@/components/common/EmptyState";
 import { NotFound } from "@/components/common/NotFound";
@@ -38,6 +40,47 @@ function Section({ title, hint, children }: { title: string; hint?: ReactNode; c
       </div>
       {children}
     </section>
+  );
+}
+
+const EXPORTS: { kind: InventoryKind; title: string; ext: string; type: string }[] = [
+  { kind: "ansible", title: "Ansible inventory", ext: "yml", type: "application/yaml" },
+  { kind: "ssh-config", title: "ssh_config", ext: "conf", type: "text/plain" },
+];
+
+/** #240: the label's hosts as files the backend builds — downloaded here,
+ *  or fetched by `curl` with a token (same endpoints). */
+function Exports({ label }: { label: Label }) {
+  const [busy, setBusy] = useState<InventoryKind | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const download = async (e: (typeof EXPORTS)[number]) => {
+    setBusy(e.kind);
+    setError(null);
+    try {
+      const text = await getInventory(e.kind, label.name);
+      const url = URL.createObjectURL(new Blob([text], { type: e.type }));
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `ipmaze-${label.name.replace(/[^\w-]+/g, "-")}.${e.ext}`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      setError(formatApiError(err));
+    } finally {
+      setBusy(null);
+    }
+  };
+  return (
+    <Section title="Export" hint={<span>hosts with a static address, by their first one</span>}>
+      <div className="flex flex-wrap gap-2">
+        {EXPORTS.map((e) => (
+          <Button key={e.kind} variant="outline" size="sm" startContent={<Download size={13} />} isLoading={busy === e.kind} onPress={() => download(e)}>
+            {e.title}
+          </Button>
+        ))}
+      </div>
+      {error && <p className="mt-2 text-xs text-danger">{error}</p>}
+    </Section>
   );
 }
 
@@ -210,6 +253,8 @@ export default function LabelDetailPane(p: LabelDetailPaneProps) {
           )}
         </Section>
       )}
+
+      {n > 0 && <Exports label={label} />}
 
       <Timestamps id={label.id} created={label.created_at} updated={label.updated_at} className="px-4 py-4 sm:px-6" />
     </div>

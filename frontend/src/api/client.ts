@@ -82,6 +82,8 @@ type FetchOpts = Omit<RequestInit, "body"> & {
   // applies. Lets backup/restore target a specific scope regardless of the
   // workspace the user is currently viewing.
   tenant?: string | null;
+  // The body as text instead of JSON (a generated file, e.g. an inventory).
+  text?: boolean;
 };
 
 export async function apiFetch<T>(path: string, opts: FetchOpts = {}): Promise<T> {
@@ -145,5 +147,5 @@ export async function apiFetch<T>(path: string, opts: FetchOpts = {}): Promise<T
   }
 
   if (res.status === 204) return undefined as T;
-  return res.json();
+  return opts.text ? (res.text() as Promise<T>) : res.json();
 }
