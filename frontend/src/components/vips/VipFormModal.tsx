@@ -22,6 +22,7 @@ import {
 import { networkDetail, networkSearchText, networkLabel, networkOrder } from "@/lib/networks";
 import { EntityAutocomplete } from "@/components/common/EntityAutocomplete";
 import { NetworkFormModal } from "@/components/networks/NetworkFormModal";
+import { IpHint } from "@/components/networks/IpHint";
 import { ClusterFormModal } from "@/components/clusters/ClusterFormModal";
 import { ipInCidr, looksLikeIp } from "@/lib/ip";
 
@@ -120,6 +121,7 @@ export function VipFormModal({
   // input but only this component cares — the rest of the form is
   // unaffected.
   const ipWatch = useWatch({ control, name: "ip" }) ?? "";
+  const networkIdWatch = useWatch({ control, name: "network_id" }) ?? "";
   const { networkItems, ipOutsideAllNetworks } = useMemo(() => {
     if (!looksLikeIp(ipWatch)) {
       return { networkItems: allNetworks, ipOutsideAllNetworks: false };
@@ -336,6 +338,14 @@ export function VipFormModal({
                           />
                         )}
                       />
+                      {!errors.ip && (
+                        <IpHint
+                          ip={ipWatch}
+                          network={allNetworks.find((n) => n.id === networkIdWatch)}
+                          role="vip"
+                          self={{ vipId: vip?.id }}
+                        />
+                      )}
                     </div>
                     <div>
                       <label htmlFor="vip-mac" className={fieldLabel}>

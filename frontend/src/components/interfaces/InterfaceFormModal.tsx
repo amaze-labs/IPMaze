@@ -14,6 +14,7 @@ import { ApiError, formatApiError } from "@/api/client";
 import { networkDetail, networkSearchText, networkLabel } from "@/lib/networks";
 import { EntityAutocomplete } from "@/components/common/EntityAutocomplete";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
+import { IpHint } from "@/components/networks/IpHint";
 import { Segmented } from "@/components/common/Segmented";
 import { useTenant } from "@/auth/TenantContext";
 import { Button } from "@/components/ui/Button";
@@ -172,6 +173,7 @@ export function InterfaceFormModal({
     (useWatch({ control, name: "addressing" }) as Addressing | undefined) ??
     "static";
   const ipEditable = addressingWatch === "static" && !!networkWatch;
+  const ipWatch = useWatch({ control, name: "ip" }) ?? "";
 
   // Authoritative "next free IP" — auto-fills (overwriting) the IP on every
   // network selection change. 409 ⇒ network full, leave IP blank for manual
@@ -471,6 +473,14 @@ export function InterfaceFormModal({
                       <p className="text-xs text-warning mt-1 pl-1">
                         No free static address — enter an IP manually.
                       </p>
+                    )}
+                    {ipEditable && !errors.ip && (
+                      <IpHint
+                        ip={ipWatch}
+                        network={networks.find((n) => n.id === networkWatch)}
+                        role="interface"
+                        self={{ interfaceId: iface?.id }}
+                      />
                     )}
                   </div>
                   <div>

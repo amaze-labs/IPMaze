@@ -20,6 +20,7 @@ import {
 } from "@/api/schemas";
 import { createAppliance, updateAppliance } from "@/api/endpoints/appliances";
 import { formatApiError } from "@/api/client";
+import { IpHint } from "@/components/networks/IpHint";
 import { networkDetail, networkSearchText, networkLabel } from "@/lib/networks";
 import { EntityAutocomplete } from "@/components/common/EntityAutocomplete";
 import { EntityMultiPicker } from "@/components/common/EntityMultiPicker";
@@ -144,6 +145,7 @@ export function ApplianceFormModal({
   const watchedKind = watch("kind");
   const watchedSiteId = watch("site_id");
   const watchedMgmtNet = watch("management_network_id");
+  const watchedMgmtIp = watch("management_ip") ?? "";
 
   // Scope the management-network picker to the appliance's site (escape hatch:
   // the "Show all sites" toggle). Wi-Fi is cross-site, so it's never scoped.
@@ -435,6 +437,14 @@ export function ApplianceFormModal({
                           />
                         )}
                       />
+                      {!errors.management_ip && (
+                        <IpHint
+                          ip={watchedMgmtIp}
+                          network={networkById.get(watchedMgmtNet ?? "")}
+                          role="appliance"
+                          self={{ applianceId: appliance?.id }}
+                        />
+                      )}
                     </div>
                     <div>
                       <label htmlFor="appliance-mac" className={fieldLabel}>

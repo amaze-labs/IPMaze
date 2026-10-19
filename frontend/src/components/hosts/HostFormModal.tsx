@@ -61,6 +61,7 @@ import { listWifis } from "@/api/endpoints/wifis";
 import { listSites } from "@/api/endpoints/sites";
 import { ApiError, formatApiError } from "@/api/client";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
+import { IpHint } from "@/components/networks/IpHint";
 import { Chip } from "@/components/common/Chip";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { ReorderControls, moveItem, useDragReorder } from "@/components/common/Reorder";
@@ -394,6 +395,14 @@ function InlineInterfaceRow({
             <p className="text-[11px] text-warning mt-1 pl-1">
               No free static address — enter an IP manually.
             </p>
+          )}
+          {/* A new host's rows: nothing of theirs is saved yet, no `self`. */}
+          {row.addressing === "static" && row.ip && (
+            <IpHint
+              ip={row.ip}
+              network={networkItems.find((n) => n.id === row.network_id)}
+              role="interface"
+            />
           )}
           {!networkFull &&
             suggestedIp &&
