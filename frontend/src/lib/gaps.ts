@@ -43,6 +43,10 @@ function hostNoSite(h: HostOverview): string | null {
   return `networks at ${sites.size} sites`;
 }
 
+/** A host has an address: a static IP or a DHCP interface. The one rule the
+ *  "Hosts with no address" check and the Hosts split view's count share. */
+export const hasAddress = (h: HostOverview) => h.interfaces.some((i) => i.ip || i.addressing === "dhcp");
+
 export function computeGaps(
   hosts: HostOverview[],
   appliances: ApplianceOverview[],
@@ -117,7 +121,7 @@ export function computeGaps(
       kind: "host",
       unit: ["host", "hosts"],
       items: hostItems((h) =>
-        h.interfaces.some((i) => i.ip || i.addressing === "dhcp")
+        hasAddress(h)
           ? null
           : h.interfaces.length === 0
             ? "no interfaces recorded"

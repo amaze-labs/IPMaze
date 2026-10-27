@@ -15,13 +15,14 @@ export function PageLayoutProvider({ children }: { children: ReactNode }) {
 export const usePageLayout = () => useContext(Ctx);
 
 /** Opt the current page out of the 1400px container: it gets the whole
- *  content area, edge to edge, viewport-high. Resets on unmount. A layout
- *  effect, so the shell switches before the first paint: a passive effect
- *  would paint one frame of the page inside the padded container. */
-export function useFullBleedLayout() {
+ *  content area, edge to edge, viewport-high. Resets on unmount, and when
+ *  `on` turns false (a page that is full-bleed in one view only, #260). A
+ *  layout effect, so the shell switches before the first paint: a passive
+ *  effect would paint one frame of the page inside the padded container. */
+export function useFullBleedLayout(on = true) {
   const { setFullBleed } = usePageLayout();
   useLayoutEffect(() => {
-    setFullBleed(true);
+    setFullBleed(on);
     return () => setFullBleed(false);
-  }, [setFullBleed]);
+  }, [on, setFullBleed]);
 }

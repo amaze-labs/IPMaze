@@ -1,11 +1,12 @@
 /**
- * The hosts list's toolbar (spec §3.2): Tree | Flat, Expand / Collapse all (tree) or Group by + phone sort
- * (flat), density; then the site scope and the kind / label /
+ * The hosts list's toolbar (spec §3.2): Tree | Flat | Split, Expand / Collapse all (tree) or Group by + phone sort
+ * (flat), density; then the site scope (not in Split: its navigator is the
+ * scope, #260) and the kind / label /
  * integration-owned pills — the last only when some host is mirrored by an
  * integration (`withMirrored`, #190). No search of its own (#206): the
  * global search finds a host. Stateless: the page owns every value.
  */
-import { ArrowDownUp, ChevronsDownUp, ChevronsUpDown, Cpu, HardDrive, ListTree, MapPin, RefreshCw, Rows3, Rows4, Table2 } from "lucide-react";
+import { ArrowDownUp, ChevronsDownUp, ChevronsUpDown, Cpu, HardDrive, ListTree, MapPin, PanelLeft, RefreshCw, Rows3, Rows4, Table2 } from "lucide-react";
 
 import type { HostKind, Ref, Site } from "@/api/schemas";
 import { Segmented } from "@/components/common/Segmented";
@@ -19,7 +20,7 @@ import { eyebrow } from "@/components/common/Section";
 import type { HostSort, HostSortKey } from "./flat/HostFlatTable";
 import type { HostsFilters } from "./useHostsFilters";
 
-export type HostsView = "tree" | "flat";
+export type HostsView = "tree" | "flat" | "split";
 export type HostsDensity = "comfortable" | "compact";
 
 export interface HostsToolbarProps {
@@ -81,9 +82,10 @@ export function HostsToolbar(p: HostsToolbarProps) {
           options={[
             { id: "tree", label: "Tree", icon: <ListTree size={14} aria-hidden /> },
             { id: "flat", label: "Flat", icon: <Table2 size={14} aria-hidden /> },
+            { id: "split", label: "Split", icon: <PanelLeft size={14} aria-hidden /> },
           ]}
         />
-        {p.view === "tree" ? (
+        {p.view === "split" ? null : p.view === "tree" ? (
           <>
             <Button variant="ghost" size="sm" startContent={<ChevronsUpDown size={14} />} onPress={p.onExpandAll} aria-label="Expand all">
               <span className="max-sm:hidden">Expand all</span>
@@ -150,28 +152,30 @@ export function HostsToolbar(p: HostsToolbarProps) {
       <div className="flex flex-col gap-2 md:flex-row md:flex-wrap md:items-center">
         {/* The ?site= scope, visible and clearable; "All sites" is an item
             too, so clearing works from a phone. */}
-        <SelectInput
-          aria-label="Filter by site"
-          size="sm"
-          placeholder="All sites"
-          value={filters.siteId}
-          onChange={(k) => p.onPatch({ siteId: k == null || k === ALL_SITES ? null : String(k) })}
-          isClearable
-          isDisabled={p.sites.length === 0}
-          startContent={<MapPin size={13} className="text-default-400" />}
-          className="w-full md:w-52 md:shrink-0"
-        >
-          {[
-            <SelectItem key={ALL_SITES} id={ALL_SITES} textValue="All sites">
-              All sites
-            </SelectItem>,
-            ...sortedSites.map((s) => (
-              <SelectItem key={s.id} id={s.id} textValue={s.name}>
-                {s.name}
-              </SelectItem>
-            )),
-          ]}
-        </SelectInput>
+        {p.view !== "split" && (
+          <SelectInput
+            aria-label="Filter by site"
+            size="sm"
+            placeholder="All sites"
+            value={filters.siteId}
+            onChange={(k) => p.onPatch({ siteId: k == null || k === ALL_SITES ? null : String(k) })}
+            isClearable
+            isDisabled={p.sites.length === 0}
+            startContent={<MapPin size={13} className="text-default-400" />}
+            className="w-full md:w-52 md:shrink-0"
+          >
+            {[
+              <SelectItem key={ALL_SITES} id={ALL_SITES} textValue="All sites">
+                All sites
+              </SelectItem>,
+              ...sortedSites.map((s) => (
+                <SelectItem key={s.id} id={s.id} textValue={s.name}>
+                  {s.name}
+                </SelectItem>
+              )),
+            ]}
+          </SelectInput>
+        )}
         <div className="-mx-4 flex min-w-0 items-center gap-1.5 overflow-x-auto px-4 pb-0.5 md:mx-0 md:flex-1 md:flex-wrap md:overflow-visible md:px-0 md:pb-0">
           <span className={`shrink-0 ${eyebrow}`}>Kind</span>
           <Pill on={filters.kind === "physical"} onToggle={() => toggleKind("physical")}>

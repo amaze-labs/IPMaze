@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { Spinner } from "@heroui/react";
 import { Layers, MapPin, Plus, RefreshCw, Server } from "lucide-react";
@@ -10,22 +11,34 @@ import { listSites } from "@/api/endpoints/sites";
 import type { Cluster, Host, HostOverview, Label, Ref } from "@/api/schemas";
 import { useTenant } from "@/auth/TenantContext";
 import { EmptyState, NoMatches } from "@/components/common/EmptyState";
+import { listCount } from "@/components/common/SplitList";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { HostFormModal } from "@/components/hosts/HostFormModal";
 import { HostsToolbar, type HostsDensity, type HostsView } from "@/components/hosts/HostsToolbar";
 import { HostFlatTable, type HostSort } from "@/components/hosts/flat/HostFlatTable";
+import type { FlatColumns } from "@/components/hosts/flat/HostFlatRow";
+import { HostSplitDetail } from "@/components/hosts/split/HostSplitDetail";
+import { HostSplitNav } from "@/components/hosts/split/HostSplitNav";
 import { HostTree } from "@/components/hosts/tree/HostTree";
 import { useHostsFilters } from "@/components/hosts/useHostsFilters";
+import { useFullBleedLayout } from "@/components/layout/PageLayoutContext";
 import { Button } from "@/components/ui/Button";
+import { ALL_PICK, findPick, hostsUnder, pickSite } from "@/lib/hostSplit";
 import { buildHostTree, parentKeys, visibleWithContext, type GroupBy } from "@/lib/hostTree";
 import { usePersistedChoice } from "@/lib/usePersistedChoice";
 
-const VIEWS = ["tree", "flat"] as const;
+const VIEWS = ["tree", "flat", "split"] as const;
 const DENSITIES = ["comfortable", "compact"] as const;
 const NO_ROWS: HostOverview[] = [];
 const NO_LABELS: Label[] = [];
 const NO_CLUSTERS: Cluster[] = [];
 const NO_KEYS: ReadonlySet<string> = new Set();
+/** The Split pane is narrow: its navigator says the site, the inline panel
+ *  the MAC and the labels (#260). */
+const SPLIT_HIDE: readonly (keyof FlatColumns)[] = ["site", "mac", "labels"];
+const SPLIT_HIDE_ALL: readonly (keyof FlatColumns)[] = ["mac", "labels"];
+/** `?group=`: the Split pick under (or instead of) the `?site=` scope. */
+const GROUP_PARAM = "group";
 
 /** The editor takes the write model; the overview row carries every field
  *  it reads. Built once per pencil press and kept in state, so a background
@@ -65,7 +78,7 @@ export function HostsPage() {
   const f = useHostsFilters(rows);
   const { filters, patch } = f;
 
-  const [view, setView] = usePersistedChoice<HostsView>("ipmaze.hosts.view", VIEWS, "tree");
+  const [view, setView] = usePersistedChoice<HostsView>("ipmaze.hosts.view", VIEWS, "split");
   const [density, setDensity] = usePersistedChoice<HostsDensity>("ipmaze.hosts.density", DENSITIES, "compact");
   const [groupBy, setGroupBy] = useState<GroupBy>("site");
   const [sort, setSort] = useState<HostSort>({ key: "hostname", dir: "asc" });
@@ -146,6 +159,39 @@ export function HostsPage() {
   const count = narrowed ? `${f.matched.length} / ${rows.length}` : String(rows.length);
   const showAllSites = { label: "Show all sites", icon: <Layers size={16} />, onClick: () => patch({ siteId: null }) };
 
+  // ---- split (#260) -------------------------------------------------------
+  // The navigator lists every site the pills leave, whatever `?site=` says:
+  // the scope IS its pick. Same tree as the Tree view, so nothing is placed
+  // differently.
+  const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const splitRows = useMemo(() => rows.filter(f.match), [rows, f.match]);
+  const splitTree = useMemo(() => buildHostTree(splitRows, sitesMap, hostsById), [splitRows, sitesMap, hostsById]);
+  // A `?group=` left behind by Tree or Flat (they change `?site=` only)
+  // counts only while it sits in the current site.
+  const groupParam = params.get(GROUP_PARAM);
+  const group = groupParam !== null && pickSite(groupParam) === filters.siteId ? groupParam : null;
+  const selectedKey = group ?? (filters.siteId ? `site:${filters.siteId}` : null);
+  /** A pick keeps every other param (`?label=`); a site's own pick is its
+   *  `?site=` alone, so the sidebar hand-off and the Tree scope agree. */
+  const pickTo = useCallback(
+    (key: string, siteId: string | null) => {
+      const next = new URLSearchParams(params);
+      if (siteId) next.set("site", siteId);
+      else next.delete("site");
+      if (key === `site:${siteId}`) next.delete(GROUP_PARAM);
+      else next.set(GROUP_PARAM, key);
+      return { search: `?${next}` };
+    },
+    [params]
+  );
+  const closePick = useCallback(() => {
+    const next = new URLSearchParams(params);
+    next.delete("site");
+    next.delete(GROUP_PARAM);
+    navigate({ search: `?${next}` });
+  }, [params, navigate]);
+
   let body;
   if (overviewQuery.isLoading || sitesQuery.isLoading) {
     body = (
@@ -179,6 +225,9 @@ export function HostsPage() {
       />
     );
   }
+
+  const split = view === "split" && !body;
+  useFullBleedLayout(split);
 
   let list;
   if (body) {
@@ -251,52 +300,111 @@ export function HostsPage() {
     );
   }
 
-  return (
-    <div className="animate-fade-in">
-      <header className="flex items-center justify-between gap-3 pb-4 sm:pb-5">
-        <h1 className="flex items-baseline gap-2 text-2xl font-semibold tracking-tight">
-          Hosts
-          {!body && (
-            <span className="font-mono text-sm font-normal tabular-nums text-default-400">· {count}</span>
-          )}
-        </h1>
-        <ReadOnlyTooltip show={!canWrite}>
-          <Button
-            variant="primary"
-            startContent={<Plus size={16} />}
-            isDisabled={!canWrite}
-            isLoading={createPending}
-            aria-label="Add host"
-            onPress={() => setCreateOpen(true)}
-          >
-            <span className="max-sm:hidden">Add host</span>
-          </Button>
-        </ReadOnlyTooltip>
-      </header>
-
-      {body ?? (
-        <>
-          <HostsToolbar
-            filters={filters}
-            onPatch={patch}
-            labels={labels}
-            withMirrored={f.anyMirrored}
-            sites={sites}
-            view={view}
-            onViewChange={setView}
-            density={density}
-            onDensityChange={setDensity}
-            onExpandAll={() => setCollapsedTree(new Set())}
-            onCollapseAll={() => setCollapsedTree(new Set(allParents))}
-            groupBy={groupBy}
-            onGroupByChange={setGroupBy}
-            sort={sort}
-            onSortChange={setSort}
+  // The Split's detail: the pick's hosts in the Flat view's table, a
+  // cluster grouped by node. A pick a filter emptied (or a site with no
+  // hosts) says so instead of an empty pane.
+  let splitDetail = null;
+  if (split) {
+    const found = selectedKey && selectedKey !== ALL_PICK ? findPick(splitTree, selectedKey) : null;
+    const table = (shown: HostOverview[], by: GroupBy, hide: readonly (keyof FlatColumns)[]) => (
+      <HostFlatTable
+        rows={shown}
+        groupBy={by}
+        sort={sort}
+        onSortChange={setSort}
+        collapsed={collapsedGroups}
+        onToggleGroup={toggleGroup}
+        openPanelId={openPanelId}
+        onTogglePanel={togglePanel}
+        hostsById={hostsById}
+        siteNameById={siteNameById}
+        density={density}
+        canWrite={canWrite}
+        onEdit={onEdit}
+        editPendingId={editPendingId}
+        hide={hide}
+      />
+    );
+    if (selectedKey === null || selectedKey === ALL_PICK) {
+      splitDetail = (
+        <HostSplitDetail title="All hosts" rows={splitRows} onBack={closePick}>
+          {table(splitRows, "none", SPLIT_HIDE_ALL)}
+        </HostSplitDetail>
+      );
+    } else if (!found) {
+      splitDetail = (
+        <div className="px-4 py-5 md:px-5">
+          <NoMatches
+            plural="hosts"
+            hint={f.hasFilters ? "Nothing here matches these filters." : "Nothing is recorded here."}
+            onClear={f.hasFilters ? f.clear : closePick}
+            clearLabel={f.hasFilters ? "Clear filters" : "Show all hosts"}
           />
-          {list}
-        </>
-      )}
+        </div>
+      );
+    } else {
+      const { node, site } = found;
+      const shown = hostsUnder(node);
+      const siteLabel = site.siteId ? site.name : undefined;
+      const head =
+        node.type === "site"
+          ? { title: node.name, context: node.siteId ? undefined : "no derived site", open: node.siteId ? { to: `/sites/${node.siteId}`, label: "Open site" } : undefined }
+          : node.type === "cluster" && node.clusterId
+            ? { title: <span className="font-mono">{node.name}</span>, context: siteLabel, open: { to: `/clusters/${node.clusterId}`, label: "Open in Clusters" } }
+            : node.type === "role"
+              ? { title: node.name, context: siteLabel ? `${siteLabel} · Standalone` : "Standalone" }
+              : { title: node.type === "cluster" ? node.name : "", context: siteLabel };
+      splitDetail = (
+        <HostSplitDetail {...head} rows={shown} onBack={closePick}>
+          {table(shown, node.type === "cluster" && node.clusterId ? "node" : "none", SPLIT_HIDE)}
+        </HostSplitDetail>
+      );
+    }
+  }
 
+  const header = (
+    <header className="flex items-center justify-between gap-3 pb-4 sm:pb-5">
+      <h1 className="flex items-baseline gap-2 text-2xl font-semibold tracking-tight">
+        Hosts
+        {!body && (
+          <span className="font-mono text-sm font-normal tabular-nums text-default-400">· {split ? listCount(splitRows.length, rows.length, f.matchActive) : count}</span>
+        )}
+      </h1>
+      <ReadOnlyTooltip show={!canWrite}>
+        <Button
+          variant="primary"
+          startContent={<Plus size={16} />}
+          isDisabled={!canWrite}
+          isLoading={createPending}
+          aria-label="Add host"
+          onPress={() => setCreateOpen(true)}
+        >
+          <span className="max-sm:hidden">Add host</span>
+        </Button>
+      </ReadOnlyTooltip>
+    </header>
+  );
+  const toolbar = (
+    <HostsToolbar
+      filters={filters}
+      onPatch={patch}
+      labels={labels}
+      withMirrored={f.anyMirrored}
+      sites={sites}
+      view={view}
+      onViewChange={setView}
+      density={density}
+      onDensityChange={setDensity}
+      onExpandAll={() => setCollapsedTree(new Set())}
+      onCollapseAll={() => setCollapsedTree(new Set(allParents))}
+      groupBy={groupBy}
+      onGroupByChange={setGroupBy}
+      sort={sort}
+      onSortChange={setSort}
+    />
+  );
+  const modals = (
+    <>
       <HostFormModal
         isOpen={createOpen && lookupsReady}
         onClose={closeCreate}
@@ -312,6 +420,48 @@ export function HostsPage() {
         labels={labelsQuery.data ?? NO_LABELS}
         clusters={clustersQuery.data ?? NO_CLUSTERS}
       />
+    </>
+  );
+
+  if (split) {
+    // Full-bleed (#260): the head spans both panes; from md up each pane
+    // scrolls on its own, phones show one pane at a time on the page scroll.
+    const detailOnPhone = selectedKey !== null;
+    return (
+      <div className="flex min-h-0 flex-1 flex-col animate-fade-in">
+        <div className="shrink-0 border-b border-foreground/[0.06] px-4 pt-6 sm:px-6 md:px-10 md:pt-8">
+          {header}
+          {toolbar}
+        </div>
+        <div className="flex min-h-0 flex-1">
+          <div className={detailOnPhone ? "hidden md:flex md:min-h-0 md:flex-col" : "flex w-full flex-col md:w-auto md:min-h-0"}>
+            <HostSplitNav tree={splitTree} total={splitRows.length} selectedKey={selectedKey} pickTo={pickTo} />
+          </div>
+          <div
+            className={
+              detailOnPhone
+                ? "flex min-w-0 flex-1 flex-col md:min-h-0 md:overflow-y-auto"
+                : "hidden md:flex md:min-h-0 md:min-w-0 md:flex-1 md:flex-col md:overflow-y-auto"
+            }
+          >
+            {splitDetail}
+          </div>
+        </div>
+        {modals}
+      </div>
+    );
+  }
+
+  return (
+    <div className="animate-fade-in">
+      {header}
+      {body ?? (
+        <>
+          {toolbar}
+          {list}
+        </>
+      )}
+      {modals}
     </div>
   );
 }

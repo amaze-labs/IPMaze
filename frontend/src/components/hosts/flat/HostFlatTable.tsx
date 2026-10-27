@@ -46,6 +46,9 @@ export interface HostFlatTableProps {
   onEdit: (row: HostOverview) => void;
   /** Host whose editor is waiting on its pickers (its pencil spins). */
   editPendingId: string | null;
+  /** Columns left out on top of the grouping's own rule: the Split view's
+   *  narrow detail pane drops what its navigator already says (#260). */
+  hide?: readonly (keyof FlatColumns)[];
 }
 
 const natural = (a: string, b: string) =>
@@ -114,6 +117,7 @@ function groupCounts(g: HostGroup) {
  *  sideways below that), so no viewport squeezes the hostname away. All
  *  columns fit a 1440 screen without scrolling. */
 const HOSTNAME_MIN = 180;
+const NO_HIDE: readonly (keyof FlatColumns)[] = [];
 
 const COLUMNS: { id: keyof FlatColumns | "hostname"; label: string; sort?: HostSortKey; width?: number }[] = [
   { id: "hostname", label: "Hostname", sort: "hostname" },
@@ -195,11 +199,12 @@ export function HostFlatTable({
   canWrite,
   onEdit,
   editPendingId,
+  hide = NO_HIDE,
 }: HostFlatTableProps) {
   // The column the grouping already states is hidden (§3.4). Memoised: the
   // rows are memo'd and compare it by reference.
-  const cols = useMemo<FlatColumns>(
-    () => ({
+  const cols = useMemo<FlatColumns>(() => {
+    const c: FlatColumns = {
       site: groupBy !== "site",
       cluster: true,
       runsOn: groupBy !== "node",
@@ -207,9 +212,10 @@ export function HostFlatTable({
       mac: true,
       labels: true,
       updated: true,
-    }),
-    [groupBy]
-  );
+    };
+    for (const k of hide) c[k] = false;
+    return c;
+  }, [groupBy, hide]);
   const visible = COLUMNS.filter((c) => c.id === "hostname" || cols[c.id]);
   const colSpan = visible.length;
   const minWidth = HOSTNAME_MIN + visible.reduce((sum, c) => sum + (c.width ?? 0), 0);
