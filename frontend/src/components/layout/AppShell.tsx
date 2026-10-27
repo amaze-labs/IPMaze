@@ -6,7 +6,7 @@ import { Sidebar } from "./Sidebar";
 import { AuroraBackground } from "@/components/common/AuroraBackground";
 import { GlobalSearchModal } from "@/components/common/GlobalSearchModal";
 import { cn } from "@/lib/utils";
-import { PageLayoutProvider, usePageLayout } from "./PageLayoutContext";
+import { PAGE_COLUMN, PAGE_TOP, PageLayoutProvider, usePageLayout } from "./PageLayoutContext";
 
 export function AppShell() {
   return (
@@ -100,7 +100,7 @@ function AppShellInner() {
           className={
             fullBleed
               ? "flex-1 min-h-0 flex flex-col"
-              : "max-w-[1400px] mx-auto px-4 sm:px-6 md:px-10 py-6 sm:py-8 md:py-10"
+              : cn(PAGE_COLUMN, PAGE_TOP, "pb-6 sm:pb-8 md:pb-10")
           }
         >
           <Outlet />

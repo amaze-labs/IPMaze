@@ -21,11 +21,12 @@ import { HostSplitDetail } from "@/components/hosts/split/HostSplitDetail";
 import { HostSplitNav } from "@/components/hosts/split/HostSplitNav";
 import { HostTree } from "@/components/hosts/tree/HostTree";
 import { useHostsFilters } from "@/components/hosts/useHostsFilters";
-import { useFullBleedLayout } from "@/components/layout/PageLayoutContext";
+import { PAGE_COLUMN, PAGE_TOP, useFullBleedLayout } from "@/components/layout/PageLayoutContext";
 import { Button } from "@/components/ui/Button";
 import { ALL_PICK, findPick, hostsUnder, pickSite } from "@/lib/hostSplit";
 import { buildHostTree, parentKeys, visibleWithContext, type GroupBy } from "@/lib/hostTree";
 import { usePersistedChoice } from "@/lib/usePersistedChoice";
+import { cn } from "@/lib/utils";
 
 const VIEWS = ["tree", "flat", "split"] as const;
 const DENSITIES = ["comfortable", "compact"] as const;
@@ -429,11 +430,15 @@ export function HostsPage() {
     const detailOnPhone = selectedKey !== null;
     return (
       <div className="flex min-h-0 flex-1 flex-col animate-fade-in">
-        <div className="shrink-0 border-b border-foreground/[0.06] px-4 pt-6 sm:px-6 md:px-10 md:pt-8">
-          {header}
-          {toolbar}
+        {/* The head in the shell's own column (#261): switching to or from
+            Tree / Flat moves nothing above the list. */}
+        <div className="shrink-0 border-b border-foreground/[0.06]">
+          <div className={cn(PAGE_COLUMN, PAGE_TOP)}>
+            {header}
+            {toolbar}
+          </div>
         </div>
-        <div className="flex min-h-0 flex-1">
+        <div className="mx-auto flex min-h-0 w-full max-w-[1400px] flex-1">
           <div className={detailOnPhone ? "hidden md:flex md:min-h-0 md:flex-col" : "flex w-full flex-col md:w-auto md:min-h-0"}>
             <HostSplitNav tree={splitTree} total={splitRows.length} selectedKey={selectedKey} pickTo={pickTo} />
           </div>

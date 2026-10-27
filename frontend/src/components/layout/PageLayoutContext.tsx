@@ -14,6 +14,12 @@ export function PageLayoutProvider({ children }: { children: ReactNode }) {
 
 export const usePageLayout = () => useContext(Ctx);
 
+/** The page column every non-full-bleed page sits in. A full-bleed page whose
+ *  head must not move when it switches in and out of full-bleed (Hosts, #261)
+ *  lays its head out in the same column, with `PAGE_TOP` above it. */
+export const PAGE_COLUMN = "mx-auto w-full max-w-[1400px] px-4 sm:px-6 md:px-10";
+export const PAGE_TOP = "pt-6 sm:pt-8 md:pt-10";
+
 /** Opt the current page out of the 1400px container: it gets the whole
  *  content area, edge to edge, viewport-high. Resets on unmount, and when
  *  `on` turns false (a page that is full-bleed in one view only, #260). A

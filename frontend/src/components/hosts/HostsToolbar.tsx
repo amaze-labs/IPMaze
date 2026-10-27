@@ -1,10 +1,13 @@
 /**
  * The hosts list's toolbar (spec §3.2): Tree | Flat | Split, Expand / Collapse all (tree) or Group by + phone sort
- * (flat), density; then the site scope (not in Split: its navigator is the
- * scope, #260) and the kind / label /
+ * (flat), density at the far right; then the site scope and the kind / label /
  * integration-owned pills — the last only when some host is mirrored by an
  * integration (`withMirrored`, #190). No search of its own (#206): the
  * global search finds a host. Stateless: the page owns every value.
+ *
+ * Both rows keep their shape in every view (#261): only what follows the view
+ * switch changes, so switching never moves the pills. The site picker stays
+ * in Split, where it is the same `?site=` its navigator writes.
  */
 import { ArrowDownUp, ChevronsDownUp, ChevronsUpDown, Cpu, HardDrive, ListTree, MapPin, PanelLeft, RefreshCw, Rows3, Rows4, Table2 } from "lucide-react";
 
@@ -142,7 +145,7 @@ export function HostsToolbar(p: HostsToolbarProps) {
           aria-label="Compact rows: one address each"
           aria-pressed={p.density === "compact"}
           onPress={() => p.onDensityChange(nextDensity)}
-          className={cn("ml-auto md:ml-0", p.density === "compact" && "border-primary/60 bg-primary/10")}
+          className={cn("ml-auto", p.density === "compact" && "border-primary/60 bg-primary/10")}
         >
           {p.density === "compact" ? <Rows4 size={15} /> : <Rows3 size={15} />}
         </Button>
@@ -152,30 +155,28 @@ export function HostsToolbar(p: HostsToolbarProps) {
       <div className="flex flex-col gap-2 md:flex-row md:flex-wrap md:items-center">
         {/* The ?site= scope, visible and clearable; "All sites" is an item
             too, so clearing works from a phone. */}
-        {p.view !== "split" && (
-          <SelectInput
-            aria-label="Filter by site"
-            size="sm"
-            placeholder="All sites"
-            value={filters.siteId}
-            onChange={(k) => p.onPatch({ siteId: k == null || k === ALL_SITES ? null : String(k) })}
-            isClearable
-            isDisabled={p.sites.length === 0}
-            startContent={<MapPin size={13} className="text-default-400" />}
-            className="w-full md:w-52 md:shrink-0"
-          >
-            {[
-              <SelectItem key={ALL_SITES} id={ALL_SITES} textValue="All sites">
-                All sites
-              </SelectItem>,
-              ...sortedSites.map((s) => (
-                <SelectItem key={s.id} id={s.id} textValue={s.name}>
-                  {s.name}
-                </SelectItem>
-              )),
-            ]}
-          </SelectInput>
-        )}
+        <SelectInput
+          aria-label="Filter by site"
+          size="sm"
+          placeholder="All sites"
+          value={filters.siteId}
+          onChange={(k) => p.onPatch({ siteId: k == null || k === ALL_SITES ? null : String(k) })}
+          isClearable
+          isDisabled={p.sites.length === 0}
+          startContent={<MapPin size={13} className="text-default-400" />}
+          className="w-full md:w-52 md:shrink-0"
+        >
+          {[
+            <SelectItem key={ALL_SITES} id={ALL_SITES} textValue="All sites">
+              All sites
+            </SelectItem>,
+            ...sortedSites.map((s) => (
+              <SelectItem key={s.id} id={s.id} textValue={s.name}>
+                {s.name}
+              </SelectItem>
+            )),
+          ]}
+        </SelectInput>
         <div className="-mx-4 flex min-w-0 items-center gap-1.5 overflow-x-auto px-4 pb-0.5 md:mx-0 md:flex-1 md:flex-wrap md:overflow-visible md:px-0 md:pb-0">
           <span className={`shrink-0 ${eyebrow}`}>Kind</span>
           <Pill on={filters.kind === "physical"} onToggle={() => toggleKind("physical")}>
