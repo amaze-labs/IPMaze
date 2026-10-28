@@ -63,6 +63,12 @@ export default defineConfig({
       // tail anchors each prefix to a full path segment, so /admin and
       // /admin/login are excluded while a future SPA route that merely
       // starts with those letters is not.
+      //
+      // /outpost.goauthentik.io/ is authentik's forward-auth endpoint:
+      // Caddy puts an authentik login in front of /admin, and authentik
+      // sends the browser back to /outpost.goauthentik.io/callback on
+      // this origin. Answered from the precache, that callback never
+      // reaches Caddy and the login ends on a blank IPMaze shell.
       workbox: {
         globPatterns: [
           "**/*.{js,mjs,css,html,svg,png,jpg,jpeg,webp,ico,woff2}",
@@ -80,6 +86,8 @@ export default defineConfig({
           /^\/plan(\/|$)/,
           /^\/metrics$/,
           /^\/ready$/,
+          // Served by authentik's outpost (forward auth for /admin).
+          /^\/outpost\.goauthentik\.io\//,
         ],
         cleanupOutdatedCaches: true,
         // Belt-and-suspenders: any future runtime-caching rule could
