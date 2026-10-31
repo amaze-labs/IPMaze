@@ -179,7 +179,8 @@ function TagMark({ tag, inverse }: { tag: Tag; inverse?: boolean }) {
 
 /** One A4 page, black on white, in millimetres — never themed. */
 function Page({ sheet, page, n, of, printed, version, mac }: { sheet: SiteSheet; page: SheetPage; n: number; of: number; printed: string; version: string | null; mac: boolean }) {
-  const url = `${window.location.origin}/infrastructure?view=sheet&site=${sheet.site.id}`;
+  // The site's own page, not this sheet again: what a phone in front of the wall wants (#265).
+  const url = `${window.location.origin}/sites/${sheet.site.id}`;
   const count = sheet.networks.length;
   return (
     <div
@@ -205,7 +206,7 @@ function Page({ sheet, page, n, of, printed, version, mac }: { sheet: SiteSheet;
           <br />
           {version ? `IPMaze ${version} · ` : ""}page {n} of {of}
           <br />
-          Scan for the live sheet →
+          Scan to open the site →
         </div>
         <QRCodeSVG value={url} level="M" marginSize={0} style={{ width: mm(13.5), height: mm(13.5), flex: "none" }} />
       </header>
