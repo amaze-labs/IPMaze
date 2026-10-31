@@ -188,7 +188,10 @@ function Page({ sheet, page, n, of, printed, version, mac }: { sheet: SiteSheet;
     >
       {/* MM.head is the header AND the 3 mm under its rule. */}
       <header className="flex shrink-0 items-start" style={{ height: mm(MM.head - 3), gap: mm(4), paddingBottom: mm(2.5), borderBottom: "0.5mm solid #000" }}>
-        <div className="min-w-0 flex-1">
+        {/* The app's own logo, in colour: the one thing on the page that is
+            not black on white (`print-color-adjust` keeps its tile, #264). */}
+        <img src="/logo.svg" alt="IPMaze" className="shrink-0" style={{ width: mm(11), height: mm(11) }} />
+        <div className="min-w-0 flex-1" style={{ marginLeft: mm(-1) }}>
           <h2 className={`font-bold ${nowrap}`} style={{ fontSize: mm(6.4), lineHeight: 1.1, letterSpacing: "-0.02em" }}>
             {sheet.site.name}
           </h2>
