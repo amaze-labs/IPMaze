@@ -25,6 +25,7 @@ Project context for Claude Code working on **IPMaze** — a lightweight IPAM (IP
 1. **Always respond with code-block instructions for Claude Code** (the user copies them to apply). Use 4-backtick outer fences when the prompt contains internal 3-backtick blocks.
 2. **Commit messages**: conventional commits, with this co-author trailer:
        Co-authored-by: Claude <noreply@anthropic.com>
+   The TYPE must describe THIS change, not echo the commits around it: `release.yml` turns it into the version (`feat:` = minor, `type!:` = major, anything else = patch), so a wrong type ships a wrong release number. `feat:` only for something a user can now do or see that they couldn't before; removing or rewording a label, a tweak, a correction is `fix:`; `docs:` / `chore:` / `refactor:` / `test:` / `ci:` for what changes no behaviour. A follow-up to a feature is not a feature because the feature was. Decide the type from the diff before writing the subject.
 3. **Push when the work is done** — commit on the current branch and push it. (This replaces an earlier "never push" rule.)
 4. **Work on the current branch**.
 5. **Tracked issues close themselves**: reference the issue from every commit that implements it, and make the LAST one `Closes #<n>` so the push closes it. List the full SHAs in the issue too when a close needs explaining.
