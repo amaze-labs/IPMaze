@@ -33,7 +33,7 @@ export const MM = {
   head: 21,
   strip: 19,
   stripGap: 4,
-  /** Two lines: the legend beside "not a live scan" and the signature. */
+  /** Room for the legend on two lines, beside the signature. */
   foot: 8,
   colGap: 5,
   columns: 2,

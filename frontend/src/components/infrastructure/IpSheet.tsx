@@ -231,8 +231,6 @@ function Page({ sheet, page, n, of, printed, version, mac }: { sheet: SiteSheet;
           floating · <TagMark tag="VM" /> virtual machine · <TagMark tag="RES" /> reserved
         </span>
         <span className="shrink-0 text-right">
-          What IPMaze records, not a live scan.
-          <br />
           {madeWith(version)}
         </span>
       </footer>
