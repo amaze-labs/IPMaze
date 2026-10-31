@@ -2,7 +2,7 @@ import { lazy, Suspense, useCallback, useMemo, useRef, useState, useSyncExternal
 import { useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { Dropdown, Spinner } from "@heroui/react";
-import { Download, MapPin, Moon, RefreshCw, Share2, Sun, SunMoon } from "lucide-react";
+import { Download, MapPin, Moon, Printer, RefreshCw, Share2, Sun, SunMoon } from "lucide-react";
 
 import { getAppVersion } from "@/api/endpoints/auth";
 import { APPLIANCES_OVERVIEW_KEY, listAppliancesOverview } from "@/api/endpoints/appliances";
@@ -15,7 +15,9 @@ import { EmptyState } from "@/components/common/EmptyState";
 import { EntityAutocomplete } from "@/components/common/EntityAutocomplete";
 import { Segmented } from "@/components/common/Segmented";
 import type { ExportKind } from "@/components/infrastructure/InfraCanvas";
+import { IpSheet } from "@/components/infrastructure/IpSheet";
 import { useFullBleedLayout } from "@/components/layout/PageLayoutContext";
+import { Button } from "@/components/ui/Button";
 import { SelectInput, SelectItem } from "@/components/ui/fields";
 import { cablingLegend, cablingVlans, drawCablingSite } from "@/lib/infra/cabling";
 import { Drawing, vlanColor } from "@/lib/infra/draw";
@@ -33,6 +35,7 @@ const VIEWS = [
   { id: "cabling", label: "Cabling" },
   { id: "matrix", label: "Switch × VLAN" },
   { id: "path", label: "Path" },
+  { id: "sheet", label: "Sheet" },
 ] as const;
 type View = (typeof VIEWS)[number]["id"];
 const ALL = "__all__";
@@ -114,7 +117,8 @@ export function InfrastructurePage() {
   const pathHost: HostOverview | undefined = hostId ? model?.hostById.get(hostId) : undefined;
 
   const scene = useMemo(() => {
-    if (!model) return null;
+    // The sheet is paper, not a drawing (#263).
+    if (!model || view === "sheet") return null;
     const d = new Drawing(view, version);
     let answer: PathAnswer | null = null;
     if (view === "path") {
@@ -154,36 +158,44 @@ export function InfrastructurePage() {
         </h1>
         <div className="ml-auto flex flex-wrap items-center gap-2">
           <Segmented label="View" value={view} onChange={(v) => patch({ view: v })} options={VIEWS.map((v) => ({ id: v.id, label: v.label }))} />
-          <Segmented label="Canvas theme" value={canvasTheme} onChange={setCanvasTheme} options={[...CANVAS_THEMES]} />
-          <Dropdown>
-            <Dropdown.Trigger
-              aria-label="Export the drawing"
-              isDisabled={!scene?.elements.length}
-              className="inline-flex h-10 items-center gap-1.5 rounded-full border border-foreground/[0.1] px-3.5 text-sm text-default-600 hover:border-foreground/25 disabled:opacity-50"
-            >
-              {exporting ? <Spinner size="sm" /> : <Download size={15} />}
-              Export
-            </Dropdown.Trigger>
-            <Dropdown.Popover placement="bottom end" className="min-w-[12rem] border border-foreground/[0.08] bg-content1/95 backdrop-blur-xl">
-              <Dropdown.Menu
-                aria-label="Export as"
-                onAction={async (k) => {
-                  setExporting(true);
-                  try {
-                    await exporter.current?.(k as ExportKind);
-                  } finally {
-                    setExporting(false);
-                  }
-                }}
-              >
-                {EXPORTS.map((e) => (
-                  <Dropdown.Item key={e.id} id={e.id} textValue={e.label}>
-                    {e.label}
-                  </Dropdown.Item>
-                ))}
-              </Dropdown.Menu>
-            </Dropdown.Popover>
-          </Dropdown>
+          {view === "sheet" ? (
+            <Button variant="primary" startContent={<Printer size={15} />} onPress={() => window.print()} isDisabled={!model}>
+              Print
+            </Button>
+          ) : (
+            <>
+              <Segmented label="Canvas theme" value={canvasTheme} onChange={setCanvasTheme} options={[...CANVAS_THEMES]} />
+              <Dropdown>
+                <Dropdown.Trigger
+                  aria-label="Export the drawing"
+                  isDisabled={!scene?.elements.length}
+                  className="inline-flex h-10 items-center gap-1.5 rounded-full border border-foreground/[0.1] px-3.5 text-sm text-default-600 hover:border-foreground/25 disabled:opacity-50"
+                >
+                  {exporting ? <Spinner size="sm" /> : <Download size={15} />}
+                  Export
+                </Dropdown.Trigger>
+                <Dropdown.Popover placement="bottom end" className="min-w-[12rem] border border-foreground/[0.08] bg-content1/95 backdrop-blur-xl">
+                  <Dropdown.Menu
+                    aria-label="Export as"
+                    onAction={async (k) => {
+                      setExporting(true);
+                      try {
+                        await exporter.current?.(k as ExportKind);
+                      } finally {
+                        setExporting(false);
+                      }
+                    }}
+                  >
+                    {EXPORTS.map((e) => (
+                      <Dropdown.Item key={e.id} id={e.id} textValue={e.label}>
+                        {e.label}
+                      </Dropdown.Item>
+                    ))}
+                  </Dropdown.Menu>
+                </Dropdown.Popover>
+              </Dropdown>
+            </>
+          )}
         </div>
       </header>
 
@@ -225,7 +237,9 @@ export function InfrastructurePage() {
             ]}
           </SelectInput>
         )}
-        <p className="text-xs text-default-400 md:ml-auto">Read-only, drawn from the inventory · click a name to open it</p>
+        <p className="text-xs text-default-400 md:ml-auto">
+          {view === "sheet" ? "An A4 list of every recorded address, to print and keep by the rack" : "Read-only, drawn from the inventory · click a name to open it"}
+        </p>
       </div>
 
       {view === "path" && answer && (
@@ -261,39 +275,43 @@ export function InfrastructurePage() {
         </div>
       )}
 
-      <div className="relative mb-4 min-h-[420px] flex-1 overflow-hidden rounded-[20px] border border-foreground/[0.08] max-md:-mx-4 max-md:rounded-none max-md:border-x-0">
-        {loading ? (
-          <div className="flex h-full items-center justify-center">
-            <Spinner color="accent" size="lg" />
-          </div>
-        ) : error ? (
-          <EmptyState
-            icon={<Share2 size={24} />}
-            title="Couldn't load the inventory"
-            description={error.message}
-            action={{ label: "Retry", icon: <RefreshCw size={14} />, onClick: () => queries.forEach((q) => void q.refetch()) }}
-          />
-        ) : view === "path" && !pathHost ? (
-          <EmptyState
-            className="h-full"
-            icon={<Share2 size={22} aria-hidden />}
-            title="Pick a host"
-            description="Its path to the Internet is drawn here: its cables, every switch on the way, the router, the WAN."
-          />
-        ) : (
-          <Suspense
-            fallback={
-              <div className="flex h-full items-center justify-center">
-                <Spinner color="accent" size="lg" />
-              </div>
-            }
-          >
-            <div className="absolute inset-0">
-              <InfraCanvas elements={scene?.elements ?? []} dark={canvasDark} fileName={fileName} onReady={onReady} />
+      {view === "sheet" && model && !error ? (
+        <IpSheet model={model} sites={shownSites} version={version} />
+      ) : (
+        <div className="relative mb-4 min-h-[420px] flex-1 overflow-hidden rounded-[20px] border border-foreground/[0.08] max-md:-mx-4 max-md:rounded-none max-md:border-x-0">
+          {loading ? (
+            <div className="flex h-full items-center justify-center">
+              <Spinner color="accent" size="lg" />
             </div>
-          </Suspense>
-        )}
-      </div>
+          ) : error ? (
+            <EmptyState
+              icon={<Share2 size={24} />}
+              title="Couldn't load the inventory"
+              description={error.message}
+              action={{ label: "Retry", icon: <RefreshCw size={14} />, onClick: () => queries.forEach((q) => void q.refetch()) }}
+            />
+          ) : view === "path" && !pathHost ? (
+            <EmptyState
+              className="h-full"
+              icon={<Share2 size={22} aria-hidden />}
+              title="Pick a host"
+              description="Its path to the Internet is drawn here: its cables, every switch on the way, the router, the WAN."
+            />
+          ) : (
+            <Suspense
+              fallback={
+                <div className="flex h-full items-center justify-center">
+                  <Spinner color="accent" size="lg" />
+                </div>
+              }
+            >
+              <div className="absolute inset-0">
+                <InfraCanvas elements={scene?.elements ?? []} dark={canvasDark} fileName={fileName} onReady={onReady} />
+              </div>
+            </Suspense>
+          )}
+        </div>
+      )}
     </div>
   );
 }

@@ -1,0 +1,342 @@
+import type { HostOverview, Network, NetworkAddress, Wifi } from "@/api/schemas";
+import { currentNodeId } from "@/lib/hostTree";
+import { ROLE_META } from "@/lib/hostRoles";
+import type { InfraModel, SiteModel } from "@/lib/infra/model";
+
+/**
+ * The IP sheet (#263): a printable A4 directory of one site's addresses,
+ * network by network, in address order. Everything comes from the read
+ * models — the rows are `GET /api/networks/{id}/addresses` as they are, the
+ * notes join them to the host overview — nothing is re-derived or guessed.
+ *
+ * The layout is ARITHMETIC, never measured: every element of a column has a
+ * fixed height in millimetres (`MM`, emitted as inline styles by the page, so
+ * the two can't drift) and the DHCP line is monospaced, so its wrapping is a
+ * character count. The preview and the print portal draw the same pages.
+ */
+
+export interface SheetOptions {
+  vms: boolean;
+  vips: boolean;
+  dhcp: boolean;
+  mac: boolean;
+  wifiPasswords: boolean;
+}
+
+/** Every size on the paper, in millimetres. */
+export const MM = {
+  pageW: 210,
+  pageH: 297,
+  padTop: 11,
+  padX: 12,
+  padBottom: 10,
+  head: 21,
+  strip: 19,
+  stripGap: 4,
+  foot: 6,
+  colGap: 5,
+  columns: 2,
+  /** A network's head: top margin + black bar + the meta line. */
+  netTop: 1,
+  netBar: 5.4,
+  netMeta: 4.4,
+  row: 4.3,
+  /** The DHCP line: padding above / below, one line of mono text. */
+  dhcpTop: 1,
+  dhcpBottom: 3.5,
+  dhcpLine: 3.4,
+  dhcpFont: 2.35,
+  /** Space after a network with no DHCP line. */
+  gap: 2.5,
+} as const;
+
+const COL_W = (MM.pageW - 2 * MM.padX - MM.colGap * (MM.columns - 1)) / MM.columns;
+const BODY_H = MM.pageH - MM.padTop - MM.padBottom - MM.head - MM.foot;
+const FIRST_H = BODY_H - MM.strip - MM.stripGap;
+/** JetBrains Mono advances 0.6 em; a few characters of margin on top. */
+const DHCP_CHARS = Math.floor((COL_W - 3.6) / (MM.dhcpFont * 0.6)) - 3;
+
+export type Tag = "GW" | "RTR" | "SW" | "AP" | "VIP" | "VM" | "RES";
+
+export interface SheetRow {
+  ip: string;
+  name: string;
+  /** The interface, named only when its host has more than one address. */
+  iface: string | null;
+  tag: Tag | null;
+  gateway: boolean;
+  note: string;
+  mac: string | null;
+}
+
+export interface SheetNetwork {
+  network: Network;
+  ssid: string | null;
+  rows: SheetRow[];
+  /** DHCP clients by name: the DHCP server owns their address. */
+  dhcp: string[];
+}
+
+export interface WayOut {
+  internet: { address: string; line: string } | null;
+  /** Routers by management IP; without one, the gateways, said as such. */
+  routers: { address: string; name: string }[];
+  gateways: string[];
+  dns: { address: string; name: string | null }[];
+  wifis: { ssid: string; password: string | null }[];
+}
+
+export type Item =
+  | { kind: "head"; net: SheetNetwork; h: number }
+  | { kind: "cont"; net: SheetNetwork; h: number }
+  | { kind: "row"; row: SheetRow; h: number }
+  | { kind: "empty"; h: number }
+  | { kind: "dhcp"; lines: string[]; h: number }
+  | { kind: "gap"; h: number };
+
+export interface SheetPage {
+  first: boolean;
+  columns: Item[][];
+}
+
+export interface SiteSheet {
+  site: SiteModel["site"];
+  wayOut: WayOut;
+  networks: SheetNetwork[];
+  pages: SheetPage[];
+  /** Addresses listed, for the options column. */
+  rows: number;
+}
+
+const APPLIANCE_TAG = { router: "RTR", switch: "SW", ap: "AP" } as const;
+
+function note(a: NetworkAddress, host: HostOverview | undefined, m: InfraModel): string {
+  if (a.kind === "host" && host) {
+    if (host.kind === "virtual") {
+      const node = currentNodeId(host);
+      if (node) return `on ${m.hostById.get(node)?.hostname ?? "a node"}`;
+      return host.parent_host_ids.length > 1 ? `any of ${host.parent_host_ids.length} nodes` : "";
+    }
+    return host.role ? ROLE_META[host.role].label : "";
+  }
+  if (a.kind === "vip") return a.cluster?.name ?? "";
+  if (a.kind === "appliance") return a.model ?? "";
+  return "";
+}
+
+/** The rows of one network: `addresses` as the API sorts them, joined to the
+ *  host overview for a note; network / broadcast are left out. */
+export function sheetRows(addresses: NetworkAddress[], m: InfraModel, o: SheetOptions): SheetRow[] {
+  const rows: SheetRow[] = [];
+  for (const a of addresses) {
+    if (a.kind === "reserved") continue;
+    // The gateway is printed whatever owns it.
+    if (!a.gateway && a.kind === "host" && a.host_kind === "virtual" && !o.vms) continue;
+    if (!a.gateway && a.kind === "vip" && !o.vips) continue;
+    const host = a.host_id ? m.hostById.get(a.host_id) : undefined;
+    const app = a.appliance_id ? m.applianceById.get(a.appliance_id) : undefined;
+    const tag: Tag | null =
+      a.kind === "vip"
+        ? "VIP"
+        : a.kind === "appliance"
+          ? app
+            ? APPLIANCE_TAG[app.kind]
+            : null
+          : a.kind === "reservation"
+            ? "RES"
+            : a.kind === "host" && a.host_kind === "virtual"
+              ? "VM"
+              : null;
+    rows.push({
+      ip: a.ip,
+      name: a.kind === "gateway" ? "gateway" : a.kind === "reservation" ? "reserved" : (a.hostname ?? ""),
+      iface: host && host.interfaces.filter((i) => i.ip).length > 1 ? a.interface : null,
+      tag,
+      gateway: a.gateway,
+      note: a.kind === "reservation" ? (a.label ?? "") : note(a, host, m),
+      mac: a.mac,
+    });
+  }
+  return rows;
+}
+
+/** Hosts with a DHCP interface on the network, by name. */
+export function dhcpClients(network: Network, m: InfraModel, o: SheetOptions): string[] {
+  if (!o.dhcp) return [];
+  const names = new Set<string>();
+  for (const h of m.hostById.values()) {
+    if (h.kind === "virtual" && !o.vms) continue;
+    if (h.interfaces.some((i) => i.addressing === "dhcp" && i.network?.id === network.id)) names.add(h.hostname);
+  }
+  return [...names].sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" }));
+}
+
+function wayOut(s: SiteModel, nets: SheetNetwork[], wifis: Map<string, Wifi>, o: SheetOptions): WayOut {
+  const site = s.site;
+  const address = site.current_public_ip ?? site.public_subnet ?? null;
+  const sub = site.download_mbps || site.upload_mbps ? `${site.download_mbps ?? "–"} ↓ / ${site.upload_mbps ?? "–"} ↑ Mbit/s` : null;
+  // A DNS server is named by whoever owns its address on this site's networks.
+  const owner = new Map<string, string>();
+  for (const n of nets) for (const r of n.rows) if (r.name && r.tag !== "RES" && !owner.has(r.ip)) owner.set(r.ip, r.name);
+  const dns = [...new Set(nets.flatMap((n) => n.network.dhcp_dns ?? []))];
+  const wifiIds = [...new Set(nets.map((n) => n.network.wifi_id).filter((id): id is string => !!id))];
+  return {
+    internet: address ? { address, line: [site.latest_speedtest?.isp, sub].filter(Boolean).join(" · ") } : null,
+    routers: s.appliances.filter((a) => a.kind === "router" && a.management_ip).map((a) => ({ address: a.management_ip!, name: a.name })),
+    gateways: [...new Set(nets.map((n) => n.network.gateway).filter((g): g is string => !!g))],
+    dns: dns.map((address) => ({ address, name: owner.get(address) ?? null })),
+    wifis: wifiIds.flatMap((id) => {
+      const w = wifis.get(id);
+      return w ? [{ ssid: w.ssid, password: o.wifiPasswords ? (w.password ?? null) : null }] : [];
+    }),
+  };
+}
+
+/** The DHCP names after "On DHCP · N", wrapped at a character count (the
+ *  line is mono, so the count is exact). */
+export function wrapNames(names: string[], chars = DHCP_CHARS): string[] {
+  const lines: string[] = [];
+  let line = `On DHCP · ${names.length}  `;
+  names.forEach((n, i) => {
+    const word = n + (i < names.length - 1 ? ", " : "");
+    if (line.length + word.length > chars && line.trim().length) {
+      lines.push(line.trimEnd());
+      line = "";
+    }
+    line += word;
+  });
+  if (line.trim()) lines.push(line.trimEnd());
+  return lines;
+}
+
+interface Block {
+  head: Item;
+  cont: Item;
+  rows: Item[];
+  tail: Item;
+}
+
+function blocks(nets: SheetNetwork[]): Block[] {
+  return nets.map((net) => {
+    const lines = net.dhcp.length ? wrapNames(net.dhcp) : [];
+    return {
+      head: { kind: "head", net, h: MM.netTop + MM.netBar + MM.netMeta },
+      cont: { kind: "cont", net, h: MM.netTop + MM.netBar },
+      rows: net.rows.length ? net.rows.map((row): Item => ({ kind: "row", row, h: MM.row })) : [{ kind: "empty", h: MM.row }],
+      tail: lines.length ? { kind: "dhcp", lines, h: MM.dhcpTop + MM.dhcpBottom + lines.length * MM.dhcpLine } : { kind: "gap", h: MM.gap },
+    };
+  });
+}
+
+const EPS = 0.01;
+
+/** Blocks into columns into pages. A block breaks between rows and repeats
+ *  its head ("cont.") at the top of the next column; a head always takes its
+ *  first `keep` rows with it. `cap` shortens the columns of page `cap.page`
+ *  (the last-page balance). */
+function flow(bs: Block[], cap: { page: number; h: number } | null, keep = 2): SheetPage[] {
+  const pages: SheetPage[] = [];
+  let ci = 0;
+  let used = 0;
+  const newPage = () => pages.push({ first: pages.length === 0, columns: Array.from({ length: MM.columns }, () => []) });
+  newPage();
+  const col = () => pages[pages.length - 1].columns[ci];
+  const room = () => {
+    const page = pages.length - 1;
+    const full = pages[page].first ? FIRST_H : BODY_H;
+    return (cap && cap.page === page ? Math.min(cap.h, full) : full) - used;
+  };
+  const next = () => {
+    ci++;
+    if (ci >= MM.columns) {
+      newPage();
+      ci = 0;
+    }
+    used = 0;
+  };
+  const put = (items: Item[]) => {
+    const h = items.reduce((t, i) => t + i.h, 0);
+    // An empty column takes anything: an item taller than a column would loop.
+    if (h > room() + EPS && col().length) next();
+    col().push(...items);
+    used += h;
+  };
+  for (const b of bs) {
+    const m = Math.min(keep, b.rows.length);
+    put([b.head, ...b.rows.slice(0, m)]);
+    for (const r of b.rows.slice(m)) {
+      if (r.h > room() + EPS) {
+        next();
+        put([b.cont]);
+      }
+      put([r]);
+    }
+    // A DHCP line never starts a column alone: it takes the network's head.
+    if (b.tail.kind === "dhcp" && b.tail.h > room() + EPS) {
+      next();
+      put([b.cont]);
+    }
+    put([b.tail]);
+  }
+  return pages;
+}
+
+/** Pages, the last one balanced: the shortest column height that still
+ *  keeps the same number of pages. */
+export function paginate(nets: SheetNetwork[]): SheetPage[] {
+  const bs = blocks(nets);
+  const pages = flow(bs, null);
+  const last = pages.length - 1;
+  if (pages[last].columns.every((c) => c.length)) return pages;
+  let lo = 10;
+  let hi = pages[last].first ? FIRST_H : BODY_H;
+  while (hi - lo > 1) {
+    const mid = (lo + hi) / 2;
+    if (flow(bs, { page: last, h: mid }).length > pages.length) lo = mid;
+    else hi = mid;
+  }
+  return flow(bs, { page: last, h: hi });
+}
+
+export function buildSiteSheet(s: SiteModel, m: InfraModel, addresses: Map<string, NetworkAddress[]>, wifis: Map<string, Wifi>, o: SheetOptions): SiteSheet {
+  const networks = s.networks.map(
+    (network): SheetNetwork => ({
+      network,
+      ssid: network.wifi_id ? (wifis.get(network.wifi_id)?.ssid ?? null) : null,
+      rows: sheetRows(addresses.get(network.id) ?? [], m, o),
+      dhcp: dhcpClients(network, m, o),
+    })
+  );
+  return {
+    site: s.site,
+    wayOut: wayOut(s, networks, wifis, o),
+    networks,
+    pages: paginate(networks),
+    rows: networks.reduce((t, n) => t + n.rows.length, 0),
+  };
+}
+
+/** Several addresses in one box: the first in full, each next one only
+ *  from where it differs (`10.20.10.53 · .54`). */
+export function compactAddresses(ips: string[]): string {
+  return ips
+    .map((ip, i) => {
+      if (i === 0) return ip;
+      const a = ips[0].split(".");
+      const b = ip.split(".");
+      if (a.length !== 4 || b.length !== 4) return ip;
+      let k = 0;
+      while (k < 3 && a[k] === b[k]) k++;
+      return k ? `.${b.slice(k).join(".")}` : ip;
+    })
+    .join(" · ");
+}
+
+/** The host part of an address inside its subnet, for the DHCP range:
+ *  `.100` on a /24, `.1.31` on a /16-/23, the whole address otherwise. */
+export function hostPart(ip: string, subnet: string): string {
+  const prefix = Number(subnet.split("/")[1]);
+  const o = ip.split(".");
+  if (o.length !== 4 || Number.isNaN(prefix)) return ip;
+  return prefix >= 24 ? `.${o[3]}` : prefix >= 16 ? `.${o[2]}.${o[3]}` : ip;
+}

@@ -1,0 +1,408 @@
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+import { useQueries, useQuery } from "@tanstack/react-query";
+import { Spinner } from "@heroui/react";
+import { ListOrdered, RefreshCw } from "lucide-react";
+import { QRCodeSVG } from "qrcode.react";
+
+import { listNetworkAddresses } from "@/api/endpoints/networks";
+import { listWifis } from "@/api/endpoints/wifis";
+import type { NetworkAddress, Wifi } from "@/api/schemas";
+import { EmptyState } from "@/components/common/EmptyState";
+import { eyebrow, section } from "@/components/common/Section";
+import { ToggleSwitch } from "@/components/ui/fields";
+import type { InfraModel, SiteModel } from "@/lib/infra/model";
+import { buildSiteSheet, compactAddresses, hostPart, MM, type Item, type SheetNetwork, type SheetOptions, type SheetPage, type SiteSheet, type Tag } from "@/lib/infra/sheet";
+import { usePersistedChoice } from "@/lib/usePersistedChoice";
+
+const ON_OFF = ["on", "off"] as const;
+/** One option, kept per viewer in localStorage. */
+function useFlag(key: keyof SheetOptions, fallback: boolean) {
+  const [v, set] = usePersistedChoice(`ipmaze.infra.sheet.${key}`, ON_OFF, fallback ? "on" : "off");
+  return [v === "on", (b: boolean) => set(b ? "on" : "off")] as const;
+}
+
+const OPTIONS: { key: keyof SheetOptions; label: string; hint: string }[] = [
+  { key: "vms", label: "Virtual machines", hint: "Listed with the node they run on." },
+  { key: "vips", label: "VIPs", hint: "Floating addresses, with their cluster." },
+  { key: "dhcp", label: "DHCP clients", hint: "By name only: the DHCP server owns their address." },
+  { key: "mac", label: "MAC addresses", hint: "To rebuild DHCP reservations. A sheet on a wall is public." },
+  { key: "wifiPasswords", label: "Wi-Fi passwords", hint: "Off: anyone at the wall could join." },
+];
+
+const mm = (n: number) => `${n}mm`;
+/** A millimetre in CSS px: the preview scales the paper to the pane. */
+const PX_PER_MM = 96 / 25.4;
+const PAGE_GAP = 18;
+const nowrap = "overflow-hidden text-ellipsis whitespace-nowrap";
+
+/**
+ * The Sheet view of /infrastructure (#263): a printable A4 IP directory of
+ * the shown sites. The options sit on the left, the pages on the right,
+ * scaled to the pane; the same pages are portalled to <body> for the
+ * browser's print (`.print-only.print-sheet` in globals.css).
+ */
+export function IpSheet({ model, sites, version }: { model: InfraModel; sites: SiteModel[]; version: string | null }) {
+  const opts: Record<keyof SheetOptions, ReturnType<typeof useFlag>> = {
+    vms: useFlag("vms", true),
+    vips: useFlag("vips", true),
+    dhcp: useFlag("dhcp", true),
+    mac: useFlag("mac", false),
+    wifiPasswords: useFlag("wifiPasswords", false),
+  };
+  const options: SheetOptions = {
+    vms: opts.vms[0],
+    vips: opts.vips[0],
+    dhcp: opts.dhcp[0],
+    mac: opts.mac[0],
+    wifiPasswords: opts.wifiPasswords[0],
+  };
+  const optionsKey = JSON.stringify(options);
+
+  const networks = useMemo(() => sites.flatMap((s) => s.networks), [sites]);
+  // The Networks page's own query and cache key, one per network.
+  const addressQs = useQueries({
+    queries: networks.map((n) => ({ queryKey: ["networks", n.id, "addresses"], queryFn: () => listNetworkAddresses(n.id) })),
+  });
+  const wifisQ = useQuery({ queryKey: ["wifis"], queryFn: listWifis });
+  const loading = wifisQ.isLoading || addressQs.some((q) => q.isLoading);
+  const failed = [wifisQ, ...addressQs].find((q) => q.error);
+  const stamp = addressQs.map((q) => q.dataUpdatedAt).join(",");
+
+  const sheets = useMemo(() => {
+    if (loading) return [];
+    const addresses = new Map<string, NetworkAddress[]>();
+    networks.forEach((n, i) => addressQs[i]?.data && addresses.set(n.id, addressQs[i].data!));
+    const wifis = new Map<string, Wifi>((wifisQ.data ?? []).map((w) => [w.id, w]));
+    return sites.map((s) => buildSiteSheet(s, model, addresses, wifis, JSON.parse(optionsKey) as SheetOptions));
+    // `stamp` stands for the address queries' data (a new array each render).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loading, sites, networks, model, wifisQ.data, stamp, optionsKey]);
+  const total = sheets.reduce((t, s) => t + s.pages.length, 0);
+  const rows = sheets.reduce((t, s) => t + s.rows, 0);
+  const printed = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date());
+
+  const pages = sheets.flatMap((s) =>
+    s.pages.map((p, i) => <Page key={`${s.site.id}-${i}`} sheet={s} page={p} n={i + 1} of={s.pages.length} printed={printed} version={version} mac={options.mac} />)
+  );
+
+  // The paper keeps its size; the preview scales it to the pane's width.
+  const pane = useRef<HTMLDivElement>(null);
+  const [scale, setScale] = useState(1);
+  useEffect(() => {
+    const el = pane.current;
+    if (!el) return;
+    const fit = () => setScale(Math.min(1, (el.clientWidth - 32) / (MM.pageW * PX_PER_MM)));
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const ready = !loading && !failed && networks.length > 0;
+
+  return (
+    <div className="mb-4 flex min-h-0 flex-1 flex-col gap-4 md:flex-row">
+      <div className="flex shrink-0 flex-col gap-3 md:w-[300px]">
+        <div className={`${section} px-4 py-3.5`}>
+          <h2 className={`${eyebrow} mb-3`}>On the sheet</h2>
+          <div className="flex flex-col gap-3">
+            {OPTIONS.map((o) => {
+              const [on, set] = opts[o.key];
+              const warn = o.key === "wifiPasswords" && on;
+              return (
+                <ToggleSwitch key={o.key} size="sm" isSelected={on} onValueChange={set}>
+                  <span className="flex flex-col">
+                    <span className="text-[13px] text-default-700">{o.label}</span>
+                    <span className={`text-xs ${warn ? "text-warning" : "text-default-400"}`}>{warn ? "Printed in clear on the first page." : o.hint}</span>
+                  </span>
+                </ToggleSwitch>
+              );
+            })}
+          </div>
+        </div>
+        {ready && (
+          <p className="px-1 text-xs leading-relaxed text-default-400">
+            <span className="font-mono text-default-600">{total}</span> {total === 1 ? "page" : "pages"} of A4 · <span className="font-mono text-default-600">{rows}</span>{" "}
+            addresses, network by network, in address order. In the print dialog pick A4 and no margins.
+          </p>
+        )}
+      </div>
+
+      <div
+        ref={pane}
+        className="relative min-h-[420px] flex-1 overflow-auto rounded-[20px] border border-foreground/[0.08] bg-default-100/60 p-4 max-md:-mx-4 max-md:rounded-none max-md:border-x-0"
+      >
+        {loading ? (
+          <div className="flex h-full items-center justify-center">
+            <Spinner color="accent" size="lg" />
+          </div>
+        ) : failed ? (
+          <EmptyState
+            icon={<ListOrdered size={22} aria-hidden />}
+            title="Couldn't load the addresses"
+            description={(failed.error as Error).message}
+            action={{ label: "Retry", icon: <RefreshCw size={14} />, onClick: () => [wifisQ, ...addressQs].forEach((q) => void q.refetch()) }}
+          />
+        ) : !networks.length ? (
+          <EmptyState icon={<ListOrdered size={22} aria-hidden />} title="No networks here" description="The sheet lists the addresses of a site's networks." />
+        ) : (
+          <div className="mx-auto" style={{ width: MM.pageW * PX_PER_MM * scale, height: (total * (MM.pageH * PX_PER_MM + PAGE_GAP) - PAGE_GAP) * scale }}>
+            <div className="flex origin-top-left flex-col" style={{ gap: PAGE_GAP, transform: `scale(${scale})`, width: MM.pageW * PX_PER_MM }}>
+              {pages}
+            </div>
+          </div>
+        )}
+      </div>
+
+      {ready &&
+        createPortal(
+          <div className="print-only print-sheet">
+            <style>{"@page { size: A4; margin: 0; }"}</style>
+            {pages}
+          </div>,
+          document.body
+        )}
+    </div>
+  );
+}
+
+function TagMark({ tag, inverse }: { tag: Tag; inverse?: boolean }) {
+  return (
+    <span
+      className={`inline-block rounded-[0.8mm] border border-black font-mono font-semibold ${inverse ? "bg-black text-white" : ""}`}
+      style={{ fontSize: mm(2.1), lineHeight: 1.25, padding: "0 0.7mm", borderWidth: "0.2mm", marginRight: "0.6mm" }}
+    >
+      {tag}
+    </span>
+  );
+}
+
+/** One A4 page, black on white, in millimetres — never themed. */
+function Page({ sheet, page, n, of, printed, version, mac }: { sheet: SiteSheet; page: SheetPage; n: number; of: number; printed: string; version: string | null; mac: boolean }) {
+  const url = `${window.location.origin}/infrastructure?view=sheet&site=${sheet.site.id}`;
+  const count = sheet.networks.length;
+  return (
+    <div
+      className="sheet-page relative flex shrink-0 flex-col overflow-hidden bg-white font-sans text-black shadow-lg"
+      style={{ width: mm(MM.pageW), height: mm(MM.pageH), padding: `${mm(MM.padTop)} ${mm(MM.padX)} ${mm(MM.padBottom)}`, fontSize: mm(2.9), lineHeight: 1.3 }}
+    >
+      {/* MM.head is the header AND the 3 mm under its rule. */}
+      <header className="flex shrink-0 items-start" style={{ height: mm(MM.head - 3), gap: mm(4), paddingBottom: mm(2.5), borderBottom: "0.5mm solid #000" }}>
+        <div className="min-w-0 flex-1">
+          <h2 className={`font-bold ${nowrap}`} style={{ fontSize: mm(6.4), lineHeight: 1.1, letterSpacing: "-0.02em" }}>
+            {sheet.site.name}
+          </h2>
+          <p style={{ fontSize: mm(2.8), marginTop: mm(1.2) }}>
+            IP addresses · {count} {count === 1 ? "network" : "networks"}
+            {page.first ? "" : " · cont."}
+          </p>
+        </div>
+        <div className="text-right" style={{ fontSize: mm(2.5), lineHeight: 1.45 }}>
+          Printed <b style={{ fontSize: mm(3) }}>{printed}</b>
+          <br />
+          {version ? `IPMaze ${version} · ` : ""}page {n} of {of}
+          <br />
+          Scan for the live sheet →
+        </div>
+        <QRCodeSVG value={url} level="M" marginSize={0} style={{ width: mm(13.5), height: mm(13.5), flex: "none" }} />
+      </header>
+      <div className="shrink-0" style={{ height: mm(3) }} />
+
+      {page.first && <WayOutStrip sheet={sheet} />}
+
+      <div className="flex min-h-0 flex-1" style={{ gap: mm(MM.colGap) }}>
+        {page.columns.map((col, i) => (
+          <div key={i} className="min-w-0 flex-1 overflow-hidden">
+            {col.map((it, j) => (
+              <SheetItem key={j} item={it} mac={mac} />
+            ))}
+          </div>
+        ))}
+      </div>
+
+      <footer className="flex shrink-0 items-end justify-between" style={{ height: mm(MM.foot), borderTop: "0.2mm solid #000", fontSize: mm(2.3), gap: mm(4) }}>
+        <span>
+          <TagMark tag="GW" inverse /> gateway · <TagMark tag="RTR" /> router · <TagMark tag="SW" /> switch · <TagMark tag="AP" /> access point · <TagMark tag="VIP" />{" "}
+          floating · <TagMark tag="VM" /> virtual machine · <TagMark tag="RES" /> reserved
+        </span>
+        <span className="shrink-0">What IPMaze records, not a live scan.</span>
+      </footer>
+    </div>
+  );
+}
+
+function StripBox({ label, value, line, first }: { label: string; value: ReactNode; line: ReactNode; first: boolean }) {
+  return (
+    <div className="min-w-0 flex-1" style={{ padding: `${mm(2)} ${mm(2.6)}`, borderLeft: first ? undefined : "0.2mm solid #000" }}>
+      <div className="font-bold uppercase" style={{ fontSize: mm(2.1), letterSpacing: "0.14em" }}>
+        {label}
+      </div>
+      <div className={`font-mono font-semibold ${nowrap}`} style={{ fontSize: mm(3.6), margin: `${mm(0.8)} 0 ${mm(0.4)}` }}>
+        {value}
+      </div>
+      <div className={nowrap} style={{ fontSize: mm(2.3) }}>
+        {line}
+      </div>
+    </div>
+  );
+}
+
+/** The way out, first page only: the public address, the router (or the
+ *  bare gateway, said as such), DNS, the SSIDs — each only when recorded. */
+function WayOutStrip({ sheet }: { sheet: SiteSheet }) {
+  const w = sheet.wayOut;
+  const boxes: { key: string; label: string; value: ReactNode; line: ReactNode }[] = [];
+  if (w.internet) boxes.push({ key: "i", label: "Internet", value: w.internet.address, line: w.internet.line });
+  if (w.routers.length)
+    boxes.push({ key: "r", label: w.routers.length > 1 ? "Routers" : "Router", value: compactAddresses(w.routers.map((r) => r.address)), line: w.routers.map((r) => r.name).join(" · ") });
+  else if (w.gateways.length) boxes.push({ key: "g", label: w.gateways.length > 1 ? "Gateways" : "Gateway", value: compactAddresses(w.gateways), line: "no router recorded" });
+  if (w.dns.length) boxes.push({ key: "d", label: "DNS", value: compactAddresses(w.dns.map((d) => d.address)), line: w.dns.map((d) => d.name ?? "—").join(" · ") });
+  if (w.wifis.length)
+    boxes.push({
+      key: "w",
+      label: "Wi-Fi",
+      value: <span className="font-sans">{w.wifis.map((x) => x.ssid).join(" · ")}</span>,
+      line: w.wifis.some((x) => x.password) ? <span className="font-mono">{w.wifis.map((x) => x.password ?? "—").join(" · ")}</span> : "passwords not printed",
+    });
+  if (!boxes.length) boxes.push({ key: "n", label: "Way out", value: "—", line: "no public address, router, gateway or DNS recorded" });
+  return (
+    <div className="flex shrink-0 overflow-hidden" style={{ height: mm(MM.strip), marginBottom: mm(MM.stripGap), border: "0.4mm solid #000", borderRadius: mm(2) }}>
+      {boxes.map((b, i) => (
+        <StripBox key={b.key} label={b.label} value={b.value} line={b.line} first={i === 0} />
+      ))}
+    </div>
+  );
+}
+
+function NetHead({ net, cont }: { net: SheetNetwork; cont?: boolean }) {
+  const n = net.network;
+  const meta: ReactNode[] = [
+    n.gateway ? (
+      <>
+        gw <b className="font-mono font-semibold">{n.gateway}</b>
+      </>
+    ) : (
+      "no gateway"
+    ),
+  ];
+  if (n.dhcp_dns?.length) meta.push(`DNS ${n.dhcp_dns.join(", ")}`);
+  if (n.dhcp_start && n.dhcp_end) meta.push(`DHCP ${hostPart(n.dhcp_start, n.subnet)}–${hostPart(n.dhcp_end, n.subnet)}`);
+  if (net.ssid)
+    meta.push(
+      <>
+        Wi-Fi <b>{net.ssid}</b>
+      </>
+    );
+  const name = [n.description, cont ? "cont." : null].filter(Boolean).join(" · ");
+  return (
+    <div style={{ paddingTop: mm(MM.netTop) }}>
+      <div className="flex items-center bg-black text-white" style={{ height: mm(MM.netBar), padding: `0 ${mm(1.8)}`, gap: mm(2), borderRadius: mm(1) }}>
+        <b className="shrink-0 font-mono" style={{ fontSize: mm(3.3) }}>
+          {n.subnet}
+        </b>
+        {n.vlan != null && !cont && (
+          <span className="shrink-0 font-mono" style={{ fontSize: mm(2.5) }}>
+            VLAN {n.vlan}
+          </span>
+        )}
+        <span className={`ml-auto font-semibold ${nowrap}`} style={{ fontSize: mm(2.7) }}>
+          {name}
+        </span>
+      </div>
+      {!cont && (
+        <div className={nowrap} style={{ height: mm(MM.netMeta), fontSize: mm(2.35), padding: `${mm(0.8)} ${mm(1.8)} 0`, borderBottom: "0.3mm solid #000" }}>
+          {meta.map((m, i) => (
+            <span key={i}>
+              {i > 0 && " · "}
+              {m}
+            </span>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function SheetItem({ item, mac }: { item: Item; mac: boolean }) {
+  switch (item.kind) {
+    case "head":
+      return <NetHead net={item.net} />;
+    case "cont":
+      return <NetHead net={item.net} cont />;
+    case "gap":
+      return <div style={{ height: mm(item.h) }} />;
+    case "empty":
+      return (
+        <div className="italic" style={{ height: mm(item.h), fontSize: mm(2.4), padding: `${mm(0.9)} ${mm(1.8)} 0` }}>
+          No address recorded
+        </div>
+      );
+    case "dhcp":
+      return (
+        <div className="font-mono" style={{ height: mm(item.h), fontSize: mm(MM.dhcpFont), padding: `${mm(MM.dhcpTop)} ${mm(1.8)} 0` }}>
+          {item.lines.map((l, i) => {
+            // The first line opens with "On DHCP · N", set in bold.
+            const cut = i === 0 ? l.indexOf("  ") : -1;
+            return (
+              <div key={i} className="whitespace-pre" style={{ height: mm(MM.dhcpLine), lineHeight: mm(MM.dhcpLine) }}>
+                {cut > 0 ? (
+                  <>
+                    <b>{l.slice(0, cut)}</b>
+                    {l.slice(cut)}
+                  </>
+                ) : (
+                  l
+                )}
+              </div>
+            );
+          })}
+        </div>
+      );
+    case "row": {
+      const r = item.row;
+      const last = r.ip.lastIndexOf(".");
+      return (
+        <div
+          className="grid items-center whitespace-nowrap"
+          style={{
+            height: mm(item.h),
+            gridTemplateColumns: mac ? "23mm 25mm 27mm 1fr" : "24mm 30mm 13mm 1fr",
+            gap: mm(1.2),
+            padding: `0 ${mm(1.8)}`,
+            borderBottom: "0.15mm solid #bbb",
+            fontSize: mm(2.7),
+            background: r.gateway ? "#eee" : undefined,
+          }}
+        >
+          <span className="font-mono" style={{ fontSize: mm(2.8) }}>
+            {r.ip.slice(0, last + 1)}
+            <b>{r.ip.slice(last + 1)}</b>
+          </span>
+          <span className={`font-mono font-medium ${nowrap}`}>
+            {r.name}
+            {r.iface && (
+              <span className="font-normal" style={{ fontSize: mm(2.3), color: "#555" }}>
+                {" "}
+                {r.iface}
+              </span>
+            )}
+          </span>
+          {mac && (
+            <span className={`font-mono ${nowrap}`} style={{ fontSize: mm(2.3) }}>
+              {r.mac ?? ""}
+            </span>
+          )}
+          <span className={nowrap}>
+            {r.gateway && <TagMark tag="GW" inverse />}
+            {r.tag && <TagMark tag={r.tag} />}
+          </span>
+          {!mac && (
+            <span className={nowrap} style={{ fontSize: mm(2.3), color: "#444" }}>
+              {r.note}
+            </span>
+          )}
+        </div>
+      );
+    }
+  }
+}

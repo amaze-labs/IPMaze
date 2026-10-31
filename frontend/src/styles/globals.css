@@ -745,4 +745,27 @@ html.light::before {
   body {
     background: #fff !important;
   }
+  /* The IP sheet (#263) is several A4 pages: the portal grows with them, and
+     each page is exactly one sheet of paper (100vh, not 297mm, for the same
+     px rounding as above). Block children, or break-after is ignored. */
+  .print-only.print-sheet {
+    width: auto;
+    height: auto;
+    overflow: visible;
+  }
+  .print-sheet .sheet-page {
+    width: 100vw !important;
+    height: 100vh !important;
+    box-shadow: none !important;
+    break-after: page;
+  }
+  .print-sheet .sheet-page:last-child {
+    break-after: auto;
+  }
+}
+/* The sheet's black heads and grey gateway rows are backgrounds, which the
+   print dialog drops unless asked ("Background graphics" is off by default). */
+.sheet-page {
+  print-color-adjust: exact;
+  -webkit-print-color-adjust: exact;
 }
