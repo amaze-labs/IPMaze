@@ -33,7 +33,8 @@ export const MM = {
   head: 21,
   strip: 19,
   stripGap: 4,
-  foot: 6,
+  /** Two lines: the legend beside "not a live scan" and the signature. */
+  foot: 8,
   colGap: 5,
   columns: 2,
   /** A network's head: top margin + black bar + the meta line. */

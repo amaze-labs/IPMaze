@@ -47,6 +47,10 @@ export const LOGO_FILE_ID = "ipmaze-logo";
 /** Where an exported drawing says it came from (#221). */
 export const PROJECT_URL = "https://github.com/amaze-labs/IPMaze";
 
+/** The signature of every Infrastructure output (#221, #266): a drawing's
+ *  header and the printed IP sheet's footer. No version → no version. */
+export const madeWith = (version: string | null) => `Made with IPMaze${version ? ` ${version}` : ""} · ${PROJECT_URL.replace(/^https:\/\//, "")}`;
+
 /** Width of a one-line text in Excalifont, a little generous: boxes are
  *  sized from it so a name is never cut or spills out of its box. */
 /**
@@ -138,8 +142,7 @@ export class Drawing {
    *  element, so every export carries it; the URL is readable in a static
    *  export and opens through `customData.href` in the canvas. */
   sign(x: number, y: number, size: number): El {
-    const v = this.version ? ` ${this.version}` : "";
-    return this.text({ x, y, text: `Made with IPMaze${v} · ${PROJECT_URL.replace(/^https:\/\//, "")}`, size, color: COL.mute, link: PROJECT_URL });
+    return this.text({ x, y, text: madeWith(this.version), size, color: COL.mute, link: PROJECT_URL });
   }
 
   /** A text centred on x. */

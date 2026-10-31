@@ -11,6 +11,7 @@ import type { NetworkAddress, Wifi } from "@/api/schemas";
 import { EmptyState } from "@/components/common/EmptyState";
 import { eyebrow, section } from "@/components/common/Section";
 import { ToggleSwitch } from "@/components/ui/fields";
+import { madeWith } from "@/lib/infra/draw";
 import type { InfraModel, SiteModel } from "@/lib/infra/model";
 import { buildSiteSheet, compactAddresses, hostPart, MM, type Item, type SheetNetwork, type SheetOptions, type SheetPage, type SiteSheet, type Tag } from "@/lib/infra/sheet";
 import { usePersistedChoice } from "@/lib/usePersistedChoice";
@@ -204,7 +205,7 @@ function Page({ sheet, page, n, of, printed, version, mac }: { sheet: SiteSheet;
         <div className="text-right" style={{ fontSize: mm(2.5), lineHeight: 1.45 }}>
           Printed <b style={{ fontSize: mm(3) }}>{printed}</b>
           <br />
-          {version ? `IPMaze ${version} · ` : ""}page {n} of {of}
+          Page {n} of {of}
           <br />
           Scan to open the site →
         </div>
@@ -229,7 +230,11 @@ function Page({ sheet, page, n, of, printed, version, mac }: { sheet: SiteSheet;
           <TagMark tag="GW" inverse /> gateway · <TagMark tag="RTR" /> router · <TagMark tag="SW" /> switch · <TagMark tag="AP" /> access point · <TagMark tag="VIP" />{" "}
           floating · <TagMark tag="VM" /> virtual machine · <TagMark tag="RES" /> reserved
         </span>
-        <span className="shrink-0">What IPMaze records, not a live scan.</span>
+        <span className="shrink-0 text-right">
+          What IPMaze records, not a live scan.
+          <br />
+          {madeWith(version)}
+        </span>
       </footer>
     </div>
   );
