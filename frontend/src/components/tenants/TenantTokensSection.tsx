@@ -20,7 +20,7 @@ import {
 } from "@/api/endpoints/tenants";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { CopyableValue } from "@/components/common/CopyableValue";
-import { Section } from "@/components/common/Section";
+import { ModalSection } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
 import { SelectInput, SelectItem, TextInput, fieldLabel } from "@/components/ui/fields";
 
@@ -94,11 +94,11 @@ export function TenantTokensSection({ tenantId }: TenantTokensSectionProps) {
   });
 
   return (
-    <Section
+    <ModalSection
       title="Service accounts & API tokens"
-      right={tokens.length > 0 ? tokens.length : undefined}
+      right={tokens.length > 0 ? <span className="text-xs text-default-400">{tokens.length}</span> : undefined}
     >
-      <p className="text-xs leading-relaxed text-default-500 mb-5">
+      <p className="-mt-2 text-xs leading-relaxed text-default-500">
         Long-lived tokens for automation, CLIs and agents. Each carries the
         chosen role within{" "}
         <span className="text-foreground font-medium">this tenant only</span>{" "}
@@ -108,7 +108,7 @@ export function TenantTokensSection({ tenantId }: TenantTokensSectionProps) {
       {/* Create token */}
       <form
         onSubmit={handleSubmit((data) => createMutation.mutate(data))}
-        className="flex flex-col sm:flex-row gap-2 mb-5"
+        className="flex flex-col sm:flex-row gap-2"
       >
         <div className="flex-1">
           <Controller
@@ -270,6 +270,6 @@ export function TenantTokensSection({ tenantId }: TenantTokensSectionProps) {
         icon={<Trash2 size={18} strokeWidth={2} />}
         isLoading={revokeMutation.isPending}
       />
-    </Section>
+    </ModalSection>
   );
 }

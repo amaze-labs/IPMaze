@@ -23,7 +23,7 @@ Account*.
 
 ## Two-factor authentication
 
-Any local user can add a second step from *Settings → Account → Two-factor
+Any local user can add a second step from *Settings → Security → Two-factor
 authentication*: scan the QR code with an authenticator app (anything that
 speaks TOTP — 1Password, Bitwarden, Google Authenticator, Authy, …), confirm
 one code, and keep the ten **recovery codes** shown once. From then on login
@@ -110,7 +110,7 @@ authenticate with a token instead of a session:
 curl -H "Authorization: Bearer ipmz_…" https://ipmaze.example.com/api/sites
 ```
 
-- **Personal token** (`ipmz_…`) — *Settings → Account → API token*. It acts as
+- **Personal token** (`ipmz_…`) — *Settings → API token*. It acts as
   you, on your personal workspace and on every shared one you belong to (pick
   one with the `X-Tenant-ID` header, see [API](api.md#workspaces-in-the-api)).
   It never expires and skips two-factor; rotate or revoke it from the same
@@ -130,10 +130,10 @@ Every account has a **personal workspace**. To share data, create a
 **tenant** — a shared workspace — from the workspace switcher at the top of
 the sidebar (*Create tenant*), or turn your personal workspace into one with
 everything in it (*Settings → Data → Convert to tenant*). The switcher moves
-between your workspaces; *Settings → Account → Default workspace* picks the
+between your workspaces; *Settings → Profile → Default workspace* picks the
 one that opens after login.
 
-In the tenant's settings (*Manage tenant*), an admin adds members by username
+In the workspace settings (*Manage tenant* in the switcher), an admin adds members by username
 or email and gives each a role:
 
 | Role | Can |

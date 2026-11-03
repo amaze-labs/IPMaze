@@ -38,6 +38,7 @@ import { getNavLinks } from "@/api/endpoints/ui";
 import { SearchTrigger } from "@/components/common/SearchTrigger";
 import { SettingsModal } from "./SettingsModal";
 import { TenantSwitcher } from "./TenantSwitcher";
+import { TenantSettingsModal } from "@/components/tenants/TenantSettingsModal";
 import { CreateTenantModal } from "./CreateTenantModal";
 
 /**
@@ -122,6 +123,8 @@ export function Sidebar({
   const location = useLocation();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [createTenantOpen, setCreateTenantOpen] = useState(false);
+  // The workspace whose settings are open (null = closed).
+  const [managedTenantId, setManagedTenantId] = useState<string | null>(null);
 
   // The site the user is working in, carried into the entries that can be
   // narrowed by it. Read from the URL, never stored: opening a site sets
@@ -223,6 +226,7 @@ export function Sidebar({
             setCreateTenantOpen(true);
             handleNavClick();
           }}
+          onManage={setManagedTenantId}
         />
       </div>
 
@@ -404,6 +408,11 @@ export function Sidebar({
       <CreateTenantModal
         isOpen={createTenantOpen}
         onClose={() => setCreateTenantOpen(false)}
+      />
+
+      <TenantSettingsModal
+        tenantId={managedTenantId}
+        onClose={() => setManagedTenantId(null)}
       />
     </>
   );

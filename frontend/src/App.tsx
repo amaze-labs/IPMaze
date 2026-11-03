@@ -20,7 +20,6 @@ import { ClustersPage } from "@/pages/ClustersPage";
 import { WifisPage } from "@/pages/WifisPage";
 import { WifiDetailsPage } from "@/pages/WifiDetailsPage";
 import { LabelsPage } from "@/pages/LabelsPage";
-import { TenantSettingsPage } from "@/pages/TenantSettingsPage";
 // Code-split: React Flow + elkjs are heavy and only this page needs them,
 // so they ship in their own chunk instead of bloating the main bundle.
 const InfrastructurePage = lazy(() =>
@@ -71,10 +70,6 @@ export default function App() {
               <InfrastructurePage />
             </Suspense>
           }
-        />
-        <Route
-          path="/tenants/:tenantId/settings"
-          element={<TenantSettingsPage />}
         />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
