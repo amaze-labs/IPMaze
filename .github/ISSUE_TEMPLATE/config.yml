@@ -1,5 +1,8 @@
 blank_issues_enabled: false
 contact_links:
+  - name: Ask a question
+    url: https://github.com/amaze-labs/IPMaze/discussions/categories/q-a
+    about: How do I…? Is this expected? Ask in Discussions, not as an issue.
   - name: Report a security vulnerability
     url: https://github.com/amaze-labs/IPMaze/security/advisories/new
     about: Privately, not as a public issue. See SECURITY.md.

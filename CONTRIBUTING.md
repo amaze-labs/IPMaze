@@ -10,6 +10,8 @@ and wait for an answer before a large change. It saves you work if the idea
 doesn't fit, or fits differently. A typo or an obvious one-line fix can go
 straight to a pull request.
 
+A question ("how do I…?", "is this expected?") is not an issue either: ask it
+in [Discussions](https://github.com/amaze-labs/IPMaze/discussions/categories/q-a).
 Security problems are not issues: see [SECURITY.md](SECURITY.md).
 
 ## Keep it anonymous
