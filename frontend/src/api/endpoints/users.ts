@@ -14,6 +14,9 @@ export interface UserUpdateInput {
   // #294: hide Personal from the UI. Needs an empty Personal (409) and a
   // tenant as the default after the update (422) — send both together.
   hide_personal_workspace?: boolean;
+  // #306: a local account changing its email confirms with its current
+  // password. Never stored.
+  current_password?: string;
 }
 
 export interface PasswordChangeInput {

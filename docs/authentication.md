@@ -49,6 +49,11 @@ page answers the same whether or not the account exists, so it can't be used
 to find out who has one. A reset signs out every session of the account;
 two-factor stays on.
 
+Because the link goes to the account's email, changing that email asks for
+the current password, and so does deleting the account (`DELETE /api/users/me`
+with `{"password": "…"}`). An account signed in through OIDC has no password
+here and is not asked.
+
 Without SMTP there is no self-service reset; an account can always change its
 own password from *Settings*.
 

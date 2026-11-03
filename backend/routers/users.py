@@ -2,7 +2,7 @@ from typing import Optional
 from uuid import UUID
 
 import jwt
-from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi import APIRouter, Body, Depends, HTTPException, Request, Response
 from sqlmodel import Session, select
 
 from models import (
@@ -13,6 +13,7 @@ from models import (
     RegisterRequest,
     LoginRequest,
     PasswordChangeRequest,
+    AccountDeleteRequest,
     ApiTokenResponse,
     build_gravatar_url,
 )
@@ -39,6 +40,7 @@ from logging_config import get_logger
 from mfa import create_pending_token, set_pending_cookie
 from routers._personal import personal_workspace_is_empty
 from rate_limit import (
+    account_reauth_limiter,
     client_ip,
     enforce,
     login_ip_limiter,
@@ -89,6 +91,23 @@ def _reject_oidc_managed_profile_changes(user_db: User, update_data: dict) -> No
             status_code=403,
             detail="Profile changes are disabled (managed by your organization)",
         )
+
+
+def _require_current_password(user: User, password: Optional[str], what: str) -> None:
+    """403 unless `password` is this local account's current one (#306).
+    Moving the email (where password recovery goes) or deleting the account
+    from a session someone else holds for a minute must not be enough. An
+    OIDC account has no password here: the IdP owns its sign-in. 403, not
+    401: the SPA reads a 401 as "signed out"."""
+    if not user.password_hash:
+        return
+    if not password:
+        raise HTTPException(
+            status_code=403, detail=f"Enter your current password to {what}"
+        )
+    enforce(account_reauth_limiter, f"reauth:{user.id}")
+    if not verify_password(password, user.password_hash):
+        raise HTTPException(status_code=403, detail="Current password is incorrect")
 
 
 def _to_user_read(session: Session, user: User) -> UserRead:
@@ -356,6 +375,7 @@ def update_user(
         raise HTTPException(status_code=403, detail="Forbidden")
 
     update_data = user.model_dump(exclude_unset=True)
+    current_password = update_data.pop("current_password", None)
     _reject_oidc_managed_profile_changes(user_db, update_data)
     # The email is where password recovery goes, the username how the
     # account signs in: an API token may not move either (#305). The rest
@@ -368,6 +388,8 @@ def update_user(
             http_request,
             "Changing the email or username requires a browser session, not an API token",
         )
+    if "email" in update_data and update_data["email"] != user_db.email:
+        _require_current_password(user_db, current_password, "change the email")
 
     # Default workspace: None clears it (Personal); a non-null id must name a
     # tenant the caller currently belongs to. We check membership rather than
@@ -628,6 +650,7 @@ def revoke_my_api_token(
 @router.delete("/api/users/me", tags=["users"])
 def delete_me(
     http_request: Request,
+    body: Optional[AccountDeleteRequest] = Body(default=None),
     session: Session = Depends(get_session),
     user_data: dict = Depends(verify_jwt),
 ):
@@ -641,6 +664,9 @@ def delete_me(
     user_db = session.get(User, user_id)
     if not user_db:
         raise HTTPException(status_code=404, detail="User not found")
+    _require_current_password(
+        user_db, body.password if body else None, "delete the account"
+    )
 
     session.delete(user_db)
     session.commit()

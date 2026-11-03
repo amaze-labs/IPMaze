@@ -541,6 +541,9 @@ class UserUpdate(SQLModel):
     avatar_base64: Optional[str] = None
     default_tenant_id: Optional[UUID] = None
     hide_personal_workspace: Optional[bool] = None
+    # Re-authentication, never stored (#306): a local account changing its
+    # email sends its current password with it.
+    current_password: Optional[str] = Field(default=None, max_length=PASSWORD_MAX)
 
     @field_validator("email")
     @classmethod
@@ -3534,6 +3537,12 @@ class RegisterRequest(BaseModel):
 class LoginRequest(BaseModel):
     username: str = Field(min_length=1, max_length=USERNAME_MAX)
     password: str = Field(min_length=1, max_length=PASSWORD_MAX)
+
+
+class AccountDeleteRequest(BaseModel):
+    """`DELETE /api/users/me` (#306): a local account confirms with its
+    current password; an OIDC one has none to give."""
+    password: Optional[str] = Field(default=None, max_length=PASSWORD_MAX)
 
 
 class PasswordChangeRequest(BaseModel):
