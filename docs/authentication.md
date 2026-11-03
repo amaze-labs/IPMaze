@@ -1,0 +1,148 @@
+# Authentication and access
+
+- [Local accounts](#local-accounts)
+- [Two-factor authentication](#two-factor-authentication)
+- [Password recovery](#password-recovery)
+- [Single sign-on (OIDC)](#single-sign-on-oidc)
+- [Sessions](#sessions)
+- [API tokens](#api-tokens)
+- [Shared workspaces](#shared-workspaces)
+
+## Local accounts
+
+The default (`AUTH_MODE=local`): username and password, accounts created by
+registering. Registration is open until you close it with
+`REGISTRATION_ENABLED=false`, and it is the only way to create an account —
+see [The first account](installation.md#the-first-account).
+
+Passwords need at least 15 characters and nothing else: no required digits or
+symbols, following NIST SP 800-63B. A passphrase is the intended use.
+`PASSWORD_BREACH_CHECK_ENABLED=true` also refuses passwords known from
+breaches. Each user edits their profile, password and avatar in *Settings →
+Account*.
+
+## Two-factor authentication
+
+Any local user can add a second step from *Settings → Account → Two-factor
+authentication*: scan the QR code with an authenticator app (anything that
+speaks TOTP — 1Password, Bitwarden, Google Authenticator, Authy, …), confirm
+one code, and keep the ten **recovery codes** shown once. From then on login
+asks for a 6-digit code, or a recovery code in its place.
+
+- Codes are single-use, and the code step is rate-limited.
+- Turning it on signs out every other session of the account. Turning it off,
+  or making new recovery codes, asks for the password or a current code.
+- It is per user and opt-in: there is no setting to force it.
+- [API tokens](#api-tokens) don't ask for a code: they are meant for scripts.
+- With single sign-on the provider handles two-factor; IPMaze's own is
+  disabled.
+- A user who lost both the authenticator and the recovery codes can only be
+  helped from the database: clear the `mfa_*` columns of their row in the
+  `user` table.
+
+## Password recovery
+
+Set the `SMTP_*` variables ([Configuration](configuration.md#password-recovery-smtp))
+and the login page gets a "Forgot password?" link. A local user enters their
+username or email and receives a link that works once, for 30 minutes. The
+page answers the same whether or not the account exists, so it can't be used
+to find out who has one. A reset signs out every session of the account;
+two-factor stays on.
+
+Without SMTP there is no self-service reset; an account can always change its
+own password from *Settings*.
+
+## Single sign-on (OIDC)
+
+With `AUTH_MODE=oidc` the login page shows one button that sends the user to
+your identity provider (Authorization Code flow with PKCE). Local login,
+registration and password changes are turned off.
+
+On a user's first login IPMaze creates their account, bound to the provider's
+subject (`sub`), not to the username — they can rename themselves freely
+later. If the username is already taken by another account, the new one gets
+a short random suffix (`alice-a3f9c1d2`) rather than taking the existing
+account over; `OIDC_LINK_LOCAL_BY_USERNAME=true` changes that, with the risk
+explained in [Configuration](configuration.md#single-sign-on-oidc).
+
+Register IPMaze at the provider as a confidential client with the redirect
+URI `https://<your host>/api/auth/oidc/callback`. For example, with Authentik:
+
+```bash
+AUTH_MODE=oidc
+OIDC_ISSUER=https://authentik.example.com/application/o/ipmaze
+OIDC_CLIENT_ID=ipmaze
+OIDC_CLIENT_SECRET=<from Authentik>
+OIDC_REDIRECT_URI=https://ipmaze.example.com/api/auth/oidc/callback
+OIDC_BUTTON_LABEL="Sign in with Authentik"
+```
+
+Keycloak (`OIDC_ISSUER=https://keycloak.example.com/realms/<realm>`), Google
+(`https://accounts.google.com`) and others work the same way — only the issuer
+and the credentials change. With a public provider such as Google, set
+`OIDC_ALLOWED_EMAILS`, or anybody with an account there can sign in.
+
+Profile fields stay editable in IPMaze unless
+`OIDC_PROFILE_EDITING_ENABLED=false`, which refreshes them from the provider
+at every login instead. Without an uploaded avatar, the Gravatar of the
+user's email is shown.
+
+## Sessions
+
+The web app keeps its session in an HttpOnly cookie. A session is renewed
+while it is used, so `ACCESS_TOKEN_EXPIRE_SECONDS` (one hour by default) works
+as an inactivity timeout: an active user is never signed out in the middle of
+something, an idle one is. For a homelab, a month is reasonable:
+
+```bash
+ACCESS_TOKEN_EXPIRE_SECONDS=2592000
+```
+
+`SESSION_SLIDING_ENABLED=false` makes sessions last exactly that long from
+login instead.
+
+## API tokens
+
+Scripts, cron jobs and the [integrations](../README.md#integrations)
+authenticate with a token instead of a session:
+
+```bash
+curl -H "Authorization: Bearer ipmz_…" https://ipmaze.example.com/api/sites
+```
+
+- **Personal token** (`ipmz_…`) — *Settings → Account → API token*. It acts as
+  you, on your personal workspace and on every shared one you belong to (pick
+  one with the `X-Tenant-ID` header, see [API](api.md#workspaces-in-the-api)).
+  It never expires and skips two-factor; rotate or revoke it from the same
+  place. It works in both authentication modes.
+- **Service token** (`ipmzt_…`) — created in a shared workspace's settings
+  under *Service accounts & API tokens*, with the role `manager` (read and
+  write) or `viewer` (read only). It belongs to the workspace, not to a
+  person, so it keeps working when people leave; this is the right token for
+  an integration.
+
+Tokens are shown in the settings at any time, so treat access to IPMaze
+itself as access to the tokens.
+
+## Shared workspaces
+
+Every account has a **personal workspace**. To share data, create a
+**tenant** — a shared workspace — from the workspace switcher at the top of
+the sidebar (*Create tenant*), or turn your personal workspace into one with
+everything in it (*Settings → Data → Convert to tenant*). The switcher moves
+between your workspaces; *Settings → Account → Default workspace* picks the
+one that opens after login.
+
+In the tenant's settings (*Manage tenant*), an admin adds members by username
+or email and gives each a role:
+
+| Role | Can |
+| --- | --- |
+| `viewer` | see everything in the workspace |
+| `manager` | also add, change and delete records |
+| `admin` | also export and import, manage members and service tokens, read the audit log, rename, convert or delete the workspace |
+
+The same page has the workspace's [service tokens](#api-tokens), its backup
+and restore, and an **audit log** of who changed what, kept for
+`AUDIT_RETENTION_DAYS` (90 days by default). A tenant can be converted back
+into its admin's personal workspace, if that one is empty.

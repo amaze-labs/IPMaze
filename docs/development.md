@@ -1,0 +1,127 @@
+# Development
+
+- [Running from source](#running-from-source)
+- [Tests and checks](#tests-and-checks)
+- [Database migrations](#database-migrations)
+- [Project layout](#project-layout)
+- [Commits and releases](#commits-and-releases)
+
+## Running from source
+
+Requirements: [uv](https://docs.astral.sh/uv/) (it installs Python 3.11+ if
+needed) and Node.js 22.12+ or 20.19+ (Vite 8 won't run on older ones).
+
+```bash
+# Backend — terminal 1
+cd backend
+uv sync
+cp .env.example .env          # then fill SECRET_KEY: openssl rand -hex 32
+uv run fastapi dev main.py    # http://localhost:8000, reloads on change
+
+# Frontend — terminal 2
+cd frontend
+./start-dev.sh                # npm install on first run, then Vite on http://localhost:5173
+```
+
+Open <http://localhost:5173>; Vite forwards `/api` to the backend.
+`backend/.env.example` is the template for development, the root
+`.env.example` the one for Docker Compose — keep the two in step when adding
+a variable.
+
+Start from a clean database with `rm backend/database.db` and a restart: the
+schema is recreated by the migrations. To have something to look at, import
+[`docs/demo-workspace.json`](demo-workspace.json) from *Settings → Data*.
+
+## Tests and checks
+
+```bash
+cd backend
+uv sync --group dev
+uv run pytest                 # runs the real migration chain on a temporary SQLite
+uv run alembic check          # models.py and the migrations agree
+
+cd frontend
+npm run typecheck
+npm run build                 # also checks that accent colours stay themeable
+```
+
+There is no frontend test runner yet: after a UI change, look at it in the
+browser, in both themes and at phone width.
+
+Each integration has its own tests — see its README.
+
+## Database migrations
+
+The schema is defined in `backend/models.py`; Alembic migrations in
+`backend/alembic/versions/` are applied automatically at start-up. After
+changing a model, generate the migration against a freshly migrated scratch
+database and review it:
+
+```bash
+cd backend
+DATABASE_FILE=/tmp/scratch.db SECRET_KEY=$(openssl rand -hex 32) uv run alembic upgrade head
+DATABASE_FILE=/tmp/scratch.db SECRET_KEY=$(openssl rand -hex 32) \
+  uv run alembic revision --autogenerate -m "describe the change"
+uv run alembic check          # must say "No new upgrade operations detected"
+```
+
+SQLite can't alter a table in place, so migrations run in batch mode and
+rebuild the table: that is expected. Name foreign keys
+`fk_<table>_<column>_<referenced table>`.
+
+## Project layout
+
+```
+backend/           FastAPI app
+  main.py          app, middleware, migrations at start-up, serves the web app
+  dependencies.py  database, authentication, settings
+  models.py        tables and API schemas
+  routers/         one module per resource
+  alembic/         migrations
+  tests/
+frontend/src/      React app (Vite, TypeScript, HeroUI, TanStack Query)
+  api/             API client and schemas
+  pages/           one file per route
+  components/      by area, plus common/ and ui/ building blocks
+  lib/             logic shared between pages
+integrations/      optional sidecars, one folder each, own image and README
+deploy/            deployment examples
+docs/              this documentation, screenshots, the demo workspace
+```
+
+`CLAUDE.md` at the root records the design rules and the reasons behind them
+in detail.
+
+## Commits and releases
+
+Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/),
+and the type decides the next version: `feat:` raises the minor number,
+`type!:` the major one, anything else (`fix:`, `docs:`, `chore:`, …) the
+patch. Pull request titles are checked for the same format.
+
+**Every push to `main` is a release** (`.github/workflows/release.yml`): the
+version is computed from the commits since the last tag, and the five images
+are published to GHCR under that version and `latest`:
+
+```
+ghcr.io/amaze-labs/ipmaze
+ghcr.io/amaze-labs/ipmaze-speedtest
+ghcr.io/amaze-labs/ipmaze-netbird
+ghcr.io/amaze-labs/ipmaze-omada
+ghcr.io/amaze-labs/ipmaze-mazedns
+```
+
+An image whose files didn't change is retagged rather than rebuilt, so all
+five always share a version. The git tag (`1.2.3`, no `v`) is pushed last,
+once every image is out.
+
+Other workflows:
+
+- **`verify-*`** run on every pull request and push that touches their part:
+  backend tests and migration check, frontend typecheck and build, each
+  integration's tests plus an image build and a start-up smoke test. They
+  publish nothing.
+- **`build-*`** are started by hand (*Actions → Run workflow*) and publish a
+  test image tagged `dev` from any branch.
+
+Every image is built for `linux/amd64` and `linux/arm64` on native runners.

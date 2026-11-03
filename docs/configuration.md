@@ -1,0 +1,113 @@
+# Configuration
+
+Every setting is an environment variable read at start-up; with Docker
+Compose they go in `.env`, and `docker compose up -d` applies a change. Only
+`SECRET_KEY` is required — the defaults suit a single instance on a private
+network. A commented template is in [`.env.example`](../.env.example).
+
+Booleans are `true` / `false`.
+
+- [Essentials](#essentials)
+- [Network and proxy](#network-and-proxy)
+- [Sessions and cookies](#sessions-and-cookies)
+- [Accounts and passwords](#accounts-and-passwords)
+- [Password recovery (SMTP)](#password-recovery-smtp)
+- [Single sign-on (OIDC)](#single-sign-on-oidc)
+- [Security](#security)
+- [Interface](#interface)
+- [Logging](#logging)
+
+## Essentials
+
+| Variable | Default | |
+| --- | --- | --- |
+| `SECRET_KEY` | — (**required**) | Signs session cookies and the OIDC state. At least 32 characters: `openssl rand -hex 32`. Changing it logs everybody out. |
+| `DATABASE_URL` | empty | Empty = SQLite. A PostgreSQL URL (`postgresql://user:pass@host:5432/db`) uses PostgreSQL instead. See [PostgreSQL](installation.md#postgresql). |
+| `DATABASE_FILE` | `/data/database.db` in the image, `database.db` from source | The SQLite file. Ignored when `DATABASE_URL` is set. |
+
+## Network and proxy
+
+| Variable | Default | |
+| --- | --- | --- |
+| `FORWARDED_ALLOW_IPS` | `127.0.0.1` | Addresses or CIDRs trusted to set `X-Forwarded-For` / `-Proto`: your reverse proxy as the container sees it. See [Behind a reverse proxy](installation.md#behind-a-reverse-proxy). Never `*` on a reachable instance. |
+| `PUBLIC_BASE_URL` | the request's origin | Public address of the app (`https://ipmaze.example.com`), used in emailed links. Needed only when the proxy doesn't forward `X-Forwarded-Host`. |
+| `CORS_ALLOWED_ORIGINS` | empty in the image | Comma-separated origins allowed to call the API from a browser. Only for a web app served from a different origin; leave empty otherwise. |
+
+## Sessions and cookies
+
+| Variable | Default | |
+| --- | --- | --- |
+| `ACCESS_TOKEN_EXPIRE_SECONDS` | `3600` | Session length. With sliding sessions this is an **inactivity** timeout: `2592000` keeps an active user signed in and logs out after 30 idle days. |
+| `SESSION_SLIDING_ENABLED` | `true` | Renew the session while it is used. `false` = a fixed lifetime from login. |
+| `COOKIE_SECURE` | `false` | Send the session cookie over HTTPS only, and send HSTS. **Set `true` as soon as the app is on HTTPS.** |
+| `COOKIE_SAMESITE` | `strict` | `strict`, `lax` or `none`. `lax` only when the web app and the API are on different origins; `none` also needs `COOKIE_SECURE=true`. |
+
+## Accounts and passwords
+
+| Variable | Default | |
+| --- | --- | --- |
+| `AUTH_MODE` | `local` | `local` (username and password) or `oidc` (single sign-on only). Changing it needs a restart. See [Authentication](authentication.md). |
+| `REGISTRATION_ENABLED` | `true` | Open sign-up. It is the only way to create a local account, including the first: register, then set `false`. Always off with `AUTH_MODE=oidc`. |
+| `PASSWORD_POLICY_ENABLED` | `true` | Passwords of at least 15 characters, nothing else required (NIST SP 800-63B). `false` drops the minimum, for a lab. |
+| `PASSWORD_BREACH_CHECK_ENABLED` | `false` | Refuse passwords found in [Have I Been Pwned](https://haveibeenpwned.com/Passwords) (only a hash prefix leaves the server). Needs outbound HTTPS to `api.pwnedpasswords.com`; if it is unreachable the password is accepted. |
+
+## Password recovery (SMTP)
+
+Off until `SMTP_HOST` is set. Then local users get a "Forgot password?" link
+on the login page and receive a single-use reset link valid 30 minutes. See
+[Password recovery](authentication.md#password-recovery).
+
+| Variable | Default | |
+| --- | --- | --- |
+| `SMTP_HOST` | empty | SMTP server. Setting it turns the feature on. |
+| `SMTP_PORT` | `587` | |
+| `SMTP_USERNAME` / `SMTP_PASSWORD` | empty | If the server needs authentication. |
+| `SMTP_STARTTLS` | `true` | STARTTLS, the usual choice on port 587. |
+| `SMTP_SSL` | `false` | TLS from the first byte, port 465. Set `SMTP_STARTTLS=false` with it. |
+| `SMTP_FROM` | `IPMaze <noreply@SMTP_HOST>` | Sender. Most servers only accept an address they know: set it. |
+
+## Single sign-on (OIDC)
+
+Used when `AUTH_MODE=oidc`. See [Single sign-on](authentication.md#single-sign-on-oidc)
+for how accounts are created and an example.
+
+| Variable | Default | |
+| --- | --- | --- |
+| `OIDC_ISSUER` | — (required) | Issuer URL, no trailing slash. Its `/.well-known/openid-configuration` must be reachable from the container. |
+| `OIDC_CLIENT_ID` | — (required) | |
+| `OIDC_CLIENT_SECRET` | — (required) | |
+| `OIDC_REDIRECT_URI` | — (required) | `https://<your host>/api/auth/oidc/callback`, exactly as registered at the provider. |
+| `OIDC_SCOPES` | `openid email profile` | Space-separated. |
+| `OIDC_USERNAME_CLAIM` | `preferred_username` | Claim used as the username; falls back to `preferred_username`, then `email`, then `sub`. |
+| `OIDC_BUTTON_LABEL` | `Sign in with SSO` | Text of the login button. |
+| `OIDC_ALLOWED_EMAILS` | empty (anyone) | Comma-separated list of the emails allowed in; others get 403. Set it with a public provider such as Google. |
+| `OIDC_PROFILE_EDITING_ENABLED` | `true` | `false` = username, name, email and avatar come from the provider at each login and can't be edited in IPMaze. |
+| `OIDC_LINK_LOCAL_BY_USERNAME` | `false` | Let a provider identity take over the existing local account with the same username (and its data). Only if you trust every username at the provider; each takeover is audited. |
+| `OIDC_STATE_TTL_SECONDS` | `600` | Time allowed for the round trip to the provider. Raise it if logging in there takes long. |
+
+## Security
+
+| Variable | Default | |
+| --- | --- | --- |
+| `RATE_LIMIT_ENABLED` | `true` | Throttle login, registration, the two-factor step and invalid API tokens. See [Hardening](installation.md#hardening-a-public-instance). |
+| `CSP_ENABLED` | `true` | Send the Content-Security-Policy. Turn off only to debug a blocked resource. |
+| `DOCS_ENABLED` | `true` | Serve the API documentation (`/docs`, `/redoc`, `/openapi.json`). `false` removes all three. |
+| `MAX_BODY_BYTES` | `2097152` (2 MB) | Largest request accepted (413 above). Raise it if importing a backup with many site images fails. |
+| `AUDIT_RETENTION_DAYS` | `90` | Days of audit log kept. |
+
+## Interface
+
+| Variable | Default | |
+| --- | --- | --- |
+| `UI_NAV_LINKS` | empty | Extra links at the bottom of the sidebar, `Label\|href[\|icon]` separated by `;` — e.g. `Grafana\|https://grafana.lan\|activity;Wiki\|/wiki\|book-open`. External links open in a new tab. Icons: `activity`, `bar-chart-3`, `book-open`, `credit-card`, `globe`, `home`, `layout-dashboard`, `life-buoy`, `link`, `shield`, `terminal`. At most 20 links. |
+| `APP_VERSION` | set by the release image | Version shown under the logo and by `GET /api/version`. Empty hides it. |
+
+## Logging
+
+| Variable | Default | |
+| --- | --- | --- |
+| `LOG_LEVEL` | `INFO` | Level of IPMaze's own messages: `DEBUG`, `INFO`, `WARNING`, `ERROR`. |
+| `LOG_FORMAT` | `text` | `json` writes one JSON object per line (`ts`, `level`, `logger`, `request_id`, `message`, and the traceback fields on errors). |
+| `LOG_ACCESS_ENABLED` | `true` | One line per request with its status, duration and client address. `false` when the proxy already logs requests. |
+| `LOG_UVICORN_LEVEL` | `INFO` | Level of the web server's messages. |
+| `LOG_THIRD_PARTY_LEVEL` | `WARNING` | Level of libraries (SQLAlchemy, httpx, …). |
