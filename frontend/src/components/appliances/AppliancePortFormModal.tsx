@@ -11,8 +11,10 @@ import {
   PortRole,
   PortSpeed,
   PORT_MEDIA,
+  PORT_MEDIA_TYPICAL_SPEED,
   PORT_ROLES,
-  PORT_SPEEDS,
+  portPoeAllowed,
+  portSpeedsFor,
 } from "@/api/schemas";
 import { updateAppliancePort } from "@/api/endpoints/appliances";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
@@ -100,11 +102,26 @@ export function AppliancePortFormModal({
     control,
     handleSubmit,
     reset,
+    setValue,
+    watch,
     formState: { errors, isSubmitting },
   } = useForm<FormValues>({
     resolver: zodResolver(FormSchema),
     defaultValues: emptyForm(),
   });
+
+  // Speed and PoE follow the media (#295). A stored speed the media can't run
+  // at (a row from before the rule) stays in the list, so the field shows
+  // what is recorded and the save's 422 says why.
+  const media = watch("media");
+  const speed = watch("speed");
+  const poe = watch("poe");
+  const speedOptions = portSpeedsFor(media);
+  const speedItems =
+    speed && !speedOptions.includes(speed as PortSpeed)
+      ? [...speedOptions, speed as PortSpeed]
+      : speedOptions;
+  const poeAllowed = portPoeAllowed(media);
 
   useEffect(() => {
     if (isOpen) reset(port ? fromPort(port) : emptyForm());
@@ -219,7 +236,7 @@ export function AppliancePortFormModal({
                           isClearable
                           placeholder="—"
                         >
-                          {PORT_SPEEDS.map((s) => (
+                          {speedItems.map((s) => (
                             <SelectItem key={s} id={s} textValue={s} />
                           ))}
                         </SelectInput>
@@ -235,7 +252,22 @@ export function AppliancePortFormModal({
                         <SelectInput
                           aria-label="Media"
                           value={field.value || null}
-                          onChange={(k) => field.onChange(k == null ? "" : String(k))}
+                          onChange={(k) => {
+                            const next = k == null ? "" : String(k);
+                            field.onChange(next);
+                            // A picked media brings its typical speed;
+                            // clearing it leaves the speed alone.
+                            if (next && next !== media) {
+                              setValue(
+                                "speed",
+                                PORT_MEDIA_TYPICAL_SPEED[next as PortMedia],
+                                { shouldDirty: true },
+                              );
+                              if (!portPoeAllowed(next)) {
+                                setValue("poe", false, { shouldDirty: true });
+                              }
+                            }
+                          }}
                           isClearable
                           placeholder="—"
                         >
@@ -275,12 +307,17 @@ export function AppliancePortFormModal({
                   control={control}
                   name="poe"
                   render={({ field }) => (
+                    // Copper only; still clickable while on, so a cage stored
+                    // with PoE before #295 can be turned off.
                     <ToggleSwitch
                       size="sm"
                       isSelected={field.value}
                       onValueChange={field.onChange}
+                      isDisabled={!poeAllowed && !poe}
                     >
-                      <span className="text-xs text-default-500">PoE</span>
+                      <span className="text-xs text-default-500">
+                        PoE{!poeAllowed && " · copper only"}
+                      </span>
                     </ToggleSwitch>
                   )}
                 />
