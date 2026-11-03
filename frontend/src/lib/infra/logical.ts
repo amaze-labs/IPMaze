@@ -101,10 +101,32 @@ function networksCard(d: Drawing, nets: Network[], ssid: Map<string, string>, ri
 
 interface TNode { a: ApplianceOverview; kids: TNode[] }
 
+const NODE = 250; // a tree node's least width
+const SUB_W = NODE - 30; // an AP's SSIDs wrap past this
+
+/** A node's line under its name: an AP's SSIDs (wrapped, so a long list
+ *  doesn't run into the next node), else the management IP. */
+function subLines(a: ApplianceOverview): string[] {
+  if (a.kind !== "ap") return a.management_ip ? [a.management_ip] : [];
+  const lines: string[] = [];
+  for (const w of a.wifis) {
+    const last = lines.length - 1;
+    const joined = last >= 0 ? `${lines[last]} · ${w.name}` : "";
+    if (last >= 0 && textW(joined, 14) <= SUB_W) lines[last] = joined;
+    else lines.push(w.name);
+  }
+  return lines;
+}
+
+/** The width a node's label takes, so neighbours are spaced to clear it. */
+const labelW = (a: ApplianceOverview) => Math.max(textW(a.name, 20), ...subLines(a).map((l) => textW(l, 14)));
+
+/** Draws the label; returns the height its extra SSID lines add. */
 function nodeLabel(d: Drawing, a: ApplianceOverview, cx: number, y: number) {
   centred(d, cx, y, a.name, 20, COL.ink, `/appliances/${a.id}`);
-  const sub = a.kind === "ap" ? a.wifis.map((w) => w.name).join(" · ") : a.management_ip ?? "";
-  if (sub) centred(d, cx, y + 30, sub, 14, COL.mute);
+  const lines = subLines(a);
+  lines.forEach((l, i) => centred(d, cx, y + 30 + i * 20, l, 14, COL.mute));
+  return Math.max(0, lines.length - 1) * 20;
 }
 
 /** One site, its routers on y = 0. Returns each router's x (and the x a
@@ -130,8 +152,8 @@ function drawSite(d: Drawing, s: SiteModel, ssid: Map<string, string>, cloudY: n
     return kids.map((p) => ({ a: p, kids: [] as TNode[] })).map((n) => ((n.kids = grow(n.a)), n));
   };
 
-  const NODE = 250, LVL = 250;
-  const width = (n: TNode): number => Math.max(NODE, n.kids.reduce((w, k) => w + width(k), 0));
+  const LVL = 250;
+  const width = (n: TNode): number => Math.max(NODE, labelW(n.a) + 40, n.kids.reduce((w, k) => w + width(k), 0));
   const place = (nodes: TNode[], px: number, lineFrom: number, y: number) => {
     let x = px - nodes.reduce((w, n) => w + width(n), 0) / 2;
     for (const n of nodes) {
@@ -141,8 +163,8 @@ function drawSite(d: Drawing, s: SiteModel, ssid: Map<string, string>, cloudY: n
       const mid = (lineFrom + y - r) / 2;
       d.line([[px, lineFrom], [px, mid], [cx, mid], [cx, y - r]], { strokeColor: COL.ink, strokeWidth: 2 });
       icon(d, kind, cx, y, r * 2);
-      nodeLabel(d, n.a, cx, y + r + 8);
-      place(n.kids, cx, y + r + 62, y + LVL);
+      const extra = nodeLabel(d, n.a, cx, y + r + 8);
+      place(n.kids, cx, y + r + 62 + extra, y + LVL + extra);
       x += w;
     }
   };
@@ -182,12 +204,14 @@ function drawSite(d: Drawing, s: SiteModel, ssid: Map<string, string>, cloudY: n
     const b = d.bbox(start);
     const y = (above ? b.y + b.h : 0) + 140;
     if (above) d.text({ x: 0, y: y - 100, text: "Not cabled to a router", size: 16, color: COL.mute });
-    loose.forEach((a, i) => {
+    let x = 0;
+    for (const a of loose) {
       const kind: IconKind = a.kind === "ap" ? "ap" : a.kind === "router" ? "router" : "switch";
-      const cx = NODE / 2 + i * NODE;
-      icon(d, kind, cx, y, 84);
-      nodeLabel(d, a, cx, y + 50);
-    });
+      const w = Math.max(NODE, labelW(a) + 40);
+      icon(d, kind, x + w / 2, y, 84);
+      nodeLabel(d, a, x + w / 2, y + 50);
+      x += w;
+    }
   }
 
   if (!routers.length && !unrouted.length && !loose.length) d.text({ x: 0, y: -14, text: "Nothing recorded here yet.", size: 22, color: COL.mute });
