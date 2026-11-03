@@ -188,6 +188,10 @@ def configure_logging() -> logging.Logger:
         "uvicorn.access",
         "WARNING" if access_enabled else "INFO",
     )
+    # Migrations at startup ("Running upgrade …"). `main.py` tells
+    # alembic/env.py not to load alembic.ini's logging, so this is the
+    # only handler they reach (#284).
+    _takeover("alembic", log_level)
 
     # Quiet third parties. We only pin their level — propagation to the
     # (unconfigured) root logger means anything that does pass the

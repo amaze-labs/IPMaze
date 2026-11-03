@@ -155,17 +155,9 @@ def generate_tenant_token() -> str:
 
 # Whether to set the `Secure` flag on the auth cookie. Required (true) in
 # production over HTTPS, must be false on http://localhost during dev.
+# `main.py` warns at startup when it is false (here would be too early:
+# this module is imported before logging is configured, #284).
 COOKIE_SECURE = os.getenv("COOKIE_SECURE", "false").lower() == "true"
-if not COOKIE_SECURE:
-    # Import-time so it lands once, right next to the startup banner —
-    # not buried under per-request noise.
-    from logging_config import get_logger as _get_logger
-
-    _get_logger("dependencies").warning(
-        "COOKIE_SECURE=false — the session cookie will be sent over plain "
-        "HTTP. Do NOT expose this instance publicly without TLS "
-        "(set COOKIE_SECURE=true behind HTTPS)."
-    )
 
 # SameSite policy for the auth cookie. "strict" prevents the cookie from
 # being sent on any cross-site request (best CSRF protection).

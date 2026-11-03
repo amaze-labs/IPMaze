@@ -68,6 +68,13 @@ configure_logging()
 log = get_logger()
 access_log = get_logger("access")
 
+if not COOKIE_SECURE:
+    log.warning(
+        "COOKIE_SECURE=false — the session cookie will be sent over plain "
+        "HTTP. Do NOT expose this instance publicly without TLS "
+        "(set COOKIE_SECURE=true behind HTTPS)."
+    )
+
 # Module-level toggle for the access-log middleware. Read once at boot:
 # flipping the env at runtime would require a process restart anyway
 # (uvicorn workers reuse the same module).
@@ -123,6 +130,10 @@ def _run_migrations() -> None:
     # app is started from outside backend/ that relative path breaks;
     # pin it to the absolute folder next to this file.
     cfg.set_main_option("script_location", str(cfg_path.parent / "alembic"))
+    # Keep alembic.ini's logging out of the app: it would hang a handler
+    # with its own format on the root logger (#284). `configure_logging()`
+    # already routes `alembic` through ours. The CLI still loads it.
+    cfg.attributes["configure_logger"] = False
     command.upgrade(cfg, "head")
 
 

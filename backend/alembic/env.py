@@ -1,16 +1,16 @@
 # Alembic environment for IPMaze.
 #
 # Workflow:
-#   1) Modifica i modelli in models.py
-#   2) uv run alembic revision --autogenerate -m "<messaggio>"
-#   3) Ispeziona la migration generata in alembic/versions/
-#   4) uv run alembic upgrade head  (oppure riavvia l'app: lo fa allo startup)
+#   1) Change the models in models.py
+#   2) uv run alembic revision --autogenerate -m "<message>"
+#   3) Review the generated migration in alembic/versions/
+#   4) uv run alembic upgrade head  (or restart the app: it does it at startup)
 #
-# render_as_batch è condizionale al dialect (vedi sotto):
-#   - SQLite  -> render_as_batch=True. SQLite non sa fare ALTER COLUMN in
-#     place, quindi Alembic ricrea le tabelle per ogni ALTER: è normale.
-#   - Postgres -> render_as_batch=False. Batch mode è inutile su PG (ha
-#     ALTER TABLE nativo) e produce autogenerate peggiori.
+# render_as_batch depends on the dialect (see below):
+#   - SQLite  -> render_as_batch=True. SQLite can't ALTER COLUMN in place,
+#     so Alembic rebuilds the table for every ALTER: that's expected.
+#   - Postgres -> render_as_batch=False. Batch mode is useless on PG (it has
+#     native ALTER TABLE) and makes autogenerate worse.
 
 from logging.config import fileConfig
 
@@ -38,7 +38,12 @@ config = context.config
 # loggers configured by `logging_config.configure_logging()` for the
 # rest of the process lifetime — every access-log middleware call would
 # silently produce nothing.
-if config.config_file_name is not None:
+# The app sets `configure_logger` False (`main.py:_run_migrations`): its own
+# logging already handles `alembic`, and the ini's root handler would print
+# every later line in a second format (#284). The CLI leaves it True.
+if config.config_file_name is not None and config.attributes.get(
+    "configure_logger", True
+):
     fileConfig(config.config_file_name, disable_existing_loggers=False)
 
 target_metadata = SQLModel.metadata
