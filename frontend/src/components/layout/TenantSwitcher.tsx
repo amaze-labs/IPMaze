@@ -7,7 +7,6 @@ import {
   Plus,
   Settings2,
 } from "lucide-react";
-import { useNavigate } from "react-router-dom";
 
 import { useTenant } from "@/auth/TenantContext";
 import { eyebrow } from "@/components/common/Section";
@@ -33,13 +32,18 @@ const MANAGE_KEY = "__manage__";
 interface TenantSwitcherProps {
   /** Fired when the "Create tenant" item is picked. */
   onCreate?: () => void;
+  /** Fired with the active tenant's id when "Manage tenant" is picked. */
+  onManage?: (tenantId: string) => void;
   /** Fired after any selection — used to close the mobile drawer. */
   onSelect?: () => void;
 }
 
-export function TenantSwitcher({ onCreate, onSelect }: TenantSwitcherProps) {
+export function TenantSwitcher({
+  onCreate,
+  onManage,
+  onSelect,
+}: TenantSwitcherProps) {
   const { tenants, activeTenantId, setActiveTenant } = useTenant();
-  const navigate = useNavigate();
   const active = tenants.find((t) => t.id === activeTenantId) ?? null;
 
   const handleAction = (key: Key) => {
@@ -49,7 +53,7 @@ export function TenantSwitcher({ onCreate, onSelect }: TenantSwitcherProps) {
       return;
     }
     if (k === MANAGE_KEY) {
-      if (active) navigate(`/tenants/${active.id}/settings`);
+      if (active) onManage?.(active.id);
       onSelect?.();
       return;
     }

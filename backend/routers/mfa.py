@@ -1,6 +1,6 @@
 """Two-factor authentication (TOTP + recovery codes) for LOCAL users.
 
-Management routes (Settings → Account), all under /api/users/me/mfa:
+Management routes (Settings → Security), all under /api/users/me/mfa:
     GET  /                → status
     POST /setup           → {password}        → {secret, otpauth_uri}
     POST /enable          → {code}            → {recovery_codes}

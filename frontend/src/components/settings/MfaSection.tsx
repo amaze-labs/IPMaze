@@ -20,7 +20,7 @@ import {
   ModalSection,
 } from "@/components/ui/Modal";
 
-/** Settings → Account → Two-factor authentication. Local mode only (the
+/** Settings → Security → Two-factor authentication. Local mode only (the
  *  caller gates on that); status comes from GET /api/users/me/mfa. */
 export function MfaSection() {
   const queryClient = useQueryClient();

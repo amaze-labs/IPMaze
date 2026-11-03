@@ -5,7 +5,7 @@ import { Download, Upload } from "lucide-react";
 import { exportAll, importAll } from "@/api/endpoints/transfer";
 import { ApiError } from "@/api/client";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
-import { Section } from "@/components/common/Section";
+import { ModalSection } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
 
 interface TenantBackupSectionProps {
@@ -119,8 +119,8 @@ export function TenantBackupSection({
   });
 
   return (
-    <Section title="Backup & restore">
-      <p className="text-xs leading-relaxed text-default-500 mb-4">
+    <ModalSection title="Backup & restore">
+      <p className="-mt-2 text-xs leading-relaxed text-default-500">
         Export a JSON snapshot of every site, network, Wi-Fi, host, interface
         and label in{" "}
         <span className="text-foreground font-medium">{tenantName}</span>.
@@ -131,7 +131,7 @@ export function TenantBackupSection({
       </p>
 
       {importResult && (
-        <p className="text-[11px] text-success mb-3">
+        <p className="text-[11px] text-success">
           Imported {importResult.sites} sites, {importResult.wifis} Wi-Fi,{" "}
           {importResult.labels} labels, {importResult.clusters} clusters,{" "}
           {importResult.networks} networks, {importResult.hosts} hosts,{" "}
@@ -192,6 +192,6 @@ export function TenantBackupSection({
         icon={<Upload size={18} strokeWidth={2} />}
         isLoading={importMutation.isPending}
       />
-    </Section>
+    </ModalSection>
   );
 }

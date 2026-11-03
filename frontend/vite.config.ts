@@ -21,7 +21,7 @@ const LAZY_ONLY = /\/node_modules\/(@excalidraw|mermaid|katex|cytoscape|elkjs|da
 // below). Keep in step with App.tsx.
 const SPA_ROUTES = [
   "sites", "networks", "hosts", "appliances", "vips", "clusters", "wifis",
-  "labels", "gaps", "infrastructure", "tenants",
+  "labels", "gaps", "infrastructure",
   "login", "register", "forgot-password", "reset-password",
 ];
 

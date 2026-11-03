@@ -10,7 +10,8 @@ import { Button } from "@/components/ui/Button";
 import { SelectInput, SelectItem, TextInput } from "@/components/ui/fields";
 import { Tooltip } from "@/components/ui/Tooltip";
 import { Chip } from "@/components/common/Chip";
-import { Section, tableHead } from "@/components/common/Section";
+import { tableHead } from "@/components/common/Section";
+import { ModalSection } from "@/components/ui/Modal";
 
 interface AuditLogSectionProps {
   tenantId: string;
@@ -88,8 +89,8 @@ export function AuditLogSection({ tenantId }: AuditLogSectionProps) {
   const canNext = offset + pageSize < total;
 
   return (
-    <Section title="Audit log" right={total > 0 ? total : undefined}>
-      <p className="text-xs leading-relaxed text-default-500 mb-5">
+    <ModalSection title="Audit log" right={total > 0 ? <span className="text-xs text-default-400">{total}</span> : undefined}>
+      <p className="-mt-2 text-xs leading-relaxed text-default-500">
         Read-only activity for this tenant. Account-level events (logins,
         password &amp; API-token changes) by{" "}
         <span className="text-foreground font-medium">members of this tenant</span>{" "}
@@ -97,11 +98,12 @@ export function AuditLogSection({ tenantId }: AuditLogSectionProps) {
       </p>
 
       {/* Filters */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2 mb-4">
+      <div className="grid grid-cols-1 sm:grid-cols-6 gap-2">
         <SelectInput
           aria-label="Category"
           size="sm"
           label="Category"
+          className="sm:col-span-3"
           value={category || "all"}
           onChange={(k) =>
             setCategory(k == null || k === "all" ? "" : String(k))
@@ -121,6 +123,7 @@ export function AuditLogSection({ tenantId }: AuditLogSectionProps) {
           aria-label="Action"
           size="sm"
           label="Action"
+          className="sm:col-span-3"
           value={action || "all"}
           onChange={(k) => setAction(k == null || k === "all" ? "" : String(k))}
         >
@@ -139,6 +142,7 @@ export function AuditLogSection({ tenantId }: AuditLogSectionProps) {
           type="date"
           size="sm"
           label="From"
+          className="sm:col-span-2"
           value={since}
           onValueChange={setSince}
         />
@@ -147,6 +151,7 @@ export function AuditLogSection({ tenantId }: AuditLogSectionProps) {
           type="date"
           size="sm"
           label="To"
+          className="sm:col-span-2"
           value={until}
           onValueChange={setUntil}
         />
@@ -155,6 +160,7 @@ export function AuditLogSection({ tenantId }: AuditLogSectionProps) {
           aria-label="Page size"
           size="sm"
           label="Per page"
+          className="sm:col-span-2"
           value={String(pageSize)}
           onChange={(k) => {
             if (k != null) setPageSize(Number(k));
@@ -261,7 +267,7 @@ export function AuditLogSection({ tenantId }: AuditLogSectionProps) {
 
       {/* Pagination */}
       {total > 0 && (
-        <div className="flex items-center justify-between gap-3 mt-3 pl-0.5">
+        <div className="flex items-center justify-between gap-3 pl-0.5">
           <span className="text-[11px] text-default-500 font-mono tabular-nums">
             {rangeStart}–{rangeEnd} of {total}
           </span>
@@ -293,6 +299,6 @@ export function AuditLogSection({ tenantId }: AuditLogSectionProps) {
           </div>
         </div>
       )}
-    </Section>
+    </ModalSection>
   );
 }
