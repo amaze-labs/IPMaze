@@ -1,0 +1,44 @@
+# IPMaze documentation
+
+New here? The [project README](../README.md) shows what IPMaze looks like and
+gets it running in two commands. These guides cover the rest.
+
+## Guides
+
+| Guide | For | Covers |
+| --- | --- | --- |
+| [Installation](installation.md) | whoever runs it | Docker Compose, the first account, reverse proxy, hardening, PostgreSQL, upgrades, backup and restore |
+| [Configuration](configuration.md) | whoever runs it | Every environment variable, grouped, with its default |
+| [Authentication & access](authentication.md) | admins | Local accounts, two-factor, password recovery, single sign-on, API tokens, shared workspaces and roles |
+| [API & automation](api.md) | scripts and integrations | The API reference, tokens, export / import, Ansible inventory and `ssh_config`, a site's public IP |
+| [Development](development.md) | contributors | Running from source, tests, migrations, project layout, releases |
+
+The integrations each have their own guide:
+[Speedtest agent](../integrations/speedtest/README.md) ·
+[Omada](../integrations/omada/README.md) ·
+[NetBird](../integrations/netbird/README.md) ·
+[MazeDNS](../integrations/mazedns/README.md).
+
+## Common tasks
+
+- [Put IPMaze behind a reverse proxy with HTTPS](installation.md#behind-a-reverse-proxy)
+- [Close registration after creating the first account](installation.md#the-first-account)
+- [Back up and restore](installation.md#backup-and-restore)
+- [Upgrade to a new release](installation.md#upgrading)
+- [Sign in with Authentik, Keycloak or Google](authentication.md#single-sign-on-oidc)
+- [Share a workspace with other people](authentication.md#shared-workspaces)
+- [Get an API token for a script](authentication.md#api-tokens)
+- [Generate an Ansible inventory or an `ssh_config` from a label](api.md#ansible-inventory-and-ssh_config)
+- [Try IPMaze with demo data](#also-in-this-folder)
+
+## Also in this folder
+
+- [`demo-workspace.json`](demo-workspace.json) — an invented workspace (three
+  sites, switches with their cabling, hosts, VMs, VIPs, clusters). Import it
+  from *Settings → Data → Backup & restore* into an **empty** workspace:
+  import replaces what is there.
+- [`images/`](images) — the screenshots of the README, taken from that
+  workspace.
+- [`superpowers/`](superpowers) — design notes and implementation plans
+  written while building some features. Background for contributors, not
+  user documentation.
