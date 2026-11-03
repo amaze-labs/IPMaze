@@ -16,6 +16,15 @@ const srcPath = new URL("./src/", import.meta.url).pathname;
 // page fetches them over the network when it opens.
 const LAZY_ONLY = /\/node_modules\/(@excalidraw|mermaid|katex|cytoscape|elkjs|dagre|@braintree|roughjs|perfect-freehand)/;
 
+// The SPA's top-level routes (App.tsx), besides `/`: the only paths the
+// service worker answers offline with the app shell (navigateFallbackAllowlist
+// below). Keep in step with App.tsx.
+const SPA_ROUTES = [
+  "sites", "networks", "hosts", "appliances", "vips", "clusters", "wifis",
+  "labels", "gaps", "infrastructure", "tenants",
+  "login", "register", "forgot-password", "reset-password",
+];
+
 export default defineConfig({
   // MapLibre spawns its worker with `{ type: "module" }`, so the worker
   // chunk Vite emits for `?worker&url` has to be an ES module too — the
@@ -47,22 +56,18 @@ export default defineConfig({
       registerType: "prompt",
       // SW shouldn't cache the API; precaches the SPA shell + static
       // assets only, with a navigate-fallback to index.html so deep
-      // routes (e.g. /sites/<uuid>) keep working offline. The deny
-      // list keeps API / docs / health out of the SPA fallback so
-      // they still talk to the backend.
+      // routes (e.g. /sites/<uuid>) keep working offline.
       //
-      // It also has to keep out the paths that belong to OTHER apps on
-      // the same origin. In production app.ipmaze.net is one origin
-      // fronted by Caddy: /admin, /plan, /metrics and /ready are routed
-      // to the admin proxy container, everything else to IPMaze. A
-      // navigate-fallback is resolved entirely inside the SW, so without
-      // these entries an installed SW answers /admin/login from the
-      // precache with the IPMaze shell and the request never reaches
-      // Caddy at all — which is why the bug showed on Firefox (SW
-      // installed) but not Safari (SW evicted by ITP). The `(\/|$)`
-      // tail anchors each prefix to a full path segment, so /admin and
-      // /admin/login are excluded while a future SPA route that merely
-      // starts with those letters is not.
+      // The fallback is an ALLOWLIST of the SPA's own routes (#281). A
+      // navigate-fallback is resolved entirely inside the SW, so a path
+      // it covers never reaches the server: with a catch-all, an installed
+      // SW would answer the API docs, or another app a reverse proxy
+      // serves on the same origin (/grafana, /admin, …), with the IPMaze
+      // shell. Anything not listed goes to the network, where FastAPI
+      // still serves the SPA for an unknown path — so online nothing
+      // changes, and only these routes work offline. A NEW top-level route
+      // in App.tsx goes in SPA_ROUTES. Workbox matches pathname + search,
+      // hence the `?` in the tail (`/hosts?site=…`).
       workbox: {
         globPatterns: [
           "**/*.{js,mjs,css,html,svg,png,jpg,jpeg,webp,ico,woff2}",
@@ -70,16 +75,9 @@ export default defineConfig({
         // Excalidraw's chunks and fonts: network-only (see LAZY_ONLY above).
         globIgnores: ["assets/x/**", "excalidraw/**"],
         navigateFallback: "/index.html",
-        navigateFallbackDenylist: [
-          /^\/api\//,
-          /^\/health$/,
-          /^\/docs/,
-          /^\/openapi\.json$/,
-          // Served by the admin proxy, not by IPMaze — see above.
-          /^\/admin(\/|$)/,
-          /^\/plan(\/|$)/,
-          /^\/metrics$/,
-          /^\/ready$/,
+        navigateFallbackAllowlist: [
+          /^\/(\?|$)/,
+          new RegExp(`^/(${SPA_ROUTES.join("|")})(/|\\?|$)`),
         ],
         cleanupOutdatedCaches: true,
         // Belt-and-suspenders: any future runtime-caching rule could
