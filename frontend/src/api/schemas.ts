@@ -871,6 +871,43 @@ export const PORT_MEDIA = [
 ] as const;
 export type PortMedia = (typeof PORT_MEDIA)[number];
 
+// What each media can run at (#295): what the cage really takes, not only its
+// nominal speed (an SFP can be 100BASE-FX, an SFP+ holds a 1G SFP, a QSFP28 a
+// 40G QSFP+). Twin of `PORT_MEDIA_SPEEDS` in backend/models.py, which refuses
+// anything else — keep the two in step.
+export const PORT_MEDIA_SPEEDS: Record<PortMedia, readonly PortSpeed[]> = {
+  RJ45: ["10M", "100M", "1G", "2.5G", "5G", "10G"],
+  SFP: ["100M", "1G", "2.5G"],
+  "SFP+": ["1G", "2.5G", "5G", "10G"],
+  SFP28: ["1G", "10G", "25G"],
+  QSFP: ["40G"],
+  QSFP28: ["40G", "100G"],
+};
+
+/** The speed a media is picked at, until the user says otherwise. UI only:
+ *  the API never fills a speed in. */
+export const PORT_MEDIA_TYPICAL_SPEED: Record<PortMedia, PortSpeed> = {
+  RJ45: "1G",
+  SFP: "1G",
+  "SFP+": "10G",
+  SFP28: "25G",
+  QSFP: "40G",
+  QSFP28: "100G",
+};
+
+/** The speeds a port on this media can have; every speed while the media is
+ *  not recorded. */
+export function portSpeedsFor(media: string | null | undefined): readonly PortSpeed[] {
+  return media && media in PORT_MEDIA_SPEEDS
+    ? PORT_MEDIA_SPEEDS[media as PortMedia]
+    : PORT_SPEEDS;
+}
+
+/** PoE is copper only; an unrecorded media may have it. */
+export function portPoeAllowed(media: string | null | undefined): boolean {
+  return !media || media === "RJ45";
+}
+
 export const PORT_ROLES = ["access", "uplink", "wan", "mgmt"] as const;
 export type PortRole = (typeof PORT_ROLES)[number];
 

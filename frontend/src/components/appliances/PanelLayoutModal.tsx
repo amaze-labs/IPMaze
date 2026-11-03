@@ -5,7 +5,9 @@ import { AlertTriangle, Check, Plus, RotateCcw, Trash2 } from "lucide-react";
 import { updateAppliancePanel } from "@/api/endpoints/appliances";
 import {
   PORT_MEDIA,
-  PORT_SPEEDS,
+  PORT_MEDIA_TYPICAL_SPEED,
+  portPoeAllowed,
+  portSpeedsFor,
   type ApplianceOverview,
   type OverviewPort,
   type PanelBlock,
@@ -372,6 +374,13 @@ export function PanelLayoutModal({ a, isOpen, onClose }: { a: ApplianceOverview;
                     const single = b.first === b.last;
                     const adds = plan?.added.filter((n) => holds(b, n)) ?? [];
                     const setDefaults = (d: Partial<Defaults>) => patch(i, { defaults: { ...b.defaults, ...d } });
+                    // The media's speeds (#295); a seeded speed it can't run at
+                    // stays listed, so the row shows it and the save's 422 says why.
+                    const speeds = portSpeedsFor(b.defaults.media);
+                    const speedItems =
+                      b.defaults.speed && !speeds.includes(b.defaults.speed as PortSpeed)
+                        ? [...speeds, b.defaults.speed as PortSpeed]
+                        : speeds;
                     return (
                       <li
                         key={i}
@@ -473,7 +482,7 @@ export function PanelLayoutModal({ a, isOpen, onClose }: { a: ApplianceOverview;
                               isClearable
                               className="w-[110px]"
                             >
-                              {PORT_SPEEDS.map((sp) => (
+                              {speedItems.map((sp) => (
                                 <SelectItem key={sp} id={sp} textValue={sp} />
                               ))}
                             </SelectInput>
@@ -482,7 +491,20 @@ export function PanelLayoutModal({ a, isOpen, onClose }: { a: ApplianceOverview;
                               size="sm"
                               placeholder="Media"
                               value={b.defaults.media || null}
-                              onChange={(k) => setDefaults({ media: k == null ? "" : String(k) })}
+                              onChange={(k) => {
+                                const media = k == null ? "" : String(k);
+                                // A picked media brings its typical speed;
+                                // clearing it leaves the speed alone.
+                                setDefaults(
+                                  media && media !== b.defaults.media
+                                    ? {
+                                        media,
+                                        speed: PORT_MEDIA_TYPICAL_SPEED[media as PortMedia],
+                                        ...(portPoeAllowed(media) ? {} : { poe: false }),
+                                      }
+                                    : { media },
+                                );
+                              }}
                               isClearable
                               className="w-[110px]"
                             >
@@ -494,6 +516,7 @@ export function PanelLayoutModal({ a, isOpen, onClose }: { a: ApplianceOverview;
                               size="sm"
                               isSelected={b.defaults.poe}
                               onValueChange={(v) => setDefaults({ poe: v })}
+                              isDisabled={!portPoeAllowed(b.defaults.media) && !b.defaults.poe}
                               aria-label={`Block ${i + 1} new ports' PoE`}
                             >
                               <span className="text-xs text-default-500">PoE</span>

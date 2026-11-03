@@ -48,6 +48,7 @@ from models import (
     Wifi,
     assert_ip_in_subnet,
     find_ip_collision_in_network,
+    port_combination_error,
 )
 from routers._iface_wifi import interface_on_wifi, pinned_off_site, wifi_users_pinned
 from routers._ip_validation import consume_reservation
@@ -554,6 +555,18 @@ def update_port(
             status_code=422,
             detail="Port 0 is reserved for an access point's intrinsic uplink",
         )
+
+    # The combination that will be stored (#295), checked only when the
+    # update touches it: renaming a port whose stored combination predates
+    # the rule must still work.
+    if {"speed", "media", "poe"} & data.keys():
+        error = port_combination_error(
+            data.get("speed", port.speed),
+            data.get("media", port.media),
+            data.get("poe", port.poe),
+        )
+        if error:
+            raise HTTPException(status_code=422, detail=error)
 
     # Enforce per-appliance number uniqueness when the number changes.
     if "number" in data and data["number"] != port.number:

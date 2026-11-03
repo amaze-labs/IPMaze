@@ -109,6 +109,37 @@ ALLOWED_PORT_SPEEDS = {
     "10M", "100M", "1G", "2.5G", "5G", "10G", "25G", "40G", "100G",
 }
 ALLOWED_PORT_MEDIA = {"RJ45", "SFP", "SFP+", "SFP28", "QSFP", "QSFP28"}
+# What each media can run at (#295) — what the cage really takes, not only its
+# nominal speed: an SFP can be 100BASE-FX, an SFP+ cage commonly holds a 1G
+# SFP, a QSFP28 a 40G QSFP+. PoE is copper only. A NULL speed or media is
+# "not recorded" and goes with anything. Twin: `PORT_MEDIA_SPEEDS` in
+# frontend/src/api/schemas.ts — keep the two in step.
+PORT_MEDIA_SPEEDS: dict[str, tuple[str, ...]] = {
+    "RJ45": ("10M", "100M", "1G", "2.5G", "5G", "10G"),
+    "SFP": ("100M", "1G", "2.5G"),
+    "SFP+": ("1G", "2.5G", "5G", "10G"),
+    "SFP28": ("1G", "10G", "25G"),
+    "QSFP": ("40G",),
+    "QSFP28": ("40G", "100G"),
+}
+PORT_POE_MEDIA = {"RJ45"}
+
+
+def port_combination_error(
+    speed: Optional[str], media: Optional[str], poe: Optional[bool]
+) -> Optional[str]:
+    """Why a port's speed / media / PoE can't go together, or None. ONE rule,
+    shared by port create, the panel save's defaults and port update."""
+    if media is None:
+        return None
+    if speed is not None and speed not in PORT_MEDIA_SPEEDS[media]:
+        return (
+            f"A {media} port can't run at {speed} "
+            f"(it takes {', '.join(PORT_MEDIA_SPEEDS[media])})"
+        )
+    if poe and media not in PORT_POE_MEDIA:
+        return f"PoE is copper only: a {media} port can't have it"
+    return None
 # `mgmt`: the out-of-band management port, often a lone one beside the
 # data ports (drawn with its own label, never numbered on the panel).
 ALLOWED_PORT_ROLES = {"access", "uplink", "wan", "mgmt"}
@@ -2633,6 +2664,13 @@ class AppliancePortDefaults(BaseModel):
             )
         return v
 
+    @model_validator(mode="after")
+    def _check_combination(self):
+        error = port_combination_error(self.speed, self.media, self.poe)
+        if error:
+            raise ValueError(error)
+        return self
+
 
 class AppliancePortRangeDefaults(AppliancePortDefaults):
     """`AppliancePortDefaults` for the ports a panel save creates inside
@@ -2819,7 +2857,14 @@ class AppliancePort(AppliancePortBase, table=True):
 
 
 class AppliancePortCreate(AppliancePortBase):
-    pass
+    # Here and not on the base: AppliancePortRead shares it, and a row stored
+    # before #295 (or imported) with an impossible combination must still read.
+    @model_validator(mode="after")
+    def _check_combination(self):
+        error = port_combination_error(self.speed, self.media, self.poe)
+        if error:
+            raise ValueError(error)
+        return self
 
 
 class AppliancePortRead(AppliancePortBase):
