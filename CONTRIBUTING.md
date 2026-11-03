@@ -33,8 +33,10 @@ Set-up, tests, migrations and the project layout are in
 - the docs say what changed: a new environment variable goes in
   [docs/configuration.md](docs/configuration.md) and in both `.env.example`.
 
-[`CLAUDE.md`](CLAUDE.md) records the design rules of every part of the app and
-the reasons behind them — worth a read before touching an area.
+The design rules and the reasons behind them are in [`CLAUDE.md`](CLAUDE.md)
+(what applies everywhere) and in [`frontend/`](frontend/CLAUDE.md),
+[`backend/`](backend/CLAUDE.md) and [`integrations/CLAUDE.md`](integrations/CLAUDE.md)
+— worth a read before touching an area.
 
 ## Commits and pull requests
 

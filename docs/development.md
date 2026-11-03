@@ -92,8 +92,9 @@ deploy/            deployment examples
 docs/              this documentation, screenshots, the demo workspace
 ```
 
-`CLAUDE.md` at the root records the design rules and the reasons behind them
-in detail.
+The design rules and the reasons behind them are recorded in detail in
+`CLAUDE.md` at the root (what applies everywhere) and in `frontend/`,
+`backend/` and `integrations/CLAUDE.md`.
 
 ## Commits and releases
 

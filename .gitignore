@@ -112,3 +112,6 @@ AUDIT*.md
 
 # Excalidraw fonts, copied from node_modules by scripts/copy-excalidraw-fonts.mjs
 frontend/public/excalidraw/
+
+# Claude Code: the maintainer's own rules, read next to CLAUDE.md
+CLAUDE.local.md
