@@ -20,7 +20,6 @@ export interface SheetOptions {
   vips: boolean;
   dhcp: boolean;
   mac: boolean;
-  wifiPasswords: boolean;
 }
 
 /** Every size on the paper, in millimetres. */
@@ -84,7 +83,8 @@ export interface WayOut {
   routers: { address: string; name: string }[];
   gateways: string[];
   dns: { address: string; name: string | null }[];
-  wifis: { ssid: string; password: string | null }[];
+  /** No password: the sheet hangs where anyone reads it (#313). */
+  wifis: { ssid: string; security: string | null; band: string | null }[];
 }
 
 export type Item =
@@ -172,7 +172,7 @@ export function dhcpClients(network: Network, m: InfraModel, o: SheetOptions): s
   return [...names].sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" }));
 }
 
-function wayOut(s: SiteModel, nets: SheetNetwork[], wifis: Map<string, Wifi>, o: SheetOptions): WayOut {
+function wayOut(s: SiteModel, nets: SheetNetwork[], wifis: Map<string, Wifi>): WayOut {
   const site = s.site;
   const address = site.current_public_ip ?? site.public_subnet ?? null;
   const sub = site.download_mbps || site.upload_mbps ? `${site.download_mbps ?? "–"} ↓ / ${site.upload_mbps ?? "–"} ↑ Mbit/s` : null;
@@ -188,7 +188,7 @@ function wayOut(s: SiteModel, nets: SheetNetwork[], wifis: Map<string, Wifi>, o:
     dns: dns.map((address) => ({ address, name: owner.get(address) ?? null })),
     wifis: wifiIds.flatMap((id) => {
       const w = wifis.get(id);
-      return w ? [{ ssid: w.ssid, password: o.wifiPasswords ? (w.password ?? null) : null }] : [];
+      return w ? [{ ssid: w.ssid, security: w.security ?? null, band: w.band ?? null }] : [];
     }),
   };
 }
@@ -310,7 +310,7 @@ export function buildSiteSheet(s: SiteModel, m: InfraModel, addresses: Map<strin
   );
   return {
     site: s.site,
-    wayOut: wayOut(s, networks, wifis, o),
+    wayOut: wayOut(s, networks, wifis),
     networks,
     pages: paginate(networks),
     rows: networks.reduce((t, n) => t + n.rows.length, 0),

@@ -15,6 +15,7 @@ import { madeWith } from "@/lib/infra/draw";
 import type { InfraModel, SiteModel } from "@/lib/infra/model";
 import { buildSiteSheet, compactAddresses, hostPart, MM, type Item, type SheetNetwork, type SheetOptions, type SheetPage, type SiteSheet, type Tag } from "@/lib/infra/sheet";
 import { usePersistedChoice } from "@/lib/usePersistedChoice";
+import { bandNumber, parseBands } from "@/lib/wifi";
 
 const ON_OFF = ["on", "off"] as const;
 /** One option, kept per viewer in localStorage. */
@@ -28,7 +29,6 @@ const OPTIONS: { key: keyof SheetOptions; label: string; hint: string }[] = [
   { key: "vips", label: "VIPs", hint: "Floating addresses, with their cluster." },
   { key: "dhcp", label: "DHCP clients", hint: "By name only: the DHCP server owns their address." },
   { key: "mac", label: "MAC addresses", hint: "To rebuild DHCP reservations. A sheet on a wall is public." },
-  { key: "wifiPasswords", label: "Wi-Fi passwords", hint: "Off: anyone at the wall could join." },
 ];
 
 const mm = (n: number) => `${n}mm`;
@@ -49,14 +49,12 @@ export function IpSheet({ model, sites, version }: { model: InfraModel; sites: S
     vips: useFlag("vips", true),
     dhcp: useFlag("dhcp", true),
     mac: useFlag("mac", false),
-    wifiPasswords: useFlag("wifiPasswords", false),
   };
   const options: SheetOptions = {
     vms: opts.vms[0],
     vips: opts.vips[0],
     dhcp: opts.dhcp[0],
     mac: opts.mac[0],
-    wifiPasswords: opts.wifiPasswords[0],
   };
   const optionsKey = JSON.stringify(options);
 
@@ -109,12 +107,11 @@ export function IpSheet({ model, sites, version }: { model: InfraModel; sites: S
           <div className="flex flex-col gap-3">
             {OPTIONS.map((o) => {
               const [on, set] = opts[o.key];
-              const warn = o.key === "wifiPasswords" && on;
               return (
                 <ToggleSwitch key={o.key} size="sm" isSelected={on} onValueChange={set}>
                   <span className="flex flex-col">
                     <span className="text-[13px] text-default-700">{o.label}</span>
-                    <span className={`text-xs ${warn ? "text-warning" : "text-default-400"}`}>{warn ? "Printed in clear on the first page." : o.hint}</span>
+                    <span className="text-xs text-default-400">{o.hint}</span>
                   </span>
                 </ToggleSwitch>
               );
@@ -254,6 +251,12 @@ function StripBox({ label, value, line, first }: { label: string; value: ReactNo
   );
 }
 
+/** "WPA2 5 GHz", "open 2.4/5 GHz": one SSID's line in the strip. */
+const wifiLine = (w: { security: string | null; band: string | null }) => {
+  const bands = parseBands(w.band).map(bandNumber).join("/");
+  return [w.security ?? "open", bands && `${bands} GHz`].filter(Boolean).join(" ");
+};
+
 /** The way out, first page only: the public address, the router (or the
  *  bare gateway, said as such), DNS, the SSIDs — each only when recorded. */
 function WayOutStrip({ sheet }: { sheet: SiteSheet }) {
@@ -269,7 +272,8 @@ function WayOutStrip({ sheet }: { sheet: SiteSheet }) {
       key: "w",
       label: "Wi-Fi",
       value: <span className="font-sans">{w.wifis.map((x) => x.ssid).join(" · ")}</span>,
-      line: w.wifis.some((x) => x.password) ? <span className="font-mono">{w.wifis.map((x) => x.password ?? "—").join(" · ")}</span> : "passwords not printed",
+      // What each one is, never its password (#313): that is printed from the Wi-Fi's page.
+      line: w.wifis.map(wifiLine).join(" · "),
     });
   if (!boxes.length) boxes.push({ key: "n", label: "Way out", value: "—", line: "no public address, router, gateway or DNS recorded" });
   return (
