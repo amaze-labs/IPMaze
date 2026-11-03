@@ -372,7 +372,8 @@ export function drawCablingSite(d: Drawing, m: InfraModel, s: SiteModel): string
       for (const sl of c.slots[up ? "up" : "down"]) {
         const pg = c.ports.get(sl.port.id)!, hx = c.x + sl.x + sl.w / 2, edge = fanEdge(c, up);
         const host = sl.o.kind === "host";
-        fanLine(c.x + pg.x, pg.y, up, edge, hx, host ? vlanColor((sl.o as { cable: HostCable }).cable.vlan) : COL.ink, host ? 2 : 3);
+        const lag = sl.o.kind === "appliance" && !!(sl.port.bond_id && sl.o.port.bond_id);
+        fanLine(c.x + pg.x, pg.y, up, edge, hx, host ? vlanColor((sl.o as { cable: HostCable }).cable.vlan) : lag ? COL.lag : COL.ink, host ? 2 : lag ? 4 : 3);
         if (sl.o.kind === "appliance") {
           const text = `${portTag(sl.port)} ⇄ ${portTag(sl.o.port)}`;
           labels.push(() => d.text({ x: hx + 8, y: up ? edge + 2 : edge - 19, text, size: 13, color: COL.mute }));
@@ -546,10 +547,19 @@ export function cablingVlans(sites: SiteModel[]): (number | null)[] {
   return [...set].sort((a, b) => (a === null ? 1 : b === null ? -1 : a - b));
 }
 
+/** The appliance-to-appliance cables the drawing has: plain ones (black)
+ *  and LAG ones, both ends a LAG member (cyan, thicker). */
+export function cablingLinkKinds(sites: SiteModel[]): { plain: boolean; lag: boolean } {
+  const kinds = { plain: false, lag: false };
+  for (const s of sites)
+    for (const l of s.links) kinds[l.aPort.bond_id && l.bPort.bond_id ? "lag" : "plain"] = true;
+  return kinds;
+}
+
 /** The appliance page's port legend (FrontPanelLegend), above the drawing,
- *  then the VLAN colours of the cables and boxes (#216), wrapped to its
- *  width. */
-export function cablingLegend(d: Drawing, x: number, y: number, vlans: (number | null)[] = []) {
+ *  then the cables: appliance to appliance (plain, LAG) and the VLAN colours
+ *  of the host cables and boxes (#216), wrapped to its width. */
+export function cablingLegend(d: Drawing, x: number, y: number, vlans: (number | null)[] = [], links = { plain: false, lag: false }) {
   const port = (o: Partial<Pick<OverviewPort, "peer" | "role" | "poe" | "bond_id">>) =>
     ({ peer: null, role: "access", poe: false, bond_id: null, media: "RJ45", ...o }) as const;
   const items: [string, ReturnType<typeof port>][] = [
@@ -569,14 +579,18 @@ export function cablingLegend(d: Drawing, x: number, y: number, vlans: (number |
   // a stretch of cable in each colour, as wide a row as the ports' one
   const right = Math.max(lx, x + 900);
   let vx = x, vy = y + PH + 26;
-  for (const v of vlans) {
-    const label = v === null ? "no VLAN" : `VLAN ${v}`;
+  const cables: [string, string, number][] = [
+    ...(links.plain ? [["appliance ⇄ appliance", COL.ink, 3] as [string, string, number]] : []),
+    ...(links.lag ? [["appliance ⇄ appliance, LAG", COL.lag, 4] as [string, string, number]] : []),
+    ...vlans.map((v): [string, string, number] => [v === null ? "no VLAN" : `VLAN ${v}`, vlanColor(v), 4]),
+  ];
+  for (const [label, color, width] of cables) {
     const w = 40 + 10 + textW(label, 20) + 40;
     if (vx > x && vx + w > right) {
       vx = x;
       vy += 36;
     }
-    d.line([[vx, vy + 14], [vx + 40, vy + 14]], { strokeColor: vlanColor(v), strokeWidth: 4 });
+    d.line([[vx, vy + 14], [vx + 40, vy + 14]], { strokeColor: color, strokeWidth: width });
     d.text({ x: vx + 50, y: vy + 2, text: label, size: 20 });
     vx += w;
   }
