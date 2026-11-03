@@ -1,6 +1,6 @@
 {
   "$schema": "ipmaze-export-v1",
-  "exported_at": "2026-11-03T10:36:41.559031Z",
+  "exported_at": "2026-11-03T10:40:24.660678Z",
   "exported_by": "demo",
   "sites": [
     {
@@ -1547,6 +1547,81 @@
     },
     {
       "_ref": "h_79",
+      "hostname": "lab-vm-01",
+      "description": "Scratch VM, rebuilt often",
+      "kind": "virtual",
+      "role": null,
+      "label_refs": [],
+      "cluster_ref": null,
+      "parent_host_ref": "h_1",
+      "parent_host_refs": [
+        "h_1"
+      ],
+      "external_source": null,
+      "external_id": null
+    },
+    {
+      "_ref": "h_80",
+      "hostname": "lab-vm-02",
+      "description": "Scratch VM, rebuilt often",
+      "kind": "virtual",
+      "role": null,
+      "label_refs": [],
+      "cluster_ref": null,
+      "parent_host_ref": "h_2",
+      "parent_host_refs": [
+        "h_2"
+      ],
+      "external_source": null,
+      "external_id": null
+    },
+    {
+      "_ref": "h_81",
+      "hostname": "lab-vm-03",
+      "description": "Scratch VM, rebuilt often",
+      "kind": "virtual",
+      "role": null,
+      "label_refs": [],
+      "cluster_ref": null,
+      "parent_host_ref": "h_0",
+      "parent_host_refs": [
+        "h_0"
+      ],
+      "external_source": null,
+      "external_id": null
+    },
+    {
+      "_ref": "h_82",
+      "hostname": "lab-vm-04",
+      "description": "Scratch VM, rebuilt often",
+      "kind": "virtual",
+      "role": null,
+      "label_refs": [],
+      "cluster_ref": null,
+      "parent_host_ref": "h_1",
+      "parent_host_refs": [
+        "h_1"
+      ],
+      "external_source": null,
+      "external_id": null
+    },
+    {
+      "_ref": "h_83",
+      "hostname": "lab-vm-05",
+      "description": "Scratch VM, rebuilt often",
+      "kind": "virtual",
+      "role": null,
+      "label_refs": [],
+      "cluster_ref": null,
+      "parent_host_ref": "h_2",
+      "parent_host_refs": [
+        "h_2"
+      ],
+      "external_source": null,
+      "external_id": null
+    },
+    {
+      "_ref": "h_84",
       "hostname": "minio-01",
       "description": null,
       "kind": "virtual",
@@ -1564,7 +1639,7 @@
       "external_id": null
     },
     {
-      "_ref": "h_80",
+      "_ref": "h_85",
       "hostname": "minio-02",
       "description": null,
       "kind": "virtual",
@@ -1582,7 +1657,7 @@
       "external_id": null
     },
     {
-      "_ref": "h_81",
+      "_ref": "h_86",
       "hostname": "minio-03",
       "description": null,
       "kind": "virtual",
@@ -1600,7 +1675,7 @@
       "external_id": null
     },
     {
-      "_ref": "h_82",
+      "_ref": "h_87",
       "hostname": "minio-04",
       "description": null,
       "kind": "virtual",
@@ -1618,7 +1693,7 @@
       "external_id": null
     },
     {
-      "_ref": "h_83",
+      "_ref": "h_88",
       "hostname": "cam-garage",
       "description": null,
       "kind": "physical",
@@ -1631,7 +1706,7 @@
       "external_id": null
     },
     {
-      "_ref": "h_84",
+      "_ref": "h_89",
       "hostname": "cam-drive",
       "description": null,
       "kind": "physical",
@@ -1644,7 +1719,7 @@
       "external_id": null
     },
     {
-      "_ref": "h_85",
+      "_ref": "h_90",
       "hostname": "cam-back",
       "description": null,
       "kind": "physical",
@@ -1657,7 +1732,7 @@
       "external_id": null
     },
     {
-      "_ref": "h_86",
+      "_ref": "h_91",
       "hostname": "cam-side",
       "description": null,
       "kind": "physical",
@@ -1670,7 +1745,7 @@
       "external_id": null
     },
     {
-      "_ref": "h_87",
+      "_ref": "h_92",
       "hostname": "cam-attic",
       "description": null,
       "kind": "physical",
@@ -1683,7 +1758,7 @@
       "external_id": null
     },
     {
-      "_ref": "h_88",
+      "_ref": "h_93",
       "hostname": "cam-shed",
       "description": null,
       "kind": "physical",
@@ -1696,7 +1771,7 @@
       "external_id": null
     },
     {
-      "_ref": "h_89",
+      "_ref": "h_94",
       "hostname": "sensor-hall",
       "description": null,
       "kind": "physical",
@@ -1709,7 +1784,7 @@
       "external_id": null
     },
     {
-      "_ref": "h_90",
+      "_ref": "h_95",
       "hostname": "sensor-kitchen",
       "description": null,
       "kind": "physical",
@@ -1722,7 +1797,7 @@
       "external_id": null
     },
     {
-      "_ref": "h_91",
+      "_ref": "h_96",
       "hostname": "sensor-garden",
       "description": null,
       "kind": "physical",
@@ -1735,7 +1810,7 @@
       "external_id": null
     },
     {
-      "_ref": "h_92",
+      "_ref": "h_97",
       "hostname": "doorbell",
       "description": null,
       "kind": "physical",
@@ -1748,7 +1823,7 @@
       "external_id": null
     },
     {
-      "_ref": "h_93",
+      "_ref": "h_98",
       "hostname": "blinds-living",
       "description": null,
       "kind": "physical",
@@ -1761,7 +1836,7 @@
       "external_id": null
     },
     {
-      "_ref": "h_94",
+      "_ref": "h_99",
       "hostname": "blinds-bed",
       "description": null,
       "kind": "physical",
@@ -1774,7 +1849,7 @@
       "external_id": null
     },
     {
-      "_ref": "h_95",
+      "_ref": "h_100",
       "hostname": "speaker-kitchen",
       "description": null,
       "kind": "physical",
@@ -1787,7 +1862,7 @@
       "external_id": null
     },
     {
-      "_ref": "h_96",
+      "_ref": "h_101",
       "hostname": "speaker-living",
       "description": null,
       "kind": "physical",
@@ -1800,7 +1875,7 @@
       "external_id": null
     },
     {
-      "_ref": "h_97",
+      "_ref": "h_102",
       "hostname": "vacuum",
       "description": null,
       "kind": "physical",
@@ -1813,7 +1888,7 @@
       "external_id": null
     },
     {
-      "_ref": "h_98",
+      "_ref": "h_103",
       "hostname": "washer",
       "description": null,
       "kind": "physical",
@@ -1826,7 +1901,7 @@
       "external_id": null
     },
     {
-      "_ref": "h_99",
+      "_ref": "h_104",
       "hostname": "dryer",
       "description": null,
       "kind": "physical",
@@ -1839,7 +1914,7 @@
       "external_id": null
     },
     {
-      "_ref": "h_100",
+      "_ref": "h_105",
       "hostname": "ev-charger",
       "description": null,
       "kind": "physical",
@@ -1852,7 +1927,7 @@
       "external_id": null
     },
     {
-      "_ref": "h_101",
+      "_ref": "h_106",
       "hostname": "tablet",
       "description": null,
       "kind": "physical",
@@ -1865,7 +1940,7 @@
       "external_id": null
     },
     {
-      "_ref": "h_102",
+      "_ref": "h_107",
       "hostname": "phone-2",
       "description": null,
       "kind": "physical",
@@ -1878,7 +1953,7 @@
       "external_id": null
     },
     {
-      "_ref": "h_103",
+      "_ref": "h_108",
       "hostname": "laptop-2",
       "description": null,
       "kind": "physical",
@@ -1891,7 +1966,7 @@
       "external_id": null
     },
     {
-      "_ref": "h_104",
+      "_ref": "h_109",
       "hostname": "console",
       "description": null,
       "kind": "physical",
@@ -1904,7 +1979,7 @@
       "external_id": null
     },
     {
-      "_ref": "h_105",
+      "_ref": "h_110",
       "hostname": "tv-bedroom",
       "description": null,
       "kind": "physical",
@@ -1917,7 +1992,7 @@
       "external_id": null
     },
     {
-      "_ref": "h_106",
+      "_ref": "h_111",
       "hostname": "e-reader",
       "description": null,
       "kind": "physical",
@@ -1930,7 +2005,7 @@
       "external_id": null
     },
     {
-      "_ref": "h_107",
+      "_ref": "h_112",
       "hostname": "laptop-04",
       "description": null,
       "kind": "physical",
@@ -1943,7 +2018,7 @@
       "external_id": null
     },
     {
-      "_ref": "h_108",
+      "_ref": "h_113",
       "hostname": "laptop-05",
       "description": null,
       "kind": "physical",
@@ -1956,7 +2031,7 @@
       "external_id": null
     },
     {
-      "_ref": "h_109",
+      "_ref": "h_114",
       "hostname": "laptop-06",
       "description": null,
       "kind": "physical",
@@ -1969,7 +2044,7 @@
       "external_id": null
     },
     {
-      "_ref": "h_110",
+      "_ref": "h_115",
       "hostname": "laptop-07",
       "description": null,
       "kind": "physical",
@@ -1982,7 +2057,7 @@
       "external_id": null
     },
     {
-      "_ref": "h_111",
+      "_ref": "h_116",
       "hostname": "laptop-08",
       "description": null,
       "kind": "physical",
@@ -1995,7 +2070,7 @@
       "external_id": null
     },
     {
-      "_ref": "h_112",
+      "_ref": "h_117",
       "hostname": "laptop-09",
       "description": null,
       "kind": "physical",
@@ -2008,7 +2083,7 @@
       "external_id": null
     },
     {
-      "_ref": "h_113",
+      "_ref": "h_118",
       "hostname": "laptop-10",
       "description": null,
       "kind": "physical",
@@ -2021,7 +2096,7 @@
       "external_id": null
     },
     {
-      "_ref": "h_114",
+      "_ref": "h_119",
       "hostname": "laptop-11",
       "description": null,
       "kind": "physical",
@@ -2034,7 +2109,7 @@
       "external_id": null
     },
     {
-      "_ref": "h_115",
+      "_ref": "h_120",
       "hostname": "laptop-12",
       "description": null,
       "kind": "physical",
@@ -2047,7 +2122,7 @@
       "external_id": null
     },
     {
-      "_ref": "h_116",
+      "_ref": "h_121",
       "hostname": "laptop-13",
       "description": null,
       "kind": "physical",
@@ -2060,7 +2135,7 @@
       "external_id": null
     },
     {
-      "_ref": "h_117",
+      "_ref": "h_122",
       "hostname": "laptop-14",
       "description": null,
       "kind": "physical",
@@ -2073,7 +2148,7 @@
       "external_id": null
     },
     {
-      "_ref": "h_118",
+      "_ref": "h_123",
       "hostname": "laptop-15",
       "description": null,
       "kind": "physical",
@@ -2086,7 +2161,7 @@
       "external_id": null
     },
     {
-      "_ref": "h_119",
+      "_ref": "h_124",
       "hostname": "laptop-16",
       "description": null,
       "kind": "physical",
@@ -2099,7 +2174,7 @@
       "external_id": null
     },
     {
-      "_ref": "h_120",
+      "_ref": "h_125",
       "hostname": "laptop-17",
       "description": null,
       "kind": "physical",
@@ -2112,7 +2187,7 @@
       "external_id": null
     },
     {
-      "_ref": "h_121",
+      "_ref": "h_126",
       "hostname": "laptop-18",
       "description": null,
       "kind": "physical",
@@ -2125,7 +2200,7 @@
       "external_id": null
     },
     {
-      "_ref": "h_122",
+      "_ref": "h_127",
       "hostname": "printer-2",
       "description": null,
       "kind": "physical",
@@ -2138,7 +2213,7 @@
       "external_id": null
     },
     {
-      "_ref": "h_123",
+      "_ref": "h_128",
       "hostname": "scanner",
       "description": null,
       "kind": "physical",
@@ -2151,7 +2226,7 @@
       "external_id": null
     },
     {
-      "_ref": "h_124",
+      "_ref": "h_129",
       "hostname": "nas-office",
       "description": null,
       "kind": "physical",
@@ -2166,7 +2241,7 @@
       "external_id": null
     },
     {
-      "_ref": "h_125",
+      "_ref": "h_130",
       "hostname": "web-03",
       "description": null,
       "kind": "physical",
@@ -2183,7 +2258,7 @@
       "external_id": null
     },
     {
-      "_ref": "h_126",
+      "_ref": "h_131",
       "hostname": "api-01",
       "description": null,
       "kind": "physical",
@@ -2200,7 +2275,7 @@
       "external_id": null
     },
     {
-      "_ref": "h_127",
+      "_ref": "h_132",
       "hostname": "api-02",
       "description": null,
       "kind": "physical",
@@ -2217,7 +2292,7 @@
       "external_id": null
     },
     {
-      "_ref": "h_128",
+      "_ref": "h_133",
       "hostname": "worker-01",
       "description": null,
       "kind": "physical",
@@ -2234,7 +2309,7 @@
       "external_id": null
     },
     {
-      "_ref": "h_129",
+      "_ref": "h_134",
       "hostname": "worker-02",
       "description": null,
       "kind": "physical",
@@ -2251,7 +2326,7 @@
       "external_id": null
     },
     {
-      "_ref": "h_130",
+      "_ref": "h_135",
       "hostname": "db-02",
       "description": null,
       "kind": "physical",
@@ -3490,10 +3565,10 @@
     {
       "_ref": "if_87",
       "name": "eth0",
-      "ip": "10.10.10.200",
+      "ip": null,
       "mac": "02:00:5E:10:00:54",
       "tagged": false,
-      "addressing": "static",
+      "addressing": "dhcp",
       "host_ref": "h_79",
       "network_ref": "n_0",
       "bridged_to_ref": null,
@@ -3504,10 +3579,10 @@
     {
       "_ref": "if_88",
       "name": "eth0",
-      "ip": "10.10.10.201",
+      "ip": null,
       "mac": "02:00:5E:10:00:55",
       "tagged": false,
-      "addressing": "static",
+      "addressing": "dhcp",
       "host_ref": "h_80",
       "network_ref": "n_0",
       "bridged_to_ref": null,
@@ -3518,10 +3593,10 @@
     {
       "_ref": "if_89",
       "name": "eth0",
-      "ip": "10.10.10.202",
+      "ip": null,
       "mac": "02:00:5E:10:00:56",
       "tagged": false,
-      "addressing": "static",
+      "addressing": "dhcp",
       "host_ref": "h_81",
       "network_ref": "n_0",
       "bridged_to_ref": null,
@@ -3532,10 +3607,10 @@
     {
       "_ref": "if_90",
       "name": "eth0",
-      "ip": "10.10.10.203",
+      "ip": null,
       "mac": "02:00:5E:10:00:57",
       "tagged": false,
-      "addressing": "static",
+      "addressing": "dhcp",
       "host_ref": "h_82",
       "network_ref": "n_0",
       "bridged_to_ref": null,
@@ -3545,13 +3620,13 @@
     },
     {
       "_ref": "if_91",
-      "name": null,
-      "ip": "10.10.30.23",
+      "name": "eth0",
+      "ip": null,
       "mac": "02:00:5E:10:00:58",
       "tagged": false,
-      "addressing": "static",
+      "addressing": "dhcp",
       "host_ref": "h_83",
-      "network_ref": "n_2",
+      "network_ref": "n_0",
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": null,
@@ -3559,13 +3634,13 @@
     },
     {
       "_ref": "if_92",
-      "name": null,
-      "ip": "10.10.30.24",
+      "name": "eth0",
+      "ip": "10.10.10.200",
       "mac": "02:00:5E:10:00:59",
       "tagged": false,
       "addressing": "static",
       "host_ref": "h_84",
-      "network_ref": "n_2",
+      "network_ref": "n_0",
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": null,
@@ -3573,13 +3648,13 @@
     },
     {
       "_ref": "if_93",
-      "name": null,
-      "ip": "10.10.30.25",
+      "name": "eth0",
+      "ip": "10.10.10.201",
       "mac": "02:00:5E:10:00:5A",
       "tagged": false,
       "addressing": "static",
       "host_ref": "h_85",
-      "network_ref": "n_2",
+      "network_ref": "n_0",
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": null,
@@ -3587,13 +3662,13 @@
     },
     {
       "_ref": "if_94",
-      "name": null,
-      "ip": "10.10.30.26",
+      "name": "eth0",
+      "ip": "10.10.10.202",
       "mac": "02:00:5E:10:00:5B",
       "tagged": false,
       "addressing": "static",
       "host_ref": "h_86",
-      "network_ref": "n_2",
+      "network_ref": "n_0",
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": null,
@@ -3601,13 +3676,13 @@
     },
     {
       "_ref": "if_95",
-      "name": null,
-      "ip": "10.10.30.27",
+      "name": "eth0",
+      "ip": "10.10.10.203",
       "mac": "02:00:5E:10:00:5C",
       "tagged": false,
       "addressing": "static",
       "host_ref": "h_87",
-      "network_ref": "n_2",
+      "network_ref": "n_0",
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": null,
@@ -3616,7 +3691,7 @@
     {
       "_ref": "if_96",
       "name": null,
-      "ip": "10.10.30.28",
+      "ip": "10.10.30.23",
       "mac": "02:00:5E:10:00:5D",
       "tagged": false,
       "addressing": "static",
@@ -3630,71 +3705,71 @@
     {
       "_ref": "if_97",
       "name": null,
-      "ip": null,
+      "ip": "10.10.30.24",
       "mac": "02:00:5E:10:00:5E",
       "tagged": false,
-      "addressing": "dhcp",
+      "addressing": "static",
       "host_ref": "h_89",
       "network_ref": "n_2",
       "bridged_to_ref": null,
       "position": null,
-      "wifi_ref": "w_1",
+      "wifi_ref": null,
       "wifi_ap_ref": null
     },
     {
       "_ref": "if_98",
       "name": null,
-      "ip": null,
+      "ip": "10.10.30.25",
       "mac": "02:00:5E:10:00:5F",
       "tagged": false,
-      "addressing": "dhcp",
+      "addressing": "static",
       "host_ref": "h_90",
       "network_ref": "n_2",
       "bridged_to_ref": null,
       "position": null,
-      "wifi_ref": "w_1",
+      "wifi_ref": null,
       "wifi_ap_ref": null
     },
     {
       "_ref": "if_99",
       "name": null,
-      "ip": null,
+      "ip": "10.10.30.26",
       "mac": "02:00:5E:10:00:60",
       "tagged": false,
-      "addressing": "dhcp",
+      "addressing": "static",
       "host_ref": "h_91",
       "network_ref": "n_2",
       "bridged_to_ref": null,
       "position": null,
-      "wifi_ref": "w_1",
+      "wifi_ref": null,
       "wifi_ap_ref": null
     },
     {
       "_ref": "if_100",
       "name": null,
-      "ip": null,
+      "ip": "10.10.30.27",
       "mac": "02:00:5E:10:00:61",
       "tagged": false,
-      "addressing": "dhcp",
+      "addressing": "static",
       "host_ref": "h_92",
       "network_ref": "n_2",
       "bridged_to_ref": null,
       "position": null,
-      "wifi_ref": "w_1",
+      "wifi_ref": null,
       "wifi_ap_ref": null
     },
     {
       "_ref": "if_101",
       "name": null,
-      "ip": null,
+      "ip": "10.10.30.28",
       "mac": "02:00:5E:10:00:62",
       "tagged": false,
-      "addressing": "dhcp",
+      "addressing": "static",
       "host_ref": "h_93",
       "network_ref": "n_2",
       "bridged_to_ref": null,
       "position": null,
-      "wifi_ref": "w_1",
+      "wifi_ref": null,
       "wifi_ap_ref": null
     },
     {
@@ -3803,10 +3878,10 @@
       "tagged": false,
       "addressing": "dhcp",
       "host_ref": "h_101",
-      "network_ref": "n_1",
+      "network_ref": "n_2",
       "bridged_to_ref": null,
       "position": null,
-      "wifi_ref": "w_0",
+      "wifi_ref": "w_1",
       "wifi_ap_ref": null
     },
     {
@@ -3817,10 +3892,10 @@
       "tagged": false,
       "addressing": "dhcp",
       "host_ref": "h_102",
-      "network_ref": "n_1",
+      "network_ref": "n_2",
       "bridged_to_ref": null,
       "position": null,
-      "wifi_ref": "w_0",
+      "wifi_ref": "w_1",
       "wifi_ap_ref": null
     },
     {
@@ -3831,10 +3906,10 @@
       "tagged": false,
       "addressing": "dhcp",
       "host_ref": "h_103",
-      "network_ref": "n_1",
+      "network_ref": "n_2",
       "bridged_to_ref": null,
       "position": null,
-      "wifi_ref": "w_0",
+      "wifi_ref": "w_1",
       "wifi_ap_ref": null
     },
     {
@@ -3845,10 +3920,10 @@
       "tagged": false,
       "addressing": "dhcp",
       "host_ref": "h_104",
-      "network_ref": "n_1",
+      "network_ref": "n_2",
       "bridged_to_ref": null,
       "position": null,
-      "wifi_ref": "w_0",
+      "wifi_ref": "w_1",
       "wifi_ap_ref": null
     },
     {
@@ -3859,10 +3934,10 @@
       "tagged": false,
       "addressing": "dhcp",
       "host_ref": "h_105",
-      "network_ref": "n_1",
+      "network_ref": "n_2",
       "bridged_to_ref": null,
       "position": null,
-      "wifi_ref": "w_0",
+      "wifi_ref": "w_1",
       "wifi_ap_ref": null
     },
     {
@@ -3887,10 +3962,10 @@
       "tagged": false,
       "addressing": "dhcp",
       "host_ref": "h_107",
-      "network_ref": "n_4",
+      "network_ref": "n_1",
       "bridged_to_ref": null,
       "position": null,
-      "wifi_ref": "w_2",
+      "wifi_ref": "w_0",
       "wifi_ap_ref": null
     },
     {
@@ -3901,10 +3976,10 @@
       "tagged": false,
       "addressing": "dhcp",
       "host_ref": "h_108",
-      "network_ref": "n_4",
+      "network_ref": "n_1",
       "bridged_to_ref": null,
       "position": null,
-      "wifi_ref": "w_2",
+      "wifi_ref": "w_0",
       "wifi_ap_ref": null
     },
     {
@@ -3915,10 +3990,10 @@
       "tagged": false,
       "addressing": "dhcp",
       "host_ref": "h_109",
-      "network_ref": "n_4",
+      "network_ref": "n_1",
       "bridged_to_ref": null,
       "position": null,
-      "wifi_ref": "w_2",
+      "wifi_ref": "w_0",
       "wifi_ap_ref": null
     },
     {
@@ -3929,10 +4004,10 @@
       "tagged": false,
       "addressing": "dhcp",
       "host_ref": "h_110",
-      "network_ref": "n_4",
+      "network_ref": "n_1",
       "bridged_to_ref": null,
       "position": null,
-      "wifi_ref": "w_2",
+      "wifi_ref": "w_0",
       "wifi_ap_ref": null
     },
     {
@@ -3943,10 +4018,10 @@
       "tagged": false,
       "addressing": "dhcp",
       "host_ref": "h_111",
-      "network_ref": "n_4",
+      "network_ref": "n_1",
       "bridged_to_ref": null,
       "position": null,
-      "wifi_ref": "w_2",
+      "wifi_ref": "w_0",
       "wifi_ap_ref": null
     },
     {
@@ -4092,10 +4167,10 @@
     {
       "_ref": "if_130",
       "name": null,
-      "ip": "10.20.0.21",
+      "ip": null,
       "mac": "02:00:5E:10:00:7F",
       "tagged": false,
-      "addressing": "static",
+      "addressing": "dhcp",
       "host_ref": "h_122",
       "network_ref": "n_4",
       "bridged_to_ref": null,
@@ -4106,10 +4181,10 @@
     {
       "_ref": "if_131",
       "name": null,
-      "ip": "10.20.0.22",
+      "ip": null,
       "mac": "02:00:5E:10:00:80",
       "tagged": false,
-      "addressing": "static",
+      "addressing": "dhcp",
       "host_ref": "h_123",
       "network_ref": "n_4",
       "bridged_to_ref": null,
@@ -4119,83 +4194,83 @@
     },
     {
       "_ref": "if_132",
-      "name": "eth0",
-      "ip": "10.20.0.30",
+      "name": null,
+      "ip": null,
       "mac": "02:00:5E:10:00:81",
       "tagged": false,
-      "addressing": "static",
+      "addressing": "dhcp",
       "host_ref": "h_124",
       "network_ref": "n_4",
       "bridged_to_ref": null,
       "position": null,
-      "wifi_ref": null,
+      "wifi_ref": "w_2",
       "wifi_ap_ref": null
     },
     {
       "_ref": "if_133",
-      "name": "eno1",
-      "ip": "10.30.0.13",
+      "name": null,
+      "ip": null,
       "mac": "02:00:5E:10:00:82",
       "tagged": false,
-      "addressing": "static",
+      "addressing": "dhcp",
       "host_ref": "h_125",
-      "network_ref": "n_6",
+      "network_ref": "n_4",
       "bridged_to_ref": null,
       "position": null,
-      "wifi_ref": null,
+      "wifi_ref": "w_2",
       "wifi_ap_ref": null
     },
     {
       "_ref": "if_134",
-      "name": "eno1",
-      "ip": "10.30.0.15",
+      "name": null,
+      "ip": null,
       "mac": "02:00:5E:10:00:83",
       "tagged": false,
-      "addressing": "static",
+      "addressing": "dhcp",
       "host_ref": "h_126",
-      "network_ref": "n_6",
+      "network_ref": "n_4",
       "bridged_to_ref": null,
       "position": null,
-      "wifi_ref": null,
+      "wifi_ref": "w_2",
       "wifi_ap_ref": null
     },
     {
       "_ref": "if_135",
-      "name": "eno1",
-      "ip": "10.30.0.16",
+      "name": null,
+      "ip": "10.20.0.21",
       "mac": "02:00:5E:10:00:84",
       "tagged": false,
       "addressing": "static",
       "host_ref": "h_127",
-      "network_ref": "n_6",
+      "network_ref": "n_4",
       "bridged_to_ref": null,
       "position": null,
-      "wifi_ref": null,
+      "wifi_ref": "w_2",
       "wifi_ap_ref": null
     },
     {
       "_ref": "if_136",
-      "name": "eno1",
-      "ip": "10.30.0.17",
+      "name": null,
+      "ip": "10.20.0.22",
       "mac": "02:00:5E:10:00:85",
       "tagged": false,
       "addressing": "static",
       "host_ref": "h_128",
-      "network_ref": "n_6",
+      "network_ref": "n_4",
       "bridged_to_ref": null,
       "position": null,
-      "wifi_ref": null,
+      "wifi_ref": "w_2",
       "wifi_ap_ref": null
     },
     {
       "_ref": "if_137",
-      "name": "eno1",
-      "ip": "10.30.0.18",
+      "name": "eth0",
+      "ip": "10.20.0.30",
       "mac": "02:00:5E:10:00:86",
       "tagged": false,
       "addressing": "static",
       "host_ref": "h_129",
-      "network_ref": "n_6",
+      "network_ref": "n_4",
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": null,
@@ -4204,11 +4279,81 @@
     {
       "_ref": "if_138",
       "name": "eno1",
-      "ip": "10.30.0.22",
+      "ip": "10.30.0.13",
       "mac": "02:00:5E:10:00:87",
       "tagged": false,
       "addressing": "static",
       "host_ref": "h_130",
+      "network_ref": "n_6",
+      "bridged_to_ref": null,
+      "position": null,
+      "wifi_ref": null,
+      "wifi_ap_ref": null
+    },
+    {
+      "_ref": "if_139",
+      "name": "eno1",
+      "ip": "10.30.0.15",
+      "mac": "02:00:5E:10:00:88",
+      "tagged": false,
+      "addressing": "static",
+      "host_ref": "h_131",
+      "network_ref": "n_6",
+      "bridged_to_ref": null,
+      "position": null,
+      "wifi_ref": null,
+      "wifi_ap_ref": null
+    },
+    {
+      "_ref": "if_140",
+      "name": "eno1",
+      "ip": "10.30.0.16",
+      "mac": "02:00:5E:10:00:89",
+      "tagged": false,
+      "addressing": "static",
+      "host_ref": "h_132",
+      "network_ref": "n_6",
+      "bridged_to_ref": null,
+      "position": null,
+      "wifi_ref": null,
+      "wifi_ap_ref": null
+    },
+    {
+      "_ref": "if_141",
+      "name": "eno1",
+      "ip": "10.30.0.17",
+      "mac": "02:00:5E:10:00:8A",
+      "tagged": false,
+      "addressing": "static",
+      "host_ref": "h_133",
+      "network_ref": "n_6",
+      "bridged_to_ref": null,
+      "position": null,
+      "wifi_ref": null,
+      "wifi_ap_ref": null
+    },
+    {
+      "_ref": "if_142",
+      "name": "eno1",
+      "ip": "10.30.0.18",
+      "mac": "02:00:5E:10:00:8B",
+      "tagged": false,
+      "addressing": "static",
+      "host_ref": "h_134",
+      "network_ref": "n_6",
+      "bridged_to_ref": null,
+      "position": null,
+      "wifi_ref": null,
+      "wifi_ap_ref": null
+    },
+    {
+      "_ref": "if_143",
+      "name": "eno1",
+      "ip": "10.30.0.22",
+      "mac": "02:00:5E:10:00:8C",
+      "tagged": false,
+      "addressing": "static",
+      "host_ref": "h_135",
       "network_ref": "n_6",
       "bridged_to_ref": null,
       "position": null,
@@ -4274,9 +4419,9 @@
       "model": "4 × 2.5G RJ45 + 2 × SFP+",
       "description": null,
       "site_ref": "s_0",
-      "management_ip": "10.10.99.1",
+      "management_ip": "10.10.10.1",
       "management_mac": null,
-      "management_network_ref": "n_3",
+      "management_network_ref": "n_0",
       "wifi_refs": [],
       "external_source": null,
       "external_id": null,
@@ -5323,67 +5468,67 @@
     {
       "port_ref": "port_9",
       "peer_port_ref": null,
-      "peer_interface_ref": "if_91"
+      "peer_interface_ref": "if_96"
     },
     {
       "port_ref": "port_12",
       "peer_port_ref": null,
-      "peer_interface_ref": "if_92"
+      "peer_interface_ref": "if_97"
     },
     {
       "port_ref": "port_13",
       "peer_port_ref": null,
-      "peer_interface_ref": "if_93"
+      "peer_interface_ref": "if_98"
     },
     {
       "port_ref": "port_15",
       "peer_port_ref": null,
-      "peer_interface_ref": "if_94"
+      "peer_interface_ref": "if_99"
     },
     {
       "port_ref": "port_21",
       "peer_port_ref": null,
-      "peer_interface_ref": "if_95"
+      "peer_interface_ref": "if_100"
     },
     {
       "port_ref": "port_22",
       "peer_port_ref": null,
-      "peer_interface_ref": "if_96"
+      "peer_interface_ref": "if_101"
     },
     {
       "port_ref": "port_47",
       "peer_port_ref": null,
-      "peer_interface_ref": "if_132"
+      "peer_interface_ref": "if_137"
     },
     {
       "port_ref": "port_62",
       "peer_port_ref": null,
-      "peer_interface_ref": "if_133"
+      "peer_interface_ref": "if_138"
     },
     {
       "port_ref": "port_63",
       "peer_port_ref": null,
-      "peer_interface_ref": "if_134"
+      "peer_interface_ref": "if_139"
     },
     {
       "port_ref": "port_64",
       "peer_port_ref": null,
-      "peer_interface_ref": "if_135"
+      "peer_interface_ref": "if_140"
     },
     {
       "port_ref": "port_65",
       "peer_port_ref": null,
-      "peer_interface_ref": "if_136"
+      "peer_interface_ref": "if_141"
     },
     {
       "port_ref": "port_66",
       "peer_port_ref": null,
-      "peer_interface_ref": "if_137"
+      "peer_interface_ref": "if_142"
     },
     {
       "port_ref": "port_67",
       "peer_port_ref": null,
-      "peer_interface_ref": "if_138"
+      "peer_interface_ref": "if_143"
     }
   ],
   "host_links": [],
@@ -5614,18 +5759,38 @@
     },
     {
       "vm_interface_ref": "if_87",
-      "bridge_interface_ref": "if_1"
-    },
-    {
-      "vm_interface_ref": "if_88",
       "bridge_interface_ref": "if_4"
     },
     {
-      "vm_interface_ref": "if_89",
+      "vm_interface_ref": "if_88",
       "bridge_interface_ref": "if_7"
     },
     {
+      "vm_interface_ref": "if_89",
+      "bridge_interface_ref": "if_1"
+    },
+    {
       "vm_interface_ref": "if_90",
+      "bridge_interface_ref": "if_4"
+    },
+    {
+      "vm_interface_ref": "if_91",
+      "bridge_interface_ref": "if_7"
+    },
+    {
+      "vm_interface_ref": "if_92",
+      "bridge_interface_ref": "if_1"
+    },
+    {
+      "vm_interface_ref": "if_93",
+      "bridge_interface_ref": "if_4"
+    },
+    {
+      "vm_interface_ref": "if_94",
+      "bridge_interface_ref": "if_7"
+    },
+    {
+      "vm_interface_ref": "if_95",
       "bridge_interface_ref": "if_1"
     }
   ],
