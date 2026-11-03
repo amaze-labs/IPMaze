@@ -36,6 +36,7 @@ import mailer
 from audit import record_audit, request_fields
 from logging_config import get_logger
 from mfa import create_pending_token, set_pending_cookie
+from routers._personal import personal_workspace_is_empty
 from rate_limit import (
     client_ip,
     enforce,
@@ -89,7 +90,8 @@ def _reject_oidc_managed_profile_changes(user_db: User, update_data: dict) -> No
         )
 
 
-def _to_user_read(user: User) -> UserRead:
+def _to_user_read(session: Session, user: User) -> UserRead:
+    personal_empty = personal_workspace_is_empty(session, user.id)
     return UserRead(
         id=user.id,
         username=user.username,
@@ -98,6 +100,15 @@ def _to_user_read(user: User) -> UserRead:
         avatar_base64=user.avatar_base64,
         gravatar_url=build_gravatar_url(user.email),
         default_tenant_id=user.default_tenant_id,
+        # The EFFECTIVE value (#294): a row that lands in Personal through the
+        # API, or a default tenant deleted under the user (SET NULL), brings
+        # Personal back without anyone touching the preference.
+        hide_personal_workspace=(
+            user.hide_personal_workspace
+            and personal_empty
+            and user.default_tenant_id is not None
+        ),
+        personal_workspace_empty=personal_empty,
         mfa_enabled=user.mfa_enabled,
         created_at=user.created_at,
         updated_at=user.updated_at,
@@ -362,6 +373,27 @@ def update_user(
                     status_code=422, detail="Not a member of that tenant"
                 )
 
+    # Hiding Personal (#294). Checked against the default AFTER this update,
+    # so one PUT can hide it and move the default to a tenant together.
+    if update_data.get("hide_personal_workspace") is None:
+        update_data.pop("hide_personal_workspace", None)  # null = leave it
+    if update_data.get("hide_personal_workspace"):
+        default_after = update_data.get(
+            "default_tenant_id", user_db.default_tenant_id
+        )
+        if default_after is None:
+            raise HTTPException(
+                status_code=422,
+                detail="Pick a workspace as the default before hiding Personal",
+            )
+        if not personal_workspace_is_empty(session, user_db.id):
+            raise HTTPException(
+                status_code=409, detail="Empty your personal workspace first"
+            )
+    elif "default_tenant_id" in update_data and update_data["default_tenant_id"] is None:
+        # Personal as the default means Personal on screen.
+        update_data["hide_personal_workspace"] = False
+
     # If the username is being changed, verify it's not already taken.
     new_username = update_data.get("username")
     if new_username is not None and new_username != user_db.username:
@@ -378,7 +410,7 @@ def update_user(
     session.commit()
     session.refresh(user_db)
     log.info("User updated: id=%s", user_db.id)
-    return _to_user_read(user_db)
+    return _to_user_read(session, user_db)
 
 
 @router.get("/api/users/me", response_model=UserRead, tags=["users"])
@@ -389,7 +421,7 @@ def read_me(
     user = session.get(User, user_data["user_id"])
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
-    return _to_user_read(user)
+    return _to_user_read(session, user)
 
 
 @router.post("/api/users/me/password", tags=["users"])

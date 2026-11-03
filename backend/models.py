@@ -445,6 +445,14 @@ class User(UserBase, table=True):
     default_tenant_id: Optional[UUID] = Field(
         default=None, foreign_key="tenant.id", index=True, ondelete="SET NULL"
     )
+    # "Don't show me Personal" (#294): a UI preference, never a scope rule —
+    # a request without X-Tenant-ID still works in personal scope. Set only
+    # while Personal is empty and the default is a tenant; UserRead returns
+    # the EFFECTIVE value (`personal_hidden` in routers/users.py), so Personal
+    # comes back on its own once it holds a row or the default is gone.
+    hide_personal_workspace: bool = Field(
+        default=False, nullable=False, sa_column_kwargs={"server_default": "0"}
+    )
     # Session revocation epoch. The current value is embedded in every JWT
     # as the "sv" claim; verify_jwt rejects cookies whose claim doesn't
     # match the row. Incrementing it (password change, POST
@@ -483,6 +491,11 @@ class UserRead(UserBase):
     id: UUID
     gravatar_url: Optional[str] = None
     default_tenant_id: Optional[UUID] = None
+    # Effective: the preference AND an empty Personal AND a default tenant.
+    hide_personal_workspace: bool = False
+    # Whether Personal holds no row at all: the SPA's switch is disabled
+    # otherwise (hiding a workspace with data in it would lose it from view).
+    personal_workspace_empty: bool = True
     mfa_enabled: bool = False
     created_at: datetime
     updated_at: datetime
@@ -496,6 +509,7 @@ class UserUpdate(SQLModel):
     email: Optional[str] = Field(default=None, max_length=EMAIL_MAX)
     avatar_base64: Optional[str] = None
     default_tenant_id: Optional[UUID] = None
+    hide_personal_workspace: Optional[bool] = None
 
     @field_validator("email")
     @classmethod

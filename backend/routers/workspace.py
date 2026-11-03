@@ -25,11 +25,13 @@ from models import (
     TenantMembership,
     TenantRead,
     TenantToken,
+    User,
     Wifi,
 )
 from dependencies import get_session, verify_jwt
 from audit import record_audit, request_fields
 from logging_config import get_logger
+from routers._personal import personal_workspace_is_empty
 
 log = get_logger("workspace")
 
@@ -198,17 +200,11 @@ def convert_tenant_to_personal(
 
     # Personal workspace must be empty — the tenant's rows are about to occupy
     # it, and mixing would risk silent unique-constraint collisions.
-    for model in OWNED_MODELS:
-        existing = session.exec(
-            select(model.id).where(
-                model.user_id == user_id, model.tenant_id.is_(None)
-            )
-        ).first()
-        if existing is not None:
-            raise HTTPException(
-                status_code=409,
-                detail="Empty your personal workspace before converting",
-            )
+    if not personal_workspace_is_empty(session, user_id):
+        raise HTTPException(
+            status_code=409,
+            detail="Empty your personal workspace before converting",
+        )
 
     # Subnet pre-scan: tenant subnet uniqueness is NOT DB-enforced (a CIDR
     # can't be auto-renamed), so legacy data may hold in-tenant duplicate
@@ -237,6 +233,13 @@ def convert_tenant_to_personal(
             .where(model.tenant_id == tenant_id)
             .values(tenant_id=None, user_id=user_id, created_by_token_id=None)
         )
+
+    # The data now lives in Personal, so it shows again (#294); hiding it
+    # later is the user's own choice, once it is empty.
+    owner = session.get(User, user_id)
+    if owner is not None and owner.hide_personal_workspace:
+        owner.hide_personal_workspace = False
+        session.add(owner)
 
     # Security event scoped to the tenant being dissolved. (The tenant row is
     # deleted in this same transaction; the CASCADE on audit_event.tenant_id
