@@ -33,7 +33,6 @@ import { UserAvatar } from "@/components/common/UserAvatar";
 import { eyebrow } from "@/components/common/Section";
 import { useBodyScrollLock } from "@/lib/useBodyScrollLock";
 import { useAuth } from "@/auth/AuthContext";
-import { useTheme } from "@/theme/ThemeContext";
 import { getAppVersion } from "@/api/endpoints/auth";
 import { getNavLinks } from "@/api/endpoints/ui";
 import { SearchTrigger } from "@/components/common/SearchTrigger";
@@ -120,7 +119,6 @@ export function Sidebar({
   onSearchOpen,
 }: SidebarProps) {
   const { user } = useAuth();
-  const { isDark, setTheme } = useTheme();
   const location = useLocation();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [createTenantOpen, setCreateTenantOpen] = useState(false);
@@ -401,8 +399,6 @@ export function Sidebar({
       <SettingsModal
         isOpen={settingsOpen}
         onClose={() => setSettingsOpen(false)}
-        isDark={isDark}
-        onThemeChange={(d) => setTheme(d ? "dark" : "light")}
       />
 
       <CreateTenantModal
