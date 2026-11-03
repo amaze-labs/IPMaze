@@ -157,8 +157,10 @@ export function drawPath(d: Drawing, m: InfraModel, s: SiteModel, h: HostOvervie
   const nodes: Node[] = [{ key: "host", kind: "host", col: 0, row: 0 }];
   const maxCol = Math.max(0, ...hops.map((x) => x.col));
   for (let c = 1; c <= maxCol; c++) hops.filter((x) => x.col === c).forEach((x, i) => nodes.push({ key: x.a.id, kind: kindOf(x.a), col: c, row: i }));
-  const wan = router?.ports.find((p) => p.role === "wan");
-  if (router && wan) nodes.push({ key: "net", kind: "internet", col: maxCol + 1, row: 0 });
+  // every WAN of the router, each its own wire to the one Internet
+  const wans = router?.ports.filter((p) => p.role === "wan") ?? [];
+  const wanIds = new Set(wans.map((p) => p.id));
+  if (router && wans.length) nodes.push({ key: "net", kind: "internet", col: maxCol + 1, row: 0 });
   // columns of the chain: x (or y, vertical) of each column
   const colAt: number[] = [];
   for (let c = 0, at = 0; c <= maxCol + 1; c++) {
@@ -209,12 +211,12 @@ export function drawPath(d: Drawing, m: InfraModel, s: SiteModel, h: HostOvervie
     panel.tracks.forEach((t) => { xs.push(cx); cx += t === "gap" ? 9 : t === "cage" ? 18 : 16; });
     d.rect({ x: x + 22, y, width: Math.min(w - 44, cx - x - 14), height: 44, strokeColor: "#a1a1aa", backgroundColor: "#f4f4f5" });
     for (const c of panel.cells) {
-      const isWan = c.port.id === wan?.id;
+      const isWan = wanIds.has(c.port.id);
       const k = cableCol.get(c.port.id) ?? (isWan ? COL.mute : null);
       const off = offIds.has(c.port.id);
       d.rect({ x: xs[c.col - 1], y: c.span ? y + 15 : y + 6 + (c.row - 1) * 16, width: 14, height: 12, strokeColor: isWan ? COL.wan : k ?? "#a1a1aa", backgroundColor: k ?? (off ? COL.hair : COL.white), strokeWidth: k ? 2 : 1 });
     }
-    const on = a.ports.filter((p) => cableCol.has(p.id) || p.id === wan?.id);
+    const on = a.ports.filter((p) => cableCol.has(p.id) || wanIds.has(p.id));
     run(x + 22, y + 66, [["ports on this path: ", COL.mute], ...on.flatMap((p, i): [string, string][] => [
       ...(i ? [[", ", COL.mute] as [string, string]] : []),
       [p.role === "mgmt" ? "MGMT" : String(p.number), cableCol.get(p.id) ?? COL.mute],
@@ -343,7 +345,7 @@ export function drawPath(d: Drawing, m: InfraModel, s: SiteModel, h: HostOvervie
     const lag = e.ports.length > 1 && e.ports.every(([p, q]) => p.bond_id && q.bond_id);
     join(e.from, e.to, e.ports.map(([p]) => cableCol.get(p.id)!), e.ports.map(([p, q]) => `${portTag(p)} ⇄ ${portTag(q)}`), lag ? `LAG · ${e.ports.length} links` : e.ports.length > 1 ? `${e.ports.length} links` : "uplink", lag);
   }
-  if (router && wan) join(router.id, "net", [COL.mute], [portTag(wan, "WAN ")], "to the provider", false, true);
+  if (router && wans.length) join(router.id, "net", wans.map(() => COL.mute), wans.map((w) => portTag(w, "WAN ")), "to the provider", false, true);
   if (!cables.length) {
     const b = box.get("host")!;
     d.text({ x: vertical ? b.x : b.x + b.w + 60, y: vertical ? b.y + b.h + 60 : b.y + b.h / 2 - 20, text: answer.note, size: 24, color: COL.mute });
