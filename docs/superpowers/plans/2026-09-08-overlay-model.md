@@ -1353,8 +1353,8 @@ def _route(api, overlay_id, site_id, member_id, subnet="10.10.0.0/16", **kw):
 
 
 def test_route_for_a_supernet_has_no_network(api):
-    """The azzate case: /16 advertised, only /24s modelled in IPMaze."""
-    site = api.site("azzate")
+    """The alpha case: /16 advertised, only /24s modelled in IPMaze."""
+    site = api.site("alpha")
     api.network(site["id"], subnet="10.10.100.0/24")
     o = _overlay(api)
     m = _router_member(api, o["id"])
@@ -1367,7 +1367,7 @@ def test_route_for_a_supernet_has_no_network(api):
 
 
 def test_route_links_an_exactly_matching_network(api):
-    site = api.site("azzate")
+    site = api.site("alpha")
     net = api.network(site["id"], subnet="10.10.100.0/24")
     o = _overlay(api)
     m = _router_member(api, o["id"])
@@ -1380,7 +1380,7 @@ def test_route_links_an_exactly_matching_network(api):
 
 
 def test_route_rejects_a_network_whose_subnet_differs(api):
-    site = api.site("azzate")
+    site = api.site("alpha")
     net = api.network(site["id"], subnet="10.10.100.0/24")
     o = _overlay(api)
     m = _router_member(api, o["id"])
@@ -1398,8 +1398,8 @@ def test_route_rejects_a_network_whose_subnet_differs(api):
 
 
 def test_route_rejects_a_network_at_another_site(api):
-    site_a = api.site("azzate")
-    site_b = api.site("cerro")
+    site_a = api.site("alpha")
+    site_b = api.site("bravo")
     net_b = api.network(site_b["id"], subnet="10.20.0.0/24")
     o = _overlay(api)
     m = _router_member(api, o["id"])
@@ -1452,7 +1452,7 @@ def test_route_rejects_a_member_from_another_overlay(api):
 
 def test_two_routers_may_advertise_the_same_subnet(api):
     """Redundancy is N rows, not a flag (D7)."""
-    site = api.site("azzate")
+    site = api.site("alpha")
     o = _overlay(api)
     m1 = _router_member(api, o["id"], hostname="gw1")
     m2 = _router_member(api, o["id"], hostname="gw2")
@@ -1482,8 +1482,8 @@ def test_the_same_router_cannot_advertise_a_subnet_twice(api):
 
 
 def test_route_list_filters_by_site(api):
-    site_a = api.site("azzate")
-    site_b = api.site("cerro")
+    site_a = api.site("alpha")
+    site_b = api.site("bravo")
     o = _overlay(api)
     m = _router_member(api, o["id"])
     _route(api, o["id"], site_a["id"], m["id"], subnet="10.10.0.0/16")
@@ -1811,8 +1811,8 @@ def _node(topo, node_id):
 def test_an_overlay_network_does_not_blank_a_hosts_site(api):
     """The regression this fix exists for: a server keeps its Site after
     joining an overlay whose Network lives somewhere else."""
-    azzate = api.site("azzate")
-    lan = api.network(azzate["id"], subnet="10.10.100.0/24")
+    alpha = api.site("alpha")
+    lan = api.network(alpha["id"], subnet="10.10.100.0/24")
     hub = api.site("overlay-site")
     mesh_net = api.network(hub["id"], subnet="100.64.0.0/10")
 
@@ -1823,14 +1823,14 @@ def test_an_overlay_network_does_not_blank_a_hosts_site(api):
     _overlay(api, network_id=mesh_net["id"], subnet="100.64.0.0/10")
 
     topo = _topo(api)
-    assert _node(topo, f"host:{host['id']}")["site_id"] == azzate["id"]
+    assert _node(topo, f"host:{host['id']}")["site_id"] == alpha["id"]
 
 
 def test_two_real_site_networks_still_make_the_site_ambiguous(api):
     """The existing ambiguity rule is untouched — only overlay networks
     are excused."""
-    a = api.site("azzate")
-    b = api.site("cerro")
+    a = api.site("alpha")
+    b = api.site("bravo")
     net_a = api.network(a["id"], subnet="10.10.100.0/24")
     net_b = api.network(b["id"], subnet="10.20.100.0/24")
 
@@ -1975,7 +1975,7 @@ def _edges(topo, kind):
 
 
 def test_overlay_node_and_member_edge(api):
-    site = api.site("azzate")
+    site = api.site("alpha")
     lan = api.network(site["id"], subnet="10.10.100.0/24")
     o = _overlay(api, name="mesh", provider="netbird")
     host = api.host("nas")
@@ -2222,8 +2222,8 @@ Append to `backend/tests/test_overlays.py`:
 # ---------------------------------------------------------------------
 
 def test_a_supernet_route_fans_out_to_the_networks_inside_it(api):
-    """The azzate case end to end: /16 advertised, /24s drawn."""
-    site = api.site("azzate")
+    """The alpha case end to end: /16 advertised, /24s drawn."""
+    site = api.site("alpha")
     n1 = api.network(site["id"], subnet="10.10.100.0/24")
     n2 = api.network(site["id"], subnet="10.10.200.0/24")
     api.network(site["id"], subnet="192.168.5.0/24")  # outside the /16
@@ -2242,7 +2242,7 @@ def test_a_supernet_route_fans_out_to_the_networks_inside_it(api):
 
 
 def test_an_exact_route_is_marked_exact(api):
-    site = api.site("azzate")
+    site = api.site("alpha")
     net = api.network(site["id"], subnet="10.10.100.0/24")
     o = _overlay(api)
     m = _router_member(api, o["id"])
@@ -2260,7 +2260,7 @@ def test_an_exact_route_is_marked_exact(api):
 
 def test_two_routers_collapse_into_one_edge(api):
     """D7: redundancy is one edge carrying both routers, not two edges."""
-    site = api.site("azzate")
+    site = api.site("alpha")
     net = api.network(site["id"], subnet="10.10.100.0/24")
     o = _overlay(api)
     m1 = _router_member(api, o["id"], hostname="gw1")
@@ -2287,7 +2287,7 @@ def test_two_routers_collapse_into_one_edge(api):
 
 
 def test_a_disconnected_router_degrades_the_set(api):
-    site = api.site("azzate")
+    site = api.site("alpha")
     net = api.network(site["id"], subnet="10.10.100.0/24")
     o = _overlay(api)
     m1 = _router_member(api, o["id"], hostname="gw1")
@@ -2307,7 +2307,7 @@ def test_a_disconnected_router_degrades_the_set(api):
 
 
 def test_a_set_with_nothing_usable_is_down(api):
-    site = api.site("azzate")
+    site = api.site("alpha")
     net = api.network(site["id"], subnet="10.10.100.0/24")
     o = _overlay(api)
     m = _router_member(api, o["id"])
@@ -2320,8 +2320,8 @@ def test_a_set_with_nothing_usable_is_down(api):
 
 
 def test_the_same_cidr_at_two_sites_stays_two_sets(api):
-    a = api.site("azzate")
-    b = api.site("cerro")
+    a = api.site("alpha")
+    b = api.site("bravo")
     net_a = api.network(a["id"], subnet="192.168.1.0/24")
     net_b = api.network(b["id"], subnet="192.168.1.0/24")
     o = _overlay(api)
@@ -2338,7 +2338,7 @@ def test_the_same_cidr_at_two_sites_stays_two_sets(api):
 
 
 def test_a_route_matching_nothing_draws_no_network_edge(api):
-    site = api.site("azzate")
+    site = api.site("alpha")
     api.network(site["id"], subnet="192.168.5.0/24")
     o = _overlay(api)
     m = _router_member(api, o["id"])
@@ -2540,9 +2540,9 @@ def _mesh_at(api, overlay_id, site_name, subnet, hostname):
 
 def test_mesh_joins_every_pair_of_participating_sites(api):
     o = _overlay(api, topology="mesh")
-    a, _ = _mesh_at(api, o["id"], "azzate", "10.10.0.0/24", "gw-a")
-    b, _ = _mesh_at(api, o["id"], "cerro", "10.20.0.0/24", "gw-b")
-    c, _ = _mesh_at(api, o["id"], "habanera", "10.30.0.0/24", "gw-c")
+    a, _ = _mesh_at(api, o["id"], "alpha", "10.10.0.0/24", "gw-a")
+    b, _ = _mesh_at(api, o["id"], "bravo", "10.20.0.0/24", "gw-b")
+    c, _ = _mesh_at(api, o["id"], "charlie", "10.30.0.0/24", "gw-c")
 
     pairs = _site_pairs(_topo(api))
     assert len(pairs) == 3
@@ -2598,8 +2598,8 @@ def test_hub_spoke_with_no_router_has_no_site_edges(api):
 
 def test_site_edge_carries_each_end_subnets(api):
     o = _overlay(api, topology="mesh")
-    a, _ = _mesh_at(api, o["id"], "azzate", "10.10.0.0/24", "gw-a")
-    b, _ = _mesh_at(api, o["id"], "cerro", "10.20.0.0/24", "gw-b")
+    a, _ = _mesh_at(api, o["id"], "alpha", "10.10.0.0/24", "gw-a")
+    b, _ = _mesh_at(api, o["id"], "bravo", "10.20.0.0/24", "gw-b")
 
     edge = [e for e in _topo(api)["edges"] if e["kind"] == "overlay"][0]
     assert edge["layer"] == "site"
@@ -2617,7 +2617,7 @@ def test_site_edge_carries_each_end_subnets(api):
 
 def test_a_hostless_member_contributes_no_site(api):
     o = _overlay(api, topology="mesh")
-    a, _ = _mesh_at(api, o["id"], "azzate", "10.10.0.0/24", "gw-a")
+    a, _ = _mesh_at(api, o["id"], "alpha", "10.10.0.0/24", "gw-a")
     _member(api, o["id"], name="andrea-iphone", kind="user_device")
 
     assert _site_pairs(_topo(api)) == set()
@@ -2625,8 +2625,8 @@ def test_a_hostless_member_contributes_no_site(api):
 
 def test_site_focus_keeps_the_peer_site(api):
     o = _overlay(api, topology="mesh")
-    a, _ = _mesh_at(api, o["id"], "azzate", "10.10.0.0/24", "gw-a")
-    b, _ = _mesh_at(api, o["id"], "cerro", "10.20.0.0/24", "gw-b")
+    a, _ = _mesh_at(api, o["id"], "alpha", "10.10.0.0/24", "gw-a")
+    b, _ = _mesh_at(api, o["id"], "bravo", "10.20.0.0/24", "gw-b")
 
     topo = _topo(api, site_id=a["id"])
     assert _site_pairs(topo) == {
@@ -2818,7 +2818,7 @@ Append to `backend/tests/test_overlays.py`:
 def _populated_overlay(api):
     """An overlay worth round-tripping: a linked network, a redundancy
     set, a hostless user device."""
-    site = api.site("azzate")
+    site = api.site("alpha")
     net = api.network(site["id"], subnet="10.10.100.0/24")
     o = _overlay(api, name="mesh", provider="netbird", subnet="100.64.0.0/10")
     m1 = _router_member(api, o["id"], hostname="gw1")
@@ -3386,8 +3386,8 @@ Append to `backend/tests/test_overlays.py`:
 def test_a_hand_built_overlay_produces_the_whole_view(api):
     """An operator running WireGuard from hand-written configs gets the
     same site-to-site view an integration would produce."""
-    a = api.site("azzate")
-    b = api.site("cerro")
+    a = api.site("alpha")
+    b = api.site("bravo")
     lan_a = api.network(a["id"], subnet="10.10.100.0/24")
     lan_b = api.network(b["id"], subnet="10.20.100.0/24")
 

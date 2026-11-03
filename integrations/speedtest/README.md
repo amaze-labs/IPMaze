@@ -41,8 +41,8 @@ row); a `viewer` token is read-only and the report call returns 403.
   "download_mbps": 942.18,
   "upload_mbps":   312.40,
   "ping_ms":         5.81,
-  "server":  "Fastweb — Milan",
-  "isp":     "Fastweb",
+  "server":  "ExampleNet — Frankfurt",
+  "isp":     "ExampleNet",
   "public_ip": "203.0.113.42"
 }
 ```

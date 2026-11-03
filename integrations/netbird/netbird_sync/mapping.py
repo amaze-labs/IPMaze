@@ -107,7 +107,7 @@ def resolve_site(
 
       1. the routing peer's group names, matched case-insensitively;
       2. the NetBird network name — exact, then as a `-`-boundary prefix, so
-         `azzate-net` finds `azzate` and `oracle-vcn` finds `oracle`. The
+         `alpha-net` finds `alpha` and `cloud-vcn` finds `cloud`. The
          suffix is not constant in practice, which is why this is a prefix
          rule rather than a configurable suffix.
 
@@ -155,7 +155,7 @@ def resolve_site(
     best_len = 0
     best: list[str] = []
     for slower, originals in by_lower.items():
-        # A `-` boundary keeps `azz` from matching `azzate-net`.
+        # A `-` boundary keeps `alp` from matching `alpha-net`.
         if lowered.startswith(slower + "-"):
             if len(slower) > best_len:
                 best_len, best = len(slower), list(originals)

@@ -26,7 +26,7 @@ BASE_ENV = {
     "NETBIRD_TOKEN": "nbtok",
 }
 
-SITES = ["azzate", "cerro", "habanera", "oracle"]
+SITES = ["alpha", "bravo", "charlie", "cloud"]
 
 
 def peer(pid, name="gw", hostname="gw", ip="100.64.0.1", user_id=None, groups=()):
@@ -58,38 +58,38 @@ class TestClassification(unittest.TestCase):
 class TestSiteResolution(unittest.TestCase):
     def test_group_name_wins(self):
         self.assertEqual(
-            resolve_site(["azzate"], "something-else", SITES), ("azzate", None)
+            resolve_site(["alpha"], "something-else", SITES), ("alpha", None)
         )
 
     def test_group_match_is_case_insensitive(self):
-        self.assertEqual(resolve_site(["AZZATE"], None, SITES), ("azzate", None))
+        self.assertEqual(resolve_site(["ALPHA"], None, SITES), ("alpha", None))
 
     def test_ambiguous_groups_are_skipped(self):
-        site, reason = resolve_site(["azzate", "cerro"], "azzate-net", SITES)
+        site, reason = resolve_site(["alpha", "bravo"], "alpha-net", SITES)
         self.assertIsNone(site)
         self.assertIn("more than one", reason)
 
     def test_exact_network_name(self):
-        self.assertEqual(resolve_site([], "azzate", SITES), ("azzate", None))
+        self.assertEqual(resolve_site([], "alpha", SITES), ("alpha", None))
 
     def test_dash_boundary_prefix(self):
-        """The screenshot case: azzate-net and oracle-vcn, different suffixes."""
-        self.assertEqual(resolve_site([], "azzate-net", SITES), ("azzate", None))
-        self.assertEqual(resolve_site([], "oracle-vcn", SITES), ("oracle", None))
+        """alpha-net and cloud-vcn: the suffix differs from network to network."""
+        self.assertEqual(resolve_site([], "alpha-net", SITES), ("alpha", None))
+        self.assertEqual(resolve_site([], "cloud-vcn", SITES), ("cloud", None))
         self.assertEqual(
-            resolve_site([], "habanera-net", SITES), ("habanera", None)
+            resolve_site([], "charlie-net", SITES), ("charlie", None)
         )
 
     def test_prefix_needs_the_dash_boundary(self):
-        """`azz` must not match `azzate-net`."""
-        site, reason = resolve_site([], "azzatenet", ["azz"])
+        """`alp` must not match `alpha-net`."""
+        site, reason = resolve_site([], "alphanet", ["alp"])
         self.assertIsNone(site)
         self.assertIn("match an ipmaze site", reason.lower())
 
     def test_longest_prefix_wins(self):
         self.assertEqual(
-            resolve_site([], "azzate-lab-net", ["azzate", "azzate-lab"]),
-            ("azzate-lab", None),
+            resolve_site([], "alpha-lab-net", ["alpha", "alpha-lab"]),
+            ("alpha-lab", None),
         )
 
     def test_no_match_is_skipped_with_a_reason(self):
@@ -98,9 +98,9 @@ class TestSiteResolution(unittest.TestCase):
         self.assertIn("unknown-net", reason)
 
     def test_groups_are_tried_before_the_network_name(self):
-        """A peer in `cerro` routing for `azzate-net` lands in cerro."""
+        """A peer in `bravo` routing for `alpha-net` lands in bravo."""
         self.assertEqual(
-            resolve_site(["cerro"], "azzate-net", SITES), ("cerro", None)
+            resolve_site(["bravo"], "alpha-net", SITES), ("bravo", None)
         )
 
 
@@ -128,7 +128,7 @@ class TestNetworkDecision(unittest.TestCase):
         )
 
     def test_supernet_is_a_summary_and_creates_nothing(self):
-        """The azzate case: /16 advertised, /24s already modelled."""
+        """The alpha case: /16 advertised, /24s already modelled."""
         self.assertEqual(
             network_decision(
                 "10.10.0.0/16",
@@ -155,10 +155,10 @@ class TestDesiredState(unittest.TestCase):
         return [
             NetBirdNetwork(
                 id="net1",
-                name="azzate-net",
+                name="alpha-net",
                 description=None,
                 resources=[
-                    NetBirdResource("res1", "azzate lan", "subnet", "10.10.0.0/16", True)
+                    NetBirdResource("res1", "alpha lan", "subnet", "10.10.0.0/16", True)
                 ],
                 routers=routers,
             )
@@ -203,8 +203,8 @@ class TestDesiredState(unittest.TestCase):
     def test_a_routing_peer_group_becomes_one_route_per_peer(self):
         cfg = load_config(BASE_ENV)
         peers = [
-            peer("p1", name="gw1", groups=("azzate",)),
-            peer("p2", name="gw2", groups=("azzate",)),
+            peer("p1", name="gw1", groups=("alpha",)),
+            peer("p2", name="gw2", groups=("alpha",)),
         ]
         groups = {"g1": {"id": "g1", "name": "gateways", "peers": [{"id": "p1"}, {"id": "p2"}]}}
         nets = self._networks([NetBirdRouter("r1", None, ("g1",), 100, True, True)])
@@ -213,7 +213,7 @@ class TestDesiredState(unittest.TestCase):
         self.assertEqual(len(state.routes), 2)
         self.assertEqual({r.router_peer_id for r in state.routes}, {"p1", "p2"})
         self.assertTrue(all(r.subnet == "10.10.0.0/16" for r in state.routes))
-        self.assertTrue(all(r.site_name == "azzate" for r in state.routes))
+        self.assertTrue(all(r.site_name == "alpha" for r in state.routes))
         # Stable, per-peer external ids so core sees a redundancy set.
         self.assertEqual(
             {r.external_id for r in state.routes},
@@ -225,11 +225,11 @@ class TestDesiredState(unittest.TestCase):
         peers = [peer("p1", name="gw1", groups=("gateways",))]
         nets = self._networks([NetBirdRouter("r1", "p1", (), 100, True, True)])
         state = build_desired_state(cfg, peers, nets, {}, SITES)
-        self.assertEqual([r.site_name for r in state.routes], ["azzate"])
+        self.assertEqual([r.site_name for r in state.routes], ["alpha"])
 
     def test_a_user_device_router_loses_its_routes(self):
         cfg = load_config(BASE_ENV)
-        peers = [peer("p1", name="laptop", user_id="u1", groups=("azzate",))]
+        peers = [peer("p1", name="laptop", user_id="u1", groups=("alpha",))]
         nets = self._networks([NetBirdRouter("r1", "p1", (), 100, True, True)])
         state = build_desired_state(cfg, peers, nets, {}, SITES)
 
@@ -240,11 +240,11 @@ class TestDesiredState(unittest.TestCase):
 
     def test_non_subnet_resources_are_skipped(self):
         cfg = load_config(BASE_ENV)
-        peers = [peer("p1", groups=("azzate",))]
+        peers = [peer("p1", groups=("alpha",))]
         nets = [
             NetBirdNetwork(
                 id="net1",
-                name="azzate-net",
+                name="alpha-net",
                 description=None,
                 resources=[
                     NetBirdResource("r-h", "a host", "host", "1.1.1.1", True),
@@ -276,11 +276,11 @@ class TestDesiredState(unittest.TestCase):
 
     def test_a_disabled_resource_yields_a_disabled_route(self):
         cfg = load_config(BASE_ENV)
-        peers = [peer("p1", groups=("azzate",))]
+        peers = [peer("p1", groups=("alpha",))]
         nets = [
             NetBirdNetwork(
                 id="net1",
-                name="azzate-net",
+                name="alpha-net",
                 description=None,
                 resources=[
                     NetBirdResource("res1", "lan", "subnet", "10.10.0.0/16", False)

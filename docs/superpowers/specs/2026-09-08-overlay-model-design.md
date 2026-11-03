@@ -408,7 +408,7 @@ read-only.
 `_host_site()` (`topology.py:272-278`) derives a host's Site from its
 interfaces' networks and returns `None` unless they agree on exactly one
 Site. An overlay Network lives at one arbitrary Site, so once §6.1 gives
-an azzate server a `wt0` interface there, that host's interfaces span two
+an alpha server a `wt0` interface there, that host's interfaces span two
 Sites and **its Site silently becomes `None`** — in the graph, in every
 site-focused view, for every host that joins an overlay.
 
@@ -746,8 +746,8 @@ which is the test D8 has to pass.
    ownership, its own image and workflow under `integrations/`.
    **It owns every NetBird-specific rule**, in particular:
    - Site name resolution — peer groups first, then the NetBird network
-     name, exact then on a `-` boundary so `azzate-net` finds `azzate` and
-     `oracle-vcn` finds `oracle`, skipping on ambiguity.
+     name, exact then on a `-` boundary so `alpha-net` finds `alpha` and
+     `cloud-vcn` finds `cloud`, skipping on ambiguity.
    - Host matching and the `wt0` interface (§6.1).
    - Classifying peers into `server` / `user_device` (§4).
    - The subnet policy (§6.2).

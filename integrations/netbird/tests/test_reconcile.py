@@ -23,7 +23,7 @@ BASE_ENV = {
 }
 
 
-def peer(pid, name, hostname=None, ip="100.64.0.1", user_id=None, groups=("azzate",)):
+def peer(pid, name, hostname=None, ip="100.64.0.1", user_id=None, groups=("alpha",)):
     return NetBirdPeer(
         id=pid,
         name=name,
@@ -39,7 +39,7 @@ def peer(pid, name, hostname=None, ip="100.64.0.1", user_id=None, groups=("azzat
     )
 
 
-def network(cidr="10.10.0.0/16", routers=(("r1", "p1"),), name="azzate-net", enabled=True):
+def network(cidr="10.10.0.0/16", routers=(("r1", "p1"),), name="alpha-net", enabled=True):
     return NetBirdNetwork(
         id="net1",
         name=name,
@@ -54,7 +54,7 @@ def network(cidr="10.10.0.0/16", routers=(("r1", "p1"),), name="azzate-net", ena
 class ReconcileCase(unittest.TestCase):
     def setUp(self):
         self.fake = FakeIPMaze()
-        self.site_id = self.fake.seed_site("azzate")
+        self.site_id = self.fake.seed_site("alpha")
 
     def sync(self, peers, networks, env=None, groups=None):
         cfg = load_config({**BASE_ENV, **(env or {})})
@@ -167,7 +167,7 @@ class TestHostReuse(ReconcileCase):
 
 class TestSubnetPolicy(ReconcileCase):
     def test_a_supernet_creates_no_network(self):
-        """azzate advertises /16; IPMaze holds the /24s inside it."""
+        """alpha advertises /16; IPMaze holds the /24s inside it."""
         self.fake.create_network(
             {"site_id": self.site_id, "subnet": "10.10.100.0/24", "external_source": None}
         )
@@ -209,7 +209,7 @@ class TestRedundancy(ReconcileCase):
         nets = [
             NetBirdNetwork(
                 id="net1",
-                name="azzate-net",
+                name="alpha-net",
                 description=None,
                 resources=[
                     NetBirdResource("res1", "lan", "subnet", "10.10.0.0/16", True)

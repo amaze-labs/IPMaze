@@ -36,7 +36,7 @@ interface EntityAutocompleteProps<T extends object> {
 
   /**
    * Plain-text words the user might type to find the entity, sub-context
-   * included (the site of a network: `"192.168.1.0/24 Milano HQ"`). Also
+   * included (the site of a network: `"192.168.1.0/24 Bravo HQ"`). Also
    * what the input shows once an option is picked, unless `getLabel` says
    * otherwise.
    */
@@ -44,7 +44,7 @@ interface EntityAutocompleteProps<T extends object> {
 
   /** What the input shows once an option is picked, when that is not the
    *  whole `searchText`: `10.10.0.0/24 · VLAN 10`, not the run-on
-   *  "10.10.0.0/24 Servers VLAN 10 Milano HQ". */
+   *  "10.10.0.0/24 Servers VLAN 10 Bravo HQ". */
   getLabel?: (item: T) => string;
 
   /** Main label, fills the option's title slot. */

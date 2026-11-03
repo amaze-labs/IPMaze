@@ -497,8 +497,8 @@ const comboItemClass = [
   "transition-colors",
 ].join(" ");
 
-/** Every word typed, wherever it is: "vlan 10 milano" finds
- *  "10.10.0.0/24 · VLAN 10" at Milano HQ. The `·` of a label is not a word. */
+/** Every word typed, wherever it is: "vlan 10 bravo" finds
+ *  "10.10.0.0/24 · VLAN 10" at Bravo HQ. The `·` of a label is not a word. */
 function matchesWords(haystack: string, query: string) {
   const h = haystack.toLocaleLowerCase();
   return query

@@ -101,8 +101,8 @@ first hit wins:
 2. **NetBird network name**, in two passes:
    a. exact, case-insensitive;
    b. **`-`-boundary prefix**: the longest Site name that the network
-      name starts with, followed by `-`. So `azzate-net` → `azzate`,
-      `oracle-vcn` → `oracle`. The suffix is not constant in practice,
+      name starts with, followed by `-`. So `alpha-net` → `alpha`,
+      `cloud-vcn` → `cloud`. The suffix is not constant in practice,
       which is why this is a prefix rule and not a configurable suffix.
 3. **No match, or more than one at the same precedence** → the route is
    **skipped** with one WARN naming the NetBird object and the
@@ -132,7 +132,7 @@ The interface step requires a Network, because IPMaze refuses an IP
 without one. That Network is the one named by `NETBIRD_OVERLAY_SITE` +
 `NETBIRD_OVERLAY_SUBNET`, created by this integration if missing and
 linked as `overlay.network_id` — which is exactly what makes core exclude
-it from a host's Site derivation, so an azzate server that gains a `wt0`
+it from a host's Site derivation, so an alpha server that gains a `wt0`
 keeps its real Site.
 
 **With those two vars unset**, no Network and no interface are created,
@@ -167,7 +167,7 @@ For an advertised CIDR at a resolved Site, in order:
 1. An in-scope Network at that Site with the **same** CIDR → link it.
 2. The CIDR **contains** one or more in-scope Networks at that Site → it
    is a summary route. Store the route with `network_id = NULL` and
-   **create nothing**. This is the `10.10.0.0/16`-for-azzate case and the
+   **create nothing**. This is the `10.10.0.0/16`-for-alpha case and the
    common one; creating the `/16` would pollute IPAM and distort
    subnet-usage.
 3. Matches nothing and contains nothing → create the Network at that Site
@@ -213,8 +213,8 @@ real Site, since a typo there silently costs every interface.
 `python -m unittest discover -s tests`, mirroring omada's approach — a
 fake IPMaze and pure-function tests, no live endpoints:
 
-1. **Site resolution** — group match; exact network name; `azzate-net` →
-   `azzate` and `oracle-vcn` → `oracle`; ambiguity skips; no match skips.
+1. **Site resolution** — group match; exact network name; `alpha-net` →
+   `alpha` and `cloud-vcn` → `cloud`; ambiguity skips; no match skips.
 2. **Classification** — setup-key peer → `server`; user peer →
    `user_device`; a user peer listed as a router loses `is_router` and its
    routes.

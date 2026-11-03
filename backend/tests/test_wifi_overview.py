@@ -56,7 +56,7 @@ def test_orphan_carries_every_key(api):
 
 
 def test_sites_say_whether_they_come_from_aps_or_networks(api):
-    hq, lab = api.site("Milano HQ"), api.site("Azzate Lab")
+    hq, lab = api.site("Bravo HQ"), api.site("Alpha Lab")
     w = _wifi(api, "corp", password="c0rp-Secure!2026", security="WPA2/WPA3")
     staff = api.network(hq["id"], "10.10.20.0/24", description="Staff", wifi_id=w["id"])
     ap1 = _ap(api, hq["id"], "ap-hq-1", [w["id"]])
@@ -65,15 +65,15 @@ def test_sites_say_whether_they_come_from_aps_or_networks(api):
     row = _ov(api)[w["id"]]
     sites = {s["site_id"]: s for s in row["sites"]}
     assert sites[hq["id"]] == {
-        "site_id": hq["id"], "name": "Milano HQ",
+        "site_id": hq["id"], "name": "Bravo HQ",
         "via_ap_ids": [ap1["id"]], "via_network_ids": [staff["id"]],
     }
     assert sites[lab["id"]] == {
-        "site_id": lab["id"], "name": "Azzate Lab",
+        "site_id": lab["id"], "name": "Alpha Lab",
         "via_ap_ids": [ap2["id"]], "via_network_ids": [],
     }
     # Sites come back by name.
-    assert [s["name"] for s in row["sites"]] == ["Azzate Lab", "Milano HQ"]
+    assert [s["name"] for s in row["sites"]] == ["Alpha Lab", "Bravo HQ"]
     assert row["networks"] == [{
         "id": staff["id"], "subnet": "10.10.20.0/24", "description": "Staff",
         "vlan": None, "site_id": hq["id"],

@@ -107,10 +107,10 @@ Every route needs an IPMaze Site, and IPMaze will not guess one. Order, first
 hit wins:
 
 1. **The routing peer's group names**, compared case-insensitively to Site
-   names. Name a NetBird group `azzate` and its peers' routes land at the
-   `azzate` Site.
+   names. Name a NetBird group `alpha` and its peers' routes land at the
+   `alpha` Site.
 2. **The NetBird network name** — exact, then as a `-`-boundary prefix. So
-   `azzate-net` finds `azzate` and `oracle-vcn` finds `oracle`; the suffix
+   `alpha-net` finds `alpha` and `cloud-vcn` finds `cloud`; the suffix
    does not have to be consistent.
 3. **No match, or more than one at the same precedence** → that route is
    skipped with a warning naming the candidates. Nothing is guessed and no
@@ -148,7 +148,7 @@ recorded on the overlay member rows instead. Everything else behaves
 identically.
 
 Which Site you name is cosmetic: IPMaze deliberately ignores an overlay's own
-network when working out where a host physically is, so a server at `azzate`
+network when working out where a host physically is, so a server at `alpha`
 that gains a `wt0` keeps its real Site.
 
 ## What it will never do
