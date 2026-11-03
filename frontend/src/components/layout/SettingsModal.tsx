@@ -138,6 +138,9 @@ export function SettingsModal({
   const [username, setUsername] = useState(user?.username ?? "");
   const [fullName, setFullName] = useState(user?.full_name ?? "");
   const [email, setEmail] = useState(user?.email ?? "");
+  // #306: moving the email (where password recovery goes) asks for the
+  // current password; an OIDC account has none, its IdP owns the sign-in.
+  const [emailPassword, setEmailPassword] = useState("");
   const [accountError, setAccountError] = useState<string | null>(null);
   // Brief flash on the button after a successful save (1.5s) — replaces
   // the old persistent green banner.
@@ -200,6 +203,7 @@ export function SettingsModal({
       setUsername(user.username);
       setFullName(user.full_name ?? "");
       setEmail(user.email ?? "");
+      setEmailPassword("");
       setAccountError(null);
       setAccountSaved(false);
       setWorkspaceError(null);
@@ -280,6 +284,7 @@ export function SettingsModal({
         username?: string;
         full_name?: string | null;
         email?: string | null;
+        current_password?: string;
       } = {};
       const trimmedUsername = username.trim();
       const trimmedName = fullName.trim();
@@ -290,6 +295,7 @@ export function SettingsModal({
       }
       if (trimmedEmail !== (user.email ?? "")) {
         updates.email = trimmedEmail === "" ? null : trimmedEmail;
+        if (emailNeedsPassword) updates.current_password = emailPassword;
       }
       if (Object.keys(updates).length === 0) {
         return;
@@ -299,6 +305,7 @@ export function SettingsModal({
     onSuccess: async () => {
       await refresh();
       setAccountError(null);
+      setEmailPassword("");
       setAccountSaved(true);
       setTimeout(() => setAccountSaved(false), 1500);
     },
@@ -309,7 +316,9 @@ export function SettingsModal({
       } else if (err instanceof ApiError && err.status === 422) {
         setAccountError("Enter a valid email address.");
       } else if (err instanceof ApiError && err.status === 403) {
-        setAccountError(managedSettingTooltip);
+        // The server says which: managed by the IdP, or the current
+        // password missing / wrong (#306).
+        setAccountError(err.message || managedSettingTooltip);
       } else {
         setAccountError(err instanceof Error ? err.message : "Update failed.");
       }
@@ -643,11 +652,13 @@ export function SettingsModal({
     passwordMutation.mutate();
   };
 
+  const emailChanged = user !== null && email.trim() !== (user.email ?? "");
+  const emailNeedsPassword = emailChanged && showPasswordSection;
   const accountChanged =
     user !== null &&
     (username.trim() !== user.username ||
       fullName.trim() !== (user.full_name ?? "") ||
-      email.trim() !== (user.email ?? ""));
+      emailChanged);
 
   const onSignOut = async () => {
     await logout();
@@ -826,6 +837,25 @@ export function SettingsModal({
                             />,
                           )}
                         </div>
+                        {emailNeedsPassword && (
+                          <div className="sm:col-span-2">
+                            <label
+                              htmlFor="settings-email-password"
+                              className={fieldLabel}>
+                              Current password
+                            </label>
+                            <TextInput
+                              id="settings-email-password"
+                              aria-label="Current password"
+                              type="password"
+                              value={emailPassword}
+                              onValueChange={setEmailPassword}
+                              size="sm"
+                              autoComplete="current-password"
+                              description="Password recovery goes to this email, so changing it asks for your password."
+                            />
+                          </div>
+                        )}
                       </div>
                     </div>
                     {showManagedProfileNotice && (
@@ -851,7 +881,9 @@ export function SettingsModal({
                           size="sm"
                           className="font-medium"
                           isLoading={accountMutation.isPending}
-                          isDisabled={!accountChanged}
+                          isDisabled={
+                            !accountChanged || (emailNeedsPassword && !emailPassword)
+                          }
                           onPress={() => accountMutation.mutate()}
                           startContent={
                             accountSaved ? <Check size={14} /> : undefined

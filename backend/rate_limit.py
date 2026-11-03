@@ -108,6 +108,10 @@ mfa_manage_limiter = RateLimiter(capacity=10, window_seconds=60.0)
 password_reset_request_limiter = RateLimiter(capacity=3, window_seconds=60.0)
 password_reset_confirm_limiter = RateLimiter(capacity=10, window_seconds=60.0)
 
+# Re-authentication on an email change or an account delete (#306): 10/min
+# per user, against guessing the current password from a live session.
+account_reauth_limiter = RateLimiter(capacity=10, window_seconds=60.0)
+
 
 def client_ip(request: Request) -> str:
     return request.client.host if request.client else "unknown"
