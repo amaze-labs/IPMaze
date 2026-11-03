@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Spinner } from "@heroui/react";
 import { QRCodeSVG } from "qrcode.react";
-import { Eye, EyeOff, LaptopMinimal, MapPin, Network as NetworkIcon, Pencil, QrCode, RefreshCw, Router, Trash2, Wifi as WifiIcon } from "lucide-react";
+import { Eye, EyeOff, LaptopMinimal, MapPin, Network as NetworkIcon, Pencil, Printer, QrCode, RefreshCw, Router, Trash2, Wifi as WifiIcon } from "lucide-react";
 
 import { ApiError } from "@/api/client";
 import type { Wifi, WifiOverview } from "@/api/schemas";
@@ -18,6 +18,7 @@ import { OpenInLink, RetryNote } from "@/components/sites/detail/parts";
 import { Button } from "@/components/ui/Button";
 import { WifiFormModal } from "@/components/wifis/WifiFormModal";
 import { WifiJoinSheet } from "@/components/wifis/WifiJoinSheet";
+import { WifiPrintModal } from "@/components/wifis/WifiPrintModal";
 import { BandChips, PASSWORD_MASK, PasswordText, SecurityChip } from "@/components/wifis/parts";
 import { buildWifiQrPayload, plural } from "@/lib/utils";
 import { bandNumber, parseBands } from "@/lib/wifi";
@@ -33,8 +34,9 @@ const retryUnlessNotFound = (count: number, err: unknown) => !isNotFound(err) &&
 const eyebrowRow = `flex items-center gap-1.5 ${eyebrow}`;
 const tile = `min-w-0 px-[18px] py-4 ${section}`;
 
-/** How to join: the QR, the password (masked until asked) and the join sheet. */
-function JoinTile({ wifi, onJoin }: { wifi: Wifi; onJoin: () => void }) {
+/** How to join: the QR, the password (masked until asked), the join sheet
+ *  and the poster to print (#314). */
+function JoinTile({ wifi, onJoin, onPrint }: { wifi: Wifi; onJoin: () => void; onPrint: () => void }) {
   const [revealed, setRevealed] = useState(false);
   const bands = parseBands(wifi.band).map((b) => `${bandNumber(b)} GHz`).join(" / ");
   return (
@@ -85,9 +87,12 @@ function JoinTile({ wifi, onJoin }: { wifi: Wifi; onJoin: () => void }) {
           ) : (
             <p className="text-sm text-default-400">None — it is an open network</p>
           )}
-          <div>
+          <div className="flex flex-wrap gap-2">
             <Button size="sm" variant="primary" startContent={<QrCode size={13} />} onPress={onJoin}>
               Show to join
+            </Button>
+            <Button size="sm" variant="outline" startContent={<Printer size={13} />} onPress={onPrint}>
+              Print
             </Button>
           </div>
           <p className="text-xs text-default-400">
@@ -176,10 +181,12 @@ export function WifiDetailsPage() {
   // reset the form mid-edit.
   const [editing, setEditing] = useState<Wifi | null>(null);
   const [joining, setJoining] = useState<Wifi | null>(null);
+  const [printing, setPrinting] = useState<Wifi | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   useEffect(() => {
     setEditing(null);
     setJoining(null);
+    setPrinting(null);
     setConfirmDelete(false);
   }, [wifiId]);
 
@@ -272,7 +279,7 @@ export function WifiDetailsPage() {
           className="grid grid-cols-1 gap-[18px] @3xl:[grid-template-columns:var(--cols)]"
           style={{ "--cols": `minmax(0,1.45fr) repeat(${reachCols}, minmax(0,1fr))` } as React.CSSProperties}
         >
-          <JoinTile wifi={wifi} onJoin={() => setJoining(wifi)} />
+          <JoinTile wifi={wifi} onJoin={() => setJoining(wifi)} onPrint={() => setPrinting(wifi)} />
           {overview &&
             (overview.sites.length ? (
               overview.sites.map((s) => <ReachTile key={s.site_id} site={s} overview={overview} />)
@@ -419,6 +426,8 @@ export function WifiDetailsPage() {
       <Timestamps id={wifi.id} created={wifi.created_at} updated={wifi.updated_at} className="px-1" />
 
       <WifiJoinSheet wifi={joining} onClose={() => setJoining(null)} />
+      {/* The site only when it reaches exactly one: anything else would be a guess. */}
+      <WifiPrintModal wifi={printing} site={overview?.sites.length === 1 ? overview.sites[0].name : null} onClose={() => setPrinting(null)} />
       <WifiFormModal
         isOpen={editing !== null}
         onClose={() => setEditing(null)}
