@@ -2,7 +2,7 @@
 name = "ipmaze-backend"
 version = "0.1.0"
 description = "IPMaze backend — FastAPI + SQLModel REST API for IP address management."
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 dependencies = [
     # `fastapi[standard]` brings: fastapi-cli (the `fastapi` command),
     # uvicorn[standard], httpx, python-multipart, jinja2, email-validator.

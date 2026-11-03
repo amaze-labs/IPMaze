@@ -4,7 +4,7 @@ Project context for Claude Code working on **IPMaze** — a lightweight IPAM (IP
 
 ## Stack
 
-- **Backend**: FastAPI + SQLModel, Python 3.10+, uv for deps. SQLite by default (one `database.db` per installation, `DATABASE_FILE`); PostgreSQL when `DATABASE_URL` is set — `postgresql://` is rewritten to psycopg 3 in `backend/dependencies.py`, so `psycopg[binary]` is a real dependency, and a Postgres instance starts empty (no SQLite → PG migration). Migrations: Alembic with batch mode for SQLite, `alembic upgrade head` runs automatically in the lifespan.
+- **Backend**: FastAPI + SQLModel, Python 3.11+, uv for deps. SQLite by default (one `database.db` per installation, `DATABASE_FILE`); PostgreSQL when `DATABASE_URL` is set — `postgresql://` is rewritten to psycopg 3 in `backend/dependencies.py`, so `psycopg[binary]` is a real dependency, and a Postgres instance starts empty (no SQLite → PG migration). Migrations: Alembic with batch mode for SQLite, `alembic upgrade head` runs automatically in the lifespan.
 - **Frontend**: React 19 + Vite + TypeScript + HeroUI 3 + Tailwind 4 (CSS-first — there is no `tailwind.config.js`). Server state: TanStack Query. Forms: React Hook Form + Zod. Maps: Leaflet + react-leaflet. PWA via `vite-plugin-pwa`.
 - **Deployment**: single Docker image (Dockerfile is 3-stage). SPA served by FastAPI's `StaticFiles` on port 8000 — no nginx, no CORS in prod.
 
