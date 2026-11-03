@@ -1,0 +1,2400 @@
+{
+  "$schema": "ipmaze-export-v1",
+  "exported_at": "2026-11-03T09:29:53.374676Z",
+  "exported_by": "demo",
+  "sites": [
+    {
+      "_ref": "s_0",
+      "name": "Home lab",
+      "description": "Rack in the basement: Proxmox cluster, NAS, Kubernetes.",
+      "latitude": 52.0907,
+      "longitude": 5.1214,
+      "image_base64": null,
+      "icon_emoji": null,
+      "download_mbps": 1000.0,
+      "upload_mbps": 500.0,
+      "public_subnet": "198.51.100.24/30",
+      "speedtest_expected": false,
+      "color": "blue"
+    },
+    {
+      "_ref": "s_1",
+      "name": "Office",
+      "description": "Small office, one switch and one AP.",
+      "latitude": 50.8503,
+      "longitude": 4.3517,
+      "image_base64": null,
+      "icon_emoji": null,
+      "download_mbps": 500.0,
+      "upload_mbps": 100.0,
+      "public_subnet": null,
+      "speedtest_expected": false,
+      "color": "lime"
+    },
+    {
+      "_ref": "s_2",
+      "name": "Colo FRA",
+      "description": "Two servers and a firewall in a colocation rack.",
+      "latitude": 50.1109,
+      "longitude": 8.6821,
+      "image_base64": null,
+      "icon_emoji": null,
+      "download_mbps": 10000.0,
+      "upload_mbps": 10000.0,
+      "public_subnet": "203.0.113.0/29",
+      "speedtest_expected": false,
+      "color": "slate"
+    }
+  ],
+  "wifis": [
+    {
+      "_ref": "w_0",
+      "ssid": "home-wifi",
+      "description": "Family devices",
+      "password": "correct-horse-battery-7",
+      "band": "5 Ghz",
+      "security": "WPA3"
+    },
+    {
+      "_ref": "w_1",
+      "ssid": "home-iot",
+      "description": "Smart-home gadgets, 2.4 GHz only",
+      "password": "iot#Plug-2026",
+      "band": "2.4 Ghz",
+      "security": "WPA2"
+    },
+    {
+      "_ref": "w_2",
+      "ssid": "office-wifi",
+      "description": "Staff laptops and phones",
+      "password": "Office!Desk-42",
+      "band": "5 Ghz",
+      "security": "WPA2/WPA3"
+    },
+    {
+      "_ref": "w_3",
+      "ssid": "guest",
+      "description": "Visitors, internet only",
+      "password": "welcome-guest",
+      "band": "5 Ghz",
+      "security": "WPA2"
+    }
+  ],
+  "labels": [
+    {
+      "_ref": "l_0",
+      "name": "ssh",
+      "description": "Reachable over SSH, goes in ~/.ssh/config"
+    },
+    {
+      "_ref": "l_1",
+      "name": "ansible",
+      "description": "Managed by the Ansible playbooks"
+    },
+    {
+      "_ref": "l_2",
+      "name": "monitoring",
+      "description": "Scraped by Prometheus"
+    },
+    {
+      "_ref": "l_3",
+      "name": "backup",
+      "description": "Backed up nightly"
+    },
+    {
+      "_ref": "l_4",
+      "name": "dns",
+      "description": "Published in the local DNS"
+    }
+  ],
+  "clusters": [
+    {
+      "_ref": "c_0",
+      "name": "pve",
+      "description": "Proxmox VE, three nodes"
+    },
+    {
+      "_ref": "c_1",
+      "name": "k8s",
+      "description": "Kubernetes on VMs"
+    },
+    {
+      "_ref": "c_2",
+      "name": "web",
+      "description": "keepalived pair behind the www VIP"
+    }
+  ],
+  "networks": [
+    {
+      "_ref": "n_0",
+      "subnet": "10.10.10.0/24",
+      "description": "Servers",
+      "gateway": "10.10.10.1",
+      "dhcp_start": null,
+      "dhcp_end": null,
+      "dhcp_dns": null,
+      "vlan": 10,
+      "site_ref": "s_0",
+      "wifi_ref": null,
+      "external_source": null,
+      "external_id": null
+    },
+    {
+      "_ref": "n_1",
+      "subnet": "10.10.20.0/24",
+      "description": "Clients",
+      "gateway": "10.10.20.1",
+      "dhcp_start": "10.10.20.100",
+      "dhcp_end": "10.10.20.199",
+      "dhcp_dns": [
+        "10.10.20.1"
+      ],
+      "vlan": 20,
+      "site_ref": "s_0",
+      "wifi_ref": "w_0",
+      "external_source": null,
+      "external_id": null
+    },
+    {
+      "_ref": "n_2",
+      "subnet": "10.10.30.0/24",
+      "description": "IoT",
+      "gateway": "10.10.30.1",
+      "dhcp_start": "10.10.30.50",
+      "dhcp_end": "10.10.30.200",
+      "dhcp_dns": [
+        "10.10.30.1"
+      ],
+      "vlan": 30,
+      "site_ref": "s_0",
+      "wifi_ref": "w_1",
+      "external_source": null,
+      "external_id": null
+    },
+    {
+      "_ref": "n_3",
+      "subnet": "10.10.99.0/24",
+      "description": "Management",
+      "gateway": "10.10.99.1",
+      "dhcp_start": null,
+      "dhcp_end": null,
+      "dhcp_dns": null,
+      "vlan": 99,
+      "site_ref": "s_0",
+      "wifi_ref": null,
+      "external_source": null,
+      "external_id": null
+    },
+    {
+      "_ref": "n_4",
+      "subnet": "10.20.0.0/24",
+      "description": "Office LAN",
+      "gateway": "10.20.0.1",
+      "dhcp_start": "10.20.0.100",
+      "dhcp_end": "10.20.0.250",
+      "dhcp_dns": [
+        "10.20.0.1"
+      ],
+      "vlan": 1,
+      "site_ref": "s_1",
+      "wifi_ref": "w_2",
+      "external_source": null,
+      "external_id": null
+    },
+    {
+      "_ref": "n_5",
+      "subnet": "10.20.50.0/24",
+      "description": "Guests",
+      "gateway": "10.20.50.1",
+      "dhcp_start": "10.20.50.10",
+      "dhcp_end": "10.20.50.250",
+      "dhcp_dns": [
+        "10.20.50.1"
+      ],
+      "vlan": 50,
+      "site_ref": "s_1",
+      "wifi_ref": "w_3",
+      "external_source": null,
+      "external_id": null
+    },
+    {
+      "_ref": "n_6",
+      "subnet": "10.30.0.0/24",
+      "description": "Colo servers",
+      "gateway": "10.30.0.1",
+      "dhcp_start": null,
+      "dhcp_end": null,
+      "dhcp_dns": null,
+      "vlan": 100,
+      "site_ref": "s_2",
+      "wifi_ref": null,
+      "external_source": null,
+      "external_id": null
+    }
+  ],
+  "hosts": [
+    {
+      "_ref": "h_0",
+      "hostname": "pve-01",
+      "description": "Proxmox VE node",
+      "kind": "physical",
+      "role": "server",
+      "label_refs": [
+        "l_0",
+        "l_1",
+        "l_2"
+      ],
+      "cluster_ref": "c_0",
+      "parent_host_ref": null,
+      "parent_host_refs": [],
+      "external_source": null,
+      "external_id": null
+    },
+    {
+      "_ref": "h_1",
+      "hostname": "pve-02",
+      "description": "Proxmox VE node",
+      "kind": "physical",
+      "role": "server",
+      "label_refs": [
+        "l_0",
+        "l_1",
+        "l_2"
+      ],
+      "cluster_ref": "c_0",
+      "parent_host_ref": null,
+      "parent_host_refs": [],
+      "external_source": null,
+      "external_id": null
+    },
+    {
+      "_ref": "h_2",
+      "hostname": "pve-03",
+      "description": "Proxmox VE node",
+      "kind": "physical",
+      "role": "server",
+      "label_refs": [
+        "l_0",
+        "l_1",
+        "l_2"
+      ],
+      "cluster_ref": "c_0",
+      "parent_host_ref": null,
+      "parent_host_refs": [],
+      "external_source": null,
+      "external_id": null
+    },
+    {
+      "_ref": "h_3",
+      "hostname": "nas-01",
+      "description": "ZFS mirror, 2 × 8 TB",
+      "kind": "physical",
+      "role": "storage",
+      "label_refs": [
+        "l_0",
+        "l_2",
+        "l_3"
+      ],
+      "cluster_ref": null,
+      "parent_host_ref": null,
+      "parent_host_refs": [],
+      "external_source": null,
+      "external_id": null
+    },
+    {
+      "_ref": "h_4",
+      "hostname": "k8s-01",
+      "description": "control plane + worker",
+      "kind": "virtual",
+      "role": null,
+      "label_refs": [
+        "l_0",
+        "l_1"
+      ],
+      "cluster_ref": "c_1",
+      "parent_host_ref": "h_0",
+      "parent_host_refs": [
+        "h_0"
+      ],
+      "external_source": null,
+      "external_id": null
+    },
+    {
+      "_ref": "h_5",
+      "hostname": "k8s-02",
+      "description": "control plane + worker",
+      "kind": "virtual",
+      "role": null,
+      "label_refs": [
+        "l_0",
+        "l_1"
+      ],
+      "cluster_ref": "c_1",
+      "parent_host_ref": "h_1",
+      "parent_host_refs": [
+        "h_1"
+      ],
+      "external_source": null,
+      "external_id": null
+    },
+    {
+      "_ref": "h_6",
+      "hostname": "k8s-03",
+      "description": "control plane + worker",
+      "kind": "virtual",
+      "role": null,
+      "label_refs": [
+        "l_0",
+        "l_1"
+      ],
+      "cluster_ref": "c_1",
+      "parent_host_ref": "h_2",
+      "parent_host_refs": [
+        "h_2"
+      ],
+      "external_source": null,
+      "external_id": null
+    },
+    {
+      "_ref": "h_7",
+      "hostname": "dns-01",
+      "description": "Unbound + local zone",
+      "kind": "virtual",
+      "role": null,
+      "label_refs": [
+        "l_0",
+        "l_1",
+        "l_4"
+      ],
+      "cluster_ref": null,
+      "parent_host_ref": "h_0",
+      "parent_host_refs": [
+        "h_0"
+      ],
+      "external_source": null,
+      "external_id": null
+    },
+    {
+      "_ref": "h_8",
+      "hostname": "grafana",
+      "description": "Grafana + Prometheus",
+      "kind": "virtual",
+      "role": null,
+      "label_refs": [
+        "l_0",
+        "l_2"
+      ],
+      "cluster_ref": null,
+      "parent_host_ref": "h_1",
+      "parent_host_refs": [
+        "h_1"
+      ],
+      "external_source": null,
+      "external_id": null
+    },
+    {
+      "_ref": "h_9",
+      "hostname": "home-assistant",
+      "description": null,
+      "kind": "virtual",
+      "role": "smart_home",
+      "label_refs": [
+        "l_3"
+      ],
+      "cluster_ref": null,
+      "parent_host_ref": "h_2",
+      "parent_host_refs": [
+        "h_2"
+      ],
+      "external_source": null,
+      "external_id": null
+    },
+    {
+      "_ref": "h_10",
+      "hostname": "backup-vm",
+      "description": "Restic repository, HA across the cluster",
+      "kind": "virtual",
+      "role": null,
+      "label_refs": [
+        "l_0",
+        "l_3"
+      ],
+      "cluster_ref": null,
+      "parent_host_ref": null,
+      "parent_host_refs": [
+        "h_0",
+        "h_1",
+        "h_2"
+      ],
+      "external_source": null,
+      "external_id": null
+    },
+    {
+      "_ref": "h_11",
+      "hostname": "ups-rack",
+      "description": null,
+      "kind": "physical",
+      "role": "power",
+      "label_refs": [
+        "l_2"
+      ],
+      "cluster_ref": null,
+      "parent_host_ref": null,
+      "parent_host_refs": [],
+      "external_source": null,
+      "external_id": null
+    },
+    {
+      "_ref": "h_12",
+      "hostname": "cam-garden",
+      "description": null,
+      "kind": "physical",
+      "role": "surveillance",
+      "label_refs": [],
+      "cluster_ref": null,
+      "parent_host_ref": null,
+      "parent_host_refs": [],
+      "external_source": null,
+      "external_id": null
+    },
+    {
+      "_ref": "h_13",
+      "hostname": "cam-door",
+      "description": null,
+      "kind": "physical",
+      "role": "surveillance",
+      "label_refs": [],
+      "cluster_ref": null,
+      "parent_host_ref": null,
+      "parent_host_refs": [],
+      "external_source": null,
+      "external_id": null
+    },
+    {
+      "_ref": "h_14",
+      "hostname": "desktop",
+      "description": null,
+      "kind": "physical",
+      "role": "workstation",
+      "label_refs": [
+        "l_0"
+      ],
+      "cluster_ref": null,
+      "parent_host_ref": null,
+      "parent_host_refs": [],
+      "external_source": null,
+      "external_id": null
+    },
+    {
+      "_ref": "h_15",
+      "hostname": "laptop",
+      "description": null,
+      "kind": "physical",
+      "role": "workstation",
+      "label_refs": [],
+      "cluster_ref": null,
+      "parent_host_ref": null,
+      "parent_host_refs": [],
+      "external_source": null,
+      "external_id": null
+    },
+    {
+      "_ref": "h_16",
+      "hostname": "printer",
+      "description": null,
+      "kind": "physical",
+      "role": "printer",
+      "label_refs": [],
+      "cluster_ref": null,
+      "parent_host_ref": null,
+      "parent_host_refs": [],
+      "external_source": null,
+      "external_id": null
+    },
+    {
+      "_ref": "h_17",
+      "hostname": "tv-living",
+      "description": null,
+      "kind": "physical",
+      "role": "media",
+      "label_refs": [],
+      "cluster_ref": null,
+      "parent_host_ref": null,
+      "parent_host_refs": [],
+      "external_source": null,
+      "external_id": null
+    },
+    {
+      "_ref": "h_18",
+      "hostname": "phone",
+      "description": null,
+      "kind": "physical",
+      "role": "mobile",
+      "label_refs": [],
+      "cluster_ref": null,
+      "parent_host_ref": null,
+      "parent_host_refs": [],
+      "external_source": null,
+      "external_id": null
+    },
+    {
+      "_ref": "h_19",
+      "hostname": "thermostat",
+      "description": null,
+      "kind": "physical",
+      "role": "smart_home",
+      "label_refs": [],
+      "cluster_ref": null,
+      "parent_host_ref": null,
+      "parent_host_refs": [],
+      "external_source": null,
+      "external_id": null
+    },
+    {
+      "_ref": "h_20",
+      "hostname": "plug-kitchen",
+      "description": null,
+      "kind": "physical",
+      "role": "smart_home",
+      "label_refs": [],
+      "cluster_ref": null,
+      "parent_host_ref": null,
+      "parent_host_refs": [],
+      "external_source": null,
+      "external_id": null
+    },
+    {
+      "_ref": "h_21",
+      "hostname": "srv-office",
+      "description": "File shares and print server",
+      "kind": "physical",
+      "role": "server",
+      "label_refs": [
+        "l_0",
+        "l_1",
+        "l_3"
+      ],
+      "cluster_ref": null,
+      "parent_host_ref": null,
+      "parent_host_refs": [],
+      "external_source": null,
+      "external_id": null
+    },
+    {
+      "_ref": "h_22",
+      "hostname": "printer-office",
+      "description": null,
+      "kind": "physical",
+      "role": "printer",
+      "label_refs": [],
+      "cluster_ref": null,
+      "parent_host_ref": null,
+      "parent_host_refs": [],
+      "external_source": null,
+      "external_id": null
+    },
+    {
+      "_ref": "h_23",
+      "hostname": "ws-01",
+      "description": null,
+      "kind": "physical",
+      "role": "workstation",
+      "label_refs": [],
+      "cluster_ref": null,
+      "parent_host_ref": null,
+      "parent_host_refs": [],
+      "external_source": null,
+      "external_id": null
+    },
+    {
+      "_ref": "h_24",
+      "hostname": "ws-02",
+      "description": null,
+      "kind": "physical",
+      "role": "workstation",
+      "label_refs": [],
+      "cluster_ref": null,
+      "parent_host_ref": null,
+      "parent_host_refs": [],
+      "external_source": null,
+      "external_id": null
+    },
+    {
+      "_ref": "h_25",
+      "hostname": "ws-03",
+      "description": null,
+      "kind": "physical",
+      "role": "workstation",
+      "label_refs": [],
+      "cluster_ref": null,
+      "parent_host_ref": null,
+      "parent_host_refs": [],
+      "external_source": null,
+      "external_id": null
+    },
+    {
+      "_ref": "h_26",
+      "hostname": "web-01",
+      "description": null,
+      "kind": "physical",
+      "role": "server",
+      "label_refs": [
+        "l_0",
+        "l_1",
+        "l_2"
+      ],
+      "cluster_ref": "c_2",
+      "parent_host_ref": null,
+      "parent_host_refs": [],
+      "external_source": null,
+      "external_id": null
+    },
+    {
+      "_ref": "h_27",
+      "hostname": "web-02",
+      "description": null,
+      "kind": "physical",
+      "role": "server",
+      "label_refs": [
+        "l_0",
+        "l_1",
+        "l_2"
+      ],
+      "cluster_ref": "c_2",
+      "parent_host_ref": null,
+      "parent_host_refs": [],
+      "external_source": null,
+      "external_id": null
+    },
+    {
+      "_ref": "h_28",
+      "hostname": "db-01",
+      "description": "PostgreSQL primary",
+      "kind": "physical",
+      "role": "server",
+      "label_refs": [
+        "l_0",
+        "l_1",
+        "l_2",
+        "l_3"
+      ],
+      "cluster_ref": null,
+      "parent_host_ref": null,
+      "parent_host_refs": [],
+      "external_source": null,
+      "external_id": null
+    },
+    {
+      "_ref": "h_29",
+      "hostname": "backup-01",
+      "description": null,
+      "kind": "physical",
+      "role": "storage",
+      "label_refs": [
+        "l_0",
+        "l_3"
+      ],
+      "cluster_ref": null,
+      "parent_host_ref": null,
+      "parent_host_refs": [],
+      "external_source": null,
+      "external_id": null
+    }
+  ],
+  "interfaces": [
+    {
+      "_ref": "if_0",
+      "name": "eno1",
+      "ip": null,
+      "mac": "02:00:5E:10:00:01",
+      "tagged": false,
+      "addressing": "none",
+      "host_ref": "h_0",
+      "network_ref": null,
+      "bridged_to_ref": null,
+      "position": null,
+      "wifi_ref": null,
+      "wifi_ap_ref": null
+    },
+    {
+      "_ref": "if_1",
+      "name": "vmbr0",
+      "ip": "10.10.10.11",
+      "mac": null,
+      "tagged": false,
+      "addressing": "static",
+      "host_ref": "h_0",
+      "network_ref": "n_0",
+      "bridged_to_ref": "if_0",
+      "position": null,
+      "wifi_ref": null,
+      "wifi_ap_ref": null
+    },
+    {
+      "_ref": "if_2",
+      "name": "ipmi",
+      "ip": "10.10.99.21",
+      "mac": "02:00:5E:10:00:02",
+      "tagged": false,
+      "addressing": "static",
+      "host_ref": "h_0",
+      "network_ref": "n_3",
+      "bridged_to_ref": null,
+      "position": null,
+      "wifi_ref": null,
+      "wifi_ap_ref": null
+    },
+    {
+      "_ref": "if_3",
+      "name": "eno1",
+      "ip": null,
+      "mac": "02:00:5E:10:00:03",
+      "tagged": false,
+      "addressing": "none",
+      "host_ref": "h_1",
+      "network_ref": null,
+      "bridged_to_ref": null,
+      "position": null,
+      "wifi_ref": null,
+      "wifi_ap_ref": null
+    },
+    {
+      "_ref": "if_4",
+      "name": "vmbr0",
+      "ip": "10.10.10.12",
+      "mac": null,
+      "tagged": false,
+      "addressing": "static",
+      "host_ref": "h_1",
+      "network_ref": "n_0",
+      "bridged_to_ref": "if_3",
+      "position": null,
+      "wifi_ref": null,
+      "wifi_ap_ref": null
+    },
+    {
+      "_ref": "if_5",
+      "name": "ipmi",
+      "ip": "10.10.99.22",
+      "mac": "02:00:5E:10:00:04",
+      "tagged": false,
+      "addressing": "static",
+      "host_ref": "h_1",
+      "network_ref": "n_3",
+      "bridged_to_ref": null,
+      "position": null,
+      "wifi_ref": null,
+      "wifi_ap_ref": null
+    },
+    {
+      "_ref": "if_6",
+      "name": "eno1",
+      "ip": null,
+      "mac": "02:00:5E:10:00:05",
+      "tagged": false,
+      "addressing": "none",
+      "host_ref": "h_2",
+      "network_ref": null,
+      "bridged_to_ref": null,
+      "position": null,
+      "wifi_ref": null,
+      "wifi_ap_ref": null
+    },
+    {
+      "_ref": "if_7",
+      "name": "vmbr0",
+      "ip": "10.10.10.13",
+      "mac": null,
+      "tagged": false,
+      "addressing": "static",
+      "host_ref": "h_2",
+      "network_ref": "n_0",
+      "bridged_to_ref": "if_6",
+      "position": null,
+      "wifi_ref": null,
+      "wifi_ap_ref": null
+    },
+    {
+      "_ref": "if_8",
+      "name": "ipmi",
+      "ip": "10.10.99.23",
+      "mac": "02:00:5E:10:00:06",
+      "tagged": false,
+      "addressing": "static",
+      "host_ref": "h_2",
+      "network_ref": "n_3",
+      "bridged_to_ref": null,
+      "position": null,
+      "wifi_ref": null,
+      "wifi_ap_ref": null
+    },
+    {
+      "_ref": "if_9",
+      "name": "eno1",
+      "ip": null,
+      "mac": "02:00:5E:10:00:07",
+      "tagged": false,
+      "addressing": "none",
+      "host_ref": "h_3",
+      "network_ref": null,
+      "bridged_to_ref": null,
+      "position": null,
+      "wifi_ref": null,
+      "wifi_ap_ref": null
+    },
+    {
+      "_ref": "if_10",
+      "name": "eno2",
+      "ip": null,
+      "mac": "02:00:5E:10:00:08",
+      "tagged": false,
+      "addressing": "none",
+      "host_ref": "h_3",
+      "network_ref": null,
+      "bridged_to_ref": null,
+      "position": null,
+      "wifi_ref": null,
+      "wifi_ap_ref": null
+    },
+    {
+      "_ref": "if_11",
+      "name": "bond0",
+      "ip": "10.10.10.50",
+      "mac": null,
+      "tagged": false,
+      "addressing": "static",
+      "host_ref": "h_3",
+      "network_ref": "n_0",
+      "bridged_to_ref": null,
+      "position": null,
+      "wifi_ref": null,
+      "wifi_ap_ref": null
+    },
+    {
+      "_ref": "if_12",
+      "name": "eth0",
+      "ip": "10.10.10.21",
+      "mac": "02:00:5E:10:00:09",
+      "tagged": false,
+      "addressing": "static",
+      "host_ref": "h_4",
+      "network_ref": "n_0",
+      "bridged_to_ref": null,
+      "position": null,
+      "wifi_ref": null,
+      "wifi_ap_ref": null
+    },
+    {
+      "_ref": "if_13",
+      "name": "eth0",
+      "ip": "10.10.10.22",
+      "mac": "02:00:5E:10:00:0A",
+      "tagged": false,
+      "addressing": "static",
+      "host_ref": "h_5",
+      "network_ref": "n_0",
+      "bridged_to_ref": null,
+      "position": null,
+      "wifi_ref": null,
+      "wifi_ap_ref": null
+    },
+    {
+      "_ref": "if_14",
+      "name": "eth0",
+      "ip": "10.10.10.23",
+      "mac": "02:00:5E:10:00:0B",
+      "tagged": false,
+      "addressing": "static",
+      "host_ref": "h_6",
+      "network_ref": "n_0",
+      "bridged_to_ref": null,
+      "position": null,
+      "wifi_ref": null,
+      "wifi_ap_ref": null
+    },
+    {
+      "_ref": "if_15",
+      "name": "eth0",
+      "ip": "10.10.10.53",
+      "mac": "02:00:5E:10:00:0C",
+      "tagged": false,
+      "addressing": "static",
+      "host_ref": "h_7",
+      "network_ref": "n_0",
+      "bridged_to_ref": null,
+      "position": null,
+      "wifi_ref": null,
+      "wifi_ap_ref": null
+    },
+    {
+      "_ref": "if_16",
+      "name": "eth0",
+      "ip": "10.10.10.30",
+      "mac": "02:00:5E:10:00:0D",
+      "tagged": false,
+      "addressing": "static",
+      "host_ref": "h_8",
+      "network_ref": "n_0",
+      "bridged_to_ref": null,
+      "position": null,
+      "wifi_ref": null,
+      "wifi_ap_ref": null
+    },
+    {
+      "_ref": "if_17",
+      "name": "eth0",
+      "ip": "10.10.30.10",
+      "mac": "02:00:5E:10:00:0E",
+      "tagged": false,
+      "addressing": "static",
+      "host_ref": "h_9",
+      "network_ref": "n_2",
+      "bridged_to_ref": null,
+      "position": null,
+      "wifi_ref": null,
+      "wifi_ap_ref": null
+    },
+    {
+      "_ref": "if_18",
+      "name": "eth0",
+      "ip": "10.10.10.60",
+      "mac": "02:00:5E:10:00:0F",
+      "tagged": false,
+      "addressing": "static",
+      "host_ref": "h_10",
+      "network_ref": "n_0",
+      "bridged_to_ref": null,
+      "position": null,
+      "wifi_ref": null,
+      "wifi_ap_ref": null
+    },
+    {
+      "_ref": "if_19",
+      "name": "eth0",
+      "ip": "10.10.99.30",
+      "mac": "02:00:5E:10:00:10",
+      "tagged": false,
+      "addressing": "static",
+      "host_ref": "h_11",
+      "network_ref": "n_3",
+      "bridged_to_ref": null,
+      "position": null,
+      "wifi_ref": null,
+      "wifi_ap_ref": null
+    },
+    {
+      "_ref": "if_20",
+      "name": null,
+      "ip": "10.10.30.21",
+      "mac": "02:00:5E:10:00:11",
+      "tagged": false,
+      "addressing": "static",
+      "host_ref": "h_12",
+      "network_ref": "n_2",
+      "bridged_to_ref": null,
+      "position": null,
+      "wifi_ref": null,
+      "wifi_ap_ref": null
+    },
+    {
+      "_ref": "if_21",
+      "name": null,
+      "ip": "10.10.30.22",
+      "mac": "02:00:5E:10:00:12",
+      "tagged": false,
+      "addressing": "static",
+      "host_ref": "h_13",
+      "network_ref": "n_2",
+      "bridged_to_ref": null,
+      "position": null,
+      "wifi_ref": null,
+      "wifi_ap_ref": null
+    },
+    {
+      "_ref": "if_22",
+      "name": "enp5s0",
+      "ip": "10.10.20.10",
+      "mac": "02:00:5E:10:00:13",
+      "tagged": false,
+      "addressing": "static",
+      "host_ref": "h_14",
+      "network_ref": "n_1",
+      "bridged_to_ref": null,
+      "position": null,
+      "wifi_ref": null,
+      "wifi_ap_ref": null
+    },
+    {
+      "_ref": "if_23",
+      "name": null,
+      "ip": null,
+      "mac": "02:00:5E:10:00:14",
+      "tagged": false,
+      "addressing": "dhcp",
+      "host_ref": "h_15",
+      "network_ref": "n_1",
+      "bridged_to_ref": null,
+      "position": null,
+      "wifi_ref": "w_0",
+      "wifi_ap_ref": null
+    },
+    {
+      "_ref": "if_24",
+      "name": null,
+      "ip": null,
+      "mac": "02:00:5E:10:00:15",
+      "tagged": false,
+      "addressing": "dhcp",
+      "host_ref": "h_16",
+      "network_ref": "n_1",
+      "bridged_to_ref": null,
+      "position": null,
+      "wifi_ref": "w_0",
+      "wifi_ap_ref": null
+    },
+    {
+      "_ref": "if_25",
+      "name": null,
+      "ip": null,
+      "mac": "02:00:5E:10:00:16",
+      "tagged": false,
+      "addressing": "dhcp",
+      "host_ref": "h_17",
+      "network_ref": "n_1",
+      "bridged_to_ref": null,
+      "position": null,
+      "wifi_ref": "w_0",
+      "wifi_ap_ref": null
+    },
+    {
+      "_ref": "if_26",
+      "name": null,
+      "ip": null,
+      "mac": "02:00:5E:10:00:17",
+      "tagged": false,
+      "addressing": "dhcp",
+      "host_ref": "h_18",
+      "network_ref": "n_1",
+      "bridged_to_ref": null,
+      "position": null,
+      "wifi_ref": "w_0",
+      "wifi_ap_ref": null
+    },
+    {
+      "_ref": "if_27",
+      "name": null,
+      "ip": null,
+      "mac": "02:00:5E:10:00:18",
+      "tagged": false,
+      "addressing": "dhcp",
+      "host_ref": "h_19",
+      "network_ref": "n_2",
+      "bridged_to_ref": null,
+      "position": null,
+      "wifi_ref": "w_1",
+      "wifi_ap_ref": null
+    },
+    {
+      "_ref": "if_28",
+      "name": null,
+      "ip": null,
+      "mac": "02:00:5E:10:00:19",
+      "tagged": false,
+      "addressing": "dhcp",
+      "host_ref": "h_20",
+      "network_ref": "n_2",
+      "bridged_to_ref": null,
+      "position": null,
+      "wifi_ref": "w_1",
+      "wifi_ap_ref": null
+    },
+    {
+      "_ref": "if_29",
+      "name": "eno1",
+      "ip": "10.20.0.10",
+      "mac": "02:00:5E:10:00:1A",
+      "tagged": false,
+      "addressing": "static",
+      "host_ref": "h_21",
+      "network_ref": "n_4",
+      "bridged_to_ref": null,
+      "position": null,
+      "wifi_ref": null,
+      "wifi_ap_ref": null
+    },
+    {
+      "_ref": "if_30",
+      "name": null,
+      "ip": "10.20.0.20",
+      "mac": "02:00:5E:10:00:1B",
+      "tagged": false,
+      "addressing": "static",
+      "host_ref": "h_22",
+      "network_ref": "n_4",
+      "bridged_to_ref": null,
+      "position": null,
+      "wifi_ref": null,
+      "wifi_ap_ref": null
+    },
+    {
+      "_ref": "if_31",
+      "name": "eth0",
+      "ip": null,
+      "mac": "02:00:5E:10:00:1C",
+      "tagged": false,
+      "addressing": "dhcp",
+      "host_ref": "h_23",
+      "network_ref": "n_4",
+      "bridged_to_ref": null,
+      "position": null,
+      "wifi_ref": null,
+      "wifi_ap_ref": null
+    },
+    {
+      "_ref": "if_32",
+      "name": "eth0",
+      "ip": null,
+      "mac": "02:00:5E:10:00:1D",
+      "tagged": false,
+      "addressing": "dhcp",
+      "host_ref": "h_24",
+      "network_ref": "n_4",
+      "bridged_to_ref": null,
+      "position": null,
+      "wifi_ref": null,
+      "wifi_ap_ref": null
+    },
+    {
+      "_ref": "if_33",
+      "name": "eth0",
+      "ip": null,
+      "mac": "02:00:5E:10:00:1E",
+      "tagged": false,
+      "addressing": "dhcp",
+      "host_ref": "h_25",
+      "network_ref": "n_4",
+      "bridged_to_ref": null,
+      "position": null,
+      "wifi_ref": null,
+      "wifi_ap_ref": null
+    },
+    {
+      "_ref": "if_34",
+      "name": "eno1",
+      "ip": "10.30.0.11",
+      "mac": "02:00:5E:10:00:1F",
+      "tagged": false,
+      "addressing": "static",
+      "host_ref": "h_26",
+      "network_ref": "n_6",
+      "bridged_to_ref": null,
+      "position": null,
+      "wifi_ref": null,
+      "wifi_ap_ref": null
+    },
+    {
+      "_ref": "if_35",
+      "name": "eno1",
+      "ip": "10.30.0.12",
+      "mac": "02:00:5E:10:00:20",
+      "tagged": false,
+      "addressing": "static",
+      "host_ref": "h_27",
+      "network_ref": "n_6",
+      "bridged_to_ref": null,
+      "position": null,
+      "wifi_ref": null,
+      "wifi_ap_ref": null
+    },
+    {
+      "_ref": "if_36",
+      "name": "eno1",
+      "ip": "10.30.0.21",
+      "mac": "02:00:5E:10:00:21",
+      "tagged": false,
+      "addressing": "static",
+      "host_ref": "h_28",
+      "network_ref": "n_6",
+      "bridged_to_ref": null,
+      "position": null,
+      "wifi_ref": null,
+      "wifi_ap_ref": null
+    },
+    {
+      "_ref": "if_37",
+      "name": "eno1",
+      "ip": "10.30.0.31",
+      "mac": "02:00:5E:10:00:22",
+      "tagged": false,
+      "addressing": "static",
+      "host_ref": "h_29",
+      "network_ref": "n_6",
+      "bridged_to_ref": null,
+      "position": null,
+      "wifi_ref": null,
+      "wifi_ap_ref": null
+    }
+  ],
+  "vips": [
+    {
+      "hostname": "k8s-api",
+      "description": "kube-vip, API server",
+      "ip": "10.10.10.20",
+      "mac": null,
+      "network_ref": "n_0",
+      "cluster_ref": "c_1"
+    },
+    {
+      "hostname": "ingress",
+      "description": "MetalLB, ingress controller",
+      "ip": "10.10.10.25",
+      "mac": null,
+      "network_ref": "n_0",
+      "cluster_ref": "c_1"
+    },
+    {
+      "hostname": "www",
+      "description": "keepalived floating address",
+      "ip": "10.30.0.10",
+      "mac": null,
+      "network_ref": "n_6",
+      "cluster_ref": "c_2"
+    }
+  ],
+  "ip_reservations": [
+    {
+      "network_ref": "n_0",
+      "ip": "10.10.10.40",
+      "note": "for the second NAS"
+    }
+  ],
+  "site_vpns": [
+    {
+      "site_a_ref": "s_0",
+      "site_b_ref": "s_1",
+      "ip_a": "10.255.0.1",
+      "ip_b": "10.255.0.2"
+    },
+    {
+      "site_a_ref": "s_0",
+      "site_b_ref": "s_2",
+      "ip_a": "10.255.1.1",
+      "ip_b": "10.255.1.2"
+    }
+  ],
+  "overlays": [],
+  "overlay_members": [],
+  "overlay_routes": [],
+  "appliances": [
+    {
+      "_ref": "ap_0",
+      "kind": "router",
+      "name": "gw-home",
+      "model": "4 × 2.5G RJ45 + 2 × SFP+",
+      "description": null,
+      "site_ref": "s_0",
+      "management_ip": "10.10.99.1",
+      "management_mac": null,
+      "management_network_ref": "n_3",
+      "wifi_refs": [],
+      "external_source": null,
+      "external_id": null,
+      "panel_layout": {
+        "blocks": [
+          {
+            "first": 1,
+            "last": 4,
+            "rows": 1,
+            "order": "columns",
+            "align": null,
+            "gap_after": true
+          },
+          {
+            "first": 5,
+            "last": 6,
+            "rows": 1,
+            "order": "columns",
+            "align": null,
+            "gap_after": true
+          }
+        ]
+      }
+    },
+    {
+      "_ref": "ap_1",
+      "kind": "switch",
+      "name": "sw-core",
+      "model": "24 × 1G RJ45 PoE + 4 × SFP+",
+      "description": null,
+      "site_ref": "s_0",
+      "management_ip": "10.10.99.2",
+      "management_mac": null,
+      "management_network_ref": "n_3",
+      "wifi_refs": [],
+      "external_source": null,
+      "external_id": null,
+      "panel_layout": {
+        "blocks": [
+          {
+            "first": 1,
+            "last": 24,
+            "rows": 2,
+            "order": "columns",
+            "align": null,
+            "gap_after": true
+          },
+          {
+            "first": 25,
+            "last": 28,
+            "rows": 2,
+            "order": "columns",
+            "align": null,
+            "gap_after": true
+          }
+        ]
+      }
+    },
+    {
+      "_ref": "ap_2",
+      "kind": "ap",
+      "name": "ap-living",
+      "model": "Wi-Fi 6 ceiling AP",
+      "description": null,
+      "site_ref": "s_0",
+      "management_ip": "10.10.99.10",
+      "management_mac": null,
+      "management_network_ref": "n_3",
+      "wifi_refs": [
+        "w_0",
+        "w_1"
+      ],
+      "external_source": null,
+      "external_id": null,
+      "panel_layout": null
+    },
+    {
+      "_ref": "ap_3",
+      "kind": "ap",
+      "name": "ap-hall",
+      "model": "Wi-Fi 6 wall AP",
+      "description": null,
+      "site_ref": "s_0",
+      "management_ip": "10.10.99.11",
+      "management_mac": null,
+      "management_network_ref": "n_3",
+      "wifi_refs": [
+        "w_0",
+        "w_1"
+      ],
+      "external_source": null,
+      "external_id": null,
+      "panel_layout": null
+    },
+    {
+      "_ref": "ap_4",
+      "kind": "router",
+      "name": "gw-office",
+      "model": "5 × 1G RJ45",
+      "description": null,
+      "site_ref": "s_1",
+      "management_ip": "10.20.0.1",
+      "management_mac": null,
+      "management_network_ref": "n_4",
+      "wifi_refs": [],
+      "external_source": null,
+      "external_id": null,
+      "panel_layout": {
+        "blocks": [
+          {
+            "first": 1,
+            "last": 5,
+            "rows": 1,
+            "order": "columns",
+            "align": null,
+            "gap_after": true
+          }
+        ]
+      }
+    },
+    {
+      "_ref": "ap_5",
+      "kind": "switch",
+      "name": "sw-office",
+      "model": "8 × 1G RJ45 PoE",
+      "description": null,
+      "site_ref": "s_1",
+      "management_ip": "10.20.0.2",
+      "management_mac": null,
+      "management_network_ref": "n_4",
+      "wifi_refs": [],
+      "external_source": null,
+      "external_id": null,
+      "panel_layout": {
+        "blocks": [
+          {
+            "first": 1,
+            "last": 8,
+            "rows": 1,
+            "order": "columns",
+            "align": null,
+            "gap_after": true
+          }
+        ]
+      }
+    },
+    {
+      "_ref": "ap_6",
+      "kind": "ap",
+      "name": "ap-office",
+      "model": "Wi-Fi 6 ceiling AP",
+      "description": null,
+      "site_ref": "s_1",
+      "management_ip": "10.20.0.3",
+      "management_mac": null,
+      "management_network_ref": "n_4",
+      "wifi_refs": [
+        "w_2",
+        "w_3"
+      ],
+      "external_source": null,
+      "external_id": null,
+      "panel_layout": null
+    },
+    {
+      "_ref": "ap_7",
+      "kind": "router",
+      "name": "fw-colo",
+      "model": "2 × 10G SFP+ + 4 × 1G RJ45",
+      "description": null,
+      "site_ref": "s_2",
+      "management_ip": "10.30.0.1",
+      "management_mac": null,
+      "management_network_ref": "n_6",
+      "wifi_refs": [],
+      "external_source": null,
+      "external_id": null,
+      "panel_layout": {
+        "blocks": [
+          {
+            "first": 1,
+            "last": 2,
+            "rows": 1,
+            "order": "columns",
+            "align": null,
+            "gap_after": true
+          },
+          {
+            "first": 3,
+            "last": 6,
+            "rows": 1,
+            "order": "columns",
+            "align": null,
+            "gap_after": true
+          }
+        ]
+      }
+    },
+    {
+      "_ref": "ap_8",
+      "kind": "switch",
+      "name": "sw-colo",
+      "model": "12 × 10G SFP+",
+      "description": null,
+      "site_ref": "s_2",
+      "management_ip": "10.30.0.2",
+      "management_mac": null,
+      "management_network_ref": "n_6",
+      "wifi_refs": [],
+      "external_source": null,
+      "external_id": null,
+      "panel_layout": {
+        "blocks": [
+          {
+            "first": 1,
+            "last": 12,
+            "rows": 2,
+            "order": "columns",
+            "align": null,
+            "gap_after": true
+          }
+        ]
+      }
+    }
+  ],
+  "appliance_ports": [
+    {
+      "_ref": "port_0",
+      "appliance_ref": "ap_0",
+      "number": 1,
+      "label": "WAN",
+      "speed": "2.5G",
+      "media": "RJ45",
+      "poe": false,
+      "role": "wan"
+    },
+    {
+      "_ref": "port_1",
+      "appliance_ref": "ap_0",
+      "number": 2,
+      "label": null,
+      "speed": "2.5G",
+      "media": "RJ45",
+      "poe": false,
+      "role": "access"
+    },
+    {
+      "_ref": "port_2",
+      "appliance_ref": "ap_0",
+      "number": 3,
+      "label": null,
+      "speed": "2.5G",
+      "media": "RJ45",
+      "poe": false,
+      "role": "access"
+    },
+    {
+      "_ref": "port_3",
+      "appliance_ref": "ap_0",
+      "number": 4,
+      "label": null,
+      "speed": "2.5G",
+      "media": "RJ45",
+      "poe": false,
+      "role": "access"
+    },
+    {
+      "_ref": "port_4",
+      "appliance_ref": "ap_0",
+      "number": 5,
+      "label": null,
+      "speed": "10G",
+      "media": "SFP+",
+      "poe": false,
+      "role": "access"
+    },
+    {
+      "_ref": "port_5",
+      "appliance_ref": "ap_0",
+      "number": 6,
+      "label": null,
+      "speed": "10G",
+      "media": "SFP+",
+      "poe": false,
+      "role": "access"
+    },
+    {
+      "_ref": "port_6",
+      "appliance_ref": "ap_1",
+      "number": 1,
+      "label": null,
+      "speed": "1G",
+      "media": "RJ45",
+      "poe": true,
+      "role": "access"
+    },
+    {
+      "_ref": "port_7",
+      "appliance_ref": "ap_1",
+      "number": 2,
+      "label": null,
+      "speed": "1G",
+      "media": "RJ45",
+      "poe": true,
+      "role": "access"
+    },
+    {
+      "_ref": "port_8",
+      "appliance_ref": "ap_1",
+      "number": 3,
+      "label": null,
+      "speed": "1G",
+      "media": "RJ45",
+      "poe": true,
+      "role": "access"
+    },
+    {
+      "_ref": "port_9",
+      "appliance_ref": "ap_1",
+      "number": 4,
+      "label": null,
+      "speed": "1G",
+      "media": "RJ45",
+      "poe": true,
+      "role": "access"
+    },
+    {
+      "_ref": "port_10",
+      "appliance_ref": "ap_1",
+      "number": 5,
+      "label": null,
+      "speed": "1G",
+      "media": "RJ45",
+      "poe": true,
+      "role": "access"
+    },
+    {
+      "_ref": "port_11",
+      "appliance_ref": "ap_1",
+      "number": 6,
+      "label": null,
+      "speed": "1G",
+      "media": "RJ45",
+      "poe": true,
+      "role": "access"
+    },
+    {
+      "_ref": "port_12",
+      "appliance_ref": "ap_1",
+      "number": 7,
+      "label": null,
+      "speed": "1G",
+      "media": "RJ45",
+      "poe": true,
+      "role": "access"
+    },
+    {
+      "_ref": "port_13",
+      "appliance_ref": "ap_1",
+      "number": 8,
+      "label": null,
+      "speed": "1G",
+      "media": "RJ45",
+      "poe": true,
+      "role": "access"
+    },
+    {
+      "_ref": "port_14",
+      "appliance_ref": "ap_1",
+      "number": 9,
+      "label": null,
+      "speed": "1G",
+      "media": "RJ45",
+      "poe": true,
+      "role": "access"
+    },
+    {
+      "_ref": "port_15",
+      "appliance_ref": "ap_1",
+      "number": 10,
+      "label": null,
+      "speed": "1G",
+      "media": "RJ45",
+      "poe": true,
+      "role": "access"
+    },
+    {
+      "_ref": "port_16",
+      "appliance_ref": "ap_1",
+      "number": 11,
+      "label": null,
+      "speed": "1G",
+      "media": "RJ45",
+      "poe": true,
+      "role": "access"
+    },
+    {
+      "_ref": "port_17",
+      "appliance_ref": "ap_1",
+      "number": 12,
+      "label": null,
+      "speed": "1G",
+      "media": "RJ45",
+      "poe": true,
+      "role": "access"
+    },
+    {
+      "_ref": "port_18",
+      "appliance_ref": "ap_1",
+      "number": 13,
+      "label": null,
+      "speed": "1G",
+      "media": "RJ45",
+      "poe": true,
+      "role": "access"
+    },
+    {
+      "_ref": "port_19",
+      "appliance_ref": "ap_1",
+      "number": 14,
+      "label": null,
+      "speed": "1G",
+      "media": "RJ45",
+      "poe": true,
+      "role": "access"
+    },
+    {
+      "_ref": "port_20",
+      "appliance_ref": "ap_1",
+      "number": 15,
+      "label": null,
+      "speed": "1G",
+      "media": "RJ45",
+      "poe": true,
+      "role": "access"
+    },
+    {
+      "_ref": "port_21",
+      "appliance_ref": "ap_1",
+      "number": 16,
+      "label": null,
+      "speed": "1G",
+      "media": "RJ45",
+      "poe": true,
+      "role": "access"
+    },
+    {
+      "_ref": "port_22",
+      "appliance_ref": "ap_1",
+      "number": 17,
+      "label": null,
+      "speed": "1G",
+      "media": "RJ45",
+      "poe": true,
+      "role": "access"
+    },
+    {
+      "_ref": "port_23",
+      "appliance_ref": "ap_1",
+      "number": 18,
+      "label": null,
+      "speed": "1G",
+      "media": "RJ45",
+      "poe": true,
+      "role": "access"
+    },
+    {
+      "_ref": "port_24",
+      "appliance_ref": "ap_1",
+      "number": 19,
+      "label": null,
+      "speed": "1G",
+      "media": "RJ45",
+      "poe": true,
+      "role": "access"
+    },
+    {
+      "_ref": "port_25",
+      "appliance_ref": "ap_1",
+      "number": 20,
+      "label": null,
+      "speed": "1G",
+      "media": "RJ45",
+      "poe": true,
+      "role": "access"
+    },
+    {
+      "_ref": "port_26",
+      "appliance_ref": "ap_1",
+      "number": 21,
+      "label": null,
+      "speed": "1G",
+      "media": "RJ45",
+      "poe": true,
+      "role": "access"
+    },
+    {
+      "_ref": "port_27",
+      "appliance_ref": "ap_1",
+      "number": 22,
+      "label": null,
+      "speed": "1G",
+      "media": "RJ45",
+      "poe": true,
+      "role": "access"
+    },
+    {
+      "_ref": "port_28",
+      "appliance_ref": "ap_1",
+      "number": 23,
+      "label": null,
+      "speed": "1G",
+      "media": "RJ45",
+      "poe": true,
+      "role": "access"
+    },
+    {
+      "_ref": "port_29",
+      "appliance_ref": "ap_1",
+      "number": 24,
+      "label": null,
+      "speed": "1G",
+      "media": "RJ45",
+      "poe": true,
+      "role": "access"
+    },
+    {
+      "_ref": "port_30",
+      "appliance_ref": "ap_1",
+      "number": 25,
+      "label": "to gw-home",
+      "speed": "10G",
+      "media": "SFP+",
+      "poe": false,
+      "role": "uplink"
+    },
+    {
+      "_ref": "port_31",
+      "appliance_ref": "ap_1",
+      "number": 26,
+      "label": null,
+      "speed": "10G",
+      "media": "SFP+",
+      "poe": false,
+      "role": "access"
+    },
+    {
+      "_ref": "port_32",
+      "appliance_ref": "ap_1",
+      "number": 27,
+      "label": null,
+      "speed": "10G",
+      "media": "SFP+",
+      "poe": false,
+      "role": "access"
+    },
+    {
+      "_ref": "port_33",
+      "appliance_ref": "ap_1",
+      "number": 28,
+      "label": null,
+      "speed": "10G",
+      "media": "SFP+",
+      "poe": false,
+      "role": "access"
+    },
+    {
+      "_ref": "port_34",
+      "appliance_ref": "ap_2",
+      "number": 0,
+      "label": "Uplink",
+      "speed": null,
+      "media": null,
+      "poe": false,
+      "role": "uplink"
+    },
+    {
+      "_ref": "port_35",
+      "appliance_ref": "ap_3",
+      "number": 0,
+      "label": "Uplink",
+      "speed": null,
+      "media": null,
+      "poe": false,
+      "role": "uplink"
+    },
+    {
+      "_ref": "port_36",
+      "appliance_ref": "ap_4",
+      "number": 1,
+      "label": "WAN",
+      "speed": "1G",
+      "media": "RJ45",
+      "poe": false,
+      "role": "wan"
+    },
+    {
+      "_ref": "port_37",
+      "appliance_ref": "ap_4",
+      "number": 2,
+      "label": null,
+      "speed": "1G",
+      "media": "RJ45",
+      "poe": false,
+      "role": "access"
+    },
+    {
+      "_ref": "port_38",
+      "appliance_ref": "ap_4",
+      "number": 3,
+      "label": null,
+      "speed": "1G",
+      "media": "RJ45",
+      "poe": false,
+      "role": "access"
+    },
+    {
+      "_ref": "port_39",
+      "appliance_ref": "ap_4",
+      "number": 4,
+      "label": null,
+      "speed": "1G",
+      "media": "RJ45",
+      "poe": false,
+      "role": "access"
+    },
+    {
+      "_ref": "port_40",
+      "appliance_ref": "ap_4",
+      "number": 5,
+      "label": null,
+      "speed": "1G",
+      "media": "RJ45",
+      "poe": false,
+      "role": "access"
+    },
+    {
+      "_ref": "port_41",
+      "appliance_ref": "ap_5",
+      "number": 1,
+      "label": null,
+      "speed": "1G",
+      "media": "RJ45",
+      "poe": true,
+      "role": "access"
+    },
+    {
+      "_ref": "port_42",
+      "appliance_ref": "ap_5",
+      "number": 2,
+      "label": null,
+      "speed": "1G",
+      "media": "RJ45",
+      "poe": true,
+      "role": "access"
+    },
+    {
+      "_ref": "port_43",
+      "appliance_ref": "ap_5",
+      "number": 3,
+      "label": null,
+      "speed": "1G",
+      "media": "RJ45",
+      "poe": true,
+      "role": "access"
+    },
+    {
+      "_ref": "port_44",
+      "appliance_ref": "ap_5",
+      "number": 4,
+      "label": null,
+      "speed": "1G",
+      "media": "RJ45",
+      "poe": true,
+      "role": "access"
+    },
+    {
+      "_ref": "port_45",
+      "appliance_ref": "ap_5",
+      "number": 5,
+      "label": null,
+      "speed": "1G",
+      "media": "RJ45",
+      "poe": true,
+      "role": "access"
+    },
+    {
+      "_ref": "port_46",
+      "appliance_ref": "ap_5",
+      "number": 6,
+      "label": null,
+      "speed": "1G",
+      "media": "RJ45",
+      "poe": true,
+      "role": "access"
+    },
+    {
+      "_ref": "port_47",
+      "appliance_ref": "ap_5",
+      "number": 7,
+      "label": null,
+      "speed": "1G",
+      "media": "RJ45",
+      "poe": true,
+      "role": "access"
+    },
+    {
+      "_ref": "port_48",
+      "appliance_ref": "ap_5",
+      "number": 8,
+      "label": null,
+      "speed": "1G",
+      "media": "RJ45",
+      "poe": true,
+      "role": "access"
+    },
+    {
+      "_ref": "port_49",
+      "appliance_ref": "ap_6",
+      "number": 0,
+      "label": "Uplink",
+      "speed": null,
+      "media": null,
+      "poe": false,
+      "role": "uplink"
+    },
+    {
+      "_ref": "port_50",
+      "appliance_ref": "ap_7",
+      "number": 1,
+      "label": "WAN",
+      "speed": "10G",
+      "media": "SFP+",
+      "poe": false,
+      "role": "wan"
+    },
+    {
+      "_ref": "port_51",
+      "appliance_ref": "ap_7",
+      "number": 2,
+      "label": null,
+      "speed": "10G",
+      "media": "SFP+",
+      "poe": false,
+      "role": "access"
+    },
+    {
+      "_ref": "port_52",
+      "appliance_ref": "ap_7",
+      "number": 3,
+      "label": null,
+      "speed": "1G",
+      "media": "RJ45",
+      "poe": false,
+      "role": "access"
+    },
+    {
+      "_ref": "port_53",
+      "appliance_ref": "ap_7",
+      "number": 4,
+      "label": null,
+      "speed": "1G",
+      "media": "RJ45",
+      "poe": false,
+      "role": "access"
+    },
+    {
+      "_ref": "port_54",
+      "appliance_ref": "ap_7",
+      "number": 5,
+      "label": null,
+      "speed": "1G",
+      "media": "RJ45",
+      "poe": false,
+      "role": "access"
+    },
+    {
+      "_ref": "port_55",
+      "appliance_ref": "ap_7",
+      "number": 6,
+      "label": null,
+      "speed": "1G",
+      "media": "RJ45",
+      "poe": false,
+      "role": "access"
+    },
+    {
+      "_ref": "port_56",
+      "appliance_ref": "ap_8",
+      "number": 1,
+      "label": null,
+      "speed": "10G",
+      "media": "SFP+",
+      "poe": false,
+      "role": "access"
+    },
+    {
+      "_ref": "port_57",
+      "appliance_ref": "ap_8",
+      "number": 2,
+      "label": null,
+      "speed": "10G",
+      "media": "SFP+",
+      "poe": false,
+      "role": "access"
+    },
+    {
+      "_ref": "port_58",
+      "appliance_ref": "ap_8",
+      "number": 3,
+      "label": null,
+      "speed": "10G",
+      "media": "SFP+",
+      "poe": false,
+      "role": "access"
+    },
+    {
+      "_ref": "port_59",
+      "appliance_ref": "ap_8",
+      "number": 4,
+      "label": null,
+      "speed": "10G",
+      "media": "SFP+",
+      "poe": false,
+      "role": "access"
+    },
+    {
+      "_ref": "port_60",
+      "appliance_ref": "ap_8",
+      "number": 5,
+      "label": null,
+      "speed": "10G",
+      "media": "SFP+",
+      "poe": false,
+      "role": "access"
+    },
+    {
+      "_ref": "port_61",
+      "appliance_ref": "ap_8",
+      "number": 6,
+      "label": null,
+      "speed": "10G",
+      "media": "SFP+",
+      "poe": false,
+      "role": "access"
+    },
+    {
+      "_ref": "port_62",
+      "appliance_ref": "ap_8",
+      "number": 7,
+      "label": null,
+      "speed": "10G",
+      "media": "SFP+",
+      "poe": false,
+      "role": "access"
+    },
+    {
+      "_ref": "port_63",
+      "appliance_ref": "ap_8",
+      "number": 8,
+      "label": null,
+      "speed": "10G",
+      "media": "SFP+",
+      "poe": false,
+      "role": "access"
+    },
+    {
+      "_ref": "port_64",
+      "appliance_ref": "ap_8",
+      "number": 9,
+      "label": null,
+      "speed": "10G",
+      "media": "SFP+",
+      "poe": false,
+      "role": "access"
+    },
+    {
+      "_ref": "port_65",
+      "appliance_ref": "ap_8",
+      "number": 10,
+      "label": null,
+      "speed": "10G",
+      "media": "SFP+",
+      "poe": false,
+      "role": "access"
+    },
+    {
+      "_ref": "port_66",
+      "appliance_ref": "ap_8",
+      "number": 11,
+      "label": null,
+      "speed": "10G",
+      "media": "SFP+",
+      "poe": false,
+      "role": "access"
+    },
+    {
+      "_ref": "port_67",
+      "appliance_ref": "ap_8",
+      "number": 12,
+      "label": null,
+      "speed": "10G",
+      "media": "SFP+",
+      "poe": false,
+      "role": "access"
+    }
+  ],
+  "appliance_links": [
+    {
+      "port_ref": "port_30",
+      "peer_port_ref": "port_4",
+      "peer_interface_ref": null
+    },
+    {
+      "port_ref": "port_28",
+      "peer_port_ref": "port_34",
+      "peer_interface_ref": null
+    },
+    {
+      "port_ref": "port_29",
+      "peer_port_ref": "port_35",
+      "peer_interface_ref": null
+    },
+    {
+      "port_ref": "port_41",
+      "peer_port_ref": "port_37",
+      "peer_interface_ref": null
+    },
+    {
+      "port_ref": "port_48",
+      "peer_port_ref": "port_49",
+      "peer_interface_ref": null
+    },
+    {
+      "port_ref": "port_56",
+      "peer_port_ref": "port_51",
+      "peer_interface_ref": null
+    },
+    {
+      "port_ref": "port_6",
+      "peer_port_ref": null,
+      "peer_interface_ref": "if_0"
+    },
+    {
+      "port_ref": "port_18",
+      "peer_port_ref": null,
+      "peer_interface_ref": "if_2"
+    },
+    {
+      "port_ref": "port_7",
+      "peer_port_ref": null,
+      "peer_interface_ref": "if_3"
+    },
+    {
+      "port_ref": "port_19",
+      "peer_port_ref": null,
+      "peer_interface_ref": "if_5"
+    },
+    {
+      "port_ref": "port_8",
+      "peer_port_ref": null,
+      "peer_interface_ref": "if_6"
+    },
+    {
+      "port_ref": "port_20",
+      "peer_port_ref": null,
+      "peer_interface_ref": "if_8"
+    },
+    {
+      "port_ref": "port_10",
+      "peer_port_ref": null,
+      "peer_interface_ref": "if_9"
+    },
+    {
+      "port_ref": "port_11",
+      "peer_port_ref": null,
+      "peer_interface_ref": "if_10"
+    },
+    {
+      "port_ref": "port_25",
+      "peer_port_ref": null,
+      "peer_interface_ref": "if_19"
+    },
+    {
+      "port_ref": "port_16",
+      "peer_port_ref": null,
+      "peer_interface_ref": "if_20"
+    },
+    {
+      "port_ref": "port_17",
+      "peer_port_ref": null,
+      "peer_interface_ref": "if_21"
+    },
+    {
+      "port_ref": "port_14",
+      "peer_port_ref": null,
+      "peer_interface_ref": "if_22"
+    },
+    {
+      "port_ref": "port_42",
+      "peer_port_ref": null,
+      "peer_interface_ref": "if_29"
+    },
+    {
+      "port_ref": "port_43",
+      "peer_port_ref": null,
+      "peer_interface_ref": "if_30"
+    },
+    {
+      "port_ref": "port_44",
+      "peer_port_ref": null,
+      "peer_interface_ref": "if_31"
+    },
+    {
+      "port_ref": "port_45",
+      "peer_port_ref": null,
+      "peer_interface_ref": "if_32"
+    },
+    {
+      "port_ref": "port_46",
+      "peer_port_ref": null,
+      "peer_interface_ref": "if_33"
+    },
+    {
+      "port_ref": "port_58",
+      "peer_port_ref": null,
+      "peer_interface_ref": "if_34"
+    },
+    {
+      "port_ref": "port_59",
+      "peer_port_ref": null,
+      "peer_interface_ref": "if_35"
+    },
+    {
+      "port_ref": "port_60",
+      "peer_port_ref": null,
+      "peer_interface_ref": "if_36"
+    },
+    {
+      "port_ref": "port_61",
+      "peer_port_ref": null,
+      "peer_interface_ref": "if_37"
+    }
+  ],
+  "host_links": [],
+  "interface_bridges": [
+    {
+      "vm_interface_ref": "if_12",
+      "bridge_interface_ref": "if_1"
+    },
+    {
+      "vm_interface_ref": "if_13",
+      "bridge_interface_ref": "if_4"
+    },
+    {
+      "vm_interface_ref": "if_14",
+      "bridge_interface_ref": "if_7"
+    },
+    {
+      "vm_interface_ref": "if_15",
+      "bridge_interface_ref": "if_1"
+    },
+    {
+      "vm_interface_ref": "if_16",
+      "bridge_interface_ref": "if_4"
+    },
+    {
+      "vm_interface_ref": "if_17",
+      "bridge_interface_ref": "if_7"
+    },
+    {
+      "vm_interface_ref": "if_18",
+      "bridge_interface_ref": "if_1"
+    }
+  ],
+  "bonds": [
+    {
+      "_ref": "b_0",
+      "name": "bond0",
+      "mode": "lacp",
+      "appliance_ref": null,
+      "host_ref": "h_3",
+      "member_refs": [
+        "if_9",
+        "if_10"
+      ],
+      "interface_ref": "if_11"
+    },
+    {
+      "_ref": "b_1",
+      "name": "lag1",
+      "mode": "lacp",
+      "appliance_ref": "ap_1",
+      "host_ref": null,
+      "member_refs": [
+        "port_10",
+        "port_11"
+      ],
+      "interface_ref": null
+    }
+  ]
+}
