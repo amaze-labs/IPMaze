@@ -34,6 +34,8 @@ function describeError(code: string | null): string | null {
       return "Sign-in failed. Please try again or contact your administrator.";
     case "email_not_allowed":
       return "Your email is not authorised to access this instance.";
+    case "email_not_verified":
+      return "Verify your email with your identity provider, then sign in again.";
     case "state_mismatch":
     case "invalid_state_cookie":
     case "missing_state_cookie":

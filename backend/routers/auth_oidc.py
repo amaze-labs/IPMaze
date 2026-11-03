@@ -227,6 +227,26 @@ def _resolve_full_name(claims: Dict[str, Any]) -> Optional[str]:
     return None
 
 
+def _allowlist_verdict(
+    claims: Dict[str, Any], email: Optional[str], allowed: Tuple[str, ...]
+) -> Optional[str]:
+    """None when `OIDC_ALLOWED_EMAILS` lets this login in, else the error
+    slug. A listed email the provider marks unverified is refused (#307):
+    with a provider that lets a user type any address, `email` alone is a
+    claim anyone can make. Only an explicit `false` refuses (some providers
+    send it as the string "false"); a provider that never sends the claim,
+    like Microsoft Entra ID by default, is trusted as before — refusing a
+    missing flag would lock every allowlisted login out there."""
+    if not allowed:
+        return None
+    if not isinstance(email, str) or email.lower() not in allowed:
+        return "email_not_allowed"
+    verified = claims.get("email_verified")
+    if verified is False or (isinstance(verified, str) and verified.strip().lower() == "false"):
+        return "email_not_verified"
+    return None
+
+
 def _resolve_email(claims: Dict[str, Any]) -> Optional[str]:
     value = claims.get("email")
     if not isinstance(value, str) or not value.strip():
@@ -605,22 +625,22 @@ async def _oidc_callback_impl(
     email = _resolve_email(identity_claims)
 
     # ---- email allowlist
-    if auth_config.oidc.allowed_emails:
-        if (
-            not isinstance(email, str)
-            or email.lower() not in auth_config.oidc.allowed_emails
-        ):
-            log.info(
-                "OIDC login rejected by allowlist (email=%r sub=%s)",
-                email,
-                sub,
-            )
-            _audit_oidc_login_failed(
-                request,
-                reason="email_not_allowed",
-                actor_label=email or sub or "oidc",
-            )
-            return _redirect_with_error("email_not_allowed")
+    rejected = _allowlist_verdict(
+        identity_claims, email, auth_config.oidc.allowed_emails
+    )
+    if rejected:
+        log.info(
+            "OIDC login rejected by allowlist (%s, email=%r sub=%s)",
+            rejected,
+            email,
+            sub,
+        )
+        _audit_oidc_login_failed(
+            request,
+            reason=rejected,
+            actor_label=email or sub or "oidc",
+        )
+        return _redirect_with_error(rejected)
 
     username = _resolve_username(identity_claims)
     full_name = _resolve_full_name(identity_claims)
