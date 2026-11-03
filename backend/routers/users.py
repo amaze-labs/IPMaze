@@ -267,14 +267,17 @@ def login(
         request.password,
         user.password_hash if user and user.password_hash else _DUMMY_PASSWORD_HASH,
     ) or not (user and user.password_hash):
-        log.warning("Failed login attempt for username=%r", request.username)
-        # Audit the failure: no actor_user_id (may not exist); persist the
-        # attempted username + ip. Committed before the 401 is raised.
+        # What was typed is kept only when it names an account (#311):
+        # people type their password into the username field, and that
+        # must not land in the audit table or the log. No actor_user_id
+        # either way, so the row stays out of every tenant's audit view.
+        label = user.username if user else "unknown user"
+        log.warning("Failed login attempt for username=%r", label)
         _audit_account(
             http_request, session,
             action="auth.login.failed",
             actor_user_id=None,
-            actor_label=request.username,
+            actor_label=label,
             metadata={"ip": http_request.client.host if http_request.client else None},
         )
         session.commit()
