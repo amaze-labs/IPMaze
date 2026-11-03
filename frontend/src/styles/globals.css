@@ -418,8 +418,12 @@
   }
 
   /* HeroUI 2's switch: a 48×28 track (40×24 sm, 56×32 lg) around a round
-     thumb, where HeroUI 3 draws a 40×20 track and a pill. The checked rules
-     repeat HeroUI's own selector weight so that, coming later, they win. */
+     thumb, where HeroUI 3 draws a 40×20 track and a pill. Since 3.2.7 HeroUI
+     slides the checked thumb with `inset-inline-start:
+     var(--switch-thumb-offset)` (relative positioning), so the travel is set
+     through that variable — track width minus the thumb and both 0.25rem
+     insets. Never move it with a margin as well: the two add up and push
+     the thumb out of the track. */
   .switch__control {
     width: 3rem;
     height: 1.75rem;
@@ -438,23 +442,17 @@
     height: 1.25rem;
     border-radius: 9999px;
     margin-inline-start: 0.25rem;
+    --switch-thumb-offset: calc(100% - 1.75rem);
   }
   .switch--sm .switch__thumb {
     width: 1rem;
     height: 1rem;
+    --switch-thumb-offset: calc(100% - 1.5rem);
   }
   .switch--lg .switch__thumb {
     width: 1.5rem;
     height: 1.5rem;
-  }
-  .switch:is([data-selected="true"], [aria-checked="true"]) .switch__thumb {
-    margin-inline-start: calc(100% - 1.5rem);
-  }
-  .switch.switch--sm:is([data-selected="true"], [aria-checked="true"]) .switch__thumb {
-    margin-inline-start: calc(100% - 1.25rem);
-  }
-  .switch.switch--lg:is([data-selected="true"], [aria-checked="true"]) .switch__thumb {
-    margin-inline-start: calc(100% - 1.75rem);
+    --switch-thumb-offset: calc(100% - 2rem);
   }
 }
 
