@@ -4,10 +4,7 @@ A self-hosted **IP address manager for homelabs and small networks**: sites,
 networks, hosts and VMs, switches and their ports, Wi-Fi, VIPs, clusters and
 site-to-site VPNs — in one place, with a web UI and a REST API.
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/home-dark.png">
-  <img alt="IPMaze home: counters, a map of the sites linked by their VPNs, and the address space of every network" src="docs/images/home-light.png">
-</picture>
+![IPMaze networks: the networks of every site with their usage, and one network's address map with the next free address](docs/images/networks-light.png)
 
 ## What it does
 
@@ -31,8 +28,8 @@ site-to-site VPNs — in one place, with a web UI and a REST API.
 
 | | |
 | --- | --- |
-| ![Hosts grouped by site, cluster and role](docs/images/hosts.png) | ![A network's address map](docs/images/networks.png) |
-| **Hosts** grouped by site, cluster and role | **Networks** with usage and an address map |
+| ![Home: counters, a map of the sites and the address space](docs/images/home-dark.png) | ![Hosts grouped by site, cluster and role](docs/images/hosts.png) |
+| **Home**: a map of the sites and the address space at a glance | **Hosts** grouped by site, cluster and role |
 | ![A switch's front panel](docs/images/appliance.png) | ![The cabling of a site](docs/images/cabling.png) |
 | **Appliances**: the front panel and what each port reaches | **Infrastructure**: the cabling of a site, drawn from the inventory |
 | ![Hypervisor nodes with their VMs](docs/images/clusters.png) | ![Site cards](docs/images/sites.png) |
