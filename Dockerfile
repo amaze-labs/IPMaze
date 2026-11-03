@@ -129,18 +129,21 @@ EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
   CMD curl -fsS http://localhost:8000/health >/dev/null || exit 1
 
-# `fastapi run` is the production-grade launcher shipped with
-# `fastapi[standard]`. It wraps uvicorn with production defaults
-# (no reload, optimised event loop, sensible workers). We pass
-# `--proxy-headers` so X-Forwarded-* from the reverse proxy is
-# honoured, and the breadth of IPs allowed to set those headers is
-# tuned via the `FORWARDED_ALLOW_IPS` env var (see above).
+# Started with uvicorn directly, not `fastapi run` (#283): fastapi-cli
+# imports main.py first (to find the app) and only then hands uvicorn its
+# own logging config, which re-installs uvicorn's handlers over the ones
+# `configure_logging()` set up — every request was logged twice, and
+# uvicorn's messages skipped LOG_FORMAT / LOG_UVICORN_LEVEL. uvicorn applies
+# its config first and imports the app after, so ours has the last word.
+# `--proxy-headers` honours X-Forwarded-* from the reverse proxy; which
+# peers may set them is the `FORWARDED_ALLOW_IPS` env var (see above),
+# read by uvicorn itself.
 #
 # We pin `--workers 1` because the app uses SQLite — multiple worker
 # processes would each open their own connection pool and contend on
 # the single-writer database lock. Switch to Postgres if you ever
 # need horizontal scaling.
-CMD ["fastapi", "run", "main.py", \
+CMD ["uvicorn", "main:app", \
      "--host", "0.0.0.0", \
      "--port", "8000", \
      "--workers", "1", \
