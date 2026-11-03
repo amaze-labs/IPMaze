@@ -1,0 +1,40 @@
+name: Feature request
+description: Something IPMaze could do, or do better.
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Issues are **public**: in examples, use invented names and addresses
+        (`sw-core`, `site-a`, `10.20.0.0/24`), not your own network's.
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: What you are trying to do, and what gets in the way today.
+    validations:
+      required: true
+
+  - type: textarea
+    id: idea
+    attributes:
+      label: What you have in mind
+      description: How it could work. A sketch or a screenshot of another tool helps.
+
+  - type: dropdown
+    id: component
+    attributes:
+      label: Where
+      options:
+        - Web app
+        - API
+        - Speedtest agent
+        - Omada sync
+        - NetBird sync
+        - MazeDNS sync
+        - A new integration
+        - Documentation
+        - Not sure
+    validations:
+      required: true

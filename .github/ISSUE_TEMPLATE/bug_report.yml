@@ -1,0 +1,99 @@
+name: Bug report
+description: Something doesn't work as it should.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time. Issues are **public**: replace real hostnames,
+        addresses, MACs and site names with invented ones (`sw-core`, `10.20.0.0/24`)
+        in the text, the logs and the screenshots.
+
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What you saw, and what you expected instead.
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open a network
+        2. Add a host with …
+        3. …
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Shown under the logo in the sidebar, or by `GET /api/version`.
+      placeholder: "1.228.16"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: component
+    attributes:
+      label: Where
+      options:
+        - Web app
+        - API
+        - Speedtest agent
+        - Omada sync
+        - NetBird sync
+        - MazeDNS sync
+        - Documentation
+        - Not sure
+    validations:
+      required: true
+
+  - type: dropdown
+    id: deployment
+    attributes:
+      label: Deployment
+      options:
+        - Docker image from GHCR
+        - Docker image built from source
+        - Running from source (development)
+        - Other
+    validations:
+      required: true
+
+  - type: dropdown
+    id: database
+    attributes:
+      label: Database
+      options:
+        - SQLite (default)
+        - PostgreSQL
+
+  - type: dropdown
+    id: auth-mode
+    attributes:
+      label: Sign-in
+      options:
+        - Local accounts (default)
+        - Single sign-on (OIDC)
+
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and device
+      description: For a problem in the web app.
+      placeholder: "Firefox 140 on macOS, or Safari on iPhone (installed as an app)"
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: |
+        The lines around the error from `docker compose logs ipmaze` (or the
+        integration's container). Each request line carries a `req=` id that ties it
+        to its messages.
+      render: text
