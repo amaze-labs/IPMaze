@@ -56,6 +56,9 @@ const CANVAS_THEMES = [
   { id: "dark", label: "", title: "Canvas: dark", icon: <Moon size={15} aria-hidden /> },
 ] as const;
 type CanvasTheme = (typeof CANVAS_THEMES)[number]["id"];
+/** Export (a drawing) and Print (the sheet) share one slot: one width, so
+ *  switching the view moves nothing. */
+const ACTION_W = "w-28";
 const CANVAS_THEME_IDS = CANVAS_THEMES.map((t) => t.id);
 
 const narrowQuery = typeof window !== "undefined" ? window.matchMedia("(max-width: 767px)") : null;
@@ -158,43 +161,50 @@ export function InfrastructurePage() {
         </h1>
         <div className="ml-auto flex flex-wrap items-center gap-2">
           <Segmented label="View" value={view} onChange={(v) => patch({ view: v })} options={VIEWS.map((v) => ({ id: v.id, label: v.label }))} />
+          {/* The sheet is paper (#263): the canvas theme means nothing there,
+              but it stays in place, disabled, so the toolbar keeps its shape. */}
+          <Segmented
+            label="Canvas theme"
+            value={canvasTheme}
+            onChange={setCanvasTheme}
+            options={[...CANVAS_THEMES]}
+            isDisabled={view === "sheet"}
+            title={view === "sheet" ? "The sheet prints on paper, always light" : undefined}
+          />
           {view === "sheet" ? (
-            <Button variant="primary" startContent={<Printer size={15} />} onPress={() => window.print()} isDisabled={!model}>
+            <Button variant="primary" className={ACTION_W} startContent={<Printer size={15} />} onPress={() => window.print()} isDisabled={!model}>
               Print
             </Button>
           ) : (
-            <>
-              <Segmented label="Canvas theme" value={canvasTheme} onChange={setCanvasTheme} options={[...CANVAS_THEMES]} />
-              <Dropdown>
-                <Dropdown.Trigger
-                  aria-label="Export the drawing"
-                  isDisabled={!scene?.elements.length}
-                  className="inline-flex h-10 items-center gap-1.5 rounded-full border border-foreground/[0.1] px-3.5 text-sm text-default-600 hover:border-foreground/25 disabled:opacity-50"
+            <Dropdown>
+              <Dropdown.Trigger
+                aria-label="Export the drawing"
+                isDisabled={!scene?.elements.length}
+                className={`${ACTION_W} inline-flex h-10 items-center justify-center gap-1.5 rounded-full border border-foreground/[0.1] px-3.5 text-sm text-default-600 hover:border-foreground/25 disabled:opacity-50`}
+              >
+                {exporting ? <Spinner size="sm" /> : <Download size={15} />}
+                Export
+              </Dropdown.Trigger>
+              <Dropdown.Popover placement="bottom end" className="min-w-[12rem] border border-foreground/[0.08] bg-content1/95 backdrop-blur-xl">
+                <Dropdown.Menu
+                  aria-label="Export as"
+                  onAction={async (k) => {
+                    setExporting(true);
+                    try {
+                      await exporter.current?.(k as ExportKind);
+                    } finally {
+                      setExporting(false);
+                    }
+                  }}
                 >
-                  {exporting ? <Spinner size="sm" /> : <Download size={15} />}
-                  Export
-                </Dropdown.Trigger>
-                <Dropdown.Popover placement="bottom end" className="min-w-[12rem] border border-foreground/[0.08] bg-content1/95 backdrop-blur-xl">
-                  <Dropdown.Menu
-                    aria-label="Export as"
-                    onAction={async (k) => {
-                      setExporting(true);
-                      try {
-                        await exporter.current?.(k as ExportKind);
-                      } finally {
-                        setExporting(false);
-                      }
-                    }}
-                  >
-                    {EXPORTS.map((e) => (
-                      <Dropdown.Item key={e.id} id={e.id} textValue={e.label}>
-                        {e.label}
-                      </Dropdown.Item>
-                    ))}
-                  </Dropdown.Menu>
-                </Dropdown.Popover>
-              </Dropdown>
-            </>
+                  {EXPORTS.map((e) => (
+                    <Dropdown.Item key={e.id} id={e.id} textValue={e.label}>
+                      {e.label}
+                    </Dropdown.Item>
+                  ))}
+                </Dropdown.Menu>
+              </Dropdown.Popover>
+            </Dropdown>
           )}
         </div>
       </header>
