@@ -1,11 +1,11 @@
-import { useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
-import { Check, Copy, Wifi as WifiIcon } from "lucide-react";
+import { Wifi as WifiIcon } from "lucide-react";
 
 import type { Wifi } from "@/api/schemas";
+import { CopyableValue } from "@/components/common/CopyableValue";
 import { Button } from "@/components/ui/Button";
 import { Modal, ModalBody, ModalFooter } from "@/components/ui/Modal";
-import { buildWifiQrPayload, copyToClipboard } from "@/lib/utils";
+import { buildWifiQrPayload } from "@/lib/utils";
 import { BandChips, PasswordText, SecurityChip } from "./parts";
 import { eyebrow } from "@/components/common/Section";
 
@@ -16,14 +16,6 @@ import { eyebrow } from "@/components/common/Section";
  * from `sm` up.
  */
 export function WifiJoinSheet({ wifi, onClose }: { wifi: Wifi | null; onClose: () => void }) {
-  const [copied, setCopied] = useState(false);
-  const copy = async () => {
-    if (wifi?.password && (await copyToClipboard(wifi.password))) {
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 1500);
-    }
-  };
-
   return (
     <Modal
       isOpen={wifi !== null}
@@ -62,15 +54,13 @@ export function WifiJoinSheet({ wifi, onClose }: { wifi: Wifi | null; onClose: (
                 <div>
                   <p className={`mb-1 ${eyebrow}`}>Password</p>
                   {wifi.password ? (
-                    <div className="flex flex-wrap items-center gap-3">
+                    // The password copies itself, glyph after it (#205).
+                    <CopyableValue value={wifi.password} kind="password" secret wrap glyphSize={18} className="hover:text-foreground">
                       <PasswordText
                         password={wifi.password}
                         className="min-w-0 break-all text-[26px] font-medium leading-tight tracking-[0.08em] sm:text-[30px]"
                       />
-                      <Button variant="outline" size="sm" className="ml-auto" startContent={copied ? <Check size={14} /> : <Copy size={14} />} onPress={copy}>
-                        {copied ? "Copied" : "Copy"}
-                      </Button>
-                    </div>
+                    </CopyableValue>
                   ) : (
                     <p className="text-lg text-default-400">None — it is an open network</p>
                   )}

@@ -10,10 +10,10 @@ import {
   type ReactNode,
 } from "react";
 import { Link } from "react-router-dom";
-import { ArrowUpRight, Cable, Check, Copy, Network as NetworkIcon, Plus } from "lucide-react";
+import { ArrowUpRight, Cable, Network as NetworkIcon, Plus } from "lucide-react";
 
 import type { Network, NetworkAddress } from "@/api/schemas";
-import { CopyableValue, useCopyOnClick } from "@/components/common/CopyableValue";
+import { CopyableValue } from "@/components/common/CopyableValue";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { Button } from "@/components/ui/Button";
 import { SelectInput, SelectItem } from "@/components/ui/fields";
@@ -416,7 +416,6 @@ function Readout({
   canWrite: boolean;
   loading: boolean;
 }) {
-  const { copied, copy } = useCopyOnClick(highlightIp ?? "");
   const shell = "self-start rounded-2xl border border-foreground/[0.06] bg-content1/60 px-4 py-3 text-sm min-h-[88px]";
 
   if (!highlightIp) {
@@ -446,21 +445,11 @@ function Readout({
   const Icon = row ? ownerIcon(row) : null;
   const linkLabel = row?.host_id ? "Open host" : row?.vip_id ? "Open VIP" : "Open appliances";
 
-  const copyButton = (
-    <Button
-      variant="outline"
-      size="sm"
-      onClick={copy}
-      startContent={copied ? <Check size={13} className="text-success" /> : <Copy size={13} />}
-    >
-      {copied ? "Copied" : "Copy"}
-    </Button>
-  );
-
   return (
     <div className={shell} aria-live="polite">
       <div className="flex items-center gap-2 flex-wrap">
-        <span className="font-mono tabular-nums text-[15px] font-medium">{highlightIp}</span>
+        {/* The address copies itself, glyph after it (#205). */}
+        <CopyableValue value={highlightIp} kind="IP" glyphSize={12} className="font-mono tabular-nums text-[15px] font-medium hover:text-foreground" />
         {row ? <KindChips row={row} /> : checking ? null : <FreeChip inPool={inPool} />}
       </div>
 
@@ -545,7 +534,6 @@ function Readout({
         )}
         {!row && !checking && !inPool && <ReserveButton network={network} ip={highlightIp} canWrite={canWrite} />}
         {row?.kind === "reservation" && <ReservationControls network={network} row={row} canWrite={canWrite} />}
-        {copyButton}
         {linkTo && (
           <Link
             to={linkTo}

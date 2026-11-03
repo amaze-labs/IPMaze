@@ -1,30 +1,15 @@
 import { useId } from "react";
 import { Controller, useWatch, type Control } from "react-hook-form";
-import { Check, ChevronDown, Copy, ExternalLink } from "lucide-react";
+import { ChevronDown, ExternalLink } from "lucide-react";
 
 import type { SiteCreate } from "@/api/schemas";
-import { useCopyOnClick } from "@/components/common/CopyableValue";
+import { CopyableBlock } from "@/components/common/CopyableValue";
 import { ToggleSwitch } from "@/components/ui/fields";
 import { ModalSection } from "@/components/ui/Modal";
 import { cn } from "@/lib/utils";
 
 export const SPEEDTEST_README =
   "https://github.com/amaze-labs/IPMaze/blob/main/integrations/speedtest/README.md";
-
-function CopyButton({ value, label }: { value: string; label: string }) {
-  const { copied, copy } = useCopyOnClick(value);
-  return (
-    <button
-      type="button"
-      onClick={copy}
-      aria-label={copied ? `${label} copied` : `Copy ${label}`}
-      title={copied ? "Copied" : `Copy ${label}`}
-      className="grid h-[22px] w-[22px] shrink-0 place-items-center rounded-md text-default-400 transition-colors hover:bg-content3 hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary/50"
-    >
-      {copied ? <Check size={12} className="text-success" /> : <Copy size={12} />}
-    </button>
-  );
-}
 
 /**
  * The site editor's "Speedtest agent" section (#190, edit mode only — the
@@ -37,7 +22,7 @@ function CopyButton({ value, label }: { value: string; label: string }) {
  * the site just shows its history when there is one.
  *
  * Inside the site `<form>` (the switch is a form field); the disclosure and
- * the copy button are `type="button"`, so neither submits it.
+ * the copyable block are `type="button"`, so neither submits it.
  */
 export function SiteSpeedtestAgentSection({
   siteId,
@@ -79,12 +64,10 @@ export function SiteSpeedtestAgentSection({
               Optional. Run the <span className="font-mono">ipmaze-speedtest</span> sidecar on this site's network with
               a static API token from Settings, and the site gets its link speed, ping and public IP:
             </p>
-            <div className="flex items-start gap-1 rounded-lg bg-content2/70 px-2.5 py-1.5">
-              <pre className="min-w-0 flex-1 overflow-x-auto font-mono text-[11.5px] leading-relaxed text-default-500">
-                {env}
-              </pre>
-              <CopyButton value={env} label="agent environment" />
-            </div>
+            {/* The block copies itself, glyph in its corner (#205). */}
+            <CopyableBlock value={env} kind="agent environment" className="rounded-lg bg-content2/70 py-1.5 pl-2.5 pr-8 hover:bg-content2">
+              <pre className="overflow-x-auto font-mono text-[11.5px] leading-relaxed text-default-500">{env}</pre>
+            </CopyableBlock>
             <a
               href={SPEEDTEST_README}
               target="_blank"

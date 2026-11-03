@@ -69,7 +69,7 @@ export function TenantSettingsPage() {
 
   // A mutation's error (404 user-not-found, 409 already-member, 409
   // last-admin, 403 …) is the cache's toast (#287). This one is for the
-  // sections' errors that are not a mutation's: a clipboard, a file read.
+  // backup section's errors that are not a mutation's: an export, a file read.
   const reportError = (err: unknown) => toast.danger(formatApiError(err), { timeout: ERROR_TOAST_MS });
 
   const tenantQuery = useQuery({
@@ -481,7 +481,7 @@ export function TenantSettingsPage() {
 
       {/* ---- Service accounts / API tokens (admin only) ---- */}
       {isAdmin && (
-        <TenantTokensSection tenantId={tenantId} onError={reportError} />
+        <TenantTokensSection tenantId={tenantId} />
       )}
 
       {/* ---- Backup & restore (admin only) ---- */}

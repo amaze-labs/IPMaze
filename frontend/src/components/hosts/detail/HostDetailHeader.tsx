@@ -1,11 +1,11 @@
 import { Link } from "react-router-dom";
-import { Check, Copy, Pencil, Printer, Trash2, X } from "lucide-react";
+import { Pencil, Printer, Trash2, X } from "lucide-react";
 
 import type { HostOverview } from "@/api/schemas";
 import { SyncedChip } from "@/components/appliances/parts";
 import { BackLink } from "@/components/common/BackLink";
 import { Chip } from "@/components/common/Chip";
-import { useCopyOnClick } from "@/components/common/CopyableValue";
+import { CopyableValue } from "@/components/common/CopyableValue";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { detailTitle } from "@/components/common/Section";
 import { Button } from "@/components/ui/Button";
@@ -51,8 +51,6 @@ export function HostDetailHeader({
   onDismissEditError,
   isDeleting,
 }: HostDetailHeaderProps) {
-  const { copied, copy } = useCopyOnClick(row.hostname);
-
   return (
     <>
       <BackLink to={backHref} label="Hosts" context={siteName} className="mb-4" />
@@ -61,21 +59,8 @@ export function HostDetailHeader({
         <div className="min-w-0 flex-1">
           <h1 className={`flex items-center gap-3 ${detailTitle}`}>
             <KindIcon kind={row.kind} size={26} />
-            <span className="min-w-0 break-all">{row.hostname}</span>
-            {/* `onClick`, not `onPress`: the copy hook takes the DOM event to stop
-                it (same as the network pane's Copy CIDR). */}
-            <Tooltip content={copied ? "Copied" : "Copy hostname"} contentClassName="text-xs">
-              <Button
-                variant="ghost"
-                size="sm"
-                isIconOnly
-                onClick={copy}
-                aria-label={copied ? "Hostname copied to clipboard" : `Copy hostname ${row.hostname}`}
-                className="h-6 w-6 min-w-6 shrink-0 rounded-md text-default-400 hover:text-foreground"
-              >
-                {copied ? <Check size={13} className="text-success" /> : <Copy size={13} />}
-              </Button>
-            </Tooltip>
+            {/* The title copies itself, glyph after it (#205). */}
+            <CopyableValue value={row.hostname} kind="hostname" glyphSize={15} wrap className="hover:text-foreground" />
           </h1>
 
           <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[13.5px] text-default-600">

@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { Check } from "lucide-react";
+import { Check, Copy } from "lucide-react";
+import { twMerge } from "tailwind-merge";
 
+import { chipClass } from "@/components/common/Chip";
 import { copyToClipboard } from "@/lib/utils";
 
 /** How long the "copied" affordance stays on screen, ms (same as UuidChip). */
@@ -47,6 +49,21 @@ export function useCopyOnClick(value: string) {
 }
 
 /**
+ * The ONE copy rule (#205): a copyable value always carries this glyph.
+ * When its text opens nothing, the whole value is the button (text, glyph,
+ * chip) — `CopyableValue`, `CopyChip`, `CopyableBlock`. When the text opens a
+ * page or is an editable field, the glyph alone is the button, in the row's
+ * actions or the field's end slot. Never a "Copy" text button beside a value.
+ */
+export function CopyGlyph({ copied, size = 11, className = "" }: { copied: boolean; size?: number; className?: string }) {
+  return copied ? (
+    <Check size={size} className={"shrink-0 text-success " + className} aria-hidden />
+  ) : (
+    <Copy size={size} className={"shrink-0 opacity-50 transition-opacity group-hover/copy:opacity-100 " + className} aria-hidden />
+  );
+}
+
+/**
  * The hint shown by the native tooltip. Deliberately NOT a HeroUI
  * `Tooltip`: with Show free the address table renders one row per
  * address of a /24 block, so a react-aria tooltip per IP and per MAC
@@ -62,20 +79,22 @@ interface CopyableValueProps {
   kind?: string;
   /** Typography/color classes for the value — the call site keeps its look. */
   className?: string;
+  /** The glyph's size: 11 in a table cell, larger next to a title. */
+  glyphSize?: number;
+  /** Wrap a long value (a title) instead of truncating it (a cell). */
+  wrap?: boolean;
+  /** A password or a token: kept out of the accessible label. */
+  secret?: boolean;
   /** Custom rendering of the value; defaults to the raw `value`. */
   children?: ReactNode;
 }
 
 /**
- * A plain-text value (IP, MAC, …) that copies itself on click. Renders a
- * real <button> so it is keyboard reachable and announced as an action.
+ * A plain-text value (IP, MAC, hostname, a title) that copies itself on
+ * click, its glyph after it. A real <button>, so it is keyboard reachable
+ * and announced as an action.
  */
-export function CopyableValue({
-  value,
-  kind = "value",
-  className = "",
-  children,
-}: CopyableValueProps) {
+export function CopyableValue({ value, kind = "value", className = "", glyphSize = 11, wrap, secret, children }: CopyableValueProps) {
   const { copied, copy } = useCopyOnClick(value);
 
   return (
@@ -83,18 +102,61 @@ export function CopyableValue({
       type="button"
       onClick={copy}
       title={hint(kind, copied)}
-      aria-label={`Copy ${kind} ${value}`}
-      className={
-        "inline-flex max-w-full items-center gap-1 rounded text-left " +
-        "cursor-pointer hover:text-primary focus-visible:outline-none " +
-        "focus-visible:ring-1 focus-visible:ring-primary/50 transition-colors " +
+      aria-label={secret ? `Copy ${kind}` : `Copy ${kind} ${value}`}
+      className={twMerge(
+        "group/copy inline-flex max-w-full items-center gap-1.5 rounded text-left cursor-pointer hover:text-primary " +
+          "focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary/50 transition-colors",
         className
-      }
-    >
-      <span className="truncate">{children ?? value}</span>
-      {copied && (
-        <Check size={11} className="shrink-0 text-success" aria-hidden />
       )}
+    >
+      <span className={wrap ? "min-w-0 break-all" : "min-w-0 truncate"}>{children ?? value}</span>
+      <CopyGlyph copied={copied} size={glyphSize} />
+    </button>
+  );
+}
+
+/** A mono chip that copies `value` (the site header's coordinates and
+ *  public address): the whole chip is the button. */
+export function CopyChip({ value, kind, children }: { value: string; kind: string; children?: ReactNode }) {
+  const { copied, copy } = useCopyOnClick(value);
+  return (
+    <button
+      type="button"
+      onClick={copy}
+      title={hint(kind, copied)}
+      aria-label={copied ? `${kind} copied` : `Copy ${kind} ${value}`}
+      className={chipClass({
+        mono: true,
+        className:
+          "group/copy transition-colors hover:border-primary/40 hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary/50",
+      })}
+    >
+      {children ?? value}
+      <CopyGlyph copied={copied} size={10} />
+    </button>
+  );
+}
+
+/** A multi-line value (an env block, recovery codes) that copies itself:
+ *  the whole block is the button, the glyph in its top-right corner. */
+export function CopyableBlock({ value, kind, className = "", children }: { value: string; kind: string; className?: string; children: ReactNode }) {
+  const { copied, copy } = useCopyOnClick(value);
+  return (
+    <button
+      type="button"
+      onClick={copy}
+      title={hint(kind, copied)}
+      aria-label={copied ? `${kind} copied` : `Copy ${kind}`}
+      className={twMerge(
+        "group/copy relative block w-full cursor-pointer rounded-xl text-left transition-colors " +
+          "hover:border-primary/40 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary/50",
+        className
+      )}
+    >
+      {children}
+      <span className="absolute right-2.5 top-2.5">
+        <CopyGlyph copied={copied} size={13} />
+      </span>
     </button>
   );
 }

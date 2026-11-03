@@ -1,9 +1,9 @@
-import { Suspense, lazy, type ReactNode } from "react";
-import { Check, Copy, Globe, MapPin, Network as NetworkIcon, Pencil, Trash2 } from "lucide-react";
+import { Suspense, lazy } from "react";
+import { Globe, MapPin, Network as NetworkIcon, Pencil, Trash2 } from "lucide-react";
 
 import type { Site, SiteOverview } from "@/api/schemas";
-import { Chip, chipClass } from "@/components/common/Chip";
-import { useCopyOnClick } from "@/components/common/CopyableValue";
+import { Chip } from "@/components/common/Chip";
+import { CopyChip } from "@/components/common/CopyableValue";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { Button } from "@/components/ui/Button";
 import { formatCoords, publicAddress, speedtestAge, speedtestChipLabel, speedtestChipTitle } from "@/lib/siteFormat";
@@ -28,26 +28,6 @@ export interface SiteDetailHeaderProps {
 const MiniMap = lazy(() =>
   import("@/components/map/MiniMap").then((m) => ({ default: m.MiniMap }))
 );
-
-/** A chip that copies `value`: a real button, so it is keyboard reachable. */
-function CopyChip({ value, label, children }: { value: string; label: string; children: ReactNode }) {
-  const { copied, copy } = useCopyOnClick(value);
-  return (
-    <button
-      type="button"
-      onClick={copy}
-      title={copied ? "Copied" : `Copy ${label}`}
-      aria-label={copied ? `${label} copied` : `Copy ${label} ${value}`}
-      className={chipClass({
-        mono: true,
-        className: "transition-colors hover:border-primary/40 hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary/50",
-      })}
-    >
-      {children}
-      {copied ? <Check size={11} className="text-success" /> : <Copy size={10} className="opacity-50" />}
-    </button>
-  );
-}
 
 const TONE_DOT = {
   fresh: "bg-success",
@@ -136,13 +116,13 @@ export function SiteDetailHeader({
               </span>
             )}
 
-            <CopyChip value={`${site.latitude}, ${site.longitude}`} label="coordinates">
+            <CopyChip value={`${site.latitude}, ${site.longitude}`} kind="coordinates">
               <MapPin size={11} aria-hidden className="text-default-400" />
               {formatCoords(site.latitude, site.longitude)}
             </CopyChip>
 
             {pub && (
-              <CopyChip value={pub.value} label="public address">
+              <CopyChip value={pub.value} kind="public address">
                 <Globe size={11} aria-hidden className="text-default-400" />
                 {pub.value}
                 <span className="font-sans text-default-400">

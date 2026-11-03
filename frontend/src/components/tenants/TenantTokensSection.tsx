@@ -4,7 +4,7 @@ import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
-import { Check, Copy, Eye, EyeOff, Plus, Trash2 } from "lucide-react";
+import { Eye, EyeOff, Plus, Trash2 } from "lucide-react";
 
 import {
   TenantToken,
@@ -18,12 +18,14 @@ import {
   createTenantToken,
   deleteTenantToken,
 } from "@/api/endpoints/tenants";
-import { ApiError } from "@/api/client";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
+import { CopyableValue } from "@/components/common/CopyableValue";
 import { Section } from "@/components/common/Section";
 import { Button } from "@/components/ui/Button";
 import { SelectInput, SelectItem, TextInput, fieldLabel } from "@/components/ui/fields";
-import { cn, copyToClipboard } from "@/lib/utils";
+
+/** A token while hidden: its length is not a secret worth keeping. */
+const TOKEN_MASK = "•".repeat(24);
 
 const TOKEN_ROLE_LABEL: Record<TokenRole, string> = {
   manager: "Manager",
@@ -32,21 +34,15 @@ const TOKEN_ROLE_LABEL: Record<TokenRole, string> = {
 
 interface TenantTokensSectionProps {
   tenantId: string;
-  /** An error that is not a mutation's (the clipboard); a create's or a
-   *  revoke's is the cache's toast (#287). */
-  onError: (err: unknown) => void;
 }
 
 /**
  * Admin-only "Service accounts / API tokens" panel for the tenant settings
  * page. Tokens are cleartext-stored server-side, so the secret stays
- * re-viewable (masked with a reveal toggle + copy). The parent gates
+ * re-viewable (masked with a reveal toggle; the token copies itself, #205). The parent gates
  * rendering on the caller's admin role.
  */
-export function TenantTokensSection({
-  tenantId,
-  onError,
-}: TenantTokensSectionProps) {
+export function TenantTokensSection({ tenantId }: TenantTokensSectionProps) {
   const queryClient = useQueryClient();
   const tokensQuery = useQuery({
     queryKey: ["tenant", tenantId, "tokens"],
@@ -57,21 +53,11 @@ export function TenantTokensSection({
 
   // Per-row reveal state + the just-copied row id (for the check icon).
   const [revealed, setRevealed] = useState<Record<string, boolean>>({});
-  const [copiedId, setCopiedId] = useState<string | null>(null);
   // The token minted in this session — highlighted so the secret is grabbed
   // right away (it's re-viewable anyway, but this draws the eye).
   const [newTokenId, setNewTokenId] = useState<string | null>(null);
   const [confirmRevoke, setConfirmRevoke] = useState<TenantToken | null>(null);
 
-  const onCopy = async (token: TenantToken) => {
-    const ok = await copyToClipboard(token.token);
-    if (ok) {
-      setCopiedId(token.id);
-      setTimeout(() => setCopiedId((id) => (id === token.id ? null : id)), 1200);
-    } else {
-      onError(new ApiError(0, "Clipboard access denied — copy manually."));
-    }
-  };
 
   const {
     control,
@@ -237,48 +223,27 @@ export function TenantTokensSection({
                   </Button>
                 </div>
 
-                <div className="flex items-stretch gap-2 mt-2.5">
-                  <TextInput
-                    aria-label={`Token secret for ${t.name}`}
-                    value={t.token}
-                    type={isRevealed ? "text" : "password"}
-                    isReadOnly
-                    size="sm"
-                    className="flex-1"
-                    inputClassName="text-xs sm:text-xs font-mono tracking-tight"
-                    endContent={
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setRevealed((r) => ({ ...r, [t.id]: !r[t.id] }))
-                        }
-                        className="transition-colors text-default-400 hover:text-default-200"
-                        aria-label={isRevealed ? "Hide token" : "Show token"}
-                      >
-                        {isRevealed ? <EyeOff size={14} /> : <Eye size={14} />}
-                      </button>
-                    }
-                  />
-                  <Button
+                {/* The token copies itself, masked or not, glyph after it
+                    (#205); the eye only shows it. */}
+                <div className="mt-2.5 flex h-9 items-center gap-2 rounded-xl border border-[var(--field-border)] bg-[var(--field-background)] px-3">
+                  <span className="min-w-0 flex-1">
+                    <CopyableValue
+                      value={t.token}
+                      kind={`token for ${t.name}`}
+                      secret
+                      className="font-mono text-xs tracking-tight hover:text-foreground"
+                    >
+                      {isRevealed ? t.token : TOKEN_MASK}
+                    </CopyableValue>
+                  </span>
+                  <button
                     type="button"
-                    variant={copiedId === t.id ? "ghost" : "tertiary"}
-                    size="sm"
-                    className={cn(
-                      "shrink-0 font-medium self-stretch h-auto",
-                      copiedId === t.id &&
-                        "bg-success/15 text-success hover:bg-success/25"
-                    )}
-                    startContent={
-                      copiedId === t.id ? (
-                        <Check size={14} />
-                      ) : (
-                        <Copy size={14} />
-                      )
-                    }
-                    onPress={() => onCopy(t)}
+                    onClick={() => setRevealed((r) => ({ ...r, [t.id]: !r[t.id] }))}
+                    className="shrink-0 transition-colors text-default-400 hover:text-foreground"
+                    aria-label={isRevealed ? "Hide token" : "Show token"}
                   >
-                    {copiedId === t.id ? "Copied" : "Copy"}
-                  </Button>
+                    {isRevealed ? <EyeOff size={14} /> : <Eye size={14} />}
+                  </button>
                 </div>
               </li>
             );

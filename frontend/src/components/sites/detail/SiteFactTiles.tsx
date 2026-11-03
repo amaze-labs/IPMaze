@@ -1,7 +1,7 @@
-import { ArrowDown, ArrowUp, Building2, Check, Clock, Copy, Gauge, Globe } from "lucide-react";
+import { ArrowDown, ArrowUp, Building2, Clock, Gauge, Globe } from "lucide-react";
 
 import type { Site } from "@/api/schemas";
-import { useCopyOnClick } from "@/components/common/CopyableValue";
+import { CopyableValue } from "@/components/common/CopyableValue";
 import { FactTile } from "@/components/common/FactTile";
 import { GBIT_THRESHOLD_MBPS, formatMbps, publicAddress } from "@/lib/siteFormat";
 import { shortAgo } from "@/lib/shortAgo";
@@ -19,21 +19,6 @@ export interface SiteFactTilesProps {
 
 /** Site values mix a mono number with a sans unit, on one line. */
 const oneLine = "flex items-baseline gap-1.5 overflow-hidden whitespace-nowrap font-sans font-semibold";
-
-function CopyButton({ value }: { value: string }) {
-  const { copied, copy } = useCopyOnClick(value);
-  return (
-    <button
-      type="button"
-      onClick={copy}
-      aria-label={copied ? "Copied" : `Copy ${value}`}
-      title={copied ? "Copied" : `Copy ${value}`}
-      className="grid h-[22px] w-[22px] shrink-0 place-items-center self-center rounded-md text-default-400 transition-colors hover:bg-content3 hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary/50"
-    >
-      {copied ? <Check size={12} className="text-success" /> : <Copy size={12} />}
-    </button>
-  );
-}
 
 /** `.2` for a reported IP in the same /24 as the subscribed subnet — the tile
  *  is narrow and the first three octets are right above it. */
@@ -146,10 +131,8 @@ export function SiteFactTiles({
       }
     >
       {pub && (
-        <>
-          <span className="truncate font-mono text-[15.5px] font-medium tabular-nums">{pub.value}</span>
-          <CopyButton value={pub.value} />
-        </>
+        // The address copies itself, glyph after it (#205).
+        <CopyableValue value={pub.value} kind="public address" glyphSize={12} className="font-mono text-[15.5px] font-medium tabular-nums hover:text-foreground" />
       )}
     </FactTile>
   );

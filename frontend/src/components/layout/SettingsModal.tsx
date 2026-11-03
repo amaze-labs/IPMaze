@@ -6,7 +6,6 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Building2,
   Check,
-  Copy,
   Database,
   Download,
   Eye,
@@ -40,6 +39,7 @@ import { MfaSection } from "@/components/settings/MfaSection";
 import { PasswordChecklist } from "@/components/auth/PasswordChecklist";
 import { ApiError } from "@/api/client";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
+import { CopyableValue } from "@/components/common/CopyableValue";
 import { ACCENT_PRESETS, useTheme } from "@/theme/ThemeContext";
 import { fileToResizedAvatar, profileAvatarSrc } from "@/lib/avatar";
 import { getInitials } from "@/lib/utils";
@@ -59,6 +59,9 @@ import {
   ModalSection,
 } from "@/components/ui/Modal";
 import { Tooltip } from "@/components/ui/Tooltip";
+
+/** The API token while hidden: its length is not a secret worth keeping. */
+const TOKEN_MASK = "•".repeat(24);
 
 interface SettingsModalProps {
   isOpen: boolean;
@@ -179,7 +182,6 @@ export function SettingsModal({
 
   // API token state
   const [showToken, setShowToken] = useState(false);
-  const [tokenCopied, setTokenCopied] = useState(false);
   const [tokenError, setTokenError] = useState<string | null>(null);
   const [showResetTokenConfirm, setShowResetTokenConfirm] = useState(false);
   const [showRevokeTokenConfirm, setShowRevokeTokenConfirm] = useState(false);
@@ -207,7 +209,6 @@ export function SettingsModal({
       setPersonalDeleted(false);
       setShowConvertToTenant(false);
       setShowToken(false);
-      setTokenCopied(false);
       setTokenError(null);
       setShowResetTokenConfirm(false);
       setShowRevokeTokenConfirm(false);
@@ -230,7 +231,6 @@ export function SettingsModal({
       // Surface the new value in cleartext so the user can copy
       // immediately without another reveal click.
       setShowToken(true);
-      setTokenCopied(false);
       setShowResetTokenConfirm(false);
       queryClient.setQueryData(["api-token"], data);
     },
@@ -245,7 +245,6 @@ export function SettingsModal({
     onSuccess: () => {
       setTokenError(null);
       setShowToken(false);
-      setTokenCopied(false);
       setShowRevokeTokenConfirm(false);
       queryClient.setQueryData(["api-token"], { token: null });
     },
@@ -255,18 +254,6 @@ export function SettingsModal({
       );
     },
   });
-
-  const onCopyToken = async () => {
-    const value = tokenQuery.data?.token;
-    if (!value) return;
-    try {
-      await navigator.clipboard.writeText(value);
-      setTokenCopied(true);
-      setTimeout(() => setTokenCopied(false), 1500);
-    } catch {
-      setTokenError("Clipboard access denied — copy manually.");
-    }
-  };
 
   // ---- Account update ------------------------------------------------
   const accountMutation = useMutation({
@@ -1005,44 +992,26 @@ export function SettingsModal({
                         </p>
                       ) : tokenQuery.data?.token ? (
                         <div className="space-y-2.5">
-                          <TextInput
-                            aria-label="API token"
-                            value={tokenQuery.data.token}
-                            type={showToken ? "text" : "password"}
-                            isReadOnly
-                            size="sm"
-                            inputClassName="text-xs font-mono tracking-tight"
-                            endContent={
-                              <button
-                                type="button"
-                                onClick={() => setShowToken((v) => !v)}
-                                className="transition-colors text-default-400 hover:text-default-200"
-                                aria-label={
-                                  showToken ? "Hide token" : "Show token"
-                                }>
-                                {showToken ? (
-                                  <EyeOff size={14} />
-                                ) : (
-                                  <Eye size={14} />
-                                )}
-                              </button>
-                            }
-                          />
-
-                          <Button
-                            type="button"
-                            variant="outline"
-                            className="w-full font-medium"
-                            startContent={
-                              tokenCopied ? (
-                                <Check size={16} />
-                              ) : (
-                                <Copy size={16} />
-                              )
-                            }
-                            onPress={onCopyToken}>
-                            {tokenCopied ? "Copied!" : "Copy token"}
-                          </Button>
+                          {/* The token copies itself, masked or not, glyph
+                              after it (#205); the eye only shows it. */}
+                          <div className="flex h-9 items-center gap-2 rounded-xl border border-[var(--field-border)] bg-[var(--field-background)] px-3">
+                            <span className="min-w-0 flex-1">
+                              <CopyableValue
+                                value={tokenQuery.data.token}
+                                kind="API token"
+                                secret
+                                className="font-mono text-xs tracking-tight hover:text-foreground">
+                                {showToken ? tokenQuery.data.token : TOKEN_MASK}
+                              </CopyableValue>
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => setShowToken((v) => !v)}
+                              className="shrink-0 transition-colors text-default-400 hover:text-foreground"
+                              aria-label={showToken ? "Hide token" : "Show token"}>
+                              {showToken ? <EyeOff size={14} /> : <Eye size={14} />}
+                            </button>
+                          </div>
 
                           <div className="flex flex-wrap gap-2">
                             <Button

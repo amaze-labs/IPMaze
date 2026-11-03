@@ -1,10 +1,10 @@
 import { useMemo, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { Check, Copy, Layers, Network as NetworkIcon, Router, Server, Wifi } from "lucide-react";
+import { Layers, Network as NetworkIcon, Router, Server, Wifi } from "lucide-react";
 
 import type { ApplianceKind, Network, NetworkAppliance, SiteOverview } from "@/api/schemas";
 import { ClusterChip } from "@/components/common/ClusterChip";
-import { useCopyOnClick } from "@/components/common/CopyableValue";
+import { CopyableValue } from "@/components/common/CopyableValue";
 import { OpenInLink } from "./parts";
 import { cn, plural } from "@/lib/utils";
 import { eyebrow, Section } from "@/components/common/Section";
@@ -62,22 +62,7 @@ function SubHeader({ label, count, right }: { label: string; count: number; righ
 }
 
 const LROW =
-  "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-0.5 border-t border-foreground/[0.06] py-2 text-[12.5px] first-of-type:border-t-0 @3xl:grid-cols-[minmax(10rem,14rem)_minmax(0,1fr)_auto]";
-
-function CopyIp({ ip }: { ip: string }) {
-  const { copied, copy } = useCopyOnClick(ip);
-  return (
-    <button
-      type="button"
-      onClick={copy}
-      aria-label={copied ? "Copied" : `Copy management IP ${ip}`}
-      title={copied ? "Copied" : `Copy ${ip}`}
-      className="grid h-[22px] w-[22px] place-items-center rounded-md text-default-400 transition-colors hover:bg-content3 hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary/50"
-    >
-      {copied ? <Check size={12} className="text-success" /> : <Copy size={12} />}
-    </button>
-  );
-}
+  "grid grid-cols-1 items-center gap-x-3 gap-y-0.5 border-t border-foreground/[0.06] py-2 text-[12.5px] first-of-type:border-t-0 @3xl:grid-cols-[minmax(10rem,14rem)_minmax(0,1fr)]";
 
 /**
  * §3.3 item 4: what is at this site. Counts come from the overview (the
@@ -157,7 +142,7 @@ export function SiteLivesHereSection({
                 <Link to={`/clusters/${c.id}`} className="w-fit rounded-full transition-opacity hover:opacity-80">
                   <ClusterChip cluster={c} />
                 </Link>
-                <span className="col-span-2 row-start-2 min-w-0 text-default-400 @3xl:col-span-1 @3xl:row-start-auto @3xl:truncate">
+                <span className="min-w-0 text-default-400 @3xl:truncate">
                   <span className="font-medium text-default-500">{plural(c.hosts, "member")} here</span>
                   {c.guests > 0 && (
                     <>
@@ -195,13 +180,14 @@ export function SiteLivesHereSection({
                   <Icon size={14} aria-hidden className="shrink-0 text-appliance" />
                   <span className="truncate font-mono font-medium">{app.name}</span>
                 </span>
-                <span className="col-span-2 row-start-2 min-w-0 text-default-400 @3xl:col-span-1 @3xl:row-start-auto @3xl:truncate">
+                <span className="min-w-0 text-default-400 @3xl:truncate">
                   <span className="font-medium text-default-500">{K.label}</span>
                   {app.model && <> · {app.model}</>}
                   {app.management_ip ? (
                     <>
                       {" · mgmt "}
-                      <span className="font-mono tabular-nums">{app.management_ip}</span>
+                      {/* The address copies itself, glyph after it (#205). */}
+                      <CopyableValue value={app.management_ip} kind="management IP" className="font-mono tabular-nums align-bottom" />
                       {net && (
                         <>
                           {" on "}
@@ -214,9 +200,6 @@ export function SiteLivesHereSection({
                   ) : (
                     " · no management IP"
                   )}
-                </span>
-                <span className="col-start-2 row-start-1 @3xl:col-start-auto @3xl:row-start-auto">
-                  {app.management_ip && <CopyIp ip={app.management_ip} />}
                 </span>
               </div>
             );

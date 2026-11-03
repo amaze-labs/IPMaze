@@ -3,13 +3,14 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Spinner } from "@heroui/react";
 import { QRCodeSVG } from "qrcode.react";
-import { Check, Copy, Eye, EyeOff, LaptopMinimal, MapPin, Network as NetworkIcon, Pencil, QrCode, RefreshCw, Router, Trash2, Wifi as WifiIcon } from "lucide-react";
+import { Eye, EyeOff, LaptopMinimal, MapPin, Network as NetworkIcon, Pencil, QrCode, RefreshCw, Router, Trash2, Wifi as WifiIcon } from "lucide-react";
 
 import { ApiError } from "@/api/client";
 import type { Wifi, WifiOverview } from "@/api/schemas";
 import { deleteWifi, getWifi, getWifiOverview, wifiOverviewKey } from "@/api/endpoints/wifis";
 import { useTenant } from "@/auth/TenantContext";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
+import { CopyableValue } from "@/components/common/CopyableValue";
 import { EmptyState } from "@/components/common/EmptyState";
 import { NotFound } from "@/components/common/NotFound";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
@@ -18,7 +19,7 @@ import { Button } from "@/components/ui/Button";
 import { WifiFormModal } from "@/components/wifis/WifiFormModal";
 import { WifiJoinSheet } from "@/components/wifis/WifiJoinSheet";
 import { BandChips, PASSWORD_MASK, PasswordText, SecurityChip } from "@/components/wifis/parts";
-import { buildWifiQrPayload, copyToClipboard, plural } from "@/lib/utils";
+import { buildWifiQrPayload, plural } from "@/lib/utils";
 import { bandNumber, parseBands } from "@/lib/wifi";
 import { detailTitle, eyebrow, section, Section } from "@/components/common/Section";
 import { BackLink } from "@/components/common/BackLink";
@@ -35,13 +36,6 @@ const tile = `min-w-0 px-[18px] py-4 ${section}`;
 /** How to join: the QR, the password (masked until asked) and the join sheet. */
 function JoinTile({ wifi, onJoin }: { wifi: Wifi; onJoin: () => void }) {
   const [revealed, setRevealed] = useState(false);
-  const [copied, setCopied] = useState(false);
-  const copy = async () => {
-    if (wifi.password && (await copyToClipboard(wifi.password))) {
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 1500);
-    }
-  };
   const bands = parseBands(wifi.band).map((b) => `${bandNumber(b)} GHz`).join(" / ");
   return (
     <div className={tile}>
@@ -66,8 +60,17 @@ function JoinTile({ wifi, onJoin }: { wifi: Wifi; onJoin: () => void }) {
           <p className={eyebrowRow}>Password</p>
           {wifi.password ? (
             <div className="flex min-w-0 items-center gap-1.5">
-              <span className="min-w-0 flex-1 truncate font-mono text-base tracking-[0.02em] sm:tracking-[0.08em]">
-                {revealed ? <PasswordText password={wifi.password} /> : PASSWORD_MASK}
+              {/* The password copies itself, masked or not, glyph after it (#205). */}
+              <span className="min-w-0 flex-1">
+                <CopyableValue
+                  value={wifi.password}
+                  kind="password"
+                  secret
+                  glyphSize={13}
+                  className="font-mono text-base tracking-[0.02em] hover:text-foreground sm:tracking-[0.08em]"
+                >
+                  {revealed ? <PasswordText password={wifi.password} /> : PASSWORD_MASK}
+                </CopyableValue>
               </span>
               <Button
                 size="sm"
@@ -77,9 +80,6 @@ function JoinTile({ wifi, onJoin }: { wifi: Wifi; onJoin: () => void }) {
                 onPress={() => setRevealed((r) => !r)}
               >
                 {revealed ? <EyeOff size={14} /> : <Eye size={14} />}
-              </Button>
-              <Button size="sm" variant="outline" isIconOnly aria-label="Copy password" onPress={copy}>
-                {copied ? <Check size={14} /> : <Copy size={14} />}
               </Button>
             </div>
           ) : (

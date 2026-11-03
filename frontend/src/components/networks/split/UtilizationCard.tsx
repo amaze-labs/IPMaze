@@ -1,7 +1,7 @@
-import { Check, Copy, Plus } from "lucide-react";
+import { Plus } from "lucide-react";
 
 import type { NetworkUsage } from "@/api/schemas";
-import { useCopyOnClick } from "@/components/common/CopyableValue";
+import { CopyableValue } from "@/components/common/CopyableValue";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { Button } from "@/components/ui/Button";
 import { isFull, utilizationPercent } from "@/lib/utilization";
@@ -135,8 +135,6 @@ function NextFree({
   onAddHostAt: (ip: string | null) => void;
   canWrite: boolean;
 }) {
-  const { copied, copy } = useCopyOnClick(ip ?? "");
-
   return (
     <div
       className={
@@ -151,16 +149,14 @@ function NextFree({
       <span className={eyebrow}>Next free</span>
       {ip ? (
         <>
-          <span className="font-mono tabular-nums text-[22px] leading-tight font-medium tracking-tight">{ip}</span>
+          {/* The address copies itself, glyph after it (#205). */}
+          <CopyableValue
+            value={ip}
+            kind="IP"
+            glyphSize={14}
+            className="font-mono tabular-nums text-[22px] leading-tight font-medium tracking-tight hover:text-foreground"
+          />
           <div className="flex gap-1.5">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={copy}
-              startContent={copied ? <Check size={13} className="text-success" /> : <Copy size={13} />}
-            >
-              {copied ? "Copied" : "Copy"}
-            </Button>
             <ReadOnlyTooltip show={!canWrite}>
               <Button
                 variant="primary"

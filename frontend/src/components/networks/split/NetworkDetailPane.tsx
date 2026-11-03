@@ -1,9 +1,9 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { Link } from "react-router-dom";
-import { ArrowLeft, Check, Copy, MapPin, Network as NetworkIcon, Pencil, Trash2, Wifi as WifiIcon } from "lucide-react";
+import { ArrowLeft, MapPin, Network as NetworkIcon, Pencil, Trash2, Wifi as WifiIcon } from "lucide-react";
 
 import type { Network, NetworkAddress, NetworkUsage, Site, Wifi } from "@/api/schemas";
-import { useCopyOnClick } from "@/components/common/CopyableValue";
+import { CopyableValue } from "@/components/common/CopyableValue";
 import { EmptyState } from "@/components/common/EmptyState";
 import { NotFound } from "@/components/common/NotFound";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
@@ -129,7 +129,6 @@ function NetworkDetail({
     return () => ro.disconnect();
   }, []);
 
-  const { copied, copy } = useCopyOnClick(network.subnet);
   const gatewayRow = addresses.find((a) => a.gateway);
 
   return (
@@ -156,7 +155,10 @@ function NetworkDetail({
               phone. */}
           <div className="min-w-48 flex-1">
             {/* The selected item's heading (the page's h1 is the list pane's). */}
-            <h2 className={`truncate tabular-nums ${detailTitle}`}>{network.subnet}</h2>
+            {/* The subnet copies itself, glyph after it (#205). */}
+            <h2 className={`tabular-nums ${detailTitle}`}>
+              <CopyableValue value={network.subnet} kind="CIDR" glyphSize={15} className="hover:text-foreground" />
+            </h2>
             <div className="mt-1.5 flex items-center gap-2 flex-wrap text-[13px] text-default-400">
               {network.description ? (
                 <span className="text-foreground font-medium">{network.description}</span>
@@ -194,14 +196,6 @@ function NetworkDetail({
           </div>
 
           <div className="flex gap-1.5 shrink-0 ml-auto">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={copy}
-              startContent={copied ? <Check size={13} className="text-success" /> : <Copy size={13} />}
-            >
-              {copied ? "Copied" : "Copy CIDR"}
-            </Button>
             <ReadOnlyTooltip show={!canWrite}>
               <Button variant="outline" size="sm" isDisabled={!canWrite} onPress={onEdit} startContent={<Pencil size={13} />}>
                 Edit

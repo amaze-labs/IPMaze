@@ -1,9 +1,9 @@
-import { useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowLeft, ArrowRight, Check, Copy, Pencil, Trash2, Waypoints } from "lucide-react";
+import { ArrowLeft, ArrowRight, Pencil, Trash2, Waypoints } from "lucide-react";
 
 import type { Cluster, HostOverview, Network, Site, Vip } from "@/api/schemas";
 import { ClusterChip } from "@/components/common/ClusterChip";
+import { CopyableValue } from "@/components/common/CopyableValue";
 import { EmptyState } from "@/components/common/EmptyState";
 import { NotFound } from "@/components/common/NotFound";
 import { FactTile } from "@/components/common/FactTile";
@@ -12,7 +12,7 @@ import { Timestamps } from "@/components/common/Timestamps";
 import { KindIcon } from "@/components/hosts/parts/HostBits";
 import { Button } from "@/components/ui/Button";
 import { intToIp, ipToInt } from "@/lib/subnet";
-import { cn, copyToClipboard, plural } from "@/lib/utils";
+import { cn, plural } from "@/lib/utils";
 import { detailTitle, eyebrow } from "@/components/common/Section";
 
 export interface VipDetailPaneProps {
@@ -102,7 +102,6 @@ function AddressStrip({ vip, network, holders, vips }: { vip: Vip; network: Netw
 
 /** The selected VIP, answer-first: the address, where it lives, who holds it. */
 export default function VipDetailPane(p: VipDetailPaneProps) {
-  const [copied, setCopied] = useState(false);
   if (!p.vip) {
     const icon = <Waypoints size={22} aria-hidden />;
     return p.notFound ? (
@@ -114,12 +113,6 @@ export default function VipDetailPane(p: VipDetailPaneProps) {
 
   const vip = p.vip;
   const { members, holders } = vipHolders(vip, p.rows);
-  const copy = async () => {
-    if (await copyToClipboard(vip.ip)) {
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 1500);
-    }
-  };
 
   return (
     <div className="@container min-h-0 flex-1 overflow-y-auto">
@@ -129,10 +122,10 @@ export default function VipDetailPane(p: VipDetailPaneProps) {
             <button type="button" onClick={p.onBack} aria-label="Back to the VIPs" className="text-default-400 hover:text-foreground md:hidden">
               <ArrowLeft size={20} />
             </button>
-            <h2 className={`text-vip ${detailTitle}`}>{vip.ip}</h2>
-            <Button size="sm" variant="ghost" isIconOnly aria-label="Copy IP" className="text-default-400" onPress={copy}>
-              {copied ? <Check size={14} /> : <Copy size={14} />}
-            </Button>
+            {/* The address copies itself, glyph after it (#205). */}
+            <h2 className={detailTitle}>
+              <CopyableValue value={vip.ip} kind="IP" glyphSize={15} wrap className="text-vip hover:text-vip" />
+            </h2>
           </div>
           <p className="mt-1.5 text-sm text-default-500">
             <span className="font-mono text-foreground">{vip.hostname}</span>
