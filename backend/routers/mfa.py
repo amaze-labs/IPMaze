@@ -32,6 +32,7 @@ from dependencies import (
     auth_config,
     create_access_token,
     get_session,
+    require_browser_session,
     set_access_token_cookie,
     verify_jwt,
     verify_password,
@@ -81,13 +82,10 @@ def _manageable_user(
             status_code=403,
             detail="Two-factor authentication is managed by your identity provider",
         )
-    # verify_jwt only ever accepts an Authorization header carrying an
-    # `ipmz_` token, so "header present + authenticated" ⇒ API token.
-    if http_request.headers.get("authorization"):
-        raise HTTPException(
-            status_code=403,
-            detail="Two-factor settings require a browser session, not an API token",
-        )
+    require_browser_session(
+        http_request,
+        "Two-factor settings require a browser session, not an API token",
+    )
     user = session.get(User, user_data["user_id"])
     if user is None:
         raise HTTPException(status_code=404, detail="User not found")

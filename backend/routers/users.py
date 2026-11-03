@@ -27,6 +27,7 @@ from dependencies import (
     password_policy,
     assert_password_compliant,
     generate_api_token,
+    require_browser_session,
     ACCESS_TOKEN_COOKIE,
     SECRET_KEY,
     ALGORITHM,
@@ -344,6 +345,7 @@ def logout(
 def update_user(
     user_id: UUID,
     user: UserUpdate,
+    http_request: Request,
     session: Session = Depends(get_session),
     user_data: dict = Depends(verify_jwt),
 ):
@@ -355,6 +357,17 @@ def update_user(
 
     update_data = user.model_dump(exclude_unset=True)
     _reject_oidc_managed_profile_changes(user_db, update_data)
+    # The email is where password recovery goes, the username how the
+    # account signs in: an API token may not move either (#305). The rest
+    # of the profile (name, avatar, default workspace) stays scriptable.
+    if any(
+        k in update_data and update_data[k] != getattr(user_db, k)
+        for k in ("email", "username")
+    ):
+        require_browser_session(
+            http_request,
+            "Changing the email or username requires a browser session, not an API token",
+        )
 
     # Default workspace: None clears it (Personal); a non-null id must name a
     # tenant the caller currently belongs to. We check membership rather than
@@ -540,6 +553,10 @@ def reset_my_api_token(
 ):
     """Generate a fresh token, replacing any existing one. Any script
     holding the previous value stops working as soon as this returns."""
+    require_browser_session(
+        http_request,
+        "Changing the API token requires a browser session, not an API token",
+    )
     user_db = session.get(User, user_data["user_id"])
     if not user_db:
         raise HTTPException(status_code=404, detail="User not found")
@@ -588,6 +605,10 @@ def revoke_my_api_token(
 ):
     """Clear the user's API token. Subsequent requests with the old token
     return 401."""
+    require_browser_session(
+        http_request,
+        "Changing the API token requires a browser session, not an API token",
+    )
     user_db = session.get(User, user_data["user_id"])
     if not user_db:
         raise HTTPException(status_code=404, detail="User not found")
@@ -606,11 +627,16 @@ def revoke_my_api_token(
 
 @router.delete("/api/users/me", tags=["users"])
 def delete_me(
+    http_request: Request,
     session: Session = Depends(get_session),
     user_data: dict = Depends(verify_jwt),
 ):
     """Permanently delete the authenticated user. DB-level cascades remove all
     sites, networks, interfaces, hosts, wifis and labels owned by this user."""
+    require_browser_session(
+        http_request,
+        "Deleting the account requires a browser session, not an API token",
+    )
     user_id = user_data["user_id"]
     user_db = session.get(User, user_id)
     if not user_db:
