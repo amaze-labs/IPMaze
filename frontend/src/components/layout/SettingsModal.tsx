@@ -12,6 +12,7 @@ import {
   EyeOff,
   Key,
   LogOut,
+  Monitor,
   Moon,
   Palette,
   RotateCw,
@@ -40,7 +41,12 @@ import { PasswordChecklist } from "@/components/auth/PasswordChecklist";
 import { ApiError } from "@/api/client";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { CopyableValue } from "@/components/common/CopyableValue";
-import { ACCENT_PRESETS, useTheme } from "@/theme/ThemeContext";
+import {
+  ACCENT_PRESETS,
+  type ThemePreference,
+  useTheme,
+} from "@/theme/ThemeContext";
+import { Segmented } from "@/components/common/Segmented";
 import { fileToResizedAvatar, profileAvatarSrc } from "@/lib/avatar";
 import { getInitials } from "@/lib/utils";
 import { Button } from "@/components/ui/Button";
@@ -48,7 +54,6 @@ import {
   SelectInput,
   SelectItem,
   TextInput,
-  ToggleSwitch,
   fieldLabel,
 } from "@/components/ui/fields";
 import {
@@ -66,10 +71,7 @@ const TOKEN_MASK = "•".repeat(24);
 interface SettingsModalProps {
   isOpen: boolean;
   onClose: () => void;
-  isDark: boolean;
-  onThemeChange: (isDark: boolean) => void;
 }
-
 
 // HeroUI 2's "underlined" tabs: content-width tabs on a hairline, muted
 // until selected, an accent underline under the active one.
@@ -94,12 +96,10 @@ const WORKSPACE_ROLE_LABEL: Record<string, string> = {
 export function SettingsModal({
   isOpen,
   onClose,
-  isDark,
-  onThemeChange,
 }: SettingsModalProps) {
   const { user, refresh, logout, config } = useAuth();
   const { tenants, activeTenantId } = useTenant();
-  const { accent, setAccent } = useTheme();
+  const { accent, setAccent, isDark, preference, setPreference } = useTheme();
   // In OIDC mode the IdP always owns passwords, and may also own
   // username / display name / email / avatar based on backend policy.
   const showPasswordSection = config?.mode !== "oidc";
@@ -1058,27 +1058,33 @@ export function SettingsModal({
                   <div className={panelStack}>
                     {/* Theme ---------------------------------------------- */}
                     <ModalSection title="Theme">
-                      <div className="flex items-center justify-between gap-4">
-                        <div className="flex items-center gap-3">
-                          <div className="w-9 h-9 rounded-xl bg-foreground/[0.04] border border-foreground/[0.06] flex items-center justify-center text-default-500">
-                            {isDark ? (
-                              <Moon size={16} strokeWidth={1.75} />
-                            ) : (
-                              <Sun size={16} strokeWidth={1.75} />
-                            )}
-                          </div>
-                          <p className="text-sm font-medium">
-                            {isDark ? "Dark mode" : "Light mode"}
-                          </p>
-                        </div>
-                        <ToggleSwitch
-                          size="md"
-                          aria-label="Dark mode"
-                          isSelected={isDark}
-                          onValueChange={onThemeChange}
-                          thumbIcon={({ isSelected }) =>
-                            isSelected ? <Moon size={10} /> : <Sun size={10} />
-                          }
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <p className="text-xs leading-relaxed text-default-500">
+                          {preference === "system"
+                            ? `Follows your device — ${isDark ? "dark" : "light"} right now.`
+                            : `Always ${preference}.`}
+                        </p>
+                        <Segmented<ThemePreference>
+                          label="Theme"
+                          value={preference}
+                          onChange={setPreference}
+                          options={[
+                            {
+                              id: "light",
+                              label: "Light",
+                              icon: <Sun size={14} strokeWidth={1.75} />,
+                            },
+                            {
+                              id: "dark",
+                              label: "Dark",
+                              icon: <Moon size={14} strokeWidth={1.75} />,
+                            },
+                            {
+                              id: "system",
+                              label: "System",
+                              icon: <Monitor size={14} strokeWidth={1.75} />,
+                            },
+                          ]}
                         />
                       </div>
                     </ModalSection>

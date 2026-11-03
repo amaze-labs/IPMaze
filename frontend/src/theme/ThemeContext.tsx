@@ -7,16 +7,19 @@ import {
 } from "react";
 
 type ThemeMode = "dark" | "light";
+/** What the user picked: a fixed theme, or whatever the OS says. */
+export type ThemePreference = ThemeMode | "system";
 export interface AccentColor {
   name: string;
   hex: string;
 }
 
 interface ThemeContextValue {
+  /** The theme actually drawn — "system" already resolved. */
   theme: ThemeMode;
   isDark: boolean;
-  setTheme: (mode: ThemeMode) => void;
-  toggle: () => void;
+  preference: ThemePreference;
+  setPreference: (pref: ThemePreference) => void;
   accent: AccentColor;
   setAccent: (accent: AccentColor) => void;
 }
@@ -188,10 +191,23 @@ function applyAccent(accent: AccentColor, mode: ThemeMode): void {
   root.style.setProperty("--link-color", linkColor(h, mode));
 }
 
-function readInitialTheme(): ThemeMode {
+const DARK_QUERY = "(prefers-color-scheme: dark)";
+
+function systemTheme(): ThemeMode {
+  if (typeof window === "undefined" || !window.matchMedia) return "dark";
+  return window.matchMedia(DARK_QUERY).matches ? "dark" : "light";
+}
+
+// Anything but an explicit "light" / "system" stays dark: that was the
+// default before "system" existed, so an empty or old value keeps it.
+function readInitialPreference(): ThemePreference {
   if (typeof window === "undefined") return "dark";
-  const stored = window.localStorage.getItem(THEME_KEY);
-  return stored === "light" ? "light" : "dark";
+  try {
+    const stored = window.localStorage.getItem(THEME_KEY);
+    return stored === "light" || stored === "system" ? stored : "dark";
+  } catch {
+    return "dark";
+  }
 }
 
 function readInitialAccent(): AccentColor {
@@ -215,7 +231,10 @@ function readInitialAccent(): AccentColor {
 const ThemeContext = createContext<ThemeContextValue | null>(null);
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  const [theme, setThemeState] = useState<ThemeMode>(readInitialTheme);
+  const [preference, setPreferenceState] =
+    useState<ThemePreference>(readInitialPreference);
+  const [systemMode, setSystemMode] = useState<ThemeMode>(systemTheme);
+  const theme: ThemeMode = preference === "system" ? systemMode : preference;
   // Apply the saved accent BEFORE the first paint. If we wait for the
   // `useEffect` below to fire, the first frame renders with the
   // theme's compiled-in violet, and the user-picked accent only takes
@@ -233,12 +252,30 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     return initial;
   });
 
+  // Follow the OS while "system" is picked; the listener is cheap enough to
+  // keep for the app's lifetime, and it keeps `systemMode` current for the
+  // moment the user switches to "system".
+  useEffect(() => {
+    if (!window.matchMedia) return;
+    const mql = window.matchMedia(DARK_QUERY);
+    const onChange = () => setSystemMode(mql.matches ? "dark" : "light");
+    mql.addEventListener("change", onChange);
+    return () => mql.removeEventListener("change", onChange);
+  }, []);
+
   useEffect(() => {
     const root = document.documentElement;
     root.classList.toggle("dark", theme === "dark");
     root.classList.toggle("light", theme === "light");
-    window.localStorage.setItem(THEME_KEY, theme);
   }, [theme]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(THEME_KEY, preference);
+    } catch {
+      /* private mode: the pick lasts for this tab */
+    }
+  }, [preference]);
 
   // Re-runs on a theme flip too: the 600-900 end of the scale differs
   // between light and dark, so the CSS vars have to be rewritten.
@@ -250,9 +287,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     window.localStorage.setItem(ACCENT_KEY, JSON.stringify(accent));
   }, [accent]);
 
-  const setTheme = (mode: ThemeMode) => setThemeState(mode);
-  const toggle = () =>
-    setThemeState((t) => (t === "dark" ? "light" : "dark"));
+  const setPreference = (pref: ThemePreference) => setPreferenceState(pref);
   const setAccent = (a: AccentColor) => setAccentState(a);
 
   return (
@@ -260,8 +295,8 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       value={{
         theme,
         isDark: theme === "dark",
-        setTheme,
-        toggle,
+        preference,
+        setPreference,
         accent,
         setAccent,
       }}
