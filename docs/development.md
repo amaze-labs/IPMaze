@@ -1,5 +1,8 @@
 # Development
 
+How to propose a change — issue first, commit types, what to check — is in
+[CONTRIBUTING.md](../CONTRIBUTING.md).
+
 - [Running from source](#running-from-source)
 - [Tests and checks](#tests-and-checks)
 - [Database migrations](#database-migrations)

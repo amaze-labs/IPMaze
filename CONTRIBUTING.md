@@ -1,0 +1,53 @@
+# Contributing
+
+Thanks for wanting to help. IPMaze is a small project maintained in spare
+time; these few rules keep it that way.
+
+## Before writing code
+
+**Open an issue first** — a [bug report or a feature request](https://github.com/amaze-labs/IPMaze/issues/new/choose) —
+and wait for an answer before a large change. It saves you work if the idea
+doesn't fit, or fits differently. A typo or an obvious one-line fix can go
+straight to a pull request.
+
+Security problems are not issues: see [SECURITY.md](SECURITY.md).
+
+## Keep it anonymous
+
+Issues and pull requests are public. Never paste anything from a real network
+— hostnames, site names, addresses, MACs, device names — in the text, the
+logs, the tests or the screenshots. Invent neutral ones (`sw-core`, `site-a`,
+`10.20.0.0/24`). Screenshots are best taken from the
+[demo workspace](docs/demo-workspace.json).
+
+## Making the change
+
+Set-up, tests, migrations and the project layout are in
+[docs/development.md](docs/development.md). Before opening the pull request:
+
+- the backend tests pass (`uv run pytest`) and `uv run alembic check` finds
+  nothing to migrate;
+- the frontend type-checks and builds (`npm run typecheck`, `npm run build`),
+  and you have looked at the change in the browser, in both themes and at
+  phone width;
+- the docs say what changed: a new environment variable goes in
+  [docs/configuration.md](docs/configuration.md) and in both `.env.example`.
+
+[`CLAUDE.md`](CLAUDE.md) records the design rules of every part of the app and
+the reasons behind them — worth a read before touching an area.
+
+## Commits and pull requests
+
+Commit messages and pull request titles follow
+[Conventional Commits](https://www.conventionalcommits.org/): `fix: …`,
+`feat: …`, `docs: …`, `refactor: …`, `test: …`, `ci: …`, `chore: …`. The type
+is not decoration: every push to `main` is a release, and the type decides
+its number.
+
+- `feat:` — something a user can now do or see that they couldn't before
+  (minor version);
+- `type!:` — a breaking change (major version);
+- anything else — a fix, a tweak, docs, tests (patch version).
+
+One concern per commit. Reference the issue (`Refs #12`), and close it from
+the last commit (`Closes #12`).
