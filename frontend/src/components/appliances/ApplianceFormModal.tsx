@@ -19,7 +19,6 @@ import {
   Wifi,
 } from "@/api/schemas";
 import { createAppliance, updateAppliance } from "@/api/endpoints/appliances";
-import { formatApiError } from "@/api/client";
 import { IpHint } from "@/components/networks/IpHint";
 import { networkDetail, networkSearchText, networkLabel } from "@/lib/networks";
 import { EntityAutocomplete } from "@/components/common/EntityAutocomplete";
@@ -33,7 +32,6 @@ import { TextAreaInput, TextInput, fieldLabel, fieldLabelSuffix } from "@/compon
 import {
   Modal,
   ModalBody,
-  ModalError,
   ModalFooter,
   ModalHeader,
   ModalSection,
@@ -198,6 +196,7 @@ export function ApplianceFormModal({
   }, [isOpen, appliance, reset, defaultSiteId]);
 
   const mutation = useMutation({
+    meta: { conflict: "An appliance with this name already exists." },
     mutationFn: async (values: FormValues) => {
       const mgmtIp = values.management_ip.trim() || null;
       const mgmtMac = values.management_mac.trim() || null;
@@ -602,12 +601,6 @@ export function ApplianceFormModal({
                   </p>
                 )}
 
-                <ModalError>
-                  {mutation.isError &&
-                    formatApiError(mutation.error, {
-                      conflict: "An appliance with this name already exists.",
-                    })}
-                </ModalError>
               </form>
             </ModalBody>
 

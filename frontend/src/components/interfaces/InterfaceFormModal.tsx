@@ -10,7 +10,7 @@ import {
 import { listSites } from "@/api/endpoints/sites";
 import { listHosts } from "@/api/endpoints/hosts";
 import { getNextIp } from "@/api/endpoints/networks";
-import { ApiError, formatApiError } from "@/api/client";
+import { ApiError } from "@/api/client";
 import { networkDetail, networkSearchText, networkLabel } from "@/lib/networks";
 import { EntityAutocomplete } from "@/components/common/EntityAutocomplete";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
@@ -22,7 +22,6 @@ import { TextInput, ToggleSwitch, fieldLabel, fieldLabelSuffix } from "@/compone
 import {
   Modal,
   ModalBody,
-  ModalError,
   ModalFooter,
   ModalHeader,
   ModalSection,
@@ -179,6 +178,7 @@ export function InterfaceFormModal({
   // network selection change. 409 ⇒ network full, leave IP blank for manual
   // entry.
   const nextIpMutation = useMutation({
+    meta: { errorToast: false }, // its 409 IS the "network full" hint (#287)
     mutationFn: (networkId: string) => getNextIp(networkId),
     onSuccess: (res) => {
       setNetworkFull(false);
@@ -207,6 +207,7 @@ export function InterfaceFormModal({
   }, [isOpen, iface, stagedValues, reset]);
 
   const mutation = useMutation({
+    meta: { conflict: "An interface with this IP already exists in this network." },
     mutationFn: async (values: FormValues) => {
       // Only reached in persisted (non-staging) mode, where hostId is set.
       if (!hostId) throw new Error("hostId is required to save an interface");
@@ -535,12 +536,6 @@ export function InterfaceFormModal({
                 </div>
               </ModalSection>
 
-              <ModalError>
-                {mutation.isError &&
-                  formatApiError(mutation.error, {
-                    conflict: "An interface with this IP already exists in this network.",
-                  })}
-              </ModalError>
             </form>
           </ModalBody>
 

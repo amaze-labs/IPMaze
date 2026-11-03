@@ -11,7 +11,8 @@ import { Button } from "@/components/ui/Button";
 interface TenantBackupSectionProps {
   tenantId: string;
   tenantName: string;
-  /** Surface backend errors (e.g. 403) in the page-level banner. */
+  /** An error that is not a mutation's (export, a file read); the import's
+   *  is the cache's toast (#287). */
   onError: (err: unknown) => void;
 }
 
@@ -114,10 +115,7 @@ export function TenantBackupSection({
       // The whole tenant dataset changed → every cached list/detail is stale.
       queryClient.invalidateQueries();
     },
-    onError: (err) => {
-      setPendingImport(null);
-      onError(err);
-    },
+    onError: () => setPendingImport(null),
   });
 
   return (

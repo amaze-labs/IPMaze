@@ -3,13 +3,12 @@ import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation } from "@tanstack/react-query";
 
-import { formatApiError } from "@/api/client";
 import { TenantCreate, TenantCreateSchema } from "@/api/schemas";
 import { createTenant } from "@/api/endpoints/tenants";
 import { useTenant } from "@/auth/TenantContext";
 import { Button } from "@/components/ui/Button";
 import { TextAreaInput, TextInput, fieldLabel, fieldLabelSuffix } from "@/components/ui/fields";
-import { Modal, ModalBody, ModalError, ModalFooter, ModalHeader } from "@/components/ui/Modal";
+import { Modal, ModalBody, ModalFooter, ModalHeader } from "@/components/ui/Modal";
 
 interface CreateTenantModalProps {
   isOpen: boolean;
@@ -111,7 +110,6 @@ export function CreateTenantModal({ isOpen, onClose }: CreateTenantModalProps) {
                 />
               </div>
 
-              <ModalError>{mutation.isError && formatApiError(mutation.error)}</ModalError>
             </form>
           </ModalBody>
 

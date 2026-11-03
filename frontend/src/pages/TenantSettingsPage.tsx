@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import { Spinner } from "@heroui/react";
+import { Spinner, toast } from "@heroui/react";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -23,7 +23,7 @@ import {
   updateTenantMemberRole,
   removeTenantMember,
 } from "@/api/endpoints/tenants";
-import { ApiError } from "@/api/client";
+import { formatApiError } from "@/api/client";
 import { useAuth } from "@/auth/AuthContext";
 import { useTenant } from "@/auth/TenantContext";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
@@ -44,6 +44,7 @@ import {
 } from "@/components/ui/fields";
 import { BackLink } from "@/components/common/BackLink";
 import { Section } from "@/components/common/Section";
+import { ERROR_TOAST_MS } from "@/lib/mutationErrors";
 
 const ROLE_LABEL: Record<TenantRole, string> = {
   admin: "Admin",
@@ -66,13 +67,10 @@ export function TenantSettingsPage() {
   );
   const isAdmin = myRole === "admin";
 
-  // Latest backend error from a member/tenant mutation, surfaced in a banner
-  // (404 user-not-found, 409 already-member, 409 last-admin, 403 …).
-  const [actionError, setActionError] = useState<string | null>(null);
-  const onMutationError = (err: unknown) =>
-    setActionError(
-      err instanceof ApiError ? err.message : "Something went wrong",
-    );
+  // A mutation's error (404 user-not-found, 409 already-member, 409
+  // last-admin, 403 …) is the cache's toast (#287). This one is for the
+  // sections' errors that are not a mutation's: a clipboard, a file read.
+  const reportError = (err: unknown) => toast.danger(formatApiError(err), { timeout: ERROR_TOAST_MS });
 
   const tenantQuery = useQuery({
     queryKey: ["tenant", tenantId],
@@ -113,11 +111,9 @@ export function TenantSettingsPage() {
   const updateMutation = useMutation({
     mutationFn: (input: TenantUpdate) => updateTenant(tenantId, input),
     onSuccess: async () => {
-      setActionError(null);
       queryClient.invalidateQueries({ queryKey: ["tenant", tenantId] });
       await refreshTenants();
     },
-    onError: onMutationError,
   });
 
   // ---- add member (admin only) ----
@@ -129,13 +125,11 @@ export function TenantSettingsPage() {
   const addMutation = useMutation({
     mutationFn: (input: MemberAdd) => addTenantMember(tenantId, input),
     onSuccess: () => {
-      setActionError(null);
       addForm.reset({ identifier: "", role: "viewer" });
       queryClient.invalidateQueries({
         queryKey: ["tenant", tenantId, "members"],
       });
     },
-    onError: onMutationError,
   });
 
   // ---- per-member role change / remove (admin only) ----
@@ -143,23 +137,19 @@ export function TenantSettingsPage() {
     mutationFn: ({ userId, role }: { userId: string; role: TenantRole }) =>
       updateTenantMemberRole(tenantId, userId, role),
     onSuccess: () => {
-      setActionError(null);
       queryClient.invalidateQueries({
         queryKey: ["tenant", tenantId, "members"],
       });
     },
-    onError: onMutationError,
   });
 
   const removeMutation = useMutation({
     mutationFn: (userId: string) => removeTenantMember(tenantId, userId),
     onSuccess: () => {
-      setActionError(null);
       queryClient.invalidateQueries({
         queryKey: ["tenant", tenantId, "members"],
       });
     },
-    onError: onMutationError,
   });
 
   // ---- leave / delete (post-action: drop the tenant + go Personal) ----
@@ -176,10 +166,7 @@ export function TenantSettingsPage() {
       setActiveTenant(null);
       navigate("/sites");
     },
-    onError: (err) => {
-      setConfirmLeave(false);
-      onMutationError(err);
-    },
+    onError: () => setConfirmLeave(false),
   });
 
   const deleteMutation = useMutation({
@@ -190,10 +177,7 @@ export function TenantSettingsPage() {
       setActiveTenant(null);
       navigate("/sites");
     },
-    onError: (err) => {
-      setConfirmDelete(false);
-      onMutationError(err);
-    },
+    onError: () => setConfirmDelete(false),
   });
 
   // ---- convert tenant -> personal (admin-only) ----
@@ -206,10 +190,7 @@ export function TenantSettingsPage() {
       queryClient.invalidateQueries();
       navigate("/sites");
     },
-    onError: (err) => {
-      setConfirmConvert(false);
-      onMutationError(err); // 409 "Empty your personal workspace…" surfaces here
-    },
+    onError: () => setConfirmConvert(false),
   });
 
   // The way back stays on screen while the tenant loads.
@@ -255,18 +236,6 @@ export function TenantSettingsPage() {
         </p>
       </header>
 
-      {actionError && (
-        <div className="mb-6 rounded-xl bg-danger/10 border border-danger/20 px-4 py-3 text-sm text-danger flex items-start justify-between gap-3">
-          <span>{actionError}</span>
-          <button
-            type="button"
-            className="text-danger/70 hover:text-danger text-xs uppercase tracking-wider shrink-0"
-            onClick={() => setActionError(null)}
-          >
-            Dismiss
-          </button>
-        </div>
-      )}
 
       {/* Settings groups laid out in two columns on wide screens so the page
           uses the available horizontal space; collapses to one column below
@@ -512,7 +481,7 @@ export function TenantSettingsPage() {
 
       {/* ---- Service accounts / API tokens (admin only) ---- */}
       {isAdmin && (
-        <TenantTokensSection tenantId={tenantId} onError={onMutationError} />
+        <TenantTokensSection tenantId={tenantId} onError={reportError} />
       )}
 
       {/* ---- Backup & restore (admin only) ---- */}
@@ -520,7 +489,7 @@ export function TenantSettingsPage() {
         <TenantBackupSection
           tenantId={tenantId}
           tenantName={tenant.name}
-          onError={onMutationError}
+          onError={reportError}
         />
       )}
 

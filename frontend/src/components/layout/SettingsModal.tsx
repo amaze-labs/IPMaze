@@ -223,6 +223,7 @@ export function SettingsModal({
   });
 
   const resetTokenMutation = useMutation({
+    meta: { errorToast: false }, // shown under its own section (#287)
     mutationFn: resetApiToken,
     onSuccess: (data) => {
       setTokenError(null);
@@ -239,6 +240,7 @@ export function SettingsModal({
   });
 
   const revokeTokenMutation = useMutation({
+    meta: { errorToast: false }, // shown under its own section (#287)
     mutationFn: revokeApiToken,
     onSuccess: () => {
       setTokenError(null);
@@ -268,6 +270,7 @@ export function SettingsModal({
 
   // ---- Account update ------------------------------------------------
   const accountMutation = useMutation({
+    meta: { errorToast: false }, // shown under its own section (#287)
     mutationFn: async () => {
       if (!user || !profileEditingAllowed) return;
       const updates: {
@@ -315,6 +318,7 @@ export function SettingsModal({
   // new value into AuthContext; the scope only actually switches on the next
   // login/reload (TenantContext reads default_tenant_id during reconcile).
   const defaultWorkspaceMutation = useMutation({
+    meta: { errorToast: false }, // shown under its own section (#287)
     mutationFn: async (value: string | null) => {
       if (!user) return;
       await updateUser(user.id, { default_tenant_id: value });
@@ -347,6 +351,7 @@ export function SettingsModal({
   // base64 (or null to clear). refresh() pulls the new value into
   // AuthContext so Sidebar and Settings re-render together.
   const avatarMutation = useMutation({
+    meta: { errorToast: false }, // shown under its own section (#287)
     mutationFn: async (next: string | null) => {
       if (!user || !profileEditingAllowed) return;
       await updateUser(user.id, { avatar_base64: next });
@@ -428,6 +433,7 @@ export function SettingsModal({
 
   // ---- Password change -----------------------------------------------
   const passwordMutation = useMutation({
+    meta: { errorToast: false }, // shown under its own section (#287)
     mutationFn: async () => {
       await changePassword({
         old_password: oldPassword,
@@ -528,6 +534,7 @@ export function SettingsModal({
   };
 
   const importMutation = useMutation({
+    meta: { errorToast: false }, // shown under its own section (#287)
     mutationFn: async () => {
       if (!pendingImport) throw new Error("No import staged.");
       // Personal-only — see onExport.
@@ -552,6 +559,7 @@ export function SettingsModal({
 
   // ---- Delete personal workspace ------------------------------------
   const deletePersonalMutation = useMutation({
+    meta: { errorToast: false }, // shown under its own section (#287)
     mutationFn: deletePersonalWorkspace,
     onSuccess: () => {
       setShowDeletePersonalConfirm(false);

@@ -13,7 +13,6 @@ import { updateInterface } from "@/api/endpoints/interfaces";
 import { listNetworks } from "@/api/endpoints/networks";
 import { listWifis } from "@/api/endpoints/wifis";
 import { attachBridge, linkInterface } from "@/api/endpoints/hostLinks";
-import { formatApiError } from "@/api/client";
 import { EntityAutocomplete } from "@/components/common/EntityAutocomplete";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { useTenant } from "@/auth/TenantContext";
@@ -22,7 +21,6 @@ import { SelectInput, SelectItem, fieldLabel } from "@/components/ui/fields";
 import {
   Modal,
   ModalBody,
-  ModalError,
   ModalFooter,
   ModalHeader,
 } from "@/components/ui/Modal";
@@ -520,7 +518,6 @@ export function ConnectInterfaceModal({
                   </p>
                 ))}
 
-              <ModalError>{mutation.isError && formatApiError(mutation.error)}</ModalError>
             </div>
           </ModalBody>
 

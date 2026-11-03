@@ -675,6 +675,15 @@ input[type="number"] {
 @utility pb-safe-modal {
   padding-bottom: max(env(safe-area-inset-bottom, 0px), 0.75rem);
 }
+/* The error toast (#287) on a phone: a modal is a full-screen sheet there,
+   and HeroUI's 1rem from the bottom lays the toast over its footer's
+   Cancel / Save. Lifted past the footer (py-4 + a 40px button +
+   pb-safe-modal). */
+@media (max-width: 639px) {
+  .toast-region--bottom-end {
+    bottom: calc(max(env(safe-area-inset-bottom, 0px), 0.75rem) + 4.5rem);
+  }
+}
 /* Absolute-position offset matching the iOS safe-area inset on top.
    For the modal close button on fullscreen mobile modals (ui/Modal.tsx) —
    it is `position: absolute` inside the dialog and ignores the header's

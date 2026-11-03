@@ -10,7 +10,6 @@ import {
   WIFI_SECURITY,
 } from "@/api/schemas";
 import { createWifi, updateWifi } from "@/api/endpoints/wifis";
-import { formatApiError } from "@/api/client";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { useTenant } from "@/auth/TenantContext";
 import { Button } from "@/components/ui/Button";
@@ -22,7 +21,7 @@ import {
   fieldLabel,
   fieldLabelSuffix,
 } from "@/components/ui/fields";
-import { Modal, ModalBody, ModalError, ModalFooter, ModalHeader } from "@/components/ui/Modal";
+import { Modal, ModalBody, ModalFooter, ModalHeader } from "@/components/ui/Modal";
 import { copyToClipboard } from "@/lib/utils";
 
 interface WifiFormModalProps {
@@ -350,7 +349,6 @@ export function WifiFormModal({
                 </div>
               </div>
 
-              <ModalError>{mutation.isError && formatApiError(mutation.error)}</ModalError>
             </form>
           </ModalBody>
 

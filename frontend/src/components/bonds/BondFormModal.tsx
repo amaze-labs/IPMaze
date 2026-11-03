@@ -8,7 +8,7 @@ import { getNextIp } from "@/api/endpoints/networks";
 import { listSites } from "@/api/endpoints/sites";
 import { listHosts } from "@/api/endpoints/hosts";
 import { listAppliances } from "@/api/endpoints/appliances";
-import { ApiError, formatApiError } from "@/api/client";
+import { ApiError } from "@/api/client";
 import { networkDetail, networkSearchText, networkLabel } from "@/lib/networks";
 import { EntityAutocomplete } from "@/components/common/EntityAutocomplete";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
@@ -25,7 +25,6 @@ import {
 import {
   Modal,
   ModalBody,
-  ModalError,
   ModalFooter,
   ModalHeader,
   ModalSection,
@@ -135,6 +134,7 @@ export function BondFormModal({
   }, [sitesQuery.data]);
   // Authoritative next free IP, auto-filled on every network change.
   const nextIpMutation = useMutation({
+    meta: { errorToast: false }, // its 409 IS the "network full" hint (#287)
     mutationFn: (nid: string) => getNextIp(nid),
     onSuccess: (res) => {
       setNetworkFull(false);
@@ -150,6 +150,7 @@ export function BondFormModal({
   const ipInvalid = !!networkId && ip.trim() !== "" && !IPV4_RE.test(ip.trim());
 
   const mutation = useMutation({
+    meta: { conflict: "A bond with this name already exists here." },
     mutationFn: async () => {
       const member_ids = ordered.map((m) => m.id);
       // No network ⇒ no IP. Always sent for host bonds so clearing works
@@ -440,12 +441,6 @@ export function BondFormModal({
                 </p>
               )}
 
-              <ModalError>
-                {mutation.isError &&
-                  formatApiError(mutation.error, {
-                    conflict: "A bond with this name already exists here.",
-                  })}
-              </ModalError>
             </div>
           </ModalBody>
 

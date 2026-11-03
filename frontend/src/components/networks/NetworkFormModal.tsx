@@ -5,7 +5,6 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { Network, NetworkCreate, Site, Wifi } from "@/api/schemas";
 import { createNetwork, updateNetwork } from "@/api/endpoints/networks";
-import { formatApiError } from "@/api/client";
 import { Chip } from "@/components/common/Chip";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { useTenant } from "@/auth/TenantContext";
@@ -18,7 +17,6 @@ import { TextAreaInput, TextInput, fieldLabel, fieldLabelSuffix } from "@/compon
 import {
   Modal,
   ModalBody,
-  ModalError,
   ModalFooter,
   ModalHeader,
   ModalSection,
@@ -586,7 +584,6 @@ export function NetworkFormModal({
                   </div>
                 </ModalSection>
 
-                <ModalError>{mutation.isError && formatApiError(mutation.error)}</ModalError>
               </form>
             </ModalBody>
 

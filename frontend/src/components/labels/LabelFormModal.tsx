@@ -5,13 +5,12 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { Label, LabelCreate, LabelCreateSchema } from "@/api/schemas";
 import { createLabel, updateLabel } from "@/api/endpoints/labels";
-import { formatApiError } from "@/api/client";
 import { LabelBadge } from "@/components/labels/LabelBadge";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { useTenant } from "@/auth/TenantContext";
 import { Button } from "@/components/ui/Button";
 import { TextAreaInput, TextInput, fieldLabel, fieldLabelSuffix } from "@/components/ui/fields";
-import { Modal, ModalBody, ModalError, ModalFooter, ModalHeader } from "@/components/ui/Modal";
+import { Modal, ModalBody, ModalFooter, ModalHeader } from "@/components/ui/Modal";
 
 interface LabelFormModalProps {
   isOpen: boolean;
@@ -149,7 +148,6 @@ export function LabelFormModal({
                 />
               </div>
 
-              <ModalError>{mutation.isError && formatApiError(mutation.error)}</ModalError>
             </form>
           </ModalBody>
 

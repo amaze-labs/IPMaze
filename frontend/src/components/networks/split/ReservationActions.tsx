@@ -6,6 +6,7 @@
  */
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { toast } from "@heroui/react";
 import { Bookmark, Pencil, X } from "lucide-react";
 
 import { formatApiError } from "@/api/client";
@@ -15,7 +16,8 @@ import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { Button } from "@/components/ui/Button";
 import { TextInput } from "@/components/ui/fields";
-import { Modal, ModalBody, ModalError, ModalFooter, ModalHeader } from "@/components/ui/Modal";
+import { Modal, ModalBody, ModalFooter, ModalHeader } from "@/components/ui/Modal";
+import { ERROR_TOAST_MS } from "@/lib/mutationErrors";
 
 function useInvalidate() {
   const qc = useQueryClient();
@@ -43,16 +45,16 @@ function NoteModal({
   onClose: () => void;
 }) {
   const [note, setNote] = useState(initial);
-  const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const submit = async () => {
     setSaving(true);
-    setError(null);
     try {
       await onSave(note.trim());
       onClose();
     } catch (e) {
-      setError(formatApiError(e));
+      // Not a mutation, so the cache's handler never sees it: the same
+      // toast by hand (#287).
+      toast.danger(formatApiError(e), { timeout: ERROR_TOAST_MS });
     } finally {
       setSaving(false);
     }
@@ -84,7 +86,6 @@ function NoteModal({
               isRequired
               autoFocus
             />
-            <ModalError>{error}</ModalError>
           </ModalBody>
           <ModalFooter>
             <Button variant="outline" onPress={close}>

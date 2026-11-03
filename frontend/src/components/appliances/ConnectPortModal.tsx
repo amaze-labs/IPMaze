@@ -10,13 +10,12 @@ import {
   NetworkAppliance,
 } from "@/api/schemas";
 import { linkPort } from "@/api/endpoints/appliances";
-import { formatApiError } from "@/api/client";
 import { EntityAutocomplete } from "@/components/common/EntityAutocomplete";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { useTenant } from "@/auth/TenantContext";
 import { Button } from "@/components/ui/Button";
 import { Segmented } from "@/components/common/Segmented";
-import { Modal, ModalBody, ModalError, ModalFooter, ModalHeader } from "@/components/ui/Modal";
+import { Modal, ModalBody, ModalFooter, ModalHeader } from "@/components/ui/Modal";
 import { portName } from "@/lib/ports";
 import { fieldLabel } from "@/components/ui/fields";
 
@@ -269,7 +268,6 @@ export function ConnectPortModal({
                 Already-connected ports and interfaces are hidden.
               </p>
 
-              <ModalError>{mutation.isError && formatApiError(mutation.error)}</ModalError>
             </div>
           </ModalBody>
 

@@ -32,7 +32,8 @@ const TOKEN_ROLE_LABEL: Record<TokenRole, string> = {
 
 interface TenantTokensSectionProps {
   tenantId: string;
-  /** Surface backend errors in the page-level banner. */
+  /** An error that is not a mutation's (the clipboard); a create's or a
+   *  revoke's is the cache's toast (#287). */
   onError: (err: unknown) => void;
 }
 
@@ -93,7 +94,6 @@ export function TenantTokensSection({
         queryKey: ["tenant", tenantId, "tokens"],
       });
     },
-    onError,
   });
 
   const revokeMutation = useMutation({
@@ -104,10 +104,7 @@ export function TenantTokensSection({
         queryKey: ["tenant", tenantId, "tokens"],
       });
     },
-    onError: (err) => {
-      setConfirmRevoke(null);
-      onError(err);
-    },
+    onError: () => setConfirmRevoke(null),
   });
 
   return (

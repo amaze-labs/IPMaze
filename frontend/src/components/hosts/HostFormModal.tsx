@@ -59,7 +59,7 @@ import { listBonds, deleteBond } from "@/api/endpoints/bonds";
 import { listNetworks, getNextIp } from "@/api/endpoints/networks";
 import { listWifis } from "@/api/endpoints/wifis";
 import { listSites } from "@/api/endpoints/sites";
-import { ApiError, formatApiError } from "@/api/client";
+import { ApiError } from "@/api/client";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { IpHint } from "@/components/networks/IpHint";
 import { Chip } from "@/components/common/Chip";
@@ -264,6 +264,7 @@ function InlineInterfaceRow({
   const [networkFull, setNetworkFull] = useState(false);
 
   const nextIp = useMutation({
+    meta: { errorToast: false }, // its 409 IS the "network full" hint (#287)
     mutationFn: (networkId: string) => getNextIp(networkId),
     onSuccess: (res) => {
       setNetworkFull(false);
@@ -1001,6 +1002,7 @@ export function HostFormModal({
       }));
 
   const mutation = useMutation({
+    meta: { conflict: "A host with this hostname already exists." },
     mutationFn: async (values: FormValues) => {
       const payload = buildPayload(values);
       if (isEdit) {
@@ -2051,13 +2053,7 @@ export function HostFormModal({
                   </div>
                 )}
 
-                <ModalError>
-                  {stagedError ??
-                    (mutation.isError &&
-                      formatApiError(mutation.error, {
-                        conflict: "A host with this hostname already exists.",
-                      }))}
-                </ModalError>
+                <ModalError>{stagedError}</ModalError>
               </form>
             </ModalBody>
 

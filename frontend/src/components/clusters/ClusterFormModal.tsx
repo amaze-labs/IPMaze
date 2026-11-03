@@ -15,7 +15,6 @@ import { createCluster, updateCluster } from "@/api/endpoints/clusters";
 import { listInterfaces } from "@/api/endpoints/interfaces";
 import { listNetworks } from "@/api/endpoints/networks";
 import { listSites } from "@/api/endpoints/sites";
-import { formatApiError } from "@/api/client";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { useTenant } from "@/auth/TenantContext";
 import { EntityMultiPicker } from "@/components/common/EntityMultiPicker";
@@ -24,7 +23,6 @@ import { TextAreaInput, TextInput, fieldLabel, fieldLabelSuffix } from "@/compon
 import {
   Modal,
   ModalBody,
-  ModalError,
   ModalFooter,
   ModalHeader,
   ModalSection,
@@ -125,6 +123,7 @@ export function ClusterFormModal({
   }, [isOpen, cluster, hosts, vips, reset]);
 
   const mutation = useMutation({
+    meta: { conflict: "A cluster with this name already exists." },
     mutationFn: async (values: FormValues) => {
       const payload = buildPayload(values);
       return isEdit
@@ -445,12 +444,6 @@ export function ClusterFormModal({
                 </div>
               </ModalSection>
 
-              <ModalError>
-                {mutation.isError &&
-                  formatApiError(mutation.error, {
-                    conflict: "A cluster with this name already exists.",
-                  })}
-              </ModalError>
             </form>
           </ModalBody>
 

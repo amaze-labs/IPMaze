@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, Check, Plus, RotateCcw, Trash2 } from "lucide-react";
 
-import { ApiError } from "@/api/client";
 import { updateAppliancePanel } from "@/api/endpoints/appliances";
 import {
   PORT_MEDIA,
@@ -221,7 +220,6 @@ export function PanelLayoutModal({ a, isOpen, onClose }: { a: ApplianceOverview;
     setBlocks((bs) => [...bs.map((x, k) => (k === bs.length - 1 ? { ...x, gap_after: true } : x)), next]);
     setActive(blocks.length);
   };
-  const error = save.error instanceof ApiError ? save.error.message : save.error ? (save.error as Error).message : null;
 
   // "Port 23 is cabled to host-a · eth1 and will be disconnected."
   const consequence = (p: OverviewPort) => {
@@ -514,7 +512,6 @@ export function PanelLayoutModal({ a, isOpen, onClose }: { a: ApplianceOverview;
                 </p>
               </section>
 
-              {error && <p className="text-sm text-danger">{error}</p>}
             </ModalBody>
             <ModalFooter>
               <Button
@@ -566,7 +563,6 @@ export function PanelLayoutModal({ a, isOpen, onClose }: { a: ApplianceOverview;
                 ))}
               </ul>
             )}
-            {error && <p className="text-danger">{error}</p>}
           </div>
         }
         confirmLabel="Save and delete"

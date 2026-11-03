@@ -15,7 +15,6 @@ import {
   PORT_SPEEDS,
 } from "@/api/schemas";
 import { updateAppliancePort } from "@/api/endpoints/appliances";
-import { formatApiError } from "@/api/client";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { useTenant } from "@/auth/TenantContext";
 import { Button } from "@/components/ui/Button";
@@ -27,7 +26,7 @@ import {
   fieldLabel,
   fieldLabelSuffix,
 } from "@/components/ui/fields";
-import { Modal, ModalBody, ModalError, ModalFooter, ModalHeader } from "@/components/ui/Modal";
+import { Modal, ModalBody, ModalFooter, ModalHeader } from "@/components/ui/Modal";
 import { isIntrinsicUplink, portName } from "@/lib/ports";
 
 interface AppliancePortFormModalProps {
@@ -287,7 +286,6 @@ export function AppliancePortFormModal({
                 />
               </div>
 
-              <ModalError>{mutation.isError && formatApiError(mutation.error)}</ModalError>
             </form>
           </ModalBody>
 

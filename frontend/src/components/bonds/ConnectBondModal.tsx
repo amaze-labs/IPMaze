@@ -4,7 +4,6 @@ import { Cable } from "lucide-react";
 
 import { Bond } from "@/api/schemas";
 import { connectBond, BondConnectResult } from "@/api/endpoints/bonds";
-import { formatApiError } from "@/api/client";
 import { EntityAutocomplete } from "@/components/common/EntityAutocomplete";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { useTenant } from "@/auth/TenantContext";
@@ -12,7 +11,6 @@ import { Button } from "@/components/ui/Button";
 import {
   Modal,
   ModalBody,
-  ModalError,
   ModalFooter,
   ModalHeader,
 } from "@/components/ui/Modal";
@@ -123,7 +121,6 @@ export function ConnectBondModal({
                 </div>
               )}
 
-              <ModalError>{mutation.isError && formatApiError(mutation.error)}</ModalError>
             </div>
           </ModalBody>
 

@@ -39,11 +39,13 @@ export function MfaSection() {
   };
 
   const disableMutation = useMutation({
+    meta: { errorToast: false }, // the code dialog shows it under the code (#287)
     mutationFn: async (v: { password: string; code: string }) =>
       disableMfa(v.password, v.code),
     onSuccess: refreshAll,
   });
   const regenMutation = useMutation({
+    meta: { errorToast: false }, // the code dialog shows it under the code (#287)
     mutationFn: async (code: string) => regenerateRecoveryCodes(code),
     onSuccess: async (codes) => {
       setNewCodes(codes);

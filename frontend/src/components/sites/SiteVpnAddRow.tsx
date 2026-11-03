@@ -71,6 +71,7 @@ export function SiteVpnAddRow({ siteId }: { siteId: string }) {
   };
 
   const createMutation = useMutation({
+    meta: { errorToast: false }, // shown in the row, next to its endpoints (#287)
     mutationFn: createSiteVpn,
     onSuccess: () => {
       invalidateSiteVpns(queryClient);

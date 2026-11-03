@@ -4,7 +4,6 @@ import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
-import { formatApiError } from "@/api/client";
 import { Site, SiteCreate, SiteCreateSchema, SITE_COLORS, type SiteColor } from "@/api/schemas";
 import { createSite, updateSite } from "@/api/endpoints/sites";
 import { eyebrow } from "@/components/common/Section";
@@ -20,7 +19,6 @@ import {
 import {
   Modal,
   ModalBody,
-  ModalError,
   ModalFooter,
   ModalHeader,
   ModalSection,
@@ -423,7 +421,6 @@ export function SiteFormModal({
 
               </div>
 
-              <ModalError>{mutation.isError && formatApiError(mutation.error)}</ModalError>
             </form>
 
             {/* Outside the site form on purpose: the VPN section has its
