@@ -664,6 +664,9 @@ def get_context(
             )
         ).first()
         if tok is None:
+            # Same budget as an unknown `ipmz_` token (#308): one IP probing
+            # tokens gets 429s, whichever prefix it tries.
+            _throttle_invalid_token(request)
             raise HTTPException(status_code=401, detail="Invalid token")
         ctx = RequestContext(
             user_id=None,
