@@ -1,6 +1,6 @@
 {
   "$schema": "ipmaze-export-v1",
-  "exported_at": "2026-11-03T10:31:02.141542Z",
+  "exported_at": "2026-11-03T10:36:41.559031Z",
   "exported_by": "demo",
   "sites": [
     {
@@ -34,7 +34,7 @@
     {
       "_ref": "s_2",
       "name": "Colo FRA",
-      "description": "Two servers and a firewall in a colocation rack.",
+      "description": "Web, API and database servers behind a firewall, in a colocation rack.",
       "latitude": 50.1109,
       "longitude": 8.6821,
       "image_base64": null,
@@ -43,7 +43,7 @@
       "upload_mbps": 10000.0,
       "public_subnet": "203.0.113.0/29",
       "speedtest_expected": false,
-      "color": "slate"
+      "color": "yellow"
     }
   ],
   "wifis": [
@@ -130,9 +130,11 @@
       "subnet": "10.10.10.0/24",
       "description": "Servers",
       "gateway": "10.10.10.1",
-      "dhcp_start": null,
-      "dhcp_end": null,
-      "dhcp_dns": null,
+      "dhcp_start": "10.10.10.230",
+      "dhcp_end": "10.10.10.250",
+      "dhcp_dns": [
+        "10.10.10.53"
+      ],
       "vlan": 10,
       "site_ref": "s_0",
       "wifi_ref": null,
@@ -147,7 +149,7 @@
       "dhcp_start": "10.10.20.100",
       "dhcp_end": "10.10.20.199",
       "dhcp_dns": [
-        "10.10.20.1"
+        "10.10.10.53"
       ],
       "vlan": 20,
       "site_ref": "s_0",
@@ -163,7 +165,7 @@
       "dhcp_start": "10.10.30.50",
       "dhcp_end": "10.10.30.200",
       "dhcp_dns": [
-        "10.10.30.1"
+        "10.10.10.53"
       ],
       "vlan": 30,
       "site_ref": "s_0",
