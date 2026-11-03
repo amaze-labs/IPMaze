@@ -5,6 +5,7 @@ import { useMutation } from "@tanstack/react-query";
 
 import { TenantCreate, TenantCreateSchema } from "@/api/schemas";
 import { convertPersonalToTenant } from "@/api/endpoints/workspace";
+import { useAuth } from "@/auth/AuthContext";
 import { useTenant } from "@/auth/TenantContext";
 import { Button } from "@/components/ui/Button";
 import { TextAreaInput, TextInput, fieldLabel, fieldLabelSuffix } from "@/components/ui/fields";
@@ -28,6 +29,7 @@ export function ConvertToTenantModal({
   onClose,
   onConverted,
 }: ConvertToTenantModalProps) {
+  const { refresh } = useAuth();
   const { refreshTenants, setActiveTenant } = useTenant();
 
   const {
@@ -50,6 +52,9 @@ export function ConvertToTenantModal({
       // Refresh the membership list, then drop into the new tenant (as admin)
       // so the moved data is visible right away. setActiveTenant invalidates
       // all cached queries for the new scope.
+      // The user too: Personal is empty now, so a hide preference kept
+      // from before applies again (#294).
+      await refresh();
       await refreshTenants();
       setActiveTenant(tenant.id);
       onClose();

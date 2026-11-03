@@ -11,6 +11,9 @@ export interface UserUpdateInput {
   // Default workspace shown on login: `null` = Personal, else a tenant id
   // the caller is a member of (the backend 422s otherwise).
   default_tenant_id?: string | null;
+  // #294: hide Personal from the UI. Needs an empty Personal (409) and a
+  // tenant as the default after the update (422) — send both together.
+  hide_personal_workspace?: boolean;
 }
 
 export interface PasswordChangeInput {

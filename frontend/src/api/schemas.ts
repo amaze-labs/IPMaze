@@ -199,6 +199,11 @@ export const UserSchema = z.object({
   gravatar_url: z.string().url().nullable().optional(),
   // Default workspace shown on login: null = Personal, else a tenant id.
   default_tenant_id: z.string().uuid().nullable().optional(),
+  // #294: Personal hidden from the UI. The EFFECTIVE value — the backend
+  // already says false while Personal holds a row or has no default tenant.
+  // `catch` keeps an older backend (no field) parsing.
+  hide_personal_workspace: z.boolean().catch(false),
+  personal_workspace_empty: z.boolean().catch(true),
   // Two-factor authentication (local users). `catch` keeps an older
   // backend (no flag in the payload) parsing.
   mfa_enabled: z.boolean().catch(false),

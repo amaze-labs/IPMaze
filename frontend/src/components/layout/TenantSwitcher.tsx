@@ -43,7 +43,8 @@ export function TenantSwitcher({
   onManage,
   onSelect,
 }: TenantSwitcherProps) {
-  const { tenants, activeTenantId, setActiveTenant } = useTenant();
+  const { tenants, activeTenantId, personalHidden, setActiveTenant } =
+    useTenant();
   const active = tenants.find((t) => t.id === activeTenantId) ?? null;
 
   const handleAction = (key: Key) => {
@@ -92,13 +93,17 @@ export function TenantSwitcher({
         <Dropdown.Menu aria-label="Switch workspace" onAction={handleAction}>
           <Dropdown.Section>
             <Header className={eyebrow}>Workspace</Header>
-            <Dropdown.Item id={PERSONAL_KEY} textValue="Personal">
-              <Home size={16} className="text-default-500 shrink-0" />
-              <Label className="flex-1 font-normal">Personal</Label>
-              {activeTenantId === null ? (
-                <Check size={16} className="text-primary" />
-              ) : null}
-            </Dropdown.Item>
+            {/* Hidden by the user's preference (#294), never while they
+                belong to no tenant. */}
+            {personalHidden ? null : (
+              <Dropdown.Item id={PERSONAL_KEY} textValue="Personal">
+                <Home size={16} className="text-default-500 shrink-0" />
+                <Label className="flex-1 font-normal">Personal</Label>
+                {activeTenantId === null ? (
+                  <Check size={16} className="text-primary" />
+                ) : null}
+              </Dropdown.Item>
+            )}
             {tenants.map((t) => (
               <Dropdown.Item key={t.id} id={t.id} textValue={t.name}>
                 <Building2 size={16} className="text-default-500 shrink-0" />

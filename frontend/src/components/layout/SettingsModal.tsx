@@ -61,6 +61,7 @@ import {
   SelectInput,
   SelectItem,
   TextInput,
+  ToggleSwitch,
   fieldLabel,
 } from "@/components/ui/fields";
 import {
@@ -103,7 +104,8 @@ export function SettingsModal({
   onClose,
 }: SettingsModalProps) {
   const { user, refresh, logout, config } = useAuth();
-  const { tenants, activeTenantId } = useTenant();
+  const { tenants, activeTenantId, personalHidden, setActiveTenant } =
+    useTenant();
   const { accent, setAccent, isDark, preference, setPreference } = useTheme();
   // In OIDC mode the IdP always owns passwords, and may also own
   // username / display name / email / avatar based on backend policy.
@@ -218,7 +220,16 @@ export function SettingsModal({
       setShowResetTokenConfirm(false);
       setShowRevokeTokenConfirm(false);
     }
-  }, [isOpen, user]);
+    // On open only: a refresh() of the user (below, and after a Data
+    // action) must not wipe a result line that is still on screen.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen, user?.id]);
+
+  // `personal_workspace_empty` (#294) changes with the data, not with the
+  // user: read it fresh each time Settings opens.
+  useEffect(() => {
+    if (isOpen) void refresh();
+  }, [isOpen, refresh]);
 
   // ---- API token (load + reset + revoke) -----------------------------
   const tokenQuery = useQuery({
@@ -331,12 +342,57 @@ export function SettingsModal({
   });
 
   // The currently-selected key for the Select. A stale default (membership
-  // revoked) isn't in `tenants`, so it gracefully shows "Personal".
-  const defaultWorkspaceKey =
+  // revoked) isn't in `tenants`, so it gracefully shows "Personal" — or,
+  // while Personal is hidden, the first tenant, where reconcile lands.
+  const defaultTenant =
     user?.default_tenant_id &&
     tenants.some((t) => t.id === user.default_tenant_id)
       ? user.default_tenant_id
-      : "personal";
+      : null;
+  const defaultWorkspaceKey =
+    defaultTenant ?? (personalHidden ? tenants[0]?.id : null) ?? "personal";
+
+  // ---- Show / hide Personal (#294) -----------------------------------
+  // Hiding needs an empty Personal and a tenant as the default: the PUT
+  // carries the current default tenant, else the first one. Unlike the
+  // default, it takes effect now — sitting in Personal, move to that tenant.
+  const personalEmpty = user?.personal_workspace_empty ?? true;
+  const hideBlocked =
+    tenants.length === 0
+      ? "Join or create a tenant first."
+      : !personalEmpty
+        ? "Your personal workspace holds data. Empty it first."
+        : null;
+  const personalVisibilityMutation = useMutation({
+    meta: { errorToast: false }, // shown under its own section (#287)
+    mutationFn: async (hide: boolean) => {
+      if (!user) return null;
+      if (!hide) {
+        await updateUser(user.id, { hide_personal_workspace: false });
+        return null;
+      }
+      const target = defaultTenant ?? tenants[0]?.id ?? null;
+      await updateUser(user.id, {
+        hide_personal_workspace: true,
+        default_tenant_id: target,
+      });
+      return target;
+    },
+    onSuccess: async (target) => {
+      await refresh();
+      setWorkspaceError(null);
+      if (target && activeTenantId === null) setActiveTenant(target);
+    },
+    onError: (err) => {
+      setWorkspaceError(
+        err instanceof ApiError && err.status === 409
+          ? "Your personal workspace holds data. Empty it first."
+          : err instanceof Error
+            ? err.message
+            : "Update failed.",
+      );
+    },
+  });
 
   // ---- Avatar (upload / remove) --------------------------------------
   // Updates run as a one-off PUT on /api/users/{id} with the resized
@@ -536,6 +592,7 @@ export function SettingsModal({
       setImportResult({ ...summary.imported, warnings: summary.warnings ?? [] });
       setPendingImport(null);
       queryClient.invalidateQueries();
+      void refresh(); // Personal is no longer empty (#294)
     },
     onError: (err) => {
       setPendingImport(null);
@@ -561,6 +618,7 @@ export function SettingsModal({
       setTimeout(() => setPersonalDeleted(false), 2500);
       // Personal data is gone — every cached list/detail is stale.
       queryClient.invalidateQueries();
+      void refresh(); // and Personal may now be hidden (#294)
     },
     onError: (err) => {
       setShowDeletePersonalConfirm(false);
@@ -615,11 +673,12 @@ export function SettingsModal({
             <ModalBody className="py-4">
               <SettingsTabs
                 label="Settings tabs"
-                tabs={
-                  showPasswordSection
-                    ? TABS
-                    : TABS.filter((t) => t.id !== "security")
-                }
+                tabs={TABS.filter(
+                  (t) =>
+                    (showPasswordSection || t.id !== "security") &&
+                    // Data is all about Personal (#294).
+                    (!personalHidden || t.id !== "data"),
+                )}
                 selectedKey={selectedTab}
                 onSelectionChange={setSelectedTab}>
                 {/* ============================ PROFILE ============================ */}
@@ -814,7 +873,10 @@ export function SettingsModal({
                       className="max-w-sm"
                       size="sm"
                       value={defaultWorkspaceKey}
-                      isDisabled={defaultWorkspaceMutation.isPending}
+                      isDisabled={
+                        defaultWorkspaceMutation.isPending ||
+                        personalVisibilityMutation.isPending
+                      }
                       onChange={(k) => {
                         if (k == null) return;
                         const v = String(k);
@@ -822,9 +884,11 @@ export function SettingsModal({
                         if (next === (user?.default_tenant_id ?? null)) return;
                         defaultWorkspaceMutation.mutate(next);
                       }}>
-                      <SelectItem id="personal" textValue="Personal">
-                        Personal
-                      </SelectItem>
+                      {personalHidden ? null : (
+                        <SelectItem id="personal" textValue="Personal">
+                          Personal
+                        </SelectItem>
+                      )}
                       {tenants.map((t) => (
                         <SelectItem
                           key={t.id}
@@ -845,6 +909,30 @@ export function SettingsModal({
                         </SelectItem>
                       ))}
                     </SelectInput>
+                    {/* The text is the switch's own label. Showing it again
+                        is always allowed; hiding it only while empty. */}
+                    <ToggleSwitch
+                      size="sm"
+                      isSelected={!personalHidden}
+                      isDisabled={
+                        personalVisibilityMutation.isPending ||
+                        (!personalHidden && hideBlocked !== null)
+                      }
+                      onValueChange={(show) =>
+                        personalVisibilityMutation.mutate(!show)
+                      }
+                      className="py-1">
+                      <span className="ml-1 flex min-w-0 flex-col">
+                        <span className="text-sm font-medium">
+                          Show personal workspace
+                        </span>
+                        <span className="text-xs text-default-400">
+                          {!personalHidden && hideBlocked
+                            ? hideBlocked
+                            : "When off, Personal leaves the workspace switcher and Settings. The API can still use it."}
+                        </span>
+                      </span>
+                    </ToggleSwitch>
                     {workspaceError && (
                       <p className="text-[11px] text-danger">
                         {workspaceError}
@@ -1165,6 +1253,7 @@ export function SettingsModal({
                 </SettingsPanel>
 
                 {/* ============================= DATA ============================= */}
+                {!personalHidden && (
                 <SettingsPanel id="data">
                   <ModalSection title="Backup & restore">
                     <p className="-mt-2 text-xs leading-relaxed text-default-500">
@@ -1288,6 +1377,7 @@ export function SettingsModal({
                     </Button>
                   </ModalSection>
                 </SettingsPanel>
+                )}
               </SettingsTabs>
             </ModalBody>
 

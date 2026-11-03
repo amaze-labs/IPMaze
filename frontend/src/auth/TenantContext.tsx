@@ -20,12 +20,21 @@ import { useAuth } from "@/auth/AuthContext";
 // be persisted per-browser in localStorage; the per-user server default now
 // owns that decision, so there's no client-side persistence — switching scope
 // mid-session via the switcher is intentionally not remembered across reloads.
+//
+// #294: a user may hide Personal (`user.hide_personal_workspace`, effective
+// value from the backend). It is hidden only while they belong to a tenant,
+// so a revoked last membership brings it back; while hidden, every fallback
+// that would land in Personal lands in the first tenant instead. A UI rule
+// only — the API still answers personal scope without X-Tenant-ID.
 
 type TenantState = {
   tenants: TenantWithRole[];
   // null === Personal scope (no X-Tenant-ID header).
   activeTenantId: string | null;
   activeRole: TenantRole | null;
+  // Personal is not shown anywhere (#294): the user's preference AND at
+  // least one tenant to be in instead.
+  personalHidden: boolean;
   // True when the current scope permits mutations: Personal (role null) and
   // tenant admin/manager can write; tenant viewer is read-only. Mirrors the
   // backend's `ctx_can_write` — the server still enforces 403, this only
@@ -67,12 +76,18 @@ export function TenantProvider({ children }: { children: ReactNode }) {
   const [reconciled, setReconciled] = useState(false);
 
   // Push a scope into the API client + local state. Returns the RESOLVED id
-  // (a stale/unknown id collapses to Personal). Does NOT invalidate queries —
+  // (a stale/unknown id collapses to Personal, or to the first tenant while
+  // Personal is hidden — read via the ref so this stays stable). Does NOT
+  // invalidate queries —
   // shared by the initial reconcile (nothing fetched yet) and by
   // setActiveTenant (which invalidates on top).
   const applyScope = useCallback(
     (id: string | null, list: TenantWithRole[]): string | null => {
-      const match = id ? list.find((t) => t.id === id) ?? null : null;
+      const hidden = userRef.current?.hide_personal_workspace ?? false;
+      const match =
+        (id ? list.find((t) => t.id === id) : undefined) ??
+        (hidden ? list[0] : undefined) ??
+        null;
       const resolvedId = match ? match.id : null;
       setActiveTenantId(resolvedId); // api/client holder → header on next call
       setActiveTenantIdState(resolvedId);
@@ -137,8 +152,9 @@ export function TenantProvider({ children }: { children: ReactNode }) {
       const list = await listTenants();
       commitTenants(list);
       const resolved = applyScope(activeTenantId, list);
-      // If the active tenant disappeared, scope just flipped to Personal —
-      // every cached list is now wrong-scope, so refetch.
+      // If the active tenant disappeared, scope just flipped (to Personal, or
+      // the first tenant while it is hidden) — every cached list is now
+      // wrong-scope, so refetch.
       if (resolved !== activeTenantId) {
         queryClient.invalidateQueries();
       }
@@ -173,6 +189,8 @@ export function TenantProvider({ children }: { children: ReactNode }) {
   // admin/manager may write.
   const canWrite =
     activeRole === null || activeRole === "admin" || activeRole === "manager";
+  const personalHidden =
+    (user?.hide_personal_workspace ?? false) && tenants.length > 0;
 
   return (
     <TenantContext.Provider
@@ -180,6 +198,7 @@ export function TenantProvider({ children }: { children: ReactNode }) {
         tenants,
         activeTenantId,
         activeRole,
+        personalHidden,
         canWrite,
         isLoading,
         refreshTenants,

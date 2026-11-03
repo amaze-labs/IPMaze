@@ -101,7 +101,7 @@ export function TenantSettingsModal({
   const id = tenantId ?? "";
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const { user } = useAuth();
+  const { user, refresh } = useAuth();
   const { tenants, refreshTenants, setActiveTenant } = useTenant();
 
   // My role comes from the membership list TenantContext already holds — no
@@ -206,9 +206,14 @@ export function TenantSettingsModal({
   });
 
   // ---- leave / delete / convert: the workspace is gone for me, so close,
-  // drop to Personal and land on a page that exists there ----
+  // drop to Personal (the first tenant while it is hidden, #294) and land on
+  // a page that exists there ----
   const leaveWorkspace = async () => {
     onClose();
+    // The user first: a convert just cleared their hide-Personal preference
+    // and a deleted default tenant brought Personal back (#294), and the
+    // scope fallback below reads it.
+    await refresh();
     await refreshTenants();
     setActiveTenant(null);
     navigate("/sites");

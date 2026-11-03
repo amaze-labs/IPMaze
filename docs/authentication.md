@@ -133,6 +133,14 @@ everything in it (*Settings → Data → Convert to tenant*). The switcher moves
 between your workspaces; *Settings → Profile → Default workspace* picks the
 one that opens after login.
 
+If you work only in tenants, turn off *Show personal workspace* in the same
+section. Personal then leaves the switcher and *Settings → Data*, and you
+land in a tenant instead. You can only turn it off while your personal
+workspace is empty and you belong to a tenant. It shows again on its own if
+data lands in it (an API token used without `X-Tenant-ID` still writes
+there), if you set Personal as your default, or if you convert a tenant back
+into it. Hiding it changes only the web app: the API is unaffected.
+
 In the workspace settings (*Manage tenant* in the switcher), an admin adds members by username
 or email and gives each a role:
 
