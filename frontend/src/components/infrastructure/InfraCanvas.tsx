@@ -5,16 +5,18 @@ import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import "@excalidraw/excalidraw/index.css";
 
 import { LOGO_FILE_ID, type El } from "@/lib/infra/draw";
+import { iconFiles } from "@/lib/infra/icons";
 
 // Fonts are self-hosted under /excalidraw/ (scripts/copy-excalidraw-fonts.mjs).
 (window as unknown as { EXCALIDRAW_ASSET_PATH: string }).EXCALIDRAW_ASSET_PATH = "/excalidraw/";
 
 export type ExportKind = "png-light" | "png-dark" | "svg-light" | "svg-dark" | "excalidraw";
 
-let logoFile: Promise<Record<string, unknown>> | null = null;
-/** The IPMaze logo as an Excalidraw image file (read once from /logo.svg). */
-function loadLogo() {
-  logoFile ??= fetch("/logo.svg")
+let sceneFiles: Promise<Record<string, unknown>> | null = null;
+/** The scene's image files: the IPMaze logo (read once from /logo.svg) and
+ *  the device icons of the logical view. */
+function loadFiles() {
+  sceneFiles ??= fetch("/logo.svg")
     .then((r) => r.blob())
     .then(
       (b) =>
@@ -24,8 +26,9 @@ function loadLogo() {
           fr.readAsDataURL(b);
         })
     )
-    .catch(() => ({}));
-  return logoFile;
+    .catch(() => ({}))
+    .then((logo) => ({ ...logo, ...iconFiles() }));
+  return sceneFiles;
 }
 
 /**
@@ -79,7 +82,7 @@ export default function InfraCanvas({
 
   useEffect(() => {
     let live = true;
-    void loadLogo().then((f) => live && setFiles(f));
+    void loadFiles().then((f) => live && setFiles(f));
     return () => {
       live = false;
     };

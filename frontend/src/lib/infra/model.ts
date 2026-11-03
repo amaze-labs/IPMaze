@@ -62,8 +62,9 @@ export interface SiteModel {
 
 export interface InfraModel {
   sites: SiteModel[];
-  /** Site id pairs joined by a site VPN (deduplicated). */
-  vpns: { a: string; b: string; ips: string }[];
+  /** Site id pairs joined by a site VPN (deduplicated), with the endpoint
+   *  address of each side (`ipA` on site `a`). */
+  vpns: { a: string; b: string; ips: string; ipA: string; ipB: string }[];
   hostById: Map<string, HostOverview>;
   applianceById: Map<string, ApplianceOverview>;
   networkById: Map<string, Network>;
@@ -160,7 +161,7 @@ export function buildInfraModel(input: {
     const key = [v.site_a_id, v.site_b_id].sort().join(":");
     if (vpnSeen.has(key)) continue;
     vpnSeen.add(key);
-    vpns.push({ a: v.site_a_id, b: v.site_b_id, ips: `${v.ip_a} ⇄ ${v.ip_b}` });
+    vpns.push({ a: v.site_a_id, b: v.site_b_id, ips: `${v.ip_a} ⇄ ${v.ip_b}`, ipA: v.ip_a, ipB: v.ip_b });
   }
 
   return { sites, vpns, hostById, applianceById, networkById };

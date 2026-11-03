@@ -1,0 +1,302 @@
+import type { ApplianceOverview, Network, SiteColor } from "@/api/schemas";
+import { COL, Drawing, textW, vlanColor } from "@/lib/infra/draw";
+import { ICON, type IconKind } from "@/lib/infra/icons";
+import type { InfraModel, SiteModel } from "@/lib/infra/model";
+
+/**
+ * The logical (L3) drawing (#301): every site in one row, each in a box
+ * washed in the site's colour, its name on the top edge. In a site:
+ *
+ * - each router is a node on one common line (y = 0), the networks it
+ *   routes in a card on its left (VLAN, name, Wi-Fi, subnet, gateway);
+ * - which router routes a network is NOT stored, so it is never guessed:
+ *   the router whose management IP is the network's gateway, else the
+ *   site's only router; anything else is a card of its own, "router not
+ *   recorded";
+ * - the Internet sits above the routers when the site records a public
+ *   address (`current_public_ip`, else `public_subnet`), joined to the
+ *   routers with a WAN port (else the first one);
+ * - the switches and APs cabled to a router (recorded appliance links,
+ *   same site) hang below it as a tree, each drawn once; the ones cabled
+ *   to no router stand in a row underneath;
+ * - a site VPN is the ONLY line between two boxes: router to router over
+ *   the top, on its own lane when spans overlap, the endpoint address of
+ *   each side in a pill at that side.
+ *
+ * Signed in the header like every view; no title block.
+ */
+
+const R = 56; // router icon half-size
+const LANE0 = -180; // the lowest VPN lane, above the routers
+const LANE = 60;
+const PAD = 80;
+const GAP = 340;
+
+/** Light tones (Excalidraw's dark theme inverts the canvas): a wash for the
+ *  box and a stroke a shade darker than `--site-*` so the name reads. */
+const SITE_TINT: Record<SiteColor, { bg: string; st: string }> = {
+  blue: { bg: "#e3edfb", st: "#3b82f6" },
+  yellow: { bg: "#fbf4d6", st: "#ca8a04" },
+  red: { bg: "#fde8e8", st: "#dc2626" },
+  lime: { bg: "#ecf6dd", st: "#65a30d" },
+  stone: { bg: "#f1efed", st: "#78716c" },
+  slate: { bg: "#eef1f5", st: "#64748b" },
+};
+const NO_TINT = { bg: "#f4f4f5", st: COL.mute };
+
+/** Which router routes each network of a site (see the header). */
+export function routedBy(s: SiteModel) {
+  const routers = s.appliances.filter((a) => a.kind === "router");
+  const byRouter = new Map<string, Network[]>(routers.map((r) => [r.id, []]));
+  const unrouted: Network[] = [];
+  for (const n of s.networks) {
+    const r = routers.find((a) => a.management_ip && a.management_ip === n.gateway) ?? (routers.length === 1 ? routers[0] : undefined);
+    if (r) byRouter.get(r.id)!.push(n);
+    else unrouted.push(n);
+  }
+  return { routers, byRouter, unrouted };
+}
+
+const centred = (d: Drawing, x: number, y: number, text: string, size: number, color: string, link?: string) => {
+  const e = d.text({ x, y, text, size, color, link });
+  e.x -= e.width / 2;
+  return e;
+};
+
+function pill(d: Drawing, cx: number, cy: number, text: string, o: { size: number; fill: string; stroke: string; color: string; link?: string }) {
+  const w = textW(text, o.size) + 26, h = Math.ceil(o.size * 1.25) + 14;
+  d.rect({ x: cx - w / 2, y: cy - h / 2, width: w, height: h, backgroundColor: o.fill, strokeColor: o.stroke, strokeWidth: 1 });
+  centred(d, cx, cy - (o.size * 1.25) / 2, text, o.size, o.color, o.link);
+}
+
+const icon = (d: Drawing, kind: IconKind, cx: number, cy: number, size: number) => d.image(cx - size / 2, cy - size / 2, size, ICON[kind]);
+
+const gwText = (n: Network) => (!n.gateway ? "—" : n.gateway.includes(":") ? `gw ${n.gateway}` : `gw .${n.gateway.split(".").pop()}`);
+
+/** The networks card, its right edge at x = `right`, centred on y = 0. */
+function networksCard(d: Drawing, nets: Network[], ssid: Map<string, string>, right: number, title: string) {
+  const S = 18, RH = 38;
+  const rows = nets.map((n) => {
+    const wifi = n.wifi_id ? ssid.get(n.wifi_id) : undefined;
+    return [n.vlan != null ? `VLAN ${n.vlan}` : "no VLAN", [n.description, wifi].filter(Boolean).join(" · "), n.subnet, gwText(n)];
+  });
+  const cw = [0, 1, 2, 3].map((c) => Math.max(0, ...rows.map((r) => textW(r[c], S))));
+  const W = Math.max(textW(title, 16) + 52, 26 + 18 + 12 + cw.reduce((a, b) => a + b + 26, 0));
+  const H = 48 + rows.length * RH + 10;
+  const x0 = right - W, y0 = -H / 2;
+  d.rect({ x: x0, y: y0, width: W, height: H, backgroundColor: "#eef2ff", strokeColor: COL.net });
+  d.text({ x: x0 + 26, y: y0 + 14, text: title, size: 16, color: COL.net });
+  rows.forEach((r, i) => {
+    const y = y0 + 48 + i * RH;
+    const c = vlanColor(nets[i].vlan);
+    d.rect({ x: x0 + 26, y: y + 4, width: 16, height: 16, backgroundColor: c, strokeColor: c, roundness: null });
+    let x = x0 + 26 + 18 + 12;
+    r.forEach((cell, k) => {
+      if (cell) d.text({ x, y, text: cell, size: S, color: k === 1 || k === 3 ? COL.mute : COL.ink, link: k === 2 ? `/networks/${nets[i].id}` : undefined });
+      x += cw[k] + 26;
+    });
+  });
+  return { x0, W };
+}
+
+interface TNode { a: ApplianceOverview; kids: TNode[] }
+
+function nodeLabel(d: Drawing, a: ApplianceOverview, cx: number, y: number) {
+  centred(d, cx, y, a.name, 20, COL.ink, `/appliances/${a.id}`);
+  const sub = a.kind === "ap" ? a.wifis.map((w) => w.name).join(" · ") : a.management_ip ?? "";
+  if (sub) centred(d, cx, y + 30, sub, 14, COL.mute);
+}
+
+/** One site, its routers on y = 0. Returns each router's x (and the x a
+ *  VPN lands on when the site has no router). */
+function drawSite(d: Drawing, s: SiteModel, ssid: Map<string, string>, cloudY: number) {
+  const start = d.els.length;
+  const { routers, byRouter, unrouted } = routedBy(s);
+  const ids = new Set(s.appliances.map((a) => a.id));
+  // the recorded cables between this site's appliances, both ways
+  const adj = new Map<string, ApplianceOverview[]>();
+  for (const l of s.links) {
+    if (!ids.has(l.a.id) || !ids.has(l.b.id) || l.a.id === l.b.id) continue;
+    for (const [x, y] of [[l.a, l.b], [l.b, l.a]]) {
+      const list = adj.get(x.id) ?? [];
+      if (!list.some((p) => p.id === y.id)) list.push(y);
+      adj.set(x.id, list);
+    }
+  }
+  const seen = new Set(routers.map((r) => r.id));
+  const grow = (a: ApplianceOverview): TNode[] => {
+    const kids = (adj.get(a.id) ?? []).filter((p) => !seen.has(p.id));
+    kids.forEach((p) => seen.add(p.id));
+    return kids.map((p) => ({ a: p, kids: [] as TNode[] })).map((n) => ((n.kids = grow(n.a)), n));
+  };
+
+  const NODE = 250, LVL = 250;
+  const width = (n: TNode): number => Math.max(NODE, n.kids.reduce((w, k) => w + width(k), 0));
+  const place = (nodes: TNode[], px: number, lineFrom: number, y: number) => {
+    let x = px - nodes.reduce((w, n) => w + width(n), 0) / 2;
+    for (const n of nodes) {
+      const w = width(n), cx = x + w / 2;
+      const kind: IconKind = n.a.kind === "ap" ? "ap" : "switch";
+      const r = kind === "ap" ? 38 : 46;
+      const mid = (lineFrom + y - r) / 2;
+      d.line([[px, lineFrom], [px, mid], [cx, mid], [cx, y - r]], { strokeColor: COL.ink, strokeWidth: 2 });
+      icon(d, kind, cx, y, r * 2);
+      nodeLabel(d, n.a, cx, y + r + 8);
+      place(n.kids, cx, y + r + 62, y + LVL);
+      x += w;
+    }
+  };
+
+  // routers side by side, each with its card on the left and its tree below
+  const routerX = new Map<string, number>();
+  let cursor = 0;
+  const column = (draw: () => void) => {
+    const from = d.els.length;
+    draw();
+    const b = d.bbox(from);
+    const dx = cursor - b.x;
+    d.shift(from, dx, 0);
+    cursor += b.w + 160;
+    return dx;
+  };
+  for (const r of routers) {
+    const dx = column(() => {
+      icon(d, "router", 0, 0, R * 2);
+      centred(d, 0, R + 10, r.name, 24, COL.ink, `/appliances/${r.id}`);
+      if (r.management_ip) centred(d, 0, R + 44, r.management_ip, 16, COL.mute);
+      const nets = byRouter.get(r.id)!;
+      if (nets.length) {
+        networksCard(d, nets, ssid, -R - 150, "Networks routed here");
+        d.line([[-R - 150, 0], [-R, 0]], { strokeColor: COL.net, strokeWidth: 2 });
+      }
+      place(grow(r), 0, R + 70, R + 280);
+    });
+    routerX.set(r.id, dx);
+  }
+  if (unrouted.length) column(() => networksCard(d, unrouted, ssid, 0, routers.length ? "Router not recorded" : "No router recorded"));
+
+  // appliances cabled to no router: a row underneath
+  const loose = s.appliances.filter((a) => !seen.has(a.id));
+  if (loose.length) {
+    const above = d.els.length > start;
+    const b = d.bbox(start);
+    const y = (above ? b.y + b.h : 0) + 140;
+    if (above) d.text({ x: 0, y: y - 100, text: "Not cabled to a router", size: 16, color: COL.mute });
+    loose.forEach((a, i) => {
+      const kind: IconKind = a.kind === "ap" ? "ap" : a.kind === "router" ? "router" : "switch";
+      const cx = NODE / 2 + i * NODE;
+      icon(d, kind, cx, y, 84);
+      nodeLabel(d, a, cx, y + 50);
+    });
+  }
+
+  if (!routers.length && !unrouted.length && !loose.length) d.text({ x: 0, y: -14, text: "Nothing recorded here yet.", size: 22, color: COL.mute });
+
+  // the Internet, when the site records a public address
+  const pub = s.site.current_public_ip || s.site.public_subnet;
+  if (pub && !routers.length) {
+    const b = d.bbox(start);
+    d.cloud(b.x + b.w / 2, cloudY, pub);
+  } else if (pub) {
+    const wan = routers.filter((r) => r.ports.some((p) => p.role === "wan"));
+    const to = (wan.length ? wan : routers.slice(0, 1)).map((r) => routerX.get(r.id)!);
+    const cx = (Math.min(...to) + Math.max(...to)) / 2;
+    d.cloud(cx, cloudY, pub);
+    const mid = cloudY + 104 + 30;
+    for (const x of to) d.line(x === cx ? [[cx, cloudY + 104], [x, -R]] : [[cx, cloudY + 104], [cx, mid], [x, mid], [x, -R]], { strokeColor: COL.mute, strokeWidth: 2 });
+  }
+
+  const first = routers[0] ? routerX.get(routers[0].id)! : null;
+  return { routerX, anchor: first };
+}
+
+/** The whole logical drawing of `sites`. */
+export function drawLogical(d: Drawing, m: InfraModel, sites: SiteModel[]) {
+  const index = new Map(sites.map((s, i) => [s.site.id, i]));
+  const ssid = new Map<string, string>();
+  for (const s of m.sites) for (const a of s.appliances) for (const w of a.wifis) ssid.set(w.id, w.name);
+
+  // VPN lanes: a span of sites shares a lane only with spans it doesn't overlap
+  const vpns = m.vpns
+    .filter((v) => index.has(v.a) && index.has(v.b))
+    .map((v) => {
+      const [ia, ib] = [index.get(v.a)!, index.get(v.b)!];
+      return ia < ib ? { l: v.a, r: v.b, ipL: v.ipA, ipR: v.ipB, from: ia, to: ib, lane: 0 } : { l: v.b, r: v.a, ipL: v.ipB, ipR: v.ipA, from: ib, to: ia, lane: 0 };
+    })
+    .sort((x, y) => x.to - x.from - (y.to - y.from));
+  const lanes: { from: number; to: number }[][] = [];
+  for (const v of vpns) {
+    let k = lanes.findIndex((lane) => lane.every((o) => v.to <= o.from || o.to <= v.from));
+    if (k < 0) k = lanes.push([]) - 1;
+    lanes[k].push(v);
+    v.lane = k;
+  }
+  const laneY = (k: number) => LANE0 - k * LANE;
+  const topLane = laneY(Math.max(0, lanes.length - 1));
+  const cloudY = topLane - 100 - 104;
+
+  // sites in one row, routers on one line
+  const frames = new Map<string, { x: number; y: number; w: number; h: number; routerX: Map<string, number>; anchor: number }>();
+  let cursor = 0;
+  for (const s of sites) {
+    const from = d.els.length;
+    const got = drawSite(d, s, ssid, cloudY);
+    const b = d.bbox(from);
+    const w = Math.max(b.w + PAD * 2, textW(s.site.name, 26) + 120);
+    const dx = cursor + (w - b.w) / 2 - b.x;
+    d.shift(from, dx, 0);
+    const routerX = new Map([...got.routerX].map(([id, x]) => [id, x + dx]));
+    frames.set(s.site.id, { x: cursor, y: b.y - PAD - 30, w, h: b.h + PAD * 2 + 30, routerX, anchor: (got.anchor ?? b.x + b.w / 2) + dx });
+    cursor += w + GAP;
+  }
+  const all = [...frames.values()];
+  if (!all.length) return;
+  const fTop = Math.min(topLane - 90, ...all.map((f) => f.y));
+  const fBot = Math.max(...all.map((f) => f.y + f.h));
+  for (const f of all) {
+    f.y = fTop;
+    f.h = fBot - fTop;
+  }
+
+  // boxes under everything, the name on the top edge
+  for (const s of sites) {
+    const f = frames.get(s.site.id)!, t = (s.site.color && SITE_TINT[s.site.color]) || NO_TINT;
+    d.rect({ x: f.x, y: f.y, width: f.w, height: f.h, backgroundColor: t.bg, strokeColor: t.st, strokeWidth: 2 });
+    d.sendBack(0);
+    const p = textW(s.site.name, 26) + 26;
+    pill(d, f.x + 40 + p / 2, f.y, s.site.name, { size: 26, fill: COL.white, stroke: t.st, color: t.st, link: `/sites/${s.site.id}` });
+  }
+
+  // site VPNs: up from the router, along its lane, down to the other router
+  const drops = new Map<string, number>(); // `${site}:${side}` → drops used
+  const dropX = (site: string, side: 1 | -1) => {
+    const key = `${site}:${side}`;
+    const k = drops.get(key) ?? 0;
+    drops.set(key, k + 1);
+    return frames.get(site)!.anchor + side * (30 + 18 * k);
+  };
+  // highest lane first, so it takes the drop nearest the router
+  for (const v of [...vpns].sort((x, y) => y.lane - x.lane)) {
+    const y = laneY(v.lane);
+    const lx = dropX(v.l, 1), rx = dropX(v.r, -1);
+    d.line([[lx, -R + 6], [lx, y], [rx, y], [rx, -R + 6]], { strokeColor: COL.net, strokeWidth: 3, strokeStyle: "dashed" });
+    pill(d, lx + 150, y, v.ipL, { size: 16, fill: "#eef2ff", stroke: COL.net, color: COL.net });
+    pill(d, rx - 150, y, v.ipR, { size: 16, fill: "#eef2ff", stroke: COL.net, color: COL.net });
+    const L = frames.get(v.l)!, Rt = frames.get(v.r)!;
+    centred(d, v.to - v.from === 1 ? (L.x + L.w + Rt.x) / 2 : (lx + rx) / 2, y - 46, "site VPN", 20, COL.net);
+  }
+
+  // the title, the logo and the signature above everything
+  const top = fTop - 280;
+  const nets = sites.reduce((n, s) => n + s.networks.length, 0);
+  d.image(0, top - 8, 110);
+  d.text({ x: 130, y: top, text: "Infrastructure · logical", size: 48 });
+  d.text({
+    x: 130,
+    y: top + 66,
+    text: `${sites.length} ${sites.length === 1 ? "site" : "sites"} · ${nets} ${nets === 1 ? "network" : "networks"}${sites.length > 1 ? ` · ${vpns.length} site ${vpns.length === 1 ? "VPN" : "VPNs"}` : ""} · read-only, from the inventory`,
+    size: 22,
+    color: COL.mute,
+  });
+  d.sign(130, top + 104, 20);
+}

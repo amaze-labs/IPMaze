@@ -15,8 +15,8 @@ site-to-site VPNs — in one place, with a web UI and a REST API.
   on (HA placement included), interfaces, bonds, bridges, labels and roles.
 - **Switches, routers and access points** — a front panel drawn like the real
   one, what is plugged into each port, LAGs, PoE, the uplinks between them.
-- **Drawings of the network** — cabling per site, switch × VLAN matrix, the
-  path from any host to the Internet, and a printable IP sheet. Export to
+- **Drawings of the network** — cabling per site, a logical L3 view (routers,
+  the networks they route, site VPNs), the path from any host to the Internet, and a printable IP sheet. Export to
   PNG, SVG or Excalidraw.
 - **Automation** — a REST API with OpenAPI docs, static API tokens, an
   Ansible inventory and an `ssh_config` generated from a label, JSON export

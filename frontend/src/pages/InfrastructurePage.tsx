@@ -21,7 +21,7 @@ import { Button } from "@/components/ui/Button";
 import { SelectInput, SelectItem } from "@/components/ui/fields";
 import { cablingLegend, cablingLinkKinds, cablingVlans, drawCablingSite } from "@/lib/infra/cabling";
 import { Drawing, vlanColor } from "@/lib/infra/draw";
-import { drawMatrixSite, matrixLegend } from "@/lib/infra/matrix";
+import { drawLogical } from "@/lib/infra/logical";
 import { buildInfraModel } from "@/lib/infra/model";
 import { drawPath, type PathAnswer } from "@/lib/infra/path";
 import { drawSites } from "@/lib/infra/sites";
@@ -33,7 +33,7 @@ const InfraCanvas = lazy(() => import("@/components/infrastructure/InfraCanvas")
 
 const VIEWS = [
   { id: "cabling", label: "Cabling" },
-  { id: "matrix", label: "Switch × VLAN" },
+  { id: "logical", label: "Logical" },
   { id: "path", label: "Path" },
   { id: "sheet", label: "Sheet" },
 ] as const;
@@ -74,8 +74,8 @@ const useNarrow = () =>
 /**
  * Infrastructure: three read-only drawings of the inventory, in Excalidraw's
  * sketch style — the cabling (every switch at its panel, every host with all
- * its cables), the switch × VLAN matrix, and the path of one host to the
- * Internet. Sites are boxes; a site VPN is the only line between two boxes.
+ * its cables), the logical L3 view (routers, the networks they route, site
+ * VPNs), and the path of one host to the Internet. Sites are boxes; a site VPN is the only line between two boxes.
  * State lives in the URL: `?view=`, `?site=` (none = every site), `?host=`.
  */
 export function InfrastructurePage() {
@@ -85,7 +85,9 @@ export function InfrastructurePage() {
   const canvasDark = canvasTheme === "app" ? isDark : canvasTheme === "dark";
   const narrow = useNarrow();
   const [params, setParams] = useSearchParams();
-  const view = (VIEWS.some((v) => v.id === params.get("view")) ? params.get("view") : "cabling") as View;
+  // `matrix` was the Switch × VLAN view, replaced by the logical one (#301).
+  const rawView = params.get("view") === "matrix" ? "logical" : params.get("view");
+  const view = (VIEWS.some((v) => v.id === rawView) ? rawView : "cabling") as View;
   const siteId = params.get("site");
   const hostId = params.get("host");
   const patch = (p: Record<string, string | null>) => {
@@ -128,11 +130,11 @@ export function InfrastructurePage() {
       const s = pathHost && model.sites.find((x) => x.site.id === pathHost.site_id);
       if (!pathHost || !s) return { elements: [], answer: null };
       answer = drawPath(d, model, s, pathHost, narrow);
+    } else if (view === "logical") {
+      drawLogical(d, model, shownSites);
     } else {
-      drawSites(d, model, shownSites, (s) => (view === "matrix" ? drawMatrixSite(d, model, s) : drawCablingSite(d, model, s)), view === "matrix" ? "Infrastructure · switch × VLAN" : "Infrastructure · cabling");
-      const top = d.bbox().y;
-      if (view === "matrix") matrixLegend(d, 1500, top + 20);
-      else cablingLegend(d, 1500, top + 20, cablingVlans(shownSites), cablingLinkKinds(shownSites));
+      drawSites(d, model, shownSites, (s) => drawCablingSite(d, model, s), "Infrastructure · cabling");
+      cablingLegend(d, 1500, d.bbox().y + 20, cablingVlans(shownSites), cablingLinkKinds(shownSites));
     }
     return { elements: d.els, answer };
   }, [model, view, shownSites, pathHost, narrow, version]);

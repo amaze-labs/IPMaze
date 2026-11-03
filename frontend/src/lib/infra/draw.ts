@@ -178,8 +178,9 @@ export class Drawing {
     return e;
   }
 
-  image(x: number, y: number, size: number): El {
-    const e = { ...this.base("i"), type: "image", x, y, width: size, height: size, fileId: LOGO_FILE_ID, status: "saved", scale: [1, 1], crop: null, strokeColor: "transparent", backgroundColor: "transparent", fillStyle: "solid", strokeWidth: 1, roundness: { type: 3 } } as El;
+  /** An image file of the scene: the logo, or a device icon (`icons.ts`). */
+  image(x: number, y: number, size: number, fileId: string = LOGO_FILE_ID): El {
+    const e = { ...this.base("i"), type: "image", x, y, width: size, height: size, fileId, status: "saved", scale: [1, 1], crop: null, strokeColor: "transparent", backgroundColor: "transparent", fillStyle: "solid", strokeWidth: 1, roundness: { type: 3 } } as El;
     this.els.push(e);
     return e;
   }
