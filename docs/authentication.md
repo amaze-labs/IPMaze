@@ -114,7 +114,10 @@ curl -H "Authorization: Bearer ipmz_…" https://ipmaze.example.com/api/sites
   you, on your personal workspace and on every shared one you belong to (pick
   one with the `X-Tenant-ID` header, see [API](api.md#workspaces-in-the-api)).
   It never expires and skips two-factor; rotate or revoke it from the same
-  place. It works in both authentication modes.
+  place. It works in both authentication modes. It reaches your data, not
+  your account: changing the email or username, the token itself, the
+  two-factor settings or deleting the account need a browser session, so a
+  token that leaks with a script can't take the account over.
 - **Service token** (`ipmzt_…`) — created in a shared workspace's settings
   under *Service accounts & API tokens*, with the role `manager` (read and
   write) or `viewer` (read only). It belongs to the workspace, not to a

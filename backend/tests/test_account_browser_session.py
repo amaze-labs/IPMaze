@@ -1,0 +1,59 @@
+"""An API token is for scripts (#305): it reads and writes data, but it never
+changes what the account IS or how it gets in — the email and username, the
+token itself, the account's existence. Those need the session cookie, like
+the two-factor settings already did."""
+
+import pytest
+
+
+@pytest.fixture
+def token_client(user_client, make_client):
+    tok = user_client.post("/api/users/me/api-token/reset").json()["token"]
+    c = make_client()
+    c.headers["Authorization"] = f"Bearer {tok}"
+    return c
+
+
+def _me(user_client):
+    return user_client.get("/api/users/me").json()
+
+
+def test_a_token_still_reads_and_writes_data(token_client):
+    assert token_client.get("/api/sites").status_code == 200
+    r = token_client.post("/api/sites", json={"name": "lab", "latitude": 45.0, "longitude": 9.0})
+    assert r.status_code == 201, r.text
+
+
+@pytest.mark.parametrize("field,value", [("email", "x@example.com"), ("username", "mallory")])
+def test_a_token_cannot_change_the_email_or_username(user_client, token_client, field, value):
+    me = _me(user_client)
+    r = token_client.put(f"/api/users/{me['id']}", json={field: value})
+    assert r.status_code == 403, r.text
+    assert "browser session" in r.json()["detail"]
+    assert _me(user_client)[field] == me[field]
+
+
+def test_a_token_can_still_edit_the_rest_of_the_profile(user_client, token_client):
+    me = _me(user_client)
+    # Sending the email it already has is not a change.
+    r = token_client.put(
+        f"/api/users/{me['id']}",
+        json={"full_name": "Alice Example", "email": me["email"], "username": me["username"]},
+    )
+    assert r.status_code == 200, r.text
+    assert _me(user_client)["full_name"] == "Alice Example"
+
+
+def test_a_token_cannot_replace_or_revoke_itself(user_client, token_client):
+    before = user_client.get("/api/users/me/api-token").json()["token"]
+    assert token_client.post("/api/users/me/api-token/reset").status_code == 403
+    assert token_client.delete("/api/users/me/api-token").status_code == 403
+    assert user_client.get("/api/users/me/api-token").json()["token"] == before
+    # The browser session still can.
+    assert user_client.post("/api/users/me/api-token/reset").status_code == 200
+
+
+def test_a_token_cannot_delete_the_account(user_client, token_client):
+    r = token_client.delete("/api/users/me")
+    assert r.status_code == 403, r.text
+    assert user_client.get("/api/users/me").status_code == 200

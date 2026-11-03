@@ -591,6 +591,22 @@ def verify_jwt(
     return result
 
 
+def require_browser_session(request: Request, detail: str) -> None:
+    """403 unless the caller signed in with the session cookie (#305).
+
+    For the routes that change who the account IS or how it gets in —
+    two-factor, the email / username, its API token, deleting it. A static
+    `ipmz_` token is for scripts and leaks with them (CI, cron, env files):
+    it may read and write data, never take the account over. `verify_jwt`
+    only ever accepts an Authorization header carrying an `ipmz_` token, so
+    "header present + authenticated" means an API token."""
+    if request.headers.get("authorization"):
+        raise HTTPException(
+            status_code=403,
+            detail=detail,
+        )
+
+
 # ---------------------------------------------------------------------
 # Request context — tenant scoping layer
 # ---------------------------------------------------------------------
