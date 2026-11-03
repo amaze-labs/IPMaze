@@ -9,6 +9,9 @@ body:
         addresses, MACs and site names with invented ones (`sw-core`, `10.20.0.0/24`)
         in the text, the logs and the screenshots.
 
+        A security vulnerability doesn't go here: report it privately, see
+        [SECURITY.md](https://github.com/amaze-labs/IPMaze/blob/main/SECURITY.md).
+
   - type: textarea
     id: what-happened
     attributes:

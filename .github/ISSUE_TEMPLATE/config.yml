@@ -1,5 +1,8 @@
 blank_issues_enabled: false
 contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/amaze-labs/IPMaze/security/advisories/new
+    about: Privately, not as a public issue. See SECURITY.md.
   - name: Documentation
     url: https://github.com/amaze-labs/IPMaze/tree/main/docs
     about: Installation, configuration, sign-in, API and automation.
