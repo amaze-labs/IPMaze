@@ -1,0 +1,138 @@
+"""Workspace invitations, admin side (#304): create / list / cancel, and the
+direct add being gone."""
+
+from __future__ import annotations
+
+import pytest
+
+from tests.conftest import invite, login, register
+
+SHAPE = {"id", "identifier", "role", "invited_by", "created_at", "expires_at"}
+
+
+def _tenant(user_client) -> str:
+    return user_client.post("/api/tenants", json={"name": "acme"}).json()["id"]
+
+
+def _bob(make_client, email="bob@example.com"):
+    c = make_client()
+    r = c.post(
+        "/api/register",
+        json={"username": "bob", "password": "correct horse battery staple", "email": email},
+    )
+    assert r.status_code == 200, r.text
+    return c
+
+
+def test_create_answers_the_same_for_anyone(user_client, make_client):
+    t = _tenant(user_client)
+    _bob(make_client)
+    for ident in ("bob", "nobody", "bob@example.com", "new@example.com"):
+        r = user_client.post(
+            f"/api/tenants/{t}/invitations", json={"identifier": ident, "role": "viewer"}
+        )
+        assert r.status_code == 201 and set(r.json()) == SHAPE
+        assert r.json()["invited_by"] == "alice"
+    members = user_client.get(f"/api/tenants/{t}/members").json()
+    assert [m["username"] for m in members] == ["alice"]
+
+
+def test_bad_role_is_422(user_client):
+    t = _tenant(user_client)
+    r = user_client.post(f"/api/tenants/{t}/invitations", json={"identifier": "bob", "role": "root"})
+    assert r.status_code == 422
+
+
+def test_non_member_cannot_invite(user_client, make_client):
+    t = _tenant(user_client)
+    other = make_client()
+    register(other, "carol")
+    login(other, "carol")
+    r = other.post(f"/api/tenants/{t}/invitations", json={"identifier": "bob", "role": "viewer"})
+    assert r.status_code == 403
+    assert other.get(f"/api/tenants/{t}/invitations").status_code == 403
+
+
+@pytest.mark.skip(reason="needs Task 3 accept (#304)")
+def test_manager_cannot_invite(user_client, make_client):
+    t = _tenant(user_client)
+    other = make_client()
+    register(other, "carol")
+    login(other, "carol")
+    invite(user_client, t, "carol", "manager")
+    # Task 3: accept the invitation as carol, then:
+    r = other.post(f"/api/tenants/{t}/invitations", json={"identifier": "bob", "role": "viewer"})
+    assert r.status_code == 403
+
+
+def test_existing_member_is_409(user_client):
+    t = _tenant(user_client)
+    r = user_client.post(f"/api/tenants/{t}/invitations", json={"identifier": "alice", "role": "viewer"})
+    assert r.status_code == 409
+    assert r.json()["detail"] == "Already a member of this workspace"
+
+
+def test_reinviting_replaces_the_pending_one(user_client, make_client):
+    t = _tenant(user_client)
+    _bob(make_client)
+    first = invite(user_client, t, "bob", "viewer")
+    second = invite(user_client, t, "bob", "manager")
+    rows = user_client.get(f"/api/tenants/{t}/invitations").json()
+    assert [r["id"] for r in rows] == [second["id"]] and first["id"] != second["id"]
+    assert rows[0]["role"] == "manager"
+
+
+def test_list_is_newest_first(user_client):
+    t = _tenant(user_client)
+    invite(user_client, t, "one", "viewer")
+    invite(user_client, t, "two", "viewer")
+    rows = user_client.get(f"/api/tenants/{t}/invitations").json()
+    assert [r["identifier"] for r in rows] == ["two", "one"]
+
+
+def test_cancel(user_client):
+    t = _tenant(user_client)
+    other_t = user_client.post("/api/tenants", json={"name": "other"}).json()["id"]
+    inv = invite(user_client, t, "bob", "viewer")
+    # another tenant's id in this tenant's path: 404, row untouched
+    assert user_client.delete(f"/api/tenants/{other_t}/invitations/{inv['id']}").status_code == 404
+    assert len(user_client.get(f"/api/tenants/{t}/invitations").json()) == 1
+    r = user_client.delete(f"/api/tenants/{t}/invitations/{inv['id']}")
+    assert r.status_code == 200 and r.json() == {"message": "Invitation cancelled"}
+    assert user_client.get(f"/api/tenants/{t}/invitations").json() == []
+
+
+def test_direct_add_is_gone(user_client):
+    t = _tenant(user_client)
+    r = user_client.post(f"/api/tenants/{t}/members", json={"identifier": "bob", "role": "viewer"})
+    assert r.status_code == 405
+
+
+def test_email_is_sent_only_with_smtp(user_client, monkeypatch):
+    import mailer
+
+    t = _tenant(user_client)
+    sent: list = []
+    monkeypatch.setattr(mailer, "send", lambda to, subject, text: sent.append((to, subject, text)))
+    monkeypatch.setattr(mailer, "configured", lambda: True)
+    invite(user_client, t, "bob@example.com", "viewer")
+    assert len(sent) == 1
+    to, subject, body = sent[0]
+    assert to == "bob@example.com" and "/invite?token=" in body and "acme" in subject
+    sent.clear()
+    monkeypatch.setattr(mailer, "configured", lambda: False)
+    invite(user_client, t, "carol@example.com", "viewer")
+    assert sent == []
+
+
+def test_create_is_rate_limited(user_client, monkeypatch):
+    import rate_limit
+    from routers import tenants
+
+    monkeypatch.setattr(rate_limit, "RATE_LIMIT_ENABLED", True)
+    monkeypatch.setattr(tenants, "invitation_create_limiter", rate_limit.RateLimiter(capacity=2, window_seconds=60.0))
+    t = _tenant(user_client)
+    body = {"identifier": "x", "role": "viewer"}
+    assert user_client.post(f"/api/tenants/{t}/invitations", json=body).status_code == 201
+    assert user_client.post(f"/api/tenants/{t}/invitations", json=body).status_code == 201
+    assert user_client.post(f"/api/tenants/{t}/invitations", json=body).status_code == 429

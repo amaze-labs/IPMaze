@@ -1,8 +1,8 @@
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Optional
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query, Request
+from fastapi import APIRouter, BackgroundTasks, HTTPException, Depends, Query, Request
 from sqlalchemy import and_, or_
 from sqlmodel import Session, select, func
 
@@ -22,13 +22,18 @@ from models import (
     TenantTokenCreated,
     TenantTokenRead,
     TenantTokenUpdate,
-    MemberAddRequest,
+    InvitationCreate,
+    TenantInvitation,
+    TenantInvitationRead,
     MemberRoleUpdate,
     User,
     build_gravatar_url,
-    normalize_email_address,
 )
+import invitations
+import mailer
+import password_reset as pr
 from dependencies import (
+    auth_config,
     generate_tenant_token,
     get_session,
     hash_api_token,
@@ -36,6 +41,7 @@ from dependencies import (
     workspace_admin_session,
 )
 from api_errors import api_error
+from rate_limit import enforce, invitation_create_limiter
 from audit import record_audit, request_fields
 
 # Every endpoint requires an authenticated caller. Note: tenant-management
@@ -281,69 +287,137 @@ def list_members(
 
 
 @router.post(
-    "/api/tenants/{tenant_id}/members", status_code=201,
-    response_model=TenantMemberRead,
+    "/api/tenants/{tenant_id}/invitations", status_code=201,
+    response_model=TenantInvitationRead,
     tags=["tenants"],
     dependencies=[Depends(workspace_admin_session)],
 )
-def add_member(
+def create_invitation(
     tenant_id: UUID,
-    payload: MemberAddRequest,
+    payload: InvitationCreate,
+    request: Request,
+    background: BackgroundTasks,
+    session: Session = Depends(get_session),
+    user_data: dict = Depends(verify_jwt),
+):
+    """Admin-only. Invite by username or email (#304). What the identifier
+    matched is never reported: the answer is the same for an existing
+    account, an unknown one and a bare address."""
+    _require_admin(session, tenant_id, user_data["user_id"])
+    enforce(invitation_create_limiter, f"invite:user:{user_data['user_id']}")
+    now = datetime.now(timezone.utc)
+    identifier = payload.identifier.strip()
+    if not identifier:
+        raise HTTPException(status_code=422, detail="identifier must not be blank")
+    resolution = invitations.resolve(session, identifier, mailer.configured())
+    invitee = resolution.invitee
+    if invitee is not None and _load_membership(session, tenant_id, invitee.id) is not None:
+        raise HTTPException(
+            status_code=409, detail="Already a member of this workspace"
+        )
+    invitations.prune_expired(session, tenant_id, now)
+    # Re-inviting replaces (= resends): one live row per typed identifier.
+    for old in session.exec(
+        select(TenantInvitation).where(
+            TenantInvitation.tenant_id == tenant_id,
+            TenantInvitation.identifier == identifier,
+        )
+    ).all():
+        session.delete(old)
+    session.flush()
+    token = invitations.new_token()
+    token_hash = invitations.hash_token(token)   # same work with or without a mail
+    inv = TenantInvitation(
+        tenant_id=tenant_id,
+        role=payload.role,
+        identifier=identifier,
+        email=resolution.email,
+        invitee_user_id=invitee.id if invitee is not None else None,
+        token_hash=token_hash if resolution.email else None,
+        signup_allowed=resolution.signup_allowed,
+        invited_by_user_id=user_data["user_id"],
+        expires_at=now + invitations.TTL,
+    )
+    session.add(inv)
+    if resolution.email:
+        tenant = session.get(Tenant, tenant_id)
+        link = f"{pr.public_base_url(request)}/invite?token={token}"
+        subject, body = invitations.email_text(
+            inviter=user_data["username"],
+            tenant_name=tenant.name,
+            role=payload.role,
+            link=link,
+            has_account=invitee is not None or not resolution.signup_allowed,
+            oidc=auth_config.mode == "oidc",
+        )
+        background.add_task(mailer.send, resolution.email, subject, body)
+    _audit_tenant_event(
+        request, session, user_data,
+        action="invitation.create", tenant_id=tenant_id,
+        target_type="invitation", target_id=str(inv.id), target_label=identifier,
+        metadata={"role": payload.role},
+    )
+    session.commit()
+    session.refresh(inv)
+    return _invitation_read(inv, user_data["username"])
+
+
+def _invitation_read(inv: TenantInvitation, inviter: Optional[str]) -> TenantInvitationRead:
+    return TenantInvitationRead(
+        id=inv.id, identifier=inv.identifier, role=inv.role, invited_by=inviter,
+        created_at=inv.created_at, expires_at=inv.expires_at,
+    )
+
+
+@router.get(
+    "/api/tenants/{tenant_id}/invitations",
+    response_model=list[TenantInvitationRead],
+    tags=["tenants"],
+)
+def list_invitations(
+    tenant_id: UUID,
+    session: Session = Depends(get_session),
+    user_data: dict = Depends(verify_jwt),
+):
+    """Admin-only. The live invitations of this workspace, newest first."""
+    _require_admin(session, tenant_id, user_data["user_id"])
+    now = datetime.now(timezone.utc)
+    rows = session.exec(
+        select(TenantInvitation, User.username)
+        .join(User, User.id == TenantInvitation.invited_by_user_id, isouter=True)
+        .where(
+            TenantInvitation.tenant_id == tenant_id,
+            TenantInvitation.expires_at > now,
+        )
+        .order_by(TenantInvitation.created_at.desc())
+    ).all()
+    return [_invitation_read(inv, name) for inv, name in rows]
+
+
+@router.delete(
+    "/api/tenants/{tenant_id}/invitations/{invitation_id}",
+    tags=["tenants"],
+)
+def cancel_invitation(
+    tenant_id: UUID,
+    invitation_id: UUID,
     request: Request,
     session: Session = Depends(get_session),
     user_data: dict = Depends(verify_jwt),
 ):
-    """Admin-only. Resolve `identifier` to an existing user by exact
-    username OR normalized email, then create their membership."""
     _require_admin(session, tenant_id, user_data["user_id"])
-
-    identifier = payload.identifier.strip()
-    user = session.exec(
-        select(User).where(User.username == identifier)
-    ).first()
-    if user is None:
-        # Fall back to an email lookup. Normalize first so casing /
-        # whitespace match how emails are stored. Email is neither
-        # verified nor unique, so an ambiguous match must NOT silently
-        # pick one account — the admin could grant tenant access to a
-        # stranger who registered the same address first.
-        try:
-            normalized = normalize_email_address(identifier)
-        except ValueError:
-            normalized = None
-        if normalized:
-            matches = session.exec(
-                select(User).where(User.email == normalized).limit(2)
-            ).all()
-            if len(matches) > 1:
-                raise api_error("email_ambiguous")
-            user = matches[0] if matches else None
-    if user is None:
-        raise api_error("user_not_found")
-
-    if _load_membership(session, tenant_id, user.id) is not None:
-        raise api_error("already_a_member")
-
-    membership = TenantMembership(
-        tenant_id=tenant_id, user_id=user.id, role=payload.role
-    )
-    session.add(membership)
+    inv = session.get(TenantInvitation, invitation_id)
+    if inv is None or inv.tenant_id != tenant_id:
+        raise HTTPException(status_code=404, detail="Invitation not found")
     _audit_tenant_event(
         request, session, user_data,
-        action="member.add", tenant_id=tenant_id,
-        target_type="user", target_id=str(user.id), target_label=user.username,
-        metadata={"role": payload.role},
+        action="invitation.cancel", tenant_id=tenant_id,
+        target_type="invitation", target_id=str(inv.id), target_label=inv.identifier,
+        metadata={"role": inv.role},
     )
+    session.delete(inv)
     session.commit()
-    return TenantMemberRead(
-        user_id=user.id,
-        username=user.username,
-        full_name=user.full_name,
-        email=user.email,
-        role=payload.role,
-        avatar_base64=user.avatar_base64,
-        gravatar_url=build_gravatar_url(user.email),
-    )
+    return {"message": "Invitation cancelled"}
 
 
 @router.patch(

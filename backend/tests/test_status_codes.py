@@ -23,7 +23,7 @@ CREATES = {
     ("post", "/api/users/me/api-tokens"),
     ("post", "/api/tenants"),
     ("post", "/api/personal/convert-to-tenant"),
-    ("post", "/api/tenants/{tenant_id}/members"),
+    ("post", "/api/tenants/{tenant_id}/invitations"),
     ("post", "/api/tenants/{tenant_id}/tokens"),
     ("post", "/api/overlays"),
     ("post", "/api/overlays/{overlay_id}/members"),
