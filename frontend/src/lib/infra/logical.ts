@@ -1,4 +1,5 @@
 import type { ApplianceOverview, Network, SiteColor } from "@/api/schemas";
+import i18n from "@/i18n";
 import { COL, Drawing, textW, vlanColor } from "@/lib/infra/draw";
 import { ICON, type IconKind } from "@/lib/infra/icons";
 import type { InfraModel, SiteModel } from "@/lib/infra/model";
@@ -71,14 +72,15 @@ function pill(d: Drawing, cx: number, cy: number, text: string, o: { size: numbe
 
 const icon = (d: Drawing, kind: IconKind, cx: number, cy: number, size: number) => d.image(cx - size / 2, cy - size / 2, size, ICON[kind]);
 
-const gwText = (n: Network) => (!n.gateway ? "—" : n.gateway.includes(":") ? `gw ${n.gateway}` : `gw .${n.gateway.split(".").pop()}`);
+const gwText = (n: Network) =>
+  !n.gateway ? "—" : i18n.t("infrastructure:logical.gw", { gw: n.gateway.includes(":") ? n.gateway : `.${n.gateway.split(".").pop()}` });
 
 /** The networks card, its right edge at x = `right`, centred on y = 0. */
 function networksCard(d: Drawing, nets: Network[], ssid: Map<string, string>, right: number, title: string) {
   const S = 18, RH = 38;
   const rows = nets.map((n) => {
     const wifi = n.wifi_id ? ssid.get(n.wifi_id) : undefined;
-    return [n.vlan != null ? `VLAN ${n.vlan}` : "no VLAN", [n.description, wifi].filter(Boolean).join(" · "), n.subnet, gwText(n)];
+    return [n.vlan != null ? `VLAN ${n.vlan}` : i18n.t("infrastructure:scene.noVlan"), [n.description, wifi].filter(Boolean).join(" · "), n.subnet, gwText(n)];
   });
   const cw = [0, 1, 2, 3].map((c) => Math.max(0, ...rows.map((r) => textW(r[c], S))));
   const W = Math.max(textW(title, 16) + 52, 26 + 18 + 12 + cw.reduce((a, b) => a + b + 26, 0));
@@ -188,14 +190,14 @@ function drawSite(d: Drawing, s: SiteModel, ssid: Map<string, string>, cloudY: n
       if (r.management_ip) centred(d, 0, R + 44, r.management_ip, 16, COL.mute);
       const nets = byRouter.get(r.id)!;
       if (nets.length) {
-        networksCard(d, nets, ssid, -R - 150, "Networks routed here");
+        networksCard(d, nets, ssid, -R - 150, i18n.t("infrastructure:logical.routedHere"));
         d.line([[-R - 150, 0], [-R, 0]], { strokeColor: COL.net, strokeWidth: 2 });
       }
       place(grow(r), 0, R + 70, R + 280);
     });
     routerX.set(r.id, dx);
   }
-  if (unrouted.length) column(() => networksCard(d, unrouted, ssid, 0, routers.length ? "Router not recorded" : "No router recorded"));
+  if (unrouted.length) column(() => networksCard(d, unrouted, ssid, 0, routers.length ? i18n.t("infrastructure:logical.routerNotRecorded") : i18n.t("infrastructure:logical.noRouterRecorded")));
 
   // appliances cabled to no router: a row underneath
   const loose = s.appliances.filter((a) => !seen.has(a.id));
@@ -203,7 +205,7 @@ function drawSite(d: Drawing, s: SiteModel, ssid: Map<string, string>, cloudY: n
     const above = d.els.length > start;
     const b = d.bbox(start);
     const y = (above ? b.y + b.h : 0) + 140;
-    if (above) d.text({ x: 0, y: y - 100, text: "Not cabled to a router", size: 16, color: COL.mute });
+    if (above) d.text({ x: 0, y: y - 100, text: i18n.t("infrastructure:logical.notCabledToRouter"), size: 16, color: COL.mute });
     let x = 0;
     for (const a of loose) {
       const kind: IconKind = a.kind === "ap" ? "ap" : a.kind === "router" ? "router" : "switch";
@@ -214,7 +216,7 @@ function drawSite(d: Drawing, s: SiteModel, ssid: Map<string, string>, cloudY: n
     }
   }
 
-  if (!routers.length && !unrouted.length && !loose.length) d.text({ x: 0, y: -14, text: "Nothing recorded here yet.", size: 22, color: COL.mute });
+  if (!routers.length && !unrouted.length && !loose.length) d.text({ x: 0, y: -14, text: i18n.t("infrastructure:scene.nothingYet"), size: 22, color: COL.mute });
 
   // the Internet, when the site records a public address
   const pub = s.site.current_public_ip || s.site.public_subnet;
@@ -307,18 +309,26 @@ export function drawLogical(d: Drawing, m: InfraModel, sites: SiteModel[]) {
     pill(d, lx + 150, y, v.ipL, { size: 16, fill: "#eef2ff", stroke: COL.net, color: COL.net });
     pill(d, rx - 150, y, v.ipR, { size: 16, fill: "#eef2ff", stroke: COL.net, color: COL.net });
     const L = frames.get(v.l)!, Rt = frames.get(v.r)!;
-    centred(d, v.to - v.from === 1 ? (L.x + L.w + Rt.x) / 2 : (lx + rx) / 2, y - 46, "site VPN", 20, COL.net);
+    centred(d, v.to - v.from === 1 ? (L.x + L.w + Rt.x) / 2 : (lx + rx) / 2, y - 46, i18n.t("infrastructure:scene.siteVpn"), 20, COL.net);
   }
 
   // the title, the logo and the signature above everything
   const top = fTop - 280;
   const nets = sites.reduce((n, s) => n + s.networks.length, 0);
   d.image(0, top - 8, 110);
-  d.text({ x: 130, y: top, text: "Infrastructure · logical", size: 48 });
+  d.text({ x: 130, y: top, text: i18n.t("infrastructure:scene.logicalTitle"), size: 48 });
   d.text({
     x: 130,
     y: top + 66,
-    text: `${sites.length} ${sites.length === 1 ? "site" : "sites"} · ${nets} ${nets === 1 ? "network" : "networks"}${sites.length > 1 ? ` · ${vpns.length} site ${vpns.length === 1 ? "VPN" : "VPNs"}` : ""} · read-only, from the inventory`,
+    text: i18n.t("infrastructure:scene.fromInventory", {
+      facts: [
+        i18n.t("common:counts.sites", { count: sites.length }),
+        i18n.t("common:counts.networks", { count: nets }),
+        sites.length > 1 ? i18n.t("infrastructure:scene.siteVpns", { count: vpns.length }) : null,
+      ]
+        .filter(Boolean)
+        .join(" · "),
+    }),
     size: 22,
     color: COL.mute,
   });

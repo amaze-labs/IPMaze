@@ -4,6 +4,7 @@ import { Excalidraw, exportToSvg, serializeAsJSON, viewportCoordsToSceneCoords }
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import "@excalidraw/excalidraw/index.css";
 
+import i18n from "@/i18n";
 import { LOGO_FILE_ID, type El } from "@/lib/infra/draw";
 import { iconFiles } from "@/lib/infra/icons";
 
@@ -52,7 +53,7 @@ async function svgToPng(svg: SVGSVGElement): Promise<Blob> {
       const blob = await new Promise<Blob | null>((ok) => c.toBlob(ok, "image/png"));
       if (blob) return blob;
     }
-    throw new Error("The drawing is too large to export as PNG.");
+    throw new Error(i18n.t("infrastructure:canvas.pngTooLarge"));
   } finally {
     URL.revokeObjectURL(url);
   }

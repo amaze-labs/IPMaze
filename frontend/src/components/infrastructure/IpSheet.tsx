@@ -4,6 +4,7 @@ import { useQueries, useQuery } from "@tanstack/react-query";
 import { Spinner } from "@heroui/react";
 import { ListOrdered, RefreshCw } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
+import { Trans, useTranslation } from "react-i18next";
 
 import { listNetworkAddresses } from "@/api/endpoints/networks";
 import { listWifis } from "@/api/endpoints/wifis";
@@ -11,6 +12,7 @@ import type { NetworkAddress, Wifi } from "@/api/schemas";
 import { EmptyState } from "@/components/common/EmptyState";
 import { eyebrow, section } from "@/components/common/Section";
 import { ToggleSwitch } from "@/components/ui/fields";
+import i18n, { locale } from "@/i18n";
 import { madeWith } from "@/lib/infra/draw";
 import type { InfraModel, SiteModel } from "@/lib/infra/model";
 import { buildSiteSheet, compactAddresses, hostPart, MM, type Item, type SheetNetwork, type SheetOptions, type SheetPage, type SiteSheet, type Tag } from "@/lib/infra/sheet";
@@ -24,12 +26,8 @@ function useFlag(key: keyof SheetOptions, fallback: boolean) {
   return [v === "on", (b: boolean) => set(b ? "on" : "off")] as const;
 }
 
-const OPTIONS: { key: keyof SheetOptions; label: string; hint: string }[] = [
-  { key: "vms", label: "Virtual machines", hint: "Listed with the node they run on." },
-  { key: "vips", label: "VIPs", hint: "Floating addresses, with their cluster." },
-  { key: "dhcp", label: "DHCP clients", hint: "By name only: the DHCP server owns their address." },
-  { key: "mac", label: "MAC addresses", hint: "To rebuild DHCP reservations. A sheet on a wall is public." },
-];
+const OPTIONS: (keyof SheetOptions)[] = ["vms", "vips", "dhcp", "mac"];
+const TAGS: Tag[] = ["GW", "RTR", "SW", "AP", "VIP", "VM", "RES"];
 
 const mm = (n: number) => `${n}mm`;
 /** A millimetre in CSS px: the preview scales the paper to the pane. */
@@ -44,6 +42,7 @@ const nowrap = "overflow-hidden text-ellipsis whitespace-nowrap";
  * browser's print (`.print-only.print-sheet` in globals.css).
  */
 export function IpSheet({ model, sites, version }: { model: InfraModel; sites: SiteModel[]; version: string | null }) {
+  const { t } = useTranslation(["infrastructure", "common"]);
   const opts: Record<keyof SheetOptions, ReturnType<typeof useFlag>> = {
     vms: useFlag("vms", true),
     vips: useFlag("vips", true),
@@ -74,12 +73,13 @@ export function IpSheet({ model, sites, version }: { model: InfraModel; sites: S
     networks.forEach((n, i) => addressQs[i]?.data && addresses.set(n.id, addressQs[i].data!));
     const wifis = new Map<string, Wifi>((wifisQ.data ?? []).map((w) => [w.id, w]));
     return sites.map((s) => buildSiteSheet(s, model, addresses, wifis, JSON.parse(optionsKey) as SheetOptions));
-    // `stamp` stands for the address queries' data (a new array each render).
+    // `stamp` stands for the address queries' data (a new array each render);
+    // the language, for the words the rows are built with.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loading, sites, networks, model, wifisQ.data, stamp, optionsKey]);
+  }, [loading, sites, networks, model, wifisQ.data, stamp, optionsKey, i18n.language]);
   const total = sheets.reduce((t, s) => t + s.pages.length, 0);
   const rows = sheets.reduce((t, s) => t + s.rows, 0);
-  const printed = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date());
+  const printed = new Intl.DateTimeFormat(locale(), { dateStyle: "medium", timeStyle: "short" }).format(new Date());
 
   const pages = sheets.flatMap((s) =>
     s.pages.map((p, i) => <Page key={`${s.site.id}-${i}`} sheet={s} page={p} n={i + 1} of={s.pages.length} printed={printed} version={version} mac={options.mac} />)
@@ -103,15 +103,15 @@ export function IpSheet({ model, sites, version }: { model: InfraModel; sites: S
     <div className="mb-4 flex min-h-0 flex-1 flex-col gap-4 md:flex-row">
       <div className="flex shrink-0 flex-col gap-3 md:w-[300px]">
         <div className={`${section} px-4 py-3.5`}>
-          <h2 className={`${eyebrow} mb-3`}>On the sheet</h2>
+          <h2 className={`${eyebrow} mb-3`}>{t("sheet.onTheSheet")}</h2>
           <div className="flex flex-col gap-3">
-            {OPTIONS.map((o) => {
-              const [on, set] = opts[o.key];
+            {OPTIONS.map((key) => {
+              const [on, set] = opts[key];
               return (
-                <ToggleSwitch key={o.key} size="sm" isSelected={on} onValueChange={set}>
+                <ToggleSwitch key={key} size="sm" isSelected={on} onValueChange={set}>
                   <span className="flex flex-col">
-                    <span className="text-[13px] text-default-700">{o.label}</span>
-                    <span className="text-xs text-default-400">{o.hint}</span>
+                    <span className="text-[13px] text-default-700">{t(`sheet.options.${key}.label`)}</span>
+                    <span className="text-xs text-default-400">{t(`sheet.options.${key}.hint`)}</span>
                   </span>
                 </ToggleSwitch>
               );
@@ -120,8 +120,7 @@ export function IpSheet({ model, sites, version }: { model: InfraModel; sites: S
         </div>
         {ready && (
           <p className="px-1 text-xs leading-relaxed text-default-400">
-            <span className="font-mono text-default-600">{total}</span> {total === 1 ? "page" : "pages"} of A4 · <span className="font-mono text-default-600">{rows}</span>{" "}
-            addresses, network by network, in address order. In the print dialog pick A4 and no margins.
+            <Trans t={t} i18nKey="sheet.summary" count={total} values={{ rows }} components={{ mono: <span className="font-mono text-default-600" /> }} />
           </p>
         )}
       </div>
@@ -137,12 +136,12 @@ export function IpSheet({ model, sites, version }: { model: InfraModel; sites: S
         ) : failed ? (
           <EmptyState
             icon={<ListOrdered size={22} aria-hidden />}
-            title="Couldn't load the addresses"
+            title={t("sheet.loadFailed")}
             description={(failed.error as Error).message}
-            action={{ label: "Retry", icon: <RefreshCw size={14} />, onClick: () => [wifisQ, ...addressQs].forEach((q) => void q.refetch()) }}
+            action={{ label: t("common:actions.retry"), icon: <RefreshCw size={14} />, onClick: () => [wifisQ, ...addressQs].forEach((q) => void q.refetch()) }}
           />
         ) : !networks.length ? (
-          <EmptyState icon={<ListOrdered size={22} aria-hidden />} title="No networks here" description="The sheet lists the addresses of a site's networks." />
+          <EmptyState icon={<ListOrdered size={22} aria-hidden />} title={t("sheet.noNetworks")} description={t("sheet.noNetworksHint")} />
         ) : (
           <div className="mx-auto" style={{ width: MM.pageW * PX_PER_MM * scale, height: (total * (MM.pageH * PX_PER_MM + PAGE_GAP) - PAGE_GAP) * scale }}>
             <div className="flex origin-top-left flex-col" style={{ gap: PAGE_GAP, transform: `scale(${scale})`, width: MM.pageW * PX_PER_MM }}>
@@ -165,18 +164,20 @@ export function IpSheet({ model, sites, version }: { model: InfraModel; sites: S
 }
 
 function TagMark({ tag, inverse }: { tag: Tag; inverse?: boolean }) {
+  const { t } = useTranslation(["infrastructure", "common"]);
   return (
     <span
       className={`inline-block rounded-[0.8mm] border border-black font-mono font-semibold ${inverse ? "bg-black text-white" : ""}`}
       style={{ fontSize: mm(2.1), lineHeight: 1.25, padding: "0 0.7mm", borderWidth: "0.2mm", marginRight: "0.6mm" }}
     >
-      {tag}
+      {t(`sheet.tags.${tag}`)}
     </span>
   );
 }
 
 /** One A4 page, black on white, in millimetres — never themed. */
 function Page({ sheet, page, n, of, printed, version, mac }: { sheet: SiteSheet; page: SheetPage; n: number; of: number; printed: string; version: string | null; mac: boolean }) {
+  const { t } = useTranslation(["infrastructure", "common"]);
   // The site's own page, not this sheet again: what a phone in front of the wall wants (#265).
   const url = `${window.location.origin}/sites/${sheet.site.id}`;
   const count = sheet.networks.length;
@@ -195,16 +196,15 @@ function Page({ sheet, page, n, of, printed, version, mac }: { sheet: SiteSheet;
             {sheet.site.name}
           </h2>
           <p style={{ fontSize: mm(2.8), marginTop: mm(1.2) }}>
-            IP addresses · {count} {count === 1 ? "network" : "networks"}
-            {page.first ? "" : " · cont."}
+            {page.first ? t("sheet.heading", { count }) : t("sheet.headingCont", { count })}
           </p>
         </div>
         <div className="text-right" style={{ fontSize: mm(2.5), lineHeight: 1.45 }}>
-          Printed <b style={{ fontSize: mm(3) }}>{printed}</b>
+          <Trans t={t} i18nKey="sheet.printed" values={{ date: printed }} components={{ b: <b style={{ fontSize: mm(3) }} /> }} />
           <br />
-          Page {n} of {of}
+          {t("sheet.pageOf", { n, of })}
           <br />
-          Scan to open the site →
+          {t("sheet.scan")}
         </div>
         <QRCodeSVG value={url} level="M" marginSize={0} style={{ width: mm(13.5), height: mm(13.5), flex: "none" }} />
       </header>
@@ -224,8 +224,12 @@ function Page({ sheet, page, n, of, printed, version, mac }: { sheet: SiteSheet;
 
       <footer className="flex shrink-0 items-end justify-between" style={{ height: mm(MM.foot), borderTop: "0.2mm solid #000", fontSize: mm(2.3), gap: mm(4) }}>
         <span>
-          <TagMark tag="GW" inverse /> gateway · <TagMark tag="RTR" /> router · <TagMark tag="SW" /> switch · <TagMark tag="AP" /> access point · <TagMark tag="VIP" />{" "}
-          floating · <TagMark tag="VM" /> virtual machine · <TagMark tag="RES" /> reserved
+          {TAGS.map((tag, i) => (
+            <span key={tag}>
+              {i > 0 && " · "}
+              <TagMark tag={tag} inverse={tag === "GW"} /> {t(`sheet.legend.${tag}`)}
+            </span>
+          ))}
         </span>
         <span className="shrink-0 text-right">
           {madeWith(version)}
@@ -254,28 +258,29 @@ function StripBox({ label, value, line, first }: { label: string; value: ReactNo
 /** "WPA2 5 GHz", "open 2.4/5 GHz": one SSID's line in the strip. */
 const wifiLine = (w: { security: string | null; band: string | null }) => {
   const bands = parseBands(w.band).map(bandNumber).join("/");
-  return [w.security ?? "open", bands && `${bands} GHz`].filter(Boolean).join(" ");
+  return [w.security ?? i18n.t("infrastructure:sheet.strip.open"), bands && i18n.t("infrastructure:sheet.strip.ghz", { bands })].filter(Boolean).join(" ");
 };
 
 /** The way out, first page only: the public address, the router (or the
  *  bare gateway, said as such), DNS, the SSIDs — each only when recorded. */
 function WayOutStrip({ sheet }: { sheet: SiteSheet }) {
+  const { t } = useTranslation(["infrastructure", "common"]);
   const w = sheet.wayOut;
   const boxes: { key: string; label: string; value: ReactNode; line: ReactNode }[] = [];
-  if (w.internet) boxes.push({ key: "i", label: "Internet", value: w.internet.address, line: w.internet.line });
+  if (w.internet) boxes.push({ key: "i", label: t("scene.internet"), value: w.internet.address, line: w.internet.line });
   if (w.routers.length)
-    boxes.push({ key: "r", label: w.routers.length > 1 ? "Routers" : "Router", value: compactAddresses(w.routers.map((r) => r.address)), line: w.routers.map((r) => r.name).join(" · ") });
-  else if (w.gateways.length) boxes.push({ key: "g", label: w.gateways.length > 1 ? "Gateways" : "Gateway", value: compactAddresses(w.gateways), line: "no router recorded" });
-  if (w.dns.length) boxes.push({ key: "d", label: "DNS", value: compactAddresses(w.dns.map((d) => d.address)), line: w.dns.map((d) => d.name ?? "—").join(" · ") });
+    boxes.push({ key: "r", label: t("sheet.strip.routers", { count: w.routers.length }), value: compactAddresses(w.routers.map((r) => r.address)), line: w.routers.map((r) => r.name).join(" · ") });
+  else if (w.gateways.length) boxes.push({ key: "g", label: t("sheet.strip.gateways", { count: w.gateways.length }), value: compactAddresses(w.gateways), line: t("sheet.strip.noRouter") });
+  if (w.dns.length) boxes.push({ key: "d", label: t("sheet.strip.dns"), value: compactAddresses(w.dns.map((d) => d.address)), line: w.dns.map((d) => d.name ?? "—").join(" · ") });
   if (w.wifis.length)
     boxes.push({
       key: "w",
-      label: "Wi-Fi",
+      label: t("common:entities.wifi"),
       value: <span className="font-sans">{w.wifis.map((x) => x.ssid).join(" · ")}</span>,
       // What each one is, never its password (#313): that is printed from the Wi-Fi's page.
       line: w.wifis.map(wifiLine).join(" · "),
     });
-  if (!boxes.length) boxes.push({ key: "n", label: "Way out", value: "—", line: "no public address, router, gateway or DNS recorded" });
+  if (!boxes.length) boxes.push({ key: "n", label: t("sheet.strip.wayOut"), value: "—", line: t("sheet.strip.nothing") });
   return (
     <div className="flex shrink-0 overflow-hidden" style={{ height: mm(MM.strip), marginBottom: mm(MM.stripGap), border: "0.4mm solid #000", borderRadius: mm(2) }}>
       {boxes.map((b, i) => (
@@ -286,25 +291,19 @@ function WayOutStrip({ sheet }: { sheet: SiteSheet }) {
 }
 
 function NetHead({ net, cont }: { net: SheetNetwork; cont?: boolean }) {
+  const { t } = useTranslation(["infrastructure", "common"]);
   const n = net.network;
   const meta: ReactNode[] = [
     n.gateway ? (
-      <>
-        gw <b className="font-mono font-semibold">{n.gateway}</b>
-      </>
+      <Trans t={t} i18nKey="sheet.net.gw" values={{ gw: n.gateway }} components={{ b: <b className="font-mono font-semibold" /> }} />
     ) : (
-      "no gateway"
+      t("sheet.net.noGateway")
     ),
   ];
-  if (n.dhcp_dns?.length) meta.push(`DNS ${n.dhcp_dns.join(", ")}`);
-  if (n.dhcp_start && n.dhcp_end) meta.push(`DHCP ${hostPart(n.dhcp_start, n.subnet)}–${hostPart(n.dhcp_end, n.subnet)}`);
-  if (net.ssid)
-    meta.push(
-      <>
-        Wi-Fi <b>{net.ssid}</b>
-      </>
-    );
-  const name = [n.description, cont ? "cont." : null].filter(Boolean).join(" · ");
+  if (n.dhcp_dns?.length) meta.push(t("sheet.net.dns", { list: n.dhcp_dns.join(", ") }));
+  if (n.dhcp_start && n.dhcp_end) meta.push(t("sheet.net.dhcp", { from: hostPart(n.dhcp_start, n.subnet), to: hostPart(n.dhcp_end, n.subnet) }));
+  if (net.ssid) meta.push(<Trans t={t} i18nKey="sheet.net.wifi" values={{ ssid: net.ssid }} components={{ b: <b /> }} />);
+  const name = [n.description, cont ? t("sheet.cont") : null].filter(Boolean).join(" · ");
   return (
     <div style={{ paddingTop: mm(MM.netTop) }}>
       <div className="flex items-center bg-black text-white" style={{ height: mm(MM.netBar), padding: `0 ${mm(1.8)}`, gap: mm(2), borderRadius: mm(1) }}>
@@ -335,6 +334,7 @@ function NetHead({ net, cont }: { net: SheetNetwork; cont?: boolean }) {
 }
 
 function SheetItem({ item, mac }: { item: Item; mac: boolean }) {
+  const { t } = useTranslation(["infrastructure", "common"]);
   switch (item.kind) {
     case "head":
       return <NetHead net={item.net} />;
@@ -345,7 +345,7 @@ function SheetItem({ item, mac }: { item: Item; mac: boolean }) {
     case "empty":
       return (
         <div className="italic" style={{ height: mm(item.h), fontSize: mm(2.4), padding: `${mm(0.9)} ${mm(1.8)} 0` }}>
-          No address recorded
+          {t("sheet.net.noAddress")}
         </div>
       );
     case "dhcp":

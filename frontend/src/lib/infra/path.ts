@@ -1,6 +1,7 @@
 import type { ApplianceOverview, HostOverview, HostOverviewInterface, OverviewPort } from "@/api/schemas";
 import { currentNodeId } from "@/lib/hostTree";
-import { cableColor, COL, Drawing, textW, vlanColor } from "@/lib/infra/draw";
+import i18n from "@/i18n";
+import { applianceKindLabel, cableColor, COL, Drawing, hostKindLabel, textW, vlanColor } from "@/lib/infra/draw";
 import type { HostCable, InfraModel, SiteModel } from "@/lib/infra/model";
 import { resolvePanel } from "@/lib/panelLayout";
 import { portTag } from "@/lib/ports";
@@ -114,25 +115,49 @@ export function hostPath(m: InfraModel, s: SiteModel, h: HostOverview) {
   const meet = chains.length > 1 ? chains[0].find((a) => chains.every((c) => c.some((x) => x.id === a.id))) ?? null : null;
   // the answer line
   const bond = isBond(cables);
-  const chain = via && carried.length ? `${via.names.join(" → ")}${bond ? `, a bond of ${cables.map((c) => c.ifName).join(" + ")}` : ""}` : null;
-  const its = node ? "its node's" : "its";
+  const names = via?.names.join(" → ") ?? "";
+  const chain = via && carried.length ? (bond ? i18n.t("infrastructure:path.note.chainBond", { chain: names, members: cables.map((c) => c.ifName).join(" + ") }) : names) : null;
   const net = iface?.network ? m.networkById.get(iface.network.id) : undefined;
   const answer: PathAnswer = {
     host: h,
     node,
-    ip: iface?.ip ? `${iface.ip}/${net?.subnet.split("/")[1] ?? ""}` : iface?.addressing === "dhcp" ? `DHCP · ${net?.subnet ?? ""}` : "no address",
+    ip: iface?.ip
+      ? `${iface.ip}/${net?.subnet.split("/")[1] ?? ""}`
+      : iface?.addressing === "dhcp"
+        ? i18n.t("infrastructure:path.dhcpOn", { subnet: net?.subnet ?? "" })
+        : i18n.t("infrastructure:path.noAddress"),
     vlan: iface?.network?.vlan ?? null,
     gateway: net?.gateway ?? null,
     hops: cables.length ? Math.max(0, ...hops.map((x) => x.col)) + (router?.ports.some((p) => p.role === "wan") ? 1 : 0) : null,
     note: !cables.length
       ? h.kind === "virtual" && !node
-        ? "Its current node is unknown, so there is no cable to follow."
-        : "No cable recorded for it, so there is no path to draw."
+        ? i18n.t("infrastructure:path.note.nodeUnknown")
+        : i18n.t("infrastructure:path.note.noCable")
       : firsts.length > 1
-        ? `${firsts.length} independent paths${meet ? `, they meet at ${meet.name}` : ""}.`
-        : chain
-          ? `Through ${chain}${others.length ? `, ${cables.length} of ${its} ${all.length} cables` : ""}${router ? "" : " · no router recorded beyond it"}.`
-          : `${cables.length} ${cables.length === 1 ? "link" : "links"} from ${node ? "its node" : "it"}${bond ? " (a bond)" : ""}${cables.length > 1 ? " · which one carries the address is not recorded" : ""}${router ? "" : " · no router recorded beyond it"}.`,
+        ? meet
+          ? i18n.t("infrastructure:path.note.independentMeet", { count: firsts.length, name: meet.name })
+          : i18n.t("infrastructure:path.note.independent", { count: firsts.length })
+        : i18n.t("infrastructure:path.note.end", {
+            text: [
+              chain
+                ? !others.length
+                  ? i18n.t("infrastructure:path.note.through", { chain })
+                  : node
+                    ? i18n.t("infrastructure:path.note.throughShareNode", { chain, n: cables.length, count: all.length })
+                    : i18n.t("infrastructure:path.note.throughShare", { chain, n: cables.length, count: all.length })
+                : node
+                  ? bond
+                    ? i18n.t("infrastructure:path.note.linksNodeBond", { count: cables.length })
+                    : i18n.t("infrastructure:path.note.linksNode", { count: cables.length })
+                  : bond
+                    ? i18n.t("infrastructure:path.note.linksBond", { count: cables.length })
+                    : i18n.t("infrastructure:path.note.links", { count: cables.length }),
+              !chain && cables.length > 1 ? i18n.t("infrastructure:path.note.whichCarries") : null,
+              router ? null : i18n.t("infrastructure:path.note.noRouterBeyond"),
+            ]
+              .filter(Boolean)
+              .join(" · "),
+          }),
   };
   return { answer, start, cables, others, chain: via && carried.length ? via.names : null, hops, edges, router };
 }
@@ -144,7 +169,7 @@ export function drawPath(d: Drawing, m: InfraModel, s: SiteModel, h: HostOvervie
   const W = {
     host: Math.max(380, textW(h.hostname, answer.node ? 26 : 32) + 80, answer.node ? textW(answer.node.hostname, 32) + 50 : 0, textW(answer.ip, 22) + 50),
     switch: Math.max(540, applW),
-    router: Math.max(400, applW, answer.gateway ? textW(`gateway ${answer.gateway} · VLAN ${answer.vlan ?? ""}`, 17) + 80 : 0),
+    router: Math.max(400, applW, answer.gateway ? textW(i18n.t("infrastructure:path.gatewayVlan", { gw: answer.gateway, vlan: answer.vlan ?? "" }), 17) + 80 : 0),
     ap: Math.max(360, applW),
     internet: 300,
   };
@@ -217,7 +242,7 @@ export function drawPath(d: Drawing, m: InfraModel, s: SiteModel, h: HostOvervie
       d.rect({ x: xs[c.col - 1], y: c.span ? y + 15 : y + 6 + (c.row - 1) * 16, width: 14, height: 12, strokeColor: isWan ? COL.wan : k ?? "#a1a1aa", backgroundColor: k ?? (off ? COL.hair : COL.white), strokeWidth: k ? 2 : 1 });
     }
     const on = a.ports.filter((p) => cableCol.has(p.id) || wanIds.has(p.id));
-    run(x + 22, y + 66, [["ports on this path: ", COL.mute], ...on.flatMap((p, i): [string, string][] => [
+    run(x + 22, y + 66, [[i18n.t("infrastructure:path.portsOnPath"), COL.mute], ...on.flatMap((p, i): [string, string][] => [
       ...(i ? [[", ", COL.mute] as [string, string]] : []),
       [p.role === "mgmt" ? "MGMT" : String(p.number), cableCol.get(p.id) ?? COL.mute],
     ])], 17);
@@ -227,7 +252,7 @@ export function drawPath(d: Drawing, m: InfraModel, s: SiteModel, h: HostOvervie
     const { x, y, w, h: hh } = box.get(n.key)!;
     if (n.kind === "internet") {
       d.ellipse({ x, y, width: w, height: hh, strokeColor: COL.mute, backgroundColor: "#f4f4f5", fillStyle: "hachure", strokeStyle: "dashed" });
-      d.label(x + w / 2, y + 50, "Internet", { size: 32, color: COL.ink });
+      d.label(x + w / 2, y + 50, i18n.t("infrastructure:scene.internet"), { size: 32, color: COL.ink });
       continue;
     }
     if (n.kind === "host") {
@@ -235,33 +260,33 @@ export function drawPath(d: Drawing, m: InfraModel, s: SiteModel, h: HostOvervie
       d.rect({ x, y, width: w, height: hh, strokeColor: vc, backgroundColor: COL.white, strokeWidth: 2 });
       if (answer.node) {
         d.text({ x: x + 22, y: y + 16, text: answer.node.hostname, size: 32, link: `/hosts/${answer.node.id}` });
-        d.text({ x: x + 22, y: y + 58, text: "physical · the node it runs on", size: 16, color: COL.mute });
+        d.text({ x: x + 22, y: y + 58, text: i18n.t("infrastructure:path.physicalNode"), size: 16, color: COL.mute });
         d.rect({ x: x + 22, y: y + 96, width: w - 44, height: 110, strokeColor: vc, backgroundColor: COL.vmBg, strokeWidth: 2 });
         d.text({ x: x + 40, y: y + 108, text: `${h.hostname} · VM`, size: 26, link: `/hosts/${h.id}` });
         d.text({ x: x + 40, y: y + 146, text: `${answer.ip}${answer.vlan != null ? ` · VLAN ${answer.vlan}` : ""}`, size: 16, color: COL.mute });
-        if (chain) run(x + 40, y + 172, [["via ", COL.mute], ...chain.flatMap((n, i): [string, string][] => [...(i ? [[" → ", COL.mute] as [string, string]] : []), [n, nicCol.get(n) ?? COL.mute]])], 14);
+        if (chain) run(x + 40, y + 172, [[i18n.t("infrastructure:path.via"), COL.mute], ...chain.flatMap((n, i): [string, string][] => [...(i ? [[" → ", COL.mute] as [string, string]] : []), [n, nicCol.get(n) ?? COL.mute]])], 14);
         // every cable of the node, the ones off the path grey
         const nodeCables = [...cables, ...others];
-        run(x + 22, y + 226, [[`${nodeCables.length} ${nodeCables.length === 1 ? "cable" : "cables"}: ${nodeCables.length ? "" : "none recorded"}`, COL.mute], ...nics(nodeCables.map((c) => c.ifName))], 16);
+        run(x + 22, y + 226, [[`${i18n.t("infrastructure:path.nodeCables", { count: nodeCables.length })}${nodeCables.length ? "" : i18n.t("infrastructure:path.noneRecorded")}`, COL.mute], ...nics(nodeCables.map((c) => c.ifName))], 16);
       } else {
         d.rect({ x, y, width: 12, height: hh, strokeColor: vc, backgroundColor: vc, roundness: null });
         d.text({ x: x + 24, y: y + 16, text: h.hostname, size: 32, link: `/hosts/${h.id}` });
-        d.text({ x: x + 24, y: y + 58, text: `${h.kind}${h.description ? ` · ${h.description}` : ""}`, size: 16, color: COL.mute });
+        d.text({ x: x + 24, y: y + 58, text: [hostKindLabel(h.kind), h.description].filter(Boolean).join(" · "), size: 16, color: COL.mute });
         d.text({ x: x + 24, y: y + 96, text: answer.ip, size: 22, color: COL.net });
-        d.text({ x: x + 24, y: y + 132, text: answer.vlan != null ? `VLAN ${answer.vlan}` : "no VLAN", size: 18, color: vc });
-        run(x + 24, y + 158, [["NICs: ", COL.mute], ...nics(start.interfaces.filter((i) => !i.represents_bond_id).map((i) => i.label))], 14);
+        d.text({ x: x + 24, y: y + 132, text: answer.vlan != null ? `VLAN ${answer.vlan}` : i18n.t("infrastructure:scene.noVlan"), size: 18, color: vc });
+        run(x + 24, y + 158, [[i18n.t("infrastructure:path.nics"), COL.mute], ...nics(start.interfaces.filter((i) => !i.represents_bond_id).map((i) => i.label))], 14);
       }
       continue;
     }
     const a = m.applianceById.get(n.key)!;
     d.rect({ x, y, width: w, height: hh, strokeColor: COL.appl, backgroundColor: COL.applBg, strokeWidth: 2 });
     d.text({ x: x + 22, y: y + 16, text: a.name, size: 34, link: `/appliances/${a.id}` });
-    d.text({ x: x + 22, y: y + 62, text: a.model ?? a.kind, size: 17, color: COL.mute });
+    d.text({ x: x + 22, y: y + 62, text: a.model ?? applianceKindLabel(a.kind), size: 17, color: COL.mute });
     let ry = y + 108;
     if (a.ports.length) { panelAt(a, x, ry, w); ry += 98; }
     if (a.kind === "router" && answer.gateway) {
       d.rect({ x: x + 22, y: ry, width: w - 44, height: 56, strokeColor: COL.net, backgroundColor: "#eef2ff" });
-      d.text({ x: x + 36, y: ry + 16, text: `gateway ${answer.gateway}${answer.vlan != null ? ` · VLAN ${answer.vlan}` : ""}`, size: 17, color: COL.net });
+      d.text({ x: x + 36, y: ry + 16, text: answer.vlan != null ? i18n.t("infrastructure:path.gatewayVlan", { gw: answer.gateway, vlan: answer.vlan }) : i18n.t("infrastructure:path.gateway", { gw: answer.gateway }), size: 17, color: COL.net });
     }
   }
 
@@ -335,17 +360,17 @@ export function drawPath(d: Drawing, m: InfraModel, s: SiteModel, h: HostOvervie
     join(
       "host", aid,
       cs.map((c) => cableCol.get(c.port.id) ?? OFF),
-      cs.map((c) => (offIds.has(c.port.id) ? `${to(c)} · not on this path` : to(c))),
-      lag ? `bond · ${cs.length} links` : !on.length ? "" : on.length === 1 && on[0].vlan != null ? `VLAN ${on[0].vlan}` : "",
+      cs.map((c) => (offIds.has(c.port.id) ? i18n.t("infrastructure:path.offPath", { cable: to(c) }) : to(c))),
+      lag ? i18n.t("infrastructure:path.bondLinks", { count: cs.length }) : !on.length ? "" : on.length === 1 && on[0].vlan != null ? `VLAN ${on[0].vlan}` : "",
       lag, false, cs.map((c) => offIds.has(c.port.id)),
     );
   }
   for (const e of edges) {
     // a LAG only when recorded: both ports of every link in an appliance bond
     const lag = e.ports.length > 1 && e.ports.every(([p, q]) => p.bond_id && q.bond_id);
-    join(e.from, e.to, e.ports.map(([p]) => cableCol.get(p.id)!), e.ports.map(([p, q]) => `${portTag(p)} ⇄ ${portTag(q)}`), lag ? `LAG · ${e.ports.length} links` : e.ports.length > 1 ? `${e.ports.length} links` : "uplink", lag);
+    join(e.from, e.to, e.ports.map(([p]) => cableCol.get(p.id)!), e.ports.map(([p, q]) => `${portTag(p)} ⇄ ${portTag(q)}`), lag ? i18n.t("infrastructure:path.lagLinks", { count: e.ports.length }) : e.ports.length > 1 ? i18n.t("infrastructure:path.links", { count: e.ports.length }) : "uplink", lag);
   }
-  if (router && wans.length) join(router.id, "net", wans.map(() => COL.mute), wans.map((w) => portTag(w, "WAN ")), "to the provider", false, true);
+  if (router && wans.length) join(router.id, "net", wans.map(() => COL.mute), wans.map((w) => portTag(w, "WAN ")), i18n.t("infrastructure:path.toProvider"), false, true);
   if (!cables.length) {
     const b = box.get("host")!;
     d.text({ x: vertical ? b.x : b.x + b.w + 60, y: vertical ? b.y + b.h + 60 : b.y + b.h / 2 - 20, text: answer.note, size: 24, color: COL.mute });
@@ -354,8 +379,8 @@ export function drawPath(d: Drawing, m: InfraModel, s: SiteModel, h: HostOvervie
   // the logo + title, in the corner
   const minX = Math.min(...[...box.values()].map((b) => b.x)), minY = Math.min(...[...box.values()].map((b) => b.y));
   d.image(minX, minY - 184, 90);
-  d.text({ x: minX + 110, y: minY - 174, text: `path of ${h.hostname}`, size: 36 });
-  d.text({ x: minX + 110, y: minY - 124, text: `${s.site.name} · read-only, from the inventory`, size: 16, color: COL.mute });
+  d.text({ x: minX + 110, y: minY - 174, text: i18n.t("infrastructure:path.title", { host: h.hostname }), size: 36 });
+  d.text({ x: minX + 110, y: minY - 124, text: i18n.t("infrastructure:scene.fromInventory", { facts: s.site.name }), size: 16, color: COL.mute });
   d.sign(minX + 110, minY - 98, 16);
   return answer;
 }

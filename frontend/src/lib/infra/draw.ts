@@ -6,6 +6,9 @@
  * scene serves both themes and both exports.
  */
 
+import type { ApplianceKind, HostKind } from "@/api/schemas";
+import i18n from "@/i18n";
+
 export type El = Record<string, unknown> & { id: string; type: string; x: number; y: number; width: number; height: number };
 
 export const COL = {
@@ -43,13 +46,20 @@ export const vlanColor = (vlan: number | null | undefined) =>
 const CABLE_PALETTE = ["#2563eb", "#e11d48", "#16a34a", "#ca8a04", "#db2777", "#65a30d", "#92400e", "#1e3a8a"];
 export const cableColor = (n: number) => CABLE_PALETTE[n % CABLE_PALETTE.length];
 
+/** An appliance's / a host's kind as the drawings print it. */
+export const applianceKindLabel = (k: ApplianceKind) => i18n.t(`infrastructure:scene.applianceKind.${k}`);
+export const hostKindLabel = (k: HostKind) => i18n.t(`infrastructure:scene.hostKind.${k}`);
+
 export const LOGO_FILE_ID = "ipmaze-logo";
 /** Where an exported drawing says it came from (#221). */
 export const PROJECT_URL = "https://github.com/amaze-labs/IPMaze";
 
 /** The signature of every Infrastructure output (#221, #266): a drawing's
  *  header and the printed IP sheet's footer. No version → no version. */
-export const madeWith = (version: string | null) => `Made with IPMaze${version ? ` ${version}` : ""} · ${PROJECT_URL.replace(/^https:\/\//, "")}`;
+export const madeWith = (version: string | null) => {
+  const url = PROJECT_URL.replace(/^https:\/\//, "");
+  return version ? i18n.t("infrastructure:scene.madeWith", { version, url }) : i18n.t("infrastructure:scene.madeWithNoVersion", { url });
+};
 
 /** Width of a one-line text in Excalifont, a little generous: boxes are
  *  sized from it so a name is never cut or spills out of its box. */
@@ -187,7 +197,7 @@ export class Drawing {
 
   cloud(cx: number, y: number, sub?: string): El {
     const e = this.ellipse({ x: cx - 140, y, width: 280, height: 104, strokeColor: COL.mute, backgroundColor: "#f4f4f5", fillStyle: "hachure", strokeStyle: "dashed" });
-    this.label(cx, y + 30, "Internet", { size: 26, color: COL.mute });
+    this.label(cx, y + 30, i18n.t("infrastructure:scene.internet"), { size: 26, color: COL.mute });
     if (sub) this.label(cx, y + 66, sub, { size: 14 });
     return e;
   }

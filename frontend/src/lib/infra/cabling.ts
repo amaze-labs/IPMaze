@@ -1,6 +1,7 @@
 import type { ApplianceOverview, HostOverview, OverviewPort, PortPeer } from "@/api/schemas";
 import { isCopper, peerLabel } from "@/lib/appliances";
-import { COL, Drawing, textW, vlanColor } from "@/lib/infra/draw";
+import i18n from "@/i18n";
+import { applianceKindLabel, COL, Drawing, textW, vlanColor } from "@/lib/infra/draw";
 import type { HostCable, InfraModel, SiteModel, WifiClient } from "@/lib/infra/model";
 import { resolvePanel, type Cell } from "@/lib/panelLayout";
 import { portName, portTag } from "@/lib/ports";
@@ -68,7 +69,7 @@ interface BoxSize { w: number; h: number; chipW: number; perRow: number }
  *  joined to each. */
 const wanPorts = (a: ApplianceOverview) => (a.kind === "router" ? a.ports.filter((p) => p.role === "wan") : []);
 const wanTags = (wans: OverviewPort[]) => wans.map((w) => portTag(w, "WAN ")).join(" · ");
-const cableSub = (c: HostCable) => `${c.port.role === "mgmt" && !c.port.label ? "MGMT" : portTag(c.port, "p")} · ${c.ifName}${c.vlan != null ? ` · VLAN ${c.vlan}` : ""}`;
+const cableSub = (c: HostCable) => `${c.port.role === "mgmt" && !c.port.label ? "MGMT" : portTag(c.port, i18n.t("infrastructure:cabling.portPrefix"))} · ${c.ifName}${c.vlan != null ? ` · VLAN ${c.vlan}` : ""}`;
 
 /** A host box as wide as ITS texts, its VMs two (three past six) per row. */
 function hostSize(s: SiteModel, h: HostOverview, c: HostCable): BoxSize {
@@ -81,10 +82,11 @@ function hostSize(s: SiteModel, h: HostOverview, c: HostCable): BoxSize {
 }
 
 const applWhere = (port: OverviewPort | null, a: ApplianceOverview, far: PortPeer | null) =>
-  port ? portName(port, a.kind, { lower: true }) : far ? `→ ${peerLabel(far)}` : "not cabled";
+  port ? portName(port, a.kind, { lower: true }) : far ? `→ ${peerLabel(far)}` : i18n.t("infrastructure:cabling.notCabled");
 
 /** The head of an AP's Wi-Fi box: `Wi-Fi home-wifi · 3`. */
-const wifiHead = (clients: WifiClient[]) => `Wi-Fi ${[...new Set(clients.map((c) => c.ssid))].join(" · ")} · ${clients.length}`;
+const wifiHead = (clients: WifiClient[]) =>
+  i18n.t("infrastructure:cabling.wifiHead", { ssids: [...new Set(clients.map((c) => c.ssid))].join(" · "), n: clients.length });
 
 /** An appliance box; an AP also holds a Wi-Fi box with the clients that
  *  reach the site through it alone. */
@@ -92,7 +94,7 @@ function applSize(a: ApplianceOverview, where: string, clients: WifiClient[] = [
   const perRow = clients.length > 1 ? 2 : 1;
   const chip = Math.max(60, ...clients.map((c) => textW(c.host.hostname, 11) + 16));
   const head = clients.length ? textW(wifiHead(clients), 12) + 36 : 0;
-  const w = Math.min(720, Math.max(150, textW(a.name, 26) + 32, textW(a.model ?? a.kind, 15) + 32, textW(where, 14) + 32, head, clients.length ? perRow * (chip + 6) + 38 : 0));
+  const w = Math.min(720, Math.max(150, textW(a.name, 26) + 32, textW(a.model ?? applianceKindLabel(a.kind), 15) + 32, textW(where, 14) + 32, head, clients.length ? perRow * (chip + 6) + 38 : 0));
   const inner = 30 + Math.ceil(clients.length / perRow) * 24 + 4;
   return { w, h: clients.length ? 102 + inner + 12 : 110, chipW: Math.min(chip, (w - 38) / perRow - 6), perRow };
 }
@@ -116,8 +118,8 @@ export function drawCablingSite(d: Drawing, m: InfraModel, s: SiteModel): string
     }
     const key = `${c.wifiId}:${aps.map((a) => a.id).sort().join(",") || (c.apId ?? "none")}`;
     const title = aps.length
-      ? `${c.ssid} · roams across ${aps.map((a) => a.name).join(" + ")}`
-      : `on Wi-Fi ${c.ssid} · ${c.apName ?? "no AP recorded"}`;
+      ? i18n.t("infrastructure:cabling.roamsAcross", { ssid: c.ssid, aps: aps.map((a) => a.name).join(" + ") })
+      : i18n.t("infrastructure:cabling.onWifi", { ssid: c.ssid, ap: c.apName ?? i18n.t("infrastructure:cabling.noApRecorded") });
     const g = roaming.get(key) ?? { title, aps, hosts: [] };
     if (!g.hosts.includes(c.host)) g.hosts.push(c.host);
     roaming.set(key, g);
@@ -184,12 +186,13 @@ export function drawCablingSite(d: Drawing, m: InfraModel, s: SiteModel): string
   }
 
   // ---- each column: its panel, its fans ------------------------------------
+  const panelNote = i18n.t("infrastructure:cabling.panelAsDrawn");
+  const inUse = (a: ApplianceOverview) => i18n.t("infrastructure:cabling.portsInUse", { used: a.ports.filter((p) => p.peer).length, total: a.ports.length });
   const cols: Column[] = order.map((a) => {
     const panel = resolvePanel(a.ports, a.panel_layout);
     const here = occ.get(a.id)!;
     // the panel starts past the column's own texts (drawn 18 in), never on them
-    const used = `${a.ports.filter((p) => p.peer).length}/${a.ports.length} ports in use`;
-    let x = Math.max(HEAD, 18 + Math.max(textW(a.name, 30), textW(a.model ?? a.kind, 17), textW(used, 15), textW("panel as drawn on its page", 13)) + 30);
+    let x = Math.max(HEAD, 18 + Math.max(textW(a.name, 30), textW(a.model ?? applianceKindLabel(a.kind), 17), textW(inUse(a), 15), textW(panelNote, 13)) + 30);
     const xs = panel.tracks.map((t) => {
       const at = x;
       x += t === "gap" ? GAPW : PCOL;
@@ -429,9 +432,9 @@ export function drawCablingSite(d: Drawing, m: InfraModel, s: SiteModel): string
     // the appliance, its ports as its panel draws them
     d.rect({ x: x0, y: 0, width: c.swW, height: SWH, strokeColor: COL.appl, backgroundColor: COL.applBg, strokeWidth: 2 });
     d.text({ x: x0 + 18, y: 14, text: c.a.name, size: 30, link: `/appliances/${c.a.id}` });
-    d.text({ x: x0 + 18, y: 54, text: c.a.model ?? c.a.kind, size: 17, color: COL.mute });
-    d.text({ x: x0 + 18, y: 96, text: `${c.a.ports.filter((p) => p.peer).length}/${c.a.ports.length} ports in use`, size: 15, color: COL.appl });
-    d.text({ x: x0 + 18, y: 118, text: "panel as drawn on its page", size: 13, color: COL.mute });
+    d.text({ x: x0 + 18, y: 54, text: c.a.model ?? applianceKindLabel(c.a.kind), size: 17, color: COL.mute });
+    d.text({ x: x0 + 18, y: 96, text: inUse(c.a), size: 15, color: COL.appl });
+    d.text({ x: x0 + 18, y: 118, text: panelNote, size: 13, color: COL.mute });
     for (const st of stubs) {
       if (st.x > x0 && st.x < x0 + c.swW) d.line([[st.x, st.y1], [st.x, st.y2]], { strokeColor: st.color, strokeWidth: st.width });
     }
@@ -527,8 +530,8 @@ export function drawCablingSite(d: Drawing, m: InfraModel, s: SiteModel): string
   // them (or with no AP recorded); the rest sit in their AP's box.
   const onAir = new Set(s.wifiClients.map((c) => c.host.id));
   [...roaming.values()].sort((a, b) => a.title.localeCompare(b.title)).forEach((g) => loose(g.title, g.hosts, g.aps));
-  loose("no cable recorded", s.hosts.filter((h) => h.kind === "physical" && !placedHost.has(h.id) && !onAir.has(h.id)));
-  loose("VMs whose node is not drawn here", s.hosts.filter((h) => h.kind === "virtual" && !vmsOnShownNodes.has(h.id)));
+  loose(i18n.t("infrastructure:cabling.noCable"), s.hosts.filter((h) => h.kind === "physical" && !placedHost.has(h.id) && !onAir.has(h.id)));
+  loose(i18n.t("infrastructure:cabling.vmsNodeNotDrawn"), s.hosts.filter((h) => h.kind === "virtual" && !vmsOnShownNodes.has(h.id)));
   // Left over: really uncabled, or (an AP on an AP) cabled to no column.
   let lx = minX;
   for (const a of s.appliances.filter((x) => !bandIds.has(x.id) && !placedAppl.has(x.id))) {
@@ -540,7 +543,13 @@ export function drawCablingSite(d: Drawing, m: InfraModel, s: SiteModel): string
 
   const cables = s.hostCables.length;
   const multi = [...new Set(s.hostCables.map((c) => c.host.id))].filter((id) => s.hostCables.filter((c) => c.host.id === id).length > 1).length;
-  return `${s.appliances.length} appliances · ${s.hosts.length} hosts — ${placedHost.size} cabled with ${cables} cables${multi ? ` (${multi} with more than one)` : ""}`;
+  const facts = {
+    appliances: i18n.t("common:counts.appliances", { count: s.appliances.length }),
+    hosts: i18n.t("common:counts.hosts", { count: s.hosts.length }),
+    cables: i18n.t("infrastructure:cabling.cables", { count: cables }),
+    count: placedHost.size,
+  };
+  return multi ? i18n.t("infrastructure:cabling.summaryMulti", { ...facts, multi }) : i18n.t("infrastructure:cabling.summary", facts);
 }
 
 /** A port as the appliance page draws it (FrontPanel, #215): its fill says
@@ -589,12 +598,12 @@ export function cablingLegend(d: Drawing, x: number, y: number, vlans: (number |
   const port = (o: Partial<Pick<OverviewPort, "peer" | "role" | "poe" | "bond_id">>) =>
     ({ peer: null, role: "access", poe: false, bond_id: null, media: "RJ45", ...o }) as const;
   const items: [string, ReturnType<typeof port>][] = [
-    ["to a host", port({ peer: { kind: "host" } as PortPeer })],
-    ["to an appliance", port({ peer: { kind: "appliance" } as PortPeer })],
-    ["free", port({})],
-    ["PoE", port({ poe: true })],
-    ["LAG", port({ bond_id: "lag" })],
-    ["WAN", port({ role: "wan" })],
+    [i18n.t("infrastructure:cabling.legend.toHost"), port({ peer: { kind: "host" } as PortPeer })],
+    [i18n.t("infrastructure:cabling.legend.toAppliance"), port({ peer: { kind: "appliance" } as PortPeer })],
+    [i18n.t("infrastructure:cabling.legend.free"), port({})],
+    [i18n.t("infrastructure:cabling.legend.poe"), port({ poe: true })],
+    [i18n.t("infrastructure:cabling.legend.lag"), port({ bond_id: "lag" })],
+    [i18n.t("infrastructure:cabling.legend.wan"), port({ role: "wan" })],
   ];
   let lx = x;
   for (const [label, p] of items) {
@@ -606,9 +615,9 @@ export function cablingLegend(d: Drawing, x: number, y: number, vlans: (number |
   const right = Math.max(lx, x + 900);
   let vx = x, vy = y + PH + 26;
   const cables: [string, string, number][] = [
-    ...(links.plain ? [["appliance ⇄ appliance", COL.ink, 3] as [string, string, number]] : []),
-    ...(links.lag ? [["appliance ⇄ appliance, LAG", COL.lag, 4] as [string, string, number]] : []),
-    ...vlans.map((v): [string, string, number] => [v === null ? "no VLAN" : `VLAN ${v}`, vlanColor(v), 4]),
+    ...(links.plain ? [[i18n.t("infrastructure:cabling.legend.link"), COL.ink, 3] as [string, string, number]] : []),
+    ...(links.lag ? [[i18n.t("infrastructure:cabling.legend.linkLag"), COL.lag, 4] as [string, string, number]] : []),
+    ...vlans.map((v): [string, string, number] => [v === null ? i18n.t("infrastructure:scene.noVlan") : `VLAN ${v}`, vlanColor(v), 4]),
   ];
   for (const [label, color, width] of cables) {
     const w = 40 + 10 + textW(label, 20) + 40;
@@ -641,7 +650,7 @@ function hostBox(d: Drawing, s: SiteModel, x: number, y: number, h: HostOverview
 function applBox(d: Drawing, x: number, y: number, a: ApplianceOverview, port: OverviewPort | null, far: PortPeer | null, size: BoxSize, clients: WifiClient[] = []) {
   d.rect({ x, y, width: size.w, height: size.h, strokeColor: COL.appl, backgroundColor: COL.applBg, strokeWidth: 2 });
   d.text({ x: x + 16, y: y + 12, text: a.name, size: 26, link: `/appliances/${a.id}` });
-  d.text({ x: x + 16, y: y + 48, text: a.model ?? a.kind, size: 15, color: COL.mute });
+  d.text({ x: x + 16, y: y + 48, text: a.model ?? applianceKindLabel(a.kind), size: 15, color: COL.mute });
   d.text({ x: x + 16, y: y + 76, text: applWhere(port, a, far), size: 14, color: COL.appl });
   // The clients that reach the site through this AP alone, in its Wi-Fi
   // box: dashed, they hang on no cable.

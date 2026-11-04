@@ -2,6 +2,7 @@ import { useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { QRCodeSVG } from "qrcode.react";
 import { Printer } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 import { Segmented } from "@/components/common/Segmented";
 import { Button } from "@/components/ui/Button";
@@ -29,10 +30,10 @@ const SIZES = {
 } as const;
 type Size = keyof typeof SIZES;
 const SIZE_IDS = Object.keys(SIZES) as Size[];
-const SIZE_HINT: Record<Size, string> = {
-  "62x29": "Brother QL die-cut",
-  "62x100": "Brother QL die-cut",
-  "89x36": "Dymo",
+const SIZE_HINT: Record<Size, "brother" | "dymo"> = {
+  "62x29": "brother",
+  "62x100": "brother",
+  "89x36": "dymo",
 };
 
 /** The sticker, drawn in millimetres: `mm` is one millimetre on screen (a
@@ -110,24 +111,25 @@ export function PrintLabelModal({
   extraLabel: string;
   onClose: () => void;
 }) {
+  const { t } = useTranslation(["infrastructure", "common"]);
   const [size, setSize] = usePersistedChoice<Size>("ipmaze.print.labelSize", SIZE_IDS, "62x29");
   const [show, setShow] = useState<Record<Field, boolean>>({ qr: true, address: true, site: true, extra: true });
   const [w, h] = SIZES[size];
 
   // A switch exists only for what the target has: no blank line to toggle.
   const fields: [Field, string, boolean][] = [
-    ["qr", "QR code to this page", true],
-    ["address", "Address", !!target?.address],
-    ["site", "Site", !!target?.site],
+    ["qr", t("printLabel.qr"), true],
+    ["address", t("common:fields.address"), !!target?.address],
+    ["site", t("common:fields.site"), !!target?.site],
     ["extra", extraLabel, !!target?.extra],
   ];
 
   return (
-    <Modal isOpen={target !== null} onOpenChange={(open) => !open && onClose()} size="4xl" aria-label="Print label">
+    <Modal isOpen={target !== null} onOpenChange={(open) => !open && onClose()} size="4xl" aria-label={t("printLabel.title")}>
       {(close) =>
         target && (
           <>
-            <ModalHeader title="Print label" context={context} />
+            <ModalHeader title={t("printLabel.title")} context={context} />
             <ModalBody className="py-4">
               {/* A grid of its own inside the body, not the body itself: the
                   body is squeezed to the sheet's height on a phone and would
@@ -135,9 +137,9 @@ export function PrintLabelModal({
                   content's height and the body scrolls. */}
               <div className="grid gap-5 sm:grid-cols-[260px_minmax(0,1fr)]">
                 <div className="flex flex-col gap-3">
-                  <ModalSection title="Label size">
+                  <ModalSection title={t("printLabel.size")}>
                     <Segmented
-                      label="Label size"
+                      label={t("printLabel.size")}
                       value={size}
                       onChange={setSize}
                       options={SIZE_IDS.map((id) => ({ id, label: `${SIZES[id][0]} × ${SIZES[id][1]}` }))}
@@ -145,10 +147,10 @@ export function PrintLabelModal({
                       className="self-start"
                     />
                     <p className="-mt-2 text-xs text-default-400">
-                      {w} × {h} mm · {SIZE_HINT[size]}
+                      {t("printLabel.sizeLine", { w, h, hint: t(`printLabel.sizeHints.${SIZE_HINT[size]}`) })}
                     </p>
                   </ModalSection>
-                  <ModalSection title="On the label">
+                  <ModalSection title={t("printLabel.onLabel")}>
                     {fields
                       .filter(([, , has]) => has)
                       .map(([f, text]) => (
@@ -158,7 +160,7 @@ export function PrintLabelModal({
                       ))}
                   </ModalSection>
                   <p className="text-xs leading-relaxed text-default-400">
-                    Printed by the browser: pick the label printer and this size in the print dialog. The QR code opens this page.
+                    {t("printLabel.help")}
                   </p>
                 </div>
                 <div className="flex min-h-[260px] overflow-auto rounded-[18px] bg-default-200/60 p-6 max-sm:order-first">
@@ -174,10 +176,10 @@ export function PrintLabelModal({
             </ModalBody>
             <ModalFooter>
               <Button variant="outline" onPress={close}>
-                Cancel
+                {t("common:actions.cancel")}
               </Button>
               <Button variant="primary" startContent={<Printer size={14} />} onPress={() => window.print()}>
-                Print
+                {t("common:actions.print")}
               </Button>
             </ModalFooter>
             {createPortal(

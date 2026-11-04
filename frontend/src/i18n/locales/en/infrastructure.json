@@ -1,1 +1,245 @@
-{}
+{
+  "page": {
+    "view": "View",
+    "views": {
+      "cabling": "Cabling",
+      "logical": "Logical",
+      "path": "Path",
+      "sheet": "Sheet"
+    },
+    "exports": {
+      "png-light": "PNG · light",
+      "png-dark": "PNG · dark",
+      "svg-light": "SVG · light",
+      "svg-dark": "SVG · dark",
+      "excalidraw": ".excalidraw file"
+    },
+    "canvasTheme": "Canvas theme",
+    "canvasThemes": {
+      "app": "Canvas: follow the app theme",
+      "light": "Canvas: light",
+      "dark": "Canvas: dark"
+    },
+    "sheetAlwaysLight": "The sheet prints on paper, always light",
+    "exportDrawing": "Export the drawing",
+    "export": "Export",
+    "exportAs": "Export as",
+    "pathOfAHost": "path of a host",
+    "findHost": "Find a host",
+    "allSites": "All sites",
+    "sheetHint": "An A4 list of every recorded address, to print and keep by the rack",
+    "drawingHint": "Read-only, drawn from the inventory · click a name to open it",
+    "answer": {
+      "address": "address",
+      "network": "network",
+      "gateway": "gateway",
+      "hops": "hops to the Internet",
+      "vmOn": "A VM on {{node}}."
+    },
+    "loadFailed": "Couldn't load the inventory",
+    "pickHost": "Pick a host",
+    "pickHostHint": "Its path to the Internet is drawn here: its cables, every switch on the way, the router, the WAN."
+  },
+  "canvas": {
+    "pngTooLarge": "The drawing is too large to export as PNG."
+  },
+  "scene": {
+    "internet": "Internet",
+    "madeWith": "Made with IPMaze {{version}} · {{url}}",
+    "madeWithNoVersion": "Made with IPMaze · {{url}}",
+    "fromInventory": "{{facts}} · read-only, from the inventory",
+    "nothingYet": "Nothing recorded here yet.",
+    "siteVpn": "site VPN",
+    "siteVpnIps": "site VPN\n{{ips}}",
+    "siteVpns_one": "{{count}} site VPN",
+    "siteVpns_other": "{{count}} site VPNs",
+    "noVlan": "no VLAN",
+    "cablingTitle": "Infrastructure · cabling",
+    "logicalTitle": "Infrastructure · logical",
+    "applianceKind": {
+      "router": "router",
+      "switch": "switch",
+      "ap": "ap"
+    },
+    "hostKind": {
+      "physical": "physical",
+      "virtual": "virtual"
+    }
+  },
+  "cabling": {
+    "portPrefix": "p",
+    "portsInUse": "{{used}}/{{total}} ports in use",
+    "panelAsDrawn": "panel as drawn on its page",
+    "notCabled": "not cabled",
+    "wifiHead": "Wi-Fi {{ssids}} · {{n}}",
+    "roamsAcross": "{{ssid}} · roams across {{aps}}",
+    "onWifi": "on Wi-Fi {{ssid}} · {{ap}}",
+    "noApRecorded": "no AP recorded",
+    "noCable": "no cable recorded",
+    "vmsNodeNotDrawn": "VMs whose node is not drawn here",
+    "cables_one": "{{count}} cable",
+    "cables_other": "{{count}} cables",
+    "summary_one": "{{appliances}} · {{hosts}} — {{count}} cabled with {{cables}}",
+    "summary_other": "{{appliances}} · {{hosts}} — {{count}} cabled with {{cables}}",
+    "summaryMulti_one": "{{appliances}} · {{hosts}} — {{count}} cabled with {{cables}} ({{multi}} with more than one)",
+    "summaryMulti_other": "{{appliances}} · {{hosts}} — {{count}} cabled with {{cables}} ({{multi}} with more than one)",
+    "legend": {
+      "toHost": "to a host",
+      "toAppliance": "to an appliance",
+      "free": "free",
+      "poe": "PoE",
+      "lag": "LAG",
+      "wan": "WAN",
+      "link": "appliance ⇄ appliance",
+      "linkLag": "appliance ⇄ appliance, LAG"
+    }
+  },
+  "logical": {
+    "gw": "gw {{gw}}",
+    "routedHere": "Networks routed here",
+    "routerNotRecorded": "Router not recorded",
+    "noRouterRecorded": "No router recorded",
+    "notCabledToRouter": "Not cabled to a router"
+  },
+  "path": {
+    "noAddress": "no address",
+    "dhcpOn": "DHCP · {{subnet}}",
+    "note": {
+      "nodeUnknown": "Its current node is unknown, so there is no cable to follow.",
+      "noCable": "No cable recorded for it, so there is no path to draw.",
+      "independent_one": "{{count}} independent paths.",
+      "independent_other": "{{count}} independent paths.",
+      "independentMeet_one": "{{count}} independent paths, they meet at {{name}}.",
+      "independentMeet_other": "{{count}} independent paths, they meet at {{name}}.",
+      "chainBond": "{{chain}}, a bond of {{members}}",
+      "through": "Through {{chain}}",
+      "throughShare_one": "Through {{chain}}, {{n}} of its {{count}} cable",
+      "throughShare_other": "Through {{chain}}, {{n}} of its {{count}} cables",
+      "throughShareNode_one": "Through {{chain}}, {{n}} of its node's {{count}} cable",
+      "throughShareNode_other": "Through {{chain}}, {{n}} of its node's {{count}} cables",
+      "links_one": "{{count}} link from it",
+      "links_other": "{{count}} links from it",
+      "linksNode_one": "{{count}} link from its node",
+      "linksNode_other": "{{count}} links from its node",
+      "linksBond_one": "{{count}} link from it (a bond)",
+      "linksBond_other": "{{count}} links from it (a bond)",
+      "linksNodeBond_one": "{{count}} link from its node (a bond)",
+      "linksNodeBond_other": "{{count}} links from its node (a bond)",
+      "whichCarries": "which one carries the address is not recorded",
+      "noRouterBeyond": "no router recorded beyond it",
+      "end": "{{text}}."
+    },
+    "physicalNode": "physical · the node it runs on",
+    "via": "via ",
+    "nodeCables_one": "{{count}} cable: ",
+    "nodeCables_other": "{{count}} cables: ",
+    "noneRecorded": "none recorded",
+    "nics": "NICs: ",
+    "portsOnPath": "ports on this path: ",
+    "gateway": "gateway {{gw}}",
+    "gatewayVlan": "gateway {{gw}} · VLAN {{vlan}}",
+    "offPath": "{{cable}} · not on this path",
+    "bondLinks_one": "bond · {{count}} link",
+    "bondLinks_other": "bond · {{count}} links",
+    "lagLinks_one": "LAG · {{count}} link",
+    "lagLinks_other": "LAG · {{count}} links",
+    "links_one": "{{count}} link",
+    "links_other": "{{count}} links",
+    "toProvider": "to the provider",
+    "title": "path of {{host}}"
+  },
+  "sheet": {
+    "onTheSheet": "On the sheet",
+    "options": {
+      "vms": {
+        "label": "Virtual machines",
+        "hint": "Listed with the node they run on."
+      },
+      "vips": {
+        "label": "VIPs",
+        "hint": "Floating addresses, with their cluster."
+      },
+      "dhcp": {
+        "label": "DHCP clients",
+        "hint": "By name only: the DHCP server owns their address."
+      },
+      "mac": {
+        "label": "MAC addresses",
+        "hint": "To rebuild DHCP reservations. A sheet on a wall is public."
+      }
+    },
+    "summary_one": "<mono>{{count}}</mono> page of A4 · <mono>{{rows}}</mono> addresses, network by network, in address order. In the print dialog pick A4 and no margins.",
+    "summary_other": "<mono>{{count}}</mono> pages of A4 · <mono>{{rows}}</mono> addresses, network by network, in address order. In the print dialog pick A4 and no margins.",
+    "loadFailed": "Couldn't load the addresses",
+    "noNetworks": "No networks here",
+    "noNetworksHint": "The sheet lists the addresses of a site's networks.",
+    "heading_one": "IP addresses · {{count}} network",
+    "heading_other": "IP addresses · {{count}} networks",
+    "headingCont_one": "IP addresses · {{count}} network · cont.",
+    "headingCont_other": "IP addresses · {{count}} networks · cont.",
+    "printed": "Printed <b>{{date}}</b>",
+    "pageOf": "Page {{n}} of {{of}}",
+    "scan": "Scan to open the site →",
+    "cont": "cont.",
+    "tags": {
+      "GW": "GW",
+      "RTR": "RTR",
+      "SW": "SW",
+      "AP": "AP",
+      "VIP": "VIP",
+      "VM": "VM",
+      "RES": "RES"
+    },
+    "legend": {
+      "GW": "gateway",
+      "RTR": "router",
+      "SW": "switch",
+      "AP": "access point",
+      "VIP": "floating",
+      "VM": "virtual machine",
+      "RES": "reserved"
+    },
+    "strip": {
+      "routers_one": "Router",
+      "routers_other": "Routers",
+      "gateways_one": "Gateway",
+      "gateways_other": "Gateways",
+      "dns": "DNS",
+      "noRouter": "no router recorded",
+      "wayOut": "Way out",
+      "nothing": "no public address, router, gateway or DNS recorded",
+      "open": "open",
+      "ghz": "{{bands}} GHz",
+      "speed": "{{down}} ↓ / {{up}} ↑ Mbit/s"
+    },
+    "net": {
+      "gw": "gw <b>{{gw}}</b>",
+      "noGateway": "no gateway",
+      "dns": "DNS {{list}}",
+      "dhcp": "DHCP {{from}}–{{to}}",
+      "wifi": "Wi-Fi <b>{{ssid}}</b>",
+      "noAddress": "No address recorded"
+    },
+    "rows": {
+      "gateway": "gateway",
+      "reserved": "reserved",
+      "on": "on {{node}}",
+      "aNode": "a node",
+      "anyOf_one": "any of {{count}} node",
+      "anyOf_other": "any of {{count}} nodes"
+    },
+    "onDhcp": "On DHCP · {{n}}"
+  },
+  "printLabel": {
+    "title": "Print label",
+    "size": "Label size",
+    "sizeLine": "{{w}} × {{h}} mm · {{hint}}",
+    "sizeHints": {
+      "brother": "Brother QL die-cut",
+      "dymo": "Dymo"
+    },
+    "onLabel": "On the label",
+    "qr": "QR code to this page",
+    "help": "Printed by the browser: pick the label printer and this size in the print dialog. The QR code opens this page."
+  }
+}

@@ -1,3 +1,4 @@
+import i18n from "@/i18n";
 import { COL, Drawing, textW } from "@/lib/infra/draw";
 import type { InfraModel, SiteModel } from "@/lib/infra/model";
 
@@ -22,7 +23,7 @@ export function drawSites(
   const drawn = sites.map((s) => {
     const from = d.els.length;
     const sub = drawSite(s);
-    if (d.els.length === from) d.text({ x: 0, y: 0, text: "Nothing recorded here yet.", size: 22, color: COL.mute });
+    if (d.els.length === from) d.text({ x: 0, y: 0, text: i18n.t("infrastructure:scene.nothingYet"), size: 22, color: COL.mute });
     const bb = d.bbox(from);
     d.shift(from, -bb.x, -bb.y); // normalise to (0, 0)
     // the box also fits its own title and subtitle (drawn 50 in from its edge)
@@ -65,13 +66,13 @@ export function drawSites(
     if (B.x > A.x + A.w) {
       const ax = A.x + A.w, bx = B.x, mx = (ax + bx) / 2;
       d.line([[ax, ay], [mx, ay], [mx, by], [bx, by]], { strokeWidth: 5, strokeColor: COL.net, strokeStyle: "dashed" });
-      d.text({ x: ax + 50, y: ay - 76, text: `site VPN\n${v.ips}`, size: 26, color: COL.net });
+      d.text({ x: ax + 50, y: ay - 76, text: i18n.t("infrastructure:scene.siteVpnIps", { ips: v.ips }), size: 26, color: COL.net });
     } else {
       // same column: down the right side
       const rx = Math.max(A.x + A.w, B.x + B.w) + 120 + k * 40;
       const [T, U] = A.y < B.y ? [A, B] : [B, A];
       d.line([[T.x + T.w, T.y + T.h - 200], [rx, T.y + T.h - 200], [rx, U.y + 200], [U.x + U.w, U.y + 200]], { strokeWidth: 5, strokeColor: COL.net, strokeStyle: "dashed" });
-      d.text({ x: rx + 20, y: (T.y + T.h + U.y) / 2 - 30, text: `site VPN\n${v.ips}`, size: 26, color: COL.net });
+      d.text({ x: rx + 20, y: (T.y + T.h + U.y) / 2 - 30, text: i18n.t("infrastructure:scene.siteVpnIps", { ips: v.ips }), size: 26, color: COL.net });
     }
   });
   // the title, the logo and the legend above everything
@@ -79,6 +80,7 @@ export function drawSites(
   d.image(0, top - 12, 110);
   d.text({ x: 130, y: top, text: title, size: 48 });
   const vpnCount = m.vpns.filter((v) => boxes.has(v.a) && boxes.has(v.b)).length;
-  d.text({ x: 130, y: top + 66, text: `${sites.length} ${sites.length === 1 ? "site" : "sites"}${sites.length > 1 ? ` · ${vpnCount} site ${vpnCount === 1 ? "VPN" : "VPNs"}` : ""} · read-only, from the inventory`, size: 22, color: COL.mute });
+  const facts = [i18n.t("common:counts.sites", { count: sites.length }), sites.length > 1 ? i18n.t("infrastructure:scene.siteVpns", { count: vpnCount }) : null].filter(Boolean).join(" · ");
+  d.text({ x: 130, y: top + 66, text: i18n.t("infrastructure:scene.fromInventory", { facts }), size: 22, color: COL.mute });
   d.sign(130, top + 104, 20);
 }

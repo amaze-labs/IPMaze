@@ -1,4 +1,5 @@
 import type { HostOverview, Network, NetworkAddress, Wifi } from "@/api/schemas";
+import i18n, { locale } from "@/i18n";
 import { currentNodeId } from "@/lib/hostTree";
 import { ROLE_META } from "@/lib/hostRoles";
 import type { InfraModel, SiteModel } from "@/lib/infra/model";
@@ -115,8 +116,8 @@ function note(a: NetworkAddress, host: HostOverview | undefined, m: InfraModel):
   if (a.kind === "host" && host) {
     if (host.kind === "virtual") {
       const node = currentNodeId(host);
-      if (node) return `on ${m.hostById.get(node)?.hostname ?? "a node"}`;
-      return host.parent_host_ids.length > 1 ? `any of ${host.parent_host_ids.length} nodes` : "";
+      if (node) return i18n.t("infrastructure:sheet.rows.on", { node: m.hostById.get(node)?.hostname ?? i18n.t("infrastructure:sheet.rows.aNode") });
+      return host.parent_host_ids.length > 1 ? i18n.t("infrastructure:sheet.rows.anyOf", { count: host.parent_host_ids.length }) : "";
     }
     return host.role ? ROLE_META[host.role].label : "";
   }
@@ -150,7 +151,12 @@ export function sheetRows(addresses: NetworkAddress[], m: InfraModel, o: SheetOp
               : null;
     rows.push({
       ip: a.ip,
-      name: a.kind === "gateway" ? "gateway" : a.kind === "reservation" ? "reserved" : (a.hostname ?? ""),
+      name:
+        a.kind === "gateway"
+          ? i18n.t("infrastructure:sheet.rows.gateway")
+          : a.kind === "reservation"
+            ? i18n.t("infrastructure:sheet.rows.reserved")
+            : (a.hostname ?? ""),
       iface: host && host.interfaces.filter((i) => i.ip).length > 1 ? a.interface : null,
       tag,
       gateway: a.gateway,
@@ -169,13 +175,13 @@ export function dhcpClients(network: Network, m: InfraModel, o: SheetOptions): s
     if (h.kind === "virtual" && !o.vms) continue;
     if (h.interfaces.some((i) => i.addressing === "dhcp" && i.network?.id === network.id)) names.add(h.hostname);
   }
-  return [...names].sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" }));
+  return [...names].sort((a, b) => a.localeCompare(b, locale(), { numeric: true, sensitivity: "base" }));
 }
 
 function wayOut(s: SiteModel, nets: SheetNetwork[], wifis: Map<string, Wifi>): WayOut {
   const site = s.site;
   const address = site.current_public_ip ?? site.public_subnet ?? null;
-  const sub = site.download_mbps || site.upload_mbps ? `${site.download_mbps ?? "–"} ↓ / ${site.upload_mbps ?? "–"} ↑ Mbit/s` : null;
+  const sub = site.download_mbps || site.upload_mbps ? i18n.t("infrastructure:sheet.strip.speed", { down: site.download_mbps?.toLocaleString(locale()) ?? "–", up: site.upload_mbps?.toLocaleString(locale()) ?? "–" }) : null;
   // A DNS server is named by whoever owns its address on this site's networks.
   const owner = new Map<string, string>();
   for (const n of nets) for (const r of n.rows) if (r.name && r.tag !== "RES" && !owner.has(r.ip)) owner.set(r.ip, r.name);
@@ -197,7 +203,7 @@ function wayOut(s: SiteModel, nets: SheetNetwork[], wifis: Map<string, Wifi>): W
  *  line is mono, so the count is exact). */
 export function wrapNames(names: string[], chars = DHCP_CHARS): string[] {
   const lines: string[] = [];
-  let line = `On DHCP · ${names.length}  `;
+  let line = `${i18n.t("infrastructure:sheet.onDhcp", { n: names.length })}  `;
   names.forEach((n, i) => {
     const word = n + (i < names.length - 1 ? ", " : "");
     if (line.length + word.length > chars && line.trim().length) {

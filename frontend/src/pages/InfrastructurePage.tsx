@@ -1,6 +1,7 @@
 import { lazy, Suspense, useCallback, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
 import { Dropdown, Spinner } from "@heroui/react";
 import { Download, MapPin, Moon, Printer, RefreshCw, Share2, Sun, SunMoon } from "lucide-react";
 
@@ -20,7 +21,8 @@ import { useFullBleedLayout } from "@/components/layout/PageLayoutContext";
 import { Button } from "@/components/ui/Button";
 import { SelectInput, SelectItem } from "@/components/ui/fields";
 import { cablingLegend, cablingLinkKinds, cablingVlans, drawCablingSite } from "@/lib/infra/cabling";
-import { Drawing, vlanColor } from "@/lib/infra/draw";
+import { locale } from "@/i18n";
+import { Drawing, hostKindLabel, vlanColor } from "@/lib/infra/draw";
 import { drawLogical } from "@/lib/infra/logical";
 import { buildInfraModel } from "@/lib/infra/model";
 import { drawPath, type PathAnswer } from "@/lib/infra/path";
@@ -32,29 +34,18 @@ import { usePageTitle } from "@/lib/pageTitle";
 // Excalidraw is ~1 MB: only this page loads it.
 const InfraCanvas = lazy(() => import("@/components/infrastructure/InfraCanvas"));
 
-const VIEWS = [
-  { id: "cabling", label: "Cabling" },
-  { id: "logical", label: "Logical" },
-  { id: "path", label: "Path" },
-  { id: "sheet", label: "Sheet" },
-] as const;
-type View = (typeof VIEWS)[number]["id"];
+const VIEWS = ["cabling", "logical", "path", "sheet"] as const;
+type View = (typeof VIEWS)[number];
 const ALL = "__all__";
 
-const EXPORTS: { id: ExportKind; label: string }[] = [
-  { id: "png-light", label: "PNG · light" },
-  { id: "png-dark", label: "PNG · dark" },
-  { id: "svg-light", label: "SVG · light" },
-  { id: "svg-dark", label: "SVG · dark" },
-  { id: "excalidraw", label: ".excalidraw file" },
-];
+const EXPORTS: ExportKind[] = ["png-light", "png-dark", "svg-light", "svg-dark", "excalidraw"];
 
 // The canvas's own theme, a view preference of this one drawing: never the
 // app theme (ThemeContext), and exports keep their explicit light / dark.
 const CANVAS_THEMES = [
-  { id: "app", label: "", title: "Canvas: follow the app theme", icon: <SunMoon size={15} aria-hidden /> },
-  { id: "light", label: "", title: "Canvas: light", icon: <Sun size={15} aria-hidden /> },
-  { id: "dark", label: "", title: "Canvas: dark", icon: <Moon size={15} aria-hidden /> },
+  { id: "app", label: "", icon: <SunMoon size={15} aria-hidden /> },
+  { id: "light", label: "", icon: <Sun size={15} aria-hidden /> },
+  { id: "dark", label: "", icon: <Moon size={15} aria-hidden /> },
 ] as const;
 type CanvasTheme = (typeof CANVAS_THEMES)[number]["id"];
 /** Export (a drawing) and Print (the sheet) share one slot: one width, so
@@ -80,7 +71,8 @@ const useNarrow = () =>
  * State lives in the URL: `?view=`, `?site=` (none = every site), `?host=`.
  */
 export function InfrastructurePage() {
-  usePageTitle("Infrastructure");
+  const { t, i18n } = useTranslation(["infrastructure", "common"]);
+  usePageTitle(t("common:entities.infrastructure"));
   useFullBleedLayout();
   const { isDark } = useTheme();
   const [canvasTheme, setCanvasTheme] = usePersistedChoice<CanvasTheme>("ipmaze.infra.canvasTheme", CANVAS_THEME_IDS, "app");
@@ -89,7 +81,7 @@ export function InfrastructurePage() {
   const [params, setParams] = useSearchParams();
   // `matrix` was the Switch × VLAN view, replaced by the logical one (#301).
   const rawView = params.get("view") === "matrix" ? "logical" : params.get("view");
-  const view = (VIEWS.some((v) => v.id === rawView) ? rawView : "cabling") as View;
+  const view = (VIEWS.some((v) => v === rawView) ? rawView : "cabling") as View;
   const siteId = params.get("site");
   const hostId = params.get("host");
   const patch = (p: Record<string, string | null>) => {
@@ -135,11 +127,13 @@ export function InfrastructurePage() {
     } else if (view === "logical") {
       drawLogical(d, model, shownSites);
     } else {
-      drawSites(d, model, shownSites, (s) => drawCablingSite(d, model, s), "Infrastructure · cabling");
+      drawSites(d, model, shownSites, (s) => drawCablingSite(d, model, s), t("scene.cablingTitle"));
       cablingLegend(d, 1500, d.bbox().y + 20, cablingVlans(shownSites), cablingLinkKinds(shownSites));
     }
     return { elements: d.els, answer };
-  }, [model, view, shownSites, pathHost, narrow, version]);
+    // The scene's words are drawn into it: a new language draws it again.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [model, view, shownSites, pathHost, narrow, version, i18n.language]);
 
   const exporter = useRef<((k: ExportKind) => Promise<void>) | null>(null);
   const onReady = useCallback((fn: (k: ExportKind) => Promise<void>) => {
@@ -160,38 +154,40 @@ export function InfrastructurePage() {
     <div className="flex min-h-0 w-full flex-1 flex-col px-4 pt-5 sm:px-7 md:h-full">
       <header className="flex flex-wrap items-center gap-3 pb-3">
         <h1 className="flex items-baseline gap-2 text-2xl font-semibold tracking-tight">
-          Infrastructure
-          <span className="font-mono text-sm font-normal text-default-400">· {view === "path" ? "path of a host" : siteName ?? `${model?.sites.length ?? 0} sites`}</span>
+          {t("common:entities.infrastructure")}
+          <span className="font-mono text-sm font-normal text-default-400">
+            · {view === "path" ? t("page.pathOfAHost") : (siteName ?? t("common:counts.sites", { count: model?.sites.length ?? 0 }))}
+          </span>
         </h1>
         <div className="ml-auto flex flex-wrap items-center gap-2">
-          <Segmented label="View" value={view} onChange={(v) => patch({ view: v })} options={VIEWS.map((v) => ({ id: v.id, label: v.label }))} />
+          <Segmented label={t("page.view")} value={view} onChange={(v) => patch({ view: v })} options={VIEWS.map((v) => ({ id: v, label: t(`page.views.${v}`) }))} />
           {/* The sheet is paper (#263): the canvas theme means nothing there,
               but it stays in place, disabled, so the toolbar keeps its shape. */}
           <Segmented
-            label="Canvas theme"
+            label={t("page.canvasTheme")}
             value={canvasTheme}
             onChange={setCanvasTheme}
-            options={[...CANVAS_THEMES]}
+            options={CANVAS_THEMES.map((o) => ({ ...o, title: t(`page.canvasThemes.${o.id}`) }))}
             isDisabled={view === "sheet"}
-            title={view === "sheet" ? "The sheet prints on paper, always light" : undefined}
+            title={view === "sheet" ? t("page.sheetAlwaysLight") : undefined}
           />
           {view === "sheet" ? (
             <Button variant="primary" className={ACTION_W} startContent={<Printer size={15} />} onPress={() => window.print()} isDisabled={!model}>
-              Print
+              {t("common:actions.print")}
             </Button>
           ) : (
             <Dropdown>
               <Dropdown.Trigger
-                aria-label="Export the drawing"
+                aria-label={t("page.exportDrawing")}
                 isDisabled={!scene?.elements.length}
                 className={`${ACTION_W} inline-flex h-10 items-center justify-center gap-1.5 rounded-full border border-foreground/[0.1] px-3.5 text-sm text-default-600 hover:border-foreground/25 disabled:opacity-50`}
               >
                 {exporting ? <Spinner size="sm" /> : <Download size={15} />}
-                Export
+                {t("page.export")}
               </Dropdown.Trigger>
               <Dropdown.Popover placement="bottom end" className="min-w-[12rem] border border-foreground/[0.08] bg-content1/95 backdrop-blur-xl">
                 <Dropdown.Menu
-                  aria-label="Export as"
+                  aria-label={t("page.exportAs")}
                   onAction={async (k) => {
                     setExporting(true);
                     try {
@@ -202,8 +198,8 @@ export function InfrastructurePage() {
                   }}
                 >
                   {EXPORTS.map((e) => (
-                    <Dropdown.Item key={e.id} id={e.id} textValue={e.label}>
-                      {e.label}
+                    <Dropdown.Item key={e} id={e} textValue={t(`page.exports.${e}`)}>
+                      {t(`page.exports.${e}`)}
                     </Dropdown.Item>
                   ))}
                 </Dropdown.Menu>
@@ -218,21 +214,21 @@ export function InfrastructurePage() {
           <div className="w-full md:w-96">
             <EntityAutocomplete<HostOverview>
               id="infra-host"
-              ariaLabel="Host"
-              placeholder="Find a host"
+              ariaLabel={t("common:fields.host")}
+              placeholder={t("page.findHost")}
               items={hostItems}
               value={hostId ?? ""}
               onChange={(id) => patch({ host: id || null })}
               getKey={(h) => h.id}
               searchText={(h) => [h.hostname, ...h.interfaces.map((i) => i.ip ?? "")].join(" ")}
               getTitle={(h) => h.hostname}
-              getDescription={(h) => [h.kind, h.interfaces.find((i) => i.ip)?.ip].filter(Boolean).join(" · ")}
-              sortBy={(a, b) => a.hostname.localeCompare(b.hostname, undefined, { numeric: true })}
+              getDescription={(h) => [hostKindLabel(h.kind), h.interfaces.find((i) => i.ip)?.ip].filter(Boolean).join(" · ")}
+              sortBy={(a, b) => a.hostname.localeCompare(b.hostname, locale(), { numeric: true })}
             />
           </div>
         ) : (
           <SelectInput
-            aria-label="Site"
+            aria-label={t("common:fields.site")}
             size="sm"
             value={siteId ?? ALL}
             onChange={(k) => patch({ site: k == null || k === ALL ? null : String(k) })}
@@ -240,8 +236,8 @@ export function InfrastructurePage() {
             className="w-full md:w-60"
           >
             {[
-              <SelectItem key={ALL} id={ALL} textValue="All sites">
-                All sites
+              <SelectItem key={ALL} id={ALL} textValue={t("page.allSites")}>
+                {t("page.allSites")}
               </SelectItem>,
               ...(model?.sites ?? []).map((s) => (
                 <SelectItem key={s.site.id} id={s.site.id} textValue={s.site.name}>
@@ -252,7 +248,7 @@ export function InfrastructurePage() {
           </SelectInput>
         )}
         <p className="text-xs text-default-400 md:ml-auto">
-          {view === "sheet" ? "An A4 list of every recorded address, to print and keep by the rack" : "Read-only, drawn from the inventory · click a name to open it"}
+          {view === "sheet" ? t("page.sheetHint") : t("page.drawingHint")}
         </p>
       </div>
 
@@ -260,30 +256,30 @@ export function InfrastructurePage() {
         <div className="mb-3 flex flex-wrap items-baseline gap-x-7 gap-y-1.5 rounded-[20px] border border-foreground/[0.06] bg-content1/70 px-5 py-3.5">
           <span>
             <b className="mr-1.5 font-mono text-lg font-semibold">{answer.ip}</b>
-            <span className="text-xs text-default-400">address</span>
+            <span className="text-xs text-default-400">{t("page.answer.address")}</span>
           </span>
           {answer.vlan != null && (
             <span>
               <b className="mr-1.5 text-lg font-semibold" style={{ color: vlanColor(answer.vlan) }}>
                 VLAN {answer.vlan}
               </b>
-              <span className="text-xs text-default-400">network</span>
+              <span className="text-xs text-default-400">{t("page.answer.network")}</span>
             </span>
           )}
           {answer.gateway && (
             <span>
               <b className="mr-1.5 font-mono text-lg font-semibold">{answer.gateway}</b>
-              <span className="text-xs text-default-400">gateway</span>
+              <span className="text-xs text-default-400">{t("page.answer.gateway")}</span>
             </span>
           )}
           {answer.hops != null && (
             <span>
               <b className="mr-1.5 font-mono text-lg font-semibold">{answer.hops}</b>
-              <span className="text-xs text-default-400">hops to the Internet</span>
+              <span className="text-xs text-default-400">{t("page.answer.hops")}</span>
             </span>
           )}
           <p className="basis-full text-[13px] text-default-600">
-            {answer.node ? `A VM on ${answer.node.hostname}. ` : ""}
+            {answer.node ? `${t("page.answer.vmOn", { node: answer.node.hostname })} ` : ""}
             {answer.note}
           </p>
         </div>
@@ -300,16 +296,16 @@ export function InfrastructurePage() {
           ) : error ? (
             <EmptyState
               icon={<Share2 size={24} />}
-              title="Couldn't load the inventory"
+              title={t("page.loadFailed")}
               description={error.message}
-              action={{ label: "Retry", icon: <RefreshCw size={14} />, onClick: () => queries.forEach((q) => void q.refetch()) }}
+              action={{ label: t("common:actions.retry"), icon: <RefreshCw size={14} />, onClick: () => queries.forEach((q) => void q.refetch()) }}
             />
           ) : view === "path" && !pathHost ? (
             <EmptyState
               className="h-full"
               icon={<Share2 size={22} aria-hidden />}
-              title="Pick a host"
-              description="Its path to the Internet is drawn here: its cables, every switch on the way, the router, the WAN."
+              title={t("page.pickHost")}
+              description={t("page.pickHostHint")}
             />
           ) : (
             <Suspense
