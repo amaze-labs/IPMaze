@@ -21,7 +21,7 @@ from dataclasses import dataclass
 
 from fastapi import Request
 
-from api_errors import api_error
+from api_errors import ApiError, api_error
 
 RATE_LIMIT_ENABLED = os.getenv("RATE_LIMIT_ENABLED", "true").lower() == "true"
 
@@ -70,6 +70,14 @@ class RateLimiter:
                 return None
             return (1.0 - bucket.tokens) / self.refill_rate
 
+    def is_idle(self, key: str) -> bool:
+        """True when ``key`` has made no request for a whole window (or never):
+        the state ``_prune`` treats as carrying nothing. Consumes nothing."""
+        now = time.monotonic()
+        with self._lock:
+            bucket = self._buckets.get(key)
+            return bucket is None or now - bucket.updated >= self.capacity / self.refill_rate
+
     def _prune(self, now: float) -> None:
         """Drop buckets that have fully refilled — they carry no state a
         fresh bucket wouldn't. Called with the lock held."""
@@ -84,9 +92,15 @@ class RateLimiter:
 
 
 # Login: 5/min per client IP, plus 5/min per username across IPs so a
-# distributed spray against one account is throttled too.
+# distributed spray against one account is throttled too. Once the username
+# bucket is empty, a caller whose IP has been idle for a whole minute still
+# gets one try, and only a correct password gets in (#309) — so nobody can
+# keep an account locked out from one address. Those tries are capped at
+# 10/min per username, so a distributed spray gets at most 5 + 10 guesses a
+# minute at one account.
 login_ip_limiter = RateLimiter(capacity=5, window_seconds=60.0)
 login_username_limiter = RateLimiter(capacity=5, window_seconds=60.0)
+login_username_overflow_limiter = RateLimiter(capacity=10, window_seconds=60.0)
 
 # Registration: 3/min per client IP.
 register_limiter = RateLimiter(capacity=3, window_seconds=60.0)
@@ -124,6 +138,35 @@ def client_ip(request: Request) -> str:
     return request.client.host if request.client else "unknown"
 
 
+def too_many(retry_after: float) -> ApiError:
+    """The 429 every limiter answers."""
+    return api_error(
+        "rate_limited",
+        headers={"Retry-After": str(max(1, math.ceil(retry_after)))},
+    )
+
+
+def throttle_login(ip: str, username: str) -> float | None:
+    """The login limits (#309). Raises 429 when the attempt is refused
+    outright. Returns None for an ordinary attempt, or — when the username
+    is over its limit but this IP has been idle for a whole window — the
+    Retry-After to answer with if the password turns out wrong: the attempt
+    goes ahead, and only a correct password gets in. No-op when
+    RATE_LIMIT_ENABLED=false."""
+    if not RATE_LIMIT_ENABLED:
+        return None
+    ip_key = f"login:ip:{ip}"
+    ip_was_idle = login_ip_limiter.is_idle(ip_key)
+    enforce(login_ip_limiter, ip_key)
+    user_key = f"login:user:{username[:256]}"
+    retry_after = login_username_limiter.hit(user_key)
+    if retry_after is None:
+        return None
+    if ip_was_idle and login_username_overflow_limiter.hit(user_key) is None:
+        return retry_after
+    raise too_many(retry_after)
+
+
 def enforce(limiter: RateLimiter, key: str) -> None:
     """Raise 429 with a Retry-After header when ``key`` is over its limit.
     No-op when RATE_LIMIT_ENABLED=false."""
@@ -131,7 +174,4 @@ def enforce(limiter: RateLimiter, key: str) -> None:
         return
     retry_after = limiter.hit(key)
     if retry_after is not None:
-        raise api_error(
-            "rate_limited",
-            headers={"Retry-After": str(max(1, math.ceil(retry_after)))},
-        )
+        raise too_many(retry_after)

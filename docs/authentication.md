@@ -21,6 +21,16 @@ symbols, following NIST SP 800-63B. A passphrase is the intended use.
 breaches. Each user edits their profile, password and avatar in *Settings →
 Account*.
 
+Login is limited to 5 attempts a minute per address and 5 per username. The
+per-username limit stops a spray from many addresses at one account, but it
+must not let anyone keep you out by typing wrong passwords for your username.
+So once a username is over its limit, an address that has made no login
+attempt for a minute still gets one try, and only the right password gets
+in; a wrong one answers `429` like the limit. Those tries are capped at 10 a
+minute per username. The trade-off: a spray from many addresses gets up to 15
+guesses a minute at one account instead of 5, and keeping an account locked
+out takes many addresses, not one.
+
 ## Two-factor authentication
 
 Any local user can add a second step from *Settings → Security → Two-factor
