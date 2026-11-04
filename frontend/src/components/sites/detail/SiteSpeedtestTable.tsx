@@ -1,4 +1,6 @@
 import { format } from "date-fns";
+
+import { dateFnsLocale } from "@/lib/dateLocale";
 import { useTranslation } from "react-i18next";
 
 import type { SiteSpeedtest } from "@/api/schemas";
@@ -28,7 +30,7 @@ export function SiteSpeedtestTable({ history }: { history: SiteSpeedtest[] }) {
         <tbody>
           {history.map((s) => (
             <tr key={s.id}>
-              <td className={`${td} text-default-500`}>{format(new Date(s.measured_at), "d MMM HH:mm")}</td>
+              <td className={`${td} text-default-500`}>{format(new Date(s.measured_at), "d MMM HH:mm", { locale: dateFnsLocale() })}</td>
               <td className={`${td} text-right text-foreground`}>{s.download_mbps.toFixed(1)}</td>
               <td className={`${td} text-right text-foreground`}>{s.upload_mbps.toFixed(1)}</td>
               <td className={`${td} text-right text-default-500`}>{s.ping_ms == null ? "—" : t("format.ping", { ms: Math.round(s.ping_ms) })}</td>

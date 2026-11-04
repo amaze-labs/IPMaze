@@ -1,6 +1,8 @@
 import { type CSSProperties, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { format } from "date-fns";
+
+import { dateFnsLocale } from "@/lib/dateLocale";
 import { Trans, useTranslation } from "react-i18next";
 import {
   CartesianGrid,
@@ -160,7 +162,7 @@ function Body({
                 type="number"
                 scale="time"
                 domain={["dataMin", "dataMax"]}
-                tickFormatter={(ms: number) => format(ms, "d MMM")}
+                tickFormatter={(ms: number) => format(ms, "d MMM", { locale: dateFnsLocale() })}
                 stroke="currentColor"
                 strokeOpacity={0.3}
                 tick={{ fontSize: 10, fill: "currentColor" }}
@@ -261,7 +263,7 @@ function ChartTip({ active, point }: { active?: boolean; point?: ChartPoint }) {
   return (
     <div className="min-w-[10rem] rounded-medium border border-foreground/[0.08] bg-content1/95 px-3 py-2 text-xs shadow-lg backdrop-blur-xl space-y-0.5">
       <div className="flex justify-between gap-4 text-default-400 mb-1">
-        <span className="font-mono tabular-nums">{format(point.t, "d MMM HH:mm")}</span>
+        <span className="font-mono tabular-nums">{format(point.t, "d MMM HH:mm", { locale: dateFnsLocale() })}</span>
         <span>Mbit/s</span>
       </div>
       {row(t("tiles.download"), point.down, DOWNLOAD_COLOR)}
