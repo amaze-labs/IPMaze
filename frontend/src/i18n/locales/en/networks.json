@@ -1,1 +1,214 @@
-{}
+{
+  "vlan": "VLAN {{vlan}}",
+  "optional": "(optional)",
+  "listLabel": "Network list",
+  "pills": {
+    "overlay": "overlay",
+    "advertised": "advertised",
+    "full": "Full"
+  },
+  "noDescription": "No description",
+  "hostKinds": {
+    "physical": "physical",
+    "virtual": "virtual"
+  },
+  "kinds": {
+    "reserved": "Reserved",
+    "gateway": "Gateway",
+    "host": "Host",
+    "vip": "VIP",
+    "appliance": "Appliance",
+    "reservation": "Reservation"
+  },
+  "page": {
+    "loadError": "Couldn't load networks",
+    "delete": {
+      "title": "Delete <mono>{{subnet}}</mono>?",
+      "description": "This will permanently remove the network and <strong>cascade-delete</strong> all interfaces inside it. This action cannot be undone.",
+      "confirm": "Delete network"
+    }
+  },
+  "form": {
+    "editTitle": "Edit network",
+    "newTitle": "New network",
+    "newContext": "A subnet at one site",
+    "subnetCidr": "Subnet (CIDR)",
+    "subnetRequired": "Subnet is required",
+    "subnetPattern": "Must be valid CIDR (e.g. 192.168.1.0/24)",
+    "addressing": "Addressing",
+    "dhcp": "DHCP",
+    "start": "Start",
+    "end": "End",
+    "dhcpStart": "DHCP start",
+    "dhcpEnd": "DHCP end",
+    "dnsServers": "DNS servers",
+    "placement": "Placement",
+    "siteRequired": "Site is required",
+    "createSite": "Create new site",
+    "selectSite": "Select a site",
+    "noSites": "No sites yet — create one first",
+    "createWifi": "Create new Wi-Fi",
+    "selectWifi": "Select a Wi-Fi (optional)",
+    "noWifis": "No Wi-Fi networks yet",
+    "saveChanges": "Save changes",
+    "create": "Create network",
+    "dns": {
+      "invalid": "\"{{ip}}\" is not a valid IPv4 address",
+      "remove": "Remove {{ip}}",
+      "placeholder": "Add a DNS server and press Enter",
+      "add": "Add DNS server"
+    }
+  },
+  "ipHint": {
+    "outside": "outside {{subnet}}",
+    "networkAddress": "the network address",
+    "broadcastAddress": "the broadcast address",
+    "reserved": "the {{what}}",
+    "reservedAddress": "reserved address",
+    "usedByHost": "used by {{host}} · {{iface}}",
+    "usedByVip": "used by VIP {{name}}",
+    "managementOf": "management IP of {{name}}",
+    "reservation": "reserved: {{note}} — saving uses it",
+    "gatewayInterface": "the gateway — an interface can't take it",
+    "gateway": "the gateway",
+    "inPool": "inside the DHCP pool ({{start}} – {{end}}): the DHCP server may lease it",
+    "free": "free"
+  },
+  "detail": {
+    "select": "Select a network",
+    "summary": "{{networks}} in {{sites}}, {{percent}}% used",
+    "back": "Back to networks",
+    "mirroredBy": "mirrored by {{source}}"
+  },
+  "utilization": {
+    "usedOf": "of <mono>{{usable}}</mono> usable addresses used",
+    "ariaUsed": "{{pct}}% of {{usable}} usable addresses used",
+    "segmentTitle": "{{n}} {{label}}",
+    "hosts_one": "host",
+    "hosts_other": "hosts",
+    "vips_one": "VIP",
+    "vips_other": "VIPs",
+    "appliances_one": "appliance",
+    "appliances_other": "appliances",
+    "gateway": "gateway",
+    "reserved": "reserved",
+    "reservations_one": "reservation",
+    "reservations_other": "reservations",
+    "dhcpClients_one": "DHCP client",
+    "dhcpClients_other": "DHCP clients",
+    "poolFree": "DHCP pool free",
+    "poolFreeOf": "DHCP pool free (of {{pool}})",
+    "free": "free",
+    "nextFree": "Next free",
+    "addHostHere": "Add host here",
+    "full": "Network is full",
+    "fullHint": "Grow the prefix or free an address.",
+    "noStatic_one": "No static address left · {{n}} DHCP lease available",
+    "noStatic_other": "No static address left · {{n}} DHCP leases available",
+    "noStaticHint": "Shrink the DHCP pool or free an address for a static host."
+  },
+  "facts": {
+    "noOwner": "no owner recorded",
+    "notSet": "not set",
+    "allStatic": "all static",
+    "pool": "<mono>{{pool}}</mono> in pool · <mono>{{leased}}</mono> leased",
+    "dns": "DNS",
+    "resolvers_one": "{{count}} resolver",
+    "resolvers_other": "{{count}} resolvers"
+  },
+  "map": {
+    "ipv6": "IPv6 network: table only",
+    "tooLarge": "Networks larger than a /16 have no map",
+    "title": "Address map",
+    "blockOf": "{{start}}/24 · block {{n}} of {{total}}",
+    "block": "Address block",
+    "gridLabel": "Address map of {{subnet}}",
+    "checking": "checking…",
+    "dhcpPool": "DHCP pool",
+    "free": "free",
+    "readout": {
+      "hint": "Hover a cell for its address, click it for the details of whoever owns it. Type an address in the search box to jump straight to it.",
+      "keptFor": "Kept for <note>{{note}}</note>",
+      "gatewayOf": "Gateway of {{subnet}}",
+      "note": "Note",
+      "gatewayOfThis": "Gateway of this network",
+      "alsoHere": "Also here",
+      "inPool": "Inside the DHCP pool, handed out by the server",
+      "free": "free — nobody owns this address",
+      "openHost": "Open host",
+      "openVip": "Open VIP",
+      "openAppliances": "Open appliances"
+    }
+  },
+  "table": {
+    "title": "Addresses",
+    "allocated_one": "{{count}} allocated",
+    "allocated_other": "{{count}} allocated",
+    "showFreeAria": "Show free addresses",
+    "showFree": "Show free",
+    "loading": "Loading addresses",
+    "empty": "No allocated addresses.",
+    "dhcpNote": "DHCP leases are not listed: a DHCP interface has no address in IPMaze.",
+    "gw": "+ GW",
+    "columns": {
+      "ip": "IP",
+      "status": "Status",
+      "host": "Host",
+      "interface": "Interface",
+      "mac": "MAC",
+      "notes": "Notes"
+    }
+  },
+  "reservation": {
+    "note": "Note",
+    "noteHint": "What the address is kept for. An interface, VIP or appliance that takes it uses the reservation up.",
+    "reserve": "Reserve",
+    "reserveTitle": "Reserve address",
+    "editNote": "Edit note",
+    "release": "Release",
+    "editTitle": "Edit reservation",
+    "releaseTitle": "Release this address?",
+    "releaseDescription": "{{ip}} is no longer kept for \"{{note}}\": next-ip may hand it out again."
+  },
+  "row": {
+    "barTitle": "{{used}} used, {{free}} free of {{usable}} usable",
+    "barTitlePool": "{{used}} used, DHCP pool of {{pool}} ({{clients}} DHCP clients, {{leases}} leases free), {{free}} free of {{usable}} usable",
+    "notLoaded": "Usage not loaded yet",
+    "copy": "Copy {{subnet}}",
+    "copyCidr": "Copy CIDR {{subnet}}",
+    "noStaticDhcp": "No static address left (DHCP leases available)",
+    "copyNext": "Copy next free {{ip}}",
+    "copyNextAria": "Copy next free address {{ip}}",
+    "noFreeFull": "No free address: network is full",
+    "noStatic": "No static address left",
+    "addHostAt": "Add host at {{ip}}",
+    "addHostOnThis": "Add host on this network",
+    "addHostOn": "Add host on {{subnet}}"
+  },
+  "list": {
+    "sort": {
+      "site": "Site, then prefix",
+      "prefix": "Prefix",
+      "vlan": "VLAN",
+      "utilization": "Utilization"
+    },
+    "unknownSite": "Unknown site",
+    "noneInSite": "No networks in {{site}}",
+    "noneInThisSite": "No networks in this site",
+    "scopedHint": "The list is scoped to this site. Other sites may have some.",
+    "siteGone": "This site no longer exists.",
+    "showAllSites": "Show all sites",
+    "empty": "No networks yet",
+    "createSiteFirst": "Create a site first: every network belongs to one.",
+    "addFirst": "Add a network to start tracking its addresses.",
+    "add": "Add network",
+    "groupSummary": "{{networks}}, {{percent}}% used",
+    "supernetTitle": "Advertised by {{overlay}}. Not a network: matched by containment.",
+    "supernet": "supernet",
+    "inside_one": "{{count}} inside · via {{overlay}}",
+    "inside_other": "{{count}} inside · via {{overlay}}",
+    "filterSite": "Filter by site",
+    "allSites": "All sites",
+    "sortAria": "Sort networks"
+  }
+}

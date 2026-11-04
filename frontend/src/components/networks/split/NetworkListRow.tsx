@@ -1,7 +1,9 @@
 import type { ReactNode, Ref } from "react";
 import { Check, Copy, CopyPlus, Plus } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 import type { Network, NetworkUsage, Site } from "@/api/schemas";
+import { locale } from "@/i18n";
 import { useCopyOnClick } from "@/components/common/CopyableValue";
 import { Tooltip } from "@/components/ui/Tooltip";
 import { isFull, usedOf, utilizationPercent, utilizationTone } from "@/lib/utilization";
@@ -71,6 +73,8 @@ export function NetworkListRow({
   onAddHostAt,
   ref,
 }: NetworkListRowProps) {
+  const { t } = useTranslation(["networks", "common"]);
+  const fmt = (n: number) => n.toLocaleString(locale());
   const cidr = useCopyOnClick(network.subnet);
   const nextIp = usage?.next_ip ?? null;
   const next = useCopyOnClick(nextIp ?? "");
@@ -91,12 +95,17 @@ export function NetworkListRow({
   const tone = full ? "danger" : utilizationTone(pct) === "success" ? "success" : "warning";
 
   const barTitle = usage
-    ? `${used.toLocaleString()} used` +
-      (usage.dhcp_pool > 0
-        ? `, DHCP pool of ${usage.dhcp_pool.toLocaleString()} (${usage.dhcp_clients} DHCP clients, ${usage.dhcp_free.toLocaleString()} leases free)`
-        : "") +
-      `, ${usage.free.toLocaleString()} free of ${usable.toLocaleString()} usable`
-    : "Usage not loaded yet";
+    ? usage.dhcp_pool > 0
+      ? t("row.barTitlePool", {
+          used: fmt(used),
+          pool: fmt(usage.dhcp_pool),
+          clients: usage.dhcp_clients,
+          leases: fmt(usage.dhcp_free),
+          free: fmt(usage.free),
+          usable: fmt(usable),
+        })
+      : t("row.barTitle", { used: fmt(used), free: fmt(usage.free), usable: fmt(usable) })
+    : t("row.notLoaded");
 
   const actionTab = tabStop ? 0 : -1;
 
@@ -127,25 +136,25 @@ export function NetworkListRow({
           </span>
           {network.vlan != null && (
             <Pill className="border-foreground/[0.1] font-mono tabular-nums text-default-400">
-              VLAN {network.vlan}
+              {t("vlan", { vlan: network.vlan })}
             </Pill>
           )}
-          {overlay && <Pill className="border-secondary/40 text-secondary">overlay</Pill>}
+          {overlay && <Pill className="border-secondary/40 text-secondary">{t("pills.overlay")}</Pill>}
           {/* Same tones as the detail header: overlay = secondary, advertised = accent. */}
-          {advertised && <Pill className="border-primary/40 text-primary">advertised</Pill>}
+          {advertised && <Pill className="border-primary/40 text-primary">{t("pills.advertised")}</Pill>}
           {showSite && site && (
             <Pill className="max-w-[9rem] truncate border-foreground/[0.1] text-default-500">
               <span className="truncate">{site.name}</span>
             </Pill>
           )}
-          {full && <Pill className="border-danger/40 bg-danger/10 text-danger">Full</Pill>}
+          {full && <Pill className="border-danger/40 bg-danger/10 text-danger">{t("pills.full")}</Pill>}
         </span>
 
         <span className="flex min-w-0 items-center gap-2 text-xs">
           {network.description ? (
             <span className="min-w-0 flex-1 truncate text-default-500">{network.description}</span>
           ) : (
-            <span className="min-w-0 flex-1 truncate italic text-default-400">No description</span>
+            <span className="min-w-0 flex-1 truncate italic text-default-400">{t("noDescription")}</span>
           )}
           <span
             title={barTitle}
@@ -156,7 +165,7 @@ export function NetworkListRow({
             {poolW > 0 && <span className="h-full bg-secondary/40" style={{ width: `${poolW}%` }} />}
           </span>
           <span className="min-w-[58px] shrink-0 text-right font-mono text-[11px] tabular-nums text-default-500">
-            {usage ? `${used.toLocaleString()}/${usable.toLocaleString()}` : "—"}
+            {usage ? `${fmt(used)}/${fmt(usable)}` : "—"}
           </span>
         </span>
       </button>
@@ -168,11 +177,14 @@ export function NetworkListRow({
           selected && "opacity-100"
         )}
       >
-        <Tooltip content={cidr.copied ? "Copied" : `Copy ${network.subnet}`} delay={400}>
+        <Tooltip
+          content={cidr.copied ? t("common:actions.copied") : t("row.copy", { subnet: network.subnet })}
+          delay={400}
+        >
           <button
             type="button"
             tabIndex={actionTab}
-            aria-label={`Copy CIDR ${network.subnet}`}
+            aria-label={t("row.copyCidr", { subnet: network.subnet })}
             className={ACTION}
             onClick={(e) => {
               e.stopPropagation();
@@ -188,12 +200,12 @@ export function NetworkListRow({
             nextIp == null
               ? usage
                 ? full
-                  ? "Network is full"
-                  : "No static address left (DHCP leases available)"
-                : "Usage not loaded yet"
+                  ? t("utilization.full")
+                  : t("row.noStaticDhcp")
+                : t("row.notLoaded")
               : next.copied
-                ? "Copied"
-                : `Copy next free ${nextIp}`
+                ? t("common:actions.copied")
+                : t("row.copyNext", { ip: nextIp })
           }
           delay={400}
         >
@@ -205,10 +217,10 @@ export function NetworkListRow({
             aria-disabled={nextIp == null}
             aria-label={
               nextIp
-                ? `Copy next free address ${nextIp}`
+                ? t("row.copyNextAria", { ip: nextIp })
                 : full
-                  ? "No free address: network is full"
-                  : "No static address left"
+                  ? t("row.noFreeFull")
+                  : t("row.noStatic")
             }
             className={cn(ACTION, nextIp == null && "cursor-not-allowed opacity-40 hover:bg-transparent hover:text-default-400")}
             onClick={(e) => {
@@ -225,11 +237,11 @@ export function NetworkListRow({
         </Tooltip>
 
         {onAddHostAt && (
-          <Tooltip content={nextIp ? `Add host at ${nextIp}` : "Add host on this network"} delay={400}>
+          <Tooltip content={nextIp ? t("row.addHostAt", { ip: nextIp }) : t("row.addHostOnThis")} delay={400}>
             <button
               type="button"
               tabIndex={actionTab}
-              aria-label={nextIp ? `Add host at ${nextIp}` : `Add host on ${network.subnet}`}
+              aria-label={nextIp ? t("row.addHostAt", { ip: nextIp }) : t("row.addHostOn", { subnet: network.subnet })}
               className={ACTION}
               onClick={(e) => {
                 e.stopPropagation();

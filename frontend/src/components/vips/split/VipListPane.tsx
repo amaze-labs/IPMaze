@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { Layers, MapPin, Network as NetworkIcon, Plus, Waypoints } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 import type { Cluster, Network, Site, Vip } from "@/api/schemas";
 import { ClusterChip } from "@/components/common/ClusterChip";
@@ -8,8 +9,9 @@ import { SplitListHead, listCount, splitListPane } from "@/components/common/Spl
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { Button } from "@/components/ui/Button";
 import { SelectInput, SelectItem } from "@/components/ui/fields";
+import { locale } from "@/i18n";
 import { ipToInt } from "@/lib/subnet";
-import { cn, plural } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 
 export interface VipListPaneProps {
   /** The VIPs to list: the site scope and the search applied. */
@@ -33,10 +35,11 @@ export interface VipListPaneProps {
 
 const ALL_SITES = "__all__";
 
-const natural = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" });
+const natural = (a: string, b: string) => a.localeCompare(b, locale(), { numeric: true, sensitivity: "base" });
 
 /** The VIPs by site, then network, each network's VIPs in address order. */
 export function VipListPane(p: VipListPaneProps) {
+  const { t } = useTranslation(["vips", "common"]);
   const bySite = new Map<string, Map<string, Vip[]>>();
   for (const v of p.vips) {
     const net = p.networks.get(v.network_id);
@@ -51,15 +54,15 @@ export function VipListPane(p: VipListPaneProps) {
   const scopeName = p.siteId ? p.sites.get(p.siteId)?.name : undefined;
 
   return (
-    <section aria-label="VIP list" className={splitListPane}>
+    <section aria-label={t("listLabel")} className={splitListPane}>
       <div className="flex flex-col gap-2.5 border-b border-foreground/[0.06] px-4 pb-3 pt-4">
         <SplitListHead
-          title="VIPs"
+          title={t("common:entities.vips")}
           count={listCount(p.vips.length, p.total, !!p.siteId)}
           action={
             <ReadOnlyTooltip show={!p.canWrite}>
-              <Button size="sm" variant="outline" startContent={<Plus size={13} />} isDisabled={!p.canWrite} aria-label="Add VIP" onPress={p.onCreate}>
-                <span className="max-sm:hidden">Add VIP</span>
+              <Button size="sm" variant="outline" startContent={<Plus size={13} />} isDisabled={!p.canWrite} aria-label={t("list.add")} onPress={p.onCreate}>
+                <span className="max-sm:hidden">{t("list.add")}</span>
               </Button>
             </ReadOnlyTooltip>
           }
@@ -67,9 +70,9 @@ export function VipListPane(p: VipListPaneProps) {
         {/* The ?site= scope, visible and clearable. "All sites" is an item
             too, so clearing works from the list on a phone. */}
         <SelectInput
-          aria-label="Filter by site"
+          aria-label={t("list.filterSite")}
           size="sm"
-          placeholder="All sites"
+          placeholder={t("list.allSites")}
           value={p.siteId}
           onChange={(k) => p.onSiteChange(k == null || k === ALL_SITES ? null : String(k))}
           isClearable
@@ -78,8 +81,8 @@ export function VipListPane(p: VipListPaneProps) {
           className="w-full"
         >
           {[
-            <SelectItem key={ALL_SITES} id={ALL_SITES} textValue="All sites">
-              All sites
+            <SelectItem key={ALL_SITES} id={ALL_SITES} textValue={t("list.allSites")}>
+              {t("list.allSites")}
             </SelectItem>,
             ...sortedSites.map((s) => (
               <SelectItem key={s.id} id={s.id} textValue={s.name}>
@@ -96,14 +99,14 @@ export function VipListPane(p: VipListPaneProps) {
           // which site, and offer the way out.
           <EmptyState
             icon={<MapPin size={24} />}
-            title={scopeName ? `No VIPs in ${scopeName}` : "No VIPs in this site"}
-            description={scopeName ? "No VIP lives on this site's networks." : "This site no longer exists."}
-            action={{ label: "Show all sites", icon: <Layers size={14} />, onClick: () => p.onSiteChange(null) }}
+            title={scopeName ? t("list.noneInSite", { site: scopeName }) : t("list.noneInThisSite")}
+            description={scopeName ? t("list.noneOnSite") : t("list.siteGone")}
+            action={{ label: t("list.showAllSites"), icon: <Layers size={14} />, onClick: () => p.onSiteChange(null) }}
             className="py-12"
           />
         ) : groups.length === 0 ? (
           <p className="flex items-center gap-2 px-4 py-6 text-sm text-default-400">
-            <Waypoints size={14} aria-hidden /> No VIPs yet.
+            <Waypoints size={14} aria-hidden /> {t("list.empty")}
           </p>
         ) : (
           groups.map(([siteId, byNet]) => {
@@ -113,7 +116,7 @@ export function VipListPane(p: VipListPaneProps) {
                 <div className="flex items-center gap-2 px-4 pb-1 pt-3.5 text-[12.5px] font-semibold text-default-500">
                   <MapPin size={13} aria-hidden />
                   {siteName(siteId)}
-                  <span className="ml-auto text-xs font-normal text-default-400">{plural(count, "VIP")}</span>
+                  <span className="ml-auto text-xs font-normal text-default-400">{t("count", { count })}</span>
                 </div>
                 {[...byNet]
                   .sort((a, b) => ipToInt(p.networks.get(a[0])!.subnet.split("/")[0]) - ipToInt(p.networks.get(b[0])!.subnet.split("/")[0]))
@@ -124,7 +127,7 @@ export function VipListPane(p: VipListPaneProps) {
                         <div className="flex items-center gap-1.5 px-4 pb-1 pt-1.5 pl-[30px] font-mono text-xs text-default-400">
                           <NetworkIcon size={12} aria-hidden />
                           {net.subnet}
-                          {net.vlan != null && <span>· VLAN {net.vlan}</span>}
+                          {net.vlan != null && <span>· {t("vlan", { vlan: net.vlan })}</span>}
                         </div>
                         {[...vs]
                           .sort((a, b) => ipToInt(a.ip) - ipToInt(b.ip))

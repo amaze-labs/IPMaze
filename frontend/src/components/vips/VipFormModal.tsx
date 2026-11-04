@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { useForm, useWatch, Controller } from "react-hook-form";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
 
+import { locale } from "@/i18n";
 import { Cluster, Network, Vip, VipCreate } from "@/api/schemas";
 import { createVip, updateVip } from "@/api/endpoints/vips";
 import { listSites } from "@/api/endpoints/sites";
@@ -84,6 +86,7 @@ export function VipFormModal({
   preferredSiteId = null,
   onCreated,
 }: VipFormModalProps) {
+  const { t } = useTranslation(["vips", "common"]);
   const queryClient = useQueryClient();
   const { canWrite } = useTenant();
   const isEdit = !!vip;
@@ -191,7 +194,7 @@ export function VipFormModal({
         {(close) => (
           <>
             <ModalHeader
-              title={isEdit ? "Edit VIP" : "New VIP"}
+              title={isEdit ? t("form.editTitle") : t("form.newTitle")}
               context={
                 isEdit ? (
                   <>
@@ -199,7 +202,7 @@ export function VipFormModal({
                     <span className="font-mono text-[var(--color-vip)]">{vip!.ip}</span>
                   </>
                 ) : (
-                  "A floating address on one network"
+                  t("form.newContext")
                 )
               }
             />
@@ -213,20 +216,20 @@ export function VipFormModal({
                 {/* Hostname */}
                 <div>
                   <label htmlFor="vip-hostname" className={fieldLabel}>
-                    Hostname
+                    {t("form.hostname")}
                   </label>
                   <Controller
                     control={control}
                     name="hostname"
                     rules={{
-                      required: "Hostname is required",
-                      maxLength: { value: 64, message: "Max 64 characters" },
+                      required: t("form.hostnameRequired"),
+                      maxLength: { value: 64, message: t("form.maxLength", { max: 64 }) },
                     }}
                     render={({ field }) => (
                       <TextInput
                         {...field}
                         id="vip-hostname"
-                        aria-label="Hostname"
+                        aria-label={t("form.hostname")}
                         isRequired
                         isInvalid={!!errors.hostname}
                         errorMessage={errors.hostname?.message}
@@ -241,9 +244,9 @@ export function VipFormModal({
                 {/* Description */}
                 <div>
                   <label htmlFor="vip-description" className={fieldLabel}>
-                    Description{" "}
+                    {t("common:fields.description")}{" "}
                     <span className={fieldLabelSuffix}>
-                      (optional)
+                      {t("form.optional")}
                     </span>
                   </label>
                   <Controller
@@ -253,27 +256,27 @@ export function VipFormModal({
                       <TextAreaInput
                         {...field}
                         id="vip-description"
-                        aria-label="Description"
+                        aria-label={t("common:fields.description")}
                         minRows={2}
                       />
                     )}
                   />
                 </div>
 
-                <ModalSection title="Address">
+                <ModalSection title={t("common:fields.address")}>
                   {/* Network */}
                   <div>
                     <label htmlFor="vip-network" className={fieldLabel}>
-                      Network
+                      {t("common:fields.network")}
                     </label>
                     <Controller
                       control={control}
                       name="network_id"
-                      rules={{ required: "Network is required" }}
+                      rules={{ required: t("form.networkRequired") }}
                       render={({ field }) => (
                         <EntityAutocomplete<Network>
                           id="vip-network"
-                          ariaLabel="Network"
+                          ariaLabel={t("common:fields.network")}
                           isRequired
                           items={networkItems}
                           value={field.value}
@@ -281,7 +284,7 @@ export function VipFormModal({
                           onCreateNew={
                             canWrite ? () => setNetworkModalOpen(true) : undefined
                           }
-                          createLabel="Create new network"
+                          createLabel={t("form.createNetwork")}
                           getKey={(n) => n.id}
                           searchText={searchNetwork}
                           getLabel={networkLabel}
@@ -291,8 +294,8 @@ export function VipFormModal({
                             <span className="font-mono">{n.subnet}</span>
                           )}
                           getDescription={(n) => networkDetail(n, siteNameById.get(n.site_id))}
-                          placeholder="Select a network"
-                          emptyPlaceholder="No networks yet — create one first"
+                          placeholder={t("form.selectNetwork")}
+                          emptyPlaceholder={t("form.noNetworks")}
                           isInvalid={!!errors.network_id}
                           errorMessage={errors.network_id?.message}
                         />
@@ -300,7 +303,7 @@ export function VipFormModal({
                     />
                     {ipOutsideAllNetworks && (
                       <p className="text-xs text-warning mt-1 pl-1">
-                        The IP doesn't fit inside any existing network.
+                        {t("form.outsideAll")}
                       </p>
                     )}
                   </div>
@@ -309,23 +312,23 @@ export function VipFormModal({
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                       <label htmlFor="vip-ip" className={fieldLabel}>
-                        IP address
+                        {t("form.ip")}
                       </label>
                       <Controller
                         control={control}
                         name="ip"
                         rules={{
-                          required: "IP is required",
+                          required: t("form.ipRequired"),
                           pattern: {
                             value: /^\d{1,3}(?:\.\d{1,3}){3}$/,
-                            message: "Must be a valid IPv4",
+                            message: t("form.ipPattern"),
                           },
                         }}
                         render={({ field }) => (
                           <TextInput
                             {...field}
                             id="vip-ip"
-                            aria-label="IP address"
+                            aria-label={t("form.ip")}
                             isRequired
                             isInvalid={!!errors.ip}
                             errorMessage={errors.ip?.message}
@@ -347,9 +350,9 @@ export function VipFormModal({
                     </div>
                     <div>
                       <label htmlFor="vip-mac" className={fieldLabel}>
-                        MAC{" "}
+                        {t("common:fields.mac")}{" "}
                         <span className={fieldLabelSuffix}>
-                          (optional)
+                          {t("form.optional")}
                         </span>
                       </label>
                       <Controller
@@ -359,7 +362,7 @@ export function VipFormModal({
                           <TextInput
                             {...field}
                             id="vip-mac"
-                            aria-label="MAC address"
+                            aria-label={t("form.macAria")}
                             isInvalid={!!errors.mac}
                             errorMessage={errors.mac?.message}
                             inputClassName="font-mono"
@@ -376,9 +379,9 @@ export function VipFormModal({
                 {/* Cluster (optional) */}
                 <div>
                   <label htmlFor="vip-cluster" className={fieldLabel}>
-                    Cluster{" "}
+                    {t("common:fields.cluster")}{" "}
                     <span className={fieldLabelSuffix}>
-                      (optional)
+                      {t("form.optional")}
                     </span>
                   </label>
                   <Controller
@@ -387,25 +390,25 @@ export function VipFormModal({
                     render={({ field }) => (
                       <EntityAutocomplete<Cluster>
                         id="vip-cluster"
-                        ariaLabel="Cluster"
+                        ariaLabel={t("common:fields.cluster")}
                         items={allClusters}
                         value={field.value}
                         onChange={(id) => field.onChange(id ?? "")}
                         onCreateNew={
                           canWrite ? () => setClusterModalOpen(true) : undefined
                         }
-                        createLabel="Create new cluster"
+                        createLabel={t("form.createCluster")}
                         getKey={(c) => c.id}
                         searchText={(c) => c.name}
                         sortBy={(a, b) =>
-                          a.name.localeCompare(b.name, undefined, {
+                          a.name.localeCompare(b.name, locale(), {
                             sensitivity: "base",
                           })
                         }
                         getTitle={(c) => c.name}
                         getDescription={(c) => c.description ?? undefined}
-                        placeholder="No cluster"
-                        emptyPlaceholder="No clusters yet — create one first"
+                        placeholder={t("form.noCluster")}
+                        emptyPlaceholder={t("form.noClusters")}
                       />
                     )}
                   />
@@ -416,7 +419,7 @@ export function VipFormModal({
 
             <ModalFooter>
               <Button variant="outline" onPress={close}>
-                Cancel
+                {t("common:actions.cancel")}
               </Button>
               <ReadOnlyTooltip show={!canWrite}>
                 <Button
@@ -426,7 +429,7 @@ export function VipFormModal({
                   isLoading={isSubmitting || mutation.isPending}
                   isDisabled={!canWrite}
                 >
-                  {isEdit ? "Save changes" : "Create VIP"}
+                  {isEdit ? t("form.saveChanges") : t("form.create")}
                 </Button>
               </ReadOnlyTooltip>
             </ModalFooter>

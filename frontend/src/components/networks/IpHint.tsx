@@ -11,8 +11,9 @@ import { useQuery } from "@tanstack/react-query";
 
 import { listNetworkAddresses } from "@/api/endpoints/networks";
 import type { Network, NetworkAddress } from "@/api/schemas";
+import i18n from "@/i18n";
 import { ipInCidr, looksLikeIp } from "@/lib/ip";
-import { ipToInt } from "@/lib/subnet";
+import { ipToInt, parseSubnet } from "@/lib/subnet";
 import { cn } from "@/lib/utils";
 
 /** What owns the address being edited: its own row is never a conflict. */
@@ -35,7 +36,7 @@ export function ipHint(
   self: IpHintSelf
 ): { tone: Tone; text: string } | null {
   if (!looksLikeIp(ip)) return null;
-  if (!ipInCidr(ip, net.subnet)) return { tone: "error", text: `outside ${net.subnet}` };
+  if (!ipInCidr(ip, net.subnet)) return { tone: "error", text: i18n.t("networks:ipHint.outside", { subnet: net.subnet }) };
 
   const k = key(ip);
   const row = rows.find((r) => key(r.ip) === k);
@@ -46,31 +47,40 @@ export function ipHint(
       (!!self.applianceId && row.appliance_id === self.applianceId));
 
   // "the network address" / "the broadcast address".
-  if (row?.kind === "reserved") return { tone: "error", text: `the ${row.label?.toLowerCase() ?? "reserved address"}` };
+  if (row?.kind === "reserved") {
+    const p = parseSubnet(net.subnet);
+    const text =
+      p && key(p.base) === k
+        ? i18n.t("networks:ipHint.networkAddress")
+        : p && key(p.broadcast) === k
+          ? i18n.t("networks:ipHint.broadcastAddress")
+          : i18n.t("networks:ipHint.reserved", { what: row.label?.toLowerCase() ?? i18n.t("networks:ipHint.reservedAddress") });
+    return { tone: "error", text };
+  }
   if (row && !mine) {
-    if (row.kind === "host") return { tone: "error", text: `used by ${row.hostname} · ${row.interface}` };
-    if (row.kind === "vip") return { tone: "error", text: `used by VIP ${row.hostname}` };
-    if (row.kind === "appliance") return { tone: "error", text: `management IP of ${row.hostname}` };
+    if (row.kind === "host") return { tone: "error", text: i18n.t("networks:ipHint.usedByHost", { host: row.hostname, iface: row.interface }) };
+    if (row.kind === "vip") return { tone: "error", text: i18n.t("networks:ipHint.usedByVip", { name: row.hostname }) };
+    if (row.kind === "appliance") return { tone: "error", text: i18n.t("networks:ipHint.managementOf", { name: row.hostname }) };
     // An owner taking a reservation uses it up (#246): allowed, but said.
-    if (row.kind === "reservation") return { tone: "warning", text: `reserved: ${row.label} — saving uses it` };
+    if (row.kind === "reservation") return { tone: "warning", text: i18n.t("networks:ipHint.reservation", { note: row.label }) };
   }
   // The gateway, owned by nobody else: an interface can't take it, a VIP
   // (CARP/VRRP) or the router's own management address can.
   if (net.gateway && key(net.gateway) === k) {
     return role === "interface"
-      ? { tone: "error", text: "the gateway — an interface can't take it" }
-      : { tone: "muted", text: "the gateway" };
+      ? { tone: "error", text: i18n.t("networks:ipHint.gatewayInterface") }
+      : { tone: "muted", text: i18n.t("networks:ipHint.gateway") };
   }
   if (net.dhcp_start && net.dhcp_end && ip.includes(".")) {
     const n = ipToInt(ip);
     if (n >= ipToInt(net.dhcp_start) && n <= ipToInt(net.dhcp_end)) {
       return {
         tone: "warning",
-        text: `inside the DHCP pool (${net.dhcp_start} – ${net.dhcp_end}): the DHCP server may lease it`,
+        text: i18n.t("networks:ipHint.inPool", { start: net.dhcp_start, end: net.dhcp_end }),
       };
     }
   }
-  return mine ? null : { tone: "muted", text: "free" };
+  return mine ? null : { tone: "muted", text: i18n.t("networks:ipHint.free") };
 }
 
 const TONE: Record<Tone, string> = {

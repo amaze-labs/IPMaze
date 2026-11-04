@@ -1,1 +1,79 @@
-{}
+{
+  "vip": "VIP",
+  "count_one": "{{count}} VIP",
+  "count_other": "{{count}} VIPs",
+  "vlan": "VLAN {{vlan}}",
+  "listLabel": "VIP list",
+  "page": {
+    "loadError": "Couldn't load the VIPs",
+    "delete": {
+      "title": "Delete <mono>{{name}}</mono>?",
+      "description": "This removes <mono>{{ip}}</mono> from its network. The cluster and its hosts are not touched. This action cannot be undone.",
+      "confirm": "Delete VIP"
+    }
+  },
+  "form": {
+    "editTitle": "Edit VIP",
+    "newTitle": "New VIP",
+    "newContext": "A floating address on one network",
+    "hostname": "Hostname",
+    "hostnameRequired": "Hostname is required",
+    "maxLength": "Max {{max}} characters",
+    "optional": "(optional)",
+    "networkRequired": "Network is required",
+    "createNetwork": "Create new network",
+    "selectNetwork": "Select a network",
+    "noNetworks": "No networks yet — create one first",
+    "outsideAll": "The IP doesn't fit inside any existing network.",
+    "ip": "IP address",
+    "ipRequired": "IP is required",
+    "ipPattern": "Must be a valid IPv4",
+    "macAria": "MAC address",
+    "createCluster": "Create new cluster",
+    "noCluster": "No cluster",
+    "noClusters": "No clusters yet — create one first",
+    "saveChanges": "Save changes",
+    "create": "Create VIP"
+  },
+  "detail": {
+    "select": "Select a VIP",
+    "back": "Back to the VIPs",
+    "fromNetwork": "from its network",
+    "noSite": "No site",
+    "canHold_one": "{{count}} host can hold it",
+    "canHold_other": "{{count}} hosts can hold it",
+    "notTied": "not tied to one",
+    "recorded": "recorded",
+    "noneRecorded": "none recorded",
+    "heldBy": "Held by",
+    "membersOf": "members of {{cluster}} with an address on {{subnet}}",
+    "notTiedLong": "Not tied to a cluster: nothing here says which hosts carry it. Pick its cluster to list them.",
+    "noMember": "No member of <chip></chip> has an address on this network.",
+    "othersNoAddress_one": "{{count}} other member of {{cluster}} has no address on this network.",
+    "othersNoAddress_other": "{{count}} other members of {{cluster}} have no address on this network.",
+    "onMap": "On the address map",
+    "openInNetworks": "Open in Networks",
+    "hostKinds": {
+      "physical": "physical",
+      "virtual": "virtual"
+    },
+    "legend": {
+      "this": "this VIP",
+      "holders": "hosts that can hold it",
+      "others": "other VIPs",
+      "gateway": "gateway",
+      "reserved": "reserved"
+    }
+  },
+  "list": {
+    "add": "Add VIP",
+    "filterSite": "Filter by site",
+    "allSites": "All sites",
+    "noneInSite": "No VIPs in {{site}}",
+    "noneInThisSite": "No VIPs in this site",
+    "noneOnSite": "No VIP lives on this site's networks.",
+    "siteGone": "This site no longer exists.",
+    "showAllSites": "Show all sites",
+    "empty": "No VIPs yet."
+  }
+}

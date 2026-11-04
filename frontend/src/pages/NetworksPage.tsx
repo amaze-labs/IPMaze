@@ -3,6 +3,7 @@ import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Spinner } from "@heroui/react";
 import { Network as NetworkIcon, RefreshCw, Trash2 } from "lucide-react";
+import { Trans, useTranslation } from "react-i18next";
 
 import { deleteNetwork, listNetworkAddresses, listNetworkUsage, listNetworks } from "@/api/endpoints/networks";
 import { listOverlayRoutes, listOverlays } from "@/api/endpoints/overlays";
@@ -49,6 +50,7 @@ const isSplit = () => typeof window !== "undefined" && window.matchMedia?.(SPLIT
  */
 export function NetworksPage() {
   useFullBleedLayout();
+  const { t } = useTranslation(["networks", "common"]);
   const { networkId = null } = useParams<{ networkId: string }>();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -98,7 +100,7 @@ export function NetworksPage() {
   // Looked up in ALL networks, not the scoped ones: `?site=A` with a
   // selected network of site B keeps B in the detail pane.
   const selected = networkId === deletedId ? null : (networks.find((n) => n.id === networkId) ?? null);
-  usePageTitle(selected?.subnet, "Networks");
+  usePageTitle(selected?.subnet, t("common:entities.networks"));
   // Malformed ids and ids outside the caller's scope are both just "not in
   // the list": the list stays, the detail pane says so.
   const notFound = !!networkId && networkId !== deletedId && networksQ.isSuccess && !selected;
@@ -209,16 +211,16 @@ export function NetworksPage() {
   // ---- render ------------------------------------------------------------
   let listPane: ReactNode;
   if (networksQ.isLoading || sitesQ.isLoading) {
-    listPane = <SplitListShell title="Networks" label="Network list" />;
+    listPane = <SplitListShell title={t("common:entities.networks")} label={t("listLabel")} />;
   } else if (networksQ.isError || sitesQ.isError) {
     listPane = (
-      <SplitListShell title="Networks" label="Network list">
+      <SplitListShell title={t("common:entities.networks")} label={t("listLabel")}>
         <EmptyState
           icon={<NetworkIcon size={24} />}
-          title="Couldn't load networks"
+          title={t("page.loadError")}
           description={((networksQ.error ?? sitesQ.error) as Error | null)?.message}
           action={{
-            label: "Retry",
+            label: t("common:actions.retry"),
             icon: <RefreshCw size={14} />,
             onClick: () => {
               networksQ.refetch();
@@ -322,16 +324,23 @@ export function NetworksPage() {
         isOpen={deleteOpen}
         onClose={() => setDeleteOpen(false)}
         onConfirm={() => selected && deleteMutation.mutate(selected.id)}
-        title={<>Delete <span className="font-mono">{selected?.subnet}</span>?</>}
-        description={
-          <>
-            This will permanently remove the network and{" "}
-            <span className="text-foreground font-medium">cascade-delete</span> all interfaces inside it. This action
-            cannot be undone.
-          </>
+        title={
+          <Trans
+            t={t}
+            i18nKey="page.delete.title"
+            values={{ subnet: selected?.subnet }}
+            components={{ mono: <span className="font-mono" /> }}
+          />
         }
-        confirmLabel="Delete network"
-        cancelLabel="Cancel"
+        description={
+          <Trans
+            t={t}
+            i18nKey="page.delete.description"
+            components={{ strong: <span className="text-foreground font-medium" /> }}
+          />
+        }
+        confirmLabel={t("page.delete.confirm")}
+        cancelLabel={t("common:actions.cancel")}
         variant="danger"
         icon={<Trash2 size={18} strokeWidth={2} />}
         isLoading={deleteMutation.isPending}

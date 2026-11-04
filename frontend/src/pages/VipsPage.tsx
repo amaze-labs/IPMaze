@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { RefreshCw, Trash2, Waypoints } from "lucide-react";
+import { Trans, useTranslation } from "react-i18next";
 
 import { deleteVip, listVips } from "@/api/endpoints/vips";
 import { listNetworks } from "@/api/endpoints/networks";
@@ -39,6 +40,7 @@ interface Filters {
  */
 export function VipsPage() {
   useFullBleedLayout();
+  const { t } = useTranslation(["vips", "common"]);
   const { vipId = null } = useParams<{ vipId: string }>();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -68,7 +70,7 @@ export function VipsPage() {
   // Looked up in ALL VIPs, not the scoped ones: `?site=A` with a selected
   // VIP of site B keeps B in the detail pane.
   const selected = vips.find((v) => v.id === vipId);
-  usePageTitle(selected?.hostname, "VIPs");
+  usePageTitle(selected?.hostname, t("common:entities.vips"));
   const notFound = !!vipId && vipsQ.isSuccess && !selected;
   const selectedNetwork = selected ? networks.get(selected.network_id) : undefined;
 
@@ -97,14 +99,14 @@ export function VipsPage() {
     return (
       <div className="flex min-h-0 w-full flex-1">
         <div className="flex w-full flex-col md:w-auto md:min-h-0">
-          <SplitListShell title="VIPs" label="VIP list">
+          <SplitListShell title={t("common:entities.vips")} label={t("listLabel")}>
             {loading ? undefined : (
               <EmptyState
                 icon={<Waypoints size={24} />}
-                title="Couldn't load the VIPs"
+                title={t("page.loadError")}
                 description={err?.message}
                 action={{
-                  label: "Retry",
+                  label: t("common:actions.retry"),
                   icon: <RefreshCw size={14} />,
                   onClick: () => {
                     void vipsQ.refetch();
@@ -180,15 +182,24 @@ export function VipsPage() {
         isOpen={deleteOpen}
         onClose={() => setDeleteOpen(false)}
         onConfirm={() => selected && deleteMutation.mutate(selected.id)}
-        title={<>Delete <span className="font-mono">{selected?.hostname}</span>?</>}
-        description={
-          <>
-            This removes <span className="font-mono text-foreground">{selected?.ip}</span> from its network. The cluster and
-            its hosts are not touched. This action cannot be undone.
-          </>
+        title={
+          <Trans
+            t={t}
+            i18nKey="page.delete.title"
+            values={{ name: selected?.hostname }}
+            components={{ mono: <span className="font-mono" /> }}
+          />
         }
-        confirmLabel="Delete VIP"
-        cancelLabel="Cancel"
+        description={
+          <Trans
+            t={t}
+            i18nKey="page.delete.description"
+            values={{ ip: selected?.ip }}
+            components={{ mono: <span className="font-mono text-foreground" /> }}
+          />
+        }
+        confirmLabel={t("page.delete.confirm")}
+        cancelLabel={t("common:actions.cancel")}
         variant="danger"
         icon={<Trash2 size={18} strokeWidth={2} />}
         isLoading={deleteMutation.isPending}

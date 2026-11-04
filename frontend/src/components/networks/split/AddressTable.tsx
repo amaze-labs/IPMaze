@@ -1,8 +1,10 @@
 import { useMemo } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Bookmark, Cable, Cpu, HardDrive, Router, Waypoints, type LucideIcon } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 import type { AddressKind, Network, NetworkAddress } from "@/api/schemas";
+import i18n from "@/i18n";
 import { ClusterChip } from "@/components/common/ClusterChip";
 import { Chip } from "@/components/common/Chip";
 import { CopyableValue } from "@/components/common/CopyableValue";
@@ -31,16 +33,19 @@ export { ClusterChip } from "@/components/common/ClusterChip";
  *  picked. Reserved is not an owner, so it is neutral grey, not a hue (the
  *  light warning amber read as the appliance orange). Text goes through the
  *  `-fg` tokens: the fills are too pale as text on white. */
-export const KIND_META: Record<AddressKind, { label: string; className: string }> = {
-  reserved: { label: "Reserved", className: "border-default-400/40 bg-default-400/10 text-default-500" },
-  gateway: { label: "Gateway", className: "border-foreground/50 bg-transparent text-foreground" },
-  host: { label: "Host", className: "border-success/35 bg-success/10 text-success-fg" },
-  vip: { label: "VIP", className: "border-vip/35 bg-vip/10 text-vip-fg" },
-  appliance: { label: "Appliance", className: "border-appliance/35 bg-appliance/10 text-appliance-fg" },
+export const KIND_META: Record<AddressKind, { className: string }> = {
+  reserved: { className: "border-default-400/40 bg-default-400/10 text-default-500" },
+  gateway: { className: "border-foreground/50 bg-transparent text-foreground" },
+  host: { className: "border-success/35 bg-success/10 text-success-fg" },
+  vip: { className: "border-vip/35 bg-vip/10 text-vip-fg" },
+  appliance: { className: "border-appliance/35 bg-appliance/10 text-appliance-fg" },
   // Kept for later (#246): not an owner either, so neutral like reserved —
   // dashed, because nothing is there yet.
-  reservation: { label: "Reservation", className: "border-dashed border-default-400/70 bg-transparent text-default-500" },
+  reservation: { className: "border-dashed border-default-400/70 bg-transparent text-default-500" },
 };
+
+/** The kind's label ("Host", "Reserved", …). */
+export const kindLabel = (kind: AddressKind) => i18n.t(`networks:kinds.${kind}`);
 
 /** Solid fill per address kind, plus the unowned DHCP pool and free: one
  *  map for the address-map cells, its legend and the utilization bar, so the
@@ -65,16 +70,17 @@ export const KIND_FILL: Record<AddressKind | "dhcp" | "pool" | "free", string> =
 
 /** Kind chip, plus a "+ GW" outline chip when the row also sits at the gateway. */
 export function KindChips({ row }: { row: NetworkAddress }) {
+  const { t } = useTranslation("networks");
   const meta = KIND_META[row.kind];
   return (
     // Wraps rather than spill into the Host column if a pair outgrows it.
     <span className="inline-flex max-w-full flex-wrap items-center gap-1">
       <Chip uppercase className={meta.className}>
-        {meta.label}
+        {t(`kinds.${row.kind}`)}
       </Chip>
       {row.gateway && row.kind !== "gateway" && (
         <Chip uppercase className={KIND_META.gateway.className}>
-          + GW
+          {t("table.gw")}
         </Chip>
       )}
     </span>
@@ -119,6 +125,7 @@ export default function AddressTable({
   block,
   loading = false,
 }: AddressTableProps) {
+  const { t } = useTranslation("networks");
   const allocated = useMemo(() => addresses.filter((a) => a.kind !== "reserved"), [addresses]);
   // IPv6 has no blocks, so there is nothing to enumerate for Show free.
   const canShowFree = blockCount(network.subnet) > 0;
@@ -147,25 +154,25 @@ export default function AddressTable({
     // The query container for the table/list switch below.
     <div className="@container">
       <div className="flex items-center gap-3 px-4 md:px-6 pt-5 pb-3">
-        <h3 className="text-sm font-medium">Addresses</h3>
+        <h3 className="text-sm font-medium">{t("table.title")}</h3>
         <span className="text-xs text-default-400 font-mono tabular-nums">
-          {allocated.length} allocated
+          {t("table.allocated", { count: allocated.length })}
         </span>
         {canShowFree && (
           <ToggleSwitch
             size="sm"
             isSelected={showFree}
             onValueChange={onShowFreeChange}
-            aria-label="Show free addresses"
+            aria-label={t("table.showFreeAria")}
             className="ml-auto"
           >
-            <span className="text-xs text-default-500">Show free</span>
+            <span className="text-xs text-default-500">{t("table.showFree")}</span>
           </ToggleSwitch>
         )}
       </div>
 
       {loading ? (
-        <div className="px-4 md:px-6 pb-6 flex flex-col gap-2" aria-busy="true" aria-label="Loading addresses">
+        <div className="px-4 md:px-6 pb-6 flex flex-col gap-2" aria-busy="true" aria-label={t("table.loading")}>
           {Array.from({ length: 6 }, (_, i) => (
             <div key={i} className="h-8 rounded-medium bg-content2/60 animate-pulse" />
           ))}
@@ -177,7 +184,7 @@ export default function AddressTable({
               not a viewport one: at 1280px the pane is ~640px. */}
           <ul className="@xl:hidden divide-y divide-foreground/[0.05] border-t border-foreground/[0.06]">
             {rows.length === 0 && (
-              <li className="py-10 text-center text-sm text-default-500">No allocated addresses.</li>
+              <li className="py-10 text-center text-sm text-default-500">{t("table.empty")}</li>
             )}
             {rows.map((r) => (
               <MobileRow key={r.ip} r={r} highlighted={r.ip === highlightIp} />
@@ -186,17 +193,17 @@ export default function AddressTable({
 
           {/* The table drops MAC, then Notes, as the pane narrows, so Host
               (the flexible column) keeps its room. */}
-          <table aria-label="Addresses" className="hidden @xl:table w-full table-fixed text-[13px] border-collapse">
+          <table aria-label={t("table.title")} className="hidden @xl:table w-full table-fixed text-[13px] border-collapse">
             <thead>
               <tr>
                 {COLUMNS.map((c) => (
                   <th
-                    key={c.label}
+                    key={c.id}
                     // Sticks under the pane's own sticky header strip, whose
                     // height the pane publishes as --detail-head.
                     className={`sticky top-[var(--detail-head,0px)] z-[5] bg-background text-left text-[11px] font-medium text-default-400 py-2 border-b border-foreground/[0.08] whitespace-nowrap ${c.th} ${c.cell}`}
                   >
-                    {c.label}
+                    {t(`table.columns.${c.id}`)}
                   </th>
                 ))}
               </tr>
@@ -205,7 +212,7 @@ export default function AddressTable({
               {rows.length === 0 && (
                 <tr>
                   <td colSpan={COLUMNS.length} className="py-10 text-center text-sm text-default-500">
-                    No allocated addresses.
+                    {t("table.empty")}
                   </td>
                 </tr>
               )}
@@ -219,7 +226,7 @@ export default function AddressTable({
 
       {network.dhcp_start && (
         <p className="px-4 md:px-6 pt-3 pb-8 text-xs text-default-400">
-          DHCP leases are not listed: a DHCP interface has no address in IPMaze.
+          {t("table.dhcpNote")}
         </p>
       )}
     </div>
@@ -234,13 +241,13 @@ export default function AddressTable({
  */
 const COLUMNS = [
   // Wide enough for the longest IPv4 in 13px mono, plus the copied tick.
-  { label: "IP", th: "w-[176px]", cell: "pl-6 pr-3" },
+  { id: "ip", th: "w-[176px]", cell: "pl-6 pr-3" },
   // Wide enough for the longest pair, APPLIANCE + GW.
-  { label: "Status", th: "w-[164px]", cell: "px-3" },
-  { label: "Host", th: "", cell: "px-3" },
-  { label: "Interface", th: "w-[108px] @3xl:w-[96px]", cell: "pl-3 pr-6 @3xl:pr-3" },
-  { label: "MAC", th: "w-[172px] @4xl:w-[160px]", cell: "hidden @3xl:table-cell pl-3 pr-6 @4xl:pr-3" },
-  { label: "Notes", th: "w-[18%]", cell: "hidden @4xl:table-cell pl-3 pr-6" },
+  { id: "status", th: "w-[164px]", cell: "px-3" },
+  { id: "host", th: "", cell: "px-3" },
+  { id: "interface", th: "w-[108px] @3xl:w-[96px]", cell: "pl-3 pr-6 @3xl:pr-3" },
+  { id: "mac", th: "w-[172px] @4xl:w-[160px]", cell: "hidden @3xl:table-cell pl-3 pr-6 @4xl:pr-3" },
+  { id: "notes", th: "w-[18%]", cell: "hidden @4xl:table-cell pl-3 pr-6" },
 ] as const;
 const [C_IP, C_STATUS, C_HOST, C_IFACE, C_MAC, C_NOTES] = COLUMNS.map((c) => `py-1.5 ${c.cell}`);
 
@@ -249,18 +256,20 @@ const SCROLL_MARGIN = "scroll-mt-[calc(var(--detail-head,0px)+2.5rem)]";
 
 /** Chip for an unowned address: inside the DHCP pool, or free. */
 export function FreeChip({ inPool }: { inPool: boolean }) {
+  const { t } = useTranslation(["networks", "common"]);
   return inPool ? (
     <Chip uppercase tone="secondary">
-      DHCP pool
+      {t("map.dhcpPool")}
     </Chip>
   ) : (
     <Chip uppercase tone="muted" className="bg-foreground/[0.03]">
-      Free
+      {t("common:states.free")}
     </Chip>
   );
 }
 
 function TableRow({ r, highlighted }: { r: Row; highlighted: boolean }) {
+  const { t } = useTranslation("common");
   const navigate = useNavigate();
   const hl = highlighted ? " bg-primary/[0.08]" : "";
 
@@ -356,7 +365,7 @@ function TableRow({ r, highlighted }: { r: Row; highlighted: boolean }) {
             onAuxClick={(e) => e.stopPropagation()}
             className="text-xs text-default-400 rounded-small hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
           >
-            Open
+            {t("actions.open")}
           </Link>
         ) : (
           dash

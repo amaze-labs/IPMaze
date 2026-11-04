@@ -1,6 +1,8 @@
 import { Plus } from "lucide-react";
+import { Trans, useTranslation } from "react-i18next";
 
 import type { NetworkUsage } from "@/api/schemas";
+import { locale } from "@/i18n";
 import { CopyableValue } from "@/components/common/CopyableValue";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { Button } from "@/components/ui/Button";
@@ -16,9 +18,10 @@ export interface UtilizationCardProps {
   canWrite?: boolean;
 }
 
-const fmt = (n: number) => n.toLocaleString();
+const fmt = (n: number) => n.toLocaleString(locale());
 
 export default function UtilizationCard({ usage, onAddHostAt, canWrite = true }: UtilizationCardProps) {
+  const { t } = useTranslation("networks");
   const pct = utilizationPercent(usage);
   // #163: the pool is capacity. The DHCP clients are a solid segment
   // (`dhcp_leased`, capped at the pool), the leases still available the tint
@@ -26,19 +29,19 @@ export default function UtilizationCard({ usage, onAddHostAt, canWrite = true }:
   const pool = usage.dhcp_free;
 
   const segments: { key: string; value: number; className: string; label: string }[] = [
-    { key: "hosts", value: usage.hosts, className: KIND_FILL.host, label: usage.hosts === 1 ? "host" : "hosts" },
-    { key: "vips", value: usage.vips, className: KIND_FILL.vip, label: usage.vips === 1 ? "VIP" : "VIPs" },
-    { key: "appliances", value: usage.appliances, className: KIND_FILL.appliance, label: usage.appliances === 1 ? "appliance" : "appliances" },
-    { key: "gateway", value: usage.gateway, className: KIND_FILL.gateway, label: "gateway" },
-    { key: "reserved", value: usage.reserved, className: KIND_FILL.reserved, label: "reserved" },
-    { key: "reservations", value: usage.reservations, className: KIND_FILL.reservation, label: usage.reservations === 1 ? "reservation" : "reservations" },
+    { key: "hosts", value: usage.hosts, className: KIND_FILL.host, label: t("utilization.hosts", { count: usage.hosts }) },
+    { key: "vips", value: usage.vips, className: KIND_FILL.vip, label: t("utilization.vips", { count: usage.vips }) },
+    { key: "appliances", value: usage.appliances, className: KIND_FILL.appliance, label: t("utilization.appliances", { count: usage.appliances }) },
+    { key: "gateway", value: usage.gateway, className: KIND_FILL.gateway, label: t("utilization.gateway") },
+    { key: "reserved", value: usage.reserved, className: KIND_FILL.reserved, label: t("utilization.reserved") },
+    { key: "reservations", value: usage.reservations, className: KIND_FILL.reservation, label: t("utilization.reservations", { count: usage.reservations }) },
     {
       key: "dhcp",
       value: usage.dhcp_leased,
       className: KIND_FILL.dhcp,
-      label: usage.dhcp_leased === 1 ? "DHCP client" : "DHCP clients",
+      label: t("utilization.dhcpClients", { count: usage.dhcp_leased }),
     },
-    { key: "pool", value: pool, className: KIND_FILL.pool, label: "DHCP pool free" },
+    { key: "pool", value: pool, className: KIND_FILL.pool, label: t("utilization.poolFree") },
   ];
 
   return (
@@ -52,14 +55,19 @@ export default function UtilizationCard({ usage, onAddHostAt, canWrite = true }:
           <div className="flex items-baseline gap-2 mb-2.5 flex-wrap">
             <span className="font-mono tabular-nums text-xl font-medium tracking-tight">{pct}%</span>
             <span className="text-sm text-default-400">
-              of <span className="font-mono tabular-nums">{fmt(usage.usable)}</span> usable addresses used
+              <Trans
+                t={t}
+                i18nKey="utilization.usedOf"
+                values={{ usable: fmt(usage.usable) }}
+                components={{ mono: <span className="font-mono tabular-nums" /> }}
+              />
             </span>
           </div>
 
           <div
             className="h-2 rounded-full overflow-hidden flex gap-px bg-content3"
             role="img"
-            aria-label={`${pct}% of ${usage.usable} usable addresses used`}
+            aria-label={t("utilization.ariaUsed", { pct, usable: usage.usable })}
           >
             {segments.map((s) =>
               s.value > 0 ? (
@@ -67,7 +75,7 @@ export default function UtilizationCard({ usage, onAddHostAt, canWrite = true }:
                   key={s.key}
                   className={`block h-full ${s.className}`}
                   style={{ flexGrow: s.value, flexBasis: 0 }}
-                  title={`${fmt(s.value)} ${s.label}`}
+                  title={t("utilization.segmentTitle", { n: fmt(s.value), label: s.label })}
                 />
               ) : null
             )}
@@ -79,21 +87,21 @@ export default function UtilizationCard({ usage, onAddHostAt, canWrite = true }:
             {segments.filter((s) => s.key !== "dhcp" && s.key !== "pool").map((s) =>
               s.value > 0 ? <LegendItem key={s.key} dot={s.className} count={s.value} label={s.label} /> : null
             )}
-            <LegendItem dot={KIND_FILL.free} count={usage.free} label="free" />
+            <LegendItem dot={KIND_FILL.free} count={usage.free} label={t("utilization.free")} />
             {/* A pool-less network's DHCP clients have nothing to lease from:
                 the count stays visible so they don't vanish silently. */}
             {(usage.dhcp_pool > 0 || usage.dhcp_clients > 0) && (
               <LegendItem
                 dot={KIND_FILL.dhcp}
                 count={usage.dhcp_clients}
-                label={usage.dhcp_clients === 1 ? "DHCP client" : "DHCP clients"}
+                label={t("utilization.dhcpClients", { count: usage.dhcp_clients })}
               />
             )}
             {usage.dhcp_pool > 0 && (
               <LegendItem
                 dot={KIND_FILL.pool}
                 count={usage.dhcp_free}
-                label={`DHCP pool free (of ${fmt(usage.dhcp_pool)})`}
+                label={t("utilization.poolFreeOf", { pool: fmt(usage.dhcp_pool) })}
               />
             )}
           </div>
@@ -135,6 +143,7 @@ function NextFree({
   onAddHostAt: (ip: string | null) => void;
   canWrite: boolean;
 }) {
+  const { t } = useTranslation("networks");
   return (
     <div
       className={
@@ -146,7 +155,7 @@ function NextFree({
             : "border-secondary/30 bg-secondary/[0.06]")
       }
     >
-      <span className={eyebrow}>Next free</span>
+      <span className={eyebrow}>{t("utilization.nextFree")}</span>
       {ip ? (
         <>
           {/* The address copies itself, glyph after it (#205). */}
@@ -165,22 +174,22 @@ function NextFree({
                 onPress={() => onAddHostAt(ip)}
                 startContent={<Plus size={13} />}
               >
-                Add host here
+                {t("utilization.addHostHere")}
               </Button>
             </ReadOnlyTooltip>
           </div>
         </>
       ) : full ? (
         <>
-          <span className="text-base font-medium text-danger">Network is full</span>
-          <span className="text-xs text-default-400">Grow the prefix or free an address.</span>
+          <span className="text-base font-medium text-danger">{t("utilization.full")}</span>
+          <span className="text-xs text-default-400">{t("utilization.fullHint")}</span>
         </>
       ) : (
         <>
           <span className="text-base font-medium">
-            No static address left · {fmt(dhcpFree)} DHCP {dhcpFree === 1 ? "lease" : "leases"} available
+            {t("utilization.noStatic", { count: dhcpFree, n: fmt(dhcpFree) })}
           </span>
-          <span className="text-xs text-default-400">Shrink the DHCP pool or free an address for a static host.</span>
+          <span className="text-xs text-default-400">{t("utilization.noStaticHint")}</span>
         </>
       )}
     </div>

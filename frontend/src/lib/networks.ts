@@ -1,4 +1,7 @@
 import type { Network } from "@/api/schemas";
+import i18n from "@/i18n";
+
+const vlanText = (vlan: number) => i18n.t("networks:vlan", { vlan });
 
 /**
  * What typing in a network picker matches (#139).
@@ -16,7 +19,7 @@ export function networkSearchText(n: Network, siteName?: string): string {
   return [
     n.subnet,
     n.description,
-    n.vlan != null ? `VLAN ${n.vlan}` : null,
+    n.vlan != null ? vlanText(n.vlan) : null,
     siteName,
   ]
     .filter(Boolean)
@@ -27,7 +30,7 @@ export function networkSearchText(n: Network, siteName?: string): string {
  *  VLAN 10`, the subnet alone without a VLAN. Never the run-on search
  *  words (description, site name). */
 export function networkLabel(n: Pick<Network, "subnet" | "vlan">): string {
-  return n.vlan != null ? `${n.subnet} · VLAN ${n.vlan}` : n.subnet;
+  return n.vlan != null ? `${n.subnet} · ${vlanText(n.vlan)}` : n.subnet;
 }
 
 /** The line under a network in a picker (#200): `site-a · VLAN 20 ·
@@ -38,7 +41,7 @@ export function networkDetail(
   n: Pick<Network, "vlan" | "description">,
   siteName?: string | null,
 ): string | undefined {
-  const parts = [siteName, n.vlan != null ? `VLAN ${n.vlan}` : null, n.description?.trim() || null].filter(Boolean);
+  const parts = [siteName, n.vlan != null ? vlanText(n.vlan) : null, n.description?.trim() || null].filter(Boolean);
   return parts.length ? parts.join("  ·  ") : undefined;
 }
 

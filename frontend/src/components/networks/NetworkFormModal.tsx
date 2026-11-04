@@ -2,7 +2,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { CloseButton } from "@heroui/react";
 import { useForm, Controller, useWatch } from "react-hook-form";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
 
+import { locale } from "@/i18n";
 import { Network, NetworkCreate, Site, Wifi } from "@/api/schemas";
 import { createNetwork, updateNetwork } from "@/api/endpoints/networks";
 import { Chip } from "@/components/common/Chip";
@@ -103,6 +105,7 @@ function DnsChipsField({
   onChange: (next: string[]) => void;
   disabled?: boolean;
 }) {
+  const { t } = useTranslation(["networks", "common"]);
   const [draft, setDraft] = useState("");
   const [error, setError] = useState<string | null>(null);
 
@@ -110,7 +113,7 @@ function DnsChipsField({
     const ip = raw.trim();
     if (!ip) return;
     if (!isValidIPv4(ip)) {
-      setError(`"${ip}" is not a valid IPv4 address`);
+      setError(t("form.dns.invalid", { ip }));
       return;
     }
     if (!value.includes(ip)) onChange([...value, ip]);
@@ -130,7 +133,7 @@ function DnsChipsField({
               {ip}
               {!disabled && (
                 <CloseButton
-                  aria-label={`Remove ${ip}`}
+                  aria-label={t("form.dns.remove", { ip })}
                   onPress={() => remove(ip)}
                   className="size-4 bg-transparent text-current opacity-60 hover:opacity-100"
                 />
@@ -156,8 +159,8 @@ function DnsChipsField({
           if (draft.trim()) add(draft);
         }}
         isDisabled={disabled}
-        placeholder="Add a DNS server and press Enter"
-        aria-label="Add DNS server"
+        placeholder={t("form.dns.placeholder")}
+        aria-label={t("form.dns.add")}
         inputClassName="font-mono"
         isInvalid={!!error}
         errorMessage={error ?? undefined}
@@ -193,6 +196,7 @@ export function NetworkFormModal({
   onCreated,
   defaultSiteId = null,
 }: NetworkFormModalProps) {
+  const { t } = useTranslation(["networks", "common"]);
   const queryClient = useQueryClient();
   const { canWrite } = useTenant();
   const isEdit = !!network;
@@ -305,7 +309,7 @@ export function NetworkFormModal({
         {(close) => (
           <>
             <ModalHeader
-              title={isEdit ? "Edit network" : "New network"}
+              title={isEdit ? t("form.editTitle") : t("form.newTitle")}
               context={
                 isEdit && network ? (
                   <>
@@ -313,7 +317,7 @@ export function NetworkFormModal({
                     <span className="font-mono">{network.subnet}</span>
                   </>
                 ) : (
-                  "A subnet at one site"
+                  t("form.newContext")
                 )
               }
             />
@@ -327,16 +331,16 @@ export function NetworkFormModal({
                 {/* Subnet */}
                 <div>
                   <label htmlFor="net-subnet" className={fieldLabel}>
-                    Subnet (CIDR)
+                    {t("form.subnetCidr")}
                   </label>
                   <Controller
                     control={control}
                     name="subnet"
                     rules={{
-                      required: "Subnet is required",
+                      required: t("form.subnetRequired"),
                       pattern: {
                         value: /^\d{1,3}(?:\.\d{1,3}){3}\/\d{1,2}$/,
-                        message: "Must be valid CIDR (e.g. 192.168.1.0/24)",
+                        message: t("form.subnetPattern"),
                       },
                     }}
                     render={({ field }) => (
@@ -344,7 +348,7 @@ export function NetworkFormModal({
                         {...field}
                         id="net-subnet"
                         inputClassName="font-mono"
-                        aria-label="Subnet"
+                        aria-label={t("common:fields.subnet")}
                         isRequired
                         isInvalid={!!errors.subnet}
                         errorMessage={errors.subnet?.message}
@@ -359,9 +363,9 @@ export function NetworkFormModal({
                 {/* Description */}
                 <div>
                   <label htmlFor="net-description" className={fieldLabel}>
-                    Description{" "}
+                    {t("common:fields.description")}{" "}
                     <span className={fieldLabelSuffix}>
-                      (optional)
+                      {t("optional")}
                     </span>
                   </label>
                   <Controller
@@ -371,18 +375,18 @@ export function NetworkFormModal({
                       <TextAreaInput
                         {...field}
                         id="net-description"
-                        aria-label="Description"
+                        aria-label={t("common:fields.description")}
                         minRows={2}
                       />
                     )}
                   />
                 </div>
 
-                <ModalSection title="Addressing">
+                <ModalSection title={t("form.addressing")}>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                       <label htmlFor="net-gateway" className={fieldLabel}>
-                        Gateway
+                        {t("common:fields.gateway")}
                       </label>
                       <Controller
                         control={control}
@@ -392,7 +396,7 @@ export function NetworkFormModal({
                             {...field}
                             id="net-gateway"
                             inputClassName="font-mono"
-                            aria-label="Gateway"
+                            aria-label={t("common:fields.gateway")}
                             isInvalid={!!errors.gateway}
                             errorMessage={errors.gateway?.message}
                           />
@@ -401,7 +405,7 @@ export function NetworkFormModal({
                     </div>
                     <div>
                       <label htmlFor="net-vlan" className={fieldLabel}>
-                        VLAN
+                        {t("common:fields.vlan")}
                       </label>
                       <Controller
                         control={control}
@@ -414,7 +418,7 @@ export function NetworkFormModal({
                             type="number"
                             min={1}
                             max={4094}
-                            aria-label="VLAN"
+                            aria-label={t("common:fields.vlan")}
                             isInvalid={!!errors.vlan}
                             errorMessage={errors.vlan?.message}
                           />
@@ -424,11 +428,11 @@ export function NetworkFormModal({
                   </div>
                 </ModalSection>
 
-                <ModalSection title="DHCP">
+                <ModalSection title={t("form.dhcp")}>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                       <label htmlFor="net-dhcp-start" className={fieldLabel}>
-                        Start
+                        {t("form.start")}
                       </label>
                       <Controller
                         control={control}
@@ -438,14 +442,14 @@ export function NetworkFormModal({
                             {...field}
                             id="net-dhcp-start"
                             inputClassName="font-mono"
-                            aria-label="DHCP start"
+                            aria-label={t("form.dhcpStart")}
                           />
                         )}
                       />
                     </div>
                     <div>
                       <label htmlFor="net-dhcp-end" className={fieldLabel}>
-                        End
+                        {t("form.end")}
                       </label>
                       <Controller
                         control={control}
@@ -455,7 +459,7 @@ export function NetworkFormModal({
                             {...field}
                             id="net-dhcp-end"
                             inputClassName="font-mono"
-                            aria-label="DHCP end"
+                            aria-label={t("form.dhcpEnd")}
                           />
                         )}
                       />
@@ -466,8 +470,8 @@ export function NetworkFormModal({
                 <ModalSection
                   title={
                     <>
-                      DNS servers{" "}
-                      <span className={fieldLabelSuffix}>(optional)</span>
+                      {t("form.dnsServers")}{" "}
+                      <span className={fieldLabelSuffix}>{t("optional")}</span>
                     </>
                   }
                 >
@@ -484,20 +488,20 @@ export function NetworkFormModal({
                   />
                 </ModalSection>
 
-                <ModalSection title="Placement">
+                <ModalSection title={t("form.placement")}>
                   {/* Site (required) */}
                   <div>
                     <label htmlFor="net-site" className={fieldLabel}>
-                      Site
+                      {t("common:fields.site")}
                     </label>
                     <Controller
                       control={control}
                       name="site_id"
-                      rules={{ required: "Site is required" }}
+                      rules={{ required: t("form.siteRequired") }}
                       render={({ field }) => (
                         <EntityAutocomplete<Site>
                           id="net-site"
-                          ariaLabel="Site"
+                          ariaLabel={t("common:fields.site")}
                           isRequired
                           items={allSites}
                           value={field.value}
@@ -505,7 +509,7 @@ export function NetworkFormModal({
                           onCreateNew={
                             canWrite ? () => setSiteModalOpen(true) : undefined
                           }
-                          createLabel="Create new site"
+                          createLabel={t("form.createSite")}
                           getKey={(s) => s.id}
                           // Kept clean — extra context (public_subnet,
                           // coords) lives in the dropdown row's
@@ -515,7 +519,7 @@ export function NetworkFormModal({
                           // primary identifier pollutes that.
                           searchText={(s) => s.name}
                           sortBy={(a, b) =>
-                            a.name.localeCompare(b.name, undefined, {
+                            a.name.localeCompare(b.name, locale(), {
                               sensitivity: "base",
                             })
                           }
@@ -529,8 +533,8 @@ export function NetworkFormModal({
                               ? parts.join("  ·  ")
                               : undefined;
                           }}
-                          placeholder="Select a site"
-                          emptyPlaceholder="No sites yet — create one first"
+                          placeholder={t("form.selectSite")}
+                          emptyPlaceholder={t("form.noSites")}
                           isInvalid={!!errors.site_id}
                           errorMessage={errors.site_id?.message}
                         />
@@ -541,9 +545,9 @@ export function NetworkFormModal({
                   {/* Wi-Fi (optional) */}
                   <div>
                     <label htmlFor="net-wifi" className={fieldLabel}>
-                      Wi-Fi{" "}
+                      {t("common:entities.wifi")}{" "}
                       <span className={fieldLabelSuffix}>
-                        (optional)
+                        {t("optional")}
                       </span>
                     </label>
                     <Controller
@@ -552,18 +556,18 @@ export function NetworkFormModal({
                       render={({ field }) => (
                         <EntityAutocomplete<Wifi>
                           id="net-wifi"
-                          ariaLabel="Wi-Fi"
+                          ariaLabel={t("common:entities.wifi")}
                           items={allWifis}
                           value={field.value}
                           onChange={(id) => field.onChange(id ?? "")}
                           onCreateNew={
                             canWrite ? () => setWifiModalOpen(true) : undefined
                           }
-                          createLabel="Create new Wi-Fi"
+                          createLabel={t("form.createWifi")}
                           getKey={(w) => w.id}
                           searchText={(w) => w.ssid}
                           sortBy={(a, b) =>
-                            a.ssid.localeCompare(b.ssid, undefined, {
+                            a.ssid.localeCompare(b.ssid, locale(), {
                               sensitivity: "base",
                             })
                           }
@@ -576,8 +580,8 @@ export function NetworkFormModal({
                               ? parts.join("  ·  ")
                               : undefined;
                           }}
-                          placeholder="Select a Wi-Fi (optional)"
-                          emptyPlaceholder="No Wi-Fi networks yet"
+                          placeholder={t("form.selectWifi")}
+                          emptyPlaceholder={t("form.noWifis")}
                         />
                       )}
                     />
@@ -589,7 +593,7 @@ export function NetworkFormModal({
 
             <ModalFooter>
               <Button variant="outline" onPress={close}>
-                Cancel
+                {t("common:actions.cancel")}
               </Button>
               <ReadOnlyTooltip show={!canWrite}>
                 <Button
@@ -599,7 +603,7 @@ export function NetworkFormModal({
                   isLoading={isSubmitting || mutation.isPending}
                   isDisabled={!canWrite}
                 >
-                  {isEdit ? "Save changes" : "Create network"}
+                  {isEdit ? t("form.saveChanges") : t("form.create")}
                 </Button>
               </ReadOnlyTooltip>
             </ModalFooter>

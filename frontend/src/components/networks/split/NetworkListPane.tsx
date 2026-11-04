@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { ArrowDownUp, ChevronDown, Layers, MapPin, Network as NetworkIcon, Plus } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { SiteBand } from "@/components/common/SiteBand";
+import { locale } from "@/i18n";
 
 import type { Network, NetworkUsage, Site } from "@/api/schemas";
 import { EmptyState } from "@/components/common/EmptyState";
@@ -10,7 +12,7 @@ import { SelectInput, SelectItem } from "@/components/ui/fields";
 import { supernetOwners, type Supernet } from "@/lib/overlaySupernets";
 import { parseSubnet, type ParsedSubnet } from "@/lib/subnet";
 import { aggregateUsage, utilizationPercent } from "@/lib/utilization";
-import { cn, plural } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 
 import { NetworkListRow } from "./NetworkListRow";
 
@@ -37,12 +39,7 @@ export interface NetworkListPaneProps {
   onAddHostAt: (network: Network, ip: string | null) => void;
 }
 
-const SORT_OPTIONS: { id: NetworkSort; label: string }[] = [
-  { id: "site", label: "Site, then prefix" },
-  { id: "prefix", label: "Prefix" },
-  { id: "vlan", label: "VLAN" },
-  { id: "utilization", label: "Utilization" },
-];
+const SORT_OPTIONS: NetworkSort[] = ["site", "prefix", "vlan", "utilization"];
 
 type Item =
   | { type: "supernet"; supernet: Supernet; count: number }
@@ -66,7 +63,7 @@ const KEY_MOVES: Record<string, "next" | "prev" | "first" | "last"> = {
 /** The picker's "every site" item: never a real site id (those are UUIDs). */
 const ALL_SITES = "__all__";
 
-const byName = (a: string, b: string) => a.localeCompare(b, undefined, { sensitivity: "base" });
+const byName = (a: string, b: string) => a.localeCompare(b, locale(), { sensitivity: "base" });
 
 export function NetworkListPane({
   networks,
@@ -86,6 +83,7 @@ export function NetworkListPane({
   onAdd,
   onAddHostAt,
 }: NetworkListPaneProps) {
+  const { t } = useTranslation(["networks", "common"]);
   const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
   const rowRefs = useRef(new Map<string, HTMLButtonElement>());
 
@@ -154,7 +152,7 @@ export function NetworkListPane({
 
         out.push({
           siteId,
-          name: siteById.get(siteId)?.name ?? "Unknown site",
+          name: siteById.get(siteId)?.name ?? t("list.unknownSite"),
           total: all.length,
           percent: aggregateUsage(usages).percent,
           items,
@@ -190,7 +188,7 @@ export function NetworkListPane({
       ];
     }
     return out;
-  }, [sort, networks, visible, usageById, supernets, siteById, parsedById]);
+  }, [sort, networks, visible, usageById, supernets, siteById, parsedById, t]);
 
   const showHeaders = sort === "site" && !siteScoped;
   // Keyboard order = what is on screen: collapsed groups contribute nothing.
@@ -267,33 +265,32 @@ export function NetworkListPane({
     body = (
       <EmptyState
         icon={<MapPin size={26} />}
-        title={name ? `No networks in ${name}` : "No networks in this site"}
-        description={
-          name ? "The list is scoped to this site. Other sites may have some." : "This site no longer exists."
-        }
-        action={{ label: "Show all sites", onClick: () => onSiteChange(null), icon: <Layers size={16} /> }}
+        title={name ? t("list.noneInSite", { site: name }) : t("list.noneInThisSite")}
+        description={name ? t("list.scopedHint") : t("list.siteGone")}
+        action={{ label: t("list.showAllSites"), onClick: () => onSiteChange(null), icon: <Layers size={16} /> }}
       />
     );
   } else if (networks.length === 0) {
     body = (
       <EmptyState
         icon={<NetworkIcon size={26} />}
-        title="No networks yet"
-        description={
-          sites.length === 0
-            ? "Create a site first: every network belongs to one."
-            : "Add a network to start tracking its addresses."
-        }
-        action={canWrite && sites.length > 0 ? { label: "Add network", onClick: onAdd, icon: <Plus size={16} /> } : undefined}
+        title={t("list.empty")}
+        description={sites.length === 0 ? t("list.createSiteFirst") : t("list.addFirst")}
+        action={canWrite && sites.length > 0 ? { label: t("list.add"), onClick: onAdd, icon: <Plus size={16} /> } : undefined}
       />
     );
   } else {
     body = (
-      <div role="listbox" aria-label="Networks" onKeyDown={onListKeyDown} className="pb-6 pt-1">
+      <div role="listbox" aria-label={t("common:entities.networks")} onKeyDown={onListKeyDown} className="pb-6 pt-1">
         {groups.map((g) => {
           const isCollapsed = showHeaders && collapsed.has(g.siteId);
           return (
-            <div key={g.siteId || "all"} role="group" aria-label={showHeaders ? g.name : "Networks"} className="relative mb-1.5">
+            <div
+              key={g.siteId || "all"}
+              role="group"
+              aria-label={showHeaders ? g.name : t("common:entities.networks")}
+              className="relative mb-1.5"
+            >
               {showHeaders && g.siteId && <SiteBand color={siteById.get(g.siteId)?.color} />}
               {showHeaders && (
                 <button
@@ -313,7 +310,10 @@ export function NetworkListPane({
                   />
                   <span className="min-w-0 truncate">{g.name}</span>
                   <span className="ml-auto shrink-0 font-normal tabular-nums text-default-400">
-                    {plural(g.total, "network")}, {g.percent}% used
+                    {t("list.groupSummary", {
+                      networks: t("common:counts.networks", { count: g.total }),
+                      percent: g.percent,
+                    })}
                   </span>
                 </button>
               )}
@@ -322,14 +322,14 @@ export function NetworkListPane({
                   it.type === "supernet" ? (
                     <div
                       key={`super:${it.supernet.key}`}
-                      title={`Advertised by ${it.supernet.overlayName}. Not a network: matched by containment.`}
+                      title={t("list.supernetTitle", { overlay: it.supernet.overlayName })}
                       className="mx-2 mt-1 flex cursor-default items-center gap-2 rounded-medium py-1.5 pl-2 pr-2 text-xs text-default-400"
                     >
                       <NetworkIcon size={13} aria-hidden className="shrink-0" />
                       <span className="font-mono tabular-nums text-default-500">{it.supernet.subnet}</span>
-                      <span>supernet</span>
+                      <span>{t("list.supernet")}</span>
                       <span className="ml-auto min-w-0 truncate text-[11px] tabular-nums">
-                        {it.count} inside · via {it.supernet.overlayName}
+                        {t("list.inside", { count: it.count, overlay: it.supernet.overlayName })}
                       </span>
                     </div>
                   ) : (
@@ -365,11 +365,11 @@ export function NetworkListPane({
   }
 
   return (
-    <section aria-label="Network list" className={splitListPane}>
+    <section aria-label={t("listLabel")} className={splitListPane}>
       <div className="shrink-0 border-b border-foreground/[0.06] px-4 pb-3 pt-4">
         <SplitListHead
           className="mb-3"
-          title="Networks"
+          title={t("common:entities.networks")}
           count={listCount(visible.length, totalNetworks, siteScoped)}
           action={
             <Button
@@ -377,10 +377,10 @@ export function NetworkListPane({
               size="sm"
               startContent={<Plus size={14} />}
               isDisabled={!canWrite || sites.length === 0}
-              aria-label="Add network"
+              aria-label={t("list.add")}
               onPress={onAdd}
             >
-              <span className="max-sm:hidden">Add network</span>
+              <span className="max-sm:hidden">{t("list.add")}</span>
             </Button>
           }
         />
@@ -389,9 +389,9 @@ export function NetworkListPane({
           {/* The ?site= scope, visible and clearable. "All sites" is an item
               too, so clearing works from the list on a phone. */}
           <SelectInput
-            aria-label="Filter by site"
+            aria-label={t("list.filterSite")}
             size="sm"
-            placeholder="All sites"
+            placeholder={t("list.allSites")}
             value={siteId}
             onChange={(k) => onSiteChange(k == null || k === ALL_SITES ? null : String(k))}
             isClearable
@@ -400,8 +400,8 @@ export function NetworkListPane({
             className="min-w-0 flex-1"
           >
             {[
-              <SelectItem key={ALL_SITES} id={ALL_SITES} textValue="All sites">
-                All sites
+              <SelectItem key={ALL_SITES} id={ALL_SITES} textValue={t("list.allSites")}>
+                {t("list.allSites")}
               </SelectItem>,
               ...sortedSites.map((s) => (
                 <SelectItem key={s.id} id={s.id} textValue={s.name}>
@@ -411,7 +411,7 @@ export function NetworkListPane({
             ]}
           </SelectInput>
           <SelectInput
-            aria-label="Sort networks"
+            aria-label={t("list.sortAria")}
             size="sm"
             value={sort}
             onChange={(k) => {
@@ -420,9 +420,9 @@ export function NetworkListPane({
             startContent={<ArrowDownUp size={13} className="text-default-400" />}
             className="w-[168px] shrink-0"
           >
-            {SORT_OPTIONS.map((o) => (
-              <SelectItem key={o.id} id={o.id} textValue={o.label}>
-                {o.label}
+            {SORT_OPTIONS.map((id) => (
+              <SelectItem key={id} id={id} textValue={t(`list.sort.${id}`)}>
+                {t(`list.sort.${id}`)}
               </SelectItem>
             ))}
           </SelectInput>

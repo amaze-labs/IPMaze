@@ -1,6 +1,8 @@
+import { Trans, useTranslation } from "react-i18next";
+
 import type { Network, NetworkAddress, NetworkUsage } from "@/api/schemas";
 import { FactTile } from "@/components/common/FactTile";
-import { plural } from "@/lib/utils";
+import { locale } from "@/i18n";
 
 export interface FactTilesProps {
   network: Network;
@@ -22,6 +24,7 @@ function shorten(first: string, other: string): string {
 }
 
 export default function FactTiles({ network, gatewayRow, usage }: FactTilesProps) {
+  const { t } = useTranslation(["networks", "common"]);
   const dns = network.dhcp_dns ?? [];
   const dnsValue = dns.length ? dns.map((d, i) => (i === 0 ? d : shorten(dns[0], d))).join(" · ") : "—";
   const hasPool = !!(network.dhcp_start && network.dhcp_end);
@@ -32,13 +35,14 @@ export default function FactTiles({ network, gatewayRow, usage }: FactTilesProps
     <div className="@container">
       <div className="grid grid-cols-2 @3xl:grid-cols-4 gap-3">
         <FactTile
-          label="Gateway"
+          label={t("common:fields.gateway")}
           subClassName="flex items-center gap-1.5"
+          empty={network.gateway ? undefined : t("facts.notSet")}
           sub={
             network.gateway ? (
               <>
                 <span className="truncate" title={gatewayRow?.hostname ?? undefined}>
-                  {gatewayRow?.hostname ?? "no owner recorded"}
+                  {gatewayRow?.hostname ?? t("facts.noOwner")}
                 </span>
                 {gatewayRow?.kind === "vip" && (
                   <span className="shrink-0 rounded-md border border-foreground/[0.08] bg-content2 px-1.5 text-[11px] leading-[17px] text-default-400">
@@ -46,40 +50,44 @@ export default function FactTiles({ network, gatewayRow, usage }: FactTilesProps
                   </span>
                 )}
               </>
-            ) : (
-              "not set"
-            )
+            ) : undefined
           }
         >
-          {network.gateway ?? "none"}
+          {network.gateway}
         </FactTile>
         {/* Tagged/untagged is not stored: the VLAN tile shows the number only,
             and a network without one says "none" (it may well be tagged). */}
-        <FactTile label="VLAN">{network.vlan ?? "none"}</FactTile>
+        <FactTile label={t("common:fields.vlan")} empty={network.vlan == null ? t("common:states.none") : undefined}>
+          {network.vlan}
+        </FactTile>
         <FactTile
-          label="DHCP"
+          label={t("form.dhcp")}
           title={hasPool ? `${network.dhcp_start} – ${network.dhcp_end}` : undefined}
+          empty={hasPool ? undefined : t("facts.allStatic")}
           sub={
             hasPool ? (
               <span className="truncate">
                 {usage && (
-                  <>
-                    <span className="font-mono tabular-nums">{usage.dhcp_pool.toLocaleString()}</span> in pool ·{" "}
-                    <span className="font-mono tabular-nums">{usage.dhcp_clients.toLocaleString()}</span> leased
-                  </>
+                  <Trans
+                    t={t}
+                    i18nKey="facts.pool"
+                    values={{
+                      pool: usage.dhcp_pool.toLocaleString(locale()),
+                      leased: usage.dhcp_clients.toLocaleString(locale()),
+                    }}
+                    components={{ mono: <span className="font-mono tabular-nums" /> }}
+                  />
                 )}
               </span>
-            ) : (
-              "all static"
-            )
+            ) : undefined
           }
         >
-          {hasPool ? `${network.dhcp_start} – ${shorten(network.dhcp_start!, network.dhcp_end!)}` : "none"}
+          {hasPool ? `${network.dhcp_start} – ${shorten(network.dhcp_start!, network.dhcp_end!)}` : null}
         </FactTile>
         <FactTile
-          label="DNS"
+          label={t("facts.dns")}
           title={dns.length ? dns.join(", ") : undefined}
-          sub={dns.length ? plural(dns.length, "resolver") : "not set"}
+          sub={dns.length ? t("facts.resolvers", { count: dns.length }) : t("facts.notSet")}
         >
           {dnsValue}
         </FactTile>

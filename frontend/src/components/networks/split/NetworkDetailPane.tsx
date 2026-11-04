@@ -11,7 +11,7 @@ import { Timestamps } from "@/components/common/Timestamps";
 import { Button } from "@/components/ui/Button";
 import { ipInCidr } from "@/lib/ip";
 import { blockCount, blockIndexOf } from "@/lib/ipSearch";
-import { plural } from "@/lib/utils";
+import { useTranslation } from "react-i18next";
 
 import AddressMap from "./AddressMap";
 import AddressTable from "./AddressTable";
@@ -43,11 +43,16 @@ const ROOT = "flex-1 min-w-0 min-h-0 h-full overflow-y-auto";
 
 export default function NetworkDetailPane(props: NetworkDetailPaneProps) {
   const { network, notFound, aggregate, onBack } = props;
+  const { t } = useTranslation(["networks", "common"]);
 
   if (notFound) {
     return (
       <div className={`${ROOT} flex flex-col`}>
-        <NotFound icon={<NetworkIcon size={24} />} what="Network" back={{ onClick: onBack, label: "Networks" }} />
+        <NotFound
+          icon={<NetworkIcon size={24} />}
+          what={t("common:fields.network")}
+          back={{ onClick: onBack, label: t("common:entities.networks") }}
+        />
       </div>
     );
   }
@@ -59,10 +64,14 @@ export default function NetworkDetailPane(props: NetworkDetailPaneProps) {
       <div className={`${ROOT} flex flex-col`}>
         <EmptyState
           icon={<NetworkIcon size={24} />}
-          title="Select a network"
+          title={t("detail.select")}
           description={
             aggregate
-              ? `${plural(n, "network")} in ${plural(s, "site")}, ${aggregate.percent}% used`
+              ? t("detail.summary", {
+                  networks: t("common:counts.networks", { count: n }),
+                  sites: t("common:counts.sites", { count: s }),
+                  percent: aggregate.percent,
+                })
               : undefined
           }
         />
@@ -99,6 +108,7 @@ function NetworkDetail({
   onAddHostAt,
   onBack,
 }: NetworkDetailPaneProps & { network: Network }) {
+  const { t } = useTranslation(["networks", "common"]);
   const [block, setBlock] = useState(
     () => blockOfIp(highlightIp ?? network.subnet.split("/")[0], network.subnet) ?? 0
   );
@@ -143,7 +153,7 @@ function NetworkDetail({
             variant="ghost"
             isIconOnly
             size="sm"
-            aria-label="Back to networks"
+            aria-label={t("detail.back")}
             className="md:hidden shrink-0"
             onPress={onBack}
           >
@@ -163,11 +173,11 @@ function NetworkDetail({
               {network.description ? (
                 <span className="text-foreground font-medium">{network.description}</span>
               ) : (
-                <span className="italic">No description</span>
+                <span className="italic">{t("noDescription")}</span>
               )}
               {network.vlan != null && (
                 <span className="font-mono tabular-nums text-[11px] px-1.5 rounded-md border border-foreground/[0.08] leading-[18px]">
-                  VLAN {network.vlan}
+                  {t("vlan", { vlan: network.vlan })}
                 </span>
               )}
               {site && (
@@ -179,8 +189,8 @@ function NetworkDetail({
                   {site.name}
                 </Link>
               )}
-              {overlay && <Pill className="border-secondary/40 text-secondary">overlay</Pill>}
-              {advertised && <Pill className="border-primary/40 text-primary">advertised</Pill>}
+              {overlay && <Pill className="border-secondary/40 text-secondary">{t("pills.overlay")}</Pill>}
+              {advertised && <Pill className="border-primary/40 text-primary">{t("pills.advertised")}</Pill>}
               {wifi && (
                 <Link to="/wifis" className="inline-flex items-center gap-1 hover:text-foreground transition-colors">
                   <WifiIcon size={13} />
@@ -189,7 +199,7 @@ function NetworkDetail({
               )}
               {network.external_source && (
                 <Pill className="border-foreground/[0.1] bg-foreground/[0.04] text-default-500">
-                  mirrored by {network.external_source}
+                  {t("detail.mirroredBy", { source: network.external_source })}
                 </Pill>
               )}
             </div>
@@ -198,7 +208,7 @@ function NetworkDetail({
           <div className="flex gap-1.5 shrink-0 ml-auto">
             <ReadOnlyTooltip show={!canWrite}>
               <Button variant="outline" size="sm" isDisabled={!canWrite} onPress={onEdit} startContent={<Pencil size={13} />}>
-                Edit
+                {t("common:actions.edit")}
               </Button>
             </ReadOnlyTooltip>
             <ReadOnlyTooltip show={!canWrite}>
@@ -209,7 +219,7 @@ function NetworkDetail({
                 onPress={onDelete}
                 startContent={<Trash2 size={13} />}
               >
-                Delete
+                {t("common:actions.delete")}
               </Button>
             </ReadOnlyTooltip>
           </div>

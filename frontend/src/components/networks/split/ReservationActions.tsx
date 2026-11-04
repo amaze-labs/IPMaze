@@ -8,6 +8,7 @@ import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "@heroui/react";
 import { Bookmark, Pencil, X } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 import { formatApiError } from "@/api/client";
 import { createReservation, deleteReservation, updateReservation } from "@/api/endpoints/reservations";
@@ -44,6 +45,7 @@ function NoteModal({
   onSave: (note: string) => Promise<unknown>;
   onClose: () => void;
 }) {
+  const { t } = useTranslation(["networks", "common"]);
   const [note, setNote] = useState(initial);
   const [saving, setSaving] = useState(false);
   const submit = async () => {
@@ -78,8 +80,8 @@ function NoteModal({
           />
           <ModalBody className="py-4">
             <TextInput
-              label="Note"
-              description="What the address is kept for. An interface, VIP or appliance that takes it uses the reservation up."
+              label={t("reservation.note")}
+              description={t("reservation.noteHint")}
               value={note}
               onChange={(e) => setNote(e.target.value)}
               maxLength={255}
@@ -89,10 +91,10 @@ function NoteModal({
           </ModalBody>
           <ModalFooter>
             <Button variant="outline" onPress={close}>
-              Cancel
+              {t("common:actions.cancel")}
             </Button>
             <Button variant="primary" type="submit" isDisabled={!note.trim()} isLoading={saving}>
-              Save
+              {t("common:actions.save")}
             </Button>
           </ModalFooter>
         </form>
@@ -103,19 +105,20 @@ function NoteModal({
 
 /** "Reserve" on a free address. */
 export function ReserveButton({ network, ip, canWrite }: { network: Network; ip: string; canWrite: boolean }) {
+  const { t } = useTranslation("networks");
   const [open, setOpen] = useState(false);
   const invalidate = useInvalidate();
   return (
     <>
       <ReadOnlyTooltip show={!canWrite}>
         <Button variant="outline" size="sm" isDisabled={!canWrite} onPress={() => setOpen(true)} startContent={<Bookmark size={13} />}>
-          Reserve
+          {t("reservation.reserve")}
         </Button>
       </ReadOnlyTooltip>
       {open && (
         <NoteModal
           isOpen
-          title="Reserve address"
+          title={t("reservation.reserveTitle")}
           ip={ip}
           network={network}
           initial=""
@@ -129,6 +132,7 @@ export function ReserveButton({ network, ip, canWrite }: { network: Network; ip:
 
 /** "Edit note" and "Release" on a reserved address. */
 export function ReservationControls({ network, row, canWrite }: { network: Network; row: NetworkAddress; canWrite: boolean }) {
+  const { t } = useTranslation("networks");
   const [editing, setEditing] = useState(false);
   const [releasing, setReleasing] = useState(false);
   const invalidate = useInvalidate();
@@ -143,18 +147,18 @@ export function ReservationControls({ network, row, canWrite }: { network: Netwo
     <>
       <ReadOnlyTooltip show={!canWrite}>
         <Button variant="outline" size="sm" isDisabled={!canWrite} onPress={() => setEditing(true)} startContent={<Pencil size={13} />}>
-          Edit note
+          {t("reservation.editNote")}
         </Button>
       </ReadOnlyTooltip>
       <ReadOnlyTooltip show={!canWrite}>
         <Button variant="danger-soft" size="sm" isDisabled={!canWrite} onPress={() => setReleasing(true)} startContent={<X size={13} />}>
-          Release
+          {t("reservation.release")}
         </Button>
       </ReadOnlyTooltip>
       {editing && (
         <NoteModal
           isOpen
-          title="Edit reservation"
+          title={t("reservation.editTitle")}
           ip={row.ip}
           network={network}
           initial={row.label ?? ""}
@@ -166,9 +170,9 @@ export function ReservationControls({ network, row, canWrite }: { network: Netwo
         isOpen={releasing}
         onClose={() => setReleasing(false)}
         onConfirm={() => release.mutate()}
-        title="Release this address?"
-        description={`${row.ip} is no longer kept for "${row.label}": next-ip may hand it out again.`}
-        confirmLabel="Release"
+        title={t("reservation.releaseTitle")}
+        description={t("reservation.releaseDescription", { ip: row.ip, note: row.label })}
+        confirmLabel={t("reservation.release")}
         isLoading={release.isPending}
       />
     </>

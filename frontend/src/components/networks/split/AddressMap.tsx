@@ -11,8 +11,10 @@ import {
 } from "react";
 import { Link } from "react-router-dom";
 import { ArrowUpRight, Cable, Network as NetworkIcon, Plus } from "lucide-react";
+import { Trans, useTranslation } from "react-i18next";
 
 import type { Network, NetworkAddress } from "@/api/schemas";
+import i18n from "@/i18n";
 import { CopyableValue } from "@/components/common/CopyableValue";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { Button } from "@/components/ui/Button";
@@ -20,7 +22,7 @@ import { SelectInput, SelectItem } from "@/components/ui/fields";
 import { blockCount, blockRange } from "@/lib/ipSearch";
 import { intToIp, ipToInt, parseSubnet } from "@/lib/subnet";
 
-import { ClusterChip, FreeChip, KIND_FILL, KIND_META, KindChips, ownerIcon, rowLinkTarget } from "./AddressTable";
+import { ClusterChip, FreeChip, KIND_FILL, KindChips, kindLabel, ownerIcon, rowLinkTarget } from "./AddressTable";
 import { ReservationControls, ReserveButton } from "./ReservationActions";
 import { tableHead } from "@/components/common/Section";
 
@@ -166,8 +168,13 @@ const CellGrid = memo(function CellGrid({
 });
 
 function ownerText(row: NetworkAddress | undefined, inPool: boolean): string {
-  if (!row) return inPool ? "DHCP pool" : "free";
-  return row.hostname ?? row.label ?? KIND_META[row.kind].label.toLowerCase();
+  if (!row) return inPool ? i18n.t("networks:map.dhcpPool") : i18n.t("networks:map.free");
+  return row.hostname ?? row.label ?? kindLabel(row.kind).toLocaleLowerCase(i18n.language);
+}
+
+/** A host's kind as recorded ("physical", "virtual"), worded. */
+function hostKindText(kind: string): string {
+  return kind === "physical" || kind === "virtual" ? i18n.t(`networks:hostKinds.${kind}`) : kind;
 }
 
 export default function AddressMap({
@@ -181,6 +188,7 @@ export default function AddressMap({
   canWrite = true,
   addressesLoading = false,
 }: AddressMapProps) {
+  const { t } = useTranslation(["networks", "common"]);
   const parsed = useMemo(() => parseSubnet(network.subnet), [network.subnet]);
   const count = blockCount(network.subnet);
   const current = Math.min(Math.max(0, block), Math.max(0, count - 1));
@@ -233,8 +241,8 @@ export default function AddressMap({
     tip.style.left = `${Math.min(Math.max(0, hover.left - tip.offsetWidth / 2), max)}px`;
   }, [hover]);
 
-  if (!parsed) return <Note>IPv6 network: table only</Note>;
-  if (count > MAX_BLOCKS) return <Note>Networks larger than a /16 have no map</Note>;
+  if (!parsed) return <Note>{t("map.ipv6")}</Note>;
+  if (count > MAX_BLOCKS) return <Note>{t("map.tooLarge")}</Note>;
 
   const tabInt =
     focusInt !== null && focusInt >= startInt && focusInt <= endInt
@@ -257,9 +265,11 @@ export default function AddressMap({
         <div className="min-w-0">
           <div className="flex items-center gap-2 mb-3 flex-wrap">
             <NetworkIcon size={14} className="text-default-400" />
-            <span className="text-sm font-medium">Address map</span>
+            <span className="text-sm font-medium">{t("map.title")}</span>
             <span className="text-xs text-default-400 font-mono tabular-nums">
-              {count > 1 ? `${blockStartIp(current)}/24 · block ${current + 1} of ${count}` : network.subnet}
+              {count > 1
+                ? t("map.blockOf", { start: blockStartIp(current), n: current + 1, total: count })
+                : network.subnet}
             </span>
           </div>
 
@@ -267,7 +277,7 @@ export default function AddressMap({
             <div className="mb-3">
               {count > PILL_BLOCKS ? (
                 <SelectInput
-                  aria-label="Address block"
+                  aria-label={t("map.block")}
                   size="sm"
                   className="max-w-[220px]"
                   value={String(current)}
@@ -280,7 +290,7 @@ export default function AddressMap({
                   ))}
                 </SelectInput>
               ) : (
-                <div className="flex flex-wrap gap-1" role="group" aria-label="Address block">
+                <div className="flex flex-wrap gap-1" role="group" aria-label={t("map.block")}>
                   {Array.from({ length: count }, (_, i) => (
                     <button
                       key={i}
@@ -305,7 +315,7 @@ export default function AddressMap({
           <div
             ref={gridRef}
             role="group"
-            aria-label={`Address map of ${network.subnet}`}
+            aria-label={t("map.gridLabel", { subnet: network.subnet })}
             className="relative grid grid-cols-[auto_repeat(16,minmax(0,1fr))] gap-[2px] w-full max-w-[360px]"
             onMouseLeave={() => setHover(null)}
           >
@@ -341,16 +351,16 @@ export default function AddressMap({
                 <span className="font-mono tabular-nums">{intToIp(hover.n)}</span>
                 <span className="text-default-400">
                   {" · "}
-                  {!hoverRow && addressesLoading ? "checking…" : ownerText(hoverRow, hoverInPool)}
+                  {!hoverRow && addressesLoading ? t("map.checking") : ownerText(hoverRow, hoverInPool)}
                 </span>
               </div>
             )}
           </div>
 
           <div className="flex flex-wrap gap-x-3.5 gap-y-1.5 mt-3 text-[11px] text-default-400">
-            <LegendDot className={KIND_FILL.host} label="Host" />
-            <LegendDot className={KIND_FILL.vip} label="VIP" />
-            <LegendDot className={KIND_FILL.appliance} label="Appliance" />
+            <LegendDot className={KIND_FILL.host} label={t("kinds.host")} />
+            <LegendDot className={KIND_FILL.vip} label={t("kinds.vip")} />
+            <LegendDot className={KIND_FILL.appliance} label={t("kinds.appliance")} />
             <span className="inline-flex items-center gap-1.5">
               <i
                 aria-hidden
@@ -358,12 +368,12 @@ export default function AddressMap({
               >
                 <i className="w-0.5 h-0.5 rounded-full bg-foreground" />
               </i>
-              Gateway
+              {t("kinds.gateway")}
             </span>
-            <LegendDot className={KIND_FILL.reserved} label="Reserved" />
-            {addresses.some((a) => a.kind === "reservation") && <LegendDot className={KIND_FILL.reservation} label="Reservation" />}
-            {hasPool && <LegendDot className={KIND_FILL.pool} label="DHCP pool" />}
-            <LegendDot className={KIND_FILL.free} label="Free" />
+            <LegendDot className={KIND_FILL.reserved} label={t("kinds.reserved")} />
+            {addresses.some((a) => a.kind === "reservation") && <LegendDot className={KIND_FILL.reservation} label={t("kinds.reservation")} />}
+            {hasPool && <LegendDot className={KIND_FILL.pool} label={t("map.dhcpPool")} />}
+            <LegendDot className={KIND_FILL.free} label={t("common:states.free")} />
           </div>
         </div>
 
@@ -416,15 +426,13 @@ function Readout({
   canWrite: boolean;
   loading: boolean;
 }) {
+  const { t } = useTranslation(["networks", "common"]);
   const shell = "self-start rounded-2xl border border-foreground/[0.06] bg-content1/60 px-4 py-3 text-sm min-h-[88px]";
 
   if (!highlightIp) {
     return (
       <div className={shell}>
-        <p className="text-default-400 leading-relaxed">
-          Hover a cell for its address, click it for the details of whoever owns it. Type an address in the search
-          box to jump straight to it.
-        </p>
+        <p className="text-default-400 leading-relaxed">{t("map.readout.hint")}</p>
       </div>
     );
   }
@@ -443,7 +451,11 @@ function Readout({
       )
     : [];
   const Icon = row ? ownerIcon(row) : null;
-  const linkLabel = row?.host_id ? "Open host" : row?.vip_id ? "Open VIP" : "Open appliances";
+  const linkLabel = row?.host_id
+    ? t("map.readout.openHost")
+    : row?.vip_id
+      ? t("map.readout.openVip")
+      : t("map.readout.openAppliances");
 
   return (
     <div className={shell} aria-live="polite">
@@ -453,26 +465,31 @@ function Readout({
         {row ? <KindChips row={row} /> : checking ? null : <FreeChip inPool={inPool} />}
       </div>
 
-      {row && row.kind === "reserved" && <p className="mt-1.5 text-default-400">{row.label ?? "Reserved"}</p>}
+      {row && row.kind === "reserved" && <p className="mt-1.5 text-default-400">{row.label ?? t("kinds.reserved")}</p>}
       {row && row.kind === "reservation" && (
         <p className="mt-1.5 text-default-400">
-          Kept for <span className="text-foreground">{row.label}</span>
+          <Trans
+            t={t}
+            i18nKey="map.readout.keptFor"
+            values={{ note: row.label }}
+            components={{ note: <span className="text-foreground" /> }}
+          />
         </p>
       )}
 
       {row && row.kind !== "reserved" && row.kind !== "reservation" && (
         <dl className="mt-2 grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 text-xs">
-          <Fact label={row.vip_id ? "VIP" : row.appliance_id ? "Appliance" : "Host"}>
+          <Fact label={row.vip_id ? t("kinds.vip") : row.appliance_id ? t("kinds.appliance") : t("kinds.host")}>
             <span className="inline-flex items-center gap-1.5 min-w-0 text-foreground font-medium">
               {Icon && <Icon size={13} className="shrink-0" />}
               <span className="truncate">
-                {row.hostname ?? (row.kind === "gateway" ? `Gateway of ${network.subnet}` : "—")}
+                {row.hostname ?? (row.kind === "gateway" ? t("map.readout.gatewayOf", { subnet: network.subnet }) : "—")}
               </span>
-              {row.host_kind && <span className="text-default-400 font-normal">· {row.host_kind}</span>}
+              {row.host_kind && <span className="text-default-400 font-normal">· {hostKindText(row.host_kind)}</span>}
             </span>
           </Fact>
           {row.interface && (
-            <Fact label="Interface">
+            <Fact label={t("common:fields.interface")}>
               <span className="inline-flex items-center gap-1 font-mono">
                 <Cable size={11} />
                 {row.interface}
@@ -480,20 +497,22 @@ function Readout({
             </Fact>
           )}
           {row.mac && (
-            <Fact label="MAC">
+            <Fact label={t("common:fields.mac")}>
               <CopyableValue value={row.mac} kind="MAC" className="font-mono" />
             </Fact>
           )}
           {row.cluster && (
-            <Fact label="Cluster">
+            <Fact label={t("common:fields.cluster")}>
               <ClusterChip cluster={row.cluster} />
             </Fact>
           )}
-          {row.model && <Fact label="Model">{row.model}</Fact>}
-          {row.label && <Fact label="Note">{row.label}</Fact>}
-          {row.gateway && row.kind !== "gateway" && <Fact label="Role">Gateway of this network</Fact>}
+          {row.model && <Fact label={t("common:fields.model")}>{row.model}</Fact>}
+          {row.label && <Fact label={t("map.readout.note")}>{row.label}</Fact>}
+          {row.gateway && row.kind !== "gateway" && (
+            <Fact label={t("common:fields.role")}>{t("map.readout.gatewayOfThis")}</Fact>
+          )}
           {siblings.length > 0 && (
-            <Fact label="Also here">
+            <Fact label={t("map.readout.alsoHere")}>
               <span className="flex flex-wrap gap-x-2 gap-y-0.5 font-mono">
                 {siblings.map((s) => (
                   <span key={s.ip}>
@@ -509,11 +528,7 @@ function Readout({
 
       {!row && (
         <p className="mt-1.5 text-default-400">
-          {checking
-            ? "checking…"
-            : inPool
-              ? "Inside the DHCP pool, handed out by the server"
-              : "free — nobody owns this address"}
+          {checking ? t("map.checking") : inPool ? t("map.readout.inPool") : t("map.readout.free")}
         </p>
       )}
 
@@ -528,7 +543,7 @@ function Readout({
               onPress={() => onAddHostAt(highlightIp)}
               startContent={<Plus size={13} />}
             >
-              Add host here
+              {t("utilization.addHostHere")}
             </Button>
           </ReadOnlyTooltip>
         )}
