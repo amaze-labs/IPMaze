@@ -8,6 +8,13 @@ all a config change needs:
 (optional), ``SMTP_STARTTLS`` (true — STARTTLS on a plain connection),
 ``SMTP_SSL`` (false — implicit TLS, e.g. port 465), ``SMTP_FROM``.
 
+Every email carries a link, and that link is built from ``PUBLIC_BASE_URL``
+only — never from the request (#336): the request's ``Host`` is the
+caller's to choose, and a reset link pointing at the caller's host hands
+them the token. So email is on only when ``SMTP_HOST`` AND a valid
+``PUBLIC_BASE_URL`` are set; with SMTP alone it stays off and the startup
+log says why (``misconfiguration``).
+
 ``send`` never raises: it runs in a background task after the response has
 gone out, so a failure is logged, not surfaced (surfacing it would also tell
 a caller that an email was attempted, i.e. that the account exists).
@@ -19,18 +26,57 @@ import os
 import smtplib
 import ssl
 from email.message import EmailMessage
+from urllib.parse import urlsplit
 
 from logging_config import get_logger
 
 log = get_logger("mailer")
 
 
+def _smtp_host() -> str:
+    return os.getenv("SMTP_HOST", "").strip()
+
+
+def public_base_url() -> str | None:
+    """Where the SPA lives, for the links in emails: ``PUBLIC_BASE_URL``
+    without its trailing slash, or None when it is unset or not an absolute
+    ``http(s)://`` URL."""
+    value = os.getenv("PUBLIC_BASE_URL", "").strip().rstrip("/")
+    try:
+        parts = urlsplit(value)
+    except ValueError:
+        return None
+    if parts.scheme not in ("http", "https") or not parts.hostname:
+        return None
+    if parts.query or parts.fragment:
+        return None
+    return value
+
+
 def configured() -> bool:
-    return bool(os.getenv("SMTP_HOST", "").strip())
+    """Email is on: somewhere to send it from and a trusted address for the
+    links in it."""
+    return bool(_smtp_host()) and public_base_url() is not None
+
+
+def misconfiguration() -> str | None:
+    """Why email is off although ``SMTP_HOST`` is set, for the startup log."""
+    if not _smtp_host() or public_base_url() is not None:
+        return None
+    if os.getenv("PUBLIC_BASE_URL", "").strip():
+        return (
+            "PUBLIC_BASE_URL is not an absolute http(s):// URL; emailed links "
+            "(password recovery) stay off until it is (e.g. https://ipmaze.example.com)."
+        )
+    return (
+        "SMTP_HOST is set but PUBLIC_BASE_URL is not; emailed links (password "
+        "recovery) stay off until PUBLIC_BASE_URL names the public address of "
+        "the app (e.g. https://ipmaze.example.com)."
+    )
 
 
 def settings() -> dict:
-    host = os.getenv("SMTP_HOST", "").strip()
+    host = _smtp_host()
     return {
         "host": host,
         "port": int(os.getenv("SMTP_PORT", "587") or 587),

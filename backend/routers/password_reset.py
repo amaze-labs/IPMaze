@@ -62,7 +62,7 @@ def request_password_reset(
     enforce(password_reset_request_limiter, f"pwreset:ip:{client_ip(http_request)}")
     now = dt.datetime.now(dt.timezone.utc)
     users = pr.find_users(session, body.identifier)
-    base = pr.public_base_url(http_request)
+    base = mailer.public_base_url()
     for user in users:
         token = pr.issue(session, user, now)
         # After the response — the caller can't time the SMTP round-trip.

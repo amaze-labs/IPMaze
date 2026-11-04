@@ -25,6 +25,7 @@ def smtp(monkeypatch):
 
     monkeypatch.setenv("SMTP_HOST", "smtp.test")
     monkeypatch.setenv("SMTP_FROM", "IPMaze <noreply@ipmaze.test>")
+    monkeypatch.setenv("PUBLIC_BASE_URL", "https://ipmaze.example.com/")
     sent: list = []
     monkeypatch.setattr(mailer, "deliver", lambda message: sent.append(message))
     return sent
@@ -55,9 +56,56 @@ def _user(username):
 
 def test_auth_config_advertises_reset_only_with_smtp(client, monkeypatch):
     monkeypatch.delenv("SMTP_HOST", raising=False)
+    monkeypatch.setenv("PUBLIC_BASE_URL", "https://ipmaze.example.com")
     assert client.get("/api/auth/config").json()["password_reset_enabled"] is False
     monkeypatch.setenv("SMTP_HOST", "smtp.test")
     assert client.get("/api/auth/config").json()["password_reset_enabled"] is True
+
+
+@pytest.mark.parametrize("base", [None, "", "ipmaze.example.com", "ftp://ipmaze.example.com",
+                                  "https://", "https://ipmaze.example.com/?next=x"])
+def test_reset_is_off_without_a_valid_public_base_url(client, monkeypatch, base):
+    """#336: SMTP alone is not enough — without a trusted address for the
+    link, the feature is off rather than trusting the request's Host."""
+    import mailer
+
+    monkeypatch.setenv("SMTP_HOST", "smtp.test")
+    if base is None:
+        monkeypatch.delenv("PUBLIC_BASE_URL", raising=False)
+    else:
+        monkeypatch.setenv("PUBLIC_BASE_URL", base)
+    sent: list = []
+    monkeypatch.setattr(mailer, "deliver", lambda message: sent.append(message))
+    _register(client, "alice", "alice@example.com")
+    assert client.get("/api/auth/config").json()["password_reset_enabled"] is False
+    assert client.post(REQUEST, json={"identifier": "alice"}).status_code == 404
+    assert client.post(CONFIRM, json={"token": "x", "new_password": NEW_PASSWORD}).status_code == 404
+    assert sent == []
+    assert mailer.misconfiguration() is not None
+
+
+def test_misconfiguration_is_silent_when_email_is_off_or_complete(monkeypatch):
+    import mailer
+
+    monkeypatch.delenv("SMTP_HOST", raising=False)
+    monkeypatch.delenv("PUBLIC_BASE_URL", raising=False)
+    assert mailer.misconfiguration() is None
+    monkeypatch.setenv("SMTP_HOST", "smtp.test")
+    monkeypatch.setenv("PUBLIC_BASE_URL", "https://ipmaze.example.com")
+    assert mailer.misconfiguration() is None
+
+
+def test_the_link_ignores_a_forged_host_header(client, smtp):
+    """#336: password-reset poisoning. Whatever Host the request claims, the
+    emailed link points at PUBLIC_BASE_URL."""
+    _register(client, "alice", "alice@example.com")
+    r = client.post(REQUEST, json={"identifier": "alice"},
+                    headers={"Host": "attacker.example", "X-Forwarded-Host": "attacker.example"})
+    assert r.status_code == 200, r.text
+    assert len(smtp) == 1
+    body = smtp[0].get_content()
+    assert "attacker.example" not in body
+    assert f"https://ipmaze.example.com/reset-password?token={_token(smtp[0])}" in body
 
 
 def test_endpoints_are_404_without_smtp(client, monkeypatch):

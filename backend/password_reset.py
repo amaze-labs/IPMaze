@@ -18,7 +18,6 @@ from __future__ import annotations
 
 import datetime as dt
 import hashlib
-import os
 import secrets
 
 from sqlalchemy import func
@@ -89,13 +88,6 @@ def lookup(session: Session, token: str | None, now: dt.datetime) -> User | None
 def clear(user: User) -> None:
     user.password_reset_token_hash = None
     user.password_reset_expires_at = None
-
-
-def public_base_url(request) -> str:
-    """Where the SPA lives, for the link in the email: ``PUBLIC_BASE_URL``
-    when set, else the origin this request arrived on."""
-    configured = os.getenv("PUBLIC_BASE_URL", "").strip().rstrip("/")
-    return configured or str(request.base_url).rstrip("/")
 
 
 def reset_link(base_url: str, token: str) -> str:
