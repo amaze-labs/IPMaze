@@ -36,7 +36,7 @@ const SCOPE_LABEL: Record<ApiTokenScope, string> = {
 const errText = (err: unknown, fallback: string) =>
   err instanceof Error ? err.message : fallback;
 
-/** Settings → Account → API tokens (#319): the caller's personal `ipmz_`
+/** Settings → API tokens (#319): the caller's personal `ipmz_`
  *  tokens. Only a hash is stored, so a token is shown once — in the
  *  callout right after it is created — and the list says it by its hint. */
 export function ApiTokensSection() {

@@ -33,7 +33,8 @@ already plugged) `409`.
 
 Use an API token in the `Authorization` header — see
 [API tokens](authentication.md#api-tokens) for the two kinds and where to
-create them:
+create them. A script that only reads is best given a personal token with
+the `read` scope:
 
 ```bash
 export IPMAZE_URL=https://ipmaze.example.com

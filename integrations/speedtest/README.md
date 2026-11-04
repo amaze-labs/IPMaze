@@ -12,7 +12,8 @@ Image: `ghcr.io/amaze-labs/ipmaze-speedtest:latest` (or a release version, e.g.
 workflow. Configure with the
 env vars below; a ready-to-fill template lives in
 [`.env.example`](.env.example). `IPMAZE_TOKEN` is either a per-user
-static `ipmz_…` token minted from *Settings → API token*, or
+static `ipmz_…` token minted from *Settings → API tokens*
+with the **read-write** scope (a `read` token's report returns 403), or
 a tenant service-account `ipmzt_…` token minted by a tenant admin from
 the tenant's token panel. Both work in `local` and `oidc` auth modes and
 can be rotated or revoked from their respective panels. A tenant token
@@ -22,7 +23,7 @@ row); a `viewer` token is read-only and the report call returns 403.
 ## Quick start
 
 1. In IPMaze, open the Site and copy its id from the address bar
-   (`/sites/<id>`), and create a token (*Settings → API token*).
+   (`/sites/<id>`), and create a read-write token (*Settings → API tokens*).
    The site's *Edit* dialog also has a prefilled block for this, under
    *Speedtest agent*.
 2. Fill an env file from the template:
@@ -51,7 +52,7 @@ and names it.
 | --------------------------------- | -------- | ------------------------------------ | ------------------------------------------------------------------------------------------- |
 | `IPMAZE_URL`                      | yes      | —                                    | Base URL of your IPMaze deployment, no trailing slash.                                      |
 | `IPMAZE_SITE_ID`                  | yes      | —                                    | UUID of the Site to report under. From the URL on the Site details page.                   |
-| `IPMAZE_TOKEN`                    | yes      | —                                    | User static API token (`ipmz_…`, Settings → API token) OR tenant service-account token (`ipmzt_…`, manager role). |
+| `IPMAZE_TOKEN`                    | yes      | —                                    | User static API token (`ipmz_…`, read-write, Settings → API tokens) OR tenant service-account token (`ipmzt_…`, manager role). |
 | `AGENT_INTERVAL_SECONDS`          | no       | `3600`                               | Seconds between cycles. Minimum 60.                                                          |
 | `AGENT_SPEEDTEST_SERVER_ID`       | no       | (empty)                              | Pin Ookla to a specific server (`speedtest -L` to list). Empty = auto-pick the closest one. |
 | `AGENT_SPEEDTEST_TIMEOUT_SECONDS` | no       | `180`                                | Hard cap on a single CLI invocation.                                                         |

@@ -115,22 +115,36 @@ authenticate with a token instead of a session:
 curl -H "Authorization: Bearer ipmz_…" https://ipmaze.example.com/api/sites
 ```
 
-- **Personal token** (`ipmz_…`) — *Settings → API token*. It acts as
-  you, on your personal workspace and on every shared one you belong to (pick
-  one with the `X-Tenant-ID` header, see [API](api.md#workspaces-in-the-api)).
-  It never expires and skips two-factor; rotate or revoke it from the same
-  place. It works in both authentication modes. It reaches your data, not
-  your account: changing the email or username, the token itself, the
-  two-factor settings or deleting the account need a browser session, so a
-  token that leaks with a script can't take the account over.
+- **Personal tokens** (`ipmz_…`) — *Settings → API tokens*, as
+  many as you like, each with a name (`prometheus`, `backup-cron`) and a
+  scope:
+  - `read` — can only read (`GET`); anything else answers `403`. The right
+    one for a scraper, an inventory export or a backup.
+  - `read-write` — acts as you. In a shared workspace it never goes beyond
+    your role there: held by a `viewer`, it is still read-only.
+
+  A personal token works on your personal workspace and on every shared one
+  you belong to (pick one with the `X-Tenant-ID` header, see
+  [API](api.md#workspaces-in-the-api)). It never expires and skips
+  two-factor. The list shows when each one was last used (to the minute), so
+  a token nothing uses any more can be revoked with confidence; rename and
+  revoke it from the same place. It works in both authentication modes. It
+  reaches your data, not your account: creating, listing or revoking tokens,
+  changing the email or username, the two-factor settings or deleting the
+  account need a browser session, so a token that leaks with a script can't
+  take the account over.
 - **Service token** (`ipmzt_…`) — created in a shared workspace's settings
   under *Service accounts & API tokens*, with the role `manager` (read and
   write) or `viewer` (read only). It belongs to the workspace, not to a
   person, so it keeps working when people leave; this is the right token for
   an integration.
 
-Tokens are shown in the settings at any time, so treat access to IPMaze
-itself as access to the tokens.
+A personal token is shown **once**, when it is created: IPMaze keeps only a
+hash of it, so copy it then — a lost one is revoked and replaced, never
+recovered. (A token from before several tokens existed became one named
+`API token`, scope `read-write`; it keeps working but can't be shown again.)
+Service tokens are stored as they are and shown in the workspace settings at
+any time, so treat admin access to a workspace as access to its tokens.
 
 ## Shared workspaces
 

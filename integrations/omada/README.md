@@ -89,7 +89,8 @@ your controller's `/openapi` Swagger UI.
 `IPMAZE_TOKEN` must have **write access** to the workspace holding the target
 Site:
 
-- A per-user static token (`ipmz_…`, *Settings → API token*). Pair it with
+- A per-user static token (`ipmz_…`, *Settings → API tokens*, scope
+  **read-write** — a `read` token gets 403 on every write). Pair it with
   `IPMAZE_TENANT_ID` when the Site lives in a tenant workspace.
 - A tenant service-account token (`ipmzt_…`, created by a tenant admin) with
   the **manager** role. A `viewer` token is read-only and writes return 403.
