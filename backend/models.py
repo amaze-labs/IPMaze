@@ -682,6 +682,94 @@ class MemberAddRequest(BaseModel):
         return v
 
 
+class TenantInvitation(SQLModel, table=True):
+    """A PENDING invitation to a workspace (#304). Accept, decline, cancel
+    and expiry delete the row; the history is in the audit log.
+    ``invitee_user_id`` is fixed at creation (the account that sees it in
+    the app); ``token_hash`` is the SHA-256 of the emailed link's token,
+    NULL when nothing was emailed."""
+    __tablename__ = "tenant_invitation"
+    id: UUID = Field(default_factory=uuid4, primary_key=True)
+    tenant_id: UUID = Field(
+        foreign_key="tenant.id", index=True, ondelete="CASCADE"
+    )
+    role: str = Field(max_length=10)
+    identifier: str = Field(max_length=EMAIL_MAX)
+    email: Optional[str] = Field(default=None, max_length=EMAIL_MAX)
+    invitee_user_id: Optional[UUID] = Field(
+        default=None, foreign_key="user.id", index=True, ondelete="CASCADE"
+    )
+    token_hash: Optional[str] = Field(default=None, max_length=64, unique=True)
+    signup_allowed: bool = Field(default=False)
+    invited_by_user_id: Optional[UUID] = Field(
+        default=None, foreign_key="user.id", ondelete="SET NULL"
+    )
+    created_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
+    expires_at: datetime = Field(nullable=False, sa_type=UtcDateTime)
+
+    @field_validator("role")
+    @classmethod
+    def _validate_role(cls, v):
+        if v not in ALLOWED_TENANT_ROLES:
+            raise ValueError(
+                f"role must be one of {sorted(ALLOWED_TENANT_ROLES)}"
+            )
+        return v
+
+
+class InvitationCreate(BaseModel):
+    identifier: str = Field(min_length=1, max_length=EMAIL_MAX)
+    role: str
+
+    @field_validator("role")
+    @classmethod
+    def _validate_role(cls, v):
+        if v not in ALLOWED_TENANT_ROLES:
+            raise ValueError(
+                f"role must be one of {sorted(ALLOWED_TENANT_ROLES)}"
+            )
+        return v
+
+
+class TenantInvitationRead(BaseModel):
+    id: UUID
+    identifier: str
+    role: str
+    invited_by: Optional[str] = None
+    created_at: datetime
+    expires_at: datetime
+
+
+class MyInvitationRead(BaseModel):
+    id: UUID
+    tenant_id: UUID
+    tenant_name: str
+    invited_by: Optional[str] = None
+    role: str
+    expires_at: datetime
+
+
+class InvitationLinkRead(BaseModel):
+    tenant_name: str
+    invited_by: Optional[str] = None
+    role: str
+    email: Optional[str] = None
+    expires_at: datetime
+    can_register: bool
+    bound: bool
+
+
+class InvitationToken(BaseModel):
+    token: str = Field(min_length=1, max_length=128)
+
+
+class InvitationRegister(BaseModel):
+    token: str = Field(min_length=1, max_length=128)
+    username: str = Field(min_length=1, max_length=USERNAME_MAX)
+    password: str = Field(min_length=1, max_length=PASSWORD_MAX)
+    full_name: Optional[str] = Field(default=None, max_length=NAME_MAX)
+
+
 class MemberRoleUpdate(BaseModel):
     role: str
 
