@@ -3,12 +3,13 @@ import { Chip, Spinner } from "@heroui/react";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { format } from "date-fns";
-import { Eye, EyeOff, Plus, Trash2 } from "lucide-react";
+import { format, formatDistanceToNow } from "date-fns";
+import { Plus, Trash2 } from "lucide-react";
 
 import {
   TenantToken,
   TenantTokenCreate,
+  TenantTokenCreated,
   TenantTokenCreateSchema,
   TOKEN_ROLES,
   TokenRole,
@@ -24,9 +25,6 @@ import { ModalSection } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
 import { SelectInput, SelectItem, TextInput, fieldLabel } from "@/components/ui/fields";
 
-/** A token while hidden: its length is not a secret worth keeping. */
-const TOKEN_MASK = "•".repeat(24);
-
 const TOKEN_ROLE_LABEL: Record<TokenRole, string> = {
   manager: "Manager",
   viewer: "Viewer",
@@ -37,10 +35,10 @@ interface TenantTokensSectionProps {
 }
 
 /**
- * Admin-only "Service accounts / API tokens" panel for the tenant settings
- * page. Tokens are cleartext-stored server-side, so the secret stays
- * re-viewable (masked with a reveal toggle; the token copies itself, #205). The parent gates
- * rendering on the caller's admin role.
+ * Admin-only "Service accounts / API tokens" panel for the tenant settings.
+ * Only a hash is stored (#323), so a token is shown once — in the callout
+ * right after it is created, copying itself (#205) — and the list says it
+ * by its hint. The parent gates rendering on the caller's admin role.
  */
 export function TenantTokensSection({ tenantId }: TenantTokensSectionProps) {
   const queryClient = useQueryClient();
@@ -51,11 +49,8 @@ export function TenantTokensSection({ tenantId }: TenantTokensSectionProps) {
   });
   const tokens = tokensQuery.data ?? [];
 
-  // Per-row reveal state + the just-copied row id (for the check icon).
-  const [revealed, setRevealed] = useState<Record<string, boolean>>({});
-  // The token minted in this session — highlighted so the secret is grabbed
-  // right away (it's re-viewable anyway, but this draws the eye).
-  const [newTokenId, setNewTokenId] = useState<string | null>(null);
+  // The token just minted: the one moment it can be copied.
+  const [created, setCreated] = useState<TenantTokenCreated | null>(null);
   const [confirmRevoke, setConfirmRevoke] = useState<TenantToken | null>(null);
 
 
@@ -74,8 +69,7 @@ export function TenantTokensSection({ tenantId }: TenantTokensSectionProps) {
       createTenantToken(tenantId, input),
     onSuccess: (created) => {
       reset({ name: "", role: "manager" });
-      setNewTokenId(created.id);
-      setRevealed((r) => ({ ...r, [created.id]: true }));
+      setCreated(created);
       queryClient.invalidateQueries({
         queryKey: ["tenant", tenantId, "tokens"],
       });
@@ -84,8 +78,9 @@ export function TenantTokensSection({ tenantId }: TenantTokensSectionProps) {
 
   const revokeMutation = useMutation({
     mutationFn: (tokenId: string) => deleteTenantToken(tenantId, tokenId),
-    onSuccess: () => {
+    onSuccess: (_, tokenId) => {
       setConfirmRevoke(null);
+      if (created?.id === tokenId) setCreated(null);
       queryClient.invalidateQueries({
         queryKey: ["tenant", tenantId, "tokens"],
       });
@@ -154,6 +149,27 @@ export function TenantTokensSection({ tenantId }: TenantTokensSectionProps) {
         </Button>
       </form>
 
+      {created && (
+        <div className="space-y-2.5 rounded-2xl border border-success/25 bg-success/10 px-4 py-3">
+          <p className="text-xs leading-relaxed">
+            <span className="font-medium">{created.name}</span> is ready. Copy it
+            now — you won't see it again.
+          </p>
+          <div className="rounded-lg bg-content1 px-3 py-2">
+            <CopyableValue
+              value={created.token}
+              kind={`token for ${created.name}`}
+              secret
+              wrap
+              className="font-mono text-xs hover:text-foreground"
+            />
+          </div>
+          <Button type="button" variant="ghost" size="sm" className="font-medium" onPress={() => setCreated(null)}>
+            Done
+          </Button>
+        </div>
+      )}
+
       {tokensQuery.isLoading ? (
         <div className="flex items-center justify-center py-10">
           <Spinner color="accent" size="md" />
@@ -165,16 +181,10 @@ export function TenantTokensSection({ tenantId }: TenantTokensSectionProps) {
       ) : (
         <ul className="space-y-3">
           {tokens.map((t) => {
-            const isRevealed = !!revealed[t.id];
-            const isNew = t.id === newTokenId;
             return (
               <li
                 key={t.id}
-                className={`rounded-xl border p-3 sm:p-3.5 transition-colors ${
-                  isNew
-                    ? "border-primary/40 bg-primary/[0.06]"
-                    : "border-foreground/[0.06] bg-foreground/[0.02]"
-                }`}
+                className="rounded-xl border border-foreground/[0.06] bg-foreground/[0.02] p-3 sm:p-3.5"
               >
                 <div className="flex items-start gap-3">
                   <div className="flex-1 min-w-0">
@@ -190,21 +200,15 @@ export function TenantTokensSection({ tenantId }: TenantTokensSectionProps) {
                           {TOKEN_ROLE_LABEL[t.role]}
                         </Chip.Label>
                       </Chip>
-                      {isNew && (
-                        <Chip
-                          size="sm"
-                          variant="soft"
-                          color="success"
-                          className="rounded-full"
-                        >
-                          <Chip.Label className="text-[10px] font-medium">
-                            New
-                          </Chip.Label>
-                        </Chip>
-                      )}
+                      <span className="font-mono text-[11px] text-default-500">
+                        ipmzt_…{t.hint}
+                      </span>
                     </div>
                     <p className="text-[11px] text-default-500 mt-0.5">
-                      Created {format(new Date(t.created_at), "PP")}
+                      Created {format(new Date(t.created_at), "PP")} · Last used{" "}
+                      {t.last_used_at
+                        ? formatDistanceToNow(new Date(t.last_used_at), { addSuffix: true })
+                        : "never"}
                     </p>
                   </div>
                   <Button
@@ -223,28 +227,6 @@ export function TenantTokensSection({ tenantId }: TenantTokensSectionProps) {
                   </Button>
                 </div>
 
-                {/* The token copies itself, masked or not, glyph after it
-                    (#205); the eye only shows it. */}
-                <div className="mt-2.5 flex h-9 items-center gap-2 rounded-xl border border-[var(--field-border)] bg-[var(--field-background)] px-3">
-                  <span className="min-w-0 flex-1">
-                    <CopyableValue
-                      value={t.token}
-                      kind={`token for ${t.name}`}
-                      secret
-                      className="font-mono text-xs tracking-tight hover:text-foreground"
-                    >
-                      {isRevealed ? t.token : TOKEN_MASK}
-                    </CopyableValue>
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setRevealed((r) => ({ ...r, [t.id]: !r[t.id] }))}
-                    className="shrink-0 transition-colors text-default-400 hover:text-foreground"
-                    aria-label={isRevealed ? "Hide token" : "Show token"}
-                  >
-                    {isRevealed ? <EyeOff size={14} /> : <Eye size={14} />}
-                  </button>
-                </div>
               </li>
             );
           })}

@@ -682,9 +682,9 @@ class MemberRoleUpdate(BaseModel):
 # a single tenant, carrying a fixed data-plane role (manager or viewer).
 # Lets automation (CI, scripts, agents) act inside a tenant without a user
 # account. Resources created via a token have `user_id IS NULL` and an audit
-# pointer (`created_by_token_id`) back to the token row. Stored in cleartext
-# on purpose — the admin can read it back from the workspace settings.
-# (A user's personal `ipmz_` tokens are hashed: `UserApiToken`.)
+# pointer (`created_by_token_id`) back to the token row. Like a user's
+# personal `ipmz_` tokens (`UserApiToken`, #319), only the SHA-256 is stored
+# (#323): the token is shown once, in the response that creates it.
 # =====================================================================
 
 class TenantToken(SQLModel, table=True):
@@ -695,9 +695,12 @@ class TenantToken(SQLModel, table=True):
     )
     name: str = Field(max_length=NAME_MAX)
     role: str = Field(max_length=10)
-    # Cleartext static token, format `ipmzt_…`. Indexed + unique so a lookup
-    # by header value is O(1) and two tenants can never collide.
-    token: str = Field(index=True, unique=True, max_length=64)
+    # SHA-256 hex of the `ipmzt_…` token (`dependencies.hash_api_token`) —
+    # the lookup key. Last 4 characters kept to tell tokens apart.
+    token_hash: str = Field(index=True, unique=True, max_length=64)
+    hint: str = Field(max_length=8)
+    # Written at most once a minute (dependencies.touch_last_used).
+    last_used_at: Optional[datetime] = Field(default=None, sa_type=UtcDateTime)
     # Who minted the token. SET NULL if that user is later deleted — the
     # token keeps working; we just lose the "created by" attribution.
     created_by: Optional[UUID] = Field(
@@ -735,10 +738,15 @@ class TenantTokenRead(BaseModel):
     tenant_id: UUID
     name: str
     role: str
-    # Cleartext — the API surfaces it so the admin can copy it into scripts.
-    token: str
+    hint: str
     created_by: Optional[UUID] = None
     created_at: datetime
+    last_used_at: Optional[datetime] = None
+
+
+class TenantTokenCreated(TenantTokenRead):
+    # The token itself, in the create response only (#323).
+    token: str
 
 
 class TenantTokenUpdate(BaseModel):
@@ -3583,7 +3591,7 @@ class UserApiToken(SQLModel, table=True):
     # Last 4 characters, to tell tokens apart in the list (`ipmz_…a3f9`).
     hint: str = Field(max_length=8)
     created_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
-    # Written at most once a minute (dependencies.resolve_api_token).
+    # Written at most once a minute (dependencies.touch_last_used).
     last_used_at: Optional[datetime] = Field(default=None, sa_type=UtcDateTime)
 
 

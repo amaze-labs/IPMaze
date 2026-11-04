@@ -475,6 +475,21 @@ def _throttle_invalid_token(request: Request) -> None:
     enforce(invalid_token_limiter, f"badtok:{client_ip(request)}")
 
 
+def touch_last_used(session: Session, tok) -> None:
+    """Record that a token (a `UserApiToken` or a `TenantToken`) just
+    authenticated a request — at most once per
+    `API_TOKEN_LAST_USED_RESOLUTION`, so a 15 s scraper doesn't turn every
+    read into a write."""
+    now = datetime.now(timezone.utc)
+    if (
+        tok.last_used_at is None
+        or now - tok.last_used_at >= API_TOKEN_LAST_USED_RESOLUTION
+    ):
+        tok.last_used_at = now
+        session.add(tok)
+        session.commit()
+
+
 def resolve_api_token(request: Request, session: Session, token: str):
     """The (User, UserApiToken) behind an `ipmz_` token, shared by
     `verify_jwt` and `get_context`. 401 (throttled) for an unknown token,
@@ -493,14 +508,7 @@ def resolve_api_token(request: Request, session: Session, token: str):
         # leak); too many from one IP within the window answer 429.
         _throttle_invalid_token(request)
         raise HTTPException(status_code=401, detail="Invalid token")
-    now = datetime.now(timezone.utc)
-    if (
-        tok.last_used_at is None
-        or now - tok.last_used_at >= API_TOKEN_LAST_USED_RESOLUTION
-    ):
-        tok.last_used_at = now
-        session.add(tok)
-        session.commit()
+    touch_last_used(session, tok)
     if tok.scope == API_TOKEN_SCOPE_READ and request.method not in SAFE_METHODS:
         raise HTTPException(status_code=403, detail="This API token is read-only")
     return user, tok
@@ -704,15 +712,16 @@ def get_context(
     401s on any non-`ipmz_` Authorization header — including our `ipmzt_`
     tenant tokens. Instead it inspects the header first:
 
-      - `Authorization: Bearer ipmzt_<token>` → tenant service account. The
-        token names its tenant and role; no user, no membership lookup. 401
-        if the token is unknown.
+      - `Authorization: Bearer ipmzt_<token>` → tenant service account,
+        looked up by hash. The token names its tenant and role; no user, no
+        membership lookup. 401 if the token is unknown.
       - `Authorization: Bearer ipmz_<token>` → the user's API token,
         through the same `resolve_api_token` as `verify_jwt`, so its scope
         lands on the context;
       - anything else → delegate to `verify_jwt` (cookie session).
-    Both user paths then apply the `X-Tenant-ID` membership logic: no header = personal scope; header present must be a UUID
-        (400) naming a tenant the caller belongs to (403 otherwise)."""
+    Both user paths then apply the `X-Tenant-ID` membership logic: no
+    header = personal scope; a header must be a UUID (400) naming a tenant
+    the caller belongs to (403 otherwise)."""
     # ---- Tenant service-account token path (ipmzt_) ----
     if header_creds is not None and header_creds.credentials.startswith(
         TENANT_TOKEN_PREFIX
@@ -721,9 +730,10 @@ def get_context(
         # loaded (same pattern as verify_jwt).
         from models import TenantToken
 
+        # Looked up by hash, like a personal token (#323).
         tok = session.exec(
             select(TenantToken).where(
-                TenantToken.token == header_creds.credentials
+                TenantToken.token_hash == hash_api_token(header_creds.credentials)
             )
         ).first()
         if tok is None:
@@ -731,6 +741,7 @@ def get_context(
             # tokens gets 429s, whichever prefix it tries.
             _throttle_invalid_token(request)
             raise HTTPException(status_code=401, detail="Invalid token")
+        touch_last_used(session, tok)
         ctx = RequestContext(
             user_id=None,
             username=f"svc:{tok.name}",

@@ -19,6 +19,7 @@ from models import (
     TenantWithRoleRead,
     TenantToken,
     TenantTokenCreate,
+    TenantTokenCreated,
     TenantTokenRead,
     TenantTokenUpdate,
     MemberAddRequest,
@@ -27,7 +28,7 @@ from models import (
     build_gravatar_url,
     normalize_email_address,
 )
-from dependencies import get_session, verify_jwt, generate_tenant_token
+from dependencies import get_session, verify_jwt, generate_tenant_token, hash_api_token
 from audit import record_audit, request_fields
 
 # Every endpoint requires an authenticated caller. Note: tenant-management
@@ -469,7 +470,7 @@ def _load_token(
 
 @router.post(
     "/api/tenants/{tenant_id}/tokens", status_code=201,
-    response_model=TenantTokenRead,
+    response_model=TenantTokenCreated,
     tags=["tenants"],
 )
 def create_token(
@@ -480,16 +481,17 @@ def create_token(
     user_data: dict = Depends(verify_jwt),
 ):
     """Admin-only. Mint a new service-account token for this tenant. The
-    role is manager|viewer (model-validated; admin is rejected). The
-    cleartext token is returned ONCE here and also remains readable via the
-    list endpoint (by design — same as the per-user static API token)."""
+    role is manager|viewer (model-validated; admin is rejected). The token
+    is returned here ONCE: only its hash is stored (#323)."""
     _require_admin(session, tenant_id, user_data["user_id"])
 
+    value = generate_tenant_token()
     token = TenantToken(
         tenant_id=tenant_id,
         name=payload.name,
         role=payload.role,
-        token=generate_tenant_token(),
+        token_hash=hash_api_token(value),
+        hint=value[-4:],
         created_by=user_data["user_id"],
     )
     session.add(token)
@@ -502,7 +504,10 @@ def create_token(
     )
     session.commit()
     session.refresh(token)
-    return token
+    return TenantTokenCreated(
+        **TenantTokenRead.model_validate(token, from_attributes=True).model_dump(),
+        token=value,
+    )
 
 
 @router.get(
@@ -515,9 +520,9 @@ def list_tokens(
     session: Session = Depends(get_session),
     user_data: dict = Depends(verify_jwt),
 ):
-    """Admin-only. List this tenant's service-account tokens. Cleartext
-    token values are included, consistent with the design (stored in the
-    clear; the UI shows them so an admin can copy them into automation)."""
+    """Admin-only. List this tenant's service-account tokens: name, role,
+    hint and last use — never the token, which only the create response
+    carries (#323)."""
     _require_admin(session, tenant_id, user_data["user_id"])
     return session.exec(
         select(TenantToken)

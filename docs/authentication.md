@@ -137,14 +137,13 @@ curl -H "Authorization: Bearer ipmz_…" https://ipmaze.example.com/api/sites
   under *Service accounts & API tokens*, with the role `manager` (read and
   write) or `viewer` (read only). It belongs to the workspace, not to a
   person, so it keeps working when people leave; this is the right token for
-  an integration.
+  an integration. The list shows when each one was last used.
 
-A personal token is shown **once**, when it is created: IPMaze keeps only a
-hash of it, so copy it then — a lost one is revoked and replaced, never
-recovered. (A token from before several tokens existed became one named
-`API token`, scope `read-write`; it keeps working but can't be shown again.)
-Service tokens are stored as they are and shown in the workspace settings at
-any time, so treat admin access to a workspace as access to its tokens.
+A token — personal or service — is shown **once**, when it is created:
+IPMaze keeps only a hash of it, so copy it then — a lost one is revoked and
+replaced, never recovered. (Tokens created before that are hashed too and
+keep working, but can't be shown again; a personal one from before several
+tokens existed became one named `API token`, scope `read-write`.)
 
 ## Shared workspaces
 

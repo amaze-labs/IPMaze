@@ -13,6 +13,8 @@ import {
   TenantToken,
   TenantTokenSchema,
   TenantTokenCreate,
+  TenantTokenCreated,
+  TenantTokenCreatedSchema,
 } from "@/api/schemas";
 
 // GET /api/tenants — tenants the caller belongs to (with their role).
@@ -100,7 +102,7 @@ export async function removeTenantMember(
 // Service-account tokens — all admin-only, path-addressed (no X-Tenant-ID).
 // ---------------------------------------------------------------------
 
-// GET /api/tenants/{id}/tokens — admin-only. Cleartext tokens included.
+// GET /api/tenants/{id}/tokens — admin-only. Hints, never the tokens (#323).
 export async function listTenantTokens(
   tenantId: string,
 ): Promise<TenantToken[]> {
@@ -108,16 +110,17 @@ export async function listTenantTokens(
   return z.array(TenantTokenSchema).parse(data);
 }
 
-// POST /api/tenants/{id}/tokens — admin-only. Mint a manager/viewer token.
+// POST /api/tenants/{id}/tokens — admin-only. Mint a manager/viewer token;
+// the response is the only place the token is ever shown.
 export async function createTenantToken(
   tenantId: string,
   input: TenantTokenCreate,
-): Promise<TenantToken> {
+): Promise<TenantTokenCreated> {
   const data = await apiFetch<unknown>(`/api/tenants/${tenantId}/tokens`, {
     method: "POST",
     json: input,
   });
-  return TenantTokenSchema.parse(data);
+  return TenantTokenCreatedSchema.parse(data);
 }
 
 // DELETE /api/tenants/{id}/tokens/{tokenId} — admin-only. Revoke a token.

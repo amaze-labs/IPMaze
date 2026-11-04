@@ -29,12 +29,11 @@ The web app and API (`ghcr.io/amaze-labs/ipmaze`) and the integration images
 
 These are deliberate and documented, not vulnerabilities:
 
-- Workspace service tokens (`ipmzt_…`) are stored in clear text in the
-  database, so the workspace settings can show them again; so are two-factor
-  (TOTP) secrets, because encrypting them with `SECRET_KEY` would lock every
-  enrolled user out when the key rotates. Personal API tokens (`ipmz_…`) and
-  recovery codes are hashed. Whoever can read the database can read the
-  service tokens and secrets: protect it like a password store.
+- Two-factor (TOTP) secrets are stored in clear text in the database,
+  because encrypting them with `SECRET_KEY` would lock every enrolled user
+  out when the key rotates. API tokens (`ipmz_…`, `ipmzt_…`) and recovery
+  codes are hashed. Whoever can read the database can read the TOTP
+  secrets: protect it like a password store.
 - API tokens skip two-factor authentication: they are for scripts.
 - Registration is open until `REGISTRATION_ENABLED=false`; that is how the
   first account is created.

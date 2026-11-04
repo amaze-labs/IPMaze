@@ -111,3 +111,35 @@ def test_user_api_token_becomes_a_hashed_row(tmp_path):
     assert rows == [(user, "API token", "read-write", hashlib.sha256(token.encode()).hexdigest(), "a3f9")]
     assert "api_token" not in cols
     assert sites == 1
+
+
+def test_tenant_token_is_hashed_in_place(tmp_path):
+    """#323: a service token becomes its hash + hint in place, and rebuilding
+    `tenant_token` keeps the rows it created (created_by_token_id SET NULL
+    would fire with foreign keys on)."""
+    import hashlib
+
+    db = tmp_path / "tenant-tokens.db"
+    _alembic(db, "upgrade", "30fae5e360dc")  # the revision before #323
+
+    con = sqlite3.connect(db)
+    user, tenant, tok = (uuid.uuid4().hex for _ in range(3))
+    token = "ipmzt_" + "y" * 38 + "b7c2"
+    _insert(con, "user", id=user, username="tenant-probe")
+    _insert(con, "tenant", id=tenant, name="acme")
+    _insert(con, "tenant_token", id=tok, tenant_id=tenant, name="prom", role="viewer", token=token)
+    _insert(con, "site", id=uuid.uuid4().hex, name="A", tenant_id=tenant, created_by_token_id=tok,
+            latitude=0.0, longitude=0.0)
+    con.commit()
+    con.close()
+
+    _alembic(db, "upgrade", "head")
+
+    con = sqlite3.connect(db)
+    rows = con.execute("SELECT id, token_hash, hint FROM tenant_token").fetchall()
+    cols = [r[1] for r in con.execute("PRAGMA table_info(tenant_token)")]
+    sites = con.execute("SELECT created_by_token_id FROM site").fetchall()
+    con.close()
+    assert rows == [(tok, hashlib.sha256(token.encode()).hexdigest(), "b7c2")]
+    assert "token" not in cols
+    assert sites == [(tok,)]

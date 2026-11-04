@@ -55,17 +55,19 @@ export const MemberRoleUpdateSchema = z.object({
 export const TOKEN_ROLES = ["manager", "viewer"] as const;
 export type TokenRole = (typeof TOKEN_ROLES)[number];
 
-// A tenant service-account token. `token` is the cleartext secret — stored
-// in the clear server-side, so it stays re-viewable in the UI.
+// A tenant service-account token (#323). Only its hash is stored: the token
+// itself is in the create response, once; the list says it by its hint.
 export const TenantTokenSchema = z.object({
   id: z.string().uuid(),
   tenant_id: z.string().uuid(),
   name: z.string(),
   role: z.enum(TOKEN_ROLES),
-  token: z.string(),
+  hint: z.string(),
   created_by: z.string().uuid().nullable().optional(),
   created_at: z.string(),
+  last_used_at: z.string().nullable(),
 });
+export const TenantTokenCreatedSchema = TenantTokenSchema.extend({ token: z.string() });
 
 export const TenantTokenCreateSchema = z.object({
   name: z.string().min(1, "Name is required").max(120, "Max 120 characters"),
@@ -104,6 +106,7 @@ export type TenantUpdate = z.infer<typeof TenantUpdateSchema>;
 export type MemberAdd = z.infer<typeof MemberAddSchema>;
 export type MemberRoleUpdate = z.infer<typeof MemberRoleUpdateSchema>;
 export type TenantToken = z.infer<typeof TenantTokenSchema>;
+export type TenantTokenCreated = z.infer<typeof TenantTokenCreatedSchema>;
 export type TenantTokenCreate = z.infer<typeof TenantTokenCreateSchema>;
 
 // Shared shape for the nullable tenant_id every owned resource now returns.
