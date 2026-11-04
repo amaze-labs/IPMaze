@@ -55,6 +55,7 @@ from routers import (
 )
 from dependencies import COOKIE_SECURE, auth_config, engine, get_session
 from api_errors import ApiError, api_error
+import mailer
 from audit import record_audit, actor_from_ctx
 from logging_config import (
     configure_logging,
@@ -181,6 +182,8 @@ def _wait_for_database() -> None:
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     log.info("Starting IPMaze API")
+    if (why := mailer.misconfiguration()) is not None:
+        log.warning("Email is off: %s", why)
     _wait_for_database()
     log.info("Running database migrations")
     _run_migrations()
