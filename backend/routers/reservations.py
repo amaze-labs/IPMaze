@@ -12,9 +12,10 @@ is the note — to move a reservation, delete it and make another.
 from typing import Optional
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, Query
 from sqlmodel import Session, select
 
+from api_errors import api_error
 from dependencies import RequestContext, get_context, get_session, require_write
 from models import (
     IpReservation,
@@ -37,15 +38,15 @@ def create_reservation(
     ctx: RequestContext = Depends(get_context),
 ):
     require_write(ctx)
-    network = scoped_get(session, Network, body.network_id, ctx, "Network not found")
+    network = scoped_get(session, Network, body.network_id, ctx, "network_not_found")
     validate_ip_in_network(body.ip, network)
     collision = find_ip_collision_in_network(session, body.network_id, body.ip)
     if collision:
-        raise HTTPException(status_code=409, detail=collision)
+        raise collision
     if session.exec(
         select(IpReservation).where(IpReservation.network_id == body.network_id, IpReservation.ip == body.ip)
     ).first():
-        raise HTTPException(status_code=409, detail=f"IP {body.ip} is already reserved on this network")
+        raise api_error("ip_already_reserved", ip=body.ip)
     row = IpReservation(**body.model_dump(), tenant_id=ctx.tenant_id, **owner_fields(ctx))
     session.add(row)
     session.commit()
@@ -73,7 +74,7 @@ def update_reservation(
     ctx: RequestContext = Depends(get_context),
 ):
     require_write(ctx)
-    row = scoped_get(session, IpReservation, reservation_id, ctx, "Reservation not found")
+    row = scoped_get(session, IpReservation, reservation_id, ctx, "reservation_not_found")
     row.note = body.note
     session.add(row)
     session.commit()
@@ -88,7 +89,7 @@ def delete_reservation(
     ctx: RequestContext = Depends(get_context),
 ):
     require_write(ctx)
-    row = scoped_get(session, IpReservation, reservation_id, ctx, "Reservation not found")
+    row = scoped_get(session, IpReservation, reservation_id, ctx, "reservation_not_found")
     session.delete(row)
     session.commit()
     return {"message": "Reservation deleted"}

@@ -17,10 +17,11 @@ Design: docs/superpowers/specs/2026-09-08-overlay-model-design.md
 from typing import Optional
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, select
 
+from api_errors import ApiError, api_error
 from dependencies import get_session, get_context, require_write, RequestContext
 from models import (
     Host,
@@ -39,7 +40,7 @@ from models import (
     OverlayUpdate,
     Site,
 )
-from routers._scope import owner_fields, scope_list, scoped_get
+from routers._scope import ctx_owns, owner_fields, scope_list, scoped_get
 
 router = APIRouter(dependencies=[Depends(get_context)])
 
@@ -49,19 +50,26 @@ router = APIRouter(dependencies=[Depends(get_context)])
 # ---------------------------------------------------------------------
 
 def _overlay(session: Session, overlay_id: UUID, ctx: RequestContext) -> Overlay:
-    return scoped_get(session, Overlay, overlay_id, ctx, "Overlay not found")
+    return scoped_get(session, Overlay, overlay_id, ctx, "overlay_not_found")
+
+
+def _ref(session: Session, model, obj_id: UUID, ctx: RequestContext, code: str, **params):
+    """`scoped_get` for a referenced row whose 404 names the id (`code`
+    takes it as a param)."""
+    obj = session.get(model, obj_id)
+    if obj is None or not ctx_owns(obj, ctx):
+        raise api_error(code, **params)
+    return obj
 
 
 def _check_network(session: Session, network_id: Optional[UUID], ctx: RequestContext):
     """Resolve an optional Network reference in the caller's scope."""
     if network_id is None:
         return None
-    return scoped_get(
-        session, Network, network_id, ctx, f"Network {network_id} not found"
-    )
+    return _ref(session, Network, network_id, ctx, "network_ref_not_found", network_id=network_id)
 
 
-def _commit(session: Session, row, conflict: str):
+def _commit(session: Session, row, conflict: ApiError):
     """Commit, turning a unique-index violation into a 409.
 
     Overlay names are unique per scope through partial indexes, so a
@@ -72,7 +80,7 @@ def _commit(session: Session, row, conflict: str):
         session.commit()
     except IntegrityError:
         session.rollback()
-        raise HTTPException(status_code=409, detail=conflict)
+        raise conflict
     session.refresh(row)
     return row
 
@@ -97,7 +105,7 @@ def create_overlay(
         **owner_fields(ctx),
         **overlay.model_dump(),
     )
-    return _commit(session, row, f"An overlay named '{overlay.name}' already exists")
+    return _commit(session, row, api_error("overlay_name_taken", name=overlay.name))
 
 
 @router.get("/api/overlays", response_model=list[OverlayRead], tags=["overlays"])
@@ -144,7 +152,7 @@ def update_overlay(
     for key, value in data.items():
         setattr(row, key, value)
 
-    return _commit(session, row, f"An overlay named '{row.name}' already exists")
+    return _commit(session, row, api_error("overlay_name_taken", name=row.name))
 
 
 @router.delete("/api/overlays/{overlay_id}", tags=["overlays"])
@@ -173,9 +181,9 @@ def _member(
     belongs to another overlay is a 404 like any other miss — the path
     says which overlay the caller means."""
     _overlay(session, overlay_id, ctx)
-    row = scoped_get(session, OverlayMember, member_id, ctx, "Member not found")
+    row = scoped_get(session, OverlayMember, member_id, ctx, "member_not_found")
     if row.overlay_id != overlay_id:
-        raise HTTPException(status_code=404, detail="Member not found")
+        raise api_error("member_not_found")
     return row
 
 
@@ -196,20 +204,11 @@ def _validate_member(
       two places would let them drift.
     """
     if host_id is not None:
-        scoped_get(session, Host, host_id, ctx, f"Host {host_id} not found")
+        _ref(session, Host, host_id, ctx, "host_ref_not_found", host_id=host_id)
     if is_router and host_id is None:
-        raise HTTPException(
-            status_code=422,
-            detail="A router member must reference a host",
-        )
+        raise api_error("router_member_needs_host")
     if overlay_ip is not None and overlay.network_id is not None:
-        raise HTTPException(
-            status_code=422,
-            detail=(
-                "This overlay owns a network; put the address on the "
-                "member's interface on that network, not on overlay_ip"
-            ),
-        )
+        raise api_error("overlay_ip_on_owned_network")
 
 
 @router.post(
@@ -236,7 +235,7 @@ def create_member(
         **owner_fields(ctx),
         **member.model_dump(),
     )
-    return _commit(session, row, "That host is already a member of this overlay")
+    return _commit(session, row, api_error("overlay_member_exists"))
 
 
 @router.get(
@@ -290,7 +289,7 @@ def update_member(
     for key, value in data.items():
         setattr(row, key, value)
 
-    return _commit(session, row, "That host is already a member of this overlay")
+    return _commit(session, row, api_error("overlay_member_exists"))
 
 
 @router.delete(
@@ -319,9 +318,9 @@ def _route(
     session: Session, overlay_id: UUID, route_id: UUID, ctx: RequestContext
 ) -> OverlayRoute:
     _overlay(session, overlay_id, ctx)
-    row = scoped_get(session, OverlayRoute, route_id, ctx, "Route not found")
+    row = scoped_get(session, OverlayRoute, route_id, ctx, "route_not_found")
     if row.overlay_id != overlay_id:
-        raise HTTPException(status_code=404, detail="Route not found")
+        raise api_error("route_not_found")
     return row
 
 
@@ -342,40 +341,23 @@ def _validate_route(
     matched to real networks by containment at read time. Enforcing the
     exact match here is what keeps that meaning true in the database
     rather than by convention."""
-    scoped_get(session, Site, site_id, ctx, f"Site {site_id} not found")
+    _ref(session, Site, site_id, ctx, "site_ref_not_found", site_id=site_id)
 
-    member = scoped_get(
+    member = _ref(
         session, OverlayMember, router_member_id, ctx,
-        f"Member {router_member_id} not found",
+        "member_ref_not_found", member_id=router_member_id,
     )
     if member.overlay_id != overlay_id:
-        raise HTTPException(
-            status_code=422,
-            detail="router_member_id must be a member of this overlay",
-        )
+        raise api_error("route_member_not_in_overlay")
     if not member.is_router:
-        raise HTTPException(
-            status_code=422,
-            detail="router_member_id must reference a member with is_router set",
-        )
+        raise api_error("route_member_not_router")
 
     if network_id is not None:
-        network = scoped_get(
-            session, Network, network_id, ctx, f"Network {network_id} not found"
-        )
+        network = _ref(session, Network, network_id, ctx, "network_ref_not_found", network_id=network_id)
         if network.subnet != subnet:
-            raise HTTPException(
-                status_code=422,
-                detail=(
-                    f"network_id must be a network whose subnet is exactly "
-                    f"{subnet}; leave it null for a summary route"
-                ),
-            )
+            raise api_error("route_network_subnet_mismatch", subnet=subnet)
         if network.site_id != site_id:
-            raise HTTPException(
-                status_code=422,
-                detail="network_id must be a network at the route's site",
-            )
+            raise api_error("route_network_wrong_site")
 
 
 @router.post(
@@ -403,9 +385,7 @@ def create_route(
         **owner_fields(ctx),
         **route.model_dump(),
     )
-    return _commit(
-        session, row, "That member already advertises this subnet in this overlay"
-    )
+    return _commit(session, row, api_error("overlay_route_exists"))
 
 
 @router.get(
@@ -457,9 +437,7 @@ def update_route(
     for key, value in data.items():
         setattr(row, key, value)
 
-    return _commit(
-        session, row, "That member already advertises this subnet in this overlay"
-    )
+    return _commit(session, row, api_error("overlay_route_exists"))
 
 
 @router.delete(

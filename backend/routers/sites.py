@@ -3,9 +3,10 @@ from ipaddress import AddressValueError, IPv4Address
 from typing import Optional
 from uuid import UUID
 
-from fastapi import APIRouter, HTTPException, Depends, Query, Response
+from fastapi import APIRouter, Depends, Query, Response
 from sqlmodel import Session, select, delete as sql_delete
 
+from api_errors import api_error
 from models import (
     next_site_color,
     ROLE_VIEWER,
@@ -66,10 +67,8 @@ def require_site_writable(
     the site isn't visible to the caller at all (same shape as the read
     path, no existence oracle), 403 when it is visible but the role on
     that tenant is read-only."""
-    not_found = HTTPException(status_code=404, detail="Site not found")
-    read_only = HTTPException(
-        status_code=403, detail="Your role in this tenant is read-only"
-    )
+    not_found = api_error("site_not_found")
+    read_only = api_error("read_only_role")
     # Service-account token: bound to one tenant; its role rides on ctx.
     if ctx.service_account_id is not None:
         if site.tenant_id is None or site.tenant_id != ctx.tenant_id:
@@ -107,10 +106,6 @@ def _scope_speedtests_to_site(stmt, site: Site):
     return stmt.where(SiteSpeedtest.tenant_id == site.tenant_id)
 
 
-_LOOK_CONFLICT = (
-    "A site shows either an emoji or a photo: send icon_emoji or "
-    "image_base64, not both"
-)
 
 
 @router.post("/api/sites", status_code=201, response_model=SiteRead, tags=["sites"])
@@ -121,7 +116,7 @@ def create_site(
 ):
     require_write(ctx)
     if site.icon_emoji is not None and site.image_base64 is not None:
-        raise HTTPException(status_code=422, detail=_LOOK_CONFLICT)
+        raise api_error("site_look_conflict")
     data = site.model_dump()
     if data["color"] is None:
         data["color"] = next_site_color(session.exec(scope_list(select(Site.color), Site, ctx)).all())
@@ -140,7 +135,7 @@ def update_site(
     ctx: RequestContext = Depends(get_context),
 ):
     require_write(ctx)
-    site_db = scoped_get(session, Site, site_id, ctx, "Site not found")
+    site_db = scoped_get(session, Site, site_id, ctx, "site_not_found")
 
     changes = site.model_dump(exclude_unset=True)
     # A site always has a colour: null means "leave it", like an omitted field.
@@ -151,7 +146,7 @@ def update_site(
     new_emoji = changes.get("icon_emoji")
     new_image = changes.get("image_base64")
     if new_emoji is not None and new_image is not None:
-        raise HTTPException(status_code=422, detail=_LOOK_CONFLICT)
+        raise api_error("site_look_conflict")
     if new_emoji is not None:
         changes["image_base64"] = None
     elif new_image is not None:
@@ -208,7 +203,7 @@ def read_site(
     session: Session = Depends(get_session),
     ctx: RequestContext = Depends(get_context),
 ):
-    site_db = scoped_get(session, Site, site_id, ctx, "Site not found")
+    site_db = scoped_get(session, Site, site_id, ctx, "site_not_found")
     latest = _latest_speedtests_by_site(session, ctx, [site_db.id]).get(site_db.id)
     return {**site_db.model_dump(), "latest_speedtest": latest}
 
@@ -221,7 +216,7 @@ def delete_site(
 ):
     """DB-level cascade removes all child Networks and (transitively) Interfaces."""
     require_write(ctx)
-    site_db = scoped_get(session, Site, site_id, ctx, "Site not found")
+    site_db = scoped_get(session, Site, site_id, ctx, "site_not_found")
 
     session.delete(site_db)
     session.commit()
@@ -251,7 +246,7 @@ def agent_report(
     require_write(ctx)
     site = session.get(Site, site_id)
     if not site:
-        raise HTTPException(status_code=404, detail="Site not found")
+        raise api_error("site_not_found")
     require_site_writable(session, site, ctx)
 
     now = datetime.now(timezone.utc)
@@ -312,13 +307,13 @@ def update_site_public_ip(
     require_write(ctx)
     site = session.get(Site, site_id)
     if not site:
-        raise HTTPException(status_code=404, detail="Site not found")
+        raise api_error("site_not_found")
     require_site_writable(session, site, ctx)
 
     try:
         ip = str(IPv4Address(payload.public_ip.strip()))
     except (ValueError, AddressValueError):
-        raise HTTPException(status_code=422, detail="Must be a valid IPv4 address")
+        raise api_error("public_ip_invalid")
 
     site.current_public_ip = ip
     site.public_ip_updated_at = datetime.now(timezone.utc)
@@ -344,7 +339,7 @@ def list_speedtests(
     the site is resolved via `site_accessible`."""
     site = session.get(Site, site_id)
     if not site or not site_accessible(session, site, ctx):
-        raise HTTPException(status_code=404, detail="Site not found")
+        raise api_error("site_not_found")
 
     # Scoped by site_id + the site's tenant_id (see _scope_speedtests_to_site).
     stmt = _scope_speedtests_to_site(select(SiteSpeedtest), site)

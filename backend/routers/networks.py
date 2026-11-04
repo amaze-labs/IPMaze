@@ -2,10 +2,11 @@ from ipaddress import ip_address
 from typing import Literal, Optional
 from uuid import UUID
 
-from fastapi import APIRouter, HTTPException, Depends, Query
+from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel
 from sqlmodel import Session, select
 
+from api_errors import api_error, from_value_error
 from models import (
     Cluster,
     Host,
@@ -39,9 +40,9 @@ def create_network(
     require_write(ctx)
     # Referenced site/wifi must be in the SAME scope, otherwise you could
     # attach a tenant network to a personal site (or vice-versa).
-    scoped_get(session, Site, network.site_id, ctx, "Site not found")
+    scoped_get(session, Site, network.site_id, ctx, "site_not_found")
     if network.wifi_id is not None:
-        scoped_get(session, Wifi, network.wifi_id, ctx, "Wifi not found")
+        scoped_get(session, Wifi, network.wifi_id, ctx, "wifi_not_found")
 
     # Tenant subnet uniqueness is enforced here (no DB partial index for it —
     # a CIDR can't be auto-renamed at migration time). Personal scope is
@@ -53,9 +54,7 @@ def create_network(
             )
         ).first()
         if dup is not None:
-            raise HTTPException(
-                status_code=409, detail="Subnet already exists in this tenant"
-            )
+            raise api_error("subnet_exists")
 
     db_network = Network(
         **network.model_dump(), tenant_id=ctx.tenant_id, **owner_fields(ctx)
@@ -74,23 +73,20 @@ def update_network(
     ctx: RequestContext = Depends(get_context),
 ):
     require_write(ctx)
-    network_db = scoped_get(session, Network, network_id, ctx, "Network not found")
+    network_db = scoped_get(session, Network, network_id, ctx, "network_not_found")
 
     update_data = network.model_dump(exclude_unset=True)
 
     if "site_id" in update_data:
-        scoped_get(session, Site, update_data["site_id"], ctx, "Site not found")
+        scoped_get(session, Site, update_data["site_id"], ctx, "site_not_found")
         # its interfaces pinned to an AP of the old site would be left on an
         # AP that does not carry the network any more (#207)
         if update_data["site_id"] != network_db.site_id:
             n = pinned_off_site(session, network_id=network_db.id, site_id=update_data["site_id"])
             if n:
-                raise HTTPException(
-                    status_code=409,
-                    detail=f"{n} interface{'s are' if n > 1 else ' is'} pinned to an access point of this network's site: move {'them' if n > 1 else 'it'} first",
-                )
+                raise api_error("network_ap_pinned_interfaces" if n > 1 else "network_ap_pinned_interface", count=n)
     if "wifi_id" in update_data and update_data["wifi_id"] is not None:
-        scoped_get(session, Wifi, update_data["wifi_id"], ctx, "Wifi not found")
+        scoped_get(session, Wifi, update_data["wifi_id"], ctx, "wifi_not_found")
     # Interfaces on the old Wi-Fi through this network would be left on a
     # Wi-Fi their network no longer belongs to (#204): ask, don't rewrite.
     if (
@@ -100,10 +96,7 @@ def update_network(
     ):
         n = wifi_users_on_network(session, network_db.id, network_db.wifi_id)
         if n:
-            raise HTTPException(
-                status_code=409,
-                detail=f"{n} interface{'s are' if n > 1 else ' is'} on this network's Wi-Fi: disconnect {'them' if n > 1 else 'it'} first",
-            )
+            raise api_error("network_wifi_interfaces" if n > 1 else "network_wifi_interface", count=n)
 
     # Tenant subnet uniqueness (see create_network) — only when the subnet is
     # actually changing. Personal scope is handled by the DB partial index.
@@ -119,9 +112,7 @@ def update_network(
             )
         ).first()
         if dup is not None:
-            raise HTTPException(
-                status_code=409, detail="Subnet already exists in this tenant"
-            )
+            raise api_error("subnet_exists")
 
     # Re-run cross-field consistency on the merged values.
     final_subnet = update_data.get("subnet", network_db.subnet)
@@ -133,7 +124,7 @@ def update_network(
             final_subnet, final_dhcp_start, final_dhcp_end, final_gateway
         )
     except ValueError as e:
-        raise HTTPException(status_code=422, detail=str(e))
+        raise from_value_error(e) from e
 
     for key, value in update_data.items():
         setattr(network_db, key, value)
@@ -266,7 +257,7 @@ def read_network(
     session: Session = Depends(get_session),
     ctx: RequestContext = Depends(get_context),
 ):
-    return scoped_get(session, Network, network_id, ctx, "Network not found")
+    return scoped_get(session, Network, network_id, ctx, "network_not_found")
 
 
 @router.get("/api/networks/{network_id}/next-ip", tags=["networks"])
@@ -279,11 +270,11 @@ def next_ip(
     suggestion the UI auto-fills on network selection. Read-only, scoped, no
     audit. 409 when no static address is free outside the DHCP pool (the
     network may still have leases — see /usage `full`)."""
-    net = scoped_get(session, Network, network_id, ctx, "Network not found")
+    net = scoped_get(session, Network, network_id, ctx, "network_not_found")
     alloc = network_allocation(net, load_used_ips(session, net.id))
     ip = alloc.first_free()
     if ip is None:
-        raise HTTPException(status_code=409, detail="No free static address in this network")
+        raise api_error("network_full")
     return {"ip": ip}
 
 
@@ -330,7 +321,7 @@ def read_network_addresses(
     Kind priority per address: network/broadcast > interface > VIP >
     appliance > gateway (the last only when nothing owns the address).
     Every row at the gateway address carries `gateway: true`."""
-    net = scoped_get(session, Network, network_id, ctx, "Network not found")
+    net = scoped_get(session, Network, network_id, ctx, "network_not_found")
     rows: dict[str, AddressRow] = {}
 
     def cluster_ref(cluster_id):
@@ -403,7 +394,7 @@ def delete_network(
 ):
     """DB-level cascade removes all child Interfaces."""
     require_write(ctx)
-    network_db = scoped_get(session, Network, network_id, ctx, "Network not found")
+    network_db = scoped_get(session, Network, network_id, ctx, "network_not_found")
 
     session.delete(network_db)
     session.commit()

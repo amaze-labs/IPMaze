@@ -21,10 +21,11 @@ from ipaddress import ip_address, ip_network
 from typing import Literal, Optional
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel
 from sqlmodel import Session, select
 
+from api_errors import api_error
 from dependencies import RequestContext, get_context, get_session
 from models import (
     Cluster,
@@ -118,7 +119,7 @@ def read_sites_overview(
     sites = {s.id: s for s in session.exec(scope_list(select(Site), Site, ctx)).all()}
     if site_id is not None:
         if site_id not in sites:
-            raise HTTPException(status_code=404, detail="Site not found")
+            raise api_error("site_not_found")
         targets = [sites[site_id]]
     else:
         targets = sorted(sites.values(), key=lambda s: (s.name, str(s.id)))

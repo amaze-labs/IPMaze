@@ -92,7 +92,7 @@ def _validate_mgmt_ip(
         session, network_id, ip, exclude_appliance_id=exclude_appliance_id
     )
     if collision:
-        raise api_error("ip_collision", message=collision)
+        raise collision
     consume_reservation(session, network_id, ip)
 
 

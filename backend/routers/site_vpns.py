@@ -13,13 +13,22 @@ private transit IPs, and DDNS hostnames. Validation lives in the model.
 
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends
 from sqlmodel import Session, select
 from sqlalchemy import or_
 
+from api_errors import api_error
 from dependencies import get_session, get_context, require_write, RequestContext
 from models import Site, SiteVpn, SiteVpnCreate, SiteVpnRead, SiteVpnUpdate
-from routers._scope import owner_fields, scope_list, scoped_get
+from routers._scope import ctx_owns, owner_fields, scope_list, scoped_get
+
+
+def _site_ref(session: Session, site_id: UUID, ctx: RequestContext) -> None:
+    """404 naming the id when a VPN end is not a site in the caller's scope."""
+    site = session.get(Site, site_id)
+    if site is None or not ctx_owns(site, ctx):
+        raise api_error("site_ref_not_found", site_id=site_id)
+
 
 router = APIRouter(dependencies=[Depends(get_context)])
 
@@ -37,8 +46,8 @@ def create_site_vpn(
     ctx: RequestContext = Depends(get_context),
 ):
     require_write(ctx)
-    scoped_get(session, Site, vpn.site_a_id, ctx, f"Site {vpn.site_a_id} not found")
-    scoped_get(session, Site, vpn.site_b_id, ctx, f"Site {vpn.site_b_id} not found")
+    _site_ref(session, vpn.site_a_id, ctx)
+    _site_ref(session, vpn.site_b_id, ctx)
 
     row = SiteVpn(
         tenant_id=ctx.tenant_id,
@@ -66,7 +75,7 @@ def update_site_vpn(
     ctx: RequestContext = Depends(get_context),
 ):
     require_write(ctx)
-    row = scoped_get(session, SiteVpn, vpn_id, ctx, "VPN not found")
+    row = scoped_get(session, SiteVpn, vpn_id, ctx, "site_vpn_not_found")
 
     update_data = vpn.model_dump(exclude_unset=True)
 
@@ -75,14 +84,11 @@ def update_site_vpn(
     new_a = update_data.get("site_a_id", row.site_a_id)
     new_b = update_data.get("site_b_id", row.site_b_id)
     if new_a == new_b:
-        raise HTTPException(
-            status_code=422,
-            detail="A VPN must connect two different sites",
-        )
+        raise api_error("vpn_same_site")
     if "site_a_id" in update_data:
-        scoped_get(session, Site, new_a, ctx, f"Site {new_a} not found")
+        _site_ref(session, new_a, ctx)
     if "site_b_id" in update_data:
-        scoped_get(session, Site, new_b, ctx, f"Site {new_b} not found")
+        _site_ref(session, new_b, ctx)
 
     for key, value in update_data.items():
         setattr(row, key, value)
@@ -121,7 +127,7 @@ def read_site_vpn(
     session: Session = Depends(get_session),
     ctx: RequestContext = Depends(get_context),
 ):
-    return scoped_get(session, SiteVpn, vpn_id, ctx, "VPN not found")
+    return scoped_get(session, SiteVpn, vpn_id, ctx, "site_vpn_not_found")
 
 
 @router.delete("/api/site-vpns/{vpn_id}", tags=["site-vpns"])
@@ -131,7 +137,7 @@ def delete_site_vpn(
     ctx: RequestContext = Depends(get_context),
 ):
     require_write(ctx)
-    row = scoped_get(session, SiteVpn, vpn_id, ctx, "VPN not found")
+    row = scoped_get(session, SiteVpn, vpn_id, ctx, "site_vpn_not_found")
 
     session.delete(row)
     session.commit()

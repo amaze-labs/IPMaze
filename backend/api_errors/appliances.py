@@ -3,7 +3,6 @@
 ERRORS: dict[str, tuple[int | None, str]] = {
     # ---- routers/appliances.py --------------------------------------------
     # find_ip_collision_in_network's sentence (models.py), passed through as a 409.
-    "ip_collision": (409, "{message}"),
     "port_not_found": (404, "Port not found"),
     "ap_uplink_intrinsic": (409, "An access point's uplink is intrinsic — it goes away with the AP"),
     "wan_port_router_only": (422, "Only routers can have WAN ports"),

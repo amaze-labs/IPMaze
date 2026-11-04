@@ -19,7 +19,7 @@ from pydantic import (
     model_validator,
 )
 
-from api_errors import invalid
+from api_errors import ApiError, api_error, invalid
 from db_types import UtcDateTime
 
 
@@ -3394,12 +3394,10 @@ def find_ip_collision_in_network(
     exclude_interface_id=None,
     exclude_vip_id=None,
     exclude_appliance_id=None,
-) -> Optional[str]:
+) -> "Optional[ApiError]":
     """Check the (network_id, ip) pair across the `interface`, `vip` and
-    `network_appliance` (management IP) tables. Returns a human-readable
-    string describing the collision (or None if the IP is free).
-
-    Caller (routers) translates the message into a 409.
+    `network_appliance` (management IP) tables. Returns the 409 to raise
+    (`ip_used_by_*`, #332), or None if the IP is free.
 
     `interface` and `vip` each have a DB-level UniqueConstraint("network_id",
     "ip"), so collisions WITHIN those tables are caught for free; this helper
@@ -3415,14 +3413,14 @@ def find_ip_collision_in_network(
         stmt = stmt.where(Interface.id != exclude_interface_id)
     iface = session.exec(stmt).first()
     if iface:
-        return f"IP {ip} is already used by an interface in this network"
+        return api_error("ip_used_by_interface", ip=ip)
 
     stmt = select(Vip).where(Vip.network_id == network_id, Vip.ip == ip)
     if exclude_vip_id is not None:
         stmt = stmt.where(Vip.id != exclude_vip_id)
     vip = session.exec(stmt).first()
     if vip:
-        return f"IP {ip} is already used by a VIP in this network"
+        return api_error("ip_used_by_vip", ip=ip)
 
     stmt = select(NetworkAppliance).where(
         NetworkAppliance.management_network_id == network_id,
@@ -3432,10 +3430,7 @@ def find_ip_collision_in_network(
         stmt = stmt.where(NetworkAppliance.id != exclude_appliance_id)
     appliance = session.exec(stmt).first()
     if appliance:
-        return (
-            f"IP {ip} is already used by an appliance's management IP "
-            "in this network"
-        )
+        return api_error("ip_used_by_appliance", ip=ip)
 
     return None
 

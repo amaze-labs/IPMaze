@@ -1,4 +1,42 @@
 """Error codes: networks area (#332). See api_errors/__init__.py."""
 
 ERRORS: dict[str, tuple[int | None, str]] = {
+    # ---- routers/networks.py ----------------------------------------------
+    "subnet_exists": (409, "Subnet already exists in this tenant"),
+    # One code per number: the sentence agrees with the count.
+    "network_ap_pinned_interface": (
+        409,
+        "{count} interface is pinned to an access point of this network's site: move it first",
+    ),
+    "network_ap_pinned_interfaces": (
+        409,
+        "{count} interfaces are pinned to an access point of this network's site: move them first",
+    ),
+    "network_wifi_interface": (409, "{count} interface is on this network's Wi-Fi: disconnect it first"),
+    "network_wifi_interfaces": (409, "{count} interfaces are on this network's Wi-Fi: disconnect them first"),
+    "network_full": (409, "No free static address in this network"),
+    # ---- routers/_ip_validation.py (interfaces, bonds, VIPs, appliances) --
+    "ip_is_gateway": (
+        422,
+        "IP {ip} is the gateway of network {subnet} and cannot be reassigned to a host interface",
+    ),
+    "ip_is_network_address": (
+        422,
+        "IP {ip} is the network address of {subnet} and cannot be reassigned to a host or VIP",
+    ),
+    "ip_is_broadcast_address": (
+        422,
+        "IP {ip} is the broadcast address of {subnet} and cannot be reassigned to a host or VIP",
+    ),
+    "dhcp_requires_network": (422, "A DHCP interface must be on a network"),
+    "dhcp_forbids_ip": (422, "A DHCP interface cannot carry a static IP — the address belongs to the DHCP server"),
+    "no_addressing_forbids_ip": (422, "An interface with no addressing cannot carry an IP"),
+    # The sentence of `models.find_ip_collision_in_network`, passed through
+    # until that helper names its own codes.
+    "ip_used_by_interface": (409, "IP {ip} is already used by an interface in this network"),
+    "ip_used_by_vip": (409, "IP {ip} is already used by a VIP in this network"),
+    "ip_used_by_appliance": (409, "IP {ip} is already used by an appliance's management IP in this network"),
+    # ---- routers/reservations.py ------------------------------------------
+    "ip_already_reserved": (409, "IP {ip} is already reserved on this network"),
+    # ---- routers/vips.py --------------------------------------------------
 }

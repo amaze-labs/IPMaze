@@ -33,10 +33,11 @@ from ipaddress import ip_network
 from typing import Optional
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel
 from sqlmodel import Session, select
 
+from api_errors import api_error
 from dependencies import get_session, get_context, RequestContext
 from models import (
     ApplianceLink,
@@ -131,10 +132,7 @@ def get_topology(
     ctx: RequestContext = Depends(get_context),
 ) -> TopoResponse:
     if site_id is not None and network_id is not None:
-        raise HTTPException(
-            status_code=422,
-            detail="site_id and network_id are mutually exclusive",
-        )
+        raise api_error("topology_scope_exclusive")
 
     # ---- batched, scope-filtered reads (no N+1) ----
     sites = _all(session, Site, ctx)
@@ -175,7 +173,7 @@ def get_topology(
     # ---- decide which entities are in focus for the requested scope ----
     if site_id is not None:
         scope = "site"
-        focus_site = scoped_get(session, Site, site_id, ctx, "Site not found")
+        focus_site = scoped_get(session, Site, site_id, ctx, "site_not_found")
 
         inc_sites = {focus_site.id}
         inc_networks = {n.id for n in networks if n.site_id == focus_site.id}
@@ -234,7 +232,7 @@ def get_topology(
     elif network_id is not None:
         scope = "network"
         focus_net = scoped_get(
-            session, Network, network_id, ctx, "Network not found"
+            session, Network, network_id, ctx, "network_not_found"
         )
 
         inc_networks = {focus_net.id}

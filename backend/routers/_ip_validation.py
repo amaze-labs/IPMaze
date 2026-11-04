@@ -12,7 +12,7 @@ technically fall inside the subnet:
   - The network address (the subnet identifier itself).
   - The broadcast address (the last address of the subnet).
 
-The helper raises FastAPI `HTTPException(422)` for every class of
+The helper raises a 422 `api_error` for every class of
 failure, matching the previous behaviour of `_validate_ip_in_network`
 in `vips.py` / `interfaces.py` — caller-visible status codes do not
 change with the consolidation.
@@ -23,7 +23,7 @@ from ipaddress import IPv4Network, IPv6Network, ip_address, ip_network
 from typing import Optional
 from uuid import UUID
 
-from fastapi import HTTPException
+from api_errors import api_error, from_value_error
 from sqlmodel import Session, select
 
 from models import Interface, IpReservation, Network, NetworkAppliance, Vip, assert_ip_in_subnet
@@ -287,19 +287,10 @@ def validate_ip_in_network(
     try:
         assert_ip_in_subnet(ip, network.subnet)
     except ValueError as exc:
-        raise HTTPException(
-            status_code=422,
-            detail=str(exc),
-        ) from exc
+        raise from_value_error(exc) from exc
 
     if not allow_gateway and network.gateway and ip == network.gateway:
-        raise HTTPException(
-            status_code=422,
-            detail=(
-                f"IP {ip} is the gateway of network {network.subnet} "
-                "and cannot be reassigned to a host interface"
-            ),
-        )
+        raise api_error("ip_is_gateway", ip=ip, subnet=network.subnet)
 
     endpoints = _reserved_endpoints(network.subnet)
     if endpoints is None:
@@ -317,28 +308,13 @@ def validate_ip_in_network(
         # Should not happen: `assert_ip_in_subnet` above already
         # parsed `ip` successfully. Surface as 422 anyway so the
         # caller never sees a 500 from this path.
-        raise HTTPException(
-            status_code=422,
-            detail=str(exc),
-        ) from exc
+        raise from_value_error(exc) from exc
 
     network_addr, broadcast_addr = endpoints
     if canonical == network_addr:
-        raise HTTPException(
-            status_code=422,
-            detail=(
-                f"IP {ip} is the network address of {network.subnet} "
-                "and cannot be reassigned to a host or VIP"
-            ),
-        )
+        raise api_error("ip_is_network_address", ip=ip, subnet=network.subnet)
     if canonical == broadcast_addr:
-        raise HTTPException(
-            status_code=422,
-            detail=(
-                f"IP {ip} is the broadcast address of {network.subnet} "
-                "and cannot be reassigned to a host or VIP"
-            ),
-        )
+        raise api_error("ip_is_broadcast_address", ip=ip, subnet=network.subnet)
 
 
 def validate_interface_placement(
@@ -379,32 +355,17 @@ def validate_interface_placement(
 
     if addressing == "dhcp":
         if network_id is None:
-            raise HTTPException(
-                status_code=422,
-                detail="A DHCP interface must be on a network",
-            )
+            raise api_error("dhcp_requires_network")
         if ip is not None:
-            raise HTTPException(
-                status_code=422,
-                detail=(
-                    "A DHCP interface cannot carry a static IP — the address "
-                    "belongs to the DHCP server"
-                ),
-            )
+            raise api_error("dhcp_forbids_ip")
     elif addressing == "none" and ip is not None:
-        raise HTTPException(
-            status_code=422,
-            detail="An interface with no addressing cannot carry an IP",
-        )
+        raise api_error("no_addressing_forbids_ip")
 
     if network_id is None:
         if ip is not None:
-            raise HTTPException(
-                status_code=422,
-                detail="An IP requires a network",
-            )
+            raise api_error("ip_requires_network")
         return
-    network = scoped_get(session, Network, network_id, ctx, "Network not found")
+    network = scoped_get(session, Network, network_id, ctx, "network_not_found")
     if ip is None:
         return
     validate_ip_in_network(ip, network)
@@ -412,5 +373,5 @@ def validate_interface_placement(
         session, network_id, ip, exclude_interface_id=exclude_interface_id
     )
     if collision:
-        raise HTTPException(status_code=409, detail=collision)
+        raise collision
     consume_reservation(session, network_id, ip)

@@ -17,10 +17,11 @@ import unicodedata
 from collections import defaultdict
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, Query
 from fastapi.responses import PlainTextResponse
 from sqlmodel import Session, select
 
+from api_errors import api_error
 from dependencies import RequestContext, get_context, get_session
 from models import Cluster, Host, HostLabel, Interface, Label, Network, Overlay, Site
 from routers._host_site import derive_host_sites
@@ -67,7 +68,7 @@ def _one_line(s: str) -> str:
 def _collect(session: Session, ctx: RequestContext, label: str):
     lbl = session.exec(scope_list(select(Label), Label, ctx).where(Label.name == label)).first()
     if lbl is None:
-        raise HTTPException(status_code=404, detail=f"Label {label!r} not found")
+        raise api_error("inventory_label_not_found", label=label)
 
     hosts = session.exec(
         scope_list(select(Host), Host, ctx)
