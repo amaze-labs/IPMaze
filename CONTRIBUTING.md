@@ -10,6 +10,10 @@ and wait for an answer before a large change. It saves you work if the idea
 doesn't fit, or fits differently. A typo or an obvious one-line fix can go
 straight to a pull request.
 
+When you start on an issue, assign it to yourself so nobody does the same
+work twice. One already assigned to someone else is theirs: ask in it before
+you start.
+
 A question ("how do I…?", "is this expected?") is not an issue either: ask it
 in [Discussions](https://github.com/amaze-labs/IPMaze/discussions/categories/q-a).
 Security problems are not issues: see [SECURITY.md](SECURITY.md).
