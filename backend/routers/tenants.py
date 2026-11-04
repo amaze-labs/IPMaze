@@ -33,7 +33,6 @@ import invitations
 import mailer
 import password_reset as pr
 from dependencies import (
-    auth_config,
     generate_tenant_token,
     get_session,
     hash_api_token,
@@ -348,7 +347,6 @@ def create_invitation(
             role=payload.role,
             link=link,
             has_account=invitee is not None or not resolution.signup_allowed,
-            oidc=auth_config.mode == "oidc",
         )
         background.add_task(mailer.send, resolution.email, subject, body)
     _audit_tenant_event(

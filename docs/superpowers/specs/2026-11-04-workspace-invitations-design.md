@@ -59,6 +59,8 @@ invitation to **create an account and join** in one step.
    even when `REGISTRATION_ENABLED=false`.
 6. `POST /api/tenants/{id}/members` is deleted, shipped as a breaking change
    (`feat!:`, major version).
+7. With SSO (`AUTH_MODE=oidc`) only people who already have an account can be
+   invited: an email with no account gets nothing.
 
 ## The design
 
@@ -93,8 +95,10 @@ one is created.
   - several accounts share it → no `invitee_user_id` (IPMaze can't tell which
     one is meant), link emailed (SMTP on); whoever opens the link chooses
     which account joins by signing into it;
-  - no account → no `invitee_user_id`, `signup_allowed = true`; link
-    emailed (SMTP on) as a sign-up invitation.
+  - no account → local auth only: no `invitee_user_id`, `signup_allowed =
+    true`; link emailed (SMTP on) as a sign-up invitation. With
+    `AUTH_MODE=oidc` nothing is sent and the row is treated like an unknown
+    username (no `email`, no `signup_allowed`); it just expires.
 - **Anything else** (unknown username, malformed text) → a row with neither
   `invitee_user_id` nor `email`: it sits in the admin's pending list and
   expires. That is the price of not saying "no such user".
@@ -175,8 +179,8 @@ Link: `{base}/invite?token=<token>`.
   "{name}" on IPMaze as {role}. Open this link to accept or decline: … It
   expires in 7 days."
 - To an address without one: same, but "Open this link to create your
-  account and join: …". In `AUTH_MODE=oidc`: "Sign in with your
-  organisation's account to accept: …".
+  account and join: …". (Local auth only: with SSO nothing is sent to an
+  address without an account.)
 
 The person reading the email learns whether they have an account; the admin
 doesn't.

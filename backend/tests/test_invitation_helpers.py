@@ -82,3 +82,28 @@ def test_hash_is_sha256_and_tokens_differ():
     t = new_token()
     assert len(hash_token(t)) == 64
     assert new_token() != t
+
+
+def test_oidc_unknown_email_sends_nothing(client, monkeypatch):
+    from types import SimpleNamespace
+
+    import invitations
+
+    monkeypatch.setattr(invitations, "auth_config", SimpleNamespace(mode="oidc"))
+    r = _resolve("new@example.com", True)
+    assert r.invitee is None
+    assert r.email is None
+    assert not r.signup_allowed
+
+
+def test_oidc_existing_email_still_binds_and_sends(client, monkeypatch):
+    from types import SimpleNamespace
+
+    import invitations
+
+    _user(client, "alice", "alice@example.com")
+    monkeypatch.setattr(invitations, "auth_config", SimpleNamespace(mode="oidc"))
+    r = _resolve("alice@example.com", True)
+    assert r.invitee.username == "alice"
+    assert r.email == "alice@example.com"
+    assert not r.signup_allowed
