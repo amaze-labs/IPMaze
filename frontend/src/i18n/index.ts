@@ -12,7 +12,9 @@ import { initReactI18next } from "react-i18next";
 
 import { en, NAMESPACES } from "./resources";
 
-export const LANGUAGES = ["en", "it", "de", "fr", "es"] as const; // = models.UI_LANGUAGES
+// `pt` is Brazilian Portuguese (#330): any `pt-*` browser lands on it, and
+// `Intl` already formats a bare `pt` the Brazilian way.
+export const LANGUAGES = ["en", "it", "de", "fr", "es", "pt"] as const; // = models.UI_LANGUAGES
 export type Language = (typeof LANGUAGES)[number];
 /** Each language named in itself — the picker shows these, never translated. */
 export const LANGUAGE_NAMES: Record<Language, string> = {
@@ -21,6 +23,7 @@ export const LANGUAGE_NAMES: Record<Language, string> = {
   de: "Deutsch",
   fr: "Français",
   es: "Español",
+  pt: "Português (Brasil)",
 };
 
 const STORAGE_KEY = "ipmaze.language";

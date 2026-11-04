@@ -2,7 +2,7 @@
 
 The UI is translated with [react-i18next](https://react.i18next.com/). English is the source:
 every string lives in `locales/en/<namespace>.json`, and `npm run typecheck` checks every
-`t("…")` against those files. The other languages (`it`, `de`, `fr`, `es`) mirror the same
+`t("…")` against those files. The other languages (`it`, `de`, `fr`, `es`, `pt` = Brazilian Portuguese) mirror the same
 files; a key they lack shows the English text.
 
 ## Writing UI text
@@ -23,47 +23,47 @@ files; a key they lack shows the English text.
 
 1. Add its code to `LANGUAGES` / `LANGUAGE_NAMES` in `index.ts` and to `UI_LANGUAGES` in `backend/models.py`.
 2. Copy `locales/en/` to `locales/<code>/` and translate the values (never the keys, never `{{…}}`).
-3. Follow the glossary below, informal register (the "tu" form).
+3. Follow the glossary below, informal register (the "tu" form; Brazilian Portuguese "você").
 
 ## Glossary
 
 Use these renderings everywhere. "as is" = never translated.
 
-| English | it | de | fr | es |
-|---|---|---|---|---|
-| VLAN, DHCP, VIP, SSID, LAG, MAC, IP, CIDR, PoE, SFP, RJ45, VM, API, MFA, TOTP, OIDC, Wi-Fi, uplink, overlay, speedtest, token | as is | as is | as is | as is |
-| admin / manager / viewer (roles) | as is | as is | as is | as is |
-| workspace (also "tenant") | workspace | Arbeitsbereich | espace de travail | espacio de trabajo |
-| Personal (workspace) | Personale | Persönlich | Personnel | Personal |
-| site | sito | Standort | site | sitio |
-| network | rete | Netzwerk | réseau | red |
-| subnet | subnet | Subnetz | sous-réseau | subred |
-| host | host | Host | hôte | host |
-| appliance (switch, router, AP) | apparato | Netzwerkgerät | équipement | equipo |
-| access point | access point | Access Point | point d'accès | punto de acceso |
-| interface | interfaccia | Schnittstelle | interface | interfaz |
-| port | porta | Port | port | puerto |
-| front panel | pannello frontale | Frontansicht | face avant | panel frontal |
-| cable / cabled | cavo / cablato | Kabel / verkabelt | câble / câblé | cable / cableado |
-| bond | bond | Bond | bond | bond |
-| bridge | bridge | Bridge | pont | puente |
-| gateway | gateway | Gateway | passerelle | puerta de enlace |
-| address | indirizzo | Adresse | adresse | dirección |
-| reservation / reserved | prenotazione / prenotato | Reservierung / reserviert | réservation / réservé | reserva / reservado |
-| free / used | libero / usato | frei / belegt | libre / utilisé | libre / usado |
-| next free | prossimo libero | nächste freie | prochaine libre | siguiente libre |
-| DHCP pool / lease | pool DHCP / lease | DHCP-Pool / Lease | plage DHCP / bail | pool DHCP / concesión |
-| label | etichetta | Label | étiquette | etiqueta |
-| cluster | cluster | Cluster | cluster | clúster |
-| node | nodo | Knoten | nœud | nodo |
-| placement | posizionamento | Platzierung | placement | ubicación |
-| physical / virtual | fisico / virtuale | physisch / virtuell | physique / virtuel | físico / virtual |
-| gaps (incomplete records) | lacune | Lücken | lacunes | lagunas |
-| not recorded | non registrato | nicht erfasst | non renseigné | no registrado |
-| management IP | IP di gestione | Management-IP | IP d'administration | IP de gestión |
-| site VPN | VPN tra siti | Standort-VPN | VPN inter-sites | VPN entre sitios |
-| sign in / sign out | accedi / esci | anmelden / abmelden | se connecter / se déconnecter | iniciar sesión / cerrar sesión |
-| settings | impostazioni | Einstellungen | paramètres | ajustes |
-| backup / restore | backup / ripristino | Backup / Wiederherstellung | sauvegarde / restauration | copia de seguridad / restauración |
-| member | membro | Mitglied | membre | miembro |
-| audit log | registro attività | Audit-Log | journal d'audit | registro de auditoría |
+| English | it | de | fr | es | pt (Brasil) |
+|---|---|---|---|---|---|
+| VLAN, DHCP, VIP, SSID, LAG, MAC, IP, CIDR, PoE, SFP, RJ45, VM, API, MFA, TOTP, OIDC, Wi-Fi, uplink, overlay, speedtest, token | as is | as is | as is | as is | as is |
+| admin / manager / viewer (roles) | as is | as is | as is | as is | as is |
+| workspace (also "tenant") | workspace | Arbeitsbereich | espace de travail | espacio de trabajo | espaço de trabalho |
+| Personal (workspace) | Personale | Persönlich | Personnel | Personal | Pessoal |
+| site | sito | Standort | site | sitio | site |
+| network | rete | Netzwerk | réseau | red | rede |
+| subnet | subnet | Subnetz | sous-réseau | subred | sub-rede |
+| host | host | Host | hôte | host | host |
+| appliance (switch, router, AP) | apparato | Netzwerkgerät | équipement | equipo | equipamento |
+| access point | access point | Access Point | point d'accès | punto de acceso | access point |
+| interface | interfaccia | Schnittstelle | interface | interfaz | interface |
+| port | porta | Port | port | puerto | porta |
+| front panel | pannello frontale | Frontansicht | face avant | panel frontal | painel frontal |
+| cable / cabled | cavo / cablato | Kabel / verkabelt | câble / câblé | cable / cableado | cabo / cabeado |
+| bond | bond | Bond | bond | bond | bond |
+| bridge | bridge | Bridge | pont | puente | bridge |
+| gateway | gateway | Gateway | passerelle | puerta de enlace | gateway |
+| address | indirizzo | Adresse | adresse | dirección | endereço |
+| reservation / reserved | prenotazione / prenotato | Reservierung / reserviert | réservation / réservé | reserva / reservado | reserva / reservado |
+| free / used | libero / usato | frei / belegt | libre / utilisé | libre / usado | livre / usado |
+| next free | prossimo libero | nächste freie | prochaine libre | siguiente libre | próximo livre |
+| DHCP pool / lease | pool DHCP / lease | DHCP-Pool / Lease | plage DHCP / bail | pool DHCP / concesión | pool DHCP / concessão |
+| label | etichetta | Label | étiquette | etiqueta | etiqueta |
+| cluster | cluster | Cluster | cluster | clúster | cluster |
+| node | nodo | Knoten | nœud | nodo | nó |
+| placement | posizionamento | Platzierung | placement | ubicación | posicionamento |
+| physical / virtual | fisico / virtuale | physisch / virtuell | physique / virtuel | físico / virtual | físico / virtual |
+| gaps (incomplete records) | lacune | Lücken | lacunes | lagunas | lacunas |
+| not recorded | non registrato | nicht erfasst | non renseigné | no registrado | não registrado |
+| management IP | IP di gestione | Management-IP | IP d'administration | IP de gestión | IP de gerenciamento |
+| site VPN | VPN tra siti | Standort-VPN | VPN inter-sites | VPN entre sitios | VPN entre sites |
+| sign in / sign out | accedi / esci | anmelden / abmelden | se connecter / se déconnecter | iniciar sesión / cerrar sesión | entrar / sair |
+| settings | impostazioni | Einstellungen | paramètres | ajustes | configurações |
+| backup / restore | backup / ripristino | Backup / Wiederherstellung | sauvegarde / restauration | copia de seguridad / restauración | backup / restauração |
+| member | membro | Mitglied | membre | miembro | membro |
+| audit log | registro attività | Audit-Log | journal d'audit | registro de auditoría | log de auditoria |

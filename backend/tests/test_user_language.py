@@ -21,6 +21,6 @@ def test_null_by_default_set_and_cleared(api):
 
 
 def test_unknown_language_is_refused(api):
-    r = _put(api, language="pt")
+    r = _put(api, language="xx")
     assert r.status_code == 422
     assert _me(api)["language"] is None
