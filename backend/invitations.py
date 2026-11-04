@@ -58,6 +58,10 @@ def resolve(session: Session, identifier: str, smtp: bool) -> Resolution:
             return Resolution(users[0], email, False)
         if users:
             return Resolution(None, email, False)
+        if auth_config.mode == "oidc":
+            # With SSO only people who already have an account can be
+            # invited: nothing is sent, the row just expires.
+            return Resolution(None, None, False)
         return Resolution(None, email, True)
     user = session.exec(select(User).where(User.username == ident)).first() if ident else None
     if user is None:
@@ -109,14 +113,11 @@ def email_text(
     role: str,
     link: str,
     has_account: bool,
-    oidc: bool,
 ) -> tuple[str, str]:
     subject = f'You\'re invited to "{tenant_name}" on IPMaze'
     first = f'{inviter or "Someone"} invited you to the workspace "{tenant_name}" on IPMaze as {role}.'
     if has_account:
         action = "Open this link to accept or decline:"
-    elif oidc:
-        action = "Sign in with your organisation's account to accept:"
     else:
         action = "Open this link to create your account and join:"
     body = (
