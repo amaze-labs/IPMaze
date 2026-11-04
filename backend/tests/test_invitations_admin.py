@@ -111,13 +111,15 @@ def test_email_is_sent_only_with_smtp(user_client, monkeypatch):
     t = _tenant(user_client)
     sent: list = []
     monkeypatch.setattr(mailer, "send", lambda to, subject, text: sent.append((to, subject, text)))
-    monkeypatch.setattr(mailer, "configured", lambda: True)
+    monkeypatch.setenv("SMTP_HOST", "smtp.test")
+    monkeypatch.setenv("PUBLIC_BASE_URL", "https://ipmaze.example.com")
     invite(user_client, t, "bob@example.com", "viewer")
     assert len(sent) == 1
     to, subject, body = sent[0]
-    assert to == "bob@example.com" and "/invite?token=" in body and "acme" in subject
+    assert to == "bob@example.com" and "acme" in subject
+    assert "https://ipmaze.example.com/invite?token=" in body   # PUBLIC_BASE_URL, never the request (#336)
     sent.clear()
-    monkeypatch.setattr(mailer, "configured", lambda: False)
+    monkeypatch.delenv("SMTP_HOST", raising=False)
     invite(user_client, t, "carol@example.com", "viewer")
     assert sent == []
 
@@ -146,7 +148,8 @@ def test_a_legacy_invalid_stored_email_does_not_break_invite(user_client, make_c
 
     sent: list = []
     monkeypatch.setattr(mailer, "send", lambda to, subject, text: sent.append(to))
-    monkeypatch.setattr(mailer, "configured", lambda: True)
+    monkeypatch.setenv("SMTP_HOST", "smtp.test")
+    monkeypatch.setenv("PUBLIC_BASE_URL", "https://ipmaze.example.com")
     t = _tenant(user_client)
     _bob(make_client)
     with Session(engine) as s:

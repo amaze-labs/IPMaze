@@ -31,7 +31,6 @@ from models import (
 )
 import invitations
 import mailer
-import password_reset as pr
 from dependencies import (
     generate_tenant_token,
     get_session,
@@ -340,7 +339,7 @@ def create_invitation(
     session.add(inv)
     if resolution.email:
         tenant = session.get(Tenant, tenant_id)
-        link = f"{pr.public_base_url(request)}/invite?token={token}"
+        link = f"{mailer.public_base_url()}/invite?token={token}"
         subject, body = invitations.email_text(
             inviter=user_data["username"],
             tenant_name=tenant.name,
