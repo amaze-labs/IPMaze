@@ -99,13 +99,13 @@ no header needed.
 Members join by invitation. `POST /api/tenants/{id}/members` no longer
 exists; use `POST /api/tenants/{id}/invitations` instead.
 
-Workspace admin (a browser session or a personal token; a service token can't):
+Workspace admin. Listing is open to a personal token; create and cancel need a browser session (an API token, personal or service, gets `403`):
 
 | Route | |
 | --- | --- |
-| `POST /api/tenants/{id}/invitations` | `{"identifier": "bob", "role": "viewer"}`, a username or an email. Always `201` with the same shape whether the account exists or not; `409` if that person is already a member; `422` for an unknown role or a blank identifier; `429` past 10 a minute per admin. |
+| `POST /api/tenants/{id}/invitations` | `{"identifier": "bob", "role": "viewer"}`, a username or an email. Browser session only (`403` for an API token). Always `201` with the same shape whether the account exists or not; `409` if that person is already a member; `422` for an unknown role or a blank identifier; `429` past 10 a minute per admin. |
 | `GET /api/tenants/{id}/invitations` | the pending ones |
-| `DELETE /api/tenants/{id}/invitations/{invitation_id}` | cancel |
+| `DELETE /api/tenants/{id}/invitations/{invitation_id}` | cancel; browser session only (`403` for an API token) |
 
 All three answer `403` to someone who isn't an admin of the workspace.
 

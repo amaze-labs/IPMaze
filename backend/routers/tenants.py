@@ -395,6 +395,7 @@ def list_invitations(
 @router.delete(
     "/api/tenants/{tenant_id}/invitations/{invitation_id}",
     tags=["tenants"],
+    dependencies=[Depends(workspace_admin_session)],
 )
 def cancel_invitation(
     tenant_id: UUID,
