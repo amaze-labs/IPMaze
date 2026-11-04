@@ -34,6 +34,7 @@ import {
 import { isIntrinsicUplink, portName } from "@/lib/ports";
 import { cn, plural } from "@/lib/utils";
 import { eyebrow } from "@/components/common/Section";
+import { useMoreToTheRight } from "@/lib/useMoreToTheRight";
 
 interface Defaults {
   speed: string;
@@ -86,31 +87,6 @@ const START_COUNT: Record<ApplianceOverview["kind"], string> = { switch: "24", r
  *  Saving creates every number inside a block that has no port yet and
  *  deletes every port outside every block (behind a confirm), in one
  *  transaction server-side. */
-/** True while the FrontPanel inside `host` (its own scroller is the first
- *  child) has more ports to the right than the modal shows. FrontPanel stays
- *  untouched: the modal measures it from the outside. */
-function useMoreToTheRight(host: HTMLElement | null) {
-  const [more, setMore] = useState(false);
-  useEffect(() => {
-    const el = host?.firstElementChild as HTMLElement | null | undefined;
-    if (!el) {
-      setMore(false);
-      return;
-    }
-    const update = () => setMore(el.scrollWidth - el.clientWidth - el.scrollLeft > 1);
-    update();
-    el.addEventListener("scroll", update, { passive: true });
-    const ro = new ResizeObserver(update);
-    ro.observe(el);
-    if (el.firstElementChild) ro.observe(el.firstElementChild);
-    return () => {
-      el.removeEventListener("scroll", update);
-      ro.disconnect();
-    };
-  }, [host]);
-  return more;
-}
-
 export function PanelLayoutModal({ a, isOpen, onClose }: { a: ApplianceOverview; isOpen: boolean; onClose: () => void }) {
   const queryClient = useQueryClient();
   const [blocks, setBlocks] = useState<DraftBlock[]>([]);

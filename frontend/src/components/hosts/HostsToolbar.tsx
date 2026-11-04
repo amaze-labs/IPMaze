@@ -9,6 +9,7 @@
  * switch changes, so switching never moves the pills. The site picker stays
  * in Split, where it is the same `?site=` its navigator writes.
  */
+import { useState } from "react";
 import { ArrowDownUp, ChevronsDownUp, ChevronsUpDown, Cpu, HardDrive, ListTree, MapPin, PanelLeft, RefreshCw, Rows3, Rows4, Table2 } from "lucide-react";
 
 import type { HostKind, Ref, Site } from "@/api/schemas";
@@ -22,6 +23,7 @@ import { Pill } from "@/components/common/Pill";
 import { eyebrow } from "@/components/common/Section";
 import type { HostSort, HostSortKey } from "./flat/HostFlatTable";
 import type { HostsFilters } from "./useHostsFilters";
+import { useMoreToTheRight } from "@/lib/useMoreToTheRight";
 
 export type HostsView = "tree" | "flat" | "split";
 export type HostsDensity = "comfortable" | "compact";
@@ -68,6 +70,8 @@ const ALL_SITES = "__all__";
 
 
 export function HostsToolbar(p: HostsToolbarProps) {
+  const [pillsHost, setPillsHost] = useState<HTMLDivElement | null>(null);
+  const morePills = useMoreToTheRight(pillsHost);
   const { filters, onPatch } = p;
   const toggleLabel = (id: string) =>
     onPatch({ labelIds: filters.labelIds.includes(id) ? filters.labelIds.filter((x) => x !== id) : [...filters.labelIds, id] });
@@ -177,7 +181,16 @@ export function HostsToolbar(p: HostsToolbarProps) {
             )),
           ]}
         </SelectInput>
-        <div className="-mx-4 flex min-w-0 items-center gap-1.5 overflow-x-auto px-4 pb-0.5 md:mx-0 md:flex-1 md:flex-wrap md:overflow-visible md:px-0 md:pb-0">
+        {/* On a phone the pills scroll sideways: fade the right edge while
+            there are more (#328). */}
+        <div
+          ref={setPillsHost}
+          className={cn(
+            "-mx-4 min-w-0 md:mx-0 md:flex-1",
+            morePills && "max-md:[mask-image:linear-gradient(to_right,black_calc(100%_-_40px),transparent)]"
+          )}
+        >
+        <div className="flex min-w-0 items-center gap-1.5 overflow-x-auto px-4 pb-0.5 md:flex-wrap md:overflow-visible md:px-0 md:pb-0">
           <span className={`shrink-0 ${eyebrow}`}>Kind</span>
           <Pill on={filters.kind === "physical"} onToggle={() => toggleKind("physical")}>
             <HardDrive size={13} aria-hidden /> Physical
@@ -200,6 +213,7 @@ export function HostsToolbar(p: HostsToolbarProps) {
               </Pill>
             </>
           )}
+        </div>
         </div>
       </div>
     </div>
