@@ -1,8 +1,9 @@
-import { de, enUS, es, fr, it } from "date-fns/locale";
+import type { Locale } from "date-fns";
+import { de, enUS, es, fr, it, ptBR } from "date-fns/locale";
 
-import { locale } from "@/i18n";
+import { locale, type Language } from "@/i18n";
 
-const LOCALES = { en: enUS, it, de, fr, es };
+const LOCALES: Record<Language, Locale> = { en: enUS, it, de, fr, es, pt: ptBR };
 
 /** date-fns' locale for the active UI language (dates and "… ago"). */
 export const dateFnsLocale = () => LOCALES[locale()];
