@@ -43,7 +43,22 @@ export function MapLibreTileLayer({ styleUrl }: MapLibreTileLayerProps) {
       style: styleUrl,
       attributionControl: false,
     });
-    layer.addTo(map);
+    try {
+      layer.addTo(map);
+    } catch (err) {
+      // No basemap, never no page (#322): without WebGL2 MapLibre throws
+      // from inside the plugin's onAdd, after Leaflet has already taken the
+      // layer and its move / zoom handlers — and the plugin's own onRemove
+      // assumes a GL map exists. Take it back off with an onRemove that
+      // only drops the container onAdd appended; the pins keep their map.
+      console.warn("Basemap unavailable:", err);
+      layer.onRemove = () => {
+        layer.getContainer()?.remove();
+        return layer;
+      };
+      map.removeLayer(layer);
+      return;
+    }
     return () => {
       map.removeLayer(layer);
     };
