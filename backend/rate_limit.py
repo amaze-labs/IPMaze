@@ -116,6 +116,8 @@ account_reauth_limiter = RateLimiter(capacity=10, window_seconds=60.0)
 
 # Workspace invitations (#304): 10/min per admin — each may send an email.
 invitation_create_limiter = RateLimiter(capacity=10, window_seconds=60.0)
+# Link lookup / accept / decline: 10/min per client IP, against token guessing.
+invitation_token_limiter = RateLimiter(capacity=10, window_seconds=60.0)
 
 
 def client_ip(request: Request) -> str:

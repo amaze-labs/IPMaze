@@ -1,0 +1,230 @@
+"""Workspace invitations, invitee side (#304): in the app and by link."""
+
+from __future__ import annotations
+
+import datetime as dt
+import re
+
+import pytest
+from sqlmodel import Session, select
+
+from tests.conftest import PASSWORD, invite, login, register
+
+
+def _tenant(user_client) -> str:
+    return user_client.post("/api/tenants", json={"name": "acme"}).json()["id"]
+
+
+def _user(make_client, username, email=None):
+    c = make_client()
+    body = {"username": username, "password": PASSWORD}
+    if email:
+        body["email"] = email
+    r = c.post("/api/register", json=body)
+    assert r.status_code == 200, r.text
+    login(c, username)
+    return c
+
+
+def _members(client, tenant):
+    return {m["username"]: m["role"] for m in client.get(f"/api/tenants/{tenant}/members").json()}
+
+
+def _capture(monkeypatch):
+    import mailer
+
+    sent: list = []
+    monkeypatch.setattr(mailer, "send", lambda to, subject, text: sent.append((to, subject, text)))
+    monkeypatch.setattr(mailer, "configured", lambda: True)
+    return sent
+
+
+def _token(sent) -> str:
+    return re.search(r"/invite\?token=([\w-]+)", sent[-1][2]).group(1)
+
+
+def test_in_app_accept_joins_with_the_role(user_client, make_client):
+    t = _tenant(user_client)
+    bob = _user(make_client, "bob")
+    invite(user_client, t, "bob", "manager")
+    rows = bob.get("/api/invitations").json()
+    assert len(rows) == 1
+    assert rows[0]["tenant_name"] == "acme" and rows[0]["invited_by"] == "alice"
+    r = bob.post(f"/api/invitations/{rows[0]['id']}/accept")
+    assert r.status_code == 200 and r.json()["tenant_id"] == t
+    assert _members(user_client, t)["bob"] == "manager"
+    assert bob.get("/api/invitations").json() == []
+
+
+def test_decline_leaves_no_membership(user_client, make_client):
+    t = _tenant(user_client)
+    bob = _user(make_client, "bob")
+    invite(user_client, t, "bob", "viewer")
+    rid = bob.get("/api/invitations").json()[0]["id"]
+    r = bob.post(f"/api/invitations/{rid}/decline")
+    assert r.status_code == 200 and r.json()["tenant_id"] == t
+    assert "bob" not in _members(user_client, t)
+    assert bob.get("/api/invitations").json() == []
+    assert bob.post(f"/api/invitations/{rid}/accept").status_code == 404
+
+
+def test_someone_else_cannot_accept_my_invitation(user_client, make_client):
+    t = _tenant(user_client)
+    bob = _user(make_client, "bob")
+    carol = _user(make_client, "carol")
+    inv = invite(user_client, t, "bob", "viewer")
+    assert carol.post(f"/api/invitations/{inv['id']}/accept").status_code == 404
+    assert carol.post(f"/api/invitations/{inv['id']}/decline").status_code == 404
+    assert len(bob.get("/api/invitations").json()) == 1
+
+
+def test_later_registrant_with_the_email_does_not_see_it(user_client, make_client):
+    t = _tenant(user_client)
+    invite(user_client, t, "new@example.com", "viewer")
+    carol = _user(make_client, "carol", "new@example.com")
+    assert carol.get("/api/invitations").json() == []
+
+
+def test_link_lookup_and_accept(user_client, make_client, monkeypatch):
+    sent = _capture(monkeypatch)
+    t = _tenant(user_client)
+    bob = _user(make_client, "bob", "bob@example.com")
+    invite(user_client, t, "bob@example.com", "viewer")
+    token = _token(sent)
+    anon = make_client()
+    r = anon.post("/api/invitations/link/lookup", json={"token": token})
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["tenant_name"] == "acme" and body["can_register"] is False and body["bound"] is True
+    r = bob.post("/api/invitations/link/accept", json={"token": token})
+    assert r.status_code == 200 and r.json()["tenant_id"] == t
+    assert _members(user_client, t)["bob"] == "viewer"
+    r = bob.post("/api/invitations/link/accept", json={"token": token})
+    assert r.status_code == 400
+    assert r.json()["detail"] == "This invitation is invalid or has expired."
+
+
+def test_bound_link_refuses_another_account(user_client, make_client, monkeypatch):
+    sent = _capture(monkeypatch)
+    t = _tenant(user_client)
+    bob = _user(make_client, "bob", "bob@example.com")
+    carol = _user(make_client, "carol")
+    invite(user_client, t, "bob@example.com", "viewer")
+    r = carol.post("/api/invitations/link/accept", json={"token": _token(sent)})
+    assert r.status_code == 403
+    assert r.json()["detail"] == "This invitation is for another account"
+    assert len(bob.get("/api/invitations").json()) == 1
+
+
+def test_unbound_link_joins_whoever_is_signed_in(user_client, make_client, monkeypatch):
+    sent = _capture(monkeypatch)
+    t = _tenant(user_client)
+    bob = _user(make_client, "bob", "shared@example.com")
+    carol = _user(make_client, "carol", "shared@example.com")
+    invite(user_client, t, "shared@example.com", "viewer")
+    assert bob.get("/api/invitations").json() == []
+    assert carol.get("/api/invitations").json() == []
+    token = _token(sent)
+    anon = make_client()
+    assert anon.post("/api/invitations/link/lookup", json={"token": token}).json()["bound"] is False
+    assert carol.post("/api/invitations/link/accept", json={"token": token}).status_code == 200
+    assert _members(user_client, t)["carol"] == "viewer"
+
+
+def test_link_decline_needs_no_session(user_client, make_client, monkeypatch):
+    sent = _capture(monkeypatch)
+    t = _tenant(user_client)
+    invite(user_client, t, "new@example.com", "viewer")
+    token = _token(sent)
+    anon = make_client()
+    assert anon.post("/api/invitations/link/decline", json={"token": token}).status_code == 200
+    assert anon.post("/api/invitations/link/lookup", json={"token": token}).status_code == 400
+    assert anon.post("/api/invitations/link/decline", json={"token": token}).status_code == 400
+
+
+def test_link_accept_needs_a_session(user_client, make_client, monkeypatch):
+    sent = _capture(monkeypatch)
+    t = _tenant(user_client)
+    invite(user_client, t, "new@example.com", "viewer")
+    anon = make_client()
+    r = anon.post("/api/invitations/link/accept", json={"token": _token(sent)})
+    assert r.status_code == 401
+
+
+def test_already_a_member_just_consumes_it(user_client, make_client, monkeypatch):
+    sent = _capture(monkeypatch)
+    t = _tenant(user_client)
+    bob = _user(make_client, "bob", "bob@example.com")
+    invite(user_client, t, "bob@example.com", "viewer")
+    token = _token(sent)
+    # bob joins through a second invitation first
+    invite(user_client, t, "bob", "manager")
+    rid = bob.get("/api/invitations").json()[0]["id"]
+    assert bob.post(f"/api/invitations/{rid}/accept").status_code == 200
+    r = bob.post("/api/invitations/link/accept", json={"token": token})
+    assert r.status_code == 200
+    assert r.json()["message"] == "You're already a member of this workspace"
+    assert _members(user_client, t)["bob"] == "manager"
+
+
+def test_expired_invitation_is_gone(user_client, make_client, monkeypatch):
+    from dependencies import engine
+    from models import TenantInvitation
+
+    sent = _capture(monkeypatch)
+    t = _tenant(user_client)
+    bob = _user(make_client, "bob", "bob@example.com")
+    inv = invite(user_client, t, "bob@example.com", "viewer")
+    token = _token(sent)
+    with Session(engine) as s:
+        row = s.exec(select(TenantInvitation)).one()
+        row.expires_at = dt.datetime.now(dt.timezone.utc) - dt.timedelta(minutes=1)
+        s.add(row)
+        s.commit()
+    assert bob.get("/api/invitations").json() == []
+    anon = make_client()
+    assert anon.post("/api/invitations/link/lookup", json={"token": token}).status_code == 400
+    assert bob.post(f"/api/invitations/{inv['id']}/accept").status_code == 404
+
+
+def test_deleting_the_tenant_or_the_invitee_drops_it(user_client, make_client):
+    from dependencies import engine
+    from models import TenantInvitation
+
+    t = _tenant(user_client)
+    bob = _user(make_client, "bob")
+    invite(user_client, t, "bob", "viewer")
+    assert user_client.delete(f"/api/tenants/{t}").status_code == 200
+    assert bob.get("/api/invitations").json() == []
+
+    t2 = _tenant(user_client)
+    invite(user_client, t2, "bob", "viewer")
+    r = bob.request("DELETE", "/api/users/me", json={"password": PASSWORD})
+    assert r.status_code == 200, r.text
+    with Session(engine) as s:
+        assert s.exec(select(TenantInvitation)).all() == []
+
+
+def test_inviter_gone_reads_as_null(user_client, make_client):
+    t = _tenant(user_client)
+    dave = _user(make_client, "dave")
+    join_ = invite(user_client, t, "dave", "admin")
+    rid = dave.get("/api/invitations").json()[0]["id"]
+    assert dave.post(f"/api/invitations/{rid}/accept").status_code == 200
+    bob = _user(make_client, "bob")
+    invite(user_client, t, "bob", "viewer")
+    r = user_client.request("DELETE", "/api/users/me", json={"password": PASSWORD})
+    assert r.status_code == 200, r.text
+    rows = bob.get("/api/invitations").json()
+    assert len(rows) == 1 and rows[0]["invited_by"] is None
+
+
+def test_link_routes_are_rate_limited(make_client, monkeypatch):
+    import rate_limit
+    from routers import invitations as router
+
+    monkeypatch.setattr(rate_limit, "RATE_LIMIT_ENABLED", True)
+    monkeypatch.setattr(router, "invitation_token_limiter", rate_limit.RateLimiter(capacity=2, window_seconds=60.0))
+    anon = make_client()
+    codes = [anon.post("/api/invitations/link/lookup", json={"token": "x"}).status_code for _ in range(3)]
+    assert codes == [400, 400, 429]

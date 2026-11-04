@@ -3,9 +3,8 @@ direct add being gone."""
 
 from __future__ import annotations
 
-import pytest
 
-from tests.conftest import invite, login, register
+from tests.conftest import invite, join, login, register
 
 SHAPE = {"id", "identifier", "role", "invited_by", "created_at", "expires_at"}
 
@@ -53,14 +52,12 @@ def test_non_member_cannot_invite(user_client, make_client):
     assert other.get(f"/api/tenants/{t}/invitations").status_code == 403
 
 
-@pytest.mark.skip(reason="needs Task 3 accept (#304)")
 def test_manager_cannot_invite(user_client, make_client):
     t = _tenant(user_client)
     other = make_client()
     register(other, "carol")
     login(other, "carol")
-    invite(user_client, t, "carol", "manager")
-    # Task 3: accept the invitation as carol, then:
+    join(user_client, other, t, "carol", "manager")
     r = other.post(f"/api/tenants/{t}/invitations", json={"identifier": "bob", "role": "viewer"})
     assert r.status_code == 403
 

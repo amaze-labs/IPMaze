@@ -10,7 +10,7 @@ from datetime import timedelta
 
 from sqlmodel import Session, select
 
-from conftest import login, register
+from conftest import join, login, register
 
 SITE = {"name": "site-a", "latitude": 45.0, "longitude": 9.0}
 
@@ -76,17 +76,12 @@ def test_read_token_never_writes(user_client, make_client):
     assert user_client.get("/api/sites").json() == []
 
 
-@pytest.mark.skip(reason="needs Task 3 accept (#304)")
 def test_read_write_token_of_a_viewer_is_read_only_in_the_tenant(user_client, make_client):
     tenant = user_client.post("/api/tenants", json={"name": "acme"}).json()
     other = make_client()
     register(other, "bob")
     login(other, "bob")
-    r = user_client.post(
-        f"/api/tenants/{tenant['id']}/members",
-        json={"identifier": "bob", "role": "viewer"},
-    )
-    assert r.status_code == 201, r.text
+    join(user_client, other, tenant["id"], "bob", "viewer")
     c = _bearer(make_client, _create(other)["token"])
     hdrs = {"X-Tenant-ID": tenant["id"]}
     assert c.get("/api/sites", headers=hdrs).status_code == 200

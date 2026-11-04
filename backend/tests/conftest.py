@@ -168,3 +168,19 @@ def invite(admin_client: TestClient, tenant_id: str, identifier: str, role: str)
     )
     assert r.status_code == 201, r.text
     return r.json()
+
+
+def join(
+    admin_client: TestClient,
+    member_client: TestClient,
+    tenant_id: str,
+    username: str,
+    role: str,
+) -> None:
+    """Invite `username` as the workspace admin and accept in the app as
+    the (logged-in) member."""
+    invite(admin_client, tenant_id, username, role)
+    rows = member_client.get("/api/invitations").json()
+    row = next(r for r in rows if r["tenant_id"] == tenant_id)
+    r = member_client.post(f"/api/invitations/{row['id']}/accept")
+    assert r.status_code == 200, r.text
