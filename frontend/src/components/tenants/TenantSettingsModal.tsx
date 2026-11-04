@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Spinner, toast } from "@heroui/react";
+import { format } from "date-fns";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -21,8 +22,8 @@ import { Trans, useTranslation } from "react-i18next";
 import {
   TenantUpdate,
   TenantUpdateSchema,
-  MemberAdd,
-  MemberAddSchema,
+  InvitationCreate,
+  InvitationCreateSchema,
   TenantRole,
   TENANT_ROLES,
 } from "@/api/schemas";
@@ -31,7 +32,9 @@ import {
   updateTenant,
   deleteTenant,
   listTenantMembers,
-  addTenantMember,
+  createTenantInvitation,
+  listTenantInvitations,
+  cancelTenantInvitation,
   updateTenantMemberRole,
   removeTenantMember,
 } from "@/api/endpoints/tenants";
@@ -137,6 +140,13 @@ export function TenantSettingsModal({
     enabled: isOpen,
   });
 
+  const invitationsQuery = useQuery({
+    queryKey: ["tenant", id, "invitations"],
+    queryFn: () => listTenantInvitations(id),
+    enabled: isOpen && isAdmin,
+  });
+  const invitations = invitationsQuery.data ?? [];
+
   const members = membersQuery.data ?? [];
   const adminCount = members.filter((m) => m.role === "admin").length;
   const isLastAdmin = isAdmin && adminCount <= 1;
@@ -169,21 +179,47 @@ export function TenantSettingsModal({
     },
   });
 
-  // ---- add member (admin only) ----
-  const addForm = useForm<MemberAdd>({
-    resolver: zodResolver(MemberAddSchema),
+  // ---- invite (admin only) ----
+  const inviteForm = useForm<InvitationCreate>({
+    resolver: zodResolver(InvitationCreateSchema),
     defaultValues: { identifier: "", role: "viewer" },
   });
 
   const invalidateMembers = () =>
     queryClient.invalidateQueries({ queryKey: ["tenant", id, "members"] });
+  const invalidateInvitations = () =>
+    queryClient.invalidateQueries({ queryKey: ["tenant", id, "invitations"] });
 
-  const addMutation = useMutation({
-    mutationFn: (input: MemberAdd) => addTenantMember(id, input),
+  const [inviteSent, setInviteSent] = useState(false);
+  const inviteMutation = useMutation({
+    mutationFn: (input: InvitationCreate) => createTenantInvitation(id, input),
+    meta: { conflict: "Already a member of this workspace." },
     onSuccess: () => {
-      addForm.reset({ identifier: "", role: "viewer" });
-      invalidateMembers();
+      inviteForm.reset({ identifier: "", role: "viewer" });
+      invalidateInvitations();
+      setInviteSent(true);
+      setTimeout(() => setInviteSent(false), 1500);
     },
+  });
+
+  // Resend = the same identifier + role again: the server replaces the
+  // pending row and sends it anew.
+  const [busyInvitationId, setBusyInvitationId] = useState<string | null>(null);
+  const resendMutation = useMutation({
+    mutationFn: (input: InvitationCreate) => createTenantInvitation(id, input),
+    meta: { conflict: "Already a member of this workspace." },
+    onSuccess: () => {
+      invalidateInvitations();
+      toast.success("Invitation sent again");
+    },
+    onSettled: () => setBusyInvitationId(null),
+  });
+  const cancelMutation = useMutation({
+    mutationFn: (invId: string) => cancelTenantInvitation(id, invId),
+    onSuccess: () => {
+      invalidateInvitations();
+    },
+    onSettled: () => setBusyInvitationId(null),
   });
 
   // ---- per-member role change / remove (admin only) ----
@@ -376,17 +412,17 @@ export function TenantSettingsModal({
                   {/* ============================ MEMBERS ============================ */}
                   <SettingsPanel id="members">
                     {isAdmin && (
-                      <ModalSection title={t("settings.addMember")}>
+                      <ModalSection title="Invite">
                         <form
-                          onSubmit={addForm.handleSubmit((data) =>
-                            addMutation.mutate(data),
+                          onSubmit={inviteForm.handleSubmit((data) =>
+                            inviteMutation.mutate(data),
                           )}>
                           {/* Input, role and button share one top-aligned
                               row; the validation message goes BELOW it, so
                               an error never stretches the controls. */}
                           <div className="flex flex-col gap-2 sm:flex-row sm:items-start">
                             <Controller
-                              control={addForm.control}
+                              control={inviteForm.control}
                               name="identifier"
                               render={({ field }) => (
                                 <TextInput
@@ -394,12 +430,12 @@ export function TenantSettingsModal({
                                   aria-label={t("settings.identifier")}
                                   placeholder={t("settings.identifier")}
                                   className="flex-1"
-                                  isInvalid={!!addForm.formState.errors.identifier}
+                                  isInvalid={!!inviteForm.formState.errors.identifier}
                                 />
                               )}
                             />
                             <Controller
-                              control={addForm.control}
+                              control={inviteForm.control}
                               name="role"
                               render={({ field }) => (
                                 <SelectInput
@@ -425,15 +461,15 @@ export function TenantSettingsModal({
                               variant="outline"
                               className="font-medium sm:shrink-0"
                               startContent={<UserPlus size={15} />}
-                              isLoading={addMutation.isPending}>
-                              {t("common:actions.add")}
+                              isLoading={inviteMutation.isPending}>
+                              {inviteSent ? "Invitation sent" : "Send invitation"}
                             </Button>
                           </div>
-                          {addForm.formState.errors.identifier && (
+                          {inviteForm.formState.errors.identifier && (
                             <p
                               className="mt-1.5 pl-1 text-[11px] text-danger"
                               role="alert">
-                              {addForm.formState.errors.identifier.message}
+                              {inviteForm.formState.errors.identifier.message}
                             </p>
                           )}
                         </form>
@@ -545,6 +581,68 @@ export function TenantSettingsModal({
                         </ul>
                       )}
                     </ModalSection>
+
+                    {isAdmin && invitations.length > 0 && (
+                      <ModalSection
+                        title="Pending invitations"
+                        right={
+                          <span className="text-xs text-default-400">
+                            {invitations.length}
+                          </span>
+                        }>
+                        <ul className="divide-y divide-foreground/[0.06]">
+                          {invitations.map((inv) => {
+                            const busy = busyInvitationId === inv.id;
+                            return (
+                              <li
+                                key={inv.id}
+                                className="flex items-center gap-3 py-3 first:pt-0 last:pb-0">
+                                <div className="min-w-0 flex-1">
+                                  <p className="truncate font-mono text-sm">
+                                    {inv.identifier}
+                                  </p>
+                                  <p className="truncate text-[11px] text-default-500">
+                                    {ROLE_LABEL[inv.role]} · sent{" "}
+                                    {format(new Date(inv.created_at), "PP")} ·
+                                    expires{" "}
+                                    {format(new Date(inv.expires_at), "PP")}
+                                  </p>
+                                </div>
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  className="shrink-0 font-medium"
+                                  isDisabled={busy}
+                                  isLoading={
+                                    busy && resendMutation.isPending
+                                  }
+                                  onPress={() => {
+                                    setBusyInvitationId(inv.id);
+                                    resendMutation.mutate({
+                                      identifier: inv.identifier,
+                                      role: inv.role,
+                                    });
+                                  }}>
+                                  Resend
+                                </Button>
+                                <Button
+                                  size="sm"
+                                  variant="danger-soft"
+                                  className="shrink-0 font-medium"
+                                  isDisabled={busy}
+                                  isLoading={busy && cancelMutation.isPending}
+                                  onPress={() => {
+                                    setBusyInvitationId(inv.id);
+                                    cancelMutation.mutate(inv.id);
+                                  }}>
+                                  Cancel
+                                </Button>
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      </ModalSection>
+                    )}
                   </SettingsPanel>
 
                   {/* ======================== ADMIN-ONLY TABS ======================== */}
