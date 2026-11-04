@@ -6,12 +6,13 @@ import type { HostOverview, HostOverviewInterface } from "@/api/schemas";
 const COMPACT_LINES = 2;
 
 /** The network an address line names, the same on every line (#212): its
- *  `VLAN N` (or its subnet when it has none), mono, then its description. */
+ *  `VLAN N` (or its subnet when it has none), mono. Its description is in
+ *  the line's title only (#328): beside it, it truncated to "VLAN 10 · Ser…"
+ *  even at 1440 px. */
 function NetTag({ network }: { network: NonNullable<HostOverviewInterface["network"]> }) {
   return (
-    <span className="min-w-0 truncate text-[11px] text-default-400">
-      <span className="font-mono tabular-nums">{network.vlan !== null ? `VLAN ${network.vlan}` : network.subnet}</span>
-      {network.description && ` · ${network.description}`}
+    <span className="min-w-0 truncate font-mono tabular-nums text-[11px] text-default-400">
+      {network.vlan !== null ? `VLAN ${network.vlan}` : network.subnet}
     </span>
   );
 }
