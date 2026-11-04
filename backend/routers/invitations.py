@@ -4,14 +4,23 @@ from datetime import datetime, timezone
 from typing import Optional
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from sqlmodel import Session, select
 
 import invitations
 from audit import record_audit, request_fields
-from dependencies import get_session, verify_jwt
+from dependencies import (
+    assert_password_compliant,
+    auth_config,
+    create_access_token,
+    get_password_hash,
+    get_session,
+    set_access_token_cookie,
+    verify_jwt,
+)
 from models import (
     InvitationLinkRead,
+    InvitationRegister,
     InvitationToken,
     MyInvitationRead,
     Tenant,
@@ -19,7 +28,7 @@ from models import (
     TenantMembership,
     User,
 )
-from rate_limit import client_ip, enforce, invitation_token_limiter
+from rate_limit import client_ip, enforce, invitation_token_limiter, register_limiter
 
 router = APIRouter(tags=["invitations"])
 
@@ -175,6 +184,49 @@ def accept_link(
             status_code=403, detail="This invitation is for another account"
         )
     return _accept(session, request, inv, user_data["user_id"], user_data["username"])
+
+
+@router.post("/api/invitations/link/register")
+def register_link(
+    payload: InvitationRegister,
+    request: Request,
+    response: Response,
+    session: Session = Depends(get_session),
+) -> dict:
+    """Public: create the account an invitation was sent to and join. Works
+    with REGISTRATION_ENABLED=false: the link is the invitation."""
+    ip = client_ip(request)
+    enforce(invitation_token_limiter, f"invite-link:ip:{ip}")
+    enforce(register_limiter, f"register:ip:{ip}")
+    if auth_config.mode == "oidc":
+        raise HTTPException(status_code=404, detail="Not found")
+    inv = _by_token(session, payload.token)
+    if not invitations.can_register(session, inv):
+        raise HTTPException(
+            status_code=400, detail="This invitation can't create an account"
+        )
+    assert_password_compliant(payload.password)
+    if session.exec(select(User).where(User.username == payload.username)).first():
+        raise HTTPException(status_code=400, detail="Username already exists")
+    user = User(
+        username=payload.username,
+        password_hash=get_password_hash(payload.password),
+        full_name=payload.full_name,
+        email=inv.email,
+    )
+    session.add(user)
+    session.commit()
+    session.refresh(user)
+    result = _accept(session, request, inv, user.id, user.username)
+    token = create_access_token(
+        {"user_id": user.id, "username": user.username, "sv": user.session_version}
+    )
+    set_access_token_cookie(response, token)
+    return {
+        "detail": "Account created",
+        "username": user.username,
+        "tenant_id": result["tenant_id"],
+    }
 
 
 @router.post("/api/invitations/link/decline")
