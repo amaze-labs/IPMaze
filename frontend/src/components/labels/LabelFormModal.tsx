@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { useForm, Controller, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
 
 import { Label, LabelCreate, LabelCreateSchema } from "@/api/schemas";
 import { createLabel, updateLabel } from "@/api/endpoints/labels";
@@ -26,6 +27,7 @@ export function LabelFormModal({
   label,
   onCreated,
 }: LabelFormModalProps) {
+  const { t } = useTranslation(["labels", "common"]);
   const queryClient = useQueryClient();
   const { canWrite } = useTenant();
   const isEdit = !!label;
@@ -88,12 +90,12 @@ export function LabelFormModal({
       {(close) => (
         <>
           <ModalHeader
-            title={isEdit ? "Edit label" : "New label"}
+            title={isEdit ? t("form.editTitle") : t("form.newTitle")}
             context={
               isEdit ? (
                 <LabelBadge id={label!.id} name={preview} size="sm" />
               ) : (
-                "A tag for hosts"
+                t("form.newContext")
               )
             }
           />
@@ -106,7 +108,7 @@ export function LabelFormModal({
             >
               <div>
                 <label htmlFor="label-name" className={fieldLabel}>
-                  Name
+                  {t("common:fields.name")}
                 </label>
                 <Controller
                   control={control}
@@ -115,7 +117,7 @@ export function LabelFormModal({
                     <TextInput
                       {...field}
                       id="label-name"
-                      aria-label="Name"
+                      aria-label={t("common:fields.name")}
                       isRequired
                       isInvalid={!!errors.name}
                       errorMessage={errors.name?.message}
@@ -126,9 +128,9 @@ export function LabelFormModal({
 
               <div>
                 <label htmlFor="label-description" className={fieldLabel}>
-                  Description{" "}
+                  {t("common:fields.description")}{" "}
                   <span className={fieldLabelSuffix}>
-                    (optional)
+                    {t("form.optional")}
                   </span>
                 </label>
                 <Controller
@@ -138,7 +140,7 @@ export function LabelFormModal({
                     <TextAreaInput
                       {...field}
                       id="label-description"
-                      aria-label="Description"
+                      aria-label={t("common:fields.description")}
                       value={field.value ?? ""}
                       minRows={3}
                       isInvalid={!!errors.description}
@@ -153,7 +155,7 @@ export function LabelFormModal({
 
           <ModalFooter>
             <Button variant="outline" onPress={close}>
-              Cancel
+              {t("common:actions.cancel")}
             </Button>
             <ReadOnlyTooltip show={!canWrite}>
               <Button
@@ -163,7 +165,7 @@ export function LabelFormModal({
                 isLoading={isSubmitting || mutation.isPending}
                 isDisabled={!canWrite}
               >
-                {isEdit ? "Save changes" : "Create label"}
+                {isEdit ? t("form.saveChanges") : t("form.create")}
               </Button>
             </ReadOnlyTooltip>
           </ModalFooter>

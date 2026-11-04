@@ -7,6 +7,7 @@
  * objects they name.
  */
 import type { ApplianceOverview, HostOverview, Wifi, WifiOverview } from "@/api/schemas";
+import i18n, { locale } from "@/i18n";
 
 export interface GapItem {
   /** Unique within its check (a React key). */
@@ -25,22 +26,22 @@ export interface GapCheck {
   /** Why it matters, one line under the title. */
   why: string;
   kind: "host" | "appliance" | "wifi";
-  /** What one entry is, for the section's count: [one, many]. */
-  unit: [string, string];
+  /** The section's count, with what one entry is: "3 hosts". */
+  count: (n: number) => string;
   items: GapItem[];
 }
 
 const hostHref = (h: HostOverview) => `/hosts/${h.id}`;
-const byName = (a: GapItem, b: GapItem) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" });
+const byName = (a: GapItem, b: GapItem) => a.name.localeCompare(b.name, locale(), { numeric: true, sensitivity: "base" });
 
 function hostNoSite(h: HostOverview): string | null {
   if (h.site_id) return null;
   const sites = new Set(h.interfaces.flatMap((i) => (i.network ? [i.network.site_id] : [])));
   // One site and still no Site: the only network it votes with is an
   // overlay's, which never votes (`derive_host_sites`).
-  if (sites.size === 0) return "no interface on a network";
-  if (sites.size === 1) return "only on an overlay network";
-  return `networks at ${sites.size} sites`;
+  if (sites.size === 0) return i18n.t("gaps:detail.noNetworkInterface");
+  if (sites.size === 1) return i18n.t("gaps:detail.onlyOverlay");
+  return i18n.t("gaps:detail.networksAtSites", { count: sites.size });
 }
 
 /** A host has an address: a static IP or a DHCP interface. The one rule the
@@ -75,7 +76,7 @@ export function computeGaps(
   const sharedMacs: GapItem[] = [...macHosts]
     .filter(([, owners]) => owners.size > 1)
     .map(([mac, owners]) => {
-      const [first, ...rest] = [...owners.values()].sort((a, b) => a.hostname.localeCompare(b.hostname));
+      const [first, ...rest] = [...owners.values()].sort((a, b) => a.hostname.localeCompare(b.hostname, locale()));
       return {
         key: mac,
         name: first.hostname,
@@ -89,26 +90,26 @@ export function computeGaps(
   return [
     {
       id: "host-site",
-      title: "Hosts with no site",
-      why: "Left out of every per-site view: the Home, the sites, the ?site= scopes.",
+      title: i18n.t("gaps:checks.hostSite.title"),
+      why: i18n.t("gaps:checks.hostSite.why"),
       kind: "host",
-      unit: ["host", "hosts"],
+      count: (count) => i18n.t("common:counts.hosts", { count }),
       items: hostItems(hostNoSite),
     },
     {
       id: "vm-placement",
-      title: "VMs with no node",
-      why: "Nobody recorded where they run. A VM with nodes but no current one is not a gap.",
+      title: i18n.t("gaps:checks.vmPlacement.title"),
+      why: i18n.t("gaps:checks.vmPlacement.why"),
       kind: "host",
-      unit: ["VM", "VMs"],
-      items: hostItems((h) => (h.kind === "virtual" && h.parent_host_ids.length === 0 ? "no eligible node" : null)),
+      count: (count) => i18n.t("common:counts.vms", { count }),
+      items: hostItems((h) => (h.kind === "virtual" && h.parent_host_ids.length === 0 ? i18n.t("gaps:detail.noEligibleNode") : null)),
     },
     {
       id: "static-no-ip",
-      title: "Static interfaces with no address",
-      why: "Static, but no IP: nothing is reserved, published or found by address.",
+      title: i18n.t("gaps:checks.staticNoIp.title"),
+      why: i18n.t("gaps:checks.staticNoIp.why"),
       kind: "host",
-      unit: ["host", "hosts"],
+      count: (count) => i18n.t("common:counts.hosts", { count }),
       items: hostItems((h) => {
         const names = h.interfaces.filter((i) => i.addressing === "static" && !i.ip).map((i) => i.label);
         return names.length ? names.join(", ") : null;
@@ -116,60 +117,60 @@ export function computeGaps(
     },
     {
       id: "host-no-address",
-      title: "Hosts with no address",
-      why: "No static IP and no DHCP interface: MazeDNS, the inventories and search by IP skip them.",
+      title: i18n.t("gaps:checks.hostNoAddress.title"),
+      why: i18n.t("gaps:checks.hostNoAddress.why"),
       kind: "host",
-      unit: ["host", "hosts"],
+      count: (count) => i18n.t("common:counts.hosts", { count }),
       items: hostItems((h) =>
         hasAddress(h)
           ? null
           : h.interfaces.length === 0
-            ? "no interfaces recorded"
-            : "no IP, no DHCP"
+            ? i18n.t("gaps:detail.noInterfaces")
+            : i18n.t("gaps:detail.noIpNoDhcp")
       ),
     },
     {
       id: "physical-unconnected",
-      title: "Physical hosts with no connection",
-      why: "No cable and no Wi-Fi recorded: the cabling view and the path stop at them.",
+      title: i18n.t("gaps:checks.physicalUnconnected.title"),
+      why: i18n.t("gaps:checks.physicalUnconnected.why"),
       kind: "host",
-      unit: ["host", "hosts"],
+      count: (count) => i18n.t("common:counts.hosts", { count }),
       items: hostItems((h) =>
         h.kind === "physical" && !h.interfaces.some((i) => i.cabled_to || i.wifi)
           ? h.interfaces.length === 0
-            ? "no interfaces recorded"
-            : "no cable, no Wi-Fi"
+            ? i18n.t("gaps:detail.noInterfaces")
+            : i18n.t("gaps:detail.noCableNoWifi")
           : null
       ),
     },
     {
       id: "shared-mac",
-      title: "Same MAC on two hosts",
-      why: "A MAC is not unique in the schema, so a copy-paste slip is never refused.",
+      title: i18n.t("gaps:checks.sharedMac.title"),
+      why: i18n.t("gaps:checks.sharedMac.why"),
       kind: "host",
-      unit: ["MAC", "MACs"],
+      count: (count) => i18n.t("gaps:units.macs", { count }),
       items: sharedMacs,
     },
     {
       id: "appliance-mgmt",
-      title: "Appliances with no management IP",
-      why: "Not published, not found by address.",
+      title: i18n.t("gaps:checks.applianceMgmt.title"),
+      why: i18n.t("gaps:checks.applianceMgmt.why"),
       kind: "appliance",
-      unit: ["appliance", "appliances"],
+      count: (count) => i18n.t("common:counts.appliances", { count }),
       items: appliances
         .filter((a) => !a.management_ip)
-        .map((a) => ({ key: a.id, name: a.name, href: `/appliances/${a.id}`, detail: "no management IP" }))
+        .map((a) => ({ key: a.id, name: a.name, href: `/appliances/${a.id}`, detail: i18n.t("gaps:detail.noManagementIp") }))
         .sort(byName),
     },
     {
       id: "wifi-no-site",
-      title: "Wi-Fi reaching no site",
-      why: "No network uses it and no AP broadcasts it: it shows up on no site.",
+      title: i18n.t("gaps:checks.wifiNoSite.title"),
+      why: i18n.t("gaps:checks.wifiNoSite.why"),
       kind: "wifi",
-      unit: ["Wi-Fi", "Wi-Fi"],
+      count: (count) => i18n.t("gaps:units.wifis", { count }),
       items: wifis
         .filter((w) => !reach.get(w.id))
-        .map((w) => ({ key: w.id, name: w.ssid, href: `/wifis/${w.id}`, detail: "no network, no AP" }))
+        .map((w) => ({ key: w.id, name: w.ssid, href: `/wifis/${w.id}`, detail: i18n.t("gaps:detail.noNetworkNoAp") }))
         .sort(byName),
     },
   ];

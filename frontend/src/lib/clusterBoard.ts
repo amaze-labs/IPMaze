@@ -1,4 +1,5 @@
 import type { Cluster, HostOverview, Vip } from "@/api/schemas";
+import i18n, { locale } from "@/i18n";
 import { currentNodeId } from "@/lib/hostTree";
 
 export interface ClusterFacts {
@@ -15,14 +16,14 @@ export interface ClusterFacts {
 }
 
 const byHostname = (a: HostOverview, b: HostOverview) =>
-  a.hostname.localeCompare(b.hostname, undefined, { numeric: true, sensitivity: "base" });
+  a.hostname.localeCompare(b.hostname, locale(), { numeric: true, sensitivity: "base" });
 
 /** Everything the Clusters board shows, per cluster, in name order. A cluster
  *  stores only a name and a description: the rest is read off the overview. */
 export function clusterFacts(clusters: Cluster[], rows: HostOverview[], vips: Vip[]): ClusterFacts[] {
   const sorted = [...rows].sort(byHostname);
   return [...clusters]
-    .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" }))
+    .sort((a, b) => a.name.localeCompare(b.name, locale(), { numeric: true, sensitivity: "base" }))
     .map((cluster) => {
       const members = sorted.filter((r) => r.cluster?.id === cluster.id);
       const runsOn = new Map<string, { id: string; name: string }>();
@@ -58,7 +59,7 @@ export function elsewhereLabel(hidden: HostOverview[], siteName: (id: string) =>
   if (hidden.length === 0) return null;
   const sites = [...new Set(hidden.flatMap((m) => (m.site_id ? [m.site_id] : [])))].map((id) => siteName(id) ?? "—");
   const siteless = hidden.filter((m) => !m.site_id).length;
-  return [sites.length > 0 && `also at ${sites.join(", ")}`, siteless > 0 && `${siteless} with no site`].filter(Boolean).join(" · ");
+  return [sites.length > 0 && i18n.t("clusters:board.alsoAt", { sites: sites.join(", ") }), siteless > 0 && i18n.t("clusters:board.noSiteCount", { count: siteless })].filter(Boolean).join(" · ");
 }
 
 /** A hypervisor's nodes with the VMs KNOWN to run on each (`currentNodeId`),

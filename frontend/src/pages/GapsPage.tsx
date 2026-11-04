@@ -9,6 +9,7 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
 import { Spinner } from "@heroui/react";
 import { CircleCheck, RefreshCw, Router, Server, Wifi, type LucideIcon } from "lucide-react";
 
@@ -27,7 +28,8 @@ const MONO_DETAIL = new Set(["shared-mac", "static-no-ip"]);
 const KIND_ICON: Record<GapCheck["kind"], LucideIcon> = { host: Server, appliance: Router, wifi: Wifi };
 
 export function GapsPage() {
-  usePageTitle("Gaps");
+  const { t } = useTranslation(["gaps", "common"]);
+  usePageTitle(t("common:entities.gaps"));
   // The same queries (and keys) as the pages the entries open.
   const hostsQ = useQuery({ queryKey: ["hosts", "overview"], queryFn: listHostsOverview });
   const appliancesQ = useQuery({ queryKey: APPLIANCES_OVERVIEW_KEY, queryFn: listAppliancesOverview, refetchOnMount: "always" });
@@ -56,9 +58,9 @@ export function GapsPage() {
     return (
       <EmptyState
         icon={<RefreshCw size={22} />}
-        title="Couldn't load the inventory"
+        title={t("page.loadError")}
         description={(failed?.error as Error | undefined)?.message}
-        action={{ label: "Retry", icon: <RefreshCw size={14} />, onClick: () => queries.forEach((q) => q.isError && q.refetch()) }}
+        action={{ label: t("common:actions.retry"), icon: <RefreshCw size={14} />, onClick: () => queries.forEach((q) => q.isError && q.refetch()) }}
       />
     );
   }
@@ -70,26 +72,26 @@ export function GapsPage() {
     <div className="flex animate-fade-in flex-col gap-4">
       <div>
         <h1 className="flex items-baseline gap-2 text-2xl font-semibold tracking-tight">
-          Gaps
+          {t("common:entities.gaps")}
           <span className="font-mono text-sm font-normal tabular-nums text-default-400">{objects}</span>
         </h1>
         <p className="mt-1 text-sm text-default-400">
-          What the inventory records only halfway. Nothing here is about the network itself.
+          {t("page.intro")}
         </p>
       </div>
 
       {open.length === 0 ? (
         <EmptyState
           icon={<CircleCheck size={22} />}
-          title="Nothing to complete"
-          description="Every host, appliance and Wi-Fi has what the other pages need."
+          title={t("page.emptyTitle")}
+          description={t("page.emptyDescription")}
         />
       ) : (
         open.map((c) => {
           const Icon = KIND_ICON[c.kind];
           const folded = c.items.length > FOLD && !unfolded.has(c.id);
           return (
-            <Section key={c.id} title={c.title} right={<span className="whitespace-nowrap">{`${c.items.length} ${c.items.length === 1 ? c.unit[0] : c.unit[1]}`}</span>}>
+            <Section key={c.id} title={c.title} right={<span className="whitespace-nowrap">{c.count(c.items.length)}</span>}>
               <p className="-mt-1 mb-3 text-[13px] text-default-400">{c.why}</p>
               <ul className="overflow-hidden rounded-2xl border border-foreground/[0.06]">
                 {(folded ? c.items.slice(0, FOLD) : c.items).map((i) => (
@@ -118,7 +120,7 @@ export function GapsPage() {
                   onClick={() => setUnfolded((u) => new Set(u).add(c.id))}
                   className="mt-2 text-xs font-medium text-link hover:underline"
                 >
-                  Show all {c.items.length}
+                  {t("page.showAll", { n: c.items.length })}
                 </button>
               )}
             </Section>

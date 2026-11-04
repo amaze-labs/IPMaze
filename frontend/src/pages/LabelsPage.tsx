@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { RefreshCw, Tag, Trash2 } from "lucide-react";
+import { Trans, useTranslation } from "react-i18next";
 
 import { deleteLabel, listLabels } from "@/api/endpoints/labels";
 import { listHostsOverview } from "@/api/endpoints/hosts";
@@ -15,6 +16,7 @@ import { useFullBleedLayout } from "@/components/layout/PageLayoutContext";
 import { LabelFormModal } from "@/components/labels/LabelFormModal";
 import LabelDetailPane from "@/components/labels/split/LabelDetailPane";
 import { LabelListPane } from "@/components/labels/split/LabelListPane";
+import { locale } from "@/i18n";
 import { hostCounts } from "@/lib/labelStats";
 import { usePageTitle } from "@/lib/pageTitle";
 
@@ -27,6 +29,7 @@ const NO_ROWS: HostOverview[] = [];
  * name and a description; every number comes from the hosts overview.
  */
 export function LabelsPage() {
+  const { t } = useTranslation(["labels", "common"]);
   useFullBleedLayout();
   const { labelId = null } = useParams<{ labelId: string }>();
   const navigate = useNavigate();
@@ -48,12 +51,12 @@ export function LabelsPage() {
       .sort(
         (a, b) =>
           (counts.get(b.id) ?? 0) - (counts.get(a.id) ?? 0) ||
-          a.name.localeCompare(b.name, undefined, { sensitivity: "base" })
+          a.name.localeCompare(b.name, locale(), { sensitivity: "base" })
       );
   }, [labels, counts]);
 
   const selected = labels.find((l) => l.id === labelId);
-  usePageTitle(selected?.name, "Labels");
+  usePageTitle(selected?.name, t("common:entities.labels"));
   const notFound = !!labelId && labelsQ.isSuccess && !selected;
 
   // The editor gets a SNAPSHOT taken on Edit: a refetch would reset the form.
@@ -85,14 +88,14 @@ export function LabelsPage() {
     return (
       <div className="flex min-h-0 w-full flex-1">
         <div className="flex w-full flex-col md:w-auto md:min-h-0">
-          <SplitListShell title="Labels" label="Label list">
+          <SplitListShell title={t("common:entities.labels")} label={t("page.listLabel")}>
             {loading ? undefined : (
               <EmptyState
                 icon={<Tag size={24} />}
-                title="Couldn't load the labels"
+                title={t("page.loadError")}
                 description={err?.message}
                 action={{
-                  label: "Retry",
+                  label: t("common:actions.retry"),
                   icon: <RefreshCw size={14} />,
                   onClick: () => {
                     void labelsQ.refetch();
@@ -155,15 +158,12 @@ export function LabelsPage() {
         isOpen={deleteOpen}
         onClose={() => setDeleteOpen(false)}
         onConfirm={() => selected && deleteMutation.mutate(selected.id)}
-        title={<>Delete <span className="font-mono">{selected?.name}</span>?</>}
+        title={<Trans t={t} i18nKey="page.deleteTitle" values={{ name: selected?.name ?? "" }} components={{ mono: <span className="font-mono" /> }} />}
         description={
-          <>
-            Hosts currently using this label will be <span className="font-medium text-foreground">unlabelled</span> but
-            not deleted. This action cannot be undone.
-          </>
+          <Trans t={t} i18nKey="page.deleteDescription" components={{ b: <span className="font-medium text-foreground" /> }} />
         }
-        confirmLabel="Delete label"
-        cancelLabel="Cancel"
+        confirmLabel={t("page.deleteConfirm")}
+        cancelLabel={t("common:actions.cancel")}
         variant="danger"
         icon={<Trash2 size={18} strokeWidth={2} />}
         isLoading={deleteMutation.isPending}

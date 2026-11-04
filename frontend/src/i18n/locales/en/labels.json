@@ -1,1 +1,54 @@
-{}
+{
+  "counts": {
+    "labels_one": "{{count}} label",
+    "labels_other": "{{count}} labels"
+  },
+  "form": {
+    "editTitle": "Edit label",
+    "newTitle": "New label",
+    "newContext": "A tag for hosts",
+    "optional": "(optional)",
+    "saveChanges": "Save changes",
+    "create": "Create label"
+  },
+  "page": {
+    "listLabel": "Label list",
+    "loadError": "Couldn't load the labels",
+    "deleteTitle": "Delete <mono>{{name}}</mono>?",
+    "deleteDescription": "Hosts currently using this label will be <b>unlabelled</b> but not deleted. This action cannot be undone.",
+    "deleteConfirm": "Delete label"
+  },
+  "list": {
+    "add": "Add label",
+    "empty": "No labels yet."
+  },
+  "detail": {
+    "notFound": "Label",
+    "selectTitle": "Select a label",
+    "selectDescription": "{{labels}} on {{hosts}}",
+    "noSite": "No site",
+    "back": "Back to the labels",
+    "noDescription": "No description",
+    "share": "{{share}}% of all hosts",
+    "kindMix": "Physical · VMs",
+    "bareMetalOnly": "bare metal only",
+    "vmsOnly": "VMs only",
+    "mixed": "mixed",
+    "noClusters": "none",
+    "carrying": "Hosts carrying it",
+    "bySiteThenCluster": "by site, then cluster",
+    "openInHosts": "Open in Hosts",
+    "notOnAnyHost": "Not on any host yet. Tick it in a host's editor, or delete it if it is no longer used.",
+    "noCluster": "no cluster",
+    "together": "Often together with",
+    "togetherHint_one": "share of these {{count}} host",
+    "togetherHint_other": "share of these {{count}} hosts",
+    "neverCombined": "Never combined with another label.",
+    "togetherCount": "{{n}} of {{total}}"
+  },
+  "export": {
+    "title": "Export",
+    "hint": "hosts with a static address, by their first one",
+    "ansible": "Ansible inventory"
+  }
+}

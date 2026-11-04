@@ -1,6 +1,7 @@
 import { useEffect, useMemo } from "react";
 import { useForm, Controller } from "react-hook-form";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
 
 import {
   Cluster,
@@ -15,6 +16,7 @@ import { createCluster, updateCluster } from "@/api/endpoints/clusters";
 import { listInterfaces } from "@/api/endpoints/interfaces";
 import { listNetworks } from "@/api/endpoints/networks";
 import { listSites } from "@/api/endpoints/sites";
+import { locale } from "@/i18n";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { useTenant } from "@/auth/TenantContext";
 import { EntityMultiPicker } from "@/components/common/EntityMultiPicker";
@@ -82,6 +84,7 @@ export function ClusterFormModal({
   vips,
   onCreated,
 }: ClusterFormModalProps) {
+  const { t } = useTranslation(["clusters", "common"]);
   const queryClient = useQueryClient();
   const { canWrite } = useTenant();
   const isEdit = !!cluster;
@@ -98,7 +101,7 @@ export function ClusterFormModal({
   const sortedHosts = useMemo(
     () =>
       [...hosts].sort((a, b) =>
-        a.hostname.localeCompare(b.hostname, undefined, {
+        a.hostname.localeCompare(b.hostname, locale(), {
           sensitivity: "base",
         })
       ),
@@ -107,7 +110,7 @@ export function ClusterFormModal({
   const sortedVips = useMemo(
     () =>
       [...vips].sort((a, b) =>
-        a.hostname.localeCompare(b.hostname, undefined, {
+        a.hostname.localeCompare(b.hostname, locale(), {
           sensitivity: "base",
         })
       ),
@@ -123,7 +126,7 @@ export function ClusterFormModal({
   }, [isOpen, cluster, hosts, vips, reset]);
 
   const mutation = useMutation({
-    meta: { conflict: "A cluster with this name already exists." },
+    meta: { conflict: t("form.conflict") },
     mutationFn: async (values: FormValues) => {
       const payload = buildPayload(values);
       return isEdit
@@ -189,7 +192,7 @@ export function ClusterFormModal({
 
   const otherClusterLabel = (clusterId: string | null | undefined): string =>
     clusterId && clusterId !== cluster?.id
-      ? "in another cluster — will be moved"
+      ? t("form.otherCluster")
       : "";
 
   // Resolve the host's primary interface (the first one we know of).
@@ -253,12 +256,12 @@ export function ClusterFormModal({
       {(close) => (
         <>
           <ModalHeader
-            title={isEdit ? "Edit cluster" : "New cluster"}
+            title={isEdit ? t("form.editTitle") : t("form.newTitle")}
             context={
               isEdit ? (
                 <span className="font-mono">{cluster!.name}</span>
               ) : (
-                "Hosts and VIPs that run one thing together"
+                t("form.newContext")
               )
             }
           />
@@ -271,20 +274,20 @@ export function ClusterFormModal({
             >
               <div>
                 <label htmlFor="cluster-name" className={fieldLabel}>
-                  Name
+                  {t("common:fields.name")}
                 </label>
                 <Controller
                   control={control}
                   name="name"
                   rules={{
-                    required: "Name is required",
-                    maxLength: { value: 120, message: "Max 120 characters" },
+                    required: t("form.nameRequired"),
+                    maxLength: { value: 120, message: t("form.nameMax", { max: 120 }) },
                   }}
                   render={({ field }) => (
                     <TextInput
                       {...field}
                       id="cluster-name"
-                      aria-label="Name"
+                      aria-label={t("common:fields.name")}
                       isRequired
                       isInvalid={!!errors.name}
                       errorMessage={errors.name?.message}
@@ -298,9 +301,9 @@ export function ClusterFormModal({
 
               <div>
                 <label htmlFor="cluster-description" className={fieldLabel}>
-                  Description{" "}
+                  {t("common:fields.description")}{" "}
                   <span className={fieldLabelSuffix}>
-                    (optional)
+                    {t("form.optional")}
                   </span>
                 </label>
                 <Controller
@@ -310,23 +313,23 @@ export function ClusterFormModal({
                     <TextAreaInput
                       {...field}
                       id="cluster-description"
-                      aria-label="Description"
+                      aria-label={t("common:fields.description")}
                       minRows={2}
                     />
                   )}
                 />
               </div>
 
-              <ModalSection title="Members">
+              <ModalSection title={t("form.members")}>
                 {/* Host members (multi-select). Hosts are filtered to the
                     user's own scope by the API; we list them all here so
                     the user can move a host from another cluster into
                     this one in a single Save. */}
                 <div>
                   <label htmlFor="cluster-hosts" className={fieldLabel}>
-                    Host members{" "}
+                    {t("form.hostMembers")}{" "}
                     <span className={fieldLabelSuffix}>
-                      (optional)
+                    {t("form.optional")}
                     </span>
                   </label>
                   <Controller
@@ -341,7 +344,7 @@ export function ClusterFormModal({
                     render={({ field }) => (
                       <EntityMultiPicker<Host>
                         id="cluster-hosts"
-                        ariaLabel="Host members"
+                        ariaLabel={t("form.hostMembers")}
                         items={sortedHosts}
                         selectedIds={field.value}
                         onChange={field.onChange}
@@ -376,8 +379,8 @@ export function ClusterFormModal({
                           );
                         }}
                         renderChip={(h) => h.hostname}
-                        placeholder="Add a host…"
-                        emptyPlaceholder="No hosts yet"
+                        placeholder={t("form.addHost")}
+                        emptyPlaceholder={t("form.noHosts")}
                       />
                     )}
                   />
@@ -386,9 +389,9 @@ export function ClusterFormModal({
                 {/* VIP members (multi-select) */}
                 <div>
                   <label htmlFor="cluster-vips" className={fieldLabel}>
-                    VIP members{" "}
+                    {t("form.vipMembers")}{" "}
                     <span className={fieldLabelSuffix}>
-                      (optional)
+                    {t("form.optional")}
                     </span>
                   </label>
                   <Controller
@@ -397,7 +400,7 @@ export function ClusterFormModal({
                     render={({ field }) => (
                       <EntityMultiPicker<Vip>
                         id="cluster-vips"
-                        ariaLabel="VIP members"
+                        ariaLabel={t("form.vipMembers")}
                         items={sortedVips}
                         selectedIds={field.value}
                         onChange={field.onChange}
@@ -436,8 +439,8 @@ export function ClusterFormModal({
                         }}
                         renderChip={(v) => v.hostname}
                         chipTone={() => "vip"}
-                        placeholder="Add a VIP…"
-                        emptyPlaceholder="No VIPs yet"
+                        placeholder={t("form.addVip")}
+                        emptyPlaceholder={t("form.noVips")}
                       />
                     )}
                   />
@@ -449,7 +452,7 @@ export function ClusterFormModal({
 
           <ModalFooter>
             <Button variant="outline" onPress={close}>
-              Cancel
+              {t("common:actions.cancel")}
             </Button>
             <ReadOnlyTooltip show={!canWrite}>
               <Button
@@ -459,7 +462,7 @@ export function ClusterFormModal({
                 isLoading={isSubmitting || mutation.isPending}
                 isDisabled={!canWrite}
               >
-                {isEdit ? "Save changes" : "Create cluster"}
+                {isEdit ? t("form.saveChanges") : t("form.create")}
               </Button>
             </ReadOnlyTooltip>
           </ModalFooter>

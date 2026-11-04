@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Spinner } from "@heroui/react";
 import { Boxes, Layers, MapPin, Plus, RefreshCw, Trash2 } from "lucide-react";
+import { Trans, useTranslation } from "react-i18next";
 
 import { deleteCluster, listClusters } from "@/api/endpoints/clusters";
 import { listHosts, listHostsOverview } from "@/api/endpoints/hosts";
@@ -20,6 +21,7 @@ import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { section } from "@/components/common/Section";
 import { Button } from "@/components/ui/Button";
 import { SelectInput, SelectItem } from "@/components/ui/fields";
+import { locale } from "@/i18n";
 import { atSite, boardSections, clusterFacts } from "@/lib/clusterBoard";
 import { clusterColor } from "@/lib/clusterColor";
 import { cn } from "@/lib/utils";
@@ -46,6 +48,7 @@ interface Filters {
  * selected cluster of another site stays in the inspector.
  */
 export function ClustersPage() {
+  const { t } = useTranslation(["clusters", "common"]);
   const { clusterId = null } = useParams<{ clusterId: string }>();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -69,7 +72,7 @@ export function ClustersPage() {
   const { hypervisors, others } = useMemo(() => boardSections(facts), [facts]);
 
   const sites = useMemo(
-    () => [...(sitesQ.data ?? [])].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" })),
+    () => [...(sitesQ.data ?? [])].sort((a, b) => a.name.localeCompare(b.name, locale(), { numeric: true, sensitivity: "base" })),
     [sitesQ.data]
   );
   const siteNames = useMemo(() => new Map(sites.map((s) => [s.id, s.name])), [sites]);
@@ -86,7 +89,7 @@ export function ClustersPage() {
   // Looked up in ALL clusters: a selected cluster of another site stays
   // inspectable, and its pill stays so it can be toggled off.
   const selected = facts.find((f) => f.cluster.id === clusterId);
-  usePageTitle(selected?.cluster.name, "Clusters");
+  usePageTitle(selected?.cluster.name, t("common:entities.clusters"));
   const pills = facts.filter((f) => atSite(f, siteId) || f.cluster.id === clusterId);
   const scopeName = siteId ? siteName(siteId) : undefined;
   const notFound = !!clusterId && clustersQ.isSuccess && !selected;
@@ -131,10 +134,10 @@ export function ClustersPage() {
     body = (
       <EmptyState
         icon={<Boxes size={24} />}
-        title="Couldn't load the clusters"
+        title={t("page.loadError")}
         description={(error as Error).message}
         action={{
-          label: "Retry",
+          label: t("common:actions.retry"),
           icon: <RefreshCw size={14} />,
           onClick: () => {
             void clustersQ.refetch();
@@ -147,9 +150,9 @@ export function ClustersPage() {
     body = (
       <EmptyState
         icon={<Boxes size={24} />}
-        title="No clusters yet"
-        description="Group the hosts that run one thing together: a Proxmox VE, a Kubernetes, a Patroni pair."
-        action={canWrite ? { label: "Add cluster", icon: <Plus size={14} />, onClick: openCreate } : undefined}
+        title={t("page.emptyTitle")}
+        description={t("page.emptyDescription")}
+        action={canWrite ? { label: t("page.add"), icon: <Plus size={14} />, onClick: openCreate } : undefined}
       />
     );
   }
@@ -158,7 +161,7 @@ export function ClustersPage() {
     <div className="animate-fade-in">
       <header className="flex items-center justify-between gap-3 pb-4 sm:pb-5">
         <h1 className="flex items-baseline gap-2 text-2xl font-semibold tracking-tight">
-          Clusters
+          {t("common:entities.clusters")}
           {!body && (
             <span className="font-mono text-sm font-normal tabular-nums text-default-400">
               · {siteId ? `${scoped.length} / ${clusters.length}` : clusters.length}
@@ -166,8 +169,8 @@ export function ClustersPage() {
           )}
         </h1>
         <ReadOnlyTooltip show={!canWrite}>
-          <Button variant="primary" startContent={<Plus size={16} />} isDisabled={!canWrite} aria-label="Add cluster" onPress={openCreate}>
-            <span className="hidden sm:inline">Add cluster</span>
+          <Button variant="primary" startContent={<Plus size={16} />} isDisabled={!canWrite} aria-label={t("page.add")} onPress={openCreate}>
+            <span className="hidden sm:inline">{t("page.add")}</span>
           </Button>
         </ReadOnlyTooltip>
       </header>
@@ -176,9 +179,9 @@ export function ClustersPage() {
         <>
           <div className="mb-5 flex flex-col gap-2 md:flex-row md:items-start">
             <SelectInput
-              aria-label="Filter by site"
+              aria-label={t("page.filterBySite")}
               size="sm"
-              placeholder="All sites"
+              placeholder={t("page.allSites")}
               value={siteId}
               onChange={(k) => setFilters({ siteId: k == null || k === ALL_SITES ? null : String(k) })}
               isClearable
@@ -187,8 +190,8 @@ export function ClustersPage() {
               className="w-full md:w-52 md:shrink-0"
             >
               {[
-                <SelectItem key={ALL_SITES} id={ALL_SITES} textValue="All sites">
-                  All sites
+                <SelectItem key={ALL_SITES} id={ALL_SITES} textValue={t("page.allSites")}>
+                  {t("page.allSites")}
                 </SelectItem>,
                 ...sites.map((s) => (
                   <SelectItem key={s.id} id={s.id} textValue={s.name}>
@@ -198,7 +201,7 @@ export function ClustersPage() {
               ]}
             </SelectInput>
             <nav
-              aria-label="Clusters"
+              aria-label={t("common:entities.clusters")}
               className="-mx-4 flex min-w-0 gap-2 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0 md:flex-1 md:py-px"
             >
               {pills.map((f) => {
@@ -239,9 +242,9 @@ export function ClustersPage() {
               // site, and offer the way out.
               <EmptyState
                 icon={<MapPin size={24} />}
-                title={scopeName ? `No clusters in ${scopeName}` : "No clusters in this site"}
-                description={scopeName ? "No cluster has a member at this site." : "This site no longer exists."}
-                action={{ label: "Show all sites", icon: <Layers size={14} />, onClick: () => setFilters({ siteId: null }) }}
+                title={scopeName ? t("page.noneInSite", { site: scopeName }) : t("page.noneInThisSite")}
+                description={scopeName ? t("page.noMemberAtSite") : t("page.siteGone")}
+                action={{ label: t("page.showAllSites"), icon: <Layers size={14} />, onClick: () => setFilters({ siteId: null }) }}
                 className="py-16"
               />
             )}
@@ -261,7 +264,7 @@ export function ClustersPage() {
               />
             ) : notFound ? (
               <aside className={cn(section, "order-first xl:order-none")}>
-                <NotFound icon={<Boxes size={22} />} what="Cluster" back={{ to: keepSite("/clusters"), label: "Clusters" }} className="py-10" />
+                <NotFound icon={<Boxes size={22} />} what={t("page.notFound")} back={{ to: keepSite("/clusters"), label: t("common:entities.clusters") }} className="py-10" />
               </aside>
             ) : null}
           </div>
@@ -280,15 +283,12 @@ export function ClustersPage() {
         isOpen={deleteOpen}
         onClose={() => setDeleteOpen(false)}
         onConfirm={() => selected && deleteMutation.mutate(selected.cluster.id)}
-        title={<>Delete <span className="font-mono">{selected?.cluster.name}</span>?</>}
+        title={<Trans t={t} i18nKey="page.deleteTitle" values={{ name: selected?.cluster.name ?? "" }} components={{ mono: <span className="font-mono" /> }} />}
         description={
-          <>
-            Member hosts and VIPs will be <span className="font-medium text-foreground">detached</span> (they survive —
-            only the grouping is gone). This action cannot be undone.
-          </>
+          <Trans t={t} i18nKey="page.deleteDescription" components={{ b: <span className="font-medium text-foreground" /> }} />
         }
-        confirmLabel="Delete cluster"
-        cancelLabel="Cancel"
+        confirmLabel={t("page.deleteConfirm")}
+        cancelLabel={t("common:actions.cancel")}
         variant="danger"
         icon={<Trash2 size={18} strokeWidth={2} />}
         isLoading={deleteMutation.isPending}

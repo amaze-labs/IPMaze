@@ -1,13 +1,15 @@
 import type { CSSProperties } from "react";
 import { Link } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 
 import type { HostOverview } from "@/api/schemas";
 import { Chip } from "@/components/common/Chip";
 import { card, eyebrow, section } from "@/components/common/Section";
 import { KindIcon } from "@/components/hosts/parts/HostBits";
 import { elsewhereLabel, placeGuests, scopeMembers, type ClusterFacts } from "@/lib/clusterBoard";
+import i18n from "@/i18n";
 import { clusterColor } from "@/lib/clusterColor";
-import { cn, plural } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 
 export const firstIp = (h: HostOverview) => h.interfaces.find((i) => i.ip)?.ip ?? null;
 
@@ -21,7 +23,7 @@ const monoW = (text: string | null | undefined, px: number) => Math.ceil((text?.
 
 /** A Block's natural width: border + padding, icon, name, tag and their gaps. */
 const blockW = (name: string, end: string | null | undefined) => 22 + 13 + 8 + monoW(name, 12.5) + 8 + monoW(end, 10.5);
-const vmTag = (vm: HostOverview) => vm.cluster?.name ?? "no cluster";
+const vmTag = (vm: HostOverview) => vm.cluster?.name ?? i18n.t("clusters:board.noCluster");
 
 /** Equal columns never narrower than `--col` (the longest name, set with
  *  `colVar`) that grow into the room left over. `auto-fit` drops the empty
@@ -32,6 +34,7 @@ const colVar = (floor: number, px: number) => ({ "--col": `${Math.ceil(Math.max(
 
 /** A host as a block, washed in the colour of ITS OWN cluster. */
 function Block({ host, lit, end }: { host: HostOverview; lit: boolean; end?: string | null }) {
+  const { t } = useTranslation(["clusters", "common"]);
   const c = host.cluster ? clusterColor(host.cluster.id) : null;
   return (
     <Link
@@ -48,7 +51,7 @@ function Block({ host, lit, end }: { host: HostOverview; lit: boolean; end?: str
         {host.hostname}
       </span>
       <span className="ml-auto shrink-0 text-[10.5px]" style={c ? { color: c.color } : undefined}>
-        {end !== undefined ? end : (host.cluster?.name ?? <span className="text-default-400">no cluster</span>)}
+        {end !== undefined ? end : (host.cluster?.name ?? <span className="text-default-400">{t("board.noCluster")}</span>)}
       </span>
     </Link>
   );
@@ -64,6 +67,7 @@ interface Common {
 }
 
 function Band({ f, selectedId, siteId, siteName, href }: Common & { f: ClusterFacts }) {
+  const { t } = useTranslation(["clusters", "common"]);
   const { nodes, unknown } = placeGuests(f, siteId);
   const guests = nodes.reduce((n, { vms }) => n + vms.length, unknown.length);
   const elsewhere = elsewhereLabel(scopeMembers(f, siteId).hidden, siteName);
@@ -88,7 +92,7 @@ function Band({ f, selectedId, siteId, siteName, href }: Common & { f: ClusterFa
         {f.cluster.description && <span className="min-w-0 flex-1 truncate text-[12.5px] text-default-400">{f.cluster.description}</span>}
         <span className="ml-auto flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-default-400 max-sm:ml-0 max-sm:basis-full">
           <span>
-            {plural(nodes.length, "node")} · {plural(guests, "guest")}
+            {t("board.nodes", { count: nodes.length })} · {t("board.guests", { count: guests })}
             {/* Scoped, the picker names the site; what it left out is said next. */}
             {!siteId && f.siteIds.length > 0 && ` · ${f.siteIds.map((id) => siteName(id) ?? "—").join(", ")}`}
           </span>
@@ -112,7 +116,7 @@ function Band({ f, selectedId, siteId, siteName, href }: Common & { f: ClusterFa
               {vms.map((vm) => (
                 <Block key={vm.id} host={vm} lit={lit(vm)} />
               ))}
-              {vms.length === 0 && <p className="px-0.5 py-1 text-xs text-default-400">No VM known to run here</p>}
+              {vms.length === 0 && <p className="px-0.5 py-1 text-xs text-default-400">{t("board.noVmHere")}</p>}
             </div>
           </div>
         ))}
@@ -122,7 +126,7 @@ function Band({ f, selectedId, siteId, siteName, href }: Common & { f: ClusterFa
           <span className="min-w-0 max-w-full" style={{ width: `min(100%, ${blockW(vm.hostname, vmTag(vm)) + 4}px)` }}>
             <Block host={vm} lit={lit(vm)} />
           </span>
-          current node unknown · eligible on {vm.parent_host_ids.map((id) => byId.get(id) ?? "—").join(", ")}
+          {t("board.unknownNode", { nodes: vm.parent_host_ids.map((id) => byId.get(id) ?? "—").join(", ") })}
         </div>
       ))}
     </div>
@@ -148,9 +152,10 @@ const otherW = (f: ClusterFacts, siteId: string | null, siteName: (id: string) =
 const otherWhere = (f: ClusterFacts, siteId: string | null, siteName: (id: string) => string | undefined) =>
   siteId
     ? (elsewhereLabel(scopeMembers(f, siteId).hidden, siteName) ?? siteName(siteId) ?? "—")
-    : f.siteIds.map((id) => siteName(id) ?? "—").join(", ") || "no site";
+    : f.siteIds.map((id) => siteName(id) ?? "—").join(", ") || i18n.t("clusters:board.noSite");
 
 function OtherCard({ f, selectedId, siteId, siteName, href }: Common & { f: ClusterFacts }) {
+  const { t } = useTranslation(["clusters", "common"]);
   const lit = !selectedId || selectedId === f.cluster.id;
   const { shown, hidden } = scopeMembers(f, siteId);
   return (
@@ -173,7 +178,7 @@ function OtherCard({ f, selectedId, siteId, siteName, href }: Common & { f: Clus
           <Block key={m.id} host={m} lit end={firstIp(m)} />
         ))}
         {f.members.length === 0 && (
-          <p className="rounded-[10px] border border-dashed border-foreground/[0.1] px-2.5 py-1.5 text-xs text-default-400">No members yet</p>
+          <p className="rounded-[10px] border border-dashed border-foreground/[0.1] px-2.5 py-1.5 text-xs text-default-400">{t("board.noMembers")}</p>
         )}
       </div>
     </div>
@@ -185,15 +190,16 @@ function OtherCard({ f, selectedId, siteId, siteName, href }: Common & { f: Clus
  *  everything that is not that cluster. A site scope draws only the members
  *  at that site, and each cluster says what it left out. */
 export function ClusterBoard({ hypervisors, others, ...common }: Common & { hypervisors: ClusterFacts[]; others: ClusterFacts[] }) {
+  const { t } = useTranslation(["clusters", "common"]);
   const { siteId, siteName } = common;
   return (
     <div className="min-w-0">
       {hypervisors.length > 0 && (
         <>
           <div className="mb-2.5 mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
-            <h2 className={eyebrow}>Hypervisors</h2>
+            <h2 className={eyebrow}>{t("board.hypervisors")}</h2>
             <span className="ml-auto text-xs text-default-400 max-sm:ml-0 max-sm:basis-full">
-              VMs sit on the node they run on, coloured by their own cluster
+              {t("board.hypervisorsHint")}
             </span>
           </div>
           {hypervisors.map((f) => (
@@ -205,7 +211,7 @@ export function ClusterBoard({ hypervisors, others, ...common }: Common & { hype
         <>
           {hypervisors.length > 0 && (
             <div className="mb-2.5 mt-5 flex items-center gap-2">
-              <h2 className={eyebrow}>Other clusters</h2>
+              <h2 className={eyebrow}>{t("board.otherClusters")}</h2>
               <span className="ml-auto font-mono text-xs text-default-400">{others.length}</span>
             </div>
           )}

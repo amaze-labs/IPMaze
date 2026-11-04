@@ -1,1 +1,61 @@
-{}
+{
+  "page": {
+    "loadError": "Couldn't load the inventory",
+    "intro": "What the inventory records only halfway. Nothing here is about the network itself.",
+    "emptyTitle": "Nothing to complete",
+    "emptyDescription": "Every host, appliance and Wi-Fi has what the other pages need.",
+    "showAll": "Show all {{n}}"
+  },
+  "units": {
+    "macs_one": "{{count}} MAC",
+    "macs_other": "{{count}} MACs",
+    "wifis_one": "{{count}} Wi-Fi",
+    "wifis_other": "{{count}} Wi-Fi"
+  },
+  "checks": {
+    "hostSite": {
+      "title": "Hosts with no site",
+      "why": "Left out of every per-site view: the Home, the sites, the ?site= scopes."
+    },
+    "vmPlacement": {
+      "title": "VMs with no node",
+      "why": "Nobody recorded where they run. A VM with nodes but no current one is not a gap."
+    },
+    "staticNoIp": {
+      "title": "Static interfaces with no address",
+      "why": "Static, but no IP: nothing is reserved, published or found by address."
+    },
+    "hostNoAddress": {
+      "title": "Hosts with no address",
+      "why": "No static IP and no DHCP interface: MazeDNS, the inventories and search by IP skip them."
+    },
+    "physicalUnconnected": {
+      "title": "Physical hosts with no connection",
+      "why": "No cable and no Wi-Fi recorded: the cabling view and the path stop at them."
+    },
+    "sharedMac": {
+      "title": "Same MAC on two hosts",
+      "why": "A MAC is not unique in the schema, so a copy-paste slip is never refused."
+    },
+    "applianceMgmt": {
+      "title": "Appliances with no management IP",
+      "why": "Not published, not found by address."
+    },
+    "wifiNoSite": {
+      "title": "Wi-Fi reaching no site",
+      "why": "No network uses it and no AP broadcasts it: it shows up on no site."
+    }
+  },
+  "detail": {
+    "noNetworkInterface": "no interface on a network",
+    "onlyOverlay": "only on an overlay network",
+    "networksAtSites_one": "networks at {{count}} site",
+    "networksAtSites_other": "networks at {{count}} sites",
+    "noEligibleNode": "no eligible node",
+    "noInterfaces": "no interfaces recorded",
+    "noIpNoDhcp": "no IP, no DHCP",
+    "noCableNoWifi": "no cable, no Wi-Fi",
+    "noManagementIp": "no management IP",
+    "noNetworkNoAp": "no network, no AP"
+  }
+}

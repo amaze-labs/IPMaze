@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { Pencil, Trash2, X } from "lucide-react";
+import { Trans, useTranslation } from "react-i18next";
 
 import type { HostOverview } from "@/api/schemas";
 import { ClusterChip } from "@/components/common/ClusterChip";
@@ -9,13 +10,13 @@ import { KindIcon } from "@/components/hosts/parts/HostBits";
 import { Button } from "@/components/ui/Button";
 import type { ClusterFacts } from "@/lib/clusterBoard";
 import { currentNodeId } from "@/lib/hostTree";
-import { plural } from "@/lib/utils";
+import i18n from "@/i18n";
 import { firstIp, Swatch } from "./ClusterBoard";
 
 const kindMix = (members: HostOverview[]) => {
   const physical = members.filter((m) => m.kind === "physical").length;
   const vms = members.length - physical;
-  return [physical && `${physical} physical`, vms && plural(vms, "VM")].filter(Boolean).join(" · ") || "no members";
+  return [physical && i18n.t("clusters:inspector.physical", { count: physical }), vms && i18n.t("common:counts.vms", { count: vms })].filter(Boolean).join(" · ") || i18n.t("clusters:inspector.noMembers");
 };
 
 function Stat({ n, label, className }: { n: number; label: string; className?: string }) {
@@ -48,22 +49,23 @@ export function ClusterInspector({
   onDelete: () => void;
   onClose: () => void;
 }) {
+  const { t } = useTranslation(["clusters", "common"]);
   const where = (m: HostOverview) => {
     if (m.kind === "physical") return m.site_id ? siteName(m.site_id) : null;
-    if (m.parent_host_ids.length === 0) return "not placed";
+    if (m.parent_host_ids.length === 0) return t("inspector.notPlaced");
     const node = currentNodeId(m);
-    return node ? `on ${hostname(node) ?? "—"}` : "node unknown";
+    return node ? t("inspector.onNode", { node: hostname(node) ?? "—" }) : t("inspector.nodeUnknown");
   };
   return (
     <aside
-      aria-label={`Cluster ${f.cluster.name}`}
+      aria-label={t("inspector.label", { name: f.cluster.name })}
       className={`${section} order-first flex min-w-0 flex-col gap-4 p-[18px] xl:sticky xl:top-6 xl:order-none`}
     >
       <div>
         <div className="flex items-center gap-2.5">
           <Swatch id={f.cluster.id} className="h-3 w-3" />
           <h2 className="min-w-0 truncate font-mono text-[22px] font-semibold">{f.cluster.name}</h2>
-          <Button size="sm" variant="ghost" isIconOnly aria-label="Close" className="ml-auto text-default-400" onPress={onClose}>
+          <Button size="sm" variant="ghost" isIconOnly aria-label={t("common:actions.close")} className="ml-auto text-default-400" onPress={onClose}>
             <X size={15} />
           </Button>
         </div>
@@ -71,26 +73,34 @@ export function ClusterInspector({
       </div>
 
       <div className="grid grid-cols-3 gap-2">
-        <Stat n={f.members.length} label="members" />
-        <Stat n={f.guests.length} label="guests" />
-        <Stat n={f.vips.length} label="VIPs" className="text-vip-fg" />
+        <Stat n={f.members.length} label={t("inspector.members")} />
+        <Stat n={f.guests.length} label={t("inspector.guests")} />
+        <Stat n={f.vips.length} label={t("common:entities.vips")} className="text-vip-fg" />
       </div>
 
       {f.runsOn.length > 0 && (
         <p className="text-[12.5px] text-default-500">
-          Runs on{" "}
-          {f.runsOn.map((c) => (
-            <Link key={c.id} to={href(c.id)} className="mr-1 inline-block align-middle">
-              <ClusterChip cluster={c} />
-            </Link>
-          ))}
-          — its members are lit on the board.
+          <Trans
+            t={t}
+            i18nKey="inspector.runsOn"
+            components={{
+              chips: (
+                <span>
+                  {f.runsOn.map((c) => (
+                    <Link key={c.id} to={href(c.id)} className="mr-1 inline-block align-middle">
+                      <ClusterChip cluster={c} />
+                    </Link>
+                  ))}
+                </span>
+              ),
+            }}
+          />
         </p>
       )}
 
       <section>
         <div className="mb-1 flex items-center gap-2">
-          <h3 className={eyebrow}>Members</h3>
+          <h3 className={eyebrow}>{t("inspector.membersTitle")}</h3>
           <span className="ml-auto text-xs text-default-400">{kindMix(f.members)}</span>
         </div>
         {f.members.map((m) => (
@@ -112,12 +122,12 @@ export function ClusterInspector({
             <span className="ml-auto shrink-0 font-mono text-[11.5px] text-default-400">{firstIp(m)}</span>
           </Link>
         ))}
-        {f.members.length === 0 && <p className="py-2 text-[12.5px] text-default-400">No hosts in this cluster yet. Pick them from Edit.</p>}
+        {f.members.length === 0 && <p className="py-2 text-[12.5px] text-default-400">{t("inspector.noHosts")}</p>}
       </section>
 
       <section>
         <div className="mb-1 flex items-center gap-2">
-          <h3 className={eyebrow}>VIPs</h3>
+          <h3 className={eyebrow}>{t("common:entities.vips")}</h3>
           <span className="ml-auto font-mono text-xs text-default-400">{f.vips.length}</span>
         </div>
         {f.vips.map((v) => (
@@ -132,18 +142,18 @@ export function ClusterInspector({
             </span>
           </Link>
         ))}
-        {f.vips.length === 0 && <p className="py-2 text-[12.5px] text-default-400">No VIP floats on this cluster.</p>}
+        {f.vips.length === 0 && <p className="py-2 text-[12.5px] text-default-400">{t("inspector.noVips")}</p>}
       </section>
 
       <div className="flex gap-2">
         <ReadOnlyTooltip show={!canWrite}>
           <Button variant="outline" size="sm" startContent={<Pencil size={13} />} isDisabled={!canWrite} onPress={onEdit}>
-            Edit
+            {t("common:actions.edit")}
           </Button>
         </ReadOnlyTooltip>
         <ReadOnlyTooltip show={!canWrite}>
           <Button variant="danger-soft" size="sm" startContent={<Trash2 size={13} />} isDisabled={!canWrite} onPress={onDelete}>
-            Delete
+            {t("common:actions.delete")}
           </Button>
         </ReadOnlyTooltip>
       </div>
