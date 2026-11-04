@@ -198,15 +198,16 @@ function systemTheme(): ThemeMode {
   return window.matchMedia(DARK_QUERY).matches ? "dark" : "light";
 }
 
-// Anything but an explicit "light" / "system" stays dark: that was the
-// default before "system" existed, so an empty or old value keeps it.
+// A browser with no stored pick follows the device (#324). An explicit
+// "light" / "dark" is kept; a browser that ever opened IPMaze holds one
+// already, since the effect below writes the preference on the first load.
 function readInitialPreference(): ThemePreference {
-  if (typeof window === "undefined") return "dark";
+  if (typeof window === "undefined") return "system";
   try {
     const stored = window.localStorage.getItem(THEME_KEY);
-    return stored === "light" || stored === "system" ? stored : "dark";
+    return stored === "light" || stored === "dark" ? stored : "system";
   } catch {
-    return "dark";
+    return "system";
   }
 }
 
