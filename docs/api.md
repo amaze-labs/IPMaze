@@ -103,9 +103,11 @@ Workspace admin (a browser session or a personal token; a service token can't):
 
 | Route | |
 | --- | --- |
-| `POST /api/tenants/{id}/invitations` | `{"identifier": "bob", "role": "viewer"}`, a username or an email. Always `201` with the same shape whether the account exists or not; `409` if that person is already a member. 10 a minute per admin. |
+| `POST /api/tenants/{id}/invitations` | `{"identifier": "bob", "role": "viewer"}`, a username or an email. Always `201` with the same shape whether the account exists or not; `409` if that person is already a member; `422` for an unknown role or a blank identifier; `429` past 10 a minute per admin. |
 | `GET /api/tenants/{id}/invitations` | the pending ones |
 | `DELETE /api/tenants/{id}/invitations/{invitation_id}` | cancel |
+
+All three answer `403` to someone who isn't an admin of the workspace.
 
 The invited person, signed in:
 
@@ -114,6 +116,9 @@ The invited person, signed in:
 | `GET /api/invitations` | invitations waiting for you |
 | `POST /api/invitations/{id}/accept` | join with the invitation's role |
 | `POST /api/invitations/{id}/decline` | |
+
+Accept and decline answer `404` when the invitation isn't yours, or is gone:
+cancelled, expired, or already accepted or declined.
 
 Emailed link (the token goes in the JSON body, not the URL; 10 a minute per
 IP; an invalid or expired one is `400`):

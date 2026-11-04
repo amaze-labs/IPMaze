@@ -181,11 +181,12 @@ accepting:
 #### Invitations
 
 An invitation is pending until the person accepts or declines it, and expires
-after 7 days. The invited person sees it in the workspace switcher (a badge,
-and a row at the top of its menu with *Accept* and *Decline*). When SMTP is
-configured (see [`configuration.md`](configuration.md)), the same invitation
-is also emailed as a link to `/invite`. Opening it signed in joins that
-account. If the invitation names one account, only that account can accept it.
+after 7 days. The invited person sees it in the workspace switcher: a badge,
+and a *Pending invitations* row at the top of its menu that opens a window
+with *Accept* and *Decline* for each one. The same invitation is also
+emailed as a link to `/invite` when there is an address to send it to and
+SMTP is set (see [`configuration.md`](configuration.md)). Opening it signed
+in joins that account. If the invitation names one account, only that account can accept it.
 
 The answer to an invitation never says whether the username or email exists.
 The admin sees what they typed, in *Pending invitations*, until the person
