@@ -1,1 +1,315 @@
-{}
+{
+  "port": {
+    "name": "Port {{n}}",
+    "nameInline": "port {{n}}"
+  },
+  "layout": {
+    "problem": {
+      "empty": "Add at least one block, or reset to the default drawing.",
+      "whole": "Block {{n}}: ports must be whole numbers.",
+      "range": "Block {{n}}: ports go from 0 to 65535.",
+      "reversed": "Block {{n}}: the first port is after the last.",
+      "overlap": "Blocks {{a}} and {{b}} cover the same port.",
+      "max": "A front panel holds at most {{max}} ports."
+    },
+    "presets": {
+      "default": {
+        "label": "Two rows",
+        "hint": "odd on top · the default"
+      },
+      "blocks12": {
+        "label": "Blocks of 12",
+        "hint": "6 × 2, a gap every 12"
+      },
+      "blocks8": {
+        "label": "Blocks of 8",
+        "hint": "4 × 2, a gap every 8"
+      },
+      "single": {
+        "label": "Single row",
+        "hint": "1 → N left to right"
+      }
+    },
+    "itsBond": "its bond",
+    "consequence": {
+      "cabledBond": "{{name}} is cabled to {{peer}} and will be disconnected; it leaves bond {{bond}}.",
+      "cabled": "{{name}} is cabled to {{peer}} and will be disconnected.",
+      "bond": "{{name}} is in bond {{bond}} and leaves it."
+    },
+    "status": {
+      "new": "{{n}} new",
+      "removed": "{{n}} removed"
+    },
+    "title": "Front panel layout",
+    "noPortsYet": "no ports yet",
+    "preview": "Preview",
+    "emptyPreview": "No ports yet. Pick how many and a starting point below, or add a block: its range becomes the ports.",
+    "scroll": "scroll →",
+    "deletedOnSave": "Not in any block, deleted on save: <mono>{{ranges}}</mono>.",
+    "dashedNew": "Dashed ports are new: they are created on save.",
+    "splitHint": "Point between two columns and click + to start a new block there.",
+    "startFrom": "Start from",
+    "clientPorts": "Client ports",
+    "ports": "Ports",
+    "numberOfPorts": "Number of ports",
+    "blocks": "Blocks, left to right",
+    "addBlock": "Add block",
+    "block": {
+      "first": "Block {{n}} first port",
+      "last": "Block {{n}} last port",
+      "rows": "Block {{n}} rows",
+      "oneRow": "1 row",
+      "twoRows": "2 rows",
+      "sits": "Block {{n}} sits",
+      "top": "Top",
+      "middle": "Middle",
+      "bottom": "Bottom",
+      "numbering": "Block {{n}} numbering",
+      "oneOverTwo": "1 over 2",
+      "twoOverOne": "2 over 1",
+      "oneToN": "1 → N",
+      "gapAfter": "Gap after",
+      "remove": "Remove block {{n}}",
+      "newRanges": "New <mono>{{ranges}}</mono>",
+      "newSpeed": "Block {{n}} new ports' speed",
+      "newMedia": "Block {{n}} new ports' media",
+      "newPoe": "Block {{n}} new ports' PoE"
+    },
+    "noBlock": "No block: add one, or start from a preset.",
+    "help": "The ranges are the appliance's ports: a number inside a block gets a port on save, with the speed, media and PoE set on that block; a port outside every block is deleted. Each port stays editable afterwards, from its inspector. A management port (role MGMT) gets a block of its own, one row, in the middle.",
+    "reset": "Reset<wide> to default</wide>",
+    "save": "Save layout",
+    "confirm": {
+      "title_one": "Delete {{count}} port?",
+      "title_other": "Delete {{count}} ports?",
+      "body": "Outside every block, so this save deletes <mono>{{ranges}}</mono>.",
+      "ok": "Save and delete"
+    }
+  },
+  "kind": {
+    "router": "Router",
+    "switch": "Switch",
+    "ap": "AP"
+  },
+  "kindPlural": {
+    "router": "Routers",
+    "switch": "Switches",
+    "ap": "APs"
+  },
+  "syncedFrom": "Synced from {{source}}",
+  "address": {
+    "dhcp": "Address assigned by DHCP",
+    "none": "No address"
+  },
+  "card": {
+    "noManagementIp": "no management IP",
+    "broadcastsNothing": "Broadcasts nothing recorded",
+    "uplinkTo": "uplink → {{peer}}",
+    "uplinkToMarkup": "uplink → <mono>{{peer}}</mono>",
+    "uplinkNotConnected": "uplink not connected",
+    "portsInUse": "<mono>{{used}}/{{total}}</mono> ports in use"
+  },
+  "panel": {
+    "up": "UP",
+    "tipNew": "New: created on save",
+    "lag": "LAG {{name}}",
+    "aria": {
+      "new": "{{spec}}: new, created on save",
+      "connected": "{{spec}}: connected to {{peer}}",
+      "connectedAddr": "{{spec}}: connected to {{peer}}, {{addr}}",
+      "free": "{{spec}}: free"
+    },
+    "noPorts": "No ports recorded.",
+    "splitAfter": "Split the block after port {{n}}",
+    "gapAfter": "Gap after port {{n}}"
+  },
+  "legend": {
+    "toHost": "to a host",
+    "toAppliance": "to an appliance",
+    "free": "free"
+  },
+  "inspector": {
+    "free": "free",
+    "primary": "primary",
+    "editBond": "Edit bond",
+    "connectBond": "Connect bond",
+    "deleteBond": "Delete bond",
+    "empty": "Point at a port to see what is plugged in.",
+    "emptyHint": "Click it to open it here; shift-click more to bond them.",
+    "closePort": "Close port",
+    "media": "Media",
+    "yes": "yes",
+    "no": "no",
+    "connectedTo": "Connected to",
+    "freeLine": "Free.",
+    "editPort": "Edit port"
+  },
+  "selection": {
+    "aBond": "a bond",
+    "title_one": "{{count}} port selected",
+    "title_other": "{{count}} ports selected",
+    "clear": "Clear the selection",
+    "unselect": "Unselect {{port}}",
+    "alreadyIn": "{{port}} is already in {{bond}}",
+    "oneBond": "{{list}}. A port is in one bond at most.",
+    "order": "In this order: the first is the primary of an active-backup bond.",
+    "bond_one": "Bond {{count}} port",
+    "bond_other": "Bond {{count}} ports"
+  },
+  "preview": {
+    "emptyHost": "No connections yet. Cable an interface or create a bond to see the preview.",
+    "emptyAppliance": "No connections yet. Cable a port or create a bond to see the preview.",
+    "aria": "Connection preview",
+    "kind": {
+      "host": "host",
+      "appliance": "appliance"
+    },
+    "otherInterfaces_one": "+ {{count}} other interface (not connected)",
+    "otherInterfaces_other": "+ {{count}} other interfaces (not connected)",
+    "otherPorts_one": "+ {{count}} other port (not connected)",
+    "otherPorts_other": "+ {{count}} other ports (not connected)"
+  },
+  "connect": {
+    "hostFallback": "host",
+    "title": "Connect port",
+    "to": "Connect to",
+    "hostInterface": "Host interface",
+    "appliancePort": "Appliance port",
+    "selectInterface": "Select a host interface",
+    "noFreeInterfaces": "No free interfaces",
+    "kind": {
+      "router": "router",
+      "switch": "switch",
+      "ap": "ap"
+    },
+    "selectAppliance": "Select an appliance",
+    "noOtherAppliances": "No other appliances",
+    "selectPort": "Select a port",
+    "noFreePorts": "No free ports on this appliance",
+    "hiddenNote": "Already-connected ports and interfaces are hidden."
+  },
+  "role": {
+    "access": "Access",
+    "uplink": "Uplink",
+    "wan": "WAN",
+    "mgmt": "Management"
+  },
+  "portForm": {
+    "max120": "Max 120 characters",
+    "number": "Port number",
+    "numberIntrinsic": "Built into the access point.",
+    "numberLayout": "Set by the front-panel layout.",
+    "optional": "(optional)",
+    "speed": "Speed",
+    "poeCopperOnly": "PoE · copper only",
+    "saveChanges": "Save changes"
+  },
+  "form": {
+    "nameRequired": "Name is required",
+    "max500": "Max 500 characters",
+    "siteRequired": "Site is required",
+    "max45": "Max 45 characters",
+    "macInvalid": "Must be a valid MAC address",
+    "lostMgmtNetwork": "Management network · {{subnet}}",
+    "conflict": "An appliance with this name already exists.",
+    "editTitle": "Edit appliance",
+    "newTitle": "New appliance",
+    "newContext": "A router, a switch or an access point at one site",
+    "identity": "Identity",
+    "type": "Type",
+    "applianceType": "Appliance type",
+    "kind": {
+      "router": "Router",
+      "switch": "Switch",
+      "ap": "Access point"
+    },
+    "selectSite": "Select a site",
+    "noSites": "No sites yet — create one first",
+    "management": "Management",
+    "managementIp": "Management IP",
+    "managementMac": "Management MAC",
+    "managementNetwork": "Management network",
+    "noManagementNetwork": "No management network",
+    "noNetworks": "No networks yet",
+    "networksBroadcast": "Networks broadcast",
+    "optionalMany": "(optional, select one or more)",
+    "wifiNetworks": "Wi-Fi networks",
+    "addWifi": "Add a Wi-Fi…",
+    "noWifis": "No Wi-Fi networks yet",
+    "portsNext": "Ports come next.",
+    "portsNextBody": "Once it is created, its front-panel layout opens: the blocks you draw there become its ports.",
+    "apUplinkBuiltIn": "An access point's uplink is built in.",
+    "editedOnPage": "Ports, cables and bonds are edited on the appliance page.",
+    "editLayout": "Edit layout",
+    "create": "Create appliance"
+  },
+  "list": {
+    "loadError": "Couldn't load the appliances",
+    "emptyTitle": "No appliances yet",
+    "emptyBody": "Routers, switches and access points, with their ports and what is cabled to them.",
+    "add": "Add appliance",
+    "filterSite": "Filter by site",
+    "allSites": "All sites",
+    "kind": "Kind",
+    "pluralNoun": "appliances",
+    "noMatchHint": "Nothing matches these filters.",
+    "clearFilters": "Clear filters"
+  },
+  "detail": {
+    "pinnedHere": "pinned here",
+    "anyAp": "any AP",
+    "loadError": "Couldn't load this appliance",
+    "applianceFallback": "appliance",
+    "printLabel": "Print label",
+    "count": {
+      "ssids_one": "SSID",
+      "ssids_other": "SSIDs",
+      "wifiClients_one": "Wi-Fi client",
+      "wifiClients_other": "Wi-Fi clients",
+      "portsInUse": "ports in use",
+      "toHosts": "to hosts",
+      "toAppliances": "to appliances"
+    },
+    "answer": {
+      "ssidCount_one": "{{count}} SSID",
+      "ssidCount_other": "{{count}} SSIDs",
+      "clientCount_one": "{{count}} recorded client",
+      "clientCount_other": "{{count}} recorded clients",
+      "apUplinked": "Broadcasts {{ssids}}, uplinked to <b>{{peer}}</b>.",
+      "apNoUplink": "Broadcasts {{ssids}}, uplink not connected.",
+      "apClientsUplinked": "Broadcasts {{ssids}} to {{clients}}, uplinked to <b>{{peer}}</b>.",
+      "apClientsNoUplink": "Broadcasts {{ssids}} to {{clients}}, uplink not connected.",
+      "ports": "{{used}} of {{ports}} in use.",
+      "portsUplinked": "{{used}} of {{ports}} in use, uplinked to <b>{{peer}}</b>.",
+      "portsManaged": "{{used}} of {{ports}} in use, managed at <mono>{{ip}}</mono>.",
+      "portsUplinkedManaged": "{{used}} of {{ports}} in use, uplinked to <b>{{peer}}</b>, managed at <mono>{{ip}}</mono>."
+    },
+    "frontPanel": "Front panel",
+    "frontPanelHint": "{{ports}} · point at one for what is plugged in",
+    "selectPorts": "Select ports",
+    "noPorts": "No ports yet. Draw the front panel: its blocks are the ports, created when you save it.",
+    "free": "Free: <mono>{{ranges}}</mono>",
+    "noHost": "No host plugged in.",
+    "notConnected": "Not connected.",
+    "none": "None.",
+    "broadcasts": "Broadcasts",
+    "noWifi": "No Wi-Fi recorded. Pick them from Edit.",
+    "wifiClients": "Wi-Fi clients",
+    "noClients": "No client recorded. Connect a host's interface to one of its Wi-Fis from the host page.",
+    "printExtra": "Model and description",
+    "bondDelete": {
+      "title": "Delete bond <mono>{{name}}</mono>?",
+      "body": "Its {{ports}} are ungrouped. The cables on them stay.",
+      "bodyUnknown": "Its ports are ungrouped. The cables on them stay."
+    },
+    "disconnect": {
+      "title": "Disconnect {{port}}?",
+      "body": "The cable to <mono>{{peer}}</mono> is removed. Both ends stay; only the link is gone."
+    },
+    "delete": {
+      "title": "Delete <mono>{{name}}</mono>?",
+      "body": "Its ports and every cable plugged into them are removed; the hosts on the other end stay. This action cannot be undone.",
+      "ok": "Delete appliance"
+    }
+  }
+}

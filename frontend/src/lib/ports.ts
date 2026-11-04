@@ -1,4 +1,5 @@
 import type { AppliancePort, ApplianceKind } from "@/api/schemas";
+import i18n from "@/i18n";
 
 /** An access point's uplink is intrinsic (created with the AP, not
  *  deletable) and lives at port number 0 — see the backend's
@@ -37,8 +38,8 @@ export function portName(
   opts: { lower?: boolean } = {},
 ): string {
   if (port.label) return port.label;
-  const base = isIntrinsicUplink(port, applianceKind) ? "Uplink" : `Port ${port.number}`;
-  return opts.lower ? base.toLowerCase() : base;
+  if (isIntrinsicUplink(port, applianceKind)) return opts.lower ? "uplink" : "Uplink";
+  return i18n.t(opts.lower ? "appliances:port.nameInline" : "appliances:port.name", { n: port.number });
 }
 
 /** `portName` for the flat cable shapes (`CabledTo`, `PortPeer`), which

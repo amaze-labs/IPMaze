@@ -1,4 +1,5 @@
 import { memo, useState, type MouseEvent } from "react";
+import { Trans, useTranslation } from "react-i18next";
 import { Link, useNavigate } from "react-router-dom";
 import { Check, Copy, LaptopMinimal, LockOpen, MapPin, Network as NetworkIcon, Pencil, QrCode, Router } from "lucide-react";
 
@@ -21,7 +22,8 @@ const stop = (e: MouseEvent) => e.stopPropagation();
 
 /** Where it reaches: each site with a glyph per path (AP, network). */
 function Reach({ o }: { o: WifiOverview }) {
-  if (o.sites.length === 0) return <span className="text-default-400">no site</span>;
+  const { t } = useTranslation("wifis");
+  if (o.sites.length === 0) return <span className="text-default-400">{t("card.noSite")}</span>;
   return (
     <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5">
       {o.sites.map((s, i) => (
@@ -31,8 +33,8 @@ function Reach({ o }: { o: WifiOverview }) {
             {s.name}
           </Link>
           <span className="inline-flex gap-0.5 text-default-400">
-            {s.via_ap_ids.length > 0 && <Router size={11} aria-label="via an AP" />}
-            {s.via_network_ids.length > 0 && <NetworkIcon size={11} aria-label="via a network" />}
+            {s.via_ap_ids.length > 0 && <Router size={11} aria-label={t("card.viaAp")} />}
+            {s.via_network_ids.length > 0 && <NetworkIcon size={11} aria-label={t("card.viaNetwork")} />}
           </span>
         </span>
       ))}
@@ -42,7 +44,8 @@ function Reach({ o }: { o: WifiOverview }) {
 
 /** The networks mapped to it: where its traffic lands. */
 function Networks({ o }: { o: WifiOverview }) {
-  if (o.networks.length === 0) return <span className="text-default-400">no network mapped</span>;
+  const { t } = useTranslation("wifis");
+  if (o.networks.length === 0) return <span className="text-default-400">{t("card.noNetwork")}</span>;
   return (
     <span className="min-w-0 truncate">
       {o.networks.map((n, i) => (
@@ -57,6 +60,7 @@ function Networks({ o }: { o: WifiOverview }) {
 }
 
 export const WifiCard = memo(function WifiCard({ wifi, overview, canWrite, onJoin, onEdit }: WifiCardProps) {
+  const { t } = useTranslation(["wifis", "common"]);
   const navigate = useNavigate();
   const [copied, setCopied] = useState(false);
   const open = () => {
@@ -102,19 +106,21 @@ export const WifiCard = memo(function WifiCard({ wifi, overview, canWrite, onJoi
 
         {overview && (
           <div className="grid grid-cols-[14px_minmax(0,1fr)] items-center gap-x-[9px] gap-y-[7px] text-[13px]">
-            <MapPin size={14} className="text-default-400" aria-label="Reaches" />
+            <MapPin size={14} className="text-default-400" aria-label={t("card.reaches")} />
             <Reach o={overview} />
-            <NetworkIcon size={14} className="text-default-400" aria-label="Networks" />
+            <NetworkIcon size={14} className="text-default-400" aria-label={t("common:entities.networks")} />
             <Networks o={overview} />
             <Router size={14} className="text-default-400" aria-hidden />
             <span className="min-w-0 truncate text-xs text-default-400">
               {overview.aps.length > 0 ? (
-                <>
-                  Broadcast by{" "}
-                  <span className="font-mono text-default-500">{overview.aps.map((a) => a.name).join(", ")}</span>
-                </>
+                <Trans
+                  t={t}
+                  i18nKey="card.broadcastBy"
+                  values={{ aps: overview.aps.map((a) => a.name).join(", ") }}
+                  components={{ mono: <span className="font-mono text-default-500" /> }}
+                />
               ) : (
-                "No AP recorded broadcasting it"
+                t("card.noAp")
               )}
             </span>
             {/* Clients are recorded by hand (#204): a line only when there are some. */}
@@ -122,8 +128,12 @@ export const WifiCard = memo(function WifiCard({ wifi, overview, canWrite, onJoi
               <>
                 <LaptopMinimal size={14} className="text-default-400" aria-hidden />
                 <span className="text-xs text-default-500">
-                  <span className="font-mono">{overview.clients.length}</span> recorded{" "}
-                  {overview.clients.length === 1 ? "client" : "clients"}
+                  <Trans
+                    t={t}
+                    i18nKey="card.clients"
+                    count={overview.clients.length}
+                    components={{ mono: <span className="font-mono" /> }}
+                  />
                 </span>
               </>
             )}
@@ -139,15 +149,15 @@ export const WifiCard = memo(function WifiCard({ wifi, overview, canWrite, onJoi
           startContent={<QrCode size={13} />}
           onPress={() => onJoin(wifi)}
         >
-          Show to join
+          {t("card.showToJoin")}
         </Button>
         {wifi.password ? (
           <Button size="sm" variant="outline" startContent={copied ? <Check size={13} /> : <Copy size={13} />} onPress={copy}>
-            {copied ? "Copied" : "Copy password"}
+            {copied ? t("common:actions.copied") : t("card.copyPassword")}
           </Button>
         ) : (
           <Button size="sm" variant="outline" isDisabled startContent={<LockOpen size={13} />}>
-            No password
+            {t("card.noPassword")}
           </Button>
         )}
         {canWrite && (
@@ -155,7 +165,7 @@ export const WifiCard = memo(function WifiCard({ wifi, overview, canWrite, onJoi
             size="sm"
             variant="ghost"
             isIconOnly
-            aria-label={`Edit ${wifi.ssid}`}
+            aria-label={t("card.edit", { ssid: wifi.ssid })}
             className="ml-auto text-default-400"
             onPress={() => onEdit(wifi)}
           >

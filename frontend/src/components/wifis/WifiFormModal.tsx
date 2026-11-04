@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useForm, Controller, useWatch } from "react-hook-form";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Check, Copy, Eye, EyeOff } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 import {
   Wifi,
@@ -81,6 +82,7 @@ export function WifiFormModal({
   wifi,
   onCreated,
 }: WifiFormModalProps) {
+  const { t } = useTranslation(["wifis", "common"]);
   const queryClient = useQueryClient();
   const { canWrite } = useTenant();
   const isEdit = !!wifi;
@@ -111,7 +113,7 @@ export function WifiFormModal({
   // saved as is, so say why up front instead of on submit.
   const securityHint =
     !hasPassword && !!security
-      ? `${security} needs a password: enter it, or choose Open.`
+      ? t("form.securityNeedsPassword", { security })
       : undefined;
 
   const [showPw, setShowPw] = useState(false);
@@ -148,12 +150,12 @@ export function WifiFormModal({
       {(close) => (
         <>
           <ModalHeader
-            title={isEdit ? "Edit Wi-Fi" : "New Wi-Fi"}
+            title={isEdit ? t("form.editTitle") : t("form.newTitle")}
             context={
               isEdit ? (
                 <span className="font-mono">{wifi!.ssid}</span>
               ) : (
-                "A wireless network to join"
+                t("form.newContext")
               )
             }
           />
@@ -173,10 +175,10 @@ export function WifiFormModal({
                   control={control}
                   name="ssid"
                   rules={{
-                    required: "SSID is required",
+                    required: t("form.ssidRequired"),
                     validate: (v) =>
                       new TextEncoder().encode(v).length <= 32 ||
-                      "SSID must be at most 32 bytes UTF-8",
+                      t("form.ssidTooLong"),
                   }}
                   render={({ field }) => (
                     <TextInput
@@ -197,9 +199,9 @@ export function WifiFormModal({
               {/* Description */}
               <div>
                 <label htmlFor="wifi-description" className={fieldLabel}>
-                  Description{" "}
+                  {t("common:fields.description")}{" "}
                   <span className={fieldLabelSuffix}>
-                    (optional)
+                    {t("form.optional")}
                   </span>
                 </label>
                 <Controller
@@ -209,7 +211,7 @@ export function WifiFormModal({
                     <TextAreaInput
                       {...field}
                       id="wifi-description"
-                      aria-label="Description"
+                      aria-label={t("common:fields.description")}
                       minRows={2}
                     />
                   )}
@@ -219,9 +221,9 @@ export function WifiFormModal({
               {/* Password */}
               <div>
                 <label htmlFor="wifi-password" className={fieldLabel}>
-                  Password{" "}
+                  {t("join.password")}{" "}
                   <span className={fieldLabelSuffix}>
-                    (optional)
+                    {t("form.optional")}
                   </span>
                 </label>
                 <Controller
@@ -231,7 +233,7 @@ export function WifiFormModal({
                     validate: (v, values) =>
                       !!v ||
                       !values.security ||
-                      "Enter the password, or set Security to Open",
+                      t("form.passwordRequired"),
                   }}
                   render={({ field }) => (
                     <TextInput
@@ -242,7 +244,7 @@ export function WifiFormModal({
                       }}
                       id="wifi-password"
                       type={showPw ? "text" : "password"}
-                      aria-label="Password"
+                      aria-label={t("join.password")}
                       autoComplete="off"
                       isInvalid={!!errors.password}
                       errorMessage={errors.password?.message}
@@ -260,8 +262,8 @@ export function WifiFormModal({
                             }}
                             disabled={!field.value}
                             className="text-default-400 hover:text-default-200 transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
-                            aria-label="Copy password"
-                            title="Copy password"
+                            aria-label={t("card.copyPassword")}
+                            title={t("card.copyPassword")}
                           >
                             {pwCopied ? (
                               <Check size={16} className="text-success" />
@@ -274,7 +276,7 @@ export function WifiFormModal({
                             onClick={() => setShowPw((v) => !v)}
                             className="text-default-400 hover:text-default-200 transition-colors"
                             aria-label={
-                              showPw ? "Hide password" : "Show password"
+                              showPw ? t("form.hidePassword") : t("form.showPassword")
                             }
                           >
                             {showPw ? <EyeOff size={16} /> : <Eye size={16} />}
@@ -290,7 +292,7 @@ export function WifiFormModal({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label htmlFor="wifi-security" className={fieldLabel}>
-                    Security
+                    {t("toolbar.security")}
                   </label>
                   <Controller
                     control={control}
@@ -299,12 +301,12 @@ export function WifiFormModal({
                       validate: (v, values) =>
                         !values.password ||
                         !!v ||
-                        "Pick a security type when a password is set",
+                        t("form.securityRequired"),
                     }}
                     render={({ field }) => (
                       <SelectInput
                         id="wifi-security"
-                        aria-label="Security"
+                        aria-label={t("toolbar.security")}
                         value={field.value || OPEN}
                         onChange={(k) => {
                           field.onChange(k == null || k === OPEN ? "" : String(k));
@@ -314,7 +316,7 @@ export function WifiFormModal({
                         errorMessage={errors.security?.message}
                         description={errors.security ? undefined : securityHint}
                       >
-                        <SelectItem key={OPEN} id={OPEN} textValue="Open" />
+                        <SelectItem key={OPEN} id={OPEN} textValue={t("security.open")} />
                         {WIFI_SECURITY.map((s) => (
                           <SelectItem key={s} id={s} textValue={s} />
                         ))}
@@ -324,7 +326,7 @@ export function WifiFormModal({
                 </div>
                 <div>
                   <label htmlFor="wifi-bands" className={fieldLabel}>
-                    Bands
+                    {t("form.bands")}
                   </label>
                   <Controller
                     control={control}
@@ -332,7 +334,7 @@ export function WifiFormModal({
                     render={({ field }) => (
                       <SelectInput
                         id="wifi-bands"
-                        aria-label="Bands"
+                        aria-label={t("form.bands")}
                         placeholder="2.4 / 5 / 6 GHz"
                         selectionMode="multiple"
                         value={field.value}
@@ -354,7 +356,7 @@ export function WifiFormModal({
 
           <ModalFooter>
             <Button variant="outline" onPress={close}>
-              Cancel
+              {t("common:actions.cancel")}
             </Button>
             <ReadOnlyTooltip show={!canWrite}>
               <Button
@@ -364,7 +366,7 @@ export function WifiFormModal({
                 isLoading={isSubmitting || mutation.isPending}
                 isDisabled={!canWrite}
               >
-                {isEdit ? "Save changes" : "Create Wi-Fi"}
+                {isEdit ? t("form.saveChanges") : t("form.create")}
               </Button>
             </ReadOnlyTooltip>
           </ModalFooter>

@@ -1,1 +1,112 @@
-{}
+{
+  "security": {
+    "open": "Open",
+    "openChip": "open"
+  },
+  "toolbar": {
+    "security": "Security",
+    "sort": "Sort",
+    "sortLabel": "Sort Wi-Fi",
+    "filterSite": "Filter by site",
+    "allSites": "All sites",
+    "band": "Band"
+  },
+  "join": {
+    "joinSsid": "Join {{ssid}}",
+    "title": "Join Wi-Fi",
+    "titleWith": "Join Wi-Fi · {{description}}",
+    "qr": "QR code to join {{ssid}}",
+    "password": "Password",
+    "noPassword": "None — it is an open network",
+    "colours": "Digits in <cyan>cyan</cyan>, symbols in <pink>pink</pink>, so it reads aloud without mistakes."
+  },
+  "card": {
+    "noSite": "no site",
+    "viaAp": "via an AP",
+    "viaNetwork": "via a network",
+    "noNetwork": "no network mapped",
+    "reaches": "Reaches",
+    "broadcastBy": "Broadcast by <mono>{{aps}}</mono>",
+    "noAp": "No AP recorded broadcasting it",
+    "clients_one": "<mono>{{count}}</mono> recorded client",
+    "clients_other": "<mono>{{count}}</mono> recorded clients",
+    "showToJoin": "Show to join",
+    "copyPassword": "Copy password",
+    "noPassword": "No password",
+    "edit": "Edit {{ssid}}"
+  },
+  "form": {
+    "securityNeedsPassword": "{{security}} needs a password: enter it, or choose Open.",
+    "editTitle": "Edit Wi-Fi",
+    "newTitle": "New Wi-Fi",
+    "newContext": "A wireless network to join",
+    "ssidRequired": "SSID is required",
+    "ssidTooLong": "SSID must be at most 32 bytes UTF-8",
+    "optional": "(optional)",
+    "passwordRequired": "Enter the password, or set Security to Open",
+    "hidePassword": "Hide password",
+    "showPassword": "Show password",
+    "securityRequired": "Pick a security type when a password is set",
+    "bands": "Bands",
+    "saveChanges": "Save changes",
+    "create": "Create Wi-Fi",
+    "noWifisYet": "No Wi-Fi networks yet"
+  },
+  "print": {
+    "steps": {
+      "camera": "Open the camera",
+      "point": "Point it at the code",
+      "tap": "Tap to join"
+    },
+    "scanForPassword": "Scan the code — the password is in it",
+    "marks": "Digits <u>underlined</u>, symbols <shade>shaded</shade>.",
+    "openNetwork": "Open network",
+    "printed": "Printed {{date}}",
+    "title": "Print join sheet",
+    "onThePage": "On the page",
+    "clear": "Password in clear",
+    "clearOn": "Anyone who reads the page can type it.",
+    "clearOff": "Left off: the QR code, which carries it, is the only way in.",
+    "hint": "One A4 page, black on white. In the print dialog pick no margins; to print it smaller, scale it there."
+  },
+  "list": {
+    "loadError": "Couldn't load Wi-Fi networks",
+    "emptyBody": "Add an SSID, then map the networks it feeds and tick it on the APs that broadcast it.",
+    "add": "Add Wi-Fi",
+    "overviewError": "Couldn't load where each Wi-Fi reaches: sites, networks and APs are not shown.",
+    "pluralNoun": "Wi-Fi networks",
+    "noMatchHint": "Nothing matches these filters.",
+    "clearFilters": "Clear filters",
+    "legendAp": "reaches the site via an AP that broadcasts it",
+    "legendNetwork": "via a network mapped to it"
+  },
+  "detail": {
+    "howToJoin": "How to join",
+    "showSsid": "Show {{ssid}} to join",
+    "revealPassword": "Reveal password",
+    "via": "via <mono>{{what}}</mono>",
+    "noApLower": "no AP recorded broadcasting it",
+    "loadError": "Couldn't load this Wi-Fi",
+    "noSite": "No site",
+    "noSiteBody": "No AP broadcasts it and no network is mapped to it.",
+    "overviewError": "Couldn't load where this Wi-Fi reaches",
+    "networks": "Networks it feeds",
+    "openNetworks": "Open in Networks",
+    "vlan": "VLAN {{vlan}}",
+    "noNetworks": "No network is mapped to {{ssid}}. Map its subnet in Networks › Edit › Wi-Fi.",
+    "broadcastBy": "Broadcast by",
+    "openAppliances": "Open in Appliances",
+    "accessPoint": "access point",
+    "mgmt": "· mgmt <mono>{{ip}}</mono>",
+    "noAps": "No access point is recorded broadcasting {{ssid}}. Tick it on the AP in Appliances.",
+    "clients": "Clients",
+    "pinnedTo": "pinned to <link>{{ap}}</link>",
+    "anyAp": "any AP",
+    "noClients": "No client recorded. Connect a host's interface on one of its networks from the host page.",
+    "delete": {
+      "title": "Delete <mono>{{ssid}}</mono>?",
+      "body": "Networks mapped to it keep their addresses but lose the link, and the APs that broadcast it stop listing it. This action cannot be undone.",
+      "ok": "Delete Wi-Fi"
+    }
+  }
+}

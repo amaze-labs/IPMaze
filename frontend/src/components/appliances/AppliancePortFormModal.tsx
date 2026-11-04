@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
 import { z } from "zod";
 
 import {
@@ -29,6 +30,7 @@ import {
   fieldLabelSuffix,
 } from "@/components/ui/fields";
 import { Modal, ModalBody, ModalFooter, ModalHeader } from "@/components/ui/Modal";
+import i18n from "@/i18n";
 import { isIntrinsicUplink, portName } from "@/lib/ports";
 
 interface AppliancePortFormModalProps {
@@ -44,15 +46,8 @@ interface AppliancePortFormModalProps {
   port: AppliancePort | null;
 }
 
-const ROLE_LABEL: Record<PortRole, string> = {
-  access: "Access",
-  uplink: "Uplink",
-  wan: "WAN",
-  mgmt: "Management",
-};
-
 const FormSchema = z.object({
-  label: z.string().max(120, "Max 120 characters"),
+  label: z.string().max(120, { error: () => i18n.t("appliances:portForm.max120") }),
   speed: z.string(),
   media: z.string(),
   role: z.enum(PORT_ROLES),
@@ -85,6 +80,7 @@ export function AppliancePortFormModal({
   applianceKind,
   port,
 }: AppliancePortFormModalProps) {
+  const { t } = useTranslation(["appliances", "common"]);
   const queryClient = useQueryClient();
   const { canWrite } = useTenant();
   // The AP's built-in uplink keeps port 0 / role uplink (the API refuses a
@@ -160,7 +156,7 @@ export function AppliancePortFormModal({
       {(close) => (
         <>
           <ModalHeader
-            title="Edit port"
+            title={t("inspector.editPort")}
             context={
               port && (
                 <>
@@ -184,25 +180,25 @@ export function AppliancePortFormModal({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label htmlFor="port-number" className={fieldLabel}>
-                    Port number
+                    {t("portForm.number")}
                   </label>
                   <TextInput
                     id="port-number"
-                    aria-label="Port number"
+                    aria-label={t("portForm.number")}
                     value={port ? String(port.number) : ""}
                     isDisabled
                     description={
                       isIntrinsic
-                        ? "Built into the access point."
-                        : "Set by the front-panel layout."
+                        ? t("portForm.numberIntrinsic")
+                        : t("portForm.numberLayout")
                     }
                   />
                 </div>
                 <div>
                   <label htmlFor="port-label" className={fieldLabel}>
-                    Name{" "}
+                    {t("common:fields.name")}{" "}
                     <span className={fieldLabelSuffix}>
-                      (optional)
+                      {t("portForm.optional")}
                     </span>
                   </label>
                   <Controller
@@ -212,7 +208,7 @@ export function AppliancePortFormModal({
                       <TextInput
                         {...field}
                         id="port-label"
-                        aria-label="Name"
+                        aria-label={t("common:fields.name")}
                         isInvalid={!!errors.label}
                         errorMessage={errors.label?.message}
                       />
@@ -224,13 +220,13 @@ export function AppliancePortFormModal({
               <div className="space-y-3">
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div>
-                    <label className={fieldLabel}>Speed</label>
+                    <label className={fieldLabel}>{t("portForm.speed")}</label>
                     <Controller
                       control={control}
                       name="speed"
                       render={({ field }) => (
                         <SelectInput
-                          aria-label="Speed"
+                          aria-label={t("portForm.speed")}
                           value={field.value || null}
                           onChange={(k) => field.onChange(k == null ? "" : String(k))}
                           isClearable
@@ -244,13 +240,13 @@ export function AppliancePortFormModal({
                     />
                   </div>
                   <div>
-                    <label className={fieldLabel}>Media</label>
+                    <label className={fieldLabel}>{t("inspector.media")}</label>
                     <Controller
                       control={control}
                       name="media"
                       render={({ field }) => (
                         <SelectInput
-                          aria-label="Media"
+                          aria-label={t("inspector.media")}
                           value={field.value || null}
                           onChange={(k) => {
                             const next = k == null ? "" : String(k);
@@ -279,21 +275,21 @@ export function AppliancePortFormModal({
                     />
                   </div>
                   <div>
-                    <label className={fieldLabel}>Role</label>
+                    <label className={fieldLabel}>{t("common:fields.role")}</label>
                     <Controller
                       control={control}
                       name="role"
                       render={({ field }) => (
                         <SelectInput
                           isDisabled={isIntrinsic}
-                          aria-label="Role"
+                          aria-label={t("common:fields.role")}
                           value={field.value}
                           onChange={(k) => {
                             if (k != null) field.onChange(String(k));
                           }}
                         >
                           {roleOptions.map((r) => (
-                            <SelectItem key={r} id={r} textValue={ROLE_LABEL[r]} />
+                            <SelectItem key={r} id={r} textValue={t(`role.${r}` as `role.${PortRole}`)} />
                           ))}
                         </SelectInput>
                       )}
@@ -316,7 +312,7 @@ export function AppliancePortFormModal({
                       isDisabled={!poeAllowed && !poe}
                     >
                       <span className="text-xs text-default-500">
-                        PoE{!poeAllowed && " · copper only"}
+                        {poeAllowed ? "PoE" : t("portForm.poeCopperOnly")}
                       </span>
                     </ToggleSwitch>
                   )}
@@ -328,7 +324,7 @@ export function AppliancePortFormModal({
 
           <ModalFooter>
             <Button variant="outline" onPress={close}>
-              Cancel
+              {t("common:actions.cancel")}
             </Button>
             <ReadOnlyTooltip show={!canWrite}>
               <Button
@@ -338,7 +334,7 @@ export function AppliancePortFormModal({
                 isLoading={isSubmitting || mutation.isPending}
                 isDisabled={!canWrite}
               >
-                Save changes
+                {t("portForm.saveChanges")}
               </Button>
             </ReadOnlyTooltip>
           </ModalFooter>

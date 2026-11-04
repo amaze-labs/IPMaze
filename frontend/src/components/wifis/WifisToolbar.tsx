@@ -4,6 +4,7 @@
  * Stateless: the page owns every value.
  */
 import { MapPin } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 import type { Site } from "@/api/schemas";
 import { Pill } from "@/components/common/Pill";
@@ -14,11 +15,6 @@ import { SECURITY_GROUPS, type SecurityGroup } from "@/lib/wifi";
 
 export const WIFI_SORTS = ["name", "security"] as const;
 export type WifiSort = (typeof WIFI_SORTS)[number];
-
-const SORT_OPTIONS: { id: WifiSort; label: string }[] = [
-  { id: "name", label: "Name" },
-  { id: "security", label: "Security" },
-];
 
 export const WIFI_BAND_OPTIONS = ["2.4", "5", "6"] as const;
 
@@ -43,20 +39,25 @@ export interface WifisToolbarProps {
 }
 
 export function WifisToolbar({ filters, onPatch, sort, onSort, sites, securityCounts }: WifisToolbarProps) {
+  const { t } = useTranslation(["wifis", "common"]);
+  const sortOptions: { id: WifiSort; label: string }[] = [
+    { id: "name", label: t("common:fields.name") },
+    { id: "security", label: t("toolbar.security") },
+  ];
   return (
     <div className="mb-4 flex flex-col gap-2.5">
       <div className="flex flex-wrap items-center gap-2">
         <div className="flex items-center gap-2 max-md:w-full max-md:justify-between">
-          <span className={`shrink-0 ${eyebrow}`}>Sort</span>
-          <Segmented label="Sort Wi-Fi" value={sort} onChange={onSort} options={SORT_OPTIONS} />
+          <span className={`shrink-0 ${eyebrow}`}>{t("toolbar.sort")}</span>
+          <Segmented label={t("toolbar.sortLabel")} value={sort} onChange={onSort} options={sortOptions} />
         </div>
       </div>
 
       <div className="flex flex-col gap-2 md:flex-row md:flex-wrap md:items-center">
         <SelectInput
-          aria-label="Filter by site"
+          aria-label={t("toolbar.filterSite")}
           size="sm"
-          placeholder="All sites"
+          placeholder={t("toolbar.allSites")}
           value={filters.siteId}
           onChange={(k) => onPatch({ siteId: k == null || k === ALL_SITES ? null : String(k) })}
           isClearable
@@ -65,8 +66,8 @@ export function WifisToolbar({ filters, onPatch, sort, onSort, sites, securityCo
           className="w-full md:w-52 md:shrink-0"
         >
           {[
-            <SelectItem key={ALL_SITES} id={ALL_SITES} textValue="All sites">
-              All sites
+            <SelectItem key={ALL_SITES} id={ALL_SITES} textValue={t("toolbar.allSites")}>
+              {t("toolbar.allSites")}
             </SelectItem>,
             ...sites.map((s) => (
               <SelectItem key={s.id} id={s.id} textValue={s.name}>
@@ -76,18 +77,18 @@ export function WifisToolbar({ filters, onPatch, sort, onSort, sites, securityCo
           ]}
         </SelectInput>
         <div className="-mx-4 flex min-w-0 items-center gap-1.5 overflow-x-auto px-4 pb-0.5 md:mx-0 md:flex-1 md:flex-wrap md:overflow-visible md:px-0 md:pb-0">
-          <span className={`shrink-0 ${eyebrow}`}>Security</span>
+          <span className={`shrink-0 ${eyebrow}`}>{t("toolbar.security")}</span>
           {SECURITY_GROUPS.filter((g) => securityCounts[g.id] > 0).map((g) => (
             <Pill
               key={g.id}
               on={filters.security === g.id}
               onToggle={() => onPatch({ security: filters.security === g.id ? null : g.id })}
             >
-              {g.label}
+              {g.label()}
               <span className="font-mono text-[11px] tabular-nums text-default-400">{securityCounts[g.id]}</span>
             </Pill>
           ))}
-          <span className={`ml-2 shrink-0 ${eyebrow}`}>Band</span>
+          <span className={`ml-2 shrink-0 ${eyebrow}`}>{t("toolbar.band")}</span>
           {WIFI_BAND_OPTIONS.map((b) => (
             <Pill key={b} on={filters.band === b} onToggle={() => onPatch({ band: filters.band === b ? null : b })}>
               <span className="font-mono">{b}</span>

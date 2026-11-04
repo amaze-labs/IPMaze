@@ -1,5 +1,7 @@
 /* Small Wi-Fi rules shared by the cards, the join sheet and the detail. */
 
+import i18n from "@/i18n";
+
 /** The `band` column is a comma-joined list ("2.4 Ghz,5 Ghz"). */
 export function parseBands(band: string | null | undefined): string[] {
   return (band ?? "")
@@ -22,11 +24,11 @@ export function securityGroup(security: string | null | undefined): SecurityGrou
   return "legacy";
 }
 
-export const SECURITY_GROUPS: { id: SecurityGroup; label: string }[] = [
-  { id: "wpa3", label: "WPA3" },
-  { id: "wpa2", label: "WPA2" },
-  { id: "legacy", label: "WEP/WPA" },
-  { id: "open", label: "Open" },
+export const SECURITY_GROUPS: { id: SecurityGroup; label: () => string }[] = [
+  { id: "wpa3", label: () => "WPA3" },
+  { id: "wpa2", label: () => "WPA2" },
+  { id: "legacy", label: () => "WEP/WPA" },
+  { id: "open", label: () => i18n.t("wifis:security.open") },
 ];
 
 /** Strongest first, for the Security sort. */

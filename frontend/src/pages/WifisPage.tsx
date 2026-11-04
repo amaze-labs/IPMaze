@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
 import { Spinner } from "@heroui/react";
 import { Network as NetworkIcon, Plus, RefreshCw, Router, Wifi as WifiIcon } from "lucide-react";
 
@@ -31,7 +32,8 @@ const NO_SITES: Site[] = [];
 const byName = (a: string, b: string) => a.localeCompare(b, undefined, { sensitivity: "base" });
 
 export function WifisPage() {
-  usePageTitle("Wi-Fi");
+  const { t } = useTranslation(["wifis", "common"]);
+  usePageTitle(t("common:entities.wifi"));
   const { canWrite } = useTenant();
   const [filters, setFilters] = useSiteScopedFilters<WifiFilters>(emptyWifiFilters);
   const patch = (p: Partial<WifiFilters>) => setFilters({ ...filters, ...p });
@@ -104,18 +106,18 @@ export function WifisPage() {
     body = (
       <EmptyState
         icon={<WifiIcon size={24} />}
-        title="Couldn't load Wi-Fi networks"
+        title={t("list.loadError")}
         description={(wifisQuery.error as Error).message}
-        action={{ label: "Retry", icon: <RefreshCw size={14} />, onClick: () => void wifisQuery.refetch() }}
+        action={{ label: t("common:actions.retry"), icon: <RefreshCw size={14} />, onClick: () => void wifisQuery.refetch() }}
       />
     );
   } else if (wifis.length === 0) {
     body = (
       <EmptyState
         icon={<WifiIcon size={24} />}
-        title="No Wi-Fi networks yet"
-        description="Add an SSID, then map the networks it feeds and tick it on the APs that broadcast it."
-        action={canWrite ? { label: "Add Wi-Fi", icon: <Plus size={14} />, onClick: openCreate } : undefined}
+        title={t("form.noWifisYet")}
+        description={t("list.emptyBody")}
+        action={canWrite ? { label: t("list.add"), icon: <Plus size={14} />, onClick: openCreate } : undefined}
       />
     );
   }
@@ -124,7 +126,7 @@ export function WifisPage() {
     <div className="animate-fade-in">
       <header className="flex items-center justify-between gap-3 pb-4 sm:pb-5">
         <h1 className="flex items-baseline gap-2 text-2xl font-semibold tracking-tight">
-          Wi-Fi
+          {t("common:entities.wifi")}
           {!body && (
             <span className="font-mono text-sm font-normal tabular-nums text-default-400">
               · {filtered ? `${shown.length} / ${wifis.length}` : wifis.length}
@@ -136,10 +138,10 @@ export function WifisPage() {
             variant="primary"
             startContent={<Plus size={16} />}
             isDisabled={!canWrite}
-            aria-label="Add Wi-Fi"
+            aria-label={t("list.add")}
             onPress={openCreate}
           >
-            <span className="max-sm:hidden">Add Wi-Fi</span>
+            <span className="max-sm:hidden">{t("list.add")}</span>
           </Button>
         </ReadOnlyTooltip>
       </header>
@@ -156,18 +158,18 @@ export function WifisPage() {
           />
           {overviewQuery.isError && (
             <p className="mb-3 flex flex-wrap items-center gap-x-2 gap-y-1 px-1 text-xs text-default-400">
-              <span>Couldn&apos;t load where each Wi-Fi reaches: sites, networks and APs are not shown.</span>
+              <span>{t("list.overviewError")}</span>
               <button type="button" onClick={() => overviewQuery.refetch()} className="text-link hover:underline">
-                Retry
+                {t("common:actions.retry")}
               </button>
             </p>
           )}
           {shown.length === 0 ? (
             <NoMatches
-              plural="Wi-Fi networks"
-              hint="Nothing matches these filters."
+              plural={t("list.pluralNoun")}
+              hint={t("list.noMatchHint")}
               onClear={() => setFilters(emptyWifiFilters)}
-              clearLabel="Clear filters"
+              clearLabel={t("list.clearFilters")}
             />
           ) : (
             <>
@@ -187,10 +189,10 @@ export function WifisPage() {
               </div>
               <p className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 px-1 text-[11px] text-default-400">
                 <span className="inline-flex items-center gap-1.5">
-                  <Router size={12} aria-hidden /> reaches the site via an AP that broadcasts it
+                  <Router size={12} aria-hidden /> {t("list.legendAp")}
                 </span>
                 <span className="inline-flex items-center gap-1.5">
-                  <NetworkIcon size={12} aria-hidden /> via a network mapped to it
+                  <NetworkIcon size={12} aria-hidden /> {t("list.legendNetwork")}
                 </span>
               </p>
             </>

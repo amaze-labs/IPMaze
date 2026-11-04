@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { Cable, Layers, Pencil, Trash2, Unplug, X } from "lucide-react";
 
@@ -8,7 +9,7 @@ import { KindIcon } from "@/components/hosts/parts/HostBits";
 import { Button } from "@/components/ui/Button";
 import { peerAddress, peerLabel } from "@/lib/appliances";
 import { portName } from "@/lib/ports";
-import { cn, plural } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 import { eyebrow } from "@/components/common/Section";
 import { Chip } from "@/components/common/Chip";
 
@@ -57,6 +58,7 @@ function BondBox({
   onConnect: () => void;
   onDelete: () => void;
 }) {
+  const { t } = useTranslation(["appliances", "common"]);
   const byId = new Map(a.ports.map((p) => [p.id, p]));
   return (
     <div className="flex flex-col gap-2 rounded-2xl border border-lag/30 bg-lag/[0.05] px-3 py-2.5">
@@ -83,10 +85,10 @@ function BondBox({
               >
                 {portName(p, a.kind)}
               </button>
-              {p.peer ? <PeerLink peer={p.peer} /> : <span className="text-default-400">free</span>}
+              {p.peer ? <PeerLink peer={p.peer} /> : <span className="text-default-400">{t("inspector.free")}</span>}
               {bond.mode === "active-backup" && i === 0 && (
                 <Chip uppercase className="ml-auto">
-                  primary
+                  {t("inspector.primary")}
                 </Chip>
               )}
             </li>
@@ -96,17 +98,17 @@ function BondBox({
       <div className="flex flex-wrap gap-2">
         <ReadOnlyTooltip show={!canWrite}>
           <Button variant="outline" size="sm" startContent={<Pencil size={13} />} isDisabled={!canWrite} onPress={onEdit}>
-            Edit bond
+            {t("inspector.editBond")}
           </Button>
         </ReadOnlyTooltip>
         <ReadOnlyTooltip show={!canWrite}>
           <Button variant="outline" size="sm" startContent={<Cable size={13} />} isDisabled={!canWrite} onPress={onConnect}>
-            Connect bond
+            {t("inspector.connectBond")}
           </Button>
         </ReadOnlyTooltip>
         <ReadOnlyTooltip show={!canWrite}>
           <Button variant="danger-soft" size="sm" startContent={<Trash2 size={13} />} isDisabled={!canWrite} onPress={onDelete}>
-            Delete bond
+            {t("inspector.deleteBond")}
           </Button>
         </ReadOnlyTooltip>
       </div>
@@ -141,12 +143,13 @@ export function PortInspector({
   onConnectBond: (bond: ApplianceBond) => void;
   onDeleteBond: (bond: ApplianceBond) => void;
 }) {
+  const { t } = useTranslation(["appliances", "common"]);
   if (!port) {
     return (
       <div className="flex min-h-[140px] flex-col items-center justify-center gap-1 rounded-[18px] border border-dashed border-foreground/[0.1] p-4 text-center text-[12.5px] text-default-400">
         <Cable size={18} aria-hidden className="mb-1" />
-        Point at a port to see what is plugged in.
-        <span>Click it to open it here; shift-click more to bond them.</span>
+        {t("inspector.empty")}
+        <span>{t("inspector.emptyHint")}</span>
       </div>
     );
   }
@@ -163,15 +166,15 @@ export function PortInspector({
             {port.role}
           </Chip>
         )}
-        <Button size="sm" variant="ghost" isIconOnly aria-label="Close port" className="ml-auto text-default-400" onPress={onClose}>
+        <Button size="sm" variant="ghost" isIconOnly aria-label={t("inspector.closePort")} className="ml-auto text-default-400" onPress={onClose}>
           <X size={14} />
         </Button>
       </div>
       <div className={kv}>
-        <span className="text-default-400">Media</span>
+        <span className="text-default-400">{t("inspector.media")}</span>
         <span className="font-mono">{[port.media, port.speed].filter(Boolean).join(" · ") || "—"}</span>
         <span className="text-default-400">PoE</span>
-        <span>{port.poe ? "yes" : "no"}</span>
+        <span>{port.poe ? t("inspector.yes") : t("inspector.no")}</span>
       </div>
       {peer ? (
         <div
@@ -180,7 +183,7 @@ export function PortInspector({
             peer.kind === "host" ? "border-success/30 bg-success/[0.06]" : "border-appliance/30 bg-appliance/[0.06]"
           )}
         >
-          <span className={`font-sans ${eyebrow}`}>Connected to</span>
+          <span className={`font-sans ${eyebrow}`}>{t("inspector.connectedTo")}</span>
           <PeerLink peer={peer} className="text-sm" />
           {((addr && addr.kind !== "none") || peer.bond_name) && (
             <span className="text-default-400">
@@ -190,22 +193,22 @@ export function PortInspector({
           )}
         </div>
       ) : (
-        <p className="text-[12.5px] text-default-400">Free.</p>
+        <p className="text-[12.5px] text-default-400">{t("inspector.freeLine")}</p>
       )}
       <div className="flex flex-wrap gap-2">
         <ReadOnlyTooltip show={!canWrite}>
           <Button variant="outline" size="sm" startContent={<Pencil size={13} />} isDisabled={!canWrite} onPress={onEdit}>
-            Edit port
+            {t("inspector.editPort")}
           </Button>
         </ReadOnlyTooltip>
         <ReadOnlyTooltip show={!canWrite}>
           {peer ? (
             <Button variant="outline" size="sm" startContent={<Unplug size={13} />} isDisabled={!canWrite} onPress={onDisconnect}>
-              Disconnect
+              {t("common:actions.disconnect")}
             </Button>
           ) : (
             <Button variant="outline" size="sm" startContent={<Cable size={13} />} isDisabled={!canWrite} onPress={onConnect}>
-              Connect
+              {t("common:actions.connect")}
             </Button>
           )}
         </ReadOnlyTooltip>
@@ -243,15 +246,16 @@ export function SelectionInspector({
   onRemove: (portId: string) => void;
   onBond: () => void;
 }) {
+  const { t } = useTranslation(["appliances", "common"]);
   const byId = new Map(a.ports.map((p) => [p.id, p]));
   const picked = ids.map((id) => byId.get(id)).filter((p): p is OverviewPort => !!p);
   const bonded = picked.filter((p) => p.bond_id);
-  const bondName = (p: OverviewPort) => a.bonds.find((b) => b.id === p.bond_id)?.name ?? "a bond";
+  const bondName = (p: OverviewPort) => a.bonds.find((b) => b.id === p.bond_id)?.name ?? t("selection.aBond");
   return (
     <div className="flex min-w-0 flex-col gap-3 rounded-[18px] border border-foreground/[0.08] bg-content1 p-3.5">
       <div className="flex items-center gap-2">
-        <h3 className="text-lg font-semibold">{plural(picked.length, "port")} selected</h3>
-        <Button size="sm" variant="ghost" isIconOnly aria-label="Clear the selection" className="ml-auto text-default-400" onPress={onClear}>
+        <h3 className="text-lg font-semibold">{t("selection.title", { count: picked.length })}</h3>
+        <Button size="sm" variant="ghost" isIconOnly aria-label={t("selection.clear")} className="ml-auto text-default-400" onPress={onClear}>
           <X size={14} />
         </Button>
       </div>
@@ -269,11 +273,11 @@ export function SelectionInspector({
             ) : p.peer ? (
               <PeerLink peer={p.peer} />
             ) : (
-              <span className="text-default-400">free</span>
+              <span className="text-default-400">{t("inspector.free")}</span>
             )}
             <button
               type="button"
-              aria-label={`Unselect ${portName(p, a.kind)}`}
+              aria-label={t("selection.unselect", { port: portName(p, a.kind) })}
               onClick={() => onRemove(p.id)}
               className="ml-auto shrink-0 text-default-400 hover:text-foreground"
             >
@@ -284,10 +288,12 @@ export function SelectionInspector({
       </ol>
       {bonded.length > 0 ? (
         <p className="text-[12.5px] text-warning">
-          {bonded.map((p) => `${portName(p, a.kind)} is already in ${bondName(p)}`).join("; ")}. A port is in one bond at most.
+          {t("selection.oneBond", {
+            list: bonded.map((p) => t("selection.alreadyIn", { port: portName(p, a.kind), bond: bondName(p) })).join("; "),
+          })}
         </p>
       ) : (
-        <p className="text-[12.5px] text-default-400">In this order: the first is the primary of an active-backup bond.</p>
+        <p className="text-[12.5px] text-default-400">{t("selection.order")}</p>
       )}
       <ReadOnlyTooltip show={!canWrite}>
         <Button
@@ -298,7 +304,7 @@ export function SelectionInspector({
           onPress={onBond}
           className="self-start"
         >
-          Bond {plural(picked.length, "port")}
+          {t("selection.bond", { count: picked.length })}
         </Button>
       </ReadOnlyTooltip>
     </div>

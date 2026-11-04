@@ -1,5 +1,6 @@
 import { QRCodeSVG } from "qrcode.react";
 import { Wifi as WifiIcon } from "lucide-react";
+import { Trans, useTranslation } from "react-i18next";
 
 import type { Wifi } from "@/api/schemas";
 import { CopyableValue } from "@/components/common/CopyableValue";
@@ -16,6 +17,7 @@ import { eyebrow } from "@/components/common/Section";
  * from `sm` up.
  */
 export function WifiJoinSheet({ wifi, onClose }: { wifi: Wifi | null; onClose: () => void }) {
+  const { t } = useTranslation(["wifis", "common"]);
   return (
     <Modal
       isOpen={wifi !== null}
@@ -23,7 +25,7 @@ export function WifiJoinSheet({ wifi, onClose }: { wifi: Wifi | null; onClose: (
         if (!open) onClose();
       }}
       size="3xl"
-      aria-label={wifi ? `Join ${wifi.ssid}` : "Join Wi-Fi"}
+      aria-label={wifi ? t("join.joinSsid", { ssid: wifi.ssid }) : t("join.title")}
     >
       {(close) =>
         wifi && (
@@ -36,23 +38,23 @@ export function WifiJoinSheet({ wifi, onClose }: { wifi: Wifi | null; onClose: (
                   level="M"
                   marginSize={0}
                   className="h-auto w-full"
-                  aria-label={`QR code to join ${wifi.ssid}`}
+                  aria-label={t("join.qr", { ssid: wifi.ssid })}
                 />
               </div>
 
               <div className="flex min-w-0 flex-col gap-4">
                 <p className="flex items-center gap-2 pe-10 text-sm text-default-400">
                   <WifiIcon size={14} aria-hidden />
-                  Join Wi-Fi{wifi.description ? ` · ${wifi.description}` : ""}
+                  {wifi.description ? t("join.titleWith", { description: wifi.description }) : t("join.title")}
                 </p>
                 <div>
-                  <p className={`mb-1 ${eyebrow}`}>Network</p>
+                  <p className={`mb-1 ${eyebrow}`}>{t("common:fields.network")}</p>
                   <p className="break-all font-mono text-[26px] font-medium leading-tight tracking-[0.04em] sm:text-[30px]">
                     {wifi.ssid}
                   </p>
                 </div>
                 <div>
-                  <p className={`mb-1 ${eyebrow}`}>Password</p>
+                  <p className={`mb-1 ${eyebrow}`}>{t("join.password")}</p>
                   {wifi.password ? (
                     // The password copies itself, glyph after it (#205).
                     <CopyableValue value={wifi.password} kind="password" secret wrap glyphSize={18} className="hover:text-foreground">
@@ -62,7 +64,7 @@ export function WifiJoinSheet({ wifi, onClose }: { wifi: Wifi | null; onClose: (
                       />
                     </CopyableValue>
                   ) : (
-                    <p className="text-lg text-default-400">None — it is an open network</p>
+                    <p className="text-lg text-default-400">{t("join.noPassword")}</p>
                   )}
                 </div>
                 <div className="flex flex-wrap gap-1.5">
@@ -74,14 +76,20 @@ export function WifiJoinSheet({ wifi, onClose }: { wifi: Wifi | null; onClose: (
             <ModalFooter className="justify-between gap-4">
               {wifi.password ? (
                 <p className="text-xs text-default-400">
-                  Digits in <span className="text-cyan-700 dark:text-cyan-300">cyan</span>, symbols in{" "}
-                  <span className="text-fuchsia-700 dark:text-fuchsia-300">pink</span>, so it reads aloud without mistakes.
+                  <Trans
+                    t={t}
+                    i18nKey="join.colours"
+                    components={{
+                      cyan: <span className="text-cyan-700 dark:text-cyan-300" />,
+                      pink: <span className="text-fuchsia-700 dark:text-fuchsia-300" />,
+                    }}
+                  />
                 </p>
               ) : (
                 <span />
               )}
               <Button variant="primary" className="max-sm:w-full" onPress={close}>
-                Done
+                {t("common:actions.done")}
               </Button>
             </ModalFooter>
           </>

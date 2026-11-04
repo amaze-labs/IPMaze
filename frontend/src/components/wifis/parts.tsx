@@ -1,4 +1,5 @@
 import { Lock, LockOpen } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 import { Chip, type ChipTone } from "@/components/common/Chip";
 import { bandNumber, parseBands, passwordRuns, securityGroup, type SecurityGroup } from "@/lib/wifi";
@@ -16,12 +17,13 @@ const SECURITY_TONE: Record<SecurityGroup, ChipTone> = {
 };
 
 export function SecurityChip({ security, className }: { security: string | null | undefined; className?: string }) {
+  const { t } = useTranslation("wifis");
   const group = securityGroup(security);
   const Icon = group === "open" ? LockOpen : Lock;
   return (
     <Chip mono uppercase tone={SECURITY_TONE[group]} className={className}>
       <Icon size={10} aria-hidden />
-      {security || "open"}
+      {security || t("security.openChip")}
     </Chip>
   );
 }

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { Trans, useTranslation } from "react-i18next";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Spinner } from "@heroui/react";
@@ -44,7 +45,6 @@ import { Timestamps } from "@/components/common/Timestamps";
 import { Button } from "@/components/ui/Button";
 import { numberRanges, peerAddress, peerLabel, portsInUse, uplinkPort } from "@/lib/appliances";
 import { portName } from "@/lib/ports";
-import { plural } from "@/lib/utils";
 import { usePageTitle } from "@/lib/pageTitle";
 
 function Count({ n, label, className }: { n: ReactNode; label: string; className?: string }) {
@@ -86,6 +86,7 @@ function ConnectionRow({ a, p, onSelect }: { a: ApplianceOverview; p: OverviewPo
 /** A host interface on one of the AP's Wi-Fis (#204): pinned to this AP, or
  *  roaming on any AP broadcasting it. */
 function WifiClientRow({ c }: { c: ApplianceOverview["wifi_clients"][number] }) {
+  const { t } = useTranslation("appliances");
   return (
     <div className="flex min-w-0 items-center gap-2.5 border-t border-foreground/[0.06] py-2 text-[13px] first:border-t-0">
       <Link to={`/hosts/${c.host_id}`} className="min-w-0 truncate font-mono hover:text-link">
@@ -93,7 +94,7 @@ function WifiClientRow({ c }: { c: ApplianceOverview["wifi_clients"][number] }) 
       </Link>
       <span className="shrink-0 font-mono text-xs text-default-400">{c.interface}</span>
       <Chip mono>{c.ssid}</Chip>
-      <span className="text-xs text-default-400">{c.pinned ? "pinned here" : "any AP"}</span>
+      <span className="text-xs text-default-400">{c.pinned ? t("detail.pinnedHere") : t("detail.anyAp")}</span>
       <span className="ml-auto shrink-0 font-mono text-xs text-default-400">
         {c.ip ?? (c.addressing === "dhcp" ? "DHCP" : "—")}
       </span>
@@ -108,6 +109,7 @@ export function ApplianceDetailsPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { canWrite } = useTenant();
+  const { t } = useTranslation(["appliances", "common"]);
 
   // Host and interface renames elsewhere don't invalidate ["appliances"].
   const q = useQuery({
@@ -208,7 +210,7 @@ export function ApplianceDetailsPage() {
     },
   });
 
-  usePageTitle(a?.name, "Appliances");
+  usePageTitle(a?.name, t("common:entities.appliances"));
   if (q.isLoading) {
     return (
       <div className="flex items-center justify-center py-24">
@@ -219,14 +221,18 @@ export function ApplianceDetailsPage() {
   if (!a) {
     const missing = (q.error as { status?: number } | null)?.status === 404;
     if (missing) {
-      return <NotFound icon={<Router size={24} />} what="Appliance" back={{ to: "/appliances", label: "Appliances" }} />;
+      return <NotFound
+          icon={<Router size={24} />}
+          what={t("common:fields.appliance")}
+          back={{ to: "/appliances", label: t("common:entities.appliances") }}
+        />;
     }
     return (
       <EmptyState
         icon={<Router size={24} />}
-        title="Couldn't load this appliance"
+        title={t("detail.loadError")}
         description={(q.error as Error | null)?.message}
-        action={{ label: "Retry", icon: <RefreshCw size={14} />, onClick: () => void q.refetch() }}
+        action={{ label: t("common:actions.retry"), icon: <RefreshCw size={14} />, onClick: () => void q.refetch() }}
       />
     );
   }
@@ -253,20 +259,41 @@ export function ApplianceDetailsPage() {
   const overviewBond = bondAction ? a.bonds.find((b) => b.id === bondAction.id) : undefined;
   // "<owner> · <bond>", for the connect-bond picker.
   const bondPeerLabel = (b: Bond) => {
-    if (b.appliance_id) return `${appliancesQ.data?.find((x) => x.id === b.appliance_id)?.name ?? "appliance"} · ${b.name}`;
-    return `${hostsQ.data?.find((x) => x.id === b.host_id)?.hostname ?? "host"} · ${b.name}`;
+    if (b.appliance_id) return `${appliancesQ.data?.find((x) => x.id === b.appliance_id)?.name ?? t("detail.applianceFallback")} · ${b.name}`;
+    return `${hostsQ.data?.find((x) => x.id === b.host_id)?.hostname ?? t("connect.hostFallback")} · ${b.name}`;
   };
   const plain = appliancesQ.data?.find((x) => x.id === a.id) ?? null;
 
-  const uplinkText = up?.peer ? (
-    <>
-      uplinked to <b className="font-semibold text-foreground">{peerLabel(up.peer)}</b>
-    </>
-  ) : null;
+  const answerParts = {
+    values: {
+      peer: up?.peer ? peerLabel(up.peer) : "",
+      ssids: t("detail.answer.ssidCount", { count: a.wifis.length }),
+      clients: t("detail.answer.clientCount", { count: a.wifi_clients.length }),
+      used: cabledPorts.length,
+      ports: t("common:counts.ports", { count: a.ports.length }),
+      ip: a.management_ip ?? "",
+    },
+    components: { b: <b className="font-semibold text-foreground" />, mono: <span className="font-mono" /> },
+  };
+  const answerKey = isAp
+    ? a.wifi_clients.length > 0
+      ? up?.peer
+        ? "detail.answer.apClientsUplinked"
+        : "detail.answer.apClientsNoUplink"
+      : up?.peer
+        ? "detail.answer.apUplinked"
+        : "detail.answer.apNoUplink"
+    : up?.peer
+      ? a.management_ip
+        ? "detail.answer.portsUplinkedManaged"
+        : "detail.answer.portsUplinked"
+      : a.management_ip
+        ? "detail.answer.portsManaged"
+        : "detail.answer.ports";
 
   return (
     <div className="animate-fade-in @container">
-      <BackLink to="/appliances" label="Appliances" context={site?.name} className="mb-4" />
+      <BackLink to="/appliances" label={t("common:entities.appliances")} context={site?.name} className="mb-4" />
 
       <header className="mb-[18px] flex flex-wrap items-start gap-4">
         <div className="min-w-0 flex-1">
@@ -284,15 +311,15 @@ export function ApplianceDetailsPage() {
         <div className="flex gap-2 max-sm:w-full">
           <ReadOnlyTooltip show={!canWrite}>
             <Button variant="outline" size="sm" startContent={<Pencil size={13} />} isDisabled={!canWrite || !plain} onPress={() => setEditing(plain)}>
-              Edit
+              {t("common:actions.edit")}
             </Button>
           </ReadOnlyTooltip>
           <Button variant="outline" size="sm" startContent={<Printer size={13} />} onPress={() => setPrintOpen(true)}>
-            Print label
+            {t("detail.printLabel")}
           </Button>
           <ReadOnlyTooltip show={!canWrite}>
             <Button variant="danger-soft" size="sm" startContent={<Trash2 size={13} />} isDisabled={!canWrite} onPress={() => setDeleteOpen(true)}>
-              Delete
+              {t("common:actions.delete")}
             </Button>
           </ReadOnlyTooltip>
         </div>
@@ -301,8 +328,8 @@ export function ApplianceDetailsPage() {
       <div className={`${section} mb-[18px] flex min-w-0 flex-wrap items-baseline gap-x-7 gap-y-3 px-[22px] py-[18px]`}>
         {isAp ? (
           <>
-            <Count n={a.wifis.length} label={a.wifis.length === 1 ? "SSID" : "SSIDs"} />
-            <Count n={a.wifi_clients.length} label={a.wifi_clients.length === 1 ? "Wi-Fi client" : "Wi-Fi clients"} />
+            <Count n={a.wifis.length} label={t("detail.count.ssids", { count: a.wifis.length })} />
+            <Count n={a.wifi_clients.length} label={t("detail.count.wifiClients", { count: a.wifi_clients.length })} />
           </>
         ) : (
           <>
@@ -313,15 +340,15 @@ export function ApplianceDetailsPage() {
                   <span className="text-base text-default-400">/{a.ports.length}</span>
                 </>
               }
-              label="ports in use"
+              label={t("detail.count.portsInUse")}
             />
-            <Count n={toHosts.length} label="to hosts" />
-            <Count n={toAppliances.length} label="to appliances" />
+            <Count n={toHosts.length} label={t("detail.count.toHosts")} />
+            <Count n={toAppliances.length} label={t("detail.count.toAppliances")} />
           </>
         )}
         <div>
           <b className="mr-1.5 font-mono text-xl font-semibold text-appliance-fg">{a.management_ip ?? "—"}</b>
-          <span className="text-[13px] text-default-400">{a.management_network?.subnet ?? (a.management_ip ? "" : "no management IP")}</span>
+          <span className="text-[13px] text-default-400">{a.management_network?.subnet ?? (a.management_ip ? "" : t("card.noManagementIp"))}</span>
           {/* Only when recorded (#195): no MAC, no placeholder. */}
           {a.management_mac && (
             <span className="text-[13px] text-default-400">
@@ -331,24 +358,7 @@ export function ApplianceDetailsPage() {
           )}
         </div>
         <p className="basis-full text-[13.5px] text-default-600">
-          {isAp ? (
-            <>
-              Broadcasts {plural(a.wifis.length, "SSID")}
-              {a.wifi_clients.length > 0 && <> to {plural(a.wifi_clients.length, "recorded client")}</>},{" "}
-              {uplinkText ?? "uplink not connected"}.
-            </>
-          ) : (
-            <>
-              {cabledPorts.length} of {plural(a.ports.length, "port")} in use
-              {uplinkText && <>, {uplinkText}</>}
-              {a.management_ip && (
-                <>
-                  , managed at <span className="font-mono">{a.management_ip}</span>
-                </>
-              )}
-              .
-            </>
-          )}
+          <Trans t={t} i18nKey={answerKey} values={answerParts.values} components={answerParts.components} />
         </p>
       </div>
 
@@ -356,11 +366,13 @@ export function ApplianceDetailsPage() {
           and removed (#177). */}
       <div className="mb-[18px]">
         <Section
-          title="Front panel"
+          title={t("detail.frontPanel")}
           right={
             <span className="flex items-center gap-3">
               {a.ports.length > 0 && (
-                <span className="max-sm:hidden">{plural(a.ports.length, "port")} · point at one for what is plugged in</span>
+                <span className="max-sm:hidden">
+                  {t("detail.frontPanelHint", { ports: t("common:counts.ports", { count: a.ports.length }) })}
+                </span>
               )}
               {canWrite && a.ports.length > 1 && (
                 <Pill
@@ -373,7 +385,7 @@ export function ApplianceDetailsPage() {
                   }}
                 >
                   <MousePointerClick size={11} aria-hidden />
-                  Select ports
+                  {t("detail.selectPorts")}
                 </Pill>
               )}
               {canWrite && a.ports.length > 0 && (
@@ -383,7 +395,7 @@ export function ApplianceDetailsPage() {
                   className="inline-flex items-center gap-1 font-medium text-link hover:underline"
                 >
                   <LayoutGrid size={12} aria-hidden />
-                  Edit layout
+                  {t("form.editLayout")}
                 </button>
               )}
             </span>
@@ -392,11 +404,11 @@ export function ApplianceDetailsPage() {
           {a.ports.length === 0 ? (
             <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-dashed border-foreground/[0.12] px-4 py-5">
               <p className="min-w-0 flex-1 text-[13px] text-default-500">
-                No ports yet. Draw the front panel: its blocks are the ports, created when you save it.
+                {t("detail.noPorts")}
               </p>
               {canWrite && (
                 <Button size="sm" variant="primary" startContent={<LayoutGrid size={13} />} onPress={() => setLayoutOpen(true)}>
-                  Edit layout
+                  {t("form.editLayout")}
                 </Button>
               )}
             </div>
@@ -407,7 +419,12 @@ export function ApplianceDetailsPage() {
                 <FrontPanelLegend />
                 {free.length > 0 && (
                   <p className="text-xs text-default-400">
-                    Free: <span className="font-mono text-default-600">{numberRanges(free)}</span>
+                    <Trans
+                      t={t}
+                      i18nKey="detail.free"
+                      values={{ ranges: numberRanges(free) }}
+                      components={{ mono: <span className="font-mono text-default-600" /> }}
+                    />
                   </p>
                 )}
               </div>
@@ -441,29 +458,29 @@ export function ApplianceDetailsPage() {
       </div>
 
       <div className="mb-[18px] grid gap-[18px] @3xl:grid-cols-2">
-        <Section title="Hosts" right={toHosts.length}>
+        <Section title={t("common:entities.hosts")} right={toHosts.length}>
           {/* Wrapped, so the first row is :first-child and drops its rule. */}
           <div>
             {toHosts.map((p) => (
               <ConnectionRow key={p.id} a={a} p={p} onSelect={() => open(p.id)} />
             ))}
           </div>
-          {toHosts.length === 0 && <p className="text-[13px] text-default-400">No host plugged in.</p>}
+          {toHosts.length === 0 && <p className="text-[13px] text-default-400">{t("detail.noHost")}</p>}
         </Section>
-        <Section title={isAp ? "Uplink" : "Appliances"} right={toAppliances.length}>
+        <Section title={isAp ? "Uplink" : t("common:entities.appliances")} right={toAppliances.length}>
           {/* Wrapped, so the first row is :first-child and drops its rule. */}
           <div>
             {toAppliances.map((p) => (
               <ConnectionRow key={p.id} a={a} p={p} onSelect={() => open(p.id)} />
             ))}
           </div>
-          {toAppliances.length === 0 && <p className="text-[13px] text-default-400">{isAp ? "Not connected." : "None."}</p>}
+          {toAppliances.length === 0 && <p className="text-[13px] text-default-400">{isAp ? t("detail.notConnected") : t("detail.none")}</p>}
         </Section>
       </div>
 
       {isAp && (
         <div className="mb-[18px] grid gap-[18px] @3xl:grid-cols-2">
-          <Section title="Broadcasts" right={a.wifis.length}>
+          <Section title={t("detail.broadcasts")} right={a.wifis.length}>
             <div className="flex flex-wrap gap-2">
               {a.wifis.map((w) => (
                 <Link
@@ -475,10 +492,10 @@ export function ApplianceDetailsPage() {
                   {w.name}
                 </Link>
               ))}
-              {a.wifis.length === 0 && <p className="text-[13px] text-default-400">No Wi-Fi recorded. Pick them from Edit.</p>}
+              {a.wifis.length === 0 && <p className="text-[13px] text-default-400">{t("detail.noWifi")}</p>}
             </div>
           </Section>
-          <Section title="Wi-Fi clients" right={a.wifi_clients.length}>
+          <Section title={t("detail.wifiClients")} right={a.wifi_clients.length}>
             {/* Wrapped, so the first row is :first-child and drops its rule. */}
             <div>
               {a.wifi_clients.map((c) => (
@@ -487,7 +504,7 @@ export function ApplianceDetailsPage() {
             </div>
             {a.wifi_clients.length === 0 && (
               <p className="text-[13px] text-default-400">
-                No client recorded. Connect a host's interface to one of its Wi-Fis from the host page.
+                {t("detail.noClients")}
               </p>
             )}
           </Section>
@@ -572,7 +589,7 @@ export function ApplianceDetailsPage() {
             {site && ` · ${site.name}`}
           </>
         }
-        extraLabel="Model and description"
+        extraLabel={t("detail.printExtra")}
         onClose={() => setPrintOpen(false)}
       />
       <ConfirmDialog
@@ -580,13 +597,20 @@ export function ApplianceDetailsPage() {
         onClose={() => setBondAction(null)}
         onConfirm={() => bondAction && removeBond.mutate(bondAction.id)}
         title={
-          <>
-            Delete bond <span className="font-mono">{overviewBond?.name}</span>?
-          </>
+          <Trans
+            t={t}
+            i18nKey="detail.bondDelete.title"
+            values={{ name: overviewBond?.name ?? "" }}
+            components={{ mono: <span className="font-mono" /> }}
+          />
         }
-        description={<>Its {overviewBond ? plural(overviewBond.member_ids.length, "port") : "ports"} are ungrouped. The cables on them stay.</>}
-        confirmLabel="Delete bond"
-        cancelLabel="Cancel"
+        description={
+          overviewBond
+            ? t("detail.bondDelete.body", { ports: t("common:counts.ports", { count: overviewBond.member_ids.length }) })
+            : t("detail.bondDelete.bodyUnknown")
+        }
+        confirmLabel={t("inspector.deleteBond")}
+        cancelLabel={t("common:actions.cancel")}
         variant="danger"
         icon={<Layers size={18} strokeWidth={2} />}
         isLoading={removeBond.isPending}
@@ -595,17 +619,19 @@ export function ApplianceDetailsPage() {
         isOpen={!!disconnecting}
         onClose={() => setDisconnecting(null)}
         onConfirm={() => disconnecting && unlink.mutate(disconnecting.id)}
-        title={`Disconnect ${disconnecting ? portName(disconnecting, a.kind) : ""}?`}
+        title={t("detail.disconnect.title", { port: disconnecting ? portName(disconnecting, a.kind) : "" })}
         description={
           disconnecting?.peer ? (
-            <>
-              The cable to <span className="font-mono text-foreground">{peerLabel(disconnecting.peer)}</span> is removed. Both
-              ends stay; only the link is gone.
-            </>
+            <Trans
+              t={t}
+              i18nKey="detail.disconnect.body"
+              values={{ peer: peerLabel(disconnecting.peer) }}
+              components={{ mono: <span className="font-mono text-foreground" /> }}
+            />
           ) : null
         }
-        confirmLabel="Disconnect"
-        cancelLabel="Cancel"
+        confirmLabel={t("common:actions.disconnect")}
+        cancelLabel={t("common:actions.cancel")}
         variant="danger"
         icon={<Unplug size={18} strokeWidth={2} />}
         isLoading={unlink.isPending}
@@ -614,15 +640,12 @@ export function ApplianceDetailsPage() {
         isOpen={deleteOpen}
         onClose={() => setDeleteOpen(false)}
         onConfirm={() => remove.mutate()}
-        title={<>Delete <span className="font-mono">{a.name}</span>?</>}
-        description={
-          <>
-            Its ports and every cable plugged into them are removed; the hosts on the other end stay. This action cannot be
-            undone.
-          </>
+        title={
+          <Trans t={t} i18nKey="detail.delete.title" values={{ name: a.name }} components={{ mono: <span className="font-mono" /> }} />
         }
-        confirmLabel="Delete appliance"
-        cancelLabel="Cancel"
+        description={t("detail.delete.body")}
+        confirmLabel={t("detail.delete.ok")}
+        cancelLabel={t("common:actions.cancel")}
         variant="danger"
         icon={<Trash2 size={18} strokeWidth={2} />}
         isLoading={remove.isPending}

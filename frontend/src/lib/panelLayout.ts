@@ -1,4 +1,5 @@
 import type { ApplianceKind, OverviewPort, PanelBlock, PanelLayout } from "@/api/schemas";
+import i18n from "@/i18n";
 import { isCopper } from "@/lib/appliances";
 import { isIntrinsicUplink } from "@/lib/ports";
 
@@ -134,12 +135,7 @@ const block = (first: number, last: number, rows: 1 | 2, extra: Partial<PanelBlo
 });
 
 export type PresetId = "default" | "blocks12" | "blocks8" | "single";
-export const PRESETS: { id: PresetId; label: string; hint: string }[] = [
-  { id: "default", label: "Two rows", hint: "odd on top · the default" },
-  { id: "blocks12", label: "Blocks of 12", hint: "6 × 2, a gap every 12" },
-  { id: "blocks8", label: "Blocks of 8", hint: "4 × 2, a gap every 8" },
-  { id: "single", label: "Single row", hint: "1 → N left to right" },
-];
+export const PRESETS: PresetId[] = ["default", "blocks12", "blocks8", "single"];
 
 /** A preset as explicit blocks: management ports first, each alone; then
  *  runs of the same media (copper / cage) in number order, chunked for the
@@ -186,19 +182,20 @@ export const PANEL_PORTS_MAX = 1024;
 
 /** What is wrong with a draft, in the server's terms (null = savable). */
 export function layoutProblem(blocks: PanelBlock[]): string | null {
-  if (blocks.length === 0) return "Add at least one block, or reset to the default drawing.";
+  if (blocks.length === 0) return i18n.t("appliances:layout.problem.empty");
   for (const [i, b] of blocks.entries()) {
-    if (!Number.isInteger(b.first) || !Number.isInteger(b.last)) return `Block ${i + 1}: ports must be whole numbers.`;
-    if (b.first < 0 || b.last > 65535) return `Block ${i + 1}: ports go from 0 to 65535.`;
-    if (b.first > b.last) return `Block ${i + 1}: the first port is after the last.`;
+    if (!Number.isInteger(b.first) || !Number.isInteger(b.last)) return i18n.t("appliances:layout.problem.whole", { n: i + 1 });
+    if (b.first < 0 || b.last > 65535) return i18n.t("appliances:layout.problem.range", { n: i + 1 });
+    if (b.first > b.last) return i18n.t("appliances:layout.problem.reversed", { n: i + 1 });
   }
   const spans = blocks.map((b, i) => ({ ...b, i })).sort((a, b) => a.first - b.first);
   for (let k = 1; k < spans.length; k++) {
-    if (spans[k].first <= spans[k - 1].last) return `Blocks ${spans[k - 1].i + 1} and ${spans[k].i + 1} cover the same port.`;
+    if (spans[k].first <= spans[k - 1].last)
+      return i18n.t("appliances:layout.problem.overlap", { a: spans[k - 1].i + 1, b: spans[k].i + 1 });
   }
   // Disjoint by now, so the lengths add up to the ports the panel holds.
   if (blocks.reduce((n, b) => n + b.last - b.first + 1, 0) > PANEL_PORTS_MAX)
-    return `A front panel holds at most ${PANEL_PORTS_MAX} ports.`;
+    return i18n.t("appliances:layout.problem.max", { max: PANEL_PORTS_MAX });
   return null;
 }
 

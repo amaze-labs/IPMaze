@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
 import {
   LayoutGrid,
   Network as NetworkIcon,
@@ -27,6 +28,7 @@ import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { Segmented } from "@/components/common/Segmented";
 import { KindChip } from "@/components/appliances/parts";
 import { useTenant } from "@/auth/TenantContext";
+import i18n from "@/i18n";
 import { Button } from "@/components/ui/Button";
 import { TextAreaInput, TextInput, fieldLabel, fieldLabelSuffix } from "@/components/ui/fields";
 import {
@@ -59,13 +61,10 @@ interface ApplianceFormModalProps {
   onEditLayout?: () => void;
 }
 
-const KIND_META: Record<
-  ApplianceKind,
-  { label: string; icon: typeof Router }
-> = {
-  router: { label: "Router", icon: Router },
-  switch: { label: "Switch", icon: NetworkIcon },
-  ap: { label: "Access point", icon: WifiIcon },
+const KIND_ICON: Record<ApplianceKind, typeof Router> = {
+  router: Router,
+  switch: NetworkIcon,
+  ap: WifiIcon,
 };
 
 const macRegex = /^([0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}$|^[0-9A-Fa-f]{12}$/;
@@ -73,17 +72,20 @@ const macRegex = /^([0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}$|^[0-9A-Fa-f]{12}$/;
 const FormSchema = z
   .object({
     kind: z.enum(APPLIANCE_KINDS),
-    name: z.string().min(1, "Name is required").max(120, "Max 120 characters"),
-    model: z.string().max(120, "Max 120 characters"),
-    description: z.string().max(500, "Max 500 characters"),
-    site_id: z.string().min(1, "Site is required"),
-    management_ip: z.string().max(45, "Max 45 characters"),
+    name: z
+      .string()
+      .min(1, { error: () => i18n.t("appliances:form.nameRequired") })
+      .max(120, { error: () => i18n.t("appliances:portForm.max120") }),
+    model: z.string().max(120, { error: () => i18n.t("appliances:portForm.max120") }),
+    description: z.string().max(500, { error: () => i18n.t("appliances:form.max500") }),
+    site_id: z.string().min(1, { error: () => i18n.t("appliances:form.siteRequired") }),
+    management_ip: z.string().max(45, { error: () => i18n.t("appliances:form.max45") }),
     management_mac: z.string(),
     management_network_id: z.string(),
     wifi_ids: z.array(z.string()),
   })
   .refine((v) => v.management_mac === "" || macRegex.test(v.management_mac), {
-    message: "Must be a valid MAC address",
+    error: () => i18n.t("appliances:form.macInvalid"),
     path: ["management_mac"],
   });
 
@@ -124,6 +126,7 @@ export function ApplianceFormModal({
   onCreated,
   onEditLayout,
 }: ApplianceFormModalProps) {
+  const { t } = useTranslation(["appliances", "common"]);
   const queryClient = useQueryClient();
   const { canWrite } = useTenant();
   const isEdit = !!appliance;
@@ -171,7 +174,7 @@ export function ApplianceFormModal({
     if (newSiteId && watchedMgmtNet) {
       const net = networkById.get(watchedMgmtNet);
       if (net && net.site_id !== newSiteId) {
-        lost.push(`Management network · ${net.subnet}`);
+        lost.push(t("form.lostMgmtNetwork", { subnet: net.subnet }));
       }
     }
     siteGuard.request({
@@ -196,7 +199,7 @@ export function ApplianceFormModal({
   }, [isOpen, appliance, reset, defaultSiteId]);
 
   const mutation = useMutation({
-    meta: { conflict: "An appliance with this name already exists." },
+    meta: { conflict: t("form.conflict") },
     mutationFn: async (values: FormValues) => {
       const mgmtIp = values.management_ip.trim() || null;
       const mgmtMac = values.management_mac.trim() || null;
@@ -254,7 +257,7 @@ export function ApplianceFormModal({
         {(close) => (
           <>
             <ModalHeader
-              title={isEdit ? "Edit appliance" : "New appliance"}
+              title={isEdit ? t("form.editTitle") : t("form.newTitle")}
               context={
                 isEdit ? (
                   <>
@@ -262,7 +265,7 @@ export function ApplianceFormModal({
                     {siteNameById.get(appliance!.site_id) && <> · {siteNameById.get(appliance!.site_id)}</>}
                   </>
                 ) : (
-                  "A router, a switch or an access point at one site"
+                  t("form.newContext")
                 )
               }
             />
@@ -273,10 +276,10 @@ export function ApplianceFormModal({
                 onSubmit={handleSubmit((values) => mutation.mutate(values))}
                 className="flex flex-col gap-5"
               >
-                <ModalSection title="Identity">
+                <ModalSection title={t("form.identity")}>
                   {/* Kind. Immutable once created: a read-only chip then. */}
                   <div className="flex flex-wrap items-center justify-between gap-3">
-                    <span className={`${fieldLabel} mb-0`}>Type</span>
+                    <span className={`${fieldLabel} mb-0`}>{t("form.type")}</span>
                     {isEdit ? (
                       <KindChip kind={appliance!.kind} />
                     ) : (
@@ -285,15 +288,15 @@ export function ApplianceFormModal({
                         name="kind"
                         render={({ field }) => (
                           <Segmented<ApplianceKind>
-                            label="Appliance type"
+                            label={t("form.applianceType")}
                             value={field.value}
                             onChange={field.onChange}
                             size="sm"
                             options={APPLIANCE_KINDS.map((k) => {
-                              const Icon = KIND_META[k].icon;
+                              const Icon = KIND_ICON[k];
                               return {
                                 id: k,
-                                label: KIND_META[k].label,
+                                label: t(`form.kind.${k}`),
                                 icon: <Icon size={12} aria-hidden />,
                               };
                             })}
@@ -306,7 +309,7 @@ export function ApplianceFormModal({
                   {/* Name */}
                   <div>
                     <label htmlFor="appliance-name" className={fieldLabel}>
-                      Name
+                      {t("common:fields.name")}
                     </label>
                     <Controller
                       control={control}
@@ -315,7 +318,7 @@ export function ApplianceFormModal({
                         <TextInput
                           {...field}
                           id="appliance-name"
-                          aria-label="Name"
+                          aria-label={t("common:fields.name")}
                           isRequired
                           isInvalid={!!errors.name}
                           errorMessage={errors.name?.message}
@@ -330,9 +333,9 @@ export function ApplianceFormModal({
                   {/* Model */}
                   <div>
                     <label htmlFor="appliance-model" className={fieldLabel}>
-                      Model{" "}
+                      {t("common:fields.model")}{" "}
                       <span className={fieldLabelSuffix}>
-                        (optional)
+                        {t("portForm.optional")}
                       </span>
                     </label>
                     <Controller
@@ -342,7 +345,7 @@ export function ApplianceFormModal({
                         <TextInput
                           {...field}
                           id="appliance-model"
-                          aria-label="Model"
+                          aria-label={t("common:fields.model")}
                           isInvalid={!!errors.model}
                           errorMessage={errors.model?.message}
                         />
@@ -356,9 +359,9 @@ export function ApplianceFormModal({
                       htmlFor="appliance-description"
                       className={fieldLabel}
                     >
-                      Description{" "}
+                      {t("common:fields.description")}{" "}
                       <span className={fieldLabelSuffix}>
-                        (optional)
+                        {t("portForm.optional")}
                       </span>
                     </label>
                     <Controller
@@ -368,7 +371,7 @@ export function ApplianceFormModal({
                         <TextAreaInput
                           {...field}
                           id="appliance-description"
-                          aria-label="Description"
+                          aria-label={t("common:fields.description")}
                           minRows={2}
                         />
                       )}
@@ -378,7 +381,7 @@ export function ApplianceFormModal({
                   {/* Site */}
                   <div>
                     <label htmlFor="appliance-site" className={fieldLabel}>
-                      Site
+                      {t("common:fields.site")}
                     </label>
                     <Controller
                       control={control}
@@ -386,7 +389,7 @@ export function ApplianceFormModal({
                       render={({ field }) => (
                         <EntityAutocomplete<Site>
                           id="appliance-site"
-                          ariaLabel="Site"
+                          ariaLabel={t("common:fields.site")}
                           isRequired
                           items={sites}
                           value={field.value}
@@ -399,8 +402,8 @@ export function ApplianceFormModal({
                             })
                           }
                           getTitle={(s) => s.name}
-                          placeholder="Select a site"
-                          emptyPlaceholder="No sites yet — create one first"
+                          placeholder={t("form.selectSite")}
+                          emptyPlaceholder={t("form.noSites")}
                           isInvalid={!!errors.site_id}
                           errorMessage={errors.site_id?.message}
                         />
@@ -409,14 +412,14 @@ export function ApplianceFormModal({
                   </div>
                 </ModalSection>
 
-                <ModalSection title="Management">
+                <ModalSection title={t("form.management")}>
                   {/* Management IP + MAC */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                       <label htmlFor="appliance-ip" className={fieldLabel}>
                         IP{" "}
                         <span className={fieldLabelSuffix}>
-                          (optional)
+                          {t("portForm.optional")}
                         </span>
                       </label>
                       <Controller
@@ -426,7 +429,7 @@ export function ApplianceFormModal({
                           <TextInput
                             {...field}
                             id="appliance-ip"
-                            aria-label="Management IP"
+                            aria-label={t("form.managementIp")}
                             isInvalid={!!errors.management_ip}
                             errorMessage={errors.management_ip?.message}
                             inputClassName="font-mono"
@@ -447,9 +450,9 @@ export function ApplianceFormModal({
                     </div>
                     <div>
                       <label htmlFor="appliance-mac" className={fieldLabel}>
-                        MAC{" "}
+                        {t("common:fields.mac")}{" "}
                         <span className={fieldLabelSuffix}>
-                          (optional)
+                          {t("portForm.optional")}
                         </span>
                       </label>
                       <Controller
@@ -459,7 +462,7 @@ export function ApplianceFormModal({
                           <TextInput
                             {...field}
                             id="appliance-mac"
-                            aria-label="Management MAC"
+                            aria-label={t("form.managementMac")}
                             isInvalid={!!errors.management_mac}
                             errorMessage={errors.management_mac?.message}
                             inputClassName="font-mono"
@@ -479,9 +482,9 @@ export function ApplianceFormModal({
                         htmlFor="appliance-network"
                         className={`${fieldLabel} mb-0`}
                       >
-                        Network{" "}
+                        {t("common:fields.network")}{" "}
                         <span className={fieldLabelSuffix}>
-                          (optional)
+                          {t("portForm.optional")}
                         </span>
                       </label>
                       <ShowAllSitesToggle
@@ -495,7 +498,7 @@ export function ApplianceFormModal({
                       render={({ field }) => (
                         <EntityAutocomplete<Network>
                           id="appliance-network"
-                          ariaLabel="Management network"
+                          ariaLabel={t("form.managementNetwork")}
                           items={scopedNetworks}
                           value={field.value}
                           onChange={(id) => field.onChange(id ?? "")}
@@ -517,8 +520,8 @@ export function ApplianceFormModal({
                             // The site only once the picker spans sites.
                             networkDetail(n, showAllSites ? siteNameById.get(n.site_id) : undefined)
                           }
-                          placeholder="No management network"
-                          emptyPlaceholder="No networks yet"
+                          placeholder={t("form.noManagementNetwork")}
+                          emptyPlaceholder={t("form.noNetworks")}
                         />
                       )}
                     />
@@ -527,12 +530,12 @@ export function ApplianceFormModal({
 
                 {/* AP only: Wi-Fi multi-select */}
                 {watchedKind === "ap" && (
-                  <ModalSection title="Wi-Fi">
+                  <ModalSection title={t("common:entities.wifi")}>
                     <div>
                       <label htmlFor="appliance-wifis" className={fieldLabel}>
-                        Networks broadcast{" "}
+                        {t("form.networksBroadcast")}{" "}
                         <span className={fieldLabelSuffix}>
-                          (optional, select one or more)
+                          {t("form.optionalMany")}
                         </span>
                       </label>
                       <Controller
@@ -541,7 +544,7 @@ export function ApplianceFormModal({
                         render={({ field }) => (
                           <EntityMultiPicker<Wifi>
                             id="appliance-wifis"
-                            ariaLabel="Wi-Fi networks"
+                            ariaLabel={t("form.wifiNetworks")}
                             items={wifis}
                             selectedIds={field.value}
                             onChange={field.onChange}
@@ -555,8 +558,8 @@ export function ApplianceFormModal({
                             getTitle={(w) => w.ssid}
                             getDescription={(w) => w.band ?? undefined}
                             renderChip={(w) => w.ssid}
-                            placeholder="Add a Wi-Fi…"
-                            emptyPlaceholder="No Wi-Fi networks yet"
+                            placeholder={t("form.addWifi")}
+                            emptyPlaceholder={t("form.noWifis")}
                           />
                         )}
                       />
@@ -574,12 +577,10 @@ export function ApplianceFormModal({
                     />
                     <p className="text-xs text-default-500 leading-relaxed">
                       <span className="font-medium text-foreground">
-                        Ports come next.
+                        {t("form.portsNext")}
                       </span>{" "}
-                      Once it is created, its front-panel layout opens: the
-                      blocks you draw there become its ports.
-                      {watchedKind === "ap" &&
-                        " An access point's uplink is built in."}
+                      {t("form.portsNextBody")}
+                      {watchedKind === "ap" && ` ${t("form.apUplinkBuiltIn")}`}
                     </p>
                   </div>
                 )}
@@ -588,14 +589,14 @@ export function ApplianceFormModal({
                 {isEdit && (
                   <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1 pl-1 text-[11px] text-default-500">
                     <LayoutGrid size={12} className="text-default-400" aria-hidden />
-                    Ports, cables and bonds are edited on the appliance page.
+                    {t("form.editedOnPage")}
                     {onEditLayout && canWrite && (
                       <button
                         type="button"
                         onClick={onEditLayout}
                         className="font-medium text-link hover:underline"
                       >
-                        Edit layout
+                        {t("form.editLayout")}
                       </button>
                     )}
                   </p>
@@ -606,7 +607,7 @@ export function ApplianceFormModal({
 
             <ModalFooter>
               <Button variant="outline" onPress={close}>
-                Cancel
+                {t("common:actions.cancel")}
               </Button>
               <ReadOnlyTooltip show={!canWrite}>
                 <Button
@@ -616,7 +617,7 @@ export function ApplianceFormModal({
                   isLoading={isSubmitting || mutation.isPending}
                   isDisabled={!canWrite}
                 >
-                  {isEdit ? "Save changes" : "Create appliance"}
+                  {isEdit ? t("portForm.saveChanges") : t("form.create")}
                 </Button>
               </ReadOnlyTooltip>
             </ModalFooter>

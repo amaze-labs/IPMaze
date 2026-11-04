@@ -3,12 +3,14 @@ import { createPortal } from "react-dom";
 import { useQuery } from "@tanstack/react-query";
 import { QRCodeSVG } from "qrcode.react";
 import { Printer } from "lucide-react";
+import { Trans, useTranslation } from "react-i18next";
 
 import { getAppVersion } from "@/api/endpoints/auth";
 import type { Wifi } from "@/api/schemas";
 import { Button } from "@/components/ui/Button";
 import { ToggleSwitch } from "@/components/ui/fields";
 import { Modal, ModalBody, ModalFooter, ModalHeader, ModalSection } from "@/components/ui/Modal";
+import { locale } from "@/i18n";
 import { madeWith } from "@/lib/infra/draw";
 import { buildWifiQrPayload } from "@/lib/utils";
 import { bandNumber, parseBands, passwordRuns } from "@/lib/wifi";
@@ -44,11 +46,12 @@ function PaperPassword({ password }: { password: string }) {
   );
 }
 
-const STEPS = ["Open the camera", "Point it at the code", "Tap to join"];
+const STEPS = ["camera", "point", "tap"] as const;
 
 /** The A4 poster, in millimetres, black on white — never themed. A printer
  *  scales it down to A5 or less; there is one size. */
 function Poster({ wifi, clear, site, printed, version }: { wifi: Wifi; clear: boolean; site: string | null; printed: string; version: string | null }) {
+  const { t } = useTranslation(["wifis", "common"]);
   const bands = parseBands(wifi.band).map((b) => `${bandNumber(b)} GHz`);
   const marked = !!wifi.password && /[^\p{L}]/u.test(wifi.password);
   return (
@@ -88,37 +91,43 @@ function Poster({ wifi, clear, site, printed, version }: { wifi: Wifi; clear: bo
             <b className="inline-flex items-center justify-center rounded-full bg-black text-white" style={{ width: mm(6.8), height: mm(6.8), fontSize: mm(3.8) }}>
               {i + 1}
             </b>
-            {s}
+            {t(`print.steps.${s}`)}
           </li>
         ))}
       </ol>
 
       <div className="flex shrink-0 flex-col" style={{ marginTop: mm(14), gap: mm(7) }}>
         <div>
-          <p style={eyebrow}>Network</p>
+          <p style={eyebrow}>{t("common:fields.network")}</p>
           <p className="font-mono font-semibold" style={{ fontSize: mm(12), lineHeight: 1.1, marginTop: mm(1.5), overflowWrap: "anywhere" }}>
             {wifi.ssid}
           </p>
         </div>
         <div>
-          <p style={eyebrow}>Password</p>
+          <p style={eyebrow}>{t("join.password")}</p>
           <div style={{ marginTop: mm(1.5), lineHeight: 1.25 }}>
             {!wifi.password ? (
               <span className="font-semibold" style={{ fontSize: mm(7) }}>
-                None — it is an open network
+                {t("join.noPassword")}
               </span>
             ) : clear ? (
               <PaperPassword password={wifi.password} />
             ) : (
               <span className="font-semibold" style={{ fontSize: mm(6) }}>
-                Scan the code — the password is in it
+                {t("print.scanForPassword")}
               </span>
             )}
           </div>
           {clear && marked && (
             <p style={{ fontSize: mm(2.8), marginTop: mm(2.5), color: "#444" }}>
-              Digits <span style={{ textDecoration: "underline" }}>underlined</span>, symbols{" "}
-              <span style={{ background: "#ddd", padding: "0 0.6mm" }}>shaded</span>.
+              <Trans
+                t={t}
+                i18nKey="print.marks"
+                components={{
+                  u: <span style={{ textDecoration: "underline" }} />,
+                  shade: <span style={{ background: "#ddd", padding: "0 0.6mm" }} />,
+                }}
+              />
             </p>
           )}
         </div>
@@ -126,10 +135,10 @@ function Poster({ wifi, clear, site, printed, version }: { wifi: Wifi; clear: bo
 
       <div className="flex-1" />
       <p className="shrink-0" style={{ fontSize: mm(3.4), marginBottom: mm(4) }}>
-        {[wifi.security ?? "Open network", ...bands].join(" · ")}
+        {[wifi.security ?? t("print.openNetwork"), ...bands].join(" · ")}
       </p>
       <footer className="flex shrink-0 justify-between" style={{ borderTop: "0.2mm solid #000", paddingTop: mm(2.5), fontSize: mm(2.4), color: "#555", gap: mm(4) }}>
-        <span>{[site, `Printed ${printed}`].filter(Boolean).join(" · ")}</span>
+        <span>{[site, t("print.printed", { date: printed })].filter(Boolean).join(" · ")}</span>
         <span className="text-right">{madeWith(version)}</span>
       </footer>
     </div>
@@ -143,9 +152,10 @@ function Poster({ wifi, clear, site, printed, version }: { wifi: Wifi; clear: bo
  * password (#313): this is the one page that does, and only when asked.
  */
 export function WifiPrintModal({ wifi, site, onClose }: { wifi: Wifi | null; site: string | null; onClose: () => void }) {
+  const { t } = useTranslation(["wifis", "common"]);
   const [clear, setClear] = useState(true);
   const version = useQuery({ queryKey: ["app-version"], queryFn: getAppVersion, staleTime: Infinity, gcTime: Infinity, retry: false }).data?.version ?? null;
-  const printed = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(new Date());
+  const printed = new Intl.DateTimeFormat(locale(), { dateStyle: "medium" }).format(new Date());
 
   // The paper keeps its size; the preview scales it to the pane's width,
   // and never past ~60% of the window's height, so the whole page shows.
@@ -166,28 +176,28 @@ export function WifiPrintModal({ wifi, site, onClose }: { wifi: Wifi | null; sit
   }, [pane]);
 
   return (
-    <Modal isOpen={wifi !== null} onOpenChange={(open) => !open && onClose()} size="4xl" aria-label="Print join sheet">
+    <Modal isOpen={wifi !== null} onOpenChange={(open) => !open && onClose()} size="4xl" aria-label={t("print.title")}>
       {(close) =>
         wifi && (
           <>
-            <ModalHeader title="Print join sheet" context={<span className="font-mono">{wifi.ssid}</span>} />
+            <ModalHeader title={t("print.title")} context={<span className="font-mono">{wifi.ssid}</span>} />
             <ModalBody className="py-4">
               <div className="grid gap-5 sm:grid-cols-[260px_minmax(0,1fr)]">
                 <div className="flex flex-col gap-3">
                   {wifi.password && (
-                    <ModalSection title="On the page">
+                    <ModalSection title={t("print.onThePage")}>
                       <ToggleSwitch size="sm" isSelected={clear} onValueChange={setClear}>
                         <span className="flex flex-col">
-                          <span className="text-[13px] text-default-600">Password in clear</span>
+                          <span className="text-[13px] text-default-600">{t("print.clear")}</span>
                           <span className="text-xs text-default-400">
-                            {clear ? "Anyone who reads the page can type it." : "Left off: the QR code, which carries it, is the only way in."}
+                            {clear ? t("print.clearOn") : t("print.clearOff")}
                           </span>
                         </span>
                       </ToggleSwitch>
                     </ModalSection>
                   )}
                   <p className="text-xs leading-relaxed text-default-400">
-                    One A4 page, black on white. In the print dialog pick no margins; to print it smaller, scale it there.
+                    {t("print.hint")}
                   </p>
                 </div>
                 <div ref={setPane} className="flex overflow-hidden rounded-[18px] bg-default-200/60 p-6 max-sm:order-first">
@@ -201,10 +211,10 @@ export function WifiPrintModal({ wifi, site, onClose }: { wifi: Wifi | null; sit
             </ModalBody>
             <ModalFooter>
               <Button variant="outline" onPress={close}>
-                Cancel
+                {t("common:actions.cancel")}
               </Button>
               <Button variant="primary" startContent={<Printer size={14} />} onPress={() => window.print()}>
-                Print
+                {t("common:actions.print")}
               </Button>
             </ModalFooter>
             {createPortal(

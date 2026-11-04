@@ -1,5 +1,6 @@
 import type { CSSProperties } from "react";
 import { Plus } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 import type { ApplianceOverview, OverviewPort, PanelLayout } from "@/api/schemas";
 import { Tooltip } from "@/components/ui/Tooltip";
@@ -42,6 +43,7 @@ export function FrontPanel({
   /** Ports the layout editor's draft creates on save: drawn dashed. */
   newIds?: ReadonlySet<string>;
 }) {
+  const { t } = useTranslation(["appliances", "common"]);
   const lg = size === "lg";
   const panel = resolvePanel(appliance.ports, layout !== undefined ? layout : appliance.panel_layout);
   const bondName = new Map(appliance.bonds.map((b) => [b.id, b.name]));
@@ -76,7 +78,7 @@ export function FrontPanel({
     gap: lg ? (onSplit ? "22px" : "10px") : "4px",
     handle: "6px",
   };
-  const template = grid.map((t) => width[t.kind]).join(" ");
+  const template = grid.map((g) => width[g.kind]).join(" ");
 
   const place = (c: Cell<OverviewPort>): CSSProperties => ({
     gridColumn: gridCol[c.col],
@@ -110,7 +112,7 @@ export function FrontPanel({
           (p.role === "mgmt" ? (
             <span className="text-[8px] tracking-wide">MGMT</span>
           ) : (
-            <span>{appliance.kind === "ap" && p.number === 0 ? "UP" : p.number}</span>
+            <span>{appliance.kind === "ap" && p.number === 0 ? t("panel.up") : p.number}</span>
           ))}
         {lg && p.poe && <span aria-hidden className="absolute right-0.5 top-0.5 h-1 w-1 rounded-full bg-warning" />}
         {p.bond_id && (
@@ -127,7 +129,7 @@ export function FrontPanel({
       <div className="flex max-w-64 flex-col gap-0.5 px-1 py-0.5 text-xs">
         <span className="font-medium">{spec}</span>
         {fresh ? (
-          <span className="text-link">New: created on save</span>
+          <span className="text-link">{t("panel.tipNew")}</span>
         ) : p.peer ? (
           <span className="font-mono text-default-600">
             → {peerLabel(p.peer)}
@@ -135,12 +137,18 @@ export function FrontPanel({
             {p.peer.bond_name && <span className="text-default-400"> ({p.peer.bond_name})</span>}
           </span>
         ) : (
-          <span className="text-default-400">Free</span>
+          <span className="text-default-400">{t("common:states.free")}</span>
         )}
-        {lag && <span className="font-mono text-lag-fg">LAG {lag}</span>}
+        {lag && <span className="font-mono text-lag-fg">{t("panel.lag", { name: lag })}</span>}
       </div>
     );
-    const label = `${spec}: ${fresh ? "new, created on save" : p.peer ? `connected to ${peerLabel(p.peer)}${addr ? `, ${addr}` : ""}` : "free"}`;
+    const label = fresh
+      ? t("panel.aria.new", { spec })
+      : p.peer
+        ? addr
+          ? t("panel.aria.connectedAddr", { spec, peer: peerLabel(p.peer), addr })
+          : t("panel.aria.connected", { spec, peer: peerLabel(p.peer) })
+        : t("panel.aria.free", { spec });
     return (
       <Tooltip
         key={p.id}
@@ -175,7 +183,7 @@ export function FrontPanel({
   };
 
   if (appliance.ports.length === 0) {
-    return lg ? <p className="text-sm text-default-400">No ports recorded.</p> : null;
+    return lg ? <p className="text-sm text-default-400">{t("panel.noPorts")}</p> : null;
   }
   return (
     <div className="max-w-full overflow-x-auto [scrollbar-width:thin]">
@@ -190,14 +198,14 @@ export function FrontPanel({
         style={{ gridTemplateColumns: template, gridTemplateRows: `repeat(${panel.rows}, auto)`, justifyContent: "start" }}
       >
         {panel.cells.map(cell)}
-        {grid.map((t, i) =>
-          t.kind === "handle" ? (
+        {grid.map((g, i) =>
+          g.kind === "handle" ? (
             <button
               key={`h${i}`}
               type="button"
-              aria-label={`Split the block after port ${t.after}`}
-              title={`Gap after port ${t.after}`}
-              onClick={() => onSplit?.(t.block, t.after)}
+              aria-label={t("panel.splitAfter", { n: g.after })}
+              title={t("panel.gapAfter", { n: g.after })}
+              onClick={() => onSplit?.(g.block, g.after)}
               className="group relative flex items-center justify-center rounded-[4px] text-transparent hover:bg-primary/15 hover:text-link focus-visible:bg-primary/15 focus-visible:text-link focus-visible:outline-none"
               style={{ gridColumn: i + 1, gridRow: `1 / span ${panel.rows}` }}
             >
@@ -211,6 +219,7 @@ export function FrontPanel({
 }
 
 export function FrontPanelLegend() {
+  const { t } = useTranslation(["appliances", "common"]);
   const item = (swatch: string, label: string) => (
     <span className="inline-flex items-center gap-1.5">
       <span aria-hidden className={cn("inline-block", swatch)} />
@@ -219,9 +228,9 @@ export function FrontPanelLegend() {
   );
   return (
     <div className="flex flex-wrap gap-x-3.5 gap-y-1 text-[11px] text-default-400">
-      {item("h-2.5 w-2.5 rounded-[3px] bg-success", "to a host")}
-      {item("h-2.5 w-2.5 rounded-[3px] bg-appliance", "to an appliance")}
-      {item("h-2.5 w-2.5 rounded-[3px] ring-1 ring-inset ring-foreground/25", "free")}
+      {item("h-2.5 w-2.5 rounded-[3px] bg-success", t("legend.toHost"))}
+      {item("h-2.5 w-2.5 rounded-[3px] bg-appliance", t("legend.toAppliance"))}
+      {item("h-2.5 w-2.5 rounded-[3px] ring-1 ring-inset ring-foreground/25", t("legend.free"))}
       {item("h-1.5 w-1.5 rounded-full bg-warning", "PoE")}
       {item("h-0.5 w-3 rounded-full bg-lag", "LAG")}
       {item("h-2.5 w-2.5 rounded-[3px] ring-[1.5px] ring-inset ring-danger", "WAN")}

@@ -15,7 +15,7 @@
  * full Infrastructure diagram can reuse the same primitives.
  */
 
-import { plural } from "@/lib/utils";
+import { useTranslation } from "react-i18next";
 
 export interface PreviewMember {
   id: string;
@@ -97,6 +97,7 @@ export function ConnectionPreview({
   members,
   bonds,
 }: ConnectionPreviewProps) {
+  const { t } = useTranslation("appliances");
   const memberById = new Map(members.map((m) => [m.id, m]));
 
   // Build the left-side rows (bonds + their members first, then standalone
@@ -161,8 +162,7 @@ export function ConnectionPreview({
   if (rows.length === 0) {
     return (
       <div className="rounded-2xl bg-foreground/[0.02] border border-foreground/[0.06] p-6 text-center text-xs text-default-500">
-        No connections yet. Cable {focalKind === "host" ? "an interface" : "a port"}{" "}
-        or create a bond to see the preview.
+        {focalKind === "host" ? t("preview.emptyHost") : t("preview.emptyAppliance")}
       </div>
     );
   }
@@ -188,7 +188,7 @@ export function ConnectionPreview({
           viewBox={`0 0 ${VIEW_W} ${height}`}
           width="100%"
           role="img"
-          aria-label="Connection preview"
+          aria-label={t("preview.aria")}
           className="block"
           style={{ minWidth: VIEW_W }}
         >
@@ -261,7 +261,7 @@ export function ConnectionPreview({
               fillOpacity={0.45}
               style={{ fontSize: 8 }}
             >
-              {focalKind}
+              {t(`preview.kind.${focalKind}`)}
             </text>
             {rows.map((r, i) => {
               const isBond = r.key.startsWith("bond-");
@@ -319,7 +319,9 @@ export function ConnectionPreview({
 
       {otherCount > 0 && (
         <p className="text-[10px] text-default-400 text-center pt-1">
-          + {plural(otherCount, focalKind === "host" ? "other interface" : "other port")} (not connected)
+          {focalKind === "host"
+            ? t("preview.otherInterfaces", { count: otherCount })
+            : t("preview.otherPorts", { count: otherCount })}
         </p>
       )}
     </div>

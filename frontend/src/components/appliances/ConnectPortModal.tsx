@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Cable, Network as NetworkIcon, Server } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 import {
   AppliancePort,
@@ -48,6 +49,7 @@ export function ConnectPortModal({
   connectedInterfaceIds,
   connectedPortIds,
 }: ConnectPortModalProps) {
+  const { t } = useTranslation(["appliances", "common"]);
   const queryClient = useQueryClient();
   const { canWrite } = useTenant();
 
@@ -103,7 +105,7 @@ export function ConnectPortModal({
 
   const ifaceLabel = (i: Interface) => {
     const host = hostsById.get(i.host_id);
-    return `${host?.hostname ?? "host"} · ${i.name}`;
+    return `${host?.hostname ?? t("connect.hostFallback")} · ${i.name}`;
   };
   const ifaceDesc = (i: Interface) => {
     const net = i.network_id ? networksById.get(i.network_id) : undefined;
@@ -144,7 +146,7 @@ export function ConnectPortModal({
       {(close) => (
         <>
           <ModalHeader
-            title="Connect port"
+            title={t("connect.title")}
             context={
               port && (
                 <>
@@ -163,15 +165,15 @@ export function ConnectPortModal({
             <div className="space-y-5">
               {/* Target type toggle */}
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <span className={`${fieldLabel} mb-0`}>Connect to</span>
+                <span className={`${fieldLabel} mb-0`}>{t("connect.to")}</span>
                 <Segmented<TargetType>
-                  label="Connect to"
+                  label={t("connect.to")}
                   value={targetType}
                   onChange={setTargetType}
                   size="sm"
                   options={[
-                    { id: "interface", label: "Host interface", icon: <Server size={12} aria-hidden /> },
-                    { id: "port", label: "Appliance port", icon: <NetworkIcon size={12} aria-hidden /> },
+                    { id: "interface", label: t("connect.hostInterface"), icon: <Server size={12} aria-hidden /> },
+                    { id: "port", label: t("connect.appliancePort"), icon: <NetworkIcon size={12} aria-hidden /> },
                   ]}
                 />
               </div>
@@ -179,11 +181,11 @@ export function ConnectPortModal({
               {targetType === "interface" ? (
                 <div>
                   <label htmlFor="connect-iface" className={fieldLabel}>
-                    Host interface
+                    {t("connect.hostInterface")}
                   </label>
                   <EntityAutocomplete<Interface>
                     id="connect-iface"
-                    ariaLabel="Host interface"
+                    ariaLabel={t("connect.hostInterface")}
                     items={freeInterfaces}
                     value={interfaceId}
                     onChange={(id) => setInterfaceId(id ?? "")}
@@ -200,19 +202,19 @@ export function ConnectPortModal({
                     getDescription={(i) => (
                       <span className="font-mono">{ifaceDesc(i)}</span>
                     )}
-                    placeholder="Select a host interface"
-                    emptyPlaceholder="No free interfaces"
+                    placeholder={t("connect.selectInterface")}
+                    emptyPlaceholder={t("connect.noFreeInterfaces")}
                   />
                 </div>
               ) : (
                 <div className="space-y-4">
                   <div>
                     <label htmlFor="connect-appl" className={fieldLabel}>
-                      Appliance
+                      {t("common:fields.appliance")}
                     </label>
                     <EntityAutocomplete<NetworkAppliance>
                       id="connect-appl"
-                      ariaLabel="Appliance"
+                      ariaLabel={t("common:fields.appliance")}
                       items={otherAppliances}
                       value={peerApplianceId}
                       onChange={(id) => {
@@ -227,19 +229,19 @@ export function ConnectPortModal({
                         })
                       }
                       getTitle={(a) => a.name}
-                      getDescription={(a) => a.kind}
-                      placeholder="Select an appliance"
-                      emptyPlaceholder="No other appliances"
+                      getDescription={(a) => t(`connect.kind.${a.kind}`)}
+                      placeholder={t("connect.selectAppliance")}
+                      emptyPlaceholder={t("connect.noOtherAppliances")}
                     />
                   </div>
                   {peerApplianceId && (
                     <div>
                       <label htmlFor="connect-port" className={fieldLabel}>
-                        Port
+                        {t("common:fields.port")}
                       </label>
                       <EntityAutocomplete<AppliancePort>
                         id="connect-port"
-                        ariaLabel="Port"
+                        ariaLabel={t("common:fields.port")}
                         items={peerPorts}
                         value={peerPortId}
                         onChange={(id) => setPeerPortId(id ?? "")}
@@ -255,8 +257,8 @@ export function ConnectPortModal({
                             .filter(Boolean)
                             .join("  ·  ")
                         }
-                        placeholder="Select a port"
-                        emptyPlaceholder="No free ports on this appliance"
+                        placeholder={t("connect.selectPort")}
+                        emptyPlaceholder={t("connect.noFreePorts")}
                       />
                     </div>
                   )}
@@ -265,7 +267,7 @@ export function ConnectPortModal({
 
               <p className="text-[11px] text-default-500 pl-1 inline-flex items-center gap-1.5">
                 <Cable size={12} />
-                Already-connected ports and interfaces are hidden.
+                {t("connect.hiddenNote")}
               </p>
 
             </div>
@@ -273,7 +275,7 @@ export function ConnectPortModal({
 
           <ModalFooter>
             <Button variant="outline" onPress={close}>
-              Cancel
+              {t("common:actions.cancel")}
             </Button>
             <ReadOnlyTooltip show={!canWrite}>
               <Button
@@ -284,7 +286,7 @@ export function ConnectPortModal({
                 onPress={() => mutation.mutate()}
                 startContent={<Cable size={15} />}
               >
-                Connect
+                {t("common:actions.connect")}
               </Button>
             </ReadOnlyTooltip>
           </ModalFooter>

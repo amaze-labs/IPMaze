@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, Check, Plus, RotateCcw, Trash2 } from "lucide-react";
+import { Trans, useTranslation } from "react-i18next";
 
 import { updateAppliancePanel } from "@/api/endpoints/appliances";
 import {
@@ -32,7 +33,7 @@ import {
   type PresetId,
 } from "@/lib/panelLayout";
 import { isIntrinsicUplink, portName } from "@/lib/ports";
-import { cn, plural } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 import { eyebrow } from "@/components/common/Section";
 import { useMoreToTheRight } from "@/lib/useMoreToTheRight";
 
@@ -88,6 +89,7 @@ const START_COUNT: Record<ApplianceOverview["kind"], string> = { switch: "24", r
  *  deletes every port outside every block (behind a confirm), in one
  *  transaction server-side. */
 export function PanelLayoutModal({ a, isOpen, onClose }: { a: ApplianceOverview; isOpen: boolean; onClose: () => void }) {
+  const { t } = useTranslation(["appliances", "common"]);
   const queryClient = useQueryClient();
   const [blocks, setBlocks] = useState<DraftBlock[]>([]);
   const [preset, setPreset] = useState<PresetId | null>(null);
@@ -201,11 +203,11 @@ export function PanelLayoutModal({ a, isOpen, onClose }: { a: ApplianceOverview;
 
   // "Port 23 is cabled to host-a · eth1 and will be disconnected."
   const consequence = (p: OverviewPort) => {
-    const bond = p.bond_id ? (a.bonds.find((b) => b.id === p.bond_id)?.name ?? "its bond") : null;
+    const bond = p.bond_id ? (a.bonds.find((b) => b.id === p.bond_id)?.name ?? t("layout.itsBond")) : null;
     const name = portName(p, a.kind);
-    if (p.peer && bond) return `${name} is cabled to ${peerLabel(p.peer)} and will be disconnected; it leaves bond ${bond}.`;
-    if (p.peer) return `${name} is cabled to ${peerLabel(p.peer)} and will be disconnected.`;
-    if (bond) return `${name} is in bond ${bond} and leaves it.`;
+    if (p.peer && bond) return t("layout.consequence.cabledBond", { name, peer: peerLabel(p.peer), bond });
+    if (p.peer) return t("layout.consequence.cabled", { name, peer: peerLabel(p.peer) });
+    if (bond) return t("layout.consequence.bond", { name, bond });
     return null;
   };
   const flagged = removed.map((p) => [p, consequence(p)] as const).filter(([, c]) => c !== null);
@@ -220,9 +222,9 @@ export function PanelLayoutModal({ a, isOpen, onClose }: { a: ApplianceOverview;
           {problem}
         </span>
       );
-    const parts = [plural(draftPorts.length, "port")];
-    if (plan!.added.length) parts.push(`${plan!.added.length} new`);
-    if (removed.length) parts.push(`${removed.length} removed`);
+    const parts = [t("common:counts.ports", { count: draftPorts.length })];
+    if (plan!.added.length) parts.push(t("layout.status.new", { n: plan!.added.length }));
+    if (removed.length) parts.push(t("layout.status.removed", { n: removed.length }));
     return (
       <span className={cn("ml-auto inline-flex items-center gap-1.5 text-xs", removed.length ? "text-warning" : "text-success")}>
         {removed.length ? <AlertTriangle size={13} aria-hidden /> : <Check size={13} aria-hidden />}
@@ -236,26 +238,26 @@ export function PanelLayoutModal({ a, isOpen, onClose }: { a: ApplianceOverview;
 
   return (
     <>
-      <Modal isOpen={isOpen} onOpenChange={(o) => !o && onClose()} size="5xl" aria-label="Front panel layout">
+      <Modal isOpen={isOpen} onOpenChange={(o) => !o && onClose()} size="5xl" aria-label={t("layout.title")}>
         {(close) => (
           <>
             <ModalHeader>
               <div className="flex flex-col gap-0.5">
-                <span className="text-lg font-semibold">Front panel layout</span>
+                <span className="text-lg font-semibold">{t("layout.title")}</span>
                 <span className="text-[13px] font-normal text-default-400">
-                  {a.name} · {a.ports.length ? plural(a.ports.length, "port") : "no ports yet"}
+                  {a.name} · {a.ports.length ? t("common:counts.ports", { count: a.ports.length }) : t("layout.noPortsYet")}
                 </span>
               </div>
             </ModalHeader>
             <ModalBody className="flex flex-col gap-5">
               <section className="flex flex-col gap-2.5 rounded-[18px] border border-foreground/[0.06] bg-background/60 p-4">
                 <div className="flex flex-wrap items-center gap-2">
-                  <h3 className={eyebrow}>Preview</h3>
+                  <h3 className={eyebrow}>{t("layout.preview")}</h3>
                   {status}
                 </div>
                 {draftPorts.length === 0 ? (
                   <p className="text-sm text-default-400">
-                    No ports yet. Pick how many and a starting point below, or add a block: its range becomes the ports.
+                    {t("layout.emptyPreview")}
                   </p>
                 ) : (
                   <div className="flex flex-col gap-1">
@@ -280,7 +282,7 @@ export function PanelLayoutModal({ a, isOpen, onClose }: { a: ApplianceOverview;
                     </div>
                     {moreRight && (
                       <p aria-hidden className="self-end text-[11px] text-default-400 sm:hidden">
-                        scroll →
+                        {t("layout.scroll")}
                       </p>
                     )}
                   </div>
@@ -288,22 +290,27 @@ export function PanelLayoutModal({ a, isOpen, onClose }: { a: ApplianceOverview;
                 <p className="text-xs text-default-400">
                   {removed.length > 0 && (
                     <span className="text-warning">
-                      Not in any block, deleted on save: <span className="font-mono">{numberRanges(removed.map((p) => p.number))}</span>.{" "}
+                      <Trans
+                        t={t}
+                        i18nKey="layout.deletedOnSave"
+                        values={{ ranges: numberRanges(removed.map((p) => p.number)) }}
+                        components={{ mono: <span className="font-mono" /> }}
+                      />{" "}
                     </span>
                   )}
-                  {newIds.size > 0 && "Dashed ports are new: they are created on save. "}
-                  {draftPorts.length > 0 && "Point between two columns and click + to start a new block there."}
+                  {newIds.size > 0 && `${t("layout.dashedNew")} `}
+                  {draftPorts.length > 0 && t("layout.splitHint")}
                 </p>
               </section>
 
               <section>
                 <div className="mb-2 flex flex-wrap items-end gap-x-3 gap-y-2">
-                  <h3 className={eyebrow}>Start from</h3>
+                  <h3 className={eyebrow}>{t("layout.startFrom")}</h3>
                   {empty && (
                     <label className="ml-auto flex items-center gap-2 text-xs text-default-500">
-                      {a.kind === "ap" ? "Client ports" : "Ports"}
+                      {a.kind === "ap" ? t("layout.clientPorts") : t("layout.ports")}
                       <TextInput
-                        aria-label={a.kind === "ap" ? "Client ports" : "Number of ports"}
+                        aria-label={a.kind === "ap" ? t("layout.clientPorts") : t("layout.numberOfPorts")}
                         size="sm"
                         inputMode="numeric"
                         value={count}
@@ -315,24 +322,24 @@ export function PanelLayoutModal({ a, isOpen, onClose }: { a: ApplianceOverview;
                   )}
                 </div>
                 <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                  {PRESETS.map((p) => (
+                  {PRESETS.map((id) => (
                     <button
-                      key={p.id}
+                      key={id}
                       type="button"
-                      aria-pressed={preset === p.id}
+                      aria-pressed={preset === id}
                       disabled={!countOk}
                       onClick={() => {
-                        setPreset(p.id);
-                        setBlocks((bs) => seeded(presetBlocks(presetSource(), p.id), bs));
+                        setPreset(id);
+                        setBlocks((bs) => seeded(presetBlocks(presetSource(), id), bs));
                         setActive(null);
                       }}
                       className={cn(
                         "flex flex-col gap-0.5 rounded-[14px] border px-3 py-2.5 text-left text-[13px] disabled:opacity-50",
-                        preset === p.id ? "border-primary/60 bg-primary/10" : "border-foreground/[0.08] hover:border-foreground/20"
+                        preset === id ? "border-primary/60 bg-primary/10" : "border-foreground/[0.08] hover:border-foreground/20"
                       )}
                     >
-                      <span className="font-medium">{p.label}</span>
-                      <span className="text-[11px] text-default-400">{p.hint}</span>
+                      <span className="font-medium">{t(`layout.presets.${id}.label`)}</span>
+                      <span className="text-[11px] text-default-400">{t(`layout.presets.${id}.hint`)}</span>
                     </button>
                   ))}
                 </div>
@@ -340,9 +347,9 @@ export function PanelLayoutModal({ a, isOpen, onClose }: { a: ApplianceOverview;
 
               <section>
                 <div className="mb-2 flex items-center gap-2">
-                  <h3 className={eyebrow}>Blocks, left to right</h3>
+                  <h3 className={eyebrow}>{t("layout.blocks")}</h3>
                   <Button size="sm" variant="ghost" className="ml-auto text-link" startContent={<Plus size={13} />} onPress={addBlock}>
-                    Add block
+                    {t("layout.addBlock")}
                   </Button>
                 </div>
                 <ol className="overflow-hidden rounded-2xl border border-foreground/[0.06]">
@@ -369,7 +376,7 @@ export function PanelLayoutModal({ a, isOpen, onClose }: { a: ApplianceOverview;
                         <span className="w-5 font-mono text-default-400">{i + 1}</span>
                         <span className="flex items-center gap-1.5">
                           <TextInput
-                            aria-label={`Block ${i + 1} first port`}
+                            aria-label={t("layout.block.first", { n: i + 1 })}
                             size="sm"
                             inputMode="numeric"
                             value={Number.isNaN(b.first) ? "" : String(b.first)}
@@ -378,7 +385,7 @@ export function PanelLayoutModal({ a, isOpen, onClose }: { a: ApplianceOverview;
                           />
                           <span className="text-default-400">–</span>
                           <TextInput
-                            aria-label={`Block ${i + 1} last port`}
+                            aria-label={t("layout.block.last", { n: i + 1 })}
                             size="sm"
                             inputMode="numeric"
                             value={Number.isNaN(b.last) ? "" : String(b.last)}
@@ -388,50 +395,50 @@ export function PanelLayoutModal({ a, isOpen, onClose }: { a: ApplianceOverview;
                         </span>
                         <Segmented
                           size="sm"
-                          label={`Block ${i + 1} rows`}
+                          label={t("layout.block.rows", { n: i + 1 })}
                           value={String(b.rows) as "1" | "2"}
                           onChange={(v) => patch(i, { rows: Number(v) as 1 | 2 })}
                           options={[
-                            { id: "1", label: "1 row" },
-                            { id: "2", label: "2 rows" },
+                            { id: "1", label: t("layout.block.oneRow") },
+                            { id: "2", label: t("layout.block.twoRows") },
                           ]}
                         />
                         {b.rows === 1 ? (
                           <Segmented
                             size="sm"
-                            label={`Block ${i + 1} sits`}
+                            label={t("layout.block.sits", { n: i + 1 })}
                             value={b.align ?? "top"}
                             onChange={(v) => patch(i, { align: v })}
                             options={[
-                              { id: "top", label: "Top" },
-                              { id: "middle", label: "Middle" },
-                              { id: "bottom", label: "Bottom" },
+                              { id: "top", label: t("layout.block.top") },
+                              { id: "middle", label: t("layout.block.middle") },
+                              { id: "bottom", label: t("layout.block.bottom") },
                             ]}
                           />
                         ) : single ? null : (
                           <Segmented
                             size="sm"
-                            label={`Block ${i + 1} numbering`}
+                            label={t("layout.block.numbering", { n: i + 1 })}
                             value={b.order}
                             onChange={(v) => patch(i, { order: v })}
                             options={[
-                              { id: "columns", label: "1 over 2" },
-                              { id: "columns_odd_bottom", label: "2 over 1" },
-                              { id: "rows", label: "1 → N" },
+                              { id: "columns", label: t("layout.block.oneOverTwo") },
+                              { id: "columns_odd_bottom", label: t("layout.block.twoOverOne") },
+                              { id: "rows", label: t("layout.block.oneToN") },
                             ]}
                           />
                         )}
                         <span className="ml-auto flex items-center gap-3">
                           {i < blocks.length - 1 && (
                             <ToggleSwitch size="sm" isSelected={b.gap_after} onValueChange={(v) => patch(i, { gap_after: v })}>
-                              <span className="text-xs text-default-500">Gap after</span>
+                              <span className="text-xs text-default-500">{t("layout.block.gapAfter")}</span>
                             </ToggleSwitch>
                           )}
                           <Button
                             size="sm"
                             variant="ghost"
                             isIconOnly
-                            aria-label={`Remove block ${i + 1}`}
+                            aria-label={t("layout.block.remove", { n: i + 1 })}
                             className="text-default-400"
                             onPress={() => {
                               setPreset(null);
@@ -447,12 +454,17 @@ export function PanelLayoutModal({ a, isOpen, onClose }: { a: ApplianceOverview;
                         {adds.length > 0 && (
                           <div className="flex basis-full flex-wrap items-center gap-2 pl-8">
                             <span className="text-xs text-default-500">
-                              New <span className="font-mono">{numberRanges(adds)}</span>
+                              <Trans
+                                t={t}
+                                i18nKey="layout.block.newRanges"
+                                values={{ ranges: numberRanges(adds) }}
+                                components={{ mono: <span className="font-mono" /> }}
+                              />
                             </span>
                             <SelectInput
-                              aria-label={`Block ${i + 1} new ports' speed`}
+                              aria-label={t("layout.block.newSpeed", { n: i + 1 })}
                               size="sm"
-                              placeholder="Speed"
+                              placeholder={t("portForm.speed")}
                               value={b.defaults.speed || null}
                               onChange={(k) => setDefaults({ speed: k == null ? "" : String(k) })}
                               isClearable
@@ -463,9 +475,9 @@ export function PanelLayoutModal({ a, isOpen, onClose }: { a: ApplianceOverview;
                               ))}
                             </SelectInput>
                             <SelectInput
-                              aria-label={`Block ${i + 1} new ports' media`}
+                              aria-label={t("layout.block.newMedia", { n: i + 1 })}
                               size="sm"
-                              placeholder="Media"
+                              placeholder={t("inspector.media")}
                               value={b.defaults.media || null}
                               onChange={(k) => {
                                 const media = k == null ? "" : String(k);
@@ -493,7 +505,7 @@ export function PanelLayoutModal({ a, isOpen, onClose }: { a: ApplianceOverview;
                               isSelected={b.defaults.poe}
                               onValueChange={(v) => setDefaults({ poe: v })}
                               isDisabled={!portPoeAllowed(b.defaults.media) && !b.defaults.poe}
-                              aria-label={`Block ${i + 1} new ports' PoE`}
+                              aria-label={t("layout.block.newPoe", { n: i + 1 })}
                             >
                               <span className="text-xs text-default-500">PoE</span>
                             </ToggleSwitch>
@@ -502,12 +514,10 @@ export function PanelLayoutModal({ a, isOpen, onClose }: { a: ApplianceOverview;
                       </li>
                     );
                   })}
-                  {blocks.length === 0 && <li className="px-3.5 py-3 text-[13px] text-default-400">No block: add one, or start from a preset.</li>}
+                  {blocks.length === 0 && <li className="px-3.5 py-3 text-[13px] text-default-400">{t("layout.noBlock")}</li>}
                 </ol>
                 <p className="mt-2 text-xs text-default-400">
-                  The ranges are the appliance's ports: a number inside a block gets a port on save, with the speed, media and PoE
-                  set on that block; a port outside every block is deleted. Each port stays editable afterwards, from its inspector.
-                  A management port (role MGMT) gets a block of its own, one row, in the middle.
+                  {t("layout.help")}
                 </p>
               </section>
 
@@ -522,11 +532,11 @@ export function PanelLayoutModal({ a, isOpen, onClose }: { a: ApplianceOverview;
               >
                 {/* One flex item, so the button's gap doesn't add to the space. */}
                 <span>
-                  Reset<span className="max-sm:hidden"> to default</span>
+                  <Trans t={t} i18nKey="layout.reset" components={{ wide: <span className="max-sm:hidden" /> }} />
                 </span>
               </Button>
               <Button variant="outline" onPress={close}>
-                Cancel
+                {t("common:actions.cancel")}
               </Button>
               <Button
                 variant="primary"
@@ -534,7 +544,7 @@ export function PanelLayoutModal({ a, isOpen, onClose }: { a: ApplianceOverview;
                 isLoading={save.isPending && !confirmOpen}
                 onPress={() => (removed.length ? setConfirmOpen(true) : save.mutate(blocks))}
               >
-                Save layout
+                {t("layout.save")}
               </Button>
             </ModalFooter>
           </>
@@ -545,12 +555,16 @@ export function PanelLayoutModal({ a, isOpen, onClose }: { a: ApplianceOverview;
         isOpen={confirmOpen}
         onClose={() => setConfirmOpen(false)}
         onConfirm={() => save.mutate(blocks)}
-        title={`Delete ${plural(removed.length, "port")}?`}
+        title={t("layout.confirm.title", { count: removed.length })}
         description={
           <div className="flex flex-col gap-2.5">
             <p>
-              Outside every block, so this save deletes{" "}
-              <span className="font-mono text-foreground">{numberRanges(removed.map((p) => p.number))}</span>.
+              <Trans
+                t={t}
+                i18nKey="layout.confirm.body"
+                values={{ ranges: numberRanges(removed.map((p) => p.number)) }}
+                components={{ mono: <span className="font-mono text-foreground" /> }}
+              />
             </p>
             {flagged.length > 0 && (
               <ul className="flex flex-col gap-1.5">
@@ -564,8 +578,8 @@ export function PanelLayoutModal({ a, isOpen, onClose }: { a: ApplianceOverview;
             )}
           </div>
         }
-        confirmLabel="Save and delete"
-        cancelLabel="Back"
+        confirmLabel={t("layout.confirm.ok")}
+        cancelLabel={t("common:actions.back")}
         variant="danger"
         icon={<Trash2 size={18} strokeWidth={2} />}
         isLoading={save.isPending}

@@ -1,3 +1,4 @@
+import { Trans, useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { ArrowRight, Wifi } from "lucide-react";
 
@@ -11,6 +12,7 @@ import { peerLabel, portsInUse, uplinkPort } from "@/lib/appliances";
 /** One appliance: what it is, where it is managed, its front panel (or, for
  *  an AP, what it broadcasts) and what it is uplinked to. */
 export function ApplianceCard({ a }: { a: ApplianceOverview }) {
+  const { t } = useTranslation("appliances");
   const used = portsInUse(a);
   const up = uplinkPort(a);
   const isAp = a.kind === "ap";
@@ -30,7 +32,7 @@ export function ApplianceCard({ a }: { a: ApplianceOverview }) {
       <p className="-mt-1.5 truncate text-[12.5px] text-default-400">
         {a.model ?? "—"}
         {" · "}
-        {a.management_ip ? <span className="font-mono text-appliance-fg">{a.management_ip}</span> : "no management IP"}
+        {a.management_ip ? <span className="font-mono text-appliance-fg">{a.management_ip}</span> : t("card.noManagementIp")}
       </p>
 
       {isAp ? (
@@ -41,7 +43,7 @@ export function ApplianceCard({ a }: { a: ApplianceOverview }) {
               {w.name}
             </Chip>
           ))}
-          {a.wifis.length === 0 && <span className="text-xs text-default-400">Broadcasts nothing recorded</span>}
+          {a.wifis.length === 0 && <span className="text-xs text-default-400">{t("card.broadcastsNothing")}</span>}
         </div>
       ) : (
         <FrontPanel appliance={a} size="sm" />
@@ -51,22 +53,27 @@ export function ApplianceCard({ a }: { a: ApplianceOverview }) {
           with the whole name on hover. */}
       <div className="mt-auto flex min-w-0 items-center gap-x-2.5 border-t border-foreground/[0.06] pt-2.5 text-xs text-default-400">
         {isAp ? (
-          <span className="truncate" title={up?.peer ? `uplink → ${peerLabel(up.peer)}` : undefined}>
+          <span className="truncate" title={up?.peer ? t("card.uplinkTo", { peer: peerLabel(up.peer) }) : undefined}>
             {up?.peer ? (
-              <>
-                uplink → <span className="font-mono text-default-600">{peerLabel(up.peer)}</span>
-              </>
+              <Trans
+                t={t}
+                i18nKey="card.uplinkToMarkup"
+                values={{ peer: peerLabel(up.peer) }}
+                components={{ mono: <span className="font-mono text-default-600" /> }}
+              />
             ) : (
-              "uplink not connected"
+              t("card.uplinkNotConnected")
             )}
           </span>
         ) : (
           <>
             <span className="shrink-0 whitespace-nowrap">
-              <span className="font-mono tabular-nums text-default-600">
-                {used}/{a.ports.length}
-              </span>{" "}
-              ports in use
+              <Trans
+                t={t}
+                i18nKey="card.portsInUse"
+                values={{ used, total: a.ports.length }}
+                components={{ mono: <span className="font-mono tabular-nums text-default-600" /> }}
+              />
             </span>
             {a.ports.length > 0 && (
               <span aria-hidden className="h-1 w-14 shrink-0 overflow-hidden rounded-full bg-foreground/[0.06]">

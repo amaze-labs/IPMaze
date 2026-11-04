@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { Spinner } from "@heroui/react";
@@ -37,7 +38,8 @@ const byKindThenName = (a: ApplianceOverview, b: ApplianceOverview) =>
 
 /** Appliances as cards, by site — routers, then switches, then APs. */
 export function AppliancesPage() {
-  usePageTitle("Appliances");
+  const { t } = useTranslation(["appliances", "common"]);
+  usePageTitle(t("common:entities.appliances"));
   const navigate = useNavigate();
   const { canWrite } = useTenant();
   const [filters, setFilters] = useSiteScopedFilters<Filters>(EMPTY);
@@ -77,18 +79,18 @@ export function AppliancesPage() {
     body = (
       <EmptyState
         icon={<Router size={24} />}
-        title="Couldn't load the appliances"
+        title={t("list.loadError")}
         description={(rowsQ.error as Error).message}
-        action={{ label: "Retry", icon: <RefreshCw size={14} />, onClick: () => void rowsQ.refetch() }}
+        action={{ label: t("common:actions.retry"), icon: <RefreshCw size={14} />, onClick: () => void rowsQ.refetch() }}
       />
     );
   } else if (rows.length === 0) {
     body = (
       <EmptyState
         icon={<Router size={24} />}
-        title="No appliances yet"
-        description="Routers, switches and access points, with their ports and what is cabled to them."
-        action={canWrite ? { label: "Add appliance", icon: <Plus size={14} />, onClick: () => setCreateOpen(true) } : undefined}
+        title={t("list.emptyTitle")}
+        description={t("list.emptyBody")}
+        action={canWrite ? { label: t("list.add"), icon: <Plus size={14} />, onClick: () => setCreateOpen(true) } : undefined}
       />
     );
   }
@@ -97,7 +99,7 @@ export function AppliancesPage() {
     <div className="animate-fade-in">
       <header className="flex items-center justify-between gap-3 pb-4 sm:pb-5">
         <h1 className="flex items-baseline gap-2 text-2xl font-semibold tracking-tight">
-          Appliances
+          {t("common:entities.appliances")}
           {!body && (
             <span className="font-mono text-sm font-normal tabular-nums text-default-400">
               · {filtered ? `${shown.length} / ${rows.length}` : rows.length}
@@ -105,8 +107,8 @@ export function AppliancesPage() {
           )}
         </h1>
         <ReadOnlyTooltip show={!canWrite}>
-          <Button variant="primary" startContent={<Plus size={16} />} isDisabled={!canWrite} aria-label="Add appliance" onPress={() => setCreateOpen(true)}>
-            <span className="hidden sm:inline">Add appliance</span>
+          <Button variant="primary" startContent={<Plus size={16} />} isDisabled={!canWrite} aria-label={t("list.add")} onPress={() => setCreateOpen(true)}>
+            <span className="hidden sm:inline">{t("list.add")}</span>
           </Button>
         </ReadOnlyTooltip>
       </header>
@@ -115,9 +117,9 @@ export function AppliancesPage() {
         <>
           <div className="mb-5 flex flex-col gap-2 md:flex-row md:flex-wrap md:items-center">
             <SelectInput
-              aria-label="Filter by site"
+              aria-label={t("list.filterSite")}
               size="sm"
-              placeholder="All sites"
+              placeholder={t("list.allSites")}
               value={filters.siteId}
               onChange={(k) => patch({ siteId: k == null || k === ALL_SITES ? null : String(k) })}
               isClearable
@@ -126,8 +128,8 @@ export function AppliancesPage() {
               className="w-full md:w-52 md:shrink-0"
             >
               {[
-                <SelectItem key={ALL_SITES} id={ALL_SITES} textValue="All sites">
-                  All sites
+                <SelectItem key={ALL_SITES} id={ALL_SITES} textValue={t("list.allSites")}>
+                  {t("list.allSites")}
                 </SelectItem>,
                 ...sites.map((s) => (
                   <SelectItem key={s.id} id={s.id} textValue={s.name}>
@@ -137,7 +139,7 @@ export function AppliancesPage() {
               ]}
             </SelectInput>
             <div className="-mx-4 flex min-w-0 items-center gap-1.5 overflow-x-auto px-4 md:mx-0 md:overflow-visible md:px-0">
-              <span className={`shrink-0 ${eyebrow}`}>Kind</span>
+              <span className={`shrink-0 ${eyebrow}`}>{t("list.kind")}</span>
               {KIND_ORDER.map((k) => (
                 <Pill key={k} on={filters.kind === k} onToggle={() => patch({ kind: filters.kind === k ? null : k })}>
                   <ApplianceKindIcon kind={k} size={13} />
@@ -150,10 +152,10 @@ export function AppliancesPage() {
 
           {groups.length === 0 ? (
             <NoMatches
-              plural="appliances"
-              hint="Nothing matches these filters."
+              plural={t("list.pluralNoun")}
+              hint={t("list.noMatchHint")}
               onClear={() => setFilters(EMPTY)}
-              clearLabel="Clear filters"
+              clearLabel={t("list.clearFilters")}
             />
           ) : (
             groups.map(({ site, items }) => (
