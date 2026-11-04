@@ -20,7 +20,16 @@
     "details": "Detalhes",
     "optionalSuffix": "(opcional)",
     "saveChanges": "Salvar alterações",
-    "addMember": "Adicionar membro",
+    "invite": {
+      "title": "Convidar",
+      "send": "Enviar convite",
+      "sent": "Convite enviado",
+      "conflict": "Já é membro deste espaço de trabalho.",
+      "resent": "Convite reenviado",
+      "pending": "Convites pendentes",
+      "resend": "Reenviar",
+      "rowMeta": "{{role}} · enviado em {{sent}} · expira em {{expires}}"
+    },
     "identifier": "Usuário ou e-mail",
     "members": "Membros",
     "you": "(você)",
@@ -105,5 +114,38 @@
     "range": "{{start}}–{{end}} de {{total}}",
     "previousPage": "Página anterior",
     "nextPage": "Próxima página"
+  },
+  "invitations": {
+    "title": "Convites pendentes",
+    "context": "Espaços de trabalho que convidaram você para participar.",
+    "invitedBy": "Convidado por {{inviter}} como {{role}}",
+    "invitedByUnknown": "Convidado por alguém como {{role}}",
+    "expires": "expira em {{date}}",
+    "decline": "Recusar",
+    "accept": "Aceitar"
+  },
+  "invitePage": {
+    "title": "Convite para um espaço de trabalho",
+    "opening": "Abrindo o convite…",
+    "declinedSubtitle": "Você não vai entrar neste espaço de trabalho",
+    "declined": "Convite recusado.",
+    "linkSubtitle": "Abra o link do e-mail",
+    "invalid": "Este convite é inválido ou expirou.",
+    "tooManyAttempts": "Muitas tentativas. Aguarde um minuto e abra o link novamente.",
+    "goToApp": "Ir para o IPMaze",
+    "invitedBy": "{{inviter}} convidou você para <b>{{workspace}}</b> como {{role}}",
+    "invitedByUnknown": "Alguém convidou você para <b>{{workspace}}</b> como {{role}}",
+    "expires": "Expira em {{date}}",
+    "otherAccountTitle": "Este convite é para outra conta",
+    "otherAccountBody": "Você entrou como <b>{{username}}</b>. Saia e abra o link novamente com a conta para a qual ele foi enviado.",
+    "join": "Entrar em \"{{workspace}}\" como {{role}}",
+    "joinAs": "Você vai entrar como <b>{{username}}</b>",
+    "signInToAccept": "Entre para aceitar. Depois você volta para cá.",
+    "haveAccount": "Já tenho uma conta →",
+    "emailLabel": "E-mail <suffix>(o endereço convidado)</suffix>",
+    "submit": "Criar conta e entrar",
+    "cannotRegister": "Este convite não pode mais criar uma conta — entre com a sua.",
+    "decline": "Recusar",
+    "accept": "Aceitar"
   }
 }

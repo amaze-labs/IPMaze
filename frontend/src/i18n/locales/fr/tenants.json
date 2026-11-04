@@ -20,7 +20,16 @@
     "details": "Détails",
     "optionalSuffix": "(facultatif)",
     "saveChanges": "Enregistrer les modifications",
-    "addMember": "Ajouter un membre",
+    "invite": {
+      "title": "Inviter",
+      "send": "Envoyer l'invitation",
+      "sent": "Invitation envoyée",
+      "conflict": "Déjà membre de cet espace de travail.",
+      "resent": "Invitation renvoyée",
+      "pending": "Invitations en attente",
+      "resend": "Renvoyer",
+      "rowMeta": "{{role}} · envoyée le {{sent}} · expire le {{expires}}"
+    },
     "identifier": "Nom d'utilisateur ou e-mail",
     "members": "Membres",
     "you": "(toi)",
@@ -105,5 +114,38 @@
     "range": "{{start}}–{{end}} sur {{total}}",
     "previousPage": "Page précédente",
     "nextPage": "Page suivante"
+  },
+  "invitations": {
+    "title": "Invitations en attente",
+    "context": "Espaces de travail qui t'ont invité à les rejoindre.",
+    "invitedBy": "Invité par {{inviter}} en tant que {{role}}",
+    "invitedByUnknown": "Invité par quelqu'un en tant que {{role}}",
+    "expires": "expire le {{date}}",
+    "decline": "Refuser",
+    "accept": "Accepter"
+  },
+  "invitePage": {
+    "title": "Invitation à un espace de travail",
+    "opening": "Ouverture de l'invitation…",
+    "declinedSubtitle": "Tu ne rejoindras pas cet espace de travail",
+    "declined": "Invitation refusée.",
+    "linkSubtitle": "Ouvre le lien reçu par e-mail",
+    "invalid": "Cette invitation est invalide ou a expiré.",
+    "tooManyAttempts": "Trop de tentatives. Attends une minute et rouvre le lien.",
+    "goToApp": "Aller à IPMaze",
+    "invitedBy": "{{inviter}} t'a invité à rejoindre <b>{{workspace}}</b> en tant que {{role}}",
+    "invitedByUnknown": "Quelqu'un t'a invité à rejoindre <b>{{workspace}}</b> en tant que {{role}}",
+    "expires": "Expire le {{date}}",
+    "otherAccountTitle": "Cette invitation est destinée à un autre compte",
+    "otherAccountBody": "Tu es connecté en tant que <b>{{username}}</b>. Déconnecte-toi, puis rouvre le lien avec le compte auquel elle a été envoyée.",
+    "join": "Rejoindre « {{workspace}} » en tant que {{role}}",
+    "joinAs": "Tu rejoindras en tant que <b>{{username}}</b>",
+    "signInToAccept": "Connecte-toi pour accepter. Tu reviendras ici ensuite.",
+    "haveAccount": "J'ai déjà un compte →",
+    "emailLabel": "E-mail <suffix>(l'adresse invitée)</suffix>",
+    "submit": "Créer le compte et rejoindre",
+    "cannotRegister": "Cette invitation ne peut plus créer de compte — connecte-toi plutôt.",
+    "decline": "Refuser",
+    "accept": "Accepter"
   }
 }

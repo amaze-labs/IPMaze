@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Trans, useTranslation } from "react-i18next";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowRight, Eye, EyeOff, KeyRound, LogIn, LogOut } from "lucide-react";
@@ -23,17 +24,17 @@ import {
   authCard,
 } from "@/components/auth/AuthShell";
 import { PasswordChecklist } from "@/components/auth/PasswordChecklist";
-import { ROLE_LABEL } from "@/components/layout/TenantSwitcher";
 import { Button, buttonClass } from "@/components/ui/Button";
 import { TextInput, fieldLabel, fieldLabelSuffix } from "@/components/ui/fields";
 import { OIDC_LOGIN_URL } from "@/pages/LoginPage";
+import { formatDate } from "@/lib/formatDate";
+import { usePageTitle } from "@/lib/pageTitle";
 import {
   rememberInvite,
   rememberJoinedTenant,
   takeInvite,
 } from "@/lib/inviteResume";
 
-const INVALID = "This invitation is invalid or has expired.";
 const errorBox =
   "rounded-lg bg-danger/10 border border-danger/20 px-3 py-2 text-xs text-danger animate-fade-in";
 
@@ -41,6 +42,8 @@ const errorBox =
  *  workspace signed in, sign in first (and come back here), create the
  *  account the link invites, or decline — the link is the credential. */
 export function InvitePage() {
+  const { t } = useTranslation(["tenants", "auth", "settings"]);
+  usePageTitle(t("invitePage.title"));
   const [params] = useSearchParams();
   const token = params.get("token") ?? "";
   const { user, isLoading: authLoading, config } = useAuth();
@@ -67,17 +70,17 @@ export function InvitePage() {
   });
 
   if (!config || authLoading || (token && lookup.isPending)) {
-    return <AuthConnecting label="Opening invitation…" />;
+    return <AuthConnecting label={t("invitePage.opening")} />;
   }
 
-  const title = "Workspace invitation";
+  const title = t("invitePage.title");
 
   if (declined) {
     return (
-      <AuthShell title={title} subtitle="You won't join this workspace">
+      <AuthShell title={title} subtitle={t("invitePage.declinedSubtitle")}>
         <div className={`${authCard} space-y-5 animate-fade-in`}>
           <p className="text-sm text-default-500 leading-relaxed text-center">
-            Invitation declined.
+            {t("invitePage.declined")}
           </p>
           <ToTheApp />
         </div>
@@ -89,12 +92,12 @@ export function InvitePage() {
     const err = lookup.error;
     const message =
       !token || (err instanceof ApiError && err.status === 400)
-        ? INVALID
+        ? t("invitePage.invalid")
         : err instanceof ApiError && err.status === 429
-          ? "Too many attempts. Wait a minute and open the link again."
+          ? t("invitePage.tooManyAttempts")
           : formatApiError(err);
     return (
-      <AuthShell title={title} subtitle="Open the link from the email">
+      <AuthShell title={title} subtitle={t("invitePage.linkSubtitle")}>
         <div className={`${authCard} space-y-5`}>
           <p className="text-sm text-default-500 leading-relaxed text-center">
             {message}
@@ -115,7 +118,7 @@ export function InvitePage() {
       isLoading={decline.isPending}
       onPress={() => decline.mutate()}
     >
-      Decline
+      {t("invitePage.decline")}
     </Button>
   );
 
@@ -134,7 +137,7 @@ export function InvitePage() {
           token={token}
           invitation={invitation}
           oidc={config.mode === "oidc"}
-          oidcLabel={config.oidc?.button_label ?? "Sign in with SSO"}
+          oidcLabel={config.oidc?.button_label ?? t("auth:login.ssoButton")}
           declineButton={declineButton}
         />
       )}
@@ -143,26 +146,36 @@ export function InvitePage() {
 }
 
 function InvitedBy({ invitation }: { invitation: InvitationLink }) {
+  const { t } = useTranslation(["tenants", "auth", "settings"]);
   return (
-    <>
-      {invitation.invited_by ?? "Someone"} invited you to{" "}
-      <span className="font-medium text-foreground">
-        {invitation.tenant_name}
-      </span>{" "}
-      as {ROLE_LABEL[invitation.role]}
-    </>
+    <Trans
+      t={t}
+      i18nKey={
+        invitation.invited_by
+          ? "invitePage.invitedBy"
+          : "invitePage.invitedByUnknown"
+      }
+      values={{
+        inviter: invitation.invited_by,
+        workspace: invitation.tenant_name,
+        role: t(`roles.${invitation.role}`),
+      }}
+      components={{ b: <span className="font-medium text-foreground" /> }}
+    />
   );
 }
 
 function Expires({ invitation }: { invitation: InvitationLink }) {
+  const { t } = useTranslation(["tenants", "auth", "settings"]);
   return (
     <p className="text-xs text-default-400 text-center">
-      Expires {new Date(invitation.expires_at).toLocaleDateString()}
+      {t("invitePage.expires", { date: formatDate(invitation.expires_at) })}
     </p>
   );
 }
 
 function ToTheApp() {
+  const { t } = useTranslation(["tenants", "auth", "settings"]);
   return (
     <Link
       to="/"
@@ -171,7 +184,7 @@ function ToTheApp() {
         authButton,
       )}
     >
-      Go to IPMaze
+      {t("invitePage.goToApp")}
       <ArrowRight size={16} />
     </Link>
   );
@@ -190,6 +203,7 @@ function SignedIn({
   declineButton: React.ReactNode;
   declining: boolean;
 }) {
+  const { t } = useTranslation(["tenants", "auth", "settings"]);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { logout } = useAuth();
@@ -218,7 +232,7 @@ function SignedIn({
       if (err instanceof ApiError && err.status === 403 && invitation.bound) {
         setOtherAccount(true);
       } else if (err instanceof ApiError && err.status === 400) {
-        setError(INVALID);
+        setError(t("invitePage.invalid"));
       } else {
         setError(formatApiError(err));
       }
@@ -230,13 +244,15 @@ function SignedIn({
       <div className={`${authCard} space-y-5 animate-fade-in`}>
         <div className="text-center space-y-2">
           <p className="text-sm font-semibold text-foreground">
-            This invitation is for another account
+            {t("invitePage.otherAccountTitle")}
           </p>
           <p className="text-xs text-default-400 leading-relaxed">
-            You're signed in as{" "}
-            <span className="font-medium text-foreground">{username}</span>.
-            Sign out, then open the link again with the account it was sent
-            to.
+            <Trans
+              t={t}
+              i18nKey="invitePage.otherAccountBody"
+              values={{ username }}
+              components={{ b: <span className="font-medium text-foreground" /> }}
+            />
           </p>
         </div>
         <Button
@@ -247,7 +263,7 @@ function SignedIn({
           onPress={() => void logout()}
           startContent={<LogOut size={16} />}
         >
-          Sign out
+          {t("settings:signOut")}
         </Button>
       </div>
     );
@@ -257,11 +273,18 @@ function SignedIn({
     <div className={`${authCard} space-y-5`}>
       <div className="text-center space-y-2">
         <p className="text-sm font-semibold text-foreground break-words">
-          Join "{invitation.tenant_name}" as {ROLE_LABEL[invitation.role]}
+          {t("invitePage.join", {
+            workspace: invitation.tenant_name,
+            role: t(`roles.${invitation.role}`),
+          })}
         </p>
         <p className="text-xs text-default-400">
-          You'll join as{" "}
-          <span className="font-medium text-foreground">{username}</span>
+          <Trans
+            t={t}
+            i18nKey="invitePage.joinAs"
+            values={{ username }}
+            components={{ b: <span className="font-medium text-foreground" /> }}
+          />
         </p>
       </div>
       {error && <div className={errorBox}>{error}</div>}
@@ -276,7 +299,7 @@ function SignedIn({
           isDisabled={declining}
           onPress={() => accept.mutate()}
         >
-          Accept
+          {t("invitePage.accept")}
         </Button>
       </div>
       <Expires invitation={invitation} />
@@ -297,13 +320,14 @@ function SignedOut({
   oidcLabel: string;
   declineButton: React.ReactNode;
 }) {
+  const { t } = useTranslation(["tenants", "auth", "settings"]);
   const navigate = useNavigate();
 
   if (oidc) {
     return (
       <div className={`${authCard} space-y-5`}>
         <p className="text-xs text-default-400 leading-relaxed text-center">
-          Sign in to accept. You'll come back here afterwards.
+          {t("invitePage.signInToAccept")}
         </p>
         <a
           href={OIDC_LOGIN_URL}
@@ -331,7 +355,7 @@ function SignedOut({
     return (
       <div className={`${authCard} space-y-5`}>
         <p className="text-xs text-default-400 leading-relaxed text-center">
-          Sign in to accept. You'll come back here afterwards.
+          {t("invitePage.signInToAccept")}
         </p>
         <Button
           variant="primary"
@@ -341,7 +365,7 @@ function SignedOut({
           onPress={signIn}
           startContent={<LogIn size={16} />}
         >
-          Sign in
+          {t("auth:signIn")}
         </Button>
         {declineButton}
         <Expires invitation={invitation} />
@@ -354,13 +378,13 @@ function SignedOut({
       <SignUpForm token={token} invitation={invitation} />
       <div className="mt-5">{declineButton}</div>
       <p className="text-center text-xs text-default-400 mt-7">
-        I already have an account →{" "}
+        {t("invitePage.haveAccount")}{" "}
         <button
           type="button"
           onClick={signIn}
           className="text-link hover:underline font-medium transition-colors"
         >
-          Sign in
+          {t("auth:signIn")}
         </button>
       </p>
     </>
@@ -377,6 +401,7 @@ function SignUpForm({
   token: string;
   invitation: InvitationLink;
 }) {
+  const { t } = useTranslation(["tenants", "auth", "settings"]);
   const navigate = useNavigate();
   const { refresh } = useAuth();
   const [username, setUsername] = useState("");
@@ -423,15 +448,15 @@ function SignUpForm({
           Array.isArray((inner as { errors?: unknown }).errors)
         ) {
           setError((inner as { errors: string[] }).errors.join(". "));
-        } else if (err.message === "Username already exists") {
-          setError("Username already taken.");
-        } else if (err.message === "This invitation can't create an account") {
-          setError("This invitation can't create an account any more — sign in instead.");
+        } else if (err.code === "username_exists") {
+          setError(t("auth:register.usernameTaken"));
+        } else if (err.code === "invitation_cannot_register") {
+          setError(t("invitePage.cannotRegister"));
         } else {
-          setError(INVALID);
+          setError(t("invitePage.invalid"));
         }
       } else if (err instanceof ApiError && err.status === 429) {
-        setError("Too many attempts. Wait a minute and try again.");
+        setError(t("auth:login.mfa.tooManyAttempts"));
       } else {
         setError(formatApiError(err));
       }
@@ -442,7 +467,7 @@ function SignUpForm({
     e.preventDefault();
     setError(null);
     if (password !== confirm) {
-      setError("Passwords don't match.");
+      setError(t("auth:password.mismatch"));
       return;
     }
     register.mutate();
@@ -452,18 +477,21 @@ function SignUpForm({
     <form onSubmit={onSubmit} className={authCard}>
       <div className="space-y-5">
         <p className="text-sm font-semibold text-foreground text-center">
-          Create your account
+          {t("auth:register.title")}
         </p>
 
         {invitation.email && (
           <div>
             <label htmlFor="inv-email" className={fieldLabel}>
-              Email{" "}
-              <span className={fieldLabelSuffix}>(the invited address)</span>
+              <Trans
+                t={t}
+                i18nKey="invitePage.emailLabel"
+                components={{ suffix: <span className={fieldLabelSuffix} /> }}
+              />
             </label>
             <TextInput
               id="inv-email"
-              aria-label="Email"
+              aria-label={t("auth:fields.email")}
               type="email"
               value={invitation.email}
               isReadOnly
@@ -473,11 +501,11 @@ function SignUpForm({
 
         <div>
           <label htmlFor="inv-username" className={fieldLabel}>
-            Username
+            {t("auth:fields.username")}
           </label>
           <TextInput
             id="inv-username"
-            aria-label="Username"
+            aria-label={t("auth:fields.username")}
             value={username}
             onValueChange={setUsername}
             isRequired
@@ -491,11 +519,15 @@ function SignUpForm({
 
         <div>
           <label htmlFor="inv-fullname" className={fieldLabel}>
-            Full name <span className={fieldLabelSuffix}>(optional)</span>
+            <Trans
+              t={t}
+              i18nKey="auth:fields.fullNameOptional"
+              components={{ suffix: <span className={fieldLabelSuffix} /> }}
+            />
           </label>
           <TextInput
             id="inv-fullname"
-            aria-label="Full name"
+            aria-label={t("auth:fields.fullName")}
             value={fullName}
             onValueChange={setFullName}
           />
@@ -503,11 +535,11 @@ function SignUpForm({
 
         <div>
           <label htmlFor="inv-password" className={fieldLabel}>
-            Password
+            {t("auth:fields.password")}
           </label>
           <TextInput
             id="inv-password"
-            aria-label="Password"
+            aria-label={t("auth:fields.password")}
             type={showPw ? "text" : "password"}
             value={password}
             onValueChange={setPassword}
@@ -518,7 +550,7 @@ function SignUpForm({
                 type="button"
                 onClick={() => setShowPw((v) => !v)}
                 className="text-default-400 hover:text-default-200 transition-colors"
-                aria-label={showPw ? "Hide password" : "Show password"}
+                aria-label={showPw ? t("auth:password.hide") : t("auth:password.show")}
               >
                 {showPw ? <EyeOff size={16} /> : <Eye size={16} />}
               </button>
@@ -532,11 +564,11 @@ function SignUpForm({
 
         <div>
           <label htmlFor="inv-confirm" className={fieldLabel}>
-            Confirm password
+            {t("auth:fields.confirmPassword")}
           </label>
           <TextInput
             id="inv-confirm"
-            aria-label="Confirm password"
+            aria-label={t("auth:fields.confirmPassword")}
             type={showPw ? "text" : "password"}
             value={confirm}
             onValueChange={setConfirm}
@@ -557,7 +589,7 @@ function SignUpForm({
           isDisabled={!policySatisfied}
           endContent={!register.isPending && <ArrowRight size={16} />}
         >
-          Create account and join
+          {t("invitePage.submit")}
         </Button>
 
         <Expires invitation={invitation} />

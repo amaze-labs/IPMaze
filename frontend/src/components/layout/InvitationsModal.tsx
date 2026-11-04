@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { useTranslation } from "react-i18next";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { MyInvitation } from "@/api/schemas";
@@ -8,9 +9,9 @@ import {
   listMyInvitations,
 } from "@/api/endpoints/invitations";
 import { useTenant } from "@/auth/TenantContext";
-import { ROLE_LABEL } from "@/components/layout/TenantSwitcher";
 import { Button } from "@/components/ui/Button";
 import { Modal, ModalBody, ModalHeader } from "@/components/ui/Modal";
+import { formatDate } from "@/lib/formatDate";
 
 interface InvitationsModalProps {
   isOpen: boolean;
@@ -19,6 +20,7 @@ interface InvitationsModalProps {
 
 /** The signed-in user's pending workspace invitations: accept or decline. */
 export function InvitationsModal({ isOpen, onClose }: InvitationsModalProps) {
+  const { t } = useTranslation("tenants");
   const queryClient = useQueryClient();
   const { refreshTenants, setActiveTenant } = useTenant();
   const { data: invitations = [], isSuccess } = useQuery({
@@ -67,10 +69,11 @@ export function InvitationsModal({ isOpen, onClose }: InvitationsModalProps) {
       }}
       size="md"
       fit
+      aria-label={t("invitations.title")}
     >
       <ModalHeader
-        title="Pending invitations"
-        context="Workspaces that invited you to join."
+        title={t("invitations.title")}
+        context={t("invitations.context")}
       />
       <ModalBody className="py-5">
         <ul className="space-y-4">
@@ -84,11 +87,17 @@ export function InvitationsModal({ isOpen, onClose }: InvitationsModalProps) {
                   {inv.tenant_name}
                 </p>
                 <p className="text-[13px] text-default-500">
-                  Invited by {inv.invited_by ?? "someone"} as{" "}
-                  {ROLE_LABEL[inv.role]}
+                  {inv.invited_by
+                    ? t("invitations.invitedBy", {
+                        inviter: inv.invited_by,
+                        role: t(`roles.${inv.role}`),
+                      })
+                    : t("invitations.invitedByUnknown", {
+                        role: t(`roles.${inv.role}`),
+                      })}
                 </p>
                 <p className="text-[13px] text-default-400">
-                  expires {new Date(inv.expires_at).toLocaleDateString()}
+                  {t("invitations.expires", { date: formatDate(inv.expires_at) })}
                 </p>
               </div>
               <div className="flex shrink-0 gap-2">
@@ -98,7 +107,7 @@ export function InvitationsModal({ isOpen, onClose }: InvitationsModalProps) {
                   isLoading={decline.isPending && decline.variables === inv.id}
                   onPress={() => decline.mutate(inv.id)}
                 >
-                  Decline
+                  {t("invitations.decline")}
                 </Button>
                 <Button
                   variant="primary"
@@ -106,7 +115,7 @@ export function InvitationsModal({ isOpen, onClose }: InvitationsModalProps) {
                   isLoading={accept.isPending && accept.variables === inv.id}
                   onPress={() => accept.mutate(inv.id)}
                 >
-                  Accept
+                  {t("invitations.accept")}
                 </Button>
               </div>
             </li>

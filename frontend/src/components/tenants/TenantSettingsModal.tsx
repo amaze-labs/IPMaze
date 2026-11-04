@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Spinner, toast } from "@heroui/react";
-import { format } from "date-fns";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -62,6 +61,7 @@ import {
   fieldLabel,
   fieldLabelSuffix,
 } from "@/components/ui/fields";
+import { formatDate } from "@/lib/formatDate";
 import { ERROR_TOAST_MS } from "@/lib/mutationErrors";
 import {
   Modal,
@@ -193,7 +193,7 @@ export function TenantSettingsModal({
   const [inviteSent, setInviteSent] = useState(false);
   const inviteMutation = useMutation({
     mutationFn: (input: InvitationCreate) => createTenantInvitation(id, input),
-    meta: { conflict: "Already a member of this workspace." },
+    meta: { conflict: t("settings.invite.conflict") },
     onSuccess: () => {
       inviteForm.reset({ identifier: "", role: "viewer" });
       invalidateInvitations();
@@ -207,10 +207,10 @@ export function TenantSettingsModal({
   const [busyInvitationId, setBusyInvitationId] = useState<string | null>(null);
   const resendMutation = useMutation({
     mutationFn: (input: InvitationCreate) => createTenantInvitation(id, input),
-    meta: { conflict: "Already a member of this workspace." },
+    meta: { conflict: t("settings.invite.conflict") },
     onSuccess: () => {
       invalidateInvitations();
-      toast.success("Invitation sent again");
+      toast.success(t("settings.invite.resent"));
     },
     onSettled: () => setBusyInvitationId(null),
   });
@@ -412,7 +412,7 @@ export function TenantSettingsModal({
                   {/* ============================ MEMBERS ============================ */}
                   <SettingsPanel id="members">
                     {isAdmin && (
-                      <ModalSection title="Invite">
+                      <ModalSection title={t("settings.invite.title")}>
                         <form
                           onSubmit={inviteForm.handleSubmit((data) =>
                             inviteMutation.mutate(data),
@@ -462,7 +462,9 @@ export function TenantSettingsModal({
                               className="font-medium sm:shrink-0"
                               startContent={<UserPlus size={15} />}
                               isLoading={inviteMutation.isPending}>
-                              {inviteSent ? "Invitation sent" : "Send invitation"}
+                              {inviteSent
+                                ? t("settings.invite.sent")
+                                : t("settings.invite.send")}
                             </Button>
                           </div>
                           {inviteForm.formState.errors.identifier && (
@@ -584,7 +586,7 @@ export function TenantSettingsModal({
 
                     {isAdmin && invitations.length > 0 && (
                       <ModalSection
-                        title="Pending invitations"
+                        title={t("settings.invite.pending")}
                         right={
                           <span className="text-xs text-default-400">
                             {invitations.length}
@@ -602,10 +604,11 @@ export function TenantSettingsModal({
                                     {inv.identifier}
                                   </p>
                                   <p className="truncate text-[11px] text-default-500">
-                                    {ROLE_LABEL[inv.role]} · sent{" "}
-                                    {format(new Date(inv.created_at), "PP")} ·
-                                    expires{" "}
-                                    {format(new Date(inv.expires_at), "PP")}
+                                    {t("settings.invite.rowMeta", {
+                                      role: roleLabel(inv.role),
+                                      sent: formatDate(inv.created_at),
+                                      expires: formatDate(inv.expires_at),
+                                    })}
                                   </p>
                                 </div>
                                 <Button
@@ -623,7 +626,7 @@ export function TenantSettingsModal({
                                       role: inv.role,
                                     });
                                   }}>
-                                  Resend
+                                  {t("settings.invite.resend")}
                                 </Button>
                                 <Button
                                   size="sm"
@@ -635,7 +638,7 @@ export function TenantSettingsModal({
                                     setBusyInvitationId(inv.id);
                                     cancelMutation.mutate(inv.id);
                                   }}>
-                                  Cancel
+                                  {t("common:actions.cancel")}
                                 </Button>
                               </li>
                             );

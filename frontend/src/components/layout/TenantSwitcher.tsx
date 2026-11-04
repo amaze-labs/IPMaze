@@ -14,7 +14,6 @@ import { useTranslation } from "react-i18next";
 
 import { useTenant } from "@/auth/TenantContext";
 import { eyebrow } from "@/components/common/Section";
-import { TenantRole } from "@/api/schemas";
 import { listMyInvitations } from "@/api/endpoints/invitations";
 import { InvitationsModal } from "@/components/layout/InvitationsModal";
 import { cn } from "@/lib/utils";
@@ -22,12 +21,6 @@ import { cn } from "@/lib/utils";
 /** The trigger's workspace tile: flat, hairline ring, no glow. */
 const workspaceIcon =
   "flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-primary/15 text-primary-600 ring-1 ring-inset ring-primary/25";
-
-export const ROLE_LABEL: Record<TenantRole, string> = {
-  admin: "Admin",
-  manager: "Manager",
-  viewer: "Viewer",
-};
 
 // Sentinel keys for the non-tenant rows. Real tenant ids are UUIDs, so
 // these can never collide with a tenant.
@@ -106,7 +99,7 @@ export function TenantSwitcher({
         </span>
         {pending > 0 ? (
           <span
-            aria-label={`${pending} pending invitations`}
+            aria-label={t("tenantSwitcher.pendingBadge", { count: pending })}
             className="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-primary px-1.5 text-[11px] font-semibold text-primary-foreground"
           >
             {pending}
@@ -125,11 +118,11 @@ export function TenantSwitcher({
               <Dropdown.Section>
                 <Dropdown.Item
                   id={INVITATIONS_KEY}
-                  textValue={`Pending invitations · ${pending}`}
+                  textValue={t("tenantSwitcher.pendingItem", { count: pending })}
                 >
                   <Mail size={16} className="text-primary" />
                   <Label className="font-normal text-primary">
-                    Pending invitations · {pending}
+                    {t("tenantSwitcher.pendingItem", { count: pending })}
                   </Label>
                 </Dropdown.Item>
               </Dropdown.Section>
