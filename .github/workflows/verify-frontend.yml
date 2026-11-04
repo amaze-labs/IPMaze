@@ -61,3 +61,10 @@ jobs:
         # Tailwind upgrade that inlines theme colours breaks every accent in
         # the app while typecheck and build stay perfectly green (#131).
         run: node scripts/check-accent-css.mjs
+
+      - name: Translation coverage
+        # A report in the job summary: how much of the English catalog each
+        # language has (#330). Missing keys fall back to English, so they
+        # never fail the job; a key English doesn't have, or a translation
+        # that drops a {{placeholder}} or a <tag>, does.
+        run: node scripts/i18n-coverage.mjs

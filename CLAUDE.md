@@ -7,7 +7,7 @@ This file holds what applies everywhere. Each area has its own, loaded when you 
 ## Stack
 
 - **Backend**: FastAPI + SQLModel, Python 3.11+, uv for deps. SQLite by default (one `database.db` per installation, `DATABASE_FILE`); PostgreSQL when `DATABASE_URL` is set — `postgresql://` is rewritten to psycopg 3 in `backend/dependencies.py`, so `psycopg[binary]` is a real dependency, and a Postgres instance starts empty (no SQLite → PG migration). Migrations: Alembic with batch mode for SQLite, `alembic upgrade head` runs automatically in the lifespan.
-- **Frontend**: React 19 + Vite + TypeScript + HeroUI 3 + Tailwind 4 (CSS-first — there is no `tailwind.config.js`). Server state: TanStack Query. Forms: React Hook Form + Zod. Maps: Leaflet + react-leaflet over a MapLibre vector basemap (`@maplibre/maplibre-gl-leaflet`). Drawings: Excalidraw, lazy-loaded. PWA via `vite-plugin-pwa`.
+- **Frontend**: React 19 + Vite + TypeScript + HeroUI 3 + Tailwind 4 (CSS-first — there is no `tailwind.config.js`). Server state: TanStack Query. Forms: React Hook Form + Zod. Maps: Leaflet + react-leaflet over a MapLibre vector basemap (`@maplibre/maplibre-gl-leaflet`). Drawings: Excalidraw, lazy-loaded. PWA via `vite-plugin-pwa`. UI text: react-i18next (#330) — English catalogs in `frontend/src/i18n/locales/en/`, translated into it / de / fr / es; no literal UI text in components (`frontend/src/i18n/README.md`).
 - **Deployment**: single Docker image (Dockerfile is 3-stage). SPA served by FastAPI's `StaticFiles` on port 8000 — no nginx. Same origin, so `CORS_ALLOWED_ORIGINS` is empty in the image (the middleware is always mounted; its code default allows the Vite dev origins).
 
 ## Repository layout

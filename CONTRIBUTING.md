@@ -37,7 +37,20 @@ Set-up, tests, migrations and the project layout are in
   and you have looked at the change in the browser, in both themes and at
   phone width;
 - the docs say what changed: a new environment variable goes in
-  [docs/configuration.md](docs/configuration.md) and in both `.env.example`.
+  [docs/configuration.md](docs/configuration.md) and in both `.env.example`;
+- new UI text is in the English catalog, not in the component
+  ([frontend/src/i18n/README.md](frontend/src/i18n/README.md)). Translating it
+  into the other languages is welcome but not required: a missing string
+  shows in English.
+
+## Translations
+
+The interface is in English, Italian, German, French and Spanish. Fixing or
+completing a language is a change to its files in
+`frontend/src/i18n/locales/<language>/`; adding a language is described in
+[frontend/src/i18n/README.md](frontend/src/i18n/README.md), with the glossary
+every language follows. The *Verify frontend* job reports how much of each
+language is translated.
 
 The design rules and the reasons behind them are in [`CLAUDE.md`](CLAUDE.md)
 (what applies everywhere) and in [`frontend/`](frontend/CLAUDE.md),
