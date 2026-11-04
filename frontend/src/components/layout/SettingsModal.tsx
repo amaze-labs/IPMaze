@@ -477,13 +477,9 @@ export function SettingsModal({
       } else if (err instanceof ApiError && err.status === 400) {
         // Policy rejection: backend returns
         // {detail: {message, errors: [...]}}
-        const inner = (err.detail as { detail?: unknown } | undefined)?.detail;
-        if (
-          inner &&
-          typeof inner === "object" &&
-          Array.isArray((inner as { errors?: unknown }).errors)
-        ) {
-          setPasswordError((inner as { errors: string[] }).errors.join(". "));
+        // The policy's rules, already in the user's language (#332).
+        if (err.code === "password_policy") {
+          setPasswordError(err.message);
         } else {
           setPasswordError(
             err instanceof Error ? err.message : t("password.changeFailed"),

@@ -30,6 +30,33 @@ Conventions: JSON in and out; a create answers `201`; a validation error is
 `422` with the field at fault, a conflict (an address already in use, a cable
 already plugged) `409`.
 
+### Errors
+
+Every error IPMaze raises on purpose has a stable code next to the English
+message:
+
+```json
+{
+  "detail": "IP 10.20.0.5 is already used by nas-01 eth0",
+  "code": "ip_in_use",
+  "params": { "ip": "10.20.0.5", "owner": "nas-01 eth0" }
+}
+```
+
+- `detail` is the English sentence, worded as it always was: log it or show
+  it as is.
+- `code` is what a script should branch on. Codes are snake_case, a closed
+  set, and never renamed once released (a new situation gets a new code).
+  The full list, with each code's English text, is
+  [`frontend/src/i18n/locales/en/errors.json`](../frontend/src/i18n/locales/en/errors.json),
+  generated from the registry in `backend/api_errors/`.
+- `params` holds the values the sentence names, so a client can word it its
+  own way (the web app does, in the user's language).
+
+A `422` from request validation keeps FastAPI's shape — `detail` is a list
+of `{loc, msg, type, ctx}` — and an entry raised by IPMaze's own rules
+carries its code as `type`, with the values in `ctx`.
+
 ## Authenticating a script
 
 Use an API token in the `Authorization` header — see

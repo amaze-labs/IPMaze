@@ -7,6 +7,7 @@ import appliances from "./locales/en/appliances.json";
 import auth from "./locales/en/auth.json";
 import clusters from "./locales/en/clusters.json";
 import common from "./locales/en/common.json";
+import errors from "./locales/en/errors.json";
 import gaps from "./locales/en/gaps.json";
 import home from "./locales/en/home.json";
 import hosts from "./locales/en/hosts.json";
@@ -26,6 +27,7 @@ export const en = {
   auth,
   clusters,
   common,
+  errors,
   gaps,
   home,
   hosts,

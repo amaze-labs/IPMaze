@@ -19,7 +19,9 @@ import threading
 import time
 from dataclasses import dataclass
 
-from fastapi import HTTPException, Request
+from fastapi import Request
+
+from api_errors import api_error
 
 RATE_LIMIT_ENABLED = os.getenv("RATE_LIMIT_ENABLED", "true").lower() == "true"
 
@@ -124,8 +126,7 @@ def enforce(limiter: RateLimiter, key: str) -> None:
         return
     retry_after = limiter.hit(key)
     if retry_after is not None:
-        raise HTTPException(
-            status_code=429,
-            detail="Too many requests. Try again later.",
+        raise api_error(
+            "rate_limited",
             headers={"Retry-After": str(max(1, math.ceil(retry_after)))},
         )

@@ -1,0 +1,66 @@
+"""Error codes shared by every area (#332): the generic handlers, the auth and
+scope dependencies, rate limiting, and one "not found" per resource (what
+`scoped_get` raises). Area-specific codes live in the area's module."""
+
+ERRORS: dict[str, tuple[int | None, str]] = {
+    # ---- generic ----------------------------------------------------------
+    "integrity_violation": (409, "Database integrity violation (likely a duplicate or missing reference)."),
+    "internal_error": (500, "Internal server error"),
+    # A validator's text passed through as is (a message with no code yet).
+    "invalid_value": (422, "{message}"),
+    "rate_limited": (429, "Too many requests. Try again later."),
+    "path_not_found": (404, "Not Found"),
+    "spa_bundle_missing": (500, "SPA bundle missing"),
+    # ---- authentication (dependencies.py) ---------------------------------
+    "not_authenticated": (401, "Not authenticated"),
+    "invalid_token": (401, "Invalid token"),
+    "session_revoked": (401, "Session revoked"),
+    "jwt_bearer_refused": (
+        401,
+        "JWT bearer tokens are not accepted. Use the access_token cookie or a static ipmz_ API token.",
+    ),
+    "read_only_token": (403, "This API token is read-only"),
+    "password_policy": (400, "Password does not meet the required policy"),
+    "password_too_short": (400, "Password must be at least {min_length} characters long"),
+    "password_breached": (
+        400,
+        "This password has appeared in a known data breach. Choose a different one.",
+    ),
+    # ---- browser-session-only routes (require_browser_session) ------------
+    "workspace_admin_browser_only": (
+        403,
+        "Workspace administration requires a browser session, not an API token",
+    ),
+    "mfa_browser_only": (403, "Two-factor settings require a browser session, not an API token"),
+    "account_identity_browser_only": (
+        403,
+        "Changing the email or username requires a browser session, not an API token",
+    ),
+    "account_delete_browser_only": (403, "Deleting the account requires a browser session, not an API token"),
+    "api_tokens_browser_only": (403, "API tokens are managed from a browser session, not with an API token"),
+    # ---- scope (X-Tenant-ID, roles) ---------------------------------------
+    "invalid_tenant_header": (400, "X-Tenant-ID must be a valid UUID"),
+    "not_a_member": (403, "You are not a member of this tenant"),
+    "read_only_role": (403, "Your role in this tenant is read-only"),
+    "admin_required": (403, "This action requires the tenant admin role"),
+    # ---- not found (scoped_get and friends) -------------------------------
+    "not_found": (404, "{message}"),  # legacy pass-through, to be replaced by a code below
+    "access_point_not_found": (404, "Access point not found"),
+    "appliance_not_found": (404, "Appliance not found"),
+    "bond_not_found": (404, "Bond not found"),
+    "cluster_not_found": (404, "Cluster not found"),
+    "host_not_found": (404, "Host not found"),
+    "interface_not_found": (404, "Interface not found"),
+    "label_not_found": (404, "Label not found"),
+    "management_network_not_found": (404, "Management network not found"),
+    "member_not_found": (404, "Member not found"),
+    "network_not_found": (404, "Network not found"),
+    "overlay_not_found": (404, "Overlay not found"),
+    "peer_bond_not_found": (404, "Peer bond not found"),
+    "reservation_not_found": (404, "Reservation not found"),
+    "route_not_found": (404, "Route not found"),
+    "site_not_found": (404, "Site not found"),
+    "vip_not_found": (404, "VIP not found"),
+    "site_vpn_not_found": (404, "VPN not found"),
+    "wifi_not_found": (404, "Wi-Fi not found"),
+}

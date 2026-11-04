@@ -1,4 +1,4 @@
-import i18n from "@/i18n";
+import i18n, { locale } from "@/i18n";
 
 import { isCacheable, isUpstreamDown, markLive, markServedFromCopy, recall, remember } from "./offlineCache";
 
@@ -16,20 +16,42 @@ export function setActiveTenantId(id: string | null) {
 export class ApiError extends Error {
   status: number;
   detail?: unknown;
+  /** The API's stable error code (#332), when the body carries one. */
+  code?: string;
+  params?: Record<string, unknown>;
 
-  constructor(status: number, message: string, detail?: unknown) {
+  constructor(status: number, message: string, detail?: unknown, code?: string, params?: Record<string, unknown>) {
     super(message);
     this.status = status;
     this.detail = detail;
+    this.code = code;
+    this.params = params;
   }
 }
 
-// FastAPI's generic answer for a unique-constraint violation (main.py's
-// IntegrityError handler). It names no field, so a form can swap in its
-// own sentence through `conflict`. Every other 409 is a message the backend
-// wrote for that case (an IP collision, a port already connected) and is
-// shown as is.
-const INTEGRITY_DETAIL = "Database integrity violation";
+const asRecord = (v: unknown): Record<string, unknown> =>
+  v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
+
+/**
+ * The API's error code said in the user's language (#332): `errors:<code>`
+ * with its params, or null for a code the catalog doesn't know (a newer
+ * server) — the caller then shows the API's English `detail`. The password
+ * policy is the one code whose sentence is its list of rules.
+ */
+export function translateErrorCode(code: unknown, params: unknown): string | null {
+  if (typeof code !== "string") return null;
+  const key = `errors:${code}`;
+  if (!i18n.exists(key)) return null;
+  const p = asRecord(params);
+  if (code === "password_policy" && Array.isArray(p.violations)) {
+    const rules = p.violations
+      .map((v) => translateErrorCode(asRecord(v).code, asRecord(v).params))
+      .filter((r): r is string => !!r);
+    if (rules.length) return rules.join(". ");
+  }
+  // Dynamic key: checked by `exists` above, not by the type system.
+  return i18n.t(key as never, p as never) as unknown as string;
+}
 
 /**
  * One message for a failed mutation, for a form's error line.
@@ -46,14 +68,17 @@ export function formatApiError(err: unknown, opts: { conflict?: string } = {}): 
       const items = (err.detail as { detail?: unknown }).detail;
       if (Array.isArray(items)) {
         return items
-          .map((d: { loc?: unknown; msg?: string }) => {
+          .map((d: { loc?: unknown; msg?: string; type?: unknown; ctx?: unknown }) => {
             const loc = Array.isArray(d.loc) ? d.loc[d.loc.length - 1] : "field";
-            return `${String(loc)}: ${d.msg}`;
+            // Each entry's `type` is a code too (ours or pydantic's); in
+            // English pydantic's own `msg` stays, word for word.
+            const msg = (locale() !== "en" && translateErrorCode(d.type, d.ctx)) || d.msg;
+            return `${String(loc)}: ${msg}`;
           })
           .join("  ·  ");
       }
     }
-    if (err.status === 409 && opts.conflict && err.message.startsWith(INTEGRITY_DETAIL)) {
+    if (err.status === 409 && opts.conflict && err.code === "integrity_violation") {
       return opts.conflict;
     }
     return err.message;
@@ -155,7 +180,14 @@ export async function apiFetch<T>(path: string, opts: FetchOpts = {}): Promise<T
     } catch {
       // ignore parse errors
     }
-    throw new ApiError(401, extractDetailString(detail) ?? i18n.t("layout:errors.unauthorized"), detail);
+    const body = asRecord(detail);
+    throw new ApiError(
+      401,
+      translateErrorCode(body.code, body.params) ?? extractDetailString(detail) ?? i18n.t("layout:errors.unauthorized"),
+      detail,
+      typeof body.code === "string" ? body.code : undefined,
+      asRecord(body.params),
+    );
   }
 
   if (!res.ok) {
@@ -170,8 +202,14 @@ export async function apiFetch<T>(path: string, opts: FetchOpts = {}): Promise<T
     // errors. Pull out the string form when present; anything else
     // (array, missing, non-object) falls through to the generic
     // status-based message.
-    const detailMsg = extractDetailString(detail) ?? i18n.t("layout:errors.requestFailed", { status: res.status });
-    throw new ApiError(res.status, detailMsg, detail);
+    // #332: the code in the user's language first, the English `detail` for
+    // a code the catalog doesn't know.
+    const body = asRecord(detail);
+    const detailMsg =
+      translateErrorCode(body.code, body.params) ??
+      extractDetailString(detail) ??
+      i18n.t("layout:errors.requestFailed", { status: res.status });
+    throw new ApiError(res.status, detailMsg, detail, typeof body.code === "string" ? body.code : undefined, asRecord(body.params));
   }
 
   return readBody<T>(res, opts);

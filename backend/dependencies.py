@@ -11,7 +11,9 @@ from sqlmodel import Session, SQLModel, create_engine, select
 from passlib.context import CryptContext
 import jwt
 from jwt import exceptions as jwt_exceptions
-from fastapi import Depends, Header, HTTPException, Request, Response
+from fastapi import Depends, Header, Request, Response
+
+from api_errors import REGISTRY, api_error
 from fastapi.security import (
     APIKeyCookie,
     HTTPAuthorizationCredentials,
@@ -387,24 +389,23 @@ def is_password_pwned(password: str) -> bool:
 
 
 def assert_password_compliant(password: str) -> None:
-    """Raise HTTPException(400) with the full violation list if any
-    rule fails. Routers call this before hashing the password."""
-    errors = validate_password(password)
+    """Raise 400 with the full violation list if any rule fails. Routers
+    call this before hashing the password. The body keeps its shape —
+    `detail: {message, errors: [...]}` — and `params.violations` names each
+    rule by its code (#332) so the SPA can say them in its language."""
+    violations = []
+    if password_policy.enabled and len(password) < password_policy.min_length:
+        violations.append({"code": "password_too_short", "params": {"min_length": password_policy.min_length}})
     if is_password_pwned(password):
-        errors.append(
-            "This password has appeared in a known data breach. "
-            "Choose a different one."
-        )
-    if errors:
-        # Local import to keep this module importable without FastAPI
-        # at parse time (matches the pattern in verify_jwt).
-        from fastapi import HTTPException
-        raise HTTPException(
-            status_code=400,
+        violations.append({"code": "password_breached", "params": {}})
+    if violations:
+        raise api_error(
+            "password_policy",
             detail={
-                "message": "Password does not meet the required policy",
-                "errors": errors,
+                "message": REGISTRY["password_policy"][1],
+                "errors": [REGISTRY[v["code"]][1].format(**v["params"]) for v in violations],
             },
+            violations=violations,
         )
 
 
@@ -507,10 +508,10 @@ def resolve_api_token(request: Request, session: Session, token: str):
         # A revoked / unknown token gets a generic 401 (no enumeration
         # leak); too many from one IP within the window answer 429.
         _throttle_invalid_token(request)
-        raise HTTPException(status_code=401, detail="Invalid token")
+        raise api_error("invalid_token")
     touch_last_used(session, tok)
     if tok.scope == API_TOKEN_SCOPE_READ and request.method not in SAFE_METHODS:
-        raise HTTPException(status_code=403, detail="This API token is read-only")
+        raise api_error("read_only_token")
     return user, tok
 
 
@@ -568,17 +569,11 @@ def verify_jwt(
         # Same throttling as an invalid static token — it's the same
         # header channel and the same probing surface.
         _throttle_invalid_token(request)
-        raise HTTPException(
-            status_code=401,
-            detail=(
-                "JWT bearer tokens are not accepted. Use the access_token "
-                "cookie or a static ipmz_ API token."
-            ),
-        )
+        raise api_error("jwt_bearer_refused")
 
     # Cookie-only JWT path.
     if not cookie_token:
-        raise HTTPException(status_code=401, detail="Not authenticated")
+        raise api_error("not_authenticated")
 
     try:
         payload = jwt.decode(cookie_token, SECRET_KEY, algorithms=[ALGORITHM])
@@ -586,25 +581,25 @@ def verify_jwt(
         # are signed with the same key but are never sessions — refuse them
         # here so moving one into the access_token cookie buys nothing.
         if payload.get("purpose") is not None:
-            raise HTTPException(status_code=401, detail="Invalid token")
+            raise api_error("invalid_token")
         user_id_str = payload.get("user_id")
         username = payload.get("username")
         exp = payload.get("exp")
         if user_id_str is None:
-            raise HTTPException(status_code=401, detail="Invalid token")
+            raise api_error("invalid_token")
         user_id = UUID(user_id_str)
     except (jwt_exceptions.PyJWTError, ValueError):
-        raise HTTPException(status_code=401, detail="Invalid token")
+        raise api_error("invalid_token")
 
     user = session.get(User, user_id)
     if not user:
-        raise HTTPException(status_code=401, detail="Invalid token")
+        raise api_error("invalid_token")
 
     # Session revocation epoch: the cookie's "sv" claim must match the
     # user row. A missing claim counts as 0 so sessions minted before the
     # claim existed stay valid until the user's first revocation.
     if payload.get("sv", 0) != user.session_version:
-        raise HTTPException(status_code=401, detail="Session revoked")
+        raise api_error("session_revoked")
 
     # Sliding-session refresh — cookie path only. If more than half the
     # token lifetime has elapsed, mint a fresh JWT and rewrite the
@@ -641,7 +636,7 @@ def verify_jwt(
     return result
 
 
-def require_browser_session(request: Request, detail: str) -> None:
+def require_browser_session(request: Request, code: str) -> None:
     """403 unless the caller signed in with the session cookie (#305).
 
     For the routes that change who the account IS or how it gets in —
@@ -651,10 +646,7 @@ def require_browser_session(request: Request, detail: str) -> None:
     only ever accepts an Authorization header carrying an `ipmz_` token, so
     "header present + authenticated" means an API token."""
     if request.headers.get("authorization"):
-        raise HTTPException(
-            status_code=403,
-            detail=detail,
-        )
+        raise api_error(code)
 
 
 def workspace_admin_session(
@@ -664,10 +656,7 @@ def workspace_admin_session(
     service tokens, deleting or converting a workspace. A browser session
     only — an `ipmz_` token reaches data, never who can get in. After
     `verify_jwt`, so a bad credential is still a (throttled) 401."""
-    require_browser_session(
-        request,
-        "Workspace administration requires a browser session, not an API token",
-    )
+    require_browser_session(request, "workspace_admin_browser_only")
 
 
 # ---------------------------------------------------------------------
@@ -753,7 +742,7 @@ def get_context(
             # Same budget as an unknown `ipmz_` token (#308): one IP probing
             # tokens gets 429s, whichever prefix it tries.
             _throttle_invalid_token(request)
-            raise HTTPException(status_code=401, detail="Invalid token")
+            raise api_error("invalid_token")
         touch_last_used(session, tok)
         ctx = RequestContext(
             user_id=None,
@@ -795,9 +784,7 @@ def get_context(
     try:
         tenant_id = UUID(x_tenant_id)
     except (ValueError, AttributeError):
-        raise HTTPException(
-            status_code=400, detail="X-Tenant-ID must be a valid UUID"
-        )
+        raise api_error("invalid_tenant_header")
 
     # Lazy import keeps this module importable before models is fully loaded
     # (same pattern as verify_jwt).
@@ -810,9 +797,7 @@ def get_context(
         )
     ).first()
     if membership is None:
-        raise HTTPException(
-            status_code=403, detail="You are not a member of this tenant"
-        )
+        raise api_error("not_a_member")
 
     ctx = RequestContext(
         user_id=user_id,
@@ -844,10 +829,7 @@ def ctx_can_write(ctx: RequestContext) -> bool:
 def require_write(ctx: RequestContext) -> None:
     """Raise 403 unless the caller may write in this scope."""
     if not ctx_can_write(ctx):
-        raise HTTPException(
-            status_code=403,
-            detail="Your role in this tenant is read-only",
-        )
+        raise api_error("read_only_role")
 
 
 def require_admin(ctx: RequestContext) -> None:
@@ -857,7 +839,4 @@ def require_admin(ctx: RequestContext) -> None:
     from models import ROLE_ADMIN
 
     if ctx.tenant_id is None or ctx.role != ROLE_ADMIN:
-        raise HTTPException(
-            status_code=403,
-            detail="This action requires the tenant admin role",
-        )
+        raise api_error("admin_required")

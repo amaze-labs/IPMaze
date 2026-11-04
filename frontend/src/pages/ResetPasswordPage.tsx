@@ -51,13 +51,9 @@ export function ResetPasswordPage() {
       setDone(true);
     } catch (err) {
       if (err instanceof ApiError && err.status === 400) {
-        const inner = (err.detail as { detail?: unknown } | undefined)?.detail;
-        if (
-          inner &&
-          typeof inner === "object" &&
-          Array.isArray((inner as { errors?: unknown }).errors)
-        ) {
-          setError((inner as { errors: string[] }).errors.join(". "));
+        // The policy's rules, already in the user's language (#332).
+        if (err.code === "password_policy") {
+          setError(err.message);
         } else {
           setError(t("reset.invalidLink"));
         }

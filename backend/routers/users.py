@@ -393,10 +393,7 @@ def update_user(
         k in update_data and update_data[k] != getattr(user_db, k)
         for k in ("email", "username")
     ):
-        require_browser_session(
-            http_request,
-            "Changing the email or username requires a browser session, not an API token",
-        )
+        require_browser_session(http_request, "account_identity_browser_only")
     if "email" in update_data and update_data["email"] != user_db.email:
         _require_current_password(user_db, current_password, "change the email")
 
@@ -558,7 +555,7 @@ def logout_all_sessions(
 # Browser session only: a token never mints, lists, renames or revokes
 # tokens (#305). Audited with the token's name, never the token.
 
-_TOKEN_SESSION_ONLY = "API tokens are managed from a browser session, not with an API token"
+_TOKEN_SESSION_ONLY = "api_tokens_browser_only"
 
 
 def _token_read(tok: UserApiToken) -> UserApiTokenRead:
@@ -689,10 +686,7 @@ def delete_me(
 ):
     """Permanently delete the authenticated user. DB-level cascades remove all
     sites, networks, interfaces, hosts, wifis and labels owned by this user."""
-    require_browser_session(
-        http_request,
-        "Deleting the account requires a browser session, not an API token",
-    )
+    require_browser_session(http_request, "account_delete_browser_only")
     user_id = user_data["user_id"]
     user_db = session.get(User, user_id)
     if not user_db:

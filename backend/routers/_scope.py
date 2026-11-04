@@ -14,7 +14,7 @@ Personal and tenant rows never mix in a query: a personal row always has
 `tenant_id IS NULL`, a tenant row always has it set.
 """
 
-from fastapi import HTTPException
+from api_errors import REGISTRY, api_error
 from sqlmodel import Session
 
 from dependencies import RequestContext
@@ -65,8 +65,10 @@ def scoped_get(session: Session, model, obj_id, ctx: RequestContext, not_found: 
                                   else — an existence oracle.
     """
     obj = session.get(model, obj_id)
-    if obj is None:
-        raise HTTPException(status_code=404, detail=not_found)
-    if not ctx_owns(obj, ctx):
-        raise HTTPException(status_code=404, detail=not_found)
+    if obj is None or not ctx_owns(obj, ctx):
+        # `not_found` is a registry code (#332); a plain sentence still
+        # works, as the pass-through `not_found` code.
+        if not_found in REGISTRY:
+            raise api_error(not_found)
+        raise api_error("not_found", message=not_found)
     return obj

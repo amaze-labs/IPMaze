@@ -12,7 +12,7 @@ APP_VERSION = os.getenv("APP_VERSION", "").strip()
 
 from alembic import command
 from alembic.config import Config
-from fastapi import FastAPI, HTTPException, Request, Depends
+from fastapi import FastAPI, Request, Depends
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
@@ -54,6 +54,7 @@ from routers import (
     workspace,
 )
 from dependencies import COOKIE_SECURE, auth_config, engine, get_session
+from api_errors import ApiError, api_error
 from audit import record_audit, actor_from_ctx
 from logging_config import (
     configure_logging,
@@ -505,6 +506,18 @@ async def audit_application_events(request: Request, call_next):
 # ---------------------------------------------------------------------
 # Global exception handlers
 # ---------------------------------------------------------------------
+@app.exception_handler(ApiError)
+async def api_error_handler(request: Request, exc: ApiError):
+    """Every error the API raises on purpose (#332): the English `detail` as
+    always, plus the registry `code` and its `params`. Headers kept
+    (WWW-Authenticate, Retry-After)."""
+    return JSONResponse(
+        status_code=exc.status_code,
+        content={"detail": exc.detail, "code": exc.code, "params": exc.params},
+        headers=exc.headers,
+    )
+
+
 @app.exception_handler(IntegrityError)
 async def integrity_error_handler(request: Request, exc: IntegrityError):
     """SQLAlchemy IntegrityError (unique violation, missing FK, etc.) -> 409."""
@@ -514,15 +527,7 @@ async def integrity_error_handler(request: Request, exc: IntegrityError):
         request.url.path,
         getattr(exc, "orig", exc),
     )
-    return JSONResponse(
-        status_code=409,
-        content={
-            "detail": (
-                "Database integrity violation "
-                "(likely a duplicate or missing reference)."
-            )
-        },
-    )
+    return await api_error_handler(request, api_error("integrity_violation"))
 
 
 @app.exception_handler(Exception)
@@ -534,10 +539,7 @@ async def unhandled_exception_handler(request: Request, exc: Exception):
         request.method,
         request.url.path,
     )
-    return JSONResponse(
-        status_code=500,
-        content={"detail": "Internal server error"},
-    )
+    return await api_error_handler(request, api_error("internal_error"))
 
 
 # ---------------------------------------------------------------------
@@ -666,7 +668,7 @@ if _STATIC_DIR:
                 full_path in ("api", "health")
                 or full_path.startswith("api/")
             ):
-                raise HTTPException(status_code=404)
+                raise api_error("path_not_found")
 
             # Serve real static files at the root (logo.svg, favicon.ico,
             # manifest.webmanifest, apple-touch-icon-*.png, pwa-*.png,
@@ -681,7 +683,7 @@ if _STATIC_DIR:
                     candidate.relative_to(static_path.resolve())
                 except ValueError:
                     # Path traversal attempt → deny.
-                    raise HTTPException(status_code=404)
+                    raise api_error("path_not_found")
                 if candidate.is_file():
                     # Service-worker script, registerSW shim, and the PWA
                     # manifest must never be served from a stale cache:
@@ -699,7 +701,7 @@ if _STATIC_DIR:
                     return FileResponse(candidate)
 
             if not index_html.is_file():
-                raise HTTPException(status_code=500, detail="SPA bundle missing")
+                raise api_error("spa_bundle_missing")
             # `index.html` is never hashed and must always be fresh so that
             # a new build is discovered on the next page load / navigation.
             return FileResponse(
