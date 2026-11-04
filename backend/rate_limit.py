@@ -114,6 +114,9 @@ password_reset_confirm_limiter = RateLimiter(capacity=10, window_seconds=60.0)
 # per user, against guessing the current password from a live session.
 account_reauth_limiter = RateLimiter(capacity=10, window_seconds=60.0)
 
+# Workspace invitations (#304): 10/min per admin — each may send an email.
+invitation_create_limiter = RateLimiter(capacity=10, window_seconds=60.0)
+
 
 def client_ip(request: Request) -> str:
     return request.client.host if request.client else "unknown"

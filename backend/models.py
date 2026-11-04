@@ -669,19 +669,6 @@ class TenantWithRoleRead(TenantRead):
     role: str
 
 
-class MemberAddRequest(BaseModel):
-    """Add a member by username OR email, with an initial role."""
-    identifier: str = Field(min_length=1, max_length=EMAIL_MAX)
-    role: str
-
-    @field_validator("role")
-    @classmethod
-    def _validate_role(cls, v):
-        if v not in ALLOWED_TENANT_ROLES:
-            raise invalid("tenant_role_invalid", allowed=sorted(ALLOWED_TENANT_ROLES))
-        return v
-
-
 class TenantInvitation(SQLModel, table=True):
     """A PENDING invitation to a workspace (#304). Accept, decline, cancel
     and expiry delete the row; the history is in the audit log.

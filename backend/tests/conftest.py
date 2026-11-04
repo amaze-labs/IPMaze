@@ -158,3 +158,13 @@ class Api:
 @pytest.fixture
 def api(user_client) -> Api:
     return Api(user_client)
+
+
+def invite(admin_client: TestClient, tenant_id: str, identifier: str, role: str) -> dict:
+    """Invite `identifier` into a workspace as its admin; asserts the 201."""
+    r = admin_client.post(
+        f"/api/tenants/{tenant_id}/invitations",
+        json={"identifier": identifier, "role": role},
+    )
+    assert r.status_code == 201, r.text
+    return r.json()
