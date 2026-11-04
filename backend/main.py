@@ -34,6 +34,7 @@ from routers import (
     hosts,
     interfaces,
     labels,
+    metrics,
     mfa,
     networks,
     overlays,
@@ -593,6 +594,10 @@ app.include_router(transfer.router)
 app.include_router(ui.router)
 app.include_router(users.router)
 app.include_router(mfa.router)
+# Prometheus scrape endpoint (#318), scoped like the API. Default on, like
+# the docs; METRICS_ENABLED=false removes the route.
+if os.getenv("METRICS_ENABLED", "true").lower() == "true":
+    app.include_router(metrics.router)
 app.include_router(password_reset.router)
 app.include_router(reservations.router)
 app.include_router(vips.router)

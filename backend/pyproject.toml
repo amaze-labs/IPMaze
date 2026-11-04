@@ -23,6 +23,7 @@ dependencies = [
     "psycopg[binary]>=3.1",
     # TOTP (RFC 6238) for local-user two-factor authentication.
     "pyotp>=2.9",
+    "prometheus-client>=0.21",
 ]
 
 [dependency-groups]

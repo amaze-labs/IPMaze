@@ -10,6 +10,7 @@ scripted.
 - [Export and import](#export-and-import)
 - [Ansible inventory and ssh_config](#ansible-inventory-and-ssh_config)
 - [Public IP of a site](#public-ip-of-a-site)
+- [Prometheus metrics](#prometheus-metrics)
 
 ## API reference
 
@@ -141,3 +142,58 @@ curl -fsS -X PUT -H "Authorization: Bearer $IPMAZE_TOKEN" -H "Content-Type: appl
 
 A Kubernetes CronJob doing the same is in
 [`deploy/k8s/cronjob-public-ip.yaml`](../deploy/k8s/cronjob-public-ip.yaml).
+
+## Prometheus metrics
+
+`GET /api/metrics` serves one workspace in the Prometheus text format, for
+Prometheus, VictoriaMetrics or Grafana Alloy to scrape: how full each network
+and DHCP pool is, hosts, appliances and VIPs per site, the state of each
+subnet an overlay advertises, and each site's latest speedtest. The numbers
+are the ones the Networks and Sites pages show.
+
+It is scoped like the rest of the API: a scrape sees the workspace its token
+names, never the others. Give the scraper a read-only token:
+
+- a shared workspace: a [service token](authentication.md#api-tokens) with
+  the `viewer` role — it names its workspace, so no header is needed;
+- your personal workspace: a [personal token](authentication.md#api-tokens)
+  with the `read` scope.
+
+```yaml
+scrape_configs:
+  - job_name: ipmaze-site-a
+    metrics_path: /api/metrics
+    scheme: https
+    authorization:
+      credentials: ipmzt_…
+    static_configs:
+      - targets: ["ipmaze.example.com"]
+```
+
+One job per workspace. Every series carries `workspace` (the workspace's
+name, `personal` for yours) and `workspace_id`, so several jobs can share one
+Prometheus; sites, networks and overlays carry their id next to their name,
+so a series survives a rename. A label with no value (a network without a
+VLAN, a host without a site) is empty.
+
+| Metric | Labels | |
+| --- | --- | --- |
+| `ipmaze_info` | `version` | Always 1. |
+| `ipmaze_network_usable_addresses`, `_used_addresses`, `_free_addresses`, `_dhcp_pool_addresses`, `_dhcp_free_addresses` | `network_id`, `subnet`, `vlan`, `site`, `site_id` | `used` is static addresses plus DHCP leases; `free` is what *Next free* can still hand out. |
+| `ipmaze_network_full` | same | 1 when no static address and no lease is left. |
+| `ipmaze_hosts` | `site`, `site_id`, `kind` | Physical or virtual. |
+| `ipmaze_appliances`, `ipmaze_vips` | `site`, `site_id` | |
+| `ipmaze_overlay_route_state` | `overlay`, `overlay_id`, `site`, `site_id`, `subnet`, `state` | One series per state: 1 for the current one (`up`, `degraded`, `down`), 0 for the others. |
+| `ipmaze_overlay_route_redundant` | `overlay`, `overlay_id`, `site`, `site_id`, `subnet` | 1 when more than one router advertises the subnet. |
+| `ipmaze_site_speedtest_download_mbps`, `_upload_mbps`, `_ping_ms`, `_timestamp_seconds` | `site`, `site_id` | Only for sites with a speedtest. |
+
+An alert on a network running out of addresses:
+
+```yaml
+- alert: NetworkAlmostFull
+  expr: ipmaze_network_free_addresses < 5 and ipmaze_network_dhcp_free_addresses < 5
+  for: 15m
+```
+
+`METRICS_ENABLED=false` removes the endpoint
+([configuration](configuration.md)).
