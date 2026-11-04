@@ -35,7 +35,8 @@ def _capture(monkeypatch):
 
     sent: list = []
     monkeypatch.setattr(mailer, "send", lambda to, subject, text: sent.append((to, subject, text)))
-    monkeypatch.setattr(mailer, "configured", lambda: True)
+    monkeypatch.setenv("SMTP_HOST", "smtp.test")
+    monkeypatch.setenv("PUBLIC_BASE_URL", "https://ipmaze.example.com")
     return sent
 
 

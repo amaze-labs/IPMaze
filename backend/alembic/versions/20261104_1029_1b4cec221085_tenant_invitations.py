@@ -1,7 +1,7 @@
 """tenant invitations
 
 Revision ID: 1b4cec221085
-Revises: e2aa846a7568
+Revises: f72bfa1211f0
 Create Date: 2026-11-04 10:29:08.345776
 
 """
@@ -18,7 +18,7 @@ import db_types
 
 # revision identifiers, used by Alembic.
 revision: str = '1b4cec221085'
-down_revision: Union[str, Sequence[str], None] = 'e2aa846a7568'
+down_revision: Union[str, Sequence[str], None] = 'f72bfa1211f0'
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
