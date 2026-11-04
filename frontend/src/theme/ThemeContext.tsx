@@ -198,7 +198,8 @@ function systemTheme(): ThemeMode {
   return window.matchMedia(DARK_QUERY).matches ? "dark" : "light";
 }
 
-// A browser with no stored pick follows the device (#324). An explicit
+// A browser with no stored pick follows the device (#324). public/theme-init.js
+// applies the same rule before the first paint (#326) — keep the two in step. An explicit
 // "light" / "dark" is kept; a browser that ever opened IPMaze holds one
 // already, since the effect below writes the preference on the first load.
 function readInitialPreference(): ThemePreference {

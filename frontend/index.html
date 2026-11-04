@@ -28,6 +28,10 @@
          vite-plugin-pwa at build time. -->
 
     <title>IPMaze</title>
+
+    <!-- The theme before the first paint (#326): a file, since the CSP
+         allows no inline script. Classic and synchronous on purpose. -->
+    <script src="/theme-init.js"></script>
   </head>
   <body class="bg-background text-foreground antialiased font-sans">
     <div id="root"></div>
