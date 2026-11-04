@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
@@ -21,8 +21,9 @@ import {
 import { Button, buttonClass } from "@/components/ui/Button";
 import { TextInput, fieldLabel } from "@/components/ui/fields";
 import { usePageTitle } from "@/lib/pageTitle";
+import { inviteReturnPath } from "@/lib/inviteResume";
 
-const OIDC_LOGIN_URL = "/api/auth/oidc/login";
+export const OIDC_LOGIN_URL = "/api/auth/oidc/login";
 
 // Friendly copy for the error codes the backend redirects us to from the
 // OIDC callback. The slug enumeration is a closed set agreed with
@@ -102,9 +103,20 @@ export function LoginPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Into the app once signed in — or back to the invitation link that sent
+  // the user here (#304). Once only: the submit handlers and the effect below
+  // can both see the new session, and the second must not undo the first's
+  // return to the invitation (the token is read once).
+  const leftRef = useRef(false);
+  const enterApp = useCallback(() => {
+    if (leftRef.current) return;
+    leftRef.current = true;
+    navigate(inviteReturnPath() ?? "/", { replace: true });
+  }, [navigate]);
+
   useEffect(() => {
-    if (!authLoading && user) navigate("/", { replace: true });
-  }, [user, authLoading, navigate]);
+    if (!authLoading && user) enterApp();
+  }, [user, authLoading, enterApp]);
 
   // OIDC auto-login: when an unauthenticated user reaches the login page on an
   // OIDC instance, bounce straight to the IdP. If their SSO session is still
@@ -146,7 +158,7 @@ window.location.replace(OIDC_LOGIN_URL);
         setStep("mfa");
         return;
       }
-      navigate("/", { replace: true });
+      enterApp();
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
         setError(t("login.invalidCredentials"));
@@ -164,7 +176,7 @@ window.location.replace(OIDC_LOGIN_URL);
     setSubmitting(true);
     try {
       await verifyMfa(code.trim());
-      navigate("/", { replace: true });
+      enterApp();
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
         if (/expired/i.test(err.message)) {

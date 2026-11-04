@@ -14,6 +14,7 @@ import { setActiveTenantId } from "@/api/client";
 import { TenantWithRole, TenantRole } from "@/api/schemas";
 import { listTenants } from "@/api/endpoints/tenants";
 import { useAuth } from "@/auth/AuthContext";
+import { takeJoinedTenant } from "@/lib/inviteResume";
 
 // Initial scope on login/reload is the server-side `user.default_tenant_id`
 // (null = Personal), validated against the live membership list. This used to
@@ -111,7 +112,13 @@ export function TenantProvider({ children }: { children: ReactNode }) {
       // only run on login (user.id change), NOT every time the user edits
       // their default in Settings — that would flash the reconcile spinner
       // and switch scope mid-session.
-      const initialId = userRef.current?.default_tenant_id ?? null;
+      //
+      // An account just created through an invitation link starts in the
+      // workspace it joined (#304): the link page stashes it before the
+      // session appears, and only this reconcile — which runs after the
+      // membership exists — can apply it without being overwritten.
+      const initialId =
+        takeJoinedTenant() ?? userRef.current?.default_tenant_id ?? null;
       applyScope(initialId, list);
     } catch {
       // Transient failure → behave as Personal so the app stays usable.
