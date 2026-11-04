@@ -23,6 +23,7 @@ import {
 import { usePersistedChoice } from "@/lib/usePersistedChoice";
 import { useSiteScopedFilters } from "@/lib/useSiteScope";
 import { SECURITY_RANK, bandNumber, parseBands, securityGroup, type SecurityGroup } from "@/lib/wifi";
+import { usePageTitle } from "@/lib/pageTitle";
 
 const NO_WIFIS: Wifi[] = [];
 const NO_OVERVIEW: WifiOverview[] = [];
@@ -30,6 +31,7 @@ const NO_SITES: Site[] = [];
 const byName = (a: string, b: string) => a.localeCompare(b, undefined, { sensitivity: "base" });
 
 export function WifisPage() {
+  usePageTitle("Wi-Fi");
   const { canWrite } = useTenant();
   const [filters, setFilters] = useSiteScopedFilters<WifiFilters>(emptyWifiFilters);
   const patch = (p: Partial<WifiFilters>) => setFilters({ ...filters, ...p });

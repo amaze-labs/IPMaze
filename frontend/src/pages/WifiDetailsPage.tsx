@@ -26,6 +26,7 @@ import { detailTitle, eyebrow, section, Section } from "@/components/common/Sect
 import { BackLink } from "@/components/common/BackLink";
 import { Chip } from "@/components/common/Chip";
 import { Timestamps } from "@/components/common/Timestamps";
+import { usePageTitle } from "@/lib/pageTitle";
 
 /** A missing, foreign (404) or malformed (422) id: nothing to show. */
 const isNotFound = (err: unknown) => err instanceof ApiError && (err.status === 404 || err.status === 422);
@@ -204,6 +205,7 @@ export function WifiDetailsPage() {
   const overview = overviewQuery.data;
   const notFound = wifiQuery.isError && isNotFound(wifiQuery.error);
 
+  usePageTitle(wifi?.ssid, "Wi-Fi");
   if (wifiQuery.isLoading) {
     return (
       <div className="flex items-center justify-center py-24">

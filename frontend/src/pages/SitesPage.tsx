@@ -14,6 +14,7 @@ import { SITE_SORTS, SitesToolbar, type SiteSort } from "@/components/sites/Site
 import { Button } from "@/components/ui/Button";
 import { useNow } from "@/lib/useNow";
 import { usePersistedChoice } from "@/lib/usePersistedChoice";
+import { usePageTitle } from "@/lib/pageTitle";
 
 const NO_SITES: Site[] = [];
 const NO_OVERVIEW: SiteOverview[] = [];
@@ -45,6 +46,7 @@ function peersBySite(overview: SiteOverview[], sites: Map<string, Site>): Map<st
 const NO_PEERS: SitePeer[] = [];
 
 export function SitesPage() {
+  usePageTitle("Sites");
   const { canWrite } = useTenant();
   const now = useNow();
 

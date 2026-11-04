@@ -27,6 +27,7 @@ import { drawPath, type PathAnswer } from "@/lib/infra/path";
 import { drawSites } from "@/lib/infra/sites";
 import { usePersistedChoice } from "@/lib/usePersistedChoice";
 import { useTheme } from "@/theme/ThemeContext";
+import { usePageTitle } from "@/lib/pageTitle";
 
 // Excalidraw is ~1 MB: only this page loads it.
 const InfraCanvas = lazy(() => import("@/components/infrastructure/InfraCanvas"));
@@ -79,6 +80,7 @@ const useNarrow = () =>
  * State lives in the URL: `?view=`, `?site=` (none = every site), `?host=`.
  */
 export function InfrastructurePage() {
+  usePageTitle("Infrastructure");
   useFullBleedLayout();
   const { isDark } = useTheme();
   const [canvasTheme, setCanvasTheme] = usePersistedChoice<CanvasTheme>("ipmaze.infra.canvasTheme", CANVAS_THEME_IDS, "app");

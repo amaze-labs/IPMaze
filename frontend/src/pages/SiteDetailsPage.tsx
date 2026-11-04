@@ -27,6 +27,7 @@ import { SiteLocationSection } from "@/components/sites/detail/SiteLocationSecti
 import { RetryNote } from "@/components/sites/detail/parts";
 import { useNow } from "@/lib/useNow";
 import { Timestamps } from "@/components/common/Timestamps";
+import { usePageTitle } from "@/lib/pageTitle";
 
 const NO_SITES: Site[] = [];
 
@@ -115,6 +116,7 @@ export function SiteDetailsPage() {
   // still holds the old row. The error decides, not the stale row.
   const notFound = siteQuery.isError && isNotFound(siteQuery.error);
 
+  usePageTitle(site?.name, "Sites");
   if (siteQuery.isLoading) {
     // The page's chrome stays (the way back), the content area spins.
     return (

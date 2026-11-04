@@ -16,6 +16,7 @@ import { LabelFormModal } from "@/components/labels/LabelFormModal";
 import LabelDetailPane from "@/components/labels/split/LabelDetailPane";
 import { LabelListPane } from "@/components/labels/split/LabelListPane";
 import { hostCounts } from "@/lib/labelStats";
+import { usePageTitle } from "@/lib/pageTitle";
 
 const NO_LABELS: Label[] = [];
 const NO_ROWS: HostOverview[] = [];
@@ -52,6 +53,7 @@ export function LabelsPage() {
   }, [labels, counts]);
 
   const selected = labels.find((l) => l.id === labelId);
+  usePageTitle(selected?.name, "Labels");
   const notFound = !!labelId && labelsQ.isSuccess && !selected;
 
   // The editor gets a SNAPSHOT taken on Edit: a refetch would reset the form.

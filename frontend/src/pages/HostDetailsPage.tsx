@@ -37,6 +37,7 @@ import { invalidateWiring } from "@/components/bonds/wiring";
 import { wifiConnection } from "@/lib/interfaces";
 import { cabledPortName } from "@/lib/ports";
 import { SITE_PARAM } from "@/lib/useSiteScope";
+import { usePageTitle } from "@/lib/pageTitle";
 
 const NO_LABELS: Label[] = [];
 const NO_CLUSTERS: Cluster[] = [];
@@ -248,6 +249,7 @@ export function HostDetailsPage() {
     },
   });
 
+  usePageTitle(row?.hostname, "Hosts");
   if (rowQuery.isLoading) {
     return (
       <div className="flex items-center justify-center py-24">

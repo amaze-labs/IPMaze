@@ -21,6 +21,7 @@ import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { Button } from "@/components/ui/Button";
 import { SelectInput, SelectItem } from "@/components/ui/fields";
 import { useSiteScopedFilters } from "@/lib/useSiteScope";
+import { usePageTitle } from "@/lib/pageTitle";
 
 interface Filters {
   siteId: string | null;
@@ -36,6 +37,7 @@ const byKindThenName = (a: ApplianceOverview, b: ApplianceOverview) =>
 
 /** Appliances as cards, by site — routers, then switches, then APs. */
 export function AppliancesPage() {
+  usePageTitle("Appliances");
   const navigate = useNavigate();
   const { canWrite } = useTenant();
   const [filters, setFilters] = useSiteScopedFilters<Filters>(EMPTY);

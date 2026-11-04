@@ -45,6 +45,7 @@ import { Button } from "@/components/ui/Button";
 import { numberRanges, peerAddress, peerLabel, portsInUse, uplinkPort } from "@/lib/appliances";
 import { portName } from "@/lib/ports";
 import { plural } from "@/lib/utils";
+import { usePageTitle } from "@/lib/pageTitle";
 
 function Count({ n, label, className }: { n: ReactNode; label: string; className?: string }) {
   return (
@@ -207,6 +208,7 @@ export function ApplianceDetailsPage() {
     },
   });
 
+  usePageTitle(a?.name, "Appliances");
   if (q.isLoading) {
     return (
       <div className="flex items-center justify-center py-24">

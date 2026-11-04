@@ -26,6 +26,7 @@ import { ipInCidr } from "@/lib/ip";
 import { intToIp, ipToInt } from "@/lib/subnet";
 import { aggregateUsage } from "@/lib/utilization";
 import { advertisedNetworkIds, deriveSupernets, overlayNetworkIds } from "@/lib/overlaySupernets";
+import { usePageTitle } from "@/lib/pageTitle";
 
 interface Filters {
   siteId: string | null;
@@ -97,6 +98,7 @@ export function NetworksPage() {
   // Looked up in ALL networks, not the scoped ones: `?site=A` with a
   // selected network of site B keeps B in the detail pane.
   const selected = networkId === deletedId ? null : (networks.find((n) => n.id === networkId) ?? null);
+  usePageTitle(selected?.subnet, "Networks");
   // Malformed ids and ids outside the caller's scope are both just "not in
   // the list": the list stays, the detail pane says so.
   const notFound = !!networkId && networkId !== deletedId && networksQ.isSuccess && !selected;

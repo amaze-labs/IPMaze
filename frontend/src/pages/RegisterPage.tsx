@@ -16,8 +16,10 @@ import {
 import { PasswordChecklist } from "@/components/auth/PasswordChecklist";
 import { Button, buttonClass } from "@/components/ui/Button";
 import { TextInput, fieldLabel, fieldLabelSuffix } from "@/components/ui/fields";
+import { usePageTitle } from "@/lib/pageTitle";
 
 export function RegisterPage() {
+  usePageTitle("Register");
   const { register, config } = useAuth();
   const navigate = useNavigate();
   const [username, setUsername] = useState("");

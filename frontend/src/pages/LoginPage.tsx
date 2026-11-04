@@ -19,6 +19,7 @@ import {
 } from "@/components/auth/AuthShell";
 import { Button, buttonClass } from "@/components/ui/Button";
 import { TextInput, fieldLabel } from "@/components/ui/fields";
+import { usePageTitle } from "@/lib/pageTitle";
 
 const OIDC_LOGIN_URL = "/api/auth/oidc/login";
 
@@ -60,6 +61,7 @@ function describeError(code: string | null): string | null {
 }
 
 export function LoginPage() {
+  usePageTitle("Sign in");
   const { user, login, verifyMfa, isLoading: authLoading, config } = useAuth();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();

@@ -27,6 +27,7 @@ import { ALL_PICK, findPick, hostsUnder, pickSite } from "@/lib/hostSplit";
 import { buildHostTree, parentKeys, visibleWithContext, type GroupBy } from "@/lib/hostTree";
 import { usePersistedChoice } from "@/lib/usePersistedChoice";
 import { cn } from "@/lib/utils";
+import { usePageTitle } from "@/lib/pageTitle";
 
 const VIEWS = ["tree", "flat", "split"] as const;
 const DENSITIES = ["comfortable", "compact"] as const;
@@ -64,6 +65,7 @@ function hostFromOverview(row: HostOverview): Host {
 }
 
 export function HostsPage() {
+  usePageTitle("Hosts");
   const { canWrite } = useTenant();
 
   const overviewQuery = useQuery({ queryKey: ["hosts", "overview"], queryFn: listHostsOverview });

@@ -18,6 +18,7 @@ import { WIFIS_OVERVIEW_KEY, listWifis, listWifisOverview } from "@/api/endpoint
 import { EmptyState } from "@/components/common/EmptyState";
 import { Section } from "@/components/common/Section";
 import { computeGaps, gapObjects, type GapCheck } from "@/lib/gaps";
+import { usePageTitle } from "@/lib/pageTitle";
 
 /** Past this many entries a check shows the first ones and a "Show all". */
 const FOLD = 8;
@@ -26,6 +27,7 @@ const MONO_DETAIL = new Set(["shared-mac", "static-no-ip"]);
 const KIND_ICON: Record<GapCheck["kind"], LucideIcon> = { host: Server, appliance: Router, wifi: Wifi };
 
 export function GapsPage() {
+  usePageTitle("Gaps");
   // The same queries (and keys) as the pages the entries open.
   const hostsQ = useQuery({ queryKey: ["hosts", "overview"], queryFn: listHostsOverview });
   const appliancesQ = useQuery({ queryKey: APPLIANCES_OVERVIEW_KEY, queryFn: listAppliancesOverview, refetchOnMount: "always" });

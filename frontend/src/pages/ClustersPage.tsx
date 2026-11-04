@@ -24,6 +24,7 @@ import { atSite, boardSections, clusterFacts } from "@/lib/clusterBoard";
 import { clusterColor } from "@/lib/clusterColor";
 import { cn } from "@/lib/utils";
 import { useKeepSite, useSiteScopedFilters } from "@/lib/useSiteScope";
+import { usePageTitle } from "@/lib/pageTitle";
 
 const NO_CLUSTERS: Cluster[] = [];
 const NO_ROWS: HostOverview[] = [];
@@ -85,6 +86,7 @@ export function ClustersPage() {
   // Looked up in ALL clusters: a selected cluster of another site stays
   // inspectable, and its pill stays so it can be toggled off.
   const selected = facts.find((f) => f.cluster.id === clusterId);
+  usePageTitle(selected?.cluster.name, "Clusters");
   const pills = facts.filter((f) => atSite(f, siteId) || f.cluster.id === clusterId);
   const scopeName = siteId ? siteName(siteId) : undefined;
   const notFound = !!clusterId && clustersQ.isSuccess && !selected;

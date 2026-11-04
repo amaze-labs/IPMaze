@@ -10,11 +10,13 @@ import { AuthShell, authButton, authCard } from "@/components/auth/AuthShell";
 import { PasswordChecklist } from "@/components/auth/PasswordChecklist";
 import { Button, buttonClass } from "@/components/ui/Button";
 import { TextInput, fieldLabel } from "@/components/ui/fields";
+import { usePageTitle } from "@/lib/pageTitle";
 
 /** The page behind the emailed link (`/reset-password?token=…`). Same
  *  password rules as registration; on success every other session of the
  *  account has been logged out by the backend. */
 export function ResetPasswordPage() {
+  usePageTitle("Reset password");
   const [params] = useSearchParams();
   const token = params.get("token") ?? "";
   const [password, setPassword] = useState("");

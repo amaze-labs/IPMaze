@@ -28,12 +28,14 @@ import { section } from "@/components/common/Section";
 import { computeGaps, gapObjects } from "@/lib/gaps";
 import { utilizationPercent } from "@/lib/utilization";
 import { cn, plural } from "@/lib/utils";
+import { usePageTitle } from "@/lib/pageTitle";
 
 const HomeMap = lazy(() => import("@/components/home/HomeMap").then((m) => ({ default: m.HomeMap })));
 
 const MAP_BOX = "h-[300px] overflow-hidden sm:h-[420px]";
 
 export function HomePage() {
+  usePageTitle();
   const { canWrite } = useTenant();
   const [createOpen, setCreateOpen] = useState(false);
 

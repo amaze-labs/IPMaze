@@ -18,6 +18,7 @@ import { VipFormModal } from "@/components/vips/VipFormModal";
 import VipDetailPane from "@/components/vips/split/VipDetailPane";
 import { VipListPane } from "@/components/vips/split/VipListPane";
 import { useKeepSite, useSiteScopedFilters } from "@/lib/useSiteScope";
+import { usePageTitle } from "@/lib/pageTitle";
 
 const NO_VIPS: Vip[] = [];
 const NO_NETWORKS: Network[] = [];
@@ -67,6 +68,7 @@ export function VipsPage() {
   // Looked up in ALL VIPs, not the scoped ones: `?site=A` with a selected
   // VIP of site B keeps B in the detail pane.
   const selected = vips.find((v) => v.id === vipId);
+  usePageTitle(selected?.hostname, "VIPs");
   const notFound = !!vipId && vipsQ.isSuccess && !selected;
   const selectedNetwork = selected ? networks.get(selected.network_id) : undefined;
 

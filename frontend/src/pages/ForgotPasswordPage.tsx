@@ -12,11 +12,13 @@ import {
 } from "@/components/auth/AuthShell";
 import { Button, buttonClass } from "@/components/ui/Button";
 import { TextInput, fieldLabel } from "@/components/ui/fields";
+import { usePageTitle } from "@/lib/pageTitle";
 
 /** "Forgot password?" — asks for an email or username and always ends on
  *  the same neutral message: the backend never says whether an account
  *  matched, and neither do we. */
 export function ForgotPasswordPage() {
+  usePageTitle("Forgot password");
   const { config } = useAuth();
   const [identifier, setIdentifier] = useState("");
   const [submitting, setSubmitting] = useState(false);
