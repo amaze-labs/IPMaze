@@ -18,7 +18,8 @@ from datetime import datetime
 from typing import Literal, Optional
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, Query
+from api_errors import api_error
 from pydantic import BaseModel
 from sqlalchemy import or_
 from sqlmodel import Session, select
@@ -163,7 +164,7 @@ def read_hosts_overview(
     all_hosts = {h.id: h for h in session.exec(scope_list(select(Host), Host, ctx)).all()}
     if host_id is not None:
         if host_id not in all_hosts:
-            raise HTTPException(status_code=404, detail="Host not found")
+            raise api_error("host_not_found")
         targets = [all_hosts[host_id]]
     else:
         targets = sorted(all_hosts.values(), key=lambda h: (h.hostname, str(h.id)))

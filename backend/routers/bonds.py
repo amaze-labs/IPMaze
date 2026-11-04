@@ -13,7 +13,8 @@ Scope/ownership follow the shared rules (routers/_scope.py): reads via
 from typing import Optional
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, Query
+from api_errors import api_error
 from pydantic import BaseModel
 from sqlalchemy import or_
 from sqlmodel import Session, select
@@ -177,10 +178,7 @@ def _reject_ip_on_appliance_bond(bond_or_payload, data: dict) -> None:
     if bond_or_payload.appliance_id is not None and (
         data.get("network_id") is not None or data.get("ip") is not None
     ):
-        raise HTTPException(
-            status_code=422,
-            detail="Only host bonds carry a network / IP (appliance ports have none)",
-        )
+        raise api_error("appliance_bond_no_network")
 
 
 def _serialize_bond(session: Session, bond: Bond) -> dict:
@@ -214,31 +212,17 @@ def _collect_members(
         if bond.appliance_id is not None:
             m = session.get(AppliancePort, mid)
             if m is None or m.appliance_id != bond.appliance_id:
-                raise HTTPException(
-                    status_code=422,
-                    detail=f"Member {mid} is not a port of this appliance",
-                )
+                raise api_error("bond_member_not_appliance_port", member_id=mid)
         else:
             m = session.get(Interface, mid)
             if m is None or m.host_id != bond.host_id:
-                raise HTTPException(
-                    status_code=422,
-                    detail=f"Member {mid} is not an interface of this host",
-                )
+                raise api_error("bond_member_not_host_interface", member_id=mid)
         if not ctx_owns(m, ctx):
-            raise HTTPException(
-                status_code=422, detail=f"Member {mid} is not in scope"
-            )
+            raise api_error("bond_member_out_of_scope", member_id=mid)
         if getattr(m, "represents_bond_id", None) is not None:
-            raise HTTPException(
-                status_code=422,
-                detail=f"Member {mid} is a bond's own interface and can't be bonded",
-            )
+            raise api_error("bond_member_is_bond_device", member_id=mid)
         if getattr(m, "wifi_id", None) is not None:
-            raise HTTPException(
-                status_code=422,
-                detail=f"Member {mid} is on a Wi-Fi: a bond's members are cabled",
-            )
+            raise api_error("bond_member_on_wifi", member_id=mid)
         objs.append(m)
     return objs
 
@@ -291,9 +275,9 @@ def create_bond(
     require_write(ctx)
     # Exactly-one parent is enforced by the model; here we check scope.
     if payload.appliance_id is not None:
-        scoped_get(session, NetworkAppliance, payload.appliance_id, ctx, "Appliance not found")
+        scoped_get(session, NetworkAppliance, payload.appliance_id, ctx, "appliance_not_found")
     else:
-        scoped_get(session, Host, payload.host_id, ctx, "Host not found")
+        scoped_get(session, Host, payload.host_id, ctx, "host_not_found")
     _reject_ip_on_appliance_bond(payload, {"network_id": payload.network_id, "ip": payload.ip})
     # Fail on a bad / taken IP before anything is written.
     if payload.host_id is not None:
@@ -348,7 +332,7 @@ def read_bond(
     session: Session = Depends(get_session),
     ctx: RequestContext = Depends(get_context),
 ):
-    bond = scoped_get(session, Bond, bond_id, ctx, "Bond not found")
+    bond = scoped_get(session, Bond, bond_id, ctx, "bond_not_found")
     return _serialize_bond(session, bond)
 
 
@@ -360,7 +344,7 @@ def update_bond(
     ctx: RequestContext = Depends(get_context),
 ):
     require_write(ctx)
-    bond = scoped_get(session, Bond, bond_id, ctx, "Bond not found")
+    bond = scoped_get(session, Bond, bond_id, ctx, "bond_not_found")
 
     data = payload.model_dump(exclude_unset=True)
     new_member_ids = data.pop("member_ids", None)
@@ -410,7 +394,7 @@ def delete_bond(
     (host bonds), then delete the bond. Physical links on the members are
     untouched."""
     require_write(ctx)
-    bond = scoped_get(session, Bond, bond_id, ctx, "Bond not found")
+    bond = scoped_get(session, Bond, bond_id, ctx, "bond_not_found")
     for m in _members(session, bond):
         _unset_member(session, m)
     dev = _device(session, bond)
@@ -454,17 +438,15 @@ def connect_bonds(
 
     peer_id = payload.peer_bond_id
     if peer_id == bond_id:
-        raise HTTPException(status_code=422, detail="A bond can't connect to itself")
+        raise api_error("bond_link_to_self")
 
-    bond = scoped_get(session, Bond, bond_id, ctx, "Bond not found")
-    peer = scoped_get(session, Bond, peer_id, ctx, "Peer bond not found")
+    bond = scoped_get(session, Bond, bond_id, ctx, "bond_not_found")
+    peer = scoped_get(session, Bond, peer_id, ctx, "peer_bond_not_found")
 
     a_kind = "appliance" if bond.appliance_id is not None else "host"
     b_kind = "appliance" if peer.appliance_id is not None else "host"
     if a_kind == "host" and b_kind == "host":
-        raise HTTPException(
-            status_code=422, detail="A connection must involve an appliance"
-        )
+        raise api_error("bond_link_needs_appliance")
 
     a_members = _members(session, bond)
     b_members = _members(session, peer)

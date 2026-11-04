@@ -16,7 +16,8 @@ considered cabled. The appliance router enforces the same via its own
 
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends
+from api_errors import api_error
 from sqlalchemy import or_
 from sqlmodel import Session, select
 
@@ -93,24 +94,18 @@ def create_host_link(
     """Cable the path interface directly to another host interface. Each
     endpoint is cabled at most once (across appliance_link and host_link)."""
     require_write(ctx)
-    iface = scoped_get(session, Interface, interface_id, ctx, "Interface not found")
+    iface = scoped_get(session, Interface, interface_id, ctx, "interface_not_found")
     peer = scoped_get(
-        session, Interface, payload.peer_interface_id, ctx, "Peer interface not found"
+        session, Interface, payload.peer_interface_id, ctx, "peer_interface_not_found"
     )
 
     if iface.id == peer.id:
-        raise HTTPException(
-            status_code=422, detail="An interface cannot be linked to itself"
-        )
+        raise api_error("interface_link_to_self")
 
     if _interface_cabled(session, iface.id):
-        raise HTTPException(
-            status_code=409, detail="This interface is already connected"
-        )
+        raise api_error("interface_already_connected")
     if _interface_cabled(session, peer.id):
-        raise HTTPException(
-            status_code=409, detail="The peer interface is already connected"
-        )
+        raise api_error("peer_interface_already_connected")
 
     a_id, b_id = _canonical_pair(iface.id, peer.id)
     link = HostLink(
@@ -140,7 +135,7 @@ def delete_host_link(
     removed from the appliance side (DELETE .../ports/{port_id}/link) — the
     two delete paths are intentionally separate."""
     require_write(ctx)
-    iface = scoped_get(session, Interface, interface_id, ctx, "Interface not found")
+    iface = scoped_get(session, Interface, interface_id, ctx, "interface_not_found")
 
     link = session.exec(
         scope_list(select(HostLink), HostLink, ctx).where(
@@ -151,9 +146,7 @@ def delete_host_link(
         )
     ).first()
     if link is None:
-        raise HTTPException(
-            status_code=404, detail="This interface is not connected to another host"
-        )
+        raise api_error("interface_not_linked")
 
     session.delete(link)
     session.commit()
@@ -199,29 +192,21 @@ def attach_bridge(
     nodes. Many attachments per interface are allowed (no cabled-once check)."""
     require_write(ctx)
     vm_iface = scoped_get(
-        session, Interface, vm_interface_id, ctx, "Interface not found"
+        session, Interface, vm_interface_id, ctx, "interface_not_found"
     )
     bridge_iface = scoped_get(
         session, Interface, payload.bridge_interface_id, ctx,
-        "Bridge interface not found",
+        "bridge_interface_not_found",
     )
 
     if vm_iface.id == bridge_iface.id:
-        raise HTTPException(
-            status_code=422, detail="An interface cannot attach to itself"
-        )
+        raise api_error("attach_to_self")
     if vm_iface.host_id == bridge_iface.host_id:
-        raise HTTPException(
-            status_code=422,
-            detail="The bridge must be on a different (parent) host",
-        )
+        raise api_error("bridge_same_host")
 
-    vm_host = scoped_get(session, Host, vm_iface.host_id, ctx, "Host not found")
+    vm_host = scoped_get(session, Host, vm_iface.host_id, ctx, "host_not_found")
     if vm_host.kind != "virtual":
-        raise HTTPException(
-            status_code=422,
-            detail="Only VM interfaces can attach to a bridge",
-        )
+        raise api_error("attach_requires_vm")
 
     # The bridge's host must be one of the VM's eligible parent nodes (#69).
     is_parent = (
@@ -234,10 +219,7 @@ def attach_bridge(
         is not None
     )
     if not is_parent:
-        raise HTTPException(
-            status_code=422,
-            detail="The bridge must be on one of the VM's parent nodes",
-        )
+        raise api_error("bridge_not_on_parent")
 
     # Many-to-many, but the SAME (vm_iface, bridge) pair only once.
     existing = session.exec(
@@ -247,9 +229,7 @@ def attach_bridge(
         )
     ).first()
     if existing is not None:
-        raise HTTPException(
-            status_code=409, detail="This interface is already attached to that bridge"
-        )
+        raise api_error("already_attached")
 
     bridge = InterfaceBridge(
         vm_interface_id=vm_iface.id,
@@ -282,7 +262,7 @@ def detach_bridge(
         )
     ).first()
     if row is None:
-        raise HTTPException(status_code=404, detail="Attachment not found")
+        raise api_error("attachment_not_found")
 
     session.delete(row)
     session.commit()

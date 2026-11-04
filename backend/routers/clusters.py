@@ -14,7 +14,7 @@ cleared.
 
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends
 from sqlmodel import Session, select
 
 from dependencies import get_session, get_context, require_write, RequestContext
@@ -28,6 +28,7 @@ from models import (
 )
 from routers._ha import prune_inconsistent_parents
 from routers._scope import owner_fields, scope_list, scoped_get
+from routers.hosts import scoped_ref
 
 router = APIRouter(dependencies=[Depends(get_context)])
 
@@ -47,7 +48,7 @@ def _sync_host_membership(
     can't pull another scope's host into this cluster)."""
     target_set: set[UUID] = set(target_host_ids)
     for hid in target_set:
-        scoped_get(session, Host, hid, ctx, f"Host {hid} not found")
+        scoped_ref(session, Host, hid, ctx, "host_ref_not_found", host_id=hid)
 
     # HA placement no longer depends on the VM's cluster (#133), so joining or
     # leaving a cluster costs a VM nothing. A physical NODE that moves can
@@ -86,7 +87,7 @@ def _sync_vip_membership(
 ) -> None:
     target_set: set[UUID] = set(target_vip_ids)
     for vid in target_set:
-        scoped_get(session, Vip, vid, ctx, f"VIP {vid} not found")
+        scoped_ref(session, Vip, vid, ctx, "vip_ref_not_found", vip_id=vid)
 
     current_members = session.exec(
         select(Vip).where(Vip.cluster_id == cluster_id)
@@ -140,7 +141,7 @@ def update_cluster(
     ctx: RequestContext = Depends(get_context),
 ):
     require_write(ctx)
-    cluster_db = scoped_get(session, Cluster, cluster_id, ctx, "Cluster not found")
+    cluster_db = scoped_get(session, Cluster, cluster_id, ctx, "cluster_not_found")
 
     update_data = cluster.model_dump(exclude_unset=True)
     new_host_ids = update_data.pop("host_ids", None)
@@ -177,7 +178,7 @@ def read_cluster(
     session: Session = Depends(get_session),
     ctx: RequestContext = Depends(get_context),
 ):
-    return scoped_get(session, Cluster, cluster_id, ctx, "Cluster not found")
+    return scoped_get(session, Cluster, cluster_id, ctx, "cluster_not_found")
 
 
 @router.delete("/api/clusters/{cluster_id}", tags=["clusters"])
@@ -192,7 +193,7 @@ def delete_cluster(
     they still agree with each other and every VM keeps running where it was
     running. Deleting the cluster is not a statement about the hardware."""
     require_write(ctx)
-    cluster_db = scoped_get(session, Cluster, cluster_id, ctx, "Cluster not found")
+    cluster_db = scoped_get(session, Cluster, cluster_id, ctx, "cluster_not_found")
 
     session.delete(cluster_db)
     session.commit()

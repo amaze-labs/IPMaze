@@ -1,7 +1,8 @@
 from typing import Optional
 from uuid import UUID
 
-from fastapi import APIRouter, HTTPException, Depends, Query
+from fastapi import APIRouter, Depends, Query
+from api_errors import api_error
 from sqlmodel import Session, select
 
 from models import (
@@ -16,9 +17,18 @@ from models import (
 )
 from dependencies import get_session, get_context, require_write, RequestContext
 from routers._ha import clear_ha_placement, prune_inconsistent_parents
-from routers._scope import owner_fields, scope_list, scoped_get
+from routers._scope import ctx_owns, owner_fields, scope_list, scoped_get
 
 router = APIRouter(dependencies=[Depends(get_context)])
+
+
+def scoped_ref(session: Session, model, obj_id, ctx: RequestContext, code: str, **params):
+    """`scoped_get` for a not-found that names the id (#332): `scoped_get`
+    takes a bare code, these need params. Fold into `scoped_get(**params)`."""
+    obj = session.get(model, obj_id)
+    if obj is None or not ctx_owns(obj, ctx):
+        raise api_error(code, **params)
+    return obj
 
 
 def _validate_parent_host(
@@ -42,24 +52,15 @@ def _validate_parent_host(
     if parent_host_id is None:
         return None
     if self_kind != "virtual":
-        raise HTTPException(
-            status_code=422,
-            detail="Only VMs (kind=virtual) can be assigned to a parent host",
-        )
+        raise api_error("parent_requires_vm")
     if self_id is not None and parent_host_id == self_id:
-        raise HTTPException(
-            status_code=422,
-            detail="A host cannot be its own parent",
-        )
-    parent_db = scoped_get(
+        raise api_error("host_own_parent")
+    parent_db = scoped_ref(
         session, Host, parent_host_id, ctx,
-        f"Parent host {parent_host_id} not found",
+        "parent_host_ref_not_found", host_id=parent_host_id,
     )
     if parent_db.kind != "physical":
-        raise HTTPException(
-            status_code=422,
-            detail="Parent host must be a physical host",
-        )
+        raise api_error("parent_not_physical")
     # Defensive cycle detection. Today's invariants (parents must be
     # physical; physical hosts cannot themselves have a parent) already
     # rule out cycles, but a future rule relaxation could re-introduce
@@ -73,19 +74,13 @@ def _validate_parent_host(
         if cursor is None:
             break
         if cursor.id in visited:
-            raise HTTPException(
-                status_code=400,
-                detail="Parent host chain would form a cycle",
-            )
+            raise api_error("parent_chain_cycle")
         visited.add(cursor.id)
         if cursor.parent_host_id is None:
             break
         cursor = session.get(Host, cursor.parent_host_id)
     else:
-        raise HTTPException(
-            status_code=400,
-            detail="Parent host chain exceeds 32 hops",
-        )
+        raise api_error("parent_chain_too_deep")
 
     return parent_db
 
@@ -105,7 +100,7 @@ def _replace_host_labels(
 ):
     # Validate every label is in the caller's scope first.
     for lid in set(label_ids):
-        scoped_get(session, Label, lid, ctx, f"Label {lid} not found")
+        scoped_ref(session, Label, lid, ctx, "label_ref_not_found", label_id=lid)
     # Remove existing associations.
     existing = session.exec(
         select(HostLabel).where(HostLabel.host_id == host_id)
@@ -161,10 +156,7 @@ def _replace_host_parents(
         for pid in deduped
     ]
     if len({p.cluster_id for p in parents if p is not None}) > 1:
-        raise HTTPException(
-            status_code=422,
-            detail="All placement nodes must belong to the same cluster",
-        )
+        raise api_error("placement_mixed_clusters")
     existing = session.exec(
         select(HostParent).where(HostParent.vm_host_id == vm_host_id)
     ).all()
@@ -239,9 +231,9 @@ def create_host(
 
     # Verify all labels exist and are in scope before inserting anything.
     for lid in set(host.label_ids):
-        scoped_get(session, Label, lid, ctx, f"Label {lid} not found")
+        scoped_ref(session, Label, lid, ctx, "label_ref_not_found", label_id=lid)
     if host.cluster_id is not None:
-        scoped_get(session, Cluster, host.cluster_id, ctx, f"Cluster {host.cluster_id} not found")
+        scoped_ref(session, Cluster, host.cluster_id, ctx, "cluster_ref_not_found", cluster_id=host.cluster_id)
 
     # Resolve the eligible HA placement set and the primary among it. An
     # explicit set wins; otherwise a lone parent_host_id is the single-parent
@@ -256,10 +248,7 @@ def create_host(
         primary = None
     elif host.parent_host_id is not None:
         if host.parent_host_id not in eff_set:
-            raise HTTPException(
-                status_code=422,
-                detail="The primary parent must be one of the eligible nodes",
-            )
+            raise api_error("primary_parent_not_eligible")
         primary = host.parent_host_id
     else:
         # No primary given: the current node is UNKNOWN, and that is a real
@@ -303,7 +292,7 @@ def update_host(
     ctx: RequestContext = Depends(get_context),
 ):
     require_write(ctx)
-    host_db = scoped_get(session, Host, host_id, ctx, "Host not found")
+    host_db = scoped_get(session, Host, host_id, ctx, "host_not_found")
 
     update_data = host.model_dump(exclude_unset=True)
     new_label_ids = update_data.pop("label_ids", None)
@@ -318,9 +307,9 @@ def update_host(
     # when it's a real UUID. We need the `in update_data` check (not `is not
     # None`) because `null` means "detach from current cluster".
     if "cluster_id" in update_data and update_data["cluster_id"] is not None:
-        scoped_get(
+        scoped_ref(
             session, Cluster, update_data["cluster_id"], ctx,
-            f"Cluster {update_data['cluster_id']} not found",
+            "cluster_ref_not_found", cluster_id=update_data["cluster_id"],
         )
 
     # The eligible-parent set is validated against the EFFECTIVE kind (a value
@@ -338,10 +327,7 @@ def update_host(
             # these nodes, current one unknown" and is preserved as such.
             explicit_primary = update_data["parent_host_id"]
             if explicit_primary is not None and explicit_primary not in eff_set:
-                raise HTTPException(
-                    status_code=422,
-                    detail="The primary parent must be one of the eligible nodes",
-                )
+                raise api_error("primary_parent_not_eligible")
             primary = explicit_primary
         elif host_db.parent_host_id in eff_set:
             primary = host_db.parent_host_id
@@ -423,7 +409,7 @@ def read_host(
     session: Session = Depends(get_session),
     ctx: RequestContext = Depends(get_context),
 ):
-    host_db = scoped_get(session, Host, host_id, ctx, "Host not found")
+    host_db = scoped_get(session, Host, host_id, ctx, "host_not_found")
     return _serialize_host(session, host_db)
 
 
@@ -437,7 +423,7 @@ def delete_host(
     rows (as the VM or as a parent); a deleted parent also SET NULLs any VM's
     primary parent_host_id."""
     require_write(ctx)
-    host_db = scoped_get(session, Host, host_id, ctx, "Host not found")
+    host_db = scoped_get(session, Host, host_id, ctx, "host_not_found")
 
     session.delete(host_db)
     session.commit()

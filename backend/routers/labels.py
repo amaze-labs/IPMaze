@@ -1,6 +1,6 @@
 from uuid import UUID
 
-from fastapi import APIRouter, HTTPException, Depends
+from fastapi import APIRouter, Depends
 from sqlmodel import Session, select
 
 from models import Label, LabelCreate, LabelRead, LabelUpdate
@@ -34,7 +34,7 @@ def update_label(
     ctx: RequestContext = Depends(get_context),
 ):
     require_write(ctx)
-    label_db = scoped_get(session, Label, label_id, ctx, "Label not found")
+    label_db = scoped_get(session, Label, label_id, ctx, "label_not_found")
 
     for key, value in label.model_dump(exclude_unset=True).items():
         setattr(label_db, key, value)
@@ -60,7 +60,7 @@ def read_label(
     session: Session = Depends(get_session),
     ctx: RequestContext = Depends(get_context),
 ):
-    return scoped_get(session, Label, label_id, ctx, "Label not found")
+    return scoped_get(session, Label, label_id, ctx, "label_not_found")
 
 
 @router.delete("/api/labels/{label_id}", tags=["labels"])
@@ -72,7 +72,7 @@ def delete_label(
     """DB-level FK action: any Host referencing this Label has its
     `label_id` reset to NULL. No 409 anymore."""
     require_write(ctx)
-    label_db = scoped_get(session, Label, label_id, ctx, "Label not found")
+    label_db = scoped_get(session, Label, label_id, ctx, "label_not_found")
 
     session.delete(label_db)
     session.commit()

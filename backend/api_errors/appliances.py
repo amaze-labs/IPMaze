@@ -1,4 +1,31 @@
 """Error codes: appliances area (#332). See api_errors/__init__.py."""
 
 ERRORS: dict[str, tuple[int | None, str]] = {
+    # ---- routers/appliances.py --------------------------------------------
+    # find_ip_collision_in_network's sentence (models.py), passed through as a 409.
+    "ip_collision": (409, "{message}"),
+    "port_not_found": (404, "Port not found"),
+    "ap_uplink_intrinsic": (409, "An access point's uplink is intrinsic — it goes away with the AP"),
+    "wan_port_router_only": (422, "Only routers can have WAN ports"),
+    "wifi_ap_only": (422, "Only access points can broadcast Wi-Fi"),
+    "wifi_ref_not_found": (404, "Wifi {wifi_id} not found"),
+    # The template is the plural; for count == 1 the detail reads
+    # "1 interface is pinned ... move it first".
+    "ap_clients_pinned_off_site": (
+        409,
+        "{count} interfaces are pinned to this access point on a network of its site: move them first",
+    ),
+    "ap_clients_pinned_wifi": (
+        409,
+        "{count} interfaces are pinned to this access point on a Wi-Fi it would stop broadcasting: move them first",
+    ),
+    "port_zero_reserved": (422, "Port 0 is reserved for an access point's intrinsic uplink"),
+    "port_number_taken": (409, "Port number {number} already exists on this appliance"),
+    "ap_uplink_fixed": (422, "An access point's uplink keeps port number 0 and role uplink"),
+    "panel_too_many_ports": (422, "A front panel holds at most {max_ports} ports"),
+    "port_already_connected": (409, "This port is already connected"),
+    "port_link_to_self": (422, "A port cannot be linked to itself"),
+    "peer_port_not_found": (404, "Peer port not found"),
+    "peer_port_already_connected": (409, "The peer port is already connected"),
+    "port_not_connected": (404, "This port is not connected"),
 }

@@ -1,6 +1,7 @@
 from uuid import UUID
 
-from fastapi import APIRouter, HTTPException, Depends
+from fastapi import APIRouter, Depends
+from api_errors import from_value_error
 from sqlmodel import Session, select
 
 from models import (
@@ -41,7 +42,7 @@ def update_wifi(
     ctx: RequestContext = Depends(get_context),
 ):
     require_write(ctx)
-    wifi_db = scoped_get(session, Wifi, wifi_id, ctx, "Wifi not found")
+    wifi_db = scoped_get(session, Wifi, wifi_id, ctx, "wifi_not_found")
 
     for key, value in wifi.model_dump(exclude_unset=True).items():
         setattr(wifi_db, key, value)
@@ -56,7 +57,7 @@ def update_wifi(
         validate_wifi_password_security(wifi_db.password, wifi_db.security)
     except ValueError as exc:
         session.rollback()
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
+        raise from_value_error(exc) from exc
 
     session.add(wifi_db)
     session.commit()
@@ -79,7 +80,7 @@ def read_wifi(
     session: Session = Depends(get_session),
     ctx: RequestContext = Depends(get_context),
 ):
-    return scoped_get(session, Wifi, wifi_id, ctx, "Wifi not found")
+    return scoped_get(session, Wifi, wifi_id, ctx, "wifi_not_found")
 
 
 @router.delete("/api/wifis/{wifi_id}", tags=["wifis"])
@@ -93,7 +94,7 @@ def delete_wifi(
     wireless connection (#204): the FK clears `wifi_id`, the AP pin goes
     with it here so no row is left pinned to an AP of no Wi-Fi."""
     require_write(ctx)
-    wifi_db = scoped_get(session, Wifi, wifi_id, ctx, "Wifi not found")
+    wifi_db = scoped_get(session, Wifi, wifi_id, ctx, "wifi_not_found")
     for iface in session.exec(select(Interface).where(Interface.wifi_id == wifi_db.id)).all():
         iface.wifi_id = None
         iface.wifi_ap_id = None

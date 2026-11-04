@@ -1,6 +1,7 @@
 from uuid import UUID
 
-from fastapi import APIRouter, HTTPException, Depends
+from fastapi import APIRouter, Depends
+from api_errors import api_error
 from sqlmodel import Session, select
 
 from models import (
@@ -28,7 +29,7 @@ def create_interface(
     ctx: RequestContext = Depends(get_context),
 ):
     require_write(ctx)
-    scoped_get(session, Host, interface.host_id, ctx, "Host not found")
+    scoped_get(session, Host, interface.host_id, ctx, "host_not_found")
 
     # Network optional; no network ⇒ no IP; with an IP: subnet + reserved
     # address checks and cross-table uniqueness. Shared with the bonds
@@ -61,13 +62,13 @@ def update_interface(
 ):
     require_write(ctx)
     interface_db = scoped_get(
-        session, Interface, interface_id, ctx, "Interface not found"
+        session, Interface, interface_id, ctx, "interface_not_found"
     )
 
     update_data = interface.model_dump(exclude_unset=True)
 
     if "host_id" in update_data:
-        scoped_get(session, Host, update_data["host_id"], ctx, "Host not found")
+        scoped_get(session, Host, update_data["host_id"], ctx, "host_not_found")
 
     # A bond's device interface (bond0) stays on the bond's host, and its
     # name IS the bond's name — renaming one renames the other so the pair
@@ -77,10 +78,7 @@ def update_interface(
             "host_id" in update_data
             and update_data["host_id"] != interface_db.host_id
         ):
-            raise HTTPException(
-                status_code=422,
-                detail="This interface is a bond's device and stays on the bond's host",
-            )
+            raise api_error("bond_device_host_fixed")
         if "name" in update_data and update_data["name"] != interface_db.name:
             bond = session.get(Bond, interface_db.represents_bond_id)
             if bond is not None:
@@ -130,19 +128,13 @@ def update_interface(
     ):
         target_id = update_data["bridged_to_interface_id"]
         if target_id == interface_db.id:
-            raise HTTPException(
-                status_code=422,
-                detail="An interface cannot be bridged to itself",
-            )
+            raise api_error("bridge_to_self")
         target = scoped_get(
-            session, Interface, target_id, ctx, "Bridge target interface not found"
+            session, Interface, target_id, ctx, "bridge_target_interface_not_found"
         )
         final_host_id = update_data.get("host_id", interface_db.host_id)
         if target.host_id != final_host_id:
-            raise HTTPException(
-                status_code=422,
-                detail="An interface can only be bridged to another interface on the same host",
-            )
+            raise api_error("bridge_other_host")
         # Cycle walk: the NEW edge is self → target, so start from the target
         # and follow existing pointers; reaching self (or any visited node)
         # would close a loop. Also caps absurdly deep chains.
@@ -152,18 +144,13 @@ def update_interface(
             if cursor is None:
                 break
             if cursor.id in visited:
-                raise HTTPException(
-                    status_code=422,
-                    detail="Bridge chain would form a cycle",
-                )
+                raise api_error("bridge_chain_cycle")
             visited.add(cursor.id)
             if cursor.bridged_to_interface_id is None:
                 break
             cursor = session.get(Interface, cursor.bridged_to_interface_id)
         else:
-            raise HTTPException(
-                status_code=422, detail="Bridge chain exceeds 32 hops"
-            )
+            raise api_error("bridge_chain_too_deep")
 
     # Moving the interface to another host invalidates same-host bridge
     # pointers: clear ours (unless an explicit one was just validated against
@@ -219,17 +206,14 @@ def order_host_interfaces(
     exactly the host's interfaces, each once — a partial list would leave
     the rest's place undefined. An action, so 200."""
     require_write(ctx)
-    scoped_get(session, Host, host_id, ctx, "Host not found")
+    scoped_get(session, Host, host_id, ctx, "host_not_found")
     rows = session.exec(
         scope_list(select(Interface), Interface, ctx).where(Interface.host_id == host_id)
     ).all()
     by_id = {i.id: i for i in rows}
     ids = payload.interface_ids
     if len(set(ids)) != len(ids) or set(ids) != set(by_id):
-        raise HTTPException(
-            status_code=422,
-            detail="interface_ids must list every interface of this host exactly once",
-        )
+        raise api_error("interface_order_incomplete")
     for position, iid in enumerate(ids):
         iface = by_id[iid]
         if iface.position != position:
@@ -245,7 +229,7 @@ def read_interface(
     session: Session = Depends(get_session),
     ctx: RequestContext = Depends(get_context),
 ):
-    return scoped_get(session, Interface, interface_id, ctx, "Interface not found")
+    return scoped_get(session, Interface, interface_id, ctx, "interface_not_found")
 
 
 @router.delete("/api/interfaces/{interface_id}", tags=["interfaces"])
@@ -256,14 +240,11 @@ def delete_interface(
 ):
     require_write(ctx)
     interface_db = scoped_get(
-        session, Interface, interface_id, ctx, "Interface not found"
+        session, Interface, interface_id, ctx, "interface_not_found"
     )
     # The device row of a bond lives and dies with the bond.
     if interface_db.represents_bond_id is not None:
-        raise HTTPException(
-            status_code=409,
-            detail="This interface is a bond's device — remove the bond instead",
-        )
+        raise api_error("bond_device_delete")
 
     session.delete(interface_db)
     session.commit()

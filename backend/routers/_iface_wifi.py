@@ -26,7 +26,7 @@ network can change site under a pinned client (409, `wifi_users_*` /
 from typing import Optional
 from uuid import UUID
 
-from fastapi import HTTPException
+from api_errors import api_error
 from sqlmodel import Session, func, or_, select
 
 from dependencies import RequestContext
@@ -77,36 +77,27 @@ def validate_interface_wifi(
     the interface's FINAL values (create, or update merged over the row)."""
     if wifi_id is None:
         if wifi_ap_id is not None:
-            raise HTTPException(status_code=422, detail="An access point needs a Wi-Fi")
+            raise api_error("wifi_ap_needs_wifi")
         return
-    scoped_get(session, Wifi, wifi_id, ctx, "Wi-Fi not found")
+    scoped_get(session, Wifi, wifi_id, ctx, "wifi_not_found")
     host = session.get(Host, host_id)
     if host is not None and host.kind == "virtual":
-        raise HTTPException(status_code=422, detail="A VM's interface is bridged, not on a Wi-Fi")
+        raise api_error("wifi_vm_interface")
     if bond_id is not None or represents_bond_id is not None:
-        raise HTTPException(status_code=422, detail="A bond and its members are cabled, not on a Wi-Fi")
+        raise api_error("wifi_bond_interface")
     net = session.get(Network, network_id) if network_id is not None else None
     if net is None or net.wifi_id != wifi_id:
-        raise HTTPException(
-            status_code=422,
-            detail="The interface's network must be one of this Wi-Fi's networks",
-        )
+        raise api_error("wifi_network_mismatch")
     if wifi_ap_id is not None:
-        ap = scoped_get(session, NetworkAppliance, wifi_ap_id, ctx, "Access point not found")
+        ap = scoped_get(session, NetworkAppliance, wifi_ap_id, ctx, "access_point_not_found")
         if ap.kind != "ap":
-            raise HTTPException(status_code=422, detail="Only an access point carries a Wi-Fi")
+            raise api_error("wifi_ap_not_ap")
         if session.get(ApplianceWifi, (ap.id, wifi_id)) is None:
-            raise HTTPException(status_code=422, detail="That access point does not broadcast this Wi-Fi")
+            raise api_error("wifi_ap_not_broadcasting")
         if ap.site_id != net.site_id:
-            raise HTTPException(
-                status_code=422,
-                detail="That access point is on another site: it does not carry this network",
-            )
+            raise api_error("wifi_ap_other_site")
     if interface_id is not None and interface_cabled(session, interface_id):
-        raise HTTPException(
-            status_code=409,
-            detail="This interface is cabled: disconnect it before putting it on a Wi-Fi",
-        )
+        raise api_error("wifi_interface_cabled")
 
 
 def wifi_users_on_network(session: Session, network_id: UUID, wifi_id: UUID) -> int:

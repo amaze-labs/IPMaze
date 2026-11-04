@@ -20,7 +20,8 @@ from uuid import UUID
 
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, Query
+from api_errors import api_error, from_value_error
 from sqlalchemy import or_
 from sqlmodel import Session, select
 
@@ -53,6 +54,7 @@ from models import (
 from routers._iface_wifi import interface_on_wifi, pinned_off_site, wifi_users_pinned
 from routers._ip_validation import consume_reservation
 from routers._scope import owner_fields, scope_list, scoped_get
+from routers.hosts import scoped_ref
 from appliance_maintenance import intrinsic_uplink_values
 from models import AP_UPLINK_PORT_NUMBER
 
@@ -70,7 +72,7 @@ def _assert_mgmt_ip_in_subnet(ip: str, subnet: str) -> None:
     try:
         assert_ip_in_subnet(ip, subnet)
     except ValueError as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
+        raise from_value_error(exc) from exc
 
 
 def _validate_mgmt_ip(
@@ -84,13 +86,13 @@ def _validate_mgmt_ip(
     the network's subnet (in scope) and free of collisions."""
     if ip is None or network_id is None:
         return
-    net = scoped_get(session, Network, network_id, ctx, "Management network not found")
+    net = scoped_get(session, Network, network_id, ctx, "management_network_not_found")
     _assert_mgmt_ip_in_subnet(ip, net.subnet)
     collision = find_ip_collision_in_network(
         session, network_id, ip, exclude_appliance_id=exclude_appliance_id
     )
     if collision:
-        raise HTTPException(status_code=409, detail=collision)
+        raise api_error("ip_collision", message=collision)
     consume_reservation(session, network_id, ip)
 
 
@@ -175,7 +177,7 @@ def _scoped_port_of_appliance(
     belongs to it is implicitly in scope."""
     port = session.get(AppliancePort, port_id)
     if port is None or port.appliance_id != appliance.id:
-        raise HTTPException(status_code=404, detail="Port not found")
+        raise api_error("port_not_found")
     return port
 
 
@@ -210,20 +212,14 @@ def _delete_port(
     any link it is an endpoint of; its bond membership goes with the row.
     The ONE delete path: the port DELETE and the panel save both use it."""
     if _is_intrinsic_uplink(appliance, port):
-        raise HTTPException(
-            status_code=409,
-            detail="An access point's uplink is intrinsic — it goes away with the AP",
-        )
+        raise api_error("ap_uplink_intrinsic")
     session.delete(port)
 
 
 def _assert_wan_allowed(appliance: NetworkAppliance, role: str | None) -> None:
     """Only routers may have WAN ports."""
     if role == "wan" and appliance.kind != "router":
-        raise HTTPException(
-            status_code=422,
-            detail="Only routers can have WAN ports",
-        )
+        raise api_error("wan_port_router_only")
 
 
 def _port_is_linked(
@@ -281,14 +277,12 @@ def create_appliance(
     ctx: RequestContext = Depends(get_context),
 ):
     require_write(ctx)
-    scoped_get(session, Site, payload.site_id, ctx, "Site not found")
+    scoped_get(session, Site, payload.site_id, ctx, "site_not_found")
 
     if payload.kind != "ap" and payload.wifi_ids:
-        raise HTTPException(
-            status_code=422, detail="Only access points can broadcast Wi-Fi"
-        )
+        raise api_error("wifi_ap_only")
     for wid in set(payload.wifi_ids):
-        scoped_get(session, Wifi, wid, ctx, f"Wifi {wid} not found")
+        scoped_ref(session, Wifi, wid, ctx, "wifi_ref_not_found", wifi_id=wid)
 
     _validate_mgmt_ip(
         session, ctx, payload.management_ip, payload.management_network_id
@@ -364,7 +358,7 @@ def read_appliance(
     session: Session = Depends(get_session),
     ctx: RequestContext = Depends(get_context),
 ):
-    a = scoped_get(session, NetworkAppliance, appliance_id, ctx, "Appliance not found")
+    a = scoped_get(session, NetworkAppliance, appliance_id, ctx, "appliance_not_found")
     return _serialize_appliance(session, a)
 
 
@@ -380,7 +374,7 @@ def update_appliance(
     ctx: RequestContext = Depends(get_context),
 ):
     require_write(ctx)
-    a = scoped_get(session, NetworkAppliance, appliance_id, ctx, "Appliance not found")
+    a = scoped_get(session, NetworkAppliance, appliance_id, ctx, "appliance_not_found")
 
     data = payload.model_dump(exclude_unset=True)
     new_wifi_ids = data.pop("wifi_ids", None)
@@ -390,13 +384,14 @@ def update_appliance(
         data["panel_layout"] = payload.panel_layout.model_dump()
 
     if "site_id" in data and data["site_id"] is not None:
-        scoped_get(session, Site, data["site_id"], ctx, "Site not found")
+        scoped_get(session, Site, data["site_id"], ctx, "site_not_found")
         # an AP carries its pinned clients' networks only on their site (#207)
         if data["site_id"] != a.site_id:
             n = pinned_off_site(session, ap_id=a.id, site_id=data["site_id"])
             if n:
-                raise HTTPException(
-                    status_code=409,
+                raise api_error(
+                    "ap_clients_pinned_off_site",
+                    count=n,
                     detail=f"{n} interface{'s are' if n > 1 else ' is'} pinned to this access point on a network of its site: move {'them' if n > 1 else 'it'} first",
                 )
 
@@ -412,18 +407,16 @@ def update_appliance(
     # Replace the AP's Wifi set (kind is immutable, so check the row's kind).
     if new_wifi_ids is not None:
         if a.kind != "ap" and new_wifi_ids:
-            raise HTTPException(
-                status_code=422,
-                detail="Only access points can broadcast Wi-Fi",
-            )
+            raise api_error("wifi_ap_only")
         for wid in set(new_wifi_ids):
-            scoped_get(session, Wifi, wid, ctx, f"Wifi {wid} not found")
+            scoped_ref(session, Wifi, wid, ctx, "wifi_ref_not_found", wifi_id=wid)
         # A client pinned to this AP on a Wi-Fi it stops broadcasting (#204)
         dropped = set(_wifi_ids_for_appliance(session, a.id)) - set(new_wifi_ids)
         n = wifi_users_pinned(session, a.id, dropped)
         if n:
-            raise HTTPException(
-                status_code=409,
+            raise api_error(
+                "ap_clients_pinned_wifi",
+                count=n,
                 detail=f"{n} interface{'s are' if n > 1 else ' is'} pinned to this access point on a Wi-Fi it would stop broadcasting: move {'them' if n > 1 else 'it'} first",
             )
         _replace_appliance_wifis(session, a.id, new_wifi_ids)
@@ -446,7 +439,7 @@ def delete_appliance(
     """DB cascade removes the appliance's ports (and their links) plus its
     appliance_wifi rows."""
     require_write(ctx)
-    a = scoped_get(session, NetworkAppliance, appliance_id, ctx, "Appliance not found")
+    a = scoped_get(session, NetworkAppliance, appliance_id, ctx, "appliance_not_found")
     session.delete(a)
     session.commit()
     return {"message": "Appliance deleted"}
@@ -466,7 +459,7 @@ def read_ports(
     session: Session = Depends(get_session),
     ctx: RequestContext = Depends(get_context),
 ):
-    a = scoped_get(session, NetworkAppliance, appliance_id, ctx, "Appliance not found")
+    a = scoped_get(session, NetworkAppliance, appliance_id, ctx, "appliance_not_found")
     return _ports_for_appliance(session, a.id)
 
 
@@ -482,17 +475,14 @@ def create_port(
     ctx: RequestContext = Depends(get_context),
 ):
     require_write(ctx)
-    a = scoped_get(session, NetworkAppliance, appliance_id, ctx, "Appliance not found")
+    a = scoped_get(session, NetworkAppliance, appliance_id, ctx, "appliance_not_found")
     _assert_wan_allowed(a, payload.role)
     # Only an AP owns port 0: its uplink is intrinsic and lives there. On a
     # switch or a router port 0 is an ordinary port — plenty of vendors number
     # their first port 0 rather than 1, and refusing it made those devices
     # impossible to inventory as labelled (#135).
     if a.kind == "ap" and payload.number == AP_UPLINK_PORT_NUMBER:
-        raise HTTPException(
-            status_code=422,
-            detail="Port 0 is reserved for an access point's intrinsic uplink",
-        )
+        raise api_error("port_zero_reserved")
 
     existing = session.exec(
         select(AppliancePort).where(
@@ -501,10 +491,7 @@ def create_port(
         )
     ).first()
     if existing is not None:
-        raise HTTPException(
-            status_code=409,
-            detail=f"Port number {payload.number} already exists on this appliance",
-        )
+        raise api_error("port_number_taken", number=payload.number)
 
     port = AppliancePort(
         **payload.model_dump(),
@@ -531,7 +518,7 @@ def update_port(
     ctx: RequestContext = Depends(get_context),
 ):
     require_write(ctx)
-    a = scoped_get(session, NetworkAppliance, appliance_id, ctx, "Appliance not found")
+    a = scoped_get(session, NetworkAppliance, appliance_id, ctx, "appliance_not_found")
     port = _scoped_port_of_appliance(session, a, port_id)
 
     data = payload.model_dump(exclude_unset=True)
@@ -542,19 +529,13 @@ def update_port(
         data.get("number", port.number) != port.number
         or data.get("role", port.role) != "uplink"
     ):
-        raise HTTPException(
-            status_code=422,
-            detail="An access point's uplink keeps port number 0 and role uplink",
-        )
+        raise api_error("ap_uplink_fixed")
     if (
         a.kind == "ap"
         and data.get("number") == AP_UPLINK_PORT_NUMBER
         and not _is_intrinsic_uplink(a, port)
     ):
-        raise HTTPException(
-            status_code=422,
-            detail="Port 0 is reserved for an access point's intrinsic uplink",
-        )
+        raise api_error("port_zero_reserved")
 
     # The combination that will be stored (#295), checked only when the
     # update touches it: renaming a port whose stored combination predates
@@ -566,7 +547,7 @@ def update_port(
             data.get("poe", port.poe),
         )
         if error:
-            raise HTTPException(status_code=422, detail=error)
+            raise api_error("invalid_value", message=error)
 
     # Enforce per-appliance number uniqueness when the number changes.
     if "number" in data and data["number"] != port.number:
@@ -578,10 +559,7 @@ def update_port(
             )
         ).first()
         if clash is not None:
-            raise HTTPException(
-                status_code=409,
-                detail=f"Port number {data['number']} already exists on this appliance",
-            )
+            raise api_error("port_number_taken", number=data["number"])
 
     for key, value in data.items():
         setattr(port, key, value)
@@ -604,7 +582,7 @@ def delete_port(
 ):
     """DB cascade removes any link this port is an endpoint of."""
     require_write(ctx)
-    a = scoped_get(session, NetworkAppliance, appliance_id, ctx, "Appliance not found")
+    a = scoped_get(session, NetworkAppliance, appliance_id, ctx, "appliance_not_found")
     port = _scoped_port_of_appliance(session, a, port_id)
     _delete_port(session, a, port)
     session.commit()
@@ -638,7 +616,7 @@ def update_panel(
     never touched. The port API stays the per-port path (integrations);
     this is the one the SPA uses to add and remove ports."""
     require_write(ctx)
-    a = scoped_get(session, NetworkAppliance, appliance_id, ctx, "Appliance not found")
+    a = scoped_get(session, NetworkAppliance, appliance_id, ctx, "appliance_not_found")
     layout = payload.panel_layout
 
     to_create: list[int] = []
@@ -648,10 +626,7 @@ def update_panel(
         for b in layout.blocks:
             wanted.update(range(b.first, b.last + 1))
             if len(wanted) > PANEL_PORTS_MAX:
-                raise HTTPException(
-                    status_code=422,
-                    detail=f"A front panel holds at most {PANEL_PORTS_MAX} ports",
-                )
+                raise api_error("panel_too_many_ports", max_ports=PANEL_PORTS_MAX)
         ports = _ports_for_appliance(session, a.id)
         have = {p.number for p in ports}
         to_delete = [
@@ -701,39 +676,30 @@ def create_link(
     (the model enforces exactly one peer). Each endpoint is cabled at most
     once."""
     require_write(ctx)
-    a = scoped_get(session, NetworkAppliance, appliance_id, ctx, "Appliance not found")
+    a = scoped_get(session, NetworkAppliance, appliance_id, ctx, "appliance_not_found")
     port = _scoped_port_of_appliance(session, a, port_id)
 
     if _port_is_linked(session, port.id):
-        raise HTTPException(
-            status_code=409, detail="This port is already connected"
-        )
+        raise api_error("port_already_connected")
 
     if payload.peer_port_id is not None:
         if payload.peer_port_id == port.id:
-            raise HTTPException(
-                status_code=422, detail="A port cannot be linked to itself"
-            )
+            raise api_error("port_link_to_self")
         peer = scoped_get(
-            session, AppliancePort, payload.peer_port_id, ctx, "Peer port not found"
+            session, AppliancePort, payload.peer_port_id, ctx, "peer_port_not_found"
         )
         if _port_is_linked(session, peer.id):
-            raise HTTPException(
-                status_code=409, detail="The peer port is already connected"
-            )
+            raise api_error("peer_port_already_connected")
     else:
         peer_iface = scoped_get(
             session,
             Interface,
             payload.peer_interface_id,
             ctx,
-            "Peer interface not found",
+            "peer_interface_not_found",
         )
         if _interface_is_linked(session, peer_iface.id):
-            raise HTTPException(
-                status_code=409,
-                detail="The peer interface is already connected",
-            )
+            raise api_error("peer_interface_already_connected")
 
     link = ApplianceLink(
         port_id=port.id,
@@ -761,7 +727,7 @@ def delete_link(
     """Remove the link where this port is an endpoint (port_id OR
     peer_port_id)."""
     require_write(ctx)
-    a = scoped_get(session, NetworkAppliance, appliance_id, ctx, "Appliance not found")
+    a = scoped_get(session, NetworkAppliance, appliance_id, ctx, "appliance_not_found")
     port = _scoped_port_of_appliance(session, a, port_id)
 
     link = session.exec(
@@ -773,7 +739,7 @@ def delete_link(
         )
     ).first()
     if link is None:
-        raise HTTPException(status_code=404, detail="This port is not connected")
+        raise api_error("port_not_connected")
 
     session.delete(link)
     session.commit()

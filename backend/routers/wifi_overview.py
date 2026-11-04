@@ -19,7 +19,8 @@ from ipaddress import ip_network
 from typing import Optional
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, Query
+from api_errors import api_error
 from pydantic import BaseModel
 from sqlmodel import Session, select
 
@@ -91,7 +92,7 @@ def read_wifis_overview(
     wifis = {w.id: w for w in session.exec(scope_list(select(Wifi), Wifi, ctx)).all()}
     if wifi_id is not None:
         if wifi_id not in wifis:
-            raise HTTPException(status_code=404, detail="Wifi not found")
+            raise api_error("wifi_not_found")
         targets = [wifis[wifi_id]]
     else:
         targets = sorted(wifis.values(), key=lambda w: (w.ssid, str(w.id)))

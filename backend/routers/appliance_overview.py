@@ -20,7 +20,8 @@ from datetime import datetime
 from typing import Literal, Optional
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, Query
+from api_errors import api_error
 from pydantic import BaseModel
 from sqlmodel import Session, select
 
@@ -159,7 +160,7 @@ def read_appliances_overview(
     }
     if appliance_id is not None:
         if appliance_id not in appliances:
-            raise HTTPException(status_code=404, detail="Appliance not found")
+            raise api_error("appliance_not_found")
         targets = [appliances[appliance_id]]
     else:
         targets = sorted(appliances.values(), key=lambda a: (a.name, str(a.id)))
