@@ -111,7 +111,7 @@
     "note": {
       "nodeUnknown": "Il suo nodo corrente è sconosciuto, quindi non c'è un cavo da seguire.",
       "noCable": "Nessun cavo registrato, quindi non c'è un percorso da disegnare.",
-      "independent_one": "{{count}} percorsi indipendenti.",
+      "independent_one": "{{count}} percorso indipendente.",
       "independent_many": "{{count}} percorsi indipendenti.",
       "independent_other": "{{count}} percorsi indipendenti.",
       "independentMeet_one": "{{count}} percorsi indipendenti, si incontrano su {{name}}.",

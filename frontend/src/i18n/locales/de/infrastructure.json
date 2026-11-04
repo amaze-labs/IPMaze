@@ -107,7 +107,7 @@
     "note": {
       "nodeUnknown": "Sein aktueller Knoten ist unbekannt, es gibt also kein Kabel zu verfolgen.",
       "noCable": "Für ihn ist kein Kabel erfasst, es gibt also keinen Pfad zu zeichnen.",
-      "independent_one": "{{count}} unabhängige Pfade.",
+      "independent_one": "{{count}} unabhängiger Pfad.",
       "independent_other": "{{count}} unabhängige Pfade.",
       "independentMeet_one": "{{count}} unabhängige Pfade, sie treffen sich an {{name}}.",
       "independentMeet_other": "{{count}} unabhängige Pfade, sie treffen sich an {{name}}.",

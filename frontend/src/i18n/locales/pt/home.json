@@ -64,7 +64,7 @@
     "right": "hosts por função"
   },
   "map": {
-    "nets_one": "{{count}} redes",
+    "nets_one": "{{count}} rede",
     "nets_many": "{{count}} redes",
     "nets_other": "{{count}} redes",
     "yourNetwork": "Sua rede",

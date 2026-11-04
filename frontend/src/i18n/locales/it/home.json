@@ -64,7 +64,7 @@
     "right": "host per ruolo"
   },
   "map": {
-    "nets_one": "{{count}} reti",
+    "nets_one": "{{count}} rete",
     "nets_many": "{{count}} reti",
     "nets_other": "{{count}} reti",
     "yourNetwork": "La tua rete",

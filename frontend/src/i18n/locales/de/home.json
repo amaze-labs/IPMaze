@@ -58,7 +58,7 @@
     "right": "Hosts nach Rolle"
   },
   "map": {
-    "nets_one": "{{count}} Netze",
+    "nets_one": "{{count}} Netz",
     "nets_other": "{{count}} Netze",
     "yourNetwork": "Dein Netzwerk",
     "zoomIn": "Vergrößern",
