@@ -7,6 +7,7 @@ import {
   useCallback,
 } from "react";
 import { apiFetch, ApiError } from "@/api/client";
+import { forgetAll } from "@/api/offlineCache";
 import { User, UserSchema } from "@/api/schemas";
 import { AuthConfig, getAuthConfig } from "@/api/endpoints/auth";
 import { verifyMfaLogin } from "@/api/endpoints/mfa";
@@ -99,7 +100,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     refresh();
-    const onUnauthorized = () => setUser(null);
+    // The session is over: the offline copy goes with it (#331).
+    const onUnauthorized = () => {
+      void forgetAll();
+      setUser(null);
+    };
     window.addEventListener("ipmaze:unauthorized", onUnauthorized);
     return () => window.removeEventListener("ipmaze:unauthorized", onUnauthorized);
   }, [refresh]);
@@ -164,6 +169,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } catch {
       // ignore network errors on logout
     } finally {
+      await forgetAll();
       setUser(null);
     }
   }, []);

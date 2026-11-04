@@ -35,6 +35,10 @@ These are deliberate and documented, not vulnerabilities:
   codes are hashed. Whoever can read the database can read the TOTP
   secrets: protect it like a password store.
 - API tokens skip two-factor authentication: they are for scripts.
+- The browser keeps a copy of the active workspace for reading it offline
+  (Cache Storage, what the pages show, Wi-Fi passwords included). Signing
+  out deletes it, and so does an expired session the next time IPMaze
+  answers; on a shared computer, sign out.
 - Registration is open until `REGISTRATION_ENABLED=false`; that is how the
   first account is created.
 - The interactive API documentation (`/docs`) is on until `DOCS_ENABLED=false`.

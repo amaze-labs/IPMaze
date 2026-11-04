@@ -259,6 +259,19 @@ Chrome or Edge click the install icon in the address bar. The app then opens
 in its own window. Updates install themselves the next time the app is in the
 background.
 
+### Reading it when the server is down
+
+The browser keeps a copy of the workspace you are in: every list and every
+page, refreshed after you sign in and then every 30 minutes while IPMaze is
+open. Every page still asks the server first; only when the request fails
+(IPMaze is stopped, or the network to it is down) does the page show the
+saved copy, with a banner saying how old it is. It is read-only: changes need
+the server. Other workspaces are kept only for the pages you opened in them.
+
+The copy needs HTTPS (or `localhost`), like the app install itself, and holds
+what the pages show, Wi-Fi passwords included. Signing out deletes it, and so
+does an expired session the next time IPMaze answers.
+
 ## The map
 
 Site maps use vector tiles from [OpenFreeMap](https://openfreemap.org/): no

@@ -24,7 +24,8 @@ site-to-site VPNs — in one place, with a web UI and a REST API.
 - **Teams** — local accounts with optional TOTP, or single sign-on through
   OIDC; shared workspaces with admin / manager / viewer roles and an audit log.
 - **Light footprint** — one container, SQLite by default (PostgreSQL
-  optional), installable as a PWA.
+  optional), installable as a PWA that still reads the workspace when the
+  server is down.
 
 | | |
 | --- | --- |

@@ -1,3 +1,5 @@
+import { isCacheable, isUpstreamDown, markLive, markServedFromCopy, recall, remember } from "./offlineCache";
+
 // Active tenant scope for the whole SPA. `null` means "Personal" scope
 // (no header sent — the backend falls back to personal, tenant_id IS NULL).
 // Owned by TenantContext, which is the single writer via setActiveTenantId;
@@ -108,12 +110,36 @@ export async function apiFetch<T>(path: string, opts: FetchOpts = {}): Promise<T
   const scope = "tenant" in opts ? opts.tenant : activeTenantId;
   if (scope) headers.set("X-Tenant-ID", scope);
 
-  const res = await fetch(url, {
-    ...opts,
-    headers,
-    body,
-    credentials: "include",
-  });
+  // Network first, then the copy saved on this device (#331, offlineCache.ts).
+  const cacheable = isCacheable(opts.method, url);
+  const fromCopy = async () => {
+    const saved = cacheable ? await recall(url, scope) : undefined;
+    if (saved) markServedFromCopy(saved);
+    return saved;
+  };
+  let res: Response;
+  try {
+    res = await fetch(url, {
+      ...opts,
+      headers,
+      body,
+      credentials: "include",
+    });
+  } catch (err) {
+    const saved = await fromCopy();
+    if (!saved) {
+      const write = (opts.method ?? "GET").toUpperCase() !== "GET";
+      throw new ApiError(0, write ? "IPMaze can't be reached. Changes need a connection." : "IPMaze can't be reached.", err);
+    }
+    return readBody<T>(saved, opts);
+  }
+  if (isUpstreamDown(res.status)) {
+    const saved = await fromCopy();
+    if (saved) return readBody<T>(saved, opts);
+  } else {
+    markLive();
+    if (cacheable && res.ok) void remember(url, scope, res.clone());
+  }
 
   if (res.status === 401) {
     if (!opts.skipAuthEvent) {
@@ -146,6 +172,10 @@ export async function apiFetch<T>(path: string, opts: FetchOpts = {}): Promise<T
     throw new ApiError(res.status, detailMsg, detail);
   }
 
-  if (res.status === 204) return undefined as T;
+  return readBody<T>(res, opts);
+}
+
+function readBody<T>(res: Response, opts: FetchOpts): Promise<T> {
+  if (res.status === 204) return Promise.resolve(undefined as T);
   return opts.text ? (res.text() as Promise<T>) : res.json();
 }

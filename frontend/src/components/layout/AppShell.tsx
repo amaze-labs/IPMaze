@@ -2,9 +2,12 @@ import { useEffect, useState } from "react";
 import { Link, Outlet, useLocation } from "react-router-dom";
 import { Menu, Search } from "lucide-react";
 
+import { OfflineBanner } from "./OfflineBanner";
 import { Sidebar } from "./Sidebar";
 import { AuroraBackground } from "@/components/common/AuroraBackground";
 import { GlobalSearchModal } from "@/components/common/GlobalSearchModal";
+import { useTenant } from "@/auth/TenantContext";
+import { useOfflinePrefetch } from "@/lib/offlinePrefetch";
 import { cn } from "@/lib/utils";
 import { PAGE_COLUMN, PAGE_TOP, PageLayoutProvider, usePageLayout } from "./PageLayoutContext";
 
@@ -21,6 +24,8 @@ function AppShellInner() {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const location = useLocation();
+  const { activeTenantId } = useTenant();
+  useOfflinePrefetch(activeTenantId);
 
   // Close the mobile drawer on route change
   useEffect(() => {
@@ -95,6 +100,7 @@ function AppShellInner() {
             <Search size={19} />
           </button>
         </header>
+        <OfflineBanner />
 
         <div
           className={
