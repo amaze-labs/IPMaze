@@ -128,3 +128,26 @@ def test_scoped_to_the_callers_workspace(api, make_client):
 
 def test_needs_a_credential(client):
     assert client.get("/api/metrics").status_code == 401
+
+
+def test_metrics_enabled_false_removes_the_route(tmp_path):
+    """METRICS_ENABLED is read when main.py is imported, so the switch is
+    checked in a fresh interpreter, like the migration tests."""
+    import os
+    import pathlib
+    import subprocess
+    import sys
+
+    backend = pathlib.Path(__file__).resolve().parent.parent
+    probe = "import main; print(any(getattr(r, 'path', '') == '/api/metrics' for r in main.app.routes))"
+
+    def mounted(value: str) -> str:
+        env = {**os.environ, "METRICS_ENABLED": value, "DATABASE_FILE": str(tmp_path / "m.db")}
+        env.pop("DATABASE_URL", None)
+        out = subprocess.run(
+            [sys.executable, "-c", probe], cwd=backend, env=env, check=True, capture_output=True, text=True
+        )
+        return out.stdout.strip().splitlines()[-1]
+
+    assert mounted("false") == "False"
+    assert mounted("true") == "True"
