@@ -1,1 +1,113 @@
-{}
+{
+  "errors": {
+    "unknown": "Unknown error",
+    "unauthorized": "Unauthorized",
+    "requestFailed": "Request failed with status {{status}}"
+  },
+  "auth": {
+    "passwordLoginOidc": "Password login is not available in OIDC mode",
+    "registrationOidc": "Registration is not available in OIDC mode"
+  },
+  "offline": {
+    "banner": "IPMaze can't be reached: showing the copy saved on this device. Changes need a connection.",
+    "bannerAge": "IPMaze can't be reached: showing the copy saved on this device<mono> {{ago}}</mono>. Changes need a connection."
+  },
+  "shell": {
+    "openMenu": "Open menu",
+    "home": "IPMaze home",
+    "logoAlt": "IPMaze logo",
+    "openSearch": "Open global search",
+    "closeMenu": "Close menu"
+  },
+  "sidebar": {
+    "inventory": "Inventory",
+    "anonymous": "anonymous",
+    "openSettings": "Open settings — signed in as {{user}}"
+  },
+  "roles": {
+    "admin": "Admin",
+    "manager": "Manager",
+    "viewer": "Viewer"
+  },
+  "tenantSwitcher": {
+    "switch": "Switch workspace",
+    "manage": "Manage tenant",
+    "create": "Create tenant"
+  },
+  "form": {
+    "optional": "(optional)"
+  },
+  "createTenant": {
+    "title": "New tenant",
+    "context": "A shared workspace you can invite others into. You'll be its first admin."
+  },
+  "convertTenant": {
+    "title": "Convert to tenant",
+    "context": "Your personal workspace",
+    "body": "Moves <b>all</b> of your personal sites, networks, Wi-Fi, hosts, interfaces, labels and clusters into a new shared tenant where you'll be the admin. Your personal workspace will be left empty."
+  },
+  "noMatches": {
+    "title": "No {{plural}} match",
+    "clear": "Clear filters"
+  },
+  "notFound": {
+    "title": "{{what}} not found",
+    "copy": "It may have been deleted, it is outside the current scope, or the link is stale."
+  },
+  "errorBoundary": {
+    "title": "Something went wrong",
+    "body": "The page crashed. You can retry, or reload IPMaze entirely if the error keeps appearing.",
+    "reload": "Reload"
+  },
+  "timestamps": {
+    "created": "Created",
+    "updated": "Updated"
+  },
+  "copy": {
+    "copied": "Copied to clipboard",
+    "clickToCopy": "Click to copy",
+    "clickToCopyKind": "Click to copy {{kind}}",
+    "value": "value",
+    "copyKind": "Copy {{kind}}",
+    "copyKindValue": "Copy {{kind}} {{value}}",
+    "kindCopied": "{{kind}} copied",
+    "id": "id"
+  },
+  "search": {
+    "trigger": "Type <kbd>/</kbd> to search",
+    "title": "Global search",
+    "placeholder": "Search names, addresses, descriptions…",
+    "close": "Close search",
+    "noMatches": "No matches.",
+    "startTyping": "Start typing to search.",
+    "navigate": "navigate",
+    "open": "open",
+    "results_one": "{{count}} result",
+    "results_other": "{{count}} results",
+    "wifis": "Wi-Fis",
+    "ownsIn": "owns <mono>{{ip}}</mono> · in <mono>{{subnet}}</mono>",
+    "ownsPublicSubnet": "owns <mono>{{ip}}</mono> · its public subnet",
+    "ownsPublicIp": "owns <mono>{{ip}}</mono> · its public IP",
+    "holds": "holds <mono>{{ip}}</mono>",
+    "holdsVlan": "holds <mono>{{ip}}</mono> · VLAN {{vlan}}",
+    "vlan": "VLAN {{vlan}}",
+    "gateway": "gw <mono>{{gateway}}</mono>",
+    "noManagementIp": "no management IP",
+    "hostKinds": {
+      "physical": "physical",
+      "virtual": "virtual"
+    }
+  },
+  "readOnly": "Read-only (viewer role)",
+  "picker": {
+    "createNew": "Create new",
+    "noItems": "No items available",
+    "allSelected": "All items selected",
+    "noMatches": "No matches"
+  },
+  "reorder": {
+    "up": "Move {{name}} up",
+    "down": "Move {{name}} down",
+    "drag": "Drag to reorder"
+  }
+}

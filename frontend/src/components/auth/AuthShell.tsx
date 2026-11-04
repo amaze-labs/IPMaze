@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 
 import { AuroraBackground } from "@/components/common/AuroraBackground";
 
@@ -37,6 +38,7 @@ export function AuthShell({
   animation = "slide-up",
   children,
 }: AuthShellProps) {
+  const { t } = useTranslation("auth");
   return (
     <div className="relative min-h-dvh flex items-center justify-center px-4 py-10 overflow-hidden">
       <AuroraBackground />
@@ -51,7 +53,7 @@ export function AuthShell({
               <div className="absolute inset-0 rounded-2xl bg-gradient-primary blur-2xl opacity-70 animate-pulse-glow" />
               <img
                 src="/logo.svg"
-                alt="IPMaze logo"
+                alt={t("logoAlt")}
                 className="relative w-14 h-14 rounded-2xl object-cover shadow-lg shadow-primary/40 ring-inner-soft"
               />
             </div>

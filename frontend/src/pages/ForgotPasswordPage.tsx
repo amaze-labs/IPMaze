@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Trans, useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { ArrowLeft, ArrowRight, MailCheck } from "lucide-react";
 
@@ -18,7 +19,8 @@ import { usePageTitle } from "@/lib/pageTitle";
  *  the same neutral message: the backend never says whether an account
  *  matched, and neither do we. */
 export function ForgotPasswordPage() {
-  usePageTitle("Forgot password");
+  const { t } = useTranslation("auth");
+  usePageTitle(t("forgot.pageTitle"));
   const { config } = useAuth();
   const [identifier, setIdentifier] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -35,8 +37,8 @@ export function ForgotPasswordPage() {
     } catch (err) {
       setError(
         err instanceof Error && /429/.test(err.message)
-          ? "Too many attempts — wait a minute and try again."
-          : "Could not send the request. Try again in a moment.",
+          ? t("forgot.tooManyAttempts")
+          : t("forgot.sendFailed"),
       );
     } finally {
       setSubmitting(false);
@@ -50,21 +52,21 @@ export function ForgotPasswordPage() {
   const unavailable =
     config && (config.mode !== "local" || !config.password_reset_enabled);
   const subtitle = !config
-    ? "Recover access to your account"
+    ? t("forgot.subtitle.unknown")
     : oidc
-      ? "Passwords are managed by your identity provider"
+      ? t("forgot.subtitle.oidc")
       : unavailable
-        ? "Password recovery isn't set up on this server"
-        : "We'll email you a link that works for 30 minutes";
+        ? t("forgot.subtitle.unavailable")
+        : t("forgot.subtitle.ready");
 
   return (
-    <AuthShell title="Reset your password" subtitle={subtitle}>
+    <AuthShell title={t("forgot.title")} subtitle={subtitle}>
       {unavailable ? (
         <div className={`${authCard} space-y-5`}>
           <p className="text-sm text-default-500 leading-relaxed text-center">
             {oidc
-              ? "Reset it with your identity provider, then sign in again."
-              : "Ask an administrator to reset your password."}
+              ? t("forgot.oidcReset")
+              : t("forgot.askAdmin")}
           </p>
           <Link
             to="/login"
@@ -74,7 +76,7 @@ export function ForgotPasswordPage() {
             )}
           >
             <ArrowLeft size={16} />
-            Back to sign in
+            {t("backToSignIn")}
           </Link>
         </div>
       ) : done ? (
@@ -82,12 +84,10 @@ export function ForgotPasswordPage() {
           <div className="flex flex-col items-center gap-3 text-center">
             <MailCheck size={28} className="text-primary-400" />
             <p className="text-sm text-default-500 leading-relaxed">
-              If an account with an email address matches, a reset link is on
-              its way. Check your inbox — and the spam folder.
+              {t("forgot.sent")}
             </p>
             <p className="text-[11px] text-default-500">
-              No email? The account may have no address on file. A signed-in
-              user can add one in Settings.
+              {t("forgot.noEmail")}
             </p>
           </div>
           <Link
@@ -98,7 +98,7 @@ export function ForgotPasswordPage() {
             )}
           >
             <ArrowLeft size={16} />
-            Back to sign in
+            {t("backToSignIn")}
           </Link>
         </div>
       ) : (
@@ -106,11 +106,11 @@ export function ForgotPasswordPage() {
           <div className="space-y-5">
             <div>
               <label htmlFor="fp-identifier" className={fieldLabel}>
-                Email or username
+                {t("fields.emailOrUsername")}
               </label>
               <TextInput
                 id="fp-identifier"
-                aria-label="Email or username"
+                aria-label={t("fields.emailOrUsername")}
                 value={identifier}
                 onValueChange={setIdentifier}
                 isRequired
@@ -136,7 +136,7 @@ export function ForgotPasswordPage() {
               isLoading={submitting}
               isDisabled={!identifier.trim()}
               endContent={!submitting && <ArrowRight size={16} />}>
-              Send reset link
+              {t("forgot.submit")}
             </Button>
           </div>
         </form>
@@ -144,12 +144,18 @@ export function ForgotPasswordPage() {
 
       {!unavailable && !done && (
         <p className="text-center text-xs text-default-400 mt-7">
-          Remembered it?{" "}
-          <Link
-            to="/login"
-            className="text-link hover:underline font-medium transition-colors">
-            Sign in
-          </Link>
+          <Trans
+            t={t}
+            i18nKey="forgot.remembered"
+            components={{
+              link: (
+                <Link
+                  to="/login"
+                  className="text-link hover:underline font-medium transition-colors"
+                />
+              ),
+            }}
+          />
         </p>
       )}
     </AuthShell>

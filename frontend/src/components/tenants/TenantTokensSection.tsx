@@ -5,6 +5,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { format, formatDistanceToNow } from "date-fns";
 import { Plus, Trash2 } from "lucide-react";
+import { Trans, useTranslation } from "react-i18next";
 
 import {
   TenantToken,
@@ -24,11 +25,7 @@ import { CopyableValue } from "@/components/common/CopyableValue";
 import { ModalSection } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
 import { SelectInput, SelectItem, TextInput, fieldLabel } from "@/components/ui/fields";
-
-const TOKEN_ROLE_LABEL: Record<TokenRole, string> = {
-  manager: "Manager",
-  viewer: "Viewer",
-};
+import { dateFnsLocale } from "@/lib/dateLocale";
 
 interface TenantTokensSectionProps {
   tenantId: string;
@@ -41,6 +38,8 @@ interface TenantTokensSectionProps {
  * by its hint. The parent gates rendering on the caller's admin role.
  */
 export function TenantTokensSection({ tenantId }: TenantTokensSectionProps) {
+  const { t } = useTranslation(["tenants", "common"]);
+  const roleLabel = (r: TokenRole) => t(`roles.${r}`);
   const queryClient = useQueryClient();
   const tokensQuery = useQuery({
     queryKey: ["tenant", tenantId, "tokens"],
@@ -90,14 +89,15 @@ export function TenantTokensSection({ tenantId }: TenantTokensSectionProps) {
 
   return (
     <ModalSection
-      title="Service accounts & API tokens"
+      title={t("tokens.title")}
       right={tokens.length > 0 ? <span className="text-xs text-default-400">{tokens.length}</span> : undefined}
     >
       <p className="-mt-2 text-xs leading-relaxed text-default-500">
-        Long-lived tokens for automation, CLIs and agents. Each carries the
-        chosen role within{" "}
-        <span className="text-foreground font-medium">this tenant only</span>{" "}
-        and acts as a service account — not a user.
+        <Trans
+          t={t}
+          i18nKey="tokens.intro"
+          components={{ b: <span className="text-foreground font-medium" /> }}
+        />
       </p>
 
       {/* Create token */}
@@ -112,8 +112,8 @@ export function TenantTokensSection({ tenantId }: TenantTokensSectionProps) {
             render={({ field }) => (
               <TextInput
                 {...field}
-                aria-label="Token name"
-                placeholder="Name (e.g. backup-script)"
+                aria-label={t("tokens.nameLabel")}
+                placeholder={t("tokens.namePlaceholder")}
                 isInvalid={!!errors.name}
                 errorMessage={errors.name?.message}
               />
@@ -125,14 +125,14 @@ export function TenantTokensSection({ tenantId }: TenantTokensSectionProps) {
           name="role"
           render={({ field }) => (
             <SelectInput
-              aria-label="Token role"
+              aria-label={t("tokens.roleLabel")}
               className="sm:w-40"
               value={field.value}
               onChange={(k) => field.onChange(k == null ? "" : String(k))}
             >
               {TOKEN_ROLES.map((r) => (
-                <SelectItem key={r} id={r} textValue={TOKEN_ROLE_LABEL[r]}>
-                  {TOKEN_ROLE_LABEL[r]}
+                <SelectItem key={r} id={r} textValue={roleLabel(r)}>
+                  {roleLabel(r)}
                 </SelectItem>
               ))}
             </SelectInput>
@@ -145,27 +145,31 @@ export function TenantTokensSection({ tenantId }: TenantTokensSectionProps) {
           startContent={<Plus size={15} />}
           isLoading={createMutation.isPending}
         >
-          Create token
+          {t("tokens.create")}
         </Button>
       </form>
 
       {created && (
         <div className="space-y-2.5 rounded-2xl border border-success/25 bg-success/10 px-4 py-3">
           <p className="text-xs leading-relaxed">
-            <span className="font-medium">{created.name}</span> is ready. Copy it
-            now — you won't see it again.
+            <Trans
+              t={t}
+              i18nKey="tokens.ready"
+              values={{ name: created.name }}
+              components={{ b: <span className="font-medium" /> }}
+            />
           </p>
           <div className="rounded-lg bg-content1 px-3 py-2">
             <CopyableValue
               value={created.token}
-              kind={`token for ${created.name}`}
+              kind={t("tokens.copyKind", { name: created.name })}
               secret
               wrap
               className="font-mono text-xs hover:text-foreground"
             />
           </div>
           <Button type="button" variant="ghost" size="sm" className="font-medium" onPress={() => setCreated(null)}>
-            Done
+            {t("common:actions.done")}
           </Button>
         </div>
       )}
@@ -176,39 +180,44 @@ export function TenantTokensSection({ tenantId }: TenantTokensSectionProps) {
         </div>
       ) : tokens.length === 0 ? (
         <p className="text-xs text-default-500">
-          No tokens yet. Create one above to let automation act in this tenant.
+          {t("tokens.empty")}
         </p>
       ) : (
         <ul className="space-y-3">
-          {tokens.map((t) => {
+          {tokens.map((tok) => {
             return (
               <li
-                key={t.id}
+                key={tok.id}
                 className="rounded-xl border border-foreground/[0.06] bg-foreground/[0.02] p-3 sm:p-3.5"
               >
                 <div className="flex items-start gap-3">
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <p className="text-sm font-medium truncate">{t.name}</p>
+                      <p className="text-sm font-medium truncate">{tok.name}</p>
                       <Chip
                         size="sm"
                         variant="soft"
-                        color={t.role === "manager" ? "accent" : "default"}
+                        color={tok.role === "manager" ? "accent" : "default"}
                         className="rounded-full"
                       >
                         <Chip.Label className="text-[10px] font-medium">
-                          {TOKEN_ROLE_LABEL[t.role]}
+                          {roleLabel(tok.role)}
                         </Chip.Label>
                       </Chip>
                       <span className="font-mono text-[11px] text-default-500">
-                        ipmzt_…{t.hint}
+                        ipmzt_…{tok.hint}
                       </span>
                     </div>
                     <p className="text-[11px] text-default-500 mt-0.5">
-                      Created {format(new Date(t.created_at), "PP")} · Last used{" "}
-                      {t.last_used_at
-                        ? formatDistanceToNow(new Date(t.last_used_at), { addSuffix: true })
-                        : "never"}
+                      {t("tokens.meta", {
+                        created: format(new Date(tok.created_at), "PP", { locale: dateFnsLocale() }),
+                        lastUsed: tok.last_used_at
+                          ? formatDistanceToNow(new Date(tok.last_used_at), {
+                              addSuffix: true,
+                              locale: dateFnsLocale(),
+                            })
+                          : t("tokens.never"),
+                      })}
                     </p>
                   </div>
                   <Button
@@ -218,10 +227,10 @@ export function TenantTokensSection({ tenantId }: TenantTokensSectionProps) {
                     className="!rounded-full shrink-0 text-danger"
                     isLoading={
                       revokeMutation.isPending &&
-                      confirmRevoke?.id === t.id
+                      confirmRevoke?.id === tok.id
                     }
-                    onPress={() => setConfirmRevoke(t)}
-                    aria-label={`Revoke ${t.name}`}
+                    onPress={() => setConfirmRevoke(tok)}
+                    aria-label={t("tokens.revoke", { name: tok.name })}
                   >
                     <Trash2 size={15} />
                   </Button>
@@ -237,17 +246,23 @@ export function TenantTokensSection({ tenantId }: TenantTokensSectionProps) {
         isOpen={!!confirmRevoke}
         onClose={() => setConfirmRevoke(null)}
         onConfirm={() => confirmRevoke && revokeMutation.mutate(confirmRevoke.id)}
-        title={<>Revoke <span className="font-mono">{confirmRevoke?.name}</span>?</>}
-        description={
-          <>
-            Any automation using this token will immediately stop working.
-            Resources it already created are{" "}
-            <span className="text-foreground font-medium">not</span> deleted.
-            This cannot be undone.
-          </>
+        title={
+          <Trans
+            t={t}
+            i18nKey="tokens.revokeTitle"
+            values={{ name: confirmRevoke?.name }}
+            components={{ mono: <span className="font-mono" /> }}
+          />
         }
-        confirmLabel="Revoke token"
-        cancelLabel="Cancel"
+        description={
+          <Trans
+            t={t}
+            i18nKey="tokens.revokeDescription"
+            components={{ b: <span className="text-foreground font-medium" /> }}
+          />
+        }
+        confirmLabel={t("tokens.revokeConfirm")}
+        cancelLabel={t("common:actions.cancel")}
         variant="danger"
         icon={<Trash2 size={18} strokeWidth={2} />}
         isLoading={revokeMutation.isPending}

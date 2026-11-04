@@ -3,6 +3,7 @@ import { Check, Copy } from "lucide-react";
 import { twMerge } from "tailwind-merge";
 
 import { chipClass } from "@/components/common/Chip";
+import i18n from "@/i18n";
 import { copyToClipboard } from "@/lib/utils";
 
 /** How long the "copied" affordance stays on screen, ms (same as UuidChip). */
@@ -70,7 +71,7 @@ export function CopyGlyph({ copied, size = 11, className = "" }: { copied: boole
  * would mean hundreds of extra overlay instances.
  */
 function hint(kind: string, copied: boolean) {
-  return copied ? "Copied to clipboard" : `Click to copy ${kind}`;
+  return copied ? i18n.t("layout:copy.copied") : i18n.t("layout:copy.clickToCopyKind", { kind });
 }
 
 interface CopyableValueProps {
@@ -94,7 +95,7 @@ interface CopyableValueProps {
  * click, its glyph after it. A real <button>, so it is keyboard reachable
  * and announced as an action.
  */
-export function CopyableValue({ value, kind = "value", className = "", glyphSize = 11, wrap, secret, children }: CopyableValueProps) {
+export function CopyableValue({ value, kind = i18n.t("layout:copy.value"), className = "", glyphSize = 11, wrap, secret, children }: CopyableValueProps) {
   const { copied, copy } = useCopyOnClick(value);
 
   return (
@@ -102,7 +103,7 @@ export function CopyableValue({ value, kind = "value", className = "", glyphSize
       type="button"
       onClick={copy}
       title={hint(kind, copied)}
-      aria-label={secret ? `Copy ${kind}` : `Copy ${kind} ${value}`}
+      aria-label={secret ? i18n.t("layout:copy.copyKind", { kind }) : i18n.t("layout:copy.copyKindValue", { kind, value })}
       className={twMerge(
         "group/copy inline-flex max-w-full items-center gap-1.5 rounded text-left cursor-pointer hover:text-primary " +
           "focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary/50 transition-colors",
@@ -124,7 +125,7 @@ export function CopyChip({ value, kind, children }: { value: string; kind: strin
       type="button"
       onClick={copy}
       title={hint(kind, copied)}
-      aria-label={copied ? `${kind} copied` : `Copy ${kind} ${value}`}
+      aria-label={copied ? i18n.t("layout:copy.kindCopied", { kind }) : i18n.t("layout:copy.copyKindValue", { kind, value })}
       className={chipClass({
         mono: true,
         className:
@@ -146,7 +147,7 @@ export function CopyableBlock({ value, kind, className = "", children }: { value
       type="button"
       onClick={copy}
       title={hint(kind, copied)}
-      aria-label={copied ? `${kind} copied` : `Copy ${kind}`}
+      aria-label={copied ? i18n.t("layout:copy.kindCopied", { kind }) : i18n.t("layout:copy.copyKind", { kind })}
       className={twMerge(
         "group/copy relative block w-full cursor-pointer rounded-xl text-left transition-colors " +
           "hover:border-primary/40 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary/50",

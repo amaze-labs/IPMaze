@@ -8,7 +8,7 @@ import {
 } from "react";
 import { apiFetch, ApiError } from "@/api/client";
 import { forgetAll } from "@/api/offlineCache";
-import { applyAccountLanguage } from "@/i18n";
+import i18n, { applyAccountLanguage } from "@/i18n";
 import { User, UserSchema } from "@/api/schemas";
 import { AuthConfig, getAuthConfig } from "@/api/endpoints/auth";
 import { verifyMfaLogin } from "@/api/endpoints/mfa";
@@ -121,7 +121,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const login = useCallback(
     async (username: string, password: string) => {
       if (config?.mode === "oidc") {
-        throw new Error("Password login is not available in OIDC mode");
+        throw new Error(i18n.t("layout:auth.passwordLoginOidc"));
       }
       const res = await apiFetch<{ mfa_required?: boolean }>("/api/login", {
         method: "POST",
@@ -154,7 +154,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       email?: string,
     ) => {
       if (config?.mode === "oidc") {
-        throw new Error("Registration is not available in OIDC mode");
+        throw new Error(i18n.t("layout:auth.registrationOidc"));
       }
       await apiFetch("/api/register", {
         method: "POST",

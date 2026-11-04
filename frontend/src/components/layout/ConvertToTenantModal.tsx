@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation } from "@tanstack/react-query";
+import { Trans, useTranslation } from "react-i18next";
 
 import { TenantCreate, TenantCreateSchema } from "@/api/schemas";
 import { convertPersonalToTenant } from "@/api/endpoints/workspace";
@@ -29,6 +30,7 @@ export function ConvertToTenantModal({
   onClose,
   onConverted,
 }: ConvertToTenantModalProps) {
+  const { t } = useTranslation(["layout", "common"]);
   const { refresh } = useAuth();
   const { refreshTenants, setActiveTenant } = useTenant();
 
@@ -73,7 +75,7 @@ export function ConvertToTenantModal({
     >
       {(close) => (
         <>
-          <ModalHeader title="Convert to tenant" context="Your personal workspace" />
+          <ModalHeader title={t("convertTenant.title")} context={t("convertTenant.context")} />
 
           <ModalBody className="py-5">
             <form
@@ -82,15 +84,16 @@ export function ConvertToTenantModal({
               className="space-y-5"
             >
               <p className="text-xs text-default-500 leading-relaxed">
-                Moves <span className="text-foreground font-medium">all</span> of
-                your personal sites, networks, Wi-Fi, hosts, interfaces, labels
-                and clusters into a new shared tenant where you'll be the admin.
-                Your personal workspace will be left empty.
+                <Trans
+                  t={t}
+                  i18nKey="convertTenant.body"
+                  components={{ b: <span className="text-foreground font-medium" /> }}
+                />
               </p>
 
               <div>
                 <label htmlFor="convert-tenant-name" className={fieldLabel}>
-                  Name
+                  {t("common:fields.name")}
                 </label>
                 <Controller
                   control={control}
@@ -99,7 +102,7 @@ export function ConvertToTenantModal({
                     <TextInput
                       {...field}
                       id="convert-tenant-name"
-                      aria-label="Name"
+                      aria-label={t("common:fields.name")}
                       isRequired
                       autoFocus
                       isInvalid={!!errors.name}
@@ -114,9 +117,9 @@ export function ConvertToTenantModal({
                   htmlFor="convert-tenant-description"
                   className={fieldLabel}
                 >
-                  Description{" "}
+                  {t("common:fields.description")}{" "}
                   <span className={fieldLabelSuffix}>
-                    (optional)
+                    {t("form.optional")}
                   </span>
                 </label>
                 <Controller
@@ -126,7 +129,7 @@ export function ConvertToTenantModal({
                     <TextAreaInput
                       {...field}
                       id="convert-tenant-description"
-                      aria-label="Description"
+                      aria-label={t("common:fields.description")}
                       value={field.value ?? ""}
                       minRows={2}
                       isInvalid={!!errors.description}
@@ -141,7 +144,7 @@ export function ConvertToTenantModal({
 
           <ModalFooter>
             <Button variant="outline" onPress={close}>
-              Cancel
+              {t("common:actions.cancel")}
             </Button>
             <Button
               type="submit"
@@ -149,7 +152,7 @@ export function ConvertToTenantModal({
               variant="primary"
               isLoading={isSubmitting || mutation.isPending}
             >
-              Convert to tenant
+              {t("convertTenant.title")}
             </Button>
           </ModalFooter>
         </>

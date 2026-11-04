@@ -16,6 +16,7 @@ import {
   UserPlus,
   Users,
 } from "lucide-react";
+import { Trans, useTranslation } from "react-i18next";
 
 import {
   TenantUpdate,
@@ -67,22 +68,16 @@ import {
   ModalSection,
 } from "@/components/ui/Modal";
 
-const ROLE_LABEL: Record<TenantRole, string> = {
-  admin: "Admin",
-  manager: "Manager",
-  viewer: "Viewer",
-};
-
 // Tokens, Backup and Audit log are admin-only (the API refuses the rest).
-const TABS: readonly SettingsTab[] = [
-  { id: "general", label: "General", icon: Building2 },
-  { id: "members", label: "Members", icon: Users },
-  { id: "tokens", label: "Tokens", icon: Key },
-  { id: "backup", label: "Backup", icon: Download },
-  { id: "audit", label: "Audit log", icon: History },
-  { id: "danger", label: "Danger", icon: TriangleAlert },
-];
-const ADMIN_ONLY = new Set(["tokens", "backup", "audit"]);
+const TABS = [
+  { id: "general", icon: Building2 },
+  { id: "members", icon: Users },
+  { id: "tokens", icon: Key },
+  { id: "backup", icon: Download },
+  { id: "audit", icon: History },
+  { id: "danger", icon: TriangleAlert },
+] as const;
+const ADMIN_ONLY = new Set<string>(["tokens", "backup", "audit"]);
 
 /**
  * A shared workspace's settings (#290), opened from the workspace switcher's
@@ -97,6 +92,8 @@ export function TenantSettingsModal({
   tenantId: string | null;
   onClose: () => void;
 }) {
+  const { t } = useTranslation(["tenants", "common"]);
+  const roleLabel = (r: TenantRole) => t(`roles.${r}`);
   const isOpen = tenantId !== null;
   const id = tenantId ?? "";
   const navigate = useNavigate();
@@ -249,7 +246,9 @@ export function TenantSettingsModal({
   });
 
   const tenant = tenantQuery.data;
-  const tabs = isAdmin ? TABS : TABS.filter((t) => !ADMIN_ONLY.has(t.id));
+  const tabs: SettingsTab[] = TABS.filter((tab) => isAdmin || !ADMIN_ONLY.has(tab.id)).map(
+    ({ id, icon }) => ({ id, icon, label: t(`settings.tabs.${id}`) }),
+  );
 
   return (
     <>
@@ -264,15 +263,15 @@ export function TenantSettingsModal({
         {(close) => (
           <>
             <ModalHeader
-              title="Workspace settings"
+              title={t("settings.title")}
               context={
                 tenant ? (
-                  <>
-                    {tenant.name} · your role{" "}
-                    <span className="font-medium text-foreground">
-                      {myRole ? ROLE_LABEL[myRole] : "—"}
-                    </span>
-                  </>
+                  <Trans
+                    t={t}
+                    i18nKey="settings.context"
+                    values={{ name: tenant.name, role: myRole ? roleLabel(myRole) : "—" }}
+                    components={{ b: <span className="font-medium text-foreground" /> }}
+                  />
                 ) : undefined
               }
             />
@@ -285,17 +284,17 @@ export function TenantSettingsModal({
               ) : tenantQuery.isError || !tenant ? (
                 <p className="py-12 text-center text-sm text-default-500">
                   {(tenantQuery.error as Error | null)?.message ||
-                    "Couldn't load this workspace. You may no longer be a member."}
+                    t("settings.loadError")}
                 </p>
               ) : (
                 <SettingsTabs
-                  label="Workspace settings tabs"
+                  label={t("settings.tabsLabel")}
                   tabs={tabs}
                   selectedKey={selectedTab}
                   onSelectionChange={setSelectedTab}>
                   {/* ============================ GENERAL ============================ */}
                   <SettingsPanel id="general">
-                    <ModalSection title="Details">
+                    <ModalSection title={t("settings.details")}>
                       {isAdmin ? (
                         <form
                           onSubmit={handleSubmit((data) =>
@@ -304,7 +303,7 @@ export function TenantSettingsModal({
                           className="space-y-4">
                           <div>
                             <label htmlFor="tenant-name" className={fieldLabel}>
-                              Name
+                              {t("common:fields.name")}
                             </label>
                             <Controller
                               control={control}
@@ -313,7 +312,7 @@ export function TenantSettingsModal({
                                 <TextInput
                                   {...field}
                                   id="tenant-name"
-                                  aria-label="Name"
+                                  aria-label={t("common:fields.name")}
                                   isInvalid={!!errors.name}
                                   errorMessage={errors.name?.message}
                                 />
@@ -324,9 +323,9 @@ export function TenantSettingsModal({
                             <label
                               htmlFor="tenant-description"
                               className={fieldLabel}>
-                              Description{" "}
+                              {t("common:fields.description")}{" "}
                               <span className={fieldLabelSuffix}>
-                                (optional)
+                                {t("settings.optionalSuffix")}
                               </span>
                             </label>
                             <Controller
@@ -336,7 +335,7 @@ export function TenantSettingsModal({
                                 <TextAreaInput
                                   {...field}
                                   id="tenant-description"
-                                  aria-label="Description"
+                                  aria-label={t("common:fields.description")}
                                   value={field.value ?? ""}
                                   minRows={2}
                                   isInvalid={!!errors.description}
@@ -353,18 +352,18 @@ export function TenantSettingsModal({
                               className="font-medium"
                               isDisabled={!isDirty}
                               isLoading={updateMutation.isPending}>
-                              Save changes
+                              {t("settings.saveChanges")}
                             </Button>
                           </div>
                         </form>
                       ) : (
                         <dl className="space-y-3">
                           <div>
-                            <dt className={fieldLabel}>Name</dt>
+                            <dt className={fieldLabel}>{t("common:fields.name")}</dt>
                             <dd className="text-sm">{tenant.name}</dd>
                           </div>
                           <div>
-                            <dt className={fieldLabel}>Description</dt>
+                            <dt className={fieldLabel}>{t("common:fields.description")}</dt>
                             <dd className="text-sm text-default-500">
                               {tenant.description || "—"}
                             </dd>
@@ -377,7 +376,7 @@ export function TenantSettingsModal({
                   {/* ============================ MEMBERS ============================ */}
                   <SettingsPanel id="members">
                     {isAdmin && (
-                      <ModalSection title="Add member">
+                      <ModalSection title={t("settings.addMember")}>
                         <form
                           onSubmit={addForm.handleSubmit((data) =>
                             addMutation.mutate(data),
@@ -392,8 +391,8 @@ export function TenantSettingsModal({
                               render={({ field }) => (
                                 <TextInput
                                   {...field}
-                                  aria-label="Username or email"
-                                  placeholder="Username or email"
+                                  aria-label={t("settings.identifier")}
+                                  placeholder={t("settings.identifier")}
                                   className="flex-1"
                                   isInvalid={!!addForm.formState.errors.identifier}
                                 />
@@ -404,7 +403,7 @@ export function TenantSettingsModal({
                               name="role"
                               render={({ field }) => (
                                 <SelectInput
-                                  aria-label="Role"
+                                  aria-label={t("common:fields.role")}
                                   className="sm:w-36 sm:shrink-0"
                                   value={field.value}
                                   onChange={(k) =>
@@ -414,8 +413,8 @@ export function TenantSettingsModal({
                                     <SelectItem
                                       key={r}
                                       id={r}
-                                      textValue={ROLE_LABEL[r]}>
-                                      {ROLE_LABEL[r]}
+                                      textValue={roleLabel(r)}>
+                                      {roleLabel(r)}
                                     </SelectItem>
                                   ))}
                                 </SelectInput>
@@ -427,7 +426,7 @@ export function TenantSettingsModal({
                               className="font-medium sm:shrink-0"
                               startContent={<UserPlus size={15} />}
                               isLoading={addMutation.isPending}>
-                              Add
+                              {t("common:actions.add")}
                             </Button>
                           </div>
                           {addForm.formState.errors.identifier && (
@@ -442,7 +441,7 @@ export function TenantSettingsModal({
                     )}
 
                     <ModalSection
-                      title="Members"
+                      title={t("settings.members")}
                       right={
                         members.length > 0 ? (
                           <span className="text-xs text-default-400">
@@ -476,7 +475,7 @@ export function TenantSettingsModal({
                                     {isMe && (
                                       <span className="font-normal text-default-400">
                                         {" "}
-                                        (you)
+                                        {t("settings.you")}
                                       </span>
                                     )}
                                   </p>
@@ -488,7 +487,7 @@ export function TenantSettingsModal({
 
                                 {isAdmin ? (
                                   <SelectInput
-                                    aria-label={`Role for ${m.username}`}
+                                    aria-label={t("settings.roleFor", { username: m.username })}
                                     size="sm"
                                     className="w-32 shrink-0"
                                     value={m.role}
@@ -510,14 +509,14 @@ export function TenantSettingsModal({
                                       <SelectItem
                                         key={r}
                                         id={r}
-                                        textValue={ROLE_LABEL[r]}>
-                                        {ROLE_LABEL[r]}
+                                        textValue={roleLabel(r)}>
+                                        {roleLabel(r)}
                                       </SelectItem>
                                     ))}
                                   </SelectInput>
                                 ) : (
                                   <span className="w-32 shrink-0 pr-1 text-right text-xs text-default-500">
-                                    {ROLE_LABEL[m.role]}
+                                    {roleLabel(m.role)}
                                   </span>
                                 )}
 
@@ -536,7 +535,7 @@ export function TenantSettingsModal({
                                       setRemovingUserId(m.user_id);
                                       removeMutation.mutate(m.user_id);
                                     }}
-                                    aria-label={`Remove ${m.username}`}>
+                                    aria-label={t("settings.remove", { username: m.username })}>
                                     <Trash2 size={15} />
                                   </Button>
                                 )}
@@ -571,11 +570,11 @@ export function TenantSettingsModal({
 
                   {/* ============================= DANGER ============================= */}
                   <SettingsPanel id="danger">
-                    <ModalSection title="Leave this workspace">
+                    <ModalSection title={t("settings.leave.title")}>
                       <p className="-mt-2 text-xs leading-relaxed text-default-500">
                         {isLastAdmin
-                          ? "You're the last admin — promote someone else first."
-                          : "You'll lose access to this workspace's resources."}
+                          ? t("settings.leave.lastAdmin")
+                          : t("settings.leave.hint")}
                       </p>
                       <Button
                         variant="danger-soft"
@@ -584,16 +583,14 @@ export function TenantSettingsModal({
                         startContent={<LogOut size={14} />}
                         isDisabled={isLastAdmin}
                         onPress={() => setConfirmLeave(true)}>
-                        Leave tenant
+                        {t("settings.leave.button")}
                       </Button>
                     </ModalSection>
 
                     {isAdmin && (
-                      <ModalSection title="Convert to personal">
+                      <ModalSection title={t("settings.convert.title")}>
                         <p className="-mt-2 text-xs leading-relaxed text-default-500">
-                          Moves all data into your personal workspace and
-                          dissolves the tenant. Requires an empty personal
-                          workspace.
+                          {t("settings.convert.hint")}
                         </p>
                         <Button
                           variant="danger-soft"
@@ -602,16 +599,15 @@ export function TenantSettingsModal({
                           startContent={<UserMinus size={14} />}
                           isLoading={convertMutation.isPending}
                           onPress={() => setConfirmConvert(true)}>
-                          Convert to personal
+                          {t("settings.convert.title")}
                         </Button>
                       </ModalSection>
                     )}
 
                     {isAdmin && (
-                      <ModalSection title="Delete this workspace">
+                      <ModalSection title={t("settings.delete.title")}>
                         <p className="-mt-2 text-xs leading-relaxed text-default-500">
-                          Permanently removes the tenant and every resource in
-                          it.
+                          {t("settings.delete.hint")}
                         </p>
                         <Button
                           variant="danger"
@@ -619,7 +615,7 @@ export function TenantSettingsModal({
                           className="self-start font-medium"
                           startContent={<Trash2 size={14} />}
                           onPress={() => setConfirmDelete(true)}>
-                          Delete tenant
+                          {t("settings.delete.button")}
                         </Button>
                       </ModalSection>
                     )}
@@ -630,7 +626,7 @@ export function TenantSettingsModal({
 
             <ModalFooter className="pt-3">
               <Button variant="outline" size="sm" onPress={close}>
-                Done
+                {t("common:actions.done")}
               </Button>
             </ModalFooter>
           </>
@@ -643,10 +639,10 @@ export function TenantSettingsModal({
             isOpen={confirmLeave}
             onClose={() => setConfirmLeave(false)}
             onConfirm={() => leaveMutation.mutate()}
-            title={`Leave ${tenant.name}?`}
-            description="You'll need to be re-invited to regain access to this workspace."
-            confirmLabel="Leave tenant"
-            cancelLabel="Cancel"
+            title={t("settings.leave.confirmTitle", { name: tenant.name })}
+            description={t("settings.leave.confirmDescription")}
+            confirmLabel={t("settings.leave.button")}
+            cancelLabel={t("common:actions.cancel")}
             variant="danger"
             icon={<LogOut size={18} strokeWidth={2} />}
             isLoading={leaveMutation.isPending}
@@ -656,18 +652,16 @@ export function TenantSettingsModal({
             isOpen={confirmDelete}
             onClose={() => setConfirmDelete(false)}
             onConfirm={() => deleteMutation.mutate()}
-            title={`Delete ${tenant.name}?`}
+            title={t("settings.delete.confirmTitle", { name: tenant.name })}
             description={
-              <>
-                This permanently deletes the tenant and{" "}
-                <span className="font-medium text-foreground">
-                  every site, network, host and other resource
-                </span>{" "}
-                inside it. This cannot be undone.
-              </>
+              <Trans
+                t={t}
+                i18nKey="settings.delete.confirmDescription"
+                components={{ b: <span className="font-medium text-foreground" /> }}
+              />
             }
-            confirmLabel="Delete tenant"
-            cancelLabel="Cancel"
+            confirmLabel={t("settings.delete.button")}
+            cancelLabel={t("common:actions.cancel")}
             variant="danger"
             icon={<Trash2 size={18} strokeWidth={2} />}
             isLoading={deleteMutation.isPending}
@@ -677,24 +671,16 @@ export function TenantSettingsModal({
             isOpen={confirmConvert}
             onClose={() => setConfirmConvert(false)}
             onConfirm={() => convertMutation.mutate()}
-            title={`Convert ${tenant.name} to personal?`}
+            title={t("settings.convert.confirmTitle", { name: tenant.name })}
             description={
-              <>
-                All of this tenant's data moves into{" "}
-                <span className="font-medium text-foreground">
-                  your personal workspace
-                </span>
-                , then the tenant is dissolved:{" "}
-                <span className="font-medium text-foreground">
-                  every other member is removed and all service-account
-                  tokens are deleted
-                </span>
-                . Your personal workspace must be empty first. This cannot be
-                undone.
-              </>
+              <Trans
+                t={t}
+                i18nKey="settings.convert.confirmDescription"
+                components={{ b: <span className="font-medium text-foreground" /> }}
+              />
             }
-            confirmLabel="Convert to personal"
-            cancelLabel="Cancel"
+            confirmLabel={t("settings.convert.title")}
+            cancelLabel={t("common:actions.cancel")}
             variant="danger"
             icon={<UserMinus size={18} strokeWidth={2} />}
             isLoading={convertMutation.isPending}

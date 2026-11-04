@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Chip } from "@heroui/react";
 import { Check, Copy } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { copyToClipboard, formatUuid } from "@/lib/utils";
 import { Tooltip } from "@/components/ui/Tooltip";
 
@@ -11,7 +12,8 @@ interface UuidChipProps {
   truncate?: boolean;
 }
 
-export function UuidChip({ value, label = "id", truncate = true }: UuidChipProps) {
+export function UuidChip({ value, label, truncate = true }: UuidChipProps) {
+  const { t } = useTranslation("layout");
   const [copied, setCopied] = useState(false);
 
   const onClick = async (e: React.MouseEvent) => {
@@ -32,7 +34,7 @@ export function UuidChip({ value, label = "id", truncate = true }: UuidChipProps
         <div className="px-1 py-0.5">
           <div className="font-mono text-xs">{value}</div>
           <div className="text-[10px] text-default-500 mt-0.5">
-            {copied ? "Copied to clipboard" : "Click to copy"}
+            {copied ? t("copy.copied") : t("copy.clickToCopy")}
           </div>
         </div>
       }
@@ -48,7 +50,7 @@ export function UuidChip({ value, label = "id", truncate = true }: UuidChipProps
         className="h-7 gap-0 rounded-full cursor-pointer bg-foreground/[0.04] border border-foreground/[0.06] hover:bg-foreground/[0.07] hover:border-primary/40 transition-colors"
       >
         <span className="ml-2 text-[9px] uppercase tracking-[0.18em] text-default-400 font-medium">
-          {label}
+          {label ?? t("copy.id")}
         </span>
         <Chip.Label className="font-mono text-[11px] px-1 text-foreground">
           {truncate ? formatUuid(value) : value}

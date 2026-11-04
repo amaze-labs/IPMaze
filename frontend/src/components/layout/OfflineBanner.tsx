@@ -1,4 +1,5 @@
 import { CloudOff } from "lucide-react";
+import { Trans, useTranslation } from "react-i18next";
 
 import { useOfflineStatus } from "@/api/offlineCache";
 import { shortAgo } from "@/lib/shortAgo";
@@ -7,6 +8,7 @@ import { useNow } from "@/lib/useNow";
 /** Said while the pages show the copy saved on this device (#331), gone as
  *  soon as IPMaze answers again. Neutral, not an error: reading works. */
 export function OfflineBanner() {
+  const { t } = useTranslation(["layout", "common"]);
   const { offline, savedAt } = useOfflineStatus();
   const now = useNow();
   if (!offline) return null;
@@ -18,9 +20,16 @@ export function OfflineBanner() {
     >
       <CloudOff size={15} className="shrink-0 text-warning" aria-hidden />
       <span>
-        IPMaze can't be reached: showing the copy saved on this device
-        {age && <span className="font-mono">{age === "just now" ? " just now" : ` ${age} ago`}</span>}. Changes need a
-        connection.
+        {age ? (
+          <Trans
+            t={t}
+            i18nKey="offline.bannerAge"
+            values={{ ago: age === t("common:time.justNow") ? age : t("common:time.ago", { age }) }}
+            components={{ mono: <span className="font-mono" /> }}
+          />
+        ) : (
+          t("offline.banner")
+        )}
       </span>
     </div>
   );

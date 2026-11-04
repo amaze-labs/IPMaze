@@ -1,4 +1,5 @@
 import { ReactElement } from "react";
+import { useTranslation } from "react-i18next";
 
 import { Tooltip } from "@/components/ui/Tooltip";
 
@@ -18,12 +19,13 @@ export function ReadOnlyTooltip({
   show: boolean;
   children: ReactElement;
 }) {
+  const { t } = useTranslation("layout");
   if (!show) return children;
   return (
     // The Tooltip's own inline-flex trigger wrapper still receives hover
     // when the disabled Button inside it swallows pointer events.
     <Tooltip
-      content="Read-only (viewer role)"
+      content={t("readOnly")}
       delay={200}
       contentClassName="text-xs"
     >

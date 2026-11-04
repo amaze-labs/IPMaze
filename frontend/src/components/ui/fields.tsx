@@ -26,6 +26,8 @@ import {
 // win over the wrapper's own defaults when they touch the same property.
 import { twMerge as cn } from "tailwind-merge";
 
+import i18n from "@/i18n";
+
 // HeroUI 3 split HeroUI 2's all-in-one fields into compound parts (TextField
 // + Label + Input + FieldError, Select + Trigger + Popover + ListBox, …).
 // These wrappers compose them the one way the app lays a field out, so a call
@@ -161,7 +163,7 @@ export function TextInput({
             <InputGroup.Suffix className="gap-1 border-0 pe-2 text-default-400">
               {clear && (
                 <CloseButton
-                  aria-label="Clear"
+                  aria-label={i18n.t("common:actions.clear")}
                   onPress={() => {
                     onValueChange?.("");
                     onClear?.();
@@ -571,7 +573,7 @@ export function ComboBoxInput<T extends object>({
         />
         {showClear && (
           <CloseButton
-            aria-label="Clear"
+            aria-label={i18n.t("common:actions.clear")}
             onPress={onClear}
             className="absolute end-7 top-1/2 -translate-y-1/2 bg-transparent text-default-400"
           />
@@ -584,7 +586,7 @@ export function ComboBoxInput<T extends object>({
       <ComboBox.Popover className="border border-foreground/[0.08] bg-content1/95 backdrop-blur-xl">
         <ListBox
           className="max-h-64 overflow-y-auto p-2"
-          renderEmptyState={() => <div className="px-3 py-2 text-sm text-default-500">No matches</div>}
+          renderEmptyState={() => <div className="px-3 py-2 text-sm text-default-500">{i18n.t("layout:picker.noMatches")}</div>}
         >
           {(item: T) => (
             <SelectItem

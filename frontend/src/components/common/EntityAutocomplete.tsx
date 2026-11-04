@@ -1,5 +1,6 @@
 import { ReactNode } from "react";
 import { Plus } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 import { ComboBoxInput } from "@/components/ui/fields";
 
@@ -111,6 +112,7 @@ export function EntityAutocomplete<T extends object>({
   onCreateNew,
   createLabel,
 }: EntityAutocompleteProps<T>) {
+  const { t } = useTranslation("layout");
   const sorted = sortBy ? [...items].sort(sortBy) : items;
   const disabledFromEmpty = items.length === 0;
   // Surface inline-create even when the list is empty (no items yet is the
@@ -152,7 +154,7 @@ export function EntityAutocomplete<T extends object>({
         className="mt-1.5 inline-flex items-center gap-1 pl-1 text-xs font-medium text-link hover:underline transition-colors"
       >
         <Plus size={13} strokeWidth={2.5} />
-        {createLabel ?? "Create new"}
+        {createLabel ?? t("picker.createNew")}
       </button>
     </div>
   );

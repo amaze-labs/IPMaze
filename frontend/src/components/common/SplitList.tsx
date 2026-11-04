@@ -2,6 +2,8 @@ import type { ReactNode } from "react";
 import { Spinner } from "@heroui/react";
 import { twMerge } from "tailwind-merge";
 
+import { locale } from "@/i18n";
+
 /** The list pane of a split view (Networks, VIPs, Labels): one width for all
  *  of them, the full column on a phone. */
 export const splitListPane =
@@ -10,7 +12,7 @@ export const splitListPane =
 /** The count next to a list's title: the total, or "shown / total" in the
  *  one mono form every list uses once a search, a filter or a scope narrows it. */
 export function listCount(shown: number, total: number, narrowed: boolean): string {
-  return narrowed ? `${shown.toLocaleString()} / ${total.toLocaleString()}` : total.toLocaleString();
+  return narrowed ? `${shown.toLocaleString(locale())} / ${total.toLocaleString(locale())}` : total.toLocaleString(locale());
 }
 
 /** The heading row of a split list pane: the page's h1, its count, the add

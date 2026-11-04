@@ -1,3 +1,5 @@
+import i18n from "@/i18n";
+
 import { isCacheable, isUpstreamDown, markLive, markServedFromCopy, recall, remember } from "./offlineCache";
 
 // Active tenant scope for the whole SPA. `null` means "Personal" scope
@@ -57,7 +59,7 @@ export function formatApiError(err: unknown, opts: { conflict?: string } = {}): 
     return err.message;
   }
   if (err instanceof Error) return err.message;
-  return "Unknown error";
+  return i18n.t("layout:errors.unknown");
 }
 
 // Narrowing helper: returns `detail.detail` only when the JSON body is a
@@ -129,7 +131,7 @@ export async function apiFetch<T>(path: string, opts: FetchOpts = {}): Promise<T
     const saved = await fromCopy();
     if (!saved) {
       const write = (opts.method ?? "GET").toUpperCase() !== "GET";
-      throw new ApiError(0, write ? "IPMaze can't be reached. Changes need a connection." : "IPMaze can't be reached.", err);
+      throw new ApiError(0, i18n.t(write ? "common:errors.unreachableWrite" : "common:errors.unreachable"), err);
     }
     return readBody<T>(saved, opts);
   }
@@ -153,7 +155,7 @@ export async function apiFetch<T>(path: string, opts: FetchOpts = {}): Promise<T
     } catch {
       // ignore parse errors
     }
-    throw new ApiError(401, extractDetailString(detail) ?? "Unauthorized", detail);
+    throw new ApiError(401, extractDetailString(detail) ?? i18n.t("layout:errors.unauthorized"), detail);
   }
 
   if (!res.ok) {
@@ -168,7 +170,7 @@ export async function apiFetch<T>(path: string, opts: FetchOpts = {}): Promise<T
     // errors. Pull out the string form when present; anything else
     // (array, missing, non-object) falls through to the generic
     // status-based message.
-    const detailMsg = extractDetailString(detail) ?? `Request failed with status ${res.status}`;
+    const detailMsg = extractDetailString(detail) ?? i18n.t("layout:errors.requestFailed", { status: res.status });
     throw new ApiError(res.status, detailMsg, detail);
   }
 

@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
 
 import { TenantCreate, TenantCreateSchema } from "@/api/schemas";
 import { createTenant } from "@/api/endpoints/tenants";
@@ -16,6 +17,7 @@ interface CreateTenantModalProps {
 }
 
 export function CreateTenantModal({ isOpen, onClose }: CreateTenantModalProps) {
+  const { t } = useTranslation(["layout", "common"]);
   const { refreshTenants, setActiveTenant } = useTenant();
 
   const {
@@ -55,8 +57,8 @@ export function CreateTenantModal({ isOpen, onClose }: CreateTenantModalProps) {
       {(close) => (
         <>
           <ModalHeader
-            title="New tenant"
-            context="A shared workspace you can invite others into. You'll be its first admin."
+            title={t("createTenant.title")}
+            context={t("createTenant.context")}
           />
 
           <ModalBody className="py-5">
@@ -67,7 +69,7 @@ export function CreateTenantModal({ isOpen, onClose }: CreateTenantModalProps) {
             >
               <div>
                 <label htmlFor="tenant-name" className={fieldLabel}>
-                  Name
+                  {t("common:fields.name")}
                 </label>
                 <Controller
                   control={control}
@@ -76,7 +78,7 @@ export function CreateTenantModal({ isOpen, onClose }: CreateTenantModalProps) {
                     <TextInput
                       {...field}
                       id="tenant-name"
-                      aria-label="Name"
+                      aria-label={t("common:fields.name")}
                       isRequired
                       autoFocus
                       isInvalid={!!errors.name}
@@ -88,9 +90,9 @@ export function CreateTenantModal({ isOpen, onClose }: CreateTenantModalProps) {
 
               <div>
                 <label htmlFor="tenant-description" className={fieldLabel}>
-                  Description{" "}
+                  {t("common:fields.description")}{" "}
                   <span className={fieldLabelSuffix}>
-                    (optional)
+                    {t("form.optional")}
                   </span>
                 </label>
                 <Controller
@@ -100,7 +102,7 @@ export function CreateTenantModal({ isOpen, onClose }: CreateTenantModalProps) {
                     <TextAreaInput
                       {...field}
                       id="tenant-description"
-                      aria-label="Description"
+                      aria-label={t("common:fields.description")}
                       value={field.value ?? ""}
                       minRows={2}
                       isInvalid={!!errors.description}
@@ -115,7 +117,7 @@ export function CreateTenantModal({ isOpen, onClose }: CreateTenantModalProps) {
 
           <ModalFooter>
             <Button variant="outline" onPress={close}>
-              Cancel
+              {t("common:actions.cancel")}
             </Button>
             <Button
               type="submit"
@@ -123,7 +125,7 @@ export function CreateTenantModal({ isOpen, onClose }: CreateTenantModalProps) {
               variant="primary"
               isLoading={isSubmitting || mutation.isPending}
             >
-              Create tenant
+              {t("tenantSwitcher.create")}
             </Button>
           </ModalFooter>
         </>

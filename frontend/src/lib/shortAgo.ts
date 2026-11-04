@@ -1,5 +1,7 @@
+import i18n from "@/i18n";
+
 /** Units past a minute, each with how many of it make the next one. */
-const STEPS: [size: number, unit: string][] = [
+const STEPS: [size: number, unit: "m" | "h" | "d" | "w" | "mo"][] = [
   [60, "m"],
   [24, "h"],
   [7, "d"],
@@ -22,11 +24,11 @@ export function shortAgo(at: string | number | Date, now: number | Date = Date.n
   const n = typeof now === "number" ? now : now.getTime();
   if (!Number.isFinite(t) || !Number.isFinite(n)) return "—";
   const s = (n - t) / 1000;
-  if (s < 60) return "just now";
+  if (s < 60) return i18n.t("common:time.justNow");
   let v = s / 60;
   for (const [size, unit] of STEPS) {
-    if (v < size) return `${Math.floor(v)}${unit}`;
+    if (v < size) return i18n.t(`common:time.units.${unit}`, { n: Math.floor(v) });
     v /= size;
   }
-  return `${Math.floor(v)}y`;
+  return i18n.t("common:time.units.y", { n: Math.floor(v) });
 }

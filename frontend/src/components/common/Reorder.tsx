@@ -1,6 +1,7 @@
 import { useCallback, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { ChevronDown, ChevronUp, GripVertical } from "lucide-react";
 
+import i18n from "@/i18n";
 import { cn } from "@/lib/utils";
 
 /** Move `list[from]` to `to`, everything in between shifting by one. */
@@ -82,7 +83,7 @@ export function ReorderControls({
       <button
         type="button"
         className={arrow}
-        aria-label={`Move ${name} up`}
+        aria-label={i18n.t("layout:reorder.up", { name })}
         disabled={isDisabled || index === 0}
         onClick={() => onMove(index, index - 1)}
       >
@@ -91,7 +92,7 @@ export function ReorderControls({
       <span
         {...(isDisabled ? {} : handle)}
         aria-hidden
-        title="Drag to reorder"
+        title={i18n.t("layout:reorder.drag")}
         className={cn(
           "flex h-5 w-5 touch-none items-center justify-center text-default-400",
           isDisabled ? "opacity-30" : "cursor-grab active:cursor-grabbing hover:text-foreground"
@@ -102,7 +103,7 @@ export function ReorderControls({
       <button
         type="button"
         className={arrow}
-        aria-label={`Move ${name} down`}
+        aria-label={i18n.t("layout:reorder.down", { name })}
         disabled={isDisabled || index === count - 1}
         onClick={() => onMove(index, index + 1)}
       >

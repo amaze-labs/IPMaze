@@ -2,6 +2,7 @@ import { Component, ReactNode } from "react";
 import { AlertTriangle, RotateCcw } from "lucide-react";
 
 import { Button } from "@/components/ui/Button";
+import i18n from "@/i18n";
 
 type Props = { children: ReactNode };
 type State = { error: Error | null };
@@ -40,12 +41,11 @@ export class ErrorBoundary extends Component<Props, State> {
           <div className="flex items-center gap-2 text-danger">
             <AlertTriangle size={18} />
             <span className="font-mono text-sm uppercase tracking-[0.18em]">
-              Something went wrong
+              {i18n.t("layout:errorBoundary.title")}
             </span>
           </div>
           <p className="text-sm text-default-500">
-            The page crashed. You can retry, or reload IPMaze entirely if the
-            error keeps appearing.
+            {i18n.t("layout:errorBoundary.body")}
           </p>
           <pre className="text-[11px] font-mono text-default-400 bg-foreground/[0.04] rounded-lg p-3 overflow-x-auto">
             {this.state.error.message}
@@ -57,14 +57,14 @@ export class ErrorBoundary extends Component<Props, State> {
               startContent={<RotateCcw size={14} />}
               onPress={this.reset}
             >
-              Retry
+              {i18n.t("common:actions.retry")}
             </Button>
             <Button
               size="sm"
               variant="primary"
               onPress={() => window.location.reload()}
             >
-              Reload
+              {i18n.t("layout:errorBoundary.reload")}
             </Button>
           </div>
         </div>

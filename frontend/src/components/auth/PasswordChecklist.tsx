@@ -1,4 +1,5 @@
 import { Check, X } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 import type { PolicyCheck } from "@/auth/passwordPolicy";
 
@@ -21,6 +22,7 @@ export function PasswordChecklist({
   breachCheck = false,
   columns = 1,
 }: PasswordChecklistProps) {
+  const { t } = useTranslation("auth");
   const pad = columns === 1 ? " pl-1" : "";
   return (
     <>
@@ -31,7 +33,7 @@ export function PasswordChecklist({
               ? "mt-2 grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-0.5"
               : "mt-2 space-y-1 pl-1"
           }
-          aria-label="Password requirements"
+          aria-label={t("password.requirements")}
         >
           {checks.map((c) => (
             <li
@@ -52,7 +54,7 @@ export function PasswordChecklist({
       )}
       {breachCheck && (
         <p className={`text-[10px] text-default-500 mt-1.5${pad}`}>
-          Passwords are also checked against known data breaches on submit.
+          {t("password.breachNote")}
         </p>
       )}
     </>

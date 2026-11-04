@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Trans, useTranslation } from "react-i18next";
 import { Link, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, ArrowRight, Eye, EyeOff } from "lucide-react";
@@ -16,7 +17,8 @@ import { usePageTitle } from "@/lib/pageTitle";
  *  password rules as registration; on success every other session of the
  *  account has been logged out by the backend. */
 export function ResetPasswordPage() {
-  usePageTitle("Reset password");
+  const { t } = useTranslation("auth");
+  usePageTitle(t("reset.pageTitle"));
   const [params] = useSearchParams();
   const token = params.get("token") ?? "";
   const [password, setPassword] = useState("");
@@ -40,7 +42,7 @@ export function ResetPasswordPage() {
     e.preventDefault();
     setError(null);
     if (password !== confirm) {
-      setError("Passwords don't match.");
+      setError(t("password.mismatch"));
       return;
     }
     setSubmitting(true);
@@ -57,14 +59,12 @@ export function ResetPasswordPage() {
         ) {
           setError((inner as { errors: string[] }).errors.join(". "));
         } else {
-          setError(
-            "This reset link is invalid or has expired. Request a new one.",
-          );
+          setError(t("reset.invalidLink"));
         }
       } else if (err instanceof ApiError && err.status === 404) {
-        setError("Password recovery isn't enabled on this instance.");
+        setError(t("reset.notEnabled"));
       } else {
-        setError(err instanceof Error ? err.message : "Could not reset the password.");
+        setError(err instanceof Error ? err.message : t("reset.failed"));
       }
     } finally {
       setSubmitting(false);
@@ -80,30 +80,32 @@ export function ResetPasswordPage() {
       )}
     >
       <ArrowLeft size={16} />
-      Go to sign in
+      {t("goToSignIn")}
     </Link>
   );
 
   return (
     <AuthShell
-      title="Choose a new password"
-      subtitle="You'll be signed out everywhere else"
+      title={t("reset.title")}
+      subtitle={t("reset.subtitle")}
     >
       {!token ? (
         <div className={`${authCard} space-y-5`}>
           <p className="text-sm text-default-500 leading-relaxed text-center">
-            This link is missing its token. Open the link from the email, or{" "}
-            <Link to="/forgot-password" className="text-link hover:underline">
-              request a new one
-            </Link>
-            .
+            <Trans
+              t={t}
+              i18nKey="reset.missingToken"
+              components={{
+                link: <Link to="/forgot-password" className="text-link hover:underline" />,
+              }}
+            />
           </p>
           {backToLogin}
         </div>
       ) : done ? (
         <div className={`${authCard} space-y-5 animate-fade-in`}>
           <p className="text-sm text-default-500 leading-relaxed text-center">
-            Password updated. Sign in with the new one.
+            {t("reset.done")}
           </p>
           {backToLogin}
         </div>
@@ -112,11 +114,11 @@ export function ResetPasswordPage() {
           <div className="space-y-5">
             <div>
               <label htmlFor="rp-password" className={fieldLabel}>
-                New password
+                {t("fields.newPassword")}
               </label>
               <TextInput
                 id="rp-password"
-                aria-label="New password"
+                aria-label={t("fields.newPassword")}
                 type={showPw ? "text" : "password"}
                 value={password}
                 onValueChange={setPassword}
@@ -127,7 +129,7 @@ export function ResetPasswordPage() {
                     type="button"
                     onClick={() => setShowPw((v) => !v)}
                     className="text-default-400 hover:text-default-200 transition-colors"
-                    aria-label={showPw ? "Hide password" : "Show password"}>
+                    aria-label={showPw ? t("password.hide") : t("password.show")}>
                     {showPw ? <EyeOff size={16} /> : <Eye size={16} />}
                   </button>
                 }
@@ -140,11 +142,11 @@ export function ResetPasswordPage() {
 
             <div>
               <label htmlFor="rp-confirm" className={fieldLabel}>
-                Confirm password
+                {t("fields.confirmPassword")}
               </label>
               <TextInput
                 id="rp-confirm"
-                aria-label="Confirm password"
+                aria-label={t("fields.confirmPassword")}
                 type={showPw ? "text" : "password"}
                 value={confirm}
                 onValueChange={setConfirm}
@@ -167,7 +169,7 @@ export function ResetPasswordPage() {
               isLoading={submitting}
               isDisabled={!policySatisfied}
               endContent={!submitting && <ArrowRight size={16} />}>
-              Set new password
+              {t("reset.submit")}
             </Button>
           </div>
         </form>

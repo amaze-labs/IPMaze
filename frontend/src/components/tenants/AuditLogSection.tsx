@@ -3,6 +3,7 @@ import { Spinner, Table } from "@heroui/react";
 import { useQuery } from "@tanstack/react-query";
 import { format, formatDistanceToNow } from "date-fns";
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import { Trans, useTranslation } from "react-i18next";
 
 import { AUDIT_CATEGORIES, AuditEvent } from "@/api/schemas";
 import { listTenantAudit, listAuditActions } from "@/api/endpoints/audit";
@@ -12,6 +13,7 @@ import { Tooltip } from "@/components/ui/Tooltip";
 import { Chip } from "@/components/common/Chip";
 import { tableHead } from "@/components/common/Section";
 import { ModalSection } from "@/components/ui/Modal";
+import { dateFnsLocale } from "@/lib/dateLocale";
 
 interface AuditLogSectionProps {
   tenantId: string;
@@ -29,10 +31,10 @@ const CATEGORY_CLASS: Record<string, string> = {
   application: "border-primary/30 bg-primary/15 text-primary",
 };
 
-function categoryChip(category: string) {
+function categoryChip(category: string, label: string) {
   return (
     <Chip mono uppercase tone="muted" className={CATEGORY_CLASS[category] ?? "bg-foreground/[0.06]"}>
-      {category}
+      {label}
     </Chip>
   );
 }
@@ -45,6 +47,9 @@ function targetText(e: AuditEvent): string {
 }
 
 export function AuditLogSection({ tenantId }: AuditLogSectionProps) {
+  const { t } = useTranslation(["tenants", "common"]);
+  const categoryLabel = (c: string) =>
+    c === "security" || c === "application" ? t(`audit.categories.${c}`) : c;
   const [category, setCategory] = useState("");
   const [action, setAction] = useState("");
   const [since, setSince] = useState("");
@@ -89,46 +94,47 @@ export function AuditLogSection({ tenantId }: AuditLogSectionProps) {
   const canNext = offset + pageSize < total;
 
   return (
-    <ModalSection title="Audit log" right={total > 0 ? <span className="text-xs text-default-400">{total}</span> : undefined}>
+    <ModalSection title={t("audit.title")} right={total > 0 ? <span className="text-xs text-default-400">{total}</span> : undefined}>
       <p className="-mt-2 text-xs leading-relaxed text-default-500">
-        Read-only activity for this tenant. Account-level events (logins,
-        password &amp; API-token changes) by{" "}
-        <span className="text-foreground font-medium">members of this tenant</span>{" "}
-        appear here too.
+        <Trans
+          t={t}
+          i18nKey="audit.intro"
+          components={{ b: <span className="text-foreground font-medium" /> }}
+        />
       </p>
 
       {/* Filters */}
       <div className="grid grid-cols-1 sm:grid-cols-6 gap-2">
         <SelectInput
-          aria-label="Category"
+          aria-label={t("audit.category")}
           size="sm"
-          label="Category"
+          label={t("audit.category")}
           className="sm:col-span-3"
           value={category || "all"}
           onChange={(k) =>
             setCategory(k == null || k === "all" ? "" : String(k))
           }
         >
-          <SelectItem key="all" id="all" textValue="All">
-            All
+          <SelectItem key="all" id="all" textValue={t("common:states.all")}>
+            {t("common:states.all")}
           </SelectItem>
           {AUDIT_CATEGORIES.map((c) => (
-            <SelectItem key={c} id={c} textValue={c}>
-              {c}
+            <SelectItem key={c} id={c} textValue={categoryLabel(c)}>
+              {categoryLabel(c)}
             </SelectItem>
           ))}
         </SelectInput>
 
         <SelectInput
-          aria-label="Action"
+          aria-label={t("audit.action")}
           size="sm"
-          label="Action"
+          label={t("audit.action")}
           className="sm:col-span-3"
           value={action || "all"}
           onChange={(k) => setAction(k == null || k === "all" ? "" : String(k))}
         >
-          <SelectItem key="all" id="all" textValue="All actions">
-            All actions
+          <SelectItem key="all" id="all" textValue={t("audit.allActions")}>
+            {t("audit.allActions")}
           </SelectItem>
           {actions.map((a) => (
             <SelectItem key={a} id={a} textValue={a}>
@@ -138,28 +144,28 @@ export function AuditLogSection({ tenantId }: AuditLogSectionProps) {
         </SelectInput>
 
         <TextInput
-          aria-label="From date"
+          aria-label={t("audit.fromAria")}
           type="date"
           size="sm"
-          label="From"
+          label={t("audit.from")}
           className="sm:col-span-2"
           value={since}
           onValueChange={setSince}
         />
         <TextInput
-          aria-label="To date"
+          aria-label={t("audit.toAria")}
           type="date"
           size="sm"
-          label="To"
+          label={t("audit.to")}
           className="sm:col-span-2"
           value={until}
           onValueChange={setUntil}
         />
 
         <SelectInput
-          aria-label="Page size"
+          aria-label={t("audit.pageSize")}
           size="sm"
-          label="Per page"
+          label={t("audit.perPage")}
           className="sm:col-span-2"
           value={String(pageSize)}
           onChange={(k) => {
@@ -180,35 +186,35 @@ export function AuditLogSection({ tenantId }: AuditLogSectionProps) {
         </div>
       ) : auditQuery.isError ? (
         <div className="rounded-2xl bg-danger/[0.06] border border-danger/20 p-4 text-center text-xs text-danger">
-          Couldn't load the audit log.
+          {t("audit.loadError")}
         </div>
       ) : items.length === 0 ? (
         <div className="rounded-2xl bg-foreground/[0.02] border border-foreground/[0.06] p-6 text-center text-xs text-default-500">
-          No events match these filters.
+          {t("audit.empty")}
         </div>
       ) : (
         <div className="overflow-x-auto rounded-2xl border border-foreground/[0.06]">
           <Table variant="secondary" className="min-w-full">
             <Table.ScrollContainer>
-              <Table.Content aria-label="Audit log" className="min-w-[640px]">
+              <Table.Content aria-label={t("audit.title")} className="min-w-[640px]">
                 <Table.Header className="[&>tr]:bg-foreground/[0.03]">
                   <Table.Column id="time" isRowHeader className={thClass}>
-                    Time
+                    {t("audit.time")}
                   </Table.Column>
                   <Table.Column id="category" className={thClass}>
-                    Category
+                    {t("audit.category")}
                   </Table.Column>
                   <Table.Column id="action" className={thClass}>
-                    Action
+                    {t("audit.action")}
                   </Table.Column>
                   <Table.Column id="actor" className={thClass}>
-                    Actor
+                    {t("audit.actor")}
                   </Table.Column>
                   <Table.Column id="target" className={thClass}>
-                    Target
+                    {t("audit.target")}
                   </Table.Column>
                   <Table.Column id="meta" className={thClass}>
-                    Status / IP
+                    {t("audit.statusIp")}
                   </Table.Column>
                 </Table.Header>
                 <Table.Body items={items}>
@@ -216,17 +222,18 @@ export function AuditLogSection({ tenantId }: AuditLogSectionProps) {
                     <Table.Row id={e.id}>
                       <Table.Cell className={tdClass}>
                         <Tooltip
-                          content={format(new Date(e.created_at), "PPpp")}
+                          content={format(new Date(e.created_at), "PPpp", { locale: dateFnsLocale() })}
                         >
                           <span className="text-xs text-default-500 whitespace-nowrap cursor-default">
                             {formatDistanceToNow(new Date(e.created_at), {
                               addSuffix: true,
+                              locale: dateFnsLocale(),
                             })}
                           </span>
                         </Tooltip>
                       </Table.Cell>
                       <Table.Cell className={tdClass}>
-                        {categoryChip(e.category)}
+                        {categoryChip(e.category, categoryLabel(e.category))}
                       </Table.Cell>
                       <Table.Cell className={tdClass}>
                         <span className="font-mono text-xs text-foreground/90">
@@ -240,7 +247,7 @@ export function AuditLogSection({ tenantId }: AuditLogSectionProps) {
                           </span>
                           {e.actor_token_id && (
                             <span className="text-[10px] uppercase tracking-wider text-default-400">
-                              service account
+                              {t("audit.serviceAccount")}
                             </span>
                           )}
                         </div>
@@ -269,7 +276,7 @@ export function AuditLogSection({ tenantId }: AuditLogSectionProps) {
       {total > 0 && (
         <div className="flex items-center justify-between gap-3 pl-0.5">
           <span className="text-[11px] text-default-500 font-mono tabular-nums">
-            {rangeStart}–{rangeEnd} of {total}
+            {t("audit.range", { start: rangeStart, end: rangeEnd, total })}
           </span>
           <div className="flex items-center gap-2">
             <Button
@@ -280,7 +287,7 @@ export function AuditLogSection({ tenantId }: AuditLogSectionProps) {
               className="rounded-full bg-foreground/[0.04] border border-foreground/[0.06]"
               isDisabled={!canPrev}
               onPress={() => setOffset((o) => Math.max(0, o - pageSize))}
-              aria-label="Previous page"
+              aria-label={t("audit.previousPage")}
             >
               <ChevronLeft size={15} />
             </Button>
@@ -292,7 +299,7 @@ export function AuditLogSection({ tenantId }: AuditLogSectionProps) {
               className="rounded-full bg-foreground/[0.04] border border-foreground/[0.06]"
               isDisabled={!canNext}
               onPress={() => setOffset((o) => o + pageSize)}
-              aria-label="Next page"
+              aria-label={t("audit.nextPage")}
             >
               <ChevronRight size={15} />
             </Button>

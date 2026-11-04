@@ -1,6 +1,7 @@
 import { ReactNode } from "react";
 import { Modal as HeroModal } from "@heroui/react";
 import { AlertTriangle, Info } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 import { Button } from "@/components/ui/Button";
 import { Modal, ModalBody } from "@/components/ui/Modal";
@@ -44,12 +45,13 @@ export function ConfirmDialog({
   onConfirm,
   title,
   description,
-  confirmLabel = "Confirm",
-  cancelLabel = "Cancel",
+  confirmLabel,
+  cancelLabel,
   variant = "danger",
   icon,
   isLoading = false,
 }: ConfirmDialogProps) {
+  const { t } = useTranslation("common");
   const styles = VARIANT_STYLES[variant];
 
   return (
@@ -97,7 +99,7 @@ export function ConfirmDialog({
           onPress={onClose}
           isDisabled={isLoading}
         >
-          {cancelLabel}
+          {cancelLabel ?? t("actions.cancel")}
         </Button>
         <Button
           variant={variant === "danger" ? "danger" : "primary"}
@@ -109,7 +111,7 @@ export function ConfirmDialog({
           onPress={onConfirm}
           isLoading={isLoading}
         >
-          {confirmLabel}
+          {confirmLabel ?? t("actions.confirm")}
         </Button>
       </HeroModal.Footer>
     </Modal>

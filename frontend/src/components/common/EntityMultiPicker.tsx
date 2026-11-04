@@ -1,6 +1,7 @@
 import { ReactNode, useMemo, useState } from "react";
 import { CloseButton } from "@heroui/react";
 import { Plus } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 import { Chip, type ChipColor, type ChipTone } from "@/components/common/Chip";
 import { ComboBoxInput } from "@/components/ui/fields";
@@ -97,6 +98,7 @@ export function EntityMultiPicker<T extends object>({
   onCreateNew,
   createLabel,
 }: EntityMultiPickerProps<T>) {
+  const { t } = useTranslation(["layout", "common"]);
   const [inputValue, setInputValue] = useState("");
   // Surface inline-create even with an empty list; hide only when disabled.
   const showCreate = !!onCreateNew && !isDisabled;
@@ -142,7 +144,7 @@ export function EntityMultiPicker<T extends object>({
               <Chip key={key} mono tone={chipTone?.(item) ?? "neutral"} className="h-6 gap-0.5 pe-0.5">
                 {renderChip(item)}
                 <CloseButton
-                  aria-label="Remove"
+                  aria-label={t("common:actions.remove")}
                   onPress={() => remove(key)}
                   className="size-4 bg-transparent text-current opacity-60 hover:opacity-100"
                 />
@@ -175,9 +177,9 @@ export function EntityMultiPicker<T extends object>({
         isDisabled={isDisabled ?? (disabledFromEmpty || allPicked)}
         placeholder={
           disabledFromEmpty
-            ? emptyPlaceholder ?? "No items available"
+            ? emptyPlaceholder ?? t("picker.noItems")
             : allPicked
-              ? "All items selected"
+              ? t("picker.allSelected")
               : placeholder
         }
       />
@@ -189,7 +191,7 @@ export function EntityMultiPicker<T extends object>({
           className="inline-flex items-center gap-1 pl-1 text-xs font-medium text-link hover:underline transition-colors"
         >
           <Plus size={13} strokeWidth={2.5} />
-          {createLabel ?? "Create new"}
+          {createLabel ?? t("picker.createNew")}
         </button>
       )}
     </div>

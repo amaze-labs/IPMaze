@@ -26,6 +26,7 @@ import {
   Wifi,
   type LucideIcon,
 } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 import { cn } from "@/lib/utils";
 import { SITE_PARAM } from "@/lib/useSiteScope";
@@ -59,26 +60,26 @@ import { CreateTenantModal } from "./CreateTenantModal";
  */
 const NAV_ITEMS: {
   path: string;
-  label: string;
+  entity: "sites" | "networks" | "hosts" | "appliances" | "vips" | "clusters" | "wifi" | "labels" | "infrastructure";
   icon: LucideIcon;
   siteScope?: "mirror" | "handoff";
 }[] = [
-  { path: "/sites", label: "Sites", icon: MapPin },
-  { path: "/networks", label: "Networks", icon: Network, siteScope: "mirror" },
-  { path: "/hosts", label: "Hosts", icon: Server, siteScope: "mirror" },
+  { path: "/sites", entity: "sites", icon: MapPin },
+  { path: "/networks", entity: "networks", icon: Network, siteScope: "mirror" },
+  { path: "/hosts", entity: "hosts", icon: Server, siteScope: "mirror" },
   {
     path: "/appliances",
-    label: "Appliances",
+    entity: "appliances",
     icon: Router,
     siteScope: "mirror",
   },
-  { path: "/vips", label: "VIPs", icon: Waypoints, siteScope: "mirror" },
-  { path: "/clusters", label: "Clusters", icon: Boxes, siteScope: "mirror" },
-  { path: "/wifis", label: "Wi-Fi", icon: Wifi, siteScope: "mirror" },
-  { path: "/labels", label: "Labels", icon: Tag },
+  { path: "/vips", entity: "vips", icon: Waypoints, siteScope: "mirror" },
+  { path: "/clusters", entity: "clusters", icon: Boxes, siteScope: "mirror" },
+  { path: "/wifis", entity: "wifi", icon: Wifi, siteScope: "mirror" },
+  { path: "/labels", entity: "labels", icon: Tag },
   {
     path: "/infrastructure",
-    label: "Infrastructure",
+    entity: "infrastructure",
     icon: Share2,
     siteScope: "handoff",
   },
@@ -119,6 +120,7 @@ export function Sidebar({
   onMobileClose,
   onSearchOpen,
 }: SidebarProps) {
+  const { t } = useTranslation(["layout", "common"]);
   const { user } = useAuth();
   const location = useLocation();
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -197,12 +199,12 @@ export function Sidebar({
       <Link
         to="/"
         onClick={handleNavClick}
-        aria-label="IPMaze home"
+        aria-label={t("shell.home")}
         className="flex items-center gap-3 px-2 py-1 mb-9 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
       >
         <img
           src="/logo.svg"
-          alt="IPMaze logo"
+          alt={t("shell.logoAlt")}
           className="w-10 h-10 rounded-xl object-cover ring-1 ring-foreground/10"
         />
         <div className="leading-tight">
@@ -246,11 +248,11 @@ export function Sidebar({
       )}
 
       <p className={cn(eyebrow, "px-3 mb-2")}>
-        Inventory
+        {t("sidebar.inventory")}
       </p>
 
       <nav className="flex flex-col gap-0.5">
-        {NAV_ITEMS.map(({ path, label, icon: Icon, siteScope: scoped }) => (
+        {NAV_ITEMS.map(({ path, entity, icon: Icon, siteScope: scoped }) => (
           <NavLink
             key={path}
             to={
@@ -282,7 +284,7 @@ export function Sidebar({
                   className={isActive ? "text-primary-400" : undefined}
                 />
                 <span className="text-sm font-medium tracking-tight">
-                  {label}
+                  {t(`common:entities.${entity}`)}
                 </span>
               </>
             )}
@@ -333,9 +335,7 @@ export function Sidebar({
           setSettingsOpen(true);
           handleNavClick();
         }}
-        aria-label={`Open settings — signed in as ${
-          user?.username ?? "anonymous"
-        }`}
+        aria-label={t("sidebar.openSettings", { user: user?.username ?? t("sidebar.anonymous") })}
         className="group mt-2 w-full flex items-center gap-3 p-2.5 rounded-2xl bg-foreground/[0.03] border border-foreground/[0.06] text-left hover:bg-foreground/[0.05] hover:border-foreground/[0.10] transition-colors outline-none focus-visible:ring-2 focus-visible:ring-primary/50">
         <UserAvatar
           avatarBase64={user?.avatar_base64}
@@ -347,7 +347,7 @@ export function Sidebar({
             {user?.full_name ?? user?.username ?? "—"}
           </span>
           <span className="block text-[11px] text-default-500 truncate font-mono">
-            @{user?.username ?? "anonymous"}
+            @{user?.username ?? t("sidebar.anonymous")}
           </span>
         </span>
         {/* Keeps the "this opens Settings" affordance the removed row
@@ -384,7 +384,7 @@ export function Sidebar({
         {/* Backdrop */}
         <button
           type="button"
-          aria-label="Close menu"
+          aria-label={t("shell.closeMenu")}
           tabIndex={isMobileOpen ? 0 : -1}
           onClick={onMobileClose}
           className="absolute inset-0 bg-background/70 backdrop-blur-md cursor-default"

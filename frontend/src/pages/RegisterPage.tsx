@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Trans, useTranslation } from "react-i18next";
 import { Link, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, ArrowRight, Eye, EyeOff } from "lucide-react";
@@ -19,7 +20,8 @@ import { TextInput, fieldLabel, fieldLabelSuffix } from "@/components/ui/fields"
 import { usePageTitle } from "@/lib/pageTitle";
 
 export function RegisterPage() {
-  usePageTitle("Register");
+  const { t } = useTranslation("auth");
+  usePageTitle(t("register.pageTitle"));
   const { register, config } = useAuth();
   const navigate = useNavigate();
   const [username, setUsername] = useState("");
@@ -50,7 +52,7 @@ export function RegisterPage() {
     e.preventDefault();
     setError(null);
     if (password !== confirm) {
-      setError("Passwords don't match.");
+      setError(t("password.mismatch"));
       return;
     }
     setSubmitting(true);
@@ -76,26 +78,26 @@ export function RegisterPage() {
         ) {
           setError((inner as { errors: string[] }).errors.join(". "));
         } else {
-          setError("Username already taken.");
+          setError(t("register.usernameTaken"));
         }
       } else if (err instanceof ApiError && err.status === 422) {
-        setError("Enter a valid email address.");
+        setError(t("register.invalidEmail"));
       } else {
-        setError(err instanceof Error ? err.message : "Registration failed.");
+        setError(err instanceof Error ? err.message : t("register.failed"));
       }
     } finally {
       setSubmitting(false);
     }
   }
 
-  const title = "Create your account";
-  const subtitle = "Get started in seconds";
+  const title = t("register.title");
+  const subtitle = t("register.subtitle");
 
   // Until the config arrives we keep the page blank rather than render a
   // form that may turn out to be disabled. AuthContext keeps `config`
   // at null on fetch failure (no silent fallback), so this spinner is
   // also the "backend unreachable" state.
-  if (!config) return <AuthConnecting label="Connecting…" />;
+  if (!config) return <AuthConnecting label={t("connecting")} />;
 
   if (config.mode === "oidc" || !config.registration_enabled) {
     return (
@@ -103,8 +105,8 @@ export function RegisterPage() {
         <div className={`${authCard} space-y-5`}>
           <p className="text-sm text-default-500 leading-relaxed text-center">
             {config.mode === "oidc"
-              ? "Account creation is managed by your identity provider — sign in instead."
-              : "Registration is disabled on this instance — contact your administrator."}
+              ? t("register.oidcManaged")
+              : t("register.disabled")}
           </p>
           <Link
             to="/login"
@@ -114,7 +116,7 @@ export function RegisterPage() {
             )}
           >
             <ArrowLeft size={16} />
-            Go to sign in
+            {t("goToSignIn")}
           </Link>
         </div>
       </AuthShell>
@@ -127,11 +129,11 @@ export function RegisterPage() {
         <div className="space-y-5">
           <div>
             <label htmlFor="reg-username" className={fieldLabel}>
-              Username
+              {t("fields.username")}
             </label>
             <TextInput
               id="reg-username"
-              aria-label="Username"
+              aria-label={t("fields.username")}
               value={username}
               onValueChange={setUsername}
               isRequired
@@ -143,14 +145,15 @@ export function RegisterPage() {
 
           <div>
             <label htmlFor="reg-fullname" className={fieldLabel}>
-              Full name{" "}
-              <span className={fieldLabelSuffix}>
-                (optional)
-              </span>
+              <Trans
+                t={t}
+                i18nKey="fields.fullNameOptional"
+                components={{ suffix: <span className={fieldLabelSuffix} /> }}
+              />
             </label>
             <TextInput
               id="reg-fullname"
-              aria-label="Full name"
+              aria-label={t("fields.fullName")}
               value={fullName}
               onValueChange={setFullName}
             />
@@ -158,14 +161,15 @@ export function RegisterPage() {
 
           <div>
             <label htmlFor="reg-email" className={fieldLabel}>
-              Email{" "}
-              <span className={fieldLabelSuffix}>
-                (optional, used for Gravatar)
-              </span>
+              <Trans
+                t={t}
+                i18nKey="fields.emailOptional"
+                components={{ suffix: <span className={fieldLabelSuffix} /> }}
+              />
             </label>
             <TextInput
               id="reg-email"
-              aria-label="Email"
+              aria-label={t("fields.email")}
               type="email"
               value={email}
               onValueChange={setEmail}
@@ -177,11 +181,11 @@ export function RegisterPage() {
 
           <div>
             <label htmlFor="reg-password" className={fieldLabel}>
-              Password
+              {t("fields.password")}
             </label>
             <TextInput
               id="reg-password"
-              aria-label="Password"
+              aria-label={t("fields.password")}
               type={showPw ? "text" : "password"}
               value={password}
               onValueChange={setPassword}
@@ -191,7 +195,7 @@ export function RegisterPage() {
                   type="button"
                   onClick={() => setShowPw((v) => !v)}
                   className="text-default-400 hover:text-default-200 transition-colors"
-                  aria-label={showPw ? "Hide password" : "Show password"}>
+                  aria-label={showPw ? t("password.hide") : t("password.show")}>
                   {showPw ? <EyeOff size={16} /> : <Eye size={16} />}
                 </button>
               }
@@ -204,11 +208,11 @@ export function RegisterPage() {
 
           <div>
             <label htmlFor="reg-confirm" className={fieldLabel}>
-              Confirm password
+              {t("fields.confirmPassword")}
             </label>
             <TextInput
               id="reg-confirm"
-              aria-label="Confirm password"
+              aria-label={t("fields.confirmPassword")}
               type={showPw ? "text" : "password"}
               value={confirm}
               onValueChange={setConfirm}
@@ -231,18 +235,24 @@ export function RegisterPage() {
             isLoading={submitting}
             isDisabled={!policySatisfied}
             endContent={!submitting && <ArrowRight size={16} />}>
-            Create account
+            {t("register.submit")}
           </Button>
         </div>
       </form>
 
       <p className="text-center text-xs text-default-400 mt-7">
-        Already have an account?{" "}
-        <Link
-          to="/login"
-          className="text-link hover:underline font-medium transition-colors">
-          Sign in
-        </Link>
+        <Trans
+          t={t}
+          i18nKey="register.haveAccount"
+          components={{
+            link: (
+              <Link
+                to="/login"
+                className="text-link hover:underline font-medium transition-colors"
+              />
+            ),
+          }}
+        />
       </p>
     </AuthShell>
   );

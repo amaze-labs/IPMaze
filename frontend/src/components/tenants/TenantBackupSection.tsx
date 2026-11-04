@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Download, Upload } from "lucide-react";
+import { Trans, useTranslation } from "react-i18next";
 
 import { exportAll, importAll } from "@/api/endpoints/transfer";
 import { ApiError } from "@/api/client";
@@ -38,6 +39,7 @@ export function TenantBackupSection({
   tenantName,
   onError,
 }: TenantBackupSectionProps) {
+  const { t } = useTranslation(["tenants", "common"]);
   const queryClient = useQueryClient();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [isExporting, setIsExporting] = useState(false);
@@ -84,29 +86,25 @@ export function TenantBackupSection({
       const text = await file.text();
       const parsed: unknown = JSON.parse(text);
       if (typeof parsed !== "object" || parsed === null) {
-        throw new Error("File is not a JSON object.");
+        throw new Error(t("backup.notObject"));
       }
       const schema = (parsed as { $schema?: unknown }).$schema;
       if (schema !== "ipmaze-export-v1") {
-        throw new Error(
-          `Unsupported $schema (expected "ipmaze-export-v1", got "${String(
-            schema,
-          )}").`,
-        );
+        throw new Error(t("backup.badSchema", { got: String(schema) }));
       }
       setPendingImport(parsed);
     } catch (err) {
       onError(
         err instanceof Error
           ? new ApiError(0, err.message)
-          : new ApiError(0, "Could not read the file."),
+          : new ApiError(0, t("backup.unreadable")),
       );
     }
   };
 
   const importMutation = useMutation({
     mutationFn: async () => {
-      if (!pendingImport) throw new Error("No import staged.");
+      if (!pendingImport) throw new Error(t("backup.noImport"));
       return importAll(pendingImport, true, { tenant: tenantId });
     },
     onSuccess: (summary) => {
@@ -119,23 +117,22 @@ export function TenantBackupSection({
   });
 
   return (
-    <ModalSection title="Backup & restore">
+    <ModalSection title={t("backup.title")}>
       <p className="-mt-2 text-xs leading-relaxed text-default-500">
-        Export a JSON snapshot of every site, network, Wi-Fi, host, interface
-        and label in{" "}
-        <span className="text-foreground font-medium">{tenantName}</span>.
-        Importing{" "}
-        <span className="text-danger">replaces everything</span> in this tenant
-        — the file holds no real IDs, so it's safe to share or move between
-        workspaces.
+        <Trans
+          t={t}
+          i18nKey="backup.intro"
+          values={{ name: tenantName }}
+          components={{
+            name: <span className="text-foreground font-medium" />,
+            danger: <span className="text-danger" />,
+          }}
+        />
       </p>
 
       {importResult && (
         <p className="text-[11px] text-success">
-          Imported {importResult.sites} sites, {importResult.wifis} Wi-Fi,{" "}
-          {importResult.labels} labels, {importResult.clusters} clusters,{" "}
-          {importResult.networks} networks, {importResult.hosts} hosts,{" "}
-          {importResult.interfaces} interfaces, {importResult.vips} VIPs.
+          {t("backup.imported", importResult)}
         </p>
       )}
 
@@ -149,7 +146,7 @@ export function TenantBackupSection({
           isLoading={isExporting}
           onPress={onExport}
         >
-          Export to JSON
+          {t("backup.export")}
         </Button>
         <Button
           type="button"
@@ -160,7 +157,7 @@ export function TenantBackupSection({
           isDisabled={importMutation.isPending}
           onPress={() => fileInputRef.current?.click()}
         >
-          Import from JSON…
+          {t("backup.import")}
         </Button>
         <input
           ref={fileInputRef}
@@ -175,19 +172,16 @@ export function TenantBackupSection({
         isOpen={!!pendingImport}
         onClose={() => setPendingImport(null)}
         onConfirm={() => importMutation.mutate()}
-        title={`Replace all data in ${tenantName}?`}
+        title={t("backup.confirmTitle", { name: tenantName })}
         description={
-          <>
-            This permanently deletes{" "}
-            <span className="text-foreground font-medium">
-              every site, network, host and other resource
-            </span>{" "}
-            currently in this tenant and replaces it with the file's contents.
-            This cannot be undone.
-          </>
+          <Trans
+            t={t}
+            i18nKey="backup.confirmDescription"
+            components={{ b: <span className="text-foreground font-medium" /> }}
+          />
         }
-        confirmLabel="Replace data"
-        cancelLabel="Cancel"
+        confirmLabel={t("backup.confirmLabel")}
+        cancelLabel={t("common:actions.cancel")}
         variant="danger"
         icon={<Upload size={18} strokeWidth={2} />}
         isLoading={importMutation.isPending}

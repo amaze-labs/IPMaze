@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Trans, useTranslation } from "react-i18next";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
   ArrowLeft,
@@ -28,40 +29,41 @@ const OIDC_LOGIN_URL = "/api/auth/oidc/login";
 // `backend/routers/auth_oidc.py::_OidcError`; anything we don't
 // recognise falls back to a generic line so a future backend slug never
 // surfaces a blank banner.
-function describeError(code: string | null): string | null {
+function describeError(code: string | null) {
   if (!code) return null;
   switch (code) {
     case "oidc_callback_failed":
-      return "Sign-in failed. Please try again or contact your administrator.";
+      return "login.oidcErrors.callbackFailed" as const;
     case "email_not_allowed":
-      return "Your email is not authorised to access this instance.";
+      return "login.oidcErrors.emailNotAllowed" as const;
     case "email_not_verified":
-      return "Verify your email with your identity provider, then sign in again.";
+      return "login.oidcErrors.emailNotVerified" as const;
     case "state_mismatch":
     case "invalid_state_cookie":
     case "missing_state_cookie":
-      return "Your sign-in session expired or was tampered with. Please try again.";
+      return "login.oidcErrors.stateMismatch" as const;
     case "nonce_mismatch":
-      return "Sign-in could not be verified. Please try again.";
+      return "login.oidcErrors.nonceMismatch" as const;
     case "idp_error":
-      return "Your identity provider reported an error. Please try again or contact your administrator.";
+      return "login.oidcErrors.idpError" as const;
     case "id_token_invalid":
-      return "The identity provider returned an invalid token. Contact your administrator.";
+      return "login.oidcErrors.idTokenInvalid" as const;
     case "token_exchange_failed":
-      return "Could not complete sign-in with your identity provider. Please try again.";
+      return "login.oidcErrors.tokenExchangeFailed" as const;
     case "discovery_failed":
-      return "Could not reach your identity provider. Please try again later.";
+      return "login.oidcErrors.discoveryFailed" as const;
     case "missing_username_claim":
-      return "Your identity provider did not return a username. Contact your administrator.";
+      return "login.oidcErrors.missingUsernameClaim" as const;
     case "provisioning_failed":
-      return "Could not provision your account. Please try again or contact your administrator.";
+      return "login.oidcErrors.provisioningFailed" as const;
     default:
-      return "Sign-in failed.";
+      return "login.oidcErrors.generic" as const;
   }
 }
 
 export function LoginPage() {
-  usePageTitle("Sign in");
+  const { t } = useTranslation(["auth", "common"]);
+  usePageTitle(t("login.pageTitle"));
   const { user, login, verifyMfa, isLoading: authLoading, config } = useAuth();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -80,9 +82,10 @@ export function LoginPage() {
   // then strip it from the URL. Without the cleanup the banner would
   // stick around across an in-app navigation, and a later successful
   // local login would still show "Sign-in failed".
-  const [oidcError] = useState<string | null>(() =>
+  const [oidcErrorKey] = useState(() =>
     describeError(searchParams.get("oidc_error")),
   );
+  const oidcError = oidcErrorKey ? t(oidcErrorKey) : null;
   // True once we've decided to silently re-authenticate via the IdP, so the
   // OIDC card renders a "Signing you in…" state instead of flashing the
   // button right before the full-page redirect.
@@ -146,9 +149,9 @@ window.location.replace(OIDC_LOGIN_URL);
       navigate("/", { replace: true });
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
-        setError("Invalid username or password.");
+        setError(t("login.invalidCredentials"));
       } else {
-        setError(err instanceof Error ? err.message : "Login failed.");
+        setError(err instanceof Error ? err.message : t("login.failed"));
       }
     } finally {
       setSubmitting(false);
@@ -168,18 +171,18 @@ window.location.replace(OIDC_LOGIN_URL);
           // The 5-minute challenge ran out — back to the password.
           setStep("credentials");
           setPassword("");
-          setError("Your sign-in expired. Enter your password again.");
+          setError(t("login.mfa.expired"));
         } else {
           setMfaError(
             useRecovery
-              ? "That recovery code isn't valid (each one works once)."
-              : "That code isn't valid. Codes change every 30 seconds.",
+              ? t("login.mfa.invalidRecovery")
+              : t("login.mfa.invalidCode"),
           );
         }
       } else if (err instanceof ApiError && err.status === 429) {
-        setMfaError("Too many attempts. Wait a minute and try again.");
+        setMfaError(t("login.mfa.tooManyAttempts"));
       } else {
-        setMfaError(err instanceof Error ? err.message : "Verification failed.");
+        setMfaError(err instanceof Error ? err.message : t("login.mfa.failed"));
       }
     } finally {
       setSubmitting(false);
@@ -198,21 +201,20 @@ window.location.replace(OIDC_LOGIN_URL);
   // render the password form or the SSO button. Showing a spinner is
   // honest; falling back to "local" silently would render the password
   // form on an OIDC-only instance and confuse the user.
-  if (!config) return <AuthConnecting label="Connecting…" />;
+  if (!config) return <AuthConnecting label={t("connecting")} />;
 
-  const title = "Welcome to IPMaze";
-  const subtitle = "Sign in to your workspace";
+  const title = t("login.title");
+  const subtitle = t("login.subtitle");
 
   if (config.mode === "oidc") {
-    const label = config.oidc?.button_label ?? "Sign in with SSO";
+    const label = config.oidc?.button_label ?? t("login.ssoButton");
     // Silent re-auth in flight — show a connecting state, not the button.
-    if (autoRedirecting) return <AuthConnecting label="Signing you in…" />;
+    if (autoRedirecting) return <AuthConnecting label={t("login.signingIn")} />;
     return (
       <AuthShell title={title} subtitle={subtitle}>
         <div className={`${authCard} space-y-5`}>
           <p className="text-xs text-default-400 leading-relaxed text-center">
-            Authentication for this instance is managed by your identity
-            provider.
+            {t("login.managedByIdp")}
           </p>
           {oidcError && (
             <div className="rounded-lg bg-danger/10 border border-danger/20 px-3 py-2 text-xs text-danger animate-fade-in">
@@ -244,22 +246,22 @@ window.location.replace(OIDC_LOGIN_URL);
                 <ShieldCheck size={18} />
               </div>
               <div className="leading-tight">
-                <p className="text-sm font-semibold">Two-factor authentication</p>
+                <p className="text-sm font-semibold">{t("login.mfa.title")}</p>
                 <p className="text-xs text-default-400 mt-1">
                   {useRecovery
-                    ? "Enter one of your recovery codes."
-                    : `Enter the 6-digit code from your authenticator app for ${username}.`}
+                    ? t("login.mfa.enterRecovery")
+                    : t("login.mfa.enterCode", { username })}
                 </p>
               </div>
             </div>
 
             <div>
               <label htmlFor="login-mfa-code" className={fieldLabel}>
-                {useRecovery ? "Recovery code" : "Authentication code"}
+                {useRecovery ? t("login.mfa.recoveryCode") : t("login.mfa.authCode")}
               </label>
               <TextInput
                 id="login-mfa-code"
-                aria-label={useRecovery ? "Recovery code" : "Authentication code"}
+                aria-label={useRecovery ? t("login.mfa.recoveryCode") : t("login.mfa.authCode")}
                 value={code}
                 onValueChange={setCode}
                 isRequired
@@ -290,7 +292,7 @@ window.location.replace(OIDC_LOGIN_URL);
               isDisabled={code.trim().length === 0}
               endContent={!submitting && <ArrowRight size={16} />}
             >
-              Verify
+              {t("login.mfa.verify")}
             </Button>
 
             <div className="flex items-center justify-between text-xs">
@@ -299,7 +301,7 @@ window.location.replace(OIDC_LOGIN_URL);
                 onClick={backToCredentials}
                 className="inline-flex items-center gap-1 text-default-400 hover:text-foreground transition-colors"
               >
-                <ArrowLeft size={12} /> Back
+                <ArrowLeft size={12} /> {t("common:actions.back")}
               </button>
               <button
                 type="button"
@@ -310,7 +312,7 @@ window.location.replace(OIDC_LOGIN_URL);
                 }}
                 className="text-link hover:underline font-medium transition-colors"
               >
-                {useRecovery ? "Use authenticator code" : "Use a recovery code"}
+                {useRecovery ? t("login.mfa.useAuthenticator") : t("login.mfa.useRecovery")}
               </button>
             </div>
           </div>
@@ -325,11 +327,11 @@ window.location.replace(OIDC_LOGIN_URL);
         <div className="space-y-5">
           <div>
             <label htmlFor="login-username" className={fieldLabel}>
-              Username
+              {t("fields.username")}
             </label>
             <TextInput
               id="login-username"
-              aria-label="Username"
+              aria-label={t("fields.username")}
               value={username}
               onValueChange={setUsername}
               isRequired
@@ -342,11 +344,11 @@ window.location.replace(OIDC_LOGIN_URL);
 
           <div>
             <label htmlFor="login-password" className={fieldLabel}>
-              Password
+              {t("fields.password")}
             </label>
             <TextInput
               id="login-password"
-              aria-label="Password"
+              aria-label={t("fields.password")}
               type={showPw ? "text" : "password"}
               value={password}
               onValueChange={setPassword}
@@ -357,7 +359,7 @@ window.location.replace(OIDC_LOGIN_URL);
                   type="button"
                   onClick={() => setShowPw((v) => !v)}
                   className="text-default-400 hover:text-default-200 transition-colors"
-                  aria-label={showPw ? "Hide password" : "Show password"}
+                  aria-label={showPw ? t("password.hide") : t("password.show")}
                 >
                   {showPw ? <EyeOff size={16} /> : <Eye size={16} />}
                 </button>
@@ -380,7 +382,7 @@ window.location.replace(OIDC_LOGIN_URL);
             isLoading={submitting}
             endContent={!submitting && <ArrowRight size={16} />}
           >
-            Sign in
+            {t("signIn")}
           </Button>
         </div>
       </form>
@@ -391,20 +393,25 @@ window.location.replace(OIDC_LOGIN_URL);
             to="/forgot-password"
             className="text-link hover:underline font-medium transition-colors"
           >
-            Forgot your password?
+            {t("login.forgot")}
           </Link>
         </p>
       )}
 
       {config.registration_enabled && (
         <p className="text-center text-xs text-default-400 mt-7">
-          New to IPMaze?{" "}
-          <Link
-            to="/register"
-            className="text-link hover:underline font-medium transition-colors"
-          >
-            Create an account
-          </Link>
+          <Trans
+            t={t}
+            i18nKey="login.newHere"
+            components={{
+              link: (
+                <Link
+                  to="/register"
+                  className="text-link hover:underline font-medium transition-colors"
+                />
+              ),
+            }}
+          />
         </p>
       )}
     </AuthShell>

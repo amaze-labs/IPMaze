@@ -1,11 +1,9 @@
 import type { ReactNode } from "react";
 import type { To } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 
 import { BackLink } from "./BackLink";
 import { EmptyState } from "./EmptyState";
-
-/** The one not-found copy: every detail route says the same thing. */
-export const NOT_FOUND_COPY = "It may have been deleted, it is outside the current scope, or the link is stale.";
 
 /** A detail route whose thing does not exist (or is not in scope), on the
  *  quiet EmptyState, always with the way back: on a phone the list is not
@@ -25,8 +23,9 @@ export function NotFound({
   iconClassName?: string;
   className?: string;
 }) {
+  const { t } = useTranslation("layout");
   return (
-    <EmptyState icon={icon} iconClassName={iconClassName} className={className} title={`${what} not found`} description={NOT_FOUND_COPY}>
+    <EmptyState icon={icon} iconClassName={iconClassName} className={className} title={t("notFound.title", { what })} description={t("notFound.copy")}>
       <BackLink {...back} className="mt-4" />
     </EmptyState>
   );

@@ -1,6 +1,7 @@
 import { ReactNode } from "react";
 import { SearchX, X } from "lucide-react";
 import { twMerge } from "tailwind-merge";
+import { useTranslation } from "react-i18next";
 
 import { Button } from "@/components/ui/Button";
 
@@ -54,7 +55,7 @@ export function NoMatches({
   plural,
   hint,
   onClear,
-  clearLabel = "Clear filters",
+  clearLabel,
   className,
 }: {
   /** "sites", "Wi-Fi networks", "VIPs". */
@@ -65,12 +66,13 @@ export function NoMatches({
   clearLabel?: string;
   className?: string;
 }) {
+  const { t } = useTranslation("layout");
   return (
     <EmptyState
       icon={<SearchX size={24} />}
-      title={`No ${plural} match`}
+      title={t("noMatches.title", { plural })}
       description={hint}
-      action={onClear ? { label: clearLabel, icon: <X size={14} />, onClick: onClear } : undefined}
+      action={onClear ? { label: clearLabel ?? t("noMatches.clear"), icon: <X size={14} />, onClick: onClear } : undefined}
       className={className}
     />
   );

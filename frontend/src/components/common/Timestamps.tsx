@@ -1,6 +1,9 @@
 import type { ReactNode } from "react";
 import { format, formatDistanceToNow } from "date-fns";
 import { twMerge } from "tailwind-merge";
+import { useTranslation } from "react-i18next";
+
+import { dateFnsLocale } from "@/lib/dateLocale";
 
 import { UuidChip } from "./UuidChip";
 
@@ -9,8 +12,8 @@ function Stamp({ label, iso }: { label: string; iso: string }) {
   return (
     <span>
       {label}{" "}
-      <span className="text-default-500" title={format(d, "PPpp")}>
-        {formatDistanceToNow(d, { addSuffix: true })}
+      <span className="text-default-500" title={format(d, "PPpp", { locale: dateFnsLocale() })}>
+        {formatDistanceToNow(d, { addSuffix: true, locale: dateFnsLocale() })}
       </span>
     </span>
   );
@@ -32,11 +35,12 @@ export function Timestamps({
   className?: string;
   children?: ReactNode;
 }) {
+  const { t } = useTranslation("layout");
   return (
     <footer className={twMerge("flex flex-wrap items-center gap-x-5 gap-y-2 text-[11.5px] text-default-400", className)}>
       <UuidChip value={id} truncate={false} />
-      <Stamp label="Created" iso={created} />
-      <Stamp label="Updated" iso={updated} />
+      <Stamp label={t("timestamps.created")} iso={created} />
+      <Stamp label={t("timestamps.updated")} iso={updated} />
       {children}
     </footer>
   );

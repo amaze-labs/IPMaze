@@ -7,21 +7,15 @@ import {
   Plus,
   Settings2,
 } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 import { useTenant } from "@/auth/TenantContext";
 import { eyebrow } from "@/components/common/Section";
-import { TenantRole } from "@/api/schemas";
 import { cn } from "@/lib/utils";
 
 /** The trigger's workspace tile: flat, hairline ring, no glow. */
 const workspaceIcon =
   "flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-primary/15 text-primary-600 ring-1 ring-inset ring-primary/25";
-
-const ROLE_LABEL: Record<TenantRole, string> = {
-  admin: "Admin",
-  manager: "Manager",
-  viewer: "Viewer",
-};
 
 // Sentinel keys for the non-tenant rows. Real tenant ids are UUIDs, so
 // these can never collide with a tenant.
@@ -43,9 +37,10 @@ export function TenantSwitcher({
   onManage,
   onSelect,
 }: TenantSwitcherProps) {
+  const { t } = useTranslation(["layout", "common"]);
   const { tenants, activeTenantId, personalHidden, setActiveTenant } =
     useTenant();
-  const active = tenants.find((t) => t.id === activeTenantId) ?? null;
+  const active = tenants.find((x) => x.id === activeTenantId) ?? null;
 
   const handleAction = (key: Key) => {
     const k = String(key);
@@ -77,10 +72,10 @@ export function TenantSwitcher({
         </span>
         <span className="flex-1 min-w-0">
           <span className="block text-sm font-medium truncate text-foreground tracking-tight">
-            {active ? active.name : "Personal"}
+            {active ? active.name : t("common:entities.personal")}
           </span>
           <span className={cn(eyebrow, "block")}>
-            {active ? ROLE_LABEL[active.role] : "Workspace"}
+            {active ? t(`roles.${active.role}`) : t("common:entities.workspace")}
           </span>
         </span>
         <ChevronsUpDown size={15} className="text-default-400 shrink-0" />
@@ -90,31 +85,31 @@ export function TenantSwitcher({
         placement="bottom start"
         className="min-w-[15rem] border border-foreground/[0.08] bg-content1/95 backdrop-blur-xl"
       >
-        <Dropdown.Menu aria-label="Switch workspace" onAction={handleAction}>
+        <Dropdown.Menu aria-label={t("tenantSwitcher.switch")} onAction={handleAction}>
           <Dropdown.Section>
-            <Header className={eyebrow}>Workspace</Header>
+            <Header className={eyebrow}>{t("common:entities.workspace")}</Header>
             {/* Hidden by the user's preference (#294), never while they
                 belong to no tenant. */}
             {personalHidden ? null : (
-              <Dropdown.Item id={PERSONAL_KEY} textValue="Personal">
+              <Dropdown.Item id={PERSONAL_KEY} textValue={t("common:entities.personal")}>
                 <Home size={16} className="text-default-500 shrink-0" />
-                <Label className="flex-1 font-normal">Personal</Label>
+                <Label className="flex-1 font-normal">{t("common:entities.personal")}</Label>
                 {activeTenantId === null ? (
                   <Check size={16} className="text-primary" />
                 ) : null}
               </Dropdown.Item>
             )}
-            {tenants.map((t) => (
-              <Dropdown.Item key={t.id} id={t.id} textValue={t.name}>
+            {tenants.map((tenant) => (
+              <Dropdown.Item key={tenant.id} id={tenant.id} textValue={tenant.name}>
                 <Building2 size={16} className="text-default-500 shrink-0" />
                 <Label className="flex-1 min-w-0 truncate font-normal">
-                  {t.name}
+                  {tenant.name}
                 </Label>
                 <span className="flex items-center gap-1.5">
                   <Chip size="sm" color="accent" variant="soft" className="rounded-full">
-                    {ROLE_LABEL[t.role]}
+                    {t(`roles.${tenant.role}`)}
                   </Chip>
-                  {activeTenantId === t.id ? (
+                  {activeTenantId === tenant.id ? (
                     <Check size={16} className="text-primary" />
                   ) : null}
                 </span>
@@ -127,18 +122,18 @@ export function TenantSwitcher({
           <Dropdown.Section>
             {/* "Manage tenant" only makes sense inside a tenant. */}
             {active ? (
-              <Dropdown.Item id={MANAGE_KEY} textValue="Manage tenant">
+              <Dropdown.Item id={MANAGE_KEY} textValue={t("tenantSwitcher.manage")}>
                 <Settings2 size={16} className="text-default-500" />
-                <Label className="font-normal">Manage tenant</Label>
+                <Label className="font-normal">{t("tenantSwitcher.manage")}</Label>
               </Dropdown.Item>
             ) : null}
             <Dropdown.Item
               id={CREATE_KEY}
-              textValue="Create tenant"
+              textValue={t("tenantSwitcher.create")}
               className="text-primary data-[hovered=true]:text-primary"
             >
               <Plus size={16} className="text-primary" />
-              <Label className="font-normal text-primary">Create tenant</Label>
+              <Label className="font-normal text-primary">{t("tenantSwitcher.create")}</Label>
             </Dropdown.Item>
           </Dropdown.Section>
         </Dropdown.Menu>

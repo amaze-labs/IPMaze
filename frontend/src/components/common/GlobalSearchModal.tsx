@@ -14,7 +14,9 @@ import {
   Wifi as WifiIcon,
   X,
 } from "lucide-react";
+import { Trans, useTranslation } from "react-i18next";
 
+import i18n from "@/i18n";
 import { listSites } from "@/api/endpoints/sites";
 import { listNetworks } from "@/api/endpoints/networks";
 import { listHostsOverview } from "@/api/endpoints/hosts";
@@ -84,19 +86,20 @@ interface SearchHit {
  *  colours, every other kind is neutral. Never the accent. */
 const KIND_META: Record<
   Kind,
-  { label: string; icon: typeof Search; tint?: string }
+  { label: () => string; icon: typeof Search; tint?: string }
 > = {
-  site: { label: "Sites", icon: MapPin },
-  network: { label: "Networks", icon: NetworkIcon },
-  host: { label: "Hosts", icon: Server },
-  appliance: { label: "Appliances", icon: Router, tint: "text-appliance-fg" },
-  vip: { label: "VIPs", icon: Waypoints, tint: "text-vip-fg" },
-  cluster: { label: "Clusters", icon: Boxes },
-  wifi: { label: "Wi-Fis", icon: WifiIcon },
-  label: { label: "Labels", icon: Tag },
+  site: { label: () => i18n.t("common:entities.sites"), icon: MapPin },
+  network: { label: () => i18n.t("common:entities.networks"), icon: NetworkIcon },
+  host: { label: () => i18n.t("common:entities.hosts"), icon: Server },
+  appliance: { label: () => i18n.t("common:entities.appliances"), icon: Router, tint: "text-appliance-fg" },
+  vip: { label: () => i18n.t("common:entities.vips"), icon: Waypoints, tint: "text-vip-fg" },
+  cluster: { label: () => i18n.t("common:entities.clusters"), icon: Boxes },
+  wifi: { label: () => i18n.t("layout:search.wifis"), icon: WifiIcon },
+  label: { label: () => i18n.t("common:entities.labels"), icon: Tag },
 };
 
 const Mono = ({ children }: { children: ReactNode }) => <span className="font-mono">{children}</span>;
+const MONO = { mono: <span className="font-mono" /> };
 
 /** The category a route is the page of, if any (`/vips/…` → `vip`). */
 const ROUTE_KIND: Record<string, Kind> = {
@@ -133,6 +136,7 @@ const KIND_ORDER: Kind[] = [
 const PER_GROUP_LIMIT = 8;
 
 export function GlobalSearchModal({ isOpen, onClose }: GlobalSearchModalProps) {
+  const { t } = useTranslation(["layout", "common"]);
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const order = useMemo(() => groupOrder(pathname), [pathname]);
@@ -228,13 +232,14 @@ export function GlobalSearchModal({ isOpen, onClose }: GlobalSearchModalProps) {
         primary: siteLabel(owner.site),
         mono: false,
         secondary: owner.network ? (
-          <>
-            owns <Mono>{ip}</Mono> · in <Mono>{owner.network.subnet}</Mono>
-          </>
+          <Trans t={t} i18nKey="search.ownsIn" values={{ ip, subnet: owner.network.subnet }} components={MONO} />
         ) : (
-          <>
-            owns <Mono>{ip}</Mono> · its {owner.public.source === "subscribed" ? "public subnet" : "public IP"}
-          </>
+          <Trans
+            t={t}
+            i18nKey={owner.public.source === "subscribed" ? "search.ownsPublicSubnet" : "search.ownsPublicIp"}
+            values={{ ip }}
+            components={MONO}
+          />
         ),
         to: `/sites/${owner.site.id}`,
       });
@@ -261,20 +266,18 @@ export function GlobalSearchModal({ isOpen, onClose }: GlobalSearchModalProps) {
           primary: n.subnet,
           mono: true,
           secondary: holds ? (
-            <>
-              holds <Mono>{ip}</Mono>
-              {n.vlan != null && ` · VLAN ${n.vlan}`}
-            </>
+            <Trans
+              t={t}
+              i18nKey={n.vlan != null ? "search.holdsVlan" : "search.holds"}
+              values={{ ip, vlan: n.vlan }}
+              components={MONO}
+            />
           ) :
             n.vlan != null || n.gateway ? (
               <>
-                {n.vlan != null && `VLAN ${n.vlan}`}
+                {n.vlan != null && t("search.vlan", { vlan: n.vlan })}
                 {n.vlan != null && n.gateway && " · "}
-                {n.gateway && (
-                  <>
-                    gw <Mono>{n.gateway}</Mono>
-                  </>
-                )}
+                {n.gateway && <Trans t={t} i18nKey="search.gateway" values={{ gateway: n.gateway }} components={MONO} />}
               </>
             ) : undefined,
           // found by an address: the network page points at it (#206)
@@ -304,7 +307,7 @@ export function GlobalSearchModal({ isOpen, onClose }: GlobalSearchModalProps) {
           ) : shownIp ? (
             <Mono>{shownIp}</Mono>
           ) : (
-            h.description ?? h.kind
+            h.description ?? t(`search.hostKinds.${h.kind}`)
           ),
           to: `/hosts/${h.id}`,
         });
@@ -321,7 +324,7 @@ export function GlobalSearchModal({ isOpen, onClose }: GlobalSearchModalProps) {
           icon: APPLIANCE_ICON[a.kind],
           secondary: (
             <>
-              {kindLabel} · {a.management_ip ? <Mono>{a.management_ip}</Mono> : a.model ?? "no management IP"}
+              {kindLabel} · {a.management_ip ? <Mono>{a.management_ip}</Mono> : a.model ?? t("search.noManagementIp")}
             </>
           ),
           to: `/appliances/${a.id}`,
@@ -394,6 +397,7 @@ export function GlobalSearchModal({ isOpen, onClose }: GlobalSearchModalProps) {
     clustersQuery.data,
     wifisQuery.data,
     labelsQuery.data,
+    t,
   ]);
 
   // Flat list of hits in display order — used for keyboard navigation.
@@ -447,7 +451,7 @@ export function GlobalSearchModal({ isOpen, onClose }: GlobalSearchModalProps) {
     <Modal
       isOpen={isOpen}
       onOpenChange={(open) => !open && onClose()}
-      aria-label="Global search"
+      aria-label={t("search.title")}
       hideCloseButton
       // A fixed height from `sm` up: the centred card must not jump while
       // the result list grows and shrinks under the typing.
@@ -461,8 +465,8 @@ export function GlobalSearchModal({ isOpen, onClose }: GlobalSearchModalProps) {
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={onKeyDown}
-          placeholder="Search names, addresses, descriptions…"
-          aria-label="Search"
+          placeholder={t("search.placeholder")}
+          aria-label={t("common:actions.search")}
           className="flex-1 min-w-0 bg-transparent outline-none text-base text-foreground placeholder:text-default-500"
           autoCapitalize="off"
           autoCorrect="off"
@@ -474,7 +478,7 @@ export function GlobalSearchModal({ isOpen, onClose }: GlobalSearchModalProps) {
         </kbd>
         <button
           type="button"
-          aria-label="Close search"
+          aria-label={t("search.close")}
           onClick={onClose}
           className="sm:hidden w-8 h-8 rounded-full flex items-center justify-center text-default-400 hover:text-foreground hover:bg-foreground/[0.06] transition-colors"
         >
@@ -486,7 +490,7 @@ export function GlobalSearchModal({ isOpen, onClose }: GlobalSearchModalProps) {
       <div ref={listRef} className="min-h-0 flex-1 overflow-y-auto py-2 pb-safe-modal sm:!pb-2">
         {totalCount === 0 ? (
           <div className="px-5 py-10 text-center text-sm text-default-500">
-            {query.trim() ? "No matches." : "Start typing to search."}
+            {query.trim() ? t("search.noMatches") : t("search.startTyping")}
           </div>
         ) : (
           <>
@@ -499,7 +503,7 @@ export function GlobalSearchModal({ isOpen, onClose }: GlobalSearchModalProps) {
                 <div key={kind} className="mb-2 last:mb-0">
                   <div className="flex items-center gap-2 px-5 pt-2 pb-1.5">
                     <KindIcon size={11} className={meta.tint ?? "text-default-400"} />
-                    <h3 className={eyebrow}>{meta.label}</h3>
+                    <h3 className={eyebrow}>{meta.label()}</h3>
                     <span className="text-[10px] font-mono text-default-500">
                       {hits.length}
                     </span>
@@ -565,17 +569,17 @@ export function GlobalSearchModal({ isOpen, onClose }: GlobalSearchModalProps) {
             <kbd className="inline-flex items-center justify-center h-5 px-1.5 rounded bg-foreground/[0.06] border border-foreground/[0.10] font-mono">
               ↑↓
             </kbd>
-            navigate
+            {t("search.navigate")}
           </span>
           <span className="inline-flex items-center gap-1">
             <kbd className="inline-flex items-center justify-center h-5 px-1.5 rounded bg-foreground/[0.06] border border-foreground/[0.10] font-mono">
               ↵
             </kbd>
-            open
+            {t("search.open")}
           </span>
         </div>
         <span className="text-[10px] font-mono text-default-500 tabular-nums">
-          {totalCount} {totalCount === 1 ? "result" : "results"}
+          {t("search.results", { count: totalCount })}
         </span>
       </div>
     </Modal>

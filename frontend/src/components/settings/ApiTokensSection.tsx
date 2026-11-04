@@ -4,6 +4,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { format, formatDistanceToNow } from "date-fns";
 import { Check, Pencil, Plus, Trash2, X } from "lucide-react";
+import { Trans, useTranslation } from "react-i18next";
 
 import {
   API_TOKEN_SCOPES,
@@ -25,13 +26,14 @@ import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { Button } from "@/components/ui/Button";
 import { SelectInput, SelectItem, TextInput } from "@/components/ui/fields";
 import { ModalSection } from "@/components/ui/Modal";
+import { dateFnsLocale } from "@/lib/dateLocale";
 
 const KEY = ["api-tokens"];
 
-const SCOPE_LABEL: Record<ApiTokenScope, string> = {
-  read: "Read",
-  "read-write": "Read-write",
-};
+const SCOPE_LABEL = {
+  read: "apiTokens.scopes.read",
+  "read-write": "apiTokens.scopes.readWrite",
+} as const satisfies Record<ApiTokenScope, string>;
 
 const errText = (err: unknown, fallback: string) =>
   err instanceof Error ? err.message : fallback;
@@ -40,6 +42,7 @@ const errText = (err: unknown, fallback: string) =>
  *  tokens. Only a hash is stored, so a token is shown once — in the
  *  callout right after it is created — and the list says it by its hint. */
 export function ApiTokensSection() {
+  const { t } = useTranslation(["settings", "common"]);
   const queryClient = useQueryClient();
   const tokensQuery = useQuery({ queryKey: KEY, queryFn: listApiTokens });
   const tokens = tokensQuery.data ?? [];
@@ -70,7 +73,7 @@ export function ApiTokensSection() {
       reset({ name: "", scope: "read" });
       void invalidate();
     },
-    onError: (err) => setError(errText(err, "Could not create the token.")),
+    onError: (err) => setError(errText(err, t("apiTokens.createFailed"))),
   });
 
   const renameMutation = useMutation({
@@ -81,7 +84,7 @@ export function ApiTokensSection() {
       setRenaming(null);
       void invalidate();
     },
-    onError: (err) => setError(errText(err, "Could not rename the token.")),
+    onError: (err) => setError(errText(err, t("apiTokens.renameFailed"))),
   });
 
   const revokeMutation = useMutation({
@@ -95,7 +98,7 @@ export function ApiTokensSection() {
     },
     onError: (err) => {
       setConfirmRevoke(null);
-      setError(errText(err, "Could not revoke the token."));
+      setError(errText(err, t("apiTokens.revokeFailed")));
     },
   });
 
@@ -104,14 +107,18 @@ export function ApiTokensSection() {
     if (renaming && name) renameMutation.mutate({ id: renaming.id, name });
   };
 
+
   return (
-    <ModalSection title="API tokens">
+    <ModalSection title={t("apiTokens.title")}>
       <p className="-mt-2 text-xs leading-relaxed text-default-500">
-        Send one in the{" "}
-        <code className="font-mono text-default-400">Authorization: Bearer</code>{" "}
-        header to call the IPMaze API from scripts and CLIs. A{" "}
-        <span className="text-foreground">read</span> token can only read; a{" "}
-        <span className="text-foreground">read-write</span> one can do what you can.
+        <Trans
+          t={t}
+          i18nKey="apiTokens.intro"
+          components={{
+            code: <code className="font-mono text-default-400" />,
+            b: <span className="text-foreground" />,
+          }}
+        />
       </p>
 
       {error && <p className="text-[11px] text-danger">{error}</p>}
@@ -119,14 +126,18 @@ export function ApiTokensSection() {
       {created && (
         <div className="space-y-2.5 rounded-2xl border border-success/25 bg-success/10 px-4 py-3">
           <p className="text-xs leading-relaxed">
-            <span className="font-medium">{created.name}</span> is ready. Copy it
-            now — you won't see it again.
+            <Trans
+              t={t}
+              i18nKey="apiTokens.ready"
+              values={{ name: created.name }}
+              components={{ b: <span className="font-medium" /> }}
+            />
           </p>
           {/* The token copies itself, glyph after it (#205). */}
           <div className="rounded-lg bg-content1 px-3 py-2">
             <CopyableValue
               value={created.token}
-              kind="API token"
+              kind={t("apiTokens.copyKind")}
               secret
               wrap
               className="font-mono text-xs hover:text-foreground"
@@ -139,23 +150,23 @@ export function ApiTokensSection() {
               size="sm"
               className="font-medium"
               onPress={() => setCreated(null)}>
-              Done
+              {t("common:actions.done")}
             </Button>
           </div>
         </div>
       )}
 
       {tokensQuery.isLoading ? (
-        <p className="text-xs italic text-default-500">Loading tokens…</p>
+        <p className="text-xs italic text-default-500">{t("apiTokens.loading")}</p>
       ) : tokensQuery.isError ? (
-        <p className="text-[11px] text-danger">Could not load your API tokens.</p>
+        <p className="text-[11px] text-danger">{t("apiTokens.loadFailed")}</p>
       ) : (
         tokens.length > 0 && (
           <ul className="divide-y divide-foreground/[0.06] rounded-2xl border border-foreground/[0.06]">
-            {tokens.map((t) => (
-              <li key={t.id} className="flex items-start gap-3 px-3.5 py-3">
+            {tokens.map((tok) => (
+              <li key={tok.id} className="flex items-start gap-3 px-3.5 py-3">
                 <div className="min-w-0 flex-1">
-                  {renaming?.id === t.id ? (
+                  {renaming?.id === tok.id ? (
                     <form
                       className="flex items-center gap-1.5"
                       onSubmit={(e) => {
@@ -163,11 +174,11 @@ export function ApiTokensSection() {
                         submitRename();
                       }}>
                       <TextInput
-                        aria-label={`New name for ${t.name}`}
+                        aria-label={t("apiTokens.newName", { name: tok.name })}
                         size="sm"
                         className="flex-1"
                         value={renaming.name}
-                        onValueChange={(name) => setRenaming({ id: t.id, name })}
+                        onValueChange={(name) => setRenaming({ id: tok.id, name })}
                         autoFocus
                       />
                       <Button
@@ -175,7 +186,7 @@ export function ApiTokensSection() {
                         isIconOnly
                         size="sm"
                         variant="ghost"
-                        aria-label="Save name"
+                        aria-label={t("apiTokens.saveName")}
                         isLoading={renameMutation.isPending}
                         isDisabled={!renaming.name.trim()}>
                         <Check size={14} />
@@ -185,37 +196,42 @@ export function ApiTokensSection() {
                         isIconOnly
                         size="sm"
                         variant="ghost"
-                        aria-label="Cancel rename"
+                        aria-label={t("apiTokens.cancelRename")}
                         onPress={() => setRenaming(null)}>
                         <X size={14} />
                       </Button>
                     </form>
                   ) : (
                     <div className="flex flex-wrap items-center gap-2">
-                      <p className="truncate text-sm font-medium">{t.name}</p>
-                      <Chip uppercase tone={t.scope === "read" ? "neutral" : "warning"}>
-                        {SCOPE_LABEL[t.scope]}
+                      <p className="truncate text-sm font-medium">{tok.name}</p>
+                      <Chip uppercase tone={tok.scope === "read" ? "neutral" : "warning"}>
+                        {t(SCOPE_LABEL[tok.scope])}
                       </Chip>
                       <span className="font-mono text-[11px] text-default-500">
-                        ipmz_…{t.hint}
+                        ipmz_…{tok.hint}
                       </span>
                     </div>
                   )}
                   <p className="mt-1 text-[11px] text-default-500">
-                    Created {format(new Date(t.created_at), "PP")} · Last used{" "}
-                    {t.last_used_at
-                      ? formatDistanceToNow(new Date(t.last_used_at), { addSuffix: true })
-                      : "never"}
+                    {t("apiTokens.usage", {
+                      created: format(new Date(tok.created_at), "PP", { locale: dateFnsLocale() }),
+                      lastUsed: tok.last_used_at
+                        ? formatDistanceToNow(new Date(tok.last_used_at), {
+                            addSuffix: true,
+                            locale: dateFnsLocale(),
+                          })
+                        : t("apiTokens.never"),
+                    })}
                   </p>
                 </div>
-                {renaming?.id !== t.id && (
+                {renaming?.id !== tok.id && (
                   <div className="flex shrink-0 gap-0.5">
                     <Button
                       isIconOnly
                       size="sm"
                       variant="ghost"
-                      aria-label={`Rename ${t.name}`}
-                      onPress={() => setRenaming({ id: t.id, name: t.name })}>
+                      aria-label={t("apiTokens.rename", { name: tok.name })}
+                      onPress={() => setRenaming({ id: tok.id, name: tok.name })}>
                       <Pencil size={14} />
                     </Button>
                     <Button
@@ -223,8 +239,8 @@ export function ApiTokensSection() {
                       size="sm"
                       variant="ghost"
                       className="text-danger"
-                      aria-label={`Revoke ${t.name}`}
-                      onPress={() => setConfirmRevoke(t)}>
+                      aria-label={t("apiTokens.revoke", { name: tok.name })}
+                      onPress={() => setConfirmRevoke(tok)}>
                       <Trash2 size={14} />
                     </Button>
                   </div>
@@ -246,8 +262,8 @@ export function ApiTokensSection() {
             render={({ field }) => (
               <TextInput
                 {...field}
-                aria-label="Token name"
-                placeholder="Name (e.g. backup-cron)"
+                aria-label={t("apiTokens.nameLabel")}
+                placeholder={t("apiTokens.namePlaceholder")}
                 size="sm"
                 isInvalid={!!errors.name}
                 errorMessage={errors.name?.message}
@@ -260,14 +276,14 @@ export function ApiTokensSection() {
           name="scope"
           render={({ field }) => (
             <SelectInput
-              aria-label="Token scope"
+              aria-label={t("apiTokens.scopeLabel")}
               size="sm"
               className="sm:w-36"
               value={field.value}
               onChange={(k) => field.onChange(k == null ? "read" : String(k))}>
               {API_TOKEN_SCOPES.map((s) => (
-                <SelectItem key={s} id={s} textValue={SCOPE_LABEL[s]}>
-                  {SCOPE_LABEL[s]}
+                <SelectItem key={s} id={s} textValue={t(SCOPE_LABEL[s])}>
+                  {t(SCOPE_LABEL[s])}
                 </SelectItem>
               ))}
             </SelectInput>
@@ -280,7 +296,7 @@ export function ApiTokensSection() {
           className="font-medium"
           startContent={<Plus size={14} />}
           isLoading={createMutation.isPending}>
-          New token
+          {t("apiTokens.new")}
         </Button>
       </form>
 
@@ -288,10 +304,17 @@ export function ApiTokensSection() {
         isOpen={!!confirmRevoke}
         onClose={() => setConfirmRevoke(null)}
         onConfirm={() => confirmRevoke && revokeMutation.mutate(confirmRevoke.id)}
-        title={<>Revoke <span className="font-mono">{confirmRevoke?.name}</span>?</>}
-        description="Anything using this token stops working immediately. Your other tokens are not affected. This cannot be undone."
-        confirmLabel="Revoke token"
-        cancelLabel="Cancel"
+        title={
+          <Trans
+            t={t}
+            i18nKey="apiTokens.revokeTitle"
+            values={{ name: confirmRevoke?.name }}
+            components={{ mono: <span className="font-mono" /> }}
+          />
+        }
+        description={t("apiTokens.revokeBody")}
+        confirmLabel={t("apiTokens.revokeConfirm")}
+        cancelLabel={t("common:actions.cancel")}
         variant="danger"
         icon={<Trash2 size={18} strokeWidth={2} />}
         isLoading={revokeMutation.isPending}

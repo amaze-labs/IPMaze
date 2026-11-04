@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 
 import { ApiError } from "@/api/client";
 import { codeInputClassName, fieldLabel } from "@/components/settings/mfaStyles";
@@ -23,6 +24,11 @@ interface MfaChallengeModalProps {
   onSubmit: (password: string, code: string) => Promise<void>;
 }
 
+// The 401 carried the backend's own sentence ("Password is incorrect" /
+// "Invalid code"), not apiFetch's fallback.
+const hasDetail = (err: ApiError) =>
+  typeof (err.detail as { detail?: unknown } | undefined)?.detail === "string";
+
 /** A small "prove it's you" modal: optional password + a code. Used to turn
  *  MFA off and to regenerate recovery codes. */
 export function MfaChallengeModal({
@@ -37,6 +43,7 @@ export function MfaChallengeModal({
   submitColor = "primary",
   onSubmit,
 }: MfaChallengeModalProps) {
+  const { t } = useTranslation(["settings", "common"]);
   const [password, setPassword] = useState("");
   const [code, setCode] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -59,12 +66,12 @@ export function MfaChallengeModal({
       onClose();
     } catch (err) {
       if (err instanceof ApiError && err.status === 429) {
-        setError("Too many attempts. Wait a minute and try again.");
+        setError(t("mfa.tooManyAttempts"));
       } else if (err instanceof ApiError && err.status === 401) {
         // The backend says which one: "Password is incorrect" / "Invalid code".
-        setError(err.message === "Unauthorized" ? "Invalid code." : `${err.message}.`);
+        setError(hasDetail(err) ? `${err.message}.` : t("mfa.challenge.invalidCode"));
       } else {
-        setError(err instanceof Error ? err.message : "Something went wrong.");
+        setError(err instanceof Error ? err.message : t("common:errors.generic"));
       }
     } finally {
       setSubmitting(false);
@@ -100,11 +107,11 @@ export function MfaChallengeModal({
               {needsPassword && (
                 <div>
                   <label htmlFor="mfa-challenge-password" className={fieldLabel}>
-                    Password
+                    {t("mfa.challenge.password")}
                   </label>
                   <TextInput
                     id="mfa-challenge-password"
-                    aria-label="Password"
+                    aria-label={t("mfa.challenge.password")}
                     type="password"
                     value={password}
                     onValueChange={setPassword}
@@ -115,11 +122,11 @@ export function MfaChallengeModal({
               )}
               <div>
                 <label htmlFor="mfa-challenge-code" className={fieldLabel}>
-                  {allowRecoveryCode ? "Authenticator or recovery code" : "Authenticator code"}
+                  {allowRecoveryCode ? t("mfa.challenge.codeOrRecovery") : t("mfa.challenge.code")}
                 </label>
                 <TextInput
                   id="mfa-challenge-code"
-                  aria-label="Code"
+                  aria-label={t("mfa.challenge.codeAria")}
                   value={code}
                   onValueChange={setCode}
                   inputMode={allowRecoveryCode ? "text" : "numeric"}
@@ -128,7 +135,7 @@ export function MfaChallengeModal({
                   autoCorrect="off"
                   spellCheck="false"
                   autoFocus={!needsPassword}
-                  placeholder={allowRecoveryCode ? "123456 or xxxxx-xxxxx" : "123456"}
+                  placeholder={allowRecoveryCode ? t("mfa.challenge.placeholderOrRecovery") : "123456"}
                   inputClassName={codeInputClassName}
                 />
               </div>
@@ -137,7 +144,7 @@ export function MfaChallengeModal({
           </ModalBody>
           <ModalFooter>
             <Button variant="outline" onPress={close}>
-              Cancel
+              {t("common:actions.cancel")}
             </Button>
             <Button
               type="submit"

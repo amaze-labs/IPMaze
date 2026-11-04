@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
+import { useTranslation } from "react-i18next";
 
 import { ApiError } from "@/api/client";
 import { enableMfa, setupMfa, type MfaSetup } from "@/api/endpoints/mfa";
@@ -18,14 +19,9 @@ interface MfaSetupModalProps {
 
 type Step = "password" | "scan" | "codes";
 
-const STEP_LABEL: Record<Step, string> = {
-  password: "Step 1 of 3 · Confirm it's you",
-  scan: "Step 2 of 3 · Scan the code",
-  codes: "Step 3 of 3 · Save your recovery codes",
-};
-
 /** Enrolment flow: password → QR + first code → recovery codes. */
 export function MfaSetupModal({ isOpen, onClose, onEnabled }: MfaSetupModalProps) {
+  const { t } = useTranslation(["settings", "common"]);
   const [step, setStep] = useState<Step>("password");
   const [password, setPassword] = useState("");
   const [setup, setSetup] = useState<MfaSetup | null>(null);
@@ -56,11 +52,11 @@ export function MfaSetupModal({ isOpen, onClose, onEnabled }: MfaSetupModalProps
       setStep("scan");
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
-        setError("Password is incorrect.");
+        setError(t("mfa.setup.passwordIncorrect"));
       } else if (err instanceof ApiError && err.status === 429) {
-        setError("Too many attempts. Wait a minute and try again.");
+        setError(t("mfa.tooManyAttempts"));
       } else {
-        setError(err instanceof Error ? err.message : "Could not start setup.");
+        setError(err instanceof Error ? err.message : t("mfa.setup.startFailed"));
       }
     } finally {
       setSubmitting(false);
@@ -76,11 +72,11 @@ export function MfaSetupModal({ isOpen, onClose, onEnabled }: MfaSetupModalProps
       onEnabled();
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
-        setError("That code isn't valid. Codes change every 30 seconds — try the current one.");
+        setError(t("mfa.setup.invalidCode"));
       } else if (err instanceof ApiError && err.status === 429) {
-        setError("Too many attempts. Wait a minute and try again.");
+        setError(t("mfa.tooManyAttempts"));
       } else {
-        setError(err instanceof Error ? err.message : "Could not enable two-factor authentication.");
+        setError(err instanceof Error ? err.message : t("mfa.setup.enableFailed"));
       }
     } finally {
       setSubmitting(false);
@@ -102,7 +98,7 @@ export function MfaSetupModal({ isOpen, onClose, onEnabled }: MfaSetupModalProps
     >
       {(close) => (
         <>
-          <ModalHeader title="Turn on two-factor authentication" context={STEP_LABEL[step]} />
+          <ModalHeader title={t("mfa.setup.title")} context={t(`mfa.setup.steps.${step}`)} />
 
           <ModalBody className="py-5">
             {step === "password" && (
@@ -115,17 +111,15 @@ export function MfaSetupModal({ isOpen, onClose, onEnabled }: MfaSetupModalProps
                 }}
               >
                 <p className="text-xs text-default-500 leading-relaxed">
-                  You'll need an authenticator app (Google Authenticator,
-                  Authy, 1Password, Bitwarden…). After setup, signing in asks
-                  for a 6-digit code from the app on top of your password.
+                  {t("mfa.setup.intro")}
                 </p>
                 <div>
                   <label htmlFor="mfa-setup-password" className={fieldLabel}>
-                    Current password
+                    {t("mfa.setup.currentPassword")}
                   </label>
                   <TextInput
                     id="mfa-setup-password"
-                    aria-label="Current password"
+                    aria-label={t("mfa.setup.currentPassword")}
                     type="password"
                     value={password}
                     onValueChange={setPassword}
@@ -155,19 +149,18 @@ export function MfaSetupModal({ isOpen, onClose, onEnabled }: MfaSetupModalProps
                       size={176}
                       level="M"
                       marginSize={0}
-                      aria-label="Authenticator enrolment QR code"
+                      aria-label={t("mfa.setup.qrLabel")}
                     />
                   </div>
                   <p className="text-xs text-default-500 text-center leading-relaxed max-w-xs">
-                    Scan with your authenticator app, then enter the code it
-                    shows.
+                    {t("mfa.setup.scanHint")}
                   </p>
                   <button
                     type="button"
                     onClick={() => setShowSecret((v) => !v)}
                     className="text-[11px] text-link hover:underline transition-colors"
                   >
-                    {showSecret ? "Hide setup key" : "Can't scan? Show the setup key"}
+                    {showSecret ? t("mfa.setup.hideKey") : t("mfa.setup.showKey")}
                   </button>
                   {showSecret && (
                     <code className="block w-full text-center text-xs font-mono tracking-wider break-all rounded-lg bg-foreground/[0.04] border border-foreground/[0.08] px-3 py-2 select-all">
@@ -177,11 +170,11 @@ export function MfaSetupModal({ isOpen, onClose, onEnabled }: MfaSetupModalProps
                 </div>
                 <div>
                   <label htmlFor="mfa-setup-code" className={fieldLabel}>
-                    Code from the app
+                    {t("mfa.setup.codeLabel")}
                   </label>
                   <TextInput
                     id="mfa-setup-code"
-                    aria-label="Code from the app"
+                    aria-label={t("mfa.setup.codeLabel")}
                     value={code}
                     onValueChange={setCode}
                     inputMode="numeric"
@@ -206,7 +199,7 @@ export function MfaSetupModal({ isOpen, onClose, onEnabled }: MfaSetupModalProps
           {step !== "codes" && (
             <ModalFooter>
               <Button variant="outline" onPress={close}>
-                Cancel
+                {t("common:actions.cancel")}
               </Button>
               <Button
                 type="submit"
@@ -215,7 +208,7 @@ export function MfaSetupModal({ isOpen, onClose, onEnabled }: MfaSetupModalProps
                 isLoading={submitting}
                 isDisabled={step === "password" ? !password : !code.trim()}
               >
-                {step === "password" ? "Continue" : "Turn on"}
+                {step === "password" ? t("mfa.setup.continue") : t("mfa.setup.turnOn")}
               </Button>
             </ModalFooter>
           )}

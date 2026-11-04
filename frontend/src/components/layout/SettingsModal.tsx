@@ -1,5 +1,6 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { Trans, useTranslation } from "react-i18next";
 import { Chip, Popover, Pressable } from "@heroui/react";
 import { HexColorInput, HexColorPicker } from "react-colorful";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -47,6 +48,7 @@ import { ApiError } from "@/api/client";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import {
   ACCENT_PRESETS,
+  type AccentColor,
   type ThemePreference,
   useTheme,
 } from "@/theme/ThemeContext";
@@ -79,24 +81,39 @@ interface SettingsModalProps {
 // box's heading only, field labels are the shared `fieldLabel`. Security
 // (password + two-factor) exists only for local accounts: in OIDC mode the
 // IdP owns both.
-const TABS: readonly SettingsTab[] = [
-  { id: "profile", label: "Profile", icon: UserIcon },
-  { id: "security", label: "Security", icon: ShieldCheck },
-  { id: "api-token", label: "API tokens", icon: Key },
-  { id: "appearance", label: "Appearance", icon: Palette },
-  { id: "data", label: "Data", icon: Database },
-];
+const TABS = [
+  { id: "profile", label: "tabs.profile", icon: UserIcon },
+  { id: "security", label: "tabs.security", icon: ShieldCheck },
+  { id: "api-token", label: "tabs.apiTokens", icon: Key },
+  { id: "appearance", label: "tabs.appearance", icon: Palette },
+  { id: "data", label: "tabs.data", icon: Database },
+] as const;
 
-const WORKSPACE_ROLE_LABEL: Record<string, string> = {
-  admin: "Admin",
-  manager: "Manager",
-  viewer: "Viewer",
+const WORKSPACE_ROLE_LABEL: Record<string, "roles.admin" | "roles.manager" | "roles.viewer"> = {
+  admin: "roles.admin",
+  manager: "roles.manager",
+  viewer: "roles.viewer",
 };
+
+// ThemeContext keeps the English name as the stored identifier.
+const ACCENT_LABEL = {
+  Violet: "appearance.accents.violet",
+  Indigo: "appearance.accents.indigo",
+  Blue: "appearance.accents.blue",
+  Cyan: "appearance.accents.cyan",
+  Teal: "appearance.accents.teal",
+  Green: "appearance.accents.green",
+  Amber: "appearance.accents.amber",
+  Pink: "appearance.accents.pink",
+  Rose: "appearance.accents.rose",
+  Custom: "appearance.accents.custom",
+} as const;
 
 export function SettingsModal({
   isOpen,
   onClose,
 }: SettingsModalProps) {
+  const { t } = useTranslation(["settings", "common"]);
   const { user, refresh, logout, config } = useAuth();
   const { tenants, activeTenantId, personalHidden, setActiveTenant } =
     useTenant();
@@ -112,7 +129,11 @@ export function SettingsModal({
   const showManagedProfileNotice = profileManagedByOrganization;
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const managedSettingTooltip = "This setting is managed by your organization";
+  const managedSettingTooltip = t("managed");
+  const accentName = (a: AccentColor) => {
+    const key = ACCENT_LABEL[a.name as keyof typeof ACCENT_LABEL];
+    return key ? t(key) : a.name;
+  };
 
   const withManagedTooltip = (content: ReactNode) => {
     if (!profileManagedByOrganization) {
@@ -256,15 +277,15 @@ export function SettingsModal({
     onError: (err) => {
       setAccountSaved(false);
       if (err instanceof ApiError && err.status === 409) {
-        setAccountError("Username already taken.");
+        setAccountError(t("profile.usernameTaken"));
       } else if (err instanceof ApiError && err.status === 422) {
-        setAccountError("Enter a valid email address.");
+        setAccountError(t("profile.invalidEmail"));
       } else if (err instanceof ApiError && err.status === 403) {
         // The server says which: managed by the IdP, or the current
         // password missing / wrong (#306).
         setAccountError(err.message || managedSettingTooltip);
       } else {
-        setAccountError(err instanceof Error ? err.message : "Update failed.");
+        setAccountError(err instanceof Error ? err.message : t("updateFailed"));
       }
     },
   });
@@ -286,10 +307,10 @@ export function SettingsModal({
     onError: (err) => {
       setWorkspaceError(
         err instanceof ApiError && err.status === 422
-          ? "You're no longer a member of that workspace."
+          ? t("workspace.notMember")
           : err instanceof Error
             ? err.message
-            : "Update failed.",
+            : t("updateFailed"),
       );
     },
   });
@@ -312,9 +333,9 @@ export function SettingsModal({
   const personalEmpty = user?.personal_workspace_empty ?? true;
   const hideBlocked =
     tenants.length === 0
-      ? "Join or create a tenant first."
+      ? t("workspace.joinFirst")
       : !personalEmpty
-        ? "Your personal workspace holds data. Empty it first."
+        ? t("personalHoldsData")
         : null;
   const personalVisibilityMutation = useMutation({
     meta: { errorToast: false }, // shown under its own section (#287)
@@ -339,10 +360,10 @@ export function SettingsModal({
     onError: (err) => {
       setWorkspaceError(
         err instanceof ApiError && err.status === 409
-          ? "Your personal workspace holds data. Empty it first."
+          ? t("personalHoldsData")
           : err instanceof Error
             ? err.message
-            : "Update failed.",
+            : t("updateFailed"),
       );
     },
   });
@@ -363,7 +384,7 @@ export function SettingsModal({
         setAvatarError(managedSettingTooltip);
       } else {
         setAvatarError(
-          err instanceof Error ? err.message : "Avatar update failed.",
+          err instanceof Error ? err.message : t("profile.avatarFailed"),
         );
       }
     },
@@ -377,20 +398,20 @@ export function SettingsModal({
     if (!file) return;
     if (!profileEditingAllowed) return;
     if (!file.type.startsWith("image/")) {
-      setAvatarError("Pick an image file.");
+      setAvatarError(t("profile.pickImage"));
       return;
     }
     // 5 MB is a generous pre-resize ceiling — the canvas pipeline
     // would otherwise allocate a huge ImageData buffer on big images.
     if (file.size > 5 * 1024 * 1024) {
-      setAvatarError("Image too large (max 5 MB before resize).");
+      setAvatarError(t("profile.imageTooLarge"));
       return;
     }
     try {
       const base64 = await fileToResizedAvatar(file);
       avatarMutation.mutate(base64);
     } catch {
-      setAvatarError("Could not process the image.");
+      setAvatarError(t("profile.imageUnreadable"));
     }
   };
 
@@ -419,17 +440,17 @@ export function SettingsModal({
   const passwordChecks: PolicyCheck[] = [
     ...policyChecks,
     ...(confirmPassword.length > 0
-      ? [{ label: "Passwords match", ok: passwordsMatch }]
+      ? [{ label: t("password.match"), ok: passwordsMatch }]
       : []),
   ];
   const passwordBlocker = !oldPassword
-    ? "Enter your current password"
+    ? t("password.blockerCurrent")
     : !newPassword || !confirmPassword
-      ? "Fill in the new password twice"
+      ? t("password.blockerTwice")
       : !policySatisfied
-        ? "The new password doesn't meet the requirements"
+        ? t("password.blockerPolicy")
         : !passwordsMatch
-          ? "The new passwords don't match"
+          ? t("password.blockerMismatch")
           : null;
 
   // ---- Password change -----------------------------------------------
@@ -452,7 +473,7 @@ export function SettingsModal({
     onError: (err) => {
       setPasswordSaved(false);
       if (err instanceof ApiError && err.status === 401) {
-        setPasswordError("Old password is incorrect.");
+        setPasswordError(t("password.oldIncorrect"));
       } else if (err instanceof ApiError && err.status === 400) {
         // Policy rejection: backend returns
         // {detail: {message, errors: [...]}}
@@ -465,12 +486,12 @@ export function SettingsModal({
           setPasswordError((inner as { errors: string[] }).errors.join(". "));
         } else {
           setPasswordError(
-            err instanceof Error ? err.message : "Password change failed.",
+            err instanceof Error ? err.message : t("password.changeFailed"),
           );
         }
       } else {
         setPasswordError(
-          err instanceof Error ? err.message : "Password change failed.",
+          err instanceof Error ? err.message : t("password.changeFailed"),
         );
       }
     },
@@ -499,7 +520,7 @@ export function SettingsModal({
       document.body.removeChild(a);
       setTimeout(() => URL.revokeObjectURL(url), 0);
     } catch (err) {
-      setDataError(err instanceof Error ? err.message : "Export failed.");
+      setDataError(err instanceof Error ? err.message : t("data.exportFailed"));
     } finally {
       setIsExporting(false);
     }
@@ -516,20 +537,16 @@ export function SettingsModal({
       const text = await file.text();
       const parsed: unknown = JSON.parse(text);
       if (typeof parsed !== "object" || parsed === null) {
-        throw new Error("File is not a JSON object.");
+        throw new Error(t("data.notJsonObject"));
       }
       const schema = (parsed as { $schema?: unknown }).$schema;
       if (schema !== "ipmaze-export-v1") {
-        throw new Error(
-          `Unsupported $schema (expected "ipmaze-export-v1", got "${String(
-            schema,
-          )}").`,
-        );
+        throw new Error(t("data.badSchema", { got: String(schema) }));
       }
       setPendingImport(parsed);
     } catch (err) {
       setDataError(
-        err instanceof Error ? err.message : "Could not read the file.",
+        err instanceof Error ? err.message : t("data.unreadable"),
       );
     }
   };
@@ -537,7 +554,7 @@ export function SettingsModal({
   const importMutation = useMutation({
     meta: { errorToast: false }, // shown under its own section (#287)
     mutationFn: async () => {
-      if (!pendingImport) throw new Error("No import staged.");
+      if (!pendingImport) throw new Error(t("data.noImportStaged"));
       // Personal-only — see onExport.
       return importAll(pendingImport, true, { tenant: null });
     },
@@ -554,7 +571,7 @@ export function SettingsModal({
       } else if (err instanceof Error) {
         setDataError(err.message);
       } else {
-        setDataError("Import failed.");
+        setDataError(t("data.importFailed"));
       }
     },
   });
@@ -577,7 +594,7 @@ export function SettingsModal({
       setShowDeletePersonalConfirm(false);
       setPersonalDeleted(false);
       setDataError(
-        err instanceof Error ? err.message : "Delete failed.",
+        err instanceof Error ? err.message : t("data.deleteFailed"),
       );
     },
   });
@@ -586,11 +603,11 @@ export function SettingsModal({
     e.preventDefault();
     setPasswordError(null);
     if (newPassword.length < 1) {
-      setPasswordError("New password is required.");
+      setPasswordError(t("password.newRequired"));
       return;
     }
     if (newPassword !== confirmPassword) {
-      setPasswordError("New passwords don't match.");
+      setPasswordError(t("password.newMismatch"));
       return;
     }
     passwordMutation.mutate();
@@ -623,23 +640,23 @@ export function SettingsModal({
       >
         {(close) => (
           <>
-            <ModalHeader title="Settings" />
+            <ModalHeader title={t("common:entities.settings")} />
 
             <ModalBody className="py-4">
               <SettingsTabs
-                label="Settings tabs"
+                label={t("tabs.label")}
                 tabs={TABS.filter(
-                  (t) =>
-                    (showPasswordSection || t.id !== "security") &&
+                  (tab) =>
+                    (showPasswordSection || tab.id !== "security") &&
                     // Data is all about Personal (#294).
-                    (!personalHidden || t.id !== "data"),
-                )}
+                    (!personalHidden || tab.id !== "data"),
+                ).map((tab): SettingsTab => ({ ...tab, label: t(tab.label) }))}
                 selectedKey={selectedTab}
                 onSelectionChange={setSelectedTab}>
                 {/* ============================ PROFILE ============================ */}
                 <SettingsPanel id="profile">
                   {/* Profile -------------------------------------------- */}
-                  <ModalSection title="Profile">
+                  <ModalSection title={t("profile.title")}>
 
                     {/* Avatar + form fields on one row. The avatar itself
                         is the upload affordance — hover/focus shows an
@@ -650,7 +667,7 @@ export function SettingsModal({
                         <div
                           role="button"
                           tabIndex={profileEditingAllowed ? 0 : -1}
-                          aria-label="Change avatar"
+                          aria-label={t("profile.changeAvatar")}
                           aria-disabled={!profileEditingAllowed}
                           onClick={() => {
                             if (profileEditingAllowed) {
@@ -688,7 +705,7 @@ export function SettingsModal({
                           {profileEditingAllowed && (
                             <div className="absolute inset-0 flex items-center justify-center transition-opacity rounded-full opacity-0 pointer-events-none bg-background/70 backdrop-blur-xs group-hover:opacity-100 group-focus-within:opacity-100">
                               <span className="text-[10px] uppercase tracking-[0.18em] font-semibold text-foreground">
-                                {avatarMutation.isPending ? "…" : "Upload"}
+                                {avatarMutation.isPending ? "…" : t("profile.upload")}
                               </span>
                             </div>
                           )}
@@ -699,7 +716,7 @@ export function SettingsModal({
                           {user?.avatar_base64 && profileEditingAllowed && (
                             <button
                               type="button"
-                              aria-label="Remove avatar"
+                              aria-label={t("profile.removeAvatar")}
                               onClick={(e) => {
                                 e.stopPropagation();
                                 avatarMutation.mutate(null);
@@ -726,12 +743,12 @@ export function SettingsModal({
                           <label
                             htmlFor="settings-username"
                             className={fieldLabel}>
-                            Username
+                            {t("profile.username")}
                           </label>
                           {withManagedTooltip(
                             <TextInput
                               id="settings-username"
-                              aria-label="Username"
+                              aria-label={t("profile.username")}
                               value={username}
                               onValueChange={setUsername}
                               isDisabled={!profileEditingAllowed}
@@ -746,12 +763,12 @@ export function SettingsModal({
                           <label
                             htmlFor="settings-fullname"
                             className={fieldLabel}>
-                            Display name
+                            {t("profile.displayName")}
                           </label>
                           {withManagedTooltip(
                             <TextInput
                               id="settings-fullname"
-                              aria-label="Display name"
+                              aria-label={t("profile.displayName")}
                               value={fullName}
                               onValueChange={setFullName}
                               isDisabled={!profileEditingAllowed}
@@ -763,12 +780,12 @@ export function SettingsModal({
                           <label
                             htmlFor="settings-email"
                             className={fieldLabel}>
-                            Email
+                            {t("profile.email")}
                           </label>
                           {withManagedTooltip(
                             <TextInput
                               id="settings-email"
-                              aria-label="Email"
+                              aria-label={t("profile.email")}
                               type="email"
                               value={email}
                               onValueChange={setEmail}
@@ -777,7 +794,7 @@ export function SettingsModal({
                               autoCapitalize="off"
                               autoCorrect="off"
                               spellCheck="false"
-                              description="Used for Gravatar when no custom avatar is uploaded."
+                              description={t("profile.emailHint")}
                             />,
                           )}
                         </div>
@@ -786,17 +803,17 @@ export function SettingsModal({
                             <label
                               htmlFor="settings-email-password"
                               className={fieldLabel}>
-                              Current password
+                              {t("profile.currentPassword")}
                             </label>
                             <TextInput
                               id="settings-email-password"
-                              aria-label="Current password"
+                              aria-label={t("profile.currentPassword")}
                               type="password"
                               value={emailPassword}
                               onValueChange={setEmailPassword}
                               size="sm"
                               autoComplete="current-password"
-                              description="Password recovery goes to this email, so changing it asks for your password."
+                              description={t("profile.emailPasswordHint")}
                             />
                           </div>
                         )}
@@ -804,7 +821,7 @@ export function SettingsModal({
                     </div>
                     {showManagedProfileNotice && (
                       <p className="text-[11px] text-default-500">
-                        This setting is managed by your organization.
+                        {t("managedNotice")}
                       </p>
                     )}
                     {avatarError && (
@@ -832,20 +849,19 @@ export function SettingsModal({
                           startContent={
                             accountSaved ? <Check size={14} /> : undefined
                           }>
-                          {accountSaved ? "Saved" : "Save changes"}
+                          {accountSaved ? t("profile.saved") : t("profile.saveChanges")}
                         </Button>
                       </div>
                     )}
                   </ModalSection>
 
                   {/* Default workspace --------------------------------- */}
-                  <ModalSection title="Default workspace">
+                  <ModalSection title={t("workspace.title")}>
                     <p className="-mt-2 text-xs leading-relaxed text-default-500">
-                      The workspace you land in when you sign in. Changes
-                      apply on your next login.
+                      {t("workspace.hint")}
                     </p>
                     <SelectInput
-                      aria-label="Default workspace"
+                      aria-label={t("workspace.title")}
                       className="max-w-sm"
                       size="sm"
                       value={defaultWorkspaceKey}
@@ -861,27 +877,29 @@ export function SettingsModal({
                         defaultWorkspaceMutation.mutate(next);
                       }}>
                       {personalHidden ? null : (
-                        <SelectItem id="personal" textValue="Personal">
-                          Personal
+                        <SelectItem id="personal" textValue={t("common:entities.personal")}>
+                          {t("common:entities.personal")}
                         </SelectItem>
                       )}
-                      {tenants.map((t) => (
+                      {tenants.map((tn) => (
                         <SelectItem
-                          key={t.id}
-                          id={t.id}
-                          textValue={t.name}
+                          key={tn.id}
+                          id={tn.id}
+                          textValue={tn.name}
                           endContent={
                             <Chip
                               size="sm"
                               variant="soft"
-                              color={t.role === "viewer" ? "default" : "accent"}
+                              color={tn.role === "viewer" ? "default" : "accent"}
                               className="rounded-full">
                               <Chip.Label className="text-[10px] font-medium">
-                                {WORKSPACE_ROLE_LABEL[t.role] ?? t.role}
+                                {tn.role in WORKSPACE_ROLE_LABEL
+                                  ? t(WORKSPACE_ROLE_LABEL[tn.role])
+                                  : tn.role}
                               </Chip.Label>
                             </Chip>
                           }>
-                          {t.name}
+                          {tn.name}
                         </SelectItem>
                       ))}
                     </SelectInput>
@@ -900,12 +918,12 @@ export function SettingsModal({
                       className="py-1">
                       <span className="ml-1 flex min-w-0 flex-col">
                         <span className="text-sm font-medium">
-                          Show personal workspace
+                          {t("workspace.showPersonal")}
                         </span>
                         <span className="text-xs text-default-400">
                           {!personalHidden && hideBlocked
                             ? hideBlocked
-                            : "When off, Personal leaves the workspace switcher and Settings. The API can still use it."}
+                            : t("workspace.showPersonalHint")}
                         </span>
                       </span>
                     </ToggleSwitch>
@@ -921,7 +939,7 @@ export function SettingsModal({
                 {/* =========================== SECURITY =========================== */}
                 {showPasswordSection && (
                   <SettingsPanel id="security">
-                    <ModalSection title="Change password">
+                    <ModalSection title={t("password.title")}>
                       <form
                         onSubmit={onPasswordSubmit}
                         className="space-y-2.5">
@@ -929,7 +947,7 @@ export function SettingsModal({
                           <label
                             htmlFor="old-password"
                             className={fieldLabel}>
-                            Current password
+                            {t("password.current")}
                           </label>
                           <TextInput
                             id="old-password"
@@ -944,7 +962,7 @@ export function SettingsModal({
                                 onClick={() => setShowPw((v) => !v)}
                                 className="transition-colors text-default-400 hover:text-default-200"
                                 aria-label={
-                                  showPw ? "Hide password" : "Show password"
+                                  showPw ? t("password.hide") : t("password.show")
                                 }>
                                 {showPw ? (
                                   <EyeOff size={16} />
@@ -960,7 +978,7 @@ export function SettingsModal({
                             <label
                               htmlFor="new-password"
                               className={fieldLabel}>
-                              New password
+                              {t("password.new")}
                             </label>
                             <TextInput
                               id="new-password"
@@ -975,7 +993,7 @@ export function SettingsModal({
                             <label
                               htmlFor="confirm-password"
                               className={fieldLabel}>
-                              Confirm new password
+                              {t("password.confirm")}
                             </label>
                             <TextInput
                               id="confirm-password"
@@ -1019,7 +1037,7 @@ export function SettingsModal({
                             startContent={
                               passwordSaved ? <Check size={14} /> : undefined
                             }>
-                            {passwordSaved ? "Updated" : "Update password"}
+                            {passwordSaved ? t("password.updated") : t("password.update")}
                           </Button>
                         </div>
                       </form>
@@ -1038,31 +1056,35 @@ export function SettingsModal({
                 <SettingsPanel id="appearance">
                   <LanguageSection />
                   {/* Theme ---------------------------------------------- */}
-                  <ModalSection title="Theme">
+                  <ModalSection title={t("appearance.theme")}>
                     <div className="flex flex-wrap items-center justify-between gap-3">
                       <p className="text-xs leading-relaxed text-default-500">
                         {preference === "system"
-                          ? `Follows your device — ${isDark ? "dark" : "light"} right now.`
-                          : `Always ${preference}.`}
+                          ? isDark
+                            ? t("appearance.followsDark")
+                            : t("appearance.followsLight")
+                          : preference === "dark"
+                            ? t("appearance.alwaysDark")
+                            : t("appearance.alwaysLight")}
                       </p>
                       <Segmented<ThemePreference>
-                        label="Theme"
+                        label={t("appearance.theme")}
                         value={preference}
                         onChange={setPreference}
                         options={[
                           {
                             id: "light",
-                            label: "Light",
+                            label: t("appearance.light"),
                             icon: <Sun size={14} strokeWidth={1.75} />,
                           },
                           {
                             id: "dark",
-                            label: "Dark",
+                            label: t("appearance.dark"),
                             icon: <Moon size={14} strokeWidth={1.75} />,
                           },
                           {
                             id: "system",
-                            label: "System",
+                            label: t("appearance.system"),
                             icon: <Monitor size={14} strokeWidth={1.75} />,
                           },
                         ]}
@@ -1071,10 +1093,9 @@ export function SettingsModal({
                   </ModalSection>
 
                   {/* Accent --------------------------------------------- */}
-                  <ModalSection title="Accent">
+                  <ModalSection title={t("appearance.accent")}>
                     <p className="-mt-2 text-xs text-default-500 leading-relaxed">
-                      Pick a base color. The app generates a matching
-                      palette and applies it everywhere.
+                      {t("appearance.accentHint")}
                     </p>
                     <div className="flex flex-wrap gap-2.5">
                       {ACCENT_PRESETS.map((preset) => {
@@ -1085,8 +1106,8 @@ export function SettingsModal({
                           <button
                             key={preset.hex}
                             type="button"
-                            aria-label={preset.name}
-                            title={preset.name}
+                            aria-label={accentName(preset)}
+                            title={accentName(preset)}
                             onClick={() => setAccent(preset)}
                             className={
                               "w-8 h-8 rounded-full transition-transform hover:scale-110 outline-none " +
@@ -1102,8 +1123,8 @@ export function SettingsModal({
                         <Pressable>
                           <button
                             type="button"
-                            aria-label="Custom color"
-                            title="Custom"
+                            aria-label={t("appearance.customColor")}
+                            title={t("appearance.accents.custom")}
                             className="w-8 h-8 transition-transform rounded-full ring-1 ring-foreground/10 hover:scale-110"
                             style={{
                               background:
@@ -1115,7 +1136,7 @@ export function SettingsModal({
                           placement="bottom"
                           className="rounded-large bg-content2/95 border border-foreground/[0.08] backdrop-blur-xl">
                           <Popover.Dialog
-                            aria-label="Custom accent color"
+                            aria-label={t("appearance.customAccent")}
                             className="flex flex-col gap-2.5 p-3">
                             <HexColorPicker
                               color={accent.hex}
@@ -1126,7 +1147,7 @@ export function SettingsModal({
                             />
                             <div className="flex items-center gap-2">
                               <span className="text-[10px] uppercase tracking-[0.18em] text-default-500 font-medium">
-                                Hex
+                                {t("appearance.hex")}
                               </span>
                               <HexColorInput
                                 prefixed
@@ -1142,11 +1163,12 @@ export function SettingsModal({
                       </Popover>
                     </div>
                     <p className="text-[10px] text-default-500">
-                      Selected:{" "}
-                      <span className="font-medium text-foreground">
-                        {accent.name}
-                      </span>{" "}
-                      ({accent.hex.toUpperCase()})
+                      <Trans
+                        t={t}
+                        i18nKey="appearance.selected"
+                        values={{ name: accentName(accent), hex: accent.hex.toUpperCase() }}
+                        components={{ b: <span className="font-medium text-foreground" /> }}
+                      />
                     </p>
                   </ModalSection>
                 </SettingsPanel>
@@ -1154,18 +1176,16 @@ export function SettingsModal({
                 {/* ============================= DATA ============================= */}
                 {!personalHidden && (
                 <SettingsPanel id="data">
-                  <ModalSection title="Backup & restore">
+                  <ModalSection title={t("data.backupTitle")}>
                     <p className="-mt-2 text-xs leading-relaxed text-default-500">
-                      Export a JSON snapshot of every site, network, Wi-Fi,
-                      host, interface and label in{" "}
-                      <span className="text-foreground font-medium">
-                        your personal workspace
-                      </span>{" "}
-                      (tenant workspaces are backed up from their own
-                      settings). Importing{" "}
-                      <span className="text-danger">replaces everything</span>{" "}
-                      in your personal workspace — the file holds no real IDs,
-                      so it's safe to share or move between accounts.
+                      <Trans
+                        t={t}
+                        i18nKey="data.backupHint"
+                        components={{
+                          b: <span className="text-foreground font-medium" />,
+                          danger: <span className="text-danger" />,
+                        }}
+                      />
                     </p>
 
                     {dataError && (
@@ -1175,17 +1195,21 @@ export function SettingsModal({
                     )}
                     {importResult && (
                       <p className="text-[11px] text-success">
-                        Imported {importResult.sites} sites,{" "}
-                        {importResult.wifis} Wi-Fi, {importResult.labels}{" "}
-                        labels, {importResult.clusters} clusters,{" "}
-                        {importResult.networks} networks, {importResult.hosts}{" "}
-                        hosts, {importResult.interfaces} interfaces,{" "}
-                        {importResult.vips} VIPs.
+                        {t("data.imported", {
+                          sites: importResult.sites,
+                          wifis: importResult.wifis,
+                          labels: importResult.labels,
+                          clusters: importResult.clusters,
+                          networks: importResult.networks,
+                          hosts: importResult.hosts,
+                          interfaces: importResult.interfaces,
+                          vips: importResult.vips,
+                        })}
                       </p>
                     )}
                     {importResult && importResult.warnings.length > 0 && (
                       <ul
-                        aria-label="Import warnings"
+                        aria-label={t("data.importWarnings")}
                         className="rounded-lg bg-warning/10 border border-warning/25 px-3 py-2 text-[11px] text-warning space-y-1"
                       >
                         {importResult.warnings.map((w) => (
@@ -1204,7 +1228,7 @@ export function SettingsModal({
                         className="font-medium"
                         isLoading={isExporting}
                         onPress={onExport}>
-                        Export to JSON
+                        {t("data.export")}
                       </Button>
                       <Button
                         type="button"
@@ -1214,7 +1238,7 @@ export function SettingsModal({
                         className="font-medium"
                         isDisabled={importMutation.isPending}
                         onPress={() => fileInputRef.current?.click()}>
-                        Import from JSON…
+                        {t("data.import")}
                       </Button>
                       <input
                         ref={fileInputRef}
@@ -1228,13 +1252,9 @@ export function SettingsModal({
 
                   {/* Convert to tenant (personal scope only) -------- */}
                   {activeTenantId === null && (
-                    <ModalSection title="Convert to tenant">
+                    <ModalSection title={t("data.convertTitle")}>
                       <p className="-mt-2 text-xs leading-relaxed text-default-500">
-                        Move everything in your personal workspace into a
-                        new shared tenant where you'll be the admin —
-                        useful when a side project grows into something you
-                        want to share. Your personal workspace ends up
-                        empty.
+                        {t("data.convertHint")}
                       </p>
                       <Button
                         type="button"
@@ -1243,25 +1263,23 @@ export function SettingsModal({
                         startContent={<Building2 size={14} />}
                         className="self-start font-medium"
                         onPress={() => setShowConvertToTenant(true)}>
-                        Convert to tenant…
+                        {t("data.convert")}
                       </Button>
                     </ModalSection>
                   )}
 
                   {/* Danger zone — delete personal workspace -------- */}
-                  <ModalSection title="Danger zone">
+                  <ModalSection title={t("data.dangerTitle")}>
                     <p className="-mt-2 text-xs leading-relaxed text-default-500">
-                      Permanently delete every site, network, Wi-Fi, host,
-                      interface, label and cluster in{" "}
-                      <span className="text-foreground font-medium">
-                        your personal workspace
-                      </span>
-                      . Your account stays active and any tenant workspaces
-                      you belong to are unaffected. This cannot be undone.
+                      <Trans
+                        t={t}
+                        i18nKey="data.dangerHint"
+                        components={{ b: <span className="text-foreground font-medium" /> }}
+                      />
                     </p>
                     {personalDeleted && (
                       <p className="text-[11px] text-success">
-                        Personal workspace deleted.
+                        {t("data.personalDeleted")}
                       </p>
                     )}
                     <Button
@@ -1272,7 +1290,7 @@ export function SettingsModal({
                       className="self-start font-medium"
                       isLoading={deletePersonalMutation.isPending}
                       onPress={() => setShowDeletePersonalConfirm(true)}>
-                      Delete personal workspace
+                      {t("data.deletePersonal")}
                     </Button>
                   </ModalSection>
                 </SettingsPanel>
@@ -1287,10 +1305,10 @@ export function SettingsModal({
                 className="text-danger"
                 startContent={<LogOut size={14} />}
                 onPress={onSignOut}>
-                Sign out
+                {t("signOut")}
               </Button>
               <Button variant="outline" size="sm" onPress={close}>
-                Done
+                {t("common:actions.done")}
               </Button>
             </ModalFooter>
           </>
@@ -1301,20 +1319,16 @@ export function SettingsModal({
         isOpen={pendingImport !== null}
         onClose={() => setPendingImport(null)}
         onConfirm={() => importMutation.mutate()}
-        title="Replace all your data?"
+        title={t("data.replaceTitle")}
         description={
-          <>
-            This will{" "}
-            <span className="font-medium text-foreground">
-              permanently delete
-            </span>{" "}
-            every site, network, Wi-Fi, host, interface and label you currently
-            own, and replace them with the contents of the imported file. This
-            action cannot be undone.
-          </>
+          <Trans
+            t={t}
+            i18nKey="data.replaceBody"
+            components={{ b: <span className="font-medium text-foreground" /> }}
+          />
         }
-        confirmLabel="Replace everything"
-        cancelLabel="Cancel"
+        confirmLabel={t("data.replaceConfirm")}
+        cancelLabel={t("common:actions.cancel")}
         variant="danger"
         icon={<Upload size={18} strokeWidth={2} />}
         isLoading={importMutation.isPending}
@@ -1324,20 +1338,16 @@ export function SettingsModal({
         isOpen={showDeletePersonalConfirm}
         onClose={() => setShowDeletePersonalConfirm(false)}
         onConfirm={() => deletePersonalMutation.mutate()}
-        title="Delete personal workspace?"
+        title={t("data.deleteTitle")}
         description={
-          <>
-            This permanently removes{" "}
-            <span className="text-foreground font-medium">
-              every personal site, network, Wi-Fi, host, interface, label and
-              cluster
-            </span>{" "}
-            you own. Your account stays active and any tenant workspaces you
-            belong to are unaffected. This cannot be undone.
-          </>
+          <Trans
+            t={t}
+            i18nKey="data.deleteBody"
+            components={{ b: <span className="text-foreground font-medium" /> }}
+          />
         }
-        confirmLabel="Delete everything"
-        cancelLabel="Cancel"
+        confirmLabel={t("data.deleteConfirm")}
+        cancelLabel={t("common:actions.cancel")}
         variant="danger"
         icon={<Trash2 size={18} strokeWidth={2} />}
         isLoading={deletePersonalMutation.isPending}

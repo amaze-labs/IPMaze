@@ -1,1 +1,109 @@
-{}
+{
+  "roles": {
+    "admin": "Admin",
+    "manager": "Manager",
+    "viewer": "Viewer"
+  },
+  "settings": {
+    "title": "Workspace settings",
+    "context": "{{name}} · your role <b>{{role}}</b>",
+    "loadError": "Couldn't load this workspace. You may no longer be a member.",
+    "tabsLabel": "Workspace settings tabs",
+    "tabs": {
+      "general": "General",
+      "members": "Members",
+      "tokens": "Tokens",
+      "backup": "Backup",
+      "audit": "Audit log",
+      "danger": "Danger"
+    },
+    "details": "Details",
+    "optionalSuffix": "(optional)",
+    "saveChanges": "Save changes",
+    "addMember": "Add member",
+    "identifier": "Username or email",
+    "members": "Members",
+    "you": "(you)",
+    "roleFor": "Role for {{username}}",
+    "remove": "Remove {{username}}",
+    "leave": {
+      "title": "Leave this workspace",
+      "lastAdmin": "You're the last admin — promote someone else first.",
+      "hint": "You'll lose access to this workspace's resources.",
+      "button": "Leave tenant",
+      "confirmTitle": "Leave {{name}}?",
+      "confirmDescription": "You'll need to be re-invited to regain access to this workspace."
+    },
+    "convert": {
+      "title": "Convert to personal",
+      "hint": "Moves all data into your personal workspace and dissolves the tenant. Requires an empty personal workspace.",
+      "confirmTitle": "Convert {{name}} to personal?",
+      "confirmDescription": "All of this tenant's data moves into <b>your personal workspace</b>, then the tenant is dissolved: <b>every other member is removed and all service-account tokens are deleted</b>. Your personal workspace must be empty first. This cannot be undone."
+    },
+    "delete": {
+      "title": "Delete this workspace",
+      "hint": "Permanently removes the tenant and every resource in it.",
+      "button": "Delete tenant",
+      "confirmTitle": "Delete {{name}}?",
+      "confirmDescription": "This permanently deletes the tenant and <b>every site, network, host and other resource</b> inside it. This cannot be undone."
+    }
+  },
+  "backup": {
+    "title": "Backup & restore",
+    "intro": "Export a JSON snapshot of every site, network, Wi-Fi, host, interface and label in <name>{{name}}</name>. Importing <danger>replaces everything</danger> in this tenant — the file holds no real IDs, so it's safe to share or move between workspaces.",
+    "imported": "Imported {{sites}} sites, {{wifis}} Wi-Fi, {{labels}} labels, {{clusters}} clusters, {{networks}} networks, {{hosts}} hosts, {{interfaces}} interfaces, {{vips}} VIPs.",
+    "export": "Export to JSON",
+    "import": "Import from JSON…",
+    "notObject": "File is not a JSON object.",
+    "badSchema": "Unsupported $schema (expected \"ipmaze-export-v1\", got \"{{got}}\").",
+    "unreadable": "Could not read the file.",
+    "noImport": "No import staged.",
+    "confirmTitle": "Replace all data in {{name}}?",
+    "confirmDescription": "This permanently deletes <b>every site, network, host and other resource</b> currently in this tenant and replaces it with the file's contents. This cannot be undone.",
+    "confirmLabel": "Replace data"
+  },
+  "tokens": {
+    "title": "Service accounts & API tokens",
+    "intro": "Long-lived tokens for automation, CLIs and agents. Each carries the chosen role within <b>this tenant only</b> and acts as a service account — not a user.",
+    "nameLabel": "Token name",
+    "namePlaceholder": "Name (e.g. backup-script)",
+    "roleLabel": "Token role",
+    "create": "Create token",
+    "ready": "<b>{{name}}</b> is ready. Copy it now — you won't see it again.",
+    "copyKind": "token for {{name}}",
+    "empty": "No tokens yet. Create one above to let automation act in this tenant.",
+    "meta": "Created {{created}} · Last used {{lastUsed}}",
+    "never": "never",
+    "revoke": "Revoke {{name}}",
+    "revokeTitle": "Revoke <mono>{{name}}</mono>?",
+    "revokeDescription": "Any automation using this token will immediately stop working. Resources it already created are <b>not</b> deleted. This cannot be undone.",
+    "revokeConfirm": "Revoke token"
+  },
+  "audit": {
+    "title": "Audit log",
+    "intro": "Read-only activity for this tenant. Account-level events (logins, password & API-token changes) by <b>members of this tenant</b> appear here too.",
+    "category": "Category",
+    "categories": {
+      "security": "security",
+      "application": "application"
+    },
+    "action": "Action",
+    "allActions": "All actions",
+    "from": "From",
+    "fromAria": "From date",
+    "to": "To",
+    "toAria": "To date",
+    "pageSize": "Page size",
+    "perPage": "Per page",
+    "loadError": "Couldn't load the audit log.",
+    "empty": "No events match these filters.",
+    "time": "Time",
+    "actor": "Actor",
+    "target": "Target",
+    "statusIp": "Status / IP",
+    "serviceAccount": "service account",
+    "range": "{{start}}–{{end}} of {{total}}",
+    "previousPage": "Previous page",
+    "nextPage": "Next page"
+  }
+}

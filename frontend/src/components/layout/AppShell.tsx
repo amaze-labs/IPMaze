@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, Outlet, useLocation } from "react-router-dom";
 import { Menu, Search } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 import { OfflineBanner } from "./OfflineBanner";
 import { Sidebar } from "./Sidebar";
@@ -20,6 +21,7 @@ export function AppShell() {
 }
 
 function AppShellInner() {
+  const { t } = useTranslation("layout");
   const { fullBleed } = usePageLayout();
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -77,15 +79,15 @@ function AppShellInner() {
           <button
             type="button"
             onClick={() => setMobileNavOpen(true)}
-            aria-label="Open menu"
+            aria-label={t("shell.openMenu")}
             className="w-10 h-10 rounded-xl flex items-center justify-center text-default-500 hover:text-foreground hover:bg-foreground/[0.06] transition-colors"
           >
             <Menu size={20} />
           </button>
-          <Link to="/" aria-label="IPMaze home" className="flex items-center gap-2.5 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+          <Link to="/" aria-label={t("shell.home")} className="flex items-center gap-2.5 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
             <img
               src="/logo.svg"
-              alt="IPMaze logo"
+              alt={t("shell.logoAlt")}
               className="w-8 h-8 rounded-lg object-cover ring-1 ring-foreground/10"
             />
             <p className="text-sm font-semibold tracking-tight">IPMaze</p>
@@ -94,7 +96,7 @@ function AppShellInner() {
           <button
             type="button"
             onClick={() => setSearchOpen(true)}
-            aria-label="Open global search"
+            aria-label={t("shell.openSearch")}
             className="ml-auto w-10 h-10 rounded-xl flex items-center justify-center text-default-500 hover:text-foreground hover:bg-foreground/[0.06] transition-colors"
           >
             <Search size={19} />
