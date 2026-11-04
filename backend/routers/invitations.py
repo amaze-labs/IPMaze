@@ -4,10 +4,11 @@ from datetime import datetime, timezone
 from typing import Optional
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi import APIRouter, Depends, Request, Response
 from sqlmodel import Session, delete, select
 
 import invitations
+from api_errors import api_error
 from audit import record_audit, request_fields
 from dependencies import (
     assert_password_compliant,
@@ -32,8 +33,8 @@ from rate_limit import client_ip, enforce, invitation_token_limiter, register_li
 
 router = APIRouter(tags=["invitations"])
 
-_INVALID = "This invitation is invalid or has expired."
-_NOT_FOUND = "Invitation not found"
+_INVALID = "invitation_invalid"
+_NOT_FOUND = "invitation_not_found"
 
 
 def _now() -> datetime:
@@ -73,17 +74,17 @@ def _audit(
     request.state.audit_handled = True
 
 
-def _claim(session: Session, inv: TenantInvitation, status: int, detail: str) -> None:
+def _claim(session: Session, inv: TenantInvitation, code: str) -> None:
     """Consume the invitation: a DELETE whose row count says whether THIS
     request got it. Two requests can both have read the row; only one
-    deletes it, and the other answers ``status`` before writing anything.
+    deletes it, and the other answers ``code`` before writing anything.
     Never read-then-``session.delete``: that lets both through (#304)."""
     claimed = session.exec(
         delete(TenantInvitation).where(TenantInvitation.id == inv.id)
     ).rowcount
     if claimed != 1:
         session.rollback()
-        raise HTTPException(status_code=status, detail=detail)
+        raise api_error(code)
 
 
 def _accept(
@@ -93,8 +94,7 @@ def _accept(
     user_id: UUID,
     username: str,
     *,
-    status: int = 400,
-    detail: str = _INVALID,
+    code: str = _INVALID,
 ) -> dict:
     """Claim the invitation, then join the workspace with its role (unless
     already a member) and audit it, all in one transaction. Shared by the
@@ -102,7 +102,7 @@ def _accept(
     only flushed, so it commits with the claim or not at all)."""
     tenant_id, role = inv.tenant_id, inv.role
     _audit(request, session, inv, "invitation.accept", user_id=user_id, label=username)
-    _claim(session, inv, status, detail)
+    _claim(session, inv, code)
     existing = session.exec(
         select(TenantMembership).where(
             TenantMembership.tenant_id == tenant_id,
@@ -125,14 +125,14 @@ def _mine_live(session: Session, invitation_id: UUID, user_id: UUID) -> TenantIn
         or inv.invitee_user_id != user_id
         or invitations._aware(inv.expires_at) <= _now()
     ):
-        raise HTTPException(status_code=404, detail=_NOT_FOUND)
+        raise api_error(_NOT_FOUND)
     return inv
 
 
 def _by_token(session: Session, token: str) -> TenantInvitation:
     inv = invitations.live_by_token(session, token, _now())
     if inv is None:
-        raise HTTPException(status_code=400, detail=_INVALID)
+        raise api_error(_INVALID)
     return inv
 
 
@@ -201,9 +201,7 @@ def accept_link(
     enforce(invitation_token_limiter, f"invite-link:ip:{client_ip(request)}")
     inv = _by_token(session, payload.token)
     if inv.invitee_user_id is not None and inv.invitee_user_id != user_data["user_id"]:
-        raise HTTPException(
-            status_code=403, detail="This invitation is for another account"
-        )
+        raise api_error("invitation_for_another_account")
     return _accept(session, request, inv, user_data["user_id"], user_data["username"])
 
 
@@ -220,15 +218,13 @@ def register_link(
     enforce(invitation_token_limiter, f"invite-link:ip:{ip}")
     enforce(register_limiter, f"register:ip:{ip}")
     if auth_config.mode == "oidc":
-        raise HTTPException(status_code=404, detail="Not found")
+        raise api_error("path_not_found")
     inv = _by_token(session, payload.token)
     if not invitations.can_register(session, inv):
-        raise HTTPException(
-            status_code=400, detail="This invitation can't create an account"
-        )
+        raise api_error("invitation_cannot_register")
     assert_password_compliant(payload.password)
     if session.exec(select(User).where(User.username == payload.username)).first():
-        raise HTTPException(status_code=400, detail="Username already exists")
+        raise api_error("username_exists")
     user = User(
         username=payload.username,
         password_hash=get_password_hash(payload.password),
@@ -263,7 +259,7 @@ def decline_link(
         request, session, inv, "invitation.decline",
         label=inv.identifier, actor_label="link holder",
     )
-    _claim(session, inv, 400, _INVALID)
+    _claim(session, inv, _INVALID)
     session.commit()
     return {"message": "Invitation declined", "tenant_id": str(tenant_id)}
 
@@ -278,7 +274,7 @@ def accept_invitation(
     inv = _mine_live(session, invitation_id, user_data["user_id"])
     return _accept(
         session, request, inv, user_data["user_id"], user_data["username"],
-        status=404, detail=_NOT_FOUND,
+        code=_NOT_FOUND,
     )
 
 
@@ -295,6 +291,6 @@ def decline_invitation(
         request, session, inv, "invitation.decline",
         user_id=user_data["user_id"], label=user_data["username"],
     )
-    _claim(session, inv, 404, _NOT_FOUND)
+    _claim(session, inv, _NOT_FOUND)
     session.commit()
     return {"message": "Invitation declined", "tenant_id": str(tenant_id)}
