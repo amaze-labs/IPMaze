@@ -1,4 +1,39 @@
 """Error codes: auth area (#332). See api_errors/__init__.py."""
 
 ERRORS: dict[str, tuple[int | None, str]] = {
+    # ---- routers/users.py -------------------------------------------------
+    # Resource not-found shared with mfa.py and tenants.py.
+    "user_not_found": (404, "User not found"),
+    "registration_managed_by_idp": (403, "Registration is disabled (managed by your identity provider)"),
+    "registration_disabled": (403, "Registration is disabled."),
+    "username_exists": (400, "Username already exists"),
+    "password_login_disabled": (403, "Password login is disabled (use Sign in with SSO)"),
+    "login_failed": (401, "User not found or incorrect password"),
+    "not_your_account": (403, "Forbidden"),
+    "profile_managed_by_org": (403, "Profile changes are disabled (managed by your organization)"),
+    "current_password_required_email": (403, "Enter your current password to change the email"),
+    "current_password_required_delete": (403, "Enter your current password to delete the account"),
+    "current_password_incorrect": (403, "Current password is incorrect"),
+    "default_tenant_not_member": (422, "Not a member of that tenant"),
+    "hide_personal_needs_default": (422, "Pick a workspace as the default before hiding Personal"),
+    "personal_workspace_not_empty": (409, "Empty your personal workspace first"),
+    "username_taken": (409, "Username already taken"),
+    "password_change_managed_by_idp": (403, "Password change is disabled (managed by your identity provider)"),
+    "old_password_incorrect": (401, "Old password is incorrect"),
+    "api_token_not_found": (404, "API token not found"),
+    # ---- routers/mfa.py ---------------------------------------------------
+    "mfa_managed_by_idp": (403, "Two-factor authentication is managed by your identity provider"),
+    "mfa_local_only": (403, "Two-factor authentication is only available for local accounts"),
+    "mfa_password_incorrect": (401, "Password is incorrect"),
+    "mfa_already_enabled_turn_off_first": (
+        409,
+        "Two-factor authentication is already enabled — turn it off first",
+    ),
+    "mfa_already_enabled": (409, "Two-factor authentication is already enabled"),
+    "mfa_setup_required": (400, "Start with /api/users/me/mfa/setup"),
+    "mfa_not_enabled": (409, "Two-factor authentication is not enabled"),
+    "mfa_invalid_code": (401, "Invalid code"),
+    "mfa_challenge_expired": (401, "MFA challenge expired — sign in again"),
+    # ---- routers/password_reset.py ----------------------------------------
+    "password_reset_link_invalid": (400, "This reset link is invalid or has expired. Request a new one."),
 }

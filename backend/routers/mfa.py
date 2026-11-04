@@ -24,9 +24,10 @@ from datetime import datetime, timezone
 from typing import Optional
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi import APIRouter, Depends, Request, Response
 from sqlmodel import Session
 
+from api_errors import api_error
 from audit import record_account_event
 from dependencies import (
     auth_config,
@@ -65,10 +66,6 @@ log = get_logger("mfa")
 
 router = APIRouter()
 
-INVALID_CODE = "Invalid code"
-MFA_CHALLENGE_EXPIRED = "MFA challenge expired — sign in again"
-
-
 # ---------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------
@@ -78,19 +75,13 @@ def _manageable_user(
 ) -> User:
     """The caller's User row, or 403 when MFA can't be managed here."""
     if auth_config.mode == "oidc":
-        raise HTTPException(
-            status_code=403,
-            detail="Two-factor authentication is managed by your identity provider",
-        )
+        raise api_error("mfa_managed_by_idp")
     require_browser_session(http_request, "mfa_browser_only")
     user = session.get(User, user_data["user_id"])
     if user is None:
-        raise HTTPException(status_code=404, detail="User not found")
+        raise api_error("user_not_found")
     if not user.password_hash:
-        raise HTTPException(
-            status_code=403,
-            detail="Two-factor authentication is only available for local accounts",
-        )
+        raise api_error("mfa_local_only")
     return user
 
 
@@ -100,7 +91,7 @@ def _throttle_manage(user: User) -> None:
 
 def _require_password(user: User, password: str) -> None:
     if not verify_password(password, user.password_hash):
-        raise HTTPException(status_code=401, detail="Password is incorrect")
+        raise api_error("mfa_password_incorrect")
 
 
 def _verify_any(user: User, code: str) -> Optional[str]:
@@ -167,10 +158,7 @@ def mfa_setup(
     user = _manageable_user(http_request, session, user_data)
     _throttle_manage(user)
     if user.mfa_enabled:
-        raise HTTPException(
-            status_code=409,
-            detail="Two-factor authentication is already enabled — turn it off first",
-        )
+        raise api_error("mfa_already_enabled_turn_off_first")
     _require_password(user, request.password)
     user.mfa_secret = generate_secret()
     session.add(user)
@@ -194,16 +182,12 @@ def mfa_enable(
     user = _manageable_user(http_request, session, user_data)
     _throttle_manage(user)
     if user.mfa_enabled:
-        raise HTTPException(
-            status_code=409, detail="Two-factor authentication is already enabled"
-        )
+        raise api_error("mfa_already_enabled")
     if not user.mfa_secret:
-        raise HTTPException(
-            status_code=400, detail="Start with /api/users/me/mfa/setup"
-        )
+        raise api_error("mfa_setup_required")
     step = verify_totp(user.mfa_secret, request.code, None)
     if step is None:
-        raise HTTPException(status_code=401, detail=INVALID_CODE)
+        raise api_error("mfa_invalid_code")
 
     user.mfa_enabled = True
     user.mfa_enabled_at = datetime.now(timezone.utc)
@@ -239,12 +223,10 @@ def mfa_disable(
     user = _manageable_user(http_request, session, user_data)
     _throttle_manage(user)
     if not user.mfa_enabled:
-        raise HTTPException(
-            status_code=409, detail="Two-factor authentication is not enabled"
-        )
+        raise api_error("mfa_not_enabled")
     _require_password(user, request.password)
     if _verify_any(user, request.code) is None:
-        raise HTTPException(status_code=401, detail=INVALID_CODE)
+        raise api_error("mfa_invalid_code")
     user.mfa_enabled = False
     user.mfa_enabled_at = None
     user.mfa_secret = None
@@ -272,12 +254,10 @@ def mfa_regenerate_recovery_codes(
     user = _manageable_user(http_request, session, user_data)
     _throttle_manage(user)
     if not user.mfa_enabled:
-        raise HTTPException(
-            status_code=409, detail="Two-factor authentication is not enabled"
-        )
+        raise api_error("mfa_not_enabled")
     step = verify_totp(user.mfa_secret, request.code, user.mfa_last_used_step)
     if step is None:
-        raise HTTPException(status_code=401, detail=INVALID_CODE)
+        raise api_error("mfa_invalid_code")
     user.mfa_last_used_step = step
     codes = _issue_recovery_codes(user)
     session.add(user)
@@ -310,7 +290,7 @@ def login_mfa(
     token = http_request.cookies.get(MFA_PENDING_COOKIE)
     payload = decode_pending_token(token) if token else None
     if payload is None:
-        raise HTTPException(status_code=401, detail=MFA_CHALLENGE_EXPIRED)
+        raise api_error("mfa_challenge_expired")
     enforce(mfa_login_user_limiter, f"mfa:user:{payload['user_id']}")
 
     try:
@@ -324,7 +304,7 @@ def login_mfa(
         or not user.mfa_enabled
         or payload.get("sv") != user.session_version
     ):
-        raise HTTPException(status_code=401, detail=MFA_CHALLENGE_EXPIRED)
+        raise api_error("mfa_challenge_expired")
 
     method = _verify_any(user, request.code)
     if method is None:
@@ -334,7 +314,7 @@ def login_mfa(
             actor_user_id=user.id, actor_label=user.username,
         )
         session.commit()
-        raise HTTPException(status_code=401, detail=INVALID_CODE)
+        raise api_error("mfa_invalid_code")
 
     session.add(user)  # last-used step / consumed recovery code
     record_account_event(

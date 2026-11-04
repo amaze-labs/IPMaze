@@ -9,12 +9,13 @@ from __future__ import annotations
 
 import datetime as dt
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, Request
 from pydantic import BaseModel
 from sqlmodel import Session
 
 import mailer
 import password_reset as pr
+from api_errors import api_error
 from audit import record_account_event
 from dependencies import assert_password_compliant, auth_config, get_password_hash, get_session
 from logging_config import get_logger
@@ -44,7 +45,7 @@ class ResetConfirm(BaseModel):
 
 def _require_enabled() -> None:
     if auth_config.mode == "oidc" or not mailer.configured():
-        raise HTTPException(status_code=404, detail="Not Found")
+        raise api_error("path_not_found")
 
 
 @router.post("/api/auth/password-reset/request", tags=["auth"])
@@ -95,10 +96,7 @@ def confirm_password_reset(
     now = dt.datetime.now(dt.timezone.utc)
     user = pr.lookup(session, body.token, now)
     if user is None:
-        raise HTTPException(
-            status_code=400,
-            detail="This reset link is invalid or has expired. Request a new one.",
-        )
+        raise api_error("password_reset_link_invalid")
     assert_password_compliant(body.new_password)
     user.password_hash = get_password_hash(body.new_password)
     user.session_version += 1

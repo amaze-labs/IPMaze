@@ -9,7 +9,7 @@ is currently active. Tenant data is never touched here.
 
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, Request
 from sqlmodel import Session, select, update as sql_update
 
 from models import (
@@ -29,6 +29,7 @@ from models import (
     Wifi,
 )
 from dependencies import get_session, verify_jwt, workspace_admin_session
+from api_errors import api_error
 from audit import record_audit, request_fields
 from logging_config import get_logger
 from routers._personal import personal_workspace_is_empty
@@ -196,7 +197,7 @@ def convert_tenant_to_personal(
 
     tenant = session.get(Tenant, tenant_id)
     if tenant is None:
-        raise HTTPException(status_code=404, detail="Tenant not found")
+        raise api_error("tenant_not_found")
 
     membership = session.exec(
         select(TenantMembership).where(
@@ -205,17 +206,12 @@ def convert_tenant_to_personal(
         )
     ).first()
     if membership is None or membership.role != ROLE_ADMIN:
-        raise HTTPException(
-            status_code=403, detail="This action requires the tenant admin role"
-        )
+        raise api_error("admin_required")
 
     # Personal workspace must be empty — the tenant's rows are about to occupy
     # it, and mixing would risk silent unique-constraint collisions.
     if not personal_workspace_is_empty(session, user_id):
-        raise HTTPException(
-            status_code=409,
-            detail="Empty your personal workspace before converting",
-        )
+        raise api_error("personal_workspace_not_empty_convert")
 
     # Subnet pre-scan: tenant subnet uniqueness is NOT DB-enforced (a CIDR
     # can't be auto-renamed), so legacy data may hold in-tenant duplicate
@@ -227,14 +223,7 @@ def convert_tenant_to_personal(
     ).all()
     dup_subnets = sorted({s for s in subnets if subnets.count(s) > 1})
     if dup_subnets:
-        raise HTTPException(
-            status_code=409,
-            detail=(
-                "This tenant has duplicate subnets that can't be merged into "
-                "your personal workspace. Resolve them first: "
-                + ", ".join(dup_subnets)
-            ),
-        )
+        raise api_error("tenant_duplicate_subnets", subnets=", ".join(dup_subnets))
 
     # Reassign every tenant row to the caller's personal scope. With the
     # guards above, no per-scope unique index can be violated here.

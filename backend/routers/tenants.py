@@ -2,7 +2,7 @@ from datetime import datetime
 from typing import Optional
 from uuid import UUID
 
-from fastapi import APIRouter, HTTPException, Depends, Query, Request
+from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy import and_, or_
 from sqlmodel import Session, select, func
 
@@ -35,6 +35,7 @@ from dependencies import (
     verify_jwt,
     workspace_admin_session,
 )
+from api_errors import api_error
 from audit import record_audit, request_fields
 
 # Every endpoint requires an authenticated caller. Note: tenant-management
@@ -66,12 +67,10 @@ def _require_member(
     """Resolve the tenant (404 if missing) and the caller's membership
     (403 if not a member). Returns the membership."""
     if not session.get(Tenant, tenant_id):
-        raise HTTPException(status_code=404, detail="Tenant not found")
+        raise api_error("tenant_not_found")
     membership = _load_membership(session, tenant_id, user_id)
     if membership is None:
-        raise HTTPException(
-            status_code=403, detail="You are not a member of this tenant"
-        )
+        raise api_error("not_a_member")
     return membership
 
 
@@ -81,9 +80,7 @@ def _require_admin(
     """Like `_require_member`, but additionally require the admin role."""
     membership = _require_member(session, tenant_id, user_id)
     if membership.role != ROLE_ADMIN:
-        raise HTTPException(
-            status_code=403, detail="This action requires the tenant admin role"
-        )
+        raise api_error("admin_required")
     return membership
 
 
@@ -190,11 +187,9 @@ def read_tenant(
 ):
     tenant = session.get(Tenant, tenant_id)
     if not tenant:
-        raise HTTPException(status_code=404, detail="Tenant not found")
+        raise api_error("tenant_not_found")
     if _load_membership(session, tenant_id, user_data["user_id"]) is None:
-        raise HTTPException(
-            status_code=403, detail="You are not a member of this tenant"
-        )
+        raise api_error("not_a_member")
     return tenant
 
 
@@ -321,21 +316,13 @@ def add_member(
                 select(User).where(User.email == normalized).limit(2)
             ).all()
             if len(matches) > 1:
-                raise HTTPException(
-                    status_code=409,
-                    detail=(
-                        "Multiple accounts share this email; "
-                        "use the username."
-                    ),
-                )
+                raise api_error("email_ambiguous")
             user = matches[0] if matches else None
     if user is None:
-        raise HTTPException(status_code=404, detail="User not found")
+        raise api_error("user_not_found")
 
     if _load_membership(session, tenant_id, user.id) is not None:
-        raise HTTPException(
-            status_code=409, detail="User is already a member of this tenant"
-        )
+        raise api_error("already_a_member")
 
     membership = TenantMembership(
         tenant_id=tenant_id, user_id=user.id, role=payload.role
@@ -379,17 +366,14 @@ def update_member_role(
 
     membership = _load_membership(session, tenant_id, member_user_id)
     if membership is None:
-        raise HTTPException(status_code=404, detail="Member not found")
+        raise api_error("member_not_found")
 
     if (
         membership.role == ROLE_ADMIN
         and payload.role != ROLE_ADMIN
         and _count_admins(session, tenant_id) <= 1
     ):
-        raise HTTPException(
-            status_code=409,
-            detail="A tenant must keep at least one admin",
-        )
+        raise api_error("last_admin")
 
     old_role = membership.role
     membership.role = payload.role
@@ -440,13 +424,10 @@ def remove_member(
 
     membership = _load_membership(session, tenant_id, member_user_id)
     if membership is None:
-        raise HTTPException(status_code=404, detail="Member not found")
+        raise api_error("member_not_found")
 
     if membership.role == ROLE_ADMIN and _count_admins(session, tenant_id) <= 1:
-        raise HTTPException(
-            status_code=409,
-            detail="A tenant must keep at least one admin",
-        )
+        raise api_error("last_admin")
 
     removed_role = membership.role
     removed_user = session.get(User, member_user_id)
@@ -566,7 +547,7 @@ def update_token(
 
     token = _load_token(session, tenant_id, token_id)
     if token is None:
-        raise HTTPException(status_code=404, detail="Token not found")
+        raise api_error("tenant_token_not_found")
 
     for key, value in payload.model_dump(exclude_unset=True).items():
         setattr(token, key, value)
@@ -595,7 +576,7 @@ def revoke_token(
 
     token = _load_token(session, tenant_id, token_id)
     if token is None:
-        raise HTTPException(status_code=404, detail="Token not found")
+        raise api_error("tenant_token_not_found")
 
     _audit_tenant_event(
         request, session, user_data,

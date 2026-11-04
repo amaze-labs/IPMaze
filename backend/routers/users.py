@@ -2,9 +2,10 @@ from typing import Optional
 from uuid import UUID
 
 import jwt
-from fastapi import APIRouter, Body, Depends, HTTPException, Request, Response
+from fastapi import APIRouter, Body, Depends, Request, Response
 from sqlmodel import Session, select
 
+from api_errors import api_error
 from models import (
     User,
     UserRead,
@@ -72,11 +73,11 @@ router = APIRouter()
 _DUMMY_PASSWORD_HASH = get_password_hash("ipmaze-timing-equalizer")
 
 
-def _reject_in_oidc_mode(detail: str) -> None:
+def _reject_in_oidc_mode(code: str) -> None:
     """Raise 403 when AUTH_MODE=oidc. Local-auth-only endpoints call this
     at the top so they're a no-op when the IdP owns identity."""
     if auth_config.mode == "oidc":
-        raise HTTPException(status_code=403, detail=detail)
+        raise api_error(code)
 
 
 def _reject_oidc_managed_profile_changes(user_db: User, update_data: dict) -> None:
@@ -92,13 +93,10 @@ def _reject_oidc_managed_profile_changes(user_db: User, update_data: dict) -> No
         if field in update_data and update_data[field] != getattr(user_db, field)
     ]
     if changed_fields:
-        raise HTTPException(
-            status_code=403,
-            detail="Profile changes are disabled (managed by your organization)",
-        )
+        raise api_error("profile_managed_by_org")
 
 
-def _require_current_password(user: User, password: Optional[str], what: str) -> None:
+def _require_current_password(user: User, password: Optional[str], missing_code: str) -> None:
     """403 unless `password` is this local account's current one (#306).
     Moving the email (where password recovery goes) or deleting the account
     from a session someone else holds for a minute must not be enough. An
@@ -107,12 +105,10 @@ def _require_current_password(user: User, password: Optional[str], what: str) ->
     if not user.password_hash:
         return
     if not password:
-        raise HTTPException(
-            status_code=403, detail=f"Enter your current password to {what}"
-        )
+        raise api_error(missing_code)
     enforce(account_reauth_limiter, f"reauth:{user.id}")
     if not verify_password(password, user.password_hash):
-        raise HTTPException(status_code=403, detail="Current password is incorrect")
+        raise api_error("current_password_incorrect")
 
 
 def _to_user_read(session: Session, user: User) -> UserRead:
@@ -223,16 +219,14 @@ def register(
     http_request: Request,
     session: Session = Depends(get_session),
 ) -> dict:
-    _reject_in_oidc_mode(
-        "Registration is disabled (managed by your identity provider)"
-    )
+    _reject_in_oidc_mode("registration_managed_by_idp")
     if not REGISTRATION_ENABLED:
-        raise HTTPException(status_code=403, detail="Registration is disabled.")
+        raise api_error("registration_disabled")
     enforce(register_limiter, f"register:ip:{client_ip(http_request)}")
     assert_password_compliant(request.password)
     statement = select(User).where(User.username == request.username)
     if session.exec(statement).first():
-        raise HTTPException(status_code=400, detail="Username already exists")
+        raise api_error("username_exists")
 
     user = User(
         username=request.username,
@@ -254,9 +248,7 @@ def login(
     http_request: Request,
     session: Session = Depends(get_session),
 ) -> dict:
-    _reject_in_oidc_mode(
-        "Password login is disabled (use Sign in with SSO)"
-    )
+    _reject_in_oidc_mode("password_login_disabled")
     # Two buckets: per client IP (one box spraying many accounts) and per
     # username across IPs (a distributed spray against one account). Both
     # count every attempt, successful or not — 5/min is far above any
@@ -287,7 +279,7 @@ def login(
             metadata={"ip": http_request.client.host if http_request.client else None},
         )
         session.commit()
-        raise HTTPException(status_code=401, detail="User not found or incorrect password")
+        raise api_error("login_failed")
 
     if user.mfa_enabled:
         # Password accepted, second factor still due: NO session yet. The
@@ -379,9 +371,9 @@ def update_user(
 ):
     user_db = session.get(User, user_id)
     if not user_db:
-        raise HTTPException(status_code=404, detail="User not found")
+        raise api_error("user_not_found")
     if user_db.id != user_data["user_id"]:
-        raise HTTPException(status_code=403, detail="Forbidden")
+        raise api_error("not_your_account")
 
     update_data = user.model_dump(exclude_unset=True)
     current_password = update_data.pop("current_password", None)
@@ -395,7 +387,7 @@ def update_user(
     ):
         require_browser_session(http_request, "account_identity_browser_only")
     if "email" in update_data and update_data["email"] != user_db.email:
-        _require_current_password(user_db, current_password, "change the email")
+        _require_current_password(user_db, current_password, "current_password_required_email")
 
     # Default workspace: None clears it (Personal); a non-null id must name a
     # tenant the caller currently belongs to. We check membership rather than
@@ -410,9 +402,7 @@ def update_user(
                 )
             ).first()
             if membership is None:
-                raise HTTPException(
-                    status_code=422, detail="Not a member of that tenant"
-                )
+                raise api_error("default_tenant_not_member")
 
     # Hiding Personal (#294). Checked against the default AFTER this update,
     # so one PUT can hide it and move the default to a tenant together.
@@ -423,14 +413,9 @@ def update_user(
             "default_tenant_id", user_db.default_tenant_id
         )
         if default_after is None:
-            raise HTTPException(
-                status_code=422,
-                detail="Pick a workspace as the default before hiding Personal",
-            )
+            raise api_error("hide_personal_needs_default")
         if not personal_workspace_is_empty(session, user_db.id):
-            raise HTTPException(
-                status_code=409, detail="Empty your personal workspace first"
-            )
+            raise api_error("personal_workspace_not_empty")
     elif "default_tenant_id" in update_data and update_data["default_tenant_id"] is None:
         # Personal as the default means Personal on screen.
         update_data["hide_personal_workspace"] = False
@@ -442,7 +427,7 @@ def update_user(
             select(User).where(User.username == new_username)
         ).first()
         if existing is not None:
-            raise HTTPException(status_code=409, detail="Username already taken")
+            raise api_error("username_taken")
 
     for key, value in update_data.items():
         setattr(user_db, key, value)
@@ -461,7 +446,7 @@ def read_me(
 ):
     user = session.get(User, user_data["user_id"])
     if not user:
-        raise HTTPException(status_code=404, detail="User not found")
+        raise api_error("user_not_found")
     return _to_user_read(session, user)
 
 
@@ -473,12 +458,10 @@ def change_my_password(
     session: Session = Depends(get_session),
     user_data: dict = Depends(verify_jwt),
 ):
-    _reject_in_oidc_mode(
-        "Password change is disabled (managed by your identity provider)"
-    )
+    _reject_in_oidc_mode("password_change_managed_by_idp")
     user_db = session.get(User, user_data["user_id"])
     if not user_db:
-        raise HTTPException(status_code=404, detail="User not found")
+        raise api_error("user_not_found")
 
     if not user_db.password_hash or not verify_password(
         request.old_password, user_db.password_hash
@@ -487,7 +470,7 @@ def change_my_password(
             "Failed password change (wrong old password) for user_id=%s",
             user_db.id,
         )
-        raise HTTPException(status_code=401, detail="Old password is incorrect")
+        raise api_error("old_password_incorrect")
 
     # Old password is correct → only now enforce the new-password policy,
     # so a wrong old-password attempt can't be used to enumerate the rules.
@@ -536,7 +519,7 @@ def logout_all_sessions(
     affected — revoke those from Settings → API tokens."""
     user_db = session.get(User, user_data["user_id"])
     if not user_db:
-        raise HTTPException(status_code=404, detail="User not found")
+        raise api_error("user_not_found")
     user_db.session_version += 1
     session.add(user_db)
     _audit_account(
@@ -565,7 +548,7 @@ def _token_read(tok: UserApiToken) -> UserApiTokenRead:
 def _my_token(session: Session, user_id: UUID, token_id: UUID) -> UserApiToken:
     tok = session.get(UserApiToken, token_id)
     if tok is None or tok.user_id != user_id:
-        raise HTTPException(status_code=404, detail="API token not found")
+        raise api_error("api_token_not_found")
     return tok
 
 
@@ -690,9 +673,9 @@ def delete_me(
     user_id = user_data["user_id"]
     user_db = session.get(User, user_id)
     if not user_db:
-        raise HTTPException(status_code=404, detail="User not found")
+        raise api_error("user_not_found")
     _require_current_password(
-        user_db, body.password if body else None, "delete the account"
+        user_db, body.password if body else None, "current_password_required_delete"
     )
 
     session.delete(user_db)
