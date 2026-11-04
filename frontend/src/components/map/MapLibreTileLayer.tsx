@@ -59,6 +59,13 @@ export function MapLibreTileLayer({ styleUrl }: MapLibreTileLayerProps) {
       map.removeLayer(layer);
       return;
     }
+    // The basemap style names sprite images its sprite sheet doesn't carry
+    // (`wood-pattern`, `circle-11`): MapLibre warns once per name on every
+    // map page. Answer with a transparent pixel — what it draws anyway (#328).
+    const gl = layer.getMaplibreMap();
+    gl.on("styleimagemissing", (e: { id: string }) => {
+      if (!gl.hasImage(e.id)) gl.addImage(e.id, { width: 1, height: 1, data: new Uint8Array(4) });
+    });
     return () => {
       map.removeLayer(layer);
     };
