@@ -19,6 +19,7 @@ from pydantic import (
     model_validator,
 )
 
+from api_errors import invalid
 from db_types import UtcDateTime
 
 
@@ -131,21 +132,27 @@ PORT_MEDIA_SPEEDS: dict[str, tuple[str, ...]] = {
 PORT_POE_MEDIA = {"RJ45"}
 
 
-def port_combination_error(
-    speed: Optional[str], media: Optional[str], poe: Optional[bool]
-) -> Optional[str]:
-    """Why a port's speed / media / PoE can't go together, or None. ONE rule,
-    shared by port create, the panel save's defaults and port update."""
+def port_combination_invalid(speed: Optional[str], media: Optional[str], poe: Optional[bool]):
+    """Why a port's speed / media / PoE can't go together, as the `invalid()`
+    error to raise, or None. ONE rule, shared by port create, the panel
+    save's defaults and port update."""
     if media is None:
         return None
     if speed is not None and speed not in PORT_MEDIA_SPEEDS[media]:
-        return (
-            f"A {media} port can't run at {speed} "
-            f"(it takes {', '.join(PORT_MEDIA_SPEEDS[media])})"
+        return invalid(
+            "port_speed_media_mismatch", media=media, speed=speed, speeds=", ".join(PORT_MEDIA_SPEEDS[media])
         )
     if poe and media not in PORT_POE_MEDIA:
-        return f"PoE is copper only: a {media} port can't have it"
+        return invalid("port_poe_copper_only", media=media)
     return None
+
+
+def port_combination_error(
+    speed: Optional[str], media: Optional[str], poe: Optional[bool]
+) -> Optional[str]:
+    """`port_combination_invalid`'s sentence, or None."""
+    error = port_combination_invalid(speed, media, poe)
+    return str(error) if error else None
 # `mgmt`: the out-of-band management port, often a lone one beside the
 # data ports (drawn with its own label, never numbered on the panel).
 ALLOWED_PORT_ROLES = {"access", "uplink", "wan", "mgmt"}
@@ -245,7 +252,7 @@ def _normalize_mac(v: str) -> str:
     """Return MAC in canonical AA:BB:CC:DD:EE:FF form (raises ValueError)."""
     cleaned = v.replace("-", "").replace(":", "").replace(" ", "").upper()
     if not _MAC_HEX.fullmatch(cleaned):
-        raise ValueError("Invalid MAC address format.")
+        raise invalid("mac_invalid")
     return ":".join(cleaned[i:i + 2] for i in range(0, 12, 2))
 
 
@@ -257,13 +264,13 @@ def _normalize_vpn_endpoint(v: str) -> str:
     """
     v = v.strip()
     if not v:
-        raise ValueError("Endpoint must not be empty")
+        raise invalid("vpn_endpoint_empty")
     try:
         return _normalize_ip(v)
     except ValueError:
         pass
     if not _FQDN_RE.fullmatch(v):
-        raise ValueError("Endpoint must be a valid IP address or hostname")
+        raise invalid("vpn_endpoint_invalid")
     return v
 
 
@@ -290,10 +297,10 @@ def normalize_base64_image(v, max_chars: int, label: str):
     if v.startswith("data:"):
         comma = v.find(",")
         if comma == -1:
-            raise ValueError("Invalid data URL")
+            raise invalid("image_data_url_invalid")
         v = v[comma + 1:]
     if len(v) > max_chars:
-        raise ValueError(f"{label} payload exceeds {max_chars} characters")
+        raise invalid("image_too_large", label=label, max_chars=max_chars)
     try:
         decoded = _base64.b64decode(v, validate=True)
     except (binascii.Error, ValueError) as exc:
@@ -302,9 +309,9 @@ def normalize_base64_image(v, max_chars: int, label: str):
         # case where the input isn't bytes-like. Anything else escapes
         # — a `MemoryError` here should not be silently turned into a
         # "validation failure" hiding the actual condition.
-        raise ValueError(f"{label} must be valid base64") from exc
+        raise invalid("image_base64_invalid", label=label) from exc
     if not _is_supported_image(decoded):
-        raise ValueError(f"{label} must be a PNG, JPEG or WebP image")
+        raise invalid("image_type_unsupported", label=label)
     return v
 
 
@@ -393,14 +400,14 @@ def normalize_site_emoji(v):
     if v is None:
         return None
     if not isinstance(v, str):
-        raise ValueError("Must be a single emoji")
+        raise invalid("emoji_invalid")
     v = v.strip()
     if not v:
         return None
     if len(v) > SITE_EMOJI_MAX:
-        raise ValueError(f"Emoji must be at most {SITE_EMOJI_MAX} characters")
+        raise invalid("emoji_too_long", max_chars=SITE_EMOJI_MAX)
     if not _is_single_emoji(v):
-        raise ValueError("Must be a single emoji")
+        raise invalid("emoji_invalid")
     return v
 
 
@@ -413,13 +420,13 @@ def normalize_email_address(v):
     if v is None:
         return None
     if not isinstance(v, str):
-        raise ValueError("Email must be a string")
+        raise invalid("email_not_string")
     v = v.strip()
     if not v:
         return None
     normalized = str(_EMAIL_ADAPTER.validate_python(v))
     if len(normalized) > EMAIL_MAX:
-        raise ValueError(f"Email exceeds {EMAIL_MAX} characters")
+        raise invalid("email_too_long", max_chars=EMAIL_MAX)
     return normalized.lower()
 
 
@@ -445,7 +452,7 @@ UI_LANGUAGES = ("en", "it", "de", "fr", "es", "pt")  # pt = Brazilian Portuguese
 
 def _validate_ui_language(v):
     if v is not None and v not in UI_LANGUAGES:
-        raise ValueError(f"language must be one of {list(UI_LANGUAGES)} or null")
+        raise invalid("language_invalid", allowed=list(UI_LANGUAGES))
     return v
 
 
@@ -635,9 +642,7 @@ class TenantMembership(SQLModel, table=True):
     @classmethod
     def _validate_role(cls, v):
         if v not in ALLOWED_TENANT_ROLES:
-            raise ValueError(
-                f"role must be one of {sorted(ALLOWED_TENANT_ROLES)}"
-            )
+            raise invalid("tenant_role_invalid", allowed=sorted(ALLOWED_TENANT_ROLES))
         return v
 
 
@@ -679,9 +684,7 @@ class MemberAddRequest(BaseModel):
     @classmethod
     def _validate_role(cls, v):
         if v not in ALLOWED_TENANT_ROLES:
-            raise ValueError(
-                f"role must be one of {sorted(ALLOWED_TENANT_ROLES)}"
-            )
+            raise invalid("tenant_role_invalid", allowed=sorted(ALLOWED_TENANT_ROLES))
         return v
 
 
@@ -692,9 +695,7 @@ class MemberRoleUpdate(BaseModel):
     @classmethod
     def _validate_role(cls, v):
         if v not in ALLOWED_TENANT_ROLES:
-            raise ValueError(
-                f"role must be one of {sorted(ALLOWED_TENANT_ROLES)}"
-            )
+            raise invalid("tenant_role_invalid", allowed=sorted(ALLOWED_TENANT_ROLES))
         return v
 
 
@@ -734,9 +735,7 @@ class TenantToken(SQLModel, table=True):
     @classmethod
     def _validate_role(cls, v):
         if v not in ALLOWED_TOKEN_ROLES:
-            raise ValueError(
-                f"role must be one of {sorted(ALLOWED_TOKEN_ROLES)}"
-            )
+            raise invalid("token_role_invalid", allowed=sorted(ALLOWED_TOKEN_ROLES))
         return v
 
 
@@ -748,9 +747,7 @@ class TenantTokenCreate(BaseModel):
     @classmethod
     def _validate_role(cls, v):
         if v not in ALLOWED_TOKEN_ROLES:
-            raise ValueError(
-                f"role must be one of {sorted(ALLOWED_TOKEN_ROLES)}"
-            )
+            raise invalid("token_role_invalid", allowed=sorted(ALLOWED_TOKEN_ROLES))
         return v
 
 
@@ -782,9 +779,7 @@ class TenantTokenUpdate(BaseModel):
         if v is None:
             return v
         if v not in ALLOWED_TOKEN_ROLES:
-            raise ValueError(
-                f"role must be one of {sorted(ALLOWED_TOKEN_ROLES)}"
-            )
+            raise invalid("token_role_invalid", allowed=sorted(ALLOWED_TOKEN_ROLES))
         return v
 
 
@@ -812,7 +807,7 @@ def next_site_color(in_use) -> str:
 
 def _validate_site_color(v):
     if v is not None and v not in SITE_COLORS:
-        raise ValueError(f"color must be one of {list(SITE_COLORS)}")
+        raise invalid("site_color_invalid", allowed=list(SITE_COLORS))
     return v
 
 
@@ -864,14 +859,14 @@ class SiteBase(SQLModel):
     @classmethod
     def _validate_latitude(cls, v: float) -> float:
         if not -90 <= v <= 90:
-            raise ValueError("Latitude must be between -90 and 90")
+            raise invalid("latitude_out_of_range")
         return v
 
     @field_validator("longitude")
     @classmethod
     def _validate_longitude(cls, v: float) -> float:
         if not -180 <= v <= 180:
-            raise ValueError("Longitude must be between -180 and 180")
+            raise invalid("longitude_out_of_range")
         return v
 
     @field_validator("download_mbps", "upload_mbps")
@@ -880,7 +875,7 @@ class SiteBase(SQLModel):
         if v is None:
             return v
         if v < 0:
-            raise ValueError("Bandwidth must be non-negative")
+            raise invalid("bandwidth_negative")
         return v
 
     @field_validator("public_subnet")
@@ -891,10 +886,7 @@ class SiteBase(SQLModel):
         try:
             ip_network(v, strict=False)
         except ValueError:
-            raise ValueError(
-                "Must be a valid IPv4 CIDR (e.g. 151.45.67.0/29 or "
-                "203.0.113.42/32)"
-            )
+            raise invalid("public_subnet_invalid")
         return v
 
 
@@ -1004,21 +996,21 @@ class SiteUpdate(SQLModel):
     def _validate_speedtest_expected(cls, v):
         # Omit it to leave it alone; an explicit null would hit NOT NULL.
         if v is None:
-            raise ValueError("speedtest_expected must be true or false")
+            raise invalid("speedtest_expected_invalid")
         return v
 
     @field_validator("latitude")
     @classmethod
     def _validate_latitude(cls, v):
         if v is not None and not -90 <= v <= 90:
-            raise ValueError("Latitude must be between -90 and 90")
+            raise invalid("latitude_out_of_range")
         return v
 
     @field_validator("longitude")
     @classmethod
     def _validate_longitude(cls, v):
         if v is not None and not -180 <= v <= 180:
-            raise ValueError("Longitude must be between -180 and 180")
+            raise invalid("longitude_out_of_range")
         return v
 
     @field_validator("download_mbps", "upload_mbps")
@@ -1027,7 +1019,7 @@ class SiteUpdate(SQLModel):
         if v is None:
             return v
         if v < 0:
-            raise ValueError("Bandwidth must be non-negative")
+            raise invalid("bandwidth_negative")
         return v
 
     @field_validator("public_subnet")
@@ -1038,10 +1030,7 @@ class SiteUpdate(SQLModel):
         try:
             ip_network(v, strict=False)
         except ValueError:
-            raise ValueError(
-                "Must be a valid IPv4 CIDR (e.g. 151.45.67.0/29 or "
-                "203.0.113.42/32)"
-            )
+            raise invalid("public_subnet_invalid")
         return v
 
 
@@ -1073,15 +1062,9 @@ def validate_wifi_password_security(
     has_password = bool(password)
     has_security = bool(security)
     if has_password and not has_security:
-        raise ValueError(
-            "Security is required when a password is set: pick one of "
-            f"{sorted(ALLOWED_SECURITY)}"
-        )
+        raise invalid("wifi_security_required", allowed=sorted(ALLOWED_SECURITY))
     if has_security and not has_password:
-        raise ValueError(
-            "A password is required when a security type is set (leave "
-            "security empty for an open network)"
-        )
+        raise invalid("wifi_password_required")
 
 
 class WifiBase(SQLModel):
@@ -1095,7 +1078,7 @@ class WifiBase(SQLModel):
     @classmethod
     def _validate_ssid(cls, v: str) -> str:
         if len(v.encode("utf-8")) > 32:
-            raise ValueError("SSID must be at most 32 bytes in UTF-8")
+            raise invalid("ssid_too_long")
         return v
 
     @field_validator("band")
@@ -1106,7 +1089,7 @@ class WifiBase(SQLModel):
         bands = [b.strip() for b in v.split(",")]
         for band in bands:
             if band not in ALLOWED_BANDS:
-                raise ValueError(f"Each band must be one of {sorted(ALLOWED_BANDS)}")
+                raise invalid("wifi_band_invalid", allowed=sorted(ALLOWED_BANDS))
         return v
 
     @field_validator("security")
@@ -1115,7 +1098,7 @@ class WifiBase(SQLModel):
         if v is None:
             return v
         if v not in ALLOWED_SECURITY:
-            raise ValueError(f"Security must be one of {sorted(ALLOWED_SECURITY)}")
+            raise invalid("wifi_security_invalid", allowed=sorted(ALLOWED_SECURITY))
         return v
 
     @model_validator(mode="after")
@@ -1170,7 +1153,7 @@ class WifiUpdate(SQLModel):
     @classmethod
     def _validate_ssid(cls, v):
         if v is not None and len(v.encode("utf-8")) > 32:
-            raise ValueError("SSID must be at most 32 bytes in UTF-8")
+            raise invalid("ssid_too_long")
         return v
 
     @field_validator("band")
@@ -1181,14 +1164,14 @@ class WifiUpdate(SQLModel):
         bands = [b.strip() for b in v.split(",")]
         for band in bands:
             if band not in ALLOWED_BANDS:
-                raise ValueError(f"Each band must be one of {sorted(ALLOWED_BANDS)}")
+                raise invalid("wifi_band_invalid", allowed=sorted(ALLOWED_BANDS))
         return v
 
     @field_validator("security")
     @classmethod
     def _validate_security(cls, v):
         if v is not None and v not in ALLOWED_SECURITY:
-            raise ValueError(f"Security must be one of {sorted(ALLOWED_SECURITY)}")
+            raise invalid("wifi_security_invalid", allowed=sorted(ALLOWED_SECURITY))
         return v
 
 
@@ -1220,7 +1203,7 @@ class NetworkBase(SQLModel):
         try:
             return _normalize_ipv4_subnet(v)
         except ValueError:
-            raise ValueError("Must be a valid IPv4 CIDR")
+            raise invalid("cidr_invalid")
 
     @field_validator("gateway", "dhcp_start", "dhcp_end")
     @classmethod
@@ -1230,7 +1213,7 @@ class NetworkBase(SQLModel):
         try:
             return _normalize_ip(v)
         except ValueError:
-            raise ValueError("Invalid IP format.")
+            raise invalid("ip_format_invalid")
 
     @field_validator("dhcp_dns")
     @classmethod
@@ -1242,7 +1225,7 @@ class NetworkBase(SQLModel):
             try:
                 out.append(_normalize_ip(x))
             except ValueError:
-                raise ValueError(f"Invalid IP in dhcp_dns: {x!r}")
+                raise invalid("dhcp_dns_invalid", value=repr(x))
         return out
 
     @field_validator("vlan")
@@ -1252,23 +1235,23 @@ class NetworkBase(SQLModel):
             return v
         # 4095 is reserved by 802.1Q and 4096 doesn't fit the 12-bit VID.
         if not 1 <= v <= 4094:
-            raise ValueError("VLAN must be between 1 and 4094")
+            raise invalid("vlan_out_of_range")
         return v
 
     @model_validator(mode="after")
     def _validate_coherence(self):
         net = ip_network(self.subnet, strict=False)
         if (self.dhcp_start is None) != (self.dhcp_end is None):
-            raise ValueError("dhcp_start and dhcp_end must both be set or both be null")
+            raise invalid("dhcp_range_incomplete")
         if self.dhcp_start and self.dhcp_end:
             start_ip = ip_address(self.dhcp_start)
             end_ip = ip_address(self.dhcp_end)
             if start_ip > end_ip:
-                raise ValueError("dhcp_start must be <= dhcp_end")
+                raise invalid("dhcp_range_reversed")
             if start_ip not in net or end_ip not in net:
-                raise ValueError("DHCP range must be within the subnet")
+                raise invalid("dhcp_range_outside_subnet")
         if self.gateway and ip_address(self.gateway) not in net:
-            raise ValueError("Gateway must be within the subnet")
+            raise invalid("gateway_outside_subnet")
         return self
 
 
@@ -1356,7 +1339,7 @@ class NetworkUpdate(SQLModel):
         try:
             return _normalize_ipv4_subnet(v)
         except ValueError:
-            raise ValueError("Must be a valid IPv4 CIDR")
+            raise invalid("cidr_invalid")
 
     @field_validator("gateway", "dhcp_start", "dhcp_end")
     @classmethod
@@ -1366,7 +1349,7 @@ class NetworkUpdate(SQLModel):
         try:
             return _normalize_ip(v)
         except ValueError:
-            raise ValueError("Invalid IP format.")
+            raise invalid("ip_format_invalid")
 
     @field_validator("dhcp_dns")
     @classmethod
@@ -1378,14 +1361,14 @@ class NetworkUpdate(SQLModel):
             try:
                 out.append(_normalize_ip(x))
             except ValueError:
-                raise ValueError(f"Invalid IP in dhcp_dns: {x!r}")
+                raise invalid("dhcp_dns_invalid", value=repr(x))
         return out
 
     @field_validator("vlan")
     @classmethod
     def _validate_vlan(cls, v):
         if v is not None and not 1 <= v <= 4094:
-            raise ValueError("VLAN must be between 1 and 4094")
+            raise invalid("vlan_out_of_range")
         return v
 
 
@@ -1426,9 +1409,7 @@ class InterfaceBase(SQLModel):
     @classmethod
     def _validate_addressing(cls, v):
         if v not in ALLOWED_INTERFACE_ADDRESSING:
-            raise ValueError(
-                f"addressing must be one of {sorted(ALLOWED_INTERFACE_ADDRESSING)}"
-            )
+            raise invalid("interface_addressing_invalid", allowed=sorted(ALLOWED_INTERFACE_ADDRESSING))
         return v
 
     @field_validator("ip")
@@ -1439,7 +1420,7 @@ class InterfaceBase(SQLModel):
         try:
             return _normalize_ipv4(v)
         except ValueError:
-            raise ValueError("Must be a valid IPv4 address")
+            raise invalid("ipv4_invalid")
 
     @field_validator("mac")
     @classmethod
@@ -1545,7 +1526,7 @@ class InterfaceCreate(InterfaceBase):
         # An IP only makes sense inside a network (there's nothing to validate
         # or de-duplicate against otherwise). #67 already allows network + no-ip.
         if self.ip is not None and self.network_id is None:
-            raise ValueError("An IP requires a network")
+            raise invalid("ip_requires_network")
         return self
 
     @model_validator(mode="after")
@@ -1611,7 +1592,7 @@ class InterfaceUpdate(SQLModel):
         try:
             return _normalize_ipv4(v)
         except ValueError:
-            raise ValueError("Must be a valid IPv4 address")
+            raise invalid("ipv4_invalid")
 
     @field_validator("mac")
     @classmethod
@@ -1626,9 +1607,7 @@ class InterfaceUpdate(SQLModel):
         if v is None:
             return v
         if v not in ALLOWED_INTERFACE_ADDRESSING:
-            raise ValueError(
-                f"addressing must be one of {sorted(ALLOWED_INTERFACE_ADDRESSING)}"
-            )
+            raise invalid("interface_addressing_invalid", allowed=sorted(ALLOWED_INTERFACE_ADDRESSING))
         return v
 
 
@@ -1658,7 +1637,7 @@ class VipBase(SQLModel):
         try:
             return _normalize_ipv4(v)
         except ValueError:
-            raise ValueError("Must be a valid IPv4 address")
+            raise invalid("ipv4_invalid")
 
     @field_validator("mac")
     @classmethod
@@ -1738,7 +1717,7 @@ class VipUpdate(SQLModel):
         try:
             return _normalize_ipv4(v)
         except ValueError:
-            raise ValueError("Must be a valid IPv4 address")
+            raise invalid("ipv4_invalid")
 
     @field_validator("mac")
     @classmethod
@@ -1795,9 +1774,7 @@ class HostBase(SQLModel):
     @classmethod
     def _validate_kind(cls, v):
         if v not in ALLOWED_HOST_KINDS:
-            raise ValueError(
-                f"kind must be one of {sorted(ALLOWED_HOST_KINDS)}"
-            )
+            raise invalid("host_kind_invalid", allowed=sorted(ALLOWED_HOST_KINDS))
         return v
 
     @field_validator("role")
@@ -1808,7 +1785,7 @@ class HostBase(SQLModel):
 
 def _check_host_role(v: Optional[str]) -> Optional[str]:
     if v is not None and v not in ALLOWED_HOST_ROLES:
-        raise ValueError(f"role must be one of {list(HOST_ROLES)} or null")
+        raise invalid("host_role_invalid", allowed=list(HOST_ROLES))
     return v
 
 
@@ -1826,14 +1803,14 @@ class IpReservationBase(SQLModel):
         try:
             return _normalize_ipv4(v)
         except ValueError:
-            raise ValueError("Must be a valid IPv4 address")
+            raise invalid("ipv4_invalid")
 
     @field_validator("note")
     @classmethod
     def _strip_note(cls, v: str) -> str:
         v = v.strip()
         if not v:
-            raise ValueError("A reservation needs a note")
+            raise invalid("reservation_note_required")
         return v
 
 
@@ -1878,7 +1855,7 @@ class IpReservationUpdate(SQLModel):
     def _strip_note(cls, v: str) -> str:
         v = v.strip()
         if not v:
-            raise ValueError("A reservation needs a note")
+            raise invalid("reservation_note_required")
         return v
 
 
@@ -1986,9 +1963,7 @@ class HostUpdate(SQLModel):
         if v is None:
             return v
         if v not in ALLOWED_HOST_KINDS:
-            raise ValueError(
-                f"kind must be one of {sorted(ALLOWED_HOST_KINDS)}"
-            )
+            raise invalid("host_kind_invalid", allowed=sorted(ALLOWED_HOST_KINDS))
         return v
 
     @field_validator("role")
@@ -2200,7 +2175,7 @@ class SiteVpnCreate(SiteVpnBase):
     @model_validator(mode="after")
     def _check_distinct(self):
         if self.site_a_id == self.site_b_id:
-            raise ValueError("A VPN must connect two different sites")
+            raise invalid("vpn_same_site")
         return self
 
 
@@ -2238,7 +2213,7 @@ class SiteVpnUpdate(SQLModel):
             and self.site_b_id is not None
             and self.site_a_id == self.site_b_id
         ):
-            raise ValueError("A VPN must connect two different sites")
+            raise invalid("vpn_same_site")
         return self
 
 
@@ -2277,9 +2252,7 @@ class OverlayBase(SQLModel):
     @classmethod
     def _validate_topology(cls, v):
         if v not in ALLOWED_OVERLAY_TOPOLOGIES:
-            raise ValueError(
-                f"topology must be one of {sorted(ALLOWED_OVERLAY_TOPOLOGIES)}"
-            )
+            raise invalid("overlay_topology_invalid", allowed=sorted(ALLOWED_OVERLAY_TOPOLOGIES))
         return v
 
     @field_validator("subnet")
@@ -2290,7 +2263,7 @@ class OverlayBase(SQLModel):
         try:
             return _normalize_ipv4_subnet(v)
         except ValueError:
-            raise ValueError("Must be a valid IPv4 CIDR")
+            raise invalid("cidr_invalid")
 
 
 class Overlay(OverlayBase, table=True):
@@ -2361,9 +2334,7 @@ class OverlayUpdate(SQLModel):
         if v is None:
             return v
         if v not in ALLOWED_OVERLAY_TOPOLOGIES:
-            raise ValueError(
-                f"topology must be one of {sorted(ALLOWED_OVERLAY_TOPOLOGIES)}"
-            )
+            raise invalid("overlay_topology_invalid", allowed=sorted(ALLOWED_OVERLAY_TOPOLOGIES))
         return v
 
     @field_validator("subnet")
@@ -2374,7 +2345,7 @@ class OverlayUpdate(SQLModel):
         try:
             return _normalize_ipv4_subnet(v)
         except ValueError:
-            raise ValueError("Must be a valid IPv4 CIDR")
+            raise invalid("cidr_invalid")
 
 
 class OverlayMemberBase(SQLModel):
@@ -2398,9 +2369,7 @@ class OverlayMemberBase(SQLModel):
     @classmethod
     def _validate_kind(cls, v):
         if v not in ALLOWED_OVERLAY_MEMBER_KINDS:
-            raise ValueError(
-                f"kind must be one of {sorted(ALLOWED_OVERLAY_MEMBER_KINDS)}"
-            )
+            raise invalid("overlay_member_kind_invalid", allowed=sorted(ALLOWED_OVERLAY_MEMBER_KINDS))
         return v
 
     @field_validator("overlay_ip")
@@ -2411,7 +2380,7 @@ class OverlayMemberBase(SQLModel):
         try:
             return _normalize_ipv4(v)
         except ValueError:
-            raise ValueError("Must be a valid IPv4 address")
+            raise invalid("ipv4_invalid")
 
 
 class OverlayMember(OverlayMemberBase, table=True):
@@ -2481,9 +2450,7 @@ class OverlayMemberUpdate(SQLModel):
         if v is None:
             return v
         if v not in ALLOWED_OVERLAY_MEMBER_KINDS:
-            raise ValueError(
-                f"kind must be one of {sorted(ALLOWED_OVERLAY_MEMBER_KINDS)}"
-            )
+            raise invalid("overlay_member_kind_invalid", allowed=sorted(ALLOWED_OVERLAY_MEMBER_KINDS))
         return v
 
     @field_validator("overlay_ip")
@@ -2494,7 +2461,7 @@ class OverlayMemberUpdate(SQLModel):
         try:
             return _normalize_ipv4(v)
         except ValueError:
-            raise ValueError("Must be a valid IPv4 address")
+            raise invalid("ipv4_invalid")
 
 
 class OverlayRouteBase(SQLModel):
@@ -2516,13 +2483,13 @@ class OverlayRouteBase(SQLModel):
         try:
             return _normalize_ipv4_subnet(v)
         except ValueError:
-            raise ValueError("Must be a valid IPv4 CIDR")
+            raise invalid("cidr_invalid")
 
     @field_validator("metric")
     @classmethod
     def _validate_metric(cls, v: int) -> int:
         if not 1 <= v <= 9999:
-            raise ValueError("metric must be between 1 and 9999")
+            raise invalid("route_metric_out_of_range")
         return v
 
 
@@ -2609,7 +2576,7 @@ class OverlayRouteUpdate(SQLModel):
         try:
             return _normalize_ipv4_subnet(v)
         except ValueError:
-            raise ValueError("Must be a valid IPv4 CIDR")
+            raise invalid("cidr_invalid")
 
     @field_validator("metric")
     @classmethod
@@ -2617,7 +2584,7 @@ class OverlayRouteUpdate(SQLModel):
         if v is None:
             return v
         if not 1 <= v <= 9999:
-            raise ValueError("metric must be between 1 and 9999")
+            raise invalid("route_metric_out_of_range")
         return v
 
 
@@ -2655,14 +2622,14 @@ class PanelBlock(BaseModel):
     @model_validator(mode="after")
     def _check(self):
         if self.first > self.last:
-            raise ValueError("A block's first port must not be after its last")
+            raise invalid("panel_block_reversed")
         if self.order not in ALLOWED_PANEL_ORDERS:
-            raise ValueError(f"order must be one of {sorted(ALLOWED_PANEL_ORDERS)}")
+            raise invalid("panel_order_invalid", allowed=sorted(ALLOWED_PANEL_ORDERS))
         if self.align is not None:
             if self.align not in ALLOWED_PANEL_ALIGNS:
-                raise ValueError(f"align must be one of {sorted(ALLOWED_PANEL_ALIGNS)}")
+                raise invalid("panel_align_invalid", allowed=sorted(ALLOWED_PANEL_ALIGNS))
             if self.rows != 1:
-                raise ValueError("align only applies to a one-row block")
+                raise invalid("panel_align_multi_row")
         return self
 
 
@@ -2674,7 +2641,7 @@ class PanelLayout(BaseModel):
         spans = sorted((b.first, b.last) for b in self.blocks)
         for (_, prev_last), (first, _) in zip(spans, spans[1:]):
             if first <= prev_last:
-                raise ValueError("Two blocks cover the same port")
+                raise invalid("panel_blocks_overlap")
         return self
 
 
@@ -2692,9 +2659,7 @@ class AppliancePortDefaults(BaseModel):
         if v is None:
             return v
         if v not in ALLOWED_PORT_SPEEDS:
-            raise ValueError(
-                f"speed must be one of {sorted(ALLOWED_PORT_SPEEDS)}"
-            )
+            raise invalid("port_speed_invalid", allowed=sorted(ALLOWED_PORT_SPEEDS))
         return v
 
     @field_validator("media")
@@ -2703,16 +2668,14 @@ class AppliancePortDefaults(BaseModel):
         if v is None:
             return v
         if v not in ALLOWED_PORT_MEDIA:
-            raise ValueError(
-                f"media must be one of {sorted(ALLOWED_PORT_MEDIA)}"
-            )
+            raise invalid("port_media_invalid", allowed=sorted(ALLOWED_PORT_MEDIA))
         return v
 
     @model_validator(mode="after")
     def _check_combination(self):
-        error = port_combination_error(self.speed, self.media, self.poe)
+        error = port_combination_invalid(self.speed, self.media, self.poe)
         if error:
-            raise ValueError(error)
+            raise error
         return self
 
 
@@ -2726,7 +2689,7 @@ class AppliancePortRangeDefaults(AppliancePortDefaults):
     @model_validator(mode="after")
     def _check_range(self):
         if self.first > self.last:
-            raise ValueError("A range's first port must not be after its last")
+            raise invalid("port_range_reversed")
         return self
 
 
@@ -2757,9 +2720,7 @@ class NetworkApplianceBase(SQLModel):
     @classmethod
     def _validate_kind(cls, v):
         if v not in ALLOWED_APPLIANCE_KINDS:
-            raise ValueError(
-                f"kind must be one of {sorted(ALLOWED_APPLIANCE_KINDS)}"
-            )
+            raise invalid("appliance_kind_invalid", allowed=sorted(ALLOWED_APPLIANCE_KINDS))
         return v
 
     @field_validator("management_ip")
@@ -2770,7 +2731,7 @@ class NetworkApplianceBase(SQLModel):
         try:
             return _normalize_ip(v)
         except ValueError:
-            raise ValueError("Invalid IP address")
+            raise invalid("ip_address_invalid")
 
     @field_validator("management_mac")
     @classmethod
@@ -2840,9 +2801,7 @@ class AppliancePortBase(SQLModel):
         if v is None:
             return v
         if v not in ALLOWED_PORT_SPEEDS:
-            raise ValueError(
-                f"speed must be one of {sorted(ALLOWED_PORT_SPEEDS)}"
-            )
+            raise invalid("port_speed_invalid", allowed=sorted(ALLOWED_PORT_SPEEDS))
         return v
 
     @field_validator("media")
@@ -2851,18 +2810,14 @@ class AppliancePortBase(SQLModel):
         if v is None:
             return v
         if v not in ALLOWED_PORT_MEDIA:
-            raise ValueError(
-                f"media must be one of {sorted(ALLOWED_PORT_MEDIA)}"
-            )
+            raise invalid("port_media_invalid", allowed=sorted(ALLOWED_PORT_MEDIA))
         return v
 
     @field_validator("role")
     @classmethod
     def _validate_role(cls, v):
         if v not in ALLOWED_PORT_ROLES:
-            raise ValueError(
-                f"role must be one of {sorted(ALLOWED_PORT_ROLES)}"
-            )
+            raise invalid("port_role_invalid", allowed=sorted(ALLOWED_PORT_ROLES))
         return v
 
 
@@ -2905,9 +2860,9 @@ class AppliancePortCreate(AppliancePortBase):
     # before #295 (or imported) with an impossible combination must still read.
     @model_validator(mode="after")
     def _check_combination(self):
-        error = port_combination_error(self.speed, self.media, self.poe)
+        error = port_combination_invalid(self.speed, self.media, self.poe)
         if error:
-            raise ValueError(error)
+            raise error
         return self
 
 
@@ -2936,9 +2891,7 @@ class AppliancePortUpdate(SQLModel):
         if v is None:
             return v
         if v not in ALLOWED_PORT_SPEEDS:
-            raise ValueError(
-                f"speed must be one of {sorted(ALLOWED_PORT_SPEEDS)}"
-            )
+            raise invalid("port_speed_invalid", allowed=sorted(ALLOWED_PORT_SPEEDS))
         return v
 
     @field_validator("media")
@@ -2947,9 +2900,7 @@ class AppliancePortUpdate(SQLModel):
         if v is None:
             return v
         if v not in ALLOWED_PORT_MEDIA:
-            raise ValueError(
-                f"media must be one of {sorted(ALLOWED_PORT_MEDIA)}"
-            )
+            raise invalid("port_media_invalid", allowed=sorted(ALLOWED_PORT_MEDIA))
         return v
 
     @field_validator("role")
@@ -2958,9 +2909,7 @@ class AppliancePortUpdate(SQLModel):
         if v is None:
             return v
         if v not in ALLOWED_PORT_ROLES:
-            raise ValueError(
-                f"role must be one of {sorted(ALLOWED_PORT_ROLES)}"
-            )
+            raise invalid("port_role_invalid", allowed=sorted(ALLOWED_PORT_ROLES))
         return v
 
 
@@ -3010,17 +2959,13 @@ class Bond(SQLModel, table=True):
     @classmethod
     def _validate_mode(cls, v):
         if v not in ALLOWED_BOND_MODES:
-            raise ValueError(
-                f"mode must be one of {sorted(ALLOWED_BOND_MODES)}"
-            )
+            raise invalid("bond_mode_invalid", allowed=sorted(ALLOWED_BOND_MODES))
         return v
 
     @model_validator(mode="after")
     def _check_parent(self):
         if (self.appliance_id is None) == (self.host_id is None):
-            raise ValueError(
-                "Exactly one of appliance_id or host_id must be set"
-            )
+            raise invalid("bond_parent_required")
         return self
 
 
@@ -3043,9 +2988,7 @@ class BondCreate(BaseModel):
     @classmethod
     def _validate_mode(cls, v):
         if v not in ALLOWED_BOND_MODES:
-            raise ValueError(
-                f"mode must be one of {sorted(ALLOWED_BOND_MODES)}"
-            )
+            raise invalid("bond_mode_invalid", allowed=sorted(ALLOWED_BOND_MODES))
         return v
 
     @field_validator("ip")
@@ -3056,14 +2999,12 @@ class BondCreate(BaseModel):
         try:
             return _normalize_ipv4(v)
         except ValueError:
-            raise ValueError("Must be a valid IPv4 address")
+            raise invalid("ipv4_invalid")
 
     @model_validator(mode="after")
     def _check_parent(self):
         if (self.appliance_id is None) == (self.host_id is None):
-            raise ValueError(
-                "Exactly one of appliance_id or host_id must be set"
-            )
+            raise invalid("bond_parent_required")
         return self
 
 
@@ -3108,7 +3049,7 @@ class BondUpdate(BaseModel):
         try:
             return _normalize_ipv4(v)
         except ValueError:
-            raise ValueError("Must be a valid IPv4 address")
+            raise invalid("ipv4_invalid")
 
     @field_validator("mode")
     @classmethod
@@ -3116,9 +3057,7 @@ class BondUpdate(BaseModel):
         if v is None:
             return v
         if v not in ALLOWED_BOND_MODES:
-            raise ValueError(
-                f"mode must be one of {sorted(ALLOWED_BOND_MODES)}"
-            )
+            raise invalid("bond_mode_invalid", allowed=sorted(ALLOWED_BOND_MODES))
         return v
 
 
@@ -3191,11 +3130,9 @@ class ApplianceLink(SQLModel, table=True):
         has_port = self.peer_port_id is not None
         has_iface = self.peer_interface_id is not None
         if has_port == has_iface:
-            raise ValueError(
-                "Exactly one of peer_port_id or peer_interface_id must be set"
-            )
+            raise invalid("link_peer_required")
         if self.peer_port_id is not None and self.peer_port_id == self.port_id:
-            raise ValueError("A port cannot be linked to itself")
+            raise invalid("port_self_link")
         return self
 
 
@@ -3209,9 +3146,7 @@ class ApplianceLinkCreate(BaseModel):
         if (self.peer_port_id is not None) == (
             self.peer_interface_id is not None
         ):
-            raise ValueError(
-                "Exactly one of peer_port_id or peer_interface_id must be set"
-            )
+            raise invalid("link_peer_required")
         return self
 
 
@@ -3260,7 +3195,7 @@ class HostLink(SQLModel, table=True):
     @model_validator(mode="after")
     def _check(self):
         if self.interface_a_id == self.interface_b_id:
-            raise ValueError("An interface cannot be linked to itself")
+            raise invalid("interface_self_link")
         return self
 
 
@@ -3320,7 +3255,7 @@ class InterfaceBridge(SQLModel, table=True):
     @model_validator(mode="after")
     def _check(self):
         if self.vm_interface_id == self.bridge_interface_id:
-            raise ValueError("An interface cannot attach to itself")
+            raise invalid("interface_self_bridge")
         return self
 
 
@@ -3396,7 +3331,7 @@ class ApplianceUpdate(SQLModel):
         try:
             return _normalize_ip(v)
         except ValueError:
-            raise ValueError("Invalid IP address")
+            raise invalid("ip_address_invalid")
 
     @field_validator("management_mac")
     @classmethod
@@ -3437,7 +3372,7 @@ class AppliancePanelUpdate(BaseModel):
         spans = sorted((r.first, r.last) for r in self.range_defaults)
         for (_, prev_last), (first, _) in zip(spans, spans[1:]):
             if first <= prev_last:
-                raise ValueError("Two default ranges cover the same port")
+                raise invalid("port_ranges_overlap")
         return self
 
 
@@ -3449,7 +3384,7 @@ def assert_ip_in_subnet(ip: str, subnet: str) -> None:
     """Raise ValueError if `ip` is not contained in `subnet`."""
     net = ip_network(subnet, strict=False)
     if ip_address(ip) not in net:
-        raise ValueError(f"IP {ip} is not within subnet {subnet}")
+        raise invalid("ip_outside_subnet", ip=ip, subnet=subnet)
 
 
 def find_ip_collision_in_network(
@@ -3464,7 +3399,7 @@ def find_ip_collision_in_network(
     `network_appliance` (management IP) tables. Returns a human-readable
     string describing the collision (or None if the IP is free).
 
-    Caller (routers) translates the message into HTTPException(409).
+    Caller (routers) translates the message into a 409.
 
     `interface` and `vip` each have a DB-level UniqueConstraint("network_id",
     "ip"), so collisions WITHIN those tables are caught for free; this helper
@@ -3515,16 +3450,16 @@ def assert_network_coherent(
     Used by routers after merging a partial update into an existing record."""
     net = ip_network(subnet, strict=False)
     if (dhcp_start is None) != (dhcp_end is None):
-        raise ValueError("dhcp_start and dhcp_end must both be set or both be null")
+        raise invalid("dhcp_range_incomplete")
     if dhcp_start and dhcp_end:
         start_ip = ip_address(dhcp_start)
         end_ip = ip_address(dhcp_end)
         if start_ip > end_ip:
-            raise ValueError("dhcp_start must be <= dhcp_end")
+            raise invalid("dhcp_range_reversed")
         if start_ip not in net or end_ip not in net:
-            raise ValueError("DHCP range must be within the subnet")
+            raise invalid("dhcp_range_outside_subnet")
     if gateway and ip_address(gateway) not in net:
-        raise ValueError("Gateway must be within the subnet")
+        raise invalid("gateway_outside_subnet")
 
 
 # =====================================================================
@@ -3624,7 +3559,7 @@ class UserApiTokenCreate(BaseModel):
     @classmethod
     def _validate_scope(cls, v):
         if v not in API_TOKEN_SCOPES:
-            raise ValueError(f"scope must be one of {sorted(API_TOKEN_SCOPES)}")
+            raise invalid("api_token_scope_invalid", allowed=sorted(API_TOKEN_SCOPES))
         return v
 
 
@@ -3716,7 +3651,7 @@ class AgentReport(BaseModel):
         try:
             return _normalize_ip(v)
         except ValueError:
-            raise ValueError("Invalid IPv4 address")
+            raise invalid("ipv4_address_invalid")
 
 
 # Resolve the forward reference on SiteRead.latest_speedtest now that
@@ -3815,9 +3750,7 @@ class AuditEvent(SQLModel, table=True):
     @classmethod
     def _validate_category(cls, v):
         if v not in ALLOWED_AUDIT_CATEGORIES:
-            raise ValueError(
-                f"category must be one of {sorted(ALLOWED_AUDIT_CATEGORIES)}"
-            )
+            raise invalid("audit_category_invalid", allowed=sorted(ALLOWED_AUDIT_CATEGORIES))
         return v
 
 
