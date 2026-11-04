@@ -42,7 +42,7 @@ def upgrade() -> None:
     sa.ForeignKeyConstraint(['invitee_user_id'], ['user.id'], name='fk_tenant_invitation_invitee_user_id_user', ondelete='CASCADE'),
     sa.ForeignKeyConstraint(['tenant_id'], ['tenant.id'], name='fk_tenant_invitation_tenant_id_tenant', ondelete='CASCADE'),
     sa.PrimaryKeyConstraint('id'),
-    sa.UniqueConstraint('token_hash')
+    sa.UniqueConstraint('token_hash', name='uq_tenant_invitation_token_hash')
     )
     with op.batch_alter_table('tenant_invitation', schema=None) as batch_op:
         batch_op.create_index(batch_op.f('ix_tenant_invitation_invitee_user_id'), ['invitee_user_id'], unique=False)

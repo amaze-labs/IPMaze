@@ -676,6 +676,9 @@ class TenantInvitation(SQLModel, table=True):
     the app); ``token_hash`` is the SHA-256 of the emailed link's token,
     NULL when nothing was emailed."""
     __tablename__ = "tenant_invitation"
+    __table_args__ = (
+        UniqueConstraint("token_hash", name="uq_tenant_invitation_token_hash"),
+    )
     id: UUID = Field(default_factory=uuid4, primary_key=True)
     tenant_id: UUID = Field(
         foreign_key="tenant.id", index=True, ondelete="CASCADE"
@@ -686,7 +689,7 @@ class TenantInvitation(SQLModel, table=True):
     invitee_user_id: Optional[UUID] = Field(
         default=None, foreign_key="user.id", index=True, ondelete="CASCADE"
     )
-    token_hash: Optional[str] = Field(default=None, max_length=64, unique=True)
+    token_hash: Optional[str] = Field(default=None, max_length=64)
     signup_allowed: bool = Field(default=False)
     invited_by_user_id: Optional[UUID] = Field(
         default=None, foreign_key="user.id", ondelete="SET NULL"

@@ -133,3 +133,28 @@ def test_create_is_rate_limited(user_client, monkeypatch):
     assert user_client.post(f"/api/tenants/{t}/invitations", json=body).status_code == 201
     assert user_client.post(f"/api/tenants/{t}/invitations", json=body).status_code == 201
     assert user_client.post(f"/api/tenants/{t}/invitations", json=body).status_code == 429
+
+
+def test_a_legacy_invalid_stored_email_does_not_break_invite(user_client, make_client, monkeypatch):
+    """An address stored before validation existed must not turn the invite
+    of that account into a 500 (a status-code oracle) — it just isn't emailed."""
+    import mailer
+    from sqlmodel import Session, select
+
+    from dependencies import engine
+    from models import User
+
+    sent: list = []
+    monkeypatch.setattr(mailer, "send", lambda to, subject, text: sent.append(to))
+    monkeypatch.setattr(mailer, "configured", lambda: True)
+    t = _tenant(user_client)
+    _bob(make_client)
+    with Session(engine) as s:
+        bob = s.exec(select(User).where(User.username == "bob")).one()
+        bob.email = "not an address"
+        s.add(bob)
+        s.commit()
+    r = user_client.post(f"/api/tenants/{t}/invitations", json={"identifier": "bob", "role": "viewer"})
+    assert r.status_code == 201, r.text
+    assert set(r.json()) == SHAPE
+    assert sent == []

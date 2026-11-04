@@ -5,7 +5,7 @@ from typing import Optional
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
-from sqlmodel import Session, select
+from sqlmodel import Session, delete, select
 
 import invitations
 from audit import record_audit, request_fields
@@ -33,6 +33,7 @@ from rate_limit import client_ip, enforce, invitation_token_limiter, register_li
 router = APIRouter(tags=["invitations"])
 
 _INVALID = "This invitation is invalid or has expired."
+_NOT_FOUND = "Invitation not found"
 
 
 def _now() -> datetime:
@@ -54,6 +55,7 @@ def _audit(
     *,
     user_id: Optional[UUID] = None,
     label: str,
+    actor_label: Optional[str] = None,
 ) -> None:
     record_audit(
         session,
@@ -61,7 +63,7 @@ def _audit(
         action=action,
         tenant_id=inv.tenant_id,
         actor_user_id=user_id,
-        actor_label=label,
+        actor_label=actor_label or label,
         target_type="invitation",
         target_id=str(inv.id),
         target_label=label,
@@ -71,13 +73,36 @@ def _audit(
     request.state.audit_handled = True
 
 
+def _claim(session: Session, inv: TenantInvitation, status: int, detail: str) -> None:
+    """Consume the invitation: a DELETE whose row count says whether THIS
+    request got it. Two requests can both have read the row; only one
+    deletes it, and the other answers ``status`` before writing anything.
+    Never read-then-``session.delete``: that lets both through (#304)."""
+    claimed = session.exec(
+        delete(TenantInvitation).where(TenantInvitation.id == inv.id)
+    ).rowcount
+    if claimed != 1:
+        session.rollback()
+        raise HTTPException(status_code=status, detail=detail)
+
+
 def _accept(
-    session: Session, request: Request, inv: TenantInvitation, user_id: UUID, username: str
+    session: Session,
+    request: Request,
+    inv: TenantInvitation,
+    user_id: UUID,
+    username: str,
+    *,
+    status: int = 400,
+    detail: str = _INVALID,
 ) -> dict:
-    """Join the workspace with the invitation's role (unless already a
-    member), consume the invitation and audit it. Shared by the in-app and
-    the link accept, and by link sign-up."""
-    tenant_id = inv.tenant_id
+    """Claim the invitation, then join the workspace with its role (unless
+    already a member) and audit it, all in one transaction. Shared by the
+    in-app and the link accept, and by link sign-up (whose new account is
+    only flushed, so it commits with the claim or not at all)."""
+    tenant_id, role = inv.tenant_id, inv.role
+    _audit(request, session, inv, "invitation.accept", user_id=user_id, label=username)
+    _claim(session, inv, status, detail)
     existing = session.exec(
         select(TenantMembership).where(
             TenantMembership.tenant_id == tenant_id,
@@ -85,14 +110,10 @@ def _accept(
         )
     ).first()
     if existing is None:
-        session.add(
-            TenantMembership(tenant_id=tenant_id, user_id=user_id, role=inv.role)
-        )
+        session.add(TenantMembership(tenant_id=tenant_id, user_id=user_id, role=role))
         message = "You joined the workspace"
     else:
         message = "You're already a member of this workspace"
-    _audit(request, session, inv, "invitation.accept", user_id=user_id, label=username)
-    session.delete(inv)
     session.commit()
     return {"message": message, "tenant_id": str(tenant_id)}
 
@@ -104,7 +125,7 @@ def _mine_live(session: Session, invitation_id: UUID, user_id: UUID) -> TenantIn
         or inv.invitee_user_id != user_id
         or invitations._aware(inv.expires_at) <= _now()
     ):
-        raise HTTPException(status_code=404, detail="Invitation not found")
+        raise HTTPException(status_code=404, detail=_NOT_FOUND)
     return inv
 
 
@@ -215,8 +236,7 @@ def register_link(
         email=inv.email,
     )
     session.add(user)
-    session.commit()
-    session.refresh(user)
+    session.flush()
     result = _accept(session, request, inv, user.id, user.username)
     token = create_access_token(
         {"user_id": user.id, "username": user.username, "sv": user.session_version}
@@ -239,8 +259,11 @@ def decline_link(
     enforce(invitation_token_limiter, f"invite-link:ip:{client_ip(request)}")
     inv = _by_token(session, payload.token)
     tenant_id = inv.tenant_id
-    _audit(request, session, inv, "invitation.decline", label=inv.identifier)
-    session.delete(inv)
+    _audit(
+        request, session, inv, "invitation.decline",
+        label=inv.identifier, actor_label="link holder",
+    )
+    _claim(session, inv, 400, _INVALID)
     session.commit()
     return {"message": "Invitation declined", "tenant_id": str(tenant_id)}
 
@@ -253,7 +276,10 @@ def accept_invitation(
     user_data: dict = Depends(verify_jwt),
 ):
     inv = _mine_live(session, invitation_id, user_data["user_id"])
-    return _accept(session, request, inv, user_data["user_id"], user_data["username"])
+    return _accept(
+        session, request, inv, user_data["user_id"], user_data["username"],
+        status=404, detail=_NOT_FOUND,
+    )
 
 
 @router.post("/api/invitations/{invitation_id}/decline")
@@ -269,6 +295,6 @@ def decline_invitation(
         request, session, inv, "invitation.decline",
         user_id=user_data["user_id"], label=user_data["username"],
     )
-    session.delete(inv)
+    _claim(session, inv, 404, _NOT_FOUND)
     session.commit()
     return {"message": "Invitation declined", "tenant_id": str(tenant_id)}

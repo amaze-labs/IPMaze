@@ -66,7 +66,14 @@ def resolve(session: Session, identifier: str, smtp: bool) -> Resolution:
     user = session.exec(select(User).where(User.username == ident)).first() if ident else None
     if user is None:
         return Resolution(None, None, False)
-    email = normalize_email_address(user.email) if smtp and user.email else None
+    email = None
+    if smtp and user.email:
+        try:
+            email = normalize_email_address(user.email)
+        except ValueError:
+            # An address stored before validation existed: not emailed,
+            # and never a 500 — that would tell the admin it exists.
+            email = None
     return Resolution(user, email or None, False)
 
 

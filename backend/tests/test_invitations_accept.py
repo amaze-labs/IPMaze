@@ -228,3 +228,116 @@ def test_link_routes_are_rate_limited(make_client, monkeypatch):
     anon = make_client()
     codes = [anon.post("/api/invitations/link/lookup", json={"token": "x"}).status_code for _ in range(3)]
     assert codes == [400, 400, 429]
+
+
+# ---------------------------------------------------------------------
+# Claimed once (#304): a concurrent request consumes the invitation between
+# this request's lookup and its claim. Deterministic, no threads: the lookup
+# is wrapped so the row is deleted through a side session before returning.
+# ---------------------------------------------------------------------
+def _vanish_after_lookup(monkeypatch, module, name):
+    from dependencies import engine
+    from models import TenantInvitation
+
+    original = getattr(module, name)
+
+    def wrapper(*args, **kwargs):
+        inv = original(*args, **kwargs)
+        if inv is not None:
+            with Session(engine) as side:
+                row = side.get(TenantInvitation, inv.id)
+                side.delete(row)
+                side.commit()
+        return inv
+
+    monkeypatch.setattr(module, name, wrapper)
+
+
+def _memberships(tenant):
+    from dependencies import engine
+    from models import TenantMembership, User
+
+    with Session(engine) as s:
+        return set(
+            s.exec(
+                select(User.username)
+                .join(TenantMembership, TenantMembership.user_id == User.id)
+                .where(TenantMembership.tenant_id == tenant)
+            ).all()
+        )
+
+
+def test_link_accept_raced_by_another_claim_is_400(user_client, make_client, monkeypatch):
+    import uuid
+
+    import invitations
+
+    sent = _capture(monkeypatch)
+    t = _tenant(user_client)
+    carol = _user(make_client, "carol")
+    invite(user_client, t, "new@example.com", "viewer")
+    _vanish_after_lookup(monkeypatch, invitations, "live_by_token")
+    r = carol.post("/api/invitations/link/accept", json={"token": _token(sent)})
+    assert r.status_code == 400, r.text
+    assert r.json()["detail"] == "This invitation is invalid or has expired."
+    assert _memberships(uuid.UUID(t)) == {"alice"}
+
+
+def test_link_decline_raced_by_another_claim_is_400(user_client, make_client, monkeypatch):
+    import invitations
+
+    sent = _capture(monkeypatch)
+    t = _tenant(user_client)
+    invite(user_client, t, "new@example.com", "viewer")
+    _vanish_after_lookup(monkeypatch, invitations, "live_by_token")
+    r = make_client().post("/api/invitations/link/decline", json={"token": _token(sent)})
+    assert r.status_code == 400, r.text
+    assert r.json()["detail"] == "This invitation is invalid or has expired."
+
+
+def test_in_app_accept_raced_by_another_claim_is_404(user_client, make_client, monkeypatch):
+    import uuid
+
+    from routers import invitations as router
+
+    t = _tenant(user_client)
+    bob = _user(make_client, "bob")
+    invite(user_client, t, "bob", "manager")
+    rid = bob.get("/api/invitations").json()[0]["id"]
+    _vanish_after_lookup(monkeypatch, router, "_mine_live")
+    r = bob.post(f"/api/invitations/{rid}/accept")
+    assert r.status_code == 404, r.text
+    assert r.json()["detail"] == "Invitation not found"
+    assert _memberships(uuid.UUID(t)) == {"alice"}
+
+
+def test_in_app_decline_raced_by_another_claim_is_404(user_client, make_client, monkeypatch):
+    from routers import invitations as router
+
+    t = _tenant(user_client)
+    bob = _user(make_client, "bob")
+    invite(user_client, t, "bob", "viewer")
+    rid = bob.get("/api/invitations").json()[0]["id"]
+    _vanish_after_lookup(monkeypatch, router, "_mine_live")
+    r = bob.post(f"/api/invitations/{rid}/decline")
+    assert r.status_code == 404, r.text
+    assert r.json()["detail"] == "Invitation not found"
+
+
+def test_anonymous_link_decline_is_audited_as_the_link_holder(
+    user_client, make_client, monkeypatch
+):
+    from dependencies import engine
+    from models import AuditEvent
+
+    sent = _capture(monkeypatch)
+    t = _tenant(user_client)
+    invite(user_client, t, "new@example.com", "viewer")
+    r = make_client().post("/api/invitations/link/decline", json={"token": _token(sent)})
+    assert r.status_code == 200
+    with Session(engine) as s:
+        ev = s.exec(
+            select(AuditEvent).where(AuditEvent.action == "invitation.decline")
+        ).one()
+    assert ev.actor_label == "link holder"
+    assert ev.target_label == "new@example.com"
