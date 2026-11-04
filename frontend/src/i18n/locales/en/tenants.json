@@ -20,7 +20,16 @@
     "details": "Details",
     "optionalSuffix": "(optional)",
     "saveChanges": "Save changes",
-    "addMember": "Add member",
+    "invite": {
+      "title": "Invite",
+      "send": "Send invitation",
+      "sent": "Invitation sent",
+      "conflict": "Already a member of this workspace.",
+      "resent": "Invitation sent again",
+      "pending": "Pending invitations",
+      "resend": "Resend",
+      "rowMeta": "{{role}} · sent {{sent}} · expires {{expires}}"
+    },
     "identifier": "Username or email",
     "members": "Members",
     "you": "(you)",
@@ -105,5 +114,38 @@
     "range": "{{start}}–{{end}} of {{total}}",
     "previousPage": "Previous page",
     "nextPage": "Next page"
+  },
+  "invitations": {
+    "title": "Pending invitations",
+    "context": "Workspaces that invited you to join.",
+    "invitedBy": "Invited by {{inviter}} as {{role}}",
+    "invitedByUnknown": "Invited by someone as {{role}}",
+    "expires": "expires {{date}}",
+    "decline": "Decline",
+    "accept": "Accept"
+  },
+  "invitePage": {
+    "title": "Workspace invitation",
+    "opening": "Opening invitation…",
+    "declinedSubtitle": "You won't join this workspace",
+    "declined": "Invitation declined.",
+    "linkSubtitle": "Open the link from the email",
+    "invalid": "This invitation is invalid or has expired.",
+    "tooManyAttempts": "Too many attempts. Wait a minute and open the link again.",
+    "goToApp": "Go to IPMaze",
+    "invitedBy": "{{inviter}} invited you to <b>{{workspace}}</b> as {{role}}",
+    "invitedByUnknown": "Someone invited you to <b>{{workspace}}</b> as {{role}}",
+    "expires": "Expires {{date}}",
+    "otherAccountTitle": "This invitation is for another account",
+    "otherAccountBody": "You're signed in as <b>{{username}}</b>. Sign out, then open the link again with the account it was sent to.",
+    "join": "Join \"{{workspace}}\" as {{role}}",
+    "joinAs": "You'll join as <b>{{username}}</b>",
+    "signInToAccept": "Sign in to accept. You'll come back here afterwards.",
+    "haveAccount": "I already have an account →",
+    "emailLabel": "Email <suffix>(the invited address)</suffix>",
+    "submit": "Create account and join",
+    "cannotRegister": "This invitation can't create an account any more — sign in instead.",
+    "decline": "Decline",
+    "accept": "Accept"
   }
 }

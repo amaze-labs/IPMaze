@@ -32,7 +32,13 @@
   "tenantSwitcher": {
     "switch": "Trocar de espaço de trabalho",
     "manage": "Gerenciar espaço de trabalho",
-    "create": "Criar espaço de trabalho"
+    "create": "Criar espaço de trabalho",
+    "pendingBadge_one": "{{count}} convite pendente",
+    "pendingBadge_many": "{{count}} convites pendentes",
+    "pendingBadge_other": "{{count}} convites pendentes",
+    "pendingItem_one": "Convite pendente · {{count}}",
+    "pendingItem_many": "Convites pendentes · {{count}}",
+    "pendingItem_other": "Convites pendentes · {{count}}"
   },
   "form": {
     "optional": "(opcional)"

@@ -32,7 +32,13 @@
   "tenantSwitcher": {
     "switch": "Changer d'espace de travail",
     "manage": "Gérer l'espace",
-    "create": "Créer un espace"
+    "create": "Créer un espace",
+    "pendingBadge_one": "{{count}} invitation en attente",
+    "pendingBadge_many": "{{count}} invitations en attente",
+    "pendingBadge_other": "{{count}} invitations en attente",
+    "pendingItem_one": "Invitation en attente · {{count}}",
+    "pendingItem_many": "Invitations en attente · {{count}}",
+    "pendingItem_other": "Invitations en attente · {{count}}"
   },
   "form": {
     "optional": "(facultatif)"

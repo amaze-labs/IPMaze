@@ -32,7 +32,13 @@
   "tenantSwitcher": {
     "switch": "Cambia workspace",
     "manage": "Gestisci workspace",
-    "create": "Crea workspace"
+    "create": "Crea workspace",
+    "pendingBadge_one": "{{count}} invito in sospeso",
+    "pendingBadge_many": "{{count}} inviti in sospeso",
+    "pendingBadge_other": "{{count}} inviti in sospeso",
+    "pendingItem_one": "Invito in sospeso · {{count}}",
+    "pendingItem_many": "Inviti in sospeso · {{count}}",
+    "pendingItem_other": "Inviti in sospeso · {{count}}"
   },
   "form": {
     "optional": "(facoltativo)"

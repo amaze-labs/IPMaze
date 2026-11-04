@@ -20,7 +20,16 @@
     "details": "Detalles",
     "optionalSuffix": "(opcional)",
     "saveChanges": "Guardar cambios",
-    "addMember": "Añadir miembro",
+    "invite": {
+      "title": "Invitar",
+      "send": "Enviar invitación",
+      "sent": "Invitación enviada",
+      "conflict": "Ya es miembro de este espacio de trabajo.",
+      "resent": "Invitación reenviada",
+      "pending": "Invitaciones pendientes",
+      "resend": "Reenviar",
+      "rowMeta": "{{role}} · enviada el {{sent}} · caduca el {{expires}}"
+    },
     "identifier": "Nombre de usuario o correo",
     "members": "Miembros",
     "you": "(tú)",
@@ -105,5 +114,38 @@
     "range": "{{start}}–{{end}} de {{total}}",
     "previousPage": "Página anterior",
     "nextPage": "Página siguiente"
+  },
+  "invitations": {
+    "title": "Invitaciones pendientes",
+    "context": "Espacios de trabajo que te han invitado a unirte.",
+    "invitedBy": "Invitado por {{inviter}} como {{role}}",
+    "invitedByUnknown": "Invitado por alguien como {{role}}",
+    "expires": "caduca el {{date}}",
+    "decline": "Rechazar",
+    "accept": "Aceptar"
+  },
+  "invitePage": {
+    "title": "Invitación a un espacio de trabajo",
+    "opening": "Abriendo la invitación…",
+    "declinedSubtitle": "No te unirás a este espacio de trabajo",
+    "declined": "Invitación rechazada.",
+    "linkSubtitle": "Abre el enlace del correo",
+    "invalid": "Esta invitación no es válida o ha caducado.",
+    "tooManyAttempts": "Demasiados intentos. Espera un minuto y vuelve a abrir el enlace.",
+    "goToApp": "Ir a IPMaze",
+    "invitedBy": "{{inviter}} te ha invitado a <b>{{workspace}}</b> como {{role}}",
+    "invitedByUnknown": "Alguien te ha invitado a <b>{{workspace}}</b> como {{role}}",
+    "expires": "Caduca el {{date}}",
+    "otherAccountTitle": "Esta invitación es para otra cuenta",
+    "otherAccountBody": "Has iniciado sesión como <b>{{username}}</b>. Cierra sesión y vuelve a abrir el enlace con la cuenta a la que se envió.",
+    "join": "Unirte a «{{workspace}}» como {{role}}",
+    "joinAs": "Te unirás como <b>{{username}}</b>",
+    "signInToAccept": "Inicia sesión para aceptar. Después volverás aquí.",
+    "haveAccount": "Ya tengo una cuenta →",
+    "emailLabel": "Correo electrónico <suffix>(la dirección invitada)</suffix>",
+    "submit": "Crear cuenta y unirme",
+    "cannotRegister": "Esta invitación ya no puede crear una cuenta; inicia sesión.",
+    "decline": "Rechazar",
+    "accept": "Aceptar"
   }
 }

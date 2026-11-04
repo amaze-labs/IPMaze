@@ -32,7 +32,11 @@
   "tenantSwitcher": {
     "switch": "Switch workspace",
     "manage": "Manage tenant",
-    "create": "Create tenant"
+    "create": "Create tenant",
+    "pendingBadge_one": "{{count}} pending invitation",
+    "pendingBadge_other": "{{count}} pending invitations",
+    "pendingItem_one": "Pending invitation · {{count}}",
+    "pendingItem_other": "Pending invitations · {{count}}"
   },
   "form": {
     "optional": "(optional)"

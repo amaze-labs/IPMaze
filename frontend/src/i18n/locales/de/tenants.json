@@ -20,7 +20,16 @@
     "details": "Details",
     "optionalSuffix": "(optional)",
     "saveChanges": "Änderungen speichern",
-    "addMember": "Mitglied hinzufügen",
+    "invite": {
+      "title": "Einladen",
+      "send": "Einladung senden",
+      "sent": "Einladung gesendet",
+      "conflict": "Bereits Mitglied dieses Arbeitsbereichs.",
+      "resent": "Einladung erneut gesendet",
+      "pending": "Ausstehende Einladungen",
+      "resend": "Erneut senden",
+      "rowMeta": "{{role}} · gesendet am {{sent}} · läuft ab am {{expires}}"
+    },
     "identifier": "Benutzername oder E-Mail",
     "members": "Mitglieder",
     "you": "(du)",
@@ -105,5 +114,38 @@
     "range": "{{start}}–{{end}} von {{total}}",
     "previousPage": "Vorherige Seite",
     "nextPage": "Nächste Seite"
+  },
+  "invitations": {
+    "title": "Ausstehende Einladungen",
+    "context": "Arbeitsbereiche, die dich eingeladen haben.",
+    "invitedBy": "Eingeladen von {{inviter}} als {{role}}",
+    "invitedByUnknown": "Von jemandem als {{role}} eingeladen",
+    "expires": "läuft ab am {{date}}",
+    "decline": "Ablehnen",
+    "accept": "Annehmen"
+  },
+  "invitePage": {
+    "title": "Einladung in einen Arbeitsbereich",
+    "opening": "Einladung wird geöffnet…",
+    "declinedSubtitle": "Du trittst diesem Arbeitsbereich nicht bei",
+    "declined": "Einladung abgelehnt.",
+    "linkSubtitle": "Öffne den Link aus der E-Mail",
+    "invalid": "Diese Einladung ist ungültig oder abgelaufen.",
+    "tooManyAttempts": "Zu viele Versuche. Warte eine Minute und öffne den Link erneut.",
+    "goToApp": "Zu IPMaze",
+    "invitedBy": "{{inviter}} hat dich als {{role}} in <b>{{workspace}}</b> eingeladen",
+    "invitedByUnknown": "Jemand hat dich als {{role}} in <b>{{workspace}}</b> eingeladen",
+    "expires": "Läuft ab am {{date}}",
+    "otherAccountTitle": "Diese Einladung gilt für ein anderes Konto",
+    "otherAccountBody": "Du bist als <b>{{username}}</b> angemeldet. Melde dich ab und öffne den Link dann erneut mit dem Konto, an das er gesendet wurde.",
+    "join": "„{{workspace}}“ als {{role}} beitreten",
+    "joinAs": "Du trittst als <b>{{username}}</b> bei",
+    "signInToAccept": "Melde dich an, um anzunehmen. Danach kommst du hierher zurück.",
+    "haveAccount": "Ich habe bereits ein Konto →",
+    "emailLabel": "E-Mail <suffix>(die eingeladene Adresse)</suffix>",
+    "submit": "Konto erstellen und beitreten",
+    "cannotRegister": "Diese Einladung kann kein Konto mehr erstellen – melde dich stattdessen an.",
+    "decline": "Ablehnen",
+    "accept": "Annehmen"
   }
 }

@@ -20,7 +20,16 @@
     "details": "Dettagli",
     "optionalSuffix": "(facoltativo)",
     "saveChanges": "Salva modifiche",
-    "addMember": "Aggiungi membro",
+    "invite": {
+      "title": "Invita",
+      "send": "Invia invito",
+      "sent": "Invito inviato",
+      "conflict": "Già membro di questo workspace.",
+      "resent": "Invito inviato di nuovo",
+      "pending": "Inviti in sospeso",
+      "resend": "Reinvia",
+      "rowMeta": "{{role}} · inviato il {{sent}} · scade il {{expires}}"
+    },
     "identifier": "Nome utente o email",
     "members": "Membri",
     "you": "(tu)",
@@ -105,5 +114,38 @@
     "range": "{{start}}–{{end}} di {{total}}",
     "previousPage": "Pagina precedente",
     "nextPage": "Pagina successiva"
+  },
+  "invitations": {
+    "title": "Inviti in sospeso",
+    "context": "Workspace che ti hanno invitato a unirti.",
+    "invitedBy": "Invitato da {{inviter}} come {{role}}",
+    "invitedByUnknown": "Invitato da qualcuno come {{role}}",
+    "expires": "scade il {{date}}",
+    "decline": "Rifiuta",
+    "accept": "Accetta"
+  },
+  "invitePage": {
+    "title": "Invito al workspace",
+    "opening": "Apertura dell'invito…",
+    "declinedSubtitle": "Non ti unirai a questo workspace",
+    "declined": "Invito rifiutato.",
+    "linkSubtitle": "Apri il link dall'email",
+    "invalid": "Questo invito non è valido o è scaduto.",
+    "tooManyAttempts": "Troppi tentativi. Aspetta un minuto e riapri il link.",
+    "goToApp": "Vai a IPMaze",
+    "invitedBy": "{{inviter}} ti ha invitato in <b>{{workspace}}</b> come {{role}}",
+    "invitedByUnknown": "Qualcuno ti ha invitato in <b>{{workspace}}</b> come {{role}}",
+    "expires": "Scade il {{date}}",
+    "otherAccountTitle": "Questo invito è per un altro account",
+    "otherAccountBody": "Hai effettuato l'accesso come <b>{{username}}</b>. Esci, poi riapri il link con l'account a cui è stato inviato.",
+    "join": "Unisciti a \"{{workspace}}\" come {{role}}",
+    "joinAs": "Ti unirai come <b>{{username}}</b>",
+    "signInToAccept": "Accedi per accettare. Dopo tornerai qui.",
+    "haveAccount": "Ho già un account →",
+    "emailLabel": "Email <suffix>(l'indirizzo invitato)</suffix>",
+    "submit": "Crea l'account e unisciti",
+    "cannotRegister": "Questo invito non può più creare un account: accedi.",
+    "decline": "Rifiuta",
+    "accept": "Accetta"
   }
 }
