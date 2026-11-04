@@ -6,6 +6,7 @@
  * or regrouping never loses it.
  */
 import { useMemo, type CSSProperties } from "react";
+import { useTranslation } from "react-i18next";
 import { ArrowUp, ChevronDown, Cpu, HardDrive, RefreshCw } from "lucide-react";
 
 import type { HostOverview } from "@/api/schemas";
@@ -16,7 +17,7 @@ import { ClusterRefChip, type HostsById } from "../parts/HostBits";
 import type { SiteNameOf } from "../parts/HostInterfacesTable";
 import { addressLines } from "../parts/HostAddresses";
 import { HostFlatRow, type FlatColumns, type FlatDensity } from "./HostFlatRow";
-import { plural } from "@/lib/utils";
+import { locale } from "@/i18n";
 
 export type { FlatDensity } from "./HostFlatRow";
 
@@ -52,7 +53,7 @@ export interface HostFlatTableProps {
 }
 
 const natural = (a: string, b: string) =>
-  a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" });
+  a.localeCompare(b, locale(), { numeric: true, sensitivity: "base" });
 
 /** The value a row sorts by; `null` always sorts last, whatever the
  *  direction (an IP-less host is not "smaller" than 0.0.0.0). */
@@ -119,16 +120,16 @@ function groupCounts(g: HostGroup) {
 const HOSTNAME_MIN = 180;
 const NO_HIDE: readonly (keyof FlatColumns)[] = [];
 
-const COLUMNS: { id: keyof FlatColumns | "hostname"; label: string; sort?: HostSortKey; width?: number }[] = [
-  { id: "hostname", label: "Hostname", sort: "hostname" },
-  { id: "site", label: "Site", sort: "site", width: 100 },
-  { id: "cluster", label: "Cluster", sort: "cluster", width: 120 },
-  { id: "runsOn", label: "Runs on", width: 120 },
-  { id: "addresses", label: "Addresses", sort: "ip", width: 236 },
-  { id: "mac", label: "MAC", sort: "mac", width: 138 },
-  { id: "labels", label: "Labels", width: 104 },
+const COLUMNS: { id: keyof FlatColumns | "hostname"; sort?: HostSortKey; width?: number }[] = [
+  { id: "hostname", sort: "hostname" },
+  { id: "site", sort: "site", width: 100 },
+  { id: "cluster", sort: "cluster", width: 120 },
+  { id: "runsOn", width: 120 },
+  { id: "addresses", sort: "ip", width: 236 },
+  { id: "mac", sort: "mac", width: 138 },
+  { id: "labels", width: 104 },
   // Wide enough for the three row actions drawn over it on hover.
-  { id: "updated", label: "Updated", sort: "updated", width: 100 },
+  { id: "updated", sort: "updated", width: 100 },
 ];
 
 function GroupHeader({
@@ -144,14 +145,18 @@ function GroupHeader({
   colSpan: number;
   onToggle: (key: string) => void;
 }) {
+  const { t } = useTranslation(["hosts", "common"]);
   const { hosts, vms } = groupCounts(group);
+  const vmCount = t("common:counts.vms", { count: vms });
   const node = group.nested ? group.rows[0] : undefined;
   const anyOf = group.key.startsWith("anyof:");
   const agg = node
-    ? `${plural(vms, "VM")}${group.failover ? ` · +${group.failover} HA` : ""}`
+    ? group.failover
+      ? t("tree.nodeSubHa", { vms: vmCount, failover: group.failover })
+      : vmCount
     : anyOf
-      ? `${plural(vms, "VM")} · HA`
-      : `${plural(hosts, "host")}${vms ? ` · ${plural(vms, "VM")}` : ""}`;
+      ? t("flat.anyOfAgg", { vms: vmCount })
+      : `${t("common:counts.hosts", { count: hosts })}${vms ? ` · ${vmCount}` : ""}`;
   const mono = groupBy === "node" || groupBy === "cluster";
   return (
     <tr className="max-md:block">
@@ -201,6 +206,17 @@ export function HostFlatTable({
   editPendingId,
   hide = NO_HIDE,
 }: HostFlatTableProps) {
+  const { t } = useTranslation(["hosts", "common"]);
+  const colLabel: Record<(typeof COLUMNS)[number]["id"], string> = {
+    hostname: t("flat.col.hostname"),
+    site: t("common:fields.site"),
+    cluster: t("common:fields.cluster"),
+    runsOn: t("flat.col.runsOn"),
+    addresses: t("treeView.head.addresses"),
+    mac: t("common:fields.mac"),
+    labels: t("common:entities.labels"),
+    updated: t("treeView.head.updated"),
+  };
   // The column the grouping already states is hidden (§3.4). Memoised: the
   // rows are memo'd and compare it by reference.
   const cols = useMemo<FlatColumns>(() => {
@@ -279,7 +295,7 @@ export function HostFlatTable({
                         onClick={() => toggleSort(c.sort!)}
                         className={`group/sort inline-flex items-center gap-1 rounded py-1 uppercase tracking-[inherit] hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary/50 ${active ? "text-foreground" : ""}`}
                       >
-                        {c.label}
+                        {colLabel[c.id]}
                         <ArrowUp
                           size={12}
                           aria-hidden
@@ -287,7 +303,7 @@ export function HostFlatTable({
                         />
                       </button>
                     ) : (
-                      c.label
+                      colLabel[c.id]
                     )}
                   </th>
                 );
@@ -298,7 +314,7 @@ export function HostFlatTable({
             <tbody className="max-md:block">
               <tr className="max-md:block">
                 <td colSpan={colSpan} className="max-md:block px-4 py-10 text-center text-sm text-default-400">
-                  No hosts to show.
+                  {t("flat.empty")}
                 </td>
               </tr>
             </tbody>
@@ -340,14 +356,14 @@ export function HostFlatTable({
         </table>
       </div>
       <div className="max-md:hidden flex flex-wrap items-center gap-4 px-4 py-2.5 border-t border-foreground/[0.08] text-[11px] text-default-400">
-        <span className="inline-flex items-center gap-1.5"><HardDrive size={12} aria-hidden />physical</span>
-        <span className="inline-flex items-center gap-1.5"><Cpu size={12} className="text-secondary" aria-hidden />virtual</span>
+        <span className="inline-flex items-center gap-1.5"><HardDrive size={12} aria-hidden />{t("bits.kindWord.physical")}</span>
+        <span className="inline-flex items-center gap-1.5"><Cpu size={12} className="text-secondary" aria-hidden />{t("bits.kindWord.virtual")}</span>
         {anyMirrored && (
-          <span className="inline-flex items-center gap-1.5"><RefreshCw size={12} className="text-secondary" aria-hidden />mirrored by an integration</span>
+          <span className="inline-flex items-center gap-1.5"><RefreshCw size={12} className="text-secondary" aria-hidden />{t("flat.legend.mirrored")}</span>
         )}
         <span className="inline-flex items-center gap-1.5">
           <i className="inline-block w-3.5 border-t border-dashed border-default-400" aria-hidden />
-          derived hypervisor cluster
+          {t("flat.legend.derived")}
         </span>
       </div>
     </div>

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { Spinner } from "@heroui/react";
@@ -26,6 +27,7 @@ import { Button } from "@/components/ui/Button";
 import { ALL_PICK, findPick, hostsUnder, pickSite } from "@/lib/hostSplit";
 import { buildHostTree, parentKeys, visibleWithContext, type GroupBy } from "@/lib/hostTree";
 import { usePersistedChoice } from "@/lib/usePersistedChoice";
+import { locale } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { usePageTitle } from "@/lib/pageTitle";
 
@@ -65,7 +67,8 @@ function hostFromOverview(row: HostOverview): Host {
 }
 
 export function HostsPage() {
-  usePageTitle("Hosts");
+  const { t } = useTranslation(["hosts", "common"]);
+  usePageTitle(t("common:entities.hosts"));
   const { canWrite } = useTenant();
 
   const overviewQuery = useQuery({ queryKey: ["hosts", "overview"], queryFn: listHostsOverview });
@@ -153,14 +156,14 @@ export function HostsPage() {
   const labels = useMemo(() => {
     const m = new Map<string, Ref>();
     for (const r of rows) for (const l of r.labels) m.set(l.id, l);
-    return [...m.values()].sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" }));
+    return [...m.values()].sort((a, b) => a.name.localeCompare(b.name, locale(), { sensitivity: "base" }));
   }, [rows]);
   const scoped = filters.siteId !== null;
   const siteOwn = scoped ? f.scopedRows.filter((r) => r.site_id === filters.siteId).length : 0;
   const scopeName = filters.siteId ? siteNameById(filters.siteId) : undefined;
   const narrowed = f.matchActive || scoped;
   const count = narrowed ? `${f.matched.length} / ${rows.length}` : String(rows.length);
-  const showAllSites = { label: "Show all sites", icon: <Layers size={16} />, onClick: () => patch({ siteId: null }) };
+  const showAllSites = { label: t("page.showAllSites"), icon: <Layers size={16} />, onClick: () => patch({ siteId: null }) };
 
   // ---- split (#260) -------------------------------------------------------
   // The navigator lists every site the pills leave, whatever `?site=` says:
@@ -206,10 +209,10 @@ export function HostsPage() {
     body = (
       <EmptyState
         icon={<Server size={24} />}
-        title="Couldn't load hosts"
+        title={t("page.loadError")}
         description={((overviewQuery.error ?? sitesQuery.error) as Error).message}
         action={{
-          label: "Retry",
+          label: t("common:actions.retry"),
           icon: <RefreshCw size={14} />,
           onClick: () => {
             overviewQuery.refetch();
@@ -222,9 +225,9 @@ export function HostsPage() {
     body = (
       <EmptyState
         icon={<Server size={24} />}
-        title="No hosts yet"
-        description="Add your first host to start tracking servers, devices and virtual machines."
-        action={canWrite ? { label: "Add host", icon: <Plus size={14} />, onClick: () => setCreateOpen(true) } : undefined}
+        title={t("page.emptyTitle")}
+        description={t("page.emptyHint")}
+        action={canWrite ? { label: t("page.addHost"), icon: <Plus size={14} />, onClick: () => setCreateOpen(true) } : undefined}
       />
     );
   }
@@ -239,18 +242,18 @@ export function HostsPage() {
     list = (
       <EmptyState
         icon={<MapPin size={24} />}
-        title={scopeName ? `No hosts in ${scopeName}` : "No hosts in this site"}
-        description={scopeName ? "The list is scoped to this site. Other sites may have some." : "This site no longer exists."}
+        title={scopeName ? t("page.noHostsIn", { site: scopeName }) : t("page.noHostsInThisSite")}
+        description={scopeName ? t("page.scopedHint") : t("page.siteGone")}
         action={showAllSites}
       />
     );
   } else if (f.matched.length === 0) {
     list = (
       <NoMatches
-        plural="hosts"
-        hint="Nothing matches these filters."
+        plural={t("page.matchesNoun")}
+        hint={t("page.noMatchHint")}
         onClear={f.hasFilters ? f.clear : undefined}
-        clearLabel="Clear filters"
+        clearLabel={t("page.clearFilters")}
       />
     );
   } else {
@@ -259,10 +262,10 @@ export function HostsPage() {
         {scoped && siteOwn === 0 && (
           <p className="mb-3 flex flex-wrap items-center gap-x-2 gap-y-1 px-1 text-xs text-default-400">
             <span>
-              No hosts in {scopeName ?? "this site"}: only the Unplaced ones, which show in every scope.
+              {scopeName ? t("page.onlyUnplacedIn", { site: scopeName }) : t("page.onlyUnplaced")}
             </span>
             <button type="button" onClick={showAllSites.onClick} className="text-link hover:underline">
-              Show all sites
+              {t("page.showAllSites")}
             </button>
           </p>
         )}
@@ -330,7 +333,7 @@ export function HostsPage() {
     );
     if (selectedKey === null || selectedKey === ALL_PICK) {
       splitDetail = (
-        <HostSplitDetail title="All hosts" rows={splitRows} onBack={closePick}>
+        <HostSplitDetail title={t("tree.allHosts")} rows={splitRows} onBack={closePick}>
           {table(splitRows, "none", SPLIT_HIDE_ALL)}
         </HostSplitDetail>
       );
@@ -338,10 +341,10 @@ export function HostsPage() {
       splitDetail = (
         <div className="px-4 py-5 md:px-5">
           <NoMatches
-            plural="hosts"
-            hint={f.hasFilters ? "Nothing here matches these filters." : "Nothing is recorded here."}
+            plural={t("page.matchesNoun")}
+            hint={f.hasFilters ? t("page.noMatchHere") : t("page.nothingHere")}
             onClear={f.hasFilters ? f.clear : closePick}
-            clearLabel={f.hasFilters ? "Clear filters" : "Show all hosts"}
+            clearLabel={f.hasFilters ? t("page.clearFilters") : t("page.showAllHosts")}
           />
         </div>
       );
@@ -351,11 +354,11 @@ export function HostsPage() {
       const siteLabel = site.siteId ? site.name : undefined;
       const head =
         node.type === "site"
-          ? { title: node.name, context: node.siteId ? undefined : "no derived site", open: node.siteId ? { to: `/sites/${node.siteId}`, label: "Open site" } : undefined }
+          ? { title: node.name, context: node.siteId ? undefined : t("tree.noDerivedSite"), open: node.siteId ? { to: `/sites/${node.siteId}`, label: t("page.openSite") } : undefined }
           : node.type === "cluster" && node.clusterId
-            ? { title: <span className="font-mono">{node.name}</span>, context: siteLabel, open: { to: `/clusters/${node.clusterId}`, label: "Open in Clusters" } }
+            ? { title: <span className="font-mono">{node.name}</span>, context: siteLabel, open: { to: `/clusters/${node.clusterId}`, label: t("page.openInClusters") } }
             : node.type === "role"
-              ? { title: node.name, context: siteLabel ? `${siteLabel} · Standalone` : "Standalone" }
+              ? { title: node.name, context: siteLabel ? `${siteLabel} · ${t("tree.standalone")}` : t("tree.standalone") }
               : { title: node.type === "cluster" ? node.name : "", context: siteLabel };
       splitDetail = (
         <HostSplitDetail {...head} rows={shown} onBack={closePick}>
@@ -368,7 +371,7 @@ export function HostsPage() {
   const header = (
     <header className="flex items-center justify-between gap-3 pb-4 sm:pb-5">
       <h1 className="flex items-baseline gap-2 text-2xl font-semibold tracking-tight">
-        Hosts
+        {t("common:entities.hosts")}
         {!body && (
           <span className="font-mono text-sm font-normal tabular-nums text-default-400">· {split ? listCount(splitRows.length, rows.length, f.matchActive) : count}</span>
         )}
@@ -379,10 +382,10 @@ export function HostsPage() {
           startContent={<Plus size={16} />}
           isDisabled={!canWrite}
           isLoading={createPending}
-          aria-label="Add host"
+          aria-label={t("page.addHost")}
           onPress={() => setCreateOpen(true)}
         >
-          <span className="max-sm:hidden">Add host</span>
+          <span className="max-sm:hidden">{t("page.addHost")}</span>
         </Button>
       </ReadOnlyTooltip>
     </header>

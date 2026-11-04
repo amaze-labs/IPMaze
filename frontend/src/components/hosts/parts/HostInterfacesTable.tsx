@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 
 import type { HostOverview, HostOverviewInterface } from "@/api/schemas";
 import {
@@ -52,10 +53,11 @@ const td = "px-2.5 py-2 align-middle whitespace-nowrap border-t border-foregroun
  * is narrower than the viewport), one compact row per interface below it.
  */
 export function HostInterfacesTable({ row, siteName, actions }: HostInterfacesTableProps) {
+  const { t } = useTranslation(["hosts", "common"]);
   const ctx = useIfaceCtx(row, siteName);
 
   if (row.interfaces.length === 0) {
-    return <p className="text-[13px] text-default-400">No interfaces recorded for this host.</p>;
+    return <p className="text-[13px] text-default-400">{t("ifaceTable.empty")}</p>;
   }
 
   const cols = columnsFor(row, ctx);
@@ -66,17 +68,17 @@ export function HostInterfacesTable({ row, siteName, actions }: HostInterfacesTa
         <table className="w-full border-separate border-spacing-0 text-xs">
           <thead>
             <tr>
-              <th className={th}>Name</th>
+              <th className={th}>{t("common:fields.name")}</th>
               <th className={th}>IP</th>
-              <th className={th}>Network</th>
+              <th className={th}>{t("common:fields.network")}</th>
               <th className={th}>MAC</th>
-              <th className={th}>Addressing</th>
-              {cols.bond && <th className={th}>Bond / bridge</th>}
-              {cols.cabled && <th className={th}>{cols.wireless ? "Connected to" : "Cabled to"}</th>}
-              {cols.bridges && <th className={th}>VM bridges</th>}
+              <th className={th}>{t("ifaceTable.addressing")}</th>
+              {cols.bond && <th className={th}>{t("ifaceTable.bondBridge")}</th>}
+              {cols.cabled && <th className={th}>{cols.wireless ? t("ifaceTable.connectedTo") : t("ifaceTable.cabledTo")}</th>}
+              {cols.bridges && <th className={th}>{t("ifaceTable.vmBridges")}</th>}
               {actions && (
                 <th className={th}>
-                  <span className="sr-only">Actions</span>
+                  <span className="sr-only">{t("ifaceTable.actions")}</span>
                 </th>
               )}
             </tr>

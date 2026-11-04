@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 
 import type { HostOverview, HostOverviewInterface, HostOverviewNetwork } from "@/api/schemas";
@@ -6,7 +7,7 @@ import { Section } from "@/components/common/Section";
 import { useHostHref } from "@/components/hosts/parts/HostBits";
 import type { SiteNameOf } from "@/components/hosts/parts/HostInterfacesTable";
 import { ipToInt } from "@/lib/subnet";
-import { plural } from "@/lib/utils";
+import { locale } from "@/i18n";
 import { HostChip } from "./HostPlacementSection";
 
 /** Chips shown per network before the rest fold into "+N more". */
@@ -48,7 +49,7 @@ function neighboursOf(row: HostOverview, rows: HostOverview[]) {
     .map((net) => ({
       net,
       hosts: (byNet.get(net.id) ?? []).sort(
-        (a, b) => key(a) - key(b) || a.host.hostname.localeCompare(b.host.hostname, undefined, { numeric: true })
+        (a, b) => key(a) - key(b) || a.host.hostname.localeCompare(b.host.hostname, locale(), { numeric: true })
       ),
     }))
     .filter((g) => g.hosts.length > 0);
@@ -64,12 +65,13 @@ export function HostNeighboursSection({
   rows: HostOverview[];
   siteName: SiteNameOf;
 }) {
+  const { t } = useTranslation("hosts");
   const href = useHostHref();
   const groups = useMemo(() => neighboursOf(row, rows), [row, rows]);
   if (groups.length === 0) return null;
 
   return (
-    <Section title="On the same networks" right={groups.length}>
+    <Section title={t("detail.neighbours.title")} right={groups.length}>
       <div>
         {groups.map(({ net, hosts }) => {
           const site = siteName(net.site_id);
@@ -85,7 +87,7 @@ export function HostNeighboursSection({
                 </Link>
                 {meta.length > 0 && <span className="text-xs text-default-400">{meta.join(" · ")}</span>}
                 <span className="ml-auto text-[11px] text-default-400">
-                  {plural(hosts.length, "neighbour")}
+                  {t("detail.neighbours.count", { count: hosts.length })}
                 </span>
               </div>
               <div className="flex flex-wrap gap-1.5">
@@ -108,7 +110,7 @@ export function HostNeighboursSection({
                     to={`/networks/${net.id}`}
                     className="inline-flex items-center h-7 px-2.5 rounded-full border border-foreground/[0.08] text-xs text-default-400 hover:text-foreground hover:border-foreground/20 transition-colors"
                   >
-                    +{hosts.length - CAP} more on the network page
+                    {t("detail.neighbours.more", { n: hosts.length - CAP })}
                   </Link>
                 )}
               </div>

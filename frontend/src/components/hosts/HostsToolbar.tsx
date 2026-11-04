@@ -10,6 +10,7 @@
  * in Split, where it is the same `?site=` its navigator writes.
  */
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { ArrowDownUp, ChevronsDownUp, ChevronsUpDown, Cpu, HardDrive, ListTree, MapPin, PanelLeft, RefreshCw, Rows3, Rows4, Table2 } from "lucide-react";
 
 import type { HostKind, Ref, Site } from "@/api/schemas";
@@ -18,6 +19,7 @@ import { Button } from "@/components/ui/Button";
 import { SelectInput, SelectItem } from "@/components/ui/fields";
 import type { GroupBy } from "@/lib/hostTree";
 import { labelColor } from "@/lib/labelColor";
+import { locale } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { Pill } from "@/components/common/Pill";
 import { eyebrow } from "@/components/common/Section";
@@ -49,64 +51,64 @@ export interface HostsToolbarProps {
   onSortChange: (s: HostSort) => void;
 }
 
-const GROUP_OPTIONS: { id: GroupBy; label: string }[] = [
-  { id: "none", label: "None" },
-  { id: "site", label: "Site" },
-  { id: "cluster", label: "Cluster" },
-  { id: "node", label: "Hypervisor node" },
-];
-
-const SORT_OPTIONS: { id: HostSortKey; label: string }[] = [
-  { id: "hostname", label: "Hostname" },
-  { id: "site", label: "Site" },
-  { id: "cluster", label: "Cluster" },
-  { id: "ip", label: "IP" },
-  { id: "mac", label: "MAC" },
-  { id: "updated", label: "Updated" },
-];
 
 /** The picker's "every site" item: never a real site id (those are UUIDs). */
 const ALL_SITES = "__all__";
 
 
 export function HostsToolbar(p: HostsToolbarProps) {
+  const { t } = useTranslation(["hosts", "common"]);
+  const GROUP_OPTIONS: { id: GroupBy; label: string }[] = [
+    { id: "none", label: t("common:states.none") },
+    { id: "site", label: t("common:fields.site") },
+    { id: "cluster", label: t("common:fields.cluster") },
+    { id: "node", label: t("toolbar.groupNode") },
+  ];
+  const SORT_OPTIONS: { id: HostSortKey; label: string }[] = [
+    { id: "hostname", label: t("flat.col.hostname") },
+    { id: "site", label: t("common:fields.site") },
+    { id: "cluster", label: t("common:fields.cluster") },
+    { id: "ip", label: "IP" },
+    { id: "mac", label: t("common:fields.mac") },
+    { id: "updated", label: t("treeView.head.updated") },
+  ];
   const [pillsHost, setPillsHost] = useState<HTMLDivElement | null>(null);
   const morePills = useMoreToTheRight(pillsHost);
   const { filters, onPatch } = p;
   const toggleLabel = (id: string) =>
     onPatch({ labelIds: filters.labelIds.includes(id) ? filters.labelIds.filter((x) => x !== id) : [...filters.labelIds, id] });
   const toggleKind = (k: HostKind) => onPatch({ kind: filters.kind === k ? null : k });
-  const sortedSites = [...p.sites].sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" }));
+  const sortedSites = [...p.sites].sort((a, b) => a.name.localeCompare(b.name, locale(), { sensitivity: "base" }));
   const nextDensity = p.density === "compact" ? "comfortable" : "compact";
 
   return (
     <div className="mb-4 flex flex-col gap-2.5">
       <div className="flex flex-wrap items-center gap-2">
         <Segmented
-          label="View"
+          label={t("toolbar.view")}
           value={p.view}
           onChange={p.onViewChange}
           options={[
-            { id: "tree", label: "Tree", icon: <ListTree size={14} aria-hidden /> },
-            { id: "flat", label: "Flat", icon: <Table2 size={14} aria-hidden /> },
-            { id: "split", label: "Split", icon: <PanelLeft size={14} aria-hidden /> },
+            { id: "tree", label: t("toolbar.tree"), icon: <ListTree size={14} aria-hidden /> },
+            { id: "flat", label: t("toolbar.flat"), icon: <Table2 size={14} aria-hidden /> },
+            { id: "split", label: t("toolbar.split"), icon: <PanelLeft size={14} aria-hidden /> },
           ]}
         />
         {p.view === "split" ? null : p.view === "tree" ? (
           <>
-            <Button variant="ghost" size="sm" startContent={<ChevronsUpDown size={14} />} onPress={p.onExpandAll} aria-label="Expand all">
-              <span className="max-sm:hidden">Expand all</span>
+            <Button variant="ghost" size="sm" startContent={<ChevronsUpDown size={14} />} onPress={p.onExpandAll} aria-label={t("toolbar.expandAll")}>
+              <span className="max-sm:hidden">{t("toolbar.expandAll")}</span>
             </Button>
-            <Button variant="ghost" size="sm" startContent={<ChevronsDownUp size={14} />} onPress={p.onCollapseAll} aria-label="Collapse all">
-              <span className="max-sm:hidden">Collapse all</span>
+            <Button variant="ghost" size="sm" startContent={<ChevronsDownUp size={14} />} onPress={p.onCollapseAll} aria-label={t("toolbar.collapseAll")}>
+              <span className="max-sm:hidden">{t("toolbar.collapseAll")}</span>
             </Button>
           </>
         ) : (
           <>
-            <span className={cn("shrink-0 max-lg:hidden", eyebrow)}>Group by</span>
-            <Segmented label="Group by" value={p.groupBy} onChange={p.onGroupByChange} options={GROUP_OPTIONS} className="max-md:hidden" />
+            <span className={cn("shrink-0 max-lg:hidden", eyebrow)}>{t("toolbar.groupBy")}</span>
+            <Segmented label={t("toolbar.groupBy")} value={p.groupBy} onChange={p.onGroupByChange} options={GROUP_OPTIONS} className="max-md:hidden" />
             <SelectInput
-              aria-label="Group by"
+              aria-label={t("toolbar.groupBy")}
               size="sm"
               value={p.groupBy}
               onChange={(k) => k != null && p.onGroupByChange(String(k) as GroupBy)}
@@ -114,14 +116,14 @@ export function HostsToolbar(p: HostsToolbarProps) {
               className="w-[150px] md:hidden"
             >
               {GROUP_OPTIONS.map((o) => (
-                <SelectItem key={o.id} id={o.id} textValue={o.id === "none" ? "No grouping" : o.label}>
-                  {o.id === "none" ? "No grouping" : o.label}
+                <SelectItem key={o.id} id={o.id} textValue={o.id === "none" ? t("toolbar.noGrouping") : o.label}>
+                  {o.id === "none" ? t("toolbar.noGrouping") : o.label}
                 </SelectItem>
               ))}
             </SelectInput>
             {/* The table's column headers sort on desktop; phones have cards. */}
             <SelectInput
-              aria-label="Sort hosts"
+              aria-label={t("toolbar.sortHosts")}
               size="sm"
               value={p.sort.key}
               onChange={(k) => {
@@ -146,7 +148,7 @@ export function HostsToolbar(p: HostsToolbarProps) {
           isIconOnly
           // Compact rows show one address and +N; comfortable rows every
           // address (#189).
-          aria-label="Compact rows: one address each"
+          aria-label={t("toolbar.compactRows")}
           aria-pressed={p.density === "compact"}
           onPress={() => p.onDensityChange(nextDensity)}
           className={cn("ml-auto", p.density === "compact" && "border-primary/60 bg-primary/10")}
@@ -160,9 +162,9 @@ export function HostsToolbar(p: HostsToolbarProps) {
         {/* The ?site= scope, visible and clearable; "All sites" is an item
             too, so clearing works from a phone. */}
         <SelectInput
-          aria-label="Filter by site"
+          aria-label={t("toolbar.filterBySite")}
           size="sm"
-          placeholder="All sites"
+          placeholder={t("toolbar.allSites")}
           value={filters.siteId}
           onChange={(k) => p.onPatch({ siteId: k == null || k === ALL_SITES ? null : String(k) })}
           isClearable
@@ -171,8 +173,8 @@ export function HostsToolbar(p: HostsToolbarProps) {
           className="w-full md:w-52 md:shrink-0"
         >
           {[
-            <SelectItem key={ALL_SITES} id={ALL_SITES} textValue="All sites">
-              All sites
+            <SelectItem key={ALL_SITES} id={ALL_SITES} textValue={t("toolbar.allSites")}>
+              {t("toolbar.allSites")}
             </SelectItem>,
             ...sortedSites.map((s) => (
               <SelectItem key={s.id} id={s.id} textValue={s.name}>
@@ -191,14 +193,14 @@ export function HostsToolbar(p: HostsToolbarProps) {
           )}
         >
         <div className="flex min-w-0 items-center gap-1.5 overflow-x-auto px-4 pb-0.5 md:flex-wrap md:overflow-visible md:px-0 md:pb-0">
-          <span className={`shrink-0 ${eyebrow}`}>Kind</span>
+          <span className={`shrink-0 ${eyebrow}`}>{t("toolbar.kind")}</span>
           <Pill on={filters.kind === "physical"} onToggle={() => toggleKind("physical")}>
-            <HardDrive size={13} aria-hidden /> Physical
+            <HardDrive size={13} aria-hidden /> {t("bits.kind.physical")}
           </Pill>
           <Pill on={filters.kind === "virtual"} onToggle={() => toggleKind("virtual")}>
-            <Cpu size={13} className="text-secondary" aria-hidden /> Virtual
+            <Cpu size={13} className="text-secondary" aria-hidden /> {t("bits.kind.virtual")}
           </Pill>
-          {p.labels.length > 0 && <span className={cn("ml-2 shrink-0", eyebrow)}>Labels</span>}
+          {p.labels.length > 0 && <span className={cn("ml-2 shrink-0", eyebrow)}>{t("common:entities.labels")}</span>}
           {p.labels.map((l) => (
             <Pill key={l.id} on={filters.labelIds.includes(l.id)} onToggle={() => toggleLabel(l.id)}>
               <span aria-hidden className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: labelColor(l.id).color }} />
@@ -209,7 +211,7 @@ export function HostsToolbar(p: HostsToolbarProps) {
             <>
               <span className="ml-2" />
               <Pill on={filters.mirrored} onToggle={() => onPatch({ mirrored: !filters.mirrored })}>
-                <RefreshCw size={12} className="text-secondary" aria-hidden /> Integration-owned
+                <RefreshCw size={12} className="text-secondary" aria-hidden /> {t("toolbar.integrationOwned")}
               </Pill>
             </>
           )}

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { Trans, useTranslation } from "react-i18next";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Spinner } from "@heroui/react";
@@ -38,6 +39,7 @@ import { wifiConnection } from "@/lib/interfaces";
 import { cabledPortName } from "@/lib/ports";
 import { SITE_PARAM } from "@/lib/useSiteScope";
 import { usePageTitle } from "@/lib/pageTitle";
+import i18n from "@/i18n";
 
 const NO_LABELS: Label[] = [];
 const NO_CLUSTERS: Cluster[] = [];
@@ -65,14 +67,15 @@ const asConnectIface = (hostId: string, i: HostOverviewInterface): ConnectIface 
 function unplugTarget(u: Unplugging): string {
   if (u.kind === "bridge") {
     const b = u.iface.bridges.find((x) => x.bridge_interface_id === u.bridgeInterfaceId);
-    return b ? `${b.hostname} · ${b.interface}` : "its bridge";
+    return b ? `${b.hostname} · ${b.interface}` : i18n.t("hosts:detailPage.itsBridge");
   }
-  if (u.iface.wifi) return `Wi-Fi ${wifiConnection(u.iface.wifi)}`;
+  if (u.iface.wifi) return i18n.t("hosts:detail.actions.peerWifi", { conn: wifiConnection(u.iface.wifi) });
   const c = u.iface.cabled_to;
-  if (!c) return "its peer";
-  if (c.kind === "host") return `${c.hostname ?? "host"} · ${c.interface ?? "interface"}`;
+  if (!c) return i18n.t("hosts:detailPage.itsPeer");
+  if (c.kind === "host")
+    return `${c.hostname ?? i18n.t("hosts:detail.actions.fallbackHost")} · ${c.interface ?? i18n.t("hosts:detail.actions.fallbackInterface")}`;
   const port = cabledPortName(c);
-  return `${c.appliance_name ?? "appliance"}${port ? ` · ${port}` : ""}`;
+  return `${c.appliance_name ?? i18n.t("hosts:detail.actions.fallbackAppliance")}${port ? ` · ${port}` : ""}`;
 }
 
 /** What the unplug confirm is about: an interface's cable, or one of a VM
@@ -88,6 +91,7 @@ type Unplugging =
  * neighbours → id and timestamps.
  */
 export function HostDetailsPage() {
+  const { t } = useTranslation(["hosts", "common"]);
   const { hostId } = useParams<{ hostId: string }>();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -150,7 +154,7 @@ export function HostDetailsPage() {
       if (currentHostId.current === forHost) setEditingHost(host);
     } catch (err) {
       if (currentHostId.current === forHost) {
-        setEditError(`Couldn't open the editor: ${err instanceof Error ? err.message : "unknown error"}`);
+        setEditError(t("detailPage.editError", { message: err instanceof Error ? err.message : t("detailPage.unknownError") }));
       }
     } finally {
       setEditPending(false);
@@ -225,7 +229,7 @@ export function HostDetailsPage() {
         owner?.links.find((l) => l.peer_interface_id === iface.id) ??
         appliances.flatMap((a) => a.links).find((l) => l.peer_interface_id === iface.id);
       const ownerId = owner?.id ?? appliances.find((a) => a.ports.some((p) => p.id === link?.port_id))?.id;
-      if (!link || !ownerId) throw new Error("This cable's appliance port could not be found.");
+      if (!link || !ownerId) throw new Error(t("detailPage.portNotFound"));
       return unlinkPort(ownerId, link.port_id);
     },
     onSuccess: () => {
@@ -249,7 +253,7 @@ export function HostDetailsPage() {
     },
   });
 
-  usePageTitle(row?.hostname, "Hosts");
+  usePageTitle(row?.hostname, t("common:entities.hosts"));
   if (rowQuery.isLoading) {
     return (
       <div className="flex items-center justify-center py-24">
@@ -259,16 +263,16 @@ export function HostDetailsPage() {
   }
   if (notFound || (!row && !rowQuery.isError)) {
     return (
-      <NotFound icon={<Server size={24} />} what="Host" back={{ to: hostsHref, label: "Hosts" }} />
+      <NotFound icon={<Server size={24} />} what={t("common:fields.host")} back={{ to: hostsHref, label: t("common:entities.hosts") }} />
     );
   }
   if (!row) {
     return (
       <EmptyState
         icon={<Server size={24} />}
-        title="Couldn't load this host"
+        title={t("detailPage.loadError")}
         description={(rowQuery.error as Error).message}
-        action={{ label: "Retry", icon: <RefreshCw size={14} />, onClick: () => rowQuery.refetch() }}
+        action={{ label: t("common:actions.retry"), icon: <RefreshCw size={14} />, onClick: () => rowQuery.refetch() }}
       />
     );
   }
@@ -304,8 +308,8 @@ export function HostDetailsPage() {
                   row.interfaces.find((i) => i.ip)?.ip ??
                   (row.interfaces.some((i) => i.addressing === "dhcp") ? "DHCP" : null),
                 site: siteLabel ?? null,
-                extra: row.cluster ? `cluster ${row.cluster.name}` : null,
-                kind: row.role ? ROLE_META[row.role].label : "Host",
+                extra: row.cluster ? t("detailPage.printCluster", { cluster: row.cluster.name }) : null,
+                kind: row.role ? ROLE_META[row.role].label : t("common:fields.host"),
               }
             : null
         }
@@ -315,12 +319,12 @@ export function HostDetailsPage() {
             {siteLabel && ` · ${siteLabel}`}
           </>
         }
-        extraLabel="Cluster"
+        extraLabel={t("common:fields.cluster")}
         onClose={() => setPrintOpen(false)}
       />
 
       <div className="mb-[18px] flex flex-col gap-[18px]">
-        <Section title="Interfaces" right={row.interfaces.length}>
+        <Section title={t("inline.interfaces")} right={row.interfaces.length}>
           <HostInterfacesTable
             row={row}
             siteName={siteName}
@@ -375,22 +379,31 @@ export function HostDetailsPage() {
           }
         }}
         title={
-          <>
-            {unplugging?.kind === "bridge" ? "Detach" : "Disconnect"}{" "}
-            <span className="font-mono">{unplugging?.iface.label}</span>?
-          </>
+          <Trans
+            t={t}
+            i18nKey={unplugging?.kind === "bridge" ? "detailPage.detachTitle" : "detailPage.disconnectTitle"}
+            values={{ name: unplugging?.iface.label }}
+            components={{ mono: <span className="font-mono" /> }}
+          />
         }
         description={
           unplugging ? (
-            <>
-              {unplugging.kind === "bridge" ? "The bridge to " : unplugging.iface.wifi ? "The connection to " : "The cable to "}
-              <span className="font-mono text-foreground">{unplugTarget(unplugging)}</span> is removed. Both ends stay;
-              only the {unplugging.kind === "bridge" ? "attachment" : unplugging.iface.wifi ? "connection" : "link"} is gone.
-            </>
+            <Trans
+              t={t}
+              i18nKey={
+                unplugging.kind === "bridge"
+                  ? "detailPage.unplugBridge"
+                  : unplugging.iface.wifi
+                    ? "detailPage.unplugWifi"
+                    : "detailPage.unplugCable"
+              }
+              values={{ target: unplugTarget(unplugging) }}
+              components={{ mono: <span className="font-mono text-foreground" /> }}
+            />
           ) : null
         }
-        confirmLabel={unplugging?.kind === "bridge" ? "Detach" : "Disconnect"}
-        cancelLabel="Cancel"
+        confirmLabel={unplugging?.kind === "bridge" ? t("detailPage.detach") : t("common:actions.disconnect")}
+        cancelLabel={t("common:actions.cancel")}
         variant="danger"
         icon={<Unplug size={18} strokeWidth={2} />}
         isLoading={unlinkMutation.isPending || detachMutation.isPending}
@@ -400,16 +413,12 @@ export function HostDetailsPage() {
         isOpen={confirmDeleteOpen}
         onClose={() => setConfirmDeleteOpen(false)}
         onConfirm={() => deleteMutation.mutate()}
-        title={<>Delete <span className="font-mono">{row.hostname}</span>?</>}
+        title={<Trans t={t} i18nKey="detailPage.deleteTitle" values={{ name: row.hostname }} components={{ mono: <span className="font-mono" /> }} />}
         description={
-          <>
-            This will permanently remove the host and{" "}
-            <span className="text-foreground font-medium">cascade-delete</span> all its interfaces. This action
-            cannot be undone.
-          </>
+          <Trans t={t} i18nKey="detailPage.deleteBody" components={{ b: <span className="text-foreground font-medium" /> }} />
         }
-        confirmLabel="Delete host"
-        cancelLabel="Cancel"
+        confirmLabel={t("detailPage.deleteHost")}
+        cancelLabel={t("common:actions.cancel")}
         variant="danger"
         icon={<Trash2 size={18} strokeWidth={2} />}
         isLoading={deleteMutation.isPending}

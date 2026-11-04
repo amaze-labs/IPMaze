@@ -4,6 +4,7 @@
  * different things about the same interface.
  */
 import { useMemo, type ReactNode } from "react";
+import { Trans, useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { Wifi } from "lucide-react";
 
@@ -11,6 +12,7 @@ import type { HostOverview, HostOverviewBond, HostOverviewInterface } from "@/ap
 import { ApplianceKindIcon } from "@/components/appliances/parts";
 import { Chip } from "@/components/common/Chip";
 import { CopyableValue } from "@/components/common/CopyableValue";
+import i18n from "@/i18n";
 import { wifiConnection } from "@/lib/interfaces";
 import { cabledPortName } from "@/lib/ports";
 import { useHostHref } from "./HostBits";
@@ -67,23 +69,24 @@ function Tag({ children, tone = "default" }: { children: ReactNode; tone?: "defa
  *  appliance page) / Bridge (stacked on another interface of this host) /
  *  Tagged chips. */
 export function NameCell({ iface }: { iface: HostOverviewInterface }) {
+  const { t } = useTranslation("hosts");
   return (
     <span className="inline-flex flex-wrap items-center gap-1.5">
       {/* No name recorded (#201): what is known about it, muted. */}
       {iface.name ? (
         <span className="font-mono text-xs font-medium text-foreground">{iface.name}</span>
       ) : (
-        <span className="font-mono text-xs italic text-default-400" title="No interface name recorded">
+        <span className="font-mono text-xs italic text-default-400" title={t("ifaceCells.noName")}>
           {iface.label}
         </span>
       )}
       {iface.represents_bond_id && (
         <Chip mono tone="lag" className="h-4 px-1.5 text-[10px]">
-          bond
+          {t("ifaceCells.bond")}
         </Chip>
       )}
-      {iface.bridged_to_interface_id && <Tag tone="secondary">Bridge</Tag>}
-      {iface.tagged && <Tag>Tagged</Tag>}
+      {iface.bridged_to_interface_id && <Tag tone="secondary">{t("ifaceCells.bridge")}</Tag>}
+      {iface.tagged && <Tag>{t("ifaceCells.tagged")}</Tag>}
     </span>
   );
 }
@@ -137,10 +140,11 @@ export function MacCell({ iface }: { iface: HostOverviewInterface }) {
 const ADDRESSING_DOT = { static: "bg-success", dhcp: "bg-secondary", none: "bg-default-300" } as const;
 
 export function AddressingCell({ iface }: { iface: HostOverviewInterface }) {
+  const { t } = useTranslation("hosts");
   return (
     <span className="inline-flex items-center gap-1.5 text-xs text-default-500">
       <span className={`w-1.5 h-1.5 rounded-full ${ADDRESSING_DOT[iface.addressing]}`} aria-hidden />
-      {iface.addressing}
+      {t(`ifaceCells.addressing.${iface.addressing}`)}
     </span>
   );
 }
@@ -156,7 +160,7 @@ export function bondBridgeParts(iface: HostOverviewInterface, ctx: IfaceCtx): Re
     const members = (bond?.member_ids ?? []).map((id) => ctx.byId.get(id)?.name).filter(Boolean);
     if (members.length) {
       parts.push(
-        <span key="m" title={bond ? (bond.mode === "active-backup" ? "active-backup — first is primary" : bond.mode) : undefined} className={mono}>
+        <span key="m" title={bond ? (bond.mode === "active-backup" ? i18n.t("hosts:ifaceCells.activeBackupTitle") : bond.mode) : undefined} className={mono}>
           {members.join(" + ")}
         </span>
       );
@@ -165,8 +169,8 @@ export function bondBridgeParts(iface: HostOverviewInterface, ctx: IfaceCtx): Re
   if (iface.bond_id) {
     const bond = ctx.bondsById.get(iface.bond_id);
     parts.push(
-      <Chip key="in" mono tone="lag" title="Member of this bond">
-        {bond?.name ?? "bond"}
+      <Chip key="in" mono tone="lag" title={i18n.t("hosts:ifaceCells.memberOfBond")}>
+        {bond?.name ?? i18n.t("hosts:ifaceCells.bond")}
       </Chip>
     );
   }
@@ -174,8 +178,12 @@ export function bondBridgeParts(iface: HostOverviewInterface, ctx: IfaceCtx): Re
     const target = ctx.byId.get(iface.bridged_to_interface_id);
     parts.push(
       <span key="on">
-        <span className={sub}>bridge on </span>
-        <span className={mono}>{target?.name ?? "another interface"}</span>
+        <Trans
+          ns="hosts"
+          i18nKey="ifaceCells.bridgeOn"
+          values={{ name: target?.name ?? i18n.t("hosts:ifaceCells.anotherInterface") }}
+          components={{ sub: <span className={sub} />, mono: <span className={mono} /> }}
+        />
       </span>
     );
   }
@@ -183,7 +191,7 @@ export function bondBridgeParts(iface: HostOverviewInterface, ctx: IfaceCtx): Re
   if (by?.length) {
     parts.push(
       <span key="by">
-        <span className={sub} title="bridged by">→ </span>
+        <span className={sub} title={i18n.t("hosts:ifaceCells.bridgedBy")}>→ </span>
         <span className={mono}>{by.join(", ")}</span>
       </span>
     );
@@ -210,6 +218,7 @@ export function BondBridgeCell({ iface, ctx }: { iface: HostOverviewInterface; c
  *  to the appliance, or `nas-01 · eth1` linking to that host — in the
  *  front-panel colours (appliance orange, host green), as `PeerLink`. */
 export function CabledToCell({ iface, ctx }: { iface: HostOverviewInterface; ctx: IfaceCtx }) {
+  const { t } = useTranslation("hosts");
   const c = iface.cabled_to;
   // On the air instead of a cable (#204): the Wi-Fi, and the AP it is pinned to.
   if (!c && iface.wifi) {
@@ -230,7 +239,7 @@ export function CabledToCell({ iface, ctx }: { iface: HostOverviewInterface; ctx
       <>
         {c.appliance_kind && <ApplianceKindIcon kind={c.appliance_kind} size={12} />}
         <span className="truncate">
-          {c.appliance_name ?? "appliance"}
+          {c.appliance_name ?? t("detail.actions.fallbackAppliance")}
           {port && <> · {port}</>}
         </span>
       </>
@@ -246,7 +255,7 @@ export function CabledToCell({ iface, ctx }: { iface: HostOverviewInterface; ctx
   }
   const label = (
     <span className="truncate">
-      {c.hostname ?? "host"}
+      {c.hostname ?? t("detail.actions.fallbackHost")}
       {c.interface && <> · {c.interface}</>}
     </span>
   );

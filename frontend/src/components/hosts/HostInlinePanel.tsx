@@ -1,4 +1,5 @@
 import type { KeyboardEvent, ReactNode } from "react";
+import { Trans, useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { ExternalLink, Pencil } from "lucide-react";
 
@@ -84,6 +85,7 @@ function HostRefChip({
 }
 
 function Placement({ row, hostsById }: { row: HostOverview; hostsById: HostsById }) {
+  const { t } = useTranslation("hosts");
   const href = useHostHref();
 
   if (row.kind === "virtual") {
@@ -92,9 +94,9 @@ function Placement({ row, hostsById }: { row: HostOverview; hostsById: HostsById
     const derived = row.derived_cluster && row.derived_cluster.id !== row.cluster?.id ? row.derived_cluster : null;
     return (
       <>
-        <Heading title="Placement" count={row.parent_host_ids.length} />
+        <Heading title={t("detail.placement.title")} count={row.parent_host_ids.length} />
         {row.parent_host_ids.length === 0 ? (
-          <p className="text-xs text-default-400 italic">No placement recorded.</p>
+          <p className="text-xs text-default-400 italic">{t("inline.noPlacement")}</p>
         ) : (
           <div className="flex flex-wrap items-center gap-1.5">
             {nodes.map((n) => (
@@ -110,7 +112,12 @@ function Placement({ row, hostsById }: { row: HostOverview; hostsById: HostsById
             )}
             {derived && (
               <span className="inline-flex items-center gap-1.5 text-xs text-default-400">
-                {row.parent_host_ids.length === 1 ? "node" : "nodes"} of <ClusterRefChip cluster={derived} derived />
+                <Trans
+                  t={t}
+                  i18nKey="detail.placement.nodesOf"
+                  count={row.parent_host_ids.length}
+                  components={{ chip: <ClusterRefChip cluster={derived} derived /> }}
+                />
               </span>
             )}
           </div>
@@ -123,7 +130,7 @@ function Placement({ row, hostsById }: { row: HostOverview; hostsById: HostsById
   const { current, eligible } = guestsOf(row, hostsById);
   return (
     <>
-      <Heading title="Runs on this node" count={current.length} />
+      <Heading title={t("detail.placement.runsOnThisNode")} count={current.length} />
       {current.length ? (
         <div className="flex flex-wrap gap-1.5">
           {current.map((g) => (
@@ -131,11 +138,11 @@ function Placement({ row, hostsById }: { row: HostOverview; hostsById: HostsById
           ))}
         </div>
       ) : (
-        <p className="text-xs text-default-400 italic">No VM is known to run here right now.</p>
+        <p className="text-xs text-default-400 italic">{t("detail.placement.noVm")}</p>
       )}
       {eligible.length > 0 && (
         <>
-          <Heading title="Can fail over here" count={eligible.length} />
+          <Heading title={t("detail.placement.canFailOver")} count={eligible.length} />
           <div className="flex flex-wrap gap-1.5">
             {eligible.map((g) => (
               <HostRefChip key={g.id} host={g} href={href(g.id)} withAddress />
@@ -153,9 +160,10 @@ function Placement({ row, hostsById }: { row: HostOverview; hostsById: HostsById
  * — wiring actions stay on the detail page.
  */
 export function HostInlinePanel({ row, hostsById, siteName, onEdit, canWrite, editPending = false }: HostInlinePanelProps) {
+  const { t } = useTranslation(["hosts", "common"]);
   const href = useHostHref();
   const site = row.site_id ? siteName(row.site_id) : undefined;
-  const meta = [row.kind, row.cluster?.name, row.site_id ? site : "Unplaced"].filter(Boolean).join(" · ");
+  const meta = [t(`bits.kindWord.${row.kind}`), row.cluster?.name, row.site_id ? site : t("tree.unplaced")].filter(Boolean).join(" · ");
 
   return (
     // Clicks and navigation keys stay inside: the row under which this is
@@ -171,11 +179,11 @@ export function HostInlinePanel({ row, hostsById, siteName, onEdit, canWrite, ed
         {/* Copyable here: on phones the rows have no hover actions, and
             this header is where a tap lands (the networks are links in
             the interfaces below). */}
-        <CopyableValue value={row.hostname} kind="hostname" className="font-mono text-[15px] font-medium text-foreground" />
+        <CopyableValue value={row.hostname} kind={t("detail.header.copyHostname")} className="font-mono text-[15px] font-medium text-foreground" />
         <span className="text-xs text-default-500">{meta}</span>
         {row.external_source && (
           <Tooltip
-            content={`Mirrored by ${row.external_source}: manual edits are overwritten on its next sync.`}
+            content={t("detail.header.mirrored", { source: row.external_source })}
             contentClassName="max-w-xs text-xs"
           >
             <SyncedChip source={row.external_source} />
@@ -184,7 +192,7 @@ export function HostInlinePanel({ row, hostsById, siteName, onEdit, canWrite, ed
         <span className="flex gap-1.5 w-full sm:w-auto sm:ml-auto">
           <Link to={href(row.id)} className={buttonClass({ variant: "outline", size: "sm" })}>
             <ExternalLink size={13} />
-            Open details
+            {t("inline.openDetails")}
           </Link>
           <ReadOnlyTooltip show={!canWrite}>
             <Button
@@ -195,7 +203,7 @@ export function HostInlinePanel({ row, hostsById, siteName, onEdit, canWrite, ed
               onPress={() => onEdit(row)}
               startContent={<Pencil size={13} />}
             >
-              Edit
+              {t("common:actions.edit")}
             </Button>
           </ReadOnlyTooltip>
         </span>
@@ -203,7 +211,7 @@ export function HostInlinePanel({ row, hostsById, siteName, onEdit, canWrite, ed
 
       {row.description && <p className="mt-2 max-w-3xl text-sm text-default-500">{row.description}</p>}
 
-      <Heading title="Interfaces" count={row.interfaces.length} />
+      <Heading title={t("inline.interfaces")} count={row.interfaces.length} />
       <HostInterfacesTable row={row} siteName={siteName} />
 
       <Placement row={row} hostsById={hostsById} />

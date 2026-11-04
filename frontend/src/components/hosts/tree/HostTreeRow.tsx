@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import type { MouseEvent, ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 import { Link, useSearchParams } from "react-router-dom";
 import { format } from "date-fns";
 import { Check, ChevronDown, Copy, Network, Pencil } from "lucide-react";
@@ -7,7 +8,7 @@ import { Check, ChevronDown, Copy, Network, Pencil } from "lucide-react";
 import type { HostOverview } from "@/api/schemas";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { Button, buttonClass } from "@/components/ui/Button";
-import { copyToClipboard, plural } from "@/lib/utils";
+import { copyToClipboard } from "@/lib/utils";
 import { SITE_PARAM } from "@/lib/useSiteScope";
 import { shortAgo } from "@/lib/shortAgo";
 import { HostAddresses } from "../parts/HostAddresses";
@@ -74,12 +75,13 @@ export function rowDescribedBy(host: HostOverview, guestCount: number): string {
  *  treeitem, so it stays out of the tab order, and a press moves focus to
  *  its treeitem (not to itself), so the arrows keep working after it. */
 export function Caret({ frame, label }: { frame: RowFrame; label: string }) {
+  const { t } = useTranslation("hosts");
   if (!frame.hasChildren) return <span className="w-5 h-5 shrink-0" aria-hidden />;
   return (
     <button
       type="button"
       tabIndex={-1}
-      aria-label={`${frame.open ? "Collapse" : "Expand"} ${label}`}
+      aria-label={frame.open ? t("treeView.collapse", { name: label }) : t("treeView.expand", { name: label })}
       onMouseDown={(e) => {
         e.preventDefault();
         e.currentTarget.closest<HTMLElement>('[role="treeitem"]')?.focus({ preventScroll: true });
@@ -120,13 +122,14 @@ function RowActions({
   editPending: boolean;
   tabbable: boolean;
 }) {
+  const { t } = useTranslation("hosts");
   const [params] = useSearchParams();
   const site = params.get(SITE_PARAM);
   const [copied, setCopied] = useState(false);
   useEffect(() => {
     if (!copied) return;
-    const t = window.setTimeout(() => setCopied(false), 1200);
-    return () => window.clearTimeout(t);
+    const timer = window.setTimeout(() => setCopied(false), 1200);
+    return () => window.clearTimeout(timer);
   }, [copied]);
   const network = row.interfaces.find((i) => i.network)?.network ?? null;
 
@@ -138,7 +141,7 @@ function RowActions({
         variant="ghost"
         className={actCls}
         excludeFromTabOrder={!tabbable}
-        aria-label={`Copy hostname ${row.hostname}`}
+        aria-label={t("treeView.copyHostname", { name: row.hostname })}
         onPress={async () => setCopied(await copyToClipboard(row.hostname))}
       >
         {copied ? <Check size={14} className="text-success" /> : <Copy size={14} />}
@@ -147,8 +150,8 @@ function RowActions({
         <Link
           to={`/networks/${network.id}${site ? `?${SITE_PARAM}=${encodeURIComponent(site)}` : ""}`}
           tabIndex={tabbable ? 0 : -1}
-          aria-label={`Open network ${network.subnet}`}
-          title={`Open ${network.description || network.subnet}`}
+          aria-label={t("treeView.openNetwork", { subnet: network.subnet })}
+          title={t("treeView.openTitle", { name: network.description || network.subnet })}
           className={buttonClass({ variant: "ghost", size: "sm", isIconOnly: true }, actCls)}
         >
           <Network size={14} />
@@ -165,7 +168,7 @@ function RowActions({
           excludeFromTabOrder={!tabbable}
           isDisabled={!canWrite}
           isLoading={editPending}
-          aria-label={`Edit ${row.hostname}`}
+          aria-label={t("treeView.edit", { name: row.hostname })}
           onPress={() => onEdit(row)}
           startContent={<Pencil size={14} />}
         />
@@ -178,20 +181,21 @@ function RowActions({
  *  the current node is known, `any of N` (warning) when it is not and no
  *  "any of" pseudo-node above already says so. */
 function PlacementTag({ row, hostsById, inAnyOf }: { row: HostOverview; hostsById: HostsById; inAnyOf: boolean }) {
+  const { t } = useTranslation("hosts");
   const n = row.parent_host_ids.length;
   if (row.kind !== "virtual" || n < 2) return null;
   const names = eligibleNodes(row, hostsById).map((h) => h.hostname).join(", ");
   if (row.parent_host_id !== null) {
     return (
-      <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-default-400 whitespace-nowrap" title={`HA — eligible nodes: ${names}`}>
-        HA {n}
+      <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-default-400 whitespace-nowrap" title={t("bits.runsOn.haTitle", { names })}>
+        {t("bits.runsOn.ha", { n })}
       </span>
     );
   }
   if (inAnyOf) return null;
   return (
-    <span className="font-mono text-[11px] text-warning whitespace-nowrap" title={`Current node unknown — eligible: ${names}`}>
-      any of {n}
+    <span className="font-mono text-[11px] text-warning whitespace-nowrap" title={t("bits.runsOn.unknownTitle", { names })}>
+      {t("bits.runsOn.anyOf", { n })}
     </span>
   );
 }
@@ -220,6 +224,7 @@ export interface HostTreeRowProps {
 /** A host row (§3.3). Click toggles the inline panel; the caret toggles
  *  the children; the pencil edits. */
 export function HostTreeRow(p: HostTreeRowProps): ReactNode {
+  const { t } = useTranslation(["hosts", "common"]);
   const { frame, row } = p;
   const upd = updatedAgo(row.updated_at);
   const guests = row.kind === "physical" && p.guestCount > 0;
@@ -246,9 +251,9 @@ export function HostTreeRow(p: HostTreeRowProps): ReactNode {
           <span
             id={aggId(row.id)}
             className="max-md:ml-auto inline-flex h-[18px] items-center rounded-full border border-foreground/[0.10] px-1.5 text-[10.5px] text-default-400 whitespace-nowrap"
-            title={`VMs whose current node is ${row.hostname}`}
+            title={t("treeView.vmsWhoseNode", { host: row.hostname })}
           >
-            {plural(p.guestCount, "VM")}
+            {t("common:counts.vms", { count: p.guestCount })}
           </span>
         )}
         {row.cluster && row.cluster.id !== p.groupClusterId && <ClusterRefChip cluster={row.cluster} />}

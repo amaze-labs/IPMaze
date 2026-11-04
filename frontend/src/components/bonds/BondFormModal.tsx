@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Trans, useTranslation } from "react-i18next";
 import { ChevronDown, ChevronUp } from "lucide-react";
 
 import { Bond, BOND_MODES, BondMode, Network } from "@/api/schemas";
@@ -9,6 +10,7 @@ import { listSites } from "@/api/endpoints/sites";
 import { listHosts } from "@/api/endpoints/hosts";
 import { listAppliances } from "@/api/endpoints/appliances";
 import { ApiError } from "@/api/client";
+import { locale } from "@/i18n";
 import { networkDetail, networkSearchText, networkLabel } from "@/lib/networks";
 import { EntityAutocomplete } from "@/components/common/EntityAutocomplete";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
@@ -58,11 +60,6 @@ interface BondFormModalProps {
   onDone?: () => void;
 }
 
-const MODE_LABEL: Record<BondMode, string> = {
-  lacp: "LACP (802.3ad)",
-  static: "Static",
-  "active-backup": "Active-backup",
-};
 
 // Only enforce IPv4 shape when a value is present (empty = no IP).
 const IPV4_RE = /^(?:\d{1,3}(?:\.\d{1,3}){3})?$/;
@@ -85,6 +82,8 @@ export function BondFormModal({
   networks,
   onDone,
 }: BondFormModalProps) {
+  const { t } = useTranslation(["hosts", "common"]);
+  const modeLabel = (m: BondMode) => (m === "lacp" ? "LACP (802.3ad)" : t(`bondForm.mode.${m}`));
   const queryClient = useQueryClient();
   const { canWrite } = useTenant();
   const isEdit = !!bond;
@@ -150,7 +149,7 @@ export function BondFormModal({
   const ipInvalid = !!networkId && ip.trim() !== "" && !IPV4_RE.test(ip.trim());
 
   const mutation = useMutation({
-    meta: { conflict: "A bond with this name already exists here." },
+    meta: { conflict: t("bondForm.conflict") },
     mutationFn: async () => {
       const member_ids = ordered.map((m) => m.id);
       // No network ⇒ no IP. Always sent for host bonds so clearing works
@@ -206,7 +205,9 @@ export function BondFormModal({
     : appliancesQuery.data?.find((a) => a.id === applianceId)?.name;
 
   const memberCount = ordered.length || bond?.member_ids.length || 0;
-  const memberNoun = isHostBond ? "interfaces" : "ports";
+  const memberText = isHostBond
+    ? t("common:counts.interfaces", { count: memberCount })
+    : t("common:counts.ports", { count: memberCount });
   const isActiveBackup = mode === "active-backup";
 
   return (
@@ -220,7 +221,7 @@ export function BondFormModal({
       {(close) => (
         <>
           <ModalHeader
-            title={isEdit ? "Edit bond" : "New bond"}
+            title={isEdit ? t("bondForm.editTitle") : t("bondForm.newTitle")}
             context={
               isEdit ? (
                 ownerName ? (
@@ -233,11 +234,10 @@ export function BondFormModal({
                 )
               ) : ownerName ? (
                 <>
-                  <span className="font-mono">{ownerName}</span> · {memberCount}{" "}
-                  {memberNoun}
+                  <span className="font-mono">{ownerName}</span> · {memberText}
                 </>
               ) : (
-                `${memberCount} ${memberNoun} in one logical link`
+                t("bondForm.oneLink", { members: memberText })
               )
             }
           />
@@ -246,32 +246,32 @@ export function BondFormModal({
             <div className="flex flex-col gap-5">
               <div>
                 <label htmlFor="bond-name" className={fieldLabel}>
-                  Name
+                  {t("common:fields.name")}
                 </label>
                 <TextInput
                   id="bond-name"
-                  aria-label="Bond name"
+                  aria-label={t("bondForm.nameAria")}
                   value={name}
                   onValueChange={setName}
-                  placeholder="e.g. bond0 / lag1"
+                  placeholder={t("bondForm.namePlaceholder")}
                   inputClassName="font-mono"
                   autoFocus
                 />
               </div>
               <div>
                 <label htmlFor="bond-mode" className={fieldLabel}>
-                  Mode
+                  {t("bondForm.modeLabel")}
                 </label>
                 <SelectInput
                   id="bond-mode"
-                  aria-label="Bond mode"
+                  aria-label={t("bondForm.modeAria")}
                   value={mode}
                   onChange={(k) => {
                     if (k != null) setMode(k as BondMode);
                   }}
                 >
                   {BOND_MODES.map((m) => (
-                    <SelectItem key={m} id={m} textValue={MODE_LABEL[m]} />
+                    <SelectItem key={m} id={m} textValue={modeLabel(m)} />
                   ))}
                 </SelectInput>
               </div>
@@ -281,17 +281,17 @@ export function BondFormModal({
                   the host that can be bridged to, so no IP is a valid
                   state (Proxmox: vmbr0 carries the IP, bond0 doesn't). */}
               {showPlacement && (
-                <ModalSection title="Addressing">
+                <ModalSection title={t("ifaceTable.addressing")}>
                   <div>
                     <label htmlFor="bond-network" className={fieldLabel}>
-                      Network{" "}
+                      {t("common:fields.network")}{" "}
                       <span className={fieldLabelSuffix}>
-                        (optional)
+                        {t("form.optional")}
                       </span>
                     </label>
                     <EntityAutocomplete<Network>
                       id="bond-network"
-                      ariaLabel="Bond network"
+                      ariaLabel={t("bondForm.networkAria")}
                       items={networkItems}
                       value={networkId}
                       onChange={(id) => {
@@ -308,7 +308,7 @@ export function BondFormModal({
                       getLabel={networkLabel}
                       inputClassName="font-mono"
                       sortBy={(a, b) =>
-                        a.subnet.localeCompare(b.subnet, undefined, {
+                        a.subnet.localeCompare(b.subnet, locale(), {
                           sensitivity: "base",
                         })
                       }
@@ -316,35 +316,35 @@ export function BondFormModal({
                         <span className="font-mono">{n.subnet}</span>
                       )}
                       getDescription={(n) => networkDetail(n, siteNameById.get(n.site_id))}
-                      placeholder="No network"
-                      emptyPlaceholder="No networks yet — create one first"
+                      placeholder={t("form.noNetwork")}
+                      emptyPlaceholder={t("form.noNetworks")}
                       isDisabled={!canWrite}
                     />
                   </div>
                   <div>
                     <label htmlFor="bond-ip" className={fieldLabel}>
-                      IP address{" "}
+                      {t("form.ipLabel")}{" "}
                       <span className={fieldLabelSuffix}>
-                        (optional)
+                        {t("form.optional")}
                       </span>
                     </label>
                     <TextInput
                       id="bond-ip"
-                      aria-label="Bond IP address"
+                      aria-label={t("bondForm.ipAria")}
                       inputClassName="font-mono"
                       value={ip}
                       onValueChange={setIp}
                       isDisabled={!canWrite || !networkId}
                       isInvalid={ipInvalid}
-                      errorMessage={ipInvalid ? "Must be a valid IPv4" : undefined}
-                      placeholder={networkId ? undefined : "Select a network first"}
+                      errorMessage={ipInvalid ? t("form.ipInvalid") : undefined}
+                      placeholder={networkId ? undefined : t("form.selectNetworkFirst")}
                       autoCapitalize="off"
                       autoCorrect="off"
                       spellCheck="false"
                     />
                     {networkFull && (
                       <p className="text-xs text-warning mt-1 pl-1">
-                        No free static address — enter an IP manually.
+                        {t("form.networkFull")}
                       </p>
                     )}
                   </div>
@@ -357,7 +357,7 @@ export function BondFormModal({
                   bond to bond. */}
               {ordered.length > 0 && (
                 <ModalSection
-                  title={isActiveBackup ? "Failover order" : "Members"}
+                  title={isActiveBackup ? t("bondForm.failoverOrder") : t("bondForm.members")}
                   right={
                     <span className="font-mono text-[11px] tabular-nums text-default-400">
                       {ordered.length}
@@ -366,7 +366,7 @@ export function BondFormModal({
                 >
                   <div>
                     <ol
-                      aria-label="Bond members in order"
+                      aria-label={t("bondForm.membersAria")}
                       className="rounded-2xl bg-foreground/[0.02] border border-foreground/[0.06] divide-y divide-foreground/[0.05] overflow-hidden"
                     >
                       {ordered.map((m, i) => (
@@ -386,7 +386,7 @@ export function BondFormModal({
                               tone={i === 0 ? "neutral" : "muted"}
                               className={i === 0 ? "text-foreground" : undefined}
                             >
-                              {i === 0 ? "Primary" : `Backup ${i}`}
+                              {i === 0 ? t("bondForm.primary") : t("bondForm.backup", { n: i })}
                             </Chip>
                           )}
                           <div className="flex items-center shrink-0">
@@ -400,7 +400,7 @@ export function BondFormModal({
                               onPress={() =>
                                 setOrdered((prev) => moveItem(prev, i, i - 1))
                               }
-                              aria-label={`Move ${m.label} up`}
+                              aria-label={t("bondForm.moveUp", { name: m.label })}
                             >
                               <ChevronUp size={13} />
                             </Button>
@@ -414,7 +414,7 @@ export function BondFormModal({
                               onPress={() =>
                                 setOrdered((prev) => moveItem(prev, i, i + 1))
                               }
-                              aria-label={`Move ${m.label} down`}
+                              aria-label={t("bondForm.moveDown", { name: m.label })}
                             >
                               <ChevronDown size={13} />
                             </Button>
@@ -424,8 +424,10 @@ export function BondFormModal({
                     </ol>
                     <p className="text-[11px] text-default-500 pl-1 mt-1.5">
                       {isActiveBackup
-                        ? `The first ${isHostBond ? "interface" : "port"} carries traffic; the others take over in this order.`
-                        : "Members pair up in this order when a bond is cabled to another bond."}
+                        ? isHostBond
+                          ? t("bondForm.activeBackupHintIface")
+                          : t("bondForm.activeBackupHintPort")
+                        : t("bondForm.pairHint")}
                     </p>
                   </div>
                 </ModalSection>
@@ -433,11 +435,12 @@ export function BondFormModal({
 
               {!isEdit && ordered.length === 0 && (
                 <p className="text-[11px] text-default-500 pl-1">
-                  Grouping{" "}
-                  <span className="text-foreground font-medium">
-                    {memberCount}
-                  </span>{" "}
-                  {memberNoun} into one logical link.
+                  <Trans
+                    t={t}
+                    i18nKey={isHostBond ? "bondForm.groupingIfaces" : "bondForm.groupingPorts"}
+                    count={memberCount}
+                    components={{ b: <span className="text-foreground font-medium" /> }}
+                  />
                 </p>
               )}
 
@@ -446,7 +449,7 @@ export function BondFormModal({
 
           <ModalFooter>
             <Button variant="outline" onPress={close}>
-              Cancel
+              {t("common:actions.cancel")}
             </Button>
             <ReadOnlyTooltip show={!canWrite}>
               <Button
@@ -456,7 +459,7 @@ export function BondFormModal({
                 isDisabled={!canWrite || name.trim() === "" || ipInvalid}
                 onPress={() => mutation.mutate()}
               >
-                {isEdit ? "Save changes" : "Create bond"}
+                {isEdit ? t("form.saveChanges") : t("bondForm.create")}
               </Button>
             </ReadOnlyTooltip>
           </ModalFooter>

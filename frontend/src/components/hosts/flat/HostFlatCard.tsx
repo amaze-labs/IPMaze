@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { ChevronDown } from "lucide-react";
 
 import type { HostOverview } from "@/api/schemas";
@@ -26,6 +27,7 @@ export function HostFlatCard({
   isNode: boolean;
   density: FlatDensity;
 }) {
+  const { t } = useTranslation("hosts");
   const line = tree
     ? `pl-[46px] pr-4 relative before:absolute before:left-7 before:top-0 before:border-l before:border-default-300 ${
         tree === "last" ? "before:h-5" : "before:bottom-0"
@@ -38,10 +40,10 @@ export function HostFlatCard({
         <span className={`font-mono text-[13px] text-foreground truncate ${isNode ? "font-semibold" : "font-medium"}`}>{row.hostname}</span>
         {row.external_source && <SyncGlyph source={row.external_source} />}
         <ChevronDown size={13} aria-hidden className={`shrink-0 text-default-400 opacity-50 transition-transform ${open ? "rotate-180" : ""}`} />
-        <span className="ml-auto shrink-0 text-xs text-default-500">{row.kind}</span>
+        <span className="ml-auto shrink-0 text-xs text-default-500">{t(`bits.kindWord.${row.kind}`)}</span>
       </div>
       <div className="mt-0.5 text-xs text-default-400 truncate">
-        Site · {row.site_id ? (siteName ?? "Unknown site") : "Unplaced"}
+        {t("flat.card.site", { site: row.site_id ? (siteName ?? t("tree.unknownSite")) : t("tree.unplaced") })}
       </div>
       <div className="mt-1">
         <HostAddresses row={row} lines={density === "compact" ? "one" : "addressed"} />

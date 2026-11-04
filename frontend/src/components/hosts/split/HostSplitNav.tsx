@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 import { Link, type To } from "react-router-dom";
 import { ChevronRight, Folder, MapPinOff, Server } from "lucide-react";
 
@@ -57,16 +58,17 @@ function Item({
  * opens with its chevron; the one holding the pick is open.
  */
 export function HostSplitNav({ tree, total, selectedKey, pickTo }: HostSplitNavProps) {
+  const { t } = useTranslation("hosts");
   // What the user toggled; a site with no entry is open only while it
   // holds the pick.
   const [toggled, setToggled] = useState<Record<string, boolean>>({});
 
   return (
-    <section aria-label="Sites and groups" className={splitListPane}>
+    <section aria-label={t("split.nav.aria")} className={splitListPane}>
       <nav className="min-h-0 flex-1 overflow-y-auto py-2">
         <Item to={pickTo(ALL_PICK, null)} on={selectedKey === null || selectedKey === ALL_PICK} count={total}>
           <Server size={14} className="text-default-400" aria-hidden />
-          All hosts
+          {t("tree.allHosts")}
         </Item>
         {tree.map((site) => {
           if (site.type !== "site") return null;
@@ -94,8 +96,8 @@ export function HostSplitNav({ tree, total, selectedKey, pickTo }: HostSplitNavP
                 <button
                   type="button"
                   aria-expanded={open}
-                  aria-label={`${open ? "Close" : "Open"} ${site.name}`}
-                  onClick={() => setToggled((t) => ({ ...t, [site.key]: !open }))}
+                  aria-label={open ? t("split.nav.closeSite", { site: site.name }) : t("split.nav.openSite", { site: site.name })}
+                  onClick={() => setToggled((prev) => ({ ...prev, [site.key]: !open }))}
                   className="flex h-9 w-9 shrink-0 items-center justify-center pl-2 text-default-400 hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary/50"
                 >
                   <ChevronRight size={14} className={cn("transition-transform", open && "rotate-90")} aria-hidden />

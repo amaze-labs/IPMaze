@@ -1,10 +1,11 @@
-import type { ReactNode } from "react";
+import type { ReactElement, ReactNode } from "react";
+import { Trans, useTranslation } from "react-i18next";
 
 import type { CabledTo, HostOverview, HostOverviewInterface } from "@/api/schemas";
 import { section } from "@/components/common/Section";
 import { guestsOf, type HostsById } from "@/components/hosts/parts/HostBits";
+import i18n from "@/i18n";
 import { currentNodeId } from "@/lib/hostTree";
-import { plural } from "@/lib/utils";
 import { wifiConnection } from "@/lib/interfaces";
 import { cabledPortName } from "@/lib/ports";
 
@@ -19,20 +20,56 @@ function Count({ n, label }: { n: ReactNode; label: string }) {
   );
 }
 
-const name = (s: ReactNode) => <span className="font-mono text-foreground">{s}</span>;
+type SayKey =
+  | "addr"
+  | "addrOn"
+  | "lease"
+  | "leaseOn"
+  | "via"
+  | "viaBond"
+  | "viaBondTo"
+  | "viaCable"
+  | "viaWifi"
+  | "viaBridge"
+  | "viaBridges"
+  | "viaOn"
+  | "viaOnTo"
+  | "runsOn"
+  | "runsOnHa"
+  | "runsOnHaCluster"
+  | "runsOnAnyOf"
+  | "runsOnAnyOfCluster";
 
-const MODE: Record<string, string> = { lacp: "LACP", static: "static", "active-backup": "active-backup" };
+const mono = { mono: <span className="font-mono text-foreground" /> };
+
+/** One clause of the sentence, its identifiers mono. */
+function Say({
+  k,
+  values,
+  count,
+  components = mono,
+}: {
+  k: SayKey;
+  values: Record<string, unknown>;
+  count?: number;
+  components?: Record<string, ReactElement>;
+}) {
+  return <Trans ns="hosts" i18nKey={`answer.${k}`} values={values} count={count} components={components} />;
+}
+
+const bondMode = (m: string): string =>
+  m === "lacp" ? "LACP" : m === "static" ? i18n.t("hosts:answer.modeStatic") : m;
 
 /** `sw-core port 1`, `sw-core uplink-a` (a named port, #196), `nas-01 · eth1`. */
 function cableText(c: CabledTo): string {
-  if (c.kind === "host") return `${c.hostname ?? "a host"}${c.interface ? ` · ${c.interface}` : ""}`;
-  return `${c.appliance_name ?? "an appliance"}${c.port_number !== null ? ` ${cabledPortName(c, { lower: true })}` : ""}`;
+  if (c.kind === "host") return `${c.hostname ?? i18n.t("hosts:answer.aHost")}${c.interface ? ` · ${c.interface}` : ""}`;
+  return `${c.appliance_name ?? i18n.t("hosts:answer.anAppliance")}${c.port_number !== null ? ` ${cabledPortName(c, { lower: true })}` : ""}`;
 }
 
 /** A LAG's ports on one switch, in bond order: `port 5+6`, or the names
  *  when any is named (`uplink-a + uplink-b`). */
 function lagPorts(cables: CabledTo[]): string {
-  if (cables.every((c) => !c.port_label)) return `port ${cables.map((c) => c.port_number).join("+")}`;
+  if (cables.every((c) => !c.port_label)) return i18n.t("hosts:answer.lagPorts", { ports: cables.map((c) => c.port_number).join("+") });
   return cables.map((c) => cabledPortName(c, { lower: true })).join(" + ");
 }
 
@@ -40,6 +77,7 @@ function lagPorts(cables: CabledTo[]): string {
  *  `via eth0 to sw-core port 1`, `via eth0, bridged on pve-01 · vmbr0`,
  *  `via vmbr0 on eth0 to …`. Only what is recorded; nothing guessed. */
 function via(iface: HostOverviewInterface, row: HostOverview, byId: Map<string, HostOverviewInterface>): ReactNode {
+  const name = iface.label;
   if (iface.represents_bond_id) {
     const bond = row.bonds.find((b) => b.id === iface.represents_bond_id);
     const cables = (bond?.member_ids ?? []).map((id) => byId.get(id)?.cabled_to ?? null);
@@ -48,18 +86,23 @@ function via(iface: HostOverviewInterface, row: HostOverview, byId: Map<string, 
     const oneSwitch =
       first?.kind === "appliance" &&
       cables.every((c) => c?.kind === "appliance" && c.appliance_id === first.appliance_id);
-    const mode = bond ? MODE[bond.mode] ?? bond.mode : "bond";
+    const mode = bond ? bondMode(bond.mode) : i18n.t("hosts:ifaceCells.bond");
     return (
       <>
         {" "}
-        via {name(iface.label)} ({mode}
-        {oneSwitch && (
-          <>
-            {" "}
-            to {name(first.appliance_name ?? "an appliance")} {lagPorts(cables as CabledTo[])}
-          </>
+        {oneSwitch ? (
+          <Say
+            k="viaBondTo"
+            values={{
+              name,
+              mode,
+              appliance: first.appliance_name ?? i18n.t("hosts:answer.anAppliance"),
+              ports: lagPorts(cables as CabledTo[]),
+            }}
+          />
+        ) : (
+          <Say k="viaBond" values={{ name, mode }} />
         )}
-        )
       </>
     );
   }
@@ -67,7 +110,7 @@ function via(iface: HostOverviewInterface, row: HostOverview, byId: Map<string, 
     return (
       <>
         {" "}
-        via {name(iface.label)} to {name(cableText(iface.cabled_to))}
+        <Say k="viaCable" values={{ name, peer: cableText(iface.cabled_to) }} />
       </>
     );
   }
@@ -75,7 +118,7 @@ function via(iface: HostOverviewInterface, row: HostOverview, byId: Map<string, 
     return (
       <>
         {" "}
-        via {name(iface.label)} on Wi-Fi {name(wifiConnection(iface.wifi))}
+        <Say k="viaWifi" values={{ name, conn: wifiConnection(iface.wifi) }} />
       </>
     );
   }
@@ -84,8 +127,11 @@ function via(iface: HostOverviewInterface, row: HostOverview, byId: Map<string, 
     return (
       <>
         {" "}
-        via {name(iface.label)}, bridged on{" "}
-        {iface.bridges.length === 1 ? name(`${b.hostname} · ${b.interface}`) : plural(iface.bridges.length, "node")}
+        {iface.bridges.length === 1 ? (
+          <Say k="viaBridge" values={{ name, bridge: `${b.hostname} · ${b.interface}` }} />
+        ) : (
+          <Say k="viaBridges" values={{ name }} count={iface.bridges.length} />
+        )}
       </>
     );
   }
@@ -94,39 +140,41 @@ function via(iface: HostOverviewInterface, row: HostOverview, byId: Map<string, 
     return (
       <>
         {" "}
-        via {name(iface.label)} on {name(target.label)}
-        {target.cabled_to && <> to {name(cableText(target.cabled_to))}</>}
+        {target.cabled_to ? (
+          <Say k="viaOnTo" values={{ name, target: target.label, peer: cableText(target.cabled_to) }} />
+        ) : (
+          <Say k="viaOn" values={{ name, target: target.label }} />
+        )}
       </>
     );
   }
-  return <> via {name(iface.label)}</>;
+  return (
+    <>
+      {" "}
+      <Say k="via" values={{ name }} />
+    </>
+  );
 }
 
 /** Where a VM runs, said once on the page (#133: the current node only when
  *  it is known, never a guess). */
 function placement(row: HostOverview, hostsById: HostsById): ReactNode {
   const n = row.parent_host_ids.length;
-  if (n === 0) return "no node recorded";
-  const of = row.derived_cluster ? <> of {name(row.derived_cluster.name)}</> : null;
+  if (n === 0) return i18n.t("hosts:answer.noNode");
+  const cluster = row.derived_cluster?.name;
   const currentId = currentNodeId(row);
   if (currentId === null) {
     return (
-      <>
-        runs on <span className="font-mono text-warning">any of {n}</span> nodes{of}, current node unknown
-      </>
+      <Say
+        k={cluster ? "runsOnAnyOfCluster" : "runsOnAnyOf"}
+        values={{ n, cluster }}
+        components={{ ...mono, warn: <span className="font-mono text-warning" /> }}
+      />
     );
   }
-  return (
-    <>
-      runs on {name(hostsById.get(currentId)?.hostname ?? "an unknown node")}
-      {n > 1 && (
-        <>
-          {" "}
-          (HA, eligible on {n} nodes{of})
-        </>
-      )}
-    </>
-  );
+  const node = hostsById.get(currentId)?.hostname ?? i18n.t("hosts:answer.unknownNode");
+  if (n === 1) return <Say k="runsOn" values={{ node }} />;
+  return <Say k={cluster ? "runsOnHaCluster" : "runsOnHa"} values={{ node, n, cluster }} />;
 }
 
 /**
@@ -146,6 +194,7 @@ export function HostAnswer({
   hostsById: HostsById;
   peersKnown: boolean;
 }) {
+  const { t } = useTranslation("hosts");
   const isVm = row.kind === "virtual";
   const byId = new Map(row.interfaces.map((i) => [i.id, i]));
   // The address the host is known by: its first IP (the overview lists them
@@ -163,27 +212,24 @@ export function HostAnswer({
   if (primary) {
     parts.push(
       <>
-        {primary.ip ? <span className="font-mono text-foreground">{primary.ip}</span> : "A DHCP lease"}
-        {primary.network && (
-          <>
-            {" "}
-            on <span className="font-mono">{primary.network.subnet}</span>
-          </>
-        )}
+        <Say
+          k={primary.ip ? (primary.network ? "addrOn" : "addr") : primary.network ? "leaseOn" : "lease"}
+          values={{ ip: primary.ip, subnet: primary.network?.subnet }}
+          components={{ ...mono, sub: <span className="font-mono" /> }}
+        />
         {via(primary, row, byId)}
-        {moreIps > 0 && <>, plus {plural(moreIps, "more address", "more addresses")}</>}
+        {moreIps > 0 && t("answer.plusMore", { count: moreIps })}
       </>
     );
   } else {
-    parts.push(row.interfaces.length === 0 ? "No interfaces recorded" : `${plural(row.interfaces.length, "interface")}, no address`);
+    parts.push(row.interfaces.length === 0 ? t("answer.noInterfaces") : t("answer.interfacesNoAddress", { count: row.interfaces.length }));
   }
   if (isVm && (row.parent_host_ids.length === 0 || peersKnown)) parts.push(placement(row, hostsById));
   if (guests) {
     parts.push(
-      <>
-        runs {plural(guests.current.length, "VM")}
-        {guests.eligible.length > 0 && <> ({guests.eligible.length} more can fail over here)</>}
-      </>
+      guests.eligible.length > 0
+        ? t("answer.runsVmsHa", { count: guests.current.length, more: guests.eligible.length })
+        : t("answer.runsVms", { count: guests.current.length })
     );
   }
 
@@ -193,12 +239,12 @@ export function HostAnswer({
         <b className="mr-1.5 break-all font-mono text-2xl font-semibold tabular-nums">
           {primary?.ip ?? (primary ? "DHCP" : "—")}
         </b>
-        <span className="text-[13px] text-default-400">{primary?.network?.subnet ?? (primary ? "" : "no address")}</span>
+        <span className="text-[13px] text-default-400">{primary?.network?.subnet ?? (primary ? "" : t("answer.noAddress"))}</span>
       </div>
-      {(wired > 0 || wireless === 0) && <Count n={wired} label={isVm ? "bridged" : "cabled"} />}
-      {wireless > 0 && <Count n={wireless} label="on Wi-Fi" />}
+      {(wired > 0 || wireless === 0) && <Count n={wired} label={isVm ? t("answer.bridged") : t("answer.cabled")} />}
+      {wireless > 0 && <Count n={wireless} label={t("answer.onWifi")} />}
       {!isVm && row.guest_ids.length > 0 && (
-        <Count n={guests ? guests.current.length : "—"} label={guests?.current.length === 1 ? "VM" : "VMs"} />
+        <Count n={guests ? guests.current.length : "—"} label={t("answer.countVms", { count: guests?.current.length ?? 0 })} />
       )}
       <p className="basis-full text-[13.5px] text-default-600">
         {parts.map((p, i) => (
@@ -207,7 +253,7 @@ export function HostAnswer({
             {p}
           </span>
         ))}
-        .{row.interfaces.length > 0 && row.site_id === null && " Its networks don't put it on a single site."}
+        .{row.interfaces.length > 0 && row.site_id === null && ` ${t("answer.noSingleSite")}`}
       </p>
     </div>
   );

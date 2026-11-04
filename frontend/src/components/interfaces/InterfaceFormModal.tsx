@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useForm, useWatch, Controller } from "react-hook-form";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
 
 import { Addressing, Interface, InterfaceCreate, Network } from "@/api/schemas";
 import {
@@ -11,6 +12,7 @@ import { listSites } from "@/api/endpoints/sites";
 import { listHosts } from "@/api/endpoints/hosts";
 import { getNextIp } from "@/api/endpoints/networks";
 import { ApiError } from "@/api/client";
+import { locale } from "@/i18n";
 import { networkDetail, networkSearchText, networkLabel } from "@/lib/networks";
 import { EntityAutocomplete } from "@/components/common/EntityAutocomplete";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
@@ -69,15 +71,7 @@ interface FormValues {
 }
 
 /** The three addressing modes, in the order they appear in the picker. */
-const ADDRESSING_MODES: {
-  value: Addressing;
-  label: string;
-  hint: string;
-}[] = [
-  { value: "static", label: "Static", hint: "You assign the address" },
-  { value: "dhcp", label: "DHCP", hint: "A server on the network assigns it" },
-  { value: "none", label: "No address", hint: "Bridge member, uplink, trunk" },
-];
+const ADDRESSING_MODES: Addressing[] = ["static", "dhcp", "none"];
 
 const emptyForm = (): FormValues => ({
   name: "",
@@ -145,6 +139,7 @@ export function InterfaceFormModal({
   onStage,
   stagedValues,
 }: InterfaceFormModalProps) {
+  const { t } = useTranslation(["hosts", "common"]);
   const queryClient = useQueryClient();
   const { canWrite } = useTenant();
   // "Edit" covers both a persisted interface and a staged (not-yet-saved) one.
@@ -207,7 +202,7 @@ export function InterfaceFormModal({
   }, [isOpen, iface, stagedValues, reset]);
 
   const mutation = useMutation({
-    meta: { conflict: "An interface with this IP already exists in this network." },
+    meta: { conflict: t("ifaceForm.conflict") },
     mutationFn: async (values: FormValues) => {
       // Only reached in persisted (non-staging) mode, where hostId is set.
       if (!hostId) throw new Error("hostId is required to save an interface");
@@ -266,7 +261,7 @@ export function InterfaceFormModal({
     ) : hostName ? (
       <span className="font-mono">{hostName}</span>
     ) : (
-      "A network interface"
+      t("ifaceForm.context")
     );
 
   return (
@@ -280,7 +275,7 @@ export function InterfaceFormModal({
       {(close) => (
         <>
           <ModalHeader
-            title={isEdit ? "Edit interface" : "New interface"}
+            title={isEdit ? t("ifaceForm.editTitle") : t("ifaceForm.newTitle")}
             context={context}
           />
 
@@ -302,9 +297,9 @@ export function InterfaceFormModal({
               {/* Name */}
               <div>
                 <label htmlFor="iface-name" className={fieldLabel}>
-                  Name{" "}
+                  {t("common:fields.name")}{" "}
                   <span className={fieldLabelSuffix}>
-                    (optional)
+                    {t("form.optional")}
                   </span>
                 </label>
                 {/* Optional (#201): a printer or a phone exposes no
@@ -314,14 +309,14 @@ export function InterfaceFormModal({
                   control={control}
                   name="name"
                   rules={{
-                    maxLength: { value: 120, message: "Max 120 characters" },
+                    maxLength: { value: 120, message: t("ifaceForm.maxName") },
                   }}
                   render={({ field }) => (
                     <TextInput
                       {...field}
                       id="iface-name"
-                      aria-label="Name"
-                      placeholder="e.g. eth0 — leave blank if the device doesn't say"
+                      aria-label={t("common:fields.name")}
+                      placeholder={t("ifaceForm.namePlaceholder")}
                       isInvalid={!!errors.name}
                       errorMessage={errors.name?.message}
                       autoCapitalize="off"
@@ -332,13 +327,13 @@ export function InterfaceFormModal({
                 />
               </div>
 
-              <ModalSection title="Addressing">
+              <ModalSection title={t("ifaceTable.addressing")}>
                 {/* Network */}
                 <div>
                   <label htmlFor="iface-network" className={fieldLabel}>
-                    Network{" "}
+                    {t("common:fields.network")}{" "}
                     <span className={fieldLabelSuffix}>
-                      (optional)
+                      {t("form.optional")}
                     </span>
                   </label>
                   <Controller
@@ -347,7 +342,7 @@ export function InterfaceFormModal({
                     render={({ field }) => (
                       <EntityAutocomplete<Network>
                         id="iface-network"
-                        ariaLabel="Network"
+                        ariaLabel={t("common:fields.network")}
                         items={networkItems}
                         value={field.value}
                         onChange={(id) => {
@@ -371,7 +366,7 @@ export function InterfaceFormModal({
                         getLabel={networkLabel}
                         inputClassName="font-mono"
                         sortBy={(a, b) =>
-                          a.subnet.localeCompare(b.subnet, undefined, {
+                          a.subnet.localeCompare(b.subnet, locale(), {
                             sensitivity: "base",
                           })
                         }
@@ -379,8 +374,8 @@ export function InterfaceFormModal({
                           <span className="font-mono">{n.subnet}</span>
                         )}
                         getDescription={(n) => networkDetail(n, siteNameById.get(n.site_id))}
-                        placeholder="No network"
-                        emptyPlaceholder="No networks yet — create one first"
+                        placeholder={t("form.noNetwork")}
+                        emptyPlaceholder={t("form.noNetworks")}
                       />
                     )}
                   />
@@ -388,13 +383,13 @@ export function InterfaceFormModal({
 
                 {/* Addressing — what a missing IP means here (#134). */}
                 <div>
-                  <label className={fieldLabel}>Mode</label>
+                  <label className={fieldLabel}>{t("bondForm.modeLabel")}</label>
                   <Controller
                     control={control}
                     name="addressing"
                     render={({ field }) => (
                       <Segmented<Addressing>
-                        label="Addressing"
+                        label={t("ifaceTable.addressing")}
                         value={field.value}
                         onChange={(v) => {
                           field.onChange(v);
@@ -410,17 +405,14 @@ export function InterfaceFormModal({
                           }
                         }}
                         options={ADDRESSING_MODES.map((m) => ({
-                          id: m.value,
-                          label: m.label,
+                          id: m,
+                          label: t(`ifaceForm.addressing.${m}.label`),
                         }))}
                       />
                     )}
                   />
                   <p className="text-[11px] text-default-500/80 mt-1.5 pl-1">
-                    {
-                      ADDRESSING_MODES.find((m) => m.value === addressingWatch)
-                        ?.hint
-                    }
+                    {t(`ifaceForm.addressing.${addressingWatch}.hint`)}
                   </p>
                 </div>
 
@@ -428,9 +420,9 @@ export function InterfaceFormModal({
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label htmlFor="iface-ip" className={fieldLabel}>
-                      IP address{" "}
+                      {t("form.ipLabel")}{" "}
                       <span className={fieldLabelSuffix}>
-                        (optional)
+                        {t("form.optional")}
                       </span>
                     </label>
                     <Controller
@@ -441,14 +433,14 @@ export function InterfaceFormModal({
                           // Allow an empty field; only enforce IPv4 shape when
                           // a value is present.
                           value: /^(?:\d{1,3}(?:\.\d{1,3}){3})?$/,
-                          message: "Must be a valid IPv4",
+                          message: t("form.ipInvalid"),
                         },
                       }}
                       render={({ field }) => (
                         <TextInput
                           {...field}
                           id="iface-ip"
-                          aria-label="IP address"
+                          aria-label={t("form.ipLabel")}
                           inputClassName="font-mono"
                           // No network, or an address we don't own ⇒ the
                           // field is not ours to fill.
@@ -460,19 +452,19 @@ export function InterfaceFormModal({
                           spellCheck="false"
                           placeholder={
                             addressingWatch === "dhcp"
-                              ? "Assigned by DHCP"
+                              ? t("ifaceForm.assignedByDhcp")
                               : addressingWatch === "none"
-                                ? "No address"
+                                ? t("ifaceForm.addressing.none.label")
                                 : networkWatch
                                   ? undefined
-                                  : "Select a network first"
+                                  : t("form.selectNetworkFirst")
                           }
                         />
                       )}
                     />
                     {networkFull && (
                       <p className="text-xs text-warning mt-1 pl-1">
-                        No free static address — enter an IP manually.
+                        {t("form.networkFull")}
                       </p>
                     )}
                     {ipEditable && !errors.ip && (
@@ -488,7 +480,7 @@ export function InterfaceFormModal({
                     <label htmlFor="iface-mac" className={fieldLabel}>
                       MAC{" "}
                       <span className={fieldLabelSuffix}>
-                        (optional)
+                        {t("form.optional")}
                       </span>
                     </label>
                     <Controller
@@ -498,7 +490,7 @@ export function InterfaceFormModal({
                         <TextInput
                           {...field}
                           id="iface-mac"
-                          aria-label="MAC address"
+                          aria-label={t("ifaceForm.macAria")}
                           inputClassName="font-mono"
                           isInvalid={!!errors.mac}
                           errorMessage={errors.mac?.message}
@@ -519,16 +511,16 @@ export function InterfaceFormModal({
                     render={({ field }) => (
                       <div className="flex items-center justify-between gap-4">
                         <div className="leading-tight">
-                          <p className="text-sm font-medium">Tagged</p>
+                          <p className="text-sm font-medium">{t("ifaceCells.tagged")}</p>
                           <p className="text-xs text-default-500 mt-0.5">
-                            Traffic arrives with a VLAN tag (802.1Q). Leave off for untagged / access traffic.
+                            {t("ifaceForm.taggedHint")}
                           </p>
                         </div>
                         <ToggleSwitch
                           size="md"
                           isSelected={!!field.value}
                           onValueChange={field.onChange}
-                          aria-label="Tagged"
+                          aria-label={t("ifaceCells.tagged")}
                         />
                       </div>
                     )}
@@ -541,7 +533,7 @@ export function InterfaceFormModal({
 
           <ModalFooter>
             <Button variant="outline" onPress={close}>
-              Cancel
+              {t("common:actions.cancel")}
             </Button>
             <ReadOnlyTooltip show={!canWrite}>
               <Button
@@ -551,7 +543,7 @@ export function InterfaceFormModal({
                 isLoading={isSubmitting || mutation.isPending}
                 isDisabled={!canWrite}
               >
-                {isEdit ? "Save changes" : "Create interface"}
+                {isEdit ? t("form.saveChanges") : t("ifaceForm.create")}
               </Button>
             </ReadOnlyTooltip>
           </ModalFooter>

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Trans, useTranslation } from "react-i18next";
 import { Cable, Network as NetworkIcon, Server, Wifi as WifiIcon } from "lucide-react";
 
 import {
@@ -25,6 +26,7 @@ import {
   ModalHeader,
 } from "@/components/ui/Modal";
 import { invalidateWiring } from "@/components/bonds/wiring";
+import { locale } from "@/i18n";
 import { portName } from "@/lib/ports";
 
 // The ways an interface can be connected. The first two are real
@@ -32,12 +34,6 @@ import { portName } from "@/lib/ports";
 // last the air (#204): a Wi-Fi, through any AP broadcasting it or one.
 type ConnMode = "appliance" | "host" | "bridge" | "wifi";
 
-const MODE_LABEL: Record<ConnMode, string> = {
-  appliance: "Physical — appliance port",
-  host: "Physical — host interface",
-  bridge: "Virtual — bridge",
-  wifi: "Wireless — Wi-Fi",
-};
 
 const ANY_AP = "any";
 
@@ -88,6 +84,7 @@ export function ConnectInterfaceModal({
   connectedInterfaceIds,
   attachedBridgeIds,
 }: ConnectInterfaceModalProps) {
+  const { t } = useTranslation(["hosts", "common"]);
   const queryClient = useQueryClient();
   const { canWrite } = useTenant();
 
@@ -123,7 +120,7 @@ export function ConnectInterfaceModal({
       wifi && ifaceNetwork
         ? appliances
             .filter((a) => a.kind === "ap" && a.wifi_ids.includes(wifi.id) && a.site_id === ifaceNetwork.site_id)
-            .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" }))
+            .sort((a, b) => a.name.localeCompare(b.name, locale(), { sensitivity: "base" }))
         : [],
     [appliances, wifi, ifaceNetwork],
   );
@@ -187,7 +184,7 @@ export function ConnectInterfaceModal({
 
   const ifaceLabelWithHost = (i: ConnectIface) => {
     const h = hostsById.get(i.host_id);
-    return `${h?.hostname ?? "host"} · ${i.label}`;
+    return `${h?.hostname ?? t("detail.actions.fallbackHost")} · ${i.label}`;
   };
   const ifaceDesc = (i: ConnectIface) =>
     [i.ip ?? undefined].filter(Boolean).join("  ·  ");
@@ -197,8 +194,8 @@ export function ConnectInterfaceModal({
   const bridgeDesc = (i: ConnectIface) =>
     [
       i.host_id === sourceInterface?.host_id
-        ? "bridged to · this host"
-        : "virtual bridge · parent node",
+        ? t("connectIface.bridgedThisHost")
+        : t("connectIface.bridgeParentNode"),
       i.ip ?? undefined,
     ]
       .filter(Boolean)
@@ -206,7 +203,7 @@ export function ConnectInterfaceModal({
 
   const mutation = useMutation({
     mutationFn: async () => {
-      if (!sourceInterface) throw new Error("No interface");
+      if (!sourceInterface) throw new Error(t("connectIface.noInterface"));
       if (mode === "appliance") {
         return linkPort(applianceId, portId, {
           peer_interface_id: sourceInterface.id,
@@ -262,7 +259,7 @@ export function ConnectInterfaceModal({
       {(close) => (
         <>
           <ModalHeader
-            title="Connect interface"
+            title={t("connectIface.title")}
             context={
               sourceInterface ? (
                 <>
@@ -283,11 +280,11 @@ export function ConnectInterfaceModal({
               {/* Connection type — physical (cable) vs virtual (bridge). */}
               <div>
                 <label htmlFor="ci-mode" className={fieldLabel}>
-                  Connection type
+                  {t("connectIface.type")}
                 </label>
                 <SelectInput
                   id="ci-mode"
-                  aria-label="Connection type"
+                  aria-label={t("connectIface.type")}
                   value={mode}
                   onChange={(k) => {
                     const next = k as ConnMode | null;
@@ -299,23 +296,23 @@ export function ConnectInterfaceModal({
                 >
                   <SelectItem
                     id="appliance"
-                    textValue={MODE_LABEL.appliance}
+                    textValue={t("connectIface.mode.appliance")}
                     startContent={<Cable size={14} />}
                   />
                   <SelectItem
                     id="host"
-                    textValue={MODE_LABEL.host}
+                    textValue={t("connectIface.mode.host")}
                     startContent={<Server size={14} />}
                   />
                   <SelectItem
                     id="bridge"
-                    textValue={MODE_LABEL.bridge}
+                    textValue={t("connectIface.mode.bridge")}
                     startContent={<NetworkIcon size={14} />}
                   />
                   {canAir ? (
                     <SelectItem
                       id="wifi"
-                      textValue={MODE_LABEL.wifi}
+                      textValue={t("connectIface.mode.wifi")}
                       startContent={<WifiIcon size={14} />}
                     />
                   ) : null}
@@ -327,11 +324,11 @@ export function ConnectInterfaceModal({
                 <>
                   <div>
                     <label htmlFor="ci-appliance" className={fieldLabel}>
-                      Appliance
+                      {t("common:fields.appliance")}
                     </label>
                     <EntityAutocomplete<NetworkAppliance>
                       id="ci-appliance"
-                      ariaLabel="Appliance"
+                      ariaLabel={t("common:fields.appliance")}
                       items={appliances}
                       value={applianceId}
                       onChange={(id) => {
@@ -341,24 +338,24 @@ export function ConnectInterfaceModal({
                       getKey={(a) => a.id}
                       searchText={(a) => a.name}
                       sortBy={(a, b) =>
-                        a.name.localeCompare(b.name, undefined, {
+                        a.name.localeCompare(b.name, locale(), {
                           sensitivity: "base",
                         })
                       }
                       getTitle={(a) => a.name}
                       getDescription={(a) => a.kind}
-                      placeholder="Select an appliance"
-                      emptyPlaceholder="No appliances"
+                      placeholder={t("connectIface.selectAppliance")}
+                      emptyPlaceholder={t("connectIface.noAppliances")}
                     />
                   </div>
                   {applianceId && (
                     <div>
                       <label htmlFor="ci-port" className={fieldLabel}>
-                        Port
+                        {t("common:fields.port")}
                       </label>
                       <EntityAutocomplete<AppliancePort>
                         id="ci-port"
-                        ariaLabel="Port"
+                        ariaLabel={t("common:fields.port")}
                         items={freePorts}
                         value={portId}
                         onChange={(id) => setPortId(id ?? "")}
@@ -374,14 +371,13 @@ export function ConnectInterfaceModal({
                             .filter(Boolean)
                             .join("  ·  ")
                         }
-                        placeholder="Select a free port"
-                        emptyPlaceholder="No free ports on this appliance"
+                        placeholder={t("connectIface.selectPort")}
+                        emptyPlaceholder={t("connectIface.noFreePorts")}
                       />
                     </div>
                   )}
                   <p className="text-[11px] text-default-500 pl-1">
-                    A physical cable to an appliance port. Already-connected
-                    ports are hidden.
+                    {t("connectIface.applianceHint")}
                   </p>
                 </>
               )}
@@ -390,11 +386,11 @@ export function ConnectInterfaceModal({
               {mode === "host" && (
                 <div>
                   <label htmlFor="ci-host" className={fieldLabel}>
-                    Peer host interface
+                    {t("connectIface.peerHost")}
                   </label>
                   <EntityAutocomplete<ConnectIface>
                     id="ci-host"
-                    ariaLabel="Peer host interface"
+                    ariaLabel={t("connectIface.peerHost")}
                     items={hostCandidates}
                     value={hostPeerId}
                     onChange={(id) => setHostPeerId(id ?? "")}
@@ -407,7 +403,7 @@ export function ConnectInterfaceModal({
                     sortBy={(a, b) =>
                       ifaceLabelWithHost(a).localeCompare(
                         ifaceLabelWithHost(b),
-                        undefined,
+                        locale(),
                         { sensitivity: "base" },
                       )
                     }
@@ -417,12 +413,11 @@ export function ConnectInterfaceModal({
                       </span>
                     )}
                     getDescription={(i) => ifaceDesc(i)}
-                    placeholder="Select a host interface"
-                    emptyPlaceholder="No free interfaces on other hosts"
+                    placeholder={t("connectIface.selectHostIface")}
+                    emptyPlaceholder={t("connectIface.noFreeIfaces")}
                   />
                   <p className="text-[11px] text-default-500 pl-1 pt-1.5">
-                    A direct physical cable to another host's interface.
-                    Already-cabled interfaces are hidden.
+                    {t("connectIface.hostHint")}
                   </p>
                 </div>
               )}
@@ -431,11 +426,11 @@ export function ConnectInterfaceModal({
               {mode === "bridge" && (
                 <div>
                   <label htmlFor="ci-bridge" className={fieldLabel}>
-                    Bridge interface
+                    {t("connectIface.bridgeIface")}
                   </label>
                   <EntityAutocomplete<ConnectIface>
                     id="ci-bridge"
-                    ariaLabel="Bridge interface"
+                    ariaLabel={t("connectIface.bridgeIface")}
                     items={bridgeCandidates}
                     value={bridgePeerId}
                     onChange={(id) => setBridgePeerId(id ?? "")}
@@ -444,7 +439,7 @@ export function ConnectInterfaceModal({
                     getLabel={bridgeTitle}
                     inputClassName="font-mono"
                     sortBy={(a, b) =>
-                      bridgeTitle(a).localeCompare(bridgeTitle(b), undefined, {
+                      bridgeTitle(a).localeCompare(bridgeTitle(b), locale(), {
                         sensitivity: "base",
                       })
                     }
@@ -452,18 +447,18 @@ export function ConnectInterfaceModal({
                       <span className="font-mono">{bridgeTitle(i)}</span>
                     )}
                     getDescription={(i) => bridgeDesc(i)}
-                    placeholder="Bridge to a host interface"
+                    placeholder={t("connectIface.bridgePlaceholder")}
                     emptyPlaceholder={
                       isVm
-                        ? "No interfaces on this host or its parent nodes"
-                        : "No other interfaces on this host"
+                        ? t("connectIface.noBridgeVm")
+                        : t("connectIface.noBridge")
                     }
                   />
                   <p className="text-[11px] text-default-500 pl-1 pt-1.5 inline-flex items-center gap-1.5">
                     <NetworkIcon size={12} className="shrink-0" />
                     {isVm
-                      ? "A logical attachment — bridge to this host or a parent node (e.g. device → vmbr0 → vlan69)."
-                      : "A logical attachment to another interface on this host (e.g. vmbr0 → vlan69)."}
+                      ? t("connectIface.bridgeHintVm")
+                      : t("connectIface.bridgeHint")}
                   </p>
                 </div>
               )}
@@ -477,44 +472,50 @@ export function ConnectInterfaceModal({
                       <p className="text-sm">
                         <span className="font-mono">{wifi.ssid}</span>
                         <span className="text-default-500">
-                          {" · the Wi-Fi of "}
-                          <span className="font-mono">{ifaceNetwork!.subnet}</span>
+                          {" · "}
+                          <Trans
+                            t={t}
+                            i18nKey="connectIface.wifiOf"
+                            values={{ subnet: ifaceNetwork!.subnet }}
+                            components={{ mono: <span className="font-mono" /> }}
+                          />
                         </span>
                       </p>
                     </div>
                     <div>
                       <label htmlFor="ci-ap" className={fieldLabel}>
-                        Access point
+                        {t("connectIface.ap")}
                       </label>
                       <SelectInput
                         id="ci-ap"
-                        aria-label="Access point"
+                        aria-label={t("connectIface.ap")}
                         value={apId}
                         onChange={(k) => setApId((k as string | null) ?? ANY_AP)}
                       >
-                        <SelectItem id={ANY_AP} textValue="Any AP broadcasting it on this site" />
+                        <SelectItem id={ANY_AP} textValue={t("connectIface.anyAp")} />
                         {wifiAps.map((a) => (
                           <SelectItem key={a.id} id={a.id} textValue={a.name} />
                         ))}
                       </SelectInput>
                       <p className="text-[11px] text-default-500 pl-1 pt-1.5">
                         {wifiAps.length
-                          ? "Clients roam: leave it on any AP unless this one only ever joins one."
-                          : "No access point on this network's site is recorded broadcasting it yet."}
+                          ? t("connectIface.roamHint")
+                          : t("connectIface.noAp")}
                       </p>
                     </div>
                   </>
                 ) : (
                   <p className="text-[13px] text-default-500">
                     {networksQ.isPending || wifisQ.isPending
-                      ? "Loading…"
+                      ? t("common:states.loading")
                       : ifaceNetwork
-                        ? <>
-                            <span className="font-mono">{ifaceNetwork.subnet}</span> is not the network of a Wi-Fi. An
-                            interface joins the Wi-Fi of its network: tie the network to a Wi-Fi, or put the interface on
-                            one that is.
-                          </>
-                        : "This interface has no network. An interface joins the Wi-Fi of its network: give it one first."}
+                        ? <Trans
+                            t={t}
+                            i18nKey="connectIface.notWifiNetwork"
+                            values={{ subnet: ifaceNetwork.subnet }}
+                            components={{ mono: <span className="font-mono" /> }}
+                          />
+                        : t("connectIface.noNetwork")}
                   </p>
                 ))}
 
@@ -523,7 +524,7 @@ export function ConnectInterfaceModal({
 
           <ModalFooter>
             <Button variant="outline" onPress={close}>
-              Cancel
+              {t("common:actions.cancel")}
             </Button>
             <ReadOnlyTooltip show={!canWrite}>
               <Button
@@ -534,7 +535,7 @@ export function ConnectInterfaceModal({
                 isDisabled={!canWrite || !canSubmit}
                 onPress={() => mutation.mutate()}
               >
-                Connect
+                {t("common:actions.connect")}
               </Button>
             </ReadOnlyTooltip>
           </ModalFooter>

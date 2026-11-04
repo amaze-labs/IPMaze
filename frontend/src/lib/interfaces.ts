@@ -1,3 +1,5 @@
+import i18n from "@/i18n";
+
 /**
  * What an interface is called on screen (#201): its name, or — most devices
  * expose none — what IS recorded about it: its network's VLAN (or subnet),
@@ -14,12 +16,12 @@ export function interfaceLabel(
 ): string {
   if (i.name) return i.name;
   if (network) return network.vlan != null ? `VLAN ${network.vlan}` : network.subnet;
-  if (i.mac) return `NIC ${i.mac.slice(-5)}`;
-  return "NIC";
+  if (i.mac) return i18n.t("hosts:iface.nicMac", { mac: i.mac.slice(-5) });
+  return i18n.t("hosts:iface.nic");
 }
 
 /** An interface's wireless connection (#204), as one line: `home-wifi · any
  *  AP`, or `home-wifi · ap-hall` when it is pinned to one. */
 export function wifiConnection(w: { ssid: string; ap_name: string | null }): string {
-  return `${w.ssid} · ${w.ap_name ?? "any AP"}`;
+  return `${w.ssid} · ${w.ap_name ?? i18n.t("hosts:iface.anyAp")}`;
 }

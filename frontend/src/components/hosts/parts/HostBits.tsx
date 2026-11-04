@@ -5,24 +5,25 @@
  */
 import { useCallback } from "react";
 import { useSearchParams } from "react-router-dom";
+import { Trans, useTranslation } from "react-i18next";
 import { Cpu, HardDrive, RefreshCw, Tag as TagIcon } from "lucide-react";
 
 import type { HostKind, HostOverview, HostRole, Ref } from "@/api/schemas";
 import { ClusterChip } from "@/components/common/ClusterChip";
 import { Chip } from "@/components/common/Chip";
 import { clusterColor } from "@/lib/clusterColor";
+import { locale } from "@/i18n";
 import { ROLE_META } from "@/lib/hostRoles";
 import { currentNodeId } from "@/lib/hostTree";
 import { labelColor } from "@/lib/labelColor";
 import { SITE_PARAM } from "@/lib/useSiteScope";
-import { plural } from "@/lib/utils";
 
 /** Every row map the pieces resolve other hosts through (node / guest
  *  hostnames, placement). */
 export type HostsById = ReadonlyMap<string, HostOverview>;
 
 const natural = (a: string, b: string) =>
-  a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" });
+  a.localeCompare(b, locale(), { numeric: true, sensitivity: "base" });
 
 /** `/hosts/:id`, keeping the `?site=` scope the user is working in so Back
  *  and the sidebar land on the same list. */
@@ -50,6 +51,7 @@ export function KindIcon({
   size?: number;
   className?: string;
 }) {
+  const { t } = useTranslation("hosts");
   const asRole = kind === "physical" && role ? ROLE_META[role] : null;
   const Icon = asRole ? asRole.icon : kind === "virtual" ? Cpu : HardDrive;
   const tone = kind === "virtual" ? "text-secondary" : "text-default-400";
@@ -58,7 +60,7 @@ export function KindIcon({
       size={size}
       strokeWidth={1.75}
       className={`shrink-0 ${tone} ${className}`}
-      aria-label={asRole ? asRole.label : kind === "virtual" ? "Virtual" : "Physical"}
+      aria-label={asRole ? asRole.label : kind === "virtual" ? t("bits.kind.virtual") : t("bits.kind.physical")}
       role="img"
     />
   );
@@ -69,11 +71,12 @@ export function KindIcon({
  *  sits in every mirrored row of a list (it would sit between a row and
  *  its actions, one per row). */
 export function SyncGlyph({ source }: { source: string }) {
+  const { t } = useTranslation("hosts");
   return (
     <span
       className="inline-flex shrink-0 text-secondary"
-      title={`Mirrored by ${source}`}
-      aria-label={`Mirrored by ${source}`}
+      title={t("bits.mirroredBy", { source })}
+      aria-label={t("bits.mirroredBy", { source })}
       role="img"
     >
       <RefreshCw size={12} strokeWidth={2} aria-hidden />
@@ -93,12 +96,17 @@ export function ClusterRefChip({
   cluster: Ref;
   derived?: boolean;
 }) {
+  const { t } = useTranslation("hosts");
   if (!derived) return <ClusterChip cluster={cluster} />;
   // Native title for the same reason as `SyncGlyph`: no tab stop per row.
   return (
-    <Chip uppercase dashed tone={clusterColor(cluster.id)} className="opacity-70" title={`Runs on nodes of ${cluster.name}`}>
-      <span className="sr-only">runs on nodes of </span>
-      {cluster.name}
+    <Chip uppercase dashed tone={clusterColor(cluster.id)} className="opacity-70" title={t("bits.runsOnNodesOf", { cluster: cluster.name })}>
+      <Trans
+        t={t}
+        i18nKey="bits.runsOnNodesOfSr"
+        values={{ cluster: cluster.name }}
+        components={{ sr: <span className="sr-only" /> }}
+      />
     </Chip>
   );
 }
@@ -161,16 +169,17 @@ const dash = <span className="text-default-400/60 text-xs">—</span>;
  * `node · 3 VMs` for a physical node.
  */
 export function RunsOn({ row, hostsById }: { row: HostOverview; hostsById: HostsById }) {
+  const { t } = useTranslation("hosts");
   if (row.kind === "physical") {
     if (row.guest_ids.length === 0) return dash;
     const { current, eligible } = guestsOf(row, hostsById);
-    const title =
-      `${plural(current.length, "VM")} placed here` +
-      (eligible.length ? `, ${eligible.length} more can fail over here` : "");
+    const title = eligible.length
+      ? t("bits.runsOn.placedHa", { count: current.length, more: eligible.length })
+      : t("bits.runsOn.placed", { count: current.length });
     return (
       <span className="text-xs text-default-400 whitespace-nowrap" title={title}>
-        node · {plural(current.length, "VM")}
-        {eligible.length > 0 && <span className="text-default-400/70"> · +{eligible.length} HA</span>}
+        {t("bits.runsOn.node", { count: current.length })}
+        {eligible.length > 0 && <span className="text-default-400/70"> {t("bits.runsOn.haMore", { n: eligible.length })}</span>}
       </span>
     );
   }
@@ -185,21 +194,21 @@ export function RunsOn({ row, hostsById }: { row: HostOverview; hostsById: Hosts
     return (
       <span
         className="font-mono text-xs text-warning whitespace-nowrap"
-        title={`Current node unknown — eligible: ${names.join(", ")}`}
+        title={t("bits.runsOn.unknownTitle", { names: names.join(", ") })}
       >
-        any of {n}
+        {t("bits.runsOn.anyOf", { n })}
       </span>
     );
   }
   return (
     <span className="inline-flex items-baseline gap-1.5 whitespace-nowrap">
-      <span className="font-mono text-xs text-foreground">{current?.hostname ?? "unknown node"}</span>
+      <span className="font-mono text-xs text-foreground">{current?.hostname ?? t("bits.runsOn.unknownNode")}</span>
       {n > 1 && (
         <span
           className="font-mono text-[10px] font-semibold text-default-400"
-          title={`HA — eligible nodes: ${names.join(", ")}`}
+          title={t("bits.runsOn.haTitle", { names: names.join(", ") })}
         >
-          HA {n}
+          {t("bits.runsOn.ha", { n })}
         </span>
       )}
     </span>

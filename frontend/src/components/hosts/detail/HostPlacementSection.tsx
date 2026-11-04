@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { Trans, useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 
 import type { HostOverview } from "@/api/schemas";
@@ -38,37 +39,40 @@ const noteCls = "font-mono tabular-nums text-[11px] text-default-400";
 /** The node a VM runs on right now: a success dot and the word, neutral —
  *  the accent is for selection and links. */
 export function CurrentMark() {
+  const { t } = useTranslation("hosts");
   return (
     <span className="inline-flex items-center gap-1 text-[10px] text-default-500">
       <span className="h-1.5 w-1.5 rounded-full bg-success" aria-hidden />
-      current
+      {t("detail.placement.current")}
     </span>
   );
 }
 
 /** `HA 3`: a VM eligible on several nodes, as the hosts list says it. */
 export function HaChip({ n, unknown = false }: { n: number; unknown?: boolean }) {
+  const { t } = useTranslation("hosts");
   return (
     <Chip
       mono
       tone={unknown ? "warning" : "muted"}
-      title={unknown ? `Eligible on ${n} nodes, current node unknown` : `HA: eligible on ${n} nodes`}
+      title={unknown ? t("detail.placement.haUnknownTitle", { n }) : t("detail.placement.haTitle", { n })}
     >
-      HA {n}
+      {t("bits.runsOn.ha", { n })}
     </Chip>
   );
 }
 
 /** Physical: the VMs known to run here, then those that can fail over here. */
 function RunsOnThisNode({ row, hostsById }: { row: HostOverview; hostsById: HostsById }) {
+  const { t } = useTranslation("hosts");
   const href = useHostHref();
   const { current, eligible } = guestsOf(row, hostsById);
   if (current.length === 0 && eligible.length === 0) return null;
 
   return (
-    <Section title="Runs on this node" right={current.length}>
+    <Section title={t("detail.placement.runsOnThisNode")} right={current.length}>
       {current.length === 0 ? (
-        <p className="text-[13px] text-default-400">No VM is known to run here right now.</p>
+        <p className="text-[13px] text-default-400">{t("detail.placement.noVm")}</p>
       ) : (
         <ul>
           {current.map((vm) => (
@@ -93,7 +97,7 @@ function RunsOnThisNode({ row, hostsById }: { row: HostOverview; hostsById: Host
       {eligible.length > 0 && (
         <div className="mt-3 border-t border-foreground/[0.06] pt-3">
           <div className="mb-2 flex items-center gap-2">
-            <h3 className={eyebrow}>Can fail over here</h3>
+            <h3 className={eyebrow}>{t("detail.placement.canFailOver")}</h3>
             <span className="ml-auto text-xs text-default-400">{eligible.length}</span>
           </div>
           <div className="flex flex-wrap gap-1.5">
@@ -105,8 +109,10 @@ function RunsOnThisNode({ row, hostsById }: { row: HostOverview; hostsById: Host
                 note={
                   <span className={noteCls}>
                     {vm.parent_host_id
-                      ? `on ${hostsById.get(vm.parent_host_id)?.hostname ?? "another node"}`
-                      : "node unknown"}
+                      ? t("detail.placement.onNode", {
+                          node: hostsById.get(vm.parent_host_id)?.hostname ?? t("detail.placement.anotherNode"),
+                        })
+                      : t("detail.placement.nodeUnknown")}
                   </span>
                 }
               />
@@ -122,6 +128,7 @@ function RunsOnThisNode({ row, hostsById }: { row: HostOverview; hostsById: Host
  *  the answer box; this is the chips. Never a guessed primary (#133): a VM
  *  with one eligible node can only be there, so that one is current. */
 function Placement({ row, hostsById }: { row: HostOverview; hostsById: HostsById }) {
+  const { t } = useTranslation("hosts");
   const href = useHostHref();
   const n = row.parent_host_ids.length;
   if (n === 0) return null;
@@ -130,7 +137,7 @@ function Placement({ row, hostsById }: { row: HostOverview; hostsById: HostsById
   const derived = row.derived_cluster && row.derived_cluster.id !== row.cluster?.id ? row.derived_cluster : null;
 
   return (
-    <Section title="Placement" right={n}>
+    <Section title={t("detail.placement.title")} right={n}>
       <div className="flex flex-col gap-2.5">
         <div className="flex flex-wrap items-center gap-1.5">
           {nodes.map((node) => (
@@ -144,15 +151,17 @@ function Placement({ row, hostsById }: { row: HostOverview; hostsById: HostsById
           {n > 1 && <HaChip n={n} unknown={currentId === null} />}
           {derived && (
             <span className="inline-flex items-center gap-1.5 text-xs text-default-400">
-              {n === 1 ? "node" : "nodes"} of <ClusterRefChip cluster={derived} derived />
+              <Trans
+                t={t}
+                i18nKey="detail.placement.nodesOf"
+                count={n}
+                components={{ chip: <ClusterRefChip cluster={derived} derived /> }}
+              />
             </span>
           )}
         </div>
         {n > 1 && currentId === null && (
-          <p className="text-[11.5px] text-default-400">
-            The eligible set is what the HA group allows; IPMaze does not guess which node currently runs the VM — a
-            failover would falsify it.
-          </p>
+          <p className="text-[11.5px] text-default-400">{t("detail.placement.eligibleNote")}</p>
         )}
       </div>
     </Section>
@@ -161,6 +170,7 @@ function Placement({ row, hostsById }: { row: HostOverview; hostsById: HostsById
 
 /** Placeholder while the full overview list (guests, node names) loads. */
 function PlacementSkeleton({ title }: { title: string }) {
+  const { t } = useTranslation("hosts");
   return (
     <Section title={title}>
       <div className="flex flex-col gap-2.5" aria-busy="true">
@@ -168,7 +178,7 @@ function PlacementSkeleton({ title }: { title: string }) {
           <div className="h-7 w-28 rounded-full bg-content2/60 animate-pulse" />
           <div className="h-7 w-28 rounded-full bg-content2/60 animate-pulse" />
         </div>
-        <span className="sr-only">Loading placement</span>
+        <span className="sr-only">{t("detail.placement.loading")}</span>
       </div>
     </Section>
   );
@@ -186,9 +196,10 @@ export function HostPlacementSection({
   hostsById: HostsById;
   peersKnown: boolean;
 }) {
+  const { t } = useTranslation("hosts");
   const isVm = row.kind === "virtual";
   const needsPeers = isVm ? row.parent_host_ids.length > 0 : row.guest_ids.length > 0;
-  if (needsPeers && !peersKnown) return <PlacementSkeleton title={isVm ? "Placement" : "Runs on this node"} />;
+  if (needsPeers && !peersKnown) return <PlacementSkeleton title={isVm ? t("detail.placement.title") : t("detail.placement.runsOnThisNode")} />;
   return isVm ? (
     <Placement row={row} hostsById={hostsById} />
   ) : (

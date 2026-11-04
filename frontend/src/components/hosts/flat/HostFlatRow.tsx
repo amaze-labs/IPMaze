@@ -1,4 +1,5 @@
 import { Fragment, memo, useRef, useState, type FocusEvent, type KeyboardEvent, type MouseEvent } from "react";
+import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { Spinner } from "@heroui/react";
 import { format } from "date-fns";
@@ -65,6 +66,7 @@ function RowActions({
   editPending,
   tabbable,
 }: Pick<HostFlatRowProps, "row" | "canWrite" | "onEdit" | "editPending"> & { tabbable: boolean }) {
+  const { t } = useTranslation(["hosts", "common"]);
   const tab = tabbable ? 0 : -1;
   const { copied, copy } = useCopyOnClick(row.hostname);
   const net = row.interfaces.find((i) => i.network)?.network;
@@ -75,15 +77,15 @@ function RowActions({
       onClick={stop}
       onKeyDown={stop}
     >
-      <button type="button" tabIndex={tab} className={actionBtn} onClick={copy} title={copied ? "Copied" : "Copy hostname"} aria-label={`Copy hostname ${row.hostname}`}>
+      <button type="button" tabIndex={tab} className={actionBtn} onClick={copy} title={copied ? t("common:actions.copied") : t("flat.row.copyHostname")} aria-label={t("treeView.copyHostname", { name: row.hostname })}>
         {copied ? <Check size={14} className="text-success" aria-hidden /> : <Copy size={14} aria-hidden />}
       </button>
       {net ? (
-        <Link to={`/networks/${net.id}`} tabIndex={tab} className={actionBtn} title={`Open ${net.subnet}`} aria-label={`Open the network of ${row.hostname}`}>
+        <Link to={`/networks/${net.id}`} tabIndex={tab} className={actionBtn} title={t("treeView.openTitle", { name: net.subnet })} aria-label={t("flat.row.openNetworkOf", { host: row.hostname })}>
           <NetworkIcon size={14} aria-hidden />
         </Link>
       ) : (
-        <button type="button" className={actionBtn} disabled title="No network" aria-label="No network to open">
+        <button type="button" className={actionBtn} disabled title={t("flat.row.noNetwork")} aria-label={t("flat.row.noNetworkAria")}>
           <NetworkIcon size={14} aria-hidden />
         </button>
       )}
@@ -94,8 +96,8 @@ function RowActions({
         disabled={!canWrite}
         aria-busy={editPending || undefined}
         onClick={() => onEdit(row)}
-        title={canWrite ? (editPending ? "Opening…" : "Edit") : "Read-only (viewer role)"}
-        aria-label={`Edit ${row.hostname}`}
+        title={canWrite ? (editPending ? t("flat.row.opening") : t("common:actions.edit")) : t("flat.row.readOnly")}
+        aria-label={t("treeView.edit", { name: row.hostname })}
       >
         {editPending ? <Spinner size="sm" color="current" /> : <Pencil size={14} aria-hidden />}
       </button>
@@ -105,6 +107,7 @@ function RowActions({
 
 function HostFlatRowImpl(props: HostFlatRowProps) {
   const { row, cols, colSpan, tree, isNode, open, hostsById, siteName, density, canWrite, onEdit, editPending, onTogglePanel } = props;
+  const { t } = useTranslation("hosts");
   const ref = useRef<HTMLTableRowElement>(null);
   // Focus is on the row or one of its actions: the actions join the tab order.
   const [focusIn, setFocusIn] = useState(false);
@@ -167,9 +170,9 @@ function HostFlatRowImpl(props: HostFlatRowProps) {
         {cols.site && (
           <td className={td}>
             {row.site_id ? (
-              <span className="block truncate text-xs leading-5 text-foreground">{site ?? "Unknown site"}</span>
+              <span className="block truncate text-xs leading-5 text-foreground">{site ?? t("tree.unknownSite")}</span>
             ) : (
-              <span title="Unplaced — no derived site">{dash}</span>
+              <span title={t("flat.row.unplacedTitle")}>{dash}</span>
             )}
           </td>
         )}

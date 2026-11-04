@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useRef } from "react";
+import { useTranslation } from "react-i18next";
 import { CircleDashed, Folder, Layers, MapPin, Shuffle } from "lucide-react";
 import { SiteBand } from "@/components/common/SiteBand";
 
@@ -9,7 +10,6 @@ import { HostInlinePanel } from "../HostInlinePanel";
 import type { HostsById } from "../parts/HostBits";
 import type { SiteNameOf } from "../parts/HostInterfacesTable";
 import { ROLE_META } from "@/lib/hostRoles";
-import { plural } from "@/lib/utils";
 import { Caret, Guides, HEAD_GRID, HostTreeRow, ROW_GRID, rowDescribedBy, type RowFrame } from "./HostTreeRow";
 import { TREE_KEY_ATTR, useTreeKeyboard, type TreeItemInfo } from "./useTreeKeyboard";
 
@@ -47,6 +47,9 @@ const countPill =
  *  header rows, with their aggregates: the count of what is under them, as
  *  drawn. */
 function GroupRow({ node, frame }: { node: Exclude<TreeNode, { type: "host" }>; frame: RowFrame }) {
+  const { t } = useTranslation(["hosts", "common"]);
+  const hosts = (count: number) => t("common:counts.hosts", { count });
+  const vmCount = (count: number) => t("common:counts.vms", { count });
   let icon;
   let name;
   let pill: number | null = null;
@@ -55,7 +58,7 @@ function GroupRow({ node, frame }: { node: Exclude<TreeNode, { type: "host" }>; 
     icon = <MapPin size={15} className="shrink-0 text-link" aria-hidden />;
     name = <span className="truncate text-[13.5px] font-semibold text-foreground">{node.name}</span>;
     pill = node.hosts;
-    agg = plural(node.hosts, "host") + (node.vms ? ` · ${plural(node.vms, "VM")}` : "");
+    agg = hosts(node.hosts) + (node.vms ? ` · ${vmCount(node.vms)}` : "");
   } else if (node.type === "cluster") {
     const vms = vmsIn(node.children);
     pill = node.hosts;
@@ -64,15 +67,15 @@ function GroupRow({ node, frame }: { node: Exclude<TreeNode, { type: "host" }>; 
       name = (
         <>
           <span className="truncate text-[13px] font-semibold text-foreground">{node.name}</span>
-          <span className="hidden md:inline text-xs text-default-400 whitespace-nowrap">no cluster</span>
+          <span className="hidden md:inline text-xs text-default-400 whitespace-nowrap">{t("tree.noCluster")}</span>
         </>
       );
-      agg = plural(node.hosts, "host") + (vms ? ` · ${plural(vms, "VM")}` : "");
+      agg = hosts(node.hosts) + (vms ? ` · ${vmCount(vms)}` : "");
     } else {
       icon = <Layers size={15} className="shrink-0 text-default-400" aria-hidden />;
       name = <span className="truncate font-mono text-[13px] font-semibold text-foreground">{node.name}</span>;
       const nodes = node.hosts - vms;
-      agg = [nodes ? plural(nodes, "node") : "", vms ? plural(vms, "VM") : ""].filter(Boolean).join(" · ");
+      agg = [nodes ? t("treeView.nodes", { count: nodes }) : "", vms ? vmCount(vms) : ""].filter(Boolean).join(" · ");
     }
   } else if (node.type === "role") {
     // Like a node row: a neutral glyph, never the accent.
@@ -85,7 +88,7 @@ function GroupRow({ node, frame }: { node: Exclude<TreeNode, { type: "host" }>; 
       </span>
     );
     pill = node.hosts;
-    agg = plural(node.hosts - vms, "host") + (vms ? ` · ${plural(vms, "VM")}` : "");
+    agg = hosts(node.hosts - vms) + (vms ? ` · ${vmCount(vms)}` : "");
   } else {
     icon = <Shuffle size={15} className="shrink-0 text-warning" aria-hidden />;
     name = (
@@ -93,7 +96,7 @@ function GroupRow({ node, frame }: { node: Exclude<TreeNode, { type: "host" }>; 
         {node.label}
       </span>
     );
-    agg = `${plural(node.children.length, "VM")} · HA, current node unknown`;
+    agg = t("treeView.anyOfAgg", { vms: vmCount(node.children.length) });
   }
   const label = node.type === "any-of" ? node.label : node.name;
 
@@ -140,6 +143,7 @@ interface Ctx {
  * panel and a `group` of its children.
  */
 export function HostTree(props: HostTreeProps) {
+  const { t } = useTranslation("hosts");
   const { tree, dimmed, expanded, onToggle, openPanelId, onTogglePanel, density } = props;
   const containerRef = useRef<HTMLDivElement>(null);
   const compact = density === "compact";
@@ -282,14 +286,14 @@ export function HostTree(props: HostTreeProps) {
         aria-hidden
         className={`hidden md:grid ${HEAD_GRID} h-[38px] items-center border-b border-foreground/[0.08] pl-4 pr-3 ${eyebrow}`}
       >
-        <span>Site · Cluster · Node · VM</span>
-        <span>Addresses</span>
-        <span className="text-right">Updated</span>
+        <span>{t("treeView.head.path")}</span>
+        <span>{t("treeView.head.addresses")}</span>
+        <span className="text-right">{t("treeView.head.updated")}</span>
       </div>
       <div
         ref={containerRef}
         role="tree"
-        aria-label="Hosts by site, cluster and node"
+        aria-label={t("treeView.aria")}
         onKeyDown={onKeyDown}
         onFocus={onFocus}
         onBlur={onBlur}

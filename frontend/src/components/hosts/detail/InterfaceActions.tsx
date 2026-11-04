@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { Plug, Unplug } from "lucide-react";
 
 import type { HostKind, HostOverviewInterface } from "@/api/schemas";
@@ -32,6 +33,7 @@ const actionCls = "text-default-400 hover:text-danger";
  * and its row layout, so it must not hold state of its own.
  */
 export function InterfaceActions({ iface, hostKind, canWrite, onConnect, onDisconnect, onDetach }: InterfaceActionsProps) {
+  const { t } = useTranslation(["hosts", "common"]);
   if (iface.represents_bond_id) return null;
 
   const connect = (
@@ -42,9 +44,9 @@ export function InterfaceActions({ iface, hostKind, canWrite, onConnect, onDisco
         isDisabled={!canWrite}
         startContent={<Plug size={12} />}
         onPress={() => onConnect(iface)}
-        aria-label={`Connect ${iface.label}`}
+        aria-label={t("detail.actions.connectAria", { name: iface.label })}
       >
-        Connect
+        {t("common:actions.connect")}
       </Button>
     </ReadOnlyTooltip>
   );
@@ -52,11 +54,11 @@ export function InterfaceActions({ iface, hostKind, canWrite, onConnect, onDisco
   const c = iface.cabled_to;
   if (c || iface.wifi) {
     const peer = !c
-      ? `Wi-Fi ${wifiConnection(iface.wifi!)}`
+      ? t("detail.actions.peerWifi", { conn: wifiConnection(iface.wifi!) })
       : c.kind === "host"
-        ? `${c.hostname ?? "host"} · ${c.interface ?? "interface"}`
-        : `${c.appliance_name ?? "appliance"}${c.port_number !== null ? ` · ${cabledPortName(c, { lower: true })}` : ""}`;
-    const label = `Disconnect ${iface.label} from ${peer}`;
+        ? `${c.hostname ?? t("detail.actions.fallbackHost")} · ${c.interface ?? t("detail.actions.fallbackInterface")}`
+        : `${c.appliance_name ?? t("detail.actions.fallbackAppliance")}${c.port_number !== null ? ` · ${cabledPortName(c, { lower: true })}` : ""}`;
+    const label = t("detail.actions.disconnectAria", { name: iface.label, peer });
     return (
       <ReadOnlyTooltip show={!canWrite}>
         <span title={label} className="inline-flex">
@@ -69,7 +71,7 @@ export function InterfaceActions({ iface, hostKind, canWrite, onConnect, onDisco
             onPress={() => onDisconnect(iface)}
             startContent={<Unplug size={13} />}
           >
-            Disconnect
+            {t("common:actions.disconnect")}
           </Button>
         </span>
       </ReadOnlyTooltip>
@@ -80,7 +82,7 @@ export function InterfaceActions({ iface, hostKind, canWrite, onConnect, onDisco
     return (
       <span className="inline-flex flex-wrap items-center justify-end gap-1">
         {iface.bridges.map((b) => {
-          const label = `Detach ${iface.label} from ${b.hostname} · ${b.interface}`;
+          const label = t("detail.actions.detachAria", { name: iface.label, host: b.hostname, iface: b.interface });
           return (
             <ReadOnlyTooltip key={b.bridge_interface_id} show={!canWrite}>
               <span title={label} className="inline-flex">

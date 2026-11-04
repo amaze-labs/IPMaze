@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { Trans, useTranslation } from "react-i18next";
 import { Link, useMatch } from "react-router-dom";
 import { useForm, Controller } from "react-hook-form";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -78,7 +79,7 @@ import {
   fieldLabel,
   fieldLabelSuffix,
 } from "@/components/ui/fields";
-import { ROLE_HINT, ROLE_META } from "@/lib/hostRoles";
+import { ROLE_META, roleHint } from "@/lib/hostRoles";
 import {
   Modal,
   ModalBody,
@@ -111,7 +112,8 @@ import {
   SiteMigrationConfirm,
   useSiteScopeGuard,
 } from "@/lib/siteScope";
-import { cn, plural } from "@/lib/utils";
+import { locale } from "@/i18n";
+import { cn } from "@/lib/utils";
 
 interface HostFormModalProps {
   isOpen: boolean;
@@ -161,11 +163,7 @@ type StagedIface = {
 };
 
 /** Same three modes as the full interface modal, compact labels. */
-const STAGED_ADDRESSING: { value: Addressing; label: string }[] = [
-  { value: "static", label: "Static" },
-  { value: "dhcp", label: "DHCP" },
-  { value: "none", label: "No address" },
-];
+const STAGED_ADDRESSING: Addressing[] = ["static", "dhcp", "none"];
 
 
 /** A connection the editor is about to remove, once confirmed. `target`
@@ -260,8 +258,10 @@ function InlineInterfaceRow({
   onChange: (patch: Partial<StagedIface>) => void;
   onRemove: () => void;
 }) {
+  const { t } = useTranslation("hosts");
   const [suggestedIp, setSuggestedIp] = useState<string | null>(null);
   const [networkFull, setNetworkFull] = useState(false);
+  const n = index + 1;
 
   const nextIp = useMutation({
     meta: { errorToast: false }, // its 409 IS the "network full" hint (#287)
@@ -286,8 +286,8 @@ function InlineInterfaceRow({
           value={row.name}
           onChange={(e) => onChange({ name: e.target.value })}
           isDisabled={!canWrite}
-          placeholder="Interface name (optional, e.g. eth0)"
-          aria-label={`Interface ${index + 1} name`}
+          placeholder={t("hostForm.inline.namePlaceholder")}
+          aria-label={t("hostForm.inline.nameAria", { n })}
           size="sm"
           autoCapitalize="off"
           autoCorrect="off"
@@ -301,14 +301,14 @@ function InlineInterfaceRow({
           className="h-8 w-8 min-w-8 shrink-0 text-danger rounded-full"
           isDisabled={!canWrite}
           onPress={onRemove}
-          aria-label={`Remove interface ${index + 1}`}
+          aria-label={t("hostForm.inline.removeAria", { n })}
         >
           <Trash2 size={14} />
         </Button>
       </div>
 
       <EntityAutocomplete<Network>
-        ariaLabel={`Interface ${index + 1} network`}
+        ariaLabel={t("hostForm.inline.networkAria", { n })}
         items={networkItems}
         value={row.network_id}
         onChange={(id) => {
@@ -325,31 +325,31 @@ function InlineInterfaceRow({
         sortBy={networkOrder(preferredSiteId)}
         getTitle={(n) => <span className="font-mono">{n.subnet}</span>}
         getDescription={(n) => networkDetail(n, siteNameById.get(n.site_id))}
-        placeholder="No network"
-        emptyPlaceholder="No networks yet"
+        placeholder={t("form.noNetwork")}
+        emptyPlaceholder={t("hostForm.inline.noNetworks")}
         isDisabled={!canWrite}
       />
 
       <div
         role="radiogroup"
-        aria-label={`Interface ${index + 1} addressing`}
+        aria-label={t("hostForm.inline.addressingAria", { n })}
         className="grid grid-cols-3 gap-1.5"
       >
         {STAGED_ADDRESSING.map((m) => {
-          const active = row.addressing === m.value;
+          const active = row.addressing === m;
           return (
             <button
-              key={m.value}
+              key={m}
               type="button"
               role="radio"
               aria-checked={active}
               disabled={!canWrite}
               onClick={() => {
                 onChange({
-                  addressing: m.value,
-                  ip: m.value === "static" ? row.ip : null,
+                  addressing: m,
+                  ip: m === "static" ? row.ip : null,
                 });
-                if (m.value === "static") {
+                if (m === "static") {
                   if (row.network_id) nextIp.mutate(row.network_id);
                 } else {
                   setNetworkFull(false);
@@ -363,7 +363,7 @@ function InlineInterfaceRow({
                   : "border-foreground/[0.08] bg-foreground/[0.02] text-default-500 hover:text-foreground hover:bg-foreground/[0.04]")
               }
             >
-              {m.label}
+              {t(`ifaceForm.addressing.${m}.label`)}
             </button>
           );
         })}
@@ -379,14 +379,14 @@ function InlineInterfaceRow({
             }
             placeholder={
               row.addressing === "dhcp"
-                ? "Assigned by DHCP"
+                ? t("ifaceForm.assignedByDhcp")
                 : row.addressing === "none"
-                  ? "No address"
+                  ? t("ifaceForm.addressing.none.label")
                   : row.network_id
-                    ? "IP address"
-                    : "Select a network first"
+                    ? t("form.ipLabel")
+                    : t("form.selectNetworkFirst")
             }
-            aria-label={`Interface ${index + 1} IP`}
+            aria-label={t("hostForm.inline.ipAria", { n })}
             size="sm"
             autoCapitalize="off"
             autoCorrect="off"
@@ -394,7 +394,7 @@ function InlineInterfaceRow({
           />
           {networkFull && (
             <p className="text-[11px] text-warning mt-1 pl-1">
-              No free static address — enter an IP manually.
+              {t("form.networkFull")}
             </p>
           )}
           {/* A new host's rows: nothing of theirs is saved yet, no `self`. */}
@@ -414,7 +414,7 @@ function InlineInterfaceRow({
               onClick={() => onChange({ ip: suggestedIp })}
               className="text-[11px] text-link hover:underline mt-1 pl-1 transition-colors"
             >
-              next free: {suggestedIp}
+              {t("hostForm.inline.nextFree", { ip: suggestedIp })}
             </button>
           )}
         </div>
@@ -422,8 +422,8 @@ function InlineInterfaceRow({
           value={row.mac ?? ""}
           onChange={(e) => onChange({ mac: e.target.value || null })}
           isDisabled={!canWrite}
-          placeholder="MAC (optional)"
-          aria-label={`Interface ${index + 1} MAC`}
+          placeholder={t("hostForm.inline.macPlaceholder")}
+          aria-label={t("hostForm.inline.macAria", { n })}
           size="sm"
           autoCapitalize="off"
           autoCorrect="off"
@@ -433,9 +433,9 @@ function InlineInterfaceRow({
 
       <div className="flex items-center justify-between gap-3 px-1">
         <div className="leading-tight">
-          <span className="text-xs font-medium">Tagged</span>
+          <span className="text-xs font-medium">{t("ifaceCells.tagged")}</span>
           <span className="text-[11px] text-default-500 ml-2">
-            VLAN-tagged (802.1Q)
+            {t("hostForm.inline.taggedHint")}
           </span>
         </div>
         <ToggleSwitch
@@ -443,7 +443,7 @@ function InlineInterfaceRow({
           isSelected={row.tagged}
           onValueChange={(v) => onChange({ tagged: v })}
           isDisabled={!canWrite}
-          aria-label={`Interface ${index + 1} tagged`}
+          aria-label={t("hostForm.inline.taggedAria", { n })}
         />
       </div>
     </div>
@@ -459,6 +459,7 @@ export function HostFormModal({
   initialInterface = null,
   preferredSiteId = null,
 }: HostFormModalProps) {
+  const { t } = useTranslation(["hosts", "common"]);
   const queryClient = useQueryClient();
   const { canWrite } = useTenant();
   const isEdit = !!host;
@@ -704,7 +705,7 @@ export function HostFormModal({
         siteGuard.request({
           siteName: siteNameById.get(newNet.site_id),
           lostItems: [
-            `${plural(lostCount, "other interface")} will be detached from their network`,
+            t("hostForm.siteMoveLost", { count: lostCount }),
           ],
           apply: () =>
             setStaged((prev) =>
@@ -774,7 +775,7 @@ export function HostFormModal({
     i?.wifi_id
       ? wifiConnection({
           ssid: ssidOf.get(i.wifi_id) ?? "Wi-Fi",
-          ap_name: i.wifi_ap_id ? (applianceNameOf.get(i.wifi_ap_id) ?? "an AP") : null,
+          ap_name: i.wifi_ap_id ? (applianceNameOf.get(i.wifi_ap_id) ?? t("hostForm.anAp")) : null,
         })
       : null;
   // interface id -> the interface at the other end of its host-to-host cable.
@@ -789,9 +790,9 @@ export function HostFormModal({
   const bondPeerLabel = (b: Bond) => {
     if (b.appliance_id) {
       const a = appliances.find((x) => x.id === b.appliance_id);
-      return `${a?.name ?? "appliance"} · ${b.name}`;
+      return `${a?.name ?? t("detail.actions.fallbackAppliance")} · ${b.name}`;
     }
-    return `${host?.hostname ?? "host"} · ${b.name}`;
+    return `${host?.hostname ?? t("detail.actions.fallbackHost")} · ${b.name}`;
   };
 
   // ---- Live connection-preview model (host side) --------------------
@@ -821,7 +822,7 @@ export function HostFormModal({
         bondId: null,
         peer: {
           deviceName: labelOf(bridgedTo),
-          portLabel: "bridged to",
+          portLabel: t("hostForm.bridgedTo"),
           virtual: true,
         },
       });
@@ -839,7 +840,7 @@ export function HostFormModal({
         label: labelOf(iface),
         bondId: null,
         peer: {
-          deviceName: node?.hostname ?? "node",
+          deviceName: node?.hostname ?? t("hostForm.node"),
           portLabel: `${labelOf(bridgeIface)}${chainEnd ? ` → ${labelOf(chainEnd)}` : ""}`,
           virtual: true,
         },
@@ -987,7 +988,7 @@ export function HostFormModal({
     : staged.map((s) => ({
         key: s.tmpId,
         name: s.name,
-        label: s.name || "unnamed",
+        label: s.name || t("hostForm.unnamed"),
         ip: s.ip,
         addressing: s.addressing,
         tagged: s.tagged,
@@ -1002,7 +1003,7 @@ export function HostFormModal({
       }));
 
   const mutation = useMutation({
-    meta: { conflict: "A host with this hostname already exists." },
+    meta: { conflict: t("hostForm.conflict") },
     mutationFn: async (values: FormValues) => {
       const payload = buildPayload(values);
       if (isEdit) {
@@ -1058,7 +1059,7 @@ export function HostFormModal({
         {(close) => (
           <>
             <ModalHeader
-              title={isEdit ? "Edit host" : "New host"}
+              title={isEdit ? t("hostForm.editTitle") : t("hostForm.newTitle")}
               context={
                 isEdit && host ? (
                   <>
@@ -1072,14 +1073,14 @@ export function HostFormModal({
                           to={`/hosts/${host.id}`}
                           className="inline-flex items-center gap-1 text-link hover:underline"
                         >
-                          Open page
+                          {t("hostForm.openPage")}
                           <ExternalLink size={11} aria-hidden />
                         </Link>
                       </>
                     )}
                   </>
                 ) : (
-                  "A machine and its interfaces"
+                  t("hostForm.context")
                 )
               }
             />
@@ -1097,20 +1098,20 @@ export function HostFormModal({
                 {/* Hostname */}
                 <div>
                   <label htmlFor="host-hostname" className={fieldLabel}>
-                    Hostname
+                    {t("flat.col.hostname")}
                   </label>
                   <Controller
                     control={control}
                     name="hostname"
                     rules={{
-                      required: "Hostname is required",
-                      maxLength: { value: 64, message: "Max 64 characters" },
+                      required: t("hostForm.hostnameRequired"),
+                      maxLength: { value: 64, message: t("hostForm.maxHostname") },
                     }}
                     render={({ field }) => (
                       <TextInput
                         {...field}
                         id="host-hostname"
-                        aria-label="Hostname"
+                        aria-label={t("flat.col.hostname")}
                         isRequired
                         isInvalid={!!errors.hostname}
                         errorMessage={errors.hostname?.message}
@@ -1125,9 +1126,9 @@ export function HostFormModal({
                 {/* Description */}
                 <div>
                   <label htmlFor="host-description" className={fieldLabel}>
-                    Description{" "}
+                    {t("common:fields.description")}{" "}
                     <span className={fieldLabelSuffix}>
-                      (optional)
+                      {t("form.optional")}
                     </span>
                   </label>
                   <Controller
@@ -1137,7 +1138,7 @@ export function HostFormModal({
                       <TextAreaInput
                         {...field}
                         id="host-description"
-                        aria-label="Description"
+                        aria-label={t("common:fields.description")}
                         minRows={2}
                       />
                     )}
@@ -1147,9 +1148,9 @@ export function HostFormModal({
                 {/* Labels (multi-select) */}
                 <div>
                   <label htmlFor="host-labels" className={fieldLabel}>
-                    Labels{" "}
+                    {t("common:entities.labels")}{" "}
                     <span className={fieldLabelSuffix}>
-                      (optional, select one or more)
+                      {t("hostForm.labelsSuffix")}
                     </span>
                   </label>
                   <Controller
@@ -1158,14 +1159,14 @@ export function HostFormModal({
                     render={({ field }) => (
                       <EntityMultiPicker<Label>
                         id="host-labels"
-                        ariaLabel="Labels"
+                        ariaLabel={t("common:entities.labels")}
                         items={allLabels}
                         selectedIds={field.value}
                         onChange={field.onChange}
                         onCreateNew={
                           canWrite ? () => setLabelModalOpen(true) : undefined
                         }
-                        createLabel="Create new label"
+                        createLabel={t("hostForm.createLabel")}
                         getKey={(l) => l.id}
                         searchText={(l) =>
                           [l.name, l.description ?? ""]
@@ -1173,7 +1174,7 @@ export function HostFormModal({
                             .join(" ")
                         }
                         sortBy={(a, b) =>
-                          a.name.localeCompare(b.name, undefined, {
+                          a.name.localeCompare(b.name, locale(), {
                             sensitivity: "base",
                           })
                         }
@@ -1181,8 +1182,8 @@ export function HostFormModal({
                         getDescription={(l) => l.description ?? undefined}
                         renderChip={(l) => l.name}
                         chipTone={(l) => labelColor(l.id)}
-                        placeholder="Add a label…"
-                        emptyPlaceholder="No labels yet"
+                        placeholder={t("hostForm.addLabel")}
+                        emptyPlaceholder={t("hostForm.noLabels")}
                       />
                     )}
                   />
@@ -1191,9 +1192,9 @@ export function HostFormModal({
                 {/* Cluster (single-select, optional) */}
                 <div>
                   <label htmlFor="host-cluster" className={fieldLabel}>
-                    Cluster{" "}
+                    {t("common:fields.cluster")}{" "}
                     <span className={fieldLabelSuffix}>
-                      (optional)
+                      {t("form.optional")}
                     </span>
                   </label>
                   <Controller
@@ -1202,25 +1203,25 @@ export function HostFormModal({
                     render={({ field }) => (
                       <EntityAutocomplete<Cluster>
                         id="host-cluster"
-                        ariaLabel="Cluster"
+                        ariaLabel={t("common:fields.cluster")}
                         items={allClusters}
                         value={field.value}
                         onChange={(id) => field.onChange(id ?? "")}
                         onCreateNew={
                           canWrite ? () => setClusterModalOpen(true) : undefined
                         }
-                        createLabel="Create new cluster"
+                        createLabel={t("hostForm.createCluster")}
                         getKey={(c) => c.id}
                         searchText={(c) => c.name}
                         sortBy={(a, b) =>
-                          a.name.localeCompare(b.name, undefined, {
+                          a.name.localeCompare(b.name, locale(), {
                             sensitivity: "base",
                           })
                         }
                         getTitle={(c) => c.name}
                         getDescription={(c) => c.description ?? undefined}
-                        placeholder="No cluster"
-                        emptyPlaceholder="No clusters yet — create one first"
+                        placeholder={t("hostForm.noCluster")}
+                        emptyPlaceholder={t("hostForm.noClusters")}
                       />
                     )}
                   />
@@ -1229,33 +1230,33 @@ export function HostFormModal({
                 {/* Type: the string enum `kind`, as a Segmented like the
                     interface modal's Addressing. */}
                 <div>
-                  <label className={fieldLabel}>Type</label>
+                  <label className={fieldLabel}>{t("hostForm.type")}</label>
                   <Controller
                     control={control}
                     name="kind"
                     render={({ field }) => (
                       <>
                         <Segmented<HostKind>
-                          label="Type"
+                          label={t("hostForm.type")}
                           value={field.value}
                           onChange={field.onChange}
                           options={[
                             {
                               id: "physical",
-                              label: "Physical",
+                              label: t("bits.kind.physical"),
                               icon: <HardDrive size={13} strokeWidth={1.75} aria-hidden />,
                             },
                             {
                               id: "virtual",
-                              label: "Virtual",
+                              label: t("bits.kind.virtual"),
                               icon: <Cpu size={13} strokeWidth={1.75} aria-hidden />,
                             },
                           ]}
                         />
                         <p className="text-[11px] text-default-500/80 mt-1.5 pl-1">
                           {field.value === "virtual"
-                            ? "Runs on a hypervisor or container"
-                            : "A bare-metal machine"}
+                            ? t("hostForm.virtualHint")
+                            : t("hostForm.physicalHint")}
                         </p>
                       </>
                     )}
@@ -1268,9 +1269,9 @@ export function HostFormModal({
                 {watchedKind === "physical" && (
                   <div>
                     <label htmlFor="host-role" className={fieldLabel}>
-                      Role{" "}
+                      {t("common:fields.role")}{" "}
                       <span className={fieldLabelSuffix}>
-                        (optional)
+                        {t("form.optional")}
                       </span>
                     </label>
                     <Controller
@@ -1280,8 +1281,8 @@ export function HostFormModal({
                         <>
                           <SelectInput
                             id="host-role"
-                            aria-label="Role"
-                            placeholder="Not set"
+                            aria-label={t("common:fields.role")}
+                            placeholder={t("tree.roleNotSet")}
                             isClearable
                             value={field.value}
                             onChange={(k) => field.onChange((k as HostRole | null) ?? null)}
@@ -1293,7 +1294,7 @@ export function HostFormModal({
                                   key={r}
                                   id={r}
                                   textValue={ROLE_META[r].label}
-                                  description={ROLE_HINT[r]}
+                                  description={roleHint(r)}
                                   startContent={<RoleIcon size={14} strokeWidth={1.75} className="shrink-0 text-default-400" aria-hidden />}
                                 />
                               );
@@ -1301,7 +1302,7 @@ export function HostFormModal({
                           </SelectInput>
                           {field.value && (
                             <p className="text-[11px] text-default-500/80 mt-1.5 pl-1">
-                              {ROLE_HINT[field.value]}
+                              {roleHint(field.value)}
                             </p>
                           )}
                         </>
@@ -1319,15 +1320,14 @@ export function HostFormModal({
                 {watchedKind === "virtual" && (
                   <div>
                     <label htmlFor="host-parents" className={fieldLabel}>
-                      Placement nodes{" "}
+                      {t("hostForm.placementNodes")}{" "}
                       <span className={fieldLabelSuffix}>
-                        (optional, eligible HA nodes)
+                        {t("hostForm.placementSuffix")}
                       </span>
                     </label>
                     {physicalHosts.length === 0 ? (
                       <p className="text-xs text-default-500/80 italic pl-1 py-2">
-                        No physical hosts yet — create one to record where
-                        this VM runs.
+                        {t("hostForm.noPhysical")}
                       </p>
                     ) : (
                       <Controller
@@ -1337,7 +1337,7 @@ export function HostFormModal({
                           <>
                             <EntityMultiPicker<Host>
                               id="host-parents"
-                              ariaLabel="Placement nodes"
+                              ariaLabel={t("hostForm.placementNodes")}
                               items={parentCandidates}
                               selectedIds={field.value}
                               onChange={(ids) => {
@@ -1359,7 +1359,7 @@ export function HostFormModal({
                               sortBy={(a, b) =>
                                 a.hostname.localeCompare(
                                   b.hostname,
-                                  undefined,
+                                  locale(),
                                   { sensitivity: "base" }
                                 )
                               }
@@ -1377,22 +1377,20 @@ export function HostFormModal({
                                 );
                               }}
                               renderChip={(h) => h.hostname}
-                              placeholder="Add a placement node…"
-                              emptyPlaceholder="No physical hosts available"
+                              placeholder={t("hostForm.addPlacement")}
+                              emptyPlaceholder={t("hostForm.noPhysicalAvailable")}
                             />
                             {field.value.length > 0 && (
                               <div
                                 className="mt-3 flex flex-col gap-1.5"
                                 role="radiogroup"
-                                aria-label="Primary node"
+                                aria-label={t("hostForm.primaryNode")}
                               >
                                 <span className="text-[10px] uppercase tracking-[0.18em] text-default-500 pl-1">
-                                  Primary node
+                                  {t("hostForm.primaryNode")}
                                 </span>
                                 <p className="text-[11px] text-default-500/80 pl-1 -mt-0.5">
-                                  The node this VM currently runs on; the
-                                  others are failover candidates. Leave it
-                                  unknown when HA decides.
+                                  {t("hostForm.primaryHint")}
                                 </p>
                                 {field.value.map((pid) => {
                                   const h = parentCandidates.find(
@@ -1434,7 +1432,7 @@ export function HostFormModal({
                                       </span>
                                       {isPrimary && (
                                         <span className="ml-auto text-[10px] uppercase tracking-wider text-primary">
-                                          Primary
+                                          {t("bondForm.primary")}
                                         </span>
                                       )}
                                     </button>
@@ -1471,7 +1469,7 @@ export function HostFormModal({
                                       <span className="h-2 w-2 rounded-full bg-primary" />
                                     )}
                                   </span>
-                                  <span>Unknown / managed by HA</span>
+                                  <span>{t("hostForm.unknownHa")}</span>
                                 </button>
                               </div>
                             )}
@@ -1489,7 +1487,7 @@ export function HostFormModal({
                   <div className="pt-5 mt-1 border-t border-foreground/[0.05] space-y-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <h3 className="text-[10px] uppercase tracking-[0.18em] text-default-500 font-medium pl-1">
-                        Interfaces{" "}
+                        {t("inline.interfaces")}{" "}
                         <span className="text-default-400 font-mono normal-case tracking-normal">
                           ({displayIfaces.length})
                         </span>
@@ -1503,7 +1501,7 @@ export function HostFormModal({
                             startContent={<Layers size={13} />}
                             onPress={() => setBondCreateOpen(true)}
                           >
-                            Bond {selectedIfaceIds.size}
+                            {t("hostForm.bondN", { n: selectedIfaceIds.size })}
                           </Button>
                         )}
                         <Button
@@ -1525,14 +1523,14 @@ export function HostFormModal({
                           }}
                           isDisabled={networks.length === 0 || !canWrite}
                         >
-                          Add interface
+                          {t("hostForm.addInterface")}
                         </Button>
                       </div>
                     </div>
 
                     {networks.length === 0 ? (
                       <div className="rounded-2xl bg-foreground/[0.02] border border-foreground/[0.06] p-4 text-center text-xs text-default-500">
-                        Create a network first to add interfaces.
+                        {t("hostForm.createNetworkFirst")}
                       </div>
                     ) : !isEdit ? (
                       <div className="space-y-3">
@@ -1553,20 +1551,19 @@ export function HostFormModal({
                         ))}
                         {staged.length === 0 && (
                           <div className="rounded-2xl bg-foreground/[0.02] border border-foreground/[0.06] p-4 text-center text-xs text-default-500">
-                            No interfaces yet — add one to attach this host to
-                            a network.
+                            {t("hostForm.noStaged")}
                           </div>
                         )}
                       </div>
                     ) : interfacesQuery.isLoading ? (
                       <div className="rounded-2xl bg-foreground/[0.02] border border-foreground/[0.06] p-4 text-center text-xs text-default-500">
-                        Loading interfaces…
+                        {t("hostForm.loadingInterfaces")}
                       </div>
                     ) : displayIfaces.length === 0 ? (
                       <div className="rounded-2xl bg-foreground/[0.02] border border-foreground/[0.06] p-4 text-center text-xs text-default-500">
                         {isEdit
-                          ? "No interfaces yet on this host"
-                          : "No interfaces added yet"}
+                          ? t("hostForm.noIfacesOnHost")
+                          : t("hostForm.noIfacesAdded")}
                       </div>
                     ) : (
                       <div className="rounded-2xl bg-foreground/[0.02] border border-foreground/[0.06] divide-y divide-foreground/[0.05] overflow-hidden">
@@ -1596,8 +1593,8 @@ export function HostFormModal({
                             ? ifaceById.get(hostPeerId)
                             : undefined;
                           const hostPeerLabel = hostPeer
-                            ? `${hostsById.get(hostPeer.host_id)?.hostname ?? "host"} · ${hostPeer.name}`
-                            : "another host";
+                            ? `${hostsById.get(hostPeer.host_id)?.hostname ?? t("detail.actions.fallbackHost")} · ${hostPeer.name}`
+                            : t("hostForm.anotherHost");
                           const cabled = !!link || !!hostPeerId;
                           const air = airOf(iface);
                           // Virtual wiring: intra-host bridge pointer +
@@ -1647,7 +1644,7 @@ export function HostFormModal({
                                   onChange={() =>
                                     iface && toggleIface(iface.id)
                                   }
-                                  aria-label={`Select ${row.label}`}
+                                  aria-label={t("hostForm.selectIface", { name: row.label })}
                                 />
                               )}
                               <div className="flex-1 min-w-0 flex flex-col gap-1.5">
@@ -1669,7 +1666,7 @@ export function HostFormModal({
                                     ) : (
                                       <span
                                         className="font-mono text-xs italic text-default-400"
-                                        title="No interface name recorded"
+                                        title={t("ifaceCells.noName")}
                                       >
                                         {row.label}
                                       </span>
@@ -1682,7 +1679,7 @@ export function HostFormModal({
                                   )}
                                   {row.tagged && (
                                     <Chip uppercase tone="warning">
-                                      tagged
+                                      {t("hostForm.tagged")}
                                     </Chip>
                                   )}
                                   {/* Bonds in the LAG colour, as on the
@@ -1697,10 +1694,10 @@ export function HostFormModal({
                                     <Chip
                                       mono
                                       tone="lag"
-                                      title="This interface is the bond itself — its IP is set on the bond; remove the bond to remove it."
+                                      title={t("hostForm.bondDeviceTitle")}
                                     >
                                       <Layers size={10} aria-hidden />
-                                      bond
+                                      {t("ifaceCells.bond")}
                                     </Chip>
                                   )}
                                 </div>
@@ -1754,7 +1751,7 @@ export function HostFormModal({
                                           className="text-secondary shrink-0"
                                         />
                                         <span className="truncate font-mono">
-                                          bridged to {bridgedToIface.name}
+                                          {t("hostForm.bridgedToName", { name: bridgedToIface.name })}
                                         </span>
                                         {canWrite && (
                                           <button
@@ -1767,8 +1764,8 @@ export function HostFormModal({
                                               })
                                             }
                                             className="shrink-0 text-default-400 hover:text-danger transition-colors"
-                                            aria-label="Remove bridge"
-                                            title="Remove bridge"
+                                            aria-label={t("hostForm.removeBridge")}
+                                            title={t("hostForm.removeBridge")}
                                           >
                                             <Unplug size={11} />
                                           </button>
@@ -1799,13 +1796,12 @@ export function HostFormModal({
                                               className="text-secondary shrink-0"
                                             />
                                             <span className="truncate font-mono">
-                                              virtually connected to{" "}
-                                              {bridgeIface.name}
+                                              {t("hostForm.virtuallyConnected", { name: bridgeIface.name })}
                                               {node
                                                 ? ` (${node.hostname})`
                                                 : ""}
                                               {chainEnd
-                                                ? ` → bridged to ${chainEnd.name}`
+                                                ? ` → ${t("hostForm.bridgedToName", { name: chainEnd.name })}`
                                                 : ""}
                                             </span>
                                             {canWrite && (
@@ -1815,14 +1811,14 @@ export function HostFormModal({
                                                   setUnplugging({
                                                     what: "detach",
                                                     iface,
-                                                    target: `${node?.hostname ?? "node"} · ${bridgeIface.name}`,
+                                                    target: `${node?.hostname ?? t("hostForm.node")} · ${bridgeIface.name}`,
                                                     bridgeInterfaceId:
                                                       bridgeIfaceId,
                                                   })
                                                 }
                                                 className="shrink-0 text-default-400 hover:text-danger transition-colors"
-                                                aria-label="Detach bridge"
-                                                title="Detach bridge"
+                                                aria-label={t("hostForm.detachBridge")}
+                                                title={t("hostForm.detachBridge")}
                                               >
                                                 <Unplug size={11} />
                                               </button>
@@ -1833,7 +1829,7 @@ export function HostFormModal({
                                     {!hasConnection &&
                                       !iface?.represents_bond_id && (
                                       <span className="text-default-400/60 italic text-[11px]">
-                                        Not connected
+                                        {t("hostForm.notConnected")}
                                       </span>
                                     )}
                                   </div>
@@ -1859,7 +1855,7 @@ export function HostFormModal({
                                         onPress={() =>
                                           setUnplugging(
                                             air
-                                              ? { what: "wifi", iface, target: `Wi-Fi ${air}` }
+                                              ? { what: "wifi", iface, target: t("detail.actions.peerWifi", { conn: air }) }
                                               : linkPortInfo
                                               ? {
                                                   what: "cable",
@@ -1877,7 +1873,7 @@ export function HostFormModal({
                                         aria-label={`Disconnect ${row.label}`}
                                       >
                                         <span className="text-[11px]">
-                                          Disconnect
+                                          {t("common:actions.disconnect")}
                                         </span>
                                       </Button>
                                     </ReadOnlyTooltip>
@@ -1893,10 +1889,10 @@ export function HostFormModal({
                                           setConnectingInterfaceId(iface.id)
                                         }
                                         startContent={<Cable size={13} />}
-                                        aria-label={`Connect ${row.label}`}
+                                        aria-label={t("detail.actions.connectAria", { name: row.label })}
                                       >
                                         <span className="text-[11px]">
-                                          Connect
+                                          {t("common:actions.connect")}
                                         </span>
                                       </Button>
                                     </ReadOnlyTooltip>
@@ -1909,7 +1905,7 @@ export function HostFormModal({
                                   className="h-7 w-7 min-w-7 text-default-400 hover:text-foreground rounded-full"
                                   isDisabled={!canWrite}
                                   onPress={row.onEdit}
-                                  aria-label={`Edit ${row.label}`}
+                                  aria-label={t("treeView.edit", { name: row.label })}
                                 >
                                   <Pencil size={13} />
                                 </Button>
@@ -1922,7 +1918,7 @@ export function HostFormModal({
                                     className="h-7 w-7 min-w-7 text-danger rounded-full"
                                     isDisabled={!canWrite}
                                     onPress={row.onDelete}
-                                    aria-label={`Delete ${row.label}`}
+                                    aria-label={t("hostForm.deleteAria", { name: row.label })}
                                   >
                                     <Trash2 size={13} />
                                   </Button>
@@ -1940,7 +1936,7 @@ export function HostFormModal({
                 {isEdit && myBonds.length > 0 && (
                   <div className="pt-5 mt-1 border-t border-foreground/[0.05] space-y-3">
                     <h3 className="text-[10px] uppercase tracking-[0.18em] text-default-500 font-medium pl-1 inline-flex items-center gap-1.5">
-                      <Layers size={12} /> Bonds{" "}
+                      <Layers size={12} /> {t("detail.bonds.title")}{" "}
                       <span className="text-default-400 font-mono normal-case tracking-normal">
                         ({myBonds.length})
                       </span>
@@ -1969,15 +1965,17 @@ export function HostFormModal({
                                   {" · "}
                                 </>
                               )}
-                              {bond.member_ids.length} interfaces
+                              {t("common:counts.interfaces", { count: bond.member_ids.length })}
                               {bond.mode === "active-backup" &&
                                 bond.member_ids[0] && (
                                   <>
-                                    {" · primary "}
-                                    <span className="font-mono text-foreground/80">
-                                      {ifaceById.get(bond.member_ids[0])?.name ??
-                                        "?"}
-                                    </span>
+                                    {" · "}
+                                    <Trans
+                                      t={t}
+                                      i18nKey="hostForm.bondPrimary"
+                                      values={{ name: ifaceById.get(bond.member_ids[0])?.name ?? "?" }}
+                                      components={{ mono: <span className="font-mono text-foreground/80" /> }}
+                                    />
                                   </>
                                 )}
                             </p>
@@ -1993,7 +1991,7 @@ export function HostFormModal({
                                 onPress={() => setConnectingBond(bond)}
                                 startContent={<Cable size={13} />}
                               >
-                                <span className="text-[11px]">Connect</span>
+                                <span className="text-[11px]">{t("common:actions.connect")}</span>
                               </Button>
                             </ReadOnlyTooltip>
                             <Button
@@ -2004,7 +2002,7 @@ export function HostFormModal({
                               className="h-7 w-7 min-w-7 text-default-400 hover:text-foreground rounded-full"
                               isDisabled={!canWrite}
                               onPress={() => setEditingBond(bond)}
-                              aria-label={`Edit bond ${bond.name}`}
+                              aria-label={t("hostForm.editBondAria", { name: bond.name })}
                             >
                               <Pencil size={13} />
                             </Button>
@@ -2016,7 +2014,7 @@ export function HostFormModal({
                               className="h-7 w-7 min-w-7 text-danger rounded-full"
                               isDisabled={!canWrite}
                               onPress={() => setConfirmDeleteBond(bond)}
-                              aria-label={`Remove bond ${bond.name}`}
+                              aria-label={t("hostForm.removeBondAria", { name: bond.name })}
                             >
                               <Trash2 size={13} />
                             </Button>
@@ -2040,7 +2038,7 @@ export function HostFormModal({
                       ) : (
                         <ChevronRight size={12} />
                       )}
-                      Preview
+                      {t("hostForm.preview")}
                     </button>
                     {previewOpen && (
                       <ConnectionPreview
@@ -2059,7 +2057,7 @@ export function HostFormModal({
 
             <ModalFooter>
               <Button variant="outline" onPress={close}>
-                Cancel
+                {t("common:actions.cancel")}
               </Button>
               <ReadOnlyTooltip show={!canWrite}>
                 <Button
@@ -2069,7 +2067,7 @@ export function HostFormModal({
                   isLoading={isSubmitting || mutation.isPending}
                   isDisabled={!canWrite}
                 >
-                  {isEdit ? "Save changes" : "Create host"}
+                  {isEdit ? t("form.saveChanges") : t("hostForm.create")}
                 </Button>
               </ReadOnlyTooltip>
             </ModalFooter>
@@ -2106,22 +2104,23 @@ export function HostFormModal({
         }}
         title={
           confirmDeleteIface
-            ? `Delete interface "${confirmDeleteIface.name}"?`
-            : "Delete interface?"
+            ? t("hostForm.deleteIfaceTitle", { name: confirmDeleteIface.name })
+            : t("hostForm.deleteIfaceTitleBare")
         }
         description={
-          <>
-            The interface{" "}
-            {confirmDeleteIface?.ip && (
-              <span className="text-foreground font-mono font-medium">
-                {confirmDeleteIface.ip}
-              </span>
-            )}{" "}
-            will be permanently removed. This action cannot be undone.
-          </>
+          confirmDeleteIface?.ip ? (
+            <Trans
+              t={t}
+              i18nKey="hostForm.deleteIfaceBodyIp"
+              values={{ ip: confirmDeleteIface.ip }}
+              components={{ mono: <span className="text-foreground font-mono font-medium" /> }}
+            />
+          ) : (
+            t("hostForm.deleteIfaceBody")
+          )
         }
-        confirmLabel="Delete interface"
-        cancelLabel="Cancel"
+        confirmLabel={t("hostForm.deleteIface")}
+        cancelLabel={t("common:actions.cancel")}
         variant="danger"
         icon={<Trash2 size={18} strokeWidth={2} />}
         isLoading={ifaceDeleteMutation.isPending}
@@ -2193,40 +2192,39 @@ export function HostFormModal({
         onClose={() => setUnplugging(null)}
         onConfirm={() => unplugging && unplugMutation.mutate(unplugging)}
         title={
-          <>
-            {unplugging?.what === "cable" || unplugging?.what === "hostlink" || unplugging?.what === "wifi"
-              ? "Disconnect"
-              : "Detach"}{" "}
-            <span className="font-mono">{unplugging ? labelOf(unplugging.iface) : ""}</span>?
-          </>
+          <Trans
+            t={t}
+            i18nKey={
+              unplugging?.what === "cable" || unplugging?.what === "hostlink" || unplugging?.what === "wifi"
+                ? "detailPage.disconnectTitle"
+                : "detailPage.detachTitle"
+            }
+            values={{ name: unplugging ? labelOf(unplugging.iface) : "" }}
+            components={{ mono: <span className="font-mono" /> }}
+          />
         }
         description={
           unplugging ? (
-            <>
-              {unplugging.what === "wifi"
-                ? "The connection to "
-                : unplugging.what === "cable" || unplugging.what === "hostlink"
-                  ? "The cable to "
-                  : "The bridge to "}
-              <span className="font-mono text-foreground">
-                {unplugging.target}
-              </span>{" "}
-              is removed. Both ends stay; only the{" "}
-              {unplugging.what === "wifi"
-                ? "connection"
-                : unplugging.what === "cable" || unplugging.what === "hostlink"
-                  ? "link"
-                  : "attachment"}{" "}
-              is gone.
-            </>
+            <Trans
+              t={t}
+              i18nKey={
+                unplugging.what === "wifi"
+                  ? "detailPage.unplugWifi"
+                  : unplugging.what === "cable" || unplugging.what === "hostlink"
+                    ? "detailPage.unplugCable"
+                    : "detailPage.unplugBridge"
+              }
+              values={{ target: unplugging.target }}
+              components={{ mono: <span className="font-mono text-foreground" /> }}
+            />
           ) : null
         }
         confirmLabel={
           unplugging?.what === "cable" || unplugging?.what === "hostlink" || unplugging?.what === "wifi"
-            ? "Disconnect"
-            : "Detach"
+            ? t("common:actions.disconnect")
+            : t("detailPage.detach")
         }
-        cancelLabel="Cancel"
+        cancelLabel={t("common:actions.cancel")}
         variant="danger"
         icon={<Unplug size={18} strokeWidth={2} />}
         isLoading={unplugMutation.isPending}
@@ -2240,17 +2238,14 @@ export function HostFormModal({
         }}
         title={
           confirmDeleteBond
-            ? `Remove bond "${confirmDeleteBond.name}"?`
-            : "Remove bond?"
+            ? t("hostForm.removeBondTitle", { name: confirmDeleteBond.name })
+            : t("hostForm.removeBondTitleBare")
         }
         description={
-          <>
-            The bond is removed and its interfaces are ungrouped. Any cables on
-            those interfaces are kept.
-          </>
+          t("hostForm.removeBondBody")
         }
-        confirmLabel="Remove bond"
-        cancelLabel="Cancel"
+        confirmLabel={t("hostForm.removeBond")}
+        cancelLabel={t("common:actions.cancel")}
         variant="danger"
         icon={<Trash2 size={18} strokeWidth={2} />}
         isLoading={bondDeleteMutation.isPending}

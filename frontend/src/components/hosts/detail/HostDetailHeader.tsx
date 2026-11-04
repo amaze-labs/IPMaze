@@ -1,3 +1,4 @@
+import { Trans, useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { Pencil, Printer, Trash2, X } from "lucide-react";
 
@@ -51,40 +52,41 @@ export function HostDetailHeader({
   onDismissEditError,
   isDeleting,
 }: HostDetailHeaderProps) {
+  const { t } = useTranslation(["hosts", "common"]);
   return (
     <>
-      <BackLink to={backHref} label="Hosts" context={siteName} className="mb-4" />
+      <BackLink to={backHref} label={t("common:entities.hosts")} context={siteName} className="mb-4" />
 
       <header className="mb-[18px] flex flex-wrap items-start gap-4">
         <div className="min-w-0 flex-1">
           <h1 className={`flex items-center gap-3 ${detailTitle}`}>
             <KindIcon kind={row.kind} size={26} />
             {/* The title copies itself, glyph after it (#205). */}
-            <CopyableValue value={row.hostname} kind="hostname" glyphSize={15} wrap className="hover:text-foreground" />
+            <CopyableValue value={row.hostname} kind={t("detail.header.copyHostname")} glyphSize={15} wrap className="hover:text-foreground" />
           </h1>
 
           <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[13.5px] text-default-600">
             <Chip mono uppercase>
-              {row.kind === "virtual" ? "Virtual" : "Physical"}
+              {row.kind === "virtual" ? t("bits.kind.virtual") : t("bits.kind.physical")}
             </Chip>
             {row.cluster && (
-              <Link to={`/clusters/${row.cluster.id}`} className={chipLink} title={`Member of ${row.cluster.name}`}>
+              <Link to={`/clusters/${row.cluster.id}`} className={chipLink} title={t("detail.header.memberOf", { cluster: row.cluster.name })}>
                 <ClusterRefChip cluster={row.cluster} />
               </Link>
             )}
             {row.external_source && (
               <Tooltip
                 content={
-                  <>
-                    Mirrored by {row.external_source}
-                    {row.external_id && (
-                      <>
-                        {" "}
-                        (<span className="font-mono">{row.external_id}</span>)
-                      </>
-                    )}
-                    : manual edits are overwritten on its next sync.
-                  </>
+                  row.external_id ? (
+                    <Trans
+                      t={t}
+                      i18nKey="detail.header.mirroredId"
+                      values={{ source: row.external_source, id: row.external_id }}
+                      components={{ mono: <span className="font-mono" /> }}
+                    />
+                  ) : (
+                    t("detail.header.mirrored", { source: row.external_source })
+                  )
                 }
                 contentClassName="max-w-xs text-xs"
               >
@@ -106,12 +108,12 @@ export function HostDetailHeader({
               onPress={onEdit}
               startContent={<Pencil size={13} />}
             >
-              Edit
+              {t("common:actions.edit")}
             </Button>
           </ReadOnlyTooltip>
           {onPrintLabel && (
             <Button variant="outline" size="sm" onPress={onPrintLabel} startContent={<Printer size={13} />}>
-              Print label
+              {t("detail.header.printLabel")}
             </Button>
           )}
           <ReadOnlyTooltip show={!canWrite}>
@@ -123,7 +125,7 @@ export function HostDetailHeader({
               onPress={onDelete}
               startContent={<Trash2 size={13} />}
             >
-              Delete
+              {t("common:actions.delete")}
             </Button>
           </ReadOnlyTooltip>
         </div>
@@ -141,7 +143,7 @@ export function HostDetailHeader({
               size="sm"
               isIconOnly
               onPress={onDismissEditError}
-              aria-label="Dismiss"
+              aria-label={t("detail.header.dismiss")}
               className="h-5 w-5 min-w-5 shrink-0 rounded-md text-danger/80 hover:text-danger"
             >
               <X size={13} />

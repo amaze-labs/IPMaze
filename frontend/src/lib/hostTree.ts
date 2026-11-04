@@ -13,7 +13,7 @@
  */
 import type { HostOverview, HostRole, Ref, SiteColor } from "@/api/schemas";
 import { ROLE_META, roleRank } from "@/lib/hostRoles";
-import { plural } from "@/lib/utils";
+import i18n, { locale } from "@/i18n";
 
 export type TreeNode =
   | { type: "site"; key: string; siteId: string | null; name: string; color: SiteColor | null; hosts: number; vms: number; children: TreeNode[] }
@@ -39,13 +39,13 @@ export interface HostGroup {
   failover?: number;
 }
 
-const UNPLACED = "Unplaced";
-const STANDALONE = "Standalone";
-const ROLE_NOT_SET = "Not set";
+const UNPLACED = () => i18n.t("hosts:tree.unplaced");
+const STANDALONE = () => i18n.t("hosts:tree.standalone");
+const ROLE_NOT_SET = () => i18n.t("hosts:tree.roleNotSet");
 
 /** Natural order: pve-2 before pve-10, case-insensitive. */
 const natural = (a: string, b: string) =>
-  a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" });
+  a.localeCompare(b, locale(), { numeric: true, sensitivity: "base" });
 const byHostname = (a: HostOverview, b: HostOverview) =>
   natural(a.hostname, b.hostname) || natural(a.id, b.id);
 
@@ -142,7 +142,7 @@ function place(rows: HostOverview[], names?: HostNames) {
         const unnamed = eligible.filter((id) => hostname(id) === undefined).sort();
         const parts = named.map((id) => hostname(id)!);
         if (unnamed.length > 0) parts.push(`+${unnamed.length}`);
-        e = { key, nodeIds: [...named, ...unnamed], label: `any of ${parts.join(" · ")}`, anchor: present[0], vms: [] };
+        e = { key, nodeIds: [...named, ...unnamed], label: i18n.t("hosts:tree.anyOf", { nodes: parts.join(" · ") }), anchor: present[0], vms: [] };
         anyOf.set(key, e);
       }
       e.vms.push(row);
@@ -154,8 +154,8 @@ function place(rows: HostOverview[], names?: HostNames) {
 }
 
 function siteName(siteId: string | null, sites: Map<string, { name: string }>): string {
-  if (!siteId) return UNPLACED;
-  return sites.get(siteId)?.name ?? "Unknown site";
+  if (!siteId) return UNPLACED();
+  return sites.get(siteId)?.name ?? i18n.t("hosts:tree.unknownSite");
 }
 
 /** Named groups by name, the null group ("Unplaced", "Standalone", …) last:
@@ -192,7 +192,7 @@ function byRole(leaves: TreeNode[], sKey: string): TreeNode[] {
       type: "role",
       key: `role:${sKey}:${role ?? "none"}`,
       role,
-      name: role === null ? ROLE_NOT_SET : ROLE_META[role].group,
+      name: role === null ? ROLE_NOT_SET() : ROLE_META[role].group,
       hosts: countHosts(children).hosts,
       children,
     }));
@@ -238,7 +238,7 @@ export function buildHostTree(
     const cKey = anchor.cluster?.id ?? "none";
     let bucket = site.clusters.get(cKey);
     if (!bucket) {
-      bucket = { id: anchor.cluster?.id ?? null, name: anchor.cluster?.name ?? STANDALONE, top: [], anyOf: [] };
+      bucket = { id: anchor.cluster?.id ?? null, name: anchor.cluster?.name ?? STANDALONE(), top: [], anyOf: [] };
       site.clusters.set(cKey, bucket);
     }
     return bucket;
@@ -378,7 +378,7 @@ export function groupHosts(
   names?: HostNames,
 ): HostGroup[] {
   const sorted = [...rows].sort(byHostname);
-  if (by === "none") return [{ key: "all", label: "All hosts", rows: sorted }];
+  if (by === "none") return [{ key: "all", label: i18n.t("hosts:tree.allHosts"), rows: sorted }];
 
   if (by === "site" || by === "cluster") {
     const groups = new Map<string, { id: string | null; name: string; sub?: string; rows: HostOverview[] }>();
@@ -392,8 +392,8 @@ export function groupHosts(
       const k = ref?.id ?? "none";
       const g = groups.get(k) ?? {
         id: ref?.id ?? null,
-        name: ref?.name ?? (by === "site" ? UNPLACED : STANDALONE),
-        sub: ref ? undefined : by === "site" ? "no derived site" : "no cluster",
+        name: ref?.name ?? (by === "site" ? UNPLACED() : STANDALONE()),
+        sub: ref ? undefined : by === "site" ? i18n.t("hosts:tree.noDerivedSite") : i18n.t("hosts:tree.noCluster"),
         rows: [],
       };
       g.rows.push(row);
@@ -422,14 +422,16 @@ export function groupHosts(
     return {
       key: `node:${node.id}`,
       label: node.hostname,
-      sub: `${plural(vms.length, "VM")}${failover ? ` · +${failover} HA` : ""}`,
+      sub: failover
+        ? i18n.t("hosts:tree.nodeSubHa", { vms: i18n.t("common:counts.vms", { count: vms.length }), failover })
+        : i18n.t("common:counts.vms", { count: vms.length }),
       rows: [node],
       nested: new Map([[node.id, vms]]),
       failover,
     };
   });
   const anyOfGroups = anyOf
-    .map((e) => ({ key: e.key, label: e.label, sub: "current node unknown", rows: e.vms }))
+    .map((e) => ({ key: e.key, label: e.label, sub: i18n.t("hosts:tree.currentNodeUnknown"), rows: e.vms }))
     .sort((a, b) => natural(a.label, b.label));
   out.push(...anyOfGroups);
   const rest = top.filter((r) => !isHypervisor(r));
@@ -441,7 +443,7 @@ export function groupHosts(
   const placed = (r: HostOverview) => r.kind === "virtual" && (r.parent_host_id != null || r.parent_host_ids.length > 0);
   const hidden = rest.filter(placed);
   const none = rest.filter((r) => !placed(r));
-  if (hidden.length > 0) out.push({ key: "node:hidden", label: "Node not shown", rows: hidden });
-  if (none.length > 0) out.push({ key: "node:none", label: "Not on a hypervisor", rows: none });
+  if (hidden.length > 0) out.push({ key: "node:hidden", label: i18n.t("hosts:tree.nodeNotShown"), rows: hidden });
+  if (none.length > 0) out.push({ key: "node:none", label: i18n.t("hosts:tree.notOnHypervisor"), rows: none });
   return out;
 }

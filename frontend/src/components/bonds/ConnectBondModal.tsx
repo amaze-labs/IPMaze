@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
 import { Cable } from "lucide-react";
 
 import { Bond } from "@/api/schemas";
@@ -16,7 +17,7 @@ import {
 } from "@/components/ui/Modal";
 import { invalidateWiring } from "@/components/bonds/wiring";
 import { fieldLabel } from "@/components/ui/fields";
-import { plural } from "@/lib/utils";
+import { locale } from "@/i18n";
 
 interface ConnectBondModalProps {
   isOpen: boolean;
@@ -35,6 +36,7 @@ export function ConnectBondModal({
   peers,
   peerLabel,
 }: ConnectBondModalProps) {
+  const { t } = useTranslation(["hosts", "common"]);
   const queryClient = useQueryClient();
   const { canWrite } = useTenant();
   const [peerId, setPeerId] = useState("");
@@ -49,7 +51,7 @@ export function ConnectBondModal({
 
   const mutation = useMutation({
     mutationFn: async () => {
-      if (!bond) throw new Error("No bond");
+      if (!bond) throw new Error(t("connectBond.noBond"));
       return connectBond(bond.id, peerId);
     },
     onSuccess: (res) => {
@@ -72,7 +74,7 @@ export function ConnectBondModal({
           {/* The context is the bond as its owner names it ("sw-core ·
               lag1"): the same label the peers are listed under. */}
           <ModalHeader
-            title="Connect bond"
+            title={t("connectBond.title")}
             context={
               bond ? <span className="font-mono">{peerLabel(bond)}</span> : undefined
             }
@@ -82,42 +84,39 @@ export function ConnectBondModal({
             <div className="flex flex-col gap-5">
               <div>
                 <label htmlFor="peer-bond" className={fieldLabel}>
-                  Peer bond
+                  {t("connectBond.peer")}
                 </label>
                 <EntityAutocomplete<Bond>
                   id="peer-bond"
-                  ariaLabel="Peer bond"
+                  ariaLabel={t("connectBond.peer")}
                   items={peers}
                   value={peerId}
                   onChange={(id) => setPeerId(id ?? "")}
                   getKey={(b) => b.id}
                   searchText={(b) => peerLabel(b)}
                   sortBy={(a, b) =>
-                    peerLabel(a).localeCompare(peerLabel(b), undefined, {
+                    peerLabel(a).localeCompare(peerLabel(b), locale(), {
                       sensitivity: "base",
                     })
                   }
                   getTitle={(b) => <span className="font-mono">{peerLabel(b)}</span>}
                   inputClassName="font-mono"
                   getDescription={(b) =>
-                    `${b.member_ids.length} members · ${b.mode}`
+                    t("connectBond.peerDescription", { count: b.member_ids.length, mode: b.mode })
                   }
-                  placeholder="Select a bond to cable to"
-                  emptyPlaceholder="No compatible bonds"
+                  placeholder={t("connectBond.placeholder")}
+                  emptyPlaceholder={t("connectBond.empty")}
                 />
                 <p className="text-[11px] text-default-500 mt-1.5 pl-1">
-                  Members are cabled pairwise; endpoints already connected are
-                  skipped.
+                  {t("connectBond.hint")}
                 </p>
               </div>
 
               {result && (
                 <div className="rounded-lg bg-success/10 border border-success/20 px-3 py-2 text-xs text-success">
-                  Created {plural(result.created.length, "cable")}
                   {result.skipped.length > 0
-                    ? `, skipped ${result.skipped.length}`
-                    : ""}
-                  .
+                    ? t("connectBond.createdSkipped", { count: result.created.length, skipped: result.skipped.length })
+                    : t("connectBond.created", { count: result.created.length })}
                 </div>
               )}
 
@@ -126,7 +125,7 @@ export function ConnectBondModal({
 
           <ModalFooter>
             <Button variant="outline" onPress={close}>
-              {result ? "Done" : "Cancel"}
+              {result ? t("common:actions.done") : t("common:actions.cancel")}
             </Button>
             {!result && (
               <ReadOnlyTooltip show={!canWrite}>
@@ -138,7 +137,7 @@ export function ConnectBondModal({
                   isDisabled={!canWrite || !peerId}
                   onPress={() => mutation.mutate()}
                 >
-                  Connect
+                  {t("common:actions.connect")}
                 </Button>
               </ReadOnlyTooltip>
             )}

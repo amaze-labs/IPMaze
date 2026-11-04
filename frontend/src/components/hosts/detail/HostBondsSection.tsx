@@ -1,3 +1,5 @@
+import { useTranslation } from "react-i18next";
+
 import type { HostOverview, HostOverviewBond, HostOverviewInterface } from "@/api/schemas";
 import { Chip } from "@/components/common/Chip";
 import { Section } from "@/components/common/Section";
@@ -9,6 +11,7 @@ import type { SiteNameOf } from "@/components/hosts/parts/HostInterfacesTable";
  *  (the first is the primary of an active-backup bond), then the address
  *  its device row carries. */
 function BondRow({ bond, row, ctx }: { bond: HostOverviewBond; row: HostOverview; ctx: IfaceCtx }) {
+  const { t } = useTranslation("hosts");
   const members = bond.member_ids
     .map((id) => ctx.byId.get(id))
     .filter((i): i is HostOverviewInterface => !!i);
@@ -23,14 +26,14 @@ function BondRow({ bond, row, ctx }: { bond: HostOverviewBond; row: HostOverview
       </Chip>
       <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
         {members.length === 0 ? (
-          <span className="text-default-400">no members</span>
+          <span className="text-default-400">{t("detail.bonds.noMembers")}</span>
         ) : (
           members.map((m, i) => (
             <span key={m.id} className="inline-flex min-w-0 items-center gap-1.5">
               <span className="font-mono text-xs text-default-500">{m.label}</span>
               {i === 0 && bond.mode === "active-backup" && (
                 <Chip uppercase className="text-foreground">
-                  primary
+                  {t("detail.bonds.primary")}
                 </Chip>
               )}
               {m.cabled_to && <CabledToCell iface={m} ctx={ctx} />}
@@ -44,10 +47,10 @@ function BondRow({ bond, row, ctx }: { bond: HostOverviewBond; row: HostOverview
         ) : device?.addressing === "dhcp" ? (
           <span className="text-secondary">dhcp</span>
         ) : (
-          "no address"
+          t("detail.bonds.noAddress")
         )}
         {device?.network && <span className="tabular-nums"> · {device.network.subnet}</span>}
-        {bridgedBy.length > 0 && <> · bridged by {bridgedBy.map((b) => b.label).join(", ")}</>}
+        {bridgedBy.length > 0 && <> · {t("detail.bonds.bridgedBy", { names: bridgedBy.map((b) => b.label).join(", ") })}</>}
       </span>
     </div>
   );
@@ -55,10 +58,11 @@ function BondRow({ bond, row, ctx }: { bond: HostOverviewBond; row: HostOverview
 
 /** §3.6 item 5. Omitted when the host has no bond. */
 export function HostBondsSection({ row, siteName }: { row: HostOverview; siteName: SiteNameOf }) {
+  const { t } = useTranslation("hosts");
   const ctx = useIfaceCtx(row, siteName);
   if (row.bonds.length === 0) return null;
   return (
-    <Section title="Bonds" right={row.bonds.length}>
+    <Section title={t("detail.bonds.title")} right={row.bonds.length}>
       {row.bonds.map((b) => (
         <BondRow key={b.id} bond={b} row={row} ctx={ctx} />
       ))}

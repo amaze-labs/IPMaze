@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 
 import type { HostOverview, HostOverviewInterface } from "@/api/schemas";
 
@@ -131,9 +132,10 @@ export function HostAddresses({
   compact?: boolean;
   lines?: "all" | "addressed" | "one";
 }) {
+  const { t } = useTranslation("hosts");
   const ifaces = row.interfaces;
   if (ifaces.length === 0) {
-    return <span className="text-xs italic text-default-400/70">no interfaces</span>;
+    return <span className="text-xs italic text-default-400/70">{t("bits.noInterfaces")}</span>;
   }
 
   if (lines === "addressed") {
