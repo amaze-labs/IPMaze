@@ -82,7 +82,7 @@ for how accounts are created and an example.
 | `OIDC_BUTTON_LABEL` | `Sign in with SSO` | Text of the login button. |
 | `OIDC_ALLOWED_EMAILS` | empty (anyone) | Comma-separated list of the emails allowed in; others are refused. Set it with a public provider such as Google. An email the provider marks unverified (`email_verified: false`) is refused; a provider that doesn't send the claim (Microsoft Entra ID by default) is trusted. |
 | `OIDC_PROFILE_EDITING_ENABLED` | `true` | `false` = username, name, email and avatar come from the provider at each login and can't be edited in IPMaze. |
-| `OIDC_LINK_LOCAL_BY_USERNAME` | `false` | Let a provider identity take over the existing local account with the same username (and its data). Only if you trust every username at the provider; each takeover is audited. |
+| `OIDC_LINK_LOCAL_BY_USERNAME` | `false` | Let a provider identity take over the existing local account with the same username (and its data), when the provider also sends a verified email (`email_verified: true`) equal to that account's email. A local account without an email, or with a different one, is never taken over: the arrival gets a new account. Each takeover is audited. |
 | `OIDC_STATE_TTL_SECONDS` | `600` | Time allowed for the round trip to the provider. Raise it if logging in there takes long. |
 
 ## Security
