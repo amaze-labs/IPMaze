@@ -110,7 +110,7 @@ function Placement({ row, hostsById }: { row: HostOverview; hostsById: HostsById
             )}
             {derived && (
               <span className="inline-flex items-center gap-1.5 text-xs text-default-400">
-                nodes of <ClusterRefChip cluster={derived} derived />
+                {row.parent_host_ids.length === 1 ? "node" : "nodes"} of <ClusterRefChip cluster={derived} derived />
               </span>
             )}
           </div>

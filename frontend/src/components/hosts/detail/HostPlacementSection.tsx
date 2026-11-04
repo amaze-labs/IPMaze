@@ -144,7 +144,7 @@ function Placement({ row, hostsById }: { row: HostOverview; hostsById: HostsById
           {n > 1 && <HaChip n={n} unknown={currentId === null} />}
           {derived && (
             <span className="inline-flex items-center gap-1.5 text-xs text-default-400">
-              nodes of <ClusterRefChip cluster={derived} derived />
+              {n === 1 ? "node" : "nodes"} of <ClusterRefChip cluster={derived} derived />
             </span>
           )}
         </div>
