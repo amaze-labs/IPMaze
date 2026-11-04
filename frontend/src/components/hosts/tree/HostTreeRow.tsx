@@ -3,6 +3,7 @@ import type { MouseEvent, ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useSearchParams } from "react-router-dom";
 import { format } from "date-fns";
+import { dateFnsLocale } from "@/lib/dateLocale";
 import { Check, ChevronDown, Copy, Network, Pencil } from "lucide-react";
 
 import type { HostOverview } from "@/api/schemas";
@@ -102,7 +103,7 @@ export function Caret({ frame, label }: { frame: RowFrame; label: string }) {
 function updatedAgo(iso: string): { short: string; full: string } | null {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return null;
-  return { short: shortAgo(d), full: format(d, "d MMM yyyy, HH:mm") };
+  return { short: shortAgo(d), full: format(d, "d MMM yyyy, HH:mm", { locale: dateFnsLocale() }) };
 }
 
 const actCls = "rounded-full h-7 w-7 min-w-7 text-default-400 hover:text-foreground";

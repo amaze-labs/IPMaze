@@ -27,7 +27,8 @@ export const LANGUAGE_NAMES: Record<Language, string> = {
 };
 
 const STORAGE_KEY = "ipmaze.language";
-const CATALOGS = import.meta.glob<{ default: Record<string, unknown> }>("./locales/*/*.json");
+// English is bundled through resources.ts; only the others are chunks.
+const CATALOGS = import.meta.glob<{ default: Record<string, unknown> }>(["./locales/*/*.json", "!./locales/en/*.json"]);
 
 const isLanguage = (v: unknown): v is Language => LANGUAGES.includes(v as Language);
 
