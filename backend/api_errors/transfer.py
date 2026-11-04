@@ -1,4 +1,88 @@
-"""Error codes: transfer area (#332). See api_errors/__init__.py."""
+"""Error codes: transfer area (#332). See api_errors/__init__.py.
+
+The importer names the offending row first (`label`: "Host 'web-1'",
+"Interface #3 (eth0)", ...), then the rule it breaks: the rule is the code,
+the row is a param. A dangling `_ref` is one code per kind of target, with
+`field` (the JSON key) and `ref` as params."""
 
 ERRORS: dict[str, tuple[int | None, str]] = {
+    # ---- routers/transfer.py: scope and document ---------------------------
+    "transfer_admin_only": (403, "Only tenant admins can export/import the tenant dataset"),
+    "import_schema_unsupported": (422, "Unsupported $schema '{schema}', expected '{expected}'"),
+    "import_workspace_not_empty": (409, "Workspace not empty. Pass replace=true to overwrite existing data."),
+    # A row the CRUD schema or a shared validator refuses; `message` is its text.
+    "import_row_invalid": (422, "{label}: {message}"),
+    "import_ref_duplicate": (422, "Duplicate {kind} _ref '{ref}' in payload"),
+    # ---- routers/transfer.py: dangling references --------------------------
+    "import_appliance_ref_not_found": (422, "{label}: {field} '{ref}' does not match any appliance"),
+    "import_cluster_ref_not_found": (422, "{label}: {field} '{ref}' does not match any cluster"),
+    "import_host_ref_not_found": (422, "{label}: {field} '{ref}' does not match any host"),
+    "import_interface_ref_not_found": (422, "{label}: {field} '{ref}' does not match any interface"),
+    "import_label_ref_not_found": (422, "{label}: {field} '{ref}' does not match any label"),
+    "import_network_ref_not_found": (422, "{label}: {field} '{ref}' does not match any network"),
+    "import_overlay_ref_not_found": (422, "{label}: {field} '{ref}' does not match any overlay"),
+    "import_overlay_member_ref_not_found": (422, "{label}: {field} '{ref}' does not match any overlay member"),
+    "import_port_ref_not_found": (422, "{label}: {field} '{ref}' does not match any port"),
+    "import_site_ref_not_found": (422, "{label}: {field} '{ref}' does not match any site"),
+    "import_wifi_ref_not_found": (422, "{label}: {field} '{ref}' does not match any wifi"),
+    # The interface's Wi-Fi connection (#204) says "Wi-Fi", the network's and AP's "wifi".
+    "import_connection_wifi_ref_not_found": (422, "{label}: wifi_ref '{ref}' does not match any Wi-Fi"),
+    # ---- routers/transfer.py: hosts and HA placement -----------------------
+    "import_parent_on_non_virtual": (422, "{label}: only virtual hosts may have parent nodes"),
+    "import_primary_parent_not_eligible": (422, "{label}: the primary parent must be one of the eligible nodes"),
+    "import_parent_is_self": (422, "{label}: a parent node cannot be self"),
+    "import_parent_not_physical": (422, "{label}: parent host must be physical"),
+    # ---- routers/transfer.py: interfaces -----------------------------------
+    "import_ip_requires_network": (422, "{label}: an IP requires a network"),
+    "import_dhcp_requires_network": (422, "{label}: a DHCP interface must be on a network"),
+    "import_dhcp_with_ip": (422, "{label}: a DHCP interface cannot carry a static IP"),
+    "import_no_addressing_with_ip": (422, "{label}: an interface with no addressing cannot carry an IP"),
+    "import_bridged_to_self": (422, "{label}: an interface cannot be bridged to itself"),
+    "import_bridged_to_other_host": (422, "{label}: bridged_to interface must be on the same host"),
+    "import_bridge_chain_cycle": (422, "{label}: bridge chain would form a cycle"),
+    "import_bridge_chain_too_long": (422, "{label}: bridge chain exceeds 32 hops"),
+    "import_duplicate_ip_interface": (422, "Duplicate IP '{ip}' in network '{network_ref}' (interface)"),
+    "import_duplicate_ip_vip": (422, "Duplicate IP '{ip}' in network '{network_ref}' (vip vs interface or other vip)"),
+    "import_duplicate_ip_management": (
+        422,
+        "Duplicate IP '{ip}' in network '{network_ref}' (appliance management IP)",
+    ),
+    # ---- routers/transfer.py: site VPNs ------------------------------------
+    "import_vpn_same_site": (422, "{label}: site_a and site_b must differ"),
+    # ---- routers/transfer.py: appliances, ports, links ---------------------
+    "import_wifi_on_non_ap": (422, "{label}: only access points (kind=ap) can broadcast Wi-Fi"),
+    "import_port_role_invalid": (422, "{label}: invalid role '{role}'"),
+    "import_wan_on_non_router": (422, "{label}: only routers can have WAN ports"),
+    "import_link_peer_ambiguous": (422, "{label}: exactly one of peer_port_ref or peer_interface_ref must be set"),
+    "import_port_linked_to_self": (422, "{label}: a port cannot be linked to itself"),
+    "import_interface_linked_to_self": (422, "{label}: an interface cannot be linked to itself"),
+    "import_interface_already_cabled": (422, "{label}: interface '{ref}' is already cabled"),
+    # ---- routers/transfer.py: VM interface -> bridge (#75) -----------------
+    "import_bridge_attach_self": (422, "{label}: an interface cannot attach to itself"),
+    "import_bridge_attach_non_vm": (422, "{label}: only VM interfaces can attach to a bridge"),
+    "import_bridge_same_host": (422, "{label}: the bridge must be on a different (parent) host"),
+    "import_bridge_not_on_parent": (422, "{label}: the bridge must be on one of the VM's parent nodes"),
+    # ---- routers/transfer.py: bonds ----------------------------------------
+    "import_bond_mode_invalid": (422, "Bond '{name}': mode must be one of {modes}"),
+    "import_bond_name_length": (422, "Bond '{name}': name must be 1-{max_length} characters"),
+    "import_bond_parent_ambiguous": (422, "{label}: exactly one of appliance_ref or host_ref must be set"),
+    "import_bond_member_not_port": (422, "{label}: member '{ref}' is not a port"),
+    "import_bond_member_other_appliance": (422, "{label}: member '{ref}' belongs to a different appliance"),
+    "import_bond_member_not_interface": (422, "{label}: member '{ref}' is not an interface"),
+    "import_bond_member_other_host": (422, "{label}: member '{ref}' belongs to a different host"),
+    "import_bond_device_on_appliance": (422, "{label}: only host bonds have a device interface"),
+    "import_bond_device_not_interface": (422, "{label}: interface_ref '{ref}' is not an interface"),
+    "import_bond_device_other_host": (422, "{label}: device interface '{ref}' belongs to a different host"),
+    "import_bond_device_is_member": (422, "{label}: device interface '{ref}' can't also be a member"),
+    "import_bond_device_shared": (422, "An interface can be the device of at most one bond"),
+    "import_bond_device_in_bond": (422, "Interface '{ref}' is a bond's device and can't be a member of a bond"),
+    # ---- routers/transfer.py: Wi-Fi connections (#204) ---------------------
+    "import_ap_without_wifi": (422, "{label}: an access point needs a Wi-Fi"),
+    "import_wifi_network_mismatch": (422, "{label}: its network must be one of the Wi-Fi's networks"),
+    "import_wifi_on_vm": (422, "{label}: a VM's interface is bridged, not on a Wi-Fi"),
+    "import_wifi_on_bond": (422, "{label}: a bond and its members are cabled, not on a Wi-Fi"),
+    "import_wifi_on_cabled": (422, "{label}: a cabled interface is not on a Wi-Fi"),
+    "import_wifi_ap_not_ap": (422, "{label}: wifi_ap_ref '{ref}' is not an access point"),
+    "import_wifi_ap_not_broadcasting": (422, "{label}: that access point does not broadcast this Wi-Fi"),
+    "import_wifi_ap_other_site": (422, "{label}: that access point is on another site than its network"),
 }

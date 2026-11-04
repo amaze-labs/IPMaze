@@ -22,7 +22,7 @@ from datetime import datetime, timezone
 from typing import List, Optional
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, Query, Request
 from pydantic import (
     BaseModel,
     ConfigDict,
@@ -33,6 +33,7 @@ from pydantic import (
 )
 from sqlmodel import Session, select
 
+from api_errors import api_error
 from dependencies import get_session, get_context, require_write, RequestContext
 from audit import record_audit, actor_from_ctx, request_fields
 from logging_config import get_logger
@@ -473,10 +474,7 @@ def export_all(
     # service-account (manager/viewer) tokens, which never hold ROLE_ADMIN.
     # Personal scope (tenant_id None) stays open to the owning user.
     if ctx.tenant_id is not None and ctx.role != ROLE_ADMIN:
-        raise HTTPException(
-            status_code=403,
-            detail="Only tenant admins can export/import the tenant dataset",
-        )
+        raise api_error("transfer_admin_only")
 
     sites = session.exec(
         scope_list(select(Site), Site, ctx).order_by(Site.created_at)
@@ -958,17 +956,11 @@ def import_all(
     # service-account manager/viewer tokens, which never hold ROLE_ADMIN).
     # Personal scope (tenant_id None) stays open to the owning user.
     if ctx.tenant_id is not None and ctx.role != ROLE_ADMIN:
-        raise HTTPException(
-            status_code=403,
-            detail="Only tenant admins can export/import the tenant dataset",
-        )
+        raise api_error("transfer_admin_only")
     require_write(ctx)
 
     if payload.schema_id != SCHEMA_ID:
-        raise HTTPException(
-            status_code=422,
-            detail=f"Unsupported $schema '{payload.schema_id}', expected '{SCHEMA_ID}'",
-        )
+        raise api_error("import_schema_unsupported", schema=payload.schema_id, expected=SCHEMA_ID)
 
     owner = owner_fields(ctx)
     tenant_id = ctx.tenant_id
@@ -992,7 +984,7 @@ def import_all(
             err = e.errors()[0]
             loc = ".".join(str(x) for x in err["loc"])
             msg = f"{loc}: {err['msg']}" if loc else err["msg"]
-            raise HTTPException(status_code=422, detail=f"{label}: {msg}")
+            raise api_error("import_row_invalid", label=label, message=msg)
         for name in fields:
             setattr(item, name, getattr(validated, name))
 
@@ -1147,18 +1139,9 @@ def import_all(
         # Bond has no non-table base schema (BondCreate wants member
         # UUIDs we don't have yet), so mirror its two field rules here.
         if bd.mode not in ALLOWED_BOND_MODES:
-            raise HTTPException(
-                status_code=422,
-                detail=(
-                    f"Bond '{bd.name}': mode must be one of "
-                    f"{sorted(ALLOWED_BOND_MODES)}"
-                ),
-            )
+            raise api_error("import_bond_mode_invalid", name=bd.name, modes=sorted(ALLOWED_BOND_MODES))
         if not bd.name or len(bd.name) > NAME_MAX:
-            raise HTTPException(
-                status_code=422,
-                detail=f"Bond '{bd.name[:80]}': name must be 1-{NAME_MAX} characters",
-            )
+            raise api_error("import_bond_name_length", name=bd.name[:80], max_length=NAME_MAX)
 
     # --------------------------------------------------------------
     # 1. Cross-ref validation (pure in-memory, no DB calls yet)
@@ -1168,10 +1151,7 @@ def import_all(
         seen: set[str] = set()
         for r in refs:
             if r in seen:
-                raise HTTPException(
-                    status_code=422,
-                    detail=f"Duplicate {kind} _ref '{r}' in payload",
-                )
+                raise api_error("import_ref_duplicate", kind=kind, ref=r)
             seen.add(r)
 
     _check_unique([s.ref for s in payload.sites], "site")
@@ -1195,54 +1175,57 @@ def import_all(
 
     for o in payload.overlays:
         if o.network_ref is not None and o.network_ref not in network_refs:
-            raise HTTPException(
-                status_code=422,
-                detail=f"Overlay '{o.name}': network_ref '{o.network_ref}' does not match any network",
+            raise api_error(
+                "import_network_ref_not_found",
+                label=f"Overlay '{o.name}'",
+                field="network_ref",
+                ref=o.network_ref,
             )
     for m in payload.overlay_members:
         if m.overlay_ref not in overlay_refs:
-            raise HTTPException(
-                status_code=422,
-                detail=f"Overlay member '{m.name}': overlay_ref '{m.overlay_ref}' does not match any overlay",
+            raise api_error(
+                "import_overlay_ref_not_found",
+                label=f"Overlay member '{m.name}'",
+                field="overlay_ref",
+                ref=m.overlay_ref,
             )
         if m.host_ref is not None and m.host_ref not in host_refs:
-            raise HTTPException(
-                status_code=422,
-                detail=f"Overlay member '{m.name}': host_ref '{m.host_ref}' does not match any host",
+            raise api_error(
+                "import_host_ref_not_found",
+                label=f"Overlay member '{m.name}'",
+                field="host_ref",
+                ref=m.host_ref,
             )
     for idx, r in enumerate(payload.overlay_routes):
         label = f"Overlay route #{idx} ({r.subnet})"
         if r.overlay_ref not in overlay_refs:
-            raise HTTPException(
-                status_code=422,
-                detail=f"{label}: overlay_ref '{r.overlay_ref}' does not match any overlay",
-            )
+            raise api_error("import_overlay_ref_not_found", label=label, field="overlay_ref", ref=r.overlay_ref)
         if r.site_ref not in site_refs:
-            raise HTTPException(
-                status_code=422,
-                detail=f"{label}: site_ref '{r.site_ref}' does not match any site",
-            )
+            raise api_error("import_site_ref_not_found", label=label, field="site_ref", ref=r.site_ref)
         if r.network_ref is not None and r.network_ref not in network_refs:
-            raise HTTPException(
-                status_code=422,
-                detail=f"{label}: network_ref '{r.network_ref}' does not match any network",
-            )
+            raise api_error("import_network_ref_not_found", label=label, field="network_ref", ref=r.network_ref)
         if r.router_member_ref not in overlay_member_refs:
-            raise HTTPException(
-                status_code=422,
-                detail=f"{label}: router_member_ref '{r.router_member_ref}' does not match any overlay member",
+            raise api_error(
+                "import_overlay_member_ref_not_found",
+                label=label,
+                field="router_member_ref",
+                ref=r.router_member_ref,
             )
 
     for n in payload.networks:
         if n.site_ref not in site_refs:
-            raise HTTPException(
-                status_code=422,
-                detail=f"Network '{n.subnet}': site_ref '{n.site_ref}' does not match any site",
+            raise api_error(
+                "import_site_ref_not_found",
+                label=f"Network '{n.subnet}'",
+                field="site_ref",
+                ref=n.site_ref,
             )
         if n.wifi_ref is not None and n.wifi_ref not in wifi_refs:
-            raise HTTPException(
-                status_code=422,
-                detail=f"Network '{n.subnet}': wifi_ref '{n.wifi_ref}' does not match any wifi",
+            raise api_error(
+                "import_wifi_ref_not_found",
+                label=f"Network '{n.subnet}'",
+                field="wifi_ref",
+                ref=n.wifi_ref,
             )
 
     # Build ref -> kind / cluster maps so we can validate the eligible-parent
@@ -1265,14 +1248,13 @@ def import_all(
     for h in payload.hosts:
         for lref in h.label_refs:
             if lref not in label_refs:
-                raise HTTPException(
-                    status_code=422,
-                    detail=f"Host '{h.hostname}': label_ref '{lref}' does not match any label",
-                )
+                raise api_error("import_label_ref_not_found", label=f"Host '{h.hostname}'", field="label_ref", ref=lref)
         if h.cluster_ref is not None and h.cluster_ref not in cluster_refs:
-            raise HTTPException(
-                status_code=422,
-                detail=f"Host '{h.hostname}': cluster_ref '{h.cluster_ref}' does not match any cluster",
+            raise api_error(
+                "import_cluster_ref_not_found",
+                label=f"Host '{h.hostname}'",
+                field="cluster_ref",
+                ref=h.cluster_ref,
             )
         # Effective eligible set: the explicit list wins, else the lone primary
         # (legacy single-parent doc). The primary must be a member when both
@@ -1282,34 +1264,24 @@ def import_all(
         )
         if eff_parent_refs:
             if h.kind != "virtual":
-                raise HTTPException(
-                    status_code=422,
-                    detail=f"Host '{h.hostname}': only virtual hosts may have parent nodes",
-                )
+                raise api_error("import_parent_on_non_virtual", label=f"Host '{h.hostname}'")
             if (
                 h.parent_host_ref is not None
                 and h.parent_host_ref not in eff_parent_refs
             ):
-                raise HTTPException(
-                    status_code=422,
-                    detail=f"Host '{h.hostname}': the primary parent must be one of the eligible nodes",
-                )
+                raise api_error("import_primary_parent_not_eligible", label=f"Host '{h.hostname}'")
             for pref in eff_parent_refs:
                 if pref == h.ref:
-                    raise HTTPException(
-                        status_code=422,
-                        detail=f"Host '{h.hostname}': a parent node cannot be self",
-                    )
+                    raise api_error("import_parent_is_self", label=f"Host '{h.hostname}'")
                 if pref not in host_kind_by_ref:
-                    raise HTTPException(
-                        status_code=422,
-                        detail=f"Host '{h.hostname}': parent_host_ref '{pref}' does not match any host",
+                    raise api_error(
+                        "import_host_ref_not_found",
+                        label=f"Host '{h.hostname}'",
+                        field="parent_host_ref",
+                        ref=pref,
                     )
                 if host_kind_by_ref[pref] != "physical":
-                    raise HTTPException(
-                        status_code=422,
-                        detail=f"Host '{h.hostname}': parent host must be physical",
-                    )
+                    raise api_error("import_parent_not_physical", label=f"Host '{h.hostname}'")
             # Set-level rule: every eligible node in ONE cluster. The VM's own
             # cluster is irrelevant. When the set disagrees we cannot tell
             # which half was meant, so the whole placement goes.
@@ -1328,68 +1300,56 @@ def import_all(
     }
     for idx, iface in enumerate(payload.interfaces):
         if iface.host_ref not in host_refs:
-            raise HTTPException(
-                status_code=422,
-                detail=f"Interface #{idx} ({iface.name or 'unnamed'}): host_ref '{iface.host_ref}' does not match any host",
+            raise api_error(
+                "import_host_ref_not_found",
+                label=f"Interface #{idx} ({iface.name or 'unnamed'})",
+                field="host_ref",
+                ref=iface.host_ref,
             )
         if iface.network_ref is None:
             # No network ⇒ no IP (nothing to validate/de-duplicate against).
             if iface.ip is not None:
-                raise HTTPException(
-                    status_code=422,
-                    detail=f"Interface #{idx} ({iface.name or 'unnamed'}): an IP requires a network",
-                )
+                raise api_error("import_ip_requires_network", label=f"Interface #{idx} ({iface.name or 'unnamed'})")
         elif iface.network_ref not in network_refs:
-            raise HTTPException(
-                status_code=422,
-                detail=f"Interface #{idx} ({iface.name or 'unnamed'}): network_ref '{iface.network_ref}' does not match any network",
+            raise api_error(
+                "import_network_ref_not_found",
+                label=f"Interface #{idx} ({iface.name or 'unnamed'})",
+                field="network_ref",
+                ref=iface.network_ref,
             )
         # Same addressing invariants the API enforces, so a document cannot
         # describe a row the API itself would refuse to create.
         if iface.addressing == "dhcp":
             if iface.network_ref is None:
-                raise HTTPException(
-                    status_code=422,
-                    detail=f"Interface #{idx} ({iface.name or 'unnamed'}): a DHCP interface must be on a network",
-                )
+                raise api_error("import_dhcp_requires_network", label=f"Interface #{idx} ({iface.name or 'unnamed'})")
             if iface.ip is not None:
-                raise HTTPException(
-                    status_code=422,
-                    detail=f"Interface #{idx} ({iface.name or 'unnamed'}): a DHCP interface cannot carry a static IP",
-                )
+                raise api_error("import_dhcp_with_ip", label=f"Interface #{idx} ({iface.name or 'unnamed'})")
         elif iface.addressing == "none" and iface.ip is not None:
-            raise HTTPException(
-                status_code=422,
-                detail=f"Interface #{idx} ({iface.name or 'unnamed'}): an interface with no addressing cannot carry an IP",
-            )
+            raise api_error("import_no_addressing_with_ip", label=f"Interface #{idx} ({iface.name or 'unnamed'})")
         # Intra-host bridge pointer: target must be a referenced interface on
         # the SAME host, and the document's chain must not loop.
         if iface.bridged_to_ref is not None:
             target = iface_by_ref.get(iface.bridged_to_ref)
             if target is None:
-                raise HTTPException(
-                    status_code=422,
-                    detail=f"Interface #{idx} ({iface.name or 'unnamed'}): bridged_to_ref '{iface.bridged_to_ref}' does not match any interface",
+                raise api_error(
+                    "import_interface_ref_not_found",
+                    label=f"Interface #{idx} ({iface.name or 'unnamed'})",
+                    field="bridged_to_ref",
+                    ref=iface.bridged_to_ref,
                 )
             if iface.ref is not None and iface.bridged_to_ref == iface.ref:
-                raise HTTPException(
-                    status_code=422,
-                    detail=f"Interface #{idx} ({iface.name or 'unnamed'}): an interface cannot be bridged to itself",
-                )
+                raise api_error("import_bridged_to_self", label=f"Interface #{idx} ({iface.name or 'unnamed'})")
             if target.host_ref != iface.host_ref:
-                raise HTTPException(
-                    status_code=422,
-                    detail=f"Interface #{idx} ({iface.name or 'unnamed'}): bridged_to interface must be on the same host",
-                )
+                raise api_error("import_bridged_to_other_host", label=f"Interface #{idx} ({iface.name or 'unnamed'})")
             # Walk the document chain to reject cycles (A → B → A).
             visited = {iface.ref} if iface.ref is not None else set()
             cursor = target
             for _ in range(32):
                 if cursor.ref is not None:
                     if cursor.ref in visited:
-                        raise HTTPException(
-                            status_code=422,
-                            detail=f"Interface #{idx} ({iface.name or 'unnamed'}): bridge chain would form a cycle",
+                        raise api_error(
+                            "import_bridge_chain_cycle",
+                            label=f"Interface #{idx} ({iface.name or 'unnamed'})",
                         )
                     visited.add(cursor.ref)
                 if cursor.bridged_to_ref is None:
@@ -1399,50 +1359,44 @@ def import_all(
                     break  # dangling ref → reported on its own row
                 cursor = nxt
             else:
-                raise HTTPException(
-                    status_code=422,
-                    detail=f"Interface #{idx} ({iface.name or 'unnamed'}): bridge chain exceeds 32 hops",
-                )
+                raise api_error("import_bridge_chain_too_long", label=f"Interface #{idx} ({iface.name or 'unnamed'})")
 
     for idx, v in enumerate(payload.vips):
         if v.network_ref not in network_refs:
-            raise HTTPException(
-                status_code=422,
-                detail=f"VIP #{idx} ({v.hostname}): network_ref '{v.network_ref}' does not match any network",
+            raise api_error(
+                "import_network_ref_not_found",
+                label=f"VIP #{idx} ({v.hostname})",
+                field="network_ref",
+                ref=v.network_ref,
             )
         if v.cluster_ref is not None and v.cluster_ref not in cluster_refs:
-            raise HTTPException(
-                status_code=422,
-                detail=f"VIP #{idx} ({v.hostname}): cluster_ref '{v.cluster_ref}' does not match any cluster",
+            raise api_error(
+                "import_cluster_ref_not_found",
+                label=f"VIP #{idx} ({v.hostname})",
+                field="cluster_ref",
+                ref=v.cluster_ref,
             )
 
     for idx, r in enumerate(payload.ip_reservations):
         if r.network_ref not in network_refs:
-            raise HTTPException(
-                status_code=422,
-                detail=f"Reservation #{idx} ({r.ip}): network_ref '{r.network_ref}' does not match any network",
+            raise api_error(
+                "import_network_ref_not_found",
+                label=f"Reservation #{idx} ({r.ip})",
+                field="network_ref",
+                ref=r.network_ref,
             )
         try:
             assert_ip_in_subnet(r.ip, subnet_by_network_ref[r.network_ref])
         except ValueError as e:
-            raise HTTPException(status_code=422, detail=f"Reservation #{idx}: {e}")
+            raise api_error("import_row_invalid", label=f"Reservation #{idx}", message=str(e))
 
     for idx, t in enumerate(payload.site_vpns):
         if t.site_a_ref not in site_refs:
-            raise HTTPException(
-                status_code=422,
-                detail=f"SiteVpn #{idx}: site_a_ref '{t.site_a_ref}' does not match any site",
-            )
+            raise api_error("import_site_ref_not_found", label=f"SiteVpn #{idx}", field="site_a_ref", ref=t.site_a_ref)
         if t.site_b_ref not in site_refs:
-            raise HTTPException(
-                status_code=422,
-                detail=f"SiteVpn #{idx}: site_b_ref '{t.site_b_ref}' does not match any site",
-            )
+            raise api_error("import_site_ref_not_found", label=f"SiteVpn #{idx}", field="site_b_ref", ref=t.site_b_ref)
         if t.site_a_ref == t.site_b_ref:
-            raise HTTPException(
-                status_code=422,
-                detail=f"SiteVpn #{idx}: site_a and site_b must differ",
-            )
+            raise api_error("import_vpn_same_site", label=f"SiteVpn #{idx}")
 
     # ---- Appliances / ports / links cross-refs ----
     _check_unique([a.ref for a in payload.appliances], "appliance")
@@ -1460,82 +1414,75 @@ def import_all(
 
     for a in payload.appliances:
         if a.site_ref not in site_refs:
-            raise HTTPException(
-                status_code=422,
-                detail=f"Appliance '{a.name}': site_ref '{a.site_ref}' does not match any site",
+            raise api_error(
+                "import_site_ref_not_found",
+                label=f"Appliance '{a.name}'",
+                field="site_ref",
+                ref=a.site_ref,
             )
         if (
             a.management_network_ref is not None
             and a.management_network_ref not in network_refs
         ):
-            raise HTTPException(
-                status_code=422,
-                detail=f"Appliance '{a.name}': management_network_ref '{a.management_network_ref}' does not match any network",
+            raise api_error(
+                "import_network_ref_not_found",
+                label=f"Appliance '{a.name}'",
+                field="management_network_ref",
+                ref=a.management_network_ref,
             )
         for wref in a.wifi_refs:
             if wref not in wifi_refs:
-                raise HTTPException(
-                    status_code=422,
-                    detail=f"Appliance '{a.name}': wifi_ref '{wref}' does not match any wifi",
-                )
+                raise api_error("import_wifi_ref_not_found", label=f"Appliance '{a.name}'", field="wifi_ref", ref=wref)
         if a.wifi_refs and a.kind != "ap":
-            raise HTTPException(
-                status_code=422,
-                detail=f"Appliance '{a.name}': only access points (kind=ap) can broadcast Wi-Fi",
-            )
+            raise api_error("import_wifi_on_non_ap", label=f"Appliance '{a.name}'")
 
     appliance_kind_by_ref = {a.ref: a.kind for a in payload.appliances}
     for p in payload.appliance_ports:
         if p.appliance_ref not in appliance_refs:
-            raise HTTPException(
-                status_code=422,
-                detail=f"Port '{p.ref}': appliance_ref '{p.appliance_ref}' does not match any appliance",
+            raise api_error(
+                "import_appliance_ref_not_found",
+                label=f"Port '{p.ref}'",
+                field="appliance_ref",
+                ref=p.appliance_ref,
             )
         # `role` is unvalidated on the wire — reject unknown values here.
         if p.role not in ALLOWED_PORT_ROLES:
-            raise HTTPException(
-                status_code=422,
-                detail=f"Appliance port (appliance '{p.appliance_ref}'): invalid role '{p.role}'",
+            raise api_error(
+                "import_port_role_invalid",
+                label=f"Appliance port (appliance '{p.appliance_ref}')",
+                role=p.role,
             )
         # Mirror the API rule: WAN ports only on routers.
         if (
             p.role == "wan"
             and appliance_kind_by_ref.get(p.appliance_ref) != "router"
         ):
-            raise HTTPException(
-                status_code=422,
-                detail=f"Appliance port (appliance '{p.appliance_ref}'): only routers can have WAN ports",
-            )
+            raise api_error("import_wan_on_non_router", label=f"Appliance port (appliance '{p.appliance_ref}')")
 
     for idx, lk in enumerate(payload.appliance_links):
         if lk.port_ref not in port_refs:
-            raise HTTPException(
-                status_code=422,
-                detail=f"Link #{idx}: port_ref '{lk.port_ref}' does not match any port",
-            )
+            raise api_error("import_port_ref_not_found", label=f"Link #{idx}", field="port_ref", ref=lk.port_ref)
         has_port = lk.peer_port_ref is not None
         has_iface = lk.peer_interface_ref is not None
         if has_port == has_iface:
-            raise HTTPException(
-                status_code=422,
-                detail=f"Link #{idx}: exactly one of peer_port_ref or peer_interface_ref must be set",
-            )
+            raise api_error("import_link_peer_ambiguous", label=f"Link #{idx}")
         if has_port:
             if lk.peer_port_ref not in port_refs:
-                raise HTTPException(
-                    status_code=422,
-                    detail=f"Link #{idx}: peer_port_ref '{lk.peer_port_ref}' does not match any port",
+                raise api_error(
+                    "import_port_ref_not_found",
+                    label=f"Link #{idx}",
+                    field="peer_port_ref",
+                    ref=lk.peer_port_ref,
                 )
             if lk.peer_port_ref == lk.port_ref:
-                raise HTTPException(
-                    status_code=422,
-                    detail=f"Link #{idx}: a port cannot be linked to itself",
-                )
+                raise api_error("import_port_linked_to_self", label=f"Link #{idx}")
         else:
             if lk.peer_interface_ref not in interface_ref_set:
-                raise HTTPException(
-                    status_code=422,
-                    detail=f"Link #{idx}: peer_interface_ref '{lk.peer_interface_ref}' does not match any interface",
+                raise api_error(
+                    "import_interface_ref_not_found",
+                    label=f"Link #{idx}",
+                    field="peer_interface_ref",
+                    ref=lk.peer_interface_ref,
                 )
 
     # ---- Host-link cross-refs (#74) ----
@@ -1551,21 +1498,17 @@ def import_all(
     for idx, hl in enumerate(payload.host_links):
         for ref in (hl.interface_a_ref, hl.interface_b_ref):
             if ref not in interface_ref_set:
-                raise HTTPException(
-                    status_code=422,
-                    detail=f"Host link #{idx}: interface_ref '{ref}' does not match any interface",
+                raise api_error(
+                    "import_interface_ref_not_found",
+                    label=f"Host link #{idx}",
+                    field="interface_ref",
+                    ref=ref,
                 )
         if hl.interface_a_ref == hl.interface_b_ref:
-            raise HTTPException(
-                status_code=422,
-                detail=f"Host link #{idx}: an interface cannot be linked to itself",
-            )
+            raise api_error("import_interface_linked_to_self", label=f"Host link #{idx}")
         for ref in (hl.interface_a_ref, hl.interface_b_ref):
             if ref in appliance_peer_iface_refs or ref in seen_hostlink_iface_refs:
-                raise HTTPException(
-                    status_code=422,
-                    detail=f"Host link #{idx}: interface '{ref}' is already cabled",
-                )
+                raise api_error("import_interface_already_cabled", label=f"Host link #{idx}", ref=ref)
             seen_hostlink_iface_refs.add(ref)
 
     # ---- Interface→bridge cross-refs (#75) ----
@@ -1586,32 +1529,22 @@ def import_all(
     for idx, ib in enumerate(payload.interface_bridges):
         for ref in (ib.vm_interface_ref, ib.bridge_interface_ref):
             if ref not in interface_ref_set:
-                raise HTTPException(
-                    status_code=422,
-                    detail=f"Interface bridge #{idx}: interface_ref '{ref}' does not match any interface",
+                raise api_error(
+                    "import_interface_ref_not_found",
+                    label=f"Interface bridge #{idx}",
+                    field="interface_ref",
+                    ref=ref,
                 )
         if ib.vm_interface_ref == ib.bridge_interface_ref:
-            raise HTTPException(
-                status_code=422,
-                detail=f"Interface bridge #{idx}: an interface cannot attach to itself",
-            )
+            raise api_error("import_bridge_attach_self", label=f"Interface bridge #{idx}")
         vm_host_ref = iface_host_by_ref[ib.vm_interface_ref]
         bridge_host_ref = iface_host_by_ref[ib.bridge_interface_ref]
         if host_kind_by_ref.get(vm_host_ref) != "virtual":
-            raise HTTPException(
-                status_code=422,
-                detail=f"Interface bridge #{idx}: only VM interfaces can attach to a bridge",
-            )
+            raise api_error("import_bridge_attach_non_vm", label=f"Interface bridge #{idx}")
         if vm_host_ref == bridge_host_ref:
-            raise HTTPException(
-                status_code=422,
-                detail=f"Interface bridge #{idx}: the bridge must be on a different (parent) host",
-            )
+            raise api_error("import_bridge_same_host", label=f"Interface bridge #{idx}")
         if bridge_host_ref not in parent_refs_by_host.get(vm_host_ref, set()):
-            raise HTTPException(
-                status_code=422,
-                detail=f"Interface bridge #{idx}: the bridge must be on one of the VM's parent nodes",
-            )
+            raise api_error("import_bridge_not_on_parent", label=f"Interface bridge #{idx}")
 
     # ---- Bonds cross-refs ----
     _check_unique([b.ref for b in payload.bonds], "bond")
@@ -1624,78 +1557,44 @@ def import_all(
     }
     for b in payload.bonds:
         if (b.appliance_ref is None) == (b.host_ref is None):
-            raise HTTPException(
-                status_code=422,
-                detail=f"Bond '{b.name}': exactly one of appliance_ref or host_ref must be set",
-            )
+            raise api_error("import_bond_parent_ambiguous", label=f"Bond '{b.name}'")
         if b.appliance_ref is not None:
             if b.appliance_ref not in appliance_refs:
-                raise HTTPException(
-                    status_code=422,
-                    detail=f"Bond '{b.name}': appliance_ref '{b.appliance_ref}' does not match any appliance",
+                raise api_error(
+                    "import_appliance_ref_not_found",
+                    label=f"Bond '{b.name}'",
+                    field="appliance_ref",
+                    ref=b.appliance_ref,
                 )
             for mref in b.member_refs:
                 if mref not in port_refs:
-                    raise HTTPException(
-                        status_code=422,
-                        detail=f"Bond '{b.name}': member '{mref}' is not a port",
-                    )
+                    raise api_error("import_bond_member_not_port", label=f"Bond '{b.name}'", ref=mref)
                 if port_parent_ref.get(mref) != b.appliance_ref:
-                    raise HTTPException(
-                        status_code=422,
-                        detail=f"Bond '{b.name}': member '{mref}' belongs to a different appliance",
-                    )
+                    raise api_error("import_bond_member_other_appliance", label=f"Bond '{b.name}'", ref=mref)
         else:
             if b.host_ref not in host_refs:
-                raise HTTPException(
-                    status_code=422,
-                    detail=f"Bond '{b.name}': host_ref '{b.host_ref}' does not match any host",
-                )
+                raise api_error("import_host_ref_not_found", label=f"Bond '{b.name}'", field="host_ref", ref=b.host_ref)
             for mref in b.member_refs:
                 if mref not in interface_ref_set:
-                    raise HTTPException(
-                        status_code=422,
-                        detail=f"Bond '{b.name}': member '{mref}' is not an interface",
-                    )
+                    raise api_error("import_bond_member_not_interface", label=f"Bond '{b.name}'", ref=mref)
                 if iface_parent_ref.get(mref) != b.host_ref:
-                    raise HTTPException(
-                        status_code=422,
-                        detail=f"Bond '{b.name}': member '{mref}' belongs to a different host",
-                    )
+                    raise api_error("import_bond_member_other_host", label=f"Bond '{b.name}'", ref=mref)
         if b.interface_ref is not None:
             if b.appliance_ref is not None:
-                raise HTTPException(
-                    status_code=422,
-                    detail=f"Bond '{b.name}': only host bonds have a device interface",
-                )
+                raise api_error("import_bond_device_on_appliance", label=f"Bond '{b.name}'")
             if b.interface_ref not in interface_ref_set:
-                raise HTTPException(
-                    status_code=422,
-                    detail=f"Bond '{b.name}': interface_ref '{b.interface_ref}' is not an interface",
-                )
+                raise api_error("import_bond_device_not_interface", label=f"Bond '{b.name}'", ref=b.interface_ref)
             if iface_parent_ref.get(b.interface_ref) != b.host_ref:
-                raise HTTPException(
-                    status_code=422,
-                    detail=f"Bond '{b.name}': device interface '{b.interface_ref}' belongs to a different host",
-                )
+                raise api_error("import_bond_device_other_host", label=f"Bond '{b.name}'", ref=b.interface_ref)
             if b.interface_ref in b.member_refs:
-                raise HTTPException(
-                    status_code=422,
-                    detail=f"Bond '{b.name}': device interface '{b.interface_ref}' can't also be a member",
-                )
+                raise api_error("import_bond_device_is_member", label=f"Bond '{b.name}'", ref=b.interface_ref)
     device_refs = [b.interface_ref for b in payload.bonds if b.interface_ref]
     if len(set(device_refs)) != len(device_refs):
-        raise HTTPException(
-            status_code=422,
-            detail="An interface can be the device of at most one bond",
-        )
+        raise api_error("import_bond_device_shared")
     member_refs_all = {m for b in payload.bonds for m in b.member_refs}
     for dref in device_refs:
         if dref in member_refs_all:
-            raise HTTPException(
-                status_code=422,
-                detail=f"Interface '{dref}' is a bond's device and can't be a member of a bond",
-            )
+            raise api_error("import_bond_device_in_bond", ref=dref)
 
     # ---- Wireless connections (#204): the API's rules, document-wide ----
     net_wifi_ref = {n.ref: n.wifi_ref for n in payload.networks}
@@ -1707,26 +1606,26 @@ def import_all(
         what = f"Interface #{idx} ({iface.name or 'unnamed'})"
         if iface.wifi_ref is None:
             if iface.wifi_ap_ref is not None:
-                raise HTTPException(status_code=422, detail=f"{what}: an access point needs a Wi-Fi")
+                raise api_error("import_ap_without_wifi", label=what)
             continue
         if iface.wifi_ref not in wifi_refs:
-            raise HTTPException(status_code=422, detail=f"{what}: wifi_ref '{iface.wifi_ref}' does not match any Wi-Fi")
+            raise api_error("import_connection_wifi_ref_not_found", label=what, ref=iface.wifi_ref)
         if iface.network_ref is None or net_wifi_ref.get(iface.network_ref) != iface.wifi_ref:
-            raise HTTPException(status_code=422, detail=f"{what}: its network must be one of the Wi-Fi's networks")
+            raise api_error("import_wifi_network_mismatch", label=what)
         if host_kind_ref.get(iface.host_ref) == "virtual":
-            raise HTTPException(status_code=422, detail=f"{what}: a VM's interface is bridged, not on a Wi-Fi")
+            raise api_error("import_wifi_on_vm", label=what)
         if iface.ref is not None and iface.ref in bonded_refs:
-            raise HTTPException(status_code=422, detail=f"{what}: a bond and its members are cabled, not on a Wi-Fi")
+            raise api_error("import_wifi_on_bond", label=what)
         if iface.ref is not None and (iface.ref in appliance_peer_iface_refs or iface.ref in seen_hostlink_iface_refs):
-            raise HTTPException(status_code=422, detail=f"{what}: a cabled interface is not on a Wi-Fi")
+            raise api_error("import_wifi_on_cabled", label=what)
         if iface.wifi_ap_ref is not None:
             ap = appliance_by_ref.get(iface.wifi_ap_ref)
             if ap is None or ap.kind != "ap":
-                raise HTTPException(status_code=422, detail=f"{what}: wifi_ap_ref '{iface.wifi_ap_ref}' is not an access point")
+                raise api_error("import_wifi_ap_not_ap", label=what, ref=iface.wifi_ap_ref)
             if iface.wifi_ref not in ap.wifi_refs:
-                raise HTTPException(status_code=422, detail=f"{what}: that access point does not broadcast this Wi-Fi")
+                raise api_error("import_wifi_ap_not_broadcasting", label=what)
             if ap.site_ref != net_site_ref.get(iface.network_ref):
-                raise HTTPException(status_code=422, detail=f"{what}: that access point is on another site than its network")
+                raise api_error("import_wifi_ap_other_site", label=what)
 
     # Document-level IP-in-network uniqueness: an IP can appear at most
     # once per (network_ref) across BOTH interfaces and vips. This catches
@@ -1740,18 +1639,12 @@ def import_all(
             continue
         bucket = seen_ips_per_net.setdefault(iface.network_ref, set())
         if iface.ip in bucket:
-            raise HTTPException(
-                status_code=422,
-                detail=f"Duplicate IP '{iface.ip}' in network '{iface.network_ref}' (interface)",
-            )
+            raise api_error("import_duplicate_ip_interface", ip=iface.ip, network_ref=iface.network_ref)
         bucket.add(iface.ip)
     for v in payload.vips:
         bucket = seen_ips_per_net.setdefault(v.network_ref, set())
         if v.ip in bucket:
-            raise HTTPException(
-                status_code=422,
-                detail=f"Duplicate IP '{v.ip}' in network '{v.network_ref}' (vip vs interface or other vip)",
-            )
+            raise api_error("import_duplicate_ip_vip", ip=v.ip, network_ref=v.network_ref)
         bucket.add(v.ip)
     # Appliance management IPs participate in the same per-network
     # uniqueness pool (mirrors find_ip_collision_in_network on the CRUD
@@ -1761,13 +1654,7 @@ def import_all(
             continue
         bucket = seen_ips_per_net.setdefault(a.management_network_ref, set())
         if a.management_ip in bucket:
-            raise HTTPException(
-                status_code=422,
-                detail=(
-                    f"Duplicate IP '{a.management_ip}' in network "
-                    f"'{a.management_network_ref}' (appliance management IP)"
-                ),
-            )
+            raise api_error("import_duplicate_ip_management", ip=a.management_ip, network_ref=a.management_network_ref)
         bucket.add(a.management_ip)
 
     # --------------------------------------------------------------
@@ -1781,10 +1668,7 @@ def import_all(
                 n.subnet, n.dhcp_start, n.dhcp_end, n.gateway
             )
         except ValueError as e:
-            raise HTTPException(
-                status_code=422,
-                detail=f"Network '{n.subnet}': {e}",
-            )
+            raise api_error("import_row_invalid", label=f"Network '{n.subnet}'", message=str(e))
 
     for idx, iface in enumerate(payload.interfaces):
         if iface.ip is None or iface.network_ref is None:
@@ -1794,19 +1678,13 @@ def import_all(
                 iface.ip, subnet_by_network_ref[iface.network_ref]
             )
         except ValueError as e:
-            raise HTTPException(
-                status_code=422,
-                detail=f"Interface #{idx} ({iface.name or 'unnamed'}): {e}",
-            )
+            raise api_error("import_row_invalid", label=f"Interface #{idx} ({iface.name or 'unnamed'})", message=str(e))
 
     for idx, v in enumerate(payload.vips):
         try:
             assert_ip_in_subnet(v.ip, subnet_by_network_ref[v.network_ref])
         except ValueError as e:
-            raise HTTPException(
-                status_code=422,
-                detail=f"VIP #{idx} ({v.hostname}): {e}",
-            )
+            raise api_error("import_row_invalid", label=f"VIP #{idx} ({v.hostname})", message=str(e))
 
     # Management IP inside its network's subnet — same rule as the
     # appliances router (`_validate_mgmt_ip`): only checked when BOTH the
@@ -1822,10 +1700,7 @@ def import_all(
                 subnet_by_network_ref[a.management_network_ref],
             )
         except ValueError as e:
-            raise HTTPException(
-                status_code=422,
-                detail=f"Appliance '{a.name}': {e}",
-            )
+            raise api_error("import_row_invalid", label=f"Appliance '{a.name}'", message=str(e))
 
     # --------------------------------------------------------------
     # 3. Replace mode: wipe existing data first
@@ -1873,13 +1748,7 @@ def import_all(
                 scope_list(select(table), table, ctx)
             ).first()
             if existing:
-                raise HTTPException(
-                    status_code=409,
-                    detail=(
-                        "Workspace not empty. Pass replace=true to overwrite "
-                        "existing data."
-                    ),
-                )
+                raise api_error("import_workspace_not_empty")
 
     # --------------------------------------------------------------
     # 4. Insert in dependency order, building ref → new UUID maps
