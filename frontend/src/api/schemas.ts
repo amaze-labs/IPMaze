@@ -41,10 +41,41 @@ export const TenantCreateSchema = z.object({
 
 export const TenantUpdateSchema = TenantCreateSchema.partial();
 
-// POST /api/tenants/{id}/members — add by username OR email.
-export const MemberAddSchema = z.object({
+// POST /api/tenants/{id}/invitations — invite by username OR email.
+export const InvitationCreateSchema = z.object({
   identifier: z.string().min(1, { error: () => i18n.t("validation:identifierRequired") }),
   role: z.enum(TENANT_ROLES),
+});
+
+// A pending invitation as the workspace's admin sees it.
+export const TenantInvitationSchema = z.object({
+  id: z.string().uuid(),
+  identifier: z.string(),
+  role: z.enum(TENANT_ROLES),
+  invited_by: z.string().nullable(),
+  created_at: z.string(),
+  expires_at: z.string(),
+});
+
+// An invitation as the invitee sees it (GET /api/invitations).
+export const MyInvitationSchema = z.object({
+  id: z.string().uuid(),
+  tenant_id: z.string().uuid(),
+  tenant_name: z.string(),
+  invited_by: z.string().nullable(),
+  role: z.enum(TENANT_ROLES),
+  expires_at: z.string(),
+});
+
+// POST /api/invitations/link/lookup — what the /invite page shows.
+export const InvitationLinkSchema = z.object({
+  tenant_name: z.string(),
+  invited_by: z.string().nullable(),
+  role: z.enum(TENANT_ROLES),
+  email: z.string().nullable(),
+  expires_at: z.string(),
+  can_register: z.boolean(),
+  bound: z.boolean(),
 });
 
 export const MemberRoleUpdateSchema = z.object({
@@ -105,7 +136,10 @@ export type TenantWithRole = z.infer<typeof TenantWithRoleSchema>;
 export type TenantMember = z.infer<typeof TenantMemberSchema>;
 export type TenantCreate = z.infer<typeof TenantCreateSchema>;
 export type TenantUpdate = z.infer<typeof TenantUpdateSchema>;
-export type MemberAdd = z.infer<typeof MemberAddSchema>;
+export type InvitationCreate = z.infer<typeof InvitationCreateSchema>;
+export type TenantInvitation = z.infer<typeof TenantInvitationSchema>;
+export type MyInvitation = z.infer<typeof MyInvitationSchema>;
+export type InvitationLink = z.infer<typeof InvitationLinkSchema>;
 export type MemberRoleUpdate = z.infer<typeof MemberRoleUpdateSchema>;
 export type TenantToken = z.infer<typeof TenantTokenSchema>;
 export type TenantTokenCreated = z.infer<typeof TenantTokenCreatedSchema>;

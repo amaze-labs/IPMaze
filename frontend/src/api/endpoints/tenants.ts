@@ -15,6 +15,9 @@ import {
   TenantTokenCreate,
   TenantTokenCreated,
   TenantTokenCreatedSchema,
+  InvitationCreate,
+  TenantInvitation,
+  TenantInvitationSchema,
 } from "@/api/schemas";
 
 // GET /api/tenants — tenants the caller belongs to (with their role).
@@ -63,16 +66,35 @@ export async function listTenantMembers(
   return z.array(TenantMemberSchema).parse(data);
 }
 
-// POST /api/tenants/{id}/members — admin-only. Add by username OR email.
-export async function addTenantMember(
+// POST /api/tenants/{id}/invitations — admin-only. Invite by username OR
+// email; posting the same identifier again replaces the pending one (resend).
+export async function createTenantInvitation(
   tenantId: string,
-  input: { identifier: string; role: TenantRole },
-): Promise<TenantMember> {
-  const data = await apiFetch<unknown>(`/api/tenants/${tenantId}/members`, {
-    method: "POST",
-    json: input,
+  input: InvitationCreate,
+): Promise<TenantInvitation> {
+  const data = await apiFetch<unknown>(
+    `/api/tenants/${tenantId}/invitations`,
+    { method: "POST", json: input },
+  );
+  return TenantInvitationSchema.parse(data);
+}
+
+// GET /api/tenants/{id}/invitations — admin-only. The pending ones.
+export async function listTenantInvitations(
+  tenantId: string,
+): Promise<TenantInvitation[]> {
+  const data = await apiFetch<unknown>(`/api/tenants/${tenantId}/invitations`);
+  return z.array(TenantInvitationSchema).parse(data);
+}
+
+// DELETE /api/tenants/{id}/invitations/{invId} — admin-only. Cancel.
+export async function cancelTenantInvitation(
+  tenantId: string,
+  invitationId: string,
+): Promise<void> {
+  await apiFetch(`/api/tenants/${tenantId}/invitations/${invitationId}`, {
+    method: "DELETE",
   });
-  return TenantMemberSchema.parse(data);
 }
 
 // PATCH /api/tenants/{id}/members/{userId} — admin-only. Change role.
