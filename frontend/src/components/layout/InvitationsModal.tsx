@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { MyInvitation } from "@/api/schemas";
@@ -20,36 +21,40 @@ interface InvitationsModalProps {
 export function InvitationsModal({ isOpen, onClose }: InvitationsModalProps) {
   const queryClient = useQueryClient();
   const { refreshTenants, setActiveTenant } = useTenant();
-  const { data: invitations = [] } = useQuery({
+  const { data: invitations = [], isSuccess } = useQuery({
     queryKey: ["invitations"],
     queryFn: listMyInvitations,
     refetchOnWindowFocus: true,
   });
 
-  // Close once the last invitation is dealt with.
-  const closeIfDone = async () => {
-    const left = await queryClient.fetchQuery({
-      queryKey: ["invitations"],
-      queryFn: listMyInvitations,
-      staleTime: 0,
-    });
-    if (left.length === 0) onClose();
-  };
+  // Close once nothing is left — after the last accept / decline, or when
+  // a refetch finds the list emptied elsewhere (another tab, expiry).
+  useEffect(() => {
+    if (isOpen && isSuccess && invitations.length === 0) onClose();
+  }, [isOpen, isSuccess, invitations.length, onClose]);
+
+  // Settled, not just succeeded: a failed accept / decline (the invitation
+  // was cancelled or expired meanwhile) must drop the dead row too. The
+  // refetch's own failure is not the action's — invalidateQueries swallows it.
+  const refetchInvitations = () =>
+    queryClient.invalidateQueries({ queryKey: ["invitations"] });
 
   const accept = useMutation({
     mutationFn: (id: string) => acceptInvitation(id),
     onSuccess: async (outcome) => {
       // Pull the new membership first, then switch into the workspace
       // (setActiveTenant validates against the refreshed list).
+      // refreshTenants never throws: the accept already happened, so
+      // nothing after it may turn into an error toast.
       await refreshTenants();
       setActiveTenant(outcome.tenant_id);
-      await closeIfDone();
     },
+    onSettled: refetchInvitations,
   });
 
   const decline = useMutation({
     mutationFn: (id: string) => declineInvitation(id),
-    onSuccess: closeIfDone,
+    onSettled: refetchInvitations,
   });
 
   const busy = accept.isPending || decline.isPending;
@@ -90,6 +95,7 @@ export function InvitationsModal({ isOpen, onClose }: InvitationsModalProps) {
                 <Button
                   variant="outline"
                   isDisabled={busy}
+                  isLoading={decline.isPending && decline.variables === inv.id}
                   onPress={() => decline.mutate(inv.id)}
                 >
                   Decline

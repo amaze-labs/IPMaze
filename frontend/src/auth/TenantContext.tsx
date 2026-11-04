@@ -100,6 +100,9 @@ export function TenantProvider({ children }: { children: ReactNode }) {
 
   const loadAndReconcile = useCallback(async () => {
     setIsLoading(true);
+    // Taken before the load: a failed load must not leave the stash for
+    // the next reconcile (a later login would jump into that workspace).
+    const joinedId = takeJoinedTenant();
     try {
       const list = await listTenants();
       commitTenants(list);
@@ -118,7 +121,7 @@ export function TenantProvider({ children }: { children: ReactNode }) {
       // session appears, and only this reconcile — which runs after the
       // membership exists — can apply it without being overwritten.
       const initialId =
-        takeJoinedTenant() ?? userRef.current?.default_tenant_id ?? null;
+        joinedId ?? userRef.current?.default_tenant_id ?? null;
       applyScope(initialId, list);
     } catch {
       // Transient failure → behave as Personal so the app stays usable.
