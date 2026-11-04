@@ -67,7 +67,8 @@ On a user's first login IPMaze creates their account, bound to the provider's
 subject (`sub`), not to the username — they can rename themselves freely
 later. If the username is already taken by another account, the new one gets
 a short random suffix (`alice-a3f9c1d2`) rather than taking the existing
-account over; `OIDC_LINK_LOCAL_BY_USERNAME=true` changes that, with the risk
+account over; `OIDC_LINK_LOCAL_BY_USERNAME=true` changes that for a local
+account whose email the provider confirms as verified, with the risk
 explained in [Configuration](configuration.md#single-sign-on-oidc).
 
 Register IPMaze at the provider as a confidential client with the redirect
