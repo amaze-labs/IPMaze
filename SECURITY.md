@@ -42,6 +42,11 @@ These are deliberate and documented, not vulnerabilities:
 - Registration is open until `REGISTRATION_ENABLED=false`; that is how the
   first account is created.
 - The interactive API documentation (`/docs`) is on until `DOCS_ENABLED=false`.
+- Login is limited per username as well as per address, but a username over
+  its limit still lets the right password in from an address that has been
+  idle for a minute, so one address can't lock an account out. A spray from
+  many addresses therefore gets up to 15 guesses a minute at one account
+  ([details](docs/authentication.md#local-accounts)).
 
 Hardening guidance for a public instance is in
 [docs/installation.md](docs/installation.md#hardening-a-public-instance).

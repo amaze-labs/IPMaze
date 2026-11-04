@@ -49,9 +49,9 @@ from rate_limit import (
     account_reauth_limiter,
     client_ip,
     enforce,
-    login_ip_limiter,
-    login_username_limiter,
     register_limiter,
+    throttle_login,
+    too_many,
 )
 
 log = get_logger("users")
@@ -255,12 +255,12 @@ def login(
     token instead. With two-factor on it sets no session and answers
     `{"mfa_required": true}`; `POST /api/login/mfa` completes it."""
     _reject_in_oidc_mode("password_login_disabled")
-    # Two buckets: per client IP (one box spraying many accounts) and per
-    # username across IPs (a distributed spray against one account). Both
-    # count every attempt, successful or not — 5/min is far above any
-    # human login cadence.
-    enforce(login_ip_limiter, f"login:ip:{client_ip(http_request)}")
-    enforce(login_username_limiter, f"login:user:{request.username[:256]}")
+    # Per client IP (one box spraying many accounts) and per username
+    # across IPs (a distributed spray against one account), every attempt
+    # counted. Over the username limit, an IP idle for a minute still gets
+    # one try that only a correct password survives (#309): `on_probation`
+    # is then the Retry-After a wrong one answers with.
+    on_probation = throttle_login(client_ip(http_request), request.username)
     statement = select(User).where(User.username == request.username)
     user = session.exec(statement).first()
     # Reject password login for OIDC-provisioned users (password_hash is None
@@ -285,6 +285,8 @@ def login(
             metadata={"ip": http_request.client.host if http_request.client else None},
         )
         session.commit()
+        if on_probation is not None:
+            raise too_many(on_probation)
         raise api_error("login_failed")
 
     if user.mfa_enabled:
