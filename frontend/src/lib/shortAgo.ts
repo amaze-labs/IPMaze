@@ -27,8 +27,13 @@ export function shortAgo(at: string | number | Date, now: number | Date = Date.n
   if (s < 60) return i18n.t("common:time.justNow");
   let v = s / 60;
   for (const [size, unit] of STEPS) {
-    if (v < size) return i18n.t(`common:time.units.${unit}`, { n: Math.floor(v) });
+    if (v < size) return unitAgo(unit, Math.floor(v));
     v /= size;
   }
-  return i18n.t("common:time.units.y", { n: Math.floor(v) });
+  return unitAgo("y", Math.floor(v));
 }
+
+// `count` too, so a language can say "1 mese / 3 mesi" (#333); English keeps
+// one compact form per unit.
+const unitAgo = (unit: "m" | "h" | "d" | "w" | "mo" | "y", n: number) =>
+  i18n.t(`common:time.units.${unit}`, { n, count: n });

@@ -113,8 +113,12 @@
       "h": "{{n}} h",
       "d": "{{n}} d",
       "w": "{{n}} sem",
-      "mo": "{{n}} mes",
-      "y": "{{n}} a"
+      "mo_one": "{{n}} mes",
+      "mo_many": "{{n}} meses",
+      "mo_other": "{{n}} meses",
+      "y_one": "{{n}} año",
+      "y_many": "{{n}} años",
+      "y_other": "{{n}} años"
     }
   }
 }

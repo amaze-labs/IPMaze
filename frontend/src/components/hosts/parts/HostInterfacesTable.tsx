@@ -133,7 +133,9 @@ function InterfaceRow({
 
   return (
     <li className="flex flex-col gap-1 border-t border-foreground/[0.06] py-2 first:border-t-0 first:pt-0">
-      <div className="flex min-w-0 items-center gap-2.5">
+      {/* Wraps: a longer language's action labels move to their own line
+          instead of pushing past the card (#333). */}
+      <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
         <NameCell iface={iface} />
         {hasAddress && <IpCell iface={iface} />}
         {act && <span className="ml-auto flex shrink-0 flex-wrap justify-end gap-1">{act}</span>}

@@ -39,7 +39,8 @@ const asRecord = (v: unknown): Record<string, unknown> =>
  * policy is the one code whose sentence is its list of rules.
  */
 export function translateErrorCode(code: unknown, params: unknown): string | null {
-  if (typeof code !== "string") return null;
+  // English is the API's own `detail`, word for word: nothing to rebuild.
+  if (typeof code !== "string" || locale() === "en") return null;
   const key = `errors:${code}`;
   if (!i18n.exists(key)) return null;
   const p = asRecord(params);
@@ -49,8 +50,14 @@ export function translateErrorCode(code: unknown, params: unknown): string | nul
       .filter((r): r is string => !!r);
     if (rules.length) return rules.join(". ");
   }
+  // A list (`allowed`, `modes`…) reads in the language's own way —
+  // "physical o virtual" — not as i18next's bare `physical,virtual` (#333).
+  const lists = new Intl.ListFormat(locale(), { type: "disjunction" });
+  const values = Object.fromEntries(
+    Object.entries(p).map(([k, v]) => [k, Array.isArray(v) ? lists.format(v.map(String)) : v]),
+  );
   // Dynamic key: checked by `exists` above, not by the type system.
-  return i18n.t(key as never, p as never) as unknown as string;
+  return i18n.t(key as never, values as never) as unknown as string;
 }
 
 /**
@@ -72,7 +79,7 @@ export function formatApiError(err: unknown, opts: { conflict?: string } = {}): 
             const loc = Array.isArray(d.loc) ? d.loc[d.loc.length - 1] : "field";
             // Each entry's `type` is a code too (ours or pydantic's); in
             // English pydantic's own `msg` stays, word for word.
-            const msg = (locale() !== "en" && translateErrorCode(d.type, d.ctx)) || d.msg;
+            const msg = translateErrorCode(d.type, d.ctx) || d.msg;
             return `${String(loc)}: ${msg}`;
           })
           .join("  ·  ");
@@ -93,7 +100,11 @@ export function formatApiError(err: unknown, opts: { conflict?: string } = {}): 
 function extractDetailString(detail: unknown): string | null {
   if (typeof detail !== "object" || detail === null) return null;
   const candidate = (detail as Record<string, unknown>).detail;
-  return typeof candidate === "string" ? candidate : null;
+  if (typeof candidate === "string") return candidate;
+  // The password policy's body: {message, errors: [...]} — its rules are
+  // the message.
+  const errors = asRecord(candidate).errors;
+  return Array.isArray(errors) && errors.length ? errors.map(String).join(". ") : null;
 }
 
 type FetchOpts = Omit<RequestInit, "body"> & {

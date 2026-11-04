@@ -114,7 +114,9 @@
       "d": "{{n}} j",
       "w": "{{n}} sem.",
       "mo": "{{n}} mois",
-      "y": "{{n}} a"
+      "y_one": "{{n}} an",
+      "y_many": "{{n}} ans",
+      "y_other": "{{n}} ans"
     }
   }
 }
