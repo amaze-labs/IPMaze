@@ -49,12 +49,12 @@ from models import (
     Wifi,
     assert_ip_in_subnet,
     find_ip_collision_in_network,
-    port_combination_error,
+    port_combination_invalid,
 )
 from routers._iface_wifi import interface_on_wifi, pinned_off_site, wifi_users_pinned
 from routers._ip_validation import consume_reservation
 from routers._scope import owner_fields, scope_list, scoped_get
-from routers.hosts import scoped_ref
+
 from appliance_maintenance import intrinsic_uplink_values
 from models import AP_UPLINK_PORT_NUMBER
 
@@ -282,7 +282,7 @@ def create_appliance(
     if payload.kind != "ap" and payload.wifi_ids:
         raise api_error("wifi_ap_only")
     for wid in set(payload.wifi_ids):
-        scoped_ref(session, Wifi, wid, ctx, "wifi_ref_not_found", wifi_id=wid)
+        scoped_get(session, Wifi, wid, ctx, "wifi_ref_not_found", wifi_id=wid)
 
     _validate_mgmt_ip(
         session, ctx, payload.management_ip, payload.management_network_id
@@ -409,7 +409,7 @@ def update_appliance(
         if a.kind != "ap" and new_wifi_ids:
             raise api_error("wifi_ap_only")
         for wid in set(new_wifi_ids):
-            scoped_ref(session, Wifi, wid, ctx, "wifi_ref_not_found", wifi_id=wid)
+            scoped_get(session, Wifi, wid, ctx, "wifi_ref_not_found", wifi_id=wid)
         # A client pinned to this AP on a Wi-Fi it stops broadcasting (#204)
         dropped = set(_wifi_ids_for_appliance(session, a.id)) - set(new_wifi_ids)
         n = wifi_users_pinned(session, a.id, dropped)
@@ -541,13 +541,13 @@ def update_port(
     # update touches it: renaming a port whose stored combination predates
     # the rule must still work.
     if {"speed", "media", "poe"} & data.keys():
-        error = port_combination_error(
+        error = port_combination_invalid(
             data.get("speed", port.speed),
             data.get("media", port.media),
             data.get("poe", port.poe),
         )
         if error:
-            raise api_error("invalid_value", message=error)
+            raise from_value_error(error)
 
     # Enforce per-appliance number uniqueness when the number changes.
     if "number" in data and data["number"] != port.number:

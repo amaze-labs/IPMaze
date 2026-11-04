@@ -22,14 +22,6 @@ from routers._scope import ctx_owns, owner_fields, scope_list, scoped_get
 router = APIRouter(dependencies=[Depends(get_context)])
 
 
-def scoped_ref(session: Session, model, obj_id, ctx: RequestContext, code: str, **params):
-    """`scoped_get` for a not-found that names the id (#332): `scoped_get`
-    takes a bare code, these need params. Fold into `scoped_get(**params)`."""
-    obj = session.get(model, obj_id)
-    if obj is None or not ctx_owns(obj, ctx):
-        raise api_error(code, **params)
-    return obj
-
 
 def _validate_parent_host(
     session: Session,
@@ -55,7 +47,7 @@ def _validate_parent_host(
         raise api_error("parent_requires_vm")
     if self_id is not None and parent_host_id == self_id:
         raise api_error("host_own_parent")
-    parent_db = scoped_ref(
+    parent_db = scoped_get(
         session, Host, parent_host_id, ctx,
         "parent_host_ref_not_found", host_id=parent_host_id,
     )
@@ -100,7 +92,7 @@ def _replace_host_labels(
 ):
     # Validate every label is in the caller's scope first.
     for lid in set(label_ids):
-        scoped_ref(session, Label, lid, ctx, "label_ref_not_found", label_id=lid)
+        scoped_get(session, Label, lid, ctx, "label_ref_not_found", label_id=lid)
     # Remove existing associations.
     existing = session.exec(
         select(HostLabel).where(HostLabel.host_id == host_id)
@@ -231,9 +223,9 @@ def create_host(
 
     # Verify all labels exist and are in scope before inserting anything.
     for lid in set(host.label_ids):
-        scoped_ref(session, Label, lid, ctx, "label_ref_not_found", label_id=lid)
+        scoped_get(session, Label, lid, ctx, "label_ref_not_found", label_id=lid)
     if host.cluster_id is not None:
-        scoped_ref(session, Cluster, host.cluster_id, ctx, "cluster_ref_not_found", cluster_id=host.cluster_id)
+        scoped_get(session, Cluster, host.cluster_id, ctx, "cluster_ref_not_found", cluster_id=host.cluster_id)
 
     # Resolve the eligible HA placement set and the primary among it. An
     # explicit set wins; otherwise a lone parent_host_id is the single-parent
@@ -307,7 +299,7 @@ def update_host(
     # when it's a real UUID. We need the `in update_data` check (not `is not
     # None`) because `null` means "detach from current cluster".
     if "cluster_id" in update_data and update_data["cluster_id"] is not None:
-        scoped_ref(
+        scoped_get(
             session, Cluster, update_data["cluster_id"], ctx,
             "cluster_ref_not_found", cluster_id=update_data["cluster_id"],
         )

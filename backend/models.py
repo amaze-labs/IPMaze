@@ -147,12 +147,6 @@ def port_combination_invalid(speed: Optional[str], media: Optional[str], poe: Op
     return None
 
 
-def port_combination_error(
-    speed: Optional[str], media: Optional[str], poe: Optional[bool]
-) -> Optional[str]:
-    """`port_combination_invalid`'s sentence, or None."""
-    error = port_combination_invalid(speed, media, poe)
-    return str(error) if error else None
 # `mgmt`: the out-of-band management port, often a lone one beside the
 # data ports (drawn with its own label, never numbered on the panel).
 ALLOWED_PORT_ROLES = {"access", "uplink", "wan", "mgmt"}

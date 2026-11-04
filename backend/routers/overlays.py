@@ -53,20 +53,12 @@ def _overlay(session: Session, overlay_id: UUID, ctx: RequestContext) -> Overlay
     return scoped_get(session, Overlay, overlay_id, ctx, "overlay_not_found")
 
 
-def _ref(session: Session, model, obj_id: UUID, ctx: RequestContext, code: str, **params):
-    """`scoped_get` for a referenced row whose 404 names the id (`code`
-    takes it as a param)."""
-    obj = session.get(model, obj_id)
-    if obj is None or not ctx_owns(obj, ctx):
-        raise api_error(code, **params)
-    return obj
-
 
 def _check_network(session: Session, network_id: Optional[UUID], ctx: RequestContext):
     """Resolve an optional Network reference in the caller's scope."""
     if network_id is None:
         return None
-    return _ref(session, Network, network_id, ctx, "network_ref_not_found", network_id=network_id)
+    return scoped_get(session, Network, network_id, ctx, "network_ref_not_found", network_id=network_id)
 
 
 def _commit(session: Session, row, conflict: ApiError):
@@ -204,7 +196,7 @@ def _validate_member(
       two places would let them drift.
     """
     if host_id is not None:
-        _ref(session, Host, host_id, ctx, "host_ref_not_found", host_id=host_id)
+        scoped_get(session, Host, host_id, ctx, "host_ref_not_found", host_id=host_id)
     if is_router and host_id is None:
         raise api_error("router_member_needs_host")
     if overlay_ip is not None and overlay.network_id is not None:
@@ -341,9 +333,9 @@ def _validate_route(
     matched to real networks by containment at read time. Enforcing the
     exact match here is what keeps that meaning true in the database
     rather than by convention."""
-    _ref(session, Site, site_id, ctx, "site_ref_not_found", site_id=site_id)
+    scoped_get(session, Site, site_id, ctx, "site_ref_not_found", site_id=site_id)
 
-    member = _ref(
+    member = scoped_get(
         session, OverlayMember, router_member_id, ctx,
         "member_ref_not_found", member_id=router_member_id,
     )
@@ -353,7 +345,7 @@ def _validate_route(
         raise api_error("route_member_not_router")
 
     if network_id is not None:
-        network = _ref(session, Network, network_id, ctx, "network_ref_not_found", network_id=network_id)
+        network = scoped_get(session, Network, network_id, ctx, "network_ref_not_found", network_id=network_id)
         if network.subnet != subnet:
             raise api_error("route_network_subnet_mismatch", subnet=subnet)
         if network.site_id != site_id:

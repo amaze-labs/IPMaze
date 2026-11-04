@@ -213,7 +213,6 @@
   "no_addressing_forbids_ip": "An interface with no addressing cannot carry an IP",
   "not_a_member": "You are not a member of this tenant",
   "not_authenticated": "Not authenticated",
-  "not_found": "{{message}}",
   "not_your_account": "Forbidden",
   "old_password_incorrect": "Old password is incorrect",
   "overlay_ip_on_owned_network": "This overlay owns a network; put the address on the member's interface on that network, not on overlay_ip",

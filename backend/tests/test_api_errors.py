@@ -34,9 +34,9 @@ def test_the_spa_catalog_is_generated_from_the_registry():
 
 
 def test_api_error_renders_the_english_and_carries_code_and_params():
-    err = api_error("not_found", message="Thing not found")
+    err = api_error("site_ref_not_found", site_id="s-1")
     assert isinstance(err, ApiError)
-    assert (err.status_code, err.detail, err.code, err.params) == (404, "Thing not found", "not_found", {"message": "Thing not found"})
+    assert (err.status_code, err.detail, err.code, err.params) == (404, "Site s-1 not found", "site_ref_not_found", {"site_id": "s-1"})
 
 
 def test_the_response_is_detail_code_params_with_headers_kept():
@@ -70,7 +70,8 @@ def test_a_validator_error_is_a_422_entry_with_the_code_as_type():
 
 
 def test_a_caught_validator_error_keeps_its_code():
-    assert from_value_error(invalid("not_found", message="m")).code == "not_found"
+    kept = from_value_error(invalid("ip_used_by_vip", ip="10.0.0.1"))
+    assert (kept.code, kept.status_code, kept.detail) == ("ip_used_by_vip", 409, "IP 10.0.0.1 is already used by a VIP in this network")
     plain = from_value_error(ValueError("some text"))
     assert (plain.code, plain.detail, plain.status_code) == ("invalid_value", "some text", 422)
 

@@ -14,7 +14,7 @@ Personal and tenant rows never mix in a query: a personal row always has
 `tenant_id IS NULL`, a tenant row always has it set.
 """
 
-from api_errors import REGISTRY, api_error
+from api_errors import api_error
 from sqlmodel import Session
 
 from dependencies import RequestContext
@@ -53,7 +53,7 @@ def ctx_owns(obj, ctx: RequestContext) -> bool:
     return obj.tenant_id == ctx.tenant_id
 
 
-def scoped_get(session: Session, model, obj_id, ctx: RequestContext, not_found: str):
+def scoped_get(session: Session, model, obj_id, ctx: RequestContext, not_found: str, **params):
     """`session.get` + scope enforcement for single-row GET/PUT/DELETE and
     for cross-resource reference checks.
 
@@ -66,9 +66,7 @@ def scoped_get(session: Session, model, obj_id, ctx: RequestContext, not_found: 
     """
     obj = session.get(model, obj_id)
     if obj is None or not ctx_owns(obj, ctx):
-        # `not_found` is a registry code (#332); a plain sentence still
-        # works, as the pass-through `not_found` code.
-        if not_found in REGISTRY:
-            raise api_error(not_found)
-        raise api_error("not_found", message=not_found)
+        # `not_found` is a registry code (#332), `params` the values its
+        # sentence names (`site_ref_not_found`, site_id=…).
+        raise api_error(not_found, **params)
     return obj

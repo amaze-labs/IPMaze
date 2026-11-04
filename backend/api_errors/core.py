@@ -44,7 +44,6 @@ ERRORS: dict[str, tuple[int | None, str]] = {
     "read_only_role": (403, "Your role in this tenant is read-only"),
     "admin_required": (403, "This action requires the tenant admin role"),
     # ---- not found (scoped_get and friends) -------------------------------
-    "not_found": (404, "{message}"),  # legacy pass-through, to be replaced by a code below
     "access_point_not_found": (404, "Access point not found"),
     "appliance_not_found": (404, "Appliance not found"),
     "bond_not_found": (404, "Bond not found"),

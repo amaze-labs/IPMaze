@@ -28,7 +28,7 @@ from models import (
 )
 from routers._ha import prune_inconsistent_parents
 from routers._scope import owner_fields, scope_list, scoped_get
-from routers.hosts import scoped_ref
+
 
 router = APIRouter(dependencies=[Depends(get_context)])
 
@@ -48,7 +48,7 @@ def _sync_host_membership(
     can't pull another scope's host into this cluster)."""
     target_set: set[UUID] = set(target_host_ids)
     for hid in target_set:
-        scoped_ref(session, Host, hid, ctx, "host_ref_not_found", host_id=hid)
+        scoped_get(session, Host, hid, ctx, "host_ref_not_found", host_id=hid)
 
     # HA placement no longer depends on the VM's cluster (#133), so joining or
     # leaving a cluster costs a VM nothing. A physical NODE that moves can
@@ -87,7 +87,7 @@ def _sync_vip_membership(
 ) -> None:
     target_set: set[UUID] = set(target_vip_ids)
     for vid in target_set:
-        scoped_ref(session, Vip, vid, ctx, "vip_ref_not_found", vip_id=vid)
+        scoped_get(session, Vip, vid, ctx, "vip_ref_not_found", vip_id=vid)
 
     current_members = session.exec(
         select(Vip).where(Vip.cluster_id == cluster_id)
