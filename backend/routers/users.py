@@ -14,7 +14,11 @@ from models import (
     LoginRequest,
     PasswordChangeRequest,
     AccountDeleteRequest,
-    ApiTokenResponse,
+    UserApiToken,
+    UserApiTokenCreate,
+    UserApiTokenCreated,
+    UserApiTokenRead,
+    UserApiTokenUpdate,
     build_gravatar_url,
 )
 from dependencies import (
@@ -28,6 +32,7 @@ from dependencies import (
     password_policy,
     assert_password_compliant,
     generate_api_token,
+    hash_api_token,
     require_browser_session,
     ACCESS_TOKEN_COOKIE,
     SECRET_KEY,
@@ -320,7 +325,7 @@ def login(
     # The HttpOnly cookie is the ONLY channel for the JWT session.
     # Swagger reaches authenticated endpoints via the same-origin cookie
     # set here; the legacy "paste the token into Authorize" flow is gone.
-    # CLI / agents use a static `ipmz_…` token (Settings → API token).
+    # CLI / agents use a static `ipmz_…` token (Settings → API tokens).
     set_access_token_cookie(response, access_token)
 
     log.info("User logged in: %s (id=%s)", user.username, user.id)
@@ -530,7 +535,7 @@ def logout_all_sessions(
     """Revoke every outstanding session cookie for the caller by bumping
     `session_version` (the JWT "sv" claim stops matching), then clear the
     cookie on this response too. Static `ipmz_` API tokens are NOT
-    affected — revoke those from Settings → API token."""
+    affected — revoke those from Settings → API tokens."""
     user_db = session.get(User, user_data["user_id"])
     if not user_db:
         raise HTTPException(status_code=404, detail="User not found")
@@ -548,105 +553,129 @@ def logout_all_sessions(
     return {"detail": "All sessions revoked"}
 
 
+# ---- Personal API tokens (#319) -------------------------------------
+# Browser session only: a token never mints, lists, renames or revokes
+# tokens (#305). Audited with the token's name, never the token.
+
+_TOKEN_SESSION_ONLY = "API tokens are managed from a browser session, not with an API token"
+
+
+def _token_read(tok: UserApiToken) -> UserApiTokenRead:
+    return UserApiTokenRead.model_validate(tok, from_attributes=True)
+
+
+def _my_token(session: Session, user_id: UUID, token_id: UUID) -> UserApiToken:
+    tok = session.get(UserApiToken, token_id)
+    if tok is None or tok.user_id != user_id:
+        raise HTTPException(status_code=404, detail="API token not found")
+    return tok
+
+
 @router.get(
-    "/api/users/me/api-token",
-    response_model=ApiTokenResponse,
+    "/api/users/me/api-tokens",
+    response_model=list[UserApiTokenRead],
     tags=["users"],
 )
-def get_my_api_token(
+def list_my_api_tokens(
+    http_request: Request,
     session: Session = Depends(get_session),
     user_data: dict = Depends(verify_jwt),
 ):
-    """Read back the current static API token (cleartext, by design — the
-    user needs to paste it into scripts). Returns `{token: null}` if the
-    user has never generated one."""
-    user_db = session.get(User, user_data["user_id"])
-    if not user_db:
-        raise HTTPException(status_code=404, detail="User not found")
-    return ApiTokenResponse(token=user_db.api_token)
+    """The caller's API tokens, oldest first — never the tokens themselves."""
+    require_browser_session(http_request, _TOKEN_SESSION_ONLY)
+    rows = session.exec(
+        select(UserApiToken)
+        .where(UserApiToken.user_id == user_data["user_id"])
+        .order_by(UserApiToken.created_at)
+    ).all()
+    return [_token_read(t) for t in rows]
 
 
 @router.post(
-    "/api/users/me/api-token/reset",
-    response_model=ApiTokenResponse,
+    "/api/users/me/api-tokens",
+    response_model=UserApiTokenCreated,
+    status_code=201,
     tags=["users"],
 )
-def reset_my_api_token(
+def create_my_api_token(
+    body: UserApiTokenCreate,
     http_request: Request,
     session: Session = Depends(get_session),
     user_data: dict = Depends(verify_jwt),
 ):
-    """Generate a fresh token, replacing any existing one. Any script
-    holding the previous value stops working as soon as this returns."""
-    require_browser_session(
-        http_request,
-        "Changing the API token requires a browser session, not an API token",
+    """Mint a token. The response is the only place it is ever shown."""
+    require_browser_session(http_request, _TOKEN_SESSION_ONLY)
+    token = generate_api_token()
+    tok = UserApiToken(
+        user_id=user_data["user_id"],
+        name=body.name,
+        scope=body.scope,
+        token_hash=hash_api_token(token),
+        hint=token[-4:],
     )
-    user_db = session.get(User, user_data["user_id"])
-    if not user_db:
-        raise HTTPException(status_code=404, detail="User not found")
-
-    # Collision-avoidance loop with a hard cap. With 256 bits of entropy
-    # we shouldn't iterate even once; the cap is a runaway-safety net,
-    # and the explicit 500 on failure beats a tight infinite loop.
-    candidate: Optional[str] = None
-    for _ in range(5):
-        attempt = generate_api_token()
-        existing = session.exec(
-            select(User).where(User.api_token == attempt)
-        ).first()
-        if existing is None:
-            candidate = attempt
-            break
-    if candidate is None:
-        log.error(
-            "API token allocation exhausted 5 attempts for user_id=%s "
-            "(astronomically unlikely — check the RNG)",
-            user_db.id,
-        )
-        raise HTTPException(
-            status_code=500,
-            detail="Could not allocate a unique API token",
-        )
-
-    user_db.api_token = candidate
-    session.add(user_db)
+    session.add(tok)
     _audit_account(
         http_request, session,
-        action="user.api_token.reset",
-        actor_user_id=user_db.id,
-        actor_label=user_db.username,
+        action="user.api_token.create",
+        actor_user_id=user_data["user_id"],
+        actor_label=user_data["username"],
+        metadata={"name": tok.name, "scope": tok.scope},
     )
     session.commit()
-    log.info("API token reset for user_id=%s", user_db.id)
-    return ApiTokenResponse(token=candidate)
+    session.refresh(tok)
+    log.info("API token created for user_id=%s", user_data["user_id"])
+    return UserApiTokenCreated(**_token_read(tok).model_dump(), token=token)
 
 
-@router.delete("/api/users/me/api-token", tags=["users"])
-def revoke_my_api_token(
+@router.patch(
+    "/api/users/me/api-tokens/{token_id}",
+    response_model=UserApiTokenRead,
+    tags=["users"],
+)
+def rename_my_api_token(
+    token_id: UUID,
+    body: UserApiTokenUpdate,
     http_request: Request,
     session: Session = Depends(get_session),
     user_data: dict = Depends(verify_jwt),
 ):
-    """Clear the user's API token. Subsequent requests with the old token
-    return 401."""
-    require_browser_session(
-        http_request,
-        "Changing the API token requires a browser session, not an API token",
+    """Rename a token. Its scope is fixed: a different one is a new token."""
+    require_browser_session(http_request, _TOKEN_SESSION_ONLY)
+    tok = _my_token(session, user_data["user_id"], token_id)
+    old_name, tok.name = tok.name, body.name
+    session.add(tok)
+    _audit_account(
+        http_request, session,
+        action="user.api_token.rename",
+        actor_user_id=user_data["user_id"],
+        actor_label=user_data["username"],
+        metadata={"name": tok.name, "previous_name": old_name},
     )
-    user_db = session.get(User, user_data["user_id"])
-    if not user_db:
-        raise HTTPException(status_code=404, detail="User not found")
-    user_db.api_token = None
-    session.add(user_db)
+    session.commit()
+    session.refresh(tok)
+    return _token_read(tok)
+
+
+@router.delete("/api/users/me/api-tokens/{token_id}", tags=["users"])
+def revoke_my_api_token(
+    token_id: UUID,
+    http_request: Request,
+    session: Session = Depends(get_session),
+    user_data: dict = Depends(verify_jwt),
+):
+    """Revoke a token: the next request carrying it is a 401."""
+    require_browser_session(http_request, _TOKEN_SESSION_ONLY)
+    tok = _my_token(session, user_data["user_id"], token_id)
+    session.delete(tok)
     _audit_account(
         http_request, session,
         action="user.api_token.revoke",
-        actor_user_id=user_db.id,
-        actor_label=user_db.username,
+        actor_user_id=user_data["user_id"],
+        actor_label=user_data["username"],
+        metadata={"name": tok.name},
     )
     session.commit()
-    log.info("API token revoked for user_id=%s", user_db.id)
+    log.info("API token revoked for user_id=%s", user_data["user_id"])
     return {"detail": "API token revoked"}
 
 

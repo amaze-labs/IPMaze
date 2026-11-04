@@ -1,3 +1,4 @@
+import hashlib
 import os
 import secrets
 from dataclasses import dataclass
@@ -145,6 +146,22 @@ def generate_api_token() -> str:
     """Build a fresh static API token. 32 bytes of urlsafe entropy ≈
     256 bits — collision-free at any plausible user count."""
     return STATIC_TOKEN_PREFIX + secrets.token_urlsafe(32)
+
+
+def hash_api_token(token: str) -> str:
+    """What `UserApiToken.token_hash` stores (#319). SHA-256, not a slow
+    hash: the token is 256-bit random, and this runs on every request."""
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
+# `last_used_at` is rewritten at most this often per token, so a scraper
+# polling every 15 s doesn't turn every read into a write.
+API_TOKEN_LAST_USED_RESOLUTION = timedelta(minutes=1)
+
+# The methods a `read` token may use. Anything else is refused once, in
+# `resolve_api_token`, whatever the route — account, workspace and resource
+# routes alike.
+SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 
 
 def generate_tenant_token() -> str:
@@ -441,8 +458,9 @@ cookie_scheme = APIKeyCookie(name=ACCESS_TOKEN_COOKIE, auto_error=False)
 static_token_scheme = HTTPBearer(
     scheme_name="StaticAPIToken",
     description=(
-        "Static API token (prefix `ipmz_`). Mint one from "
-        "Settings → API token in the SPA. Long-lived; not a session."
+        "Static API token (prefix `ipmz_`). Create one from "
+        "Settings → API tokens in the SPA, `read` or `read-write`. "
+        "Long-lived; not a session."
     ),
     auto_error=False,
 )
@@ -455,6 +473,37 @@ def _throttle_invalid_token(request: Request) -> None:
     from rate_limit import client_ip, enforce, invalid_token_limiter
 
     enforce(invalid_token_limiter, f"badtok:{client_ip(request)}")
+
+
+def resolve_api_token(request: Request, session: Session, token: str):
+    """The (User, UserApiToken) behind an `ipmz_` token, shared by
+    `verify_jwt` and `get_context`. 401 (throttled) for an unknown token,
+    403 for a `read` token on a non-safe method. Records `last_used_at`,
+    at most once per `API_TOKEN_LAST_USED_RESOLUTION`."""
+    from models import API_TOKEN_SCOPE_READ, User, UserApiToken
+
+    tok = session.exec(
+        select(UserApiToken).where(
+            UserApiToken.token_hash == hash_api_token(token)
+        )
+    ).first()
+    user = session.get(User, tok.user_id) if tok else None
+    if user is None:
+        # A revoked / unknown token gets a generic 401 (no enumeration
+        # leak); too many from one IP within the window answer 429.
+        _throttle_invalid_token(request)
+        raise HTTPException(status_code=401, detail="Invalid token")
+    now = datetime.now(timezone.utc)
+    if (
+        tok.last_used_at is None
+        or now - tok.last_used_at >= API_TOKEN_LAST_USED_RESOLUTION
+    ):
+        tok.last_used_at = now
+        session.add(tok)
+        session.commit()
+    if tok.scope == API_TOKEN_SCOPE_READ and request.method not in SAFE_METHODS:
+        raise HTTPException(status_code=403, detail="This API token is read-only")
+    return user, tok
 
 
 def verify_jwt(
@@ -471,7 +520,8 @@ def verify_jwt(
 
     Two channels, mutually exclusive at the request level:
     - `Authorization: Bearer ipmz_<token>` → static API token, looked up
-      by exact match on `User.api_token`. The cookie is ignored on this
+      by hash in `UserApiToken` (`resolve_api_token`, which also refuses a
+      `read` token on a non-safe method). The cookie is ignored on this
       path so a leaked cookie cannot piggyback on a CLI-style call.
     - `access_token` HttpOnly cookie → JWT session, decoded and verified.
 
@@ -490,16 +540,8 @@ def verify_jwt(
     if header_creds is not None:
         token = header_creds.credentials
         if token.startswith(STATIC_TOKEN_PREFIX):
-            # Static API token path — header only. A revoked / unknown
-            # token falls through to a generic 401 (no enumeration leak).
-            user = session.exec(
-                select(User).where(User.api_token == token)
-            ).first()
-            if not user:
-                # Throttle token guessing: after too many invalid tokens
-                # from one IP within the window, answer 429 instead of 401.
-                _throttle_invalid_token(request)
-                raise HTTPException(status_code=401, detail="Invalid token")
+            # Static API token path — header only.
+            user, _ = resolve_api_token(request, session, token)
             result = {"user_id": user.id, "username": user.username}
             # CLAUDE.md: "verify_jwt return shape MUST stay {user_id,
             # username}". Downstream call sites unpack it positionally /
@@ -641,6 +683,9 @@ class RequestContext:
     tenant_id: Optional[UUID]
     role: Optional[str]
     service_account_id: Optional[UUID] = None
+    # The scope of the `ipmz_` token the user authenticated with (#319),
+    # None for a cookie session or a service account.
+    token_scope: Optional[str] = None
 
 
 def get_context(
@@ -662,9 +707,11 @@ def get_context(
       - `Authorization: Bearer ipmzt_<token>` → tenant service account. The
         token names its tenant and role; no user, no membership lookup. 401
         if the token is unknown.
-      - anything else → delegate to `verify_jwt` (cookie session or `ipmz_`
-        user token), then apply the `X-Tenant-ID` membership logic exactly
-        as before: no header = personal scope; header present must be a UUID
+      - `Authorization: Bearer ipmz_<token>` → the user's API token,
+        through the same `resolve_api_token` as `verify_jwt`, so its scope
+        lands on the context;
+      - anything else → delegate to `verify_jwt` (cookie session).
+    Both user paths then apply the `X-Tenant-ID` membership logic: no header = personal scope; header present must be a UUID
         (400) naming a tenant the caller belongs to (403 otherwise)."""
     # ---- Tenant service-account token path (ipmzt_) ----
     if header_creds is not None and header_creds.credentials.startswith(
@@ -696,14 +743,27 @@ def get_context(
         request.state.audit_ctx = ctx
         return ctx
 
-    # ---- User path (cookie session or ipmz_ token), unchanged ----
-    user_data = verify_jwt(request, response, cookie_token, header_creds, session)
-    user_id: UUID = user_data["user_id"]
-    username: str = user_data["username"]
+    # ---- User path: an ipmz_ token (resolved here, to keep its scope) or
+    # whatever verify_jwt accepts (the cookie session) ----
+    token_scope: Optional[str] = None
+    if header_creds is not None and header_creds.credentials.startswith(
+        STATIC_TOKEN_PREFIX
+    ):
+        user, tok = resolve_api_token(request, session, header_creds.credentials)
+        user_id: UUID = user.id
+        username: str = user.username
+        token_scope = tok.scope
+    else:
+        user_data = verify_jwt(
+            request, response, cookie_token, header_creds, session
+        )
+        user_id = user_data["user_id"]
+        username = user_data["username"]
 
     if x_tenant_id is None:
         ctx = RequestContext(
-            user_id=user_id, username=username, tenant_id=None, role=None
+            user_id=user_id, username=username, tenant_id=None, role=None,
+            token_scope=token_scope,
         )
         request.state.audit_ctx = ctx
         return ctx
@@ -735,6 +795,7 @@ def get_context(
         username=username,
         tenant_id=tenant_id,
         role=membership.role,
+        token_scope=token_scope,
     )
     request.state.audit_ctx = ctx
     return ctx
@@ -744,9 +805,13 @@ def ctx_can_write(ctx: RequestContext) -> bool:
     """True when the caller may mutate resources in this scope.
 
     Personal scope is always writable (the owner). Tenant scope is writable
-    for every role except `viewer` (read-only)."""
-    from models import ROLE_VIEWER
+    for every role except `viewer` (read-only). A `read` API token never
+    writes — `resolve_api_token` already refused its non-safe request; this
+    keeps the answer right for a caller asking without writing."""
+    from models import API_TOKEN_SCOPE_READ, ROLE_VIEWER
 
+    if ctx.token_scope == API_TOKEN_SCOPE_READ:
+        return False
     if ctx.tenant_id is None:
         return True
     return ctx.role != ROLE_VIEWER

@@ -201,7 +201,9 @@ def test_regenerate_needs_a_totp_code_not_a_recovery_code(user_client):
 
 
 def test_api_token_cannot_manage_mfa(user_client, make_client):
-    tok = user_client.post("/api/users/me/api-token/reset").json()["token"]
+    tok = user_client.post(
+        "/api/users/me/api-tokens", json={"name": "ci", "scope": "read-write"}
+    ).json()["token"]
     c = make_client()
     c.headers["Authorization"] = f"Bearer {tok}"
     assert c.get("/api/sites").status_code == 200        # ordinary routes: fine

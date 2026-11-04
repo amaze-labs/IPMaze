@@ -82,3 +82,32 @@ def test_rebuilding_site_keeps_its_children(tmp_path):
     counts = {t: con.execute(f"SELECT count(*) FROM {t}").fetchone()[0] for t in ("site", "network", "network_appliance", "site_vpn")}
     con.close()
     assert counts == {"site": 2, "network": 1, "network_appliance": 1, "site_vpn": 1}
+
+
+def test_user_api_token_becomes_a_hashed_row(tmp_path):
+    """#319: the old `user.api_token` column becomes one `user_api_token`
+    row — hashed, read-write — and rebuilding `user` keeps what it owns."""
+    import hashlib
+
+    db = tmp_path / "tokens.db"
+    _alembic(db, "upgrade", "20854a26b29e")  # the revision before #319
+
+    con = sqlite3.connect(db)
+    user, idle = uuid.uuid4().hex, uuid.uuid4().hex
+    token = "ipmz_" + "x" * 39 + "a3f9"
+    _insert(con, "user", id=user, username="token-probe", api_token=token)
+    _insert(con, "user", id=idle, username="no-token-probe")
+    _insert(con, "site", id=uuid.uuid4().hex, name="A", user_id=user, latitude=0.0, longitude=0.0)
+    con.commit()
+    con.close()
+
+    _alembic(db, "upgrade", "head")
+
+    con = sqlite3.connect(db)
+    rows = con.execute("SELECT user_id, name, scope, token_hash, hint FROM user_api_token").fetchall()
+    cols = [r[1] for r in con.execute("PRAGMA table_info(user)")]
+    sites = con.execute("SELECT count(*) FROM site").fetchone()[0]
+    con.close()
+    assert rows == [(user, "API token", "read-write", hashlib.sha256(token.encode()).hexdigest(), "a3f9")]
+    assert "api_token" not in cols
+    assert sites == 1

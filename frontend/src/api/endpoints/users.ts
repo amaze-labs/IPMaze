@@ -1,5 +1,14 @@
+import { z } from "zod";
 import { apiFetch } from "@/api/client";
-import { User, UserSchema } from "@/api/schemas";
+import {
+  ApiToken,
+  ApiTokenCreate,
+  ApiTokenCreated,
+  ApiTokenCreatedSchema,
+  ApiTokenSchema,
+  User,
+  UserSchema,
+} from "@/api/schemas";
 
 export interface UserUpdateInput {
   username?: string;
@@ -42,20 +51,28 @@ export async function changePassword(input: PasswordChangeInput): Promise<void> 
   });
 }
 
-export interface ApiTokenResponse {
-  token: string | null;
+// Personal API tokens (#319) — browser session only (a token gets 403).
+export async function listApiTokens(): Promise<ApiToken[]> {
+  const data = await apiFetch<unknown>("/api/users/me/api-tokens");
+  return z.array(ApiTokenSchema).parse(data);
 }
 
-export async function getApiToken(): Promise<ApiTokenResponse> {
-  return apiFetch<ApiTokenResponse>("/api/users/me/api-token");
-}
-
-export async function resetApiToken(): Promise<ApiTokenResponse> {
-  return apiFetch<ApiTokenResponse>("/api/users/me/api-token/reset", {
+export async function createApiToken(input: ApiTokenCreate): Promise<ApiTokenCreated> {
+  const data = await apiFetch<unknown>("/api/users/me/api-tokens", {
     method: "POST",
+    json: input,
   });
+  return ApiTokenCreatedSchema.parse(data);
 }
 
-export async function revokeApiToken(): Promise<void> {
-  await apiFetch("/api/users/me/api-token", { method: "DELETE" });
+export async function renameApiToken(id: string, name: string): Promise<ApiToken> {
+  const data = await apiFetch<unknown>(`/api/users/me/api-tokens/${id}`, {
+    method: "PATCH",
+    json: { name },
+  });
+  return ApiTokenSchema.parse(data);
+}
+
+export async function revokeApiToken(id: string): Promise<void> {
+  await apiFetch(`/api/users/me/api-tokens/${id}`, { method: "DELETE" });
 }

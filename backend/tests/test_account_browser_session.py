@@ -8,7 +8,9 @@ import pytest
 
 @pytest.fixture
 def token_client(user_client, make_client):
-    tok = user_client.post("/api/users/me/api-token/reset").json()["token"]
+    tok = user_client.post(
+        "/api/users/me/api-tokens", json={"name": "ci", "scope": "read-write"}
+    ).json()["token"]
     c = make_client()
     c.headers["Authorization"] = f"Bearer {tok}"
     return c
@@ -44,13 +46,14 @@ def test_a_token_can_still_edit_the_rest_of_the_profile(user_client, token_clien
     assert _me(user_client)["full_name"] == "Alice Example"
 
 
-def test_a_token_cannot_replace_or_revoke_itself(user_client, token_client):
-    before = user_client.get("/api/users/me/api-token").json()["token"]
-    assert token_client.post("/api/users/me/api-token/reset").status_code == 403
-    assert token_client.delete("/api/users/me/api-token").status_code == 403
-    assert user_client.get("/api/users/me/api-token").json()["token"] == before
+def test_a_token_cannot_mint_or_revoke_tokens(user_client, token_client):
+    (tok,) = user_client.get("/api/users/me/api-tokens").json()
+    r = token_client.post("/api/users/me/api-tokens", json={"name": "x", "scope": "read-write"})
+    assert r.status_code == 403
+    assert token_client.delete(f"/api/users/me/api-tokens/{tok['id']}").status_code == 403
+    assert [t["id"] for t in user_client.get("/api/users/me/api-tokens").json()] == [tok["id"]]
     # The browser session still can.
-    assert user_client.post("/api/users/me/api-token/reset").status_code == 200
+    assert user_client.delete(f"/api/users/me/api-tokens/{tok['id']}").status_code == 200
 
 
 def test_a_token_cannot_delete_the_account(user_client, token_client):

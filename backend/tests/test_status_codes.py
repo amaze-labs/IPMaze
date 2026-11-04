@@ -20,6 +20,7 @@ CREATES = {
     ("post", "/api/interfaces/{interface_id}/link"),
     ("post", "/api/interfaces/{vm_interface_id}/bridge"),
     ("post", "/api/appliances/{appliance_id}/ports/{port_id}/link"),
+    ("post", "/api/users/me/api-tokens"),
     ("post", "/api/tenants"),
     ("post", "/api/personal/convert-to-tenant"),
     ("post", "/api/tenants/{tenant_id}/members"),

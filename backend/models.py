@@ -42,6 +42,12 @@ ALLOWED_TENANT_ROLES = {ROLE_ADMIN, ROLE_MANAGER, ROLE_VIEWER}
 # plane (membership / token management). The widest a token can go is
 # `manager` (read + write); `viewer` is read-only.
 ALLOWED_TOKEN_ROLES = {ROLE_MANAGER, ROLE_VIEWER}
+# Scopes of a user's personal `ipmz_` API token (#319). `read` is refused on
+# every non-safe method, whatever the route; `read-write` is the user's own
+# power, capped by their role in a workspace.
+API_TOKEN_SCOPE_READ = "read"
+API_TOKEN_SCOPE_READ_WRITE = "read-write"
+API_TOKEN_SCOPES = {API_TOKEN_SCOPE_READ, API_TOKEN_SCOPE_READ_WRITE}
 
 ALLOWED_BANDS = {"2.4 Ghz", "5 Ghz", "6 Ghz"}
 ALLOWED_SECURITY = {"WEP", "WPA", "WPA2", "WPA3", "WPA2/WPA3"}
@@ -460,13 +466,6 @@ class User(UserBase, table=True):
     oidc_sub: Optional[str] = Field(
         default=None, index=True, unique=True, max_length=255
     )
-    # Static API token for header-only auth. Stored in cleartext on
-    # purpose: the user can read it back from Settings to paste into
-    # CURL / scripts / CLIs. Indexed + unique so a lookup by header
-    # value is O(1) and two users can never collide on the same token.
-    api_token: Optional[str] = Field(
-        default=None, index=True, unique=True, max_length=64
-    )
     # The workspace the user lands in on login: NULL = Personal scope, else a
     # tenant they belong to. Validated at write time (must be a current
     # membership); `ondelete=SET NULL` means a deleted tenant — or a revoked
@@ -496,9 +495,8 @@ class User(UserBase, table=True):
         default=0, nullable=False, sa_column_kwargs={"server_default": "0"}
     )
     # ---- Two-factor authentication (local users only; see mfa.py) ----
-    # base32 TOTP secret. Cleartext on purpose — same posture as api_token:
-    # encrypting it under SECRET_KEY would turn a key rotation into a
-    # lockout of every enrolled user. Set with mfa_enabled=False means the
+    # base32 TOTP secret. Cleartext on purpose: encrypting it under
+    # SECRET_KEY would turn a key rotation into a lockout of every enrolled user. Set with mfa_enabled=False means the
     # enrolment is pending (QR shown, code not yet confirmed).
     mfa_secret: Optional[str] = Field(default=None, max_length=64)
     mfa_enabled: bool = Field(
@@ -685,8 +683,8 @@ class MemberRoleUpdate(BaseModel):
 # Lets automation (CI, scripts, agents) act inside a tenant without a user
 # account. Resources created via a token have `user_id IS NULL` and an audit
 # pointer (`created_by_token_id`) back to the token row. Stored in cleartext
-# on purpose, exactly like `User.api_token` — the UI shows it once and lets
-# the admin copy it.
+# on purpose — the admin can read it back from the workspace settings.
+# (A user's personal `ipmz_` tokens are hashed: `UserApiToken`.)
 # =====================================================================
 
 class TenantToken(SQLModel, table=True):
@@ -3567,8 +3565,57 @@ class MfaDisableRequest(BaseModel):
     code: str = Field(min_length=1, max_length=32)
 
 
-class ApiTokenResponse(BaseModel):
-    token: Optional[str] = None
+# =====================================================================
+# USER API TOKEN — a user's personal `ipmz_` credentials (#319), several
+# per user, each named and scoped `read` or `read-write`. Only the SHA-256
+# of the token is stored: it is 256-bit random, so a slow hash buys nothing
+# and would cost every request. The token is shown once, at creation.
+# =====================================================================
+
+class UserApiToken(SQLModel, table=True):
+    __tablename__ = "user_api_token"
+    id: UUID = Field(default_factory=uuid4, primary_key=True)
+    user_id: UUID = Field(foreign_key="user.id", index=True, ondelete="CASCADE")
+    name: str = Field(max_length=NAME_MAX)
+    scope: str = Field(max_length=10)
+    # SHA-256 hex of the token — the lookup key.
+    token_hash: str = Field(index=True, unique=True, max_length=64)
+    # Last 4 characters, to tell tokens apart in the list (`ipmz_…a3f9`).
+    hint: str = Field(max_length=8)
+    created_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
+    # Written at most once a minute (dependencies.resolve_api_token).
+    last_used_at: Optional[datetime] = Field(default=None, sa_type=UtcDateTime)
+
+
+class UserApiTokenCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=NAME_MAX)
+    scope: str
+
+    @field_validator("scope")
+    @classmethod
+    def _validate_scope(cls, v):
+        if v not in API_TOKEN_SCOPES:
+            raise ValueError(f"scope must be one of {sorted(API_TOKEN_SCOPES)}")
+        return v
+
+
+class UserApiTokenUpdate(BaseModel):
+    """Rename only: a different scope is a new token (#319)."""
+    name: str = Field(min_length=1, max_length=NAME_MAX)
+
+
+class UserApiTokenRead(BaseModel):
+    id: UUID
+    name: str
+    scope: str
+    hint: str
+    created_at: datetime
+    last_used_at: Optional[datetime] = None
+
+
+class UserApiTokenCreated(UserApiTokenRead):
+    # The token itself, in this response only.
+    token: str
 
 
 # =====================================================================

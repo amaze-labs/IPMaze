@@ -62,7 +62,7 @@ export function SiteSpeedtestAgentSection({
           <div className="flex flex-col gap-1.5">
             <p className="text-xs text-default-400">
               Optional. Run the <span className="font-mono">ipmaze-speedtest</span> sidecar on this site's network with
-              a static API token from Settings, and the site gets its link speed, ping and public IP:
+              a read-write API token from Settings, and the site gets its link speed, ping and public IP:
             </p>
             {/* The block copies itself, glyph in its corner (#205). */}
             <CopyableBlock value={env} kind="agent environment" className="rounded-lg bg-content2/70 py-1.5 pl-2.5 pr-8 hover:bg-content2">

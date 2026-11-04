@@ -15,7 +15,6 @@ import {
   Monitor,
   Moon,
   Palette,
-  RotateCw,
   ShieldCheck,
   Sun,
   Trash2,
@@ -27,9 +26,6 @@ import { useAuth } from "@/auth/AuthContext";
 import { useTenant } from "@/auth/TenantContext";
 import {
   changePassword,
-  getApiToken,
-  resetApiToken,
-  revokeApiToken,
   updateUser,
 } from "@/api/endpoints/users";
 import { getPasswordPolicy } from "@/api/endpoints/auth";
@@ -37,6 +33,7 @@ import { allOk, checkPassword, type PolicyCheck } from "@/auth/passwordPolicy";
 import { exportAll, importAll } from "@/api/endpoints/transfer";
 import { deletePersonalWorkspace } from "@/api/endpoints/workspace";
 import { ConvertToTenantModal } from "@/components/layout/ConvertToTenantModal";
+import { ApiTokensSection } from "@/components/settings/ApiTokensSection";
 import { MfaSection } from "@/components/settings/MfaSection";
 import {
   type SettingsTab,
@@ -47,7 +44,6 @@ import {
 import { PasswordChecklist } from "@/components/auth/PasswordChecklist";
 import { ApiError } from "@/api/client";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
-import { CopyableValue } from "@/components/common/CopyableValue";
 import {
   ACCENT_PRESETS,
   type ThemePreference,
@@ -73,9 +69,6 @@ import {
 } from "@/components/ui/Modal";
 import { Tooltip } from "@/components/ui/Tooltip";
 
-/** The API token while hidden: its length is not a secret worth keeping. */
-const TOKEN_MASK = "•".repeat(24);
-
 interface SettingsModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -88,7 +81,7 @@ interface SettingsModalProps {
 const TABS: readonly SettingsTab[] = [
   { id: "profile", label: "Profile", icon: UserIcon },
   { id: "security", label: "Security", icon: ShieldCheck },
-  { id: "api-token", label: "API token", icon: Key },
+  { id: "api-token", label: "API tokens", icon: Key },
   { id: "appearance", label: "Appearance", icon: Palette },
   { id: "data", label: "Data", icon: Database },
 ];
@@ -190,12 +183,6 @@ export function SettingsModal({
   // Convert-personal-to-tenant modal.
   const [showConvertToTenant, setShowConvertToTenant] = useState(false);
 
-  // API token state
-  const [showToken, setShowToken] = useState(false);
-  const [tokenError, setTokenError] = useState<string | null>(null);
-  const [showResetTokenConfirm, setShowResetTokenConfirm] = useState(false);
-  const [showRevokeTokenConfirm, setShowRevokeTokenConfirm] = useState(false);
-
   // Reset every transient piece of state when the modal opens.
   useEffect(() => {
     if (isOpen && user) {
@@ -219,10 +206,6 @@ export function SettingsModal({
       setShowDeletePersonalConfirm(false);
       setPersonalDeleted(false);
       setShowConvertToTenant(false);
-      setShowToken(false);
-      setTokenError(null);
-      setShowResetTokenConfirm(false);
-      setShowRevokeTokenConfirm(false);
     }
     // On open only: a refresh() of the user (below, and after a Data
     // action) must not wipe a result line that is still on screen.
@@ -234,46 +217,6 @@ export function SettingsModal({
   useEffect(() => {
     if (isOpen) void refresh();
   }, [isOpen, refresh]);
-
-  // ---- API token (load + reset + revoke) -----------------------------
-  const tokenQuery = useQuery({
-    queryKey: ["api-token"],
-    queryFn: getApiToken,
-    enabled: isOpen,
-    staleTime: 0,
-  });
-
-  const resetTokenMutation = useMutation({
-    meta: { errorToast: false }, // shown under its own section (#287)
-    mutationFn: resetApiToken,
-    onSuccess: (data) => {
-      setTokenError(null);
-      // Surface the new value in cleartext so the user can copy
-      // immediately without another reveal click.
-      setShowToken(true);
-      setShowResetTokenConfirm(false);
-      queryClient.setQueryData(["api-token"], data);
-    },
-    onError: (err) => {
-      setTokenError(err instanceof Error ? err.message : "Token reset failed.");
-    },
-  });
-
-  const revokeTokenMutation = useMutation({
-    meta: { errorToast: false }, // shown under its own section (#287)
-    mutationFn: revokeApiToken,
-    onSuccess: () => {
-      setTokenError(null);
-      setShowToken(false);
-      setShowRevokeTokenConfirm(false);
-      queryClient.setQueryData(["api-token"], { token: null });
-    },
-    onError: (err) => {
-      setTokenError(
-        err instanceof Error ? err.message : "Token revoke failed.",
-      );
-    },
-  });
 
   // ---- Account update ------------------------------------------------
   const accountMutation = useMutation({
@@ -1085,87 +1028,9 @@ export function SettingsModal({
                   </SettingsPanel>
                 )}
 
-                {/* =========================== API TOKEN =========================== */}
+                {/* =========================== API TOKENS (#319) ==================== */}
                 <SettingsPanel id="api-token">
-                  <ModalSection title="API token">
-                    <p className="-mt-2 text-xs leading-relaxed text-default-500">
-                      Use this token in the{" "}
-                      <code className="font-mono text-default-400">
-                        Authorization: Bearer
-                      </code>{" "}
-                      header to call the IPMaze API from scripts and CLIs.
-                    </p>
-
-                    {tokenError && (
-                      <p className="text-[11px] text-danger">
-                        {tokenError}
-                      </p>
-                    )}
-
-                    {tokenQuery.isLoading ? (
-                      <p className="text-xs italic text-default-500">
-                        Loading token…
-                      </p>
-                    ) : tokenQuery.data?.token ? (
-                      <div className="space-y-2.5">
-                        {/* The token copies itself, masked or not, glyph
-                            after it (#205); the eye only shows it. */}
-                        <div className="flex h-9 items-center gap-2 rounded-xl border border-[var(--field-border)] bg-[var(--field-background)] px-3">
-                          <span className="min-w-0 flex-1">
-                            <CopyableValue
-                              value={tokenQuery.data.token}
-                              kind="API token"
-                              secret
-                              className="font-mono text-xs tracking-tight hover:text-foreground">
-                              {showToken ? tokenQuery.data.token : TOKEN_MASK}
-                            </CopyableValue>
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => setShowToken((v) => !v)}
-                            className="shrink-0 transition-colors text-default-400 hover:text-foreground"
-                            aria-label={showToken ? "Hide token" : "Show token"}>
-                            {showToken ? <EyeOff size={14} /> : <Eye size={14} />}
-                          </button>
-                        </div>
-
-                        <div className="flex flex-wrap gap-2">
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            startContent={<RotateCw size={12} />}
-                            className="font-medium"
-                            isLoading={resetTokenMutation.isPending}
-                            onPress={() => setShowResetTokenConfirm(true)}>
-                            Reset
-                          </Button>
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            startContent={<Trash2 size={12} />}
-                            className="font-medium text-danger"
-                            isLoading={revokeTokenMutation.isPending}
-                            onPress={() => setShowRevokeTokenConfirm(true)}>
-                            Revoke
-                          </Button>
-                        </div>
-                      </div>
-                    ) : (
-                      // No token yet: the button alone says so.
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        startContent={<Key size={14} />}
-                        className="self-start font-medium"
-                        isLoading={resetTokenMutation.isPending}
-                        onPress={() => resetTokenMutation.mutate()}>
-                        Generate token
-                      </Button>
-                    )}
-                  </ModalSection>
+                  <ApiTokensSection />
                 </SettingsPanel>
 
                 {/* ========================= APPEARANCE ========================= */}
@@ -1451,42 +1316,6 @@ export function SettingsModal({
         variant="danger"
         icon={<Upload size={18} strokeWidth={2} />}
         isLoading={importMutation.isPending}
-      />
-
-      <ConfirmDialog
-        isOpen={showResetTokenConfirm}
-        onClose={() => setShowResetTokenConfirm(false)}
-        onConfirm={() => resetTokenMutation.mutate()}
-        title="Reset API token?"
-        description={
-          <>
-            Any scripts using the current token will stop working as soon as the
-            new one is issued. This cannot be undone.
-          </>
-        }
-        confirmLabel="Reset token"
-        cancelLabel="Cancel"
-        variant="warning"
-        icon={<RotateCw size={18} strokeWidth={2} />}
-        isLoading={resetTokenMutation.isPending}
-      />
-
-      <ConfirmDialog
-        isOpen={showRevokeTokenConfirm}
-        onClose={() => setShowRevokeTokenConfirm(false)}
-        onConfirm={() => revokeTokenMutation.mutate()}
-        title="Revoke API token?"
-        description={
-          <>
-            Any scripts using this token will stop working immediately. You can
-            generate a new one later.
-          </>
-        }
-        confirmLabel="Revoke"
-        cancelLabel="Cancel"
-        variant="danger"
-        icon={<Trash2 size={18} strokeWidth={2} />}
-        isLoading={revokeTokenMutation.isPending}
       />
 
       <ConfirmDialog

@@ -72,6 +72,30 @@ export const TenantTokenCreateSchema = z.object({
   role: z.enum(TOKEN_ROLES),
 });
 
+// A user's personal `ipmz_` API token (#319). Only its hash is stored: the
+// token itself is in the create response, once. Mirrors API_TOKEN_SCOPES.
+export const API_TOKEN_SCOPES = ["read", "read-write"] as const;
+export type ApiTokenScope = (typeof API_TOKEN_SCOPES)[number];
+
+export const ApiTokenSchema = z.object({
+  id: z.string().uuid(),
+  name: z.string(),
+  scope: z.enum(API_TOKEN_SCOPES),
+  hint: z.string(),
+  created_at: z.string(),
+  last_used_at: z.string().nullable(),
+});
+export const ApiTokenCreatedSchema = ApiTokenSchema.extend({ token: z.string() });
+
+export const ApiTokenCreateSchema = z.object({
+  name: z.string().trim().min(1, "Name is required").max(120, "Max 120 characters"),
+  scope: z.enum(API_TOKEN_SCOPES),
+});
+
+export type ApiToken = z.infer<typeof ApiTokenSchema>;
+export type ApiTokenCreated = z.infer<typeof ApiTokenCreatedSchema>;
+export type ApiTokenCreate = z.infer<typeof ApiTokenCreateSchema>;
+
 export type Tenant = z.infer<typeof TenantSchema>;
 export type TenantWithRole = z.infer<typeof TenantWithRoleSchema>;
 export type TenantMember = z.infer<typeof TenantMemberSchema>;

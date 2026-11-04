@@ -5,9 +5,9 @@ The routers (routers/mfa.py and the /api/login branch in routers/users.py)
 call these. `_now()` is the single clock, so tests can freeze it.
 
 Storage contract (columns on `User`, see models.py):
-  - `mfa_secret`          base32 TOTP secret (cleartext — same posture as
-                          api_token; encrypting under SECRET_KEY would turn
-                          a key rotation into a lockout of every user).
+  - `mfa_secret`          base32 TOTP secret (cleartext: encrypting it
+                          under SECRET_KEY would turn a key rotation into
+                          a lockout of every user).
                           Set with mfa_enabled=False ⇒ enrolment pending.
   - `mfa_recovery_codes`  JSON list of SHA-256 hex digests of the UNUSED
                           recovery codes. Codes are 50 bits of entropy, so
