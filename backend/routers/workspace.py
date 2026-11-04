@@ -28,7 +28,7 @@ from models import (
     User,
     Wifi,
 )
-from dependencies import get_session, verify_jwt
+from dependencies import get_session, verify_jwt, workspace_admin_session
 from audit import record_audit, request_fields
 from logging_config import get_logger
 from routers._personal import personal_workspace_is_empty
@@ -42,7 +42,10 @@ log = get_logger("workspace")
 router = APIRouter(dependencies=[Depends(verify_jwt)], tags=["workspace"])
 
 
-@router.delete("/api/personal")
+@router.delete(
+    "/api/personal",
+    dependencies=[Depends(workspace_admin_session)],
+)
 def delete_personal_workspace(
     request: Request,
     session: Session = Depends(get_session),
@@ -93,7 +96,12 @@ def delete_personal_workspace(
     return {"status": "ok", "deleted_scope": "personal"}
 
 
-@router.post("/api/personal/convert-to-tenant", status_code=201, response_model=TenantRead)
+@router.post(
+    "/api/personal/convert-to-tenant",
+    status_code=201,
+    response_model=TenantRead,
+    dependencies=[Depends(workspace_admin_session)],
+)
 def convert_personal_to_tenant(
     payload: TenantCreate,
     request: Request,
@@ -155,7 +163,10 @@ def convert_personal_to_tenant(
     return tenant
 
 
-@router.post("/api/tenants/{tenant_id}/convert-to-personal")
+@router.post(
+    "/api/tenants/{tenant_id}/convert-to-personal",
+    dependencies=[Depends(workspace_admin_session)],
+)
 def convert_tenant_to_personal(
     tenant_id: UUID,
     request: Request,

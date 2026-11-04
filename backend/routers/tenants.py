@@ -28,7 +28,13 @@ from models import (
     build_gravatar_url,
     normalize_email_address,
 )
-from dependencies import get_session, verify_jwt, generate_tenant_token, hash_api_token
+from dependencies import (
+    generate_tenant_token,
+    get_session,
+    hash_api_token,
+    verify_jwt,
+    workspace_admin_session,
+)
 from audit import record_audit, request_fields
 
 # Every endpoint requires an authenticated caller. Note: tenant-management
@@ -220,7 +226,11 @@ def update_tenant(
     return tenant
 
 
-@router.delete("/api/tenants/{tenant_id}", tags=["tenants"])
+@router.delete(
+    "/api/tenants/{tenant_id}",
+    tags=["tenants"],
+    dependencies=[Depends(workspace_admin_session)],
+)
 def delete_tenant(
     tenant_id: UUID,
     request: Request,
@@ -279,6 +289,7 @@ def list_members(
     "/api/tenants/{tenant_id}/members", status_code=201,
     response_model=TenantMemberRead,
     tags=["tenants"],
+    dependencies=[Depends(workspace_admin_session)],
 )
 def add_member(
     tenant_id: UUID,
@@ -352,6 +363,7 @@ def add_member(
     "/api/tenants/{tenant_id}/members/{member_user_id}",
     response_model=TenantMemberRead,
     tags=["tenants"],
+    dependencies=[Depends(workspace_admin_session)],
 )
 def update_member_role(
     tenant_id: UUID,
@@ -406,7 +418,8 @@ def update_member_role(
 
 
 @router.delete(
-    "/api/tenants/{tenant_id}/members/{member_user_id}", tags=["tenants"]
+    "/api/tenants/{tenant_id}/members/{member_user_id}", tags=["tenants"],
+    dependencies=[Depends(workspace_admin_session)],
 )
 def remove_member(
     tenant_id: UUID,
@@ -472,6 +485,7 @@ def _load_token(
     "/api/tenants/{tenant_id}/tokens", status_code=201,
     response_model=TenantTokenCreated,
     tags=["tenants"],
+    dependencies=[Depends(workspace_admin_session)],
 )
 def create_token(
     tenant_id: UUID,
@@ -514,6 +528,7 @@ def create_token(
     "/api/tenants/{tenant_id}/tokens",
     response_model=list[TenantTokenRead],
     tags=["tenants"],
+    dependencies=[Depends(workspace_admin_session)],
 )
 def list_tokens(
     tenant_id: UUID,
@@ -535,6 +550,7 @@ def list_tokens(
     "/api/tenants/{tenant_id}/tokens/{token_id}",
     response_model=TenantTokenRead,
     tags=["tenants"],
+    dependencies=[Depends(workspace_admin_session)],
 )
 def update_token(
     tenant_id: UUID,
@@ -561,7 +577,8 @@ def update_token(
 
 
 @router.delete(
-    "/api/tenants/{tenant_id}/tokens/{token_id}", tags=["tenants"]
+    "/api/tenants/{tenant_id}/tokens/{token_id}", tags=["tenants"],
+    dependencies=[Depends(workspace_admin_session)],
 )
 def revoke_token(
     tenant_id: UUID,

@@ -131,8 +131,9 @@ curl -H "Authorization: Bearer ipmz_…" https://ipmaze.example.com/api/sites
   revoke it from the same place. It works in both authentication modes. It
   reaches your data, not your account: creating, listing or revoking tokens,
   changing the email or username, the two-factor settings or deleting the
-  account need a browser session, so a token that leaks with a script can't
-  take the account over.
+  account need a browser session, and so does administering a workspace
+  (members and roles, service tokens, deleting or converting it). A token
+  that leaks with a script can't take the account or a workspace over.
 - **Service token** (`ipmzt_…`) — created in a shared workspace's settings
   under *Service accounts & API tokens*, with the role `manager` (read and
   write) or `viewer` (read only). It belongs to the workspace, not to a

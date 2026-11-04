@@ -657,6 +657,19 @@ def require_browser_session(request: Request, detail: str) -> None:
         )
 
 
+def workspace_admin_session(
+    request: Request, user_data: dict = Depends(verify_jwt)
+) -> None:
+    """Route dependency for workspace administration (#325): membership,
+    service tokens, deleting or converting a workspace. A browser session
+    only — an `ipmz_` token reaches data, never who can get in. After
+    `verify_jwt`, so a bad credential is still a (throttled) 401."""
+    require_browser_session(
+        request,
+        "Workspace administration requires a browser session, not an API token",
+    )
+
+
 # ---------------------------------------------------------------------
 # Request context — tenant scoping layer
 # ---------------------------------------------------------------------
