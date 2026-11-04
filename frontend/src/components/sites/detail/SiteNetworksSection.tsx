@@ -1,12 +1,14 @@
 import { useMemo } from "react";
 import { Link } from "react-router-dom";
 import { ChevronRight, Route } from "lucide-react";
+import { Trans, useTranslation } from "react-i18next";
 
 import type { Network, NetworkUsage, Overlay, SiteOverviewOverlayRoute } from "@/api/schemas";
 import { advertisedNetworkIds, deriveSupernets, overlayNetworkIds, supernetOwners, type RouteLike } from "@/lib/overlaySupernets";
 import { parseSubnet } from "@/lib/subnet";
 import { aggregateUsage, isFull, usedOf, utilizationPercent, utilizationTone } from "@/lib/utilization";
-import { cn, plural, pluralWord } from "@/lib/utils";
+import { cn } from "@/lib/utils";
+import { locale } from "@/i18n";
 import { OpenInLink, RetryNote } from "./parts";
 import { Section, tableHead } from "@/components/common/Section";
 
@@ -50,6 +52,7 @@ const GRID = "@3xl:grid @3xl:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)_17.5rem_8
 function Row({ network, usage, nested, routeNames, isOverlay }: {
   network: Network; usage?: NetworkUsage; nested: boolean; routeNames: string[]; isOverlay: boolean;
 }) {
+  const { t } = useTranslation("sites");
   const x = usageOf(usage);
   return (
     <Link
@@ -64,17 +67,17 @@ function Row({ network, usage, nested, routeNames, isOverlay }: {
       <span className="flex min-w-0 flex-wrap items-center gap-1.5">
         <span className="font-mono text-[13px] font-medium tabular-nums transition-colors group-hover:text-link">{network.subnet}</span>
         {network.vlan != null && (
-          <span className={cn(PILL, "border-foreground/[0.1] font-mono tabular-nums text-default-400")}>VLAN {network.vlan}</span>
+          <span className={cn(PILL, "border-foreground/[0.1] font-mono tabular-nums text-default-400")}>{t("networks.vlan", { vlan: network.vlan })}</span>
         )}
-        {isOverlay && <span className={cn(PILL, "border-secondary/40 text-secondary")}>overlay</span>}
+        {isOverlay && <span className={cn(PILL, "border-secondary/40 text-secondary")}>{t("networks.overlayPill")}</span>}
         {/* Same tones as the Networks list row: overlay = secondary, advertised = accent. */}
         {routeNames.map((name) => (
-          <span key={name} className={cn(PILL, "border-primary/40 text-primary")} title={`Advertised on ${name}: exact match, so the route points at this network`}>
+          <span key={name} className={cn(PILL, "border-primary/40 text-primary")} title={t("networks.advertisedTitle", { name })}>
             <Route size={10} aria-hidden />
-            advertised · {name}
+            {t("networks.advertised", { name })}
           </span>
         ))}
-        {x?.full && <span className={cn(PILL, "border-danger/40 bg-danger/10 text-danger")}>Full</span>}
+        {x?.full && <span className={cn(PILL, "border-danger/40 bg-danger/10 text-danger")}>{t("networks.full")}</span>}
       </span>
       {/* No description: no line (the grid keeps its empty cell). */}
       {network.description ? (
@@ -91,25 +94,25 @@ function Row({ network, usage, nested, routeNames, isOverlay }: {
         </span>
         <span className="flex shrink-0 items-baseline gap-1.5 @3xl:gap-2.5">
           <span className="font-mono text-xs tabular-nums text-default-500 @3xl:min-w-[4.5rem]">
-            {x ? `${x.used.toLocaleString()}/${x.usable.toLocaleString()}` : "—"}
+            {x ? `${x.used.toLocaleString(locale())}/${x.usable.toLocaleString(locale())}` : "—"}
           </span>
           {x && <span className="font-mono text-[11px] tabular-nums text-default-400 @3xl:w-9 @3xl:text-right">{x.pct}%</span>}
         </span>
       </span>
       <span className="font-mono tabular-nums">
-        <span className="mr-1.5 font-sans text-[11px] text-default-400 @3xl:hidden">next free</span>
+        <span className="mr-1.5 font-sans text-[11px] text-default-400 @3xl:hidden">{t("networks.nextFreeShort")}</span>
         {!usage ? (
           <span className="text-default-400">—</span>
         ) : usage.next_ip ? (
           usage.next_ip
         ) : isFull(usage) ? (
-          <span className="font-sans text-danger">none</span>
+          <span className="font-sans text-danger">{t("networks.none")}</span>
         ) : (
           <span
             className="font-sans text-default-400"
-            title={`No static address left · ${usage.dhcp_free.toLocaleString()} DHCP ${pluralWord(usage.dhcp_free, "lease")} available`}
+            title={t("networks.dhcpOnlyTitle", { count: usage.dhcp_free, n: usage.dhcp_free.toLocaleString(locale()) })}
           >
-            DHCP only
+            {t("networks.dhcpOnly")}
           </span>
         )}
       </span>
@@ -129,6 +132,7 @@ type Item = { kind: "super"; key: string; subnet: string; overlayName: string; c
  * networks, unless a read failed.
  */
 export function SiteNetworksSection({ siteId, networks, usageById, overlayRoutes, overlays, error }: SiteNetworksSectionProps) {
+  const { t } = useTranslation(["sites", "common"]);
   const { items, rows, routeNamesById, overlayIds } = useMemo(() => {
     const rows = networks
       .filter((n) => n.site_id === siteId)
@@ -182,45 +186,70 @@ export function SiteNetworksSection({ siteId, networks, usageById, overlayRoutes
       onRetry={error.onRetry}
       className="mb-2 text-xs text-default-500"
     >
-      <span className="text-danger">Couldn&apos;t load {error.what}</span>
+      <span className="text-danger">{t("networks.loadError", { what: error.what })}</span>
     </RetryNote>
   );
-  if (rows.length === 0) return error ? <Section title="Networks" className="mb-[18px]">{errorNote}</Section> : null;
+  if (rows.length === 0) return error ? <Section title={t("common:entities.networks")} className="mb-[18px]">{errorNote}</Section> : null;
   const usages = rows.map((n) => usageById.get(n.id)).filter((u): u is NetworkUsage => u != null);
   const agg = aggregateUsage(usages);
   const full = rows.filter((n) => usageOf(usageById.get(n.id))?.full).map((n) => n.subnet);
 
   return (
     <Section
-      title="Networks"
+      title={t("common:entities.networks")}
       className="@container mb-[18px]"
       right={
         <span className="flex items-center gap-3">
           <span className="max-sm:hidden">
-            <span className="font-mono tabular-nums">{agg.used.toLocaleString()}/{agg.usable.toLocaleString()}</span> used · {agg.percent}%
-            {full.length > 0 && <span className="text-danger"> · <span className="font-mono">{full.join(", ")}</span> full</span>}
+            <Trans
+              t={t}
+              i18nKey="networks.usedSummary"
+              values={{ used: agg.used.toLocaleString(locale()), usable: agg.usable.toLocaleString(locale()), pct: agg.percent }}
+              components={{ mono: <span className="font-mono tabular-nums" /> }}
+            />
+            {full.length > 0 && (
+              <span className="text-danger">
+                <Trans
+                  t={t}
+                  i18nKey="networks.fullSummary"
+                  values={{ subnets: full.join(", ") }}
+                  components={{ mono: <span className="font-mono" /> }}
+                />
+              </span>
+            )}
           </span>
-          <OpenInLink to={`/networks?site=${siteId}`}>Open in Networks</OpenInLink>
+          <OpenInLink to={`/networks?site=${siteId}`}>{t("networks.openNetworks")}</OpenInLink>
           <span className="font-mono tabular-nums">{rows.length}</span>
         </span>
       }
     >
       {errorNote}
       <div className={cn(GRID, tableHead, "hidden pb-1.5 @3xl:grid")}>
-        <span>Subnet</span><span>Description</span><span>Utilization</span><span>Next free</span><span />
+        <span>{t("common:fields.subnet")}</span>
+        <span>{t("common:fields.description")}</span>
+        <span>{t("networks.columns.utilization")}</span>
+        <span>{t("networks.columns.nextFree")}</span>
+        <span />
       </div>
       <div>
         {items.map((it) =>
           it.kind === "super" ? (
             <div
               key={`super:${it.key}`}
-              title={`Advertised by ${it.overlayName}. Not a network: matched by containment.`}
+              title={t("networks.supernetTitle", { name: it.overlayName })}
               className="flex flex-wrap items-center gap-x-2 gap-y-0.5 border-t border-foreground/[0.06] py-1.5 text-xs text-default-400 first:border-t-0 @3xl:first:border-t"
             >
               <Route size={13} aria-hidden className="text-secondary" />
               <span className="font-mono tabular-nums text-default-500">{it.subnet}</span>
-              <span>supernet · advertised on <span className="font-medium text-default-500">{it.overlayName}</span></span>
-              <span>· {plural(it.count, "network")} inside · matched by containment, not a Network row</span>
+              <span>
+                <Trans
+                  t={t}
+                  i18nKey="networks.supernet"
+                  values={{ name: it.overlayName }}
+                  components={{ b: <span className="font-medium text-default-500" /> }}
+                />
+              </span>
+              <span>{t("networks.supernetInside", { networks: t("common:counts.networks", { count: it.count }) })}</span>
             </div>
           ) : (
             <Row
@@ -235,11 +264,11 @@ export function SiteNetworksSection({ siteId, networks, usageById, overlayRoutes
         )}
       </div>
       <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-foreground/[0.06] pt-3 text-[11px] text-default-400">
-        <span className="inline-flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-[3px] bg-success" />used</span>
-        <span className="inline-flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-[3px] bg-secondary/40" />DHCP leases free</span>
-        <span className="inline-flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-[3px] bg-content3" />free</span>
+        <span className="inline-flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-[3px] bg-success" />{t("networks.legend.used")}</span>
+        <span className="inline-flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-[3px] bg-secondary/40" />{t("networks.legend.dhcpFree")}</span>
+        <span className="inline-flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-[3px] bg-content3" />{t("networks.legend.free")}</span>
         {/* Flush left once the legend wraps; pushed right only when it fits. */}
-        <span className="@3xl:ml-auto">sorted by address · bar turns amber at 85%, red when full</span>
+        <span className="@3xl:ml-auto">{t("networks.legend.note")}</span>
       </div>
     </Section>
   );

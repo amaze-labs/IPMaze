@@ -12,6 +12,7 @@ import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { Spinner } from "@heroui/react";
 import { ArrowRight, MapPin, Network as NetworkIcon, Plus, RefreshCw, Router, Server, Waypoints, Wifi } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 import { APPLIANCES_OVERVIEW_KEY, listAppliancesOverview } from "@/api/endpoints/appliances";
 import { listHostsOverview } from "@/api/endpoints/hosts";
@@ -27,14 +28,16 @@ import { SiteFormModal } from "@/components/sites/SiteFormModal";
 import { section } from "@/components/common/Section";
 import { computeGaps, gapObjects } from "@/lib/gaps";
 import { utilizationPercent } from "@/lib/utilization";
-import { cn, plural } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 import { usePageTitle } from "@/lib/pageTitle";
+import { locale } from "@/i18n";
 
 const HomeMap = lazy(() => import("@/components/home/HomeMap").then((m) => ({ default: m.HomeMap })));
 
 const MAP_BOX = "h-[300px] overflow-hidden sm:h-[420px]";
 
 export function HomePage() {
+  const { t } = useTranslation(["home", "sites", "common"]);
   usePageTitle();
   const { canWrite } = useTenant();
   const [createOpen, setCreateOpen] = useState(false);
@@ -51,7 +54,7 @@ export function HomePage() {
   const wifiListQ = useQuery({ queryKey: ["wifis"], queryFn: listWifis });
 
   const sites = useMemo(
-    () => [...(sitesQ.data ?? [])].sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" })),
+    () => [...(sitesQ.data ?? [])].sort((a, b) => a.name.localeCompare(b.name, locale(), { sensitivity: "base" })),
     [sitesQ.data]
   );
   const overview = useMemo(
@@ -96,9 +99,9 @@ export function HomePage() {
     return (
       <EmptyState
         icon={<MapPin size={24} />}
-        title="Couldn't load sites"
+        title={t("sites:page.loadError")}
         description={(sitesQ.error as Error).message}
-        action={{ label: "Retry", icon: <RefreshCw size={14} />, onClick: () => sitesQ.refetch() }}
+        action={{ label: t("common:actions.retry"), icon: <RefreshCw size={14} />, onClick: () => sitesQ.refetch() }}
       />
     );
   }
@@ -107,9 +110,9 @@ export function HomePage() {
       <>
         <EmptyState
           icon={<MapPin size={24} />}
-          title="No sites yet"
-          description="Add your first physical location to start mapping your network infrastructure."
-          action={canWrite ? { label: "Add site", icon: <Plus size={14} />, onClick: () => setCreateOpen(true) } : undefined}
+          title={t("sites:page.emptyTitle")}
+          description={t("sites:page.emptyDescription")}
+          action={canWrite ? { label: t("sites:page.add"), icon: <Plus size={14} />, onClick: () => setCreateOpen(true) } : undefined}
         />
         <SiteFormModal isOpen={createOpen} onClose={() => setCreateOpen(false)} site={null} />
       </>
@@ -131,65 +134,77 @@ export function HomePage() {
   const counters: Counter[] = [
     {
       to: "/sites",
-      label: "Sites",
+      label: t("common:entities.sites"),
       icon: MapPin,
       value: sites.length,
       line: overviewQ.isError ? "" : (
         <>
-          {plural(vpns.length, "site VPN")}
-          {routes > 0 && <> · {plural(routes, "overlay route")}</>}
+          {t("counters.siteVpns", { count: vpns.length })}
+          {routes > 0 && <> · {t("counters.overlayRoutes", { count: routes })}</>}
         </>
       ),
     },
     {
       to: "/networks",
-      label: "Networks",
+      label: t("common:entities.networks"),
       icon: NetworkIcon,
       value: networksQ.data?.length ?? null,
       line: usageQ.isError ? "" : full > 0 ? (
-        <span className="font-medium text-danger">{full} full</span>
+        <span className="font-medium text-danger">{t("counters.full", { count: full })}</span>
       ) : (
-        `none full · fullest ${fullest}%`
+        t("counters.noneFull", { pct: fullest })
       ),
     },
     {
       to: "/hosts",
-      label: "Hosts",
+      label: t("common:entities.hosts"),
       icon: Server,
       value: hosts?.length ?? null,
-      line: hosts ? `${physical} physical · ${plural(hosts.length - physical, "VM")}` : "",
+      line: hosts
+        ? t("counters.hostsLine", { physical, vms: t("common:counts.vms", { count: hosts.length - physical }) })
+        : "",
     },
     {
       to: "/appliances",
-      label: "Appliances",
+      label: t("common:entities.appliances"),
       icon: Router,
       value: overviewQ.isError ? null : appl.router + appl.sw + appl.ap,
-      line: overviewQ.isError ? "" : `${plural(appl.router, "router")} · ${appl.sw} sw · ${appl.ap} AP`,
+      line: overviewQ.isError
+        ? ""
+        : t("counters.appliancesLine", {
+            routers: t("counters.routers", { count: appl.router }),
+            sw: appl.sw,
+            ap: appl.ap,
+          }),
     },
     {
       to: "/vips",
-      label: "VIPs",
+      label: t("common:entities.vips"),
       icon: Waypoints,
       value: vips?.length ?? null,
-      line: vips ? `on ${plural(new Set(vips.map((v) => v.network_id)).size, "network")}` : "",
+      line: vips
+        ? t("counters.vipsLine", {
+            networks: t("common:counts.networks", { count: new Set(vips.map((v) => v.network_id)).size }),
+          })
+        : "",
     },
     {
       to: "/wifis",
-      label: "Wi-Fi",
+      label: t("common:entities.wifi"),
       icon: Wifi,
       value: wifis?.length ?? null,
-      line: wifis ? `${plural(wifis.reduce((t, w) => t + w.clients.length, 0), "client")} recorded` : "",
+      line: wifis ? t("counters.clients", { count: wifis.reduce((n, w) => n + w.clients.length, 0) }) : "",
     },
   ];
 
   const failed = (
     [
-      [overviewQ, "the sites' totals"],
-      [networksQ, "networks"],
-      [usageQ, "network usage"],
-      [hostsQ, "hosts"],
-      [vipsQ, "VIPs"],
-      [wifisQ, "Wi-Fi"],
+      [overviewQ, t("failed.what.totals")],
+      [networksQ, t("failed.what.networks")],
+      [usageQ, t("failed.what.usage")],
+      [hostsQ, t("failed.what.hosts")],
+      [vipsQ, t("failed.what.vips")],
+      [wifisQ, t("failed.what.wifi")],
     ] as const
   ).filter(([q]) => q.isError);
 
@@ -209,12 +224,12 @@ export function HomePage() {
 
   return (
     <div className="flex animate-fade-in flex-col gap-4 sm:gap-5">
-      <h1 className="sr-only">Home</h1>
+      <h1 className="sr-only">{t("title")}</h1>
       <Counters items={counters} />
       {/* One neutral line, not an alert list (#239): it only says where to look. */}
       {gaps > 0 && (
         <Link to="/gaps" className="-mt-1 inline-flex items-center gap-1.5 self-start text-[13px] text-default-400 hover:text-foreground">
-          {gaps === 1 ? "1 record is incomplete" : `${gaps} records are incomplete`}
+          {t("gaps", { count: gaps })}
           <ArrowRight size={13} aria-hidden />
         </Link>
       )}
@@ -232,7 +247,7 @@ export function HomePage() {
       </div>
 
       {networksQ.isError || usageQ.isError ? (
-        <Failed what="the address space" onRetry={() => { networksQ.refetch(); usageQ.refetch(); }} />
+        <Failed what={t("failed.what.addressSpace")} onRetry={() => { networksQ.refetch(); usageQ.refetch(); }} />
       ) : (
         <AddressSpace sites={sites} networks={networksQ.data ?? []} usage={usage} />
       )}

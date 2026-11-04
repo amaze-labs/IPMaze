@@ -1,1 +1,69 @@
-{}
+{
+  "title": "Home",
+  "gaps_one": "{{count}} record is incomplete",
+  "gaps_other": "{{count}} records are incomplete",
+  "counters": {
+    "notLoaded": "not loaded",
+    "siteVpns_one": "{{count}} site VPN",
+    "siteVpns_other": "{{count}} site VPNs",
+    "overlayRoutes_one": "{{count}} overlay route",
+    "overlayRoutes_other": "{{count}} overlay routes",
+    "full": "{{count}} full",
+    "noneFull": "none full · fullest {{pct}}%",
+    "hostsLine": "{{physical}} physical · {{vms}}",
+    "routers_one": "{{count}} router",
+    "routers_other": "{{count}} routers",
+    "appliancesLine": "{{routers}} · {{sw}} sw · {{ap}} AP",
+    "vipsLine": "on {{networks}}",
+    "clients_one": "{{count}} client recorded",
+    "clients_other": "{{count}} clients recorded"
+  },
+  "failed": {
+    "line": "Couldn't load {{what}}.",
+    "what": {
+      "totals": "the sites' totals",
+      "networks": "networks",
+      "usage": "network usage",
+      "hosts": "hosts",
+      "vips": "VIPs",
+      "wifi": "Wi-Fi",
+      "addressSpace": "the address space"
+    }
+  },
+  "space": {
+    "title": "Address space",
+    "vlan": "VLAN {{vlan}}",
+    "columnUsage": " — {{static}} static, {{leased}} DHCP clients, {{pool}} leases free, {{free}} free of {{usable}}",
+    "noNetworks": "No networks",
+    "segments": {
+      "static": "static",
+      "leased": "DHCP clients",
+      "pool": "DHCP pool left",
+      "free": "free"
+    },
+    "staticFree": "static addresses free",
+    "leasesFree": "DHCP leases free",
+    "noStatic_one": "{{count}} network has no static address left outside the DHCP pool",
+    "noStatic_other": "{{count}} networks have no static address left outside the DHCP pool"
+  },
+  "sitesTable": {
+    "link": "Link",
+    "tunnels": "Tunnels",
+    "hostsCell": "{{hosts}} · {{vms}} VM",
+    "appliancesCell": "{{total}} · {{sw}} sw · {{ap}} AP"
+  },
+  "roles": {
+    "unset": "Not set",
+    "title": "What's on the network",
+    "right": "hosts by role"
+  },
+  "map": {
+    "nets_one": "{{count}} nets",
+    "nets_other": "{{count}} nets",
+    "yourNetwork": "Your network",
+    "zoomIn": "Zoom in",
+    "zoomOut": "Zoom out",
+    "legendVpn": "Site VPN",
+    "legendOverlay": "Overlay"
+  }
+}

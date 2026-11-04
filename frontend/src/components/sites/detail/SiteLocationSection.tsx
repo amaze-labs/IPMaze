@@ -1,5 +1,6 @@
 import { Suspense, lazy } from "react";
 import { ExternalLink } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 import type { Site } from "@/api/schemas";
 import { CopyableValue } from "@/components/common/CopyableValue";
@@ -26,13 +27,14 @@ function hemi(v: number, pos: string, neg: string, digits: number) {
  * as plain decimal degrees ("lat, lon"), the form any map accepts.
  */
 export function SiteLocationSection({ site }: SiteLocationSectionProps) {
+  const { t } = useTranslation("sites");
   const { latitude: lat, longitude: lon } = site;
   const decimal = `${lat.toFixed(5)}, ${lon.toFixed(5)}`;
   const osm = `https://www.openstreetmap.org/?mlat=${lat}&mlon=${lon}#map=13/${lat}/${lon}`;
 
   return (
     <Section
-      title="Location"
+      title={t("form.location")}
       className="@container mb-[18px]"
       right={
         <a
@@ -53,9 +55,9 @@ export function SiteLocationSection({ site }: SiteLocationSectionProps) {
           </Suspense>
         </div>
         <div>
-          <div className={`mb-1 ${tableHead}`}>Coordinates</div>
-          <CopyableValue value={decimal} kind="coordinates" className="font-mono tabular-nums text-[13px] text-foreground">
-            {hemi(lat, "N", "S", 4)}, {hemi(lon, "E", "W", 4)}
+          <div className={`mb-1 ${tableHead}`}>{t("location.coordinates")}</div>
+          <CopyableValue value={decimal} kind={t("copyKinds.coordinates")} className="font-mono tabular-nums text-[13px] text-foreground">
+            {hemi(lat, t("format.compass.n"), t("format.compass.s"), 4)}, {hemi(lon, t("format.compass.e"), t("format.compass.w"), 4)}
           </CopyableValue>
         </div>
       </div>

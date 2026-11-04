@@ -7,6 +7,7 @@
  */
 import { useRef, useState, type ChangeEvent, type ReactNode } from "react";
 import { ImageIcon, Map as MapIcon, Smile, Trash2, Upload } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 import { Segmented } from "@/components/common/Segmented";
 import { Button } from "@/components/ui/Button";
@@ -24,10 +25,10 @@ export function siteLookMode(site?: { image_base64?: string | null; icon_emoji?:
   return "map";
 }
 
-const MODES: { id: SiteLookMode; label: string; icon: ReactNode }[] = [
-  { id: "map", label: "Map", icon: <MapIcon size={12} aria-hidden /> },
-  { id: "emoji", label: "Emoji", icon: <Smile size={12} aria-hidden /> },
-  { id: "photo", label: "Photo", icon: <ImageIcon size={12} aria-hidden /> },
+const MODES: { id: SiteLookMode; icon: ReactNode }[] = [
+  { id: "map", icon: <MapIcon size={12} aria-hidden /> },
+  { id: "emoji", icon: <Smile size={12} aria-hidden /> },
+  { id: "photo", icon: <ImageIcon size={12} aria-hidden /> },
 ];
 
 // Pre-resize ceiling: the canvas would otherwise decode a huge bitmap.
@@ -58,6 +59,7 @@ export function SiteLookField({
   error,
   labelClassName,
 }: SiteLookFieldProps) {
+  const { t } = useTranslation(["sites", "common"]);
   // The free field shows an emoji that is not in the grid, so a pasted one
   // is still visible (and editable) when the form is reopened.
   const [draft, setDraft] = useState(() => (emoji && !CURATED.has(emoji) ? emoji : ""));
@@ -70,9 +72,9 @@ export function SiteLookField({
 
   const onDraft = (v: string) => {
     setDraft(v);
-    const t = v.trim();
-    if (t === "") onEmojiChange(null);
-    else if (isSingleEmoji(t)) onEmojiChange(t);
+    const trimmed = v.trim();
+    if (trimmed === "") onEmojiChange(null);
+    else if (isSingleEmoji(trimmed)) onEmojiChange(trimmed);
   };
 
   const onFile = async (e: ChangeEvent<HTMLInputElement>) => {
@@ -82,18 +84,18 @@ export function SiteLookField({
     e.target.value = "";
     if (!file) return;
     if (!file.type.startsWith("image/")) {
-      setPhotoError("Pick an image file.");
+      setPhotoError(t("form.look.notImage"));
       return;
     }
     if (file.size > MAX_FILE_BYTES) {
-      setPhotoError("Image too large (max 25 MB before resize).");
+      setPhotoError(t("form.look.tooLarge"));
       return;
     }
     setProcessing(true);
     try {
       onImageChange(await fileToSiteImage(file));
     } catch {
-      setPhotoError("Could not process the image.");
+      setPhotoError(t("form.look.processFailed"));
     } finally {
       setProcessing(false);
     }
@@ -103,14 +105,20 @@ export function SiteLookField({
     <div>
       <div className="mb-1.5 flex items-center justify-between gap-3">
         <span className={cn(labelClassName, "mb-0")}>
-          Look
+          {t("form.look.label")}
         </span>
-        <Segmented label="Site look" value={mode} onChange={onModeChange} options={MODES} size="sm" />
+        <Segmented
+          label={t("form.look.aria")}
+          value={mode}
+          onChange={onModeChange}
+          options={MODES.map((m) => ({ ...m, label: t(`form.look.modes.${m.id}`) }))}
+          size="sm"
+        />
       </div>
 
       {mode === "map" && (
         <p className="pl-1 text-xs text-default-400">
-          The site shows its own map. Pick an emoji or a photo to replace it in the detail header.
+          {t("form.look.mapHint")}
         </p>
       )}
 
@@ -118,7 +126,7 @@ export function SiteLookField({
         <div className="space-y-3">
           <div className="flex items-start gap-3">
             <div
-              aria-label={emoji ? `Selected emoji ${emoji}` : "No emoji selected"}
+              aria-label={emoji ? t("form.look.selectedEmoji", { emoji }) : t("form.look.noEmoji")}
               role="img"
               className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl border border-foreground/[0.08] bg-primary/10 text-2xl"
             >
@@ -127,19 +135,19 @@ export function SiteLookField({
             <div className="min-w-0 flex-1">
               <TextInput
                 id="site-emoji"
-                aria-label="Any emoji"
-                placeholder="Or paste any emoji"
+                aria-label={t("form.look.anyEmoji")}
+                placeholder={t("form.look.pasteEmoji")}
                 value={draft}
                 onValueChange={onDraft}
                 isInvalid={draftInvalid}
-                errorMessage={draftInvalid ? "One emoji only" : undefined}
+                errorMessage={draftInvalid ? t("form.look.oneEmoji") : undefined}
                 autoCapitalize="off"
                 autoCorrect="off"
                 spellCheck="false"
               />
             </div>
           </div>
-          <div role="group" aria-label="Emoji" className="grid grid-cols-8 gap-1 sm:grid-cols-10">
+          <div role="group" aria-label={t("form.look.modes.emoji")} className="grid grid-cols-8 gap-1 sm:grid-cols-10">
             {SITE_EMOJIS.map((e) => {
               const on = e === emoji;
               return (
@@ -171,12 +179,12 @@ export function SiteLookField({
           {src ? (
             <img
               src={src}
-              alt="Site photo preview"
+              alt={t("form.look.photoPreview")}
               className="h-36 w-full rounded-2xl border border-foreground/[0.08] object-cover"
             />
           ) : (
             <div className="grid h-24 w-full place-items-center rounded-2xl border border-dashed border-foreground/[0.12] text-xs text-default-400">
-              No photo yet
+              {t("form.look.noPhoto")}
             </div>
           )}
           <div className="flex items-center gap-2">
@@ -188,7 +196,7 @@ export function SiteLookField({
               startContent={<Upload size={13} />}
               onPress={() => fileRef.current?.click()}
             >
-              {src ? "Replace photo" : "Choose photo"}
+              {src ? t("form.look.replacePhoto") : t("form.look.choosePhotoButton")}
             </Button>
             {src && (
               <Button
@@ -199,17 +207,17 @@ export function SiteLookField({
                 startContent={<Trash2 size={13} />}
                 onPress={() => onImageChange(null)}
               >
-                Remove
+                {t("common:actions.remove")}
               </Button>
             )}
-            <span className="ml-auto text-[11px] text-default-400">Resized to 1280 px, JPEG</span>
+            <span className="ml-auto text-[11px] text-default-400">{t("form.look.resized")}</span>
           </div>
           <input
             ref={fileRef}
             type="file"
             accept="image/*"
             hidden
-            aria-label="Site photo"
+            aria-label={t("form.look.photo")}
             onChange={onFile}
           />
           {photoError && <p className="pl-1 text-xs text-danger">{photoError}</p>}

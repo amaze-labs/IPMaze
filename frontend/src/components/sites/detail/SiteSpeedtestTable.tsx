@@ -1,4 +1,5 @@
 import { format } from "date-fns";
+import { useTranslation } from "react-i18next";
 
 import type { SiteSpeedtest } from "@/api/schemas";
 import { tableHead } from "@/components/common/Section";
@@ -12,15 +13,16 @@ const td = "px-2 sm:px-2.5 py-1.5 whitespace-nowrap font-mono tabular-nums borde
  *  decimal, with the unit in the column headers (never switched to Gbit/s:
  *  a column of exact figures is what the table is for). */
 export function SiteSpeedtestTable({ history }: { history: SiteSpeedtest[] }) {
+  const { t } = useTranslation("sites");
   return (
     <div className="max-h-[320px] overflow-auto rounded-2xl border border-foreground/[0.06] bg-content1">
       <table className="w-full border-separate border-spacing-0 text-xs">
         <thead>
           <tr>
-            <th className={th}>Measured</th>
-            <th className={`${th} text-right`}>Download, Mbit/s</th>
-            <th className={`${th} text-right`}>Upload, Mbit/s</th>
-            <th className={`${th} text-right`}>Ping</th>
+            <th className={th}>{t("tiles.measured")}</th>
+            <th className={`${th} text-right`}>{t("bandwidth.table.download")}</th>
+            <th className={`${th} text-right`}>{t("bandwidth.table.upload")}</th>
+            <th className={`${th} text-right`}>{t("tiles.ping")}</th>
           </tr>
         </thead>
         <tbody>
@@ -29,7 +31,7 @@ export function SiteSpeedtestTable({ history }: { history: SiteSpeedtest[] }) {
               <td className={`${td} text-default-500`}>{format(new Date(s.measured_at), "d MMM HH:mm")}</td>
               <td className={`${td} text-right text-foreground`}>{s.download_mbps.toFixed(1)}</td>
               <td className={`${td} text-right text-foreground`}>{s.upload_mbps.toFixed(1)}</td>
-              <td className={`${td} text-right text-default-500`}>{s.ping_ms == null ? "—" : `${Math.round(s.ping_ms)} ms`}</td>
+              <td className={`${td} text-right text-default-500`}>{s.ping_ms == null ? "—" : t("format.ping", { ms: Math.round(s.ping_ms) })}</td>
             </tr>
           ))}
         </tbody>

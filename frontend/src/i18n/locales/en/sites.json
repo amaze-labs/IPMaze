@@ -1,1 +1,324 @@
-{}
+{
+  "format": {
+    "compass": {
+      "n": "N",
+      "s": "S",
+      "e": "E",
+      "w": "W"
+    },
+    "ping": "{{ms}} ms",
+    "pingUnder1": "<1 ms",
+    "gapMinutes": "{{n}} min",
+    "gapHours": "{{n}} h"
+  },
+  "speedtest": {
+    "chip": {
+      "missing": "No speedtest yet",
+      "reportedJustNow": "Reported just now",
+      "reported": "Reported {{age}} ago"
+    },
+    "title": {
+      "missing": "An agent is expected here, and it hasn't reported a speedtest yet",
+      "latestJustNow": "Latest speedtest just now",
+      "latest": "Latest speedtest {{age}} ago",
+      "stale": "{{when}} — older than 2 h, and an agent is expected here"
+    }
+  },
+  "supernets": {
+    "overlayFallback": "overlay"
+  },
+  "scope": {
+    "showAllSites": "Show all sites",
+    "moveTo": "Move to {{site}}?",
+    "changeSite": "Change site?",
+    "clearsSelections": "Changing the site clears selections that belong to the current one:",
+    "moveAndClear": "Move & clear",
+    "keepCurrentSite": "Keep current site"
+  },
+  "card": {
+    "subscription": "subscribed {{down}}↓ / {{up}}↑",
+    "linkTitle": "Latest speedtest vs subscribed, {{unit}}",
+    "public": {
+      "subscribed": "subscribed",
+      "reported": "reported",
+      "reportedAge": "reported · {{age}}"
+    },
+    "space": {
+      "noNetworks": "No networks",
+      "title": "{{used}} used, {{free}} free of {{usable}} usable across {{networks}}",
+      "titlePools": "{{used}} used, DHCP pools of {{pool}} ({{clients}} DHCP clients, {{leasesFree}} leases free), {{free}} free of {{usable}} usable across {{networks}}",
+      "full": "{{count}} full"
+    },
+    "counts": {
+      "nets_one": "{{count}} net",
+      "nets_other": "{{count}} nets",
+      "hostsTitle": "{{physical}} physical, {{virtual}} virtual",
+      "appliancesTitle": "{{router}} routers, {{switch}} switches, {{ap}} access points",
+      "appliances": "{{count}} appl."
+    },
+    "rows": {
+      "link": "Link: latest speedtest vs subscribed · ping",
+      "subscription": "Subscription: download / upload",
+      "public": "Public address",
+      "space": "Address space: every network at this site"
+    },
+    "notTunnelled": "Not tunnelled to any site",
+    "tunnelledTo": "Tunnelled to {{site}}",
+    "updatedJustNow": "updated just now",
+    "updated": "updated {{age}} ago"
+  },
+  "toolbar": {
+    "sort": {
+      "label": "Sort",
+      "aria": "Sort sites",
+      "name": "Name",
+      "utilization": "Utilization",
+      "seen": "Last speedtest"
+    }
+  },
+  "form": {
+    "editTitle": "Edit site",
+    "newTitle": "New site",
+    "newContext": "A physical location",
+    "optional": "(optional)",
+    "colour": {
+      "label": "Colour",
+      "hint": "The band down this site's groups on the other pages, and the ring of its pin on the map.",
+      "auto": "Auto",
+      "names": {
+        "blue": "Blue",
+        "yellow": "Yellow",
+        "red": "Red",
+        "lime": "Lime",
+        "stone": "Stone",
+        "slate": "Slate"
+      }
+    },
+    "location": "Location",
+    "latitude": "Latitude",
+    "longitude": "Longitude",
+    "uplink": "Uplink",
+    "download": "Download (Mbps)",
+    "downloadAria": "Download Mbps",
+    "upload": "Upload (Mbps)",
+    "uploadAria": "Upload Mbps",
+    "publicSubnet": "Public subnet (CIDR)",
+    "publicSubnetAria": "Public subnet",
+    "saveChanges": "Save changes",
+    "create": "Create site",
+    "look": {
+      "pickEmoji": "Pick an emoji, or switch the look back to Map.",
+      "choosePhoto": "Choose a photo, or switch the look back to Map.",
+      "notImage": "Pick an image file.",
+      "tooLarge": "Image too large (max 25 MB before resize).",
+      "processFailed": "Could not process the image.",
+      "label": "Look",
+      "aria": "Site look",
+      "modes": {
+        "map": "Map",
+        "emoji": "Emoji",
+        "photo": "Photo"
+      },
+      "mapHint": "The site shows its own map. Pick an emoji or a photo to replace it in the detail header.",
+      "selectedEmoji": "Selected emoji {{emoji}}",
+      "noEmoji": "No emoji selected",
+      "anyEmoji": "Any emoji",
+      "pasteEmoji": "Or paste any emoji",
+      "oneEmoji": "One emoji only",
+      "photoPreview": "Site photo preview",
+      "noPhoto": "No photo yet",
+      "replacePhoto": "Replace photo",
+      "choosePhotoButton": "Choose photo",
+      "resized": "Resized to 1280 px, JPEG",
+      "photo": "Site photo"
+    }
+  },
+  "agent": {
+    "title": "Speedtest agent",
+    "warnsSummary": "Warns when no agent reports",
+    "intro": "Optional. Run the <mono>ipmaze-speedtest</mono> sidecar on this site's network with a read-write API token from Settings, and the site gets its link speed, ping and public IP:",
+    "copyKind": "agent environment",
+    "guide": "Set-up guide",
+    "warnLabel": "Warn me when no agent reports here",
+    "warnHint": "Flags the site when it has no speedtest, or none in the last 2 hours."
+  },
+  "vpn": {
+    "pickPeer": "Pick a peer site",
+    "bothEndpoints": "Both endpoints are required",
+    "thisEndpoint": "This site endpoint",
+    "thisPlaceholder": "This IP / FQDN",
+    "peerSite": "Peer site",
+    "peerEndpoint": "Peer site endpoint",
+    "peerPlaceholder": "Peer IP / FQDN",
+    "addTunnel": "Add tunnel",
+    "needOtherSite": "Create at least one other site to add a tunnel.",
+    "swapSides": "Swap sides",
+    "removeTunnel": "Remove tunnel",
+    "sectionTitle": "Site-to-site VPNs"
+  },
+  "header": {
+    "latestAt": "Latest speedtest: {{date}}",
+    "latestAtStale": "Latest speedtest: {{date}} — older than 2 h, and an agent is expected here"
+  },
+  "copyKinds": {
+    "coordinates": "coordinates",
+    "publicAddress": "public address",
+    "managementIp": "management IP"
+  },
+  "tiles": {
+    "noSubscription": "no subscription recorded",
+    "pctOf": "{{pct}}% of {{subscribed}}",
+    "add": "add",
+    "subscribedSeen": "subscribed · {{ip}} seen",
+    "subscribedSeenAge": "subscribed · {{ip}} seen {{age}}",
+    "subscription": "Subscription",
+    "subscriptionSub": "subscribed down / up, {{unit}}",
+    "measuredAgo": "measured {{age}}",
+    "download": "Download",
+    "upload": "Upload",
+    "ping": "Ping",
+    "isp": "ISP",
+    "measured": "Measured"
+  },
+  "location": {
+    "coordinates": "Coordinates"
+  },
+  "bandwidth": {
+    "title": "Bandwidth, 30 days",
+    "viewAria": "Chart or table",
+    "views": {
+      "chart": "Chart",
+      "table": "Table"
+    },
+    "loadError": "Couldn't load the history: {{error}}",
+    "summary_one": "<mono>{{count}}</mono> runs · median <median>{{down}}↓ {{up}}↑</median>",
+    "summary_other": "<mono>{{count}}</mono> runs · median <median>{{down}}↓ {{up}}↑</median>",
+    "gaps_one": "· <mono>{{count}}</mono> gap in reporting",
+    "gaps_other": "· <mono>{{count}}</mono> gaps in reporting",
+    "chartAria": "Download and upload over 30 days, Mbit per second",
+    "gapArea": "{{gap}} no reports",
+    "subscribedLine": "{{value}} sub.",
+    "legendSubscribed": "dashed = subscribed",
+    "legendNoReports": "no reports",
+    "retention": "retention 30 days",
+    "tipPing": "Ping, ms",
+    "table": {
+      "download": "Download, Mbit/s",
+      "upload": "Upload, Mbit/s"
+    }
+  },
+  "links": {
+    "unknownSite": "Unknown site",
+    "noOtherSite": "no other site",
+    "title": "Links to other sites",
+    "peerSites_one": "<mono>{{count}}</mono> peer site",
+    "peerSites_other": "<mono>{{count}}</mono> peer sites",
+    "stateDerived": " · state derived, never stored",
+    "noVpn": "No site-to-site VPN yet.",
+    "columns": {
+      "kind": "Kind",
+      "addressesRoutes": "Addresses / routes",
+      "addresses": "Addresses",
+      "state": "State",
+      "actions": "Actions",
+      "thisPeer": "This ↔ peer",
+      "route": "Route"
+    },
+    "kind": {
+      "vpn": "Site-to-site VPN",
+      "route": "Overlay route"
+    },
+    "vpnNoState": "A site-to-site VPN has no live state in IPMaze",
+    "notTracked": "state not tracked",
+    "stateTitle": "Derived from the router members' connected flag",
+    "state": {
+      "up": "up",
+      "degraded": "degraded",
+      "down": "down"
+    },
+    "redundant": "redundant"
+  },
+  "livesHere": {
+    "title": "What lives here",
+    "derivedTitle": "A host is at the site all its interfaces are on",
+    "derivedTitleOverlays": "A host is at the site all its non-overlay interfaces are on",
+    "derived": "site derived from interfaces",
+    "openHosts": "Open in Hosts",
+    "hostsSub": "{{physical}} physical · {{vms}}",
+    "kindCount": {
+      "router_one": "{{count}} router",
+      "router_other": "{{count}} router",
+      "switch_one": "{{count}} switch",
+      "switch_other": "{{count}} switch",
+      "ap_one": "{{count}} AP",
+      "ap_other": "{{count}} AP"
+    },
+    "kind": {
+      "router": "router",
+      "switch": "switch",
+      "ap": "access point"
+    },
+    "membersHere_one": "{{count}} member here",
+    "membersHere_other": "{{count}} members here",
+    "guests_one": "{{count}} guest",
+    "guests_other": "{{count}} guests",
+    "guestsTitle": "Derived from VM placement, never stored",
+    "placedOnNodes": "(placed on its nodes)",
+    "openCluster": "Open cluster",
+    "openAppliances": "Open in Appliances",
+    "noAppliances": "No appliances at this site.",
+    "mgmt": " · mgmt <ip>{{ip}}</ip>",
+    "mgmtOn": " · mgmt <ip>{{ip}}</ip> on <net>{{subnet}}</net>",
+    "noMgmt": " · no management IP"
+  },
+  "networks": {
+    "vlan": "VLAN {{vlan}}",
+    "overlayPill": "overlay",
+    "advertisedTitle": "Advertised on {{name}}: exact match, so the route points at this network",
+    "advertised": "advertised · {{name}}",
+    "full": "Full",
+    "nextFreeShort": "next free",
+    "none": "none",
+    "dhcpOnlyTitle_one": "No static address left · {{n}} DHCP lease available",
+    "dhcpOnlyTitle_other": "No static address left · {{n}} DHCP leases available",
+    "dhcpOnly": "DHCP only",
+    "loadError": "Couldn't load {{what}}",
+    "usedSummary": "<mono>{{used}}/{{usable}}</mono> used · {{pct}}%",
+    "fullSummary": " · <mono>{{subnets}}</mono> full",
+    "openNetworks": "Open in Networks",
+    "columns": {
+      "utilization": "Utilization",
+      "nextFree": "Next free"
+    },
+    "supernetTitle": "Advertised by {{name}}. Not a network: matched by containment.",
+    "supernet": "supernet · advertised on <b>{{name}}</b>",
+    "supernetInside": "· {{networks}} inside · matched by containment, not a Network row",
+    "legend": {
+      "used": "used",
+      "dhcpFree": "DHCP leases free",
+      "free": "free",
+      "note": "sorted by address · bar turns amber at 85%, red when full"
+    }
+  },
+  "page": {
+    "loadError": "Couldn't load sites",
+    "emptyTitle": "No sites yet",
+    "emptyDescription": "Add your first physical location to start mapping your network infrastructure.",
+    "add": "Add site",
+    "overviewError": "Couldn't load the sites' totals: networks, hosts and tunnels are not shown."
+  },
+  "detail": {
+    "loadError": "Couldn't load this site",
+    "what": {
+      "networks": "the networks",
+      "usage": "the networks' usage"
+    },
+    "loadingLivesHere": "Loading what lives here and the links",
+    "overviewError": "Couldn't load what lives here and the links to other sites",
+    "delete": {
+      "title": "Delete {{name}}?",
+      "description": "Its networks, appliances and site-to-site VPNs go with it, and so does every interface on those networks. Hosts stay, without those addresses. This cannot be undone.",
+      "confirm": "Delete site"
+    }
+  }
+}

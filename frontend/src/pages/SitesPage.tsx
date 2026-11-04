@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Spinner } from "@heroui/react";
 import { MapPin, Plus, RefreshCw } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 import { SITES_OVERVIEW_KEY, listSites, listSitesOverview } from "@/api/endpoints/sites";
 import type { Site, SiteOverview } from "@/api/schemas";
@@ -15,10 +16,11 @@ import { Button } from "@/components/ui/Button";
 import { useNow } from "@/lib/useNow";
 import { usePersistedChoice } from "@/lib/usePersistedChoice";
 import { usePageTitle } from "@/lib/pageTitle";
+import { locale } from "@/i18n";
 
 const NO_SITES: Site[] = [];
 const NO_OVERVIEW: SiteOverview[] = [];
-const byName = (a: Site, b: Site) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" });
+const byName = (a: Site, b: Site) => a.name.localeCompare(b.name, locale(), { sensitivity: "base" });
 
 /** Peer sites of each site, from its VPNs and its overlay routes. */
 function peersBySite(overview: SiteOverview[], sites: Map<string, Site>): Map<string, SitePeer[]> {
@@ -46,7 +48,8 @@ function peersBySite(overview: SiteOverview[], sites: Map<string, Site>): Map<st
 const NO_PEERS: SitePeer[] = [];
 
 export function SitesPage() {
-  usePageTitle("Sites");
+  const { t } = useTranslation(["sites", "common"]);
+  usePageTitle(t("common:entities.sites"));
   const { canWrite } = useTenant();
   const now = useNow();
 
@@ -102,18 +105,18 @@ export function SitesPage() {
     body = (
       <EmptyState
         icon={<MapPin size={24} />}
-        title="Couldn't load sites"
+        title={t("page.loadError")}
         description={(sitesQuery.error as Error).message}
-        action={{ label: "Retry", icon: <RefreshCw size={14} />, onClick: () => sitesQuery.refetch() }}
+        action={{ label: t("common:actions.retry"), icon: <RefreshCw size={14} />, onClick: () => sitesQuery.refetch() }}
       />
     );
   } else if (sites.length === 0) {
     body = (
       <EmptyState
         icon={<MapPin size={24} />}
-        title="No sites yet"
-        description="Add your first physical location to start mapping your network infrastructure."
-        action={canWrite ? { label: "Add site", icon: <Plus size={14} />, onClick: () => setCreateOpen(true) } : undefined}
+        title={t("page.emptyTitle")}
+        description={t("page.emptyDescription")}
+        action={canWrite ? { label: t("page.add"), icon: <Plus size={14} />, onClick: () => setCreateOpen(true) } : undefined}
       />
     );
   }
@@ -124,7 +127,7 @@ export function SitesPage() {
     <div className="animate-fade-in">
       <header className="flex items-center justify-between gap-3 pb-4 sm:pb-5">
         <h1 className="flex items-baseline gap-2 text-2xl font-semibold tracking-tight">
-          Sites
+          {t("common:entities.sites")}
           {!body && <span className="font-mono text-sm font-normal tabular-nums text-default-400">· {count}</span>}
         </h1>
         <ReadOnlyTooltip show={!canWrite}>
@@ -132,10 +135,10 @@ export function SitesPage() {
             variant="primary"
             startContent={<Plus size={16} />}
             isDisabled={!canWrite}
-            aria-label="Add site"
+            aria-label={t("page.add")}
             onPress={() => setCreateOpen(true)}
           >
-            <span className="max-sm:hidden">Add site</span>
+            <span className="max-sm:hidden">{t("page.add")}</span>
           </Button>
         </ReadOnlyTooltip>
       </header>
@@ -145,9 +148,9 @@ export function SitesPage() {
           <SitesToolbar sort={sort} onSort={setSort} withSpeedtest={withSpeedtest} />
           {overviewQuery.isError && (
             <p className="mb-3 flex flex-wrap items-center gap-x-2 gap-y-1 px-1 text-xs text-default-400">
-              <span>Couldn&apos;t load the sites&apos; totals: networks, hosts and tunnels are not shown.</span>
+              <span>{t("page.overviewError")}</span>
               <button type="button" onClick={() => overviewQuery.refetch()} className="text-link hover:underline">
-                Retry
+                {t("common:actions.retry")}
               </button>
             </p>
           )}

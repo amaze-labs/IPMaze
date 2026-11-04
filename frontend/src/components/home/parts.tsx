@@ -6,21 +6,24 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { ArrowUpRight, Tag, type LucideIcon } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 import { HOST_ROLES, type HostOverview, type HostRole, type Network, type NetworkUsage, type Site, type SiteOverview } from "@/api/schemas";
 import { Section, card, tableHead } from "@/components/common/Section";
 import { LinkLine, Space, subscriptionText } from "@/components/sites/SiteCard";
 import { ROLE_META } from "@/lib/hostRoles";
 import { linkLine } from "@/lib/siteFormat";
-import { cn, plural } from "@/lib/utils";
+import { cn } from "@/lib/utils";
+import i18n, { locale } from "@/i18n";
 
 /** A query that failed, said in place. */
 export function Failed({ what, onRetry }: { what: string; onRetry: () => void }) {
+  const { t } = useTranslation(["home", "common"]);
   return (
     <p className="flex flex-wrap items-center gap-x-2 text-xs text-default-400">
-      <span>Couldn&apos;t load {what}.</span>
+      <span>{t("failed.line", { what })}</span>
       <button type="button" onClick={onRetry} className="text-link hover:underline">
-        Retry
+        {t("common:actions.retry")}
       </button>
     </p>
   );
@@ -38,6 +41,7 @@ export interface Counter {
 }
 
 export function Counters({ items }: { items: Counter[] }) {
+  const { t } = useTranslation("home");
   return (
     <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
       {items.map(({ to, label, icon: Icon, value, line }) => (
@@ -60,9 +64,9 @@ export function Counters({ items }: { items: Counter[] }) {
             className="absolute right-3 top-3 text-default-400 transition-colors group-hover:text-foreground"
           />
           <span className="mt-1.5 font-mono text-2xl font-semibold tabular-nums">
-            {value == null ? "—" : value.toLocaleString()}
+            {value == null ? "—" : value.toLocaleString(locale())}
           </span>
-          <span className="mt-0.5 truncate text-[11.5px] text-default-400">{value == null ? "not loaded" : line}</span>
+          <span className="mt-0.5 truncate text-[11.5px] text-default-400">{value == null ? t("counters.notLoaded") : line}</span>
         </Link>
       ))}
     </div>
@@ -72,19 +76,20 @@ export function Counters({ items }: { items: Counter[] }) {
 // ---- 3. Address space -------------------------------------------------------
 
 const byVlan = (a: Network, b: Network) =>
-  (a.vlan ?? Infinity) - (b.vlan ?? Infinity) || a.subnet.localeCompare(b.subnet, undefined, { numeric: true });
+  (a.vlan ?? Infinity) - (b.vlan ?? Infinity) || a.subnet.localeCompare(b.subnet, locale(), { numeric: true });
 
 const SEGMENTS = [
-  { key: "static", label: "static", fill: "bg-success" },
-  { key: "leased", label: "DHCP clients", fill: "bg-secondary" },
-  { key: "pool", label: "DHCP pool left", fill: "bg-secondary/35" },
-  { key: "free", label: "free", fill: "bg-content3" },
+  { key: "static", fill: "bg-success" },
+  { key: "leased", fill: "bg-secondary" },
+  { key: "pool", fill: "bg-secondary/35" },
+  { key: "free", fill: "bg-content3" },
 ] as const;
 
 /** One network as a column, the whole subnet stacked bottom-up. The parts
  *  are the backend's (`used + free + dhcp_free == usable`): static is `used`
  *  minus the DHCP clients' leases. */
 function Column({ net, u }: { net: Network; u?: NetworkUsage }) {
+  const { t } = useTranslation("home");
   const tag = net.vlan != null ? String(net.vlan) : net.subnet;
   const parts = u && u.usable > 0
     ? [
@@ -94,9 +99,15 @@ function Column({ net, u }: { net: Network; u?: NetworkUsage }) {
       ]
     : [];
   const title =
-    [net.description, net.subnet, net.vlan != null ? `VLAN ${net.vlan}` : null].filter(Boolean).join(" · ") +
+    [net.description, net.subnet, net.vlan != null ? t("space.vlan", { vlan: net.vlan }) : null].filter(Boolean).join(" · ") +
     (u
-      ? ` — ${u.used - u.dhcp_leased} static, ${u.dhcp_leased} DHCP clients, ${u.dhcp_free} leases free, ${u.free} free of ${u.usable}`
+      ? t("space.columnUsage", {
+          static: u.used - u.dhcp_leased,
+          leased: u.dhcp_leased,
+          pool: u.dhcp_free,
+          free: u.free,
+          usable: u.usable,
+        })
       : "");
   return (
     <Link
@@ -131,8 +142,9 @@ export function AddressSpace({
   const free = rows.reduce((t, u) => t + u.free, 0);
   const leases = rows.reduce((t, u) => t + u.dhcp_free, 0);
   const noStatic = rows.filter((u) => u.next_ip == null && !u.full).length;
+  const { t } = useTranslation("home");
   return (
-    <Section title="Address space">
+    <Section title={t("space.title")}>
       <div className="grid gap-5 md:grid-cols-[minmax(0,1fr)_190px]">
         <div className="min-w-0">
           <div className="flex gap-4 sm:gap-6">
@@ -140,7 +152,7 @@ export function AddressSpace({
               <div key={site.id} className="min-w-0" style={{ flex: `${Math.max(1, nets.length)} 1 0` }}>
                 <div className="flex gap-1 sm:gap-1.5">
                   {nets.length === 0 ? (
-                    <span className="flex h-28 items-center text-xs text-default-400 sm:h-40">No networks</span>
+                    <span className="flex h-28 items-center text-xs text-default-400 sm:h-40">{t("space.noNetworks")}</span>
                   ) : (
                     nets.map((n) => <Column key={n.id} net={n} u={usage.get(n.id)} />)
                   )}
@@ -159,23 +171,23 @@ export function AddressSpace({
             {SEGMENTS.map((s) => (
               <span key={s.key} className="flex items-center gap-1.5">
                 <span aria-hidden className={cn("h-2.5 w-2.5 rounded-sm", s.fill, s.key === "free" && "ring-1 ring-foreground/10")} />
-                {s.label}
+                {t(`space.segments.${s.key}`)}
               </span>
             ))}
           </div>
         </div>
         <div className="grid grid-cols-2 content-start gap-4 border-foreground/[0.08] max-md:border-t max-md:pt-4 md:grid-cols-1 md:border-l md:pl-5">
           <div>
-            <p className="font-mono text-2xl font-semibold tabular-nums">{free.toLocaleString()}</p>
-            <p className="text-xs text-default-400">static addresses free</p>
+            <p className="font-mono text-2xl font-semibold tabular-nums">{free.toLocaleString(locale())}</p>
+            <p className="text-xs text-default-400">{t("space.staticFree")}</p>
           </div>
           <div>
-            <p className="font-mono text-2xl font-semibold tabular-nums">{leases.toLocaleString()}</p>
-            <p className="text-xs text-default-400">DHCP leases free</p>
+            <p className="font-mono text-2xl font-semibold tabular-nums">{leases.toLocaleString(locale())}</p>
+            <p className="text-xs text-default-400">{t("space.leasesFree")}</p>
           </div>
           {noStatic > 0 && (
             <p className="col-span-2 text-xs text-default-500 md:col-span-1">
-              {plural(noStatic, "network")} {noStatic === 1 ? "has" : "have"} no static address left outside the DHCP pool
+              {t("space.noStatic", { count: noStatic })}
             </p>
           )}
         </div>
@@ -202,9 +214,17 @@ export function SitesTable({ sites, overview }: { sites: Site[]; overview: Map<s
   // The link column only when some site has a speedtest or a subscription (#190).
   const withLink = sites.some((s) => s.latest_speedtest || s.download_mbps != null || s.upload_mbps != null);
   const cols = withLink ? COLS_LINK : COLS;
-  const heads = ["Site", ...(withLink ? ["Link"] : []), "Address space", "Hosts", "Appliances", "Tunnels"];
+  const { t } = useTranslation(["home", "common"]);
+  const heads = [
+    t("common:fields.site"),
+    ...(withLink ? [t("sitesTable.link")] : []),
+    t("space.title"),
+    t("common:entities.hosts"),
+    t("common:entities.appliances"),
+    t("sitesTable.tunnels"),
+  ];
   return (
-    <Section title="Sites" right={sites.length}>
+    <Section title={t("common:entities.sites")} right={sites.length}>
       <div className={cn("hidden gap-x-4 pb-2 md:grid", cols)}>
         {heads.map((h) => (
           <span key={h} className={tableHead}>
@@ -236,7 +256,7 @@ export function SitesTable({ sites, overview }: { sites: Site[]; overview: Map<s
                 {s.name}
               </Link>
               {withLink && (
-                <Cell label="Link" className="col-span-2 md:col-span-1">
+                <Cell label={t("sitesTable.link")} className="col-span-2 md:col-span-1">
                   {line ? (
                     <LinkLine line={line} />
                   ) : (
@@ -244,14 +264,16 @@ export function SitesTable({ sites, overview }: { sites: Site[]; overview: Map<s
                   )}
                 </Cell>
               )}
-              <Cell label="Address space" className="col-span-2 md:col-span-1">
+              <Cell label={t("space.title")} className="col-span-2 md:col-span-1">
                 <Space o={o} compact />
               </Cell>
-              <Cell label="Hosts">{o ? `${o.hosts} · ${o.virtual} VM` : "—"}</Cell>
-              <Cell label="Appliances">
-                {o ? `${appliances} · ${o.appliances.switch} sw · ${o.appliances.ap} AP` : "—"}
+              <Cell label={t("common:entities.hosts")}>
+                {o ? t("sitesTable.hostsCell", { hosts: o.hosts, vms: o.virtual }) : "—"}
               </Cell>
-              <Cell label="Tunnels">{tunnels == null ? "—" : `⇆ ${tunnels}`}</Cell>
+              <Cell label={t("common:entities.appliances")}>
+                {o ? t("sitesTable.appliancesCell", { total: appliances, sw: o.appliances.switch, ap: o.appliances.ap }) : "—"}
+              </Cell>
+              <Cell label={t("sitesTable.tunnels")}>{tunnels == null ? "—" : `⇆ ${tunnels}`}</Cell>
             </div>
           );
         })}
@@ -264,7 +286,7 @@ export function SitesTable({ sites, overview }: { sites: Site[]; overview: Map<s
 
 type RoleKey = HostRole | "unset";
 const ORDER: RoleKey[] = [...HOST_ROLES, "unset"];
-const roleLabel = (r: RoleKey) => (r === "unset" ? "Not set" : ROLE_META[r].label);
+const roleLabel = (r: RoleKey) => (r === "unset" ? i18n.t("home:roles.unset") : ROLE_META[r].label);
 const RoleIcon = ({ r }: { r: RoleKey }) => {
   const Icon = r === "unset" ? Tag : ROLE_META[r].icon;
   return <Icon size={13} aria-hidden className="text-default-400" />;
@@ -272,6 +294,7 @@ const RoleIcon = ({ r }: { r: RoleKey }) => {
 
 /** Hosts by role, one bar per site — drawn only once some host has a role. */
 export function RolesBars({ sites, hosts }: { sites: Site[]; hosts: HostOverview[] }) {
+  const { t } = useTranslation("home");
   const count = (list: HostOverview[]) => {
     const m = new Map<RoleKey, number>();
     for (const h of list) m.set(h.role ?? "unset", (m.get(h.role ?? "unset") ?? 0) + 1);
@@ -285,7 +308,7 @@ export function RolesBars({ sites, hosts }: { sites: Site[]; hosts: HostOverview
     .filter((r) => r.total > 0);
   const totals = count(hosts.filter((h) => rows.some((r) => r.site.id === h.site_id)));
   return (
-    <Section title="What's on the network" right="hosts by role">
+    <Section title={t("roles.title")} right={t("roles.right")}>
       <div className="flex flex-col gap-2.5">
         {rows.map(({ site, total, counts }) => (
           <div key={site.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 sm:grid-cols-[150px_minmax(0,1fr)_auto]">

@@ -6,6 +6,7 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
 
 import type { Site } from "@/api/schemas";
 import { createSiteVpn } from "@/api/endpoints/siteVpns";
@@ -42,6 +43,7 @@ const siteSub = (s: Site) => s.public_subnet ?? `${s.latitude.toFixed(2)}, ${s.l
  * (`SiteVpnSection`) and the detail's links section.
  */
 export function SiteVpnAddRow({ siteId }: { siteId: string }) {
+  const { t } = useTranslation("sites");
   const queryClient = useQueryClient();
   const { canWrite } = useTenant();
 
@@ -83,11 +85,11 @@ export function SiteVpnAddRow({ siteId }: { siteId: string }) {
   const onAdd = () => {
     setErrorMsg(null);
     if (!draftPeerId) {
-      setErrorMsg("Pick a peer site");
+      setErrorMsg(t("vpn.pickPeer"));
       return;
     }
     if (!draftThisIp.trim() || !draftPeerIp.trim()) {
-      setErrorMsg("Both endpoints are required");
+      setErrorMsg(t("vpn.bothEndpoints"));
       return;
     }
     createMutation.mutate({
@@ -108,8 +110,8 @@ export function SiteVpnAddRow({ siteId }: { siteId: string }) {
         <div className="flex flex-col gap-2 rounded-xl border border-dashed border-foreground/[0.15] bg-foreground/[0.02] p-2 sm:flex-row sm:items-center sm:gap-2 sm:px-2 sm:py-1.5">
           <div className="flex min-w-0 flex-col gap-2 sm:flex-1 sm:flex-row sm:items-center sm:gap-1.5">
             <TextInput
-              aria-label="This site endpoint"
-              placeholder="This IP / FQDN"
+              aria-label={t("vpn.thisEndpoint")}
+              placeholder={t("vpn.thisPlaceholder")}
               value={draftThisIp}
               onChange={(e) => setDraftThisIp(e.target.value)}
               className="min-w-0 sm:w-auto sm:flex-1"
@@ -121,8 +123,8 @@ export function SiteVpnAddRow({ siteId }: { siteId: string }) {
             />
             <ArrowLeftRight size={11} aria-hidden className="hidden shrink-0 text-default-400 sm:block" />
             <ComboBoxInput<Site>
-              aria-label="Peer site"
-              placeholder="Peer site"
+              aria-label={t("vpn.peerSite")}
+              placeholder={t("vpn.peerSite")}
               items={otherSites}
               getKey={(s) => s.id}
               getLabel={(s) => s.name}
@@ -135,8 +137,8 @@ export function SiteVpnAddRow({ siteId }: { siteId: string }) {
             />
             <span aria-hidden className="hidden shrink-0 text-xs text-default-400 sm:inline">·</span>
             <TextInput
-              aria-label="Peer site endpoint"
-              placeholder="Peer IP / FQDN"
+              aria-label={t("vpn.peerEndpoint")}
+              placeholder={t("vpn.peerPlaceholder")}
               value={draftPeerIp}
               onChange={(e) => setDraftPeerIp(e.target.value)}
               className="min-w-0 sm:w-auto sm:flex-1"
@@ -148,7 +150,7 @@ export function SiteVpnAddRow({ siteId }: { siteId: string }) {
             />
           </div>
           {/* A labelled button on a phone, the round "+" in the line. */}
-          <Tooltip content="Add tunnel" className="shrink-0 max-sm:w-full">
+          <Tooltip content={t("vpn.addTunnel")} className="shrink-0 max-sm:w-full">
             <Button
               size="sm"
               variant="ghost"
@@ -156,10 +158,10 @@ export function SiteVpnAddRow({ siteId }: { siteId: string }) {
               onPress={onAdd}
               isLoading={createMutation.isPending}
               isDisabled={otherSites.length === 0}
-              aria-label="Add tunnel"
+              aria-label={t("vpn.addTunnel")}
               startContent={<Plus size={14} />}
             >
-              <span className="sm:hidden">Add tunnel</span>
+              <span className="sm:hidden">{t("vpn.addTunnel")}</span>
             </Button>
           </Tooltip>
         </div>
@@ -170,7 +172,7 @@ export function SiteVpnAddRow({ siteId }: { siteId: string }) {
       )}
       {otherSites.length === 0 && (
         <div className="text-[11px] text-default-400 px-1">
-          Create at least one other site to add a tunnel.
+          {t("vpn.needOtherSite")}
         </div>
       )}
     </>

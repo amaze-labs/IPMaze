@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Globe } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { Pill } from "@/components/common/Pill";
@@ -25,10 +26,11 @@ export function ShowAllSitesToggle({
   onValueChange: (v: boolean) => void;
   isDisabled?: boolean;
 }) {
+  const { t } = useTranslation("sites");
   return (
     <Pill size="sm" on={isSelected} onToggle={() => onValueChange(!isSelected)} isDisabled={isDisabled}>
       <Globe size={11} aria-hidden />
-      Show all sites
+      {t("scope.showAllSites")}
     </Pill>
   );
 }
@@ -79,17 +81,18 @@ export function SiteMigrationConfirm({
   onConfirm: () => void;
   onClose: () => void;
 }) {
+  const { t } = useTranslation("sites");
   return (
     <ConfirmDialog
       isOpen={!!pending}
       onClose={onClose}
       onConfirm={onConfirm}
       title={
-        pending?.siteName ? `Move to ${pending.siteName}?` : "Change site?"
+        pending?.siteName ? t("scope.moveTo", { site: pending.siteName }) : t("scope.changeSite")
       }
       description={
         <>
-          Changing the site clears selections that belong to the current one:
+          {t("scope.clearsSelections")}
           <ul className="mt-2 list-disc pl-5 space-y-0.5 text-foreground/80">
             {(pending?.lostItems ?? []).map((item, i) => (
               <li key={i} className="font-mono text-[13px]">
@@ -99,8 +102,8 @@ export function SiteMigrationConfirm({
           </ul>
         </>
       }
-      confirmLabel="Move & clear"
-      cancelLabel="Keep current site"
+      confirmLabel={t("scope.moveAndClear")}
+      cancelLabel={t("scope.keepCurrentSite")}
       variant="warning"
     />
   );

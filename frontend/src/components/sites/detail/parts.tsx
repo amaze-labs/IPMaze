@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { ArrowRight } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 /* Shared pieces of the site detail's sections (their box is `common/Section`). */
 
@@ -18,11 +19,12 @@ export function OpenInLink({ to, children }: { to: string; children: ReactNode }
 export function RetryNote({ children, error, onRetry, className }: {
   children: ReactNode; error: unknown; onRetry: () => void; className?: string;
 }) {
+  const { t } = useTranslation("common");
   return (
     <p className={className ?? "mb-[18px] rounded-2xl border border-danger/30 bg-danger/[0.06] px-4 py-2.5 text-xs text-default-500"}>
       {children}: {error instanceof Error ? error.message : String(error)}{" "}
       <button type="button" onClick={onRetry} className="font-medium text-link hover:underline underline-offset-2">
-        Retry
+        {t("actions.retry")}
       </button>
     </p>
   );

@@ -3,6 +3,7 @@ import { siteColorVar } from "@/components/common/SiteBand";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
 
 import { Site, SiteCreate, SiteCreateSchema, SITE_COLORS, type SiteColor } from "@/api/schemas";
 import { createSite, updateSite } from "@/api/endpoints/sites";
@@ -45,6 +46,7 @@ export function SiteFormModal({
   site,
   onCreated,
 }: SiteFormModalProps) {
+  const { t } = useTranslation(["sites", "common"]);
   const queryClient = useQueryClient();
   const { canWrite } = useTenant();
   const isEdit = !!site;
@@ -127,10 +129,10 @@ export function SiteFormModal({
   const onSubmit = (data: SiteCreate) => {
     let look: Pick<SiteCreate, "icon_emoji" | "image_base64">;
     if (lookMode === "emoji") {
-      if (!emoji) return setLookError("Pick an emoji, or switch the look back to Map.");
+      if (!emoji) return setLookError(t("form.look.pickEmoji"));
       look = { icon_emoji: emoji, image_base64: null };
     } else if (lookMode === "photo") {
-      if (!image) return setLookError("Choose a photo, or switch the look back to Map.");
+      if (!image) return setLookError(t("form.look.choosePhoto"));
       // An unchanged photo is not re-uploaded: clearing the emoji is enough.
       look = image === site?.image_base64 ? { icon_emoji: null } : { icon_emoji: null, image_base64: image };
     } else {
@@ -151,8 +153,8 @@ export function SiteFormModal({
       {(close) => (
         <>
           <ModalHeader
-            title={isEdit ? "Edit site" : "New site"}
-            context={isEdit ? site!.name : "A physical location"}
+            title={isEdit ? t("form.editTitle") : t("form.newTitle")}
+            context={isEdit ? site!.name : t("form.newContext")}
           />
 
           <ModalBody className="gap-5 py-5">
@@ -163,7 +165,7 @@ export function SiteFormModal({
             >
               <div>
                 <label htmlFor="site-name" className={fieldLabel}>
-                  Name
+                  {t("common:fields.name")}
                 </label>
                 <Controller
                   control={control}
@@ -172,7 +174,7 @@ export function SiteFormModal({
                     <TextInput
                       {...field}
                       id="site-name"
-                      aria-label="Name"
+                      aria-label={t("common:fields.name")}
                       isRequired
                       isInvalid={!!errors.name}
                       errorMessage={errors.name?.message}
@@ -183,9 +185,9 @@ export function SiteFormModal({
 
               <div>
                 <label htmlFor="site-description" className={fieldLabel}>
-                  Description{" "}
+                  {t("common:fields.description")}{" "}
                   <span className={fieldLabelSuffix}>
-                    (optional)
+                    {t("form.optional")}
                   </span>
                 </label>
                 <Controller
@@ -195,7 +197,7 @@ export function SiteFormModal({
                     <TextAreaInput
                       {...field}
                       id="site-description"
-                      aria-label="Description"
+                      aria-label={t("common:fields.description")}
                       value={field.value ?? ""}
                       minRows={3}
                       isInvalid={!!errors.description}
@@ -206,7 +208,7 @@ export function SiteFormModal({
               </div>
 
               <div>
-                <span className={fieldLabel}>Colour</span>
+                <span className={fieldLabel}>{t("form.colour.label")}</span>
                 <Controller
                   control={control}
                   name="color"
@@ -215,15 +217,15 @@ export function SiteFormModal({
                   )}
                 />
                 <p className="mt-1.5 text-xs text-default-400">
-                  The band down this site&apos;s groups on the other pages, and the ring of its pin on the map.
+                  {t("form.colour.hint")}
                 </p>
               </div>
 
-              <ModalSection title="Location">
+              <ModalSection title={t("form.location")}>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label htmlFor="site-lat" className={fieldLabel}>
-                      Latitude
+                      {t("form.latitude")}
                     </label>
                     <Controller
                       control={control}
@@ -231,7 +233,7 @@ export function SiteFormModal({
                       render={({ field }) => (
                         <TextInput
                           id="site-lat"
-                          aria-label="Latitude"
+                          aria-label={t("form.latitude")}
                           value={
                             field.value === undefined || Number.isNaN(field.value)
                               ? ""
@@ -253,7 +255,7 @@ export function SiteFormModal({
                   </div>
                   <div>
                     <label htmlFor="site-lng" className={fieldLabel}>
-                      Longitude
+                      {t("form.longitude")}
                     </label>
                     <Controller
                       control={control}
@@ -261,7 +263,7 @@ export function SiteFormModal({
                       render={({ field }) => (
                         <TextInput
                           id="site-lng"
-                          aria-label="Longitude"
+                          aria-label={t("form.longitude")}
                           value={
                             field.value === undefined || Number.isNaN(field.value)
                               ? ""
@@ -285,14 +287,14 @@ export function SiteFormModal({
 
               </ModalSection>
 
-              <ModalSection title="Uplink">
+              <ModalSection title={t("form.uplink")}>
                 {/* Bandwidth */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label htmlFor="site-download" className={fieldLabel}>
-                      Download (Mbps){" "}
+                      {t("form.download")}{" "}
                       <span className={fieldLabelSuffix}>
-                        (optional)
+                        {t("form.optional")}
                       </span>
                     </label>
                     <Controller
@@ -301,7 +303,7 @@ export function SiteFormModal({
                       render={({ field }) => (
                         <TextInput
                           id="site-download"
-                          aria-label="Download Mbps"
+                          aria-label={t("form.downloadAria")}
                           value={
                             field.value === undefined ||
                             field.value === null ||
@@ -324,9 +326,9 @@ export function SiteFormModal({
                   </div>
                   <div>
                     <label htmlFor="site-upload" className={fieldLabel}>
-                      Upload (Mbps){" "}
+                      {t("form.upload")}{" "}
                       <span className={fieldLabelSuffix}>
-                        (optional)
+                        {t("form.optional")}
                       </span>
                     </label>
                     <Controller
@@ -335,7 +337,7 @@ export function SiteFormModal({
                       render={({ field }) => (
                         <TextInput
                           id="site-upload"
-                          aria-label="Upload Mbps"
+                          aria-label={t("form.uploadAria")}
                           value={
                             field.value === undefined ||
                             field.value === null ||
@@ -361,9 +363,9 @@ export function SiteFormModal({
                 {/* Public subnet (CIDR) */}
                 <div>
                   <label htmlFor="site-public-subnet" className={fieldLabel}>
-                    Public subnet (CIDR){" "}
+                    {t("form.publicSubnet")}{" "}
                     <span className={fieldLabelSuffix}>
-                      (optional)
+                      {t("form.optional")}
                     </span>
                   </label>
                   <Controller
@@ -372,7 +374,7 @@ export function SiteFormModal({
                     render={({ field }) => (
                       <TextInput
                         id="site-public-subnet"
-                        aria-label="Public subnet"
+                        aria-label={t("form.publicSubnetAria")}
                         value={field.value ?? ""}
                         onChange={(e) => field.onChange(e.target.value)}
                         isInvalid={!!errors.public_subnet}
@@ -432,7 +434,7 @@ export function SiteFormModal({
 
           <ModalFooter>
             <Button variant="outline" onPress={close}>
-              Cancel
+              {t("common:actions.cancel")}
             </Button>
             <ReadOnlyTooltip show={!canWrite}>
               <Button
@@ -442,7 +444,7 @@ export function SiteFormModal({
                 isLoading={isSubmitting || mutation.isPending}
                 isDisabled={!canWrite}
               >
-                {isEdit ? "Save changes" : "Create site"}
+                {isEdit ? t("form.saveChanges") : t("form.create")}
               </Button>
             </ReadOnlyTooltip>
           </ModalFooter>
@@ -451,15 +453,6 @@ export function SiteFormModal({
     </Modal>
   );
 }
-
-const COLOR_NAMES: Record<SiteColor, string> = {
-  blue: "Blue",
-  yellow: "Yellow",
-  red: "Red",
-  lime: "Lime",
-  stone: "Stone",
-  slate: "Slate",
-};
 
 /** The six site colours (#247) as swatches; "Auto" (create only) leaves it
  *  to the API, which picks the least-used one. */
@@ -472,16 +465,17 @@ function SiteColorPicker({
   onChange: (v: SiteColor | undefined) => void;
   allowAuto: boolean;
 }) {
+  const { t } = useTranslation(["sites", "common"]);
   const ring = "ring-2 ring-foreground ring-offset-2 ring-offset-content1";
   return (
-    <div role="group" aria-label="Colour" className="flex flex-wrap items-center gap-2.5">
+    <div role="group" aria-label={t("form.colour.label")} className="flex flex-wrap items-center gap-2.5">
       {SITE_COLORS.map((c) => (
         <button
           key={c}
           type="button"
-          aria-label={COLOR_NAMES[c]}
+          aria-label={t(`form.colour.names.${c}`)}
           aria-pressed={value === c}
-          title={COLOR_NAMES[c]}
+          title={t(`form.colour.names.${c}`)}
           onClick={() => onChange(c)}
           className={`h-7 w-7 rounded-full transition-shadow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${value === c ? ring : ""}`}
           style={{ background: siteColorVar(c) }}
@@ -494,7 +488,7 @@ function SiteColorPicker({
           onClick={() => onChange(undefined)}
           className={`h-7 rounded-full border border-dashed border-foreground/20 px-3 text-xs text-default-500 ${value === undefined ? ring : ""}`}
         >
-          Auto
+          {t("form.colour.auto")}
         </button>
       )}
     </div>

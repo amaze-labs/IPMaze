@@ -1,6 +1,7 @@
 import { type CSSProperties, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { format } from "date-fns";
+import { Trans, useTranslation } from "react-i18next";
 import {
   CartesianGrid,
   Line,
@@ -17,7 +18,7 @@ import type { Site, SiteSpeedtest } from "@/api/schemas";
 import { listSiteSpeedtests } from "@/api/endpoints/sites";
 import { Segmented } from "@/components/common/Segmented";
 import { GBIT_THRESHOLD_MBPS, formatMbps } from "@/lib/siteFormat";
-import { cn, pluralWord } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 import { SiteSpeedtestTable } from "./SiteSpeedtestTable";
 import { Section } from "@/components/common/Section";
 import { type ChartPoint, withGaps } from "@/lib/speedtestGaps";
@@ -30,10 +31,7 @@ const DOWNLOAD_COLOR = "#3B82F6";
 const UPLOAD_COLOR = "#EF4444";
 
 type View = "chart" | "table";
-const VIEWS: { id: View; label: string }[] = [
-  { id: "chart", label: "Chart" },
-  { id: "table", label: "Table" },
-];
+const VIEWS: View[] = ["chart", "table"];
 
 export interface SiteBandwidthSectionProps {
   /** The site: its id keys the history query, `download_mbps` /
@@ -54,6 +52,7 @@ export interface SiteBandwidthSectionProps {
  * can still come back empty (pruned past 30 days): nothing either.
  */
 export function SiteBandwidthSection({ site }: SiteBandwidthSectionProps) {
+  const { t } = useTranslation("sites");
   // Retention is enforced server-side (30 d, pruned on every agent
   // report), so ask for up to 1000 rows and trust the API's window.
   const historyQuery = useQuery({
@@ -71,14 +70,24 @@ export function SiteBandwidthSection({ site }: SiteBandwidthSectionProps) {
   if (historyQuery.isSuccess && !hasData) return null;
   return (
     <Section
-      title="Bandwidth, 30 days"
+      title={t("bandwidth.title")}
       className="mb-[18px]"
-      right={hasData ? <Segmented label="Chart or table" size="sm" value={view} onChange={setView} options={VIEWS} /> : undefined}
+      right={
+        hasData ? (
+          <Segmented
+            label={t("bandwidth.viewAria")}
+            size="sm"
+            value={view}
+            onChange={setView}
+            options={VIEWS.map((id) => ({ id, label: t(`bandwidth.views.${id}`) }))}
+          />
+        ) : undefined
+      }
     >
       {historyQuery.isLoading ? (
         <div className="h-[240px] rounded-2xl bg-content2/40 animate-pulse" aria-busy="true" />
       ) : historyQuery.isError ? (
-        <p className="text-xs text-danger">Couldn't load the history: {(historyQuery.error as Error).message}</p>
+        <p className="text-xs text-danger">{t("bandwidth.loadError", { error: (historyQuery.error as Error).message })}</p>
       ) : (
         <Body site={site} series={series} view={view} history={history ?? []} />
       )}
@@ -97,6 +106,7 @@ function Body({
   view: View;
   history: SiteSpeedtest[];
 }) {
+  const { t } = useTranslation("sites");
   const { data, gaps, samples } = series;
   const subDown = site.download_mbps ?? null;
   const subUp = site.upload_mbps ?? null;
@@ -113,15 +123,27 @@ function Body({
   return (
     <div className="space-y-3">
       <p className="text-[11px] text-default-400">
-        <span className="font-mono tabular-nums">{samples.length}</span> runs · median{" "}
-        <span className="font-mono tabular-nums text-default-500">
-          {median("down")}↓ {median("up")}↑
-        </span>
+        <Trans
+          t={t}
+          i18nKey="bandwidth.summary"
+          count={samples.length}
+          values={{ down: median("down"), up: median("up") }}
+          components={{
+            mono: <span className="font-mono tabular-nums" />,
+            median: <span className="font-mono tabular-nums text-default-500" />,
+          }}
+        />
         {/* Gbit/s values carry their "G"; Mbit/s ones need the unit said. */}
         {!gbit && " Mbit/s"}
         {gaps.length > 0 && (
           <>
-            {" "}· <span className="font-mono tabular-nums">{gaps.length}</span> {pluralWord(gaps.length, "gap")} in reporting
+            {" "}
+            <Trans
+              t={t}
+              i18nKey="bandwidth.gaps"
+              count={gaps.length}
+              components={{ mono: <span className="font-mono tabular-nums" /> }}
+            />
           </>
         )}
       </p>
@@ -129,7 +151,7 @@ function Body({
       {view === "table" ? (
         <SiteSpeedtestTable history={history} />
       ) : (
-        <div className="h-[200px] sm:h-[240px] w-full text-default-400" role="img" aria-label="Download and upload over 30 days, Mbit per second">
+        <div className="h-[200px] sm:h-[240px] w-full text-default-400" role="img" aria-label={t("bandwidth.chartAria")}>
           <ResponsiveContainer width="100%" height="100%">
             <LineChart data={data} margin={{ top: 14, right: 60, left: 0, bottom: 0 }}>
               <CartesianGrid stroke="currentColor" strokeOpacity={0.12} vertical={false} />
@@ -161,17 +183,21 @@ function Body({
                   className="text-warning"
                   fill="currentColor"
                   fillOpacity={0.12}
-                  label={{ value: `${g.label} no reports`, position: "insideBottom", fill: "currentColor", fontSize: 10 }}
+                  label={{ value: t("bandwidth.gapArea", { gap: g.label }), position: "insideBottom", fill: "currentColor", fontSize: 10 }}
                 />
               ))}
-              {subDown != null && <SubLine y={subDown} color={DOWNLOAD_COLOR} label={formatMbps(subDown, gbit)} />}
-              {subUp != null && <SubLine y={subUp} color={UPLOAD_COLOR} label={formatMbps(subUp, gbit)} />}
+              {subDown != null && (
+                <SubLine y={subDown} color={DOWNLOAD_COLOR} label={t("bandwidth.subscribedLine", { value: formatMbps(subDown, gbit) })} />
+              )}
+              {subUp != null && (
+                <SubLine y={subUp} color={UPLOAD_COLOR} label={t("bandwidth.subscribedLine", { value: formatMbps(subUp, gbit) })} />
+              )}
               <Tooltip
                 cursor={{ stroke: "currentColor", strokeOpacity: 0.3 }}
                 content={({ active, payload }) => <ChartTip active={active} point={payload?.[0]?.payload as ChartPoint | undefined} />}
               />
-              <Line type="linear" dataKey="down" name="Download" stroke={DOWNLOAD_COLOR} strokeWidth={1.5} dot={false} connectNulls={false} isAnimationActive={false} />
-              <Line type="linear" dataKey="up" name="Upload" stroke={UPLOAD_COLOR} strokeWidth={1.5} dot={false} connectNulls={false} isAnimationActive={false} />
+              <Line type="linear" dataKey="down" name={t("tiles.download")} stroke={DOWNLOAD_COLOR} strokeWidth={1.5} dot={false} connectNulls={false} isAnimationActive={false} />
+              <Line type="linear" dataKey="up" name={t("tiles.upload")} stroke={UPLOAD_COLOR} strokeWidth={1.5} dot={false} connectNulls={false} isAnimationActive={false} />
             </LineChart>
           </ResponsiveContainer>
         </div>
@@ -180,15 +206,16 @@ function Body({
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-default-400">
         {view === "chart" && (
           <>
-            <Swatch className="h-0.5 w-3.5 rounded-full" style={{ background: DOWNLOAD_COLOR }} label="Download" />
-            <Swatch className="h-0.5 w-3.5 rounded-full" style={{ background: UPLOAD_COLOR }} label="Upload" />
-            {(subDown != null || subUp != null) && <Swatch className="w-3.5 border-t-2 border-dashed border-default-400" label="dashed = subscribed" />}
-            {gaps.length > 0 && <Swatch className="h-2.5 w-2.5 rounded-sm bg-warning/25" label="no reports" />}
+            <Swatch className="h-0.5 w-3.5 rounded-full" style={{ background: DOWNLOAD_COLOR }} label={t("tiles.download")} />
+            <Swatch className="h-0.5 w-3.5 rounded-full" style={{ background: UPLOAD_COLOR }} label={t("tiles.upload")} />
+            {(subDown != null || subUp != null) && <Swatch className="w-3.5 border-t-2 border-dashed border-default-400" label={t("bandwidth.legendSubscribed")} />}
+            {gaps.length > 0 && <Swatch className="h-2.5 w-2.5 rounded-sm bg-warning/25" label={t("bandwidth.legendNoReports")} />}
           </>
         )}
         {/* The unit is the chart axis's; the table labels its own columns. */}
         <span className="ml-auto">
-          {view === "chart" && `${gbit ? "Gbit/s" : "Mbit/s"} · `}retention 30 days
+          {view === "chart" && `${gbit ? "Gbit/s" : "Mbit/s"} · `}
+          {t("bandwidth.retention")}
         </span>
       </div>
     </div>
@@ -213,12 +240,13 @@ function SubLine({ y, color, label }: { y: number; color: string; label: string 
       strokeOpacity={0.75}
       strokeWidth={1.25}
       strokeDasharray="5 4"
-      label={{ value: `${label} sub.`, position: "right", fill: "currentColor", fontSize: 10 }}
+      label={{ value: label, position: "right", fill: "currentColor", fontSize: 10 }}
     />
   );
 }
 
 function ChartTip({ active, point }: { active?: boolean; point?: ChartPoint }) {
+  const { t } = useTranslation("sites");
   // The gap markers carry no values: nothing to say about them.
   if (!active || !point || point.down == null) return null;
   const row = (label: string, v: number | null, color?: string) => (
@@ -236,9 +264,9 @@ function ChartTip({ active, point }: { active?: boolean; point?: ChartPoint }) {
         <span className="font-mono tabular-nums">{format(point.t, "d MMM HH:mm")}</span>
         <span>Mbit/s</span>
       </div>
-      {row("Download", point.down, DOWNLOAD_COLOR)}
-      {row("Upload", point.up, UPLOAD_COLOR)}
-      {row("Ping, ms", point.ping)}
+      {row(t("tiles.download"), point.down, DOWNLOAD_COLOR)}
+      {row(t("tiles.upload"), point.up, UPLOAD_COLOR)}
+      {row(t("bandwidth.tipPing"), point.ping)}
     </div>
   );
 }

@@ -11,6 +11,7 @@
  * instead of drawing a straight segment across hours nobody measured.
  */
 import type { SiteSpeedtest } from "@/api/schemas";
+import i18n from "@/i18n";
 
 export const GAP_FACTOR = 2;
 
@@ -37,8 +38,8 @@ const HOUR_MS = 60 * MIN_MS;
 
 /** `45 min` below an hour, `12 h` from there (rounded, never 0). */
 export function gapLabel(ms: number): string {
-  if (ms < HOUR_MS) return `${Math.max(1, Math.round(ms / MIN_MS))} min`;
-  return `${Math.max(1, Math.round(ms / HOUR_MS))} h`;
+  if (ms < HOUR_MS) return i18n.t("sites:format.gapMinutes", { n: Math.max(1, Math.round(ms / MIN_MS)) });
+  return i18n.t("sites:format.gapHours", { n: Math.max(1, Math.round(ms / HOUR_MS)) });
 }
 
 /** `history` in any order (the API answers newest-first). Returns the

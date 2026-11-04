@@ -1,6 +1,7 @@
 import { useId } from "react";
 import { Controller, useWatch, type Control } from "react-hook-form";
 import { ChevronDown, ExternalLink } from "lucide-react";
+import { Trans, useTranslation } from "react-i18next";
 
 import type { SiteCreate } from "@/api/schemas";
 import { CopyableBlock } from "@/components/common/CopyableValue";
@@ -35,6 +36,7 @@ export function SiteSpeedtestAgentSection({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
+  const { t } = useTranslation("sites");
   const bodyId = useId();
   const expected = useWatch({ control, name: "speedtest_expected" }) ?? false;
   const env = `IPMAZE_URL=${window.location.origin}\nIPMAZE_SITE_ID=${siteId}\nIPMAZE_TOKEN=ipmz_…`;
@@ -50,22 +52,21 @@ export function SiteSpeedtestAgentSection({
           className="-mx-1 inline-flex items-center gap-1.5 rounded-md px-1 uppercase transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary/50"
         >
           <ChevronDown size={12} aria-hidden className={cn("transition-transform", !open && "-rotate-90")} />
-          Speedtest agent
+          {t("agent.title")}
         </button>
       }
       right={
-        !open && expected ? <span className="text-xs text-default-400">Warns when no agent reports</span> : undefined
+        !open && expected ? <span className="text-xs text-default-400">{t("agent.warnsSummary")}</span> : undefined
       }
     >
       {open && (
         <div id={bodyId} className="flex flex-col gap-4">
           <div className="flex flex-col gap-1.5">
             <p className="text-xs text-default-400">
-              Optional. Run the <span className="font-mono">ipmaze-speedtest</span> sidecar on this site's network with
-              a read-write API token from Settings, and the site gets its link speed, ping and public IP:
+              <Trans t={t} i18nKey="agent.intro" components={{ mono: <span className="font-mono" /> }} />
             </p>
             {/* The block copies itself, glyph in its corner (#205). */}
-            <CopyableBlock value={env} kind="agent environment" className="rounded-lg bg-content2/70 py-1.5 pl-2.5 pr-8 hover:bg-content2">
+            <CopyableBlock value={env} kind={t("agent.copyKind")} className="rounded-lg bg-content2/70 py-1.5 pl-2.5 pr-8 hover:bg-content2">
               <pre className="overflow-x-auto font-mono text-[11.5px] leading-relaxed text-default-500">{env}</pre>
             </CopyableBlock>
             <a
@@ -74,7 +75,7 @@ export function SiteSpeedtestAgentSection({
               rel="noreferrer"
               className="inline-flex w-fit items-center gap-1 text-xs text-link underline-offset-2 hover:underline"
             >
-              Set-up guide <ExternalLink size={11} aria-hidden />
+              {t("agent.guide")} <ExternalLink size={11} aria-hidden />
             </a>
           </div>
 
@@ -86,9 +87,9 @@ export function SiteSpeedtestAgentSection({
               // the click.
               <ToggleSwitch isSelected={field.value ?? false} onValueChange={field.onChange} className="py-1">
                 <span className="ml-1 flex min-w-0 flex-col">
-                  <span className="text-sm font-medium">Warn me when no agent reports here</span>
+                  <span className="text-sm font-medium">{t("agent.warnLabel")}</span>
                   <span className="text-xs text-default-400">
-                    Flags the site when it has no speedtest, or none in the last 2 hours.
+                    {t("agent.warnHint")}
                   </span>
                 </span>
               </ToggleSwitch>

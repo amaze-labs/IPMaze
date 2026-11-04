@@ -1,5 +1,6 @@
 import { Suspense, lazy } from "react";
 import { Globe, MapPin, Network as NetworkIcon, Pencil, Trash2 } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 import type { Site, SiteOverview } from "@/api/schemas";
 import { Chip } from "@/components/common/Chip";
@@ -8,7 +9,8 @@ import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { Button } from "@/components/ui/Button";
 import { formatCoords, publicAddress, speedtestAge, speedtestChipLabel, speedtestChipTitle } from "@/lib/siteFormat";
 import { siteImageSrc } from "@/lib/siteImage";
-import { cn, plural } from "@/lib/utils";
+import { cn } from "@/lib/utils";
+import { locale } from "@/i18n";
 import { BackLink } from "@/components/common/BackLink";
 
 export interface SiteDetailHeaderProps {
@@ -79,13 +81,14 @@ export function SiteDetailHeader({
   backHref = "/sites",
   now = Date.now(),
 }: SiteDetailHeaderProps) {
+  const { t } = useTranslation(["sites", "common"]);
   const age = speedtestAge(site, now);
   const pub = publicAddress(site, now);
   const pct = overview && overview.usable > 0 ? Math.round((overview.allocated / overview.usable) * 100) : 0;
 
   return (
     <header className="pb-4">
-      <BackLink to={backHref} label="Sites" className="mb-3" />
+      <BackLink to={backHref} label={t("common:entities.sites")} className="mb-3" />
 
       <div className="flex flex-wrap items-start gap-4 sm:flex-nowrap">
         <div className="isolate h-14 w-14 shrink-0 overflow-hidden rounded-2xl [clip-path:inset(0_round_1rem)] border border-foreground/[0.08] bg-content2 sm:h-[76px] sm:w-[76px]">
@@ -106,8 +109,9 @@ export function SiteDetailHeader({
                 )}
                 title={
                   site.latest_speedtest
-                    ? `Latest speedtest: ${new Date(site.latest_speedtest.measured_at).toLocaleString()}` +
-                      (age.tone === "stale" ? " — older than 2 h, and an agent is expected here" : "")
+                    ? t(age.tone === "stale" ? "header.latestAtStale" : "header.latestAt", {
+                        date: new Date(site.latest_speedtest.measured_at).toLocaleString(locale()),
+                      })
                     : speedtestChipTitle(age)
                 }
               >
@@ -116,17 +120,22 @@ export function SiteDetailHeader({
               </span>
             )}
 
-            <CopyChip value={`${site.latitude}, ${site.longitude}`} kind="coordinates">
+            <CopyChip value={`${site.latitude}, ${site.longitude}`} kind={t("copyKinds.coordinates")}>
               <MapPin size={11} aria-hidden className="text-default-400" />
               {formatCoords(site.latitude, site.longitude)}
             </CopyChip>
 
             {pub && (
-              <CopyChip value={pub.value} kind="public address">
+              <CopyChip value={pub.value} kind={t("copyKinds.publicAddress")}>
                 <Globe size={11} aria-hidden className="text-default-400" />
                 {pub.value}
                 <span className="font-sans text-default-400">
-                  · {pub.source === "subscribed" ? "subscribed" : pub.age ? `reported · ${pub.age}` : "reported"}
+                  ·{" "}
+                  {pub.source === "subscribed"
+                    ? t("card.public.subscribed")
+                    : pub.age
+                      ? t("card.public.reportedAge", { age: pub.age })
+                      : t("card.public.reported")}
                 </span>
               </CopyChip>
             )}
@@ -134,12 +143,12 @@ export function SiteDetailHeader({
             {overview && overview.networks > 0 && (
               <Chip mono>
                 <NetworkIcon size={11} aria-hidden className="text-default-400" />
-                {plural(overview.networks, "net")} · {pct}%
+                {t("card.counts.nets", { count: overview.networks })} · {pct}%
               </Chip>
             )}
             {overview && overview.networks_full > 0 && (
               <Chip tone="danger" className="font-medium">
-                {overview.networks_full} full
+                {t("card.space.full", { count: overview.networks_full })}
               </Chip>
             )}
           </div>
@@ -150,7 +159,7 @@ export function SiteDetailHeader({
         <div className="flex shrink-0 gap-2">
           <ReadOnlyTooltip show={!canWrite}>
             <Button variant="outline" size="sm" isDisabled={!canWrite} onPress={onEdit} startContent={<Pencil size={13} />}>
-              Edit
+              {t("common:actions.edit")}
             </Button>
           </ReadOnlyTooltip>
           <ReadOnlyTooltip show={!canWrite}>
@@ -162,7 +171,7 @@ export function SiteDetailHeader({
               onPress={onDelete}
               startContent={<Trash2 size={13} />}
             >
-              Delete
+              {t("common:actions.delete")}
             </Button>
           </ReadOnlyTooltip>
         </div>

@@ -1,12 +1,14 @@
 import { useMemo, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { Layers, Network as NetworkIcon, Router, Server, Wifi } from "lucide-react";
+import { Trans, useTranslation } from "react-i18next";
 
 import type { ApplianceKind, Network, NetworkAppliance, SiteOverview } from "@/api/schemas";
 import { ClusterChip } from "@/components/common/ClusterChip";
 import { CopyableValue } from "@/components/common/CopyableValue";
 import { OpenInLink } from "./parts";
-import { cn, plural } from "@/lib/utils";
+import { cn } from "@/lib/utils";
+import { locale } from "@/i18n";
 import { eyebrow, Section } from "@/components/common/Section";
 
 export interface SiteLivesHereSectionProps {
@@ -22,10 +24,10 @@ export interface SiteLivesHereSectionProps {
   hasOverlays?: boolean;
 }
 
-const KIND: Record<ApplianceKind, { label: string; short: string; icon: typeof Router }> = {
-  router: { label: "router", short: "router", icon: Router },
-  switch: { label: "switch", short: "switch", icon: NetworkIcon },
-  ap: { label: "access point", short: "AP", icon: Wifi },
+const KIND_ICON: Record<ApplianceKind, typeof Router> = {
+  router: Router,
+  switch: NetworkIcon,
+  ap: Wifi,
 };
 const KIND_ORDER: ApplianceKind[] = ["router", "switch", "ap"];
 
@@ -77,6 +79,7 @@ export function SiteLivesHereSection({
   networks = [],
   hasOverlays = false,
 }: SiteLivesHereSectionProps) {
+  const { t } = useTranslation(["sites", "common"]);
   const here = useMemo(
     () =>
       appliances
@@ -84,7 +87,7 @@ export function SiteLivesHereSection({
         .sort(
           (a, b) =>
             KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind) ||
-            a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" })
+            a.name.localeCompare(b.name, locale(), { numeric: true, sensitivity: "base" })
         ),
     [appliances, siteId]
   );
@@ -95,37 +98,40 @@ export function SiteLivesHereSection({
   const { clusters } = overview;
   if (overview.hosts === 0 && clusters.length === 0 && applianceTotal === 0 && here.length === 0) return null;
 
-  const byKind = KIND_ORDER.filter((k) => a[k] > 0).map((k) => `${a[k]} ${KIND[k].short}`);
+  const byKind = KIND_ORDER.filter((k) => a[k] > 0).map((k) => t(`livesHere.kindCount.${k}`, { count: a[k] }));
 
   return (
     <Section
-      title="What lives here"
+      title={t("livesHere.title")}
       className="@container mb-[18px]"
       right={
         <span className="flex items-center gap-3">
-          <span className="max-sm:hidden" title={`A host is at the site all its ${hasOverlays ? "non-overlay " : ""}interfaces are on`}>
-            site derived from interfaces
+          <span className="max-sm:hidden" title={hasOverlays ? t("livesHere.derivedTitleOverlays") : t("livesHere.derivedTitle")}>
+            {t("livesHere.derived")}
           </span>
-          <OpenInLink to={`/hosts?site=${siteId}`}>Open in Hosts</OpenInLink>
+          <OpenInLink to={`/hosts?site=${siteId}`}>{t("livesHere.openHosts")}</OpenInLink>
         </span>
       }
     >
       <div className="grid grid-cols-2 gap-x-4 gap-y-3 @3xl:grid-cols-3 @3xl:gap-x-0">
         <Stat
-          label="Hosts"
+          label={t("common:entities.hosts")}
           icon={<Server size={12} />}
           value={overview.hosts}
-          sub={`${overview.physical} physical · ${plural(overview.virtual, "VM")}`}
+          sub={t("livesHere.hostsSub", {
+            physical: overview.physical,
+            vms: t("common:counts.vms", { count: overview.virtual }),
+          })}
         />
         <Stat
-          label="Clusters"
+          label={t("common:entities.clusters")}
           icon={<Layers size={12} />}
           value={clusters.length}
           sub={clusters.map((c) => c.name).join(" · ")}
           className="@3xl:border-l @3xl:pl-[18px]"
         />
         <Stat
-          label="Appliances"
+          label={t("common:entities.appliances")}
           icon={<Router size={12} />}
           value={applianceTotal}
           sub={byKind.join(" · ")}
@@ -135,7 +141,7 @@ export function SiteLivesHereSection({
 
       {clusters.length > 0 && (
         <>
-          <SubHeader label="Clusters" count={clusters.length} />
+          <SubHeader label={t("common:entities.clusters")} count={clusters.length} />
           <div>
             {clusters.map((c) => (
               <div key={c.id} className={LROW}>
@@ -143,17 +149,17 @@ export function SiteLivesHereSection({
                   <ClusterChip cluster={c} />
                 </Link>
                 <span className="min-w-0 text-default-400 @3xl:truncate">
-                  <span className="font-medium text-default-500">{plural(c.hosts, "member")} here</span>
+                  <span className="font-medium text-default-500">{t("livesHere.membersHere", { count: c.hosts })}</span>
                   {c.guests > 0 && (
                     <>
                       {" · "}
-                      {plural(c.guests, "guest")}{" "}
-                      <span title="Derived from VM placement, never stored">(placed on its nodes)</span>
+                      {t("livesHere.guests", { count: c.guests })}{" "}
+                      <span title={t("livesHere.guestsTitle")}>{t("livesHere.placedOnNodes")}</span>
                     </>
                   )}
                 </span>
                 <span className="col-start-2 row-start-1 @3xl:col-start-auto @3xl:row-start-auto">
-                  <OpenInLink to={`/clusters/${c.id}`}>Open cluster</OpenInLink>
+                  <OpenInLink to={`/clusters/${c.id}`}>{t("livesHere.openCluster")}</OpenInLink>
                 </span>
               </div>
             ))}
@@ -162,17 +168,16 @@ export function SiteLivesHereSection({
       )}
 
       <SubHeader
-        label="Appliances"
+        label={t("common:entities.appliances")}
         count={here.length}
-        right={here.length > 0 ? <OpenInLink to={`/appliances?site=${siteId}`}>Open in Appliances</OpenInLink> : undefined}
+        right={here.length > 0 ? <OpenInLink to={`/appliances?site=${siteId}`}>{t("livesHere.openAppliances")}</OpenInLink> : undefined}
       />
       {here.length === 0 ? (
-        <p className="pt-1 text-xs text-default-400">No appliances at this site.</p>
+        <p className="pt-1 text-xs text-default-400">{t("livesHere.noAppliances")}</p>
       ) : (
         <div>
           {here.map((app) => {
-            const K = KIND[app.kind];
-            const Icon = K.icon;
+            const Icon = KIND_ICON[app.kind];
             const net = app.management_network_id ? netById.get(app.management_network_id) : undefined;
             return (
               <div key={app.id} className={LROW}>
@@ -181,24 +186,32 @@ export function SiteLivesHereSection({
                   <span className="truncate font-mono font-medium">{app.name}</span>
                 </span>
                 <span className="min-w-0 text-default-400 @3xl:truncate">
-                  <span className="font-medium text-default-500">{K.label}</span>
+                  <span className="font-medium text-default-500">{t(`livesHere.kind.${app.kind}`)}</span>
                   {app.model && <> · {app.model}</>}
                   {app.management_ip ? (
-                    <>
-                      {" · mgmt "}
-                      {/* The address copies itself, glyph after it (#205). */}
-                      <CopyableValue value={app.management_ip} kind="management IP" className="font-mono tabular-nums align-bottom" />
-                      {net && (
-                        <>
-                          {" on "}
-                          <Link to={`/networks/${net.id}`} className="font-mono tabular-nums text-link hover:underline underline-offset-2">
-                            {net.subnet}
-                          </Link>
-                        </>
-                      )}
-                    </>
+                    // The address copies itself, glyph after it (#205).
+                    <Trans
+                      t={t}
+                      i18nKey={net ? "livesHere.mgmtOn" : "livesHere.mgmt"}
+                      values={{ ip: app.management_ip, subnet: net?.subnet }}
+                      components={{
+                        ip: (
+                          <CopyableValue
+                            value={app.management_ip}
+                            kind={t("copyKinds.managementIp")}
+                            className="font-mono tabular-nums align-bottom"
+                          />
+                        ),
+                        net: (
+                          <Link
+                            to={net ? `/networks/${net.id}` : "#"}
+                            className="font-mono tabular-nums text-link hover:underline underline-offset-2"
+                          />
+                        ),
+                      }}
+                    />
                   ) : (
-                    " · no management IP"
+                    t("livesHere.noMgmt")
                   )}
                 </span>
               </div>

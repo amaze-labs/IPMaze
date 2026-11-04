@@ -1,6 +1,7 @@
 import { ReactElement, useMemo } from "react";
 import { Trash2, ArrowLeftRight } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
 
 import { Site, SiteVpn } from "@/api/schemas";
 import {
@@ -29,6 +30,7 @@ export function SiteVpnRowActions({
   vpnId: string;
   vpn?: SiteVpn;
 }) {
+  const { t } = useTranslation("sites");
   const queryClient = useQueryClient();
   const { canWrite } = useTenant();
 
@@ -58,7 +60,7 @@ export function SiteVpnRowActions({
   return (
     <div className="inline-flex items-center gap-0.5 shrink-0">
       {hint(
-        "Swap sides",
+        t("vpn.swapSides"),
         <Button
           isIconOnly
           size="sm"
@@ -67,13 +69,13 @@ export function SiteVpnRowActions({
           onPress={() => vpn && swapMutation.mutate(vpn)}
           isLoading={swapMutation.isPending}
           isDisabled={!canWrite || !vpn}
-          aria-label="Swap sides"
+          aria-label={t("vpn.swapSides")}
         >
           <ArrowLeftRight size={13} className="text-default-400" />
         </Button>
       )}
       {hint(
-        "Remove tunnel",
+        t("vpn.removeTunnel"),
         <Button
           isIconOnly
           size="sm"
@@ -82,7 +84,7 @@ export function SiteVpnRowActions({
           onPress={() => deleteMutation.mutate(vpnId)}
           isLoading={deleteMutation.isPending}
           isDisabled={!canWrite}
-          aria-label="Remove tunnel"
+          aria-label={t("vpn.removeTunnel")}
         >
           <Trash2 size={13} />
         </Button>
@@ -103,6 +105,7 @@ export function SiteVpnRowActions({
  * inversions without re-creating the tunnel.
  */
 export function SiteVpnSection({ siteId }: { siteId: string }) {
+  const { t } = useTranslation("sites");
   const vpnsQuery = useQuery({
     queryKey: ["site-vpns", siteId],
     queryFn: () => listSiteVpns(siteId),
@@ -120,7 +123,7 @@ export function SiteVpnSection({ siteId }: { siteId: string }) {
   }, [sitesQuery.data]);
 
   return (
-    <ModalSection title="Site-to-site VPNs" right={<span className="text-xs text-default-400">{vpns.length}</span>}>
+    <ModalSection title={t("vpn.sectionTitle")} right={<span className="text-xs text-default-400">{vpns.length}</span>}>
 
       {/* Existing tunnels */}
       {vpns.length > 0 && (

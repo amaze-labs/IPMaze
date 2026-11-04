@@ -2,6 +2,7 @@ import { Fragment, ReactNode, useMemo } from "react";
 import { Link } from "react-router-dom";
 import { ArrowLeftRight, Waypoints } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
+import { Trans, useTranslation } from "react-i18next";
 
 import type {
   OverlayRouteState,
@@ -14,7 +15,8 @@ import { listSiteVpns } from "@/api/endpoints/siteVpns";
 import { useTenant } from "@/auth/TenantContext";
 import { SiteVpnRowActions } from "@/components/sites/SiteVpnSection";
 import { SiteVpnAddRow } from "@/components/sites/SiteVpnAddRow";
-import { cn, pluralWord } from "@/lib/utils";
+import { cn } from "@/lib/utils";
+import { locale } from "@/i18n";
 import { siteLabel } from "@/lib/siteEmoji";
 import { Section, tableHead } from "@/components/common/Section";
 
@@ -32,10 +34,10 @@ type Row =
   | { kind: "vpn"; key: string; vpn: SiteOverviewVpn }
   | { kind: "route"; key: string; route: SiteOverviewOverlayRoute };
 
-const STATE_UI: Record<OverlayRouteState, { dot: string; label: string }> = {
-  up: { dot: "bg-success", label: "up" },
-  degraded: { dot: "bg-warning", label: "degraded" },
-  down: { dot: "bg-danger", label: "down" },
+const STATE_DOT: Record<OverlayRouteState, string> = {
+  up: "bg-success",
+  degraded: "bg-warning",
+  down: "bg-danger",
 };
 
 const th = `text-left px-2.5 py-2 whitespace-nowrap bg-content2 border-b border-foreground/[0.06] ${tableHead}`;
@@ -59,6 +61,7 @@ const mono = "font-mono tabular-nums";
  * Omitted when there is nothing to show and nothing the viewer may add.
  */
 export function SiteLinksSection({ siteId, overview, sites }: SiteLinksSectionProps) {
+  const { t } = useTranslation(["sites", "common"]);
   const { canWrite } = useTenant();
   // The stored records: swap needs both raw ends, the overview only has
   // the oriented pair. Same key as the site form's list, so one cache.
@@ -80,7 +83,7 @@ export function SiteLinksSection({ siteId, overview, sites }: SiteLinksSectionPr
   }, [sites]);
 
   const rows = useMemo<Row[]>(() => {
-    const cmp = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true });
+    const cmp = (a: string, b: string) => a.localeCompare(b, locale(), { numeric: true });
     const vpns = [...overview.vpns]
       .sort((a, b) => cmp(nameOf(a.peer_site_id) ?? "", nameOf(b.peer_site_id) ?? ""))
       .map((vpn): Row => ({ kind: "vpn", key: `v:${vpn.id}`, vpn }));
@@ -106,15 +109,15 @@ export function SiteLinksSection({ siteId, overview, sites }: SiteLinksSectionPr
       to={`/sites/${id}`}
       className="text-link hover:underline underline-offset-2 whitespace-nowrap"
     >
-      {labelOf(id) ?? "Unknown site"}
+      {labelOf(id) ?? t("links.unknownSite")}
     </Link>
   );
   const peersOf = (row: Row): ReactNode => {
     if (row.kind === "vpn") return peerLink(row.vpn.peer_site_id);
     const ids = [...row.route.peer_site_ids].sort((a, b) =>
-      (nameOf(a) ?? "").localeCompare(nameOf(b) ?? "", undefined, { numeric: true })
+      (nameOf(a) ?? "").localeCompare(nameOf(b) ?? "", locale(), { numeric: true })
     );
-    if (ids.length === 0) return <span className="text-default-400">no other site</span>;
+    if (ids.length === 0) return <span className="text-default-400">{t("links.noOtherSite")}</span>;
     return ids.map((id, i) => (
       <Fragment key={id}>
         {i > 0 && <span className="text-default-400">, </span>}
@@ -127,14 +130,14 @@ export function SiteLinksSection({ siteId, overview, sites }: SiteLinksSectionPr
 
   return (
     <Section
-      title="Links to other sites"
+      title={t("links.title")}
       className="mb-[18px]"
       right={
         rows.length > 0 ? (
           <span className="flex items-center gap-3">
             <span>
-              <span className={mono}>{peerCount}</span> {pluralWord(peerCount, "peer site")}
-              {hasRoutes && <span className="hidden sm:inline"> · state derived, never stored</span>}
+              <Trans t={t} i18nKey="links.peerSites" count={peerCount} components={{ mono: <span className={mono} /> }} />
+              {hasRoutes && <span className="hidden sm:inline">{t("links.stateDerived")}</span>}
             </span>
             <span className={mono}>{rows.length}</span>
           </span>
@@ -143,19 +146,19 @@ export function SiteLinksSection({ siteId, overview, sites }: SiteLinksSectionPr
     >
       <div className="@container space-y-3">
         {rows.length === 0 ? (
-          <p className="text-xs text-default-400">No site-to-site VPN yet.</p>
+          <p className="text-xs text-default-400">{t("links.noVpn")}</p>
         ) : (
           <>
             <div className="hidden @2xl:block overflow-x-auto rounded-2xl border border-foreground/[0.06] bg-content1">
               <table className="w-full border-separate border-spacing-0 text-xs">
                 <thead>
                   <tr>
-                    {hasRoutes && <th className={th}>Kind</th>}
-                    <th className={th}>Peer site</th>
-                    <th className={th}>Name</th>
-                    <th className={th}>{hasRoutes ? "Addresses / routes" : "Addresses"}</th>
-                    {hasRoutes && <th className={th}>State</th>}
-                    <th className={th}><span className="sr-only">Actions</span></th>
+                    {hasRoutes && <th className={th}>{t("links.columns.kind")}</th>}
+                    <th className={th}>{t("vpn.peerSite")}</th>
+                    <th className={th}>{t("common:fields.name")}</th>
+                    <th className={th}>{hasRoutes ? t("links.columns.addressesRoutes") : t("links.columns.addresses")}</th>
+                    {hasRoutes && <th className={th}>{t("links.columns.state")}</th>}
+                    <th className={th}><span className="sr-only">{t("links.columns.actions")}</span></th>
                   </tr>
                 </thead>
                 <tbody>
@@ -186,10 +189,10 @@ export function SiteLinksSection({ siteId, overview, sites }: SiteLinksSectionPr
                     <div className="float-right -mt-1 ml-2">{actionsOf(row)}</div>
                   )}
                   <dl className="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-x-3 gap-y-1.5">
-                    <Field label="Peer site">{peersOf(row)}</Field>
-                    <Field label={row.kind === "vpn" ? "This ↔ peer" : "Route"}><AddressCell row={row} /></Field>
-                    {(row.kind === "route" || row.vpn.name) && <Field label="Name"><NameCell row={row} /></Field>}
-                    {hasRoutes && <Field label="State"><StateCell row={row} /></Field>}
+                    <Field label={t("vpn.peerSite")}>{peersOf(row)}</Field>
+                    <Field label={row.kind === "vpn" ? t("links.columns.thisPeer") : t("links.columns.route")}><AddressCell row={row} /></Field>
+                    {(row.kind === "route" || row.vpn.name) && <Field label={t("common:fields.name")}><NameCell row={row} /></Field>}
+                    {hasRoutes && <Field label={t("links.columns.state")}><StateCell row={row} /></Field>}
                   </dl>
                 </li>
               ))}
@@ -213,18 +216,19 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
 }
 
 function KindCell({ row }: { row: Row }) {
+  const { t } = useTranslation("sites");
   if (row.kind === "vpn") {
     return (
       <span className="inline-flex items-center gap-1.5 text-foreground">
         <ArrowLeftRight size={12} className="text-default-400 shrink-0" />
-        Site-to-site VPN
+        {t("links.kind.vpn")}
       </span>
     );
   }
   return (
     <span className="inline-flex items-center gap-1.5 text-foreground">
       <Waypoints size={12} className="text-default-400 shrink-0" />
-      Overlay route
+      {t("links.kind.route")}
       {/* Display only: the provider is a free string, nothing branches on it. */}
       <span className="rounded-full border border-secondary/30 bg-secondary/10 px-1.5 py-px text-[10px] text-secondary">
         {row.route.provider}
@@ -263,21 +267,22 @@ function AddressCell({ row }: { row: Row }) {
 }
 
 function StateCell({ row }: { row: Row }) {
+  const { t } = useTranslation("sites");
   if (row.kind === "vpn") {
     return (
-      <span className="inline-flex items-center gap-1.5 text-default-400" title="A site-to-site VPN has no live state in IPMaze">
+      <span className="inline-flex items-center gap-1.5 text-default-400" title={t("links.vpnNoState")}>
         <span aria-hidden className="size-2 rounded-full border border-default-400" />
-        state not tracked
+        {t("links.notTracked")}
       </span>
     );
   }
-  const ui = STATE_UI[row.route.state];
+  const state = row.route.state;
   return (
-    <span className="inline-flex items-center gap-1.5 text-foreground" title="Derived from the router members' connected flag">
-      <span aria-hidden className={cn("size-2 rounded-full", ui.dot)} />
-      {ui.label}
+    <span className="inline-flex items-center gap-1.5 text-foreground" title={t("links.stateTitle")}>
+      <span aria-hidden className={cn("size-2 rounded-full", STATE_DOT[state])} />
+      {t(`links.state.${state}`)}
       {row.route.redundant && (
-        <span className="rounded-full border border-foreground/[0.10] px-1.5 py-px text-[10px] text-default-500">redundant</span>
+        <span className="rounded-full border border-foreground/[0.10] px-1.5 py-px text-[10px] text-default-500">{t("links.redundant")}</span>
       )}
     </span>
   );

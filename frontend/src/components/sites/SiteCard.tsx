@@ -11,6 +11,7 @@
  * trigger the card's own navigation as well.
  */
 import { memo, type MouseEvent, type ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 import { Link, useNavigate } from "react-router-dom";
 import { ArrowLeftRight, ArrowRight, Gauge, Globe, Network as NetworkIcon, Router, Server } from "lucide-react";
 import { SiteBand } from "@/components/common/SiteBand";
@@ -18,6 +19,7 @@ import { SiteBand } from "@/components/common/SiteBand";
 import type { Site, SiteOverview } from "@/api/schemas";
 import { card } from "@/components/common/Section";
 import { Chip } from "@/components/common/Chip";
+import i18n, { locale } from "@/i18n";
 import { siteLabel } from "@/lib/siteEmoji";
 import {
   formatCoords,
@@ -29,7 +31,7 @@ import {
 } from "@/lib/siteFormat";
 import { shortAgo } from "@/lib/shortAgo";
 import { utilizationTone } from "@/lib/utilization";
-import { cn, plural } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 import { SiteCardBand } from "./SiteCardBand";
 
 export interface SitePeer {
@@ -70,15 +72,16 @@ export function subscriptionText(site: Site): string | null {
   // One unit for the pair: a 10G site reads `10G↓ / 10G↑`, never `10000↓`.
   const gbit = Math.max(down ?? 0, up ?? 0) >= GBIT_THRESHOLD_MBPS;
   const fmt = (v: number | null | undefined) => (v != null ? formatMbps(v, gbit) : "—");
-  return `subscribed ${fmt(down)}↓ / ${fmt(up)}↑`;
+  return i18n.t("sites:card.subscription", { down: fmt(down), up: fmt(up) });
 }
 
 export function LinkLine({ line }: { line: LinkLineData }) {
+  const { t } = useTranslation(["sites", "common"]);
   const m = "text-default-400";
   return (
     <span
       className="flex min-w-0 flex-wrap gap-x-[0.6ch] font-mono text-xs tabular-nums"
-      title={`Latest speedtest vs subscribed, ${line.unit}`}
+      title={t("card.linkTitle", { unit: line.unit })}
     >
       <span className="whitespace-nowrap">
         {line.down}↓{line.subscribedDown && <span className={m}> / {line.subscribedDown}</span>} <span className={m}>·</span>
@@ -93,11 +96,16 @@ export function LinkLine({ line }: { line: LinkLineData }) {
 }
 
 function PublicLine({ pub }: { pub: NonNullable<ReturnType<typeof publicAddress>> }) {
+  const { t } = useTranslation(["sites", "common"]);
   return (
     <>
       <span className="truncate font-mono text-[12.5px] tabular-nums">{pub.value}</span>
       <span className="whitespace-nowrap text-[10.5px] text-default-400">
-        {pub.source === "subscribed" ? "subscribed" : pub.age ? `reported · ${pub.age}` : "reported"}
+        {pub.source === "subscribed"
+          ? t("card.public.subscribed")
+          : pub.age
+            ? t("card.public.reportedAge", { age: pub.age })
+            : t("card.public.reported")}
       </span>
     </>
   );
@@ -106,8 +114,9 @@ function PublicLine({ pub }: { pub: NonNullable<ReturnType<typeof publicAddress>
 /** The address-space bar; `compact` (the Home's sites table) drops the
  *  used/usable figures and keeps the percentage. */
 export function Space({ o, compact = false }: { o?: SiteOverview; compact?: boolean }) {
+  const { t } = useTranslation(["sites", "common"]);
   if (!o) return <span className="font-mono text-[11.5px] text-default-400">—</span>;
-  if (o.networks === 0 || o.usable <= 0) return <span className="text-xs text-default-400">No networks</span>;
+  if (o.networks === 0 || o.usable <= 0) return <span className="text-xs text-default-400">{t("card.space.noNetworks")}</span>;
   // Same anatomy as a network row: used (static + DHCP clients, #163) in the
   // tone, the leases the pools can still hand out as a secondary tint.
   const poolFree = o.dhcp_free;
@@ -115,12 +124,22 @@ export function Space({ o, compact = false }: { o?: SiteOverview; compact?: bool
   const poolW = Math.min(100 - allocW, (poolFree / o.usable) * 100);
   const pct = Math.round((o.allocated / o.usable) * 100);
   const tone = o.networks_full > 0 ? "danger" : utilizationTone(pct) === "success" ? "success" : "warning";
+  const n = (v: number) => v.toLocaleString(locale());
+  const facts = {
+    used: n(o.allocated),
+    free: n(o.free),
+    usable: n(o.usable),
+    networks: t("common:counts.networks", { count: o.networks }),
+  };
   const title =
-    `${o.allocated.toLocaleString()} used` +
-    (o.dhcp_pool > 0
-      ? `, DHCP pools of ${o.dhcp_pool.toLocaleString()} (${o.dhcp_clients.toLocaleString()} DHCP clients, ${o.dhcp_free.toLocaleString()} leases free)`
-      : "") +
-    `, ${o.free.toLocaleString()} free of ${o.usable.toLocaleString()} usable across ${plural(o.networks, "network")}`;
+    o.dhcp_pool > 0
+      ? t("card.space.titlePools", {
+          ...facts,
+          pool: n(o.dhcp_pool),
+          clients: n(o.dhcp_clients),
+          leasesFree: n(o.dhcp_free),
+        })
+      : t("card.space.title", facts);
   return (
     <>
       <span title={title} aria-hidden className="flex h-1 min-w-[60px] flex-1 overflow-hidden rounded-full bg-content3">
@@ -130,13 +149,13 @@ export function Space({ o, compact = false }: { o?: SiteOverview; compact?: bool
       <span className="sr-only">{title}</span>
       {!compact && (
         <span className="whitespace-nowrap font-mono text-[11.5px] tabular-nums text-default-500">
-          {o.allocated.toLocaleString()}/{o.usable.toLocaleString()}
+          {n(o.allocated)}/{n(o.usable)}
         </span>
       )}
       <span className="font-mono text-[11.5px] tabular-nums text-default-400">{pct}%</span>
       {o.networks_full > 0 && (
         <Chip tone="danger" className="font-medium">
-          {o.networks_full} full
+          {t("card.space.full", { count: o.networks_full })}
         </Chip>
       )}
     </>
@@ -144,24 +163,29 @@ export function Space({ o, compact = false }: { o?: SiteOverview; compact?: bool
 }
 
 function Counts({ o }: { o: SiteOverview }) {
+  const { t } = useTranslation(["sites", "common"]);
   const appliances = o.appliances.router + o.appliances.switch + o.appliances.ap;
   return (
     <div className="flex flex-wrap items-center gap-1.5">
-      <Chip mono title={plural(o.networks, "network")}>
+      <Chip mono title={t("common:counts.networks", { count: o.networks })}>
         <NetworkIcon size={11} aria-hidden />
-        {plural(o.networks, "net")}
+        {t("card.counts.nets", { count: o.networks })}
       </Chip>
-      <Chip mono title={`${o.physical} physical, ${o.virtual} virtual`}>
+      <Chip mono title={t("card.counts.hostsTitle", { physical: o.physical, virtual: o.virtual })}>
         <Server size={11} aria-hidden />
-        {plural(o.hosts, "host")} · {plural(o.virtual, "VM")}
+        {t("common:counts.hosts", { count: o.hosts })} · {t("common:counts.vms", { count: o.virtual })}
       </Chip>
       <Chip
         mono
         tone={appliances === 0 ? "muted" : "neutral"}
-        title={`${o.appliances.router} routers, ${o.appliances.switch} switches, ${o.appliances.ap} access points`}
+        title={t("card.counts.appliancesTitle", {
+          router: o.appliances.router,
+          switch: o.appliances.switch,
+          ap: o.appliances.ap,
+        })}
       >
         <Router size={11} aria-hidden />
-        {appliances} appl.
+        {t("card.counts.appliances", { count: appliances })}
       </Chip>
     </div>
   );
@@ -172,6 +196,7 @@ const GHOST =
   "hover:bg-content2 hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary/60";
 
 export const SiteCard = memo(function SiteCard({ site, overview, peers, now }: SiteCardProps) {
+  const { t } = useTranslation(["sites", "common"]);
   const navigate = useNavigate();
   const updated = shortAgo(site.updated_at, now);
   const line = linkLine(site);
@@ -229,20 +254,20 @@ export const SiteCard = memo(function SiteCard({ site, overview, peers, now }: S
               speedtest, else the subscription alone, else no row; the public
               address only when one is subscribed or reported. */}
           {line ? (
-            <Row icon={<Gauge size={14} />} label="Link: latest speedtest vs subscribed · ping">
+            <Row icon={<Gauge size={14} />} label={t("card.rows.link")}>
               <LinkLine line={line} />
             </Row>
           ) : subscription ? (
-            <Row icon={<Gauge size={14} />} label="Subscription: download / upload">
+            <Row icon={<Gauge size={14} />} label={t("card.rows.subscription")}>
               <span className="truncate text-xs text-default-400">{subscription}</span>
             </Row>
           ) : null}
           {pub && (
-            <Row icon={<Globe size={14} />} label="Public address">
+            <Row icon={<Globe size={14} />} label={t("card.rows.public")}>
               <PublicLine pub={pub} />
             </Row>
           )}
-          <Row icon={<NetworkIcon size={14} />} label="Address space: every network at this site">
+          <Row icon={<NetworkIcon size={14} />} label={t("card.rows.space")}>
             <Space o={overview} />
           </Row>
         </div>
@@ -251,14 +276,14 @@ export const SiteCard = memo(function SiteCard({ site, overview, peers, now }: S
 
         <div className="flex min-h-[22px] flex-wrap items-center gap-1.5">
           {peers.length === 0 ? (
-            <span className="text-[11.5px] text-default-400">{overview ? "Not tunnelled to any site" : ""}</span>
+            <span className="text-[11.5px] text-default-400">{overview ? t("card.notTunnelled") : ""}</span>
           ) : (
             peers.map((p) => (
               <Link
                 key={p.site.id}
                 to={`/sites/${p.site.id}`}
                 onClick={stop}
-                title={`Tunnelled to ${p.site.name}`}
+                title={t("card.tunnelledTo", { site: p.site.name })}
                 className={cn(
                   "inline-flex h-[22px] max-w-full items-center gap-1 rounded-full border border-foreground/[0.08] pl-[7px] pr-[9px] text-[11px] font-medium text-foreground",
                   "hover:border-primary/40 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary/60"
@@ -275,13 +300,13 @@ export const SiteCard = memo(function SiteCard({ site, overview, peers, now }: S
 
       <div className="mt-auto flex items-center gap-1 border-t border-foreground/[0.06] px-2 py-1.5">
         <Link to={`/networks?site=${site.id}`} onClick={stop} className={GHOST}>
-          Networks <ArrowRight size={13} aria-hidden />
+          {t("common:entities.networks")} <ArrowRight size={13} aria-hidden />
         </Link>
         <Link to={`/hosts?site=${site.id}`} onClick={stop} className={GHOST}>
-          Hosts <ArrowRight size={13} aria-hidden />
+          {t("common:entities.hosts")} <ArrowRight size={13} aria-hidden />
         </Link>
-        <span className="ml-auto pr-2 text-[11px] text-default-400" title={new Date(site.updated_at).toLocaleString()}>
-          updated {updated === "just now" ? updated : `${updated} ago`}
+        <span className="ml-auto pr-2 text-[11px] text-default-400" title={new Date(site.updated_at).toLocaleString(locale())}>
+          {updated === t("common:time.justNow") ? t("card.updatedJustNow") : t("card.updated", { age: updated })}
         </span>
       </div>
     </article>

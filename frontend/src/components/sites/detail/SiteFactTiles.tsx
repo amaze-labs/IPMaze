@@ -1,10 +1,12 @@
 import { ArrowDown, ArrowUp, Building2, Clock, Gauge, Globe } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 import type { Site } from "@/api/schemas";
 import { CopyableValue } from "@/components/common/CopyableValue";
 import { FactTile } from "@/components/common/FactTile";
 import { GBIT_THRESHOLD_MBPS, formatMbps, publicAddress } from "@/lib/siteFormat";
 import { shortAgo } from "@/lib/shortAgo";
+import { locale } from "@/i18n";
 
 export interface SiteFactTilesProps {
   site: Site;
@@ -39,6 +41,7 @@ const inGbit = (...values: (number | null | undefined)[]) =>
 function SpeedTile({ label, up, measured, subscribed, gbit }: {
   label: string; up?: boolean; measured: number; subscribed?: number | null; gbit: boolean;
 }) {
+  const { t } = useTranslation("sites");
   const pct = subscribed ? Math.round((measured / subscribed) * 100) : null;
   return (
     <FactTile
@@ -47,14 +50,14 @@ function SpeedTile({ label, up, measured, subscribed, gbit }: {
       icon={up ? <ArrowUp size={12} /> : <ArrowDown size={12} />}
       sub={
         pct == null ? (
-          "no subscription recorded"
+          t("tiles.noSubscription")
         ) : (
           <span className="flex items-center gap-2">
             <span aria-hidden className="h-1 min-w-0 flex-1 overflow-hidden rounded-full bg-content3">
               <span className="block h-full bg-success" style={{ width: `${Math.min(100, pct)}%` }} />
             </span>
             <span className="shrink-0 font-mono text-[11px] tabular-nums">
-              {pct}% of {formatMbps(subscribed!, gbit)}
+              {t("tiles.pctOf", { pct, subscribed: formatMbps(subscribed!, gbit) })}
             </span>
           </span>
         )
@@ -70,14 +73,15 @@ function SpeedTile({ label, up, measured, subscribed, gbit }: {
 /** "Not recorded · add": a manual slot that is empty, an invitation to
  *  fill it in the editor (#190) — the link only with write access. */
 function NotRecorded({ onEdit, canWrite }: { onEdit?: () => void; canWrite: boolean }) {
+  const { t } = useTranslation(["sites", "common"]);
   return (
     <>
-      Not recorded
+      {t("common:states.notRecorded")}
       {onEdit && canWrite && (
         <>
           {" · "}
           <button type="button" onClick={onEdit} className="text-link hover:underline underline-offset-2">
-            add
+            {t("tiles.add")}
           </button>
         </>
       )}
@@ -101,10 +105,11 @@ export function SiteFactTiles({
   canWrite = false,
   now = Date.now(),
 }: SiteFactTilesProps) {
+  const { t } = useTranslation(["sites", "common"]);
   const st = site.latest_speedtest ?? null;
   const pub = publicAddress(site, now);
   const measuredAge = st ? shortAgo(st.measured_at, now) : null;
-  const ago = (a: string) => (a === "just now" ? a : `${a} ago`);
+  const ago = (a: string) => (a === t("common:time.justNow") ? a : t("common:time.ago", { age: a }));
   const reportedIpAge = site.public_ip_updated_at && !Number.isNaN(Date.parse(site.public_ip_updated_at))
     ? shortAgo(site.public_ip_updated_at, now)
     : null;
@@ -116,7 +121,7 @@ export function SiteFactTiles({
   const publicTile = (
     <FactTile
       valueClassName={oneLine}
-      label="Public address"
+      label={t("card.rows.public")}
       icon={<Globe size={12} />}
       className={st && five ? "order-last col-span-2 @3xl:order-none @3xl:col-span-1" : undefined}
       empty={pub ? undefined : <NotRecorded onEdit={onEdit} canWrite={canWrite} />}
@@ -124,15 +129,22 @@ export function SiteFactTiles({
         !pub
           ? undefined
           : pub.source === "reported"
-            ? `reported${pub.age ? ` · ${ago(pub.age)}` : ""}`
+            ? pub.age
+              ? t("card.public.reportedAge", { age: ago(pub.age) })
+              : t("card.public.reported")
             : site.current_public_ip
-              ? `subscribed · ${inSubnetShort(site.current_public_ip, pub.value)} seen${reportedIpAge ? ` ${ago(reportedIpAge)}` : ""}`
-              : "subscribed"
+              ? reportedIpAge
+                ? t("tiles.subscribedSeenAge", {
+                    ip: inSubnetShort(site.current_public_ip, pub.value),
+                    age: ago(reportedIpAge),
+                  })
+                : t("tiles.subscribedSeen", { ip: inSubnetShort(site.current_public_ip, pub.value) })
+              : t("card.public.subscribed")
       }
     >
       {pub && (
         // The address copies itself, glyph after it (#205).
-        <CopyableValue value={pub.value} kind="public address" glyphSize={12} className="font-mono text-[15.5px] font-medium tabular-nums hover:text-foreground" />
+        <CopyableValue value={pub.value} kind={t("copyKinds.publicAddress")} glyphSize={12} className="font-mono text-[15.5px] font-medium tabular-nums hover:text-foreground" />
       )}
     </FactTile>
   );
@@ -149,9 +161,9 @@ export function SiteFactTiles({
           {publicTile}
           <FactTile
             valueClassName={oneLine}
-            label="Subscription"
+            label={t("tiles.subscription")}
             icon={<Building2 size={12} />}
-            sub={sub ? `subscribed down / up, ${subGbit ? "Gbit/s" : "Mbit/s"}` : undefined}
+            sub={sub ? t("tiles.subscriptionSub", { unit: subGbit ? "Gbit/s" : "Mbit/s" }) : undefined}
             empty={sub ? undefined : <NotRecorded onEdit={onEdit} canWrite={canWrite} />}
           >
             {sub && <span className="font-mono font-medium tabular-nums">{sub}</span>}
@@ -162,7 +174,7 @@ export function SiteFactTiles({
   }
 
   const gbit = inGbit(st.download_mbps, st.upload_mbps, site.download_mbps, site.upload_mbps);
-  const measured = measuredAge ? `measured ${ago(measuredAge)}` : undefined;
+  const measured = measuredAge ? t("tiles.measuredAgo", { age: ago(measuredAge) }) : undefined;
   return (
     <div className="@container mb-[18px]">
       <div
@@ -172,17 +184,17 @@ export function SiteFactTiles({
             : "grid grid-cols-2 gap-2.5 @3xl:grid-cols-4"
         }
       >
-        <SpeedTile label="Download" measured={st.download_mbps} subscribed={site.download_mbps} gbit={gbit} />
-        <SpeedTile label="Upload" up measured={st.upload_mbps} subscribed={site.upload_mbps} gbit={gbit} />
+        <SpeedTile label={t("tiles.download")} measured={st.download_mbps} subscribed={site.download_mbps} gbit={gbit} />
+        <SpeedTile label={t("tiles.upload")} up measured={st.upload_mbps} subscribed={site.upload_mbps} gbit={gbit} />
         {ping != null && (
-          <FactTile valueClassName={oneLine} label="Ping" icon={<Gauge size={12} />} sub={st.server || undefined}>
+          <FactTile valueClassName={oneLine} label={t("tiles.ping")} icon={<Gauge size={12} />} sub={st.server || undefined}>
             <span className="font-mono font-medium tabular-nums">{ping < 1 ? "<1" : Math.round(ping)}</span>
             <span className="text-xs font-normal text-default-400">ms</span>
           </FactTile>
         )}
         {publicTile}
         {st.isp ? (
-          <FactTile valueClassName={oneLine} label="ISP" icon={<Building2 size={12} />} sub={measured}>
+          <FactTile valueClassName={oneLine} label={t("tiles.isp")} icon={<Building2 size={12} />} sub={measured}>
             <span className="truncate">{st.isp}</span>
           </FactTile>
         ) : (
@@ -190,10 +202,10 @@ export function SiteFactTiles({
           // server, when no Ping tile carries it).
           <FactTile
             valueClassName={oneLine}
-            label="Measured"
+            label={t("tiles.measured")}
             icon={<Clock size={12} />}
             sub={ping == null ? st.server || undefined : undefined}
-            title={new Date(st.measured_at).toLocaleString()}
+            title={new Date(st.measured_at).toLocaleString(locale())}
           >
             <span className="truncate">{measuredAge ? ago(measuredAge) : "—"}</span>
           </FactTile>

@@ -13,12 +13,14 @@ import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { useNavigate } from "react-router-dom";
 import { Minus, Plus } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 import { DARK_STYLE, LIGHT_STYLE, MapAttribution } from "@/components/map/MiniMap";
 import { MapLibreTileLayer } from "@/components/map/MapLibreTileLayer";
 import { eyebrow } from "@/components/common/Section";
 import { useTheme } from "@/theme/ThemeContext";
-import { cn, plural } from "@/lib/utils";
+import { cn } from "@/lib/utils";
+import i18n from "@/i18n";
 import type { SiteColor } from "@/api/schemas";
 import { siteColorVar } from "@/components/common/SiteBand";
 
@@ -58,7 +60,7 @@ const PIN_GLYPH =
 function pinIcon(s: MapSite): L.DivIcon {
   const counts =
     s.hosts != null && s.networks != null
-      ? `<span class="max-sm:hidden font-mono font-normal text-default-500"> · ${esc(plural(s.hosts, "host"))} · ${s.networks} nets</span>`
+      ? `<span class="max-sm:hidden font-mono font-normal text-default-500"> · ${esc(i18n.t("common:counts.hosts", { count: s.hosts }))} · ${esc(i18n.t("home:map.nets", { count: s.networks }))}</span>`
       : "";
   return L.divIcon({
     className: "ipmaze-marker",
@@ -89,6 +91,7 @@ function namesLine(names: string[]): string {
 }
 
 export function HomeMap({ sites, vpns, overlays, hosts }: HomeMapProps) {
+  const { t } = useTranslation(["home", "common"]);
   const { isDark } = useTheme();
   const navigate = useNavigate();
   const [map, setMap] = useState<L.Map | null>(null);
@@ -184,21 +187,21 @@ export function HomeMap({ sites, vpns, overlays, hosts }: HomeMapProps) {
       </MapContainer>
 
       <div className={cn("absolute left-3 top-3 z-[3] max-w-[min(260px,calc(100%-4rem))] rounded-2xl border border-foreground/[0.08] bg-content1/90 px-3.5 py-2.5 shadow-md backdrop-blur")}>
-        <p className={eyebrow}>Your network</p>
+        <p className={eyebrow}>{t("map.yourNetwork")}</p>
         <p className="mt-1 truncate text-sm font-semibold" title={names.join(" · ")}>
           {namesLine(names)}
         </p>
         <p className="mt-0.5 text-xs text-default-400">
-          {plural(sites.length, "site")} · {plural(vpns.length, "site VPN")}
-          {hosts != null && <> · {plural(hosts, "host")}</>}
+          {t("common:counts.sites", { count: sites.length })} · {t("counters.siteVpns", { count: vpns.length })}
+          {hosts != null && <> · {t("common:counts.hosts", { count: hosts })}</>}
         </p>
       </div>
 
       <div className="absolute right-3 top-3 z-[3] flex flex-col overflow-hidden rounded-xl border border-foreground/[0.08] bg-content1/90 shadow-md">
-        <button type="button" aria-label="Zoom in" className={btn} onClick={() => map?.zoomIn()}>
+        <button type="button" aria-label={t("map.zoomIn")} className={btn} onClick={() => map?.zoomIn()}>
           <Plus size={15} />
         </button>
-        <button type="button" aria-label="Zoom out" className={cn(btn, "border-t border-foreground/[0.08]")} onClick={() => map?.zoomOut()}>
+        <button type="button" aria-label={t("map.zoomOut")} className={cn(btn, "border-t border-foreground/[0.08]")} onClick={() => map?.zoomOut()}>
           <Minus size={15} />
         </button>
       </div>
@@ -207,12 +210,12 @@ export function HomeMap({ sites, vpns, overlays, hosts }: HomeMapProps) {
         <div className="absolute bottom-5 left-3 z-[3] flex gap-3 rounded-lg bg-content1/90 px-2.5 py-1.5 text-[11px] text-default-500 shadow-sm">
           {vpns.length > 0 && (
             <span className="flex items-center gap-1.5">
-              <span aria-hidden className="w-5 border-t-2 border-default-500" /> Site VPN
+              <span aria-hidden className="w-5 border-t-2 border-default-500" /> {t("map.legendVpn")}
             </span>
           )}
           {overlays.length > 0 && (
             <span className="flex items-center gap-1.5">
-              <span aria-hidden className="w-5 border-t-2 border-dashed border-default-500" /> Overlay
+              <span aria-hidden className="w-5 border-t-2 border-dashed border-default-500" /> {t("map.legendOverlay")}
             </span>
           )}
         </div>

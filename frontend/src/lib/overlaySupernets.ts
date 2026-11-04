@@ -1,4 +1,5 @@
 import type { Network, Overlay, OverlayRoute } from "@/api/schemas";
+import i18n from "@/i18n";
 import { parseSubnet } from "@/lib/subnet";
 
 export interface Supernet {
@@ -39,7 +40,7 @@ export function deriveSupernets(routes: RouteLike[], overlays: OverlayLike[], ne
     const ov = overlayById.get(r.overlay_id);
     out.set(key, {
       key, subnet: r.subnet, siteId: r.site_id, overlayId: r.overlay_id,
-      overlayName: ov?.name ?? "overlay", provider: ov?.provider ?? "", networkIds: inside,
+      overlayName: ov?.name ?? i18n.t("sites:supernets.overlayFallback"), provider: ov?.provider ?? "", networkIds: inside,
     });
   }
   return Array.from(out.values());

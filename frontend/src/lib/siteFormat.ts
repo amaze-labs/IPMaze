@@ -9,6 +9,7 @@
  * whole line (a caption, a tooltip, a column header).
  */
 import type { Site } from "@/api/schemas";
+import i18n from "@/i18n";
 import { shortAgo } from "@/lib/shortAgo";
 
 /** Speeds at or above this many Mbit/s read in Gbit/s (spec §3.2). */
@@ -31,7 +32,8 @@ export function formatMbps(n: number, gbit: boolean = n >= GBIT_THRESHOLD_MBPS):
  *  button next to it carries the full precision. */
 export function formatCoords(lat: number, lon: number): string {
   const h = (v: number, pos: string, neg: string) => `${Math.abs(v).toFixed(2)} ${v < 0 ? neg : pos}`;
-  return `${h(lat, "N", "S")} ${h(lon, "E", "W")}`;
+  const c = (k: "n" | "s" | "e" | "w") => i18n.t(`sites:format.compass.${k}`);
+  return `${h(lat, c("n"), c("s"))} ${h(lon, c("e"), c("w"))}`;
 }
 
 const toMs = (now: number | Date) => (typeof now === "number" ? now : now.getTime());
@@ -71,7 +73,7 @@ export function linkLine(site: Site): LinkLine | null {
   return {
     down: formatMbps(st.download_mbps, gbit),
     up: formatMbps(st.upload_mbps, gbit),
-    ping: ping == null ? null : ping < 1 ? "<1 ms" : `${Math.round(ping)} ms`,
+    ping: ping == null ? null : ping < 1 ? i18n.t("sites:format.pingUnder1") : i18n.t("sites:format.ping", { ms: Math.round(ping) }),
     subscribedDown: subDown == null ? null : formatMbps(subDown, gbit),
     subscribedUp: subUp == null ? null : formatMbps(subUp, gbit),
     unit: gbit ? "Gbit/s" : "Mbit/s",
@@ -110,16 +112,21 @@ export function speedtestAge(site: Site, now: number | Date): SpeedtestAge | nul
 /** The chip's text for a `speedtestAge` result: "Reported 5m ago", or
  *  "No speedtest yet" for the expected agent that never reported. */
 export function speedtestChipLabel(age: SpeedtestAge): string {
-  if (age.tone === "missing") return "No speedtest yet";
-  return age.label === "just now" ? "Reported just now" : `Reported ${age.label} ago`;
+  if (age.tone === "missing") return i18n.t("sites:speedtest.chip.missing");
+  return age.label === i18n.t("common:time.justNow")
+    ? i18n.t("sites:speedtest.chip.reportedJustNow")
+    : i18n.t("sites:speedtest.chip.reported", { age: age.label });
 }
 
 /** Its tooltip. `missing` / `stale` say why it is a warning: the site
  *  expects an agent (the opt-in in the site editor). */
 export function speedtestChipTitle(age: SpeedtestAge): string {
-  if (age.tone === "missing") return "An agent is expected here, and it hasn't reported a speedtest yet";
-  const when = `Latest speedtest ${age.label === "just now" ? "just now" : `${age.label} ago`}`;
-  return age.tone === "stale" ? `${when} — older than 2 h, and an agent is expected here` : when;
+  if (age.tone === "missing") return i18n.t("sites:speedtest.title.missing");
+  const when =
+    age.label === i18n.t("common:time.justNow")
+      ? i18n.t("sites:speedtest.title.latestJustNow")
+      : i18n.t("sites:speedtest.title.latest", { age: age.label });
+  return age.tone === "stale" ? i18n.t("sites:speedtest.title.stale", { when }) : when;
 }
 
 export type PublicAddressSource = "subscribed" | "reported";

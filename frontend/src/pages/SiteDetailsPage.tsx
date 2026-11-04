@@ -3,6 +3,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Spinner } from "@heroui/react";
 import { MapPin, RefreshCw, Trash2 } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 import { ApiError } from "@/api/client";
 import type { Site } from "@/api/schemas";
@@ -54,6 +55,7 @@ const retryUnlessNotFound = (count: number, err: unknown) => !isNotFound(err) &&
  * site editor.
  */
 export function SiteDetailsPage() {
+  const { t } = useTranslation(["sites", "common"]);
   const { siteId } = useParams<{ siteId: string }>();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -116,12 +118,12 @@ export function SiteDetailsPage() {
   // still holds the old row. The error decides, not the stale row.
   const notFound = siteQuery.isError && isNotFound(siteQuery.error);
 
-  usePageTitle(site?.name, "Sites");
+  usePageTitle(site?.name, t("common:entities.sites"));
   if (siteQuery.isLoading) {
     // The page's chrome stays (the way back), the content area spins.
     return (
       <div className="pb-12">
-        <BackLink to="/sites" label="Sites" className="mb-3" />
+        <BackLink to="/sites" label={t("common:entities.sites")} className="mb-3" />
         <div className="flex items-center justify-center py-24">
           <Spinner color="accent" size="lg" />
         </div>
@@ -130,16 +132,20 @@ export function SiteDetailsPage() {
   }
   if (notFound || (!site && !siteQuery.isError)) {
     return (
-      <NotFound icon={<MapPin size={24} />} what="Site" back={{ to: "/sites", label: "Sites" }} />
+      <NotFound
+        icon={<MapPin size={24} />}
+        what={t("common:fields.site")}
+        back={{ to: "/sites", label: t("common:entities.sites") }}
+      />
     );
   }
   if (!site) {
     return (
       <EmptyState
         icon={<MapPin size={24} />}
-        title="Couldn't load this site"
+        title={t("detail.loadError")}
         description={(siteQuery.error as Error).message}
-        action={{ label: "Retry", icon: <RefreshCw size={14} />, onClick: () => siteQuery.refetch() }}
+        action={{ label: t("common:actions.retry"), icon: <RefreshCw size={14} />, onClick: () => siteQuery.refetch() }}
       />
     );
   }
@@ -147,9 +153,9 @@ export function SiteDetailsPage() {
   const networks = networksQuery.data ?? [];
   const openEdit = () => setEditingSite(site);
   const networksError = networksQuery.isError
-    ? { what: "the networks", error: networksQuery.error, onRetry: () => void networksQuery.refetch() }
+    ? { what: t("detail.what.networks"), error: networksQuery.error, onRetry: () => void networksQuery.refetch() }
     : usageQuery.isError
-      ? { what: "the networks' usage", error: usageQuery.error, onRetry: () => void usageQuery.refetch() }
+      ? { what: t("detail.what.usage"), error: usageQuery.error, onRetry: () => void usageQuery.refetch() }
       : undefined;
 
   return (
@@ -184,13 +190,13 @@ export function SiteDetailsPage() {
         // What lives here + Links: hold their place (each ~200px at desktop
         // with a few rows, taller once stacked on a phone) so Bandwidth
         // doesn't jump when the overview lands.
-        <div aria-busy="true" aria-label="Loading what lives here and the links">
+        <div aria-busy="true" aria-label={t("detail.loadingLivesHere")}>
           <div className={`${section} mb-[18px] h-[320px] animate-pulse sm:h-[200px]`} />
           <div className={`${section} mb-[18px] h-[260px] animate-pulse sm:h-[200px]`} />
         </div>
       ) : overviewQuery.isError && !isNotFound(overviewQuery.error) ? (
         <RetryNote error={overviewQuery.error} onRetry={() => void overviewQuery.refetch()}>
-          Couldn&apos;t load what lives here and the links to other sites
+          {t("detail.overviewError")}
         </RetryNote>
       ) : null}
 
@@ -223,15 +229,10 @@ export function SiteDetailsPage() {
         isOpen={confirmDeleteOpen}
         onClose={() => setConfirmDeleteOpen(false)}
         onConfirm={() => deleteMutation.mutate()}
-        title={`Delete ${site.name}?`}
-        description={
-          <>
-            Its networks, appliances and site-to-site VPNs go with it, and so does every interface on
-            those networks. Hosts stay, without those addresses. This cannot be undone.
-          </>
-        }
-        confirmLabel="Delete site"
-        cancelLabel="Cancel"
+        title={t("detail.delete.title", { name: site.name })}
+        description={t("detail.delete.description")}
+        confirmLabel={t("detail.delete.confirm")}
+        cancelLabel={t("common:actions.cancel")}
         variant="danger"
         icon={<Trash2 size={18} strokeWidth={2} />}
         isLoading={deleteMutation.isPending}
