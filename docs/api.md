@@ -94,6 +94,37 @@ curl -fsS -H "Authorization: Bearer $IPMAZE_TOKEN" \
 A service token (`ipmzt_…`) belongs to one workspace and always works in it:
 no header needed.
 
+### Inviting people
+
+Members join by invitation. `POST /api/tenants/{id}/members` no longer
+exists; use `POST /api/tenants/{id}/invitations` instead.
+
+Workspace admin (a browser session or a personal token; a service token can't):
+
+| Route | |
+| --- | --- |
+| `POST /api/tenants/{id}/invitations` | `{"identifier": "bob", "role": "viewer"}`, a username or an email. Always `201` with the same shape whether the account exists or not; `409` if that person is already a member. 10 a minute per admin. |
+| `GET /api/tenants/{id}/invitations` | the pending ones |
+| `DELETE /api/tenants/{id}/invitations/{invitation_id}` | cancel |
+
+The invited person, signed in:
+
+| Route | |
+| --- | --- |
+| `GET /api/invitations` | invitations waiting for you |
+| `POST /api/invitations/{id}/accept` | join with the invitation's role |
+| `POST /api/invitations/{id}/decline` | |
+
+Emailed link (the token goes in the JSON body, not the URL; 10 a minute per
+IP; an invalid or expired one is `400`):
+
+| Route | |
+| --- | --- |
+| `POST /api/invitations/link/lookup` | `{"token": "…"}`, public: workspace, role, email, whether an account can be created |
+| `POST /api/invitations/link/accept` | `{"token": "…"}`, signed in; `403` if the invitation is for another account |
+| `POST /api/invitations/link/decline` | `{"token": "…"}`, public |
+| `POST /api/invitations/link/register` | `{"token", "username", "password", "full_name"}`, public, local mode only: creates the account, joins and signs it in |
+
 ## Examples
 
 Next free address of a network (outside its DHCP pool):

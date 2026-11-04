@@ -168,14 +168,40 @@ data lands in it (an API token used without `X-Tenant-ID` still writes
 there), if you set Personal as your default, or if you convert a tenant back
 into it. Hiding it changes only the web app: the API is unaffected.
 
-In the workspace settings (*Manage tenant* in the switcher), an admin adds members by username
-or email and gives each a role:
+In the workspace settings (*Manage tenant* in the switcher), an admin invites
+people by username or email and gives each a role. Nobody joins without
+accepting:
 
 | Role | Can |
 | --- | --- |
 | `viewer` | see everything in the workspace |
 | `manager` | also add, change and delete records |
 | `admin` | also export and import, manage members and service tokens, read the audit log, rename, convert or delete the workspace |
+
+#### Invitations
+
+An invitation is pending until the person accepts or declines it, and expires
+after 7 days. The invited person sees it in the workspace switcher (a badge,
+and a row at the top of its menu with *Accept* and *Decline*). When SMTP is
+configured (see [`configuration.md`](configuration.md)), the same invitation
+is also emailed as a link to `/invite`. Opening it signed in joins that
+account. If the invitation names one account, only that account can accept it.
+
+The answer to an invitation never says whether the username or email exists.
+The admin sees what they typed, in *Pending invitations*, until the person
+accepts; only then do the person's name and email appear in the member list.
+An invitation to a name nobody has just sits there and expires. An admin can
+*Cancel* a pending invitation, or *Resend* it: inviting the same name again
+replaces the old one with a fresh 7 days and a new email.
+
+An invitation to an email address with no account lets that person create one
+and join from the link, even with `REGISTRATION_ENABLED=false`. The link
+creates an account only for an address that had no account when it was sent
+and has none now; the email field is fixed to that address.
+
+With SSO (`AUTH_MODE=oidc`), only people who already have an account can be
+invited: an email with no account gets nothing, and the link never creates
+one. An invited address still has to pass `OIDC_ALLOWED_EMAILS` to sign in.
 
 The same page has the workspace's [service tokens](#api-tokens), its backup
 and restore, and an **audit log** of who changed what, kept for
