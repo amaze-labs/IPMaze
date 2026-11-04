@@ -30,6 +30,16 @@ def _members(client, tenant):
     return {m["username"]: m["role"] for m in client.get(f"/api/tenants/{tenant}/members").json()}
 
 
+def _usernames() -> set[str]:
+    from sqlmodel import Session, select
+
+    from dependencies import engine
+    from models import User
+
+    with Session(engine) as s:
+        return set(s.exec(select(User.username)).all())
+
+
 def _signup(client, token, username="nina", password=PASSWORD, **extra):
     return client.post(
         f"{LINK}/register",
@@ -76,7 +86,10 @@ def test_a_link_to_an_existing_account_cannot_sign_up(user_client, make_client, 
     token = _token(sent)
     anon = make_client()
     assert anon.post(f"{LINK}/lookup", json={"token": token}).json()["can_register"] is False
-    assert _signup(anon, token).status_code == 400
+    r = _signup(anon, token)
+    assert r.status_code == 400
+    assert r.json()["detail"] == "This invitation can't create an account"
+    assert _usernames() == {"alice", "bob"}
 
 
 def test_signup_refused_once_someone_registered_the_address(
@@ -91,7 +104,10 @@ def test_signup_refused_once_someone_registered_the_address(
         "/api/register",
         json={"username": "carol", "password": PASSWORD, "email": "new@example.com"},
     ).status_code == 200
-    assert _signup(make_client(), token).status_code == 400
+    r = _signup(make_client(), token)
+    assert r.status_code == 400
+    assert r.json()["detail"] == "This invitation can't create an account"
+    assert _usernames() == {"alice", "carol"}
 
 
 def test_short_password_is_refused_and_the_link_survives(
@@ -138,3 +154,35 @@ def test_signup_is_404_in_oidc_mode(user_client, make_client, monkeypatch):
 
     monkeypatch.setattr(inv_router, "auth_config", SimpleNamespace(mode="oidc"))
     assert _signup(make_client(), "whatever").status_code == 404
+
+
+def test_signup_raced_by_another_claim_creates_no_account(
+    user_client, make_client, monkeypatch
+):
+    """Two sign-ups on one link: the one that loses the claim leaves no
+    account behind (#304)."""
+    from sqlmodel import Session
+
+    import invitations
+    from dependencies import engine
+    from models import TenantInvitation
+
+    sent = _capture(monkeypatch)
+    t = _tenant(user_client)
+    invite(user_client, t, "new@example.com", "viewer")
+    original = invitations.live_by_token
+
+    def vanish(*args, **kwargs):
+        inv = original(*args, **kwargs)
+        if inv is not None:
+            with Session(engine) as side:
+                side.delete(side.get(TenantInvitation, inv.id))
+                side.commit()
+        return inv
+
+    monkeypatch.setattr(invitations, "live_by_token", vanish)
+    r = _signup(make_client(), _token(sent))
+    assert r.status_code == 400, r.text
+    assert r.json()["detail"] == "This invitation is invalid or has expired."
+    assert _usernames() == {"alice"}
+    assert set(_members(user_client, t)) == {"alice"}
