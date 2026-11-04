@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import i18n from "@/i18n";
+
 // =====================================================================
 // TENANT
 // =====================================================================
@@ -33,7 +35,7 @@ export const TenantMemberSchema = z.object({
 });
 
 export const TenantCreateSchema = z.object({
-  name: z.string().min(1, "Name is required").max(120, "Max 120 characters"),
+  name: z.string().min(1, { error: () => i18n.t("validation:nameRequired") }).max(120, { error: () => i18n.t("validation:maxChars", { n: 120 }) }),
   description: z.string().max(500).optional().nullable(),
 });
 
@@ -41,7 +43,7 @@ export const TenantUpdateSchema = TenantCreateSchema.partial();
 
 // POST /api/tenants/{id}/members — add by username OR email.
 export const MemberAddSchema = z.object({
-  identifier: z.string().min(1, "Username or email is required"),
+  identifier: z.string().min(1, { error: () => i18n.t("validation:identifierRequired") }),
   role: z.enum(TENANT_ROLES),
 });
 
@@ -70,7 +72,7 @@ export const TenantTokenSchema = z.object({
 export const TenantTokenCreatedSchema = TenantTokenSchema.extend({ token: z.string() });
 
 export const TenantTokenCreateSchema = z.object({
-  name: z.string().min(1, "Name is required").max(120, "Max 120 characters"),
+  name: z.string().min(1, { error: () => i18n.t("validation:nameRequired") }).max(120, { error: () => i18n.t("validation:maxChars", { n: 120 }) }),
   role: z.enum(TOKEN_ROLES),
 });
 
@@ -90,7 +92,7 @@ export const ApiTokenSchema = z.object({
 export const ApiTokenCreatedSchema = ApiTokenSchema.extend({ token: z.string() });
 
 export const ApiTokenCreateSchema = z.object({
-  name: z.string().trim().min(1, "Name is required").max(120, "Max 120 characters"),
+  name: z.string().trim().min(1, { error: () => i18n.t("validation:nameRequired") }).max(120, { error: () => i18n.t("validation:maxChars", { n: 120 }) }),
   scope: z.enum(API_TOKEN_SCOPES),
 });
 
@@ -182,25 +184,25 @@ export const SiteSpeedtestSchema = z.object({
 export type SiteSpeedtest = z.infer<typeof SiteSpeedtestSchema>;
 
 export const SiteCreateSchema = z.object({
-  name: z.string().min(1, "Name is required").max(120, "Max 120 characters"),
+  name: z.string().min(1, { error: () => i18n.t("validation:nameRequired") }).max(120, { error: () => i18n.t("validation:maxChars", { n: 120 }) }),
   description: z.string().max(500).optional().nullable(),
   latitude: z
-    .number({ error: "Latitude must be a number" })
-    .min(-90, "Min -90")
-    .max(90, "Max 90"),
+    .number({ error: () => i18n.t("validation:latitudeNumber") })
+    .min(-90, { error: () => i18n.t("validation:minValue", { n: -90 }) })
+    .max(90, { error: () => i18n.t("validation:maxValue", { n: 90 }) }),
   longitude: z
-    .number({ error: "Longitude must be a number" })
-    .min(-180, "Min -180")
-    .max(180, "Max 180"),
+    .number({ error: () => i18n.t("validation:longitudeNumber") })
+    .min(-180, { error: () => i18n.t("validation:minValue", { n: -180 }) })
+    .max(180, { error: () => i18n.t("validation:maxValue", { n: 180 }) }),
   image_base64: z.string().nullable().optional(),
   // Not validated here: the look is built outside the form (SiteLookField)
   // and the API decides what one emoji is.
   icon_emoji: z.string().nullable().optional(),
-  download_mbps: z.number().min(0, "Must be ≥ 0").optional().nullable(),
-  upload_mbps: z.number().min(0, "Must be ≥ 0").optional().nullable(),
+  download_mbps: z.number().min(0, { error: () => i18n.t("validation:nonNegative") }).optional().nullable(),
+  upload_mbps: z.number().min(0, { error: () => i18n.t("validation:nonNegative") }).optional().nullable(),
   public_subnet: z
     .union([
-      z.string().regex(publicSubnetRegex, "Must be a CIDR (e.g. 151.45.67.0/29)"),
+      z.string().regex(publicSubnetRegex, { error: () => i18n.t("validation:publicCidr") }),
       z.literal(""),
     ])
     .optional()
@@ -257,7 +259,7 @@ export const LabelSchema = z.object({
 });
 
 export const LabelCreateSchema = z.object({
-  name: z.string().min(1, "Name is required").max(120, "Max 120 characters"),
+  name: z.string().min(1, { error: () => i18n.t("validation:nameRequired") }).max(120, { error: () => i18n.t("validation:maxChars", { n: 120 }) }),
   description: z.string().max(500).optional().nullable(),
 });
 
@@ -296,13 +298,13 @@ export const WifiSchema = z.object({
 const WifiFieldsSchema = z.object({
   ssid: z
     .string()
-    .min(1, "SSID is required")
+    .min(1, { error: () => i18n.t("validation:ssidRequired") })
     .refine(
       (v) => new TextEncoder().encode(v).length <= 32,
-      "SSID must be at most 32 bytes UTF-8"
+      { error: () => i18n.t("validation:ssidBytes") }
     ),
   description: z.string().max(500).optional().nullable(),
-  password: z.string().max(128, "Max 128 characters").optional().nullable(),
+  password: z.string().max(128, { error: () => i18n.t("validation:maxChars", { n: 128 }) }).optional().nullable(),
   band: z.string().optional().nullable(),
   security: z.enum(WIFI_SECURITY).optional().nullable(),
 });
@@ -318,14 +320,14 @@ export const WifiCreateSchema = WifiFieldsSchema.superRefine((v, ctx) => {
     ctx.addIssue({
       code: z.ZodIssueCode.custom,
       path: ["security"],
-      message: "Pick a security type when a password is set",
+      error: () => i18n.t("validation:securityNeeded"),
     });
   }
   if (hasSecurity && !hasPassword) {
     ctx.addIssue({
       code: z.ZodIssueCode.custom,
       path: ["password"],
-      message: "A password is required for this security type",
+      error: () => i18n.t("validation:passwordNeeded"),
     });
   }
 });
@@ -421,30 +423,30 @@ export const NetworkSchema = z.object({
 export const NetworkCreateSchema = z.object({
   subnet: z
     .string()
-    .min(1, "Subnet is required")
-    .regex(cidrRegex, "Must be a valid CIDR (e.g. 192.168.1.0/24)"),
+    .min(1, { error: () => i18n.t("validation:subnetRequired") })
+    .regex(cidrRegex, { error: () => i18n.t("validation:cidr") }),
   description: z.string().max(500).optional().nullable(),
   gateway: z
-    .union([z.string().regex(ipv4Regex, "Must be a valid IPv4 address"), z.literal("")])
+    .union([z.string().regex(ipv4Regex, { error: () => i18n.t("validation:ipv4") }), z.literal("")])
     .optional()
     .nullable(),
   dhcp_start: z
-    .union([z.string().regex(ipv4Regex, "Must be a valid IPv4 address"), z.literal("")])
+    .union([z.string().regex(ipv4Regex, { error: () => i18n.t("validation:ipv4") }), z.literal("")])
     .optional()
     .nullable(),
   dhcp_end: z
-    .union([z.string().regex(ipv4Regex, "Must be a valid IPv4 address"), z.literal("")])
+    .union([z.string().regex(ipv4Regex, { error: () => i18n.t("validation:ipv4") }), z.literal("")])
     .optional()
     .nullable(),
   dhcp_dns: z.array(z.string().regex(ipv4Regex)).optional().nullable(),
   vlan: z
-    .number({ error: "VLAN must be a number" })
-    .int("VLAN must be a whole number")
-    .min(1, "Min 1")
-    .max(4094, "Max 4094")
+    .number({ error: () => i18n.t("validation:vlanNumber") })
+    .int({ error: () => i18n.t("validation:vlanWhole") })
+    .min(1, { error: () => i18n.t("validation:minValue", { n: 1 }) })
+    .max(4094, { error: () => i18n.t("validation:maxValue", { n: 4094 }) })
     .optional()
     .nullable(),
-  site_id: z.string().uuid("Site is required"),
+  site_id: z.string().uuid({ error: () => i18n.t("validation:siteRequired") }),
   wifi_id: z.string().uuid().optional().nullable(),
 });
 
@@ -614,8 +616,8 @@ export const HostSchema = z.object({
 export const HostCreateSchema = z.object({
   hostname: z
     .string()
-    .min(1, "Hostname is required")
-    .max(64, "Max 64 characters"),
+    .min(1, { error: () => i18n.t("validation:hostnameRequired") })
+    .max(64, { error: () => i18n.t("validation:maxChars", { n: 64 }) }),
   description: z.string().max(500).optional().nullable(),
   label_ids: z.array(z.string().uuid()).default([]),
   kind: z.enum(HOST_KINDS).default("physical"),
@@ -682,16 +684,16 @@ export const InterfaceSchema = z.object({
 
 const InterfaceWriteObject = z.object({
   ip: z
-    .union([z.string().regex(ipv4Regex, "Must be a valid IPv4 address"), z.literal("")])
+    .union([z.string().regex(ipv4Regex, { error: () => i18n.t("validation:ipv4") }), z.literal("")])
     .optional()
     .nullable(),
   mac: z
-    .union([z.string().regex(macRegex, "Must be a valid MAC address"), z.literal("")])
+    .union([z.string().regex(macRegex, { error: () => i18n.t("validation:macAddress") }), z.literal("")])
     .optional()
     .nullable(),
   // Optional (#201): blank is sent as null, which the backend stores as
   // "no name" — never an invented `eth0`.
-  name: z.string().max(120, "Max 120 characters").optional().nullable(),
+  name: z.string().max(120, { error: () => i18n.t("validation:maxChars", { n: 120 }) }).optional().nullable(),
   tagged: z.boolean().default(false),
   // Omitted ⇒ the backend infers it from the IP (present ⇒ static, absent ⇒
   // none), which is what keeps older clients coherent.
@@ -723,24 +725,24 @@ const dhcpNeedsNetwork = (v: {
 
 export const InterfaceCreateSchema = InterfaceWriteObject.refine(
   ipRequiresNetwork,
-  { message: "An IP requires a network", path: ["ip"] },
+  { error: () => i18n.t("validation:ipNeedsNetwork"), path: ["ip"] },
 )
   .refine(addressingAllowsIp, {
-    message: "Only a static interface carries an IP",
+    error: () => i18n.t("validation:ipOnlyStatic"),
     path: ["ip"],
   })
   .refine(dhcpNeedsNetwork, {
-    message: "A DHCP interface must be on a network",
+    error: () => i18n.t("validation:dhcpNeedsNetwork"),
     path: ["network_id"],
   });
 
 export const InterfaceUpdateSchema = InterfaceWriteObject.partial()
   .refine(ipRequiresNetwork, {
-    message: "An IP requires a network",
+    error: () => i18n.t("validation:ipNeedsNetwork"),
     path: ["ip"],
   })
   .refine(addressingAllowsIp, {
-    message: "Only a static interface carries an IP",
+    error: () => i18n.t("validation:ipOnlyStatic"),
     path: ["ip"],
   });
 
@@ -769,21 +771,21 @@ export const VipSchema = z.object({
 export const VipCreateSchema = z.object({
   hostname: z
     .string()
-    .min(1, "Hostname is required")
-    .max(64, "Max 64 characters"),
+    .min(1, { error: () => i18n.t("validation:hostnameRequired") })
+    .max(64, { error: () => i18n.t("validation:maxChars", { n: 64 }) }),
   description: z.string().max(500).optional().nullable(),
   ip: z
     .string()
-    .min(1, "IP is required")
-    .regex(ipv4Regex, "Must be a valid IPv4 address"),
+    .min(1, { error: () => i18n.t("validation:ipRequired") })
+    .regex(ipv4Regex, { error: () => i18n.t("validation:ipv4") }),
   mac: z
     .union([
-      z.string().regex(macRegex, "Must be a valid MAC address"),
+      z.string().regex(macRegex, { error: () => i18n.t("validation:macAddress") }),
       z.literal(""),
     ])
     .optional()
     .nullable(),
-  network_id: z.string().uuid("Network is required"),
+  network_id: z.string().uuid({ error: () => i18n.t("validation:networkRequired") }),
   cluster_id: z.string().uuid().optional().nullable(),
 });
 
@@ -808,7 +810,7 @@ export const ClusterSchema = z.object({
 });
 
 export const ClusterCreateSchema = z.object({
-  name: z.string().min(1, "Name is required").max(120, "Max 120 characters"),
+  name: z.string().min(1, { error: () => i18n.t("validation:nameRequired") }).max(120, { error: () => i18n.t("validation:maxChars", { n: 120 }) }),
   description: z.string().max(500).optional().nullable(),
   // Optional initial membership. When provided on update, the backend
   // replaces the cluster's current members with this list.
@@ -848,19 +850,19 @@ export const SiteVpnSchema = z.object({
 
 export const SiteVpnCreateSchema = z
   .object({
-    site_a_id: z.string().uuid("Site A is required"),
-    site_b_id: z.string().uuid("Site B is required"),
+    site_a_id: z.string().uuid({ error: () => i18n.t("validation:siteARequired") }),
+    site_b_id: z.string().uuid({ error: () => i18n.t("validation:siteBRequired") }),
     ip_a: z
       .string()
-      .min(1, "Endpoint A is required")
-      .regex(ipOrFqdnRegex, "Must be a valid IP or hostname"),
+      .min(1, { error: () => i18n.t("validation:endpointARequired") })
+      .regex(ipOrFqdnRegex, { error: () => i18n.t("validation:ipOrHostname") }),
     ip_b: z
       .string()
-      .min(1, "Endpoint B is required")
-      .regex(ipOrFqdnRegex, "Must be a valid IP or hostname"),
+      .min(1, { error: () => i18n.t("validation:endpointBRequired") })
+      .regex(ipOrFqdnRegex, { error: () => i18n.t("validation:ipOrHostname") }),
   })
   .refine((d) => d.site_a_id !== d.site_b_id, {
-    message: "Sites must differ",
+    error: () => i18n.t("validation:sitesDiffer"),
     path: ["site_b_id"],
   });
 
@@ -1130,18 +1132,18 @@ export const AppliancePortDefaultsSchema = z.object({
 
 export const ApplianceCreateSchema = z.object({
   kind: z.enum(APPLIANCE_KINDS),
-  name: z.string().min(1, "Name is required").max(120, "Max 120 characters"),
-  model: z.string().max(120, "Max 120 characters").optional().nullable(),
-  description: z.string().max(500, "Max 500 characters").optional().nullable(),
+  name: z.string().min(1, { error: () => i18n.t("validation:nameRequired") }).max(120, { error: () => i18n.t("validation:maxChars", { n: 120 }) }),
+  model: z.string().max(120, { error: () => i18n.t("validation:maxChars", { n: 120 }) }).optional().nullable(),
+  description: z.string().max(500, { error: () => i18n.t("validation:maxChars", { n: 500 }) }).optional().nullable(),
   // v4/v6 accepted server-side; keep the client lenient and let the backend
   // surface a precise 422 if it's malformed.
   management_ip: z.string().max(45).optional().nullable(),
   management_mac: z
-    .union([z.string().regex(macRegex, "Must be a valid MAC"), z.literal("")])
+    .union([z.string().regex(macRegex, { error: () => i18n.t("validation:mac") }), z.literal("")])
     .optional()
     .nullable(),
   management_network_id: z.string().uuid().optional().nullable(),
-  site_id: z.string().uuid("Site is required"),
+  site_id: z.string().uuid({ error: () => i18n.t("validation:siteRequired") }),
   wifi_ids: z.array(z.string().uuid()).default([]),
   port_count: z.number().int().min(1).max(1024).optional().nullable(),
   port_defaults: AppliancePortDefaultsSchema.optional().nullable(),
@@ -1154,7 +1156,7 @@ export const ApplianceUpdateSchema = z.object({
   site_id: z.string().uuid().optional(),
   management_ip: z.string().max(45).optional().nullable(),
   management_mac: z
-    .union([z.string().regex(macRegex, "Must be a valid MAC"), z.literal("")])
+    .union([z.string().regex(macRegex, { error: () => i18n.t("validation:mac") }), z.literal("")])
     .optional()
     .nullable(),
   management_network_id: z.string().uuid().optional().nullable(),
@@ -1222,7 +1224,7 @@ const bondPlacementFields = {
 };
 
 export const BondCreateSchema = z.object({
-  name: z.string().min(1, "Name is required").max(120, "Max 120 characters"),
+  name: z.string().min(1, { error: () => i18n.t("validation:nameRequired") }).max(120, { error: () => i18n.t("validation:maxChars", { n: 120 }) }),
   mode: z.enum(BOND_MODES),
   appliance_id: z.string().uuid().optional().nullable(),
   host_id: z.string().uuid().optional().nullable(),
