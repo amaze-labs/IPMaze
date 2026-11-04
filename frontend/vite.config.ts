@@ -22,7 +22,7 @@ const LAZY_ONLY = /\/node_modules\/(@excalidraw|mermaid|katex|cytoscape|elkjs|da
 const SPA_ROUTES = [
   "sites", "networks", "hosts", "appliances", "vips", "clusters", "wifis",
   "labels", "gaps", "infrastructure",
-  "login", "register", "forgot-password", "reset-password",
+  "login", "register", "forgot-password", "reset-password", "invite",
 ];
 
 export default defineConfig({
