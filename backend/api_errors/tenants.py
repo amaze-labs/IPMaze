@@ -8,6 +8,13 @@ ERRORS: dict[str, tuple[int | None, str]] = {
     "already_a_member": (409, "User is already a member of this tenant"),
     "last_admin": (409, "A tenant must keep at least one admin"),
     "tenant_token_not_found": (404, "Token not found"),
+    # ---- invitations (#304): routers/tenants.py + routers/invitations.py ---
+    "invitation_identifier_blank": (422, "identifier must not be blank"),
+    "invitation_already_member": (409, "Already a member of this workspace"),
+    "invitation_not_found": (404, "Invitation not found"),
+    "invitation_invalid": (400, "This invitation is invalid or has expired."),
+    "invitation_for_another_account": (403, "This invitation is for another account"),
+    "invitation_cannot_register": (400, "This invitation can't create an account"),
     # ---- routers/workspace.py ---------------------------------------------
     "personal_workspace_not_empty_convert": (409, "Empty your personal workspace before converting"),
     "tenant_duplicate_subnets": (

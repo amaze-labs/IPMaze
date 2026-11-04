@@ -2,7 +2,7 @@ from datetime import datetime, timezone
 from typing import Optional
 from uuid import UUID
 
-from fastapi import APIRouter, BackgroundTasks, HTTPException, Depends, Query, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, Query, Request
 from sqlalchemy import and_, or_
 from sqlmodel import Session, select, func
 
@@ -306,13 +306,11 @@ def create_invitation(
     now = datetime.now(timezone.utc)
     identifier = payload.identifier.strip()
     if not identifier:
-        raise HTTPException(status_code=422, detail="identifier must not be blank")
+        raise api_error("invitation_identifier_blank")
     resolution = invitations.resolve(session, identifier, mailer.configured())
     invitee = resolution.invitee
     if invitee is not None and _load_membership(session, tenant_id, invitee.id) is not None:
-        raise HTTPException(
-            status_code=409, detail="Already a member of this workspace"
-        )
+        raise api_error("invitation_already_member")
     invitations.prune_expired(session, tenant_id, now)
     # Re-inviting replaces (= resends): one live row per typed identifier.
     for old in session.exec(
@@ -406,7 +404,7 @@ def cancel_invitation(
     _require_admin(session, tenant_id, user_data["user_id"])
     inv = session.get(TenantInvitation, invitation_id)
     if inv is None or inv.tenant_id != tenant_id:
-        raise HTTPException(status_code=404, detail="Invitation not found")
+        raise api_error("invitation_not_found")
     _audit_tenant_event(
         request, session, user_data,
         action="invitation.cancel", tenant_id=tenant_id,

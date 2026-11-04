@@ -701,9 +701,7 @@ class TenantInvitation(SQLModel, table=True):
     @classmethod
     def _validate_role(cls, v):
         if v not in ALLOWED_TENANT_ROLES:
-            raise ValueError(
-                f"role must be one of {sorted(ALLOWED_TENANT_ROLES)}"
-            )
+            raise invalid("tenant_role_invalid", allowed=sorted(ALLOWED_TENANT_ROLES))
         return v
 
 
@@ -715,9 +713,7 @@ class InvitationCreate(BaseModel):
     @classmethod
     def _validate_role(cls, v):
         if v not in ALLOWED_TENANT_ROLES:
-            raise ValueError(
-                f"role must be one of {sorted(ALLOWED_TENANT_ROLES)}"
-            )
+            raise invalid("tenant_role_invalid", allowed=sorted(ALLOWED_TENANT_ROLES))
         return v
 
 
