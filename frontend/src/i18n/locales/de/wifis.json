@@ -1,0 +1,112 @@
+{
+  "security": {
+    "open": "Offen",
+    "openChip": "offen"
+  },
+  "toolbar": {
+    "security": "Sicherheit",
+    "sort": "Sortierung",
+    "sortLabel": "Wi-Fi sortieren",
+    "filterSite": "Nach Standort filtern",
+    "allSites": "Alle Standorte",
+    "band": "Band"
+  },
+  "join": {
+    "joinSsid": "{{ssid}} beitreten",
+    "title": "Wi-Fi beitreten",
+    "titleWith": "Wi-Fi beitreten · {{description}}",
+    "qr": "QR-Code zum Beitreten zu {{ssid}}",
+    "password": "Passwort",
+    "noPassword": "Keins — es ist ein offenes Netzwerk",
+    "colours": "Ziffern in <cyan>Cyan</cyan>, Symbole in <pink>Pink</pink>, damit es sich fehlerfrei vorlesen lässt."
+  },
+  "card": {
+    "noSite": "kein Standort",
+    "viaAp": "über einen AP",
+    "viaNetwork": "über ein Netzwerk",
+    "noNetwork": "kein Netzwerk zugeordnet",
+    "reaches": "Erreicht",
+    "broadcastBy": "Gesendet von <mono>{{aps}}</mono>",
+    "noAp": "Kein AP erfasst, der es sendet",
+    "clients_one": "<mono>{{count}}</mono> erfasster Client",
+    "clients_other": "<mono>{{count}}</mono> erfasste Clients",
+    "showToJoin": "Zum Beitreten zeigen",
+    "copyPassword": "Passwort kopieren",
+    "noPassword": "Kein Passwort",
+    "edit": "{{ssid}} bearbeiten"
+  },
+  "form": {
+    "securityNeedsPassword": "{{security}} braucht ein Passwort: gib es ein, oder wähle Offen.",
+    "editTitle": "Wi-Fi bearbeiten",
+    "newTitle": "Neues Wi-Fi",
+    "newContext": "Ein WLAN zum Beitreten",
+    "ssidRequired": "SSID ist erforderlich",
+    "ssidTooLong": "SSID darf höchstens 32 Byte UTF-8 lang sein",
+    "optional": "(optional)",
+    "passwordRequired": "Gib das Passwort ein, oder setze Sicherheit auf Offen",
+    "hidePassword": "Passwort ausblenden",
+    "showPassword": "Passwort anzeigen",
+    "securityRequired": "Wähle eine Verschlüsselung, wenn ein Passwort gesetzt ist",
+    "bands": "Bänder",
+    "saveChanges": "Änderungen speichern",
+    "create": "Wi-Fi erstellen",
+    "noWifisYet": "Noch keine Wi-Fi-Netzwerke"
+  },
+  "print": {
+    "steps": {
+      "camera": "Kamera öffnen",
+      "point": "Auf den Code richten",
+      "tap": "Zum Beitreten tippen"
+    },
+    "scanForPassword": "Scanne den Code — das Passwort steckt darin",
+    "marks": "Ziffern <u>unterstrichen</u>, Symbole <shade>schattiert</shade>.",
+    "openNetwork": "Offenes Netzwerk",
+    "printed": "Gedruckt am {{date}}",
+    "title": "Beitrittsblatt drucken",
+    "onThePage": "Auf dem Blatt",
+    "clear": "Passwort im Klartext",
+    "clearOn": "Jeder, der das Blatt liest, kann es eintippen.",
+    "clearOff": "Aus: nur der QR-Code, der es enthält, bringt dich rein.",
+    "hint": "Eine A4-Seite, schwarz auf weiß. Wähle im Druckdialog keine Ränder; zum Verkleinern skaliere es dort."
+  },
+  "list": {
+    "loadError": "Die Wi-Fi-Netzwerke konnten nicht geladen werden",
+    "emptyBody": "Füge eine SSID hinzu, ordne ihr dann die Netzwerke zu, die sie versorgt, und hake sie an den APs an, die sie senden.",
+    "add": "Wi-Fi hinzufügen",
+    "overviewError": "Konnte nicht laden, wohin jedes Wi-Fi reicht: Standorte, Netzwerke und APs werden nicht angezeigt.",
+    "pluralNoun": "Wi-Fi-Netzwerke",
+    "noMatchHint": "Nichts passt zu diesen Filtern.",
+    "clearFilters": "Filter zurücksetzen",
+    "legendAp": "erreicht den Standort über einen AP, der es sendet",
+    "legendNetwork": "über ein ihm zugeordnetes Netzwerk"
+  },
+  "detail": {
+    "howToJoin": "So trittst du bei",
+    "showSsid": "{{ssid}} zum Beitreten zeigen",
+    "revealPassword": "Passwort aufdecken",
+    "via": "über <mono>{{what}}</mono>",
+    "noApLower": "kein AP erfasst, der es sendet",
+    "loadError": "Dieses Wi-Fi konnte nicht geladen werden",
+    "noSite": "Kein Standort",
+    "noSiteBody": "Kein AP sendet es und kein Netzwerk ist ihm zugeordnet.",
+    "overviewError": "Konnte nicht laden, wohin dieses Wi-Fi reicht",
+    "networks": "Netzwerke, die es versorgt",
+    "openNetworks": "In Netzwerken öffnen",
+    "vlan": "VLAN {{vlan}}",
+    "noNetworks": "Kein Netzwerk ist {{ssid}} zugeordnet. Ordne sein Subnetz unter Netzwerke › Bearbeiten › Wi-Fi zu.",
+    "broadcastBy": "Gesendet von",
+    "openAppliances": "In Netzwerkgeräten öffnen",
+    "accessPoint": "Access Point",
+    "mgmt": "· Mgmt <mono>{{ip}}</mono>",
+    "noAps": "Kein Access Point erfasst, der {{ssid}} sendet. Hake es am AP unter Netzwerkgeräte an.",
+    "clients": "Clients",
+    "pinnedTo": "fest an <link>{{ap}}</link>",
+    "anyAp": "beliebiger AP",
+    "noClients": "Kein Client erfasst. Verbinde auf der Host-Seite eine Schnittstelle in einem seiner Netzwerke.",
+    "delete": {
+      "title": "<mono>{{ssid}}</mono> löschen?",
+      "body": "Zugeordnete Netzwerke behalten ihre Adressen, verlieren aber die Verknüpfung, und die APs, die es senden, führen es nicht mehr. Das kann nicht rückgängig gemacht werden.",
+      "ok": "Wi-Fi löschen"
+    }
+  }
+}

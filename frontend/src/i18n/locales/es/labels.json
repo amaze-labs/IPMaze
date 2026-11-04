@@ -1,0 +1,56 @@
+{
+  "counts": {
+    "labels_one": "{{count}} etiqueta",
+    "labels_other": "{{count}} etiquetas",
+    "labels_many": "{{count}} etiquetas"
+  },
+  "form": {
+    "editTitle": "Editar etiqueta",
+    "newTitle": "Nueva etiqueta",
+    "newContext": "Una etiqueta para hosts",
+    "optional": "(opcional)",
+    "saveChanges": "Guardar cambios",
+    "create": "Crear etiqueta"
+  },
+  "page": {
+    "listLabel": "Lista de etiquetas",
+    "loadError": "No se pudieron cargar las etiquetas",
+    "deleteTitle": "¿Eliminar <mono>{{name}}</mono>?",
+    "deleteDescription": "Los hosts que usan esta etiqueta quedarán <b>sin etiqueta</b>, pero no se eliminarán. Esta acción no se puede deshacer.",
+    "deleteConfirm": "Eliminar etiqueta"
+  },
+  "list": {
+    "add": "Añadir etiqueta",
+    "empty": "Aún no hay etiquetas."
+  },
+  "detail": {
+    "notFound": "Etiqueta",
+    "selectTitle": "Selecciona una etiqueta",
+    "selectDescription": "{{labels}} en {{hosts}}",
+    "noSite": "Sin sitio",
+    "back": "Volver a las etiquetas",
+    "noDescription": "Sin descripción",
+    "share": "{{share}}% de todos los hosts",
+    "kindMix": "Físicos · VMs",
+    "bareMetalOnly": "solo bare metal",
+    "vmsOnly": "solo VMs",
+    "mixed": "mixto",
+    "noClusters": "ninguno",
+    "carrying": "Hosts que la llevan",
+    "bySiteThenCluster": "por sitio, luego clúster",
+    "openInHosts": "Abrir en Hosts",
+    "notOnAnyHost": "Aún no está en ningún host. Márcala en el editor de un host, o elimínala si ya no se usa.",
+    "noCluster": "sin clúster",
+    "together": "A menudo junto con",
+    "togetherHint_one": "proporción de este {{count}} host",
+    "togetherHint_other": "proporción de estos {{count}} hosts",
+    "togetherHint_many": "proporción de estos {{count}} hosts",
+    "neverCombined": "Nunca combinada con otra etiqueta.",
+    "togetherCount": "{{n}} de {{total}}"
+  },
+  "export": {
+    "title": "Exportar",
+    "hint": "hosts con una dirección estática, por la primera",
+    "ansible": "Inventario de Ansible"
+  }
+}

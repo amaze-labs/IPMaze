@@ -1,0 +1,245 @@
+{
+  "page": {
+    "view": "Ansicht",
+    "views": {
+      "cabling": "Verkabelung",
+      "logical": "Logisch",
+      "path": "Pfad",
+      "sheet": "Liste"
+    },
+    "exports": {
+      "png-light": "PNG · hell",
+      "png-dark": "PNG · dunkel",
+      "svg-light": "SVG · hell",
+      "svg-dark": "SVG · dunkel",
+      "excalidraw": ".excalidraw-Datei"
+    },
+    "canvasTheme": "Design der Zeichenfläche",
+    "canvasThemes": {
+      "app": "Zeichenfläche: wie die App",
+      "light": "Zeichenfläche: hell",
+      "dark": "Zeichenfläche: dunkel"
+    },
+    "sheetAlwaysLight": "Die Liste wird auf Papier gedruckt, immer hell",
+    "exportDrawing": "Zeichnung exportieren",
+    "export": "Exportieren",
+    "exportAs": "Exportieren als",
+    "pathOfAHost": "Pfad eines Hosts",
+    "findHost": "Host suchen",
+    "allSites": "Alle Standorte",
+    "sheetHint": "Eine A4-Liste aller erfassten Adressen, zum Ausdrucken und Aufbewahren am Rack",
+    "drawingHint": "Nur lesen, aus dem Inventar gezeichnet · klicke einen Namen, um ihn zu öffnen",
+    "answer": {
+      "address": "Adresse",
+      "network": "Netzwerk",
+      "gateway": "Gateway",
+      "hops": "Hops ins Internet",
+      "vmOn": "Eine VM auf {{node}}."
+    },
+    "loadFailed": "Das Inventar konnte nicht geladen werden",
+    "pickHost": "Wähle einen Host",
+    "pickHostHint": "Hier wird sein Pfad ins Internet gezeichnet: seine Kabel, jeder Switch auf dem Weg, der Router, das WAN."
+  },
+  "canvas": {
+    "pngTooLarge": "Die Zeichnung ist zu groß für einen PNG-Export."
+  },
+  "scene": {
+    "internet": "Internet",
+    "madeWith": "Erstellt mit IPMaze {{version}} · {{url}}",
+    "madeWithNoVersion": "Erstellt mit IPMaze · {{url}}",
+    "fromInventory": "{{facts}} · nur lesen, aus dem Inventar",
+    "nothingYet": "Hier ist noch nichts erfasst.",
+    "siteVpn": "Standort-VPN",
+    "siteVpnIps": "Standort-VPN\n{{ips}}",
+    "siteVpns_one": "{{count}} Standort-VPN",
+    "siteVpns_other": "{{count}} Standort-VPNs",
+    "noVlan": "kein VLAN",
+    "cablingTitle": "Infrastruktur · Verkabelung",
+    "logicalTitle": "Infrastruktur · logisch",
+    "applianceKind": {
+      "router": "Router",
+      "switch": "Switch",
+      "ap": "AP"
+    },
+    "hostKind": {
+      "physical": "physisch",
+      "virtual": "virtuell"
+    }
+  },
+  "cabling": {
+    "portPrefix": "p",
+    "portsInUse": "{{used}}/{{total}} Ports belegt",
+    "panelAsDrawn": "Frontansicht wie auf ihrer Seite",
+    "notCabled": "nicht verkabelt",
+    "wifiHead": "Wi-Fi {{ssids}} · {{n}}",
+    "roamsAcross": "{{ssid}} · roamt über {{aps}}",
+    "onWifi": "im Wi-Fi {{ssid}} · {{ap}}",
+    "noApRecorded": "kein AP erfasst",
+    "noCable": "kein Kabel erfasst",
+    "vmsNodeNotDrawn": "VMs, deren Knoten hier nicht gezeichnet ist",
+    "cables_one": "{{count}} Kabel",
+    "cables_other": "{{count}} Kabeln",
+    "summary_one": "{{appliances}} · {{hosts}} — {{count}} verkabelt mit {{cables}}",
+    "summary_other": "{{appliances}} · {{hosts}} — {{count}} verkabelt mit {{cables}}",
+    "summaryMulti_one": "{{appliances}} · {{hosts}} — {{count}} verkabelt mit {{cables}} ({{multi}} mit mehr als einem)",
+    "summaryMulti_other": "{{appliances}} · {{hosts}} — {{count}} verkabelt mit {{cables}} ({{multi}} mit mehr als einem)",
+    "legend": {
+      "toHost": "zu einem Host",
+      "toAppliance": "zu einem Netzwerkgerät",
+      "free": "frei",
+      "poe": "PoE",
+      "lag": "LAG",
+      "wan": "WAN",
+      "link": "Gerät ⇄ Gerät",
+      "linkLag": "Gerät ⇄ Gerät, LAG"
+    }
+  },
+  "logical": {
+    "gw": "GW {{gw}}",
+    "routedHere": "Hierher geroutete Netzwerke",
+    "routerNotRecorded": "Router nicht erfasst",
+    "noRouterRecorded": "Kein Router erfasst",
+    "notCabledToRouter": "Nicht mit einem Router verkabelt"
+  },
+  "path": {
+    "noAddress": "keine Adresse",
+    "dhcpOn": "DHCP · {{subnet}}",
+    "note": {
+      "nodeUnknown": "Sein aktueller Knoten ist unbekannt, es gibt also kein Kabel zu verfolgen.",
+      "noCable": "Für ihn ist kein Kabel erfasst, es gibt also keinen Pfad zu zeichnen.",
+      "independent_one": "{{count}} unabhängige Pfade.",
+      "independent_other": "{{count}} unabhängige Pfade.",
+      "independentMeet_one": "{{count}} unabhängige Pfade, sie treffen sich an {{name}}.",
+      "independentMeet_other": "{{count}} unabhängige Pfade, sie treffen sich an {{name}}.",
+      "chainBond": "{{chain}}, ein Bond aus {{members}}",
+      "through": "Über {{chain}}",
+      "throughShare_one": "Über {{chain}}, {{n}} von seinem {{count}} Kabel",
+      "throughShare_other": "Über {{chain}}, {{n}} seiner {{count}} Kabel",
+      "throughShareNode_one": "Über {{chain}}, {{n}} vom {{count}} Kabel seines Knotens",
+      "throughShareNode_other": "Über {{chain}}, {{n}} der {{count}} Kabel seines Knotens",
+      "links_one": "{{count}} Verbindung von ihm",
+      "links_other": "{{count}} Verbindungen von ihm",
+      "linksNode_one": "{{count}} Verbindung von seinem Knoten",
+      "linksNode_other": "{{count}} Verbindungen von seinem Knoten",
+      "linksBond_one": "{{count}} Verbindung von ihm (ein Bond)",
+      "linksBond_other": "{{count}} Verbindungen von ihm (ein Bond)",
+      "linksNodeBond_one": "{{count}} Verbindung von seinem Knoten (ein Bond)",
+      "linksNodeBond_other": "{{count}} Verbindungen von seinem Knoten (ein Bond)",
+      "whichCarries": "welche die Adresse trägt, ist nicht erfasst",
+      "noRouterBeyond": "dahinter ist kein Router erfasst",
+      "end": "{{text}}."
+    },
+    "physicalNode": "physisch · der Knoten, auf dem sie läuft",
+    "via": "über ",
+    "nodeCables_one": "{{count}} Kabel: ",
+    "nodeCables_other": "{{count}} Kabel: ",
+    "noneRecorded": "keine erfasst",
+    "nics": "NICs: ",
+    "portsOnPath": "Ports auf diesem Pfad: ",
+    "gateway": "Gateway {{gw}}",
+    "gatewayVlan": "Gateway {{gw}} · VLAN {{vlan}}",
+    "offPath": "{{cable}} · nicht auf diesem Pfad",
+    "bondLinks_one": "Bond · {{count}} Verbindung",
+    "bondLinks_other": "Bond · {{count}} Verbindungen",
+    "lagLinks_one": "LAG · {{count}} Verbindung",
+    "lagLinks_other": "LAG · {{count}} Verbindungen",
+    "links_one": "{{count}} Verbindung",
+    "links_other": "{{count}} Verbindungen",
+    "toProvider": "zum Provider",
+    "title": "Pfad von {{host}}"
+  },
+  "sheet": {
+    "onTheSheet": "Auf der Liste",
+    "options": {
+      "vms": {
+        "label": "Virtuelle Maschinen",
+        "hint": "Mit dem Knoten, auf dem sie laufen."
+      },
+      "vips": {
+        "label": "VIPs",
+        "hint": "Floating-Adressen, mit ihrem Cluster."
+      },
+      "dhcp": {
+        "label": "DHCP-Clients",
+        "hint": "Nur mit Namen: ihre Adresse gehört dem DHCP-Server."
+      },
+      "mac": {
+        "label": "MAC-Adressen",
+        "hint": "Um DHCP-Reservierungen neu aufzubauen. Eine Liste an der Wand ist öffentlich."
+      }
+    },
+    "summary_one": "<mono>{{count}}</mono> A4-Seite · <mono>{{rows}}</mono> Adressen, Netzwerk für Netzwerk, nach Adresse sortiert. Wähle im Druckdialog A4 und keine Ränder.",
+    "summary_other": "<mono>{{count}}</mono> A4-Seiten · <mono>{{rows}}</mono> Adressen, Netzwerk für Netzwerk, nach Adresse sortiert. Wähle im Druckdialog A4 und keine Ränder.",
+    "loadFailed": "Die Adressen konnten nicht geladen werden",
+    "noNetworks": "Hier keine Netzwerke",
+    "noNetworksHint": "Die Liste führt die Adressen der Netzwerke eines Standorts auf.",
+    "heading_one": "IP-Adressen · {{count}} Netzwerk",
+    "heading_other": "IP-Adressen · {{count}} Netzwerke",
+    "headingCont_one": "IP-Adressen · {{count}} Netzwerk · Forts.",
+    "headingCont_other": "IP-Adressen · {{count}} Netzwerke · Forts.",
+    "printed": "Gedruckt am <b>{{date}}</b>",
+    "pageOf": "Seite {{n}} von {{of}}",
+    "scan": "Scannen, um den Standort zu öffnen →",
+    "cont": "Forts.",
+    "tags": {
+      "GW": "GW",
+      "RTR": "RTR",
+      "SW": "SW",
+      "AP": "AP",
+      "VIP": "VIP",
+      "VM": "VM",
+      "RES": "RES"
+    },
+    "legend": {
+      "GW": "Gateway",
+      "RTR": "Router",
+      "SW": "Switch",
+      "AP": "Access Point",
+      "VIP": "Floating",
+      "VM": "virtuelle Maschine",
+      "RES": "reserviert"
+    },
+    "strip": {
+      "routers_one": "Router",
+      "routers_other": "Router",
+      "gateways_one": "Gateway",
+      "gateways_other": "Gateways",
+      "dns": "DNS",
+      "noRouter": "kein Router erfasst",
+      "wayOut": "Weg nach draußen",
+      "nothing": "keine öffentliche Adresse, kein Router, Gateway oder DNS erfasst",
+      "open": "offen",
+      "ghz": "{{bands}} GHz",
+      "speed": "{{down}} ↓ / {{up}} ↑ Mbit/s"
+    },
+    "net": {
+      "gw": "GW <b>{{gw}}</b>",
+      "noGateway": "kein Gateway",
+      "dns": "DNS {{list}}",
+      "dhcp": "DHCP {{from}}–{{to}}",
+      "wifi": "Wi-Fi <b>{{ssid}}</b>",
+      "noAddress": "Keine Adresse erfasst"
+    },
+    "rows": {
+      "gateway": "Gateway",
+      "reserved": "reserviert",
+      "on": "auf {{node}}",
+      "aNode": "einem Knoten",
+      "anyOf_one": "einer von {{count}} Knoten",
+      "anyOf_other": "einer von {{count}} Knoten"
+    },
+    "onDhcp": "Per DHCP · {{n}}"
+  },
+  "printLabel": {
+    "title": "Etikett drucken",
+    "size": "Etikettengröße",
+    "sizeLine": "{{w}} × {{h}} mm · {{hint}}",
+    "sizeHints": {
+      "brother": "Brother QL gestanzt",
+      "dymo": "Dymo"
+    },
+    "onLabel": "Auf dem Etikett",
+    "qr": "QR-Code zu dieser Seite",
+    "help": "Vom Browser gedruckt: wähle im Druckdialog den Etikettendrucker und diese Größe. Der QR-Code öffnet diese Seite."
+  }
+}

@@ -1,0 +1,76 @@
+{
+  "title": "Accueil",
+  "gaps_one": "{{count}} fiche est incomplète",
+  "gaps_many": "{{count}} fiches sont incomplètes",
+  "gaps_other": "{{count}} fiches sont incomplètes",
+  "counters": {
+    "notLoaded": "non chargé",
+    "siteVpns_one": "{{count}} VPN inter-sites",
+    "siteVpns_many": "{{count}} VPN inter-sites",
+    "siteVpns_other": "{{count}} VPN inter-sites",
+    "overlayRoutes_one": "{{count}} route overlay",
+    "overlayRoutes_many": "{{count}} routes overlay",
+    "overlayRoutes_other": "{{count}} routes overlay",
+    "full": "{{count}} pleins",
+    "noneFull": "aucun plein · le plus rempli {{pct}} %",
+    "hostsLine": "{{physical}} physiques · {{vms}}",
+    "routers_one": "{{count}} routeur",
+    "routers_many": "{{count}} routeurs",
+    "routers_other": "{{count}} routeurs",
+    "appliancesLine": "{{routers}} · {{sw}} sw · {{ap}} AP",
+    "vipsLine": "sur {{networks}}",
+    "clients_one": "{{count}} client enregistré",
+    "clients_many": "{{count}} clients enregistrés",
+    "clients_other": "{{count}} clients enregistrés"
+  },
+  "failed": {
+    "line": "Impossible de charger {{what}}.",
+    "what": {
+      "totals": "les totaux des sites",
+      "networks": "les réseaux",
+      "usage": "l'utilisation des réseaux",
+      "hosts": "les hôtes",
+      "vips": "les VIP",
+      "wifi": "le Wi-Fi",
+      "addressSpace": "l'espace d'adressage"
+    }
+  },
+  "space": {
+    "title": "Espace d'adressage",
+    "vlan": "VLAN {{vlan}}",
+    "columnUsage": " — {{static}} statiques, {{leased}} clients DHCP, {{pool}} baux libres, {{free}} libres sur {{usable}}",
+    "noNetworks": "Aucun réseau",
+    "segments": {
+      "static": "statiques",
+      "leased": "clients DHCP",
+      "pool": "reste de la plage DHCP",
+      "free": "libres"
+    },
+    "staticFree": "adresses statiques libres",
+    "leasesFree": "baux DHCP libres",
+    "noStatic_one": "{{count}} réseau n'a plus d'adresse statique hors de la plage DHCP",
+    "noStatic_many": "{{count}} réseaux n'ont plus d'adresse statique hors de la plage DHCP",
+    "noStatic_other": "{{count}} réseaux n'ont plus d'adresse statique hors de la plage DHCP"
+  },
+  "sitesTable": {
+    "link": "Lien",
+    "tunnels": "Tunnels",
+    "hostsCell": "{{hosts}} · {{vms}} VM",
+    "appliancesCell": "{{total}} · {{sw}} sw · {{ap}} AP"
+  },
+  "roles": {
+    "unset": "Non défini",
+    "title": "Ce qu'il y a sur le réseau",
+    "right": "hôtes par rôle"
+  },
+  "map": {
+    "nets_one": "{{count}} rés.",
+    "nets_many": "{{count}} rés.",
+    "nets_other": "{{count}} rés.",
+    "yourNetwork": "Ton réseau",
+    "zoomIn": "Zoom avant",
+    "zoomOut": "Zoom arrière",
+    "legendVpn": "VPN inter-sites",
+    "legendOverlay": "Overlay"
+  }
+}

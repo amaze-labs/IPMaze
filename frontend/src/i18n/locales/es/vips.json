@@ -1,0 +1,82 @@
+{
+  "vip": "VIP",
+  "count_one": "{{count}} VIP",
+  "count_other": "{{count}} VIPs",
+  "count_many": "{{count}} VIPs",
+  "vlan": "VLAN {{vlan}}",
+  "listLabel": "Lista de VIPs",
+  "page": {
+    "loadError": "No se pudieron cargar las VIPs",
+    "delete": {
+      "title": "¿Eliminar <mono>{{name}}</mono>?",
+      "description": "Esto quita <mono>{{ip}}</mono> de su red. El clúster y sus hosts no se tocan. Esta acción no se puede deshacer.",
+      "confirm": "Eliminar VIP"
+    }
+  },
+  "form": {
+    "editTitle": "Editar VIP",
+    "newTitle": "Nueva VIP",
+    "newContext": "Una dirección flotante en una red",
+    "hostname": "Hostname",
+    "hostnameRequired": "El hostname es obligatorio",
+    "maxLength": "Máx. {{max}} caracteres",
+    "optional": "(opcional)",
+    "networkRequired": "La red es obligatoria",
+    "createNetwork": "Crear nueva red",
+    "selectNetwork": "Selecciona una red",
+    "noNetworks": "Aún no hay redes — crea una primero",
+    "outsideAll": "La IP no cabe en ninguna red existente.",
+    "ip": "Dirección IP",
+    "ipRequired": "La IP es obligatoria",
+    "ipPattern": "Debe ser una IPv4 válida",
+    "macAria": "Dirección MAC",
+    "createCluster": "Crear nuevo clúster",
+    "noCluster": "Sin clúster",
+    "noClusters": "Aún no hay clústeres — crea uno primero",
+    "saveChanges": "Guardar cambios",
+    "create": "Crear VIP"
+  },
+  "detail": {
+    "select": "Selecciona una VIP",
+    "back": "Volver a las VIPs",
+    "fromNetwork": "de su red",
+    "noSite": "Sin sitio",
+    "canHold_one": "{{count}} host puede tenerla",
+    "canHold_other": "{{count}} hosts pueden tenerla",
+    "canHold_many": "{{count}} hosts pueden tenerla",
+    "notTied": "no ligada a uno",
+    "recorded": "registrado",
+    "noneRecorded": "ninguno registrado",
+    "heldBy": "La tiene",
+    "membersOf": "miembros de {{cluster}} con una dirección en {{subnet}}",
+    "notTiedLong": "No ligada a un clúster: nada indica qué hosts la llevan. Elige su clúster para listarlos.",
+    "noMember": "Ningún miembro de <chip></chip> tiene una dirección en esta red.",
+    "othersNoAddress_one": "{{count}} otro miembro de {{cluster}} no tiene dirección en esta red.",
+    "othersNoAddress_other": "Otros {{count}} miembros de {{cluster}} no tienen dirección en esta red.",
+    "othersNoAddress_many": "Otros {{count}} miembros de {{cluster}} no tienen dirección en esta red.",
+    "onMap": "En el mapa de direcciones",
+    "openInNetworks": "Abrir en Redes",
+    "hostKinds": {
+      "physical": "físico",
+      "virtual": "virtual"
+    },
+    "legend": {
+      "this": "esta VIP",
+      "holders": "hosts que pueden tenerla",
+      "others": "otras VIPs",
+      "gateway": "puerta de enlace",
+      "reserved": "reservada"
+    }
+  },
+  "list": {
+    "add": "Añadir VIP",
+    "filterSite": "Filtrar por sitio",
+    "allSites": "Todos los sitios",
+    "noneInSite": "No hay VIPs en {{site}}",
+    "noneInThisSite": "No hay VIPs en este sitio",
+    "noneOnSite": "Ninguna VIP está en las redes de este sitio.",
+    "siteGone": "Este sitio ya no existe.",
+    "showAllSites": "Mostrar todos los sitios",
+    "empty": "Aún no hay VIPs."
+  }
+}

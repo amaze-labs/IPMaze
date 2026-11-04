@@ -1,0 +1,113 @@
+{
+  "errors": {
+    "unknown": "Unbekannter Fehler",
+    "unauthorized": "Nicht autorisiert",
+    "requestFailed": "Anfrage fehlgeschlagen mit Status {{status}}"
+  },
+  "auth": {
+    "passwordLoginOidc": "Anmelden per Passwort ist im OIDC-Modus nicht verfügbar",
+    "registrationOidc": "Registrierung ist im OIDC-Modus nicht verfügbar"
+  },
+  "offline": {
+    "banner": "IPMaze ist nicht erreichbar: angezeigt wird die auf diesem Gerät gespeicherte Kopie. Änderungen brauchen eine Verbindung.",
+    "bannerAge": "IPMaze ist nicht erreichbar: angezeigt wird die auf diesem Gerät gespeicherte Kopie<mono> ({{ago}})</mono>. Änderungen brauchen eine Verbindung."
+  },
+  "shell": {
+    "openMenu": "Menü öffnen",
+    "home": "IPMaze-Startseite",
+    "logoAlt": "IPMaze-Logo",
+    "openSearch": "Globale Suche öffnen",
+    "closeMenu": "Menü schließen"
+  },
+  "sidebar": {
+    "inventory": "Inventar",
+    "anonymous": "anonym",
+    "openSettings": "Einstellungen öffnen — angemeldet als {{user}}"
+  },
+  "roles": {
+    "admin": "Admin",
+    "manager": "Manager",
+    "viewer": "Viewer"
+  },
+  "tenantSwitcher": {
+    "switch": "Arbeitsbereich wechseln",
+    "manage": "Arbeitsbereich verwalten",
+    "create": "Arbeitsbereich erstellen"
+  },
+  "form": {
+    "optional": "(optional)"
+  },
+  "createTenant": {
+    "title": "Neuer Arbeitsbereich",
+    "context": "Ein gemeinsamer Arbeitsbereich, in den du andere einladen kannst. Du wirst sein erster Admin."
+  },
+  "convertTenant": {
+    "title": "In Arbeitsbereich umwandeln",
+    "context": "Dein persönlicher Arbeitsbereich",
+    "body": "Verschiebt <b>alle</b> deine persönlichen Standorte, Netzwerke, Wi-Fi, Hosts, Schnittstellen, Labels und Cluster in einen neuen gemeinsamen Arbeitsbereich, in dem du Admin bist. Dein persönlicher Arbeitsbereich bleibt leer."
+  },
+  "noMatches": {
+    "title": "Keine {{plural}} gefunden",
+    "clear": "Filter zurücksetzen"
+  },
+  "notFound": {
+    "title": "{{what}} nicht gefunden",
+    "copy": "Vielleicht wurde es gelöscht, liegt außerhalb des aktuellen Bereichs, oder der Link ist veraltet."
+  },
+  "errorBoundary": {
+    "title": "Etwas ist schiefgelaufen",
+    "body": "Die Seite ist abgestürzt. Versuch es erneut, oder lade IPMaze ganz neu, wenn der Fehler bleibt.",
+    "reload": "Neu laden"
+  },
+  "timestamps": {
+    "created": "Erstellt",
+    "updated": "Geändert"
+  },
+  "copy": {
+    "copied": "In die Zwischenablage kopiert",
+    "clickToCopy": "Klicken zum Kopieren",
+    "clickToCopyKind": "Klicken, um {{kind}} zu kopieren",
+    "value": "Wert",
+    "copyKind": "{{kind}} kopieren",
+    "copyKindValue": "{{kind}} {{value}} kopieren",
+    "kindCopied": "{{kind}} kopiert",
+    "id": "ID"
+  },
+  "search": {
+    "trigger": "<kbd>/</kbd> drücken zum Suchen",
+    "title": "Globale Suche",
+    "placeholder": "Namen, Adressen, Beschreibungen suchen…",
+    "close": "Suche schließen",
+    "noMatches": "Keine Treffer.",
+    "startTyping": "Tippe, um zu suchen.",
+    "navigate": "navigieren",
+    "open": "öffnen",
+    "results_one": "{{count}} Treffer",
+    "results_other": "{{count}} Treffer",
+    "wifis": "Wi-Fis",
+    "ownsIn": "hat <mono>{{ip}}</mono> · in <mono>{{subnet}}</mono>",
+    "ownsPublicSubnet": "hat <mono>{{ip}}</mono> · sein öffentliches Subnetz",
+    "ownsPublicIp": "hat <mono>{{ip}}</mono> · seine öffentliche IP",
+    "holds": "enthält <mono>{{ip}}</mono>",
+    "holdsVlan": "enthält <mono>{{ip}}</mono> · VLAN {{vlan}}",
+    "vlan": "VLAN {{vlan}}",
+    "gateway": "GW <mono>{{gateway}}</mono>",
+    "noManagementIp": "keine Management-IP",
+    "hostKinds": {
+      "physical": "physisch",
+      "virtual": "virtuell"
+    }
+  },
+  "readOnly": "Nur lesen (Rolle viewer)",
+  "picker": {
+    "createNew": "Neu erstellen",
+    "noItems": "Keine Einträge verfügbar",
+    "allSelected": "Alle Einträge ausgewählt",
+    "noMatches": "Keine Treffer"
+  },
+  "reorder": {
+    "up": "{{name}} nach oben",
+    "down": "{{name}} nach unten",
+    "drag": "Ziehen zum Sortieren"
+  }
+}

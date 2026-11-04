@@ -1,0 +1,114 @@
+{
+  "errors": {
+    "unknown": "Erreur inconnue",
+    "unauthorized": "Non autorisé",
+    "requestFailed": "La requête a échoué avec le statut {{status}}"
+  },
+  "auth": {
+    "passwordLoginOidc": "La connexion par mot de passe n'est pas disponible en mode OIDC",
+    "registrationOidc": "L'inscription n'est pas disponible en mode OIDC"
+  },
+  "offline": {
+    "banner": "IPMaze est injoignable : affichage de la copie enregistrée sur cet appareil. Les modifications nécessitent une connexion.",
+    "bannerAge": "IPMaze est injoignable : affichage de la copie enregistrée sur cet appareil<mono> {{ago}}</mono>. Les modifications nécessitent une connexion."
+  },
+  "shell": {
+    "openMenu": "Ouvrir le menu",
+    "home": "Accueil IPMaze",
+    "logoAlt": "Logo IPMaze",
+    "openSearch": "Ouvrir la recherche globale",
+    "closeMenu": "Fermer le menu"
+  },
+  "sidebar": {
+    "inventory": "Inventaire",
+    "anonymous": "anonyme",
+    "openSettings": "Ouvrir les paramètres — connecté en tant que {{user}}"
+  },
+  "roles": {
+    "admin": "Admin",
+    "manager": "Manager",
+    "viewer": "Viewer"
+  },
+  "tenantSwitcher": {
+    "switch": "Changer d'espace de travail",
+    "manage": "Gérer l'espace",
+    "create": "Créer un espace"
+  },
+  "form": {
+    "optional": "(facultatif)"
+  },
+  "createTenant": {
+    "title": "Nouvel espace de travail",
+    "context": "Un espace de travail partagé où tu peux inviter d'autres personnes. Tu en seras le premier admin."
+  },
+  "convertTenant": {
+    "title": "Convertir en espace partagé",
+    "context": "Ton espace de travail personnel",
+    "body": "Déplace <b>tous</b> tes sites, réseaux, Wi-Fi, hôtes, interfaces, étiquettes et clusters personnels vers un nouvel espace de travail partagé dont tu seras l'admin. Ton espace de travail personnel restera vide."
+  },
+  "noMatches": {
+    "title": "Aucun résultat parmi les {{plural}}",
+    "clear": "Effacer les filtres"
+  },
+  "notFound": {
+    "title": "{{what}} introuvable",
+    "copy": "Il a peut-être été supprimé, il est hors du périmètre actuel, ou le lien est périmé."
+  },
+  "errorBoundary": {
+    "title": "Une erreur s'est produite",
+    "body": "La page a planté. Tu peux réessayer, ou recharger complètement IPMaze si l'erreur persiste.",
+    "reload": "Recharger"
+  },
+  "timestamps": {
+    "created": "Créé",
+    "updated": "Mis à jour"
+  },
+  "copy": {
+    "copied": "Copié dans le presse-papiers",
+    "clickToCopy": "Clique pour copier",
+    "clickToCopyKind": "Clique pour copier : {{kind}}",
+    "value": "valeur",
+    "copyKind": "Copier : {{kind}}",
+    "copyKindValue": "Copier {{kind}} {{value}}",
+    "kindCopied": "Copié : {{kind}}",
+    "id": "id"
+  },
+  "search": {
+    "trigger": "Tape <kbd>/</kbd> pour rechercher",
+    "title": "Recherche globale",
+    "placeholder": "Rechercher noms, adresses, descriptions…",
+    "close": "Fermer la recherche",
+    "noMatches": "Aucun résultat.",
+    "startTyping": "Commence à taper pour rechercher.",
+    "navigate": "naviguer",
+    "open": "ouvrir",
+    "results_one": "{{count}} résultat",
+    "results_many": "{{count}} résultats",
+    "results_other": "{{count}} résultats",
+    "wifis": "Wi-Fi",
+    "ownsIn": "possède <mono>{{ip}}</mono> · dans <mono>{{subnet}}</mono>",
+    "ownsPublicSubnet": "possède <mono>{{ip}}</mono> · son sous-réseau public",
+    "ownsPublicIp": "possède <mono>{{ip}}</mono> · son IP publique",
+    "holds": "contient <mono>{{ip}}</mono>",
+    "holdsVlan": "contient <mono>{{ip}}</mono> · VLAN {{vlan}}",
+    "vlan": "VLAN {{vlan}}",
+    "gateway": "pass. <mono>{{gateway}}</mono>",
+    "noManagementIp": "pas d'IP d'administration",
+    "hostKinds": {
+      "physical": "physique",
+      "virtual": "virtuel"
+    }
+  },
+  "readOnly": "Lecture seule (rôle viewer)",
+  "picker": {
+    "createNew": "Créer",
+    "noItems": "Aucun élément disponible",
+    "allSelected": "Tous les éléments sont sélectionnés",
+    "noMatches": "Aucun résultat"
+  },
+  "reorder": {
+    "up": "Monter {{name}}",
+    "down": "Descendre {{name}}",
+    "drag": "Glisser pour réordonner"
+  }
+}

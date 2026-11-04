@@ -1,0 +1,114 @@
+{
+  "errors": {
+    "unknown": "Error desconocido",
+    "unauthorized": "No autorizado",
+    "requestFailed": "La petición falló con el estado {{status}}"
+  },
+  "auth": {
+    "passwordLoginOidc": "El inicio de sesión con contraseña no está disponible en modo OIDC",
+    "registrationOidc": "El registro no está disponible en modo OIDC"
+  },
+  "offline": {
+    "banner": "No se puede contactar con IPMaze: se muestra la copia guardada en este dispositivo. Los cambios necesitan conexión.",
+    "bannerAge": "No se puede contactar con IPMaze: se muestra la copia guardada en este dispositivo<mono> {{ago}}</mono>. Los cambios necesitan conexión."
+  },
+  "shell": {
+    "openMenu": "Abrir menú",
+    "home": "Inicio de IPMaze",
+    "logoAlt": "Logo de IPMaze",
+    "openSearch": "Abrir búsqueda global",
+    "closeMenu": "Cerrar menú"
+  },
+  "sidebar": {
+    "inventory": "Inventario",
+    "anonymous": "anónimo",
+    "openSettings": "Abrir ajustes — sesión iniciada como {{user}}"
+  },
+  "roles": {
+    "admin": "Admin",
+    "manager": "Manager",
+    "viewer": "Viewer"
+  },
+  "tenantSwitcher": {
+    "switch": "Cambiar de espacio de trabajo",
+    "manage": "Gestionar espacio de trabajo",
+    "create": "Crear espacio de trabajo"
+  },
+  "form": {
+    "optional": "(opcional)"
+  },
+  "createTenant": {
+    "title": "Nuevo espacio de trabajo",
+    "context": "Un espacio de trabajo compartido al que puedes invitar a otros. Serás su primer admin."
+  },
+  "convertTenant": {
+    "title": "Convertir en espacio compartido",
+    "context": "Tu espacio de trabajo personal",
+    "body": "Mueve <b>todos</b> tus sitios, redes, Wi-Fi, hosts, interfaces, etiquetas y clústeres personales a un nuevo espacio de trabajo compartido donde serás admin. Tu espacio de trabajo personal quedará vacío."
+  },
+  "noMatches": {
+    "title": "No hay {{plural}} que coincidan",
+    "clear": "Borrar filtros"
+  },
+  "notFound": {
+    "title": "No encontrado: {{what}}",
+    "copy": "Puede que se haya eliminado, que esté fuera del ámbito actual o que el enlace esté obsoleto."
+  },
+  "errorBoundary": {
+    "title": "Algo salió mal",
+    "body": "La página falló. Puedes reintentar, o recargar IPMaze por completo si el error sigue apareciendo.",
+    "reload": "Recargar"
+  },
+  "timestamps": {
+    "created": "Creado",
+    "updated": "Actualizado"
+  },
+  "copy": {
+    "copied": "Copiado al portapapeles",
+    "clickToCopy": "Haz clic para copiar",
+    "clickToCopyKind": "Haz clic para copiar {{kind}}",
+    "value": "valor",
+    "copyKind": "Copiar {{kind}}",
+    "copyKindValue": "Copiar {{kind}} {{value}}",
+    "kindCopied": "{{kind}} copiado",
+    "id": "id"
+  },
+  "search": {
+    "trigger": "Pulsa <kbd>/</kbd> para buscar",
+    "title": "Búsqueda global",
+    "placeholder": "Busca nombres, direcciones, descripciones…",
+    "close": "Cerrar búsqueda",
+    "noMatches": "Sin resultados.",
+    "startTyping": "Empieza a escribir para buscar.",
+    "navigate": "navegar",
+    "open": "abrir",
+    "results_one": "{{count}} resultado",
+    "results_other": "{{count}} resultados",
+    "results_many": "{{count}} resultados",
+    "wifis": "Wi-Fi",
+    "ownsIn": "tiene <mono>{{ip}}</mono> · en <mono>{{subnet}}</mono>",
+    "ownsPublicSubnet": "tiene <mono>{{ip}}</mono> · su subred pública",
+    "ownsPublicIp": "tiene <mono>{{ip}}</mono> · su IP pública",
+    "holds": "tiene <mono>{{ip}}</mono>",
+    "holdsVlan": "tiene <mono>{{ip}}</mono> · VLAN {{vlan}}",
+    "vlan": "VLAN {{vlan}}",
+    "gateway": "gw <mono>{{gateway}}</mono>",
+    "noManagementIp": "sin IP de gestión",
+    "hostKinds": {
+      "physical": "físico",
+      "virtual": "virtual"
+    }
+  },
+  "readOnly": "Solo lectura (rol viewer)",
+  "picker": {
+    "createNew": "Crear nuevo",
+    "noItems": "No hay elementos disponibles",
+    "allSelected": "Todos los elementos seleccionados",
+    "noMatches": "Sin resultados"
+  },
+  "reorder": {
+    "up": "Subir {{name}}",
+    "down": "Bajar {{name}}",
+    "drag": "Arrastra para reordenar"
+  }
+}

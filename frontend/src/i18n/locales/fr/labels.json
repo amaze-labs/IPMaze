@@ -1,0 +1,56 @@
+{
+  "counts": {
+    "labels_one": "{{count}} étiquette",
+    "labels_many": "{{count}} étiquettes",
+    "labels_other": "{{count}} étiquettes"
+  },
+  "form": {
+    "editTitle": "Modifier l'étiquette",
+    "newTitle": "Nouvelle étiquette",
+    "newContext": "Un tag pour les hôtes",
+    "optional": "(facultatif)",
+    "saveChanges": "Enregistrer les modifications",
+    "create": "Créer l'étiquette"
+  },
+  "page": {
+    "listLabel": "Liste des étiquettes",
+    "loadError": "Impossible de charger les étiquettes",
+    "deleteTitle": "Supprimer <mono>{{name}}</mono> ?",
+    "deleteDescription": "Les hôtes qui utilisent cette étiquette seront <b>désétiquetés</b> mais pas supprimés. Cette action est irréversible.",
+    "deleteConfirm": "Supprimer l'étiquette"
+  },
+  "list": {
+    "add": "Ajouter une étiquette",
+    "empty": "Aucune étiquette pour l'instant."
+  },
+  "detail": {
+    "notFound": "Étiquette",
+    "selectTitle": "Sélectionne une étiquette",
+    "selectDescription": "{{labels}} sur {{hosts}}",
+    "noSite": "Aucun site",
+    "back": "Retour aux étiquettes",
+    "noDescription": "Aucune description",
+    "share": "{{share}} % de tous les hôtes",
+    "kindMix": "Physiques · VM",
+    "bareMetalOnly": "bare metal uniquement",
+    "vmsOnly": "VM uniquement",
+    "mixed": "mixte",
+    "noClusters": "aucun",
+    "carrying": "Hôtes qui la portent",
+    "bySiteThenCluster": "par site, puis cluster",
+    "openInHosts": "Ouvrir dans Hôtes",
+    "notOnAnyHost": "Sur aucun hôte pour l'instant. Coche-la dans l'éditeur d'un hôte, ou supprime-la si elle ne sert plus.",
+    "noCluster": "aucun cluster",
+    "together": "Souvent avec",
+    "togetherHint_one": "part sur {{count}} hôte",
+    "togetherHint_many": "part de ces {{count}} hôtes",
+    "togetherHint_other": "part de ces {{count}} hôtes",
+    "neverCombined": "Jamais combinée avec une autre étiquette.",
+    "togetherCount": "{{n}} sur {{total}}"
+  },
+  "export": {
+    "title": "Exporter",
+    "hint": "hôtes avec une adresse statique, par la première",
+    "ansible": "Inventaire Ansible"
+  }
+}

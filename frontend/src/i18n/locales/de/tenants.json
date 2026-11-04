@@ -1,0 +1,109 @@
+{
+  "roles": {
+    "admin": "Admin",
+    "manager": "Manager",
+    "viewer": "Viewer"
+  },
+  "settings": {
+    "title": "Arbeitsbereich-Einstellungen",
+    "context": "{{name}} · deine Rolle <b>{{role}}</b>",
+    "loadError": "Dieser Arbeitsbereich konnte nicht geladen werden. Vielleicht bist du kein Mitglied mehr.",
+    "tabsLabel": "Tabs der Arbeitsbereich-Einstellungen",
+    "tabs": {
+      "general": "Allgemein",
+      "members": "Mitglieder",
+      "tokens": "Tokens",
+      "backup": "Backup",
+      "audit": "Audit-Log",
+      "danger": "Gefahr"
+    },
+    "details": "Details",
+    "optionalSuffix": "(optional)",
+    "saveChanges": "Änderungen speichern",
+    "addMember": "Mitglied hinzufügen",
+    "identifier": "Benutzername oder E-Mail",
+    "members": "Mitglieder",
+    "you": "(du)",
+    "roleFor": "Rolle für {{username}}",
+    "remove": "{{username}} entfernen",
+    "leave": {
+      "title": "Diesen Arbeitsbereich verlassen",
+      "lastAdmin": "Du bist der letzte Admin — befördere zuerst jemand anderen.",
+      "hint": "Du verlierst den Zugriff auf die Ressourcen dieses Arbeitsbereichs.",
+      "button": "Verlassen",
+      "confirmTitle": "{{name}} verlassen?",
+      "confirmDescription": "Du musst erneut eingeladen werden, um wieder Zugriff auf diesen Arbeitsbereich zu bekommen."
+    },
+    "convert": {
+      "title": "In persönlichen umwandeln",
+      "hint": "Verschiebt alle Daten in deinen persönlichen Arbeitsbereich und löst diesen auf. Dein persönlicher Arbeitsbereich muss leer sein.",
+      "confirmTitle": "{{name}} in persönlichen umwandeln?",
+      "confirmDescription": "Alle Daten dieses Arbeitsbereichs wandern in <b>deinen persönlichen Arbeitsbereich</b>, dann wird er aufgelöst: <b>alle anderen Mitglieder werden entfernt und alle Service-Account-Tokens gelöscht</b>. Dein persönlicher Arbeitsbereich muss vorher leer sein. Das kann nicht rückgängig gemacht werden."
+    },
+    "delete": {
+      "title": "Diesen Arbeitsbereich löschen",
+      "hint": "Entfernt den Arbeitsbereich und jede Ressource darin endgültig.",
+      "button": "Löschen",
+      "confirmTitle": "{{name}} löschen?",
+      "confirmDescription": "Das löscht den Arbeitsbereich und <b>jeden Standort, jedes Netzwerk, jeden Host und jede andere Ressource</b> darin endgültig. Das kann nicht rückgängig gemacht werden."
+    }
+  },
+  "backup": {
+    "title": "Backup & Wiederherstellung",
+    "intro": "Exportiere einen JSON-Snapshot aller Standorte, Netzwerke, Wi-Fi, Hosts, Schnittstellen und Labels in <name>{{name}}</name>. Ein Import <danger>ersetzt alles</danger> in diesem Arbeitsbereich — die Datei enthält keine echten IDs, du kannst sie also gefahrlos teilen oder zwischen Arbeitsbereichen verschieben.",
+    "imported": "Importiert: {{sites}} Standorte, {{wifis}} Wi-Fi, {{labels}} Labels, {{clusters}} Cluster, {{networks}} Netzwerke, {{hosts}} Hosts, {{interfaces}} Schnittstellen, {{vips}} VIPs.",
+    "export": "Als JSON exportieren",
+    "import": "Aus JSON importieren…",
+    "notObject": "Die Datei ist kein JSON-Objekt.",
+    "badSchema": "Nicht unterstütztes $schema (erwartet \"ipmaze-export-v1\", erhalten \"{{got}}\").",
+    "unreadable": "Die Datei konnte nicht gelesen werden.",
+    "noImport": "Kein Import vorbereitet.",
+    "confirmTitle": "Alle Daten in {{name}} ersetzen?",
+    "confirmDescription": "Das löscht <b>jeden Standort, jedes Netzwerk, jeden Host und jede andere Ressource</b> in diesem Arbeitsbereich endgültig und ersetzt sie durch den Inhalt der Datei. Das kann nicht rückgängig gemacht werden.",
+    "confirmLabel": "Daten ersetzen"
+  },
+  "tokens": {
+    "title": "Service-Accounts & API-Tokens",
+    "intro": "Langlebige Tokens für Automatisierung, CLIs und Agents. Jedes trägt die gewählte Rolle <b>nur in diesem Arbeitsbereich</b> und handelt als Service-Account — nicht als Benutzer.",
+    "nameLabel": "Token-Name",
+    "namePlaceholder": "Name (z. B. backup-script)",
+    "roleLabel": "Token-Rolle",
+    "create": "Token erstellen",
+    "ready": "<b>{{name}}</b> ist bereit. Kopiere es jetzt — du siehst es nicht noch einmal.",
+    "copyKind": "Token für {{name}}",
+    "empty": "Noch keine Tokens. Erstelle oben eins, damit Automatisierung in diesem Arbeitsbereich handeln kann.",
+    "meta": "Erstellt {{created}} · Zuletzt genutzt {{lastUsed}}",
+    "never": "nie",
+    "revoke": "{{name}} widerrufen",
+    "revokeTitle": "<mono>{{name}}</mono> widerrufen?",
+    "revokeDescription": "Jede Automatisierung mit diesem Token funktioniert sofort nicht mehr. Bereits erstellte Ressourcen werden <b>nicht</b> gelöscht. Das kann nicht rückgängig gemacht werden.",
+    "revokeConfirm": "Token widerrufen"
+  },
+  "audit": {
+    "title": "Audit-Log",
+    "intro": "Aktivität dieses Arbeitsbereichs, nur lesbar. Kontoereignisse (Anmeldungen, Änderungen an Passwort & API-Tokens) von <b>Mitgliedern dieses Arbeitsbereichs</b> erscheinen hier auch.",
+    "category": "Kategorie",
+    "categories": {
+      "security": "Sicherheit",
+      "application": "Anwendung"
+    },
+    "action": "Aktion",
+    "allActions": "Alle Aktionen",
+    "from": "Von",
+    "fromAria": "Startdatum",
+    "to": "Bis",
+    "toAria": "Enddatum",
+    "pageSize": "Seitengröße",
+    "perPage": "Pro Seite",
+    "loadError": "Das Audit-Log konnte nicht geladen werden.",
+    "empty": "Keine Ereignisse passen zu diesen Filtern.",
+    "time": "Zeit",
+    "actor": "Akteur",
+    "target": "Ziel",
+    "statusIp": "Status / IP",
+    "serviceAccount": "Service-Account",
+    "range": "{{start}}–{{end}} von {{total}}",
+    "previousPage": "Vorherige Seite",
+    "nextPage": "Nächste Seite"
+  }
+}

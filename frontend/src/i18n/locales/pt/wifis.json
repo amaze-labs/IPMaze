@@ -1,0 +1,113 @@
+{
+  "security": {
+    "open": "Aberta",
+    "openChip": "aberta"
+  },
+  "toolbar": {
+    "security": "Segurança",
+    "sort": "Ordenar",
+    "sortLabel": "Ordenar Wi-Fi",
+    "filterSite": "Filtrar por site",
+    "allSites": "Todos os sites",
+    "band": "Banda"
+  },
+  "join": {
+    "joinSsid": "Entrar em {{ssid}}",
+    "title": "Entrar no Wi-Fi",
+    "titleWith": "Entrar no Wi-Fi · {{description}}",
+    "qr": "QR code para entrar em {{ssid}}",
+    "password": "Senha",
+    "noPassword": "Nenhuma — é uma rede aberta",
+    "colours": "Dígitos em <cyan>ciano</cyan>, símbolos em <pink>rosa</pink>, para ler em voz alta sem erros."
+  },
+  "card": {
+    "noSite": "sem site",
+    "viaAp": "por um AP",
+    "viaNetwork": "por uma rede",
+    "noNetwork": "nenhuma rede associada",
+    "reaches": "Alcança",
+    "broadcastBy": "Transmitido por <mono>{{aps}}</mono>",
+    "noAp": "Nenhum AP registrado o transmite",
+    "clients_one": "<mono>{{count}}</mono> cliente registrado",
+    "clients_many": "<mono>{{count}}</mono> clientes registrados",
+    "clients_other": "<mono>{{count}}</mono> clientes registrados",
+    "showToJoin": "Mostrar para entrar",
+    "copyPassword": "Copiar senha",
+    "noPassword": "Sem senha",
+    "edit": "Editar {{ssid}}"
+  },
+  "form": {
+    "securityNeedsPassword": "{{security}} precisa de uma senha: digite-a ou escolha Aberta.",
+    "editTitle": "Editar Wi-Fi",
+    "newTitle": "Novo Wi-Fi",
+    "newContext": "Uma rede sem fio para entrar",
+    "ssidRequired": "O SSID é obrigatório",
+    "ssidTooLong": "O SSID deve ter no máximo 32 bytes UTF-8",
+    "optional": "(opcional)",
+    "passwordRequired": "Digite a senha ou defina Segurança como Aberta",
+    "hidePassword": "Ocultar senha",
+    "showPassword": "Mostrar senha",
+    "securityRequired": "Escolha um tipo de segurança quando houver senha",
+    "bands": "Bandas",
+    "saveChanges": "Salvar alterações",
+    "create": "Criar Wi-Fi",
+    "noWifisYet": "Nenhuma rede Wi-Fi ainda"
+  },
+  "print": {
+    "steps": {
+      "camera": "Abra a câmera",
+      "point": "Aponte para o código",
+      "tap": "Toque para entrar"
+    },
+    "scanForPassword": "Escaneie o código — a senha está nele",
+    "marks": "Dígitos <u>sublinhados</u>, símbolos <shade>sombreados</shade>.",
+    "openNetwork": "Rede aberta",
+    "printed": "Impresso em {{date}}",
+    "title": "Imprimir folha de acesso",
+    "onThePage": "Na página",
+    "clear": "Senha visível",
+    "clearOn": "Qualquer pessoa que ler a página pode digitá-la.",
+    "clearOff": "Desligado: o QR code, que a contém, é o único jeito de entrar.",
+    "hint": "Uma página A4, preto no branco. Na janela de impressão, escolha sem margens; para imprimir menor, ajuste a escala ali."
+  },
+  "list": {
+    "loadError": "Não foi possível carregar as redes Wi-Fi",
+    "emptyBody": "Adicione um SSID, depois associe as redes que ele alimenta e marque-o nos APs que o transmitem.",
+    "add": "Adicionar Wi-Fi",
+    "overviewError": "Não foi possível carregar o alcance de cada Wi-Fi: sites, redes e APs não são exibidos.",
+    "pluralNoun": "redes Wi-Fi",
+    "noMatchHint": "Nada corresponde a estes filtros.",
+    "clearFilters": "Limpar filtros",
+    "legendAp": "alcança o site por um AP que o transmite",
+    "legendNetwork": "por uma rede associada a ele"
+  },
+  "detail": {
+    "howToJoin": "Como entrar",
+    "showSsid": "Mostrar {{ssid}} para entrar",
+    "revealPassword": "Revelar senha",
+    "via": "por <mono>{{what}}</mono>",
+    "noApLower": "nenhum AP registrado o transmite",
+    "loadError": "Não foi possível carregar este Wi-Fi",
+    "noSite": "Sem site",
+    "noSiteBody": "Nenhum AP o transmite e nenhuma rede está associada a ele.",
+    "overviewError": "Não foi possível carregar o alcance deste Wi-Fi",
+    "networks": "Redes que ele alimenta",
+    "openNetworks": "Abrir em Redes",
+    "vlan": "VLAN {{vlan}}",
+    "noNetworks": "Nenhuma rede está associada a {{ssid}}. Associe a sub-rede em Redes › Editar › Wi-Fi.",
+    "broadcastBy": "Transmitido por",
+    "openAppliances": "Abrir em Equipamentos",
+    "accessPoint": "access point",
+    "mgmt": "· gerenc. <mono>{{ip}}</mono>",
+    "noAps": "Nenhum access point registrado transmite {{ssid}}. Marque-o no AP em Equipamentos.",
+    "clients": "Clientes",
+    "pinnedTo": "fixado em <link>{{ap}}</link>",
+    "anyAp": "qualquer AP",
+    "noClients": "Nenhum cliente registrado. Conecte a interface de um host em uma das redes dele pela página do host.",
+    "delete": {
+      "title": "Excluir <mono>{{ssid}}</mono>?",
+      "body": "As redes associadas a ele mantêm os endereços, mas perdem o vínculo, e os APs que o transmitem deixam de listá-lo. Esta ação não pode ser desfeita.",
+      "ok": "Excluir Wi-Fi"
+    }
+  }
+}

@@ -1,0 +1,109 @@
+{
+  "roles": {
+    "admin": "Admin",
+    "manager": "Manager",
+    "viewer": "Viewer"
+  },
+  "settings": {
+    "title": "Paramètres de l'espace de travail",
+    "context": "{{name}} · ton rôle <b>{{role}}</b>",
+    "loadError": "Impossible de charger cet espace de travail. Tu n'en es peut-être plus membre.",
+    "tabsLabel": "Onglets des paramètres de l'espace de travail",
+    "tabs": {
+      "general": "Général",
+      "members": "Membres",
+      "tokens": "Tokens",
+      "backup": "Sauvegarde",
+      "audit": "Journal d'audit",
+      "danger": "Danger"
+    },
+    "details": "Détails",
+    "optionalSuffix": "(facultatif)",
+    "saveChanges": "Enregistrer les modifications",
+    "addMember": "Ajouter un membre",
+    "identifier": "Nom d'utilisateur ou e-mail",
+    "members": "Membres",
+    "you": "(toi)",
+    "roleFor": "Rôle de {{username}}",
+    "remove": "Retirer {{username}}",
+    "leave": {
+      "title": "Quitter cet espace de travail",
+      "lastAdmin": "Tu es le dernier admin — promeus quelqu'un d'autre d'abord.",
+      "hint": "Tu perdras l'accès aux ressources de cet espace de travail.",
+      "button": "Quitter l'espace",
+      "confirmTitle": "Quitter {{name}} ?",
+      "confirmDescription": "Il faudra qu'on t'invite à nouveau pour retrouver l'accès à cet espace de travail."
+    },
+    "convert": {
+      "title": "Convertir en personnel",
+      "hint": "Déplace toutes les données dans ton espace de travail personnel et dissout l'espace partagé. Ton espace personnel doit être vide.",
+      "confirmTitle": "Convertir {{name}} en personnel ?",
+      "confirmDescription": "Toutes les données de cet espace partagé passent dans <b>ton espace de travail personnel</b>, puis l'espace partagé est dissous : <b>tous les autres membres sont retirés et tous les tokens de compte de service sont supprimés</b>. Ton espace de travail personnel doit d'abord être vide. C'est irréversible."
+    },
+    "delete": {
+      "title": "Supprimer cet espace de travail",
+      "hint": "Supprime définitivement l'espace et toutes ses ressources.",
+      "button": "Supprimer l'espace",
+      "confirmTitle": "Supprimer {{name}} ?",
+      "confirmDescription": "Cela supprime définitivement l'espace de travail et <b>chaque site, réseau, hôte et autre ressource</b> qu'il contient. C'est irréversible."
+    }
+  },
+  "backup": {
+    "title": "Sauvegarde et restauration",
+    "intro": "Exporte un instantané JSON de chaque site, réseau, Wi-Fi, hôte, interface et étiquette de <name>{{name}}</name>. Importer <danger>remplace tout</danger> dans cet espace — le fichier ne contient aucun vrai ID, tu peux donc le partager ou le déplacer entre espaces de travail sans risque.",
+    "imported": "Importé : {{sites}} sites, {{wifis}} Wi-Fi, {{labels}} étiquettes, {{clusters}} clusters, {{networks}} réseaux, {{hosts}} hôtes, {{interfaces}} interfaces, {{vips}} VIP.",
+    "export": "Exporter en JSON",
+    "import": "Importer depuis un JSON…",
+    "notObject": "Le fichier n'est pas un objet JSON.",
+    "badSchema": "$schema non pris en charge (attendu \"ipmaze-export-v1\", reçu \"{{got}}\").",
+    "unreadable": "Impossible de lire le fichier.",
+    "noImport": "Aucun import en attente.",
+    "confirmTitle": "Remplacer toutes les données de {{name}} ?",
+    "confirmDescription": "Cela supprime définitivement <b>chaque site, réseau, hôte et autre ressource</b> de cet espace et le remplace par le contenu du fichier. C'est irréversible.",
+    "confirmLabel": "Remplacer les données"
+  },
+  "tokens": {
+    "title": "Comptes de service et tokens API",
+    "intro": "Des tokens de longue durée pour l'automatisation, les CLI et les agents. Chacun porte le rôle choisi dans <b>cet espace uniquement</b> et agit comme un compte de service — pas comme un utilisateur.",
+    "nameLabel": "Nom du token",
+    "namePlaceholder": "Nom (ex. backup-script)",
+    "roleLabel": "Rôle du token",
+    "create": "Créer un token",
+    "ready": "<b>{{name}}</b> est prêt. Copie-le maintenant — tu ne le reverras plus.",
+    "copyKind": "token pour {{name}}",
+    "empty": "Aucun token pour l'instant. Crées-en un ci-dessus pour que l'automatisation agisse dans cet espace.",
+    "meta": "Créé {{created}} · Dernière utilisation {{lastUsed}}",
+    "never": "jamais",
+    "revoke": "Révoquer {{name}}",
+    "revokeTitle": "Révoquer <mono>{{name}}</mono> ?",
+    "revokeDescription": "Toute automatisation qui utilise ce token cessera immédiatement de fonctionner. Les ressources qu'il a déjà créées ne sont <b>pas</b> supprimées. C'est irréversible.",
+    "revokeConfirm": "Révoquer le token"
+  },
+  "audit": {
+    "title": "Journal d'audit",
+    "intro": "Activité en lecture seule de cet espace. Les événements de compte (connexions, changements de mot de passe et de token API) des <b>membres de cet espace</b> apparaissent aussi ici.",
+    "category": "Catégorie",
+    "categories": {
+      "security": "sécurité",
+      "application": "application"
+    },
+    "action": "Action",
+    "allActions": "Toutes les actions",
+    "from": "Du",
+    "fromAria": "Date de début",
+    "to": "Au",
+    "toAria": "Date de fin",
+    "pageSize": "Taille de page",
+    "perPage": "Par page",
+    "loadError": "Impossible de charger le journal d'audit.",
+    "empty": "Aucun événement ne correspond à ces filtres.",
+    "time": "Heure",
+    "actor": "Acteur",
+    "target": "Cible",
+    "statusIp": "Statut / IP",
+    "serviceAccount": "compte de service",
+    "range": "{{start}}–{{end}} sur {{total}}",
+    "previousPage": "Page précédente",
+    "nextPage": "Page suivante"
+  }
+}

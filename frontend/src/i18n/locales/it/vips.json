@@ -1,0 +1,82 @@
+{
+  "vip": "VIP",
+  "count_one": "{{count}} VIP",
+  "count_many": "{{count}} VIP",
+  "count_other": "{{count}} VIP",
+  "vlan": "VLAN {{vlan}}",
+  "listLabel": "Elenco VIP",
+  "page": {
+    "loadError": "Impossibile caricare i VIP",
+    "delete": {
+      "title": "Eliminare <mono>{{name}}</mono>?",
+      "description": "<mono>{{ip}}</mono> viene rimosso dalla sua rete. Il cluster e i suoi host restano invariati. L'operazione non può essere annullata.",
+      "confirm": "Elimina VIP"
+    }
+  },
+  "form": {
+    "editTitle": "Modifica VIP",
+    "newTitle": "Nuovo VIP",
+    "newContext": "Un indirizzo flottante su una rete",
+    "hostname": "Hostname",
+    "hostnameRequired": "L'hostname è obbligatorio",
+    "maxLength": "Massimo {{max}} caratteri",
+    "optional": "(facoltativo)",
+    "networkRequired": "La rete è obbligatoria",
+    "createNetwork": "Crea nuova rete",
+    "selectNetwork": "Seleziona una rete",
+    "noNetworks": "Ancora nessuna rete — creane prima una",
+    "outsideAll": "L'IP non rientra in nessuna rete esistente.",
+    "ip": "Indirizzo IP",
+    "ipRequired": "L'IP è obbligatorio",
+    "ipPattern": "Deve essere un IPv4 valido",
+    "macAria": "Indirizzo MAC",
+    "createCluster": "Crea nuovo cluster",
+    "noCluster": "Nessun cluster",
+    "noClusters": "Ancora nessun cluster — creane prima uno",
+    "saveChanges": "Salva modifiche",
+    "create": "Crea VIP"
+  },
+  "detail": {
+    "select": "Seleziona un VIP",
+    "back": "Torna ai VIP",
+    "fromNetwork": "dalla sua rete",
+    "noSite": "Nessun sito",
+    "canHold_one": "{{count}} host può tenerlo",
+    "canHold_many": "{{count}} host possono tenerlo",
+    "canHold_other": "{{count}} host possono tenerlo",
+    "notTied": "non legato a un cluster",
+    "recorded": "registrato",
+    "noneRecorded": "nessuno registrato",
+    "heldBy": "Tenuto da",
+    "membersOf": "membri di {{cluster}} con un indirizzo su {{subnet}}",
+    "notTiedLong": "Non legato a un cluster: niente qui dice quali host lo portano. Scegli il suo cluster per vederli.",
+    "noMember": "Nessun membro di <chip></chip> ha un indirizzo su questa rete.",
+    "othersNoAddress_one": "{{count}} altro membro di {{cluster}} non ha un indirizzo su questa rete.",
+    "othersNoAddress_many": "{{count}} altri membri di {{cluster}} non hanno un indirizzo su questa rete.",
+    "othersNoAddress_other": "{{count}} altri membri di {{cluster}} non hanno un indirizzo su questa rete.",
+    "onMap": "Sulla mappa degli indirizzi",
+    "openInNetworks": "Apri in Reti",
+    "hostKinds": {
+      "physical": "fisico",
+      "virtual": "virtuale"
+    },
+    "legend": {
+      "this": "questo VIP",
+      "holders": "host che possono tenerlo",
+      "others": "altri VIP",
+      "gateway": "gateway",
+      "reserved": "riservato"
+    }
+  },
+  "list": {
+    "add": "Aggiungi VIP",
+    "filterSite": "Filtra per sito",
+    "allSites": "Tutti i siti",
+    "noneInSite": "Nessun VIP in {{site}}",
+    "noneInThisSite": "Nessun VIP in questo sito",
+    "noneOnSite": "Nessun VIP sulle reti di questo sito.",
+    "siteGone": "Questo sito non esiste più.",
+    "showAllSites": "Mostra tutti i siti",
+    "empty": "Ancora nessun VIP."
+  }
+}

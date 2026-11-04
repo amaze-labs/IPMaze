@@ -1,0 +1,76 @@
+{
+  "title": "Home",
+  "gaps_one": "{{count}} record è incompleto",
+  "gaps_many": "{{count}} record sono incompleti",
+  "gaps_other": "{{count}} record sono incompleti",
+  "counters": {
+    "notLoaded": "non caricato",
+    "siteVpns_one": "{{count}} VPN tra siti",
+    "siteVpns_many": "{{count}} VPN tra siti",
+    "siteVpns_other": "{{count}} VPN tra siti",
+    "overlayRoutes_one": "{{count}} rotta overlay",
+    "overlayRoutes_many": "{{count}} rotte overlay",
+    "overlayRoutes_other": "{{count}} rotte overlay",
+    "full": "{{count}} piene",
+    "noneFull": "nessuna piena · la più piena al {{pct}}%",
+    "hostsLine": "{{physical}} fisici · {{vms}}",
+    "routers_one": "{{count}} router",
+    "routers_many": "{{count}} router",
+    "routers_other": "{{count}} router",
+    "appliancesLine": "{{routers}} · {{sw}} sw · {{ap}} AP",
+    "vipsLine": "su {{networks}}",
+    "clients_one": "{{count}} client registrato",
+    "clients_many": "{{count}} client registrati",
+    "clients_other": "{{count}} client registrati"
+  },
+  "failed": {
+    "line": "Impossibile caricare {{what}}.",
+    "what": {
+      "totals": "i totali dei siti",
+      "networks": "le reti",
+      "usage": "l'utilizzo delle reti",
+      "hosts": "gli host",
+      "vips": "i VIP",
+      "wifi": "il Wi-Fi",
+      "addressSpace": "lo spazio di indirizzamento"
+    }
+  },
+  "space": {
+    "title": "Spazio di indirizzamento",
+    "vlan": "VLAN {{vlan}}",
+    "columnUsage": " — {{static}} statici, {{leased}} client DHCP, {{pool}} lease liberi, {{free}} liberi su {{usable}}",
+    "noNetworks": "Nessuna rete",
+    "segments": {
+      "static": "statici",
+      "leased": "client DHCP",
+      "pool": "pool DHCP residuo",
+      "free": "liberi"
+    },
+    "staticFree": "indirizzi statici liberi",
+    "leasesFree": "lease DHCP liberi",
+    "noStatic_one": "{{count}} rete non ha più indirizzi statici fuori dal pool DHCP",
+    "noStatic_many": "{{count}} reti non hanno più indirizzi statici fuori dal pool DHCP",
+    "noStatic_other": "{{count}} reti non hanno più indirizzi statici fuori dal pool DHCP"
+  },
+  "sitesTable": {
+    "link": "Link",
+    "tunnels": "Tunnel",
+    "hostsCell": "{{hosts}} · {{vms}} VM",
+    "appliancesCell": "{{total}} · {{sw}} sw · {{ap}} AP"
+  },
+  "roles": {
+    "unset": "Non impostato",
+    "title": "Cosa c'è in rete",
+    "right": "host per ruolo"
+  },
+  "map": {
+    "nets_one": "{{count}} reti",
+    "nets_many": "{{count}} reti",
+    "nets_other": "{{count}} reti",
+    "yourNetwork": "La tua rete",
+    "zoomIn": "Ingrandisci",
+    "zoomOut": "Riduci",
+    "legendVpn": "VPN tra siti",
+    "legendOverlay": "Overlay"
+  }
+}

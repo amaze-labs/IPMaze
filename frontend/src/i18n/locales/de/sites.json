@@ -1,0 +1,324 @@
+{
+  "format": {
+    "compass": {
+      "n": "N",
+      "s": "S",
+      "e": "O",
+      "w": "W"
+    },
+    "ping": "{{ms}} ms",
+    "pingUnder1": "<1 ms",
+    "gapMinutes": "{{n}} Min.",
+    "gapHours": "{{n}} Std."
+  },
+  "speedtest": {
+    "chip": {
+      "missing": "Noch kein Speedtest",
+      "reportedJustNow": "Gerade eben gemeldet",
+      "reported": "Gemeldet vor {{age}}"
+    },
+    "title": {
+      "missing": "Hier wird ein Agent erwartet, und er hat noch keinen Speedtest gemeldet",
+      "latestJustNow": "Letzter Speedtest gerade eben",
+      "latest": "Letzter Speedtest vor {{age}}",
+      "stale": "{{when}} — älter als 2 Std., und hier wird ein Agent erwartet"
+    }
+  },
+  "supernets": {
+    "overlayFallback": "Overlay"
+  },
+  "scope": {
+    "showAllSites": "Alle Standorte anzeigen",
+    "moveTo": "Zu {{site}} wechseln?",
+    "changeSite": "Standort wechseln?",
+    "clearsSelections": "Ein Standortwechsel leert Auswahlen, die zum aktuellen gehören:",
+    "moveAndClear": "Wechseln & leeren",
+    "keepCurrentSite": "Standort behalten"
+  },
+  "card": {
+    "subscription": "gebucht {{down}}↓ / {{up}}↑",
+    "linkTitle": "Letzter Speedtest vs. gebucht, {{unit}}",
+    "public": {
+      "subscribed": "gebucht",
+      "reported": "gemeldet",
+      "reportedAge": "gemeldet · {{age}}"
+    },
+    "space": {
+      "noNetworks": "Keine Netzwerke",
+      "title": "{{used}} belegt, {{free}} frei von {{usable}} nutzbaren in {{networks}}",
+      "titlePools": "{{used}} belegt, DHCP-Pools von {{pool}} ({{clients}} DHCP-Clients, {{leasesFree}} Leases frei), {{free}} frei von {{usable}} nutzbaren in {{networks}}",
+      "full": "{{count}} voll"
+    },
+    "counts": {
+      "nets_one": "{{count}} Netz",
+      "nets_other": "{{count}} Netze",
+      "hostsTitle": "{{physical}} physisch, {{virtual}} virtuell",
+      "appliancesTitle": "{{router}} Router, {{switch}} Switches, {{ap}} Access Points",
+      "appliances": "{{count}} Geräte"
+    },
+    "rows": {
+      "link": "Anbindung: letzter Speedtest vs. gebucht · Ping",
+      "subscription": "Tarif: Download / Upload",
+      "public": "Öffentliche Adresse",
+      "space": "Adressraum: alle Netzwerke an diesem Standort"
+    },
+    "notTunnelled": "Zu keinem Standort getunnelt",
+    "tunnelledTo": "Getunnelt zu {{site}}",
+    "updatedJustNow": "gerade eben aktualisiert",
+    "updated": "aktualisiert vor {{age}}"
+  },
+  "toolbar": {
+    "sort": {
+      "label": "Sortierung",
+      "aria": "Standorte sortieren",
+      "name": "Name",
+      "utilization": "Auslastung",
+      "seen": "Letzter Speedtest"
+    }
+  },
+  "form": {
+    "editTitle": "Standort bearbeiten",
+    "newTitle": "Neuer Standort",
+    "newContext": "Ein physischer Ort",
+    "optional": "(optional)",
+    "colour": {
+      "label": "Farbe",
+      "hint": "Der Streifen an den Gruppen dieses Standorts auf den anderen Seiten und der Ring seines Pins auf der Karte.",
+      "auto": "Auto",
+      "names": {
+        "blue": "Blau",
+        "yellow": "Gelb",
+        "red": "Rot",
+        "lime": "Limette",
+        "stone": "Stein",
+        "slate": "Schiefer"
+      }
+    },
+    "location": "Ort",
+    "latitude": "Breitengrad",
+    "longitude": "Längengrad",
+    "uplink": "Uplink",
+    "download": "Download (Mbit/s)",
+    "downloadAria": "Download Mbit/s",
+    "upload": "Upload (Mbit/s)",
+    "uploadAria": "Upload Mbit/s",
+    "publicSubnet": "Öffentliches Subnetz (CIDR)",
+    "publicSubnetAria": "Öffentliches Subnetz",
+    "saveChanges": "Änderungen speichern",
+    "create": "Standort erstellen",
+    "look": {
+      "pickEmoji": "Wähle ein Emoji, oder stell das Aussehen zurück auf Karte.",
+      "choosePhoto": "Wähle ein Foto, oder stell das Aussehen zurück auf Karte.",
+      "notImage": "Wähle eine Bilddatei.",
+      "tooLarge": "Bild zu groß (max. 25 MB vor dem Verkleinern).",
+      "processFailed": "Das Bild konnte nicht verarbeitet werden.",
+      "label": "Aussehen",
+      "aria": "Aussehen des Standorts",
+      "modes": {
+        "map": "Karte",
+        "emoji": "Emoji",
+        "photo": "Foto"
+      },
+      "mapHint": "Der Standort zeigt seine eigene Karte. Wähle ein Emoji oder ein Foto, um sie im Kopf der Detailseite zu ersetzen.",
+      "selectedEmoji": "Gewähltes Emoji {{emoji}}",
+      "noEmoji": "Kein Emoji gewählt",
+      "anyEmoji": "Beliebiges Emoji",
+      "pasteEmoji": "Oder füge ein beliebiges Emoji ein",
+      "oneEmoji": "Nur ein Emoji",
+      "photoPreview": "Vorschau des Standortfotos",
+      "noPhoto": "Noch kein Foto",
+      "replacePhoto": "Foto ersetzen",
+      "choosePhotoButton": "Foto wählen",
+      "resized": "Auf 1280 px verkleinert, JPEG",
+      "photo": "Standortfoto"
+    }
+  },
+  "agent": {
+    "title": "Speedtest-Agent",
+    "warnsSummary": "Warnt, wenn kein Agent meldet",
+    "intro": "Optional. Lass den Sidecar <mono>ipmaze-speedtest</mono> im Netzwerk dieses Standorts laufen, mit einem read-write-API-Token aus den Einstellungen, und der Standort bekommt Anbindungsgeschwindigkeit, Ping und öffentliche IP:",
+    "copyKind": "Agent-Umgebung",
+    "guide": "Einrichtungsanleitung",
+    "warnLabel": "Warnen, wenn hier kein Agent meldet",
+    "warnHint": "Markiert den Standort, wenn er keinen Speedtest hat oder keinen in den letzten 2 Stunden."
+  },
+  "vpn": {
+    "pickPeer": "Wähle einen Gegenstandort",
+    "bothEndpoints": "Beide Endpunkte sind erforderlich",
+    "thisEndpoint": "Endpunkt dieses Standorts",
+    "thisPlaceholder": "Diese IP / FQDN",
+    "peerSite": "Gegenstandort",
+    "peerEndpoint": "Endpunkt des Gegenstandorts",
+    "peerPlaceholder": "Gegen-IP / FQDN",
+    "addTunnel": "Tunnel hinzufügen",
+    "needOtherSite": "Erstelle mindestens einen weiteren Standort, um einen Tunnel hinzuzufügen.",
+    "swapSides": "Seiten tauschen",
+    "removeTunnel": "Tunnel entfernen",
+    "sectionTitle": "Standort-VPNs"
+  },
+  "header": {
+    "latestAt": "Letzter Speedtest: {{date}}",
+    "latestAtStale": "Letzter Speedtest: {{date}} — älter als 2 Std., und hier wird ein Agent erwartet"
+  },
+  "copyKinds": {
+    "coordinates": "Koordinaten",
+    "publicAddress": "öffentliche Adresse",
+    "managementIp": "Management-IP"
+  },
+  "tiles": {
+    "noSubscription": "kein Tarif erfasst",
+    "pctOf": "{{pct}} % von {{subscribed}}",
+    "add": "hinzufügen",
+    "subscribedSeen": "gebucht · {{ip}} gesehen",
+    "subscribedSeenAge": "gebucht · {{ip}} gesehen {{age}}",
+    "subscription": "Tarif",
+    "subscriptionSub": "gebucht Down / Up, {{unit}}",
+    "measuredAgo": "gemessen {{age}}",
+    "download": "Download",
+    "upload": "Upload",
+    "ping": "Ping",
+    "isp": "Provider",
+    "measured": "Gemessen"
+  },
+  "location": {
+    "coordinates": "Koordinaten"
+  },
+  "bandwidth": {
+    "title": "Bandbreite, 30 Tage",
+    "viewAria": "Diagramm oder Tabelle",
+    "views": {
+      "chart": "Diagramm",
+      "table": "Tabelle"
+    },
+    "loadError": "Der Verlauf konnte nicht geladen werden: {{error}}",
+    "summary_one": "<mono>{{count}}</mono> Lauf · Median <median>{{down}}↓ {{up}}↑</median>",
+    "summary_other": "<mono>{{count}}</mono> Läufe · Median <median>{{down}}↓ {{up}}↑</median>",
+    "gaps_one": "· <mono>{{count}}</mono> Meldelücke",
+    "gaps_other": "· <mono>{{count}}</mono> Meldelücken",
+    "chartAria": "Download und Upload über 30 Tage, Mbit pro Sekunde",
+    "gapArea": "{{gap}} ohne Meldung",
+    "subscribedLine": "{{value}} gebucht",
+    "legendSubscribed": "gestrichelt = gebucht",
+    "legendNoReports": "keine Meldungen",
+    "retention": "Aufbewahrung 30 Tage",
+    "tipPing": "Ping, ms",
+    "table": {
+      "download": "Download, Mbit/s",
+      "upload": "Upload, Mbit/s"
+    }
+  },
+  "links": {
+    "unknownSite": "Unbekannter Standort",
+    "noOtherSite": "kein anderer Standort",
+    "title": "Verbindungen zu anderen Standorten",
+    "peerSites_one": "<mono>{{count}}</mono> Gegenstandort",
+    "peerSites_other": "<mono>{{count}}</mono> Gegenstandorte",
+    "stateDerived": " · Zustand abgeleitet, nie gespeichert",
+    "noVpn": "Noch kein Standort-VPN.",
+    "columns": {
+      "kind": "Art",
+      "addressesRoutes": "Adressen / Routen",
+      "addresses": "Adressen",
+      "state": "Zustand",
+      "actions": "Aktionen",
+      "thisPeer": "Hier ↔ Gegenseite",
+      "route": "Route"
+    },
+    "kind": {
+      "vpn": "Standort-VPN",
+      "route": "Overlay-Route"
+    },
+    "vpnNoState": "Ein Standort-VPN hat in IPMaze keinen Live-Zustand",
+    "notTracked": "Zustand nicht erfasst",
+    "stateTitle": "Abgeleitet vom Verbunden-Flag der Router-Mitglieder",
+    "state": {
+      "up": "aktiv",
+      "degraded": "beeinträchtigt",
+      "down": "ausgefallen"
+    },
+    "redundant": "redundant"
+  },
+  "livesHere": {
+    "title": "Was hier ist",
+    "derivedTitle": "Ein Host steht an dem Standort, an dem alle seine Schnittstellen sind",
+    "derivedTitleOverlays": "Ein Host steht an dem Standort, an dem alle seine Nicht-Overlay-Schnittstellen sind",
+    "derived": "Standort aus Schnittstellen abgeleitet",
+    "openHosts": "In Hosts öffnen",
+    "hostsSub": "{{physical}} physisch · {{vms}}",
+    "kindCount": {
+      "router_one": "{{count}} Router",
+      "router_other": "{{count}} Router",
+      "switch_one": "{{count}} Switch",
+      "switch_other": "{{count}} Switches",
+      "ap_one": "{{count}} AP",
+      "ap_other": "{{count}} APs"
+    },
+    "kind": {
+      "router": "Router",
+      "switch": "Switch",
+      "ap": "Access Point"
+    },
+    "membersHere_one": "{{count}} Mitglied hier",
+    "membersHere_other": "{{count}} Mitglieder hier",
+    "guests_one": "{{count}} Gast",
+    "guests_other": "{{count}} Gäste",
+    "guestsTitle": "Aus der VM-Platzierung abgeleitet, nie gespeichert",
+    "placedOnNodes": "(auf seinen Knoten platziert)",
+    "openCluster": "Cluster öffnen",
+    "openAppliances": "In Netzwerkgeräten öffnen",
+    "noAppliances": "Keine Netzwerkgeräte an diesem Standort.",
+    "mgmt": " · Mgmt <ip>{{ip}}</ip>",
+    "mgmtOn": " · Mgmt <ip>{{ip}}</ip> in <net>{{subnet}}</net>",
+    "noMgmt": " · keine Management-IP"
+  },
+  "networks": {
+    "vlan": "VLAN {{vlan}}",
+    "overlayPill": "Overlay",
+    "advertisedTitle": "Angekündigt auf {{name}}: exakte Übereinstimmung, die Route zeigt also auf dieses Netzwerk",
+    "advertised": "angekündigt · {{name}}",
+    "full": "Voll",
+    "nextFreeShort": "nächste frei",
+    "none": "keine",
+    "dhcpOnlyTitle_one": "Keine statische Adresse mehr · {{n}} DHCP-Lease verfügbar",
+    "dhcpOnlyTitle_other": "Keine statische Adresse mehr · {{n}} DHCP-Leases verfügbar",
+    "dhcpOnly": "nur DHCP",
+    "loadError": "Laden fehlgeschlagen: {{what}}",
+    "usedSummary": "<mono>{{used}}/{{usable}}</mono> belegt · {{pct}} %",
+    "fullSummary": " · <mono>{{subnets}}</mono> voll",
+    "openNetworks": "In Netzwerken öffnen",
+    "columns": {
+      "utilization": "Auslastung",
+      "nextFree": "Nächste freie"
+    },
+    "supernetTitle": "Angekündigt von {{name}}. Kein Netzwerk: zugeordnet über Enthaltensein.",
+    "supernet": "Supernetz · angekündigt auf <b>{{name}}</b>",
+    "supernetInside": "· {{networks}} darin · zugeordnet über Enthaltensein, kein Netzwerk-Eintrag",
+    "legend": {
+      "used": "belegt",
+      "dhcpFree": "DHCP-Leases frei",
+      "free": "frei",
+      "note": "nach Adresse sortiert · Balken wird ab 85 % gelb, rot wenn voll"
+    }
+  },
+  "page": {
+    "loadError": "Die Standorte konnten nicht geladen werden",
+    "emptyTitle": "Noch keine Standorte",
+    "emptyDescription": "Füge deinen ersten physischen Ort hinzu, um deine Netzwerkinfrastruktur abzubilden.",
+    "add": "Standort hinzufügen",
+    "overviewError": "Die Summen der Standorte konnten nicht geladen werden: Netzwerke, Hosts und Tunnel werden nicht angezeigt."
+  },
+  "detail": {
+    "loadError": "Dieser Standort konnte nicht geladen werden",
+    "what": {
+      "networks": "Netzwerke",
+      "usage": "Netzwerkauslastung"
+    },
+    "loadingLivesHere": "Lade, was hier ist, und die Verbindungen",
+    "overviewError": "Konnte nicht laden, was hier ist, und die Verbindungen zu anderen Standorten",
+    "delete": {
+      "title": "{{name}} löschen?",
+      "description": "Seine Netzwerke, Netzwerkgeräte und Standort-VPNs werden mitgelöscht, ebenso jede Schnittstelle in diesen Netzwerken. Hosts bleiben, ohne diese Adressen. Das kann nicht rückgängig gemacht werden.",
+      "confirm": "Standort löschen"
+    }
+  }
+}

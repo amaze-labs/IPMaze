@@ -1,0 +1,109 @@
+{
+  "roles": {
+    "admin": "Admin",
+    "manager": "Manager",
+    "viewer": "Viewer"
+  },
+  "settings": {
+    "title": "Impostazioni del workspace",
+    "context": "{{name}} · il tuo ruolo <b>{{role}}</b>",
+    "loadError": "Impossibile caricare questo workspace. Forse non ne sei più membro.",
+    "tabsLabel": "Schede delle impostazioni del workspace",
+    "tabs": {
+      "general": "Generale",
+      "members": "Membri",
+      "tokens": "Token",
+      "backup": "Backup",
+      "audit": "Registro attività",
+      "danger": "Pericolo"
+    },
+    "details": "Dettagli",
+    "optionalSuffix": "(facoltativo)",
+    "saveChanges": "Salva modifiche",
+    "addMember": "Aggiungi membro",
+    "identifier": "Nome utente o email",
+    "members": "Membri",
+    "you": "(tu)",
+    "roleFor": "Ruolo di {{username}}",
+    "remove": "Rimuovi {{username}}",
+    "leave": {
+      "title": "Lascia questo workspace",
+      "lastAdmin": "Sei l'ultimo admin — prima promuovi qualcun altro.",
+      "hint": "Perderai l'accesso alle risorse di questo workspace.",
+      "button": "Lascia workspace",
+      "confirmTitle": "Lasciare {{name}}?",
+      "confirmDescription": "Per riavere accesso a questo workspace dovrai essere invitato di nuovo."
+    },
+    "convert": {
+      "title": "Converti in personale",
+      "hint": "Sposta tutti i dati nel tuo workspace personale e scioglie questo workspace. Il workspace personale deve essere vuoto.",
+      "confirmTitle": "Convertire {{name}} in personale?",
+      "confirmDescription": "Tutti i dati di questo workspace passano nel <b>tuo workspace personale</b>, poi il workspace viene sciolto: <b>tutti gli altri membri vengono rimossi e tutti i token dei service account eliminati</b>. Il tuo workspace personale deve prima essere vuoto. L'operazione non può essere annullata."
+    },
+    "delete": {
+      "title": "Elimina questo workspace",
+      "hint": "Rimuove definitivamente il workspace e tutte le sue risorse.",
+      "button": "Elimina workspace",
+      "confirmTitle": "Eliminare {{name}}?",
+      "confirmDescription": "Elimina definitivamente il workspace e <b>tutti i siti, le reti, gli host e le altre risorse</b> che contiene. L'operazione non può essere annullata."
+    }
+  },
+  "backup": {
+    "title": "Backup e ripristino",
+    "intro": "Esporta uno snapshot JSON di tutti i siti, reti, Wi-Fi, host, interfacce ed etichette di <name>{{name}}</name>. L'importazione <danger>sostituisce tutto</danger> in questo workspace — il file non contiene ID reali, quindi puoi condividerlo o spostarlo tra workspace senza rischi.",
+    "imported": "Importati {{sites}} siti, {{wifis}} Wi-Fi, {{labels}} etichette, {{clusters}} cluster, {{networks}} reti, {{hosts}} host, {{interfaces}} interfacce, {{vips}} VIP.",
+    "export": "Esporta in JSON",
+    "import": "Importa da JSON…",
+    "notObject": "Il file non è un oggetto JSON.",
+    "badSchema": "$schema non supportato (atteso \"ipmaze-export-v1\", trovato \"{{got}}\").",
+    "unreadable": "Impossibile leggere il file.",
+    "noImport": "Nessuna importazione in sospeso.",
+    "confirmTitle": "Sostituire tutti i dati di {{name}}?",
+    "confirmDescription": "Elimina definitivamente <b>tutti i siti, le reti, gli host e le altre risorse</b> presenti in questo workspace e li sostituisce con il contenuto del file. L'operazione non può essere annullata.",
+    "confirmLabel": "Sostituisci dati"
+  },
+  "tokens": {
+    "title": "Service account e token API",
+    "intro": "Token a lunga durata per automazioni, CLI e agent. Ognuno ha il ruolo scelto <b>solo in questo workspace</b> e agisce come service account — non come utente.",
+    "nameLabel": "Nome del token",
+    "namePlaceholder": "Nome (es. backup-script)",
+    "roleLabel": "Ruolo del token",
+    "create": "Crea token",
+    "ready": "<b>{{name}}</b> è pronto. Copialo ora — non lo vedrai più.",
+    "copyKind": "token per {{name}}",
+    "empty": "Ancora nessun token. Creane uno qui sopra per permettere alle automazioni di agire in questo workspace.",
+    "meta": "Creato: {{created}} · Ultimo uso: {{lastUsed}}",
+    "never": "mai",
+    "revoke": "Revoca {{name}}",
+    "revokeTitle": "Revocare <mono>{{name}}</mono>?",
+    "revokeDescription": "Qualsiasi automazione che usa questo token smetterà subito di funzionare. Le risorse che ha già creato <b>non</b> vengono eliminate. L'operazione non può essere annullata.",
+    "revokeConfirm": "Revoca token"
+  },
+  "audit": {
+    "title": "Registro attività",
+    "intro": "Attività di questo workspace, in sola lettura. Compaiono anche gli eventi a livello di account (accessi, modifiche a password e token API) dei <b>membri di questo workspace</b>.",
+    "category": "Categoria",
+    "categories": {
+      "security": "sicurezza",
+      "application": "applicazione"
+    },
+    "action": "Azione",
+    "allActions": "Tutte le azioni",
+    "from": "Dal",
+    "fromAria": "Data di inizio",
+    "to": "Al",
+    "toAria": "Data di fine",
+    "pageSize": "Dimensione pagina",
+    "perPage": "Per pagina",
+    "loadError": "Impossibile caricare il registro attività.",
+    "empty": "Nessun evento con questi filtri.",
+    "time": "Ora",
+    "actor": "Autore",
+    "target": "Oggetto",
+    "statusIp": "Stato / IP",
+    "serviceAccount": "service account",
+    "range": "{{start}}–{{end}} di {{total}}",
+    "previousPage": "Pagina precedente",
+    "nextPage": "Pagina successiva"
+  }
+}

@@ -1,0 +1,54 @@
+{
+  "counts": {
+    "labels_one": "{{count}} Label",
+    "labels_other": "{{count}} Labels"
+  },
+  "form": {
+    "editTitle": "Label bearbeiten",
+    "newTitle": "Neues Label",
+    "newContext": "Ein Tag für Hosts",
+    "optional": "(optional)",
+    "saveChanges": "Änderungen speichern",
+    "create": "Label erstellen"
+  },
+  "page": {
+    "listLabel": "Label-Liste",
+    "loadError": "Die Labels konnten nicht geladen werden",
+    "deleteTitle": "<mono>{{name}}</mono> löschen?",
+    "deleteDescription": "Hosts mit diesem Label <b>verlieren es</b>, werden aber nicht gelöscht. Das kann nicht rückgängig gemacht werden.",
+    "deleteConfirm": "Label löschen"
+  },
+  "list": {
+    "add": "Label hinzufügen",
+    "empty": "Noch keine Labels."
+  },
+  "detail": {
+    "notFound": "Label",
+    "selectTitle": "Wähle ein Label",
+    "selectDescription": "{{labels}} auf {{hosts}}",
+    "noSite": "Kein Standort",
+    "back": "Zurück zu den Labels",
+    "noDescription": "Keine Beschreibung",
+    "share": "{{share}} % aller Hosts",
+    "kindMix": "Physisch · VMs",
+    "bareMetalOnly": "nur Bare Metal",
+    "vmsOnly": "nur VMs",
+    "mixed": "gemischt",
+    "noClusters": "keine",
+    "carrying": "Hosts mit diesem Label",
+    "bySiteThenCluster": "nach Standort, dann Cluster",
+    "openInHosts": "In Hosts öffnen",
+    "notOnAnyHost": "Noch auf keinem Host. Setze es im Editor eines Hosts, oder lösche es, wenn es nicht mehr gebraucht wird.",
+    "noCluster": "kein Cluster",
+    "together": "Oft zusammen mit",
+    "togetherHint_one": "Anteil an diesem {{count}} Host",
+    "togetherHint_other": "Anteil an diesen {{count}} Hosts",
+    "neverCombined": "Nie mit einem anderen Label kombiniert.",
+    "togetherCount": "{{n}} von {{total}}"
+  },
+  "export": {
+    "title": "Export",
+    "hint": "Hosts mit statischer Adresse, nach ihrer ersten",
+    "ansible": "Ansible-Inventar"
+  }
+}

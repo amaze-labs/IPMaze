@@ -1,0 +1,76 @@
+{
+  "title": "Início",
+  "gaps_one": "{{count}} registro está incompleto",
+  "gaps_many": "{{count}} registros estão incompletos",
+  "gaps_other": "{{count}} registros estão incompletos",
+  "counters": {
+    "notLoaded": "não carregado",
+    "siteVpns_one": "{{count}} VPN entre sites",
+    "siteVpns_many": "{{count}} VPNs entre sites",
+    "siteVpns_other": "{{count}} VPNs entre sites",
+    "overlayRoutes_one": "{{count}} rota de overlay",
+    "overlayRoutes_many": "{{count}} rotas de overlay",
+    "overlayRoutes_other": "{{count}} rotas de overlay",
+    "full": "{{count}} cheias",
+    "noneFull": "nenhuma cheia · a mais cheia {{pct}}%",
+    "hostsLine": "{{physical}} físicos · {{vms}}",
+    "routers_one": "{{count}} roteador",
+    "routers_many": "{{count}} roteadores",
+    "routers_other": "{{count}} roteadores",
+    "appliancesLine": "{{routers}} · {{sw}} sw · {{ap}} AP",
+    "vipsLine": "em {{networks}}",
+    "clients_one": "{{count}} cliente registrado",
+    "clients_many": "{{count}} clientes registrados",
+    "clients_other": "{{count}} clientes registrados"
+  },
+  "failed": {
+    "line": "Não foi possível carregar {{what}}.",
+    "what": {
+      "totals": "os totais dos sites",
+      "networks": "as redes",
+      "usage": "o uso das redes",
+      "hosts": "os hosts",
+      "vips": "os VIPs",
+      "wifi": "o Wi-Fi",
+      "addressSpace": "o espaço de endereços"
+    }
+  },
+  "space": {
+    "title": "Espaço de endereços",
+    "vlan": "VLAN {{vlan}}",
+    "columnUsage": " — {{static}} estáticos, {{leased}} clientes DHCP, {{pool}} concessões livres, {{free}} livres de {{usable}}",
+    "noNetworks": "Nenhuma rede",
+    "segments": {
+      "static": "estáticos",
+      "leased": "clientes DHCP",
+      "pool": "pool DHCP restante",
+      "free": "livres"
+    },
+    "staticFree": "endereços estáticos livres",
+    "leasesFree": "concessões DHCP livres",
+    "noStatic_one": "{{count}} rede não tem mais endereço estático fora do pool DHCP",
+    "noStatic_many": "{{count}} redes não têm mais endereço estático fora do pool DHCP",
+    "noStatic_other": "{{count}} redes não têm mais endereço estático fora do pool DHCP"
+  },
+  "sitesTable": {
+    "link": "Link",
+    "tunnels": "Túneis",
+    "hostsCell": "{{hosts}} · {{vms}} VM",
+    "appliancesCell": "{{total}} · {{sw}} sw · {{ap}} AP"
+  },
+  "roles": {
+    "unset": "Não definida",
+    "title": "O que há na rede",
+    "right": "hosts por função"
+  },
+  "map": {
+    "nets_one": "{{count}} redes",
+    "nets_many": "{{count}} redes",
+    "nets_other": "{{count}} redes",
+    "yourNetwork": "Sua rede",
+    "zoomIn": "Aproximar",
+    "zoomOut": "Afastar",
+    "legendVpn": "VPN entre sites",
+    "legendOverlay": "Overlay"
+  }
+}

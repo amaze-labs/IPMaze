@@ -1,0 +1,324 @@
+{
+  "port": {
+    "name": "Puerto {{n}}",
+    "nameInline": "puerto {{n}}"
+  },
+  "layout": {
+    "problem": {
+      "empty": "Añade al menos un bloque, o restablece el dibujo predeterminado.",
+      "whole": "Bloque {{n}}: los puertos deben ser números enteros.",
+      "range": "Bloque {{n}}: los puertos van de 0 a 65535.",
+      "reversed": "Bloque {{n}}: el primer puerto está después del último.",
+      "overlap": "Los bloques {{a}} y {{b}} cubren el mismo puerto.",
+      "max": "Un panel frontal tiene como máximo {{max}} puertos."
+    },
+    "presets": {
+      "default": {
+        "label": "Dos filas",
+        "hint": "impares arriba · el predeterminado"
+      },
+      "blocks12": {
+        "label": "Bloques de 12",
+        "hint": "6 × 2, un hueco cada 12"
+      },
+      "blocks8": {
+        "label": "Bloques de 8",
+        "hint": "4 × 2, un hueco cada 8"
+      },
+      "single": {
+        "label": "Una fila",
+        "hint": "1 → N de izquierda a derecha"
+      }
+    },
+    "itsBond": "su bond",
+    "consequence": {
+      "cabledBond": "{{name}} está cableado a {{peer}} y se desconectará; sale del bond {{bond}}.",
+      "cabled": "{{name}} está cableado a {{peer}} y se desconectará.",
+      "bond": "{{name}} está en el bond {{bond}} y sale de él."
+    },
+    "status": {
+      "new": "{{n}} nuevos",
+      "removed": "{{n}} eliminados"
+    },
+    "title": "Disposición del panel frontal",
+    "noPortsYet": "aún sin puertos",
+    "preview": "Vista previa",
+    "emptyPreview": "Aún no hay puertos. Elige cuántos y un punto de partida abajo, o añade un bloque: su rango se convierte en los puertos.",
+    "scroll": "desplazar →",
+    "deletedOnSave": "Fuera de todo bloque, se eliminan al guardar: <mono>{{ranges}}</mono>.",
+    "dashedNew": "Los puertos discontinuos son nuevos: se crean al guardar.",
+    "splitHint": "Apunta entre dos columnas y haz clic en + para empezar ahí un nuevo bloque.",
+    "startFrom": "Empezar desde",
+    "clientPorts": "Puertos de cliente",
+    "ports": "Puertos",
+    "numberOfPorts": "Número de puertos",
+    "blocks": "Bloques, de izquierda a derecha",
+    "addBlock": "Añadir bloque",
+    "block": {
+      "first": "Primer puerto del bloque {{n}}",
+      "last": "Último puerto del bloque {{n}}",
+      "rows": "Filas del bloque {{n}}",
+      "oneRow": "1 fila",
+      "twoRows": "2 filas",
+      "sits": "Posición del bloque {{n}}",
+      "top": "Arriba",
+      "middle": "En medio",
+      "bottom": "Abajo",
+      "numbering": "Numeración del bloque {{n}}",
+      "oneOverTwo": "1 sobre 2",
+      "twoOverOne": "2 sobre 1",
+      "oneToN": "1 → N",
+      "gapAfter": "Hueco después",
+      "remove": "Quitar bloque {{n}}",
+      "newRanges": "Nuevos <mono>{{ranges}}</mono>",
+      "newSpeed": "Velocidad de los puertos nuevos del bloque {{n}}",
+      "newMedia": "Medio de los puertos nuevos del bloque {{n}}",
+      "newPoe": "PoE de los puertos nuevos del bloque {{n}}"
+    },
+    "noBlock": "Ningún bloque: añade uno, o empieza desde una plantilla.",
+    "help": "Los rangos son los puertos del equipo: un número dentro de un bloque obtiene un puerto al guardar, con la velocidad, el medio y el PoE definidos en ese bloque; un puerto fuera de todo bloque se elimina. Cada puerto sigue siendo editable después, desde su inspector. Un puerto de gestión (rol MGMT) tiene su propio bloque, de una fila, en medio.",
+    "reset": "Restablecer<wide> predeterminado</wide>",
+    "save": "Guardar disposición",
+    "confirm": {
+      "title_one": "¿Eliminar {{count}} puerto?",
+      "title_other": "¿Eliminar {{count}} puertos?",
+      "title_many": "¿Eliminar {{count}} puertos?",
+      "body": "Fuera de todo bloque, así que este guardado elimina <mono>{{ranges}}</mono>.",
+      "ok": "Guardar y eliminar"
+    }
+  },
+  "kind": {
+    "router": "Router",
+    "switch": "Switch",
+    "ap": "AP"
+  },
+  "kindPlural": {
+    "router": "Routers",
+    "switch": "Switches",
+    "ap": "AP"
+  },
+  "syncedFrom": "Sincronizado desde {{source}}",
+  "address": {
+    "dhcp": "Dirección asignada por DHCP",
+    "none": "Sin dirección"
+  },
+  "card": {
+    "noManagementIp": "sin IP de gestión",
+    "broadcastsNothing": "No emite nada registrado",
+    "uplinkTo": "uplink → {{peer}}",
+    "uplinkToMarkup": "uplink → <mono>{{peer}}</mono>",
+    "uplinkNotConnected": "uplink no conectado",
+    "portsInUse": "<mono>{{used}}/{{total}}</mono> puertos en uso"
+  },
+  "panel": {
+    "up": "UP",
+    "tipNew": "Nuevo: se crea al guardar",
+    "lag": "LAG {{name}}",
+    "aria": {
+      "new": "{{spec}}: nuevo, se crea al guardar",
+      "connected": "{{spec}}: conectado a {{peer}}",
+      "connectedAddr": "{{spec}}: conectado a {{peer}}, {{addr}}",
+      "free": "{{spec}}: libre"
+    },
+    "noPorts": "No hay puertos registrados.",
+    "splitAfter": "Dividir el bloque después del puerto {{n}}",
+    "gapAfter": "Hueco después del puerto {{n}}"
+  },
+  "legend": {
+    "toHost": "a un host",
+    "toAppliance": "a un equipo",
+    "free": "libre"
+  },
+  "inspector": {
+    "free": "libre",
+    "primary": "primario",
+    "editBond": "Editar bond",
+    "connectBond": "Conectar bond",
+    "deleteBond": "Eliminar bond",
+    "empty": "Apunta a un puerto para ver qué está conectado.",
+    "emptyHint": "Haz clic para abrirlo aquí; mayús-clic en otros para agruparlos en un bond.",
+    "closePort": "Cerrar puerto",
+    "media": "Medio",
+    "yes": "sí",
+    "no": "no",
+    "connectedTo": "Conectado a",
+    "freeLine": "Libre.",
+    "editPort": "Editar puerto"
+  },
+  "selection": {
+    "aBond": "un bond",
+    "title_one": "{{count}} puerto seleccionado",
+    "title_other": "{{count}} puertos seleccionados",
+    "title_many": "{{count}} puertos seleccionados",
+    "clear": "Borrar la selección",
+    "unselect": "Deseleccionar {{port}}",
+    "alreadyIn": "{{port}} ya está en {{bond}}",
+    "oneBond": "{{list}}. Un puerto está como máximo en un bond.",
+    "order": "En este orden: el primero es el primario de un bond active-backup.",
+    "bond_one": "Bond de {{count}} puerto",
+    "bond_other": "Bond de {{count}} puertos",
+    "bond_many": "Bond de {{count}} puertos"
+  },
+  "preview": {
+    "emptyHost": "Aún no hay conexiones. Cablea una interfaz o crea un bond para ver la vista previa.",
+    "emptyAppliance": "Aún no hay conexiones. Cablea un puerto o crea un bond para ver la vista previa.",
+    "aria": "Vista previa de las conexiones",
+    "kind": {
+      "host": "host",
+      "appliance": "equipo"
+    },
+    "otherInterfaces_one": "+ {{count}} interfaz más (no conectada)",
+    "otherInterfaces_other": "+ {{count}} interfaces más (no conectadas)",
+    "otherInterfaces_many": "+ {{count}} interfaces más (no conectadas)",
+    "otherPorts_one": "+ {{count}} puerto más (no conectado)",
+    "otherPorts_other": "+ {{count}} puertos más (no conectados)",
+    "otherPorts_many": "+ {{count}} puertos más (no conectados)"
+  },
+  "connect": {
+    "hostFallback": "host",
+    "title": "Conectar puerto",
+    "to": "Conectar a",
+    "hostInterface": "Interfaz de host",
+    "appliancePort": "Puerto de equipo",
+    "selectInterface": "Selecciona una interfaz de host",
+    "noFreeInterfaces": "No hay interfaces libres",
+    "kind": {
+      "router": "router",
+      "switch": "switch",
+      "ap": "ap"
+    },
+    "selectAppliance": "Selecciona un equipo",
+    "noOtherAppliances": "No hay otros equipos",
+    "selectPort": "Selecciona un puerto",
+    "noFreePorts": "No hay puertos libres en este equipo",
+    "hiddenNote": "Los puertos e interfaces ya conectados están ocultos."
+  },
+  "role": {
+    "access": "Acceso",
+    "uplink": "Uplink",
+    "wan": "WAN",
+    "mgmt": "Gestión"
+  },
+  "portForm": {
+    "max120": "Máx. 120 caracteres",
+    "number": "Número de puerto",
+    "numberIntrinsic": "Integrado en el punto de acceso.",
+    "numberLayout": "Definido por la disposición del panel frontal.",
+    "optional": "(opcional)",
+    "speed": "Velocidad",
+    "poeCopperOnly": "PoE · solo cobre",
+    "saveChanges": "Guardar cambios"
+  },
+  "form": {
+    "nameRequired": "El nombre es obligatorio",
+    "max500": "Máx. 500 caracteres",
+    "siteRequired": "El sitio es obligatorio",
+    "max45": "Máx. 45 caracteres",
+    "macInvalid": "Debe ser una dirección MAC válida",
+    "lostMgmtNetwork": "Red de gestión · {{subnet}}",
+    "conflict": "Ya existe un equipo con este nombre.",
+    "editTitle": "Editar equipo",
+    "newTitle": "Nuevo equipo",
+    "newContext": "Un router, un switch o un punto de acceso en un sitio",
+    "identity": "Identidad",
+    "type": "Tipo",
+    "applianceType": "Tipo de equipo",
+    "kind": {
+      "router": "Router",
+      "switch": "Switch",
+      "ap": "Punto de acceso"
+    },
+    "selectSite": "Selecciona un sitio",
+    "noSites": "Aún no hay sitios — crea uno primero",
+    "management": "Gestión",
+    "managementIp": "IP de gestión",
+    "managementMac": "MAC de gestión",
+    "managementNetwork": "Red de gestión",
+    "noManagementNetwork": "Sin red de gestión",
+    "noNetworks": "Aún no hay redes",
+    "networksBroadcast": "Redes emitidas",
+    "optionalMany": "(opcional, selecciona una o más)",
+    "wifiNetworks": "Redes Wi-Fi",
+    "addWifi": "Añadir una Wi-Fi…",
+    "noWifis": "Aún no hay redes Wi-Fi",
+    "portsNext": "Los puertos vienen después.",
+    "portsNextBody": "Una vez creado, se abre la disposición de su panel frontal: los bloques que dibujes ahí se convierten en sus puertos.",
+    "apUplinkBuiltIn": "El uplink de un punto de acceso está integrado.",
+    "editedOnPage": "Los puertos, cables y bonds se editan en la página del equipo.",
+    "editLayout": "Editar disposición",
+    "create": "Crear equipo"
+  },
+  "list": {
+    "loadError": "No se pudieron cargar los equipos",
+    "emptyTitle": "Aún no hay equipos",
+    "emptyBody": "Routers, switches y puntos de acceso, con sus puertos y lo que está cableado a ellos.",
+    "add": "Añadir equipo",
+    "filterSite": "Filtrar por sitio",
+    "allSites": "Todos los sitios",
+    "kind": "Tipo",
+    "pluralNoun": "equipos",
+    "noMatchHint": "Nada coincide con estos filtros.",
+    "clearFilters": "Borrar filtros"
+  },
+  "detail": {
+    "pinnedHere": "fijado aquí",
+    "anyAp": "cualquier AP",
+    "loadError": "No se pudo cargar este equipo",
+    "applianceFallback": "equipo",
+    "printLabel": "Imprimir etiqueta",
+    "count": {
+      "ssids_one": "SSID",
+      "ssids_other": "SSIDs",
+      "ssids_many": "SSIDs",
+      "wifiClients_one": "cliente Wi-Fi",
+      "wifiClients_other": "clientes Wi-Fi",
+      "wifiClients_many": "clientes Wi-Fi",
+      "portsInUse": "puertos en uso",
+      "toHosts": "a hosts",
+      "toAppliances": "a equipos"
+    },
+    "answer": {
+      "ssidCount_one": "{{count}} SSID",
+      "ssidCount_other": "{{count}} SSIDs",
+      "ssidCount_many": "{{count}} SSIDs",
+      "clientCount_one": "{{count}} cliente registrado",
+      "clientCount_other": "{{count}} clientes registrados",
+      "clientCount_many": "{{count}} clientes registrados",
+      "apUplinked": "Emite {{ssids}}, con uplink a <b>{{peer}}</b>.",
+      "apNoUplink": "Emite {{ssids}}, uplink no conectado.",
+      "apClientsUplinked": "Emite {{ssids}} a {{clients}}, con uplink a <b>{{peer}}</b>.",
+      "apClientsNoUplink": "Emite {{ssids}} a {{clients}}, uplink no conectado.",
+      "ports": "{{used}} de {{ports}} en uso.",
+      "portsUplinked": "{{used}} de {{ports}} en uso, con uplink a <b>{{peer}}</b>.",
+      "portsManaged": "{{used}} de {{ports}} en uso, gestionado en <mono>{{ip}}</mono>.",
+      "portsUplinkedManaged": "{{used}} de {{ports}} en uso, con uplink a <b>{{peer}}</b>, gestionado en <mono>{{ip}}</mono>."
+    },
+    "frontPanel": "Panel frontal",
+    "frontPanelHint": "{{ports}} · apunta a uno para ver qué está conectado",
+    "selectPorts": "Seleccionar puertos",
+    "noPorts": "Aún no hay puertos. Dibuja el panel frontal: sus bloques son los puertos, que se crean al guardarlo.",
+    "free": "Libres: <mono>{{ranges}}</mono>",
+    "noHost": "Ningún host conectado.",
+    "notConnected": "No conectado.",
+    "none": "Ninguno.",
+    "broadcasts": "Emite",
+    "noWifi": "Ninguna Wi-Fi registrada. Elígelas desde Editar.",
+    "wifiClients": "Clientes Wi-Fi",
+    "noClients": "Ningún cliente registrado. Conecta la interfaz de un host a una de sus Wi-Fi desde la página del host.",
+    "printExtra": "Modelo y descripción",
+    "bondDelete": {
+      "title": "¿Eliminar el bond <mono>{{name}}</mono>?",
+      "body": "Sus {{ports}} se desagrupan. Los cables conectados se mantienen.",
+      "bodyUnknown": "Sus puertos se desagrupan. Los cables conectados se mantienen."
+    },
+    "disconnect": {
+      "title": "¿Desconectar {{port}}?",
+      "body": "Se quita el cable a <mono>{{peer}}</mono>. Ambos extremos se mantienen; solo desaparece el enlace."
+    },
+    "delete": {
+      "title": "¿Eliminar <mono>{{name}}</mono>?",
+      "body": "Se eliminan sus puertos y todos los cables conectados a ellos; los hosts del otro extremo se mantienen. Esta acción no se puede deshacer.",
+      "ok": "Eliminar equipo"
+    }
+  }
+}

@@ -1,0 +1,548 @@
+{
+  "roles": {
+    "server": {
+      "label": "Servidor",
+      "group": "Servidores",
+      "hint": "Roda serviços: um nó de hypervisor, uma caixa appliance, um host utilitário"
+    },
+    "storage": {
+      "label": "Armazenamento",
+      "group": "Armazenamento",
+      "hint": "Um NAS ou um storage"
+    },
+    "power": {
+      "label": "Energia",
+      "group": "Energia",
+      "hint": "Um nobreak ou uma PDU"
+    },
+    "workstation": {
+      "label": "Estação de trabalho",
+      "group": "Estações de trabalho",
+      "hint": "Um desktop ou um notebook"
+    },
+    "printer": {
+      "label": "Impressora",
+      "group": "Impressoras",
+      "hint": "Uma impressora ou um scanner"
+    },
+    "media": {
+      "label": "Mídia",
+      "group": "Mídia",
+      "hint": "Uma TV, um streamer ou uma caixa de som"
+    },
+    "surveillance": {
+      "label": "Vigilância",
+      "group": "Vigilância",
+      "hint": "Uma câmera, um NVR ou uma campainha"
+    },
+    "smart_home": {
+      "label": "Casa inteligente",
+      "group": "Casa inteligente",
+      "hint": "Uma tomada, um interruptor, um sensor, uma bridge"
+    },
+    "mobile": {
+      "label": "Móvel",
+      "group": "Móveis",
+      "hint": "Um celular ou um tablet"
+    },
+    "other": {
+      "label": "Outro",
+      "group": "Outros",
+      "hint": "Qualquer outra coisa"
+    }
+  },
+  "iface": {
+    "nic": "NIC",
+    "nicMac": "NIC {{mac}}",
+    "anyAp": "qualquer AP"
+  },
+  "tree": {
+    "unplaced": "Sem posição",
+    "standalone": "Independentes",
+    "roleNotSet": "Não definida",
+    "anyOf": "qualquer um de {{nodes}}",
+    "unknownSite": "Site desconhecido",
+    "allHosts": "Todos os hosts",
+    "noDerivedSite": "nenhum site derivado",
+    "noCluster": "sem cluster",
+    "nodeSubHa": "{{vms}} · +{{failover}} HA",
+    "currentNodeUnknown": "nó atual desconhecido",
+    "nodeNotShown": "Nó não exibido",
+    "notOnHypervisor": "Fora de um hypervisor"
+  },
+  "bits": {
+    "kind": {
+      "physical": "Físico",
+      "virtual": "Virtual"
+    },
+    "kindWord": {
+      "physical": "físico",
+      "virtual": "virtual"
+    },
+    "mirroredBy": "Espelhado por {{source}}",
+    "runsOnNodesOf": "Roda em nós de {{cluster}}",
+    "runsOnNodesOfSr": "<sr>roda em nós de </sr>{{cluster}}",
+    "noInterfaces": "sem interfaces",
+    "runsOn": {
+      "placed_one": "{{count}} VM posicionada aqui",
+      "placed_many": "{{count}} VMs posicionadas aqui",
+      "placed_other": "{{count}} VMs posicionadas aqui",
+      "placedHa_one": "{{count}} VM posicionada aqui, mais {{more}} podem fazer failover para cá",
+      "placedHa_many": "{{count}} VMs posicionadas aqui, mais {{more}} podem fazer failover para cá",
+      "placedHa_other": "{{count}} VMs posicionadas aqui, mais {{more}} podem fazer failover para cá",
+      "node_one": "nó · {{count}} VM",
+      "node_many": "nó · {{count}} VMs",
+      "node_other": "nó · {{count}} VMs",
+      "haMore": "· +{{n}} HA",
+      "unknownTitle": "Nó atual desconhecido — elegíveis: {{names}}",
+      "anyOf": "qualquer um de {{n}}",
+      "unknownNode": "nó desconhecido",
+      "haTitle": "HA — nós elegíveis: {{names}}",
+      "ha": "HA {{n}}"
+    }
+  },
+  "flat": {
+    "card": {
+      "site": "Site · {{site}}"
+    },
+    "row": {
+      "copyHostname": "Copiar hostname",
+      "openNetworkOf": "Abrir a rede de {{host}}",
+      "noNetwork": "Sem rede",
+      "noNetworkAria": "Nenhuma rede para abrir",
+      "opening": "Abrindo…",
+      "readOnly": "Somente leitura (função viewer)",
+      "unplacedTitle": "Sem posição — nenhum site derivado"
+    },
+    "col": {
+      "hostname": "Hostname",
+      "runsOn": "Roda em"
+    },
+    "anyOfAgg": "{{vms}} · HA",
+    "empty": "Nenhum host para mostrar.",
+    "legend": {
+      "mirrored": "espelhado por uma integração",
+      "derived": "cluster de hypervisor derivado"
+    }
+  },
+  "split": {
+    "detail": {
+      "physical_one": "{{count}} físico",
+      "physical_many": "{{count}} físicos",
+      "physical_other": "{{count}} físicos",
+      "networksSub": "com um host nelas",
+      "dhcpSub": "concedido por um servidor",
+      "noAddress": "Sem endereço",
+      "noAddressSub": "sem IP e sem DHCP"
+    },
+    "nav": {
+      "aria": "Sites e grupos",
+      "closeSite": "Fechar {{site}}",
+      "openSite": "Abrir {{site}}"
+    }
+  },
+  "detail": {
+    "bonds": {
+      "title": "Bonds",
+      "noMembers": "sem membros",
+      "primary": "primária",
+      "noAddress": "sem endereço",
+      "bridgedBy": "em bridge por {{names}}"
+    },
+    "actions": {
+      "connectAria": "Conectar {{name}}",
+      "peerWifi": "Wi-Fi {{conn}}",
+      "fallbackHost": "host",
+      "fallbackInterface": "interface",
+      "fallbackAppliance": "equipamento",
+      "disconnectAria": "Desconectar {{name}} de {{peer}}",
+      "detachAria": "Desvincular {{name}} de {{host}} · {{iface}}"
+    },
+    "neighbours": {
+      "title": "Nas mesmas redes",
+      "count_one": "{{count}} vizinho",
+      "count_many": "{{count}} vizinhos",
+      "count_other": "{{count}} vizinhos",
+      "more": "+{{n}} na página da rede"
+    },
+    "header": {
+      "copyHostname": "hostname",
+      "memberOf": "Membro de {{cluster}}",
+      "mirrored": "Espelhado por {{source}}: edições manuais são sobrescritas na próxima sincronização.",
+      "mirroredId": "Espelhado por {{source}} (<mono>{{id}}</mono>): edições manuais são sobrescritas na próxima sincronização.",
+      "printLabel": "Imprimir etiqueta",
+      "dismiss": "Dispensar"
+    },
+    "placement": {
+      "current": "atual",
+      "haUnknownTitle": "Elegível em {{n}} nós, nó atual desconhecido",
+      "haTitle": "HA: elegível em {{n}} nós",
+      "runsOnThisNode": "Roda neste nó",
+      "noVm": "Nenhuma VM conhecida roda aqui agora.",
+      "canFailOver": "Pode fazer failover para cá",
+      "onNode": "em {{node}}",
+      "anotherNode": "outro nó",
+      "nodeUnknown": "nó desconhecido",
+      "title": "Posicionamento",
+      "nodesOf_one": "nó de <chip/>",
+      "nodesOf_many": "nós de <chip/>",
+      "nodesOf_other": "nós de <chip/>",
+      "eligibleNote": "O conjunto elegível é o que o grupo HA permite; o IPMaze não adivinha qual nó roda a VM agora — um failover desmentiria isso.",
+      "loading": "Carregando posicionamento"
+    }
+  },
+  "ifaceTable": {
+    "empty": "Nenhuma interface registrada para este host.",
+    "addressing": "Endereçamento",
+    "bondBridge": "Bond / bridge",
+    "connectedTo": "Conectada a",
+    "cabledTo": "Cabeada a",
+    "vmBridges": "Bridges de VM",
+    "actions": "Ações"
+  },
+  "ifaceCells": {
+    "noName": "Nenhum nome de interface registrado",
+    "bond": "bond",
+    "bridge": "Bridge",
+    "tagged": "Tagged",
+    "addressing": {
+      "static": "estático",
+      "dhcp": "dhcp",
+      "none": "nenhum"
+    },
+    "activeBackupTitle": "active-backup — a primeira é a primária",
+    "memberOfBond": "Membro deste bond",
+    "bridgeOn": "<sub>bridge em </sub><mono>{{name}}</mono>",
+    "anotherInterface": "outra interface",
+    "bridgedBy": "em bridge por"
+  },
+  "treeView": {
+    "collapse": "Recolher {{name}}",
+    "expand": "Expandir {{name}}",
+    "copyHostname": "Copiar hostname {{name}}",
+    "openNetwork": "Abrir rede {{subnet}}",
+    "openTitle": "Abrir {{name}}",
+    "edit": "Editar {{name}}",
+    "vmsWhoseNode": "VMs cujo nó atual é {{host}}",
+    "nodes_one": "{{count}} nó",
+    "nodes_many": "{{count}} nós",
+    "nodes_other": "{{count}} nós",
+    "anyOfAgg": "{{vms}} · HA, nó atual desconhecido",
+    "head": {
+      "path": "Site · Cluster · Nó · VM",
+      "addresses": "Endereços",
+      "updated": "Atualizado"
+    },
+    "aria": "Hosts por site, cluster e nó"
+  },
+  "inline": {
+    "noPlacement": "Nenhum posicionamento registrado.",
+    "openDetails": "Abrir detalhes",
+    "interfaces": "Interfaces"
+  },
+  "toolbar": {
+    "groupNode": "Nó de hypervisor",
+    "view": "Visão",
+    "tree": "Árvore",
+    "flat": "Plana",
+    "split": "Dividida",
+    "expandAll": "Expandir tudo",
+    "collapseAll": "Recolher tudo",
+    "groupBy": "Agrupar por",
+    "noGrouping": "Sem agrupamento",
+    "sortHosts": "Ordenar hosts",
+    "compactRows": "Linhas compactas: um endereço cada",
+    "filterBySite": "Filtrar por site",
+    "allSites": "Todos os sites",
+    "kind": "Tipo",
+    "integrationOwned": "Gerenciado por integração"
+  },
+  "answer": {
+    "modeStatic": "estático",
+    "aHost": "um host",
+    "anAppliance": "um equipamento",
+    "lagPorts": "porta {{ports}}",
+    "addr": "<mono>{{ip}}</mono>",
+    "addrOn": "<mono>{{ip}}</mono> em <sub>{{subnet}}</sub>",
+    "lease": "Uma concessão DHCP",
+    "leaseOn": "Uma concessão DHCP em <sub>{{subnet}}</sub>",
+    "via": "via <mono>{{name}}</mono>",
+    "viaBond": "via <mono>{{name}}</mono> ({{mode}})",
+    "viaBondTo": "via <mono>{{name}}</mono> ({{mode}} para <mono>{{appliance}}</mono> {{ports}})",
+    "viaCable": "via <mono>{{name}}</mono> para <mono>{{peer}}</mono>",
+    "viaWifi": "via <mono>{{name}}</mono> no Wi-Fi <mono>{{conn}}</mono>",
+    "viaBridge": "via <mono>{{name}}</mono>, em bridge em <mono>{{bridge}}</mono>",
+    "viaBridges_one": "via <mono>{{name}}</mono>, em bridge em {{count}} nó",
+    "viaBridges_many": "via <mono>{{name}}</mono>, em bridge em {{count}} nós",
+    "viaBridges_other": "via <mono>{{name}}</mono>, em bridge em {{count}} nós",
+    "viaOn": "via <mono>{{name}}</mono> em <mono>{{target}}</mono>",
+    "viaOnTo": "via <mono>{{name}}</mono> em <mono>{{target}}</mono> para <mono>{{peer}}</mono>",
+    "noNode": "nenhum nó registrado",
+    "unknownNode": "um nó desconhecido",
+    "runsOn": "roda em <mono>{{node}}</mono>",
+    "runsOnHa": "roda em <mono>{{node}}</mono> (HA, elegível em {{n}} nós)",
+    "runsOnHaCluster": "roda em <mono>{{node}}</mono> (HA, elegível em {{n}} nós de <mono>{{cluster}}</mono>)",
+    "runsOnAnyOf": "roda em <warn>qualquer um de {{n}}</warn> nós, nó atual desconhecido",
+    "runsOnAnyOfCluster": "roda em <warn>qualquer um de {{n}}</warn> nós de <mono>{{cluster}}</mono>, nó atual desconhecido",
+    "plusMore_one": ", mais {{count}} endereço",
+    "plusMore_many": ", mais {{count}} endereços",
+    "plusMore_other": ", mais {{count}} endereços",
+    "noInterfaces": "Nenhuma interface registrada",
+    "interfacesNoAddress_one": "{{count}} interface, sem endereço",
+    "interfacesNoAddress_many": "{{count}} interfaces, sem endereço",
+    "interfacesNoAddress_other": "{{count}} interfaces, sem endereço",
+    "runsVms_one": "roda {{count}} VM",
+    "runsVms_many": "roda {{count}} VMs",
+    "runsVms_other": "roda {{count}} VMs",
+    "runsVmsHa_one": "roda {{count}} VM (mais {{more}} podem fazer failover para cá)",
+    "runsVmsHa_many": "roda {{count}} VMs (mais {{more}} podem fazer failover para cá)",
+    "runsVmsHa_other": "roda {{count}} VMs (mais {{more}} podem fazer failover para cá)",
+    "noAddress": "sem endereço",
+    "bridged": "em bridge",
+    "cabled": "cabeado",
+    "onWifi": "no Wi-Fi",
+    "countVms_one": "VM",
+    "countVms_many": "VMs",
+    "countVms_other": "VMs",
+    "noSingleSite": "As redes dele não o colocam em um único site."
+  },
+  "page": {
+    "showAllSites": "Mostrar todos os sites",
+    "loadError": "Não foi possível carregar os hosts",
+    "emptyTitle": "Nenhum host ainda",
+    "emptyHint": "Adicione seu primeiro host para começar a acompanhar servidores, dispositivos e máquinas virtuais.",
+    "addHost": "Adicionar host",
+    "noHostsIn": "Nenhum host em {{site}}",
+    "noHostsInThisSite": "Nenhum host neste site",
+    "scopedHint": "A lista está restrita a este site. Outros sites podem ter hosts.",
+    "siteGone": "Este site não existe mais.",
+    "matchesNoun": "hosts",
+    "noMatchHint": "Nada corresponde a estes filtros.",
+    "clearFilters": "Limpar filtros",
+    "onlyUnplacedIn": "Nenhum host em {{site}}: só os Sem posição, que aparecem em todo escopo.",
+    "onlyUnplaced": "Nenhum host neste site: só os Sem posição, que aparecem em todo escopo.",
+    "noMatchHere": "Nada aqui corresponde a estes filtros.",
+    "nothingHere": "Nada registrado aqui.",
+    "showAllHosts": "Mostrar todos os hosts",
+    "openSite": "Abrir site",
+    "openInClusters": "Abrir em Clusters"
+  },
+  "detailPage": {
+    "itsBridge": "a bridge dela",
+    "itsPeer": "o par dela",
+    "editError": "Não foi possível abrir o editor: {{message}}",
+    "unknownError": "erro desconhecido",
+    "portNotFound": "A porta de equipamento deste cabo não foi encontrada.",
+    "loadError": "Não foi possível carregar este host",
+    "printCluster": "cluster {{cluster}}",
+    "detachTitle": "Desvincular <mono>{{name}}</mono>?",
+    "disconnectTitle": "Desconectar <mono>{{name}}</mono>?",
+    "unplugBridge": "A bridge para <mono>{{target}}</mono> é removida. As duas pontas continuam; só o vínculo some.",
+    "unplugWifi": "A conexão com <mono>{{target}}</mono> é removida. As duas pontas continuam; só a conexão some.",
+    "unplugCable": "O cabo para <mono>{{target}}</mono> é removido. As duas pontas continuam; só o link some.",
+    "detach": "Desvincular",
+    "deleteTitle": "Excluir <mono>{{name}}</mono>?",
+    "deleteBody": "Isto vai remover permanentemente o host e <b>excluir em cascata</b> todas as interfaces dele. Esta ação não pode ser desfeita.",
+    "deleteHost": "Excluir host"
+  },
+  "connectBond": {
+    "noBond": "Sem bond",
+    "title": "Conectar bond",
+    "peer": "Bond par",
+    "peerDescription_one": "{{count}} membro · {{mode}}",
+    "peerDescription_many": "{{count}} membros · {{mode}}",
+    "peerDescription_other": "{{count}} membros · {{mode}}",
+    "placeholder": "Selecione um bond para cabear",
+    "empty": "Nenhum bond compatível",
+    "hint": "Os membros são cabeados em pares; pontas já conectadas são ignoradas.",
+    "created_one": "{{count}} cabo criado.",
+    "created_many": "{{count}} cabos criados.",
+    "created_other": "{{count}} cabos criados.",
+    "createdSkipped_one": "{{count}} cabo criado, {{skipped}} ignorados.",
+    "createdSkipped_many": "{{count}} cabos criados, {{skipped}} ignorados.",
+    "createdSkipped_other": "{{count}} cabos criados, {{skipped}} ignorados."
+  },
+  "bondForm": {
+    "mode": {
+      "static": "Estático",
+      "active-backup": "Active-backup"
+    },
+    "conflict": "Já existe um bond com este nome aqui.",
+    "editTitle": "Editar bond",
+    "newTitle": "Novo bond",
+    "oneLink": "{{members}} em um link lógico",
+    "nameAria": "Nome do bond",
+    "namePlaceholder": "ex.: bond0 / lag1",
+    "modeLabel": "Modo",
+    "modeAria": "Modo do bond",
+    "networkAria": "Rede do bond",
+    "ipAria": "Endereço IP do bond",
+    "failoverOrder": "Ordem de failover",
+    "members": "Membros",
+    "membersAria": "Membros do bond em ordem",
+    "primary": "Primária",
+    "backup": "Backup {{n}}",
+    "moveUp": "Mover {{name}} para cima",
+    "moveDown": "Mover {{name}} para baixo",
+    "activeBackupHintIface": "A primeira interface leva o tráfego; as outras assumem nesta ordem.",
+    "activeBackupHintPort": "A primeira porta leva o tráfego; as outras assumem nesta ordem.",
+    "pairHint": "Os membros formam pares nesta ordem quando um bond é cabeado a outro bond.",
+    "groupingIfaces_one": "Agrupando <b>{{count}}</b> interface em um link lógico.",
+    "groupingIfaces_many": "Agrupando <b>{{count}}</b> interfaces em um link lógico.",
+    "groupingIfaces_other": "Agrupando <b>{{count}}</b> interfaces em um link lógico.",
+    "groupingPorts_one": "Agrupando <b>{{count}}</b> porta em um link lógico.",
+    "groupingPorts_many": "Agrupando <b>{{count}}</b> portas em um link lógico.",
+    "groupingPorts_other": "Agrupando <b>{{count}}</b> portas em um link lógico.",
+    "create": "Criar bond"
+  },
+  "connectIface": {
+    "mode": {
+      "appliance": "Físico — porta de equipamento",
+      "host": "Físico — interface de host",
+      "bridge": "Virtual — bridge",
+      "wifi": "Sem fio — Wi-Fi"
+    },
+    "bridgedThisHost": "em bridge com · este host",
+    "bridgeParentNode": "bridge virtual · nó pai",
+    "noInterface": "Sem interface",
+    "title": "Conectar interface",
+    "type": "Tipo de conexão",
+    "selectAppliance": "Selecione um equipamento",
+    "noAppliances": "Nenhum equipamento",
+    "selectPort": "Selecione uma porta livre",
+    "noFreePorts": "Nenhuma porta livre neste equipamento",
+    "applianceHint": "Um cabo físico para uma porta de equipamento. Portas já conectadas ficam ocultas.",
+    "peerHost": "Interface do host par",
+    "selectHostIface": "Selecione uma interface de host",
+    "noFreeIfaces": "Nenhuma interface livre em outros hosts",
+    "hostHint": "Um cabo físico direto para a interface de outro host. Interfaces já cabeadas ficam ocultas.",
+    "bridgeIface": "Interface de bridge",
+    "bridgePlaceholder": "Bridge para uma interface de host",
+    "noBridgeVm": "Nenhuma interface neste host ou nos nós pai dele",
+    "noBridge": "Nenhuma outra interface neste host",
+    "bridgeHintVm": "Um vínculo lógico — bridge para este host ou um nó pai (ex.: device → vmbr0 → vlan69).",
+    "bridgeHint": "Um vínculo lógico com outra interface deste host (ex.: vmbr0 → vlan69).",
+    "wifiOf": "o Wi-Fi de <mono>{{subnet}}</mono>",
+    "ap": "Access point",
+    "anyAp": "Qualquer AP que o transmita neste site",
+    "roamHint": "Os clientes fazem roaming: deixe em qualquer AP, a menos que este só se conecte a um.",
+    "noAp": "Nenhum access point no site desta rede está registrado transmitindo-o ainda.",
+    "notWifiNetwork": "<mono>{{subnet}}</mono> não é a rede de um Wi-Fi. Uma interface entra no Wi-Fi da sua rede: vincule a rede a um Wi-Fi ou coloque a interface em uma que seja.",
+    "noNetwork": "Esta interface não tem rede. Uma interface entra no Wi-Fi da sua rede: dê uma a ela primeiro."
+  },
+  "form": {
+    "optional": "(opcional)",
+    "ipLabel": "Endereço IP",
+    "ipInvalid": "Deve ser um IPv4 válido",
+    "selectNetworkFirst": "Selecione uma rede primeiro",
+    "networkFull": "Nenhum endereço estático livre — digite um IP manualmente.",
+    "noNetwork": "Sem rede",
+    "noNetworks": "Nenhuma rede ainda — crie uma primeiro",
+    "saveChanges": "Salvar alterações"
+  },
+  "ifaceForm": {
+    "addressing": {
+      "static": {
+        "label": "Estático",
+        "hint": "Você atribui o endereço"
+      },
+      "dhcp": {
+        "label": "DHCP",
+        "hint": "Um servidor na rede o atribui"
+      },
+      "none": {
+        "label": "Sem endereço",
+        "hint": "Membro de bridge, uplink, trunk"
+      }
+    },
+    "conflict": "Já existe uma interface com este IP nesta rede.",
+    "context": "Uma interface de rede",
+    "editTitle": "Editar interface",
+    "newTitle": "Nova interface",
+    "maxName": "Máx. 120 caracteres",
+    "namePlaceholder": "ex.: eth0 — deixe em branco se o dispositivo não informar",
+    "assignedByDhcp": "Atribuído por DHCP",
+    "macAria": "Endereço MAC",
+    "taggedHint": "O tráfego chega com uma tag de VLAN (802.1Q). Deixe desligado para tráfego untagged / access.",
+    "create": "Criar interface"
+  },
+  "hostForm": {
+    "inline": {
+      "namePlaceholder": "Nome da interface (opcional, ex.: eth0)",
+      "nameAria": "Nome da interface {{n}}",
+      "removeAria": "Remover interface {{n}}",
+      "networkAria": "Rede da interface {{n}}",
+      "noNetworks": "Nenhuma rede ainda",
+      "addressingAria": "Endereçamento da interface {{n}}",
+      "ipAria": "IP da interface {{n}}",
+      "nextFree": "próximo livre: {{ip}}",
+      "macPlaceholder": "MAC (opcional)",
+      "macAria": "MAC da interface {{n}}",
+      "taggedHint": "Com tag de VLAN (802.1Q)",
+      "taggedAria": "Interface {{n}} tagged"
+    },
+    "siteMoveLost_one": "{{count}} outra interface será desvinculada da sua rede",
+    "siteMoveLost_many": "{{count}} outras interfaces serão desvinculadas das suas redes",
+    "siteMoveLost_other": "{{count}} outras interfaces serão desvinculadas das suas redes",
+    "anAp": "um AP",
+    "bridgedTo": "em bridge com",
+    "node": "nó",
+    "unnamed": "sem nome",
+    "conflict": "Já existe um host com este hostname.",
+    "editTitle": "Editar host",
+    "newTitle": "Novo host",
+    "openPage": "Abrir página",
+    "context": "Uma máquina e as interfaces dela",
+    "hostnameRequired": "O hostname é obrigatório",
+    "maxHostname": "Máx. 64 caracteres",
+    "labelsSuffix": "(opcional, selecione uma ou mais)",
+    "createLabel": "Criar nova etiqueta",
+    "addLabel": "Adicionar uma etiqueta…",
+    "noLabels": "Nenhuma etiqueta ainda",
+    "createCluster": "Criar novo cluster",
+    "noCluster": "Sem cluster",
+    "noClusters": "Nenhum cluster ainda — crie um primeiro",
+    "type": "Tipo",
+    "virtualHint": "Roda em um hypervisor ou container",
+    "physicalHint": "Uma máquina bare metal",
+    "placementNodes": "Nós de posicionamento",
+    "placementSuffix": "(opcional, nós HA elegíveis)",
+    "noPhysical": "Nenhum host físico ainda — crie um para registrar onde esta VM roda.",
+    "addPlacement": "Adicionar um nó de posicionamento…",
+    "noPhysicalAvailable": "Nenhum host físico disponível",
+    "primaryNode": "Nó primário",
+    "primaryHint": "O nó em que esta VM roda agora; os outros são candidatos a failover. Deixe desconhecido quando o HA decide.",
+    "unknownHa": "Desconhecido / gerenciado pelo HA",
+    "bondN": "Bond {{n}}",
+    "addInterface": "Adicionar interface",
+    "createNetworkFirst": "Crie uma rede primeiro para adicionar interfaces.",
+    "noStaged": "Nenhuma interface ainda — adicione uma para ligar este host a uma rede.",
+    "loadingInterfaces": "Carregando interfaces…",
+    "noIfacesOnHost": "Nenhuma interface neste host ainda",
+    "noIfacesAdded": "Nenhuma interface adicionada ainda",
+    "anotherHost": "outro host",
+    "selectIface": "Selecionar {{name}}",
+    "tagged": "tagged",
+    "bondDeviceTitle": "Esta interface é o próprio bond — o IP dela é definido no bond; remova o bond para removê-la.",
+    "bridgedToName": "em bridge com {{name}}",
+    "removeBridge": "Remover bridge",
+    "virtuallyConnected": "conectada virtualmente a {{name}}",
+    "detachBridge": "Desvincular bridge",
+    "notConnected": "Não conectada",
+    "deleteAria": "Excluir {{name}}",
+    "bondPrimary": "primária <mono>{{name}}</mono>",
+    "editBondAria": "Editar bond {{name}}",
+    "removeBondAria": "Remover bond {{name}}",
+    "preview": "Prévia",
+    "create": "Criar host",
+    "deleteIfaceTitle": "Excluir a interface \"{{name}}\"?",
+    "deleteIfaceTitleBare": "Excluir interface?",
+    "deleteIfaceBodyIp": "A interface <mono>{{ip}}</mono> será removida permanentemente. Esta ação não pode ser desfeita.",
+    "deleteIfaceBody": "A interface será removida permanentemente. Esta ação não pode ser desfeita.",
+    "deleteIface": "Excluir interface",
+    "removeBondTitle": "Remover o bond \"{{name}}\"?",
+    "removeBondTitleBare": "Remover bond?",
+    "removeBondBody": "O bond é removido e as interfaces dele são desagrupadas. Os cabos nessas interfaces são mantidos.",
+    "removeBond": "Remover bond"
+  }
+}

@@ -1,0 +1,114 @@
+{
+  "errors": {
+    "unknown": "Errore sconosciuto",
+    "unauthorized": "Non autorizzato",
+    "requestFailed": "Richiesta fallita con stato {{status}}"
+  },
+  "auth": {
+    "passwordLoginOidc": "L'accesso con password non è disponibile in modalità OIDC",
+    "registrationOidc": "La registrazione non è disponibile in modalità OIDC"
+  },
+  "offline": {
+    "banner": "IPMaze non è raggiungibile: stai vedendo la copia salvata su questo dispositivo. Per le modifiche serve una connessione.",
+    "bannerAge": "IPMaze non è raggiungibile: stai vedendo la copia salvata su questo dispositivo<mono> {{ago}}</mono>. Per le modifiche serve una connessione."
+  },
+  "shell": {
+    "openMenu": "Apri menu",
+    "home": "Home di IPMaze",
+    "logoAlt": "Logo di IPMaze",
+    "openSearch": "Apri la ricerca globale",
+    "closeMenu": "Chiudi menu"
+  },
+  "sidebar": {
+    "inventory": "Inventario",
+    "anonymous": "anonimo",
+    "openSettings": "Apri le impostazioni — accesso come {{user}}"
+  },
+  "roles": {
+    "admin": "Admin",
+    "manager": "Manager",
+    "viewer": "Viewer"
+  },
+  "tenantSwitcher": {
+    "switch": "Cambia workspace",
+    "manage": "Gestisci workspace",
+    "create": "Crea workspace"
+  },
+  "form": {
+    "optional": "(facoltativo)"
+  },
+  "createTenant": {
+    "title": "Nuovo workspace",
+    "context": "Un workspace condiviso in cui puoi invitare altre persone. Ne sarai il primo admin."
+  },
+  "convertTenant": {
+    "title": "Converti in workspace condiviso",
+    "context": "Il tuo workspace personale",
+    "body": "Sposta <b>tutti</b> i tuoi siti, reti, Wi-Fi, host, interfacce, etichette e cluster personali in un nuovo workspace condiviso di cui sarai admin. Il tuo workspace personale resterà vuoto."
+  },
+  "noMatches": {
+    "title": "Nessun risultato tra {{plural}}",
+    "clear": "Azzera filtri"
+  },
+  "notFound": {
+    "title": "{{what}} non disponibile",
+    "copy": "Potrebbe essere stato eliminato, essere fuori dall'ambito corrente, oppure il link è scaduto."
+  },
+  "errorBoundary": {
+    "title": "Qualcosa è andato storto",
+    "body": "La pagina si è bloccata. Puoi riprovare, oppure ricaricare IPMaze se l'errore si ripresenta.",
+    "reload": "Ricarica"
+  },
+  "timestamps": {
+    "created": "Creato",
+    "updated": "Aggiornato"
+  },
+  "copy": {
+    "copied": "Copiato negli appunti",
+    "clickToCopy": "Clicca per copiare",
+    "clickToCopyKind": "Clicca per copiare {{kind}}",
+    "value": "valore",
+    "copyKind": "Copia {{kind}}",
+    "copyKindValue": "Copia {{kind}} {{value}}",
+    "kindCopied": "{{kind}} copiato",
+    "id": "id"
+  },
+  "search": {
+    "trigger": "Premi <kbd>/</kbd> per cercare",
+    "title": "Ricerca globale",
+    "placeholder": "Cerca nomi, indirizzi, descrizioni…",
+    "close": "Chiudi la ricerca",
+    "noMatches": "Nessun risultato.",
+    "startTyping": "Inizia a scrivere per cercare.",
+    "navigate": "naviga",
+    "open": "apri",
+    "results_one": "{{count}} risultato",
+    "results_many": "{{count}} risultati",
+    "results_other": "{{count}} risultati",
+    "wifis": "Wi-Fi",
+    "ownsIn": "ha <mono>{{ip}}</mono> · in <mono>{{subnet}}</mono>",
+    "ownsPublicSubnet": "ha <mono>{{ip}}</mono> · la sua subnet pubblica",
+    "ownsPublicIp": "ha <mono>{{ip}}</mono> · il suo IP pubblico",
+    "holds": "ha <mono>{{ip}}</mono>",
+    "holdsVlan": "ha <mono>{{ip}}</mono> · VLAN {{vlan}}",
+    "vlan": "VLAN {{vlan}}",
+    "gateway": "gw <mono>{{gateway}}</mono>",
+    "noManagementIp": "nessun IP di gestione",
+    "hostKinds": {
+      "physical": "fisico",
+      "virtual": "virtuale"
+    }
+  },
+  "readOnly": "Sola lettura (ruolo viewer)",
+  "picker": {
+    "createNew": "Crea nuovo",
+    "noItems": "Nessun elemento disponibile",
+    "allSelected": "Tutti gli elementi selezionati",
+    "noMatches": "Nessun risultato"
+  },
+  "reorder": {
+    "up": "Sposta {{name}} su",
+    "down": "Sposta {{name}} giù",
+    "drag": "Trascina per riordinare"
+  }
+}

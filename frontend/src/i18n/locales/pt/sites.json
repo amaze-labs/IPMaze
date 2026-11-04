@@ -1,0 +1,334 @@
+{
+  "format": {
+    "compass": {
+      "n": "N",
+      "s": "S",
+      "e": "L",
+      "w": "O"
+    },
+    "ping": "{{ms}} ms",
+    "pingUnder1": "<1 ms",
+    "gapMinutes": "{{n}} min",
+    "gapHours": "{{n}} h"
+  },
+  "speedtest": {
+    "chip": {
+      "missing": "Nenhum speedtest ainda",
+      "reportedJustNow": "Reportado agora mesmo",
+      "reported": "Reportado há {{age}}"
+    },
+    "title": {
+      "missing": "Um agente é esperado aqui e ainda não reportou nenhum speedtest",
+      "latestJustNow": "Último speedtest agora mesmo",
+      "latest": "Último speedtest há {{age}}",
+      "stale": "{{when}} — mais de 2 h atrás, e um agente é esperado aqui"
+    }
+  },
+  "supernets": {
+    "overlayFallback": "overlay"
+  },
+  "scope": {
+    "showAllSites": "Mostrar todos os sites",
+    "moveTo": "Mover para {{site}}?",
+    "changeSite": "Mudar de site?",
+    "clearsSelections": "Mudar de site limpa as seleções que pertencem ao atual:",
+    "moveAndClear": "Mover e limpar",
+    "keepCurrentSite": "Manter site atual"
+  },
+  "card": {
+    "subscription": "contratado {{down}}↓ / {{up}}↑",
+    "linkTitle": "Último speedtest vs contratado, {{unit}}",
+    "public": {
+      "subscribed": "contratado",
+      "reported": "reportado",
+      "reportedAge": "reportado · {{age}}"
+    },
+    "space": {
+      "noNetworks": "Nenhuma rede",
+      "title": "{{used}} usados, {{free}} livres de {{usable}} utilizáveis em {{networks}}",
+      "titlePools": "{{used}} usados, pools DHCP de {{pool}} ({{clients}} clientes DHCP, {{leasesFree}} concessões livres), {{free}} livres de {{usable}} utilizáveis em {{networks}}",
+      "full": "{{count}} cheias"
+    },
+    "counts": {
+      "nets_one": "{{count}} rede",
+      "nets_many": "{{count}} redes",
+      "nets_other": "{{count}} redes",
+      "hostsTitle": "{{physical}} físicos, {{virtual}} virtuais",
+      "appliancesTitle": "{{router}} roteadores, {{switch}} switches, {{ap}} access points",
+      "appliances": "{{count}} equip."
+    },
+    "rows": {
+      "link": "Link: último speedtest vs contratado · ping",
+      "subscription": "Plano: download / upload",
+      "public": "Endereço público",
+      "space": "Espaço de endereços: todas as redes deste site"
+    },
+    "notTunnelled": "Sem túnel para nenhum site",
+    "tunnelledTo": "Túnel para {{site}}",
+    "updatedJustNow": "atualizado agora mesmo",
+    "updated": "atualizado há {{age}}"
+  },
+  "toolbar": {
+    "sort": {
+      "label": "Ordenar",
+      "aria": "Ordenar sites",
+      "name": "Nome",
+      "utilization": "Utilização",
+      "seen": "Último speedtest"
+    }
+  },
+  "form": {
+    "editTitle": "Editar site",
+    "newTitle": "Novo site",
+    "newContext": "Um local físico",
+    "optional": "(opcional)",
+    "colour": {
+      "label": "Cor",
+      "hint": "A faixa ao longo dos grupos deste site nas outras páginas, e o anel do seu marcador no mapa.",
+      "auto": "Automática",
+      "names": {
+        "blue": "Azul",
+        "yellow": "Amarelo",
+        "red": "Vermelho",
+        "lime": "Lima",
+        "stone": "Pedra",
+        "slate": "Ardósia"
+      }
+    },
+    "location": "Localização",
+    "latitude": "Latitude",
+    "longitude": "Longitude",
+    "uplink": "Uplink",
+    "download": "Download (Mbps)",
+    "downloadAria": "Download Mbps",
+    "upload": "Upload (Mbps)",
+    "uploadAria": "Upload Mbps",
+    "publicSubnet": "Sub-rede pública (CIDR)",
+    "publicSubnetAria": "Sub-rede pública",
+    "saveChanges": "Salvar alterações",
+    "create": "Criar site",
+    "look": {
+      "pickEmoji": "Escolha um emoji ou volte a aparência para Mapa.",
+      "choosePhoto": "Escolha uma foto ou volte a aparência para Mapa.",
+      "notImage": "Escolha um arquivo de imagem.",
+      "tooLarge": "Imagem grande demais (máx. 25 MB antes do redimensionamento).",
+      "processFailed": "Não foi possível processar a imagem.",
+      "label": "Aparência",
+      "aria": "Aparência do site",
+      "modes": {
+        "map": "Mapa",
+        "emoji": "Emoji",
+        "photo": "Foto"
+      },
+      "mapHint": "O site mostra o próprio mapa. Escolha um emoji ou uma foto para substituí-lo no cabeçalho do detalhe.",
+      "selectedEmoji": "Emoji selecionado {{emoji}}",
+      "noEmoji": "Nenhum emoji selecionado",
+      "anyEmoji": "Qualquer emoji",
+      "pasteEmoji": "Ou cole qualquer emoji",
+      "oneEmoji": "Apenas um emoji",
+      "photoPreview": "Prévia da foto do site",
+      "noPhoto": "Nenhuma foto ainda",
+      "replacePhoto": "Substituir foto",
+      "choosePhotoButton": "Escolher foto",
+      "resized": "Redimensionada para 1280 px, JPEG",
+      "photo": "Foto do site"
+    }
+  },
+  "agent": {
+    "title": "Agente de speedtest",
+    "warnsSummary": "Avisa quando nenhum agente reporta",
+    "intro": "Opcional. Rode o sidecar <mono>ipmaze-speedtest</mono> na rede deste site com um token de API read-write das Configurações, e o site ganha velocidade do link, ping e IP público:",
+    "copyKind": "ambiente do agente",
+    "guide": "Guia de configuração",
+    "warnLabel": "Avisar quando nenhum agente reportar aqui",
+    "warnHint": "Sinaliza o site quando ele não tem speedtest, ou nenhum nas últimas 2 horas."
+  },
+  "vpn": {
+    "pickPeer": "Escolha um site par",
+    "bothEndpoints": "Os dois endpoints são obrigatórios",
+    "thisEndpoint": "Endpoint deste site",
+    "thisPlaceholder": "Este IP / FQDN",
+    "peerSite": "Site par",
+    "peerEndpoint": "Endpoint do site par",
+    "peerPlaceholder": "IP / FQDN do par",
+    "addTunnel": "Adicionar túnel",
+    "needOtherSite": "Crie pelo menos mais um site para adicionar um túnel.",
+    "swapSides": "Inverter lados",
+    "removeTunnel": "Remover túnel",
+    "sectionTitle": "VPNs entre sites"
+  },
+  "header": {
+    "latestAt": "Último speedtest: {{date}}",
+    "latestAtStale": "Último speedtest: {{date}} — mais de 2 h atrás, e um agente é esperado aqui"
+  },
+  "copyKinds": {
+    "coordinates": "coordenadas",
+    "publicAddress": "endereço público",
+    "managementIp": "IP de gerenciamento"
+  },
+  "tiles": {
+    "noSubscription": "nenhum plano registrado",
+    "pctOf": "{{pct}}% de {{subscribed}}",
+    "add": "adicionar",
+    "subscribedSeen": "contratado · {{ip}} visto",
+    "subscribedSeenAge": "contratado · {{ip}} visto {{age}}",
+    "subscription": "Plano",
+    "subscriptionSub": "contratado down / up, {{unit}}",
+    "measuredAgo": "medido {{age}}",
+    "download": "Download",
+    "upload": "Upload",
+    "ping": "Ping",
+    "isp": "Provedor",
+    "measured": "Medido"
+  },
+  "location": {
+    "coordinates": "Coordenadas"
+  },
+  "bandwidth": {
+    "title": "Banda, 30 dias",
+    "viewAria": "Gráfico ou tabela",
+    "views": {
+      "chart": "Gráfico",
+      "table": "Tabela"
+    },
+    "loadError": "Não foi possível carregar o histórico: {{error}}",
+    "summary_one": "<mono>{{count}}</mono> medição · mediana <median>{{down}}↓ {{up}}↑</median>",
+    "summary_many": "<mono>{{count}}</mono> medições · mediana <median>{{down}}↓ {{up}}↑</median>",
+    "summary_other": "<mono>{{count}}</mono> medições · mediana <median>{{down}}↓ {{up}}↑</median>",
+    "gaps_one": "· <mono>{{count}}</mono> lacuna nos reportes",
+    "gaps_many": "· <mono>{{count}}</mono> lacunas nos reportes",
+    "gaps_other": "· <mono>{{count}}</mono> lacunas nos reportes",
+    "chartAria": "Download e upload em 30 dias, Mbit por segundo",
+    "gapArea": "{{gap}} sem reportes",
+    "subscribedLine": "{{value}} contr.",
+    "legendSubscribed": "tracejado = contratado",
+    "legendNoReports": "sem reportes",
+    "retention": "retenção de 30 dias",
+    "tipPing": "Ping, ms",
+    "table": {
+      "download": "Download, Mbit/s",
+      "upload": "Upload, Mbit/s"
+    }
+  },
+  "links": {
+    "unknownSite": "Site desconhecido",
+    "noOtherSite": "nenhum outro site",
+    "title": "Links para outros sites",
+    "peerSites_one": "<mono>{{count}}</mono> site par",
+    "peerSites_many": "<mono>{{count}}</mono> sites pares",
+    "peerSites_other": "<mono>{{count}}</mono> sites pares",
+    "stateDerived": " · estado derivado, nunca armazenado",
+    "noVpn": "Nenhuma VPN entre sites ainda.",
+    "columns": {
+      "kind": "Tipo",
+      "addressesRoutes": "Endereços / rotas",
+      "addresses": "Endereços",
+      "state": "Estado",
+      "actions": "Ações",
+      "thisPeer": "Este ↔ par",
+      "route": "Rota"
+    },
+    "kind": {
+      "vpn": "VPN entre sites",
+      "route": "Rota de overlay"
+    },
+    "vpnNoState": "Uma VPN entre sites não tem estado ao vivo no IPMaze",
+    "notTracked": "estado não monitorado",
+    "stateTitle": "Derivado da flag connected dos membros roteadores",
+    "state": {
+      "up": "ativo",
+      "degraded": "degradado",
+      "down": "inativo"
+    },
+    "redundant": "redundante"
+  },
+  "livesHere": {
+    "title": "O que há aqui",
+    "derivedTitle": "Um host fica no site em que estão todas as suas interfaces",
+    "derivedTitleOverlays": "Um host fica no site em que estão todas as suas interfaces fora de overlay",
+    "derived": "site derivado das interfaces",
+    "openHosts": "Abrir em Hosts",
+    "hostsSub": "{{physical}} físicos · {{vms}}",
+    "kindCount": {
+      "router_one": "{{count}} roteador",
+      "router_many": "{{count}} roteadores",
+      "router_other": "{{count}} roteadores",
+      "switch_one": "{{count}} switch",
+      "switch_many": "{{count}} switches",
+      "switch_other": "{{count}} switches",
+      "ap_one": "{{count}} AP",
+      "ap_many": "{{count}} APs",
+      "ap_other": "{{count}} APs"
+    },
+    "kind": {
+      "router": "roteador",
+      "switch": "switch",
+      "ap": "access point"
+    },
+    "membersHere_one": "{{count}} membro aqui",
+    "membersHere_many": "{{count}} membros aqui",
+    "membersHere_other": "{{count}} membros aqui",
+    "guests_one": "{{count}} convidado",
+    "guests_many": "{{count}} convidados",
+    "guests_other": "{{count}} convidados",
+    "guestsTitle": "Derivado do posicionamento das VMs, nunca armazenado",
+    "placedOnNodes": "(posicionado nos seus nós)",
+    "openCluster": "Abrir cluster",
+    "openAppliances": "Abrir em Equipamentos",
+    "noAppliances": "Nenhum equipamento neste site.",
+    "mgmt": " · gerenc. <ip>{{ip}}</ip>",
+    "mgmtOn": " · gerenc. <ip>{{ip}}</ip> em <net>{{subnet}}</net>",
+    "noMgmt": " · sem IP de gerenciamento"
+  },
+  "networks": {
+    "vlan": "VLAN {{vlan}}",
+    "overlayPill": "overlay",
+    "advertisedTitle": "Anunciada em {{name}}: correspondência exata, então a rota aponta para esta rede",
+    "advertised": "anunciada · {{name}}",
+    "full": "Cheia",
+    "nextFreeShort": "próximo livre",
+    "none": "nenhum",
+    "dhcpOnlyTitle_one": "Nenhum endereço estático restante · {{n}} concessão DHCP disponível",
+    "dhcpOnlyTitle_many": "Nenhum endereço estático restante · {{n}} concessões DHCP disponíveis",
+    "dhcpOnlyTitle_other": "Nenhum endereço estático restante · {{n}} concessões DHCP disponíveis",
+    "dhcpOnly": "Só DHCP",
+    "loadError": "Não foi possível carregar {{what}}",
+    "usedSummary": "<mono>{{used}}/{{usable}}</mono> usados · {{pct}}%",
+    "fullSummary": " · <mono>{{subnets}}</mono> cheias",
+    "openNetworks": "Abrir em Redes",
+    "columns": {
+      "utilization": "Utilização",
+      "nextFree": "Próximo livre"
+    },
+    "supernetTitle": "Anunciada por {{name}}. Não é uma rede: associada por contenção.",
+    "supernet": "super-rede · anunciada em <b>{{name}}</b>",
+    "supernetInside": "· {{networks}} dentro · associadas por contenção, não uma linha de Rede",
+    "legend": {
+      "used": "usados",
+      "dhcpFree": "concessões DHCP livres",
+      "free": "livres",
+      "note": "ordenado por endereço · a barra fica âmbar em 85%, vermelha quando cheia"
+    }
+  },
+  "page": {
+    "loadError": "Não foi possível carregar os sites",
+    "emptyTitle": "Nenhum site ainda",
+    "emptyDescription": "Adicione seu primeiro local físico para começar a mapear sua infraestrutura de rede.",
+    "add": "Adicionar site",
+    "overviewError": "Não foi possível carregar os totais dos sites: redes, hosts e túneis não são exibidos."
+  },
+  "detail": {
+    "loadError": "Não foi possível carregar este site",
+    "what": {
+      "networks": "as redes",
+      "usage": "o uso das redes"
+    },
+    "loadingLivesHere": "Carregando o que há aqui e os links",
+    "overviewError": "Não foi possível carregar o que há aqui e os links para outros sites",
+    "delete": {
+      "title": "Excluir {{name}}?",
+      "description": "As redes, os equipamentos e as VPNs entre sites dele vão junto, assim como toda interface nessas redes. Os hosts ficam, sem esses endereços. Isto não pode ser desfeito.",
+      "confirm": "Excluir site"
+    }
+  }
+}

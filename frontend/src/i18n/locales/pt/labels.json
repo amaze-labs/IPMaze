@@ -1,0 +1,56 @@
+{
+  "counts": {
+    "labels_one": "{{count}} etiqueta",
+    "labels_many": "{{count}} etiquetas",
+    "labels_other": "{{count}} etiquetas"
+  },
+  "form": {
+    "editTitle": "Editar etiqueta",
+    "newTitle": "Nova etiqueta",
+    "newContext": "Uma marcação para hosts",
+    "optional": "(opcional)",
+    "saveChanges": "Salvar alterações",
+    "create": "Criar etiqueta"
+  },
+  "page": {
+    "listLabel": "Lista de etiquetas",
+    "loadError": "Não foi possível carregar as etiquetas",
+    "deleteTitle": "Excluir <mono>{{name}}</mono>?",
+    "deleteDescription": "Os hosts que usam esta etiqueta ficarão <b>sem etiqueta</b>, mas não serão excluídos. Esta ação não pode ser desfeita.",
+    "deleteConfirm": "Excluir etiqueta"
+  },
+  "list": {
+    "add": "Adicionar etiqueta",
+    "empty": "Nenhuma etiqueta ainda."
+  },
+  "detail": {
+    "notFound": "Etiqueta",
+    "selectTitle": "Selecione uma etiqueta",
+    "selectDescription": "{{labels}} em {{hosts}}",
+    "noSite": "Sem site",
+    "back": "Voltar às etiquetas",
+    "noDescription": "Sem descrição",
+    "share": "{{share}}% de todos os hosts",
+    "kindMix": "Físicos · VMs",
+    "bareMetalOnly": "só bare metal",
+    "vmsOnly": "só VMs",
+    "mixed": "misto",
+    "noClusters": "nenhum",
+    "carrying": "Hosts que a usam",
+    "bySiteThenCluster": "por site, depois cluster",
+    "openInHosts": "Abrir em Hosts",
+    "notOnAnyHost": "Ainda não está em nenhum host. Marque-a no editor de um host ou exclua-a se não for mais usada.",
+    "noCluster": "sem cluster",
+    "together": "Muitas vezes junto com",
+    "togetherHint_one": "parcela deste {{count}} host",
+    "togetherHint_many": "parcela destes {{count}} hosts",
+    "togetherHint_other": "parcela destes {{count}} hosts",
+    "neverCombined": "Nunca combinada com outra etiqueta.",
+    "togetherCount": "{{n}} de {{total}}"
+  },
+  "export": {
+    "title": "Exportar",
+    "hint": "hosts com endereço estático, pelo primeiro",
+    "ansible": "Inventário Ansible"
+  }
+}

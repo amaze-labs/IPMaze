@@ -1,0 +1,56 @@
+{
+  "counts": {
+    "labels_one": "{{count}} etichetta",
+    "labels_many": "{{count}} etichette",
+    "labels_other": "{{count}} etichette"
+  },
+  "form": {
+    "editTitle": "Modifica etichetta",
+    "newTitle": "Nuova etichetta",
+    "newContext": "Un tag per gli host",
+    "optional": "(facoltativo)",
+    "saveChanges": "Salva modifiche",
+    "create": "Crea etichetta"
+  },
+  "page": {
+    "listLabel": "Elenco etichette",
+    "loadError": "Impossibile caricare le etichette",
+    "deleteTitle": "Eliminare <mono>{{name}}</mono>?",
+    "deleteDescription": "Agli host che la usano verrà <b>tolta</b> l'etichetta, ma non verranno eliminati. L'operazione non può essere annullata.",
+    "deleteConfirm": "Elimina etichetta"
+  },
+  "list": {
+    "add": "Aggiungi etichetta",
+    "empty": "Ancora nessuna etichetta."
+  },
+  "detail": {
+    "notFound": "Etichetta",
+    "selectTitle": "Seleziona un'etichetta",
+    "selectDescription": "{{labels}} su {{hosts}}",
+    "noSite": "Nessun sito",
+    "back": "Torna alle etichette",
+    "noDescription": "Nessuna descrizione",
+    "share": "{{share}}% di tutti gli host",
+    "kindMix": "Fisici · VM",
+    "bareMetalOnly": "solo bare metal",
+    "vmsOnly": "solo VM",
+    "mixed": "misti",
+    "noClusters": "nessuno",
+    "carrying": "Host che la usano",
+    "bySiteThenCluster": "per sito, poi cluster",
+    "openInHosts": "Apri in Host",
+    "notOnAnyHost": "Non è ancora su nessun host. Spuntala nell'editor di un host, oppure eliminala se non serve più.",
+    "noCluster": "nessun cluster",
+    "together": "Spesso insieme a",
+    "togetherHint_one": "quota su {{count}} host",
+    "togetherHint_many": "quota su {{count}} host",
+    "togetherHint_other": "quota su {{count}} host",
+    "neverCombined": "Mai combinata con un'altra etichetta.",
+    "togetherCount": "{{n}} su {{total}}"
+  },
+  "export": {
+    "title": "Esporta",
+    "hint": "host con un indirizzo statico, per il primo",
+    "ansible": "Inventario Ansible"
+  }
+}

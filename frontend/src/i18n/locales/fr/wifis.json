@@ -1,0 +1,113 @@
+{
+  "security": {
+    "open": "Ouvert",
+    "openChip": "ouvert"
+  },
+  "toolbar": {
+    "security": "Sécurité",
+    "sort": "Trier",
+    "sortLabel": "Trier les Wi-Fi",
+    "filterSite": "Filtrer par site",
+    "allSites": "Tous les sites",
+    "band": "Bande"
+  },
+  "join": {
+    "joinSsid": "Rejoindre {{ssid}}",
+    "title": "Rejoindre le Wi-Fi",
+    "titleWith": "Rejoindre le Wi-Fi · {{description}}",
+    "qr": "QR code pour rejoindre {{ssid}}",
+    "password": "Mot de passe",
+    "noPassword": "Aucun — c'est un réseau ouvert",
+    "colours": "Chiffres en <cyan>cyan</cyan>, symboles en <pink>rose</pink>, pour le lire à voix haute sans erreur."
+  },
+  "card": {
+    "noSite": "aucun site",
+    "viaAp": "via un AP",
+    "viaNetwork": "via un réseau",
+    "noNetwork": "aucun réseau associé",
+    "reaches": "Atteint",
+    "broadcastBy": "Diffusé par <mono>{{aps}}</mono>",
+    "noAp": "Aucun AP enregistré ne le diffuse",
+    "clients_one": "<mono>{{count}}</mono> client enregistré",
+    "clients_many": "<mono>{{count}}</mono> clients enregistrés",
+    "clients_other": "<mono>{{count}}</mono> clients enregistrés",
+    "showToJoin": "Afficher pour rejoindre",
+    "copyPassword": "Copier le mot de passe",
+    "noPassword": "Pas de mot de passe",
+    "edit": "Modifier {{ssid}}"
+  },
+  "form": {
+    "securityNeedsPassword": "{{security}} nécessite un mot de passe : saisis-le, ou choisis Ouvert.",
+    "editTitle": "Modifier le Wi-Fi",
+    "newTitle": "Nouveau Wi-Fi",
+    "newContext": "Un réseau sans fil à rejoindre",
+    "ssidRequired": "Le SSID est obligatoire",
+    "ssidTooLong": "Le SSID doit faire au plus 32 octets UTF-8",
+    "optional": "(facultatif)",
+    "passwordRequired": "Saisis le mot de passe, ou règle la sécurité sur Ouvert",
+    "hidePassword": "Masquer le mot de passe",
+    "showPassword": "Afficher le mot de passe",
+    "securityRequired": "Choisis un type de sécurité quand un mot de passe est défini",
+    "bands": "Bandes",
+    "saveChanges": "Enregistrer les modifications",
+    "create": "Créer le Wi-Fi",
+    "noWifisYet": "Aucun réseau Wi-Fi pour l'instant"
+  },
+  "print": {
+    "steps": {
+      "camera": "Ouvre l'appareil photo",
+      "point": "Vise le code",
+      "tap": "Touche pour rejoindre"
+    },
+    "scanForPassword": "Scanne le code — le mot de passe est dedans",
+    "marks": "Chiffres <u>soulignés</u>, symboles <shade>grisés</shade>.",
+    "openNetwork": "Réseau ouvert",
+    "printed": "Imprimé le {{date}}",
+    "title": "Imprimer la fiche de connexion",
+    "onThePage": "Sur la page",
+    "clear": "Mot de passe en clair",
+    "clearOn": "Quiconque lit la page peut le saisir.",
+    "clearOff": "Désactivé : le QR code, qui le contient, est le seul moyen de se connecter.",
+    "hint": "Une page A4, noir sur blanc. Dans la boîte d'impression, choisis aucune marge ; pour l'imprimer plus petit, mets-la à l'échelle là."
+  },
+  "list": {
+    "loadError": "Impossible de charger les réseaux Wi-Fi",
+    "emptyBody": "Ajoute un SSID, puis associe les réseaux qu'il dessert et coche-le sur les AP qui le diffusent.",
+    "add": "Ajouter un Wi-Fi",
+    "overviewError": "Impossible de charger où chaque Wi-Fi arrive : les sites, réseaux et AP ne sont pas affichés.",
+    "pluralNoun": "réseaux Wi-Fi",
+    "noMatchHint": "Rien ne correspond à ces filtres.",
+    "clearFilters": "Effacer les filtres",
+    "legendAp": "atteint le site via un AP qui le diffuse",
+    "legendNetwork": "via un réseau qui lui est associé"
+  },
+  "detail": {
+    "howToJoin": "Comment se connecter",
+    "showSsid": "Afficher {{ssid}} pour rejoindre",
+    "revealPassword": "Révéler le mot de passe",
+    "via": "via <mono>{{what}}</mono>",
+    "noApLower": "aucun AP enregistré ne le diffuse",
+    "loadError": "Impossible de charger ce Wi-Fi",
+    "noSite": "Aucun site",
+    "noSiteBody": "Aucun AP ne le diffuse et aucun réseau ne lui est associé.",
+    "overviewError": "Impossible de charger où ce Wi-Fi arrive",
+    "networks": "Réseaux qu'il dessert",
+    "openNetworks": "Ouvrir dans Réseaux",
+    "vlan": "VLAN {{vlan}}",
+    "noNetworks": "Aucun réseau n'est associé à {{ssid}}. Associe son sous-réseau dans Réseaux › Modifier › Wi-Fi.",
+    "broadcastBy": "Diffusé par",
+    "openAppliances": "Ouvrir dans Équipements",
+    "accessPoint": "point d'accès",
+    "mgmt": "· admin <mono>{{ip}}</mono>",
+    "noAps": "Aucun point d'accès enregistré ne diffuse {{ssid}}. Coche-le sur l'AP dans Équipements.",
+    "clients": "Clients",
+    "pinnedTo": "épinglé à <link>{{ap}}</link>",
+    "anyAp": "n'importe quel AP",
+    "noClients": "Aucun client enregistré. Connecte l'interface d'un hôte sur l'un de ses réseaux depuis la page de l'hôte.",
+    "delete": {
+      "title": "Supprimer <mono>{{ssid}}</mono> ?",
+      "body": "Les réseaux qui lui sont associés gardent leurs adresses mais perdent le lien, et les AP qui le diffusent cessent de le lister. Cette action est irréversible.",
+      "ok": "Supprimer le Wi-Fi"
+    }
+  }
+}

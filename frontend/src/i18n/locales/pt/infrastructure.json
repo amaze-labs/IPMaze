@@ -1,0 +1,267 @@
+{
+  "page": {
+    "view": "Visão",
+    "views": {
+      "cabling": "Cabeamento",
+      "logical": "Lógica",
+      "path": "Caminho",
+      "sheet": "Folha"
+    },
+    "exports": {
+      "png-light": "PNG · claro",
+      "png-dark": "PNG · escuro",
+      "svg-light": "SVG · claro",
+      "svg-dark": "SVG · escuro",
+      "excalidraw": "Arquivo .excalidraw"
+    },
+    "canvasTheme": "Tema do canvas",
+    "canvasThemes": {
+      "app": "Canvas: seguir o tema do app",
+      "light": "Canvas: claro",
+      "dark": "Canvas: escuro"
+    },
+    "sheetAlwaysLight": "A folha é impressa em papel, sempre clara",
+    "exportDrawing": "Exportar o desenho",
+    "export": "Exportar",
+    "exportAs": "Exportar como",
+    "pathOfAHost": "caminho de um host",
+    "findHost": "Encontrar um host",
+    "allSites": "Todos os sites",
+    "sheetHint": "Uma lista A4 de todos os endereços registrados, para imprimir e deixar junto ao rack",
+    "drawingHint": "Somente leitura, desenhado a partir do inventário · clique em um nome para abri-lo",
+    "answer": {
+      "address": "endereço",
+      "network": "rede",
+      "gateway": "gateway",
+      "hops": "saltos até a Internet",
+      "vmOn": "Uma VM em {{node}}."
+    },
+    "loadFailed": "Não foi possível carregar o inventário",
+    "pickHost": "Escolha um host",
+    "pickHostHint": "O caminho dele até a Internet é desenhado aqui: os cabos, cada switch no caminho, o roteador, a WAN."
+  },
+  "canvas": {
+    "pngTooLarge": "O desenho é grande demais para exportar como PNG."
+  },
+  "scene": {
+    "internet": "Internet",
+    "madeWith": "Feito com IPMaze {{version}} · {{url}}",
+    "madeWithNoVersion": "Feito com IPMaze · {{url}}",
+    "fromInventory": "{{facts}} · somente leitura, a partir do inventário",
+    "nothingYet": "Nada registrado aqui ainda.",
+    "siteVpn": "VPN entre sites",
+    "siteVpnIps": "VPN entre sites\n{{ips}}",
+    "siteVpns_one": "{{count}} VPN entre sites",
+    "siteVpns_many": "{{count}} VPNs entre sites",
+    "siteVpns_other": "{{count}} VPNs entre sites",
+    "noVlan": "sem VLAN",
+    "cablingTitle": "Infraestrutura · cabeamento",
+    "logicalTitle": "Infraestrutura · lógica",
+    "applianceKind": {
+      "router": "roteador",
+      "switch": "switch",
+      "ap": "ap"
+    },
+    "hostKind": {
+      "physical": "físico",
+      "virtual": "virtual"
+    }
+  },
+  "cabling": {
+    "portPrefix": "p",
+    "portsInUse": "{{used}}/{{total}} portas em uso",
+    "panelAsDrawn": "painel como desenhado na página dele",
+    "notCabled": "não cabeado",
+    "wifiHead": "Wi-Fi {{ssids}} · {{n}}",
+    "roamsAcross": "{{ssid}} · em roaming entre {{aps}}",
+    "onWifi": "no Wi-Fi {{ssid}} · {{ap}}",
+    "noApRecorded": "nenhum AP registrado",
+    "noCable": "nenhum cabo registrado",
+    "vmsNodeNotDrawn": "VMs cujo nó não está desenhado aqui",
+    "cables_one": "{{count}} cabo",
+    "cables_many": "{{count}} cabos",
+    "cables_other": "{{count}} cabos",
+    "summary_one": "{{appliances}} · {{hosts}} — {{count}} cabeado com {{cables}}",
+    "summary_many": "{{appliances}} · {{hosts}} — {{count}} cabeados com {{cables}}",
+    "summary_other": "{{appliances}} · {{hosts}} — {{count}} cabeados com {{cables}}",
+    "summaryMulti_one": "{{appliances}} · {{hosts}} — {{count}} cabeado com {{cables}} ({{multi}} com mais de um)",
+    "summaryMulti_many": "{{appliances}} · {{hosts}} — {{count}} cabeados com {{cables}} ({{multi}} com mais de um)",
+    "summaryMulti_other": "{{appliances}} · {{hosts}} — {{count}} cabeados com {{cables}} ({{multi}} com mais de um)",
+    "legend": {
+      "toHost": "para um host",
+      "toAppliance": "para um equipamento",
+      "free": "livre",
+      "poe": "PoE",
+      "lag": "LAG",
+      "wan": "WAN",
+      "link": "equipamento ⇄ equipamento",
+      "linkLag": "equipamento ⇄ equipamento, LAG"
+    }
+  },
+  "logical": {
+    "gw": "gw {{gw}}",
+    "routedHere": "Redes roteadas aqui",
+    "routerNotRecorded": "Roteador não registrado",
+    "noRouterRecorded": "Nenhum roteador registrado",
+    "notCabledToRouter": "Não cabeado a um roteador"
+  },
+  "path": {
+    "noAddress": "sem endereço",
+    "dhcpOn": "DHCP · {{subnet}}",
+    "note": {
+      "nodeUnknown": "O nó atual é desconhecido, então não há cabo para seguir.",
+      "noCable": "Nenhum cabo registrado, então não há caminho para desenhar.",
+      "independent_one": "{{count}} caminho independente.",
+      "independent_many": "{{count}} caminhos independentes.",
+      "independent_other": "{{count}} caminhos independentes.",
+      "independentMeet_one": "{{count}} caminho independente, que encontra {{name}}.",
+      "independentMeet_many": "{{count}} caminhos independentes, que se encontram em {{name}}.",
+      "independentMeet_other": "{{count}} caminhos independentes, que se encontram em {{name}}.",
+      "chainBond": "{{chain}}, um bond de {{members}}",
+      "through": "Por {{chain}}",
+      "throughShare_one": "Por {{chain}}, {{n}} do seu {{count}} cabo",
+      "throughShare_many": "Por {{chain}}, {{n}} dos seus {{count}} cabos",
+      "throughShare_other": "Por {{chain}}, {{n}} dos seus {{count}} cabos",
+      "throughShareNode_one": "Por {{chain}}, {{n}} do {{count}} cabo do seu nó",
+      "throughShareNode_many": "Por {{chain}}, {{n}} dos {{count}} cabos do seu nó",
+      "throughShareNode_other": "Por {{chain}}, {{n}} dos {{count}} cabos do seu nó",
+      "links_one": "{{count}} link a partir dele",
+      "links_many": "{{count}} links a partir dele",
+      "links_other": "{{count}} links a partir dele",
+      "linksNode_one": "{{count}} link a partir do seu nó",
+      "linksNode_many": "{{count}} links a partir do seu nó",
+      "linksNode_other": "{{count}} links a partir do seu nó",
+      "linksBond_one": "{{count}} link a partir dele (um bond)",
+      "linksBond_many": "{{count}} links a partir dele (um bond)",
+      "linksBond_other": "{{count}} links a partir dele (um bond)",
+      "linksNodeBond_one": "{{count}} link a partir do seu nó (um bond)",
+      "linksNodeBond_many": "{{count}} links a partir do seu nó (um bond)",
+      "linksNodeBond_other": "{{count}} links a partir do seu nó (um bond)",
+      "whichCarries": "não está registrado qual deles leva o endereço",
+      "noRouterBeyond": "nenhum roteador registrado depois dele",
+      "end": "{{text}}."
+    },
+    "physicalNode": "físico · o nó em que ela roda",
+    "via": "via ",
+    "nodeCables_one": "{{count}} cabo: ",
+    "nodeCables_many": "{{count}} cabos: ",
+    "nodeCables_other": "{{count}} cabos: ",
+    "noneRecorded": "nenhum registrado",
+    "nics": "NICs: ",
+    "portsOnPath": "portas neste caminho: ",
+    "gateway": "gateway {{gw}}",
+    "gatewayVlan": "gateway {{gw}} · VLAN {{vlan}}",
+    "offPath": "{{cable}} · fora deste caminho",
+    "bondLinks_one": "bond · {{count}} link",
+    "bondLinks_many": "bond · {{count}} links",
+    "bondLinks_other": "bond · {{count}} links",
+    "lagLinks_one": "LAG · {{count}} link",
+    "lagLinks_many": "LAG · {{count}} links",
+    "lagLinks_other": "LAG · {{count}} links",
+    "links_one": "{{count}} link",
+    "links_many": "{{count}} links",
+    "links_other": "{{count}} links",
+    "toProvider": "para o provedor",
+    "title": "caminho de {{host}}"
+  },
+  "sheet": {
+    "onTheSheet": "Na folha",
+    "options": {
+      "vms": {
+        "label": "Máquinas virtuais",
+        "hint": "Listadas com o nó em que rodam."
+      },
+      "vips": {
+        "label": "VIPs",
+        "hint": "Endereços flutuantes, com o cluster."
+      },
+      "dhcp": {
+        "label": "Clientes DHCP",
+        "hint": "Só pelo nome: o servidor DHCP é dono do endereço deles."
+      },
+      "mac": {
+        "label": "Endereços MAC",
+        "hint": "Para recriar as reservas DHCP. Uma folha na parede é pública."
+      }
+    },
+    "summary_one": "<mono>{{count}}</mono> página A4 · <mono>{{rows}}</mono> endereços, rede por rede, em ordem de endereço. Na janela de impressão, escolha A4 e sem margens.",
+    "summary_many": "<mono>{{count}}</mono> páginas A4 · <mono>{{rows}}</mono> endereços, rede por rede, em ordem de endereço. Na janela de impressão, escolha A4 e sem margens.",
+    "summary_other": "<mono>{{count}}</mono> páginas A4 · <mono>{{rows}}</mono> endereços, rede por rede, em ordem de endereço. Na janela de impressão, escolha A4 e sem margens.",
+    "loadFailed": "Não foi possível carregar os endereços",
+    "noNetworks": "Nenhuma rede aqui",
+    "noNetworksHint": "A folha lista os endereços das redes de um site.",
+    "heading_one": "Endereços IP · {{count}} rede",
+    "heading_many": "Endereços IP · {{count}} redes",
+    "heading_other": "Endereços IP · {{count}} redes",
+    "headingCont_one": "Endereços IP · {{count}} rede · cont.",
+    "headingCont_many": "Endereços IP · {{count}} redes · cont.",
+    "headingCont_other": "Endereços IP · {{count}} redes · cont.",
+    "printed": "Impresso em <b>{{date}}</b>",
+    "pageOf": "Página {{n}} de {{of}}",
+    "scan": "Escaneie para abrir o site →",
+    "cont": "cont.",
+    "tags": {
+      "GW": "GW",
+      "RTR": "RTR",
+      "SW": "SW",
+      "AP": "AP",
+      "VIP": "VIP",
+      "VM": "VM",
+      "RES": "RES"
+    },
+    "legend": {
+      "GW": "gateway",
+      "RTR": "roteador",
+      "SW": "switch",
+      "AP": "access point",
+      "VIP": "flutuante",
+      "VM": "máquina virtual",
+      "RES": "reservado"
+    },
+    "strip": {
+      "routers_one": "Roteador",
+      "routers_many": "Roteadores",
+      "routers_other": "Roteadores",
+      "gateways_one": "Gateway",
+      "gateways_many": "Gateways",
+      "gateways_other": "Gateways",
+      "dns": "DNS",
+      "noRouter": "nenhum roteador registrado",
+      "wayOut": "Saída",
+      "nothing": "nenhum endereço público, roteador, gateway ou DNS registrado",
+      "open": "aberta",
+      "ghz": "{{bands}} GHz",
+      "speed": "{{down}} ↓ / {{up}} ↑ Mbit/s"
+    },
+    "net": {
+      "gw": "gw <b>{{gw}}</b>",
+      "noGateway": "sem gateway",
+      "dns": "DNS {{list}}",
+      "dhcp": "DHCP {{from}}–{{to}}",
+      "wifi": "Wi-Fi <b>{{ssid}}</b>",
+      "noAddress": "Nenhum endereço registrado"
+    },
+    "rows": {
+      "gateway": "gateway",
+      "reserved": "reservado",
+      "on": "em {{node}}",
+      "aNode": "um nó",
+      "anyOf_one": "qualquer um de {{count}} nó",
+      "anyOf_many": "qualquer um de {{count}} nós",
+      "anyOf_other": "qualquer um de {{count}} nós"
+    },
+    "onDhcp": "Em DHCP · {{n}}"
+  },
+  "printLabel": {
+    "title": "Imprimir etiqueta",
+    "size": "Tamanho da etiqueta",
+    "sizeLine": "{{w}} × {{h}} mm · {{hint}}",
+    "sizeHints": {
+      "brother": "Brother QL pré-cortada",
+      "dymo": "Dymo"
+    },
+    "onLabel": "Na etiqueta",
+    "qr": "QR code para esta página",
+    "help": "Impresso pelo navegador: escolha a impressora de etiquetas e este tamanho na janela de impressão. O QR code abre esta página."
+  }
+}

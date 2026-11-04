@@ -1,0 +1,69 @@
+{
+  "title": "Home",
+  "gaps_one": "{{count}} Eintrag ist unvollständig",
+  "gaps_other": "{{count}} Einträge sind unvollständig",
+  "counters": {
+    "notLoaded": "nicht geladen",
+    "siteVpns_one": "{{count}} Standort-VPN",
+    "siteVpns_other": "{{count}} Standort-VPNs",
+    "overlayRoutes_one": "{{count}} Overlay-Route",
+    "overlayRoutes_other": "{{count}} Overlay-Routen",
+    "full": "{{count}} voll",
+    "noneFull": "keins voll · am vollsten {{pct}} %",
+    "hostsLine": "{{physical}} physisch · {{vms}}",
+    "routers_one": "{{count}} Router",
+    "routers_other": "{{count}} Router",
+    "appliancesLine": "{{routers}} · {{sw}} SW · {{ap}} AP",
+    "vipsLine": "in {{networks}}",
+    "clients_one": "{{count}} Client erfasst",
+    "clients_other": "{{count}} Clients erfasst"
+  },
+  "failed": {
+    "line": "Laden fehlgeschlagen: {{what}}.",
+    "what": {
+      "totals": "Summen der Standorte",
+      "networks": "Netzwerke",
+      "usage": "Netzwerkauslastung",
+      "hosts": "Hosts",
+      "vips": "VIPs",
+      "wifi": "Wi-Fi",
+      "addressSpace": "Adressraum"
+    }
+  },
+  "space": {
+    "title": "Adressraum",
+    "vlan": "VLAN {{vlan}}",
+    "columnUsage": " — {{static}} statisch, {{leased}} DHCP-Clients, {{pool}} Leases frei, {{free}} frei von {{usable}}",
+    "noNetworks": "Keine Netzwerke",
+    "segments": {
+      "static": "statisch",
+      "leased": "DHCP-Clients",
+      "pool": "DHCP-Pool übrig",
+      "free": "frei"
+    },
+    "staticFree": "statische Adressen frei",
+    "leasesFree": "DHCP-Leases frei",
+    "noStatic_one": "{{count}} Netzwerk hat außerhalb des DHCP-Pools keine statische Adresse mehr",
+    "noStatic_other": "{{count}} Netzwerke haben außerhalb des DHCP-Pools keine statische Adresse mehr"
+  },
+  "sitesTable": {
+    "link": "Anbindung",
+    "tunnels": "Tunnel",
+    "hostsCell": "{{hosts}} · {{vms}} VM",
+    "appliancesCell": "{{total}} · {{sw}} SW · {{ap}} AP"
+  },
+  "roles": {
+    "unset": "Nicht gesetzt",
+    "title": "Was im Netzwerk ist",
+    "right": "Hosts nach Rolle"
+  },
+  "map": {
+    "nets_one": "{{count}} Netze",
+    "nets_other": "{{count}} Netze",
+    "yourNetwork": "Dein Netzwerk",
+    "zoomIn": "Vergrößern",
+    "zoomOut": "Verkleinern",
+    "legendVpn": "Standort-VPN",
+    "legendOverlay": "Overlay"
+  }
+}

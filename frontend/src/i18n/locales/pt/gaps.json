@@ -1,0 +1,64 @@
+{
+  "page": {
+    "loadError": "Não foi possível carregar o inventário",
+    "intro": "O que o inventário registra só pela metade. Nada aqui diz respeito à rede em si.",
+    "emptyTitle": "Nada a completar",
+    "emptyDescription": "Todo host, equipamento e Wi-Fi tem o que as outras páginas precisam.",
+    "showAll": "Mostrar todos os {{n}}"
+  },
+  "units": {
+    "macs_one": "{{count}} MAC",
+    "macs_many": "{{count}} MACs",
+    "macs_other": "{{count}} MACs",
+    "wifis_one": "{{count}} Wi-Fi",
+    "wifis_many": "{{count}} Wi-Fi",
+    "wifis_other": "{{count}} Wi-Fi"
+  },
+  "checks": {
+    "hostSite": {
+      "title": "Hosts sem site",
+      "why": "Ficam fora de toda visão por site: o Início, os sites, os escopos ?site=."
+    },
+    "vmPlacement": {
+      "title": "VMs sem nó",
+      "why": "Ninguém registrou onde elas rodam. Uma VM com nós mas sem nó atual não é uma lacuna."
+    },
+    "staticNoIp": {
+      "title": "Interfaces estáticas sem endereço",
+      "why": "Estática, mas sem IP: nada é reservado, publicado ou encontrado pelo endereço."
+    },
+    "hostNoAddress": {
+      "title": "Hosts sem endereço",
+      "why": "Sem IP estático e sem interface DHCP: o MazeDNS, os inventários e a busca por IP os ignoram."
+    },
+    "physicalUnconnected": {
+      "title": "Hosts físicos sem conexão",
+      "why": "Nenhum cabo e nenhum Wi-Fi registrado: a visão de cabeamento e o caminho param neles."
+    },
+    "sharedMac": {
+      "title": "Mesmo MAC em dois hosts",
+      "why": "Um MAC não é único no esquema, então um erro de copiar e colar nunca é recusado."
+    },
+    "applianceMgmt": {
+      "title": "Equipamentos sem IP de gerenciamento",
+      "why": "Não publicados, não encontrados pelo endereço."
+    },
+    "wifiNoSite": {
+      "title": "Wi-Fi que não chega a nenhum site",
+      "why": "Nenhuma rede o usa e nenhum AP o transmite: não aparece em nenhum site."
+    }
+  },
+  "detail": {
+    "noNetworkInterface": "nenhuma interface em uma rede",
+    "onlyOverlay": "só em uma rede overlay",
+    "networksAtSites_one": "redes em {{count}} site",
+    "networksAtSites_many": "redes em {{count}} sites",
+    "networksAtSites_other": "redes em {{count}} sites",
+    "noEligibleNode": "nenhum nó elegível",
+    "noInterfaces": "nenhuma interface registrada",
+    "noIpNoDhcp": "sem IP, sem DHCP",
+    "noCableNoWifi": "sem cabo, sem Wi-Fi",
+    "noManagementIp": "sem IP de gerenciamento",
+    "noNetworkNoAp": "sem rede, sem AP"
+  }
+}

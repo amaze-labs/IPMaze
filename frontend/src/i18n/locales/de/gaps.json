@@ -1,0 +1,61 @@
+{
+  "page": {
+    "loadError": "Das Inventar konnte nicht geladen werden",
+    "intro": "Was das Inventar nur halb erfasst. Hier geht es nie um das Netzwerk selbst.",
+    "emptyTitle": "Nichts zu ergänzen",
+    "emptyDescription": "Jeder Host, jedes Netzwerkgerät und jedes Wi-Fi hat, was die anderen Seiten brauchen.",
+    "showAll": "Alle {{n}} anzeigen"
+  },
+  "units": {
+    "macs_one": "{{count}} MAC",
+    "macs_other": "{{count}} MACs",
+    "wifis_one": "{{count}} Wi-Fi",
+    "wifis_other": "{{count}} Wi-Fi"
+  },
+  "checks": {
+    "hostSite": {
+      "title": "Hosts ohne Standort",
+      "why": "Fehlen in jeder Ansicht pro Standort: Home, Standorte, die ?site=-Filter."
+    },
+    "vmPlacement": {
+      "title": "VMs ohne Knoten",
+      "why": "Niemand hat erfasst, wo sie laufen. Eine VM mit Knoten, aber ohne aktuellen, ist keine Lücke."
+    },
+    "staticNoIp": {
+      "title": "Statische Schnittstellen ohne Adresse",
+      "why": "Statisch, aber ohne IP: nichts wird reserviert, veröffentlicht oder per Adresse gefunden."
+    },
+    "hostNoAddress": {
+      "title": "Hosts ohne Adresse",
+      "why": "Keine statische IP und keine DHCP-Schnittstelle: MazeDNS, die Inventare und die Suche nach IP überspringen sie."
+    },
+    "physicalUnconnected": {
+      "title": "Physische Hosts ohne Verbindung",
+      "why": "Kein Kabel und kein Wi-Fi erfasst: Verkabelungsansicht und Pfad enden bei ihnen."
+    },
+    "sharedMac": {
+      "title": "Gleiche MAC auf zwei Hosts",
+      "why": "Eine MAC ist im Schema nicht eindeutig, ein Copy-and-paste-Fehler wird also nie abgelehnt."
+    },
+    "applianceMgmt": {
+      "title": "Netzwerkgeräte ohne Management-IP",
+      "why": "Nicht veröffentlicht, nicht per Adresse auffindbar."
+    },
+    "wifiNoSite": {
+      "title": "Wi-Fi ohne Standort",
+      "why": "Kein Netzwerk nutzt es und kein AP sendet es: es erscheint an keinem Standort."
+    }
+  },
+  "detail": {
+    "noNetworkInterface": "keine Schnittstelle in einem Netzwerk",
+    "onlyOverlay": "nur in einem Overlay-Netzwerk",
+    "networksAtSites_one": "Netzwerke an {{count}} Standort",
+    "networksAtSites_other": "Netzwerke an {{count}} Standorten",
+    "noEligibleNode": "kein zulässiger Knoten",
+    "noInterfaces": "keine Schnittstellen erfasst",
+    "noIpNoDhcp": "keine IP, kein DHCP",
+    "noCableNoWifi": "kein Kabel, kein Wi-Fi",
+    "noManagementIp": "keine Management-IP",
+    "noNetworkNoAp": "kein Netzwerk, kein AP"
+  }
+}

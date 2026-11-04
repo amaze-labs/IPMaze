@@ -1,0 +1,114 @@
+{
+  "errors": {
+    "unknown": "Erro desconhecido",
+    "unauthorized": "Não autorizado",
+    "requestFailed": "A requisição falhou com status {{status}}"
+  },
+  "auth": {
+    "passwordLoginOidc": "O login com senha não está disponível no modo OIDC",
+    "registrationOidc": "O cadastro não está disponível no modo OIDC"
+  },
+  "offline": {
+    "banner": "Não foi possível acessar o IPMaze: exibindo a cópia salva neste dispositivo. As alterações precisam de conexão.",
+    "bannerAge": "Não foi possível acessar o IPMaze: exibindo a cópia salva neste dispositivo<mono> {{ago}}</mono>. As alterações precisam de conexão."
+  },
+  "shell": {
+    "openMenu": "Abrir menu",
+    "home": "Início do IPMaze",
+    "logoAlt": "Logo do IPMaze",
+    "openSearch": "Abrir a pesquisa global",
+    "closeMenu": "Fechar menu"
+  },
+  "sidebar": {
+    "inventory": "Inventário",
+    "anonymous": "anônimo",
+    "openSettings": "Abrir configurações — conectado como {{user}}"
+  },
+  "roles": {
+    "admin": "Admin",
+    "manager": "Manager",
+    "viewer": "Viewer"
+  },
+  "tenantSwitcher": {
+    "switch": "Trocar de espaço de trabalho",
+    "manage": "Gerenciar espaço de trabalho",
+    "create": "Criar espaço de trabalho"
+  },
+  "form": {
+    "optional": "(opcional)"
+  },
+  "createTenant": {
+    "title": "Novo espaço de trabalho",
+    "context": "Um espaço de trabalho compartilhado para o qual você pode convidar outras pessoas. Você será o primeiro admin."
+  },
+  "convertTenant": {
+    "title": "Converter em espaço de trabalho compartilhado",
+    "context": "Seu espaço de trabalho pessoal",
+    "body": "Move <b>todos</b> os seus sites, redes, Wi-Fi, hosts, interfaces, etiquetas e clusters pessoais para um novo espaço de trabalho compartilhado, do qual você será o admin. Seu espaço de trabalho pessoal ficará vazio."
+  },
+  "noMatches": {
+    "title": "Sem {{plural}} correspondentes",
+    "clear": "Limpar filtros"
+  },
+  "notFound": {
+    "title": "Não encontrado: {{what}}",
+    "copy": "Pode ter sido excluído, estar fora do escopo atual, ou o link está desatualizado."
+  },
+  "errorBoundary": {
+    "title": "Algo deu errado",
+    "body": "A página travou. Você pode tentar de novo ou recarregar o IPMaze inteiro se o erro continuar aparecendo.",
+    "reload": "Recarregar"
+  },
+  "timestamps": {
+    "created": "Criado",
+    "updated": "Atualizado"
+  },
+  "copy": {
+    "copied": "Copiado para a área de transferência",
+    "clickToCopy": "Clique para copiar",
+    "clickToCopyKind": "Clique para copiar {{kind}}",
+    "value": "valor",
+    "copyKind": "Copiar {{kind}}",
+    "copyKindValue": "Copiar {{kind}} {{value}}",
+    "kindCopied": "Copiado: {{kind}}",
+    "id": "id"
+  },
+  "search": {
+    "trigger": "Digite <kbd>/</kbd> para pesquisar",
+    "title": "Pesquisa global",
+    "placeholder": "Pesquisar nomes, endereços, descrições…",
+    "close": "Fechar pesquisa",
+    "noMatches": "Nenhum resultado.",
+    "startTyping": "Comece a digitar para pesquisar.",
+    "navigate": "navegar",
+    "open": "abrir",
+    "results_one": "{{count}} resultado",
+    "results_many": "{{count}} resultados",
+    "results_other": "{{count}} resultados",
+    "wifis": "Wi-Fi",
+    "ownsIn": "possui <mono>{{ip}}</mono> · em <mono>{{subnet}}</mono>",
+    "ownsPublicSubnet": "possui <mono>{{ip}}</mono> · sua sub-rede pública",
+    "ownsPublicIp": "possui <mono>{{ip}}</mono> · seu IP público",
+    "holds": "contém <mono>{{ip}}</mono>",
+    "holdsVlan": "contém <mono>{{ip}}</mono> · VLAN {{vlan}}",
+    "vlan": "VLAN {{vlan}}",
+    "gateway": "gw <mono>{{gateway}}</mono>",
+    "noManagementIp": "sem IP de gerenciamento",
+    "hostKinds": {
+      "physical": "físico",
+      "virtual": "virtual"
+    }
+  },
+  "readOnly": "Somente leitura (função viewer)",
+  "picker": {
+    "createNew": "Criar novo",
+    "noItems": "Nenhum item disponível",
+    "allSelected": "Todos os itens selecionados",
+    "noMatches": "Nenhum resultado"
+  },
+  "reorder": {
+    "up": "Mover {{name}} para cima",
+    "down": "Mover {{name}} para baixo",
+    "drag": "Arraste para reordenar"
+  }
+}
