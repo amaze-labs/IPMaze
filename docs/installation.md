@@ -124,8 +124,8 @@ settings matter:
    log (`docker compose logs ipmaze`): it must show your browser's address,
    not the proxy's.
 3. **`PUBLIC_BASE_URL`** (`https://ipmaze.example.com`) if you turn on
-   password recovery and the proxy doesn't forward `X-Forwarded-Host`: it is
-   the address used in the emailed links.
+   password recovery: it is the address used in the emailed links, and email
+   stays off without it.
 
 The web app and the API share one origin, so no CORS setting is needed.
 `CORS_ALLOWED_ORIGINS` is only for a web app served from another origin.

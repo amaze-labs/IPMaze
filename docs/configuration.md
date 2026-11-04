@@ -30,7 +30,7 @@ Booleans are `true` / `false`.
 | Variable | Default | |
 | --- | --- | --- |
 | `FORWARDED_ALLOW_IPS` | `127.0.0.1` | Addresses or CIDRs trusted to set `X-Forwarded-For` / `-Proto`: your reverse proxy as the container sees it. See [Behind a reverse proxy](installation.md#behind-a-reverse-proxy). Never `*` on a reachable instance. |
-| `PUBLIC_BASE_URL` | the request's origin | Public address of the app (`https://ipmaze.example.com`), used in emailed links. Needed only when the proxy doesn't forward `X-Forwarded-Host`. |
+| `PUBLIC_BASE_URL` | empty | Public address of the app (`https://ipmaze.example.com`), used in emailed links. **Required with `SMTP_HOST`**: links are never built from the request's address, which a caller can forge. |
 | `CORS_ALLOWED_ORIGINS` | empty in the image | Comma-separated origins allowed to call the API from a browser. Only for a web app served from a different origin; leave empty otherwise. |
 
 ## Sessions and cookies
@@ -53,13 +53,15 @@ Booleans are `true` / `false`.
 
 ## Password recovery (SMTP)
 
-Off until `SMTP_HOST` is set. Then local users get a "Forgot password?" link
-on the login page and receive a single-use reset link valid 30 minutes. See
+Off until `SMTP_HOST` **and** [`PUBLIC_BASE_URL`](#network-and-proxy) are set.
+Then local users get a "Forgot password?" link on the login page and receive a
+single-use reset link valid 30 minutes. With `SMTP_HOST` alone the feature
+stays off and the startup log says `PUBLIC_BASE_URL` is missing. See
 [Password recovery](authentication.md#password-recovery).
 
 | Variable | Default | |
 | --- | --- | --- |
-| `SMTP_HOST` | empty | SMTP server. Setting it turns the feature on. |
+| `SMTP_HOST` | empty | SMTP server. Setting it, with `PUBLIC_BASE_URL`, turns the feature on. |
 | `SMTP_PORT` | `587` | |
 | `SMTP_USERNAME` / `SMTP_PASSWORD` | empty | If the server needs authentication. |
 | `SMTP_STARTTLS` | `true` | STARTTLS, the usual choice on port 587. |

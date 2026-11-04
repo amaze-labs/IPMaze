@@ -42,12 +42,16 @@ asks for a 6-digit code, or a recovery code in its place.
 
 ## Password recovery
 
-Set the `SMTP_*` variables ([Configuration](configuration.md#password-recovery-smtp))
-and the login page gets a "Forgot password?" link. A local user enters their
+Set the `SMTP_*` variables and `PUBLIC_BASE_URL`
+([Configuration](configuration.md#password-recovery-smtp)) and the login page
+gets a "Forgot password?" link. A local user enters their
 username or email and receives a link that works once, for 30 minutes. The
 page answers the same whether or not the account exists, so it can't be used
 to find out who has one. A reset signs out every session of the account;
-two-factor stays on.
+two-factor stays on. The link always points at `PUBLIC_BASE_URL`, never at the
+address the request came in on: otherwise anyone could ask for a reset of your
+account with a forged `Host` and get a genuine email sending your link to
+their server.
 
 Because the link goes to the account's email, changing that email asks for
 the current password, and so does deleting the account (`DELETE /api/users/me`
