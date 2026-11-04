@@ -58,7 +58,7 @@
     "right": "hosts by role"
   },
   "map": {
-    "nets_one": "{{count}} nets",
+    "nets_one": "{{count}} net",
     "nets_other": "{{count}} nets",
     "yourNetwork": "Your network",
     "zoomIn": "Zoom in",

@@ -336,7 +336,7 @@
     "noBond": "No bond",
     "title": "Connect bond",
     "peer": "Peer bond",
-    "peerDescription_one": "{{count}} members · {{mode}}",
+    "peerDescription_one": "{{count}} member · {{mode}}",
     "peerDescription_other": "{{count}} members · {{mode}}",
     "placeholder": "Select a bond to cable to",
     "empty": "No compatible bonds",

@@ -191,7 +191,7 @@
       "table": "Table"
     },
     "loadError": "Couldn't load the history: {{error}}",
-    "summary_one": "<mono>{{count}}</mono> runs · median <median>{{down}}↓ {{up}}↑</median>",
+    "summary_one": "<mono>{{count}}</mono> run · median <median>{{down}}↓ {{up}}↑</median>",
     "summary_other": "<mono>{{count}}</mono> runs · median <median>{{down}}↓ {{up}}↑</median>",
     "gaps_one": "· <mono>{{count}}</mono> gap in reporting",
     "gaps_other": "· <mono>{{count}}</mono> gaps in reporting",
@@ -247,11 +247,11 @@
     "hostsSub": "{{physical}} physical · {{vms}}",
     "kindCount": {
       "router_one": "{{count}} router",
-      "router_other": "{{count}} router",
+      "router_other": "{{count}} routers",
       "switch_one": "{{count}} switch",
-      "switch_other": "{{count}} switch",
+      "switch_other": "{{count}} switches",
       "ap_one": "{{count}} AP",
-      "ap_other": "{{count}} AP"
+      "ap_other": "{{count}} APs"
     },
     "kind": {
       "router": "router",

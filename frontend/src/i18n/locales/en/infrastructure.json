@@ -107,7 +107,7 @@
     "note": {
       "nodeUnknown": "Its current node is unknown, so there is no cable to follow.",
       "noCable": "No cable recorded for it, so there is no path to draw.",
-      "independent_one": "{{count}} independent paths.",
+      "independent_one": "{{count}} independent path.",
       "independent_other": "{{count}} independent paths.",
       "independentMeet_one": "{{count}} independent paths, they meet at {{name}}.",
       "independentMeet_other": "{{count}} independent paths, they meet at {{name}}.",
