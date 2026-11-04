@@ -8,6 +8,7 @@ import {
 } from "react";
 import { apiFetch, ApiError } from "@/api/client";
 import { forgetAll } from "@/api/offlineCache";
+import { applyAccountLanguage } from "@/i18n";
 import { User, UserSchema } from "@/api/schemas";
 import { AuthConfig, getAuthConfig } from "@/api/endpoints/auth";
 import { verifyMfaLogin } from "@/api/endpoints/mfa";
@@ -108,6 +109,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     window.addEventListener("ipmaze:unauthorized", onUnauthorized);
     return () => window.removeEventListener("ipmaze:unauthorized", onUnauthorized);
   }, [refresh]);
+
+  // The account's language wins over the browser's (#330); null clears the
+  // mirror so the browser's applies again.
+  const accountLanguage = user?.language;
+  useEffect(() => {
+    if (user) void applyAccountLanguage(accountLanguage);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.id, accountLanguage]);
 
   const login = useCallback(
     async (username: string, password: string) => {

@@ -438,6 +438,17 @@ def build_gravatar_url(email: Optional[str], size: int = 128) -> Optional[str]:
 # USER
 # =====================================================================
 
+# The UI's languages (#330), a CLOSED set: the SPA ships one catalog per
+# entry (frontend/src/i18n). NULL on the account = follow the browser.
+UI_LANGUAGES = ("en", "it", "de", "fr", "es")
+
+
+def _validate_ui_language(v):
+    if v is not None and v not in UI_LANGUAGES:
+        raise ValueError(f"language must be one of {list(UI_LANGUAGES)} or null")
+    return v
+
+
 class UserBase(SQLModel):
     username: str = Field(unique=True, index=True, max_length=USERNAME_MAX)
     full_name: Optional[str] = Field(default=None, max_length=NAME_MAX)
@@ -483,6 +494,8 @@ class User(UserBase, table=True):
     hide_personal_workspace: bool = Field(
         default=False, nullable=False, sa_column_kwargs={"server_default": "0"}
     )
+    # The UI language (#330), one of UI_LANGUAGES; NULL = the browser's.
+    language: Optional[str] = Field(default=None, max_length=8)
     # Session revocation epoch. The current value is embedded in every JWT
     # as the "sv" claim; verify_jwt rejects cookies whose claim doesn't
     # match the row. Incrementing it (password change, POST
@@ -526,6 +539,7 @@ class UserRead(UserBase):
     # otherwise (hiding a workspace with data in it would lose it from view).
     personal_workspace_empty: bool = True
     mfa_enabled: bool = False
+    language: Optional[str] = None
     created_at: datetime
     updated_at: datetime
 
@@ -539,6 +553,8 @@ class UserUpdate(SQLModel):
     avatar_base64: Optional[str] = None
     default_tenant_id: Optional[UUID] = None
     hide_personal_workspace: Optional[bool] = None
+    # null = follow the browser (an explicit null clears it).
+    language: Optional[str] = None
     # Re-authentication, never stored (#306): a local account changing its
     # email sends its current password with it.
     current_password: Optional[str] = Field(default=None, max_length=PASSWORD_MAX)
@@ -552,6 +568,11 @@ class UserUpdate(SQLModel):
     @classmethod
     def _validate_avatar(cls, v):
         return _normalize_avatar_base64(v)
+
+    @field_validator("language")
+    @classmethod
+    def _validate_language(cls, v):
+        return _validate_ui_language(v)
 
 
 # =====================================================================

@@ -135,6 +135,7 @@ def _to_user_read(session: Session, user: User) -> UserRead:
         ),
         personal_workspace_empty=personal_empty,
         mfa_enabled=user.mfa_enabled,
+        language=user.language,
         created_at=user.created_at,
         updated_at=user.updated_at,
     )

@@ -1,0 +1,43 @@
+// The English catalogs (#330): the source language, bundled with the app and
+// the shape every other language is typed against (`i18next.d.ts`). One
+// namespace per area of the UI; a new area gets a new file here AND in
+// NAMESPACES (index.ts). The other languages load on demand (index.ts).
+
+import appliances from "./locales/en/appliances.json";
+import auth from "./locales/en/auth.json";
+import clusters from "./locales/en/clusters.json";
+import common from "./locales/en/common.json";
+import gaps from "./locales/en/gaps.json";
+import home from "./locales/en/home.json";
+import hosts from "./locales/en/hosts.json";
+import infrastructure from "./locales/en/infrastructure.json";
+import labels from "./locales/en/labels.json";
+import layout from "./locales/en/layout.json";
+import networks from "./locales/en/networks.json";
+import settings from "./locales/en/settings.json";
+import sites from "./locales/en/sites.json";
+import tenants from "./locales/en/tenants.json";
+import vips from "./locales/en/vips.json";
+import wifis from "./locales/en/wifis.json";
+
+export const en = {
+  appliances,
+  auth,
+  clusters,
+  common,
+  gaps,
+  home,
+  hosts,
+  infrastructure,
+  labels,
+  layout,
+  networks,
+  settings,
+  sites,
+  tenants,
+  vips,
+  wifis,
+} as const;
+
+export type Namespace = keyof typeof en;
+export const NAMESPACES = Object.keys(en) as Namespace[];

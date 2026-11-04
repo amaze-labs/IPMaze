@@ -230,6 +230,8 @@ export const UserSchema = z.object({
   // already says false while Personal holds a row or has no default tenant.
   // `catch` keeps an older backend (no field) parsing.
   hide_personal_workspace: z.boolean().catch(false),
+  // The account's UI language (#330); null = the browser's.
+  language: z.string().nullable().catch(null),
   personal_workspace_empty: z.boolean().catch(true),
   // Two-factor authentication (local users). `catch` keeps an older
   // backend (no flag in the payload) parsing.

@@ -74,6 +74,10 @@ export default defineConfig({
         ],
         // Excalidraw's chunks and fonts: network-only (see LAZY_ONLY above).
         globIgnores: ["assets/x/**", "excalidraw/**"],
+        // The main chunk is ~2.1 MB (HeroUI + React Aria + i18next, #330);
+        // workbox skips anything over its 2 MiB default, and a skipped main
+        // chunk means no app offline at all. Raise it with the chunk.
+        maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
         navigateFallback: "/index.html",
         navigateFallbackAllowlist: [
           /^\/(\?|$)/,

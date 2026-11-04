@@ -17,6 +17,8 @@ import { TenantProvider } from "./auth/TenantContext";
 import { ThemeProvider } from "./theme/ThemeContext";
 import { ErrorBoundary } from "./components/common/ErrorBoundary";
 import { mutationCache } from "./lib/mutationErrors";
+import { initI18n } from "./i18n";
+import { LanguageRoot } from "./i18n/LanguageRoot";
 
 // Service worker registration. `registerType: "prompt"` in vite.config.ts:
 // a newer build installs in the background and WAITS, the plugin fires
@@ -94,7 +96,9 @@ const queryClient = new QueryClient({
   },
 });
 
-ReactDOM.createRoot(document.getElementById("root")!).render(
+// The language is applied before the first paint (#330), so a page never
+// flashes English first.
+void initI18n().finally(() => ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
     <ThemeProvider>
       <ErrorBoundary>
@@ -102,7 +106,9 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
           <BrowserRouter>
             <AuthProvider>
               <TenantProvider>
-                <App />
+                <LanguageRoot>
+                  <App />
+                </LanguageRoot>
                 <Toast.Provider placement="bottom end" />
               </TenantProvider>
             </AuthProvider>
@@ -111,4 +117,4 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
       </ErrorBoundary>
     </ThemeProvider>
   </React.StrictMode>
-);
+));

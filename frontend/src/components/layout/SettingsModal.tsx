@@ -34,6 +34,7 @@ import { exportAll, importAll } from "@/api/endpoints/transfer";
 import { deletePersonalWorkspace } from "@/api/endpoints/workspace";
 import { ConvertToTenantModal } from "@/components/layout/ConvertToTenantModal";
 import { ApiTokensSection } from "@/components/settings/ApiTokensSection";
+import { LanguageSection } from "@/components/settings/LanguageSection";
 import { MfaSection } from "@/components/settings/MfaSection";
 import {
   type SettingsTab,
@@ -1035,6 +1036,7 @@ export function SettingsModal({
 
                 {/* ========================= APPEARANCE ========================= */}
                 <SettingsPanel id="appearance">
+                  <LanguageSection />
                   {/* Theme ---------------------------------------------- */}
                   <ModalSection title="Theme">
                     <div className="flex flex-wrap items-center justify-between gap-3">
