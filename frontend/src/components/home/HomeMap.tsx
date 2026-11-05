@@ -348,7 +348,8 @@ export function HomeMap({ sites, vpns, overlays, hosts }: HomeMapProps) {
   const nameOf = (s: MapSite) => (s.emoji ? `${s.emoji} ${s.name}` : s.name);
   const kmText = (km: number) => t("map.km", { km: Math.round(km).toLocaleString(locale()) });
 
-  const names = sites.map((s) => (s.emoji ? `${s.emoji} ${s.name}` : s.name));
+  // The card names the busiest sites first: past three, the rest are "+N".
+  const names = [...sites].sort((a, b) => (b.hosts ?? 0) - (a.hosts ?? 0)).map(nameOf);
   const btn =
     "flex h-8 w-8 items-center justify-center text-default-500 hover:bg-content2 hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary/60";
 
