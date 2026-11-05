@@ -219,6 +219,11 @@ def create_host(
     session: Session = Depends(get_session),
     ctx: RequestContext = Depends(get_context),
 ):
+    """Create a host; its interfaces are separate (`POST /api/interfaces`).
+    `kind` is `physical` or `virtual`. Only a virtual host has parents:
+    `parent_host_ids` lists the physical nodes it may run on (all in one
+    cluster), `parent_host_id` the current one, optional — leave it empty
+    when it is not known. `cluster_id` is what the host itself runs."""
     require_write(ctx)
 
     # Verify all labels exist and are in scope before inserting anything.

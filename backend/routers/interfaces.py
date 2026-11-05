@@ -28,6 +28,11 @@ def create_interface(
     session: Session = Depends(get_session),
     ctx: RequestContext = Depends(get_context),
 ):
+    """Add an interface to a host. `addressing` is `static` (an `ip` inside
+    `network_id`), `dhcp` (a network, no `ip`) or `none` (no `ip`); omitted, it
+    is inferred from `ip`. An address is unique in its network (409
+    `ip_used_by_*`) and may not be the gateway. A connection is a cable or a
+    Wi-Fi (`wifi_id`, the network must be one of that Wi-Fi's), never both."""
     require_write(ctx)
     scoped_get(session, Host, interface.host_id, ctx, "host_not_found")
 

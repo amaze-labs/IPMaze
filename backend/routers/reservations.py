@@ -37,6 +37,9 @@ def create_reservation(
     session: Session = Depends(get_session),
     ctx: RequestContext = Depends(get_context),
 ):
+    """Hold an address of a network with a note and no owner: `next-ip` skips
+    it and the network's addresses list it. 409 when something already holds
+    the address."""
     require_write(ctx)
     network = scoped_get(session, Network, body.network_id, ctx, "network_not_found")
     validate_ip_in_network(body.ip, network)

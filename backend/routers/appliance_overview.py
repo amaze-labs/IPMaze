@@ -155,6 +155,9 @@ def read_appliances_overview(
 ):
     # Every in-scope appliance and port, once: the targets, but also the far
     # end of a cable, which can sit outside an `?appliance_id=` filter.
+    """Every appliance with its management address, ports (and what each is
+    cabled to), bonds, front panel and Wi-Fis; an AP also lists its Wi-Fi
+    clients. `appliance_id` narrows it to one."""
     appliances = {
         a.id: a for a in session.exec(scope_list(select(NetworkAppliance), NetworkAppliance, ctx)).all()
     }

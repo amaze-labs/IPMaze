@@ -131,6 +131,9 @@ def get_topology(
     session: Session = Depends(get_session),
     ctx: RequestContext = Depends(get_context),
 ) -> TopoResponse:
+    """The workspace as a graph: `nodes` (site, network, appliance, host, vip,
+    overlay — ids are `<type>:<uuid>`) and `edges` (cable, membership,
+    containment, vpn). Filter by `site_id` OR `network_id`, not both (422)."""
     if site_id is not None and network_id is not None:
         raise api_error("topology_scope_exclusive")
 

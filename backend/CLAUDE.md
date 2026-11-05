@@ -51,6 +51,7 @@ Rules for the FastAPI app (`backend/`). The root `CLAUDE.md` (stack, working rul
 
 ## Gotchas
 
+- A route function's name IS its public `operationId` (`generate_unique_id_function` in `main.py`, #338): keep it unique across every router (`tests/test_openapi.py`, which doesn't see the OIDC router — mind it there too) and don't rename one casually, a generated client calls it by that name. A route whose behaviour the path doesn't say gets a docstring: it is the operation's description in `/docs`.
 - `GET /api/hosts/overview` lives in its own router (`routers/host_overview.py`) that must be included before `hosts.router` in `main.py` — the other order sends `/api/hosts/overview` to the UUID-typed `/api/hosts/{host_id}` and answers 422.
 - `GET /api/sites/overview` (`routers/site_overview.py`) likewise must be included before `sites.router`, for the same reason with `/api/sites/{site_id}`.
 - The OIDC router is mounted only when `AUTH_MODE=oidc`. `auth_config` is materialised at import time → switching mode requires a full process restart.

@@ -219,6 +219,8 @@ def register(
     http_request: Request,
     session: Session = Depends(get_session),
 ) -> dict:
+    """Create a local account (403 when registration is disabled or in OIDC
+    mode). It does not sign in: `POST /api/login` follows."""
     _reject_in_oidc_mode("registration_managed_by_idp")
     if not REGISTRATION_ENABLED:
         raise api_error("registration_disabled")
@@ -248,6 +250,10 @@ def login(
     http_request: Request,
     session: Session = Depends(get_session),
 ) -> dict:
+    """Password sign-in for the web app: sets the `access_token` session
+    cookie, which is never accepted as a bearer token — a script uses an API
+    token instead. With two-factor on it sets no session and answers
+    `{"mfa_required": true}`; `POST /api/login/mfa` completes it."""
     _reject_in_oidc_mode("password_login_disabled")
     # Two buckets: per client IP (one box spraying many accounts) and per
     # username across IPs (a distributed spray against one account). Both

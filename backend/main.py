@@ -202,8 +202,59 @@ async def lifespan(app: FastAPI):
 # and the OpenAPI schema endpoint entirely.
 _DOCS_ENABLED = os.getenv("DOCS_ENABLED", "true").lower() == "true"
 
+_API_DESCRIPTION = """\
+IP address management for homelabs and small networks: sites, networks,
+hosts and their interfaces, appliances and their ports, Wi-Fis, overlays.
+
+Authenticate with `Authorization: Bearer ipmz_…` (a personal API token) or
+`ipmzt_…` (a workspace's service token); add `X-Tenant-ID` to reach a shared
+workspace with a personal token. A `PUT` is a partial update: an omitted
+field is left as it is, `null` clears an optional one. Errors carry a
+stable `code`.
+
+**New here, or an AI agent?** Read [`/llms.txt`](/llms.txt) first: a short
+primer on authentication, the useful reads and the rules a write must respect.
+"""
+
+# One line per tag, in the order /docs shows them. Domain rules live in
+# llms.txt, not here — don't write them twice.
+_OPENAPI_TAGS = [
+    {"name": "sites", "description": "Physical locations. A site owns its networks; `/api/sites/overview` is the joined read."},
+    {"name": "networks", "description": "IPv4 subnets of a site: usage, next free address, every allocated address."},
+    {"name": "reservations", "description": "Addresses held in a network without an owner, so `next-ip` skips them."},
+    {"name": "hosts", "description": "Servers, VMs, devices. `/api/hosts/overview` returns every host with its interfaces in one call."},
+    {"name": "interfaces", "description": "A host's NICs: address, network, addressing mode, cable or Wi-Fi."},
+    {"name": "host-links", "description": "Host-to-host cables and VM-interface → bridge attachments."},
+    {"name": "bonds", "description": "Link aggregation of host interfaces or appliance ports."},
+    {"name": "vips", "description": "Floating addresses (CARP / VRRP / keepalived) shared by several hosts."},
+    {"name": "clusters", "description": "What a group of hosts runs (k8s, Proxmox VE, …)."},
+    {"name": "labels", "description": "Free tags on hosts; also select hosts for the inventory exports."},
+    {"name": "appliances", "description": "Switches, routers, APs, patch panels: ports, front panel, cables."},
+    {"name": "wifis", "description": "SSIDs, the networks they carry and the APs that broadcast them."},
+    {"name": "site-vpns", "description": "Site-to-site tunnels."},
+    {"name": "overlays", "description": "Mesh / hub-and-spoke overlay networks (filled by integrations): members and routes."},
+    {"name": "topology", "description": "The graph of the workspace as nodes and edges."},
+    {"name": "inventory", "description": "Ansible inventory and ssh_config generated from labelled hosts."},
+    {"name": "transfer", "description": "Export and import of a whole workspace as one JSON document."},
+    {"name": "metrics", "description": "Prometheus scrape of the workspace."},
+    {"name": "tenants", "description": "Shared workspaces: members, roles, service tokens, audit log."},
+    {"name": "workspace", "description": "Personal workspace: wipe, convert to or from a shared one."},
+    {"name": "users", "description": "Accounts, sign-in, API tokens, two-factor."},
+    {"name": "auth", "description": "Sign-in configuration, password policy and reset, OIDC."},
+    {"name": "ui", "description": "Settings the web app reads."},
+    {"name": "health", "description": "Liveness probe and version."},
+]
+
 app = FastAPI(
     title="IPMaze API",
+    version=APP_VERSION or "dev",
+    description=_API_DESCRIPTION,
+    openapi_tags=_OPENAPI_TAGS,
+    # operationId = the route function's name (`read_hosts_overview`), not
+    # FastAPI's `read_hosts_overview_api_hosts_overview_get`: clients and
+    # tool generators name their methods after it. So route function names
+    # are unique across routers (tests/test_openapi.py).
+    generate_unique_id_function=lambda route: route.name,
     lifespan=lifespan,
     docs_url="/docs" if _DOCS_ENABLED else None,
     redoc_url="/redoc" if _DOCS_ENABLED else None,
@@ -654,7 +705,7 @@ if _STATIC_DIR:
         # 404 through here instead of returning the API's own error).
         index_html = static_path / "index.html"
 
-        @app.get("/{full_path:path}")
+        @app.get("/{full_path:path}", include_in_schema=False)
         async def _spa_fallback(full_path: str):
             # `full_path` is the URL path WITHOUT the leading slash:
             #   /api          -> "api"

@@ -161,6 +161,10 @@ def read_hosts_overview(
     # Every in-scope host, once: the target rows, but also the names of the
     # far ends (cabled peer, bridge node, guests) — those can sit outside a
     # `?host_id=` filter while still being in scope.
+    """Every host with its interfaces (address, network, addressing, cable or
+    Wi-Fi, a display `label` for an unnamed one), bonds, labels, cluster, site
+    and HA placement (`parent_host_ids`, `guest_ids`) in one call — the read
+    that answers "what is on my network". `host_id` narrows it to one host."""
     all_hosts = {h.id: h for h in session.exec(scope_list(select(Host), Host, ctx)).all()}
     if host_id is not None:
         if host_id not in all_hosts:

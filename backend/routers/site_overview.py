@@ -116,6 +116,9 @@ def read_sites_overview(
     session: Session = Depends(get_session),
     ctx: RequestContext = Depends(get_context),
 ):
+    """Per site: networks (and how many are full), usable / allocated / free
+    addresses with the DHCP pool counted apart, hosts physical and virtual,
+    clusters, appliances, VPNs and overlay routes. `site_id` narrows it to one."""
     sites = {s.id: s for s in session.exec(scope_list(select(Site), Site, ctx)).all()}
     if site_id is not None:
         if site_id not in sites:

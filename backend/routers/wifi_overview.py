@@ -89,6 +89,8 @@ def read_wifis_overview(
     session: Session = Depends(get_session),
     ctx: RequestContext = Depends(get_context),
 ):
+    """Per Wi-Fi: the sites it is broadcast at, its networks, the APs that
+    broadcast it and the interfaces connected to it. `wifi_id` narrows it to one."""
     wifis = {w.id: w for w in session.exec(scope_list(select(Wifi), Wifi, ctx)).all()}
     if wifi_id is not None:
         if wifi_id not in wifis:
