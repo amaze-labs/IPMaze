@@ -1,0 +1,59 @@
+# IPMaze
+
+> Self-hosted IP address management for homelabs and small networks. Sites own IPv4 networks; hosts (physical or virtual) own interfaces with addresses on them; appliances (switches, routers, APs) own ports; cables, Wi-Fis, bonds, VIPs, clusters and overlays connect it all. Everything the web app does goes through the REST API under `/api`, described by [/openapi.json](/openapi.json). This page is the short version: what the schema doesn't tell you.
+
+## Authenticate
+
+- Send `Authorization: Bearer <token>` on every request. Two kinds of token:
+  - `ipmz_…` — a person's API token (*Settings → API tokens*). Scope `read` answers `403` to anything but `GET`; `read-write` acts as that person and never exceeds their role in a shared workspace. Give an agent a `read` token unless it must write.
+  - `ipmzt_…` — a shared workspace's service token, role `manager` (read and write) or `viewer` (read only). It always works in its own workspace.
+- A personal token works in the person's personal workspace by default. To work in a shared one, add `X-Tenant-ID: <workspace id>`; `GET /api/tenants` lists the workspaces the token's owner belongs to.
+- The browser session is a cookie (`access_token`); a JWT as a bearer token is refused with `401`. A token reaches data, never the account: tokens, two-factor, email, deleting the account and administering a workspace's members answer `403` to a token.
+
+## Conventions
+
+- JSON in and out. A create answers `201` with the new row; everything else `200` (one exception: `PUT /api/sites/{id}/public-ip`, `204`).
+- A `PUT` is a partial update: an omitted field is left as it is, `null` clears an optional one.
+- IPv4 only. Addresses are plain strings (`10.20.0.15`), networks CIDRs (`10.20.0.0/24`).
+- Errors IPMaze raises carry `{"detail": "<English>", "code": "<snake_case>", "params": {…}}`. Branch on `code` — a closed set, never renamed. `409` is a conflict (the address is taken, the port is already cabled), `422` a value that breaks a rule (FastAPI's list shape; IPMaze's own rules put their code in each entry's `type`), `404` something not in this workspace.
+- Ids are UUIDs and belong to one workspace; a row of another workspace is a `404`, never a `403`.
+- `DELETE` cascades: a site takes its networks and their interfaces with it, a host its interfaces, an appliance its ports and cables. Ask before deleting.
+
+## Read first
+
+- `GET /api/sites/overview` — per site: networks, usage, hosts, appliances, VPNs.
+- `GET /api/networks/usage` — every network's used / free / DHCP counts and its next free address.
+- `GET /api/networks/{id}/addresses` — every allocated address of a network and who holds it (`kind`: gateway, host, vip, appliance, reservation, reserved).
+- `GET /api/hosts/overview` — every host with its interfaces, addresses, labels, cluster, site and HA placement, in one call (`?host_id=` for one).
+- `GET /api/appliances/overview`, `GET /api/wifis/overview` — the same for appliances (ports and what they are cabled to) and Wi-Fis (APs, networks, clients).
+- `GET /api/topology` — the whole graph as nodes and edges (`?site_id=` or `?network_id=`).
+- `GET /api/export` — the whole workspace as one JSON document (records refer to each other by `s_0`, `n_3`, … instead of ids). Admins only in a shared workspace: a `403` there is the role, not the token.
+
+To find who holds an address: list the networks (`GET /api/networks`), take the one whose CIDR contains it, read its `addresses`.
+
+## Write safely
+
+- **A free address**: `GET /api/networks/{id}/next-ip` → `{"ip": …}`, the first address outside the DHCP pool that no interface, VIP, appliance or reservation holds; `409 network_full` when there is none. It is a suggestion, not a lock: if the create then answers `409 ip_used_by_*`, ask again.
+- **A host with an address**: `POST /api/hosts` (`hostname`, `kind`), then `POST /api/interfaces` (`host_id`, `network_id`, `ip`). Interfaces are never created with the host.
+- **Holding an address without a device**: `POST /api/reservations` (`network_id`, `ip`, `note`).
+- **Syncing from another system**: set `external_source` (your tool's name) and `external_id` on the rows you create, and read yours back with `GET /api/hosts?external_source=…` (also networks, appliances). Never touch rows whose `external_source` is someone else's or empty: those were typed by a person.
+- `POST /api/import` REPLACES the whole workspace. Don't call it to add data.
+
+## Rules a write must respect
+
+- `Interface.addressing` is `static` (an `ip` inside `network_id`), `dhcp` (a network, no `ip` — the DHCP server owns the address) or `none` (no `ip`: a bridge member, a trunk, a VM uplink). Omitted, it is inferred from `ip`. Don't give a DHCP interface an `ip` to remember its lease.
+- An address is unique in its network. An interface may not take the gateway; a VIP may (it is the floating gateway).
+- A network's `dhcp_start`..`dhcp_end` is the pool; `next-ip` never suggests inside it.
+- An interface's connection is a cable OR a Wi-Fi, never both. On a Wi-Fi (`wifi_id`), its network must be one of that Wi-Fi's networks; `wifi_ap_id` pins an AP of that site, empty means it roams.
+- `Interface.name` is optional: a printer or a phone has none. Read models give every interface a display `label` (`VLAN 20`, `NIC 3A:4F`); don't invent a name to fill it.
+- `Host.kind` is `physical` or `virtual`. Only a virtual host has parents: `parent_host_ids` are the physical nodes it may run on, all in one cluster; `parent_host_id`, the current one, may stay empty when it is not known. `cluster_id` says what the host itself runs (a VM can be a k8s node).
+- A host bond owns a device interface (`bond0`) that carries the bond's address; it comes and goes with the bond.
+- An appliance port's speed follows its media (an SFP+ port runs 1G to 10G, never 100M; PoE is RJ45 only).
+- Overlay `provider` is a free string; `topology` (`mesh`, `hub_spoke`) and member `kind` (`server`, `user_device`, `unknown`) are closed sets.
+
+## Reference
+
+- [OpenAPI schema](/openapi.json) — every operation and field; operationIds are stable function names (`read_hosts_overview`).
+- [Interactive docs](/docs) — Swagger UI; [ReDoc](/redoc).
+- [User documentation](https://github.com/amaze-labs/IPMaze/tree/main/docs) — installation, configuration, authentication, the API guide.
+- [Error codes](https://github.com/amaze-labs/IPMaze/blob/main/frontend/src/i18n/locales/en/errors.json) — every `code` with its English text.

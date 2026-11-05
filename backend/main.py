@@ -619,6 +619,16 @@ def get_version() -> dict:
     return {"version": APP_VERSION or None}
 
 
+# The primer for agents and newcomers (#338, the llms.txt convention): what
+# the schema doesn't say. Documentation like /docs, so the same switch.
+if _DOCS_ENABLED:
+    _LLMS_TXT = (Path(__file__).parent / "llms.txt").read_text(encoding="utf-8")
+
+    @app.get("/llms.txt", include_in_schema=False)
+    def llms_txt():
+        return StarletteResponse(_LLMS_TXT, media_type="text/markdown; charset=utf-8")
+
+
 # ---------------------------------------------------------------------
 # Routers
 # ---------------------------------------------------------------------

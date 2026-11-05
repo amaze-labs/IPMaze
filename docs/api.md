@@ -22,9 +22,15 @@ version's:
   *Authorize* and paste an API token.
 - **`/redoc`** — the same, as a single readable page.
 - **`/openapi.json`** — the OpenAPI 3 schema, to import into Bruno, Insomnia,
-  Postman, Hoppscotch or a client generator.
+  Postman, Hoppscotch or a client generator. Each operation's
+  `operationId` is a stable name (`read_hosts_overview`).
+- **`/llms.txt`** — a one-page primer in Markdown, following the
+  [llms.txt](https://llmstxt.org) convention: how to authenticate, the reads
+  worth starting from, how to write safely and the rules a write must
+  respect. Point an AI agent at it first, with a `read` token unless it must
+  write; it links the schema for the rest.
 
-All three are removed by `DOCS_ENABLED=false`.
+All four are removed by `DOCS_ENABLED=false`.
 
 Conventions: JSON in and out; a create answers `201`; a validation error is
 `422` with the field at fault, a conflict (an address already in use, a cable

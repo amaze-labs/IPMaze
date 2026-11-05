@@ -91,7 +91,7 @@ for how accounts are created and an example.
 | --- | --- | --- |
 | `RATE_LIMIT_ENABLED` | `true` | Throttle login, registration, the two-factor step and invalid API tokens. See [Hardening](installation.md#hardening-a-public-instance). |
 | `CSP_ENABLED` | `true` | Send the Content-Security-Policy. Turn off only to debug a blocked resource. |
-| `DOCS_ENABLED` | `true` | Serve the API documentation (`/docs`, `/redoc`, `/openapi.json`). `false` removes all three. |
+| `DOCS_ENABLED` | `true` | Serve the API documentation (`/docs`, `/redoc`, `/openapi.json`, `/llms.txt`). `false` removes all four. |
 | `METRICS_ENABLED` | `true` | Serve `/api/metrics`, the caller's workspace in the Prometheus format ([API](api.md#prometheus-metrics)). `false` removes it. |
 | `MAX_BODY_BYTES` | `2097152` (2 MB) | Largest request accepted (413 above). Raise it if importing a backup with many site images fails. |
 | `AUDIT_RETENTION_DAYS` | `90` | Days of audit log kept. |

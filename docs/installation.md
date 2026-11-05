@@ -163,7 +163,8 @@ What IPMaze already does, and what is left to you.
   `worker-src 'self' blob:`.
 - **Things to switch off** on an instance reachable from the Internet:
   `REGISTRATION_ENABLED=false` once the accounts exist, and
-  `DOCS_ENABLED=false` to remove `/docs`, `/redoc` and `/openapi.json`.
+  `DOCS_ENABLED=false` to remove `/docs`, `/redoc`, `/openapi.json` and
+  `/llms.txt`.
 - **Request size** is capped at 2 MB (`MAX_BODY_BYTES`); raise it only if an
   import with many site images is refused.
 
