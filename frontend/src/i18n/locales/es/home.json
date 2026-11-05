@@ -71,6 +71,15 @@
     "zoomIn": "Acercar",
     "zoomOut": "Alejar",
     "legendVpn": "VPN entre sitios",
-    "legendOverlay": "Overlay"
+    "legendOverlay": "Overlay",
+    "namesAndMore": "{{names}} +{{n}}",
+    "vpnCount_one": "{{count}} VPN",
+    "vpnCount_other": "{{count}} VPN",
+    "km": "{{km}} km",
+    "viewNearby": "Cercanos · {{n}}",
+    "viewAll": "Todos los sitios · {{n}}",
+    "outOfView_one": "{{count}} sitio fuera de la vista",
+    "outOfView_other": "{{count}} sitios fuera de la vista",
+    "showSites": "Mostrar {{names}} en el mapa"
   }
 }

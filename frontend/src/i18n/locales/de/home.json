@@ -64,6 +64,15 @@
     "zoomIn": "Vergrößern",
     "zoomOut": "Verkleinern",
     "legendVpn": "Standort-VPN",
-    "legendOverlay": "Overlay"
+    "legendOverlay": "Overlay",
+    "namesAndMore": "{{names}} +{{n}}",
+    "vpnCount_one": "{{count}} VPN",
+    "vpnCount_other": "{{count}} VPNs",
+    "km": "{{km}} km",
+    "viewNearby": "In der Nähe · {{n}}",
+    "viewAll": "Alle Standorte · {{n}}",
+    "outOfView_one": "{{count}} Standort außerhalb der Ansicht",
+    "outOfView_other": "{{count}} Standorte außerhalb der Ansicht",
+    "showSites": "{{names}} auf der Karte zeigen"
   }
 }

@@ -71,6 +71,15 @@
     "zoomIn": "Zoom avant",
     "zoomOut": "Zoom arrière",
     "legendVpn": "VPN inter-sites",
-    "legendOverlay": "Overlay"
+    "legendOverlay": "Overlay",
+    "namesAndMore": "{{names}} +{{n}}",
+    "vpnCount_one": "{{count}} VPN",
+    "vpnCount_other": "{{count}} VPN",
+    "km": "{{km}} km",
+    "viewNearby": "Proches · {{n}}",
+    "viewAll": "Tous les sites · {{n}}",
+    "outOfView_one": "{{count}} site hors de la vue",
+    "outOfView_other": "{{count}} sites hors de la vue",
+    "showSites": "Afficher {{names}} sur la carte"
   }
 }

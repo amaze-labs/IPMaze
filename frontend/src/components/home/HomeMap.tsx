@@ -5,6 +5,13 @@
  * per site VPN, a dashed one per overlay link. Nothing is coloured by state:
  * the page shows what is recorded, not health we don't track.
  *
+ * Sites close together stay readable (#339, rules in `lib/mapGroups.ts`):
+ * pins that touch AND are neighbours on the ground are one group marker, a
+ * label takes the free side, a VPN label shortens to "VPN" where it would
+ * cover something. When some sites are neighbours and others far away, the
+ * map starts on the busiest neighbours ("Nearby"), the rest as pills on the
+ * edge; the switch in the card ("All sites") is kept in `ipmaze.home.mapView`.
+ *
  * Lazy-loaded (Leaflet + MapLibre), like MiniMap.
  */
 import { Fragment, useEffect, useMemo, useState } from "react";
@@ -12,7 +19,7 @@ import { MapContainer, Marker, Polyline } from "react-leaflet";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { useNavigate } from "react-router-dom";
-import { Minus, Plus } from "lucide-react";
+import { ArrowRight, Minus, Plus } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { DARK_STYLE, LIGHT_STYLE, MapAttribution } from "@/components/map/MiniMap";
@@ -20,7 +27,21 @@ import { MapLibreTileLayer } from "@/components/map/MapLibreTileLayer";
 import { eyebrow } from "@/components/common/Section";
 import { useTheme } from "@/theme/ThemeContext";
 import { cn } from "@/lib/utils";
-import i18n from "@/i18n";
+import { usePersistedChoice } from "@/lib/usePersistedChoice";
+import {
+  edgePills,
+  focusSites,
+  groupSites,
+  obstacles,
+  overlap,
+  placeLabels,
+  type Box,
+  type EdgePill,
+  type Km,
+  type LabelSide,
+  type SitePoint,
+} from "@/lib/mapGroups";
+import i18n, { locale } from "@/i18n";
 import type { SiteColor } from "@/api/schemas";
 import { siteColorVar } from "@/components/common/SiteBand";
 
@@ -57,11 +78,27 @@ const esc = (s: string) =>
 const PIN_GLYPH =
   '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/></svg>';
 
-function pinIcon(s: MapSite): L.DivIcon {
-  const counts =
-    s.hosts != null && s.networks != null
-      ? `<span class="max-sm:hidden font-mono font-normal text-default-500"> · ${esc(i18n.t("common:counts.hosts", { count: s.hosts }))} · ${esc(i18n.t("home:map.nets", { count: s.networks }))}</span>`
-      : "";
+// Where a marker's label sits (#339): `placeLabels` picks the side.
+const LABEL_SIDE: Record<LabelSide, string> = {
+  below: "left-1/2 top-full mt-1 -translate-x-1/2",
+  above: "left-1/2 bottom-full mb-1 -translate-x-1/2",
+  right: "left-full top-1/2 ml-1 -translate-y-1/2",
+  left: "right-full top-1/2 mr-1 -translate-y-1/2",
+};
+const LABEL = "absolute whitespace-nowrap rounded-md bg-content1/90 px-1.5 py-0.5 text-[11px] font-semibold text-foreground shadow-sm";
+const COUNTS = "max-sm:hidden font-mono font-normal text-default-500";
+
+/** A label's size on screen, estimated (11 px text: ~6.6 px a character). */
+const labelSize = (text: string) => ({ w: text.length * 6.6 + 14, h: 20 });
+
+function siteCounts(s: MapSite): string {
+  return s.hosts != null && s.networks != null
+    ? ` · ${i18n.t("common:counts.hosts", { count: s.hosts })} · ${i18n.t("home:map.nets", { count: s.networks })}`
+    : "";
+}
+
+function pinIcon(s: MapSite, side: LabelSide): L.DivIcon {
+  const counts = siteCounts(s);
   return L.divIcon({
     className: "ipmaze-marker",
     iconSize: [36, 36],
@@ -70,19 +107,110 @@ function pinIcon(s: MapSite): L.DivIcon {
       // The ring is the site's colour (#247), the one mark it has here.
       `<div class="relative flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border-2 bg-content1 text-base text-default-500 shadow-md" style="border-color:${siteColorVar(s.color)}">` +
       (s.emoji ? `<span aria-hidden="true">${esc(s.emoji)}</span>` : PIN_GLYPH) +
-      `<span class="absolute left-1/2 top-full mt-1 -translate-x-1/2 whitespace-nowrap rounded-md bg-content1/90 px-1.5 py-0.5 text-[11px] font-semibold text-foreground shadow-sm">` +
-      `${esc(s.name)}${counts}</span></div>`,
+      `<span class="${LABEL} ${LABEL_SIDE[side]}">` +
+      `${esc(s.name)}${counts && `<span class="${COUNTS}">${esc(counts)}</span>`}</span></div>`,
   });
 }
 
-function vpnLabelIcon(label: string): L.DivIcon {
+/** Sites with more than one name: `A, B +N`, busiest first. */
+function groupName(members: MapSite[]): string {
+  const names = members.slice(0, 2).map((s) => (s.emoji ? `${s.emoji} ${s.name}` : s.name));
+  const rest = members.length - names.length;
+  return rest > 0 ? i18n.t("home:map.namesAndMore", { names: names.join(", "), n: rest }) : names.join(", ");
+}
+
+function groupHosts(members: MapSite[]): string {
+  const known = members.filter((s) => s.hosts != null);
+  return known.length ? ` · ${i18n.t("common:counts.hosts", { count: known.reduce((n, s) => n + (s.hosts ?? 0), 0) })}` : "";
+}
+
+/**
+ * Sites close together, as one marker (#339): their count, inside a ring split
+ * into the members' pin colours — the pin ring, nothing new (#247).
+ */
+function groupIcon(members: MapSite[], side: LabelSide): L.DivIcon {
+  const step = 100 / members.length;
+  const ring = members.map((s, i) => `${siteColorVar(s.color)} ${i * step}% ${(i + 1) * step}%`).join(", ");
+  const hosts = groupHosts(members);
+  return L.divIcon({
+    className: "ipmaze-marker",
+    iconSize: [42, 42],
+    iconAnchor: [21, 21],
+    html:
+      `<div class="relative h-[42px] w-[42px] cursor-pointer rounded-full p-[3px] shadow-md" style="background:conic-gradient(${ring})">` +
+      `<div class="flex h-full w-full items-center justify-center rounded-full bg-content1 font-mono text-sm font-semibold text-foreground">${members.length}</div>` +
+      `<span class="${LABEL} ${LABEL_SIDE[side]}">${esc(groupName(members))}${hosts && `<span class="${COUNTS}">${esc(hosts)}</span>`}</span></div>`,
+  });
+}
+
+/** A VPN's label: in full when it fits on its line, else just "VPN", the
+ *  endpoints in the tooltip (#339). `count` > 1 for the VPNs between two groups. */
+function vpnLabelIcon(label: string, full: boolean, count: number): L.DivIcon {
+  const head = count > 1 ? i18n.t("home:map.vpnCount", { count }) : "VPN";
   return L.divIcon({
     className: "ipmaze-marker",
     iconSize: [0, 0],
     html:
-      `<span class="absolute -translate-x-1/2 -translate-y-1/2 whitespace-nowrap rounded-md border border-foreground/10 bg-content1/90 px-1.5 py-0.5 text-[10.5px] text-default-500">` +
-      `VPN<span class="max-sm:hidden font-mono"> · ${esc(label)}</span></span>`,
+      `<span class="absolute -translate-x-1/2 -translate-y-1/2 cursor-default whitespace-nowrap rounded-md border border-foreground/10 bg-content1/90 px-1.5 py-0.5 text-[10.5px] text-default-500">` +
+      `${esc(head)}${full ? `<span class="max-sm:hidden font-mono"> · ${esc(label)}</span>` : ""}</span>`,
   });
+}
+
+/** A VPN label wants about this much line to sit on (`VPN · a ↔ b`). */
+const VPN_LABEL_PX = 220;
+
+const kmBetween: Km = (a, b) => L.latLng(a.lat, a.lon).distanceTo(L.latLng(b.lat, b.lon)) / 1000;
+
+/** Fit the map on some sites, leaving room for the card top-left (and its
+ *  view switch); one place (one site, or all on the same spot) gets a fixed
+ *  zoom instead of a max-zoom fit. */
+function fitSites(map: L.Map, list: { lat: number; lon: number }[], animate: boolean) {
+  if (list.length === 0) return;
+  const bounds = L.latLngBounds(list.map((s) => [s.lat, s.lon] as [number, number]));
+  if (bounds.getNorthEast().equals(bounds.getSouthWest())) {
+    map.setView(bounds.getCenter(), Math.max(map.getZoom(), 11), { animate });
+    return;
+  }
+  const phone = map.getSize().x < 640;
+  map.fitBounds(bounds, {
+    paddingTopLeft: phone ? [40, 140] : [280, 70],
+    paddingBottomRight: [60, 60],
+    maxZoom: 13,
+    animate,
+  });
+}
+
+const MAP_VIEWS = ["nearby", "all"] as const;
+
+/** A pill's anchor on its edge: it hangs inside the map from the point. */
+const EDGE_ANCHOR: Record<EdgePill["edge"], string> = {
+  top: "-translate-x-1/2",
+  bottom: "-translate-x-1/2 -translate-y-full",
+  left: "-translate-y-1/2",
+  right: "-translate-x-full -translate-y-1/2",
+};
+
+/** Keep a pill clear of the card, the zoom buttons, the legend and the
+ *  credits — and slide it along its edge off any marker or label it would
+ *  cover (`taken`), when a free spot is near. */
+function placePill(p: EdgePill, w: number, h: number, pw: number, taken: Box[]): { x: number; y: number } {
+  const clamp = (v: number, lo: number, hi: number) => Math.min(Math.max(v, lo), Math.max(lo, hi));
+  const along = p.edge === "top" || p.edge === "bottom";
+  const [lo, hi] =
+    p.edge === "top" ? [320, w - 90] : p.edge === "bottom" ? [220, w - 170] : p.edge === "left" ? [160, h - 70] : [100, h - 50];
+  const at = (v: number) => (along ? { x: clamp(v, lo, hi), y: p.y } : { x: p.x, y: clamp(v, lo, hi) });
+  const box = ({ x, y }: { x: number; y: number }): Box => {
+    const ph = 28;
+    const x0 = p.edge === "right" ? x - pw : along ? x - pw / 2 : x;
+    const y0 = p.edge === "bottom" ? y - ph : along ? y : y - ph / 2;
+    return { x0, y0, x1: x0 + pw, y1: y0 + ph };
+  };
+  const start = along ? p.x : p.y;
+  for (const d of [0, 60, -60, 120, -120, 180, -180, 240, -240]) {
+    const spot = at(start + d);
+    if (!taken.some((o) => overlap(box(spot), o))) return spot;
+  }
+  return at(start);
 }
 
 /** `A · B · C · +N` past three. */
@@ -106,33 +234,119 @@ export function HomeMap({ sites, vpns, overlays, hosts }: HomeMapProps) {
     return () => ro.disconnect();
   }, [map]);
 
-  // Fit every site, leaving room for the card top-left; one place (one site,
-  // or all on the same spot) gets a fixed zoom instead of a max-zoom fit.
+  // The view the map starts on (#339): the neighbours holding the most hosts
+  // when some sites are neighbours and others far away, else every site.
   const coords = sites.map((s) => `${s.lat},${s.lon}`).join(";");
+  const hostCounts = sites.map((s) => s.hosts ?? 0).join(",");
+  const focus = useMemo(
+    () => focusSites(sites.map((s) => ({ id: s.id, lat: s.lat, lon: s.lon, hosts: s.hosts ?? 0 })), kmBetween),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `coords` and `hostCounts` are what it reads
+    [coords, hostCounts]
+  );
+  const [viewChoice, setViewChoice] = usePersistedChoice("ipmaze.home.mapView", MAP_VIEWS, "nearby");
+  const view = focus ? viewChoice : "all";
+
+  // Groups, label sides and pills depend on the zoom and the view: recomputed
+  // after every move. Declared before the fit below, so the fit's own move
+  // already finds the listener.
+  const [moves, setMoves] = useState(0);
+  useEffect(() => {
+    if (!map) return;
+    const bump = () => setMoves((n) => n + 1);
+    map.on("zoomend moveend resize", bump);
+    return () => {
+      map.off("zoomend moveend resize", bump);
+    };
+  }, [map]);
+
   useEffect(() => {
     if (!map || sites.length === 0) return;
-    const bounds = L.latLngBounds(sites.map((s) => [s.lat, s.lon] as [number, number]));
-    if (bounds.getNorthEast().equals(bounds.getSouthWest())) {
-      map.setView(bounds.getCenter(), 11, { animate: false });
-      return;
-    }
-    const phone = map.getSize().x < 640;
-    map.fitBounds(bounds, {
-      paddingTopLeft: phone ? [40, 110] : [280, 70],
-      paddingBottomRight: [60, 60],
-      maxZoom: 13,
-      // An animated first fit races MapLibre's style load: the GL canvas kept
-      // the frame it drew mid-animation (one tile, off-centre) until the next move.
-      animate: false,
-    });
+    // An animated first fit races MapLibre's style load: the GL canvas kept
+    // the frame it drew mid-animation (one tile, off-centre) until the next move.
+    fitSites(map, view === "nearby" && focus ? sites.filter((s) => focus.has(s.id)) : sites, false);
+    setMoves((n) => n + 1);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `coords` is the sites' positions
-  }, [map, coords]);
+  }, [map, coords, view, focus]);
 
-  const line = (l: MapLink) => {
-    const a = byId.get(l.a);
-    const b = byId.get(l.b);
-    return a && b ? ([[a.lat, a.lon], [b.lat, b.lon]] as [number, number][]) : null;
+  const layout = useMemo(() => {
+    if (!map) return null;
+    const size = map.getSize();
+    const points: SitePoint[] = sites.map((s) => {
+      const p = map.latLngToContainerPoint([s.lat, s.lon]);
+      return { id: s.id, lat: s.lat, lon: s.lon, x: p.x, y: p.y, hosts: s.hosts ?? 0 };
+    });
+    const mean = (g: SitePoint[], k: "lat" | "lon" | "x" | "y") => g.reduce((n, p) => n + p[k], 0) / g.length;
+    const nodes = groupSites(points, kmBetween).map((g) => ({
+      key: g.map((p) => p.id).join("|"),
+      members: g.map((p) => byId.get(p.id)!),
+      lat: mean(g, "lat"),
+      lon: mean(g, "lon"),
+      x: mean(g, "x"),
+      y: mean(g, "y"),
+      hosts: g.reduce((n, p) => n + p.hosts, 0),
+    }));
+    const items = nodes.map((n) => {
+      const one = n.members.length === 1;
+      const text = one ? n.members[0].name + siteCounts(n.members[0]) : groupName(n.members) + groupHosts(n.members);
+      return { id: n.key, x: n.x, y: n.y, r: one ? 18 : 21, ...labelSize(text), hosts: n.hosts };
+    });
+    const sides = placeLabels(items);
+    const taken = obstacles(items, sides);
+    const bounds = map.getBounds();
+    const outside = points.filter((p) => !bounds.contains([p.lat, p.lon]));
+    const centre = map.getCenter();
+    const pills = outside.length
+      ? edgePills(outside, { x: size.x / 2, y: size.y / 2, lat: centre.lat, lon: centre.lng }, { w: size.x, h: size.y }, 14, kmBetween)
+      : [];
+    return { nodes, sides, taken, pills, outside: outside.length, w: size.x, h: size.y, phone: size.x < 640 };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `moves` is the trigger: the map changed under it
+  }, [map, moves, sites, byId]);
+
+  // Before the map exists, every site is its own node.
+  const nodes = layout?.nodes ?? sites.map((s) => ({ key: s.id, members: [s], lat: s.lat, lon: s.lon, x: 0, y: 0, hosts: s.hosts ?? 0 }));
+  const nodeOf = new Map<string, number>();
+  nodes.forEach((n, i) => n.members.forEach((s) => nodeOf.set(s.id, i)));
+
+  /** Links between two nodes, one line per pair; a link inside a node is not drawn. */
+  const joined = (list: MapLink[]) => {
+    const out = new Map<string, { a: number; b: number; links: MapLink[] }>();
+    for (const l of list) {
+      const a = nodeOf.get(l.a);
+      const b = nodeOf.get(l.b);
+      if (a == null || b == null || a === b) continue;
+      const key = a < b ? `${a}-${b}` : `${b}-${a}`;
+      out.set(key, { a, b, links: [...(out.get(key)?.links ?? []), l] });
+    }
+    return [...out.entries()].map(([key, j]) => ({
+      key,
+      ...j,
+      pts: [
+        [nodes[j.a].lat, nodes[j.a].lon],
+        [nodes[j.b].lat, nodes[j.b].lon],
+      ] as [number, number][],
+      px: layout ? Math.hypot(nodes[j.a].x - nodes[j.b].x, nodes[j.a].y - nodes[j.b].y) : Infinity,
+      mid: { x: (nodes[j.a].x + nodes[j.b].x) / 2, y: (nodes[j.a].y + nodes[j.b].y) / 2 },
+    }));
   };
+  // A VPN label in full only on a line long enough for it AND where it covers
+  // no marker, no site label and no VPN label drawn before it; else "VPN";
+  // where even that covers something, no label (the line says it).
+  const vpnTaken: Box[] = [...(layout?.taken ?? [])];
+  const vpnLabel = (text: string, px: number, mid: { x: number; y: number }): "full" | "short" | null => {
+    if (!layout) return "full";
+    const tries: ["full" | "short", string][] = px >= VPN_LABEL_PX ? [["full", `VPN · ${text}`], ["short", "VPN ·"]] : [["short", "VPN ·"]];
+    for (const [kind, sample] of tries) {
+      const { w, h } = labelSize(sample);
+      const box = { x0: mid.x - w / 2, y0: mid.y - h / 2, x1: mid.x + w / 2, y1: mid.y + h / 2 };
+      if (vpnTaken.some((o) => overlap(box, o))) continue;
+      vpnTaken.push(box);
+      return kind;
+    }
+    return null;
+  };
+  const siteName = (id: string) => byId.get(id)?.name ?? "";
+  const nameOf = (s: MapSite) => (s.emoji ? `${s.emoji} ${s.name}` : s.name);
+  const kmText = (km: number) => t("map.km", { km: Math.round(km).toLocaleString(locale()) });
 
   const names = sites.map((s) => (s.emoji ? `${s.emoji} ${s.name}` : s.name));
   const btn =
@@ -150,40 +364,66 @@ export function HomeMap({ sites, vpns, overlays, hosts }: HomeMapProps) {
         className="h-full w-full"
       >
         <MapLibreTileLayer styleUrl={isDark ? DARK_STYLE : LIGHT_STYLE} />
-        {overlays.map((l) => {
-          const pts = line(l);
-          return pts && (
-            <Polyline
-              key={`o-${l.a}-${l.b}`}
-              positions={pts}
-              pathOptions={{ className: "stroke-default-500", weight: 2, dashArray: "6 6", interactive: false }}
-            />
-          );
-        })}
-        {vpns.map((l, i) => {
-          const pts = line(l);
-          if (!pts) return null;
-          const mid: [number, number] = [(pts[0][0] + pts[1][0]) / 2, (pts[0][1] + pts[1][1]) / 2];
+        {joined(overlays).map((j) => (
+          <Polyline
+            key={`o-${j.key}`}
+            positions={j.pts}
+            pathOptions={{ className: "stroke-default-500", weight: 2, dashArray: "6 6", interactive: false }}
+          />
+        ))}
+        {joined(vpns).map((j) => {
+          // The label sits mid-line on screen, where the collision check put it.
+          const mid: L.LatLngExpression =
+            layout && map ? map.containerPointToLatLng([j.mid.x, j.mid.y]) : [(j.pts[0][0] + j.pts[1][0]) / 2, (j.pts[0][1] + j.pts[1][1]) / 2];
+          const kind = vpnLabel(j.links.length === 1 ? (j.links[0].label ?? "") : "", j.links.length === 1 ? j.px : 0, j.mid);
+          const full = kind === "full";
+          const tip = j.links
+            .map((l) => `${siteName(l.a)} ↔ ${siteName(l.b)}${l.label ? ` · ${l.label}` : ""}`)
+            .join("\n");
           return (
-            <Fragment key={`v-${i}`}>
-              <Polyline
-                positions={pts}
-                pathOptions={{ className: "stroke-default-500", weight: 2, interactive: false }}
-              />
-              <Marker position={mid} icon={vpnLabelIcon(l.label ?? "")} interactive={false} keyboard={false} />
+            <Fragment key={`v-${j.key}`}>
+              <Polyline positions={j.pts} pathOptions={{ className: "stroke-default-500", weight: 2, interactive: false }} />
+              {kind && (
+                <Marker
+                  // `interactive` and `title` are read only when a marker is made: a
+                  // label that flips between full and short is a new marker.
+                  key={kind}
+                  position={mid}
+                  icon={vpnLabelIcon(j.links[0].label ?? "", full, j.links.length)}
+                  // Shortened, the label keeps its endpoints in the tooltip — so it takes the pointer.
+                  interactive={!full}
+                  title={full ? undefined : tip}
+                  keyboard={false}
+                />
+              )}
             </Fragment>
           );
         })}
-        {sites.map((s) => (
-          <Marker
-            key={s.id}
-            position={[s.lat, s.lon]}
-            icon={pinIcon(s)}
-            title={s.name}
-            alt={s.name}
-            eventHandlers={{ click: () => navigate(`/sites/${s.id}`) }}
-          />
-        ))}
+        {nodes.map((n) => {
+          const side = layout?.sides.get(n.key) ?? "below";
+          if (n.members.length === 1) {
+            const s = n.members[0];
+            return (
+              <Marker
+                key={n.key}
+                position={[s.lat, s.lon]}
+                icon={pinIcon(s, side)}
+                title={s.name}
+                alt={s.name}
+                eventHandlers={{ click: () => navigate(`/sites/${s.id}`) }}
+              />
+            );
+          }
+          return (
+            <Marker
+              key={n.key}
+              position={[n.lat, n.lon]}
+              icon={groupIcon(n.members, side)}
+              title={n.members.map((s) => nameOf(s) + siteCounts(s)).join("\n")}
+              eventHandlers={{ click: () => map && fitSites(map, n.members, true) }}
+            />
+          );
+        })}
       </MapContainer>
 
       <div className={cn("absolute left-3 top-3 z-[3] max-w-[min(260px,calc(100%-4rem))] rounded-2xl border border-foreground/[0.08] bg-content1/90 px-3.5 py-2.5 shadow-md backdrop-blur")}>
@@ -195,7 +435,69 @@ export function HomeMap({ sites, vpns, overlays, hosts }: HomeMapProps) {
           {t("common:counts.sites", { count: sites.length })} · {t("counters.siteVpns", { count: vpns.length })}
           {hosts != null && <> · {t("common:counts.hosts", { count: hosts })}</>}
         </p>
+        {focus && (
+          <div className="mt-2 flex gap-0.5 rounded-lg border border-foreground/[0.06] bg-content2/80 p-0.5 text-[11px]">
+            {MAP_VIEWS.map((v) => (
+              <button
+                key={v}
+                type="button"
+                aria-pressed={view === v}
+                onClick={() => {
+                  setViewChoice(v);
+                  // Same view again: bring it back after a pan or a zoom.
+                  if (v === view && map) fitSites(map, v === "nearby" ? sites.filter((s) => focus.has(s.id)) : sites, true);
+                }}
+                className={cn(
+                  "flex-1 whitespace-nowrap rounded-md px-2 py-1 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary/60",
+                  view === v ? "bg-content1 font-medium text-foreground shadow-sm" : "text-default-500 hover:text-foreground"
+                )}
+              >
+                {v === "nearby" ? t("map.viewNearby", { n: focus.size }) : t("map.viewAll", { n: sites.length })}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
+
+      {layout && layout.outside > 0 && layout.phone && (
+        <button
+          type="button"
+          onClick={() => map && fitSites(map, sites, true)}
+          className="absolute bottom-12 left-1/2 z-[3] flex -translate-x-1/2 items-center gap-1.5 whitespace-nowrap rounded-full border border-foreground/[0.1] bg-content1/95 px-3 py-1.5 text-[11.5px] font-medium shadow-md"
+        >
+          {t("map.outOfView", { count: layout.outside })}
+          <ArrowRight size={12} aria-hidden className="text-default-500" />
+        </button>
+      )}
+      {layout &&
+        !layout.phone &&
+        layout.pills.map((p) => {
+          const members = p.ids.map((id) => byId.get(id)!);
+          const name = nameOf(members[0]);
+          const text = members.length > 1 ? t("map.namesAndMore", { names: name, n: members.length - 1 }) : name;
+          // The arrow, the text, the distance: the pill's width, estimated like a label's.
+          const at = placePill(p, layout.w, layout.h, labelSize(`${text} · ${kmText(p.km)}`).w + 28, layout.taken);
+          return (
+            <button
+              key={p.ids.join("|")}
+              type="button"
+              aria-label={t("map.showSites", { names: members.map(nameOf).join(", ") })}
+              title={members.map(nameOf).join("\n")}
+              onClick={() => map && fitSites(map, members, true)}
+              style={{ left: at.x, top: at.y }}
+              className={cn(
+                "absolute z-[3] flex items-center gap-1.5 whitespace-nowrap rounded-full border border-foreground/[0.1] bg-content1/95 py-1 pl-1 pr-2.5 text-[11.5px] font-semibold text-foreground shadow-md hover:border-foreground/25 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary/60",
+                EDGE_ANCHOR[p.edge]
+              )}
+            >
+              <span className="flex h-5 w-5 items-center justify-center rounded-full bg-content2 text-default-500">
+                <ArrowRight size={12} aria-hidden style={{ transform: `rotate(${p.angle}deg)` }} />
+              </span>
+              {text}
+              <span className="font-mono font-normal text-default-500">· {kmText(p.km)}</span>
+            </button>
+          );
+        })}
 
       <div className="absolute right-3 top-3 z-[3] flex flex-col overflow-hidden rounded-xl border border-foreground/[0.08] bg-content1/90 shadow-md">
         <button type="button" aria-label={t("map.zoomIn")} className={btn} onClick={() => map?.zoomIn()}>
