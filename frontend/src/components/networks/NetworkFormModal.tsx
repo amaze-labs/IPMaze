@@ -250,17 +250,19 @@ export function NetworkFormModal({
     return Array.from(byId.values());
   }, [wifis, locallyCreatedWifis]);
 
-  // Smart defaults: when the subnet becomes a complete CIDR, propose a gateway
-  // and DHCP range — but only into fields that are empty or still hold our
-  // own earlier suggestion, so we never clobber a value the user typed (or an
-  // existing network's values in edit mode). "Complete" means the typed base
+  // Smart defaults, for a NEW network only: when the subnet becomes a complete
+  // CIDR, propose a gateway and DHCP range — but only into fields that are
+  // empty or still hold our own earlier suggestion, so we never clobber a
+  // value the user typed. Never in edit mode (#340): opening the editor
+  // resets `subnet` to the stored CIDR, and a stored network's EMPTY gateway
+  // or DHCP range is its value, not a blank to fill. "Complete" means the typed base
   // IS the network address and the prefix leaves room for hosts: half-way
   // through "10.10.44.0/24" the input reads "10.10.44.0/2", a valid CIDR
   // whose network is 0.0.0.0, and suggesting 0.0.0.1 from it is what made
   // the create 422.
   const subnetValue = useWatch({ control, name: "subnet" });
   useEffect(() => {
-    if (!subnetValue) return;
+    if (isEdit || !subnetValue) return;
     const parsed = parseCidr(subnetValue);
     if (!parsed || parsed.prefix > 30 || parsed.network !== subnetValue.trim().split("/")[0]) return;
     const suggest = (name: "gateway" | "dhcp_start" | "dhcp_end", v: string | null) => {
@@ -273,7 +275,7 @@ export function NetworkFormModal({
     suggest("gateway", nthHost(subnetValue, 1));
     suggest("dhcp_start", nthHost(subnetValue, 100) ?? nthHost(subnetValue, 1));
     suggest("dhcp_end", nthHost(subnetValue, 200) ?? lastHost(subnetValue));
-  }, [subnetValue, getValues, setValue]);
+  }, [isEdit, subnetValue, getValues, setValue]);
 
   const mutation = useMutation({
     mutationFn: async (values: FormValues) => {
