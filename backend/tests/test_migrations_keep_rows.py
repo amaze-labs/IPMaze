@@ -228,3 +228,38 @@ def test_rebuilding_network_keeps_its_children(tmp_path):
     con.close()
     assert counts == {"interface": 1, "ip_reservation": 1}
     assert kind == ("site", site)
+
+
+def test_downgrade_drops_a_bond_whose_device_is_on_a_mesh(tmp_path):
+    """Downgrading deletes mesh networks with their interfaces. A bond whose
+    device row (`represents_bond_id`) is among them goes too, and its members
+    are ungrouped — the bond's SET NULL, done by hand with foreign keys off —
+    rather than left pointing at a bond with no device."""
+    db = tmp_path / "mesh-downgrade.db"
+    _alembic(db, "upgrade", "head")
+    user, site, lan, mesh, host, bond, dev, m0, m1 = (uuid.uuid4().hex for _ in range(9))
+    con = sqlite3.connect(db)
+    _insert(con, "user", id=user, username="downgrade-probe")
+    _insert(con, "site", id=site, name="site-a", user_id=user, latitude=0.0, longitude=0.0)
+    _insert(con, "network", id=lan, site_id=site, user_id=user, subnet="10.20.0.0/24", kind="site")
+    _insert(con, "network", id=mesh, site_id=None, user_id=user, subnet="100.64.0.0/10", kind="mesh")
+    _insert(con, "host", id=host, hostname="vpn-a", user_id=user)
+    _insert(con, "bond", id=bond, name="bond0", mode="active-backup", host_id=host, user_id=user)
+    _insert(con, "interface", id=dev, host_id=host, network_id=mesh, name="bond0", ip="100.64.0.5",
+            addressing="static", represents_bond_id=bond, user_id=user)
+    for iid, name, order in ((m0, "eth0", 0), (m1, "eth1", 1)):
+        _insert(con, "interface", id=iid, host_id=host, network_id=lan, name=name,
+                addressing="none", bond_id=bond, bond_order=order, user_id=user)
+    con.commit()
+    con.close()
+
+    _alembic(db, "downgrade", MESH_BEFORE)
+
+    con = sqlite3.connect(db)
+    bonds = con.execute("SELECT count(*) FROM bond WHERE id = ?", (bond,)).fetchone()[0]
+    members = con.execute(
+        "SELECT name, bond_id, bond_order FROM interface WHERE host_id = ? ORDER BY name", (host,)
+    ).fetchall()
+    con.close()
+    assert bonds == 0
+    assert members == [("eth0", None, None), ("eth1", None, None)]
