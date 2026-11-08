@@ -60,7 +60,7 @@ class OverviewNetwork(BaseModel):
     subnet: str
     vlan: Optional[int]
     description: Optional[str]
-    site_id: UUID
+    site_id: Optional[UUID]
 
 
 class CabledTo(BaseModel):

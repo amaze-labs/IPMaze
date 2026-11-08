@@ -1,0 +1,65 @@
+"""A mesh VPN's address range is a `mesh` Network the overlay owns (#343).
+
+The overlay router calls these inside the request's transaction; the caller
+commits. Provider-agnostic like the rest of the overlay model.
+"""
+
+from ipaddress import ip_address, ip_network
+from typing import Optional
+
+from sqlmodel import Session, select
+
+from api_errors import api_error
+from dependencies import RequestContext
+from models import NETWORK_KIND_MESH, Host, Interface, Network, Overlay
+from routers._scope import owner_fields
+
+
+def mesh_network_of(session: Session, overlay: Overlay) -> Optional[Network]:
+    """The mesh network the overlay owns, if it has one."""
+    if overlay.network_id is None:
+        return None
+    return session.get(Network, overlay.network_id)
+
+
+def _mesh_description(overlay: Overlay) -> str:
+    return f"Range of mesh {overlay.name}"
+
+
+def ensure_mesh_network(
+    session: Session, ctx: RequestContext, overlay: Overlay, subnet: str
+) -> Network:
+    """Create the overlay's mesh network over `subnet`, or move the existing
+    one. Moving is refused (409 `mesh_address_outside`) while any interface
+    on the network (bond device rows included) holds an address the new
+    range does not contain. Keeps `overlay.subnet` equal to the network's."""
+    network = mesh_network_of(session, overlay)
+    if network is None:
+        network = Network(
+            subnet=subnet,
+            kind=NETWORK_KIND_MESH,
+            site_id=None,
+            description=_mesh_description(overlay),
+            tenant_id=ctx.tenant_id,
+            **owner_fields(ctx),
+        )
+        session.add(network)
+        session.flush()
+        overlay.network_id = network.id
+    else:
+        new_net = ip_network(subnet, strict=False)
+        rows = session.exec(
+            select(Interface, Host)
+            .join(Host, Host.id == Interface.host_id)
+            .where(Interface.network_id == network.id, Interface.ip.is_not(None))
+        ).all()
+        for iface, host in rows:
+            if ip_address(iface.ip) not in new_net:
+                raise api_error(
+                    "mesh_address_outside", ip=iface.ip, host=host.hostname, subnet=subnet
+                )
+        network.subnet = subnet
+        network.description = _mesh_description(overlay)
+        session.add(network)
+    overlay.subnet = subnet
+    return network

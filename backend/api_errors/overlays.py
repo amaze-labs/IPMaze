@@ -12,6 +12,14 @@ ERRORS: dict[str, tuple[int | None, str]] = {
         422,
         "This overlay owns a network; put the address on the member's interface on that network, not on overlay_ip",
     ),
+    "overlay_subnet_and_network": (422, "Give the overlay a subnet or a network_id, not both"),
+    "overlay_network_not_mesh": (422, "network_id must be a mesh network that no other overlay owns"),
+    "overlay_range_required": (409, "A mesh keeps its range; delete the mesh instead"),
+    "overlay_ip_on_members": (
+        409,
+        "Members still carry overlay_ip; clear it before giving the overlay a range",
+    ),
+    "mesh_address_outside": (409, "{ip} on {host} would fall outside {subnet}"),
     "route_member_not_in_overlay": (422, "router_member_id must be a member of this overlay"),
     "route_member_not_router": (422, "router_member_id must reference a member with is_router set"),
     "route_network_subnet_mismatch": (
