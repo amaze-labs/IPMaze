@@ -59,7 +59,7 @@ def test_counts_overlays_and_speedtest(api):
     members = [
         api.c.post(f"/api/overlays/{o['id']}/members", json={
             "name": n, "kind": "server", "host_id": gw["id"] if n == "gw-1" else api.host(n)["id"],
-            "is_router": True, "connected": n == "gw-1",
+            "is_router": True, "connected": n == "gw-1", "last_seen": "2026-01-01T00:00:00Z",
         }).json()
         for n in ("gw-1", "gw-2")
     ]

@@ -3,6 +3,7 @@ and the answer-first site detail. Every number is derived from a rule that
 already exists elsewhere (network_allocation, derive_host_sites, the overlay
 route-set state), so each test pins the overview against that rule."""
 
+from datetime import datetime
 from types import SimpleNamespace
 from uuid import uuid4
 
@@ -38,7 +39,8 @@ def _router(api, overlay_id, hostname, connected=False):
     r = api.c.post(
         f"/api/overlays/{overlay_id}/members",
         json={"name": hostname, "kind": "server", "host_id": host["id"],
-              "is_router": True, "connected": connected},
+              "is_router": True, "connected": connected,
+              "last_seen": "2026-01-01T00:00:00Z"},
     )
     assert r.status_code == 201, r.text
     return r.json()
@@ -287,8 +289,9 @@ def test_overview_vpn_is_oriented_for_both_ends(api):
 # ---------------------------------------------------------------------
 
 def test_route_set_state_rule():
-    up = SimpleNamespace(id=uuid4(), connected=True)
-    dn = SimpleNamespace(id=uuid4(), connected=False)
+    seen = datetime(2026, 1, 1)
+    up = SimpleNamespace(id=uuid4(), connected=True, last_seen=seen)
+    dn = SimpleNamespace(id=uuid4(), connected=False, last_seen=seen)
     members = {up.id: up, dn.id: dn}
 
     def r(m, enabled=True):

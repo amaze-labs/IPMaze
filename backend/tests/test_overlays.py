@@ -323,6 +323,9 @@ def test_deleting_the_host_removes_the_member(api):
 # Routes
 # ---------------------------------------------------------------------
 
+SEEN = {"connected": True, "last_seen": "2026-01-01T00:00:00Z"}
+
+
 def _router_member(api, overlay_id, hostname="gw", name=None):
     host = api.host(hostname)
     return _member(
@@ -729,10 +732,10 @@ def test_two_routers_collapse_into_one_edge(api):
     m1 = _router_member(api, o["id"], hostname="gw1")
     m2 = _router_member(api, o["id"], hostname="gw2")
     api.c.put(
-        f"/api/overlays/{o['id']}/members/{m1['id']}", json={"connected": True}
+        f"/api/overlays/{o['id']}/members/{m1['id']}", json=SEEN
     )
     api.c.put(
-        f"/api/overlays/{o['id']}/members/{m2['id']}", json={"connected": True}
+        f"/api/overlays/{o['id']}/members/{m2['id']}", json=SEEN
     )
     _route(api, o["id"], site["id"], m1["id"], subnet="10.10.100.0/24",
            network_id=net["id"], metric=100)
@@ -756,7 +759,7 @@ def test_a_disconnected_router_degrades_the_set(api):
     m1 = _router_member(api, o["id"], hostname="gw1")
     m2 = _router_member(api, o["id"], hostname="gw2")
     api.c.put(
-        f"/api/overlays/{o['id']}/members/{m2['id']}", json={"connected": True}
+        f"/api/overlays/{o['id']}/members/{m2['id']}", json=SEEN
     )
     _route(api, o["id"], site["id"], m1["id"], subnet="10.10.100.0/24",
            network_id=net["id"], metric=100)
@@ -774,11 +777,28 @@ def test_a_set_with_nothing_usable_is_down(api):
     net = api.network(site["id"], subnet="10.10.100.0/24")
     o = _overlay(api)
     m = _router_member(api, o["id"])
+    api.c.put(
+        f"/api/overlays/{o['id']}/members/{m['id']}",
+        json={"connected": False, "last_seen": "2026-01-01T00:00:00Z"},
+    )
     _route(api, o["id"], site["id"], m["id"], subnet="10.10.100.0/24",
            network_id=net["id"])
 
     data = _edges(_topo(api), "overlay-route")[0]["data"]
     assert data["state"] == "down"
+    assert data["active_router_member_id"] is None
+
+
+def test_a_set_nobody_reports_on_is_untracked(api):
+    site = api.site("alpha")
+    net = api.network(site["id"], subnet="10.10.100.0/24")
+    o = _overlay(api)
+    m = _router_member(api, o["id"])
+    _route(api, o["id"], site["id"], m["id"], subnet="10.10.100.0/24",
+           network_id=net["id"])
+
+    data = _edges(_topo(api), "overlay-route")[0]["data"]
+    assert data["state"] is None
     assert data["active_router_member_id"] is None
 
 
@@ -840,6 +860,7 @@ def _routed_site(api, overlay_id, site_name, subnet, ip, hostname):
     m = _member(
         api, overlay_id, name=hostname, kind="server",
         host_id=host["id"], is_router=True, connected=True,
+        last_seen="2026-01-01T00:00:00Z",
     )
     _route(api, overlay_id, site["id"], m["id"], subnet=subnet,
            network_id=net["id"])
@@ -1153,11 +1174,11 @@ def test_a_hand_built_overlay_produces_the_whole_view(api):
         "10.99.0.1", "10.99.0.2", None
     }
 
-    # Nobody maintains `connected`, so every path reads as down — and the
-    # routes and site edges are there all the same.
+    # Nobody reports on this mesh, so no path has a state (untracked, not
+    # down) — and the routes and site edges are there all the same.
     route_edges = _edges(topo, "overlay-route")
     assert len(route_edges) == 2
-    assert all(e["data"]["state"] == "down" for e in route_edges)
+    assert all(e["data"]["state"] is None for e in route_edges)
 
     assert _site_pairs(topo) == {
         frozenset((f"site:{a['id']}", f"site:{b['id']}"))
@@ -1167,3 +1188,38 @@ def test_a_hand_built_overlay_produces_the_whole_view(api):
     # the derivation.
     assert _node(topo, f"host:{gw_a['id']}")["site_id"] == a["id"]
     assert _node(topo, f"host:{gw_b['id']}")["site_id"] == b["id"]
+
+
+def test_route_set_without_any_report_is_untracked():
+    from types import SimpleNamespace
+    from uuid import uuid4
+    from routers._overlay_state import route_set_state
+
+    a = SimpleNamespace(id=uuid4(), connected=False, last_seen=None)
+    b = SimpleNamespace(id=uuid4(), connected=False, last_seen=None)
+    members = {a.id: a, b.id: b}
+    rows = [
+        SimpleNamespace(router_member_id=a.id, enabled=True),
+        SimpleNamespace(router_member_id=b.id, enabled=True),
+    ]
+    assert route_set_state(rows, members) is None
+
+
+def test_route_set_with_a_report_is_down():
+    from datetime import datetime
+    from types import SimpleNamespace
+    from uuid import uuid4
+    from routers._overlay_state import route_set_state
+
+    a = SimpleNamespace(id=uuid4(), connected=False, last_seen=datetime(2026, 1, 1))
+    rows = [SimpleNamespace(router_member_id=a.id, enabled=True)]
+    assert route_set_state(rows, {a.id: a}) == "down"
+
+
+def test_worst_state():
+    from routers._overlay_state import worst_state
+
+    assert worst_state([None, "up", "degraded"]) == "degraded"
+    assert worst_state(["up", "down", "degraded"]) == "down"
+    assert worst_state([None, None]) is None
+    assert worst_state([]) is None
