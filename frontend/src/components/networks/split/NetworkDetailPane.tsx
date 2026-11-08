@@ -86,7 +86,7 @@ export default function NetworkDetailPane(props: NetworkDetailPaneProps) {
 
 /** The /24 block `ip` falls in, or null when it is outside the subnet (or
  *  the subnet has no blocks: IPv6). */
-function blockOfIp(ip: string | null, subnet: string): number | null {
+export function blockOfIp(ip: string | null, subnet: string): number | null {
   if (!ip || blockCount(subnet) === 0 || !ipInCidr(ip, subnet)) return null;
   return blockIndexOf(ip, subnet);
 }

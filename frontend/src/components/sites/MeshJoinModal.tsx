@@ -37,7 +37,8 @@ export function invalidateMeshes(queryClient: QueryClient) {
 }
 
 const NEW = "__new";
-const TECHNOLOGIES = ["NetBird", "Tailscale", "ZeroTier", "WireGuard"];
+/** The technologies offered as one-click chips; any other is typed. */
+export const TECHNOLOGIES = ["NetBird", "Tailscale", "ZeroTier", "WireGuard"];
 const DEFAULT_IFACE = "wt0";
 const IPV4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/;
 const isIpv4 = (s: string) => IPV4.test(s) && !Number.isNaN(ipToInt(s));
