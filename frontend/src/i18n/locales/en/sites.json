@@ -374,7 +374,8 @@
         "duplicateCidr": "{{cidr}} is listed twice.",
         "duplicateIp": "{{ip}} is given to two peers.",
         "rangeFull": "The mesh range has no free address left."
-      }
+      },
+      "rangeFullHint": "No address left in the mesh range: type one, or widen the range."
     }
   }
 }

@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useTranslation } from "react-i18next";
 
+import { ApiError } from "@/api/client";
+import { useTranslation } from "react-i18next";
 import type { HostOverview, MeshEntryIn, MeshRouterIn, Network, NetworkAddress, Overlay, Site, SiteMesh } from "@/api/schemas";
 import { createOverlay, listOverlays, putMeshSite, updateOverlay } from "@/api/endpoints/overlays";
 import { getNextIp, listNetworks } from "@/api/endpoints/networks";
@@ -47,6 +48,8 @@ type NewIface = { name: string; ip: string };
 type Entry = { key: number; name: string; subnet: string };
 /** A peer's interface already on the mesh network: shown, never re-created. */
 type OnMesh = { id: string; label: string | null; ip: string | null };
+/** What Save needs of the mesh: an overlay, or the Edit row's own facts. */
+type Target = Pick<Overlay, "id"> & { network_id?: string | null; subnet?: string | null };
 
 /**
  * `ip`, or the next address after it that nobody holds — in the dialog
@@ -103,26 +106,39 @@ export function MeshJoinModal({ site, mesh, isOpen, onClose }: MeshJoinModalProp
   const [error, setError] = useState<string | null>(null);
   // A mesh this dialog created: usable before the overlays refetch lands.
   const [created, setCreated] = useState<Overlay | undefined>(undefined);
+  // Rows whose next-ip answered 409: the range has no address left (the
+  // hint under that row's field, #287).
+  const [fullIds, setFullIds] = useState<Record<string, boolean>>({});
+  // host → mesh network next-ip was already asked for, so a row is
+  // prefilled once per mesh, never again after the user clears it.
+  const asked = useRef(new Map<string, string>());
   const entryKey = useRef(0);
 
-  // Fresh on every open: Edit starts from the site's part as recorded. Only
-  // on the opening itself — a refetched `mesh` must not reset the form.
+  // Fresh on every open (Edit starts from the site's part as recorded) and
+  // emptied on close, so nothing of one session leaks into the next. Only
+  // on the transitions: a refetched `mesh` must not reset the form.
   const wasOpen = useRef(false);
   useEffect(() => {
     const opening = isOpen && !wasOpen.current;
+    const closing = !isOpen && wasOpen.current;
     wasOpen.current = isOpen;
-    if (!opening) return;
-    setChoice(mesh?.overlay_id ?? "");
+    if (!opening && !closing) return;
+    asked.current = new Map();
+    setFullIds({});
     setCreated(undefined);
     setName("");
     setProvider("");
     setRange("");
+    setNewIfaces({});
+    if (closing) {
+      setChoice("");
+      setHostIds([]);
+      setEntries([]);
+      setError(null);
+      return;
+    }
+    setChoice(mesh?.overlay_id ?? "");
     setHostIds(mesh?.routers.map((r) => r.host_id) ?? []);
-    setNewIfaces(
-      Object.fromEntries(
-        (mesh?.routers ?? []).filter((r) => !r.interface_id).map((r) => [r.host_id, { name: DEFAULT_IFACE, ip: "" }])
-      )
-    );
     setEntries(
       (mesh?.entries ?? []).flatMap((e) =>
         e.subnets.map((s) => ({ key: entryKey.current++, name: e.name ?? "", subnet: s }))
@@ -140,10 +156,17 @@ export function MeshJoinModal({ site, mesh, isOpen, onClose }: MeshJoinModalProp
         .sort((a, b) => a.name.localeCompare(b.name, locale(), { numeric: true })),
     [overlaysQ.data, joined, mesh]
   );
-  const overlay: Overlay | undefined =
-    (overlaysQ.data ?? []).find((o) => o.id === choice) ?? (created?.id === choice ? created : undefined);
+  // The picked mesh: the overlays list, else the one this dialog just
+  // created, else (Edit, overlays not loaded yet) what the row already says.
+  const overlay: Target | undefined =
+    (overlaysQ.data ?? []).find((o) => o.id === choice) ??
+    (created?.id === choice ? created : undefined) ??
+    (mesh && mesh.overlay_id === choice
+      ? { id: mesh.overlay_id, network_id: mesh.network_id, subnet: mesh.subnet }
+      : undefined);
   const isNew = choice === NEW;
   const meshNetId = isNew ? null : overlay?.network_id ?? null;
+  const meshSubnet = isNew ? null : overlay?.subnet ?? null;
   const meshNet: Network | undefined = (networksQ.data ?? []).find((n) => n.id === meshNetId);
   // A new mesh, or one without a range yet: addresses come on Save.
   const needsRange = isNew || (!!overlay && !overlay.network_id);
@@ -175,88 +198,85 @@ export function MeshJoinModal({ site, mesh, isOpen, onClose }: MeshJoinModalProp
 
   // ---- next-ip prefill --------------------------------------------------
   const nextIp = useMutation({
-    meta: { errorToast: false }, // a full range just leaves the field to type in (#287)
+    meta: { errorToast: false }, // its 409 IS the "range full" hint under the row (#287)
     mutationFn: (netId: string) => getNextIp(netId),
   });
   const prefill = async (hostId: string, netId: string, subnet: string) => {
     let ip: string;
     try {
       ip = (await nextIp.mutateAsync(netId)).ip;
-    } catch {
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 409) setFullIds((prev) => ({ ...prev, [hostId]: true }));
       return;
     }
     const used = queryClient.getQueryData<NetworkAddress[]>(["networks", netId, "addresses"]) ?? [];
     setNewIfaces((prev) => {
-      const row = prev[hostId];
-      if (!row || row.ip) return prev;
+      const row = prev[hostId] ?? { name: DEFAULT_IFACE, ip: "" };
+      if (row.ip) return prev;
       const taken = new Set([...Object.values(prev).map((r) => r.ip.trim()), ...used.map((u) => u.ip)]);
       const free = freeFrom(ip, subnet, taken);
-      return free ? { ...prev, [hostId]: { ...row, ip: free } } : prev;
+      if (!free) {
+        setFullIds((f) => ({ ...f, [hostId]: true }));
+        return prev;
+      }
+      return { ...prev, [hostId]: { ...row, ip: free } };
     });
   };
 
-  // A host joins the list: a new interface row unless it is already on the mesh.
-  const addRowsFor = (ids: string[]) => {
-    setNewIfaces((prev) => {
-      const next = { ...prev };
-      for (const id of ids) if (!next[id] && !onMesh(id)) next[id] = { name: DEFAULT_IFACE, ip: "" };
-      return next;
-    });
-  };
-  // Ask next-ip for every blank row, one after the other so each sees the last.
-  const prefillBlank = async (ids: string[]) => {
-    if (!meshNetId || !meshNet) return;
-    for (const id of ids) {
-      if (onMesh(id)) continue;
-      await prefill(id, meshNetId, meshNet.subnet);
-    }
-  };
-
-  const onHostsChange = (ids: string[]) => {
-    const added = ids.filter((id) => !hostIds.includes(id));
-    setHostIds(ids);
-    addRowsFor(added);
-    void prefillBlank(added);
-  };
-
-  // Another mesh picked: the new rows' addresses belong to the old one.
-  const lastNet = useRef<string | null>(null);
+  // Every picked peer with a blank new row gets next-ip, once per mesh, one
+  // after the other so each sees the last. Waits for the hosts overview:
+  // before it, a host already on the mesh would look like a new row.
   useEffect(() => {
-    if (!isOpen || !meshNet || lastNet.current === meshNet.id) return;
-    const first = lastNet.current === null;
-    lastNet.current = meshNet.id;
-    if (!first) {
-      setNewIfaces((prev) => Object.fromEntries(Object.entries(prev).map(([k, v]) => [k, { ...v, ip: "" }])));
-    }
-    addRowsFor(hostIds);
-    void prefillBlank(hostIds);
-  }, [isOpen, meshNet?.id]);
-  useEffect(() => {
-    if (!isOpen) lastNet.current = null;
-  }, [isOpen]);
+    if (!isOpen || !meshNetId || !meshSubnet || !hostsQ.data) return;
+    const todo = hostIds.filter(
+      (id) => !onMesh(id) && !newIfaces[id]?.ip && asked.current.get(id) !== meshNetId
+    );
+    if (todo.length === 0) return;
+    for (const id of todo) asked.current.set(id, meshNetId);
+    void (async () => {
+      for (const id of todo) await prefill(id, meshNetId, meshSubnet);
+    })();
+    // newIfaces is read, not watched: a row the user clears stays blank.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen, meshNetId, meshSubnet, hostIds, hostsQ.data]);
+
+  // Another mesh picked: the new rows' addresses belonged to the old one.
+  const onChoiceChange = (next: string) => {
+    setChoice(next);
+    setNewIfaces((prev) => Object.fromEntries(Object.entries(prev).map(([k, v]) => [k, { ...v, ip: "" }])));
+    setFullIds({});
+    asked.current = new Map();
+  };
 
   // ---- save ---------------------------------------------------------------
   const save = useMutation({
-    mutationFn: async (input: { routers: { hostId: string; existing: OnMesh | null; iface: NewIface }[]; entries: MeshEntryIn[] }) => {
-      let target: Overlay;
+    mutationFn: async (input: {
+      routers: { hostId: string; existing: OnMesh | null; iface: NewIface }[];
+      entries: MeshEntryIn[];
+    }): Promise<boolean> => {
+      let target: Target;
       if (isNew) {
-        target = await createOverlay({ name: name.trim(), provider: provider.trim(), subnet: range.trim() });
+        const made = await createOverlay({ name: name.trim(), provider: provider.trim(), subnet: range.trim() });
+        target = made;
         // Kept whatever follows: the dialog stays on it, a retry reuses it.
-        setCreated(target);
-        setChoice(target.id);
+        setCreated(made);
+        // Save fills the blank rows itself below: the prefill effect must not race it.
+        for (const r of input.routers) if (made.network_id) asked.current.set(r.hostId, made.network_id);
+        setChoice(made.id);
         void queryClient.invalidateQueries({ queryKey: ["overlays"] });
         void queryClient.invalidateQueries({ queryKey: ["networks"] });
       } else {
-        if (!overlay) throw new Error(t("mesh.dialog.errors.pickMesh"));
-        target = overlay;
+        target = overlay!; // onSave checked it
         if (!target.network_id) {
           target = await updateOverlay(target.id, { subnet: range.trim() });
+          for (const r of input.routers) if (target.network_id) asked.current.set(r.hostId, target.network_id);
           void queryClient.invalidateQueries({ queryKey: ["overlays"] });
           void queryClient.invalidateQueries({ queryKey: ["networks"] });
         }
       }
       const netId = target.network_id!;
-      // Addresses left blank (a range made just now) come from next-ip here.
+      // Addresses still blank (a range made just now) come from next-ip
+      // here. A range with none left is said in the dialog, not as a toast.
       const taken = new Set(input.routers.map((r) => r.iface.ip).filter(Boolean));
       const routers: MeshRouterIn[] = [];
       for (const r of input.routers) {
@@ -266,16 +286,27 @@ export function MeshJoinModal({ site, mesh, isOpen, onClose }: MeshJoinModalProp
         }
         let ip = r.iface.ip;
         if (!ip) {
-          const free = freeFrom((await getNextIp(netId)).ip, target.subnet, taken);
-          if (!free) throw new Error(t("mesh.dialog.errors.rangeFull"));
+          let free: string | null = null;
+          try {
+            free = freeFrom((await getNextIp(netId)).ip, target.subnet, taken);
+          } catch (err) {
+            if (!(err instanceof ApiError && err.status === 409)) throw err;
+          }
+          if (!free) {
+            setError(t("mesh.dialog.errors.rangeFull"));
+            return false;
+          }
           ip = free;
           taken.add(ip);
+          setIface(r.hostId, { ip });
         }
         routers.push({ host_id: r.hostId, interface: { name: r.iface.name, ip } });
       }
-      return putMeshSite(target.id, site.id, { routers, entries: input.entries });
+      await putMeshSite(target.id, site.id, { routers, entries: input.entries });
+      return true;
     },
-    onSuccess: () => {
+    onSuccess: (done) => {
+      if (!done) return;
       invalidateMeshes(queryClient);
       onClose();
     },
@@ -283,7 +314,7 @@ export function MeshJoinModal({ site, mesh, isOpen, onClose }: MeshJoinModalProp
 
   const onSave = () => {
     setError(null);
-    if (!choice) return setError(t("mesh.dialog.errors.pickMesh"));
+    if (!choice || (!isNew && !overlay)) return setError(t("mesh.dialog.errors.pickMesh"));
     if (isNew && !name.trim()) return setError(t("mesh.dialog.errors.name"));
     if (isNew && !provider.trim()) return setError(t("mesh.dialog.errors.technology"));
     if (needsRange) {
@@ -298,6 +329,8 @@ export function MeshJoinModal({ site, mesh, isOpen, onClose }: MeshJoinModalProp
     for (const r of routers) {
       if (r.existing) continue;
       if (!r.iface.name) return setError(t("mesh.dialog.errors.ifaceName"));
+      // next-ip already said the range is full for this row: no point asking again.
+      if (!r.iface.ip && fullIds[r.hostId]) return setError(t("mesh.dialog.errors.rangeFull"));
       if (r.iface.ip) {
         if (!isIpv4(r.iface.ip)) return setError(t("mesh.dialog.errors.badIp", { ip: r.iface.ip }));
         if (ips.has(r.iface.ip)) return setError(t("mesh.dialog.errors.duplicateIp", { ip: r.iface.ip }));
@@ -360,7 +393,7 @@ export function MeshJoinModal({ site, mesh, isOpen, onClose }: MeshJoinModalProp
                   aria-label={t("mesh.dialog.pick")}
                   placeholder={t("mesh.dialog.pickPlaceholder")}
                   value={choice || null}
-                  onChange={(k) => setChoice(k == null ? "" : String(k))}
+                  onChange={(k) => onChoiceChange(k == null ? "" : String(k))}
                 >
                   {[
                     ...choices.map((o) => (
@@ -426,7 +459,7 @@ export function MeshJoinModal({ site, mesh, isOpen, onClose }: MeshJoinModalProp
               <EntityMultiPicker<HostOverview>
                 items={siteHosts}
                 selectedIds={hostIds}
-                onChange={onHostsChange}
+                onChange={setHostIds}
                 getKey={(h) => h.id}
                 searchText={(h) => `${h.hostname} ${h.description ?? ""}`}
                 getTitle={(h) => <span className="font-mono">{h.hostname}</span>}
@@ -472,6 +505,9 @@ export function MeshJoinModal({ site, mesh, isOpen, onClose }: MeshJoinModalProp
                                 spellCheck="false"
                               />
                               <IpHint ip={iface.ip} network={meshNet} role="interface" />
+                              {!iface.ip && fullIds[hostId] && (
+                                <p role="status" className="mt-1 pl-1 text-xs text-warning">{t("mesh.dialog.rangeFullHint")}</p>
+                              )}
                             </div>
                           </>
                         )}
