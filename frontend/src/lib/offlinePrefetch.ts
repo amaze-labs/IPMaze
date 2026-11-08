@@ -20,7 +20,7 @@ import { getHostOverview, listHosts, listHostsOverview } from "@/api/endpoints/h
 import { listInterfaces } from "@/api/endpoints/interfaces";
 import { listLabels } from "@/api/endpoints/labels";
 import { listNetworkAddresses, listNetworks, listNetworkUsage } from "@/api/endpoints/networks";
-import { listOverlayRoutes, listOverlays } from "@/api/endpoints/overlays";
+import { listMeshSites, listOverlayRoutes, listOverlays } from "@/api/endpoints/overlays";
 import { getSite, getSiteOverview, listSiteSpeedtests, listSites, listSitesOverview } from "@/api/endpoints/sites";
 import { listSiteVpns } from "@/api/endpoints/siteVpns";
 import { getNavLinks } from "@/api/endpoints/ui";
@@ -71,7 +71,7 @@ async function prefetchWorkspace(stop: () => boolean): Promise<boolean> {
     ...appliances.map((a) => () => getApplianceOverview(a.id)),
     ...wifis.flatMap((w) => [() => getWifiOverview(w.id), () => getWifi(w.id)]),
     ...networks.map((n) => () => listNetworkAddresses(n.id)),
-    ...overlays.map((o) => () => listOverlayRoutes(o.id)),
+    ...overlays.flatMap((o) => [() => listOverlayRoutes(o.id), () => listMeshSites(o.id)]),
   ];
   await runAll(jobs, halt);
   return !halt();

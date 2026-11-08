@@ -208,7 +208,7 @@ export function ClusterFormModal({
     const net = iface.network_id
       ? networkById.get(iface.network_id)
       : undefined;
-    const site = net ? siteById.get(net.site_id) : undefined;
+    const site = net?.site_id ? siteById.get(net.site_id) : undefined;
     return {
       ip: iface.ip,
       subnet: net?.subnet ?? null,
@@ -233,7 +233,7 @@ export function ClusterFormModal({
 
   const vipSearchText = (v: Vip) => {
     const net = networkById.get(v.network_id);
-    const site = net ? siteById.get(net.site_id) : undefined;
+    const site = net?.site_id ? siteById.get(net.site_id) : undefined;
     return [
       v.hostname,
       v.ip,
@@ -409,7 +409,7 @@ export function ClusterFormModal({
                         getTitle={(v) => v.hostname}
                         getDescription={(v) => {
                           const net = networkById.get(v.network_id);
-                          const site = net
+                          const site = net?.site_id
                             ? siteById.get(net.site_id)
                             : undefined;
                           const movingNote = otherClusterLabel(v.cluster_id);

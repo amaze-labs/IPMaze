@@ -1,5 +1,7 @@
 {
   "vlan": "VLAN {{vlan}}",
+  "mesh": "mesh",
+  "meshOf": "mesh · {{name}}",
   "optional": "(optional)",
   "listLabel": "Network list",
   "pills": {

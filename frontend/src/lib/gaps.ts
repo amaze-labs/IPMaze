@@ -36,10 +36,15 @@ const byName = (a: GapItem, b: GapItem) => a.name.localeCompare(b.name, locale()
 
 function hostNoSite(h: HostOverview): string | null {
   if (h.site_id) return null;
-  const sites = new Set(h.interfaces.flatMap((i) => (i.network ? [i.network.site_id] : [])));
-  // One site and still no Site: the only network it votes with is an
-  // overlay's, which never votes (`derive_host_sites`).
-  if (sites.size === 0) return i18n.t("gaps:detail.noNetworkInterface");
+  // A mesh VPN's range (#343) has no site (the overview's `site_id` is null
+  // for it) and never votes: it is ignored here, as `derive_host_sites` does.
+  const nets = h.interfaces.flatMap((i) => (i.network ? [i.network] : []));
+  const sites = new Set(nets.flatMap((n) => (n.site_id ? [n.site_id] : [])));
+  if (sites.size === 0) {
+    return nets.length ? i18n.t("gaps:detail.onlyOverlay") : i18n.t("gaps:detail.noNetworkInterface");
+  }
+  // One site and still no Site: the only network it votes with is a legacy
+  // overlay link's, which never votes (`derive_host_sites`).
   if (sites.size === 1) return i18n.t("gaps:detail.onlyOverlay");
   return i18n.t("gaps:detail.networksAtSites", { count: sites.size });
 }

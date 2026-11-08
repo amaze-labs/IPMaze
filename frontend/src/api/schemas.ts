@@ -435,6 +435,9 @@ export type WifiUpdate = z.infer<typeof WifiUpdateSchema>;
 const cidrRegex = /^\d{1,3}(?:\.\d{1,3}){3}\/\d{1,2}$/;
 const ipv4Regex = /^\d{1,3}(?:\.\d{1,3}){3}$/;
 
+export const NETWORK_KINDS = ["site", "mesh"] as const;
+export type NetworkKind = (typeof NETWORK_KINDS)[number];
+
 export const NetworkSchema = z.object({
   id: z.string().uuid(),
   subnet: z.string(),
@@ -444,7 +447,11 @@ export const NetworkSchema = z.object({
   dhcp_end: z.string().nullable().optional(),
   dhcp_dns: z.array(z.string()).nullable().optional(),
   vlan: z.number().int().min(1).max(4094).nullable().optional(),
-  site_id: z.string().uuid(),
+  // A CLOSED set (#343): `mesh` is an overlay's range, site-less (null
+  // site_id), with no gateway / DHCP / VLAN / Wi-Fi. Never counted in a
+  // site's numbers; `isMeshNetwork` in lib/networks.ts asks it.
+  kind: z.enum(NETWORK_KINDS),
+  site_id: z.string().uuid().nullable(),
   wifi_id: z.string().uuid().nullable().optional(),
   external_source: z.string().nullable().optional(),
   external_id: z.string().nullable().optional(),
@@ -585,6 +592,8 @@ export const OverlayRouteSchema = z.object({
   network_id: z.string().uuid().nullable().optional(),
   router_member_id: z.string().uuid(),
   subnet: z.string(),
+  // What the route exposes (#343), e.g. "k3s api".
+  name: z.string().nullable().optional(),
   metric: z.number().int(),
   masquerade: z.boolean(),
   enabled: z.boolean(),
@@ -1295,7 +1304,8 @@ export const HostOverviewNetworkSchema = z.object({
   subnet: z.string(),
   vlan: z.number().int().nullable(),
   description: z.string().nullable(),
-  site_id: z.string().uuid(),
+  // Null for a mesh network (#343).
+  site_id: z.string().uuid().nullable(),
 });
 export type HostOverviewNetwork = z.infer<typeof HostOverviewNetworkSchema>;
 
@@ -1443,11 +1453,63 @@ export const SiteOverviewOverlayRouteSchema = z.object({
   provider: z.string(),
   subnet: z.string(),
   network_id: z.string().uuid().nullable(),
-  state: z.enum(OVERLAY_ROUTE_STATES),
+  // null = not tracked: none of the routers reports (#343 M5).
+  state: z.enum(OVERLAY_ROUTE_STATES).nullable(),
   redundant: z.boolean(),
   peer_site_ids: z.array(z.string().uuid()),
 });
 export type SiteOverviewOverlayRoute = z.infer<typeof SiteOverviewOverlayRouteSchema>;
+
+// A site's part of a mesh (#343): GET /api/overlays/{id}/sites rows and the
+// PUT's answer. `state` null = not tracked (no router reports).
+export const MeshRouterSchema = z.object({
+  member_id: z.string().uuid(),
+  host_id: z.string().uuid(),
+  hostname: z.string(),
+  // Null while the router has no interface on the mesh network yet.
+  interface_id: z.string().uuid().nullable(),
+  interface_label: z.string().nullable(),
+  ip: z.string().nullable(),
+});
+export type MeshRouter = z.infer<typeof MeshRouterSchema>;
+
+export const MeshEntrySchema = z.object({
+  name: z.string().nullable(),
+  subnets: z.array(z.string()),
+  network_ids: z.array(z.string().uuid()),
+  state: z.enum(OVERLAY_ROUTE_STATES).nullable(),
+  redundant: z.boolean(),
+});
+export type MeshEntry = z.infer<typeof MeshEntrySchema>;
+
+export const MeshSiteSchema = z.object({
+  overlay_id: z.string().uuid(),
+  site_id: z.string().uuid(),
+  routers: z.array(MeshRouterSchema),
+  entries: z.array(MeshEntrySchema),
+  peer_site_ids: z.array(z.string().uuid()),
+  state: z.enum(OVERLAY_ROUTE_STATES).nullable(),
+});
+export type MeshSite = z.infer<typeof MeshSiteSchema>;
+
+// The site overview's row: the site's part plus what the Links section shows
+// of the overlay itself.
+export const SiteMeshSchema = MeshSiteSchema.extend({
+  name: z.string(),
+  provider: z.string(),
+  subnet: z.string().nullable(),
+  network_id: z.string().uuid().nullable(),
+  external_source: z.string().nullable(),
+});
+export type SiteMesh = z.infer<typeof SiteMeshSchema>;
+
+// PUT /api/overlays/{id}/sites/{site_id}: a router is an existing interface
+// on the mesh network OR a new one to create — exactly one of the two.
+export type MeshRouterIn =
+  | { host_id: string; interface_id: string }
+  | { host_id: string; interface: { name: string; ip: string } };
+export type MeshEntryIn = { name?: string | null; subnet: string };
+export type MeshSiteIn = { routers: MeshRouterIn[]; entries: MeshEntryIn[] };
 
 export const SiteOverviewSchema = z.object({
   site_id: z.string().uuid(),
@@ -1471,6 +1533,7 @@ export const SiteOverviewSchema = z.object({
   appliances: SiteOverviewAppliancesSchema,
   vpns: z.array(SiteOverviewVpnSchema),
   overlay_routes: z.array(SiteOverviewOverlayRouteSchema),
+  meshes: z.array(SiteMeshSchema),
 });
 export type SiteOverview = z.infer<typeof SiteOverviewSchema>;
 

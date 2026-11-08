@@ -154,7 +154,7 @@ export function VipsPage() {
           vip={selected}
           notFound={notFound}
           network={selectedNetwork}
-          site={selectedNetwork ? sites.get(selectedNetwork.site_id) : undefined}
+          site={selectedNetwork?.site_id ? sites.get(selectedNetwork.site_id) : undefined}
           cluster={selected?.cluster_id ? clusters.get(selected.cluster_id) : undefined}
           rows={rowsQ.data ?? NO_ROWS}
           vips={vips}

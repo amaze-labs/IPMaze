@@ -69,7 +69,8 @@ const fromNetwork = (n: Network): FormValues => ({
   dhcp_end: n.dhcp_end ?? "",
   dhcp_dns: n.dhcp_dns ?? [],
   vlan: n.vlan != null ? String(n.vlan) : "",
-  site_id: n.site_id,
+  // Never opened on a mesh network (#343): it has no site to edit.
+  site_id: n.site_id ?? "",
   wifi_id: n.wifi_id ?? "",
 });
 

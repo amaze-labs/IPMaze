@@ -26,6 +26,7 @@ import { looksLikeIp } from "@/lib/ipSearch";
 import { ipInCidr } from "@/lib/ip";
 import { intToIp, ipToInt } from "@/lib/subnet";
 import { aggregateUsage } from "@/lib/utilization";
+import { isMeshNetwork } from "@/lib/networks";
 import { advertisedNetworkIds, deriveSupernets, overlayNetworkIds } from "@/lib/overlaySupernets";
 import { usePageTitle } from "@/lib/pageTitle";
 
@@ -195,8 +196,12 @@ export function NetworksPage() {
   // "0 networks in 0 sites, 0% used" would be a false statement.
   const aggregate = useMemo(() => {
     if (!networksQ.isSuccess || !usageQ.isSuccess) return undefined;
-    const a = aggregateUsage(scoped.map((n) => usageById.get(n.id)).filter((u): u is NetworkUsage => !!u));
-    return { networks: scoped.length, sites: new Set(scoped.map((n) => n.site_id)).size, percent: a.percent };
+    // A mesh VPN's range (#343) is in no site and counts in no total: a
+    // 100.64.0.0/10 would also drown the percentage.
+    const siteNets = scoped.filter((n) => !isMeshNetwork(n));
+    const a = aggregateUsage(siteNets.map((n) => usageById.get(n.id)).filter((u): u is NetworkUsage => !!u));
+    const sites = new Set(siteNets.flatMap((n) => (n.site_id ? [n.site_id] : [])));
+    return { networks: siteNets.length, sites: sites.size, percent: a.percent };
   }, [scoped, usageById, networksQ.isSuccess, usageQ.isSuccess]);
 
   const onAddHostAtList = useCallback((n: Network, ip: string | null) => setAddHost({ network_id: n.id, ip }), []);

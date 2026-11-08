@@ -43,7 +43,8 @@ export function VipListPane(p: VipListPaneProps) {
   const bySite = new Map<string, Map<string, Vip[]>>();
   for (const v of p.vips) {
     const net = p.networks.get(v.network_id);
-    if (!net) continue;
+    // A mesh VPN's range (#343) has no site, and never carries a VIP.
+    if (!net?.site_id) continue;
     const byNet = bySite.get(net.site_id) ?? new Map<string, Vip[]>();
     bySite.set(net.site_id, byNet);
     byNet.set(net.id, [...(byNet.get(net.id) ?? []), v]);

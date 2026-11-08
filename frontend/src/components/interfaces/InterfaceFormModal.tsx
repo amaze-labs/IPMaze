@@ -8,12 +8,12 @@ import {
   createInterface,
   updateInterface,
 } from "@/api/endpoints/interfaces";
-import { listSites } from "@/api/endpoints/sites";
 import { listHosts } from "@/api/endpoints/hosts";
 import { getNextIp } from "@/api/endpoints/networks";
 import { ApiError } from "@/api/client";
 import { locale } from "@/i18n";
 import { networkDetail, networkSearchText, networkLabel } from "@/lib/networks";
+import { useNetworkPlace } from "@/lib/useNetworkPlace";
 import { EntityAutocomplete } from "@/components/common/EntityAutocomplete";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { IpHint } from "@/components/networks/IpHint";
@@ -222,20 +222,12 @@ export function InterfaceFormModal({
     },
   });
 
-  // Sites are needed only to enrich each network row with the site name.
-  // Cached across the app via React Query, so this is a free lookup.
-  const sitesQuery = useQuery({
-    queryKey: ["sites"],
-    queryFn: listSites,
-  });
-  const siteNameById = useMemo(() => {
-    const m = new Map<string, string>();
-    for (const s of sitesQuery.data ?? []) m.set(s.id, s.name);
-    return m;
-  }, [sitesQuery.data]);
+  // Where each network row is: its site's name, or `mesh · <overlay>` for a
+  // mesh VPN's range (#343). Cached across the app via React Query.
+  const placeOf = useNetworkPlace();
 
   const searchNetwork = (n: Network) =>
-    networkSearchText(n, siteNameById.get(n.site_id));
+    networkSearchText(n, placeOf(n));
 
   // The host's name for the header, from the host list the host editor
   // already holds in the cache. Absent while staging (no host yet).
@@ -373,7 +365,7 @@ export function InterfaceFormModal({
                         getTitle={(n) => (
                           <span className="font-mono">{n.subnet}</span>
                         )}
-                        getDescription={(n) => networkDetail(n, siteNameById.get(n.site_id))}
+                        getDescription={(n) => networkDetail(n, placeOf(n))}
                         placeholder={t("form.noNetwork")}
                         emptyPlaceholder={t("form.noNetworks")}
                       />

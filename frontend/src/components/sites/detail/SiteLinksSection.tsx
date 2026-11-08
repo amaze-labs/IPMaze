@@ -277,6 +277,15 @@ function StateCell({ row }: { row: Row }) {
     );
   }
   const state = row.route.state;
+  // Null (#343 M5): none of the route set's routers reports.
+  if (state === null) {
+    return (
+      <span className="inline-flex items-center gap-1.5 text-default-400">
+        <span aria-hidden className="size-2 rounded-full border border-default-400" />
+        {t("links.notTracked")}
+      </span>
+    );
+  }
   return (
     <span className="inline-flex items-center gap-1.5 text-foreground" title={t("links.stateTitle")}>
       <span aria-hidden className={cn("size-2 rounded-full", STATE_DOT[state])} />
