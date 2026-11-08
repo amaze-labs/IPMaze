@@ -8,10 +8,14 @@ behaviour to make the assertions meaningful:
     ownership logic is exercised, exactly like the real API),
   - deleting a host cascades its interfaces and members, and deleting a
     member cascades its routes, like the real FKs,
+  - an interface address is refused like core does: outside its network
+    (`ip_not_in_network`) or on its network / broadcast address (422), and a
+    bond's device row can't be deleted on its own (409 `bond_device_delete`),
   - an overlay's range answers 409 like core: giving one to an overlay whose
     members still carry `overlay_ip` (`overlay_ip_on_members`), moving it
-    while an interface on the mesh network sits outside the new range
-    (`mesh_address_outside`), clearing it on a mesh (`overlay_range_required`).
+    while an interface on the mesh network sits outside the new range or on
+    its network / broadcast address (`mesh_address_outside`), clearing it on
+    a mesh (`overlay_range_required`).
 
 It records every mutating call so tests can assert "DRY_RUN wrote nothing".
 """
@@ -28,6 +32,14 @@ _ids = itertools.count(1)
 
 def _new_id(prefix: str) -> str:
     return f"{prefix}-{next(_ids)}"
+
+
+def _endpoint(ip: str, net: ipaddress._BaseNetwork) -> bool:
+    """Core's _reserved_endpoints: the network and broadcast addresses, none
+    on an IPv4 /31-/32 or an IPv6 /127-/128."""
+    if net.prefixlen >= (31 if net.version == 4 else 127):
+        return False
+    return ipaddress.ip_address(ip) in (net.network_address, net.broadcast_address)
 
 
 class FakeIPMaze:
@@ -95,14 +107,20 @@ class FakeIPMaze:
         return [dict(r) for r in self.interfaces.values()]
 
     def _iface_ip_check(self, row: dict) -> None:
-        """Core refuses an address outside its network's subnet."""
+        """Core refuses an address outside its network's subnet, or on its
+        network / broadcast address."""
         net = self.networks.get(row.get("network_id"))
-        if net and net.get("subnet") and row.get("ip") and (
-            ipaddress.ip_address(row["ip"])
-            not in ipaddress.ip_network(net["subnet"], strict=False)
-        ):
+        if not (net and net.get("subnet") and row.get("ip")):
+            return
+        subnet = ipaddress.ip_network(net["subnet"], strict=False)
+        if ipaddress.ip_address(row["ip"]) not in subnet:
             raise IPMazeError(
                 "HTTP 422 ip_not_in_network", status=422, code="ip_not_in_network"
+            )
+        if _endpoint(row["ip"], subnet):
+            raise IPMazeError(
+                "HTTP 422 ip_is_network_address", status=422,
+                code="ip_is_network_address",
             )
 
     def create_interface(self, payload: dict) -> dict:
@@ -120,6 +138,10 @@ class FakeIPMaze:
 
     def delete_interface(self, iid: str) -> None:
         self.writes.append("delete_interface")
+        if (self.interfaces.get(iid) or {}).get("represents_bond_id"):
+            raise IPMazeError(
+                "HTTP 409 bond_device_delete", status=409, code="bond_device_delete"
+            )
         self.interfaces.pop(iid, None)
 
     # -- overlays --
@@ -150,6 +172,7 @@ class FakeIPMaze:
             for iface in self.interfaces.values():
                 if iface.get("network_id") == nid and iface.get("ip") and (
                     ipaddress.ip_address(iface["ip"]) not in new
+                    or _endpoint(iface["ip"], new)
                 ):
                     raise IPMazeError(
                         "HTTP 409 mesh_address_outside", status=409,
