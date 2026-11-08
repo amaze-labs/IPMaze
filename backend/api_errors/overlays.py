@@ -19,6 +19,10 @@ ERRORS: dict[str, tuple[int | None, str]] = {
         409,
         "Members still carry overlay_ip; clear it before giving the overlay a range",
     ),
+    "overlay_legacy_link": (
+        409,
+        "This overlay's range is a site network; it can't be changed here",
+    ),
     "mesh_address_outside": (409, "{ip} on {host} would fall outside {subnet}"),
     "route_member_not_in_overlay": (422, "router_member_id must be a member of this overlay"),
     "route_member_not_router": (422, "router_member_id must reference a member with is_router set"),

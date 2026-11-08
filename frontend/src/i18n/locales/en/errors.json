@@ -226,6 +226,7 @@
   "old_password_incorrect": "Old password is incorrect",
   "overlay_ip_on_members": "Members still carry overlay_ip; clear it before giving the overlay a range",
   "overlay_ip_on_owned_network": "This overlay owns a network; put the address on the member's interface on that network, not on overlay_ip",
+  "overlay_legacy_link": "This overlay's range is a site network; it can't be changed here",
   "overlay_member_exists": "That host is already a member of this overlay",
   "overlay_member_kind_invalid": "kind must be one of {{allowed}}",
   "overlay_name_taken": "An overlay named '{{name}}' already exists",
