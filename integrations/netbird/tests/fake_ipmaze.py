@@ -49,6 +49,9 @@ class FakeIPMaze:
 
     def create_network(self, payload: dict) -> dict:
         self.writes.append("create_network")
+        if payload.get("kind") == "mesh":
+            # Core: a mesh network is only ever made through its overlay.
+            raise AssertionError("POST /api/networks with kind mesh is a 422")
         row = {**payload, "id": _new_id("net")}
         self.networks[row["id"]] = row
         return row
@@ -106,16 +109,31 @@ class FakeIPMaze:
             rows = [r for r in rows if r.get("provider") == provider]
         return rows
 
+    def _ensure_mesh(self, overlay: dict, subnet: str) -> None:
+        """Core's ensure_mesh_network: a subnet on an overlay creates (or
+        moves) a site-less kind "mesh" network and links it."""
+        nid = overlay.get("network_id")
+        if nid is None:
+            nid = _new_id("net")
+            self.networks[nid] = {"id": nid, "kind": "mesh", "site_id": None}
+            overlay["network_id"] = nid
+        self.networks[nid]["subnet"] = subnet
+
     def create_overlay(self, payload: dict) -> dict:
         self.writes.append("create_overlay")
         row = {**payload, "id": _new_id("ov"), "network_id": payload.get("network_id")}
         self.overlays[row["id"]] = row
+        if row.get("subnet"):
+            self._ensure_mesh(row, row["subnet"])
         return row
 
     def update_overlay(self, oid: str, payload: dict) -> dict:
         self.writes.append("update_overlay")
-        self.overlays[oid].update(payload)
-        return self.overlays[oid]
+        row = self.overlays[oid]
+        row.update(payload)
+        if payload.get("subnet"):
+            self._ensure_mesh(row, payload["subnet"])
+        return row
 
     def delete_overlay(self, oid: str) -> None:
         self.writes.append("delete_overlay")

@@ -49,32 +49,26 @@ class TestConfig(unittest.TestCase):
         cfg = load_config({**BASE, "IPMAZE_TENANT_ID": "t1"})
         self.assertEqual(cfg.ipmaze_tenant_id, "t1")
 
-    def test_overlay_pair_is_all_or_nothing(self):
-        for partial in (
-            {"NETBIRD_OVERLAY_SITE": "mesh-site"},
-            {"NETBIRD_OVERLAY_SUBNET": "100.64.0.0/10"},
-        ):
-            with self.assertRaises(ConfigError) as ctx:
-                load_config({**BASE, **partial})
-            self.assertIn("NETBIRD_OVERLAY_SITE", str(ctx.exception))
-
-        cfg = load_config(
-            {
-                **BASE,
-                "NETBIRD_OVERLAY_SITE": "mesh-site",
-                "NETBIRD_OVERLAY_SUBNET": "100.64.0.5/10",
-            }
-        )
+    def test_subnet_alone_turns_interfaces_on(self):
+        cfg = load_config({**BASE, "NETBIRD_OVERLAY_SUBNET": "100.64.0.5/10"})
         self.assertTrue(cfg.manages_overlay_network)
         # Normalised to the network address, like every IPMaze subnet.
         self.assertEqual(cfg.overlay_subnet, "100.64.0.0/10")
+        self.assertFalse(load_config(BASE).manages_overlay_network)
+
+    def test_overlay_site_is_ignored_with_a_warning(self):
+        with self.assertLogs("netbird_sync", level="WARNING") as logs:
+            cfg = load_config({**BASE, "NETBIRD_OVERLAY_SITE": "mesh-site"})
+        self.assertIn("NETBIRD_OVERLAY_SITE", "\n".join(logs.output))
+        self.assertIn("deprecated", "\n".join(logs.output))
+        # A site alone is no longer a half-pair error, and turns nothing on.
+        self.assertFalse(cfg.manages_overlay_network)
 
     def test_overlay_subnet_must_be_a_cidr(self):
         with self.assertRaises(ConfigError) as ctx:
             load_config(
                 {
                     **BASE,
-                    "NETBIRD_OVERLAY_SITE": "s",
                     "NETBIRD_OVERLAY_SUBNET": "not-a-cidr",
                 }
             )

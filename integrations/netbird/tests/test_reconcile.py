@@ -225,13 +225,9 @@ class TestRedundancy(ReconcileCase):
 
 
 class TestMeshNetworkAndInterfaces(ReconcileCase):
-    ENV = {
-        "NETBIRD_OVERLAY_SITE": "mesh-site",
-        "NETBIRD_OVERLAY_SUBNET": "100.64.0.0/10",
-    }
+    ENV = {"NETBIRD_OVERLAY_SUBNET": "100.64.0.0/10"}
 
     def test_the_mesh_network_and_interface_are_created(self):
-        self.fake.seed_site("mesh-site")
         self.sync([peer("p1", "nas")], [], env=self.ENV)
 
         mesh = [
@@ -252,7 +248,6 @@ class TestMeshNetworkAndInterfaces(ReconcileCase):
         self.assertIsNone(member["overlay_ip"])
 
     def test_the_interface_lands_on_the_operators_existing_host(self):
-        self.fake.seed_site("mesh-site")
         manual = self.fake.create_host({"hostname": "nas", "external_source": None})
         self.sync([peer("p1", "nas")], [], env=self.ENV)
 
@@ -261,7 +256,6 @@ class TestMeshNetworkAndInterfaces(ReconcileCase):
         self.assertEqual(iface["host_id"], manual["id"])
 
     def test_the_interface_is_removed_when_the_peer_goes(self):
-        self.fake.seed_site("mesh-site")
         manual = self.fake.create_host({"hostname": "nas", "external_source": None})
         self.sync([peer("p1", "nas")], [], env=self.ENV)
         self.assertEqual(len(self.fake.interfaces), 1)
@@ -272,7 +266,6 @@ class TestMeshNetworkAndInterfaces(ReconcileCase):
         self.assertIn(manual["id"], self.fake.hosts)
 
     def test_the_interface_ip_is_updated_in_place(self):
-        self.fake.seed_site("mesh-site")
         self.sync([peer("p1", "nas")], [], env=self.ENV)
         self.fake.writes.clear()
 
@@ -285,19 +278,42 @@ class TestMeshNetworkAndInterfaces(ReconcileCase):
             next(iter(self.fake.interfaces.values()))["ip"], "100.64.0.42"
         )
 
-    def test_a_missing_overlay_site_degrades_without_losing_the_address(self):
-        """A typo in NETBIRD_OVERLAY_SITE must not lose the whole sync — nor
-        the peer's mesh address, which then has nowhere to go but the member
-        row. (This is the bug the log message used to lie about.)"""
-        summary, _ = self.sync([peer("p1", "nas")], [network()], env=self.ENV)
-        self.assertEqual(self.fake.interfaces, {})
-        self.assertEqual(summary.networks.skipped, 1)
-        # Members and routes still landed.
-        self.assertEqual(len(self.fake.members), 1)
-        self.assertEqual(len(self.fake.routes), 1)
-        # ...and the address fell back to the member row, as the warning says.
-        member = next(iter(self.fake.members.values()))
-        self.assertEqual(member["overlay_ip"], "100.64.0.1")
+    def test_ensure_mesh_network_sends_subnet_on_the_overlay(self):
+        self.sync([peer("p1", "nas")], [], env=self.ENV)
+
+        self.assertNotIn("create_network", self.fake.writes)
+        self.assertEqual(len(self.fake.networks), 1)
+        mesh = next(iter(self.fake.networks.values()))
+        self.assertEqual(mesh["kind"], "mesh")
+        self.assertIsNone(mesh["site_id"])
+        overlay = next(iter(self.fake.overlays.values()))
+        self.assertEqual(overlay["network_id"], mesh["id"])
+        self.assertEqual(overlay["subnet"], "100.64.0.0/10")
+
+    def test_the_mesh_range_moves_through_the_overlay(self):
+        self.sync([peer("p1", "nas")], [], env=self.ENV)
+        env = {"NETBIRD_OVERLAY_SUBNET": "100.96.0.0/11"}
+        self.sync([peer("p1", "nas", ip="100.96.0.1")], [], env=env)
+
+        self.assertNotIn("create_network", self.fake.writes)
+        self.assertEqual(len(self.fake.networks), 1)
+        self.assertEqual(
+            next(iter(self.fake.networks.values()))["subnet"], "100.96.0.0/11"
+        )
+
+    def test_routes_skip_mesh_networks(self):
+        site_id = self.site_id
+        # Even a mesh row that (impossibly) names the site and the range must
+        # never be a route's network_id.
+        mesh = self.fake.create_network(
+            {"subnet": "10.10.0.0/16", "site_id": site_id}
+        )
+        self.fake.networks[mesh["id"]]["kind"] = "mesh"
+        self.sync([peer("p1", "gw1")], [network()])
+
+        route = next(iter(self.fake.routes.values()))
+        self.assertNotEqual(route["network_id"], mesh["id"])
+        self.assertIsNotNone(route["network_id"])
 
 
 class TestDeleteAndDryRun(ReconcileCase):

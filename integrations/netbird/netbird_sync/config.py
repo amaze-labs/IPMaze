@@ -16,6 +16,10 @@ from dataclasses import dataclass
 from ipaddress import IPv4Network
 from typing import Mapping, Optional
 
+from .logging_config import get_logger
+
+log = get_logger("config")
+
 # Accepted IPMaze token prefixes: per-user static (`ipmz_`) or tenant
 # service-account (`ipmzt_`). Anything else is a configuration error.
 _TOKEN_PREFIXES = ("ipmz_", "ipmzt_")
@@ -40,10 +44,9 @@ class Config:
     ipmaze_tenant_id: Optional[str]
     overlay_name: str
     external_source: str
-    # The mesh Network's Site NAME and CIDR. All-or-nothing: with both set,
-    # every server peer gets an interface carrying its overlay address; with
-    # neither, the address goes on the member row instead.
-    overlay_site: Optional[str]
+    # The mesh CIDR. Set, core makes the site-less mesh network from it and
+    # every server peer gets an interface carrying its overlay address; unset,
+    # the address goes on the member row instead.
     overlay_subnet: Optional[str]
     overlay_interface: str
     sync_user_devices: bool
@@ -58,7 +61,7 @@ class Config:
     def manages_overlay_network(self) -> bool:
         """True when this instance owns a Network for the mesh range, and can
         therefore put peer addresses on interfaces instead of member rows."""
-        return self.overlay_site is not None and self.overlay_subnet is not None
+        return self.overlay_subnet is not None
 
 
 def _get_bool(env: Mapping, name: str, default: bool, errors: list[str]) -> bool:
@@ -139,16 +142,13 @@ def load_config(environ: Optional[Mapping] = None) -> Config:
     if len(external_source) > 32:
         errors.append("EXTERNAL_SOURCE must be <= 32 characters")
 
-    overlay_site = (env.get("NETBIRD_OVERLAY_SITE") or "").strip() or None
     overlay_subnet = (env.get("NETBIRD_OVERLAY_SUBNET") or "").strip() or None
-    # All-or-nothing. Half the pair cannot produce an interface, and silently
-    # degrading to the member-row fallback would hide the typo.
-    if (overlay_site is None) != (overlay_subnet is None):
-        errors.append(
-            "NETBIRD_OVERLAY_SITE and NETBIRD_OVERLAY_SUBNET must both be set "
-            "or both be unset (set both to record peer addresses on a "
-            f"'{env.get('NETBIRD_OVERLAY_INTERFACE') or 'wt0'}' interface; "
-            "unset both to keep them on the overlay member rows)"
+    # A mesh network has no Site any more; the variable is read only to say so.
+    if (env.get("NETBIRD_OVERLAY_SITE") or "").strip():
+        log.warning(
+            "NETBIRD_OVERLAY_SITE is deprecated and ignored: the mesh range "
+            "no longer belongs to a Site. Remove it; NETBIRD_OVERLAY_SUBNET "
+            "alone turns the interfaces on."
         )
     if overlay_subnet is not None:
         try:
@@ -186,7 +186,6 @@ def load_config(environ: Optional[Mapping] = None) -> Config:
         ipmaze_tenant_id=ipmaze_tenant_id,
         overlay_name=overlay_name,
         external_source=external_source,
-        overlay_site=overlay_site,
         overlay_subnet=overlay_subnet,
         overlay_interface=overlay_interface,
         sync_user_devices=sync_user_devices,

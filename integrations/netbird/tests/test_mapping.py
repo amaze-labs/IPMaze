@@ -189,7 +189,6 @@ class TestDesiredState(unittest.TestCase):
         managed = load_config(
             {
                 **BASE_ENV,
-                "NETBIRD_OVERLAY_SITE": "mesh",
                 "NETBIRD_OVERLAY_SUBNET": "100.64.0.0/10",
             }
         )

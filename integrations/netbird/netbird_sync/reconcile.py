@@ -108,7 +108,7 @@ class Reconciler:
             self.summary.routes.skipped += len(desired.routes)
             return self.summary
 
-        mesh_network_id = self._ensure_mesh_network(overlay, sites)
+        mesh_network_id = self._ensure_mesh_network(overlay)
         host_ids = self._reconcile_hosts(desired.members)
         self._reconcile_interfaces(desired.members, host_ids, mesh_network_id)
         member_ids = self._reconcile_members(
@@ -127,8 +127,10 @@ class Reconciler:
             "provider": PROVIDER,
             "topology": "mesh",
             "description": "Mirrored from NetBird",
-            "subnet": self.cfg.overlay_subnet,
         }
+        if self.cfg.overlay_subnet:
+            # Core makes (or moves) the mesh network from this.
+            payload["subnet"] = self.cfg.overlay_subnet
         if mine:
             row = mine[0]
             if _changed(row, payload):
@@ -148,58 +150,31 @@ class Reconciler:
 
     # -- mesh network -------------------------------------------------
 
-    def _ensure_mesh_network(
-        self, overlay: dict, sites: dict[str, str]
-    ) -> Optional[str]:
+    def _ensure_mesh_network(self, overlay: dict) -> Optional[str]:
         """The Network that carries peer addresses, when configured.
 
-        Without it there is nowhere to hang an interface (IPMaze refuses an IP
-        with no network), so the addresses stay on the member rows instead."""
+        Core makes it: the overlay's `subnet` (sent by `_ensure_overlay`)
+        creates or moves a site-less `kind: "mesh"` network and sets the
+        overlay's `network_id`. Here we only read it back. Without a subnet
+        there is nowhere to hang an interface (IPMaze refuses an IP with no
+        network), so the addresses stay on the member rows instead."""
         if not self.cfg.manages_overlay_network:
             return None
 
-        site_id = _site_id(sites, self.cfg.overlay_site)
-        if site_id is None:
+        network_id = overlay.get("network_id")
+        if network_id is None:
+            # Dry run, or the overlay was only just planned: nothing to read.
+            self.summary.networks.skipped += 1
+            return None
+        known = {n.get("id") for n in (self.ip.list_networks() or [])}
+        if network_id not in known:
             log.warning(
-                "NETBIRD_OVERLAY_SITE=%r does not match any IPMaze site "
-                "(%s) — no mesh network, so peer addresses stay on the "
-                "overlay member rows",
-                self.cfg.overlay_site, ", ".join(sorted(sites)) or "none",
+                "overlay %r names network %s but it is not visible — peer "
+                "addresses stay on the overlay member rows",
+                self.cfg.overlay_name, network_id,
             )
             self.summary.networks.skipped += 1
             return None
-
-        existing = [
-            n for n in (self.ip.list_networks() or [])
-            if n.get("subnet") == self.cfg.overlay_subnet
-        ]
-        if existing:
-            network_id = existing[0]["id"]
-        else:
-            self._plan("create", "network", self.cfg.overlay_subnet or "")
-            self.summary.networks.created += 1
-            if self.cfg.dry_run:
-                return None
-            row = self.ip.create_network(
-                self._tag(
-                    {
-                        "site_id": site_id,
-                        "subnet": self.cfg.overlay_subnet,
-                        "description": f"{self.cfg.overlay_name} overlay range",
-                    },
-                    f"{self.cfg.overlay_name}:range",
-                )
-            )
-            network_id = row["id"]
-
-        # Linking it is what makes core exclude this network from a host's
-        # site derivation, so a server that gains a mesh interface keeps its
-        # real site.
-        if overlay.get("network_id") != network_id:
-            self._plan("update", "overlay", f"{self.cfg.overlay_name} network link")
-            self.summary.overlays.updated += 1
-            if not self.cfg.dry_run:
-                self.ip.update_overlay(overlay["id"], {"network_id": network_id})
         return network_id
 
     # -- hosts --------------------------------------------------------
@@ -412,6 +387,7 @@ class Reconciler:
                 n["id"]: n["subnet"]
                 for n in all_networks
                 if n.get("site_id") == site_id and n.get("subnet")
+                and n.get("kind") != "mesh"
             }
             decision, network_id = network_decision(r.subnet, site_subnets)
             if decision == "create":

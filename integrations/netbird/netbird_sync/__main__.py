@@ -34,7 +34,7 @@ import httpx
 from .config import Config, ConfigError, load_config
 from .ipmaze_client import IPMazeAuthError, IPMazeClient, IPMazeError
 from .logging_config import configure_logging, get_logger
-from .mapping import build_desired_state, resolve_site
+from .mapping import build_desired_state
 from .netbird_client import NetBirdAuthError, NetBirdClient, NetBirdError
 from .reconcile import PROVIDER, Reconciler
 
@@ -47,7 +47,6 @@ _stop = threading.Event()
 def _check(cfg: Config) -> int:
     """Validate live connectivity + auth to both ends. Returns an exit code."""
     ok = True
-    site_names: list[str] = []
 
     # ---- NetBird ----
     try:
@@ -91,7 +90,6 @@ def _check(cfg: Config) -> int:
             version = ipmaze.version()
             overlays = ipmaze.list_overlays(provider=PROVIDER) or []
             sites = ipmaze.list_sites() or []
-            site_names = [s.get("name", "") for s in sites]
             log.info(
                 "IPMaze OK — version=%s, %d site(s), %d %r overlay(s) visible",
                 (version or {}).get("version") if isinstance(version, dict) else version,
@@ -112,29 +110,16 @@ def _check(cfg: Config) -> int:
         log.error("IPMaze check FAILED (unexpected): %s", exc)
         ok = False
 
-    # ---- the overlay Site, if one was configured ----
-    # A typo here costs every interface and is otherwise only a warning
-    # buried in a sync cycle, so the pre-flight calls it out.
-    if cfg.manages_overlay_network and site_names:
-        resolved, _ = resolve_site([], cfg.overlay_site, site_names)
-        if resolved is None:
-            log.error(
-                "NETBIRD_OVERLAY_SITE=%r does not match any IPMaze site "
-                "(%s) — peer addresses would fall back to the overlay member "
-                "rows and no %r interface would be created",
-                cfg.overlay_site, ", ".join(sorted(site_names)),
-                cfg.overlay_interface,
-            )
-            ok = False
-        else:
-            log.info(
-                "Overlay network OK — %s will live at site %r as %r interfaces",
-                cfg.overlay_subnet, resolved, cfg.overlay_interface,
-            )
-    elif not cfg.manages_overlay_network:
+    if cfg.manages_overlay_network:
         log.info(
-            "No NETBIRD_OVERLAY_SITE/SUBNET set — peer addresses will be "
-            "recorded on the overlay member rows, and no interface created."
+            "Overlay network — %s will be a site-less mesh network, peers get "
+            "%r interfaces on it",
+            cfg.overlay_subnet, cfg.overlay_interface,
+        )
+    else:
+        log.info(
+            "No NETBIRD_OVERLAY_SUBNET set — peer addresses will be recorded "
+            "on the overlay member rows, and no interface created."
         )
 
     if ok:
