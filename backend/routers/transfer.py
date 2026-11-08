@@ -33,7 +33,7 @@ from pydantic import (
 )
 from sqlmodel import Session, select
 
-from api_errors import api_error
+from api_errors import api_error, invalid
 from dependencies import get_session, get_context, require_write, RequestContext
 from audit import record_audit, actor_from_ctx, request_fields
 from logging_config import get_logger
@@ -41,6 +41,8 @@ from models import (
     ALLOWED_BOND_MODES,
     ALLOWED_PORT_ROLES,
     NAME_MAX,
+    NETWORK_KIND_MESH,
+    NETWORK_KIND_SITE,
     OWNED_MODELS,
     ROLE_ADMIN,
     SITE_IMAGE_MAX_BASE64_CHARS,
@@ -197,7 +199,12 @@ class NetworkIn(BaseModel):
     dhcp_end: Optional[str] = None
     dhcp_dns: Optional[List[str]] = None
     vlan: Optional[int] = None
-    site_ref: str
+    # `site` or `mesh` (#343). Absent in a document written before mesh
+    # networks: resolved on import by `_resolve_network_kinds`, the
+    # migration's rule. A mesh network has no site, so `site_ref` is
+    # optional here and required of a site network by the M1 check.
+    kind: Optional[str] = None
+    site_ref: Optional[str] = None
     wifi_ref: Optional[str] = None
     # Generic external-ownership tag (round-tripped verbatim so a mirrored
     # backup re-imports as still-owned by its integration).
@@ -334,6 +341,8 @@ class OverlayRouteIn(BaseModel):
     # No `_ref` — routes are leaf records.
     overlay_ref: str
     subnet: str
+    # What the route exposes (#343); absent in older documents.
+    name: Optional[str] = None
     site_ref: str
     # Null for a summary route (the advertised CIDR is a supernet of the
     # site's real networks rather than one of them).
@@ -694,7 +703,8 @@ def export_all(
                 "dhcp_end": n.dhcp_end,
                 "dhcp_dns": n.dhcp_dns,
                 "vlan": n.vlan,
-                "site_ref": site_ref.get(n.site_id),
+                "kind": n.kind,
+                "site_ref": site_ref.get(n.site_id) if n.site_id else None,
                 "wifi_ref": wifi_ref.get(n.wifi_id) if n.wifi_id else None,
                 "external_source": n.external_source,
                 "external_id": n.external_id,
@@ -798,6 +808,7 @@ def export_all(
             {
                 "overlay_ref": overlay_ref[r.overlay_id],
                 "subnet": r.subnet,
+                "name": r.name,
                 "site_ref": site_ref.get(r.site_id),
                 "network_ref": network_ref.get(r.network_id)
                 if r.network_id
@@ -921,6 +932,105 @@ def export_all(
 #  IMPORT
 # =====================================================================
 
+# Why an older document's overlay range can't become a mesh network. The
+# SAME rule as the #343 migration's `_BLOCKERS`
+# (alembic/versions/20261108_1200_a7c8b7d78edf_mesh_networks.py), over the
+# document instead of the tables: a migration is a frozen snapshot and must
+# not import app code, so the two are kept in step by hand — change one,
+# change both. A mesh range holds peers' interfaces only (M10).
+def _mesh_blockers(payload: "ImportPayload", ref: str) -> list[str]:
+    checks = [
+        ("more than one overlay uses it",
+         sum(1 for o in payload.overlays if o.network_ref == ref) > 1),
+        ("a VIP is on it",
+         any(v.network_ref == ref for v in payload.vips)),
+        ("an appliance's management address is on it",
+         any(a.management_network_ref == ref for a in payload.appliances)),
+        ("an address is reserved on it",
+         any(r.network_ref == ref for r in payload.ip_reservations)),
+        ("a DHCP interface is on it",
+         any(i.network_ref == ref and i.addressing == "dhcp" for i in payload.interfaces)),
+        ("a Wi-Fi client is on it",
+         any(i.network_ref == ref and i.wifi_ref is not None for i in payload.interfaces)),
+    ]
+    return [reason for reason, hit in checks if hit]
+
+
+def _resolve_network_kinds(payload: "ImportPayload") -> None:
+    """Give every network of the document its kind (#343). A network that
+    says nothing (a document from before mesh networks) is a site network,
+    unless an overlay points at it and it is clean: then it becomes the
+    overlay's mesh network exactly as the migration converts it — no site,
+    gateway, DHCP, VLAN or Wi-Fi, routes no longer pointing at it, and the
+    network's subnet wins over the overlay's. Anything else stays a site
+    network, still linked (a legacy link, M12)."""
+    overlay_refs = {o.network_ref for o in payload.overlays if o.network_ref is not None}
+    for n in payload.networks:
+        if n.kind is not None:
+            continue
+        if n.ref not in overlay_refs:
+            n.kind = NETWORK_KIND_SITE
+            continue
+        reasons = _mesh_blockers(payload, n.ref)
+        if reasons:
+            log.warning(
+                "import: network %s stays a site network: %s", n.subnet, "; ".join(reasons)
+            )
+            n.kind = NETWORK_KIND_SITE
+            continue
+        n.kind = NETWORK_KIND_MESH
+        n.site_ref = None
+        n.gateway = n.dhcp_start = n.dhcp_end = None
+        n.dhcp_dns = None
+        n.vlan = None
+        n.wifi_ref = None
+        for r in payload.overlay_routes:
+            if r.network_ref == n.ref:
+                r.network_ref = None
+        for o in payload.overlays:
+            if o.network_ref == n.ref:
+                o.subnet = n.subnet
+
+
+def _check_mesh_networks(payload: "ImportPayload") -> None:
+    """The API's rules for a network's kind, document-wide (#343): M1 (a mesh
+    network has no site, gateway, DHCP, VLAN or Wi-Fi; a site network has a
+    site), a mesh network is owned by exactly one overlay, and no VIP,
+    management address or reservation sits on one. An overlay's subnet
+    follows its mesh network's."""
+
+    def refuse(label: str, code: str):
+        return api_error("import_row_invalid", label=label, message=invalid(code).message())
+
+    mesh_refs = set()
+    for n in payload.networks:
+        label = f"Network '{n.subnet}'"
+        if n.kind == NETWORK_KIND_MESH:
+            if any(
+                v is not None
+                for v in (n.site_ref, n.gateway, n.dhcp_start, n.dhcp_end, n.dhcp_dns, n.vlan, n.wifi_ref)
+            ):
+                raise refuse(label, "mesh_network_fields")
+            owners = [o for o in payload.overlays if o.network_ref == n.ref]
+            if not owners:
+                raise refuse(label, "mesh_network_via_overlay")
+            if len(owners) > 1:
+                raise refuse(f"Overlay '{owners[1].name}'", "overlay_network_not_mesh")
+            owners[0].subnet = n.subnet
+            mesh_refs.add(n.ref)
+        elif n.site_ref is None:
+            raise refuse(label, "site_network_needs_site")
+    for idx, v in enumerate(payload.vips):
+        if v.network_ref in mesh_refs:
+            raise refuse(f"VIP #{idx} ({v.hostname})", "not_on_mesh_network")
+    for idx, r in enumerate(payload.ip_reservations):
+        if r.network_ref in mesh_refs:
+            raise refuse(f"Reservation #{idx} ({r.ip})", "not_on_mesh_network")
+    for a in payload.appliances:
+        if a.management_network_ref in mesh_refs:
+            raise refuse(f"Appliance '{a.name}'", "not_on_mesh_network")
+
+
 @router.post("/api/import")
 def import_all(
     payload: ImportPayload,
@@ -1035,6 +1145,7 @@ def import_all(
                 "dhcp_end": n.dhcp_end, "dhcp_dns": n.dhcp_dns,
                 "vlan": n.vlan, "external_source": n.external_source,
                 "external_id": n.external_id,
+                **({"kind": n.kind} if n.kind is not None else {}),
             },
             f"Network '{n.subnet}'",
         )
@@ -1108,7 +1219,7 @@ def import_all(
         _crud_validate(
             OverlayRouteBase, r,
             {
-                "subnet": r.subnet, "metric": r.metric,
+                "subnet": r.subnet, "name": r.name, "metric": r.metric,
                 "masquerade": r.masquerade, "enabled": r.enabled,
             },
             f"Overlay route #{idx} ({r.subnet})",
@@ -1142,6 +1253,11 @@ def import_all(
             raise api_error("import_bond_mode_invalid", name=bd.name, modes=sorted(ALLOWED_BOND_MODES))
         if not bd.name or len(bd.name) > NAME_MAX:
             raise api_error("import_bond_name_length", name=bd.name[:80], max_length=NAME_MAX)
+
+    # Every network gets its kind (#343): an older document's overlay range
+    # becomes a mesh network when it is clean, as the migration did.
+    _resolve_network_kinds(payload)
+    _check_mesh_networks(payload)
 
     # --------------------------------------------------------------
     # 1. Cross-ref validation (pure in-memory, no DB calls yet)
@@ -1213,7 +1329,7 @@ def import_all(
             )
 
     for n in payload.networks:
-        if n.site_ref not in site_refs:
+        if n.site_ref is not None and n.site_ref not in site_refs:
             raise api_error(
                 "import_site_ref_not_found",
                 label=f"Network '{n.subnet}'",
@@ -1721,6 +1837,15 @@ def import_all(
         #          the Site cascade order).
         #   Bond → deleted explicitly (SET NULL on members); also cascades
         #          from its appliance/host, but we don't rely on order.
+        # Overlays (members and routes cascade), then the mesh networks
+        # they owned: a mesh network has no Site to go with (#343).
+        for o in session.exec(scope_list(select(Overlay), Overlay, ctx)).all():
+            session.delete(o)
+        session.flush()
+        for n in session.exec(
+            scope_list(select(Network), Network, ctx).where(Network.kind == NETWORK_KIND_MESH)
+        ).all():
+            session.delete(n)
         for b in session.exec(scope_list(select(Bond), Bond, ctx)).all():
             session.delete(b)
         for ap in session.exec(
@@ -1833,7 +1958,8 @@ def import_all(
             dhcp_end=n.dhcp_end,
             dhcp_dns=n.dhcp_dns,
             vlan=n.vlan,
-            site_id=site_uuid[n.site_ref],
+            kind=n.kind,
+            site_id=site_uuid[n.site_ref] if n.site_ref is not None else None,
             wifi_id=wifi_uuid[n.wifi_ref] if n.wifi_ref else None,
             external_source=n.external_source,
             external_id=n.external_id,
@@ -2162,6 +2288,7 @@ def import_all(
                 **owner,
                 overlay_id=overlay_uuid[r.overlay_ref],
                 subnet=r.subnet,
+                name=r.name,
                 site_id=site_uuid[r.site_ref],
                 network_id=network_uuid[r.network_ref] if r.network_ref else None,
                 router_member_id=overlay_member_uuid[r.router_member_ref],

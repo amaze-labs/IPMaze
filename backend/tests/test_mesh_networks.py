@@ -270,3 +270,189 @@ def test_legacy_link_is_still_excluded(api):
     assert r.status_code == 200, r.text
     row = next(h for h in r.json() if h["id"] == host["id"])
     assert row["site_id"] == site2["id"]
+
+
+# ---- site overview, backups and the personal wipe (#343 Task 7) -----------
+from tests.test_overlay_sites import _first_put, _setup  # noqa: E402
+
+
+def test_site_overview_lists_the_mesh(api):
+    w = _setup(api)
+    _first_put(api, w)
+    r = api.c.get("/api/sites/overview", params={"site_id": w["site_a"]["id"]})
+    assert r.status_code == 200, r.text
+    [row] = r.json()
+    assert len(row["meshes"]) == 1
+    mesh = row["meshes"][0]
+    assert mesh["overlay_id"] == w["overlay"]["id"]
+    assert mesh["name"] == "mesh-a"
+    assert mesh["provider"] == "wireguard"
+    assert mesh["subnet"] == "100.64.0.0/10"
+    assert mesh["network_id"] == w["overlay"]["network_id"]
+    assert mesh["external_source"] is None
+    assert mesh["site_id"] == w["site_a"]["id"]
+    assert [(x["hostname"], x["interface_label"], x["ip"]) for x in mesh["routers"]] == [
+        ("vpn-a", "wt0", "100.64.0.11")
+    ]
+    assert len(mesh["entries"]) == 2
+    assert mesh["state"] is None
+    assert mesh["peer_site_ids"] == []
+    # the old read model stays for API callers
+    assert "overlay_routes" in row
+
+    # site-b is in no mesh
+    r = api.c.get("/api/sites/overview", params={"site_id": w["site_b"]["id"]})
+    assert r.json()[0]["meshes"] == []
+
+
+def test_site_overview_meshes_query_count_is_flat(api):
+    """One bulk load per table, whatever the number of meshes."""
+    from sqlalchemy import event
+
+    from dependencies import engine
+
+    w = _setup(api)
+    _first_put(api, w)
+
+    def count():
+        n = 0
+
+        def on(*_a, **_k):
+            nonlocal n
+            n += 1
+
+        event.listen(engine, "before_cursor_execute", on)
+        try:
+            assert api.c.get("/api/sites/overview").status_code == 200
+        finally:
+            event.remove(engine, "before_cursor_execute", on)
+        return n
+
+    before = count()
+    for i in range(3):
+        r = api.c.post("/api/overlays", json={
+            "name": f"mesh-{i}", "provider": "wireguard", "subnet": "100.64.0.0/10",
+        })
+        o = r.json()
+        r = api.c.put(f"/api/overlays/{o['id']}/sites/{w['site_b']['id']}", json={
+            "routers": [{"host_id": w["vpn_b"]["id"], "interface": {"name": f"wt{i}", "ip": f"100.64.1.{i + 1}"}}],
+            "entries": [{"name": "lan", "subnet": "10.30.0.0/24"}],
+        })
+        assert r.status_code == 200, r.text
+    assert count() == before
+
+
+def test_export_import_round_trip_keeps_mesh(api):
+    w = _setup(api)
+    _first_put(api, w)
+    doc = api.c.get("/api/export").json()
+
+    assert api.c.delete("/api/personal").status_code == 200
+    r = api.c.post("/api/import", params={"replace": "false"}, json=doc)
+    assert r.status_code == 200, r.text
+
+    [o] = api.c.get("/api/overlays").json()
+    assert o["subnet"] == "100.64.0.0/10"
+    mesh = api.c.get(f"/api/networks/{o['network_id']}").json()
+    assert mesh["kind"] == "mesh" and mesh["site_id"] is None
+    wt0 = [i for i in api.c.get("/api/interfaces").json() if i["network_id"] == mesh["id"]]
+    assert [(i["name"], i["ip"]) for i in wt0] == [("wt0", "100.64.0.11")]
+    routes = api.c.get(f"/api/overlays/{o['id']}/routes").json()
+    assert sorted(r["name"] for r in routes) == ["k3s api", "k3s api", "lan"]
+
+    # A replace import over itself leaves one mesh and one mesh network.
+    r = api.c.post("/api/import", json=doc)
+    assert r.status_code == 200, r.text
+    assert len(api.c.get("/api/overlays").json()) == 1
+    nets = api.c.get("/api/networks").json()
+    assert sum(1 for n in nets if n["kind"] == "mesh") == 1
+
+
+def _old_backup(**extra):
+    """A document written before #343: no `kind`, and the overlay's range is
+    a network at a site."""
+    doc = {
+        "$schema": "ipmaze-export-v1",
+        "sites": [{"_ref": "s_0", "name": "site-a", "latitude": 45.0, "longitude": 9.0}],
+        "networks": [
+            {"_ref": "n_0", "subnet": "100.64.0.0/10", "site_ref": "s_0", "vlan": 64},
+            {"_ref": "n_1", "subnet": "10.20.0.0/24", "site_ref": "s_0"},
+        ],
+        "hosts": [{"_ref": "h_0", "hostname": "vpn-a"}],
+        "interfaces": [
+            {"_ref": "i_0", "name": "eth0", "ip": "10.20.0.11", "host_ref": "h_0", "network_ref": "n_1"},
+            {"_ref": "i_1", "name": "wt0", "ip": "100.64.0.11", "host_ref": "h_0", "network_ref": "n_0"},
+        ],
+        "overlays": [{
+            "_ref": "o_0", "name": "mesh-a", "provider": "wireguard",
+            "subnet": "100.0.0.0/8", "network_ref": "n_0",
+        }],
+        "overlay_members": [{
+            "_ref": "om_0", "overlay_ref": "o_0", "host_ref": "h_0",
+            "name": "vpn-a", "kind": "server", "is_router": True,
+        }],
+        "overlay_routes": [{
+            "overlay_ref": "o_0", "subnet": "100.64.0.0/10", "site_ref": "s_0",
+            "network_ref": "n_0", "router_member_ref": "om_0",
+        }],
+    }
+    for key, rows in extra.items():
+        doc.setdefault(key, []).extend(rows)
+    return doc
+
+
+def test_import_old_backup_converts_clean_overlay_network(api):
+    r = api.c.post("/api/import", json=_old_backup())
+    assert r.status_code == 200, r.text
+    [o] = api.c.get("/api/overlays").json()
+    net = api.c.get(f"/api/networks/{o['network_id']}").json()
+    assert net["kind"] == "mesh"
+    assert net["site_id"] is None and net["vlan"] is None
+    # the network's subnet wins, as in the migration
+    assert o["subnet"] == "100.64.0.0/10"
+    [route] = api.c.get(f"/api/overlays/{o['id']}/routes").json()
+    assert route["network_id"] is None
+    # the other network is left alone
+    lan = next(n for n in api.c.get("/api/networks").json() if n["subnet"] == "10.20.0.0/24")
+    assert lan["kind"] == "site"
+
+
+def test_import_old_backup_keeps_a_busy_overlay_network_at_its_site(api):
+    doc = _old_backup(vips=[{"hostname": "vip-a", "ip": "100.64.0.5", "network_ref": "n_0"}])
+    r = api.c.post("/api/import", json=doc)
+    assert r.status_code == 200, r.text
+    [o] = api.c.get("/api/overlays").json()
+    net = api.c.get(f"/api/networks/{o['network_id']}").json()
+    assert net["kind"] == "site" and net["site_id"] is not None
+    assert net["vlan"] == 64
+
+
+def test_import_mesh_network_with_a_site_is_422(api):
+    doc = _old_backup()
+    doc["networks"][0]["kind"] = "mesh"
+    r = api.c.post("/api/import", json=doc)
+    assert r.status_code == 422, r.text
+    assert _code_of(r) == "import_row_invalid"
+    assert "mesh network" in r.json()["detail"]
+
+
+def test_import_site_network_without_a_site_is_422(api):
+    doc = _old_backup()
+    doc["networks"][1].pop("site_ref")
+    r = api.c.post("/api/import", json=doc)
+    assert r.status_code == 422, r.text
+    assert _code_of(r) == "import_row_invalid"
+
+
+def test_hide_personal_after_mesh(api):
+    t = api.c.post("/api/tenants", json={"name": "acme"}).json()
+    _setup(api)
+    me_id = api.c.get("/api/users/me").json()["id"]
+    assert api.c.get("/api/users/me").json()["personal_workspace_empty"] is False
+    assert api.c.delete("/api/personal").status_code == 200
+    assert api.c.get("/api/users/me").json()["personal_workspace_empty"] is True
+    r = api.c.put(
+        f"/api/users/{me_id}",
+        json={"hide_personal_workspace": True, "default_tenant_id": t["id"]},
+    )
+    assert r.status_code == 200, r.text

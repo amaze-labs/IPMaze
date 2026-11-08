@@ -92,6 +92,7 @@ def test_overview_empty_site_carries_every_key(api):
         "appliances": {"router": 0, "switch": 0, "ap": 0},
         "vpns": [],
         "overlay_routes": [],
+        "meshes": [],
     }
 
 
