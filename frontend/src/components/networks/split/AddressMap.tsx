@@ -25,6 +25,7 @@ import { intToIp, ipToInt, parseSubnet } from "@/lib/subnet";
 import { ClusterChip, FreeChip, KIND_FILL, KindChips, kindLabel, ownerIcon, rowLinkTarget } from "./AddressTable";
 import { ReservationControls, ReserveButton } from "./ReservationActions";
 import { tableHead } from "@/components/common/Section";
+import { isMeshNetwork } from "@/lib/networks";
 
 export interface AddressMapProps {
   network: Network;
@@ -547,7 +548,10 @@ function Readout({
             </Button>
           </ReadOnlyTooltip>
         )}
-        {!row && !checking && !inPool && <ReserveButton network={network} ip={highlightIp} canWrite={canWrite} />}
+        {/* A mesh range (#343) takes no reservation: the API refuses it. */}
+        {!row && !checking && !inPool && !isMeshNetwork(network) && (
+          <ReserveButton network={network} ip={highlightIp} canWrite={canWrite} />
+        )}
         {row?.kind === "reservation" && <ReservationControls network={network} row={row} canWrite={canWrite} />}
         {linkTo && (
           <Link

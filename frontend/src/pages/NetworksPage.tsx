@@ -6,14 +6,17 @@ import { Network as NetworkIcon, RefreshCw, Trash2 } from "lucide-react";
 import { Trans, useTranslation } from "react-i18next";
 
 import { deleteNetwork, listNetworkAddresses, listNetworkUsage, listNetworks } from "@/api/endpoints/networks";
-import { listOverlayRoutes, listOverlays } from "@/api/endpoints/overlays";
-import { listSites } from "@/api/endpoints/sites";
+import { deleteOverlay, listOverlayRoutes, listOverlays } from "@/api/endpoints/overlays";
+import { getSiteOverview, listSites, siteOverviewKey } from "@/api/endpoints/sites";
 import { listWifis } from "@/api/endpoints/wifis";
 import { listLabels } from "@/api/endpoints/labels";
 import { listClusters } from "@/api/endpoints/clusters";
-import type { Network, NetworkUsage, OverlayRoute } from "@/api/schemas";
+import type { Network, NetworkUsage, Overlay, OverlayRoute } from "@/api/schemas";
 import { NetworkListPane, type NetworkSort } from "@/components/networks/split/NetworkListPane";
 import NetworkDetailPane from "@/components/networks/split/NetworkDetailPane";
+import MeshDetailPane from "@/components/networks/split/MeshDetailPane";
+import { MeshFormModal } from "@/components/networks/MeshFormModal";
+import { invalidateMeshes } from "@/components/sites/MeshJoinModal";
 import { NetworkFormModal } from "@/components/networks/NetworkFormModal";
 import { HostFormModal } from "@/components/hosts/HostFormModal";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
@@ -84,10 +87,30 @@ export function NetworksPage() {
   const supernets = useMemo(() => deriveSupernets(routes, overlays, networks), [routes, overlays, networks]);
   const advertisedIds = useMemo(() => advertisedNetworkIds(routes), [routes]);
   const overlayIds = useMemo(() => overlayNetworkIds(overlays), [overlays]);
+  /** A mesh range's owner (#343), by network id. */
+  const meshOwners = useMemo(() => {
+    const m = new Map<string, Overlay>();
+    for (const o of overlays) if (o.network_id) m.set(o.network_id, o);
+    return m;
+  }, [overlays]);
 
+  // `?site=` keeps the meshes with a router or an entry at that site: the
+  // site overview's `meshes` (the site page's cache) says which.
+  const siteOverviewQ = useQuery({
+    queryKey: siteOverviewKey(filters.siteId ?? ""),
+    queryFn: () => getSiteOverview(filters.siteId!),
+    enabled: !!filters.siteId,
+  });
+  const meshesAtSite = useMemo(
+    () => new Set((siteOverviewQ.data?.meshes ?? []).flatMap((m) => (m.network_id ? [m.network_id] : []))),
+    [siteOverviewQ.data]
+  );
   const scoped = useMemo(
-    () => (filters.siteId ? networks.filter((n) => n.site_id === filters.siteId) : networks),
-    [networks, filters.siteId]
+    () =>
+      filters.siteId
+        ? networks.filter((n) => (isMeshNetwork(n) ? meshesAtSite.has(n.id) : n.site_id === filters.siteId))
+        : networks,
+    [networks, filters.siteId, meshesAtSite]
   );
   // A network just deleted here stops being selected at once, before the
   // navigation back to the list renders (it runs in a transition): its
@@ -101,7 +124,9 @@ export function NetworksPage() {
   // Looked up in ALL networks, not the scoped ones: `?site=A` with a
   // selected network of site B keeps B in the detail pane.
   const selected = networkId === deletedId ? null : (networks.find((n) => n.id === networkId) ?? null);
-  usePageTitle(selected?.subnet, t("common:entities.networks"));
+  const selectedMesh = !!selected && isMeshNetwork(selected);
+  const selectedOwner = selected ? meshOwners.get(selected.id) : undefined;
+  usePageTitle(selectedMesh ? (selectedOwner?.name ?? selected?.subnet) : selected?.subnet, t("common:entities.networks"));
   // Malformed ids and ids outside the caller's scope are both just "not in
   // the list": the list stays, the detail pane says so.
   const notFound = !!networkId && networkId !== deletedId && networksQ.isSuccess && !selected;
@@ -192,6 +217,31 @@ export function NetworksPage() {
     },
   });
 
+  // A mesh goes with its overlay (#343): deleting the overlay deletes its
+  // range and the interfaces on it. The network DELETE would be a 409.
+  const deleteMeshMutation = useMutation({
+    mutationFn: (owner: Overlay) => deleteOverlay(owner.id),
+    onSuccess: (_data, owner) => {
+      if (owner.network_id) {
+        setDeletedId(owner.network_id);
+        queryClient.removeQueries({ queryKey: ["networks", owner.network_id, "addresses"], exact: true });
+      }
+      setDeleteOpen(false);
+      navigate(keepSite("/networks"));
+      // Out of the cached list at once, so its routes / sites queries are
+      // unmounted and the invalidation can't refetch them into a 404.
+      queryClient.setQueryData<Overlay[]>(["overlays"], (old) => old?.filter((o) => o.id !== owner.id));
+      queryClient.removeQueries({ queryKey: ["overlays", owner.id] });
+      invalidateMeshes(queryClient);
+      queryClient.invalidateQueries({ queryKey: ["interfaces"] });
+      queryClient.invalidateQueries({ queryKey: ["topology"] });
+    },
+  });
+  const meshIfaceCount = useMemo(
+    () => (addressesQ.data ?? []).filter((a) => a.interface_id != null).length,
+    [addressesQ.data]
+  );
+
   // Undefined until both the networks and their usage are in: before that
   // "0 networks in 0 sites, 0% used" would be a false statement.
   const aggregate = useMemo(() => {
@@ -245,6 +295,7 @@ export function NetworksPage() {
         supernets={supernets}
         advertisedIds={advertisedIds}
         overlayIds={overlayIds}
+        meshOwners={meshOwners}
         selectedId={networkId}
         onSelect={select}
         sort={sort}
@@ -278,6 +329,20 @@ export function NetworksPage() {
           <div className="flex flex-1 items-center justify-center py-24">
             <Spinner color="accent" size="lg" />
           </div>
+        ) : selected && selectedMesh ? (
+          <MeshDetailPane
+            network={selected}
+            owner={selectedOwner}
+            sites={sites}
+            addresses={addressesQ.data ?? []}
+            addressesLoading={addressesQ.isLoading}
+            highlightIp={shownHighlight}
+            onHighlight={setHighlightIp}
+            canWrite={canWrite}
+            onEdit={() => setEditOpen(true)}
+            onDelete={() => setDeleteOpen(true)}
+            onBack={backToList}
+          />
         ) : (
           <NetworkDetailPane
             network={selected}
@@ -310,12 +375,18 @@ export function NetworksPage() {
         onCreated={(n: Network) => select(n.id)}
         defaultSiteId={filters.siteId}
       />
+      {/* A mesh range is never edited as a network: its Edit is the mesh's. */}
       <NetworkFormModal
-        isOpen={editOpen}
+        isOpen={editOpen && !selectedMesh}
         onClose={() => setEditOpen(false)}
-        network={selected}
+        network={selectedMesh ? null : selected}
         sites={sites}
         wifis={wifis}
+      />
+      <MeshFormModal
+        isOpen={editOpen && selectedMesh && !!selectedOwner && !selectedOwner.external_source}
+        onClose={() => setEditOpen(false)}
+        overlay={selectedOwner ?? null}
       />
       <HostFormModal
         isOpen={!!addHost}
@@ -326,7 +397,26 @@ export function NetworksPage() {
         initialInterface={addHost}
       />
       <ConfirmDialog
-        isOpen={deleteOpen}
+        isOpen={deleteOpen && selectedMesh}
+        onClose={() => setDeleteOpen(false)}
+        onConfirm={() => selectedOwner && !selectedOwner.external_source && deleteMeshMutation.mutate(selectedOwner)}
+        title={
+          <Trans
+            t={t}
+            i18nKey="meshPane.delete.title"
+            values={{ mesh: selectedOwner?.name }}
+            components={{ mono: <span className="font-mono" /> }}
+          />
+        }
+        description={t("meshPane.delete.description", { count: meshIfaceCount })}
+        confirmLabel={t("meshPane.delete.confirm")}
+        cancelLabel={t("common:actions.cancel")}
+        variant="danger"
+        icon={<Trash2 size={18} strokeWidth={2} />}
+        isLoading={deleteMeshMutation.isPending}
+      />
+      <ConfirmDialog
+        isOpen={deleteOpen && !selectedMesh}
         onClose={() => setDeleteOpen(false)}
         onConfirm={() => selected && deleteMutation.mutate(selected.id)}
         title={

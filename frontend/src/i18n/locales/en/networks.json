@@ -211,6 +211,23 @@
     "inside_other": "{{count}} inside · via {{overlay}}",
     "filterSite": "Filter by site",
     "allSites": "All sites",
-    "sortAria": "Sort networks"
+    "sortAria": "Sort networks",
+    "meshGroup": "Mesh",
+    "meshSummary_one": "{{count}} mesh",
+    "meshSummary_other": "{{count}} meshes"
+  },
+  "meshPane": {
+    "edit": "Edit mesh",
+    "editTitle": "Edit mesh",
+    "rangeHint": "Moving the range keeps every address on it: one that would fall outside is refused.",
+    "sites": "Sites",
+    "loadingSites": "Loading sites…",
+    "noSites": "No site is on this mesh yet.",
+    "delete": {
+      "title": "Delete <mono>{{mesh}}</mono>?",
+      "description_one": "Its range and the {{count}} peer interface on it go with it.",
+      "description_other": "Its range and the {{count}} peer interfaces on it go with it.",
+      "confirm": "Delete mesh"
+    }
   }
 }

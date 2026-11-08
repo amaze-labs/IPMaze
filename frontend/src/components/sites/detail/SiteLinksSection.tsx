@@ -306,7 +306,7 @@ function MeshDetails({ mesh }: { mesh: SiteMesh }) {
 
 /** `hostname · wt0 · 100.64.0.1`, each linking to the host, under a count
  *  ("2 routers": a second one is the redundancy). */
-function MeshRouters({ mesh }: { mesh: SiteMesh }) {
+export function MeshRouters({ mesh }: { mesh: Pick<SiteMesh, "routers"> }) {
   const { t } = useTranslation("sites");
   if (mesh.routers.length === 0) return <span className="text-default-400">{t("mesh.noRouter")}</span>;
   return (
@@ -329,7 +329,7 @@ function MeshRouters({ mesh }: { mesh: SiteMesh }) {
  *  is exactly a site network (the entry's `network_ids`, matched to its
  *  subnet through the networks list) links to it. Anything else — a
  *  supernet, a host route — stays plain text. */
-function MeshEntries({ mesh }: { mesh: SiteMesh }) {
+export function MeshEntries({ mesh }: { mesh: Pick<SiteMesh, "entries"> }) {
   const { t } = useTranslation("sites");
   // The Networks page's cache; the site page already loads it.
   const networksQ = useQuery({ queryKey: ["networks"], queryFn: listNetworks });

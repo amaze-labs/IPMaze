@@ -4,16 +4,18 @@ import { useTranslation } from "react-i18next";
 import { SiteBand } from "@/components/common/SiteBand";
 import { locale } from "@/i18n";
 
-import type { Network, NetworkUsage, Site } from "@/api/schemas";
+import type { Network, NetworkUsage, Overlay, Site } from "@/api/schemas";
 import { EmptyState } from "@/components/common/EmptyState";
 import { SplitListHead, listCount, splitListPane } from "@/components/common/SplitList";
 import { Button } from "@/components/ui/Button";
 import { SelectInput, SelectItem } from "@/components/ui/fields";
+import { isMeshNetwork } from "@/lib/networks";
 import { supernetOwners, type Supernet } from "@/lib/overlaySupernets";
 import { parseSubnet, type ParsedSubnet } from "@/lib/subnet";
 import { aggregateUsage, utilizationPercent } from "@/lib/utilization";
 import { cn } from "@/lib/utils";
 
+import { MeshListRow } from "./MeshListRow";
 import { NetworkListRow } from "./NetworkListRow";
 
 export type NetworkSort = "site" | "prefix" | "vlan" | "utilization";
@@ -25,6 +27,8 @@ export interface NetworkListPaneProps {
   supernets: Supernet[];
   advertisedIds: Set<string>;
   overlayIds: Set<string>;
+  /** A mesh range's owning overlay, by network id (#343). */
+  meshOwners: Map<string, Overlay>;
   selectedId: string | null;
   onSelect: (id: string) => void;
   sort: NetworkSort;
@@ -43,9 +47,11 @@ const SORT_OPTIONS: NetworkSort[] = ["site", "prefix", "vlan", "utilization"];
 
 type Item =
   | { type: "supernet"; supernet: Supernet; count: number }
-  | { type: "row"; network: Network; nested: boolean };
+  | { type: "row"; network: Network; nested: boolean }
+  | { type: "mesh"; network: Network };
 
-/** The group key of the site-less mesh networks (#343), never a site id. */
+/** The group key of the site-less mesh networks (#343), never a site id:
+ *  their own group, LAST whatever the sort, always with its header. */
 const MESH_GROUP = "mesh";
 
 interface Group {
@@ -75,6 +81,7 @@ export function NetworkListPane({
   supernets,
   advertisedIds,
   overlayIds,
+  meshOwners,
   selectedId,
   onSelect,
   sort,
@@ -114,18 +121,23 @@ export function NetworkListPane({
       return a.subnet.localeCompare(b.subnet, undefined, { numeric: true });
     };
 
+    // A mesh VPN's range (#343) has no site and no place in a sort of site
+    // networks: it goes in the Mesh group, appended after everything else.
+    const siteVisible = visible.filter((n) => !isMeshNetwork(n));
+    const meshVisible = visible.filter(isMeshNetwork);
+
     let out: Group[];
     if (sort === "site") {
-      // A mesh VPN's range (#343) has no site: it is grouped on its own.
-      const groupOf = (n: Network) => n.site_id ?? MESH_GROUP;
+      const groupOf = (n: Network) => n.site_id ?? "";
       const allBySite = new Map<string, Network[]>();
       for (const n of networks) {
+        if (isMeshNetwork(n)) continue;
         const list = allBySite.get(groupOf(n)) ?? [];
         list.push(n);
         allBySite.set(groupOf(n), list);
       }
       const visibleBySite = new Map<string, Network[]>();
-      for (const n of visible) {
+      for (const n of siteVisible) {
         const list = visibleBySite.get(groupOf(n)) ?? [];
         list.push(n);
         visibleBySite.set(groupOf(n), list);
@@ -157,7 +169,7 @@ export function NetworkListPane({
 
         out.push({
           siteId,
-          name: siteId === MESH_GROUP ? t("mesh") : siteById.get(siteId)?.name ?? t("list.unknownSite"),
+          name: siteById.get(siteId)?.name ?? t("list.unknownSite"),
           total: all.length,
           percent: aggregateUsage(usages).percent,
           items,
@@ -182,27 +194,44 @@ export function NetworkListPane({
                 return a.vlan - b.vlan || byPrefix(a, b);
               }
             : (a: Network, b: Network) => pct(b) - pct(a) || byPrefix(a, b);
-      out = [
-        {
-          siteId: "",
-          name: "",
-          total: visible.length,
-          percent: 0,
-          items: [...visible].sort(cmp).map((network) => ({ type: "row" as const, network, nested: false })),
-        },
-      ];
+      out =
+        siteVisible.length === 0
+          ? []
+          : [
+              {
+                siteId: "",
+                name: "",
+                total: siteVisible.length,
+                percent: 0,
+                items: [...siteVisible].sort(cmp).map((network) => ({ type: "row" as const, network, nested: false })),
+              },
+            ];
+    }
+    if (meshVisible.length > 0) {
+      const nameOf = (n: Network) => meshOwners.get(n.id)?.name ?? n.subnet;
+      out.push({
+        siteId: MESH_GROUP,
+        name: t("list.meshGroup"),
+        total: meshVisible.length,
+        percent: 0,
+        items: [...meshVisible]
+          .sort((a, b) => byName(nameOf(a), nameOf(b)) || byPrefix(a, b))
+          .map((network) => ({ type: "mesh" as const, network })),
+      });
     }
     return out;
-  }, [sort, networks, visible, usageById, supernets, siteById, parsedById, t]);
+  }, [sort, networks, visible, usageById, supernets, siteById, parsedById, meshOwners, t]);
 
   const showHeaders = sort === "site" && !siteScoped;
+  // The Mesh group says what it is in every sort and scope.
+  const hasHeader = (g: Group) => showHeaders || g.siteId === MESH_GROUP;
   // Keyboard order = what is on screen: collapsed groups contribute nothing.
   // Its own memo, so toggling a group does not regroup and resort the list.
   const order = useMemo(() => {
     const ids: string[] = [];
     for (const g of groups) {
-      if (showHeaders && collapsed.has(g.siteId)) continue;
-      for (const it of g.items) if (it.type === "row") ids.push(it.network.id);
+      if ((showHeaders || g.siteId === MESH_GROUP) && collapsed.has(g.siteId)) continue;
+      for (const it of g.items) if (it.type !== "supernet") ids.push(it.network.id);
     }
     return ids;
   }, [groups, showHeaders, collapsed]);
@@ -211,7 +240,12 @@ export function NetworkListPane({
 
   // A selection inside a collapsed group (a deep link, a global search
   // hit) opens that group.
-  const selectedSiteId = networks.find((n) => n.id === selectedId)?.site_id ?? null;
+  const selectedNetwork = networks.find((n) => n.id === selectedId);
+  const selectedSiteId = selectedNetwork
+    ? isMeshNetwork(selectedNetwork)
+      ? MESH_GROUP
+      : selectedNetwork.site_id
+    : null;
   useEffect(() => {
     if (!selectedSiteId) return;
     setCollapsed((prev) => {
@@ -288,16 +322,17 @@ export function NetworkListPane({
     body = (
       <div role="listbox" aria-label={t("common:entities.networks")} onKeyDown={onListKeyDown} className="pb-6 pt-1">
         {groups.map((g) => {
-          const isCollapsed = showHeaders && collapsed.has(g.siteId);
+          const header = hasHeader(g);
+          const isCollapsed = header && collapsed.has(g.siteId);
           return (
             <div
               key={g.siteId || "all"}
               role="group"
-              aria-label={showHeaders ? g.name : t("common:entities.networks")}
+              aria-label={header ? g.name : t("common:entities.networks")}
               className="relative mb-1.5"
             >
               {showHeaders && g.siteId && g.siteId !== MESH_GROUP && <SiteBand color={siteById.get(g.siteId)?.color} />}
-              {showHeaders && (
+              {header && (
                 <button
                   type="button"
                   aria-expanded={!isCollapsed}
@@ -315,10 +350,13 @@ export function NetworkListPane({
                   />
                   <span className="min-w-0 truncate">{g.name}</span>
                   <span className="ml-auto shrink-0 font-normal tabular-nums text-default-400">
-                    {t("list.groupSummary", {
-                      networks: t("common:counts.networks", { count: g.total }),
-                      percent: g.percent,
-                    })}
+                    {g.siteId === MESH_GROUP
+                      ? // Counted nowhere: a /10's percentage would say nothing.
+                        t("list.meshSummary", { count: g.total })
+                      : t("list.groupSummary", {
+                          networks: t("common:counts.networks", { count: g.total }),
+                          percent: g.percent,
+                        })}
                   </span>
                 </button>
               )}
@@ -337,6 +375,23 @@ export function NetworkListPane({
                         {t("list.inside", { count: it.count, overlay: it.supernet.overlayName })}
                       </span>
                     </div>
+                  ) : it.type === "mesh" ? (
+                    <MeshListRow
+                      key={it.network.id}
+                      ref={(el) => {
+                        if (!el) return;
+                        const id = it.network.id;
+                        rowRefs.current.set(id, el);
+                        return () => {
+                          if (rowRefs.current.get(id) === el) rowRefs.current.delete(id);
+                        };
+                      }}
+                      network={it.network}
+                      owner={meshOwners.get(it.network.id)}
+                      selected={it.network.id === selectedId}
+                      tabStop={it.network.id === tabStopId}
+                      onSelect={() => onSelect(it.network.id)}
+                    />
                   ) : (
                     <NetworkListRow
                       key={it.network.id}
