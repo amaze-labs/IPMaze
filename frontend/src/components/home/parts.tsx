@@ -240,7 +240,7 @@ export function SitesTable({ sites, overview }: { sites: Site[]; overview: Map<s
           const o = overview?.get(s.id);
           const line = linkLine(s);
           const sub = line ? null : subscriptionText(s);
-          const tunnels = o ? o.vpns.length + new Set(o.overlay_routes.flatMap((r) => r.peer_site_ids)).size : null;
+          const tunnels = o ? o.vpns.length + new Set(o.meshes.flatMap((m) => m.peer_site_ids)).size : null;
           const appliances = o ? o.appliances.router + o.appliances.switch + o.appliances.ap : null;
           return (
             <div

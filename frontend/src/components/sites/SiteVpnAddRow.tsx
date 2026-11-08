@@ -39,8 +39,7 @@ const siteSub = (s: Site) => s.public_subnet ?? `${s.latitude.toFixed(2)}, ${s.l
  * site's endpoint, the peer site, the peer's endpoint. The tunnel is saved
  * as soon as the row is submitted (no batch with any parent form), with
  * `siteId` stored as site_a. Renders nothing but the error / hint lines in
- * a read-only (viewer) scope. Shared by the site form modal
- * (`SiteVpnSection`) and the detail's links section.
+ * a read-only (viewer) scope. Lives in the detail's Links section.
  */
 export function SiteVpnAddRow({ siteId }: { siteId: string }) {
   const { t } = useTranslation("sites");

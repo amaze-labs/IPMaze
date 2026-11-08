@@ -153,8 +153,7 @@
     "addTunnel": "Add tunnel",
     "needOtherSite": "Create at least one other site to add a tunnel.",
     "swapSides": "Swap sides",
-    "removeTunnel": "Remove tunnel",
-    "sectionTitle": "Site-to-site VPNs"
+    "removeTunnel": "Remove tunnel"
   },
   "header": {
     "latestAt": "Latest speedtest: {{date}}",
@@ -214,19 +213,17 @@
     "peerSites_one": "<mono>{{count}}</mono> peer site",
     "peerSites_other": "<mono>{{count}}</mono> peer sites",
     "stateDerived": " · state derived, never stored",
-    "noVpn": "No site-to-site VPN yet.",
     "columns": {
       "kind": "Kind",
-      "addressesRoutes": "Addresses / routes",
       "addresses": "Addresses",
       "state": "State",
       "actions": "Actions",
       "thisPeer": "This ↔ peer",
-      "route": "Route"
+      "addressesMeshes": "Addresses / routers · exposed"
     },
     "kind": {
       "vpn": "Site-to-site VPN",
-      "route": "Overlay route"
+      "mesh": "Mesh"
     },
     "vpnNoState": "A site-to-site VPN has no live state in IPMaze",
     "notTracked": "state not tracked",
@@ -236,7 +233,9 @@
       "degraded": "degraded",
       "down": "down"
     },
-    "redundant": "redundant"
+    "redundant": "redundant",
+    "join": "Join a mesh",
+    "noLinks": "No site-to-site VPN or mesh yet."
   },
   "livesHere": {
     "title": "What lives here",
@@ -319,6 +318,63 @@
       "title": "Delete {{name}}?",
       "description": "Its networks, appliances and site-to-site VPNs go with it, and so does every interface on those networks. Hosts stay, without those addresses. This cannot be undone.",
       "confirm": "Delete site"
+    }
+  },
+  "mesh": {
+    "routers_one": "{{count}} router",
+    "routers_other": "{{count}} routers",
+    "routersLabel": "Routers",
+    "exposedLabel": "Exposed",
+    "noRouter": "no routing peer",
+    "nothingExposed": "nothing exposed",
+    "edit": "Edit mesh",
+    "leave": "Leave mesh",
+    "leaveConfirm": "Leave",
+    "leaveTitle": "Leave <mono>{{mesh}}</mono>?",
+    "leaveDescription": "{{site}} stops routing on it. Its peers keep their <mono>{{iface}}</mono> interfaces.",
+    "leaveDescriptionNoIface": "{{site}} stops routing on it. Its peers keep their mesh interfaces.",
+    "dialog": {
+      "joinTitle": "Join a mesh",
+      "editTitle": "Edit mesh",
+      "sections": {
+        "mesh": "Mesh",
+        "peers": "Routing peers",
+        "exposed": "Exposed"
+      },
+      "pick": "Mesh",
+      "pickPlaceholder": "Pick a mesh",
+      "newMesh": "New mesh",
+      "technology": "Technology",
+      "technologyPlaceholder": "NetBird, WireGuard…",
+      "range": "Range",
+      "rangePlaceholder": "100.64.0.0/10",
+      "rangeMissing": "This mesh has no range yet. Give it one: its routing peers take their addresses from it.",
+      "peersPick": "Add a host of {{site}}",
+      "peersEmpty": "No host at this site yet",
+      "interface": "Interface",
+      "ip": "Mesh address",
+      "ipAuto": "assigned on save",
+      "onMesh": "already on the mesh",
+      "entryName": "Name",
+      "entryNamePlaceholder": "lan, k3s api…",
+      "entryCidr": "CIDR",
+      "addEntry": "Add an entry",
+      "removeEntry": "Remove entry",
+      "siteNetworks": "This site's networks",
+      "nothingYet": "Nothing exposed yet.",
+      "errors": {
+        "pickMesh": "Pick a mesh or create a new one.",
+        "name": "Give the mesh a name.",
+        "technology": "Say which technology the mesh runs on.",
+        "range": "Give the mesh a range, e.g. 100.64.0.0/10.",
+        "badRange": "The range must be a CIDR, e.g. 100.64.0.0/10.",
+        "ifaceName": "Every new peer needs an interface name.",
+        "badIp": "{{ip}} is not an IPv4 address.",
+        "badCidr": "{{cidr}} is not a CIDR.",
+        "duplicateCidr": "{{cidr}} is listed twice.",
+        "duplicateIp": "{{ip}} is given to two peers.",
+        "rangeFull": "The mesh range has no free address left."
+      }
     }
   }
 }

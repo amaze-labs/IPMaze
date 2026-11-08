@@ -210,7 +210,7 @@ export function SiteDetailsPage() {
         />
       )}
 
-      {overview && <SiteLinksSection siteId={site.id} overview={overview} sites={sitesQuery.data ?? NO_SITES} />}
+      {overview && <SiteLinksSection site={site} overview={overview} sites={sitesQuery.data ?? NO_SITES} />}
 
       <SiteBandwidthSection site={site} />
 
