@@ -92,9 +92,9 @@ def test_overview_site_is_null_when_unplaced_or_ambiguous(api):
 def test_overview_site_overlay_does_not_vote_dhcp_does(api):
     a, b = api.site("A"), api.site("B")
     lan = api.network(a["id"], subnet="10.66.0.0/24")
-    ovnet = api.network(b["id"], subnet="100.64.0.0/16")
-    r = api.c.post("/api/overlays", json={"name": "mesh", "provider": "p", "network_id": ovnet["id"]})
+    r = api.c.post("/api/overlays", json={"name": "mesh", "provider": "p", "subnet": "100.64.0.0/16"})
     assert r.status_code == 201, r.text
+    ovnet = {"id": r.json()["network_id"]}
     h = api.host("roamer")
     api.interface(h["id"], "eth0", network_id=lan["id"], addressing="dhcp")
     api.interface(h["id"], "wt0", network_id=ovnet["id"], ip="100.64.0.9")

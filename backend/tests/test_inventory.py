@@ -6,9 +6,9 @@ from tests.conftest import login, register
 def _setup(api):
     site = api.site("Site A")
     lan = api.network(site["id"], "10.20.0.0/24")
-    mesh_net = api.network(site["id"], "100.64.0.0/24")
-    r = api.c.post("/api/overlays", json={"name": "mesh", "provider": "p", "network_id": mesh_net["id"]})
+    r = api.c.post("/api/overlays", json={"name": "mesh", "provider": "p", "subnet": "100.64.0.0/24"})
     assert r.status_code == 201, r.text
+    mesh_net = {"id": r.json()["network_id"]}
     ssh = api._post("/api/labels", {"name": "ssh"})
     mon = api._post("/api/labels", {"name": "monitoring"})
     cl = api._post("/api/clusters", {"name": "PVE Lab"})

@@ -104,10 +104,9 @@ def test_overlay_rejects_unknown_topology(api):
 
 
 def test_overlay_links_a_network(api):
-    site = api.site()
-    net = api.network(site["id"], subnet="100.64.0.0/10")
-    o = _overlay(api, network_id=net["id"], subnet="100.64.0.0/10")
-    assert o["network_id"] == net["id"]
+    o = _overlay(api, subnet="100.64.0.0/10")
+    net = api.c.get(f"/api/networks/{o['network_id']}").json()
+    assert net["kind"] == "mesh" and net["subnet"] == "100.64.0.0/10"
 
 
 def test_overlay_list_update_delete(api):
@@ -169,13 +168,11 @@ def test_overlay_cannot_link_another_users_network(make_client, api):
     assert r.status_code == 404, r.text
 
 
-def test_deleting_an_overlay_leaves_its_network(api):
-    site = api.site()
-    net = api.network(site["id"], subnet="100.64.0.0/10")
-    o = _overlay(api, network_id=net["id"])
+def test_deleting_an_overlay_deletes_its_mesh_network(api):
+    o = _overlay(api, subnet="100.64.0.0/10")
 
     assert api.c.delete(f"/api/overlays/{o['id']}").status_code == 200
-    assert api.c.get(f"/api/networks/{net['id']}").status_code == 200
+    assert api.c.get(f"/api/networks/{o['network_id']}").status_code == 404
 
 
 # ---------------------------------------------------------------------
@@ -248,9 +245,7 @@ def test_router_member_requires_a_host(api):
 
 def test_overlay_ip_rejected_when_the_overlay_owns_a_network(api):
     """D6: with a Network, the address belongs on an Interface there."""
-    site = api.site()
-    net = api.network(site["id"], subnet="100.64.0.0/10")
-    o = _overlay(api, network_id=net["id"])
+    o = _overlay(api, subnet="100.64.0.0/10")
     r = api.c.post(
         f"/api/overlays/{o['id']}/members",
         json={"name": "nas", "overlay_ip": "100.64.0.1"},
@@ -582,14 +577,11 @@ def test_an_overlay_network_does_not_blank_a_hosts_site(api):
     joining an overlay whose Network lives somewhere else."""
     alpha = api.site("alpha")
     lan = api.network(alpha["id"], subnet="10.10.100.0/24")
-    hub = api.site("overlay-site")
-    mesh_net = api.network(hub["id"], subnet="100.64.0.0/10")
 
     host = api.host("nas")
     api.interface(host["id"], "eth0", network_id=lan["id"], ip="10.10.100.5")
+    mesh_net = {"id": _overlay(api, subnet="100.64.0.0/10")["network_id"]}
     api.interface(host["id"], "wt0", network_id=mesh_net["id"], ip="100.64.0.1")
-
-    _overlay(api, network_id=mesh_net["id"], subnet="100.64.0.0/10")
 
     topo = _topo(api)
     assert _node(topo, f"host:{host['id']}")["site_id"] == alpha["id"]
@@ -613,9 +605,8 @@ def test_two_real_site_networks_still_make_the_site_ambiguous(api):
 
 def test_the_overlay_network_node_is_flagged(api):
     site = api.site()
-    mesh_net = api.network(site["id"], subnet="100.64.0.0/10")
     lan = api.network(site["id"], subnet="10.10.100.0/24")
-    _overlay(api, network_id=mesh_net["id"])
+    mesh_net = {"id": _overlay(api, subnet="100.64.0.0/10")["network_id"]}
 
     topo = _topo(api)
     assert _node(topo, f"network:{mesh_net['id']}")["data"]["overlay"] is True
@@ -679,9 +670,8 @@ def test_hostless_member_produces_no_host_node(api):
 
 def test_member_address_comes_from_the_interface_when_there_is_a_network(api):
     """D6: one field in the graph, whichever way the address is stored."""
-    site = api.site()
-    mesh_net = api.network(site["id"], subnet="100.64.0.0/10")
-    o = _overlay(api, network_id=mesh_net["id"])
+    o = _overlay(api, subnet="100.64.0.0/10")
+    mesh_net = {"id": o["network_id"]}
     host = api.host("nas")
     api.interface(host["id"], "wt0", network_id=mesh_net["id"], ip="100.64.0.7")
     _member(api, o["id"], name="nas", host_id=host["id"])
@@ -960,7 +950,9 @@ def _populated_overlay(api):
     set, a hostless user device."""
     site = api.site("alpha")
     net = api.network(site["id"], subnet="10.10.100.0/24")
-    o = _overlay(api, name="mesh", provider="netbird", subnet="100.64.0.0/10")
+    # No range yet: a mesh network (site-less) does not export / import until
+    # the transfer task of #343 teaches it to.
+    o = _overlay(api, name="mesh", provider="netbird")
     m1 = _router_member(api, o["id"], hostname="gw1")
     m2 = _router_member(api, o["id"], hostname="gw2")
     _member(api, o["id"], name="andrea-iphone", kind="user_device")
@@ -1017,7 +1009,6 @@ def test_overlay_round_trips_through_import(make_client, api):
     o = overlays[0]
     assert o["name"] == "mesh"
     assert o["provider"] == "netbird"
-    assert o["subnet"] == "100.64.0.0/10"
     # Not exported, so not restored: the copy is the importer's own.
     assert o["external_source"] is None
 

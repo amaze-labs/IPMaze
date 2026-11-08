@@ -24,6 +24,7 @@ from sqlmodel import Session, select
 from api_errors import ApiError, api_error
 from dependencies import get_session, get_context, require_write, RequestContext
 from models import (
+    NETWORK_KIND_MESH,
     Host,
     Network,
     Overlay,
@@ -40,6 +41,7 @@ from models import (
     OverlayUpdate,
     Site,
 )
+from routers._mesh import ensure_mesh_network
 from routers._scope import ctx_owns, owner_fields, scope_list, scoped_get
 
 router = APIRouter(dependencies=[Depends(get_context)])
@@ -59,6 +61,21 @@ def _check_network(session: Session, network_id: Optional[UUID], ctx: RequestCon
     if network_id is None:
         return None
     return scoped_get(session, Network, network_id, ctx, "network_ref_not_found", network_id=network_id)
+
+
+def _check_mesh_link(
+    session: Session, network_id: UUID, overlay_id: Optional[UUID], ctx: RequestContext
+) -> Network:
+    """A linked network must be a mesh one no OTHER overlay owns."""
+    network = _check_network(session, network_id, ctx)
+    other = session.exec(
+        select(Overlay.id).where(
+            Overlay.network_id == network_id, Overlay.id != overlay_id
+        )
+    ).first()
+    if network.kind != NETWORK_KIND_MESH or other is not None:
+        raise api_error("overlay_network_not_mesh")
+    return network
 
 
 def _commit(session: Session, row, conflict: ApiError):
@@ -81,6 +98,19 @@ def _commit(session: Session, row, conflict: ApiError):
 #  Overlays
 # ---------------------------------------------------------------------
 
+def _no_member_ips(session: Session, overlay: Overlay) -> None:
+    """Giving an overlay a range moves addresses to interfaces; refuse while
+    members still carry them in `overlay_ip`."""
+    carrying = session.exec(
+        select(OverlayMember.id).where(
+            OverlayMember.overlay_id == overlay.id,
+            OverlayMember.overlay_ip.is_not(None),
+        )
+    ).first()
+    if carrying is not None:
+        raise api_error("overlay_ip_on_members")
+
+
 @router.post(
     "/api/overlays", status_code=201, response_model=OverlayRead, tags=["overlays"]
 )
@@ -90,13 +120,18 @@ def create_overlay(
     ctx: RequestContext = Depends(get_context),
 ):
     require_write(ctx)
-    _check_network(session, overlay.network_id, ctx)
+    if overlay.network_id is not None and overlay.subnet is not None:
+        raise api_error("overlay_subnet_and_network")
 
     row = Overlay(
         tenant_id=ctx.tenant_id,
         **owner_fields(ctx),
         **overlay.model_dump(),
     )
+    if overlay.network_id is not None:
+        row.subnet = _check_mesh_link(session, overlay.network_id, None, ctx).subnet
+    elif overlay.subnet is not None:
+        ensure_mesh_network(session, ctx, row, overlay.subnet)
     return _commit(session, row, api_error("overlay_name_taken", name=overlay.name))
 
 
@@ -138,11 +173,36 @@ def update_overlay(
     row = _overlay(session, overlay_id, ctx)
 
     data = overlay.model_dump(exclude_unset=True)
-    if "network_id" in data:
-        _check_network(session, data["network_id"], ctx)
+    new_network_id = data.pop("network_id", None)
+    has_subnet = "subnet" in data
+    new_subnet = data.pop("subnet", None)
+    if new_network_id is not None and new_subnet is not None:
+        raise api_error("overlay_subnet_and_network")
+    # A mesh keeps its range: neither clearing the subnet nor the link.
+    if row.network_id is not None and (
+        (has_subnet and new_subnet is None)
+        or ("network_id" in overlay.model_fields_set and new_network_id is None)
+    ):
+        raise api_error("overlay_range_required")
 
     for key, value in data.items():
         setattr(row, key, value)
+    if has_subnet and new_subnet is None:
+        row.subnet = None
+
+    if new_network_id is not None and new_network_id != row.network_id:
+        row.subnet = _check_mesh_link(session, new_network_id, row.id, ctx).subnet
+        row.network_id = new_network_id
+        _no_member_ips(session, row)
+    elif new_subnet is not None:
+        if row.network_id is None:
+            _no_member_ips(session, row)
+        ensure_mesh_network(session, ctx, row, new_subnet)
+    elif "name" in data and row.network_id is not None:
+        network = session.get(Network, row.network_id)
+        if network is not None:
+            network.description = f"Range of mesh {row.name}"
+            session.add(network)
 
     return _commit(session, row, api_error("overlay_name_taken", name=row.name))
 
@@ -153,11 +213,18 @@ def delete_overlay(
     session: Session = Depends(get_session),
     ctx: RequestContext = Depends(get_context),
 ):
-    """Delete an overlay. Members and routes cascade with it; its Network
-    does NOT — that is an ordinary Network the operator may still use."""
+    """Delete an overlay. Members and routes cascade with it, and so does
+    its mesh Network (#343), taking the interfaces on it by the DB cascade
+    (hosts survive)."""
     require_write(ctx)
     row = _overlay(session, overlay_id, ctx)
+    network_id = row.network_id
     session.delete(row)
+    session.flush()
+    if network_id is not None:
+        network = session.get(Network, network_id)
+        if network is not None:
+            session.delete(network)
     session.commit()
     return {"message": "Overlay deleted"}
 

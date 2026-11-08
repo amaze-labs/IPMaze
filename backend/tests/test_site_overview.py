@@ -201,8 +201,7 @@ def test_overview_host_counts_follow_the_derived_site(api):
     a, b = api.site("A"), api.site("B")
     na = api.network(a["id"], subnet="10.86.0.0/24")
     nb = api.network(b["id"], subnet="10.87.0.0/24")
-    ovnet = api.network(b["id"], subnet="100.64.0.0/16")
-    _overlay(api, name="ov", network_id=ovnet["id"])
+    ovnet = {"id": _overlay(api, name="ov", subnet="100.64.0.0/16")["network_id"]}
 
     phys = api.host("phys", kind="physical")
     api.interface(phys["id"], "eth0", network_id=na["id"], ip="10.86.0.2")
