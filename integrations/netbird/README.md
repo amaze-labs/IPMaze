@@ -145,11 +145,19 @@ the Host you already had, never a duplicate. Changing the variable moves that
 Network's range; two meshes may share a range.
 
 Turning the variable on for an install that ran without it moves the addresses
-off the member rows onto the interfaces in the same cycle. On a range change,
-the sync first drops the `wt0` addresses of the old range it is about to
-replace, then moves the range; if an address it may not drop stays outside the
-new range (a gone peer with `SYNC_DELETE=false`), IPMaze refuses the move — the
-sync logs one warning and runs the rest of the cycle on the old range.
+off the member rows onto the interfaces in the same cycle — unless a member row
+another tool owns still carries an address: IPMaze refuses the range while it
+does, so the sync logs one warning and keeps the addresses on the member rows.
+
+A range change never loses a recorded address. The range moves only once every
+server peer reports an address of the new range (not its network or broadcast
+address), and once nothing else on the mesh Network stays outside it: only
+the sync's own `wt0` rows on peers' hosts step aside, keeping the row, and get
+their address back if IPMaze refuses anyway. Otherwise — peers not renumbered
+yet, a hand-made interface or a bond, a gone peer with `SYNC_DELETE=false` —
+the sync logs one warning naming the addresses in the way, keeps the old range
+and runs the rest of the cycle on it, and tries again the next cycle. An
+interface is never written with an address outside the range its Network has.
 
 Leave it unset and no Network or interface is created; the addresses are
 recorded on the overlay member rows instead. Everything else behaves

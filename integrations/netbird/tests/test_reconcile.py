@@ -377,11 +377,11 @@ class TestTheRangeArrivesOrMoves(ReconcileCase):
             [peer("p1", "gw1"), peer("p2", "nas", ip="100.64.0.2")],
             [network()], env=self.ENV,
         )
-        env = {"NETBIRD_OVERLAY_SUBNET": "100.96.0.0/11", "SYNC_DELETE": "false"}
+        env = {"NETBIRD_OVERLAY_SUBNET": "10.99.0.0/16", "SYNC_DELETE": "false"}
         self.fake.writes.clear()
         with self.assertLogs("netbird_sync", level="WARNING") as logs:
             self.sync(
-                [peer("p1", "gw1", ip="100.96.0.1"), peer("p3", "web", ip="100.96.0.3")],
+                [peer("p1", "gw1", ip="10.99.0.1"), peer("p3", "web", ip="10.99.0.3")],
                 [network(cidr="10.20.0.0/16")], env=env,
             )
         self.assertTrue(any("mesh_address_outside" in line for line in logs.output))
@@ -389,7 +389,10 @@ class TestTheRangeArrivesOrMoves(ReconcileCase):
         self.assertEqual(self.fake.networks[network_id]["subnet"], "100.64.0.0/10")
         # Nothing was dropped for a move that can't happen.
         self.assertNotIn("delete_interface", self.fake.writes)
-        self.assertEqual(len(self.fake.interfaces), 2)
+        self.assertEqual(
+            sorted(i["ip"] for i in self.fake.interfaces.values()),
+            ["100.64.0.1", "100.64.0.2"],
+        )
         # Members and routes were still reconciled (the route in place).
         self.assertEqual(len(self.fake.members), 3)
         self.assertEqual(
@@ -407,11 +410,160 @@ class TestTheRangeArrivesOrMoves(ReconcileCase):
             raise IPMazeError("HTTP 409", status=409, code="mesh_address_outside")
 
         self.fake.update_overlay = refuse
-        env = {"NETBIRD_OVERLAY_SUBNET": "100.96.0.0/11"}
+        env = {"NETBIRD_OVERLAY_SUBNET": "10.99.0.0/16"}
+        before = {i["id"]: i["ip"] for i in self.fake.interfaces.values()}
         with self.assertLogs("netbird_sync", level="WARNING"):
-            self.sync([peer("p1", "nas", ip="100.96.0.1")], [], env=env)
+            self.sync([peer("p1", "nas", ip="10.99.0.1")], [], env=env)
         self.fake.update_overlay = real
         self.assertEqual(len(self.fake.members), 1)
+        # The wt0 row is still there, with the address of the range it is on.
+        self.assertEqual(
+            {i["id"]: i["ip"] for i in self.fake.interfaces.values()}, before
+        )
+        self.assertEqual(before, {next(iter(before)): "100.64.0.1"})
+
+    def test_a_range_the_peers_dont_fit_drops_nothing(self):
+        # The env moved before NetBird renumbered: every peer still reports
+        # an address of the old range. Nothing is dropped, every cycle ends.
+        peers = [peer("p1", "gw1"), peer("p2", "nas", ip="100.64.0.2")]
+        self.sync(peers, [network()], env=self.ENV)
+        before = {i["id"]: dict(i) for i in self.fake.interfaces.values()}
+        env = {"NETBIRD_OVERLAY_SUBNET": "10.99.0.0/16"}
+        for _ in range(2):
+            self.fake.writes.clear()
+            with self.assertLogs("netbird_sync", level="WARNING") as logs:
+                self.sync(peers, [network(cidr="10.20.0.0/16")], env=env)
+            self.assertTrue(any("100.64.0.2" in line for line in logs.output))
+            self.assertNotIn("delete_interface", self.fake.writes)
+            self.assertNotIn("update_interface", self.fake.writes)
+            self.assertEqual(self.fake.interfaces, before)
+            self.assertEqual(self.overlay()["subnet"], "100.64.0.0/10")
+            # The rest of the cycle ran: the route moved to the new subnet.
+            self.assertEqual(
+                [r["subnet"] for r in self.fake.routes.values()], ["10.20.0.0/16"]
+            )
+            self.assertEqual(len(self.fake.members), 2)
+
+    def test_a_peer_on_the_new_ranges_network_address_blocks_the_move(self):
+        self.sync([peer("p1", "nas")], [], env=self.ENV)
+        before = {i["id"]: dict(i) for i in self.fake.interfaces.values()}
+        self.fake.writes.clear()
+        env = {"NETBIRD_OVERLAY_SUBNET": "10.99.0.0/16"}
+        with self.assertLogs("netbird_sync", level="WARNING"):
+            self.sync([peer("p1", "nas", ip="10.99.0.0")], [], env=env)
+        self.assertEqual(self.fake.interfaces, before)
+        self.assertNotIn("update_overlay", self.fake.writes)
+        self.assertEqual(self.overlay()["subnet"], "100.64.0.0/10")
+
+    def test_an_address_core_refuses_as_the_new_broadcast_is_never_dropped(self):
+        # A hand-made interface on the new range's broadcast address: core
+        # refuses the move, so the sync doesn't try — and loses nothing.
+        self.sync([peer("p1", "nas")], [], env=self.ENV)
+        network_id = self.overlay()["network_id"]
+        other = self.fake.create_host({"hostname": "printer"})
+        manual = self.fake.create_interface({
+            "host_id": other["id"], "name": "eth9", "network_id": network_id,
+            "ip": "100.95.255.255",
+        })
+        before = {i["id"]: dict(i) for i in self.fake.interfaces.values()}
+        self.fake.writes.clear()
+        # 100.64.0.0/11 holds the peer, but its broadcast is that address.
+        env = {"NETBIRD_OVERLAY_SUBNET": "100.64.0.0/11"}
+        with self.assertLogs("netbird_sync", level="WARNING") as logs:
+            self.sync([peer("p1", "nas")], [], env=env)
+        self.assertTrue(any(manual["ip"] in line for line in logs.output))
+        self.assertEqual(self.fake.interfaces, before)
+        self.assertNotIn("update_overlay", self.fake.writes)
+
+    def seed_unowned_rows(self, ip_manual, ip_bond):
+        network_id = self.overlay()["network_id"]
+        other = self.fake.create_host({"hostname": "printer"})
+        manual = self.fake.create_interface({
+            "host_id": other["id"], "name": "eth1", "network_id": network_id,
+            "ip": ip_manual,
+        })
+        bond = self.fake.create_interface({
+            "host_id": other["id"], "name": "bond0", "network_id": network_id,
+            "ip": ip_bond, "represents_bond_id": "bond-1",
+        })
+        return manual, bond
+
+    def test_a_hand_made_interface_and_a_bond_device_survive_a_move(self):
+        self.sync([peer("p1", "nas")], [], env=self.ENV)
+        # Both already fit the new range: the move goes ahead around them.
+        manual, bond = self.seed_unowned_rows("100.100.0.5", "100.100.0.6")
+        env = {"NETBIRD_OVERLAY_SUBNET": "100.96.0.0/11"}
+        self.sync([peer("p1", "nas", ip="100.96.0.1")], [], env=env)
+
+        self.assertEqual(self.overlay()["subnet"], "100.96.0.0/11")
+        self.assertEqual(self.fake.interfaces[manual["id"]], manual)
+        self.assertEqual(self.fake.interfaces[bond["id"]], bond)
+        wt0 = [i for i in self.fake.interfaces.values() if i["name"] == "wt0"]
+        self.assertEqual([i["ip"] for i in wt0], ["100.96.0.1"])
+
+    def test_a_hand_made_interface_or_bond_device_outside_blocks_the_move(self):
+        self.sync([peer("p1", "nas")], [], env=self.ENV)
+        manual, bond = self.seed_unowned_rows("100.64.0.5", "100.64.0.6")
+        before = {i["id"]: dict(i) for i in self.fake.interfaces.values()}
+        self.fake.writes.clear()
+        env = {"NETBIRD_OVERLAY_SUBNET": "10.99.0.0/16"}
+        with self.assertLogs("netbird_sync", level="WARNING") as logs:
+            self.sync([peer("p1", "nas", ip="10.99.0.1")], [], env=env)
+        self.assertTrue(any("100.64.0.5" in line for line in logs.output))
+        self.assertEqual(self.overlay()["subnet"], "100.64.0.0/10")
+        # Nothing touched: not theirs, and not the wt0 whose new address
+        # doesn't fit the range the network still has.
+        self.assertEqual(self.fake.interfaces, before)
+        self.assertNotIn("delete_interface", self.fake.writes)
+
+    def test_a_range_refused_for_an_unowned_member_does_not_churn(self):
+        # Item 4: a member another tool owns still carries overlay_ip, so
+        # core refuses the range. Ours must not be cleared and re-written.
+        self.sync([peer("p1", "nas")], [])
+        ov = self.overlay()
+        self.fake.create_member(ov["id"], {
+            "name": "theirs", "kind": "server", "overlay_ip": "100.64.0.9",
+        })
+        for _ in range(2):
+            self.fake.writes.clear()
+            with self.assertLogs("netbird_sync", level="WARNING"):
+                self.sync([peer("p1", "nas")], [], env=self.ENV)
+            self.assertEqual(self.fake.writes.count("update_member"), 0)
+        self.assertIsNone(self.overlay()["network_id"])
+        ours = [m for m in self.fake.members.values() if m.get("external_source")]
+        self.assertEqual(ours[0]["overlay_ip"], "100.64.0.1")
+
+    def test_a_peer_without_an_address_keeps_its_wt0_across_a_move(self):
+        # Its row isn't about to be rewritten, so it doesn't step aside: it
+        # blocks the move instead of being left with no address.
+        self.sync(
+            [peer("p1", "nas"), peer("p2", "web", ip="100.64.0.2")], [], env=self.ENV
+        )
+        env = {"NETBIRD_OVERLAY_SUBNET": "10.99.0.0/16", "SYNC_DELETE": "false"}
+        with self.assertLogs("netbird_sync", level="WARNING"):
+            self.sync(
+                [peer("p1", "nas", ip="10.99.0.1"), peer("p2", "web", ip=None)],
+                [], env=env,
+            )
+        self.assertEqual(self.overlay()["subnet"], "100.64.0.0/10")
+        self.assertEqual(
+            sorted(i["ip"] for i in self.fake.interfaces.values()),
+            ["100.64.0.1", "100.64.0.2"],
+        )
+
+    def test_a_move_that_fails_otherwise_restores_the_addresses(self):
+        self.sync([peer("p1", "nas")], [], env=self.ENV)
+
+        def boom(oid, payload):
+            raise RuntimeError("connection reset")
+
+        self.fake.update_overlay = boom
+        env = {"NETBIRD_OVERLAY_SUBNET": "10.99.0.0/16"}
+        with self.assertRaises(RuntimeError):
+            self.sync([peer("p1", "nas", ip="10.99.0.1")], [], env=env)
+        self.assertEqual(
+            [i["ip"] for i in self.fake.interfaces.values()], ["100.64.0.1"]
+        )
 
     def test_a_dry_run_range_change_writes_nothing(self):
         self.sync([peer("p1", "nas")], [])
