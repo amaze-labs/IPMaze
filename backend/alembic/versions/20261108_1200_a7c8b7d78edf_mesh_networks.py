@@ -128,11 +128,21 @@ def downgrade() -> None:
     are off during migrations (alembic/env.py), so no ON DELETE runs: the
     rows that point at those interfaces and networks are handled by hand,
     following each foreign key's own ON DELETE, before the networks go.
+    A bond whose device row is among those interfaces goes too (a bond with
+    no device would be stranded): its members are ungrouped first, the
+    bond's own SET NULL on `bond_id`.
     """
     bind = op.get_bind()
     mesh = "SELECT id FROM network WHERE kind = 'mesh'"
     ifaces = f"SELECT id FROM interface WHERE network_id IN ({mesh})"
+    bonds = (
+        f"SELECT represents_bond_id FROM interface WHERE network_id IN ({mesh}) "
+        "AND represents_bond_id IS NOT NULL"
+    )
     for sql in (
+        f"UPDATE interface SET bond_id = NULL, bond_order = NULL WHERE bond_id IN ({bonds})",
+        f"UPDATE appliance_port SET bond_id = NULL, bond_order = NULL WHERE bond_id IN ({bonds})",
+        f"DELETE FROM bond WHERE id IN ({bonds})",
         f"DELETE FROM host_link WHERE interface_a_id IN ({ifaces}) OR interface_b_id IN ({ifaces})",
         f"DELETE FROM interface_bridge WHERE vm_interface_id IN ({ifaces}) OR bridge_interface_id IN ({ifaces})",
         f"DELETE FROM appliance_link WHERE peer_interface_id IN ({ifaces})",
