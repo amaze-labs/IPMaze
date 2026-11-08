@@ -2590,6 +2590,11 @@ class OverlayRouteBase(SQLModel):
     )
     external_id: Optional[str] = Field(default=None, max_length=128)
 
+    @field_validator("name")
+    @classmethod
+    def _name(cls, v):
+        return _blank_name_to_none(v)
+
     @field_validator("subnet")
     @classmethod
     def _validate_subnet(cls, v: str) -> str:
@@ -2681,6 +2686,11 @@ class OverlayRouteUpdate(SQLModel):
     enabled: Optional[bool] = None
     external_source: Optional[str] = Field(default=None, max_length=32)
     external_id: Optional[str] = Field(default=None, max_length=128)
+
+    @field_validator("name")
+    @classmethod
+    def _name(cls, v):
+        return _blank_name_to_none(v)
 
     @field_validator("subnet")
     @classmethod

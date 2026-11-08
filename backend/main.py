@@ -37,6 +37,7 @@ from routers import (
     metrics,
     mfa,
     networks,
+    overlay_sites,
     overlays,
     password_reset,
     reservations,
@@ -650,6 +651,7 @@ app.include_router(interfaces.router)
 app.include_router(inventory.router)
 app.include_router(labels.router)
 app.include_router(networks.router)
+app.include_router(overlay_sites.router)
 app.include_router(overlays.router)
 app.include_router(site_vpns.router)
 # Before sites.router: /api/sites/{site_id} is UUID-typed (see host_overview).
