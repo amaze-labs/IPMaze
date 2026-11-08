@@ -22,8 +22,8 @@ def mesh_network_of(session: Session, overlay: Overlay) -> Optional[Network]:
     return session.get(Network, overlay.network_id)
 
 
-def _mesh_description(overlay: Overlay) -> str:
-    return f"Range of mesh {overlay.name}"
+def mesh_description(name: str) -> str:
+    return f"Range of mesh {name}"
 
 
 def ensure_mesh_network(
@@ -39,7 +39,7 @@ def ensure_mesh_network(
             subnet=subnet,
             kind=NETWORK_KIND_MESH,
             site_id=None,
-            description=_mesh_description(overlay),
+            description=mesh_description(overlay.name),
             tenant_id=ctx.tenant_id,
             **owner_fields(ctx),
         )
@@ -47,6 +47,9 @@ def ensure_mesh_network(
         session.flush()
         overlay.network_id = network.id
     else:
+        if network.kind != NETWORK_KIND_MESH:
+            # A legacy link to a site network (#343 M12): not ours to move.
+            raise api_error("overlay_legacy_link")
         new_net = ip_network(subnet, strict=False)
         rows = session.exec(
             select(Interface, Host)
@@ -59,7 +62,7 @@ def ensure_mesh_network(
                     "mesh_address_outside", ip=iface.ip, host=host.hostname, subnet=subnet
                 )
         network.subnet = subnet
-        network.description = _mesh_description(overlay)
+        network.description = mesh_description(overlay.name)
         session.add(network)
     overlay.subnet = subnet
     return network

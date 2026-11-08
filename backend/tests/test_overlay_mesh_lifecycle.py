@@ -106,3 +106,108 @@ def test_delete_overlay_deletes_network_and_interfaces(api):
     ifaces = api.c.get("/api/interfaces").json()
     assert not [i for i in ifaces if i["name"] == "wt0"]
     assert api.c.get(f"/api/hosts/{host['id']}").status_code == 200
+
+
+def test_put_other_network_on_an_overlay_that_owns_one_is_409(api):
+    a = _mesh_overlay(api)
+    b = _mesh_overlay(api, name="mesh-b", subnet="100.65.0.0/16")
+    r = api.c.put(f"/api/overlays/{a['id']}", json={"network_id": b["network_id"]})
+    assert r.status_code == 409, r.text
+    assert _code(r) == "overlay_range_required"
+    assert api.c.get(f"/api/overlays/{a['id']}").json()["network_id"] == a["network_id"]
+    assert api.c.get(f"/api/networks/{a['network_id']}").status_code == 200
+
+
+def test_put_network_id_null_on_an_overlay_that_owns_one_is_409(api):
+    o = _mesh_overlay(api)
+    r = api.c.put(f"/api/overlays/{o['id']}", json={"network_id": None})
+    assert r.status_code == 409, r.text
+    assert _code(r) == "overlay_range_required"
+
+
+def _db_network(user_id, kind, subnet, site_id=None):
+    from uuid import UUID
+    from sqlmodel import Session
+    from dependencies import engine
+    from models import Network
+
+    with Session(engine) as s:
+        n = Network(subnet=subnet, kind=kind, site_id=site_id, user_id=UUID(user_id))
+        s.add(n)
+        s.commit()
+        return str(n.id)
+
+
+def _link_in_db(overlay_id, network_id):
+    from uuid import UUID
+    from sqlmodel import Session
+    from dependencies import engine
+    from models import Overlay
+
+    with Session(engine) as s:
+        o = s.get(Overlay, UUID(overlay_id))
+        o.network_id = UUID(network_id)
+        s.add(o)
+        s.commit()
+
+
+def test_put_links_an_unowned_mesh_network(api):
+    other = _create(api, name="mesh-c").json()
+    assert other["network_id"] is None
+    nid = _db_network(other["user_id"], "mesh", "100.66.0.0/16")
+    r = api.c.put(f"/api/overlays/{other['id']}", json={"network_id": nid})
+    assert r.status_code == 200, r.text
+    assert r.json()["network_id"] == nid
+    assert r.json()["subnet"] == "100.66.0.0/16"
+
+
+def _legacy(api):
+    site = api.site("site-a")
+    lan = api.network(site["id"], subnet="10.20.0.0/24")
+    o = _create(api, name="legacy").json()
+    _link_in_db(o["id"], lan["id"])
+    return o, lan
+
+
+def test_deleting_a_legacy_linked_overlay_keeps_the_site_network(api):
+    o, lan = _legacy(api)
+    host = api.host("nas")
+    api.interface(host["id"], "eth0", network_id=lan["id"], ip="10.20.0.5")
+    assert api.c.delete(f"/api/overlays/{o['id']}").status_code == 200
+    assert api.c.get(f"/api/networks/{lan['id']}").status_code == 200
+    assert [i for i in api.c.get("/api/interfaces").json() if i["name"] == "eth0"]
+
+
+def test_subnet_put_on_a_legacy_link_is_409(api):
+    o, lan = _legacy(api)
+    r = api.c.put(f"/api/overlays/{o['id']}", json={"subnet": "100.64.0.0/10"})
+    assert r.status_code == 409, r.text
+    assert _code(r) == "overlay_legacy_link"
+    assert api.c.get(f"/api/networks/{lan['id']}").json()["subnet"] == "10.20.0.0/24"
+
+
+def test_renaming_a_legacy_linked_overlay_leaves_the_network_alone(api):
+    o, lan = _legacy(api)
+    before = api.c.get(f"/api/networks/{lan['id']}").json()["description"]
+    assert api.c.put(f"/api/overlays/{o['id']}", json={"name": "legacy-2"}).status_code == 200
+    assert api.c.get(f"/api/networks/{lan['id']}").json()["description"] == before
+
+
+def test_put_with_both_subnet_and_network_id_is_422(api):
+    o = _create(api).json()
+    site = api.site("site-a")
+    lan = api.network(site["id"], subnet="10.20.0.0/24")
+    r = api.c.put(
+        f"/api/overlays/{o['id']}",
+        json={"subnet": "100.64.0.0/10", "network_id": lan["id"]},
+    )
+    assert r.status_code == 422, r.text
+    assert _code(r) == "overlay_subnet_and_network"
+
+
+def test_renaming_the_overlay_refreshes_the_network_description(api):
+    o = _mesh_overlay(api)
+    r = api.c.put(f"/api/overlays/{o['id']}", json={"name": "mesh-z"})
+    assert r.status_code == 200, r.text
+    n = api.c.get(f"/api/networks/{o['network_id']}").json()
+    assert n["description"] == "Range of mesh mesh-z"

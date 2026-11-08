@@ -41,7 +41,7 @@ from models import (
     OverlayUpdate,
     Site,
 )
-from routers._mesh import ensure_mesh_network
+from routers._mesh import ensure_mesh_network, mesh_description, mesh_network_of
 from routers._scope import ctx_owns, owner_fields, scope_list, scoped_get
 
 router = APIRouter(dependencies=[Depends(get_context)])
@@ -182,6 +182,8 @@ def update_overlay(
     if row.network_id is not None and (
         (has_subnet and new_subnet is None)
         or ("network_id" in overlay.model_fields_set and new_network_id is None)
+        # Re-pointing would orphan the mesh it owns, with its interfaces.
+        or (new_network_id is not None and new_network_id != row.network_id)
     ):
         raise api_error("overlay_range_required")
 
@@ -190,7 +192,7 @@ def update_overlay(
     if has_subnet and new_subnet is None:
         row.subnet = None
 
-    if new_network_id is not None and new_network_id != row.network_id:
+    if new_network_id is not None and row.network_id is None:
         row.subnet = _check_mesh_link(session, new_network_id, row.id, ctx).subnet
         row.network_id = new_network_id
         _no_member_ips(session, row)
@@ -199,9 +201,9 @@ def update_overlay(
             _no_member_ips(session, row)
         ensure_mesh_network(session, ctx, row, new_subnet)
     elif "name" in data and row.network_id is not None:
-        network = session.get(Network, row.network_id)
-        if network is not None:
-            network.description = f"Range of mesh {row.name}"
+        network = mesh_network_of(session, row)
+        if network is not None and network.kind == NETWORK_KIND_MESH:
+            network.description = mesh_description(row.name)
             session.add(network)
 
     return _commit(session, row, api_error("overlay_name_taken", name=row.name))
@@ -223,7 +225,11 @@ def delete_overlay(
     session.flush()
     if network_id is not None:
         network = session.get(Network, network_id)
-        if network is not None:
+        shared = session.exec(
+            select(Overlay.id).where(Overlay.network_id == network_id)
+        ).first()
+        # A legacy link can point at a site network: only the link goes.
+        if network is not None and network.kind == NETWORK_KIND_MESH and shared is None:
             session.delete(network)
     session.commit()
     return {"message": "Overlay deleted"}
