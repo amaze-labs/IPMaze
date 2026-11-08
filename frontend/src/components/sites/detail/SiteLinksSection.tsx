@@ -12,6 +12,7 @@ import type {
   SiteOverviewVpn,
 } from "@/api/schemas";
 import { listSiteVpns } from "@/api/endpoints/siteVpns";
+import { listNetworks } from "@/api/endpoints/networks";
 import { useTenant } from "@/auth/TenantContext";
 import { SiteVpnRowActions } from "@/components/sites/SiteVpnRowActions";
 import { SiteVpnAddRow } from "@/components/sites/SiteVpnAddRow";
@@ -325,9 +326,14 @@ function MeshRouters({ mesh }: { mesh: SiteMesh }) {
 }
 
 /** `name · cidr, cidr` (a missing name shows the CIDRs alone); a CIDR that
- *  is exactly a site network links to it. */
+ *  is exactly a site network (the entry's `network_ids`, matched to its
+ *  subnet through the networks list) links to it. Anything else — a
+ *  supernet, a host route — stays plain text. */
 function MeshEntries({ mesh }: { mesh: SiteMesh }) {
   const { t } = useTranslation("sites");
+  // The Networks page's cache; the site page already loads it.
+  const networksQ = useQuery({ queryKey: ["networks"], queryFn: listNetworks });
+  const subnetOf = useMemo(() => new Map((networksQ.data ?? []).map((n) => [n.id, n.subnet])), [networksQ.data]);
   if (mesh.entries.length === 0) return <span className="text-default-400">{t("mesh.nothingExposed")}</span>;
   return (
     <div className="flex flex-col gap-0.5">
@@ -338,12 +344,21 @@ function MeshEntries({ mesh }: { mesh: SiteMesh }) {
               {e.name} <span className="text-default-400">·</span>{" "}
             </>
           )}
-          {e.subnets.map((s, i) => (
-            <Fragment key={s}>
-              {i > 0 && <span className="text-default-400">, </span>}
-              {s}
-            </Fragment>
-          ))}
+          {e.subnets.map((s, i) => {
+            const id = e.network_ids.find((nid) => subnetOf.get(nid) === s);
+            return (
+              <Fragment key={s}>
+                {i > 0 && <span className="text-default-400">, </span>}
+                {id ? (
+                  <Link to={`/networks/${id}`} className="text-link hover:underline underline-offset-2">
+                    {s}
+                  </Link>
+                ) : (
+                  s
+                )}
+              </Fragment>
+            );
+          })}
         </span>
       ))}
     </div>
