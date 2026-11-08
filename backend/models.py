@@ -2350,8 +2350,10 @@ class OverlayBase(SQLModel):
     # CLOSED set, unlike `provider`: topology.py branches on it.
     topology: str = Field(default=OVERLAY_TOPOLOGY_DEFAULT, max_length=16)
     description: Optional[str] = Field(default=None, max_length=DESCRIPTION_MAX)
-    # The overlay's own address range. Informational — it exists so the UI
-    # can label the overlay; it is not required to match anything.
+    # The mesh's address range (#343 M11). Sent on create / update, it makes
+    # (or moves) the overlay's site-less `mesh` Network, and it always
+    # mirrors that network's subnet (`ensure_mesh_network`); NULL = a mesh
+    # with no range yet, whose addresses live on `OverlayMember.overlay_ip`.
     subnet: Optional[str] = Field(default=None, max_length=SUBNET_MAX)
     external_source: Optional[str] = Field(
         default=None, max_length=32, index=True
@@ -2391,10 +2393,12 @@ class Overlay(OverlayBase, table=True):
         Index("ix_overlay_external", "external_source", "external_id"),
     )
     id: UUID = Field(default_factory=uuid4, primary_key=True)
-    # The Network carrying member addresses, when the operator models the
-    # overlay's range at all. SET NULL: deleting that Network must not take
-    # the overlay with it. topology.py also reads this to keep an overlay
-    # Network out of a host's Site derivation.
+    # The Network carrying member addresses: the `mesh` Network this overlay
+    # owns (#343 M2 — made from `subnet`, deleted with the overlay), or a
+    # legacy link to a site network the migration couldn't convert (M12),
+    # which only the link leaves with. SET NULL: deleting that Network must
+    # not take the overlay with it. Either way `site_excluded_network_ids`
+    # keeps it out of a host's Site derivation.
     network_id: Optional[UUID] = Field(
         default=None, foreign_key="network.id", index=True, ondelete="SET NULL"
     )

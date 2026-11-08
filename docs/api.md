@@ -175,8 +175,8 @@ curl -fsS -X PUT -H "Authorization: Bearer $IPMAZE_TOKEN" -H "Content-Type: appl
 
 | Call | What it does |
 |---|---|
-| `PUT /api/overlays/{overlay_id}/sites/{site_id}` | Sets the site's part, whole: `routers` (`host_id` plus `interface_id`, an interface it already has on the mesh, or `interface: {name, ip}`, one to create) and `entries` (`name`, `subnet`). A host not at the site is a `422`. Answers the site's part |
-| `DELETE /api/overlays/{overlay_id}/sites/{site_id}` | The site leaves the mesh: its routes go, the interfaces stay |
+| `PUT /api/overlays/{overlay_id}/sites/{site_id}` | Sets the site's part, whole: `routers` (`host_id` plus `interface_id`, an interface it already has on the mesh, or `interface: {name, ip}`, one to create) and `entries` (`name`, `subnet`), routed by every listed router. A `422` for a host not at the site, for entries with no router (`mesh_entries_need_router`), and for a new interface on a host that already has one on the mesh (`mesh_iface_exists`: send its `interface_id`). Answers the site's part |
+| `DELETE /api/overlays/{overlay_id}/sites/{site_id}` | The site leaves the mesh: the site's routes go; a routing peer's member row goes too unless it routes at another site or its host belongs to another site; the interfaces on the mesh stay |
 | `GET /api/overlays/{overlay_id}/sites` | Every site's part: `routers`, `entries`, `peer_site_ids`, `state` |
 
 - `state` (of an entry, and the worst of them for the site) is `up`,
