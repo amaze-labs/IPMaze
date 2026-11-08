@@ -316,6 +316,131 @@ class TestMeshNetworkAndInterfaces(ReconcileCase):
         self.assertIsNotNone(route["network_id"])
 
 
+class TestTheRangeArrivesOrMoves(ReconcileCase):
+    """A range given to, or moved on, a running install must not loop on
+    core's 409s (#343)."""
+
+    ENV = {"NETBIRD_OVERLAY_SUBNET": "100.64.0.0/10"}
+
+    def overlay(self):
+        return next(iter(self.fake.overlays.values()))
+
+    def test_a_range_turned_on_clears_member_addresses_first(self):
+        # A: the install ran without a range, so members carry overlay_ip.
+        self.sync([peer("p1", "nas")], [])
+        self.assertEqual(
+            next(iter(self.fake.members.values()))["overlay_ip"], "100.64.0.1"
+        )
+
+        self.sync([peer("p1", "nas")], [], env=self.ENV)
+
+        self.assertIsNotNone(self.overlay()["network_id"])
+        member = next(iter(self.fake.members.values()))
+        self.assertIsNone(member["overlay_ip"])
+        iface = next(iter(self.fake.interfaces.values()))
+        self.assertEqual(iface["ip"], "100.64.0.1")
+        self.assertEqual(iface["network_id"], self.overlay()["network_id"])
+
+    def test_a_range_already_recorded_without_its_network_is_created(self):
+        # C: an old install whose overlay row says the range but links nothing.
+        self.sync([peer("p1", "nas")], [])
+        self.overlay()["subnet"] = "100.64.0.0/10"
+        self.assertIsNone(self.overlay()["network_id"])
+
+        self.sync([peer("p1", "nas")], [], env=self.ENV)
+
+        self.assertIsNotNone(self.overlay()["network_id"])
+        self.assertEqual(len(self.fake.interfaces), 1)
+
+    def test_a_range_move_replaces_the_old_addresses(self):
+        # B: wt0 addresses of the old range would block the move.
+        self.sync([peer("p1", "nas")], [], env=self.ENV)
+        network_id = self.overlay()["network_id"]
+
+        env = {"NETBIRD_OVERLAY_SUBNET": "100.96.0.0/11"}
+        self.sync([peer("p1", "nas", ip="100.96.0.1")], [], env=env)
+
+        self.assertEqual(self.overlay()["network_id"], network_id)
+        self.assertEqual(self.fake.networks[network_id]["subnet"], "100.96.0.0/11")
+        ifaces = list(self.fake.interfaces.values())
+        self.assertEqual([i["ip"] for i in ifaces], ["100.96.0.1"])
+
+        # And the next cycle is quiet.
+        self.fake.writes.clear()
+        self.sync([peer("p1", "nas", ip="100.96.0.1")], [], env=env)
+        self.assertEqual(self.fake.writes, [])
+
+    def test_a_refused_move_is_logged_and_the_cycle_goes_on(self):
+        # An address we may not drop (SYNC_DELETE off, its peer gone) keeps
+        # core refusing the move: the rest of the cycle still runs.
+        self.sync(
+            [peer("p1", "gw1"), peer("p2", "nas", ip="100.64.0.2")],
+            [network()], env=self.ENV,
+        )
+        env = {"NETBIRD_OVERLAY_SUBNET": "100.96.0.0/11", "SYNC_DELETE": "false"}
+        self.fake.writes.clear()
+        with self.assertLogs("netbird_sync", level="WARNING") as logs:
+            self.sync(
+                [peer("p1", "gw1", ip="100.96.0.1"), peer("p3", "web", ip="100.96.0.3")],
+                [network(cidr="10.20.0.0/16")], env=env,
+            )
+        self.assertTrue(any("mesh_address_outside" in line for line in logs.output))
+        network_id = self.overlay()["network_id"]
+        self.assertEqual(self.fake.networks[network_id]["subnet"], "100.64.0.0/10")
+        # Nothing was dropped for a move that can't happen.
+        self.assertNotIn("delete_interface", self.fake.writes)
+        self.assertEqual(len(self.fake.interfaces), 2)
+        # Members and routes were still reconciled (the route in place).
+        self.assertEqual(len(self.fake.members), 3)
+        self.assertEqual(
+            [r["subnet"] for r in self.fake.routes.values()], ["10.20.0.0/16"]
+        )
+
+    def test_a_move_core_still_refuses_is_caught(self):
+        # An interface the sync can't see coming (core's check is the last
+        # word): the 409 is caught, not raised out of the cycle.
+        self.sync([peer("p1", "nas")], [], env=self.ENV)
+        real = self.fake.update_overlay
+
+        def refuse(oid, payload):
+            from netbird_sync.ipmaze_client import IPMazeError
+            raise IPMazeError("HTTP 409", status=409, code="mesh_address_outside")
+
+        self.fake.update_overlay = refuse
+        env = {"NETBIRD_OVERLAY_SUBNET": "100.96.0.0/11"}
+        with self.assertLogs("netbird_sync", level="WARNING"):
+            self.sync([peer("p1", "nas", ip="100.96.0.1")], [], env=env)
+        self.fake.update_overlay = real
+        self.assertEqual(len(self.fake.members), 1)
+
+    def test_a_dry_run_range_change_writes_nothing(self):
+        self.sync([peer("p1", "nas")], [])
+        self.fake.writes.clear()
+        self.sync([peer("p1", "nas")], [], env={**self.ENV, "DRY_RUN": "true"})
+        self.assertEqual(self.fake.writes, [])
+
+
+class TestIPMazeErrorCarriesTheCode(unittest.TestCase):
+    def test_status_and_code_come_from_the_body(self):
+        import httpx
+
+        from netbird_sync.ipmaze_client import IPMazeClient, IPMazeError
+
+        client = IPMazeClient("https://ipmaze.example.com", "ipmz_abc")
+        client._http = httpx.Client(
+            base_url="https://ipmaze.example.com",
+            transport=httpx.MockTransport(
+                lambda req: httpx.Response(
+                    409, json={"detail": "x", "code": "mesh_address_outside"}
+                )
+            ),
+        )
+        with self.assertRaises(IPMazeError) as ctx:
+            client.update_overlay("ov-1", {"subnet": "100.96.0.0/11"})
+        self.assertEqual(ctx.exception.status, 409)
+        self.assertEqual(ctx.exception.code, "mesh_address_outside")
+
+
 class TestDeleteAndDryRun(ReconcileCase):
     def test_sync_delete_false_keeps_orphans(self):
         self.sync([peer("p1", "gw1")], [network()])

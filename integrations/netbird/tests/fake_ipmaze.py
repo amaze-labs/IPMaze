@@ -7,14 +7,21 @@ behaviour to make the assertions meaningful:
   - `list_hosts` / `list_networks` filter by external_source when asked (so
     ownership logic is exercised, exactly like the real API),
   - deleting a host cascades its interfaces and members, and deleting a
-    member cascades its routes, like the real FKs.
+    member cascades its routes, like the real FKs,
+  - an overlay's range answers 409 like core: giving one to an overlay whose
+    members still carry `overlay_ip` (`overlay_ip_on_members`), moving it
+    while an interface on the mesh network sits outside the new range
+    (`mesh_address_outside`), clearing it on a mesh (`overlay_range_required`).
 
 It records every mutating call so tests can assert "DRY_RUN wrote nothing".
 """
 from __future__ import annotations
 
+import ipaddress
 import itertools
 from typing import Optional
+
+from netbird_sync.ipmaze_client import IPMazeError
 
 _ids = itertools.count(1)
 
@@ -87,14 +94,27 @@ class FakeIPMaze:
     def list_interfaces(self) -> list[dict]:
         return [dict(r) for r in self.interfaces.values()]
 
+    def _iface_ip_check(self, row: dict) -> None:
+        """Core refuses an address outside its network's subnet."""
+        net = self.networks.get(row.get("network_id"))
+        if net and net.get("subnet") and row.get("ip") and (
+            ipaddress.ip_address(row["ip"])
+            not in ipaddress.ip_network(net["subnet"], strict=False)
+        ):
+            raise IPMazeError(
+                "HTTP 422 ip_not_in_network", status=422, code="ip_not_in_network"
+            )
+
     def create_interface(self, payload: dict) -> dict:
         self.writes.append("create_interface")
+        self._iface_ip_check(payload)
         row = {**payload, "id": _new_id("if")}
         self.interfaces[row["id"]] = row
         return row
 
     def update_interface(self, iid: str, payload: dict) -> dict:
         self.writes.append("update_interface")
+        self._iface_ip_check({**self.interfaces[iid], **payload})
         self.interfaces[iid].update(payload)
         return self.interfaces[iid]
 
@@ -111,29 +131,55 @@ class FakeIPMaze:
 
     def _ensure_mesh(self, overlay: dict, subnet: str) -> None:
         """Core's ensure_mesh_network: a subnet on an overlay creates (or
-        moves) a site-less kind "mesh" network and links it."""
+        moves) a site-less kind "mesh" network and links it — refusing what
+        core refuses."""
         nid = overlay.get("network_id")
         if nid is None:
+            if overlay.get("id") and any(
+                m.get("overlay_ip") for m in self.list_members(overlay["id"])
+            ):
+                raise IPMazeError(
+                    "HTTP 409 overlay_ip_on_members", status=409,
+                    code="overlay_ip_on_members",
+                )
             nid = _new_id("net")
             self.networks[nid] = {"id": nid, "kind": "mesh", "site_id": None}
             overlay["network_id"] = nid
+        else:
+            new = ipaddress.ip_network(subnet, strict=False)
+            for iface in self.interfaces.values():
+                if iface.get("network_id") == nid and iface.get("ip") and (
+                    ipaddress.ip_address(iface["ip"]) not in new
+                ):
+                    raise IPMazeError(
+                        "HTTP 409 mesh_address_outside", status=409,
+                        code="mesh_address_outside",
+                    )
         self.networks[nid]["subnet"] = subnet
+        overlay["subnet"] = subnet
 
     def create_overlay(self, payload: dict) -> dict:
         self.writes.append("create_overlay")
         row = {**payload, "id": _new_id("ov"), "network_id": payload.get("network_id")}
-        self.overlays[row["id"]] = row
         if row.get("subnet"):
             self._ensure_mesh(row, row["subnet"])
+        self.overlays[row["id"]] = row
         return row
 
     def update_overlay(self, oid: str, payload: dict) -> dict:
         self.writes.append("update_overlay")
         row = self.overlays[oid]
-        row.update(payload)
+        if "subnet" in payload and payload["subnet"] is None and row.get("network_id"):
+            raise IPMazeError(
+                "HTTP 409 overlay_range_required", status=409,
+                code="overlay_range_required",
+            )
+        staged = {**row, **{k: v for k, v in payload.items() if k != "subnet"}}
         if payload.get("subnet"):
-            self._ensure_mesh(row, payload["subnet"])
-        return row
+            self._ensure_mesh(staged, payload["subnet"])
+        row.clear()
+        row.update(staged)
+        return dict(row)
 
     def delete_overlay(self, oid: str) -> None:
         self.writes.append("delete_overlay")
@@ -145,14 +191,23 @@ class FakeIPMaze:
             dict(r) for r in self.members.values() if r["overlay_id"] == overlay_id
         ]
 
+    def _member_ip_check(self, overlay_id: str, payload: dict) -> None:
+        if payload.get("overlay_ip") and self.overlays[overlay_id].get("network_id"):
+            raise IPMazeError(
+                "HTTP 422 overlay_ip_on_owned_network", status=422,
+                code="overlay_ip_on_owned_network",
+            )
+
     def create_member(self, overlay_id: str, payload: dict) -> dict:
         self.writes.append("create_member")
+        self._member_ip_check(overlay_id, payload)
         row = {**payload, "id": _new_id("mem"), "overlay_id": overlay_id}
         self.members[row["id"]] = row
         return row
 
     def update_member(self, overlay_id: str, mid: str, payload: dict) -> dict:
         self.writes.append("update_member")
+        self._member_ip_check(overlay_id, {**self.members[mid], **payload})
         self.members[mid].update(payload)
         return self.members[mid]
 

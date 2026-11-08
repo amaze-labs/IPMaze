@@ -11,14 +11,23 @@ with the member.
 
 Order of operations (reverse for deletes):
 
-    overlay → mesh network → hosts → interfaces → members → routes
+    overlay → hosts → range move → mesh network → interfaces → members → routes
 
 Routes come last because they reference a member; members reference a host;
 hosts and the mesh network must exist before an interface can carry an IP.
+
+The range is the one place core can refuse (409) a cycle that would otherwise
+converge, so it is sent with care (#343): a range given to an overlay that had
+none first clears the member rows' `overlay_ip` (core refuses it while one is
+set), and a range MOVE goes after the hosts, once the wt0 addresses of the old
+range — ours, recreated in the new one this same cycle — are out of its way.
+A move core still refuses is logged and the rest of the cycle runs on the old
+range, with no interface written.
 """
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from ipaddress import ip_address, ip_network
 from typing import Optional
 
 from .config import Config
@@ -108,11 +117,16 @@ class Reconciler:
             self.summary.routes.skipped += len(desired.routes)
             return self.summary
 
-        mesh_network_id = self._ensure_mesh_network(overlay)
         host_ids = self._reconcile_hosts(desired.members)
-        self._reconcile_interfaces(desired.members, host_ids, mesh_network_id)
+        overlay, range_ok = self._move_range(overlay, desired.members, host_ids)
+        mesh_network_id = self._ensure_mesh_network(overlay)
+        if range_ok:
+            self._reconcile_interfaces(desired.members, host_ids, mesh_network_id)
         member_ids = self._reconcile_members(
-            overlay["id"], desired.members, host_ids, mesh_network_id
+            overlay["id"], desired.members, host_ids,
+            # Core refuses `overlay_ip` on a member once the overlay owns a
+            # network, whether or not this cycle could write the interfaces.
+            overlay.get("network_id"),
         )
         self._reconcile_routes(overlay["id"], desired.routes, sites, member_ids)
         return self.summary
@@ -128,25 +142,118 @@ class Reconciler:
             "topology": "mesh",
             "description": "Mirrored from NetBird",
         }
-        if self.cfg.overlay_subnet:
-            # Core makes (or moves) the mesh network from this.
+        if not mine:
+            if self.cfg.overlay_subnet:
+                # Core makes the mesh network from this.
+                payload["subnet"] = self.cfg.overlay_subnet
+            self._plan("create", "overlay", self.cfg.overlay_name)
+            self.summary.overlays.created += 1
+            if self.cfg.dry_run:
+                return None
+            return self.ip.create_overlay(self._tag(payload, self.cfg.overlay_name))
+
+        row = mine[0]
+        # A range for an overlay that owns no network yet — turned on, or
+        # recorded by an old install with no network behind it (C: the
+        # subnet alone matches, so `_changed` would never see it). A MOVE of
+        # an existing range waits for `_move_range`.
+        gains_range = bool(self.cfg.overlay_subnet) and row.get("network_id") is None
+        if gains_range:
             payload["subnet"] = self.cfg.overlay_subnet
-        if mine:
-            row = mine[0]
-            if _changed(row, payload):
-                self._plan("update", "overlay", self.cfg.overlay_name)
-                self.summary.overlays.updated += 1
-                if not self.cfg.dry_run:
-                    return self.ip.update_overlay(row["id"], payload)
-            else:
-                self.summary.overlays.skipped += 1
+        if not gains_range and not _changed(row, payload):
+            self.summary.overlays.skipped += 1
             return row
 
-        self._plan("create", "overlay", self.cfg.overlay_name)
-        self.summary.overlays.created += 1
+        self._plan("update", "overlay", self.cfg.overlay_name)
+        self.summary.overlays.updated += 1
         if self.cfg.dry_run:
-            return None
-        return self.ip.create_overlay(self._tag(payload, self.cfg.overlay_name))
+            return row
+        if gains_range:
+            self._clear_member_addresses(row["id"])
+        try:
+            return self.ip.update_overlay(row["id"], payload)
+        except IPMazeError as exc:
+            if exc.code != "overlay_ip_on_members":
+                raise
+            # A member this sync doesn't own still carries an address.
+            log.warning(
+                "overlay %r: core refused the range %s (%s) — peer addresses "
+                "stay on the member rows this cycle",
+                self.cfg.overlay_name, self.cfg.overlay_subnet, exc.code,
+            )
+            return row
+
+    def _clear_member_addresses(self, overlay_id: str) -> None:
+        """Core refuses a range while a member row carries `overlay_ip`: the
+        address is about to move to the member's interface."""
+        for m in self._owned(self.ip.list_members(overlay_id) or []):
+            if m.get("overlay_ip") is None:
+                continue
+            self._plan("update", "member", m.get("name", ""))
+            self.summary.members.updated += 1
+            self.ip.update_member(overlay_id, m["id"], {"overlay_ip": None})
+
+    def _move_range(
+        self,
+        overlay: dict,
+        members: list[DesiredMember],
+        host_ids: dict[str, str],
+    ) -> tuple[dict, bool]:
+        """Move the mesh range to the configured one. Returns the overlay and
+        whether its network now has the configured range (False = interfaces
+        must not be written this cycle)."""
+        target = self.cfg.overlay_subnet
+        network_id = overlay.get("network_id")
+        if not target or network_id is None or overlay.get("subnet") == target:
+            return overlay, True
+
+        self._plan("update", "overlay", f"{self.cfg.overlay_name} range → {target}")
+        self.summary.overlays.updated += 1
+        if self.cfg.dry_run:
+            return overlay, True
+
+        # The old range's addresses block the move. Drop the ones this cycle
+        # replaces (a peer with a new address) or would delete anyway.
+        new = ip_network(target, strict=False)
+        replaced = {
+            host_ids[m.external_id] for m in members
+            if m.mesh_ip and m.external_id in host_ids
+        }
+        drop, blockers = [], []
+        for iface in self.ip.list_interfaces() or []:
+            if iface.get("network_id") != network_id or not iface.get("ip"):
+                continue
+            if ip_address(iface["ip"]) in new:
+                continue
+            if iface.get("host_id") in replaced or self.cfg.sync_delete:
+                drop.append(iface)
+            else:
+                blockers.append(iface)
+        if blockers:
+            # Core would refuse: drop nothing, so no peer loses its address
+            # for a move that can't happen.
+            return overlay, self._move_refused(
+                target, f"{blockers[0].get('ip')} stays outside it"
+            )
+        for iface in drop:
+            self._plan("delete", "interface", iface.get("name") or "")
+            self.summary.interfaces.deleted += 1
+            self.ip.delete_interface(iface["id"])
+
+        try:
+            return self.ip.update_overlay(overlay["id"], {"subnet": target}), True
+        except IPMazeError as exc:
+            if exc.code != "mesh_address_outside":
+                raise
+            return overlay, self._move_refused(target, f"{exc.code}: {exc}")
+
+    def _move_refused(self, target: str, why: str) -> bool:
+        log.warning(
+            "overlay %r: the range can't move to %s (mesh_address_outside — "
+            "%s); interfaces are left alone this cycle",
+            self.cfg.overlay_name, target, why,
+        )
+        return False
 
     # -- mesh network -------------------------------------------------
 
