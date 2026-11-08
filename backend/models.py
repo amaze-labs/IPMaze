@@ -1247,8 +1247,22 @@ class WifiUpdate(SQLModel):
 # NETWORK
 # =====================================================================
 
+# A network's kind (#343), a CLOSED set: validation branches on it. A `site`
+# network lives at a Site; a `mesh` network is an overlay's range, has no
+# site, gateway, DHCP, VLAN or Wi-Fi, and is exempt from subnet uniqueness.
+NETWORK_KIND_SITE = "site"
+NETWORK_KIND_MESH = "mesh"
+NETWORK_KINDS = (NETWORK_KIND_SITE, NETWORK_KIND_MESH)
+
+
 class NetworkBase(SQLModel):
     subnet: str = Field(max_length=SUBNET_MAX)
+    # The server default mirrors the #343 migration, which adds the column
+    # under existing rows.
+    kind: str = Field(
+        default=NETWORK_KIND_SITE, max_length=8,
+        sa_column_kwargs={"server_default": NETWORK_KIND_SITE},
+    )
     description: Optional[str] = Field(default=None, max_length=DESCRIPTION_MAX)
     gateway: Optional[str] = Field(default=None, max_length=IP_MAX)
     dhcp_start: Optional[str] = Field(default=None, max_length=IP_MAX)
@@ -1272,6 +1286,13 @@ class NetworkBase(SQLModel):
             return _normalize_ipv4_subnet(v)
         except ValueError:
             raise invalid("cidr_invalid")
+
+    @field_validator("kind")
+    @classmethod
+    def _validate_kind(cls, v: str) -> str:
+        if v not in NETWORK_KINDS:
+            raise invalid("network_kind_invalid", allowed=list(NETWORK_KINDS))
+        return v
 
     @field_validator("gateway", "dhcp_start", "dhcp_end")
     @classmethod
@@ -1332,8 +1353,11 @@ class Network(NetworkBase, table=True):
     __table_args__ = (
         Index(
             "uq_network_personal_subnet", "user_id", "subnet",
-            unique=True, sqlite_where=text("tenant_id IS NULL"),
-            postgresql_where=text("tenant_id IS NULL"),
+            unique=True,
+            # A mesh range is exempt (#343 M13): two meshes in one homelab
+            # both default to 100.64.0.0/10.
+            sqlite_where=text("tenant_id IS NULL AND kind = 'site'"),
+            postgresql_where=text("tenant_id IS NULL AND kind = 'site'"),
         ),
         Index("ix_network_external", "external_source", "external_id"),
     )
@@ -1342,8 +1366,9 @@ class Network(NetworkBase, table=True):
     dhcp_dns: Optional[List[str]] = Field(
         default=None, sa_column=Column("dhcp_dns", JSON, nullable=True)
     )
-    site_id: UUID = Field(
-        foreign_key="site.id", index=True, ondelete="CASCADE"
+    # NULL only for a `mesh` network (#343), which belongs to no Site.
+    site_id: Optional[UUID] = Field(
+        default=None, foreign_key="site.id", index=True, ondelete="CASCADE"
     )
     wifi_id: Optional[UUID] = Field(
         default=None, foreign_key="wifi.id", index=True, ondelete="SET NULL"
@@ -1369,13 +1394,30 @@ class Network(NetworkBase, table=True):
 
 
 class NetworkCreate(NetworkBase):
-    site_id: UUID
+    site_id: Optional[UUID] = None
     wifi_id: Optional[UUID] = None
+
+    @model_validator(mode="after")
+    def _validate_kind_fields(self):
+        """#343 M1: a mesh network carries none of a site network's fields,
+        and a site network needs its site."""
+        if self.kind == NETWORK_KIND_MESH:
+            if any(
+                v is not None
+                for v in (
+                    self.site_id, self.gateway, self.dhcp_start, self.dhcp_end,
+                    self.dhcp_dns, self.vlan, self.wifi_id,
+                )
+            ):
+                raise invalid("mesh_network_fields")
+        elif self.site_id is None:
+            raise invalid("site_network_needs_site")
+        return self
 
 
 class NetworkRead(NetworkBase):
     id: UUID
-    site_id: UUID
+    site_id: Optional[UUID] = None
     wifi_id: Optional[UUID] = None
     user_id: Optional[UUID] = None
     tenant_id: Optional[UUID] = None
@@ -2537,6 +2579,9 @@ class OverlayRouteBase(SQLModel):
     # contains several IPMaze Networks rather than equalling one — which is
     # why this is a string and `network_id` is optional.
     subnet: str = Field(max_length=SUBNET_MAX)
+    # What the route exposes (#343 M4), e.g. "k3s api". A resource with two
+    # addresses is two rows with the same name.
+    name: Optional[str] = Field(default=None, max_length=NAME_MAX)
     metric: int = Field(default=9999)
     masquerade: bool = True
     enabled: bool = True
@@ -2627,6 +2672,7 @@ class OverlayRouteRead(OverlayRouteBase):
 
 class OverlayRouteUpdate(SQLModel):
     subnet: Optional[str] = Field(default=None, max_length=SUBNET_MAX)
+    name: Optional[str] = Field(default=None, max_length=NAME_MAX)
     site_id: Optional[UUID] = None
     network_id: Optional[UUID] = None
     router_member_id: Optional[UUID] = None
