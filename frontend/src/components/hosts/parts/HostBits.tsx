@@ -9,7 +9,7 @@ import { Trans, useTranslation } from "react-i18next";
 import { Cpu, HardDrive, RefreshCw, Tag as TagIcon } from "lucide-react";
 
 import type { HostKind, HostOverview, HostRole, Ref } from "@/api/schemas";
-import { ClusterChip } from "@/components/common/ClusterChip";
+import { CLUSTER_CHIP_FIT, ClusterChip } from "@/components/common/ClusterChip";
 import { Chip } from "@/components/common/Chip";
 import { clusterColor } from "@/lib/clusterColor";
 import { locale } from "@/i18n";
@@ -100,13 +100,15 @@ export function ClusterRefChip({
   if (!derived) return <ClusterChip cluster={cluster} />;
   // Native title for the same reason as `SyncGlyph`: no tab stop per row.
   return (
-    <Chip uppercase dashed tone={clusterColor(cluster.id)} className="opacity-70" title={t("bits.runsOnNodesOf", { cluster: cluster.name })}>
-      <Trans
-        t={t}
-        i18nKey="bits.runsOnNodesOfSr"
-        values={{ cluster: cluster.name }}
-        components={{ sr: <span className="sr-only" /> }}
-      />
+    <Chip uppercase dashed tone={clusterColor(cluster.id)} className={`${CLUSTER_CHIP_FIT} opacity-70`} title={t("bits.runsOnNodesOf", { cluster: cluster.name })}>
+      <span className="truncate">
+        <Trans
+          t={t}
+          i18nKey="bits.runsOnNodesOfSr"
+          values={{ cluster: cluster.name }}
+          components={{ sr: <span className="sr-only" /> }}
+        />
+      </span>
     </Chip>
   );
 }
