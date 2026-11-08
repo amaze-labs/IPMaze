@@ -956,6 +956,17 @@ def _mesh_blockers(payload: "ImportPayload", ref: str) -> list[str]:
     return [reason for reason, hit in checks if hit]
 
 
+def _follow_mesh_subnet(overlay: "OverlayIn", network: "NetworkIn") -> None:
+    """An overlay's subnet is its mesh network's: when the document says
+    otherwise, the network wins (as in the migration, M12) and it is logged."""
+    if overlay.subnet != network.subnet:
+        log.warning(
+            "import: overlay %r subnet %s replaced by its mesh network's %s",
+            overlay.name, overlay.subnet, network.subnet,
+        )
+        overlay.subnet = network.subnet
+
+
 def _resolve_network_kinds(payload: "ImportPayload") -> None:
     """Give every network of the document its kind (#343). A network that
     says nothing (a document from before mesh networks) is a site network,
@@ -989,7 +1000,7 @@ def _resolve_network_kinds(payload: "ImportPayload") -> None:
                 r.network_ref = None
         for o in payload.overlays:
             if o.network_ref == n.ref:
-                o.subnet = n.subnet
+                _follow_mesh_subnet(o, n)
 
 
 def _check_mesh_networks(payload: "ImportPayload") -> None:
@@ -1016,7 +1027,7 @@ def _check_mesh_networks(payload: "ImportPayload") -> None:
                 raise refuse(label, "mesh_network_via_overlay")
             if len(owners) > 1:
                 raise refuse(f"Overlay '{owners[1].name}'", "overlay_network_not_mesh")
-            owners[0].subnet = n.subnet
+            _follow_mesh_subnet(owners[0], n)
             mesh_refs.add(n.ref)
         elif n.site_ref is None:
             raise refuse(label, "site_network_needs_site")

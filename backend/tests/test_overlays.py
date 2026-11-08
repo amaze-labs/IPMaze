@@ -199,7 +199,7 @@ def test_member_with_a_host(api):
 def test_member_without_a_host_is_allowed(api):
     """D12: a personal device joins the overlay without entering inventory."""
     o = _overlay(api)
-    m = _member(api, o["id"], name="andrea-iphone", kind="user_device")
+    m = _member(api, o["id"], name="phone-a", kind="user_device")
     assert m["host_id"] is None
     assert m["kind"] == "user_device"
 
@@ -660,7 +660,7 @@ def test_overlay_node_and_member_edge(api):
 def test_hostless_member_produces_no_host_node(api):
     """D12: a phone is a node in the mesh, not a phantom host."""
     o = _overlay(api)
-    _member(api, o["id"], name="andrea-iphone", kind="user_device")
+    _member(api, o["id"], name="phone-a", kind="user_device")
 
     topo = _topo(api)
     assert [n for n in topo["nodes"] if n["type"] == "host"] == []
@@ -668,7 +668,7 @@ def test_hostless_member_produces_no_host_node(api):
     assert len(edges) == 1
     assert edges[0]["source"] == f"overlay:{o['id']}"
     assert edges[0]["data"]["kind"] == "user_device"
-    assert edges[0]["data"]["name"] == "andrea-iphone"
+    assert edges[0]["data"]["name"] == "phone-a"
 
 
 def test_member_address_comes_from_the_interface_when_there_is_a_network(api):
@@ -946,7 +946,7 @@ def test_site_edge_carries_each_end_subnets(api):
 def test_a_hostless_member_contributes_no_site(api):
     o = _overlay(api, topology="mesh")
     _routed_site(api, o["id"], "alpha", "10.10.0.0/24", "10.10.0.1", "gw-a")
-    _member(api, o["id"], name="andrea-iphone", kind="user_device")
+    _member(api, o["id"], name="phone-a", kind="user_device")
 
     assert _site_pairs(_topo(api)) == set()
 
@@ -975,7 +975,7 @@ def _populated_overlay(api):
     m1 = _router_member(api, o["id"], hostname="gw1")
     m2 = _router_member(api, o["id"], hostname="gw2")
     api.interface(m1["host_id"], "wt0", network_id=o["network_id"], ip="100.64.0.11")
-    _member(api, o["id"], name="andrea-iphone", kind="user_device")
+    _member(api, o["id"], name="phone-a", kind="user_device")
     _route(api, o["id"], site["id"], m1["id"], subnet="10.10.100.0/24",
            network_id=net["id"], metric=100, name="lan")
     _route(api, o["id"], site["id"], m2["id"], subnet="10.10.100.0/24",
@@ -1004,7 +1004,7 @@ def test_export_includes_overlays_with_refs_not_uuids(api):
     assert {m["_ref"] for m in members} == {"om_0", "om_1", "om_2"}
     phone = next(m for m in members if m["kind"] == "user_device")
     assert phone["host_ref"] is None
-    assert phone["name"] == "andrea-iphone"
+    assert phone["name"] == "phone-a"
 
     routes = doc["overlay_routes"]
     assert len(routes) == 2
