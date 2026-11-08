@@ -1,6 +1,10 @@
 """Error codes: networks area (#332). See api_errors/__init__.py."""
 
 ERRORS: dict[str, tuple[int | None, str]] = {
+    # ---- models.py: a network's kind (#343) --------------------------------
+    "network_kind_invalid": (422, "kind must be one of {allowed}"),
+    "mesh_network_fields": (422, "A mesh network has no site, gateway, DHCP range, VLAN or Wi-Fi"),
+    "site_network_needs_site": (422, "A site network needs a site"),
     # ---- routers/networks.py ----------------------------------------------
     "subnet_exists": (409, "Subnet already exists in this tenant"),
     # One code per number: the sentence agrees with the count.

@@ -143,3 +143,88 @@ def test_tenant_token_is_hashed_in_place(tmp_path):
     assert rows == [(tok, hashlib.sha256(token.encode()).hexdigest(), "b7c2")]
     assert "token" not in cols
     assert sites == [(tok,)]
+
+
+MESH_BEFORE = "1b4cec221085"  # the revision before mesh networks (#343)
+
+
+def _overlay_network(db: pathlib.Path) -> dict[str, str]:
+    """A site network carrying an overlay's range, with a peer's `wt0` on
+    it — the shape every overlay had before #343."""
+    _alembic(db, "upgrade", MESH_BEFORE)
+    ids = {k: uuid.uuid4().hex for k in ("user", "site", "network", "overlay", "host", "iface")}
+    con = sqlite3.connect(db)
+    _insert(con, "user", id=ids["user"], username="mesh-probe")
+    _insert(con, "site", id=ids["site"], name="site-a", user_id=ids["user"], latitude=0.0, longitude=0.0)
+    _insert(con, "network", id=ids["network"], site_id=ids["site"], user_id=ids["user"],
+            subnet="100.64.0.0/10", gateway="100.64.0.1")
+    _insert(con, "overlay", id=ids["overlay"], name="mesh-a", provider="probe", topology="mesh",
+            network_id=ids["network"], user_id=ids["user"])
+    _insert(con, "host", id=ids["host"], hostname="peer-a", user_id=ids["user"])
+    _insert(con, "interface", id=ids["iface"], host_id=ids["host"], network_id=ids["network"],
+            name="wt0", ip="100.64.0.5", addressing="static", user_id=ids["user"])
+    con.commit()
+    con.close()
+    return ids
+
+
+def test_overlay_network_becomes_a_mesh(tmp_path):
+    db = tmp_path / "mesh.db"
+    ids = _overlay_network(db)
+
+    _alembic(db, "upgrade", "head")
+
+    con = sqlite3.connect(db)
+    net = con.execute("SELECT kind, site_id, gateway FROM network WHERE id = ?", (ids["network"],)).fetchone()
+    ifaces = con.execute("SELECT id FROM interface WHERE network_id = ?", (ids["network"],)).fetchall()
+    subnet = con.execute("SELECT subnet FROM overlay WHERE id = ?", (ids["overlay"],)).fetchone()[0]
+    con.close()
+    assert net == ("mesh", None, None)
+    assert ifaces == [(ids["iface"],)]
+    assert subnet == "100.64.0.0/10"
+
+
+def test_overlay_network_with_a_vip_stays_a_site_network(tmp_path):
+    db = tmp_path / "mesh-vip.db"
+    ids = _overlay_network(db)
+    con = sqlite3.connect(db)
+    _insert(con, "vip", network_id=ids["network"], hostname="vip-a", ip="100.64.0.9", user_id=ids["user"])
+    con.commit()
+    con.close()
+
+    _alembic(db, "upgrade", "head")
+
+    con = sqlite3.connect(db)
+    net = con.execute("SELECT kind, site_id, gateway FROM network WHERE id = ?", (ids["network"],)).fetchone()
+    vips = con.execute("SELECT count(*) FROM vip WHERE network_id = ?", (ids["network"],)).fetchone()[0]
+    con.close()
+    assert net == ("site", ids["site"], "100.64.0.1")
+    assert vips == 1
+
+
+def test_rebuilding_network_keeps_its_children(tmp_path):
+    """Making `network.site_id` nullable rebuilds `network`: with foreign keys
+    on, the DROP would cascade into its interfaces and reservations."""
+    db = tmp_path / "network-rebuild.db"
+    _alembic(db, "upgrade", MESH_BEFORE)
+    user, site, net, host = (uuid.uuid4().hex for _ in range(4))
+    con = sqlite3.connect(db)
+    _insert(con, "user", id=user, username="rebuild-probe")
+    _insert(con, "site", id=site, name="site-a", user_id=user, latitude=0.0, longitude=0.0)
+    _insert(con, "network", id=net, site_id=site, user_id=user, subnet="10.20.0.0/24")
+    _insert(con, "host", id=host, hostname="sw-core", user_id=user)
+    _insert(con, "interface", host_id=host, network_id=net, name="eth0", ip="10.20.0.5",
+            addressing="static", user_id=user)
+    _insert(con, "ip_reservation", network_id=net, ip="10.20.0.9", note="printer", user_id=user)
+    con.commit()
+    con.close()
+
+    _alembic(db, "upgrade", "head")
+
+    con = sqlite3.connect(db)
+    counts = {t: con.execute(f"SELECT count(*) FROM {t} WHERE network_id = ?", (net,)).fetchone()[0]
+              for t in ("interface", "ip_reservation")}
+    kind = con.execute("SELECT kind, site_id FROM network WHERE id = ?", (net,)).fetchone()
+    con.close()
+    assert counts == {"interface": 1, "ip_reservation": 1}
+    assert kind == ("site", site)
