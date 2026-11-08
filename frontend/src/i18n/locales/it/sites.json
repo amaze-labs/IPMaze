@@ -154,8 +154,7 @@
     "addTunnel": "Aggiungi tunnel",
     "needOtherSite": "Crea almeno un altro sito per aggiungere un tunnel.",
     "swapSides": "Inverti i lati",
-    "removeTunnel": "Rimuovi tunnel",
-    "sectionTitle": "VPN tra siti"
+    "removeTunnel": "Rimuovi tunnel"
   },
   "header": {
     "latestAt": "Ultimo speedtest: {{date}}",
@@ -218,19 +217,15 @@
     "peerSites_many": "<mono>{{count}}</mono> siti remoti",
     "peerSites_other": "<mono>{{count}}</mono> siti remoti",
     "stateDerived": " · stato derivato, mai memorizzato",
-    "noVpn": "Ancora nessuna VPN tra siti.",
     "columns": {
       "kind": "Tipo",
-      "addressesRoutes": "Indirizzi / rotte",
       "addresses": "Indirizzi",
       "state": "Stato",
       "actions": "Azioni",
-      "thisPeer": "Questo ↔ remoto",
-      "route": "Rotta"
+      "thisPeer": "Questo ↔ remoto"
     },
     "kind": {
-      "vpn": "VPN tra siti",
-      "route": "Rotta overlay"
+      "vpn": "VPN tra siti"
     },
     "vpnNoState": "In IPMaze una VPN tra siti non ha uno stato in tempo reale",
     "notTracked": "stato non monitorato",

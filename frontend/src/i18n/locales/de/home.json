@@ -6,8 +6,6 @@
     "notLoaded": "nicht geladen",
     "siteVpns_one": "{{count}} Standort-VPN",
     "siteVpns_other": "{{count}} Standort-VPNs",
-    "overlayRoutes_one": "{{count}} Overlay-Route",
-    "overlayRoutes_other": "{{count}} Overlay-Routen",
     "full": "{{count}} voll",
     "noneFull": "keins voll · am vollsten {{pct}} %",
     "hostsLine": "{{physical}} physisch · {{vms}}",

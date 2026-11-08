@@ -27,7 +27,6 @@ import {
 } from "@/components/ui/Modal";
 import { SiteLookField, siteLookMode, type SiteLookMode } from "./SiteLookField";
 import { SiteSpeedtestAgentSection } from "./SiteSpeedtestAgentSection";
-import { SiteVpnSection } from "./SiteVpnSection";
 
 interface SiteFormModalProps {
   isOpen: boolean;
@@ -424,12 +423,6 @@ export function SiteFormModal({
               </div>
 
             </form>
-
-            {/* Outside the site form on purpose: the VPN section has its
-                own inputs and pressing Enter there must NOT submit the
-                parent site form. It still belongs to ModalBody so it
-                scrolls with the rest. */}
-            {isEdit && site && <SiteVpnSection siteId={site.id} />}
           </ModalBody>
 
           <ModalFooter>

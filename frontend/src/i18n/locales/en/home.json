@@ -6,8 +6,6 @@
     "notLoaded": "not loaded",
     "siteVpns_one": "{{count}} site VPN",
     "siteVpns_other": "{{count}} site VPNs",
-    "overlayRoutes_one": "{{count}} overlay route",
-    "overlayRoutes_other": "{{count}} overlay routes",
     "full": "{{count}} full",
     "noneFull": "none full · fullest {{pct}}%",
     "hostsLine": "{{physical}} physical · {{vms}}",
@@ -16,7 +14,9 @@
     "appliancesLine": "{{routers}} · {{sw}} sw · {{ap}} AP",
     "vipsLine": "on {{networks}}",
     "clients_one": "{{count}} client recorded",
-    "clients_other": "{{count}} clients recorded"
+    "clients_other": "{{count}} clients recorded",
+    "meshes_one": "{{count}} mesh",
+    "meshes_other": "{{count}} meshes"
   },
   "failed": {
     "line": "Couldn't load {{what}}.",

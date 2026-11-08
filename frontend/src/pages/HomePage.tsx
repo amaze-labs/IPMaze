@@ -89,8 +89,8 @@ export function HomePage() {
     for (const o of overviewQ.data ?? []) {
       for (const v of o.vpns)
         if (!vpns.has(v.id)) vpns.set(v.id, { a: o.site_id, b: v.peer_site_id, label: `${v.local_ip} ↔ ${v.peer_ip}` });
-      for (const r of o.overlay_routes)
-        for (const p of r.peer_site_ids) {
+      for (const m of o.meshes)
+        for (const p of m.peer_site_ids) {
           if (p === o.site_id) continue;
           const key = [o.site_id, p].sort().join(":");
           overlays.set(key, { a: o.site_id, b: p, label: null });
@@ -133,7 +133,8 @@ export function HomePage() {
 
   const ov = overviewQ.data ?? [];
   const sum = (f: (o: (typeof ov)[number]) => number) => ov.reduce((t, o) => t + f(o), 0);
-  const routes = sum((o) => o.overlay_routes.length);
+  // Meshes, like the Links section: each one once, however many sites it spans.
+  const meshes = new Set(ov.flatMap((o) => o.meshes.map((m) => m.overlay_id))).size;
   const usageRows = siteUsage;
   const full = usageRows.filter((u) => u.full).length;
   const fullest = usageRows.reduce((m, u) => Math.max(m, utilizationPercent(u)), 0);
@@ -152,7 +153,7 @@ export function HomePage() {
       line: overviewQ.isError ? "" : (
         <>
           {t("counters.siteVpns", { count: vpns.length })}
-          {routes > 0 && <> · {t("counters.overlayRoutes", { count: routes })}</>}
+          {meshes > 0 && <> · {t("counters.meshes", { count: meshes })}</>}
         </>
       ),
     },

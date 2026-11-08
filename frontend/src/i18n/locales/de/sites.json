@@ -153,8 +153,7 @@
     "addTunnel": "Tunnel hinzufügen",
     "needOtherSite": "Erstelle mindestens einen weiteren Standort, um einen Tunnel hinzuzufügen.",
     "swapSides": "Seiten tauschen",
-    "removeTunnel": "Tunnel entfernen",
-    "sectionTitle": "Standort-VPNs"
+    "removeTunnel": "Tunnel entfernen"
   },
   "header": {
     "latestAt": "Letzter Speedtest: {{date}}",
@@ -214,19 +213,15 @@
     "peerSites_one": "<mono>{{count}}</mono> Gegenstandort",
     "peerSites_other": "<mono>{{count}}</mono> Gegenstandorte",
     "stateDerived": " · Zustand abgeleitet, nie gespeichert",
-    "noVpn": "Noch kein Standort-VPN.",
     "columns": {
       "kind": "Art",
-      "addressesRoutes": "Adressen / Routen",
       "addresses": "Adressen",
       "state": "Zustand",
       "actions": "Aktionen",
-      "thisPeer": "Hier ↔ Gegenseite",
-      "route": "Route"
+      "thisPeer": "Hier ↔ Gegenseite"
     },
     "kind": {
-      "vpn": "Standort-VPN",
-      "route": "Overlay-Route"
+      "vpn": "Standort-VPN"
     },
     "vpnNoState": "Ein Standort-VPN hat in IPMaze keinen Live-Zustand",
     "notTracked": "Zustand nicht erfasst",

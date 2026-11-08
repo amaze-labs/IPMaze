@@ -1,4 +1,4 @@
-import { Fragment, ReactNode, useMemo } from "react";
+import { Fragment, ReactNode, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowLeftRight, Waypoints } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
@@ -7,14 +7,19 @@ import { Trans, useTranslation } from "react-i18next";
 import type {
   OverlayRouteState,
   Site,
+  SiteMesh,
   SiteOverview,
-  SiteOverviewOverlayRoute,
   SiteOverviewVpn,
 } from "@/api/schemas";
 import { listSiteVpns } from "@/api/endpoints/siteVpns";
 import { useTenant } from "@/auth/TenantContext";
-import { SiteVpnRowActions } from "@/components/sites/SiteVpnSection";
+import { SiteVpnRowActions } from "@/components/sites/SiteVpnRowActions";
 import { SiteVpnAddRow } from "@/components/sites/SiteVpnAddRow";
+import { MeshRowActions } from "@/components/sites/MeshRowActions";
+import { MeshJoinModal } from "@/components/sites/MeshJoinModal";
+import { SyncGlyph } from "@/components/hosts/parts/HostBits";
+import { Chip } from "@/components/common/Chip";
+import { Button } from "@/components/ui/Button";
 import { cn } from "@/lib/utils";
 import { locale } from "@/i18n";
 import { siteLabel } from "@/lib/siteEmoji";
@@ -22,17 +27,18 @@ import { Section, tableHead } from "@/components/common/Section";
 
 export interface SiteLinksSectionProps {
   /** The site being viewed ("this side" of every link). */
-  siteId: string;
+  site: Site;
   /** Its overview row: `vpns` (already oriented, `local_ip` = this site)
-   *  and `overlay_routes` (state derived server-side). */
-  overview: Pick<SiteOverview, "vpns" | "overlay_routes">;
+   *  and `meshes` (this site's part of each mesh, state derived
+   *  server-side). */
+  overview: Pick<SiteOverview, "vpns" | "meshes">;
   /** Every site in scope, to name the peers. */
   sites: Site[];
 }
 
 type Row =
   | { kind: "vpn"; key: string; vpn: SiteOverviewVpn }
-  | { kind: "route"; key: string; route: SiteOverviewOverlayRoute };
+  | { kind: "mesh"; key: string; mesh: SiteMesh };
 
 const STATE_DOT: Record<OverlayRouteState, string> = {
   up: "bg-success",
@@ -41,30 +47,34 @@ const STATE_DOT: Record<OverlayRouteState, string> = {
 };
 
 const th = `text-left px-2.5 py-2 whitespace-nowrap bg-content2 border-b border-foreground/[0.06] ${tableHead}`;
-const td = "px-2.5 py-2 align-middle border-b border-foreground/[0.04] group-last:border-b-0";
+const td = "px-2.5 py-2 align-top border-b border-foreground/[0.04] group-last:border-b-0";
 const mono = "font-mono tabular-nums";
 
 /**
  * §3.3 item 5 — links to other sites: every site-to-site VPN touching the
- * site and every overlay route advertised here. A route's up / degraded /
- * down and `redundant` come from the overview, derived from the router
- * members, never stored. The VPN add / swap / delete actions are the ones
- * the site form had (`SiteVpnAddRow` / `SiteVpnRowActions`, same mutations).
+ * site and every mesh it is part of (#343), one row per mesh with its
+ * routing peers, what it exposes and the peer sites. A mesh's up /
+ * degraded / down comes from the overview, derived from the router
+ * members, never stored; a mesh nobody reports on reads "state not
+ * tracked". The VPN add / swap / delete actions are `SiteVpnAddRow` /
+ * `SiteVpnRowActions`; a manual mesh is joined, edited and left through
+ * `MeshJoinModal` / `MeshRowActions`. A mesh an integration mirrors
+ * (`external_source`) is read-only here: `SyncGlyph`, no actions.
  *
- * Overlay routes come only from an integration, so everything about them is
- * drawn only when the site has at least one (#190): the Kind and State
- * columns (and the phone card's kind line and State field), "state not
- * tracked" on the VPN rows (a VPN has no live state in IPMaze — only worth
- * saying next to a route that has one) and the "state derived, never
- * stored" hint. VPNs alone read Peer site · Name · Addresses.
+ * The Kind and State columns (and the phone card's kind line and State
+ * field), "state not tracked" on the VPN rows and the "state derived,
+ * never stored" hint exist only next to a mesh row. VPNs alone read Peer
+ * site · Name · Addresses.
  *
  * Omitted when there is nothing to show and nothing the viewer may add.
  */
-export function SiteLinksSection({ siteId, overview, sites }: SiteLinksSectionProps) {
+export function SiteLinksSection({ site, overview, sites }: SiteLinksSectionProps) {
   const { t } = useTranslation(["sites", "common"]);
   const { canWrite } = useTenant();
+  const siteId = site.id;
+  const [joinOpen, setJoinOpen] = useState(false);
   // The stored records: swap needs both raw ends, the overview only has
-  // the oriented pair. Same key as the site form's list, so one cache.
+  // the oriented pair.
   const recordsQuery = useQuery({
     queryKey: ["site-vpns", siteId],
     queryFn: () => listSiteVpns(siteId),
@@ -87,21 +97,21 @@ export function SiteLinksSection({ siteId, overview, sites }: SiteLinksSectionPr
     const vpns = [...overview.vpns]
       .sort((a, b) => cmp(nameOf(a.peer_site_id) ?? "", nameOf(b.peer_site_id) ?? ""))
       .map((vpn): Row => ({ kind: "vpn", key: `v:${vpn.id}`, vpn }));
-    const routes = [...overview.overlay_routes]
-      .sort((a, b) => cmp(a.overlay_name, b.overlay_name) || cmp(a.subnet, b.subnet))
-      .map((route): Row => ({ kind: "route", key: `r:${route.overlay_id}:${route.subnet}`, route }));
-    return [...vpns, ...routes];
+    const meshes = [...overview.meshes]
+      .sort((a, b) => cmp(a.name, b.name))
+      .map((mesh): Row => ({ kind: "mesh", key: `m:${mesh.overlay_id}`, mesh }));
+    return [...vpns, ...meshes];
   }, [overview, nameOf]);
 
   const peerCount = useMemo(() => {
     const ids = new Set<string>();
     for (const v of overview.vpns) ids.add(v.peer_site_id);
-    for (const r of overview.overlay_routes) for (const id of r.peer_site_ids) ids.add(id);
+    for (const m of overview.meshes) for (const id of m.peer_site_ids) ids.add(id);
     return ids.size;
   }, [overview]);
 
   if (rows.length === 0 && !canWrite) return null;
-  const hasRoutes = overview.overlay_routes.length > 0;
+  const hasMeshes = overview.meshes.length > 0;
 
   const peerLink = (id: string) => (
     <Link
@@ -114,7 +124,7 @@ export function SiteLinksSection({ siteId, overview, sites }: SiteLinksSectionPr
   );
   const peersOf = (row: Row): ReactNode => {
     if (row.kind === "vpn") return peerLink(row.vpn.peer_site_id);
-    const ids = [...row.route.peer_site_ids].sort((a, b) =>
+    const ids = [...row.mesh.peer_site_ids].sort((a, b) =>
       (nameOf(a) ?? "").localeCompare(nameOf(b) ?? "", locale(), { numeric: true })
     );
     if (ids.length === 0) return <span className="text-default-400">{t("links.noOtherSite")}</span>;
@@ -125,8 +135,12 @@ export function SiteLinksSection({ siteId, overview, sites }: SiteLinksSectionPr
       </Fragment>
     ));
   };
-  const actionsOf = (row: Row) =>
-    row.kind === "vpn" ? <SiteVpnRowActions vpnId={row.vpn.id} vpn={recordById.get(row.vpn.id)} /> : null;
+  const actionsOf = (row: Row) => {
+    if (row.kind === "vpn") return <SiteVpnRowActions vpnId={row.vpn.id} vpn={recordById.get(row.vpn.id)} />;
+    // An integration's mesh is its own (M7): nothing to edit here.
+    if (!canWrite || row.mesh.external_source) return null;
+    return <MeshRowActions site={site} mesh={row.mesh} />;
+  };
 
   return (
     <Section
@@ -137,7 +151,7 @@ export function SiteLinksSection({ siteId, overview, sites }: SiteLinksSectionPr
           <span className="flex items-center gap-3">
             <span>
               <Trans t={t} i18nKey="links.peerSites" count={peerCount} components={{ mono: <span className={mono} /> }} />
-              {hasRoutes && <span className="hidden sm:inline">{t("links.stateDerived")}</span>}
+              {hasMeshes && <span className="hidden sm:inline">{t("links.stateDerived")}</span>}
             </span>
             <span className={mono}>{rows.length}</span>
           </span>
@@ -146,29 +160,29 @@ export function SiteLinksSection({ siteId, overview, sites }: SiteLinksSectionPr
     >
       <div className="@container space-y-3">
         {rows.length === 0 ? (
-          <p className="text-xs text-default-400">{t("links.noVpn")}</p>
+          <p className="text-xs text-default-400">{t("links.noLinks")}</p>
         ) : (
           <>
             <div className="hidden @2xl:block overflow-x-auto rounded-2xl border border-foreground/[0.06] bg-content1">
               <table className="w-full border-separate border-spacing-0 text-xs">
                 <thead>
                   <tr>
-                    {hasRoutes && <th className={th}>{t("links.columns.kind")}</th>}
+                    {hasMeshes && <th className={th}>{t("links.columns.kind")}</th>}
                     <th className={th}>{t("vpn.peerSite")}</th>
                     <th className={th}>{t("common:fields.name")}</th>
-                    <th className={th}>{hasRoutes ? t("links.columns.addressesRoutes") : t("links.columns.addresses")}</th>
-                    {hasRoutes && <th className={th}>{t("links.columns.state")}</th>}
+                    <th className={th}>{hasMeshes ? t("links.columns.addressesMeshes") : t("links.columns.addresses")}</th>
+                    {hasMeshes && <th className={th}>{t("links.columns.state")}</th>}
                     <th className={th}><span className="sr-only">{t("links.columns.actions")}</span></th>
                   </tr>
                 </thead>
                 <tbody>
                   {rows.map((row) => (
                     <tr key={row.key} className="group">
-                      {hasRoutes && <td className={cn(td, "whitespace-nowrap")}><KindCell row={row} /></td>}
+                      {hasMeshes && <td className={cn(td, "whitespace-nowrap")}><KindCell row={row} /></td>}
                       <td className={td}>{peersOf(row)}</td>
                       <td className={cn(td, "whitespace-nowrap")}><NameCell row={row} /></td>
-                      <td className={td}><AddressCell row={row} /></td>
-                      {hasRoutes && <td className={cn(td, "whitespace-nowrap")}><StateCell row={row} /></td>}
+                      <td className={td}>{row.kind === "vpn" ? <VpnAddresses vpn={row.vpn} /> : <MeshDetails mesh={row.mesh} />}</td>
+                      {hasMeshes && <td className={cn(td, "whitespace-nowrap")}><StateCell row={row} /></td>}
                       <td className={cn(td, "text-right w-0")}>{actionsOf(row)}</td>
                     </tr>
                   ))}
@@ -179,7 +193,7 @@ export function SiteLinksSection({ siteId, overview, sites }: SiteLinksSectionPr
             <ul className="@2xl:hidden flex flex-col gap-2">
               {rows.map((row) => (
                 <li key={row.key} className="rounded-xl border border-foreground/[0.06] bg-content1 px-3 py-2.5 text-xs">
-                  {hasRoutes ? (
+                  {hasMeshes ? (
                     <div className="mb-2 flex items-center justify-between gap-2">
                       <KindCell row={row} />
                       {actionsOf(row)}
@@ -190,9 +204,19 @@ export function SiteLinksSection({ siteId, overview, sites }: SiteLinksSectionPr
                   )}
                   <dl className="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-x-3 gap-y-1.5">
                     <Field label={t("vpn.peerSite")}>{peersOf(row)}</Field>
-                    <Field label={row.kind === "vpn" ? t("links.columns.thisPeer") : t("links.columns.route")}><AddressCell row={row} /></Field>
-                    {(row.kind === "route" || row.vpn.name) && <Field label={t("common:fields.name")}><NameCell row={row} /></Field>}
-                    {hasRoutes && <Field label={t("links.columns.state")}><StateCell row={row} /></Field>}
+                    {row.kind === "vpn" ? (
+                      <>
+                        <Field label={t("links.columns.thisPeer")}><VpnAddresses vpn={row.vpn} /></Field>
+                        {row.vpn.name && <Field label={t("common:fields.name")}><NameCell row={row} /></Field>}
+                      </>
+                    ) : (
+                      <>
+                        <Field label={t("common:fields.name")}><NameCell row={row} /></Field>
+                        <Field label={t("mesh.routersLabel")}><MeshRouters mesh={row.mesh} /></Field>
+                        <Field label={t("mesh.exposedLabel")}><MeshEntries mesh={row.mesh} /></Field>
+                      </>
+                    )}
+                    {hasMeshes && <Field label={t("links.columns.state")}><StateCell row={row} /></Field>}
                   </dl>
                 </li>
               ))}
@@ -201,7 +225,16 @@ export function SiteLinksSection({ siteId, overview, sites }: SiteLinksSectionPr
         )}
 
         <SiteVpnAddRow siteId={siteId} />
+        {canWrite && (
+          <div>
+            <Button size="sm" variant="ghost" className="text-link" startContent={<Waypoints size={14} />} onPress={() => setJoinOpen(true)}>
+              {t("links.join")}
+            </Button>
+          </div>
+        )}
       </div>
+
+      {canWrite && <MeshJoinModal site={site} isOpen={joinOpen} onClose={() => setJoinOpen(false)} />}
     </Section>
   );
 }
@@ -228,17 +261,23 @@ function KindCell({ row }: { row: Row }) {
   return (
     <span className="inline-flex items-center gap-1.5 text-foreground">
       <Waypoints size={12} className="text-default-400 shrink-0" />
-      {t("links.kind.route")}
-      {/* Display only: the provider is a free string, nothing branches on it. */}
-      <span className="rounded-full border border-secondary/30 bg-secondary/10 px-1.5 py-px text-[10px] text-secondary">
-        {row.route.provider}
-      </span>
+      {t("links.kind.mesh")}
     </span>
   );
 }
 
 function NameCell({ row }: { row: Row }) {
-  if (row.kind === "route") return <span className={cn(mono, "text-foreground")}>{row.route.overlay_name}</span>;
+  if (row.kind === "mesh") {
+    const { mesh } = row;
+    return (
+      <span className="inline-flex flex-wrap items-center gap-1.5">
+        <span className={cn(mono, "text-foreground")}>{mesh.name}</span>
+        {mesh.external_source && <SyncGlyph source={mesh.external_source} />}
+        {/* Display only: the provider is a free string, nothing branches on it. */}
+        <Chip tone="muted">{mesh.provider}</Chip>
+      </span>
+    );
+  }
   return row.vpn.name ? (
     <span className={cn(mono, "text-foreground")}>{row.vpn.name}</span>
   ) : (
@@ -246,51 +285,89 @@ function NameCell({ row }: { row: Row }) {
   );
 }
 
-function AddressCell({ row }: { row: Row }) {
-  if (row.kind === "vpn") {
-    return (
-      <span className={cn(mono, "text-foreground")}>
-        {row.vpn.local_ip} <span className="text-default-400">↔</span> {row.vpn.peer_ip}
-      </span>
-    );
-  }
-  const { subnet, network_id } = row.route;
-  // A link only on an exact CIDR match; anything else (a supernet, a
-  // subnet IPMaze does not model) stays plain text.
-  return network_id ? (
-    <Link to={`/networks/${network_id}`} className={cn(mono, "text-link hover:underline underline-offset-2")}>
-      {subnet}
-    </Link>
-  ) : (
-    <span className={cn(mono, "text-foreground")}>{subnet}</span>
+function VpnAddresses({ vpn }: { vpn: SiteOverviewVpn }) {
+  return (
+    <span className={cn(mono, "text-foreground")}>
+      {vpn.local_ip} <span className="text-default-400">↔</span> {vpn.peer_ip}
+    </span>
+  );
+}
+
+/** The table's one cell for a mesh: its routers, then what it exposes. */
+function MeshDetails({ mesh }: { mesh: SiteMesh }) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <MeshRouters mesh={mesh} />
+      <MeshEntries mesh={mesh} />
+    </div>
+  );
+}
+
+/** `hostname · wt0 · 100.64.0.1`, each linking to the host, under a count
+ *  ("2 routers": a second one is the redundancy). */
+function MeshRouters({ mesh }: { mesh: SiteMesh }) {
+  const { t } = useTranslation("sites");
+  if (mesh.routers.length === 0) return <span className="text-default-400">{t("mesh.noRouter")}</span>;
+  return (
+    <div className="flex flex-col gap-0.5">
+      <span className="text-default-400">{t("mesh.routers", { count: mesh.routers.length })}</span>
+      {mesh.routers.map((r) => (
+        <Link
+          key={r.member_id}
+          to={`/hosts/${r.host_id}`}
+          className={cn(mono, "text-link hover:underline underline-offset-2 break-all")}
+        >
+          {[r.hostname, r.interface_label, r.ip].filter(Boolean).join(" · ")}
+        </Link>
+      ))}
+    </div>
+  );
+}
+
+/** `name · cidr, cidr` (a missing name shows the CIDRs alone); a CIDR that
+ *  is exactly a site network links to it. */
+function MeshEntries({ mesh }: { mesh: SiteMesh }) {
+  const { t } = useTranslation("sites");
+  if (mesh.entries.length === 0) return <span className="text-default-400">{t("mesh.nothingExposed")}</span>;
+  return (
+    <div className="flex flex-col gap-0.5">
+      {mesh.entries.map((e) => (
+        <span key={`${e.name ?? ""}:${e.subnets.join(",")}`} className={cn(mono, "text-foreground")}>
+          {e.name && (
+            <>
+              {e.name} <span className="text-default-400">·</span>{" "}
+            </>
+          )}
+          {e.subnets.map((s, i) => (
+            <Fragment key={s}>
+              {i > 0 && <span className="text-default-400">, </span>}
+              {s}
+            </Fragment>
+          ))}
+        </span>
+      ))}
+    </div>
   );
 }
 
 function StateCell({ row }: { row: Row }) {
   const { t } = useTranslation("sites");
-  if (row.kind === "vpn") {
-    return (
-      <span className="inline-flex items-center gap-1.5 text-default-400" title={t("links.vpnNoState")}>
-        <span aria-hidden className="size-2 rounded-full border border-default-400" />
-        {t("links.notTracked")}
-      </span>
-    );
-  }
-  const state = row.route.state;
-  // Null (#343 M5): none of the route set's routers reports.
-  if (state === null) {
-    return (
-      <span className="inline-flex items-center gap-1.5 text-default-400">
-        <span aria-hidden className="size-2 rounded-full border border-default-400" />
-        {t("links.notTracked")}
-      </span>
-    );
-  }
+  const untracked = (title?: string) => (
+    <span className="inline-flex items-center gap-1.5 text-default-400" title={title}>
+      <span aria-hidden className="size-2 rounded-full border border-default-400" />
+      {t("links.notTracked")}
+    </span>
+  );
+  if (row.kind === "vpn") return untracked(t("links.vpnNoState"));
+  const state = row.mesh.state;
+  // Null (#343 M5): none of the mesh's routers here reports.
+  if (state === null) return untracked();
+  const redundant = row.mesh.entries.length > 0 && row.mesh.entries.every((e) => e.redundant);
   return (
     <span className="inline-flex items-center gap-1.5 text-foreground" title={t("links.stateTitle")}>
       <span aria-hidden className={cn("size-2 rounded-full", STATE_DOT[state])} />
       {t(`links.state.${state}`)}
-      {row.route.redundant && (
+      {redundant && (
         <span className="rounded-full border border-foreground/[0.10] px-1.5 py-px text-[10px] text-default-500">{t("links.redundant")}</span>
       )}
     </span>
