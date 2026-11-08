@@ -31,6 +31,19 @@ ERRORS: dict[str, tuple[int | None, str]] = {
         "network_id must be a network whose subnet is exactly {subnet}; leave it null for a summary route",
     ),
     "route_network_wrong_site": (422, "network_id must be a network at the route's site"),
+    # ---- routers/overlay_sites.py (#343 M7, M8, M14) -----------------------
+    "overlay_managed_by_integration": (
+        409,
+        "This overlay is kept by an integration; change it there",
+    ),
+    "overlay_has_no_range": (422, "Give the mesh a range first"),
+    "mesh_router_wrong_site": (422, "{host} is not at this site"),
+    "mesh_iface_not_on_mesh": (422, "That interface is not {host}'s interface on the mesh"),
+    "mesh_router_interface_choice": (
+        422,
+        "Give each router an existing interface_id or a new interface, not both",
+    ),
+    "mesh_router_listed_twice": (422, "{host} is listed twice"),
     # ---- routers/topology.py ----------------------------------------------
     "topology_scope_exclusive": (422, "site_id and network_id are mutually exclusive"),
     # ---- routers/inventory.py ---------------------------------------------
