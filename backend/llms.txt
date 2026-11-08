@@ -17,7 +17,7 @@
 - IPv4 only. Addresses are plain strings (`10.20.0.15`), networks CIDRs (`10.20.0.0/24`).
 - Errors IPMaze raises carry `{"detail": "<English>", "code": "<snake_case>", "params": {…}}`. Branch on `code` — a closed set, never renamed. `409` is a conflict (the address is taken, the port is already cabled), `422` a value that breaks a rule (FastAPI's list shape; IPMaze's own rules put their code in each entry's `type`), `404` something not in this workspace.
 - Ids are UUIDs and belong to one workspace; a row of another workspace is a `404`, never a `403`.
-- `DELETE` cascades: a site takes its networks and their interfaces with it, a host its interfaces, an appliance its ports and cables. Ask before deleting.
+- `DELETE` cascades: a site takes its site networks and their interfaces; a mesh network goes with its overlay, a host its interfaces, an appliance its ports and cables. Ask before deleting.
 
 ## Read first
 
