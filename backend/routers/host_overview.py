@@ -43,6 +43,7 @@ from models import (
     Wifi,
 )
 from routers._host_site import derive_host_sites
+from routers._mesh import site_excluded_network_ids
 from routers._iface_label import interface_label
 from routers._iface_order import interface_sort_key
 from routers._scope import scope_list
@@ -177,11 +178,9 @@ def read_hosts_overview(
     target_ids = [h.id for h in targets]
 
     networks_by_id = {n.id: n for n in session.exec(scope_list(select(Network), Network, ctx)).all()}
-    overlay_network_ids = {
-        o.network_id
-        for o in session.exec(scope_list(select(Overlay), Overlay, ctx)).all()
-        if o.network_id is not None
-    }
+    overlay_network_ids = site_excluded_network_ids(
+        networks_by_id.values(), session.exec(scope_list(select(Overlay), Overlay, ctx)).all()
+    )
     clusters = {c.id: c for c in session.exec(scope_list(select(Cluster), Cluster, ctx)).all()}
     wifis_by_id = {w.id: w for w in session.exec(scope_list(select(Wifi), Wifi, ctx)).all()}
     ap_names = {

@@ -204,3 +204,69 @@ def test_appliance_mesh_management_network_without_ip_is_422(api):
     r = api.c.put(f"/api/appliances/{app['id']}", json={"management_network_id": nid})
     assert r.status_code == 422
     assert _code_of(r) == "not_on_mesh_network"
+
+
+# ---- one exclusion rule, site-less reads ----
+from tests.test_overlay_mesh_lifecycle import _legacy  # noqa: E402
+def _lan_plus_mesh(api):
+    site = api.site("site-a")
+    lan = api.network(site["id"], subnet="10.20.0.0/24")
+    lbl = api._post("/api/labels", {"name": "ssh"})
+    host = api.host("vpn-a", label_ids=[lbl["id"]])
+    api.interface(host["id"], "eth0", network_id=lan["id"], ip="10.20.0.11")
+    r = api.c.post(
+        "/api/overlays",
+        json={"name": "mesh-a", "provider": "wireguard", "subnet": "100.64.0.0/10"},
+    )
+    assert r.status_code == 201, r.text
+    mesh_id = r.json()["network_id"]
+    api.interface(host["id"], "wt0", network_id=mesh_id, ip="100.64.0.11")
+    return site, lan, host, mesh_id
+
+
+def test_lan_plus_mesh_host_keeps_its_site(api):
+    site, _, host, _ = _lan_plus_mesh(api)
+    r = api.c.get("/api/hosts/overview")
+    assert r.status_code == 200, r.text
+    row = next(h for h in r.json() if h["id"] == host["id"])
+    assert row["site_id"] == site["id"]
+    # the mesh network is shown with no site
+    assert any(
+        i["network"] and i["network"]["site_id"] is None for i in row["interfaces"]
+    )
+
+    r = api.c.get("/api/sites/overview")
+    assert r.status_code == 200, r.text
+    s = next(x for x in r.json() if x["site_id"] == site["id"])
+    assert s["networks"] == 1
+    assert s["hosts"] == 1
+
+    assert api.c.get("/api/wifis/overview").status_code == 200
+
+
+def test_topology_with_a_mesh_interface(api):
+    site, _, _, _ = _lan_plus_mesh(api)
+    for params in ({"site_id": site["id"]}, {}):
+        r = api.c.get("/api/topology", params=params)
+        assert r.status_code == 200, r.text
+        assert all(n["site_id"] != "None" for n in r.json()["nodes"])
+
+
+def test_inventory_skips_the_mesh_address(api):
+    _lan_plus_mesh(api)
+    r = api.c.get("/api/inventory/ansible", params={"label": "ssh"})
+    assert r.status_code == 200, r.text
+    assert 'ansible_host: "10.20.0.11"' in r.text
+
+
+def test_legacy_link_is_still_excluded(api):
+    o, lan = _legacy(api)
+    site2 = api.site("site-b")
+    lan2 = api.network(site2["id"], subnet="10.30.0.0/24")
+    host = api.host("vpn-b")
+    api.interface(host["id"], "eth0", network_id=lan2["id"], ip="10.30.0.11")
+    api.interface(host["id"], "wt0", network_id=lan["id"], ip="10.20.0.11")
+    r = api.c.get("/api/hosts/overview")
+    assert r.status_code == 200, r.text
+    row = next(h for h in r.json() if h["id"] == host["id"])
+    assert row["site_id"] == site2["id"]

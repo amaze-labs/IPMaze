@@ -5,7 +5,8 @@ commits. Provider-agnostic like the rest of the overlay model.
 """
 
 from ipaddress import ip_address, ip_network
-from typing import Optional
+from typing import Iterable, Optional
+from uuid import UUID
 
 from sqlmodel import Session, select
 
@@ -73,3 +74,14 @@ def ensure_mesh_network(
         session.add(network)
     overlay.subnet = subnet
     return network
+
+
+def site_excluded_network_ids(
+    networks: Iterable[Network], overlays: Iterable[Overlay]
+) -> set[UUID]:
+    """Networks that never vote on a host's Site and never count as its
+    address: every mesh network, plus whatever an overlay still links through
+    `network_id` (a legacy link to a site network, #343 M12)."""
+    ids = {n.id for n in networks if n.kind == NETWORK_KIND_MESH}
+    ids.update(o.network_id for o in overlays if o.network_id is not None)
+    return ids
