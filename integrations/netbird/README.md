@@ -42,8 +42,7 @@ docker run -d --name ipmaze-netbird --env-file netbird.env \
 
 `--check` validates the config, authenticates to NetBird (peers, groups and
 networks) and probes IPMaze (`/health`, `/api/version`, sites and a scoped
-overlay list). It also verifies that `NETBIRD_OVERLAY_SITE` resolves, because
-a typo there silently costs every interface. Exit `0` on success, `1` on a
+overlay list). Exit `0` on success, `1` on a
 runtime/auth failure, `2` on a config error.
 
 The default runs a **full mirror** every `SYNC_INTERVAL_SECONDS`. Set
@@ -138,18 +137,23 @@ with no resync.
 
 ## Peer addresses and the `wt0` interface
 
-Set **both** `NETBIRD_OVERLAY_SITE` and `NETBIRD_OVERLAY_SUBNET` and the sync
-maintains one IPMaze Network for the mesh range and gives every server peer an
-interface (`NETBIRD_OVERLAY_INTERFACE`, default `wt0`) carrying its overlay
-address — on the Host you already had, never a duplicate.
+Set `NETBIRD_OVERLAY_SUBNET` and the sync sends it on the overlay; IPMaze
+makes the mesh Network from it — a Network of kind `mesh` that belongs to no
+Site — and the sync gives every server peer an interface
+(`NETBIRD_OVERLAY_INTERFACE`, default `wt0`) carrying its overlay address, on
+the Host you already had, never a duplicate. Changing the variable moves that
+Network's range; two meshes may share a range.
 
-Leave both unset and no Network or interface is created; the addresses are
+Leave it unset and no Network or interface is created; the addresses are
 recorded on the overlay member rows instead. Everything else behaves
 identically.
 
-Which Site you name is cosmetic: IPMaze deliberately ignores an overlay's own
-network when working out where a host physically is, so a server at `alpha`
-that gains a `wt0` keeps its real Site.
+A mesh Network has no Site, so a server at `alpha` that gains a `wt0` keeps its
+real Site, and a mesh Network is never linked from a route.
+
+`NETBIRD_OVERLAY_SITE` used to be required next to the subnet. It is
+**deprecated and ignored**: setting it only logs one warning at startup, and
+you can remove it.
 
 ## What it will never do
 
@@ -174,8 +178,8 @@ that gains a `wt0` keeps its real Site.
 | `IPMAZE_TENANT_ID` | no | — | user tokens only; refused with `ipmzt_` |
 | `OVERLAY_NAME` | no | `netbird` | the overlay row this instance owns |
 | `EXTERNAL_SOURCE` | no | `netbird` | ownership tag on every row written |
-| `NETBIRD_OVERLAY_SITE` | no | — | Site **name** for the mesh Network (pairs with the next) |
-| `NETBIRD_OVERLAY_SUBNET` | no | — | mesh CIDR, e.g. `100.64.0.0/10` |
+| `NETBIRD_OVERLAY_SITE` | no | — | **deprecated, ignored** (logs one warning); the mesh Network has no Site |
+| `NETBIRD_OVERLAY_SUBNET` | no | — | mesh CIDR, e.g. `100.64.0.0/10`; set, it turns the interfaces on |
 | `NETBIRD_OVERLAY_INTERFACE` | no | `wt0` | interface name for the mesh address |
 | `NETBIRD_SYNC_USER_DEVICES` | no | `true` | mirror user devices at all |
 | `SYNC_INTERVAL_SECONDS` | no | `300` | minimum 60 |
@@ -184,10 +188,6 @@ that gains a `wt0` keeps its real Site.
 | `RUN_ONCE` | no | `false` | single cycle then exit |
 | `NETBIRD_VERIFY_TLS` | no | `true` | self-hosted with a private CA |
 | `LOG_LEVEL` | no | `INFO` | `DEBUG`/`INFO`/`WARN`/`ERROR` |
-
-`NETBIRD_OVERLAY_SITE` and `NETBIRD_OVERLAY_SUBNET` are **all-or-nothing**:
-half the pair cannot produce an interface, so it is a config error rather than
-a silent downgrade.
 
 ## Requirements on the IPMaze side
 
