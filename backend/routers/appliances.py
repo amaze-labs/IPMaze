@@ -85,10 +85,12 @@ def _validate_mgmt_ip(
 ) -> None:
     """When BOTH a management IP and network are set, ensure the IP is inside
     the network's subnet (in scope) and free of collisions."""
-    if ip is None or network_id is None:
+    if network_id is None:
         return
     net = scoped_get(session, Network, network_id, ctx, "management_network_not_found")
     refuse_mesh_network(net)
+    if ip is None:
+        return
     _assert_mgmt_ip_in_subnet(ip, net.subnet)
     collision = find_ip_collision_in_network(
         session, network_id, ip, exclude_appliance_id=exclude_appliance_id

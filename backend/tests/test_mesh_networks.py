@@ -188,3 +188,19 @@ def test_appliance_management_ip_on_mesh_is_422(api):
     )
     assert r.status_code == 422
     assert _code_of(r) == "not_on_mesh_network"
+
+
+def test_appliance_mesh_management_network_without_ip_is_422(api):
+    nid = _mesh(api)
+    site = api.site("site-a")
+    r = api.c.post(
+        "/api/appliances",
+        json={"site_id": site["id"], "name": "sw1", "kind": "switch", "port_count": 4,
+              "management_network_id": nid},
+    )
+    assert r.status_code == 422
+    assert _code_of(r) == "not_on_mesh_network"
+    app = api.appliance(site["id"], "sw2")
+    r = api.c.put(f"/api/appliances/{app['id']}", json={"management_network_id": nid})
+    assert r.status_code == 422
+    assert _code_of(r) == "not_on_mesh_network"
