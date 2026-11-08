@@ -27,6 +27,7 @@ from models import (
 from routers._host_site import derive_host_sites
 from routers._iface_label import interface_label
 from routers._iface_order import interface_sort_key
+from routers._ip_validation import _reserved_endpoints
 from routers._overlay_state import RouteSetState, route_set_state, worst_state
 from routers._scope import owner_fields, scope_list
 
@@ -55,7 +56,7 @@ def ensure_mesh_network(
     """Create the overlay's mesh network over `subnet`, or move the existing
     one. Moving is refused (409 `mesh_address_outside`) while any interface
     on the network (bond device rows included) holds an address the new
-    range does not contain. Keeps `overlay.subnet` equal to the network's."""
+    range does not contain, or its network or broadcast address. Keeps `overlay.subnet` equal to the network's."""
     network = mesh_network_of(session, overlay)
     if network is None:
         network = Network(
@@ -74,13 +75,16 @@ def ensure_mesh_network(
             # A legacy link to a site network (#343 M12): not ours to move.
             raise api_error("overlay_legacy_link")
         new_net = ip_network(subnet, strict=False)
+        # The new range's network and broadcast addresses are no interface's
+        # either (none on a /31 or /32, like validate_ip_in_network).
+        endpoints = set(_reserved_endpoints(subnet) or ())
         rows = session.exec(
             select(Interface, Host)
             .join(Host, Host.id == Interface.host_id)
             .where(Interface.network_id == network.id, Interface.ip.is_not(None))
         ).all()
         for iface, host in rows:
-            if ip_address(iface.ip) not in new_net:
+            if ip_address(iface.ip) not in new_net or iface.ip in endpoints:
                 raise api_error(
                     "mesh_address_outside", ip=iface.ip, host=host.hostname, subnet=subnet
                 )

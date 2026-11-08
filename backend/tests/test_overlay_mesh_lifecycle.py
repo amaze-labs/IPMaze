@@ -89,6 +89,28 @@ def test_move_range_keeps_addresses_inside(api):
     assert api.c.get(f"/api/networks/{o['network_id']}").json()["subnet"] == "100.64.0.0/16"
 
 
+def test_move_range_refuses_its_network_and_broadcast_addresses(api):
+    # Inside the new range, but not a usable address of it.
+    o = _mesh_overlay(api)
+    host = api.host("nas")
+    iface = api.interface(host["id"], "wt0", network_id=o["network_id"], ip="100.64.1.0")
+    r = api.c.put(f"/api/overlays/{o['id']}", json={"subnet": "100.64.1.0/24"})
+    assert r.status_code == 409, r.text
+    assert _code(r) == "mesh_address_outside"
+    assert r.json()["params"]["ip"] == "100.64.1.0"
+
+    r = api.c.put(f"/api/interfaces/{iface['id']}", json={"ip": "100.64.1.255"})
+    assert r.status_code == 200, r.text
+    r = api.c.put(f"/api/overlays/{o['id']}", json={"subnet": "100.64.1.0/24"})
+    assert r.status_code == 409, r.text
+    assert r.json()["params"]["ip"] == "100.64.1.255"
+    assert api.c.get(f"/api/networks/{o['network_id']}").json()["subnet"] == "100.64.0.0/10"
+
+    # A /31 has no network or broadcast address to refuse.
+    r = api.c.put(f"/api/overlays/{o['id']}", json={"subnet": "100.64.1.254/31"})
+    assert r.status_code == 200, r.text
+
+
 def test_put_subnet_null_is_409(api):
     o = _mesh_overlay(api)
     r = api.c.put(f"/api/overlays/{o['id']}", json={"subnet": None})
