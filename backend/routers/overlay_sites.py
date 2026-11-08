@@ -218,14 +218,19 @@ def put_mesh_site(
     """Set a site's part of a mesh in one transaction: its routing peers
     (each with its interface on the mesh network — an existing
     `interface_id`, or an `interface {name, ip}` to create) and the entries
-    it exposes, routed by every listed peer. A peer must be a host at this
-    site. A peer left out loses its routes here; its member row goes only
+    it exposes, routed by every listed peer (entries need at least one
+    peer). A peer must be a host at this site; a host that already has an
+    interface on the mesh sends its `interface_id`. A peer left out loses its routes here; its member row goes only
     when it routes nothing elsewhere, and its interface stays."""
     overlay = _writable_overlay(session, overlay_id, ctx)
     scoped_get(session, Site, site_id, ctx, "site_not_found")
     mesh = mesh_network_of(session, overlay)
     if mesh is None:
         raise api_error("overlay_has_no_range")
+
+    # Entries are routed by the listed peers: with none they'd be dropped.
+    if body.entries and not body.routers:
+        raise api_error("mesh_entries_need_router")
 
     hosts: list[Host] = []
     for r in body.routers:
@@ -249,6 +254,15 @@ def put_mesh_site(
             if iface.host_id != host.id or iface.network_id != mesh.id:
                 raise api_error("mesh_iface_not_on_mesh", host=host.hostname)
         else:
+            # One address per host on a mesh: a second interface would be
+            # a duplicate the read model can't tell apart.
+            has_one = session.exec(
+                select(Interface.id).where(
+                    Interface.host_id == host.id, Interface.network_id == mesh.id
+                )
+            ).first()
+            if has_one is not None:
+                raise api_error("mesh_iface_exists", host=host.hostname)
             # The ordinary interface rules: in the range, not the network or
             # broadcast address, unique across owners, a reservation used up.
             validate_interface_placement(

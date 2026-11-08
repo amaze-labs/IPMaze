@@ -198,6 +198,8 @@
   "member_not_found": "Member not found",
   "member_ref_not_found": "Member {{member_id}} not found",
   "mesh_address_outside": "{{ip}} on {{host}} would fall outside {{subnet}}",
+  "mesh_entries_need_router": "Pick at least one routing peer to expose entries",
+  "mesh_iface_exists": "{{host}} already has an interface on this mesh; send its interface_id",
   "mesh_iface_not_on_mesh": "That interface is not {{host}}'s interface on the mesh",
   "mesh_network_delete_via_overlay": "This network is a mesh's range; delete the mesh instead",
   "mesh_network_fields": "A mesh network has no site, gateway, DHCP range, VLAN or Wi-Fi",
