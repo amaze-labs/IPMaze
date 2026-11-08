@@ -22,6 +22,13 @@ def mesh_network_of(session: Session, overlay: Overlay) -> Optional[Network]:
     return session.get(Network, overlay.network_id)
 
 
+def refuse_mesh_network(network: Network) -> None:
+    """422 `not_on_mesh_network`: a VIP, a management IP or a reservation
+    belongs to a site network, never to a mesh's range."""
+    if network.kind == NETWORK_KIND_MESH:
+        raise api_error("not_on_mesh_network")
+
+
 def mesh_description(name: str) -> str:
     return f"Range of mesh {name}"
 

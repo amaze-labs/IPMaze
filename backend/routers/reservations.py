@@ -26,6 +26,7 @@ from models import (
     find_ip_collision_in_network,
 )
 from routers._ip_validation import validate_ip_in_network
+from routers._mesh import refuse_mesh_network
 from routers._scope import owner_fields, scope_list, scoped_get
 
 router = APIRouter(dependencies=[Depends(get_context)])
@@ -42,6 +43,7 @@ def create_reservation(
     the address."""
     require_write(ctx)
     network = scoped_get(session, Network, body.network_id, ctx, "network_not_found")
+    refuse_mesh_network(network)
     validate_ip_in_network(body.ip, network)
     collision = find_ip_collision_in_network(session, body.network_id, body.ip)
     if collision:
