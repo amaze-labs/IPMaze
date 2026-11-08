@@ -267,7 +267,8 @@ A Kubernetes CronJob doing the same is in
 Prometheus, VictoriaMetrics or Grafana Alloy to scrape: how full each network
 and DHCP pool is, hosts, appliances and VIPs per site, the state of each
 subnet an overlay advertises, and each site's latest speedtest. The numbers
-are the ones the Networks and Sites pages show.
+are the ones the Networks and Sites pages show. A mesh VPN's range is not a
+site network and has no `ipmaze_network_*` series.
 
 It is scoped like the rest of the API: a scrape sees the workspace its token
 names, never the others. Give the scraper a read-only token:

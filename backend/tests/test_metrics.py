@@ -47,6 +47,20 @@ def test_networks_match_the_usage_endpoint(api):
     assert _one(s, "ipmaze_hosts", site_id="", site="", kind="physical") == 0
 
 
+def test_a_mesh_range_is_no_network_gauge(api):
+    # A /10 mesh range would add four million "free" addresses (#343).
+    site = api.site("site-a")
+    lan = api.network(site["id"], "10.20.0.0/24")
+    r = api.c.post("/api/overlays", json={"name": "mesh-a", "provider": "wireguard", "subnet": "100.64.0.0/10"})
+    assert r.status_code == 201, r.text
+    mesh_id = r.json()["network_id"]
+
+    s = _scrape(api.c)
+    ids = {l.get("network_id") for n, l, _ in s if n.startswith("ipmaze_network_")}
+    assert lan["id"] in ids
+    assert mesh_id not in ids
+
+
 def test_counts_overlays_and_speedtest(api):
     site = api.site("site-a")
     net = api.network(site["id"], "10.30.0.0/24")
