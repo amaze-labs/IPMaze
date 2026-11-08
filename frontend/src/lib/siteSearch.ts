@@ -41,11 +41,12 @@ export function findSiteForIp(
   if (!looksLikeIp(q)) return null;
   const byId = new Map(sites.map((s) => [s.id, s]));
 
+  // A mesh VPN's range (#343) names no site: an address in it is not one.
   const network = findOwningNetwork(
     q,
-    networks.filter((n) => byId.has(n.site_id)),
+    networks.filter((n) => n.site_id != null && byId.has(n.site_id)),
   );
-  if (network) return { site: byId.get(network.site_id)!, network };
+  if (network?.site_id) return { site: byId.get(network.site_id)!, network };
 
   for (const site of sites) {
     const subnet = site.public_subnet?.trim();

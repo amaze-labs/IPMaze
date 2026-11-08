@@ -27,6 +27,7 @@ import type { MapLink, MapSite } from "@/components/home/HomeMap";
 import { SiteFormModal } from "@/components/sites/SiteFormModal";
 import { section } from "@/components/common/Section";
 import { computeGaps, gapObjects } from "@/lib/gaps";
+import { isMeshNetwork } from "@/lib/networks";
 import { utilizationPercent } from "@/lib/utilization";
 import { cn } from "@/lib/utils";
 import { usePageTitle } from "@/lib/pageTitle";
@@ -68,7 +69,18 @@ export function HomePage() {
         : 0,
     [hostsQ.data, appliancesQ.data, wifiListQ.data, wifisQ.data]
   );
-  const usage = useMemo(() => new Map((usageQ.data ?? []).map((u) => [u.network_id, u])), [usageQ.data]);
+  // A mesh VPN's range (#343) is site-less: loaded, never counted — not in
+  // the network counter, the address space, nor its free / full numbers.
+  const siteNetworks = useMemo(() => (networksQ.data ?? []).filter((n) => !isMeshNetwork(n)), [networksQ.data]);
+  const meshIds = useMemo(
+    () => new Set((networksQ.data ?? []).filter(isMeshNetwork).map((n) => n.id)),
+    [networksQ.data]
+  );
+  const siteUsage = useMemo(
+    () => (usageQ.data ?? []).filter((u) => !meshIds.has(u.network_id)),
+    [usageQ.data, meshIds]
+  );
+  const usage = useMemo(() => new Map(siteUsage.map((u) => [u.network_id, u])), [siteUsage]);
 
   // Lines on the map. A VPN is listed from both of its sites: once is enough.
   const { vpns, overlays } = useMemo(() => {
@@ -122,7 +134,7 @@ export function HomePage() {
   const ov = overviewQ.data ?? [];
   const sum = (f: (o: (typeof ov)[number]) => number) => ov.reduce((t, o) => t + f(o), 0);
   const routes = sum((o) => o.overlay_routes.length);
-  const usageRows = usageQ.data ?? [];
+  const usageRows = siteUsage;
   const full = usageRows.filter((u) => u.full).length;
   const fullest = usageRows.reduce((m, u) => Math.max(m, utilizationPercent(u)), 0);
   const hosts = hostsQ.data;
@@ -148,7 +160,7 @@ export function HomePage() {
       to: "/networks",
       label: t("common:entities.networks"),
       icon: NetworkIcon,
-      value: networksQ.data?.length ?? null,
+      value: networksQ.data ? siteNetworks.length : null,
       line: usageQ.isError ? "" : full > 0 ? (
         <span className="font-medium text-danger">{t("counters.full", { count: full })}</span>
       ) : (

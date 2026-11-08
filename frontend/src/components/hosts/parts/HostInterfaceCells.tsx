@@ -102,11 +102,13 @@ export function IpCell({ iface }: { iface: HostOverviewInterface }) {
 export function NetworkCell({ iface, ctx }: { iface: HostOverviewInterface; ctx: IfaceCtx }) {
   const n = iface.network;
   if (!n) return dash;
-  const site = ctx.siteName(n.site_id);
+  // A site-less network in the overview is a mesh VPN's range (#343).
+  const site = n.site_id ? ctx.siteName(n.site_id) : undefined;
   const bits: ReactNode[] = [];
   if (n.description) bits.push(<span key="d">{n.description}</span>);
   if (n.vlan !== null) bits.push(<span key="v" className="font-mono tabular-nums">VLAN {n.vlan}</span>);
-  if (site) {
+  if (!n.site_id) bits.push(<span key="m">{i18n.t("networks:mesh")}</span>);
+  else if (site) {
     bits.push(
       <Link key="s" to={`/sites/${n.site_id}`} className={linkCls}>
         {site}

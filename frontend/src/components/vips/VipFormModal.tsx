@@ -19,7 +19,7 @@ import {
   ModalHeader,
   ModalSection,
 } from "@/components/ui/Modal";
-import { networkDetail, networkSearchText, networkLabel, networkOrder } from "@/lib/networks";
+import { isMeshNetwork, networkDetail, networkLabel, networkOrder, networkPlace, networkSearchText } from "@/lib/networks";
 import { EntityAutocomplete } from "@/components/common/EntityAutocomplete";
 import { NetworkFormModal } from "@/components/networks/NetworkFormModal";
 import { IpHint } from "@/components/networks/IpHint";
@@ -105,10 +105,12 @@ export function VipFormModal({
   const [clusterModalOpen, setClusterModalOpen] = useState(false);
   const [localNetworks, setLocalNetworks] = useState<Network[]>([]);
   const [localClusters, setLocalClusters] = useState<Cluster[]>([]);
+  // A mesh VPN's range (#343) never carries a VIP (the API says 422): it is
+  // not offered.
   const allNetworks = useMemo(() => {
     const byId = new Map(networks.map((n) => [n.id, n]));
     for (const n of localNetworks) if (!byId.has(n.id)) byId.set(n.id, n);
-    return Array.from(byId.values());
+    return Array.from(byId.values()).filter((n) => !isMeshNetwork(n));
   }, [networks, localNetworks]);
   const allClusters = useMemo(() => {
     const byId = new Map(clusters.map((c) => [c.id, c]));
@@ -181,7 +183,7 @@ export function VipFormModal({
   }, [sitesQuery.data]);
 
   const searchNetwork = (n: Network) =>
-    networkSearchText(n, siteNameById.get(n.site_id));
+    networkSearchText(n, networkPlace(n, siteNameById));
   return (
     <>
       <Modal
@@ -293,7 +295,7 @@ export function VipFormModal({
                           getTitle={(n) => (
                             <span className="font-mono">{n.subnet}</span>
                           )}
-                          getDescription={(n) => networkDetail(n, siteNameById.get(n.site_id))}
+                          getDescription={(n) => networkDetail(n, networkPlace(n, siteNameById))}
                           placeholder={t("form.selectNetwork")}
                           emptyPlaceholder={t("form.noNetworks")}
                           isInvalid={!!errors.network_id}

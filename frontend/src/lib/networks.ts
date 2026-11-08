@@ -58,3 +58,26 @@ export function networkOrder(siteId?: string | null) {
     return a.subnet.localeCompare(b.subnet, undefined, { numeric: true, sensitivity: "base" });
   };
 }
+
+/** A mesh VPN's range (#343): site-less, owned by its overlay. It is loaded
+ *  everywhere and counted nowhere — no site's numbers, no Home address
+ *  space, no Gaps check, no VIP / appliance management picker. */
+export function isMeshNetwork(n: { kind: string }): boolean {
+  return n.kind === "mesh";
+}
+
+/** Where a network is, as a picker says it (its line and its search words):
+ *  the site's name, or `mesh · <overlay name>` for a mesh VPN's range
+ *  (#343), plain `mesh` while the overlays aren't loaded. Undefined when
+ *  there is nothing to say. */
+export function networkPlace(
+  n: Pick<Network, "id" | "kind" | "site_id">,
+  siteNameById: Map<string, string>,
+  overlayNameByNetworkId?: Map<string, string>,
+): string | undefined {
+  if (isMeshNetwork(n)) {
+    const name = overlayNameByNetworkId?.get(n.id);
+    return name ? i18n.t("networks:meshOf", { name }) : i18n.t("networks:mesh");
+  }
+  return n.site_id ? siteNameById.get(n.site_id) : undefined;
+}

@@ -12,6 +12,7 @@ import { HOST_ROLES, type HostOverview, type HostRole, type Network, type Networ
 import { Section, card, tableHead } from "@/components/common/Section";
 import { LinkLine, Space, subscriptionText } from "@/components/sites/SiteCard";
 import { ROLE_META } from "@/lib/hostRoles";
+import { isMeshNetwork } from "@/lib/networks";
 import { linkLine } from "@/lib/siteFormat";
 import { cn } from "@/lib/utils";
 import i18n, { locale } from "@/i18n";
@@ -137,8 +138,10 @@ export function AddressSpace({
   networks: Network[];
   usage: Map<string, NetworkUsage>;
 }) {
-  const groups = sites.map((s) => ({ site: s, nets: networks.filter((n) => n.site_id === s.id).sort(byVlan) }));
-  const rows = [...usage.values()];
+  // A mesh VPN's range (#343) belongs to no site and counts in no total.
+  const siteNets = networks.filter((n) => !isMeshNetwork(n));
+  const groups = sites.map((s) => ({ site: s, nets: siteNets.filter((n) => n.site_id === s.id).sort(byVlan) }));
+  const rows = siteNets.map((n) => usage.get(n.id)).filter((u): u is NetworkUsage => !!u);
   const free = rows.reduce((t, u) => t + u.free, 0);
   const leases = rows.reduce((t, u) => t + u.dhcp_free, 0);
   const noStatic = rows.filter((u) => u.next_ip == null && !u.full).length;

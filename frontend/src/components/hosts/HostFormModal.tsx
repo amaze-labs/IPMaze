@@ -102,7 +102,8 @@ import {
   PreviewMember,
 } from "@/components/appliances/ConnectionPreview";
 import { ApplianceKindIcon } from "@/components/appliances/parts";
-import { networkDetail, networkLabel, networkOrder, networkSearchText } from "@/lib/networks";
+import { isMeshNetwork, networkDetail, networkLabel, networkOrder, networkSearchText } from "@/lib/networks";
+import { useNetworkPlace } from "@/lib/useNetworkPlace";
 import { EntityAutocomplete } from "@/components/common/EntityAutocomplete";
 import { EntityMultiPicker } from "@/components/common/EntityMultiPicker";
 import { labelColor } from "@/lib/labelColor";
@@ -244,7 +245,7 @@ function InlineInterfaceRow({
   index,
   networkItems,
   preferredSiteId,
-  siteNameById,
+  placeOf,
   canWrite,
   onChange,
   onRemove,
@@ -253,7 +254,8 @@ function InlineInterfaceRow({
   index: number;
   networkItems: Network[];
   preferredSiteId: string | null;
-  siteNameById: Map<string, string>;
+  /** A network's place for the picker: its site, or `mesh · <overlay>`. */
+  placeOf: (n: Network) => string | undefined;
   canWrite: boolean;
   onChange: (patch: Partial<StagedIface>) => void;
   onRemove: () => void;
@@ -319,12 +321,12 @@ function InlineInterfaceRow({
           if (nid && row.addressing === "static") nextIp.mutate(nid);
         }}
         getKey={(n) => n.id}
-        searchText={(n) => networkSearchText(n, siteNameById.get(n.site_id))}
+        searchText={(n) => networkSearchText(n, placeOf(n))}
         getLabel={networkLabel}
         inputClassName="font-mono"
         sortBy={networkOrder(preferredSiteId)}
         getTitle={(n) => <span className="font-mono">{n.subnet}</span>}
-        getDescription={(n) => networkDetail(n, siteNameById.get(n.site_id))}
+        getDescription={(n) => networkDetail(n, placeOf(n))}
         placeholder={t("form.noNetwork")}
         emptyPlaceholder={t("hostForm.inline.noNetworks")}
         isDisabled={!canWrite}
@@ -637,6 +639,7 @@ export function HostFormModal({
   // What an interface is called on screen when it has no name (#201).
   const labelOf = (i: Pick<Interface, "name" | "mac" | "network_id">) =>
     interfaceLabel(i, i.network_id ? networksById.get(i.network_id) : null);
+  const placeOf = useNetworkPlace();
   const siteNameById = new Map(
     (sitesQuery.data ?? []).map((s) => [s.id, s.name])
   );
@@ -688,30 +691,33 @@ export function HostFormModal({
   // Picking a staged interface's network on a site different from the one the
   // host's other staged interfaces already sit on "moves" the host: confirm,
   // then detach those other interfaces from their (now cross-site) networks.
+  // A mesh VPN's range (#343) is on no site: picking it moves nothing, and an
+  // interface already on it is neither a vote for a site nor detached.
+  const onSiteNetwork = (s: StagedIface) => {
+    const net = s.network_id ? networksById.get(s.network_id) : undefined;
+    return !!net && !isMeshNetwork(net);
+  };
   const handleStagedChange = (tmpId: string, patch: Partial<StagedIface>) => {
-    if (patch.network_id) {
-      const newNet = networksById.get(patch.network_id);
+    const newNet = patch.network_id ? networksById.get(patch.network_id) : undefined;
+    if (newNet && newNet.site_id && !isMeshNetwork(newNet)) {
+      const others = staged.filter((s) => s.tmpId !== tmpId && onSiteNetwork(s));
       const otherSites = new Set(
-        staged
-          .filter((s) => s.tmpId !== tmpId && s.network_id)
+        others
           .map((s) => networksById.get(s.network_id as string)?.site_id)
           .filter((x): x is string => !!x)
       );
       const otherSiteId = otherSites.size === 1 ? [...otherSites][0] : null;
-      if (newNet && otherSiteId && newNet.site_id !== otherSiteId) {
-        const lostCount = staged.filter(
-          (s) => s.tmpId !== tmpId && s.network_id
-        ).length;
+      if (otherSiteId && newNet.site_id !== otherSiteId) {
         siteGuard.request({
           siteName: siteNameById.get(newNet.site_id),
           lostItems: [
-            t("hostForm.siteMoveLost", { count: lostCount }),
+            t("hostForm.siteMoveLost", { count: others.length }),
           ],
           apply: () =>
             setStaged((prev) =>
               prev.map((s) => {
                 if (s.tmpId === tmpId) return { ...s, ...patch };
-                return s.network_id
+                return onSiteNetwork(s)
                   ? { ...s, network_id: null, ip: null }
                   : s;
               })
@@ -1541,7 +1547,7 @@ export function HostFormModal({
                             index={i}
                             networkItems={networks}
                             preferredSiteId={preferredSiteId}
-                            siteNameById={siteNameById}
+                            placeOf={placeOf}
                             canWrite={canWrite}
                             onChange={(patch) =>
                               handleStagedChange(row.tmpId, patch)

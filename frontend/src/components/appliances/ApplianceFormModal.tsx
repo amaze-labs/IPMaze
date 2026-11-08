@@ -21,7 +21,7 @@ import {
 } from "@/api/schemas";
 import { createAppliance, updateAppliance } from "@/api/endpoints/appliances";
 import { IpHint } from "@/components/networks/IpHint";
-import { networkDetail, networkSearchText, networkLabel } from "@/lib/networks";
+import { isMeshNetwork, networkDetail, networkLabel, networkPlace, networkSearchText } from "@/lib/networks";
 import { EntityAutocomplete } from "@/components/common/EntityAutocomplete";
 import { EntityMultiPicker } from "@/components/common/EntityMultiPicker";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
@@ -155,9 +155,12 @@ export function ApplianceFormModal({
   const networkById = new Map(networks.map((n) => [n.id, n]));
   const siteNameById = new Map(sites.map((s) => [s.id, s.name]));
   const scopeSiteId = showAllSites ? "" : watchedSiteId;
+  // A mesh VPN's range (#343) never carries a management IP (the API says
+  // 422): it is not offered.
+  const siteNetworks = networks.filter((n) => !isMeshNetwork(n));
   const scopedNetworks = (() => {
-    if (!scopeSiteId) return networks;
-    const subset = networks.filter((n) => n.site_id === scopeSiteId);
+    if (!scopeSiteId) return siteNetworks;
+    const subset = siteNetworks.filter((n) => n.site_id === scopeSiteId);
     // Keep an already-selected cross-site network visible so it isn't silently
     // hidden from its own picker once the toggle goes back off.
     if (watchedMgmtNet && !subset.some((n) => n.id === watchedMgmtNet)) {
@@ -504,7 +507,7 @@ export function ApplianceFormModal({
                           onChange={(id) => field.onChange(id ?? "")}
                           getKey={(n) => n.id}
                           searchText={(n) =>
-                            networkSearchText(n, siteNameById.get(n.site_id))
+                            networkSearchText(n, networkPlace(n, siteNameById))
                           }
                           getLabel={networkLabel}
                           inputClassName="font-mono"
@@ -518,7 +521,7 @@ export function ApplianceFormModal({
                           )}
                           getDescription={(n) =>
                             // The site only once the picker spans sites.
-                            networkDetail(n, showAllSites ? siteNameById.get(n.site_id) : undefined)
+                            networkDetail(n, showAllSites ? networkPlace(n, siteNameById) : undefined)
                           }
                           placeholder={t("form.noManagementNetwork")}
                           emptyPlaceholder={t("form.noNetworks")}

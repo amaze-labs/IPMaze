@@ -7,7 +7,7 @@ import { Section } from "@/components/common/Section";
 import { useHostHref } from "@/components/hosts/parts/HostBits";
 import type { SiteNameOf } from "@/components/hosts/parts/HostInterfacesTable";
 import { ipToInt } from "@/lib/subnet";
-import { locale } from "@/i18n";
+import i18n, { locale } from "@/i18n";
 import { HostChip } from "./HostPlacementSection";
 
 /** Chips shown per network before the rest fold into "+N more". */
@@ -74,7 +74,8 @@ export function HostNeighboursSection({
     <Section title={t("detail.neighbours.title")} right={groups.length}>
       <div>
         {groups.map(({ net, hosts }) => {
-          const site = siteName(net.site_id);
+          // A site-less network in the overview is a mesh VPN's range (#343).
+          const site = net.site_id ? siteName(net.site_id) : i18n.t("networks:mesh");
           const meta = [net.description, net.vlan !== null ? `VLAN ${net.vlan}` : null, site].filter(Boolean);
           return (
             <div key={net.id} className="border-t border-foreground/[0.06] py-2.5 first:border-t-0 first:pt-0">

@@ -6,12 +6,12 @@ import { ChevronDown, ChevronUp } from "lucide-react";
 import { Bond, BOND_MODES, BondMode, Network } from "@/api/schemas";
 import { createBond, updateBond } from "@/api/endpoints/bonds";
 import { getNextIp } from "@/api/endpoints/networks";
-import { listSites } from "@/api/endpoints/sites";
 import { listHosts } from "@/api/endpoints/hosts";
 import { listAppliances } from "@/api/endpoints/appliances";
 import { ApiError } from "@/api/client";
 import { locale } from "@/i18n";
 import { networkDetail, networkSearchText, networkLabel } from "@/lib/networks";
+import { useNetworkPlace } from "@/lib/useNetworkPlace";
 import { EntityAutocomplete } from "@/components/common/EntityAutocomplete";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { Chip } from "@/components/common/Chip";
@@ -121,16 +121,8 @@ export function BondFormModal({
   // filtered to the host's derived site with no way out at all — not even the
   // "Show all sites" switch, which never reached this modal.
   const networkItems = networks ?? [];
-  const sitesQuery = useQuery({
-    queryKey: ["sites"],
-    queryFn: listSites,
-    enabled: showPlacement && isOpen,
-  });
-  const siteNameById = useMemo(() => {
-    const m = new Map<string, string>();
-    for (const s of sitesQuery.data ?? []) m.set(s.id, s.name);
-    return m;
-  }, [sitesQuery.data]);
+  // A row's place: its site, or `mesh · <overlay>` for a mesh range (#343).
+  const placeOf = useNetworkPlace(showPlacement && isOpen);
   // Authoritative next free IP, auto-filled on every network change.
   const nextIpMutation = useMutation({
     meta: { errorToast: false }, // its 409 IS the "network full" hint (#287)
@@ -303,7 +295,7 @@ export function BondFormModal({
                       }}
                       getKey={(n) => n.id}
                       searchText={(n) =>
-                        networkSearchText(n, siteNameById.get(n.site_id))
+                        networkSearchText(n, placeOf(n))
                       }
                       getLabel={networkLabel}
                       inputClassName="font-mono"
@@ -315,7 +307,7 @@ export function BondFormModal({
                       getTitle={(n) => (
                         <span className="font-mono">{n.subnet}</span>
                       )}
-                      getDescription={(n) => networkDetail(n, siteNameById.get(n.site_id))}
+                      getDescription={(n) => networkDetail(n, placeOf(n))}
                       placeholder={t("form.noNetwork")}
                       emptyPlaceholder={t("form.noNetworks")}
                       isDisabled={!canWrite}

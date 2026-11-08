@@ -45,6 +45,9 @@ type Item =
   | { type: "supernet"; supernet: Supernet; count: number }
   | { type: "row"; network: Network; nested: boolean };
 
+/** The group key of the site-less mesh networks (#343), never a site id. */
+const MESH_GROUP = "mesh";
+
 interface Group {
   siteId: string;
   name: string;
@@ -113,17 +116,19 @@ export function NetworkListPane({
 
     let out: Group[];
     if (sort === "site") {
+      // A mesh VPN's range (#343) has no site: it is grouped on its own.
+      const groupOf = (n: Network) => n.site_id ?? MESH_GROUP;
       const allBySite = new Map<string, Network[]>();
       for (const n of networks) {
-        const list = allBySite.get(n.site_id) ?? [];
+        const list = allBySite.get(groupOf(n)) ?? [];
         list.push(n);
-        allBySite.set(n.site_id, list);
+        allBySite.set(groupOf(n), list);
       }
       const visibleBySite = new Map<string, Network[]>();
       for (const n of visible) {
-        const list = visibleBySite.get(n.site_id) ?? [];
+        const list = visibleBySite.get(groupOf(n)) ?? [];
         list.push(n);
-        visibleBySite.set(n.site_id, list);
+        visibleBySite.set(groupOf(n), list);
       }
 
       out = [];
@@ -152,7 +157,7 @@ export function NetworkListPane({
 
         out.push({
           siteId,
-          name: siteById.get(siteId)?.name ?? t("list.unknownSite"),
+          name: siteId === MESH_GROUP ? t("mesh") : siteById.get(siteId)?.name ?? t("list.unknownSite"),
           total: all.length,
           percent: aggregateUsage(usages).percent,
           items,
@@ -291,7 +296,7 @@ export function NetworkListPane({
               aria-label={showHeaders ? g.name : t("common:entities.networks")}
               className="relative mb-1.5"
             >
-              {showHeaders && g.siteId && <SiteBand color={siteById.get(g.siteId)?.color} />}
+              {showHeaders && g.siteId && g.siteId !== MESH_GROUP && <SiteBand color={siteById.get(g.siteId)?.color} />}
               {showHeaders && (
                 <button
                   type="button"
@@ -345,7 +350,7 @@ export function NetworkListPane({
                       }}
                       network={it.network}
                       usage={usageById.get(it.network.id)}
-                      site={siteById.get(it.network.site_id)}
+                      site={it.network.site_id ? siteById.get(it.network.site_id) : undefined}
                       selected={it.network.id === selectedId}
                       tabStop={it.network.id === tabStopId}
                       showSite={showSite}
