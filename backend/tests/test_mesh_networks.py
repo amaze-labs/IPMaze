@@ -456,3 +456,68 @@ def test_hide_personal_after_mesh(api):
         json={"hide_personal_workspace": True, "default_tenant_id": t["id"]},
     )
     assert r.status_code == 200, r.text
+
+
+# ---- converting a workspace carries its meshes along (#343) ---------------
+def _joined_mesh(api, headers=None):
+    """mesh-a with vpn-a as site-a's routing peer (wt0) and one route."""
+    h = headers or {}
+    w = _setup(api, headers=h)
+    r = api.c.put(
+        f"/api/overlays/{w['overlay']['id']}/sites/{w['site_a']['id']}",
+        json={
+            "routers": [{"host_id": w["vpn_a"]["id"], "interface": {"name": "wt0", "ip": "100.64.0.11"}}],
+            "entries": [{"name": "lan", "subnet": "10.20.0.0/24"}],
+        },
+        headers=h,
+    )
+    assert r.status_code == 200, r.text
+    return w
+
+
+def _assert_mesh_in(api, w, headers, tenant_id):
+    [o] = api.c.get("/api/overlays", headers=headers).json()
+    assert o["id"] == w["overlay"]["id"]
+    assert o["tenant_id"] == tenant_id
+    assert o["network_id"] == w["overlay"]["network_id"]
+    net = api.c.get(f"/api/networks/{o['network_id']}", headers=headers).json()
+    assert net["kind"] == "mesh" and net["tenant_id"] == tenant_id
+    members = api.c.get(f"/api/overlays/{o['id']}/members", headers=headers).json()
+    assert [(m["name"], m["tenant_id"]) for m in members] == [("vpn-a", tenant_id)]
+    routes = api.c.get(f"/api/overlays/{o['id']}/routes", headers=headers).json()
+    assert [(r["name"], r["tenant_id"]) for r in routes] == [("lan", tenant_id)]
+    wt0 = [i for i in api.c.get("/api/interfaces", headers=headers).json() if i["network_id"] == net["id"]]
+    assert [(i["name"], i["ip"]) for i in wt0] == [("wt0", "100.64.0.11")]
+    [part] = api.c.get(f"/api/overlays/{o['id']}/sites", headers=headers).json()
+    assert part["routers"][0]["interface_label"] == "wt0"
+
+
+def test_convert_personal_to_workspace_carries_the_mesh(api):
+    w = _joined_mesh(api)
+    r = api.c.post("/api/personal/convert-to-tenant", json={"name": "acme"})
+    assert r.status_code == 201, r.text
+    t = r.json()
+    _assert_mesh_in(api, w, {"X-Tenant-ID": t["id"]}, t["id"])
+    assert api.c.get("/api/overlays").json() == []
+    assert api.c.get("/api/users/me").json()["personal_workspace_empty"] is True
+
+
+def test_convert_workspace_to_personal_carries_the_mesh(api):
+    t = api.c.post("/api/tenants", json={"name": "acme"}).json()
+    w = _joined_mesh(api, headers={"X-Tenant-ID": t["id"]})
+    r = api.c.post(f"/api/tenants/{t['id']}/convert-to-personal")
+    assert r.status_code == 200, r.text
+    _assert_mesh_in(api, w, {}, None)
+
+
+def test_an_overlay_alone_keeps_personal_non_empty(api):
+    r = api.c.post("/api/overlays", json={"name": "mesh-a", "provider": "wireguard"})
+    assert r.status_code == 201, r.text
+    assert api.c.get("/api/users/me").json()["personal_workspace_empty"] is False
+
+
+def test_import_without_replace_counts_overlays(api):
+    api.c.post("/api/overlays", json={"name": "mesh-a", "provider": "wireguard"})
+    r = api.c.post("/api/import", params={"replace": "false"}, json={"$schema": "ipmaze-export-v1"})
+    assert r.status_code == 409, r.text
+    assert r.json()["code"] == "import_workspace_not_empty"

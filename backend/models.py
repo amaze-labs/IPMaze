@@ -3804,6 +3804,10 @@ OWNED_MODELS = (
     Bond,
     HostLink,
     InterfaceBridge,
+    # A mesh moves with its workspace, network and all (#343).
+    Overlay,
+    OverlayMember,
+    OverlayRoute,
 )
 
 
