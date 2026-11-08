@@ -80,7 +80,7 @@ class SiteOverlayRoute(BaseModel):
     provider: str
     subnet: str
     network_id: Optional[UUID]
-    state: Literal["up", "degraded", "down"]
+    state: Optional[Literal["up", "degraded", "down"]]
     redundant: bool
     peer_site_ids: list[UUID]
 

@@ -130,7 +130,7 @@ def read_metrics(
 
     state = gauge(
         "ipmaze_overlay_route_state",
-        "1 for the current state of an advertised subnet (up / degraded / down), 0 for the others.",
+        "1 for the current state of an advertised subnet (up / degraded / down), 0 for the others (all 0 when untracked).",
         ROUTE_LABELS + ["state"],
     )
     redundant = gauge(
