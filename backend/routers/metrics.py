@@ -25,7 +25,7 @@ from prometheus_client.exposition import CONTENT_TYPE_PLAIN_0_0_4
 from sqlmodel import Session, func, select
 
 from dependencies import RequestContext, get_context, get_session
-from models import Host, Network, NetworkAppliance, Site, Tenant, Vip
+from models import NETWORK_KIND_MESH, Host, Network, NetworkAppliance, Site, Tenant, Vip
 from routers._scope import scope_list
 from routers.networks import read_networks_usage
 from routers.site_overview import read_sites_overview
@@ -90,6 +90,10 @@ def read_metrics(
     }
     for usage in read_networks_usage(session=session, ctx=ctx):
         net = networks[usage.network_id]
+        if net.kind == NETWORK_KIND_MESH:
+            # A mesh range is no site's address space: a /10 would swamp
+            # every free-address panel (#343).
+            continue
         labels = {
             **site_labels(net.site_id),
             "network_id": str(net.id),
