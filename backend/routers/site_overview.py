@@ -43,7 +43,12 @@ from models import (
     Vip,
 )
 from routers._host_site import derive_host_sites
-from routers._mesh import site_excluded_network_ids
+from routers._mesh import (
+    MeshSiteOut,
+    build_mesh_sites,
+    mesh_interfaces,
+    site_excluded_network_ids,
+)
 from routers._ip_validation import network_allocation
 from routers._overlay_state import route_set_redundant, route_set_state
 from routers._scope import scope_list
@@ -85,6 +90,16 @@ class SiteOverlayRoute(BaseModel):
     peer_site_ids: list[UUID]
 
 
+class SiteMesh(MeshSiteOut):
+    """The site's part of one mesh (#343): `mesh_sites`' row plus what the
+    Links section shows of the overlay itself."""
+    name: str
+    provider: str
+    subnet: Optional[str]
+    network_id: Optional[UUID]
+    external_source: Optional[str]
+
+
 class SiteOverview(BaseModel):
     site_id: UUID
     networks: int
@@ -103,7 +118,9 @@ class SiteOverview(BaseModel):
     clusters: list[SiteCluster]
     appliances: SiteApplianceCounts
     vpns: list[SiteVpnRef]
+    # Kept for API callers; the SPA's Links section draws `meshes`.
     overlay_routes: list[SiteOverlayRoute]
+    meshes: list[SiteMesh]
 
 
 def _subnet_key(subnet: str):
@@ -119,7 +136,9 @@ def read_sites_overview(
 ):
     """Per site: networks (and how many are full), usable / allocated / free
     addresses with the DHCP pool counted apart, hosts physical and virtual,
-    clusters, appliances, VPNs and overlay routes. `site_id` narrows it to one."""
+    clusters, appliances, VPNs, overlay routes and the meshes the site is in
+    (its routing peers, its exposed entries and their state; `state` null =
+    not tracked). `site_id` narrows it to one."""
     sites = {s.id: s for s in session.exec(scope_list(select(Site), Site, ctx)).all()}
     if site_id is not None:
         if site_id not in sites:
@@ -260,6 +279,41 @@ def read_sites_overview(
     for sid, oid, _subnet in listed_sets:
         sites_by_overlay[oid].add(sid)
 
+    # ---- meshes: `build_mesh_sites` per overlay over ONE set of loads ----
+    # `host_site` above already holds every host's derived site with mesh
+    # ranges kept out of the vote, which is what `mesh_router_sites` gives.
+    mesh_members: dict[UUID, list[OverlayMember]] = defaultdict(list)
+    for m in session.exec(scope_list(select(OverlayMember), OverlayMember, ctx)).all():
+        mesh_members[m.overlay_id].append(m)
+    mesh_routes: dict[UUID, list[OverlayRoute]] = defaultdict(list)
+    for r in session.exec(scope_list(select(OverlayRoute), OverlayRoute, ctx)).all():
+        mesh_routes[r.overlay_id].append(r)
+    mesh_ifaces = mesh_interfaces(
+        session,
+        {o.network_id for o in overlays.values() if o.network_id is not None},
+        {m.host_id for ms in mesh_members.values() for m in ms if m.host_id is not None},
+    )
+    target_ids = {s.id for s in targets}
+    meshes_by_site: dict[UUID, list[SiteMesh]] = defaultdict(list)
+    for o in overlays.values():
+        if not mesh_members[o.id] and not mesh_routes[o.id]:
+            continue
+        for row in build_mesh_sites(
+            o, mesh_members[o.id], mesh_routes[o.id], host_site, sites, hosts,
+            networks_by_id.get(o.network_id) if o.network_id is not None else None,
+            mesh_ifaces, target_ids,
+        ):
+            meshes_by_site[row.site_id].append(SiteMesh(
+                **row.model_dump(),
+                name=o.name,
+                provider=o.provider,
+                subnet=o.subnet,
+                network_id=o.network_id,
+                external_source=o.external_source,
+            ))
+    for rows in meshes_by_site.values():
+        rows.sort(key=lambda m: (m.name, str(m.overlay_id)))
+
     out: list[SiteOverview] = []
     for site in targets:
         sid = site.id
@@ -337,6 +391,7 @@ def read_sites_overview(
                 appliances=SiteApplianceCounts(**appliance_counts[sid]),
                 vpns=site_vpns,
                 overlay_routes=routes,
+                meshes=meshes_by_site.get(sid, []),
             )
         )
     return out

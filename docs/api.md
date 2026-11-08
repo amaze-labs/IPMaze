@@ -7,6 +7,7 @@ scripted.
 - [Authenticating a script](#authenticating-a-script)
 - [Workspaces in the API](#workspaces-in-the-api)
 - [Examples](#examples)
+- [Mesh VPNs](#mesh-vpns)
 - [Export and import](#export-and-import)
 - [Ansible inventory and ssh_config](#ansible-inventory-and-ssh_config)
 - [Public IP of a site](#public-ip-of-a-site)
@@ -145,6 +146,49 @@ Every address of a network, with who holds it:
 `GET /api/networks/usage`. Every host with its interfaces, site and cluster
 in one call: `GET /api/hosts/overview`.
 
+## Mesh VPNs
+
+A mesh VPN (WireGuard, NetBird, Tailscale, ZeroTier, …) is an overlay. Its
+address range is a network of `kind` `mesh`: it belongs to no site and has no
+gateway, DHCP range, VLAN or Wi-Fi, and a VIP, an appliance's management
+address or a reservation can't use it. The overlay owns it:
+
+- `POST /api/overlays` with `{"name", "provider", "subnet"}` creates the
+  overlay and its mesh network (`network_id` in the answer); a `PUT` with a
+  new `subnet` moves the range, deleting the overlay deletes the network and
+  the interfaces on it (the hosts stay).
+- `POST /api/networks` never creates a mesh network, and `PUT` on one only
+  changes its `description`.
+
+A site joins a mesh through its routing peers (hosts of the site, each with
+an interface on the mesh network) and the entries it exposes to the mesh
+(a name and a CIDR; a name with several CIDRs is one entry). One call sets
+both:
+
+```bash
+curl -fsS -X PUT -H "Authorization: Bearer $IPMAZE_TOKEN" -H "Content-Type: application/json" \
+  -d '{"routers": [{"host_id": "'"$HOST_ID"'", "interface": {"name": "wt0", "ip": "100.64.0.11"}}],
+       "entries": [{"name": "lan", "subnet": "10.20.0.0/24"},
+                   {"name": "k3s api", "subnet": "10.20.0.25/32"}]}' \
+  "$IPMAZE_URL/api/overlays/$OVERLAY_ID/sites/$SITE_ID"
+```
+
+| Call | What it does |
+|---|---|
+| `PUT /api/overlays/{overlay_id}/sites/{site_id}` | Sets the site's part, whole: `routers` (`host_id` plus `interface_id`, an interface it already has on the mesh, or `interface: {name, ip}`, one to create) and `entries` (`name`, `subnet`). A host not at the site is a `422`. Answers the site's part |
+| `DELETE /api/overlays/{overlay_id}/sites/{site_id}` | The site leaves the mesh: its routes go, the interfaces stay |
+| `GET /api/overlays/{overlay_id}/sites` | Every site's part: `routers`, `entries`, `peer_site_ids`, `state` |
+
+- `state` (of an entry, and the worst of them for the site) is `up`,
+  `degraded`, `down`, or `null` when it is not tracked: none of its routers
+  has a `last_seen`, which is what a mesh recorded by hand looks like (an
+  integration fills it in).
+- A mesh an integration keeps in sync (`external_source` set) answers `409`
+  (`overlay_managed_by_integration`) to these writes.
+- `GET /api/sites/overview` lists each site's meshes in `meshes`, the same
+  shape plus the overlay's `name`, `provider`, `subnet`, `network_id` and
+  `external_source`.
+
 ## Export and import
 
 `GET /api/export` returns the whole current workspace as one JSON document,
@@ -165,6 +209,11 @@ curl -fsS -H "Authorization: Bearer $IPMAZE_TOKEN" -H "Content-Type: application
   is loaded or nothing changes. `?replace=false` refuses to run on a
   workspace that already has data.
 - In a shared workspace, export and import are for admins.
+- Networks carry their `kind`. In a file written before mesh networks, an
+  overlay's network becomes its mesh network on import when nothing else
+  uses it (no VIP, management address, reservation, DHCP interface or Wi-Fi
+  client, no second overlay), as the upgrade does; otherwise it stays a site
+  network.
 - [`docs/demo-workspace.json`](demo-workspace.json) is an example: three
   sites with networks, hosts, VMs, switches, cabling, VIPs and clusters, all
   invented.

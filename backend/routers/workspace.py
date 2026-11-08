@@ -13,6 +13,7 @@ from fastapi import APIRouter, Depends, Request
 from sqlmodel import Session, select, update as sql_update
 
 from models import (
+    NETWORK_KIND_MESH,
     NETWORK_KIND_SITE,
     OWNED_MODELS,
     ROLE_ADMIN,
@@ -20,6 +21,7 @@ from models import (
     Host,
     Label,
     Network,
+    Overlay,
     Site,
     Tenant,
     TenantCreate,
@@ -64,6 +66,8 @@ def delete_personal_workspace(
       Label → HostLabel
       Wifi → sets Network.wifi_id NULL (moot — networks go via Site cascade)
       Cluster → sets Host/Vip.cluster_id NULL (moot — already deleted)
+      Overlay → OverlayMember, OverlayRoute; its mesh Network (#343) has no
+                Site to cascade from, so mesh networks are deleted after
 
     Everything runs in one transaction, so a failure leaves the DB untouched.
     """
@@ -71,7 +75,7 @@ def delete_personal_workspace(
 
     # Each query is pinned to (user_id == caller AND tenant_id IS NULL) so a
     # stray X-Tenant-ID header can never widen the blast radius to tenant rows.
-    for model in (Host, Site, Label, Wifi, Cluster):
+    for model in (Host, Site, Label, Wifi, Cluster, Overlay):
         rows = session.exec(
             select(model).where(
                 model.user_id == user_id,
@@ -80,6 +84,15 @@ def delete_personal_workspace(
         ).all()
         for row in rows:
             session.delete(row)
+    session.flush()
+    for row in session.exec(
+        select(Network).where(
+            Network.user_id == user_id,
+            Network.tenant_id.is_(None),
+            Network.kind == NETWORK_KIND_MESH,
+        )
+    ).all():
+        session.delete(row)
 
     # Account-level security event (tenant_id NULL).
     record_audit(

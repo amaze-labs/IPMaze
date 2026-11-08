@@ -198,6 +198,84 @@ def _entries(routes: list[OverlayRoute], members_by_id: dict) -> list[MeshEntryO
     return out
 
 
+def mesh_interfaces(
+    session: Session, network_ids: Iterable[UUID], host_ids: Iterable[UUID]
+) -> dict[tuple[UUID, UUID], Interface]:
+    """Each host's interface on each mesh network, keyed (network, host):
+    the first in the host's own order when it has several."""
+    network_ids, host_ids = set(network_ids), set(host_ids)
+    if not network_ids or not host_ids:
+        return {}
+    out: dict[tuple[UUID, UUID], Interface] = {}
+    for i in sorted(
+        session.exec(
+            select(Interface).where(
+                Interface.network_id.in_(network_ids), Interface.host_id.in_(host_ids)
+            )
+        ).all(),
+        key=interface_sort_key,
+    ):
+        out.setdefault((i.network_id, i.host_id), i)
+    return out
+
+
+def build_mesh_sites(
+    overlay: Overlay,
+    members: list[OverlayMember],
+    routes: list[OverlayRoute],
+    host_sites: dict[UUID, Optional[UUID]],
+    sites: dict[UUID, Site],
+    hosts: dict[UUID, Host],
+    mesh: Optional[Network],
+    mesh_ifaces: dict[tuple[UUID, UUID], Interface],
+    site_ids: Optional[set[UUID]] = None,
+) -> list[MeshSiteOut]:
+    """The pure core of `mesh_sites`, over rows already loaded: `members` and
+    `routes` are the overlay's, `sites` / `hosts` lookups of the caller's
+    scope (they may hold more), `host_sites` the derived Site of at least
+    every router host. The site overview calls it once per overlay over ONE
+    set of bulk loads."""
+    members_by_id = {m.id: m for m in members}
+    router_hosts = {m.host_id for m in members if m.is_router and m.host_id is not None}
+    here_ids = {sid for sid in (host_sites.get(h) for h in router_hosts) if sid is not None}
+    here_ids.update(r.site_id for r in routes)
+    ordered = sorted(
+        (sid for sid in here_ids if sid in sites), key=lambda s: (sites[s].name, str(s))
+    )
+
+    out = []
+    for sid in ordered:
+        if site_ids is not None and sid not in site_ids:
+            continue
+        here = [r for r in routes if r.site_id == sid]
+        routers = []
+        for mid in site_router_member_ids(members, routes, host_sites, sid):
+            m = members_by_id[mid]
+            host = hosts.get(m.host_id) if m.host_id is not None else None
+            if host is None:
+                continue
+            iface = mesh_ifaces.get((mesh.id, host.id)) if mesh is not None else None
+            routers.append(MeshRouterOut(
+                member_id=m.id,
+                host_id=host.id,
+                hostname=host.hostname,
+                interface_id=iface.id if iface else None,
+                interface_label=interface_label(iface, mesh) if iface else None,
+                ip=iface.ip if iface else None,
+            ))
+        routers.sort(key=lambda r: (r.hostname, str(r.member_id)))
+        entries = _entries(here, members_by_id)
+        out.append(MeshSiteOut(
+            overlay_id=overlay.id,
+            site_id=sid,
+            routers=routers,
+            entries=entries,
+            peer_site_ids=[p for p in ordered if p != sid],
+            state=worst_state(e.state for e in entries),
+        ))
+    return out
+
+
 def mesh_sites(
     session: Session,
     ctx: RequestContext,
@@ -206,16 +284,16 @@ def mesh_sites(
 ) -> list[MeshSiteOut]:
     """Every site's part of `overlay` (M6, M15): its routers, its entries and
     the sites it peers with — for every site that has a router or an entry,
-    or only those in `site_ids`. Sorted by site name. The ONE builder, for
-    `GET /api/overlays/{id}/sites`, the site PUT's answer and the site
-    overview."""
+    or only those in `site_ids`. Sorted by site name. The ONE builder
+    (`build_mesh_sites` over this overlay's rows), for
+    `GET /api/overlays/{id}/sites`, the site PUT's answer and — over bulk
+    loads of its own — the site overview."""
     members = session.exec(
         select(OverlayMember).where(OverlayMember.overlay_id == overlay.id)
     ).all()
     routes = session.exec(
         select(OverlayRoute).where(OverlayRoute.overlay_id == overlay.id)
     ).all()
-    members_by_id = {m.id: m for m in members}
     router_hosts = {m.host_id for m in members if m.is_router and m.host_id is not None}
     host_sites = mesh_router_sites(session, ctx, router_hosts)
 
@@ -237,48 +315,8 @@ def mesh_sites(
             )
         ).all()
     } if members else {}
-    mesh_iface: dict[UUID, Interface] = {}
-    if mesh is not None and hosts:
-        for i in sorted(
-            session.exec(
-                select(Interface).where(
-                    Interface.network_id == mesh.id, Interface.host_id.in_(set(hosts))
-                )
-            ).all(),
-            key=interface_sort_key,
-        ):
-            mesh_iface.setdefault(i.host_id, i)
-
-    out = []
-    for sid in sorted(sites, key=lambda s: (sites[s].name, str(s))):
-        if site_ids is not None and sid not in site_ids:
-            continue
-        here = [r for r in routes if r.site_id == sid]
-        routers = []
-        for mid in site_router_member_ids(members, routes, host_sites, sid):
-            m = members_by_id[mid]
-            host = hosts.get(m.host_id) if m.host_id is not None else None
-            if host is None:
-                continue
-            iface = mesh_iface.get(host.id)
-            routers.append(MeshRouterOut(
-                member_id=m.id,
-                host_id=host.id,
-                hostname=host.hostname,
-                interface_id=iface.id if iface else None,
-                interface_label=interface_label(iface, mesh) if iface else None,
-                ip=iface.ip if iface else None,
-            ))
-        routers.sort(key=lambda r: (r.hostname, str(r.member_id)))
-        entries = _entries(here, members_by_id)
-        out.append(MeshSiteOut(
-            overlay_id=overlay.id,
-            site_id=sid,
-            routers=routers,
-            entries=entries,
-            peer_site_ids=[
-                p for p in sorted(sites, key=lambda s: (sites[s].name, str(s))) if p != sid
-            ],
-            state=worst_state(e.state for e in entries),
-        ))
-    return out
+    mesh_ifaces = mesh_interfaces(session, [mesh.id] if mesh else [], hosts)
+    return build_mesh_sites(
+        overlay, list(members), list(routes), host_sites, sites, hosts, mesh,
+        mesh_ifaces, site_ids,
+    )

@@ -971,16 +971,15 @@ def _populated_overlay(api):
     set, a hostless user device."""
     site = api.site("alpha")
     net = api.network(site["id"], subnet="10.10.100.0/24")
-    # No range yet: a mesh network (site-less) does not export / import until
-    # the transfer task of #343 teaches it to.
-    o = _overlay(api, name="mesh", provider="netbird")
+    o = _overlay(api, name="mesh", provider="netbird", subnet="100.64.0.0/10")
     m1 = _router_member(api, o["id"], hostname="gw1")
     m2 = _router_member(api, o["id"], hostname="gw2")
+    api.interface(m1["host_id"], "wt0", network_id=o["network_id"], ip="100.64.0.11")
     _member(api, o["id"], name="andrea-iphone", kind="user_device")
     _route(api, o["id"], site["id"], m1["id"], subnet="10.10.100.0/24",
-           network_id=net["id"], metric=100)
+           network_id=net["id"], metric=100, name="lan")
     _route(api, o["id"], site["id"], m2["id"], subnet="10.10.100.0/24",
-           network_id=net["id"], metric=200)
+           network_id=net["id"], metric=200, name="lan")
     return o
 
 
@@ -994,7 +993,10 @@ def test_export_includes_overlays_with_refs_not_uuids(api):
     assert ov["name"] == "mesh"
     assert ov["provider"] == "netbird"
     assert ov["topology"] == "mesh"
-    assert ov["network_ref"] is None
+    assert ov["subnet"] == "100.64.0.0/10"
+    net = next(n for n in doc["networks"] if n["_ref"] == ov["network_ref"])
+    assert net["kind"] == "mesh" and net["site_ref"] is None
+    assert net["subnet"] == "100.64.0.0/10"
     assert "id" not in ov and "user_id" not in ov
 
     members = doc["overlay_members"]
@@ -1010,6 +1012,7 @@ def test_export_includes_overlays_with_refs_not_uuids(api):
     assert all(r["overlay_ref"] == "o_0" for r in routes)
     assert all(r["site_ref"] == "s_0" for r in routes)
     assert all(r["network_ref"] is not None for r in routes)
+    assert {r["name"] for r in routes} == {"lan"}
     assert {r["router_member_ref"] for r in routes} <= {"om_0", "om_1", "om_2"}
 
 
@@ -1032,6 +1035,14 @@ def test_overlay_round_trips_through_import(make_client, api):
     assert o["provider"] == "netbird"
     # Not exported, so not restored: the copy is the importer's own.
     assert o["external_source"] is None
+    # The mesh's range comes back as the mesh network it owns (#343), with
+    # the router's interface on it.
+    assert o["subnet"] == "100.64.0.0/10"
+    mesh = bob.get(f"/api/networks/{o['network_id']}").json()
+    assert mesh["kind"] == "mesh" and mesh["site_id"] is None
+    assert mesh["subnet"] == "100.64.0.0/10"
+    wt0 = [i for i in bob.get("/api/interfaces").json() if i["network_id"] == mesh["id"]]
+    assert [(i["name"], i["ip"]) for i in wt0] == [("wt0", "100.64.0.11")]
 
     members = bob.get(f"/api/overlays/{o['id']}/members").json()
     assert len(members) == 3
@@ -1042,6 +1053,7 @@ def test_overlay_round_trips_through_import(make_client, api):
     assert len(routes) == 2
     assert {r["metric"] for r in routes} == {100, 200}
     assert all(r["network_id"] is not None for r in routes)
+    assert {r["name"] for r in routes} == {"lan"}
 
     # The redundancy set survived as a set: still one collapsed edge.
     topo = bob.get("/api/topology").json()
