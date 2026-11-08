@@ -154,6 +154,8 @@ def read_wifis_overview(
         for a in aps:
             via[a.site_id]["aps"].append(a.id)
         for n in nets:
+            if n.site_id is None:
+                continue
             via[n.site_id]["nets"].append(n.id)
         reached = [
             WifiSite(

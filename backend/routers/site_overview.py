@@ -43,6 +43,7 @@ from models import (
     Vip,
 )
 from routers._host_site import derive_host_sites
+from routers._mesh import site_excluded_network_ids
 from routers._ip_validation import network_allocation
 from routers._overlay_state import route_set_redundant, route_set_state
 from routers._scope import scope_list
@@ -181,6 +182,8 @@ def read_sites_overview(
         )
     )
     for net in networks:
+        if net.site_id is None:
+            continue  # a mesh range belongs to no site's totals
         used = host_ips[net.id] | vip_ips[net.id] | appliance_ips[net.id] | reserved_ips[net.id]
         alloc = network_allocation(net, used)
         t = net_totals[net.site_id]
@@ -197,7 +200,7 @@ def read_sites_overview(
     # ---- hosts, their derived site, clusters and placement ----
     hosts = {h.id: h for h in session.exec(scope_list(select(Host), Host, ctx)).all()}
     overlays = {o.id: o for o in session.exec(scope_list(select(Overlay), Overlay, ctx)).all()}
-    overlay_network_ids = {o.network_id for o in overlays.values() if o.network_id is not None}
+    overlay_network_ids = site_excluded_network_ids(networks, overlays.values())
     host_site = derive_host_sites(
         [r for r in iface_rows if r.host_id in hosts], networks_by_id, overlay_network_ids
     )

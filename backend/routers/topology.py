@@ -60,6 +60,7 @@ from models import (
 from routers._iface_label import interface_label
 from routers._scope import scope_list, scoped_get
 from routers._host_site import derive_host_sites
+from routers._mesh import site_excluded_network_ids
 from routers._overlay_state import (
     active_router_member_id,
     ordered_route_set,
@@ -157,9 +158,7 @@ def get_topology(
     # Networks that ARE an overlay's address range. They are a virtual
     # address space, not a location, so they must not vote on where a
     # host is (see _host_site below).
-    overlay_network_ids = {
-        o.network_id for o in overlays if o.network_id is not None
-    }
+    overlay_network_ids = site_excluded_network_ids(networks, overlays)
 
     sites_by_id = {s.id: s for s in sites}
     networks_by_id = {n.id: n for n in networks}
@@ -230,7 +229,8 @@ def get_topology(
                         continue
                     inc_interfaces.add(i.id)
                     inc_networks.add(i.network_id)
-                    inc_sites.add(net.site_id)
+                    if net.site_id is not None:
+                        inc_sites.add(net.site_id)
 
     elif network_id is not None:
         scope = "network"
@@ -359,7 +359,7 @@ def get_topology(
         nid = _nid("network", n.id)
         nodes[nid] = TopoNode(
             id=nid, type="network", label=n.subnet,
-            site_id=str(n.site_id),
+            site_id=str(n.site_id) if n.site_id is not None else None,
             data={
                 "subnet": n.subnet,
                 "vlan": n.vlan,
@@ -597,6 +597,8 @@ def get_topology(
     # Site containment: network → site, appliance → site.
     for nid_ in inc_networks:
         n = networks_by_id[nid_]
+        if n.site_id is None:
+            continue  # a mesh network sits at no site
         src = _nid("network", n.id)
         tgt = _nid("site", n.site_id)
         _add_edge(
@@ -731,7 +733,7 @@ def get_topology(
         targets: dict[UUID, bool] = {nid_: True for nid_ in exact_ids}
         for nid_ in inc_networks:
             net = networks_by_id[nid_]
-            if net.site_id != rsite_id or nid_ in targets:
+            if net.site_id is None or net.site_id != rsite_id or nid_ in targets:
                 continue
             if ip_network(net.subnet, strict=False).subnet_of(advertised):
                 targets[nid_] = False
