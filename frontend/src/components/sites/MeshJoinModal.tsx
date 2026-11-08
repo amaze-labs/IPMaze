@@ -40,6 +40,8 @@ const NEW = "__new";
 /** The technologies offered as one-click chips; any other is typed. */
 export const TECHNOLOGIES = ["NetBird", "Tailscale", "ZeroTier", "WireGuard"];
 const DEFAULT_IFACE = "wt0";
+/** An entry's name is a route name: the API caps it at 120 characters. */
+const ENTRY_NAME_MAX = 120;
 const IPV4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/;
 const isIpv4 = (s: string) => IPV4.test(s) && !Number.isNaN(ipToInt(s));
 const isCidr = (s: string) => parseSubnet(s) !== null;
@@ -348,6 +350,8 @@ export function MeshJoinModal({ site, mesh, isOpen, onClose }: MeshJoinModalProp
       cidrs.add(subnet);
       out.push({ name: e.name.trim() || null, subnet });
     }
+    // Entries are routed by the peers: with none the API refuses them.
+    if (out.length > 0 && routers.length === 0) return setError(t("mesh.dialog.errors.entriesNeedPeer"));
     save.mutate({ routers, entries: out });
   };
 
@@ -567,7 +571,7 @@ export function MeshJoinModal({ site, mesh, isOpen, onClose }: MeshJoinModalProp
                     <button
                       key={n.id}
                       type="button"
-                      onClick={() => addEntry(n.description?.trim() ?? "", n.subnet)}
+                      onClick={() => addEntry((n.description?.trim() ?? "").slice(0, ENTRY_NAME_MAX).trim(), n.subnet)}
                       className={chipClass({ mono: true, className: "cursor-pointer hover:border-foreground/20" })}
                     >
                       <Plus size={11} aria-hidden />

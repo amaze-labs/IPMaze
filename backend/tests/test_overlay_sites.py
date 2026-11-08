@@ -132,6 +132,32 @@ def test_put_reuses_an_existing_mesh_interface(api):
     assert r.json()["routers"][0]["interface_id"] == wt0["id"]
 
 
+def test_entries_without_a_routing_peer_are_422(api):
+    # Entries are routed by the listed peers: with none they'd vanish.
+    w = _setup(api)
+    r = _put(api, w, "site_a", {"routers": [], "entries": [{"name": "lan", "subnet": "10.20.0.0/24"}]})
+    assert r.status_code == 422, r.text
+    assert _code(r) == "mesh_entries_need_router"
+    assert _routes(api, w) == []
+
+
+def test_a_second_new_interface_on_the_mesh_is_422(api):
+    # The host already has an address on the mesh: send that interface_id.
+    w = _setup(api)
+    api.interface(
+        w["vpn_a"]["id"], "wt0", network_id=w["overlay"]["network_id"], ip="100.64.0.11"
+    )
+    before = len(_ifaces(api, w["vpn_a"]["id"]))
+    r = _put(api, w, "site_a", {
+        "routers": [{"host_id": w["vpn_a"]["id"], "interface": {"name": "wt1", "ip": "100.64.0.12"}}],
+        "entries": [],
+    })
+    assert r.status_code == 422, r.text
+    assert _code(r) == "mesh_iface_exists"
+    assert r.json()["params"] == {"host": "vpn-a"}
+    assert len(_ifaces(api, w["vpn_a"]["id"])) == before
+
+
 def test_interface_not_on_mesh_is_422(api):
     w = _setup(api)
     eth0 = next(i for i in _ifaces(api, w["vpn_a"]["id"]) if i["name"] == "eth0")

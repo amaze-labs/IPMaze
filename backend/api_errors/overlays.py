@@ -44,6 +44,11 @@ ERRORS: dict[str, tuple[int | None, str]] = {
         "Give each router an existing interface_id or a new interface, not both",
     ),
     "mesh_router_listed_twice": (422, "{host} is listed twice"),
+    "mesh_entries_need_router": (422, "Pick at least one routing peer to expose entries"),
+    "mesh_iface_exists": (
+        422,
+        "{host} already has an interface on this mesh; send its interface_id",
+    ),
     # ---- routers/topology.py ----------------------------------------------
     "topology_scope_exclusive": (422, "site_id and network_id are mutually exclusive"),
     # ---- routers/inventory.py ---------------------------------------------
