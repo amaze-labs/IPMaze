@@ -24,7 +24,15 @@ log = get_logger("ipmaze")
 
 
 class IPMazeError(Exception):
-    """Any non-success response from the IPMaze API."""
+    """Any non-success response from the IPMaze API. `status` and `code`
+    (core's stable error code, #332) let a caller react to one refusal."""
+
+    def __init__(
+        self, message: str, status: Optional[int] = None, code: Optional[str] = None
+    ) -> None:
+        super().__init__(message)
+        self.status = status
+        self.code = code
 
 
 class IPMazeAuthError(IPMazeError):
@@ -76,7 +84,9 @@ class IPMazeClient:
         if resp.status_code >= 400:
             raise IPMazeError(
                 f"IPMaze {method} {path} failed: HTTP {resp.status_code} "
-                f"{_safe_detail(resp)}"
+                f"{_safe_detail(resp)}",
+                status=resp.status_code,
+                code=_error_code(resp),
             )
         if resp.status_code == 204 or not resp.content:
             return None
@@ -190,6 +200,17 @@ class IPMazeClient:
 
 def _es(external_source: Optional[str]) -> Optional[dict]:
     return {"external_source": external_source} if external_source else None
+
+
+def _error_code(resp: httpx.Response) -> Optional[str]:
+    """Core's `code` from an error body, when there is one."""
+    try:
+        body = resp.json()
+    except ValueError:
+        return None
+    if isinstance(body, dict) and isinstance(body.get("code"), str):
+        return body["code"]
+    return None
 
 
 def _safe_detail(resp: httpx.Response) -> str:
