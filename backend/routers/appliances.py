@@ -52,6 +52,7 @@ from models import (
     port_combination_invalid,
 )
 from routers._iface_wifi import interface_on_wifi, pinned_off_site, wifi_users_pinned
+from routers._mesh import refuse_mesh_network
 from routers._ip_validation import consume_reservation
 from routers._scope import owner_fields, scope_list, scoped_get
 
@@ -87,6 +88,7 @@ def _validate_mgmt_ip(
     if ip is None or network_id is None:
         return
     net = scoped_get(session, Network, network_id, ctx, "management_network_not_found")
+    refuse_mesh_network(net)
     _assert_mgmt_ip_in_subnet(ip, net.subnet)
     collision = find_ip_collision_in_network(
         session, network_id, ip, exclude_appliance_id=exclude_appliance_id

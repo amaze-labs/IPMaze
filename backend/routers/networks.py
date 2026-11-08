@@ -12,6 +12,8 @@ from models import (
     Host,
     Interface,
     IpReservation,
+    NETWORK_KIND_MESH,
+    NETWORK_KIND_SITE,
     Network,
     NetworkAppliance,
     NetworkCreate,
@@ -38,6 +40,9 @@ def create_network(
     ctx: RequestContext = Depends(get_context),
 ):
     require_write(ctx)
+    # A mesh network is its overlay's range: created there, never here.
+    if network.kind == NETWORK_KIND_MESH:
+        raise api_error("mesh_network_via_overlay")
     # Referenced site/wifi must be in the SAME scope, otherwise you could
     # attach a tenant network to a personal site (or vice-versa).
     scoped_get(session, Site, network.site_id, ctx, "site_not_found")
@@ -50,7 +55,8 @@ def create_network(
     if ctx.tenant_id is not None:
         dup = session.exec(
             scope_list(select(Network), Network, ctx).where(
-                Network.subnet == network.subnet
+                Network.subnet == network.subnet,
+                Network.kind == NETWORK_KIND_SITE,
             )
         ).first()
         if dup is not None:
@@ -76,6 +82,12 @@ def update_network(
     network_db = scoped_get(session, Network, network_id, ctx, "network_not_found")
 
     update_data = network.model_dump(exclude_unset=True)
+
+    # A mesh network is its overlay's range: only the description is ours.
+    if network_db.kind == NETWORK_KIND_MESH and set(update_data) - {"description"}:
+        raise api_error("mesh_network_locked")
+    if "site_id" in update_data and update_data["site_id"] is None:
+        raise api_error("site_network_needs_site")
 
     if "site_id" in update_data:
         scoped_get(session, Site, update_data["site_id"], ctx, "site_not_found")
@@ -108,6 +120,7 @@ def update_network(
         dup = session.exec(
             scope_list(select(Network), Network, ctx).where(
                 Network.subnet == update_data["subnet"],
+                Network.kind == NETWORK_KIND_SITE,
                 Network.id != network_db.id,
             )
         ).first()
@@ -395,6 +408,8 @@ def delete_network(
     """DB-level cascade removes all child Interfaces."""
     require_write(ctx)
     network_db = scoped_get(session, Network, network_id, ctx, "network_not_found")
+    if network_db.kind == NETWORK_KIND_MESH:
+        raise api_error("mesh_network_delete_via_overlay")
 
     session.delete(network_db)
     session.commit()

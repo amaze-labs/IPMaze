@@ -6,6 +6,10 @@ ERRORS: dict[str, tuple[int | None, str]] = {
     "mesh_network_fields": (422, "A mesh network has no site, gateway, DHCP range, VLAN or Wi-Fi"),
     "site_network_needs_site": (422, "A site network needs a site"),
     # ---- routers/networks.py ----------------------------------------------
+    "mesh_network_via_overlay": (422, "A mesh network is created by its overlay: set the overlay's subnet"),
+    "mesh_network_locked": (422, "Only the description of a mesh network can be changed here; edit its overlay"),
+    "mesh_network_delete_via_overlay": (409, "This network is a mesh's range; delete the mesh instead"),
+    "not_on_mesh_network": (422, "A VIP, a management IP or a reservation can't use a mesh network"),
     "subnet_exists": (409, "Subnet already exists in this tenant"),
     # One code per number: the sentence agrees with the count.
     "network_ap_pinned_interface": (

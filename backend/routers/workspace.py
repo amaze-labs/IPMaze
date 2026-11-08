@@ -13,6 +13,7 @@ from fastapi import APIRouter, Depends, Request
 from sqlmodel import Session, select, update as sql_update
 
 from models import (
+    NETWORK_KIND_SITE,
     OWNED_MODELS,
     ROLE_ADMIN,
     Cluster,
@@ -219,7 +220,9 @@ def convert_tenant_to_personal(
     # uq_network_personal_subnet. Detect up front and refuse with a clear
     # message instead of a generic mid-transaction 409.
     subnets = session.exec(
-        select(Network.subnet).where(Network.tenant_id == tenant_id)
+        select(Network.subnet).where(
+            Network.tenant_id == tenant_id, Network.kind == NETWORK_KIND_SITE
+        )
     ).all()
     dup_subnets = sorted({s for s in subnets if subnets.count(s) > 1})
     if dup_subnets:
