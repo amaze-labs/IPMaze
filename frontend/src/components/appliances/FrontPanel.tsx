@@ -1,14 +1,14 @@
 import type { CSSProperties } from "react";
-import { Plus } from "lucide-react";
+import { Plus, RadioTower } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import type { ApplianceOverview, OverviewPort, PanelLayout } from "@/api/schemas";
 import { Tooltip } from "@/components/ui/Tooltip";
 import { isCopper, peerAddress, peerAddressText, peerLabel, portSpec } from "@/lib/appliances";
-import { resolvePanel, type Cell } from "@/lib/panelLayout";
+import { portShape, resolvePanel, type Cell } from "@/lib/panelLayout";
 import { cn } from "@/lib/utils";
 
-type GridTrack = { kind: "copper" | "cage" | "gap" } | { kind: "handle"; block: number; after: number };
+type GridTrack = { kind: "copper" | "cage" | "cell" | "gap" } | { kind: "handle"; block: number; after: number };
 
 /**
  * An appliance's front panel, drawn from its ports and its saved layout
@@ -75,6 +75,7 @@ export function FrontPanel({
   const width = {
     copper: lg ? "minmax(18px,38px)" : "minmax(6px,14px)",
     cage: lg ? "minmax(26px,48px)" : "minmax(9px,19px)",
+    cell: lg ? "minmax(54px,64px)" : "minmax(14px,24px)",
     gap: lg ? (onSplit ? "22px" : "10px") : "4px",
     handle: "6px",
   };
@@ -89,12 +90,15 @@ export function FrontPanel({
   const cell = (c: Cell<OverviewPort>) => {
     const p = c.port;
     const cage = !isCopper(p);
+    // a cellular modem (#361): a pill with an antenna and its media
+    const cell = portShape(p) === "cell";
     const fresh = !!newIds?.has(p.id);
     const state = fresh ? "new" : !p.peer ? "free" : p.peer.kind === "host" ? "host" : "appliance";
     const cls = cn(
       "relative flex items-center justify-center font-mono font-semibold tabular-nums",
       lg ? "h-7 rounded-[6px] text-[10.5px]" : "h-3 rounded-[3px]",
-      cage && (lg ? "rounded-[3px]" : "rounded-[2px]"),
+      cage && !cell && (lg ? "rounded-[3px]" : "rounded-[2px]"),
+      cell && "rounded-full gap-0.5",
       state === "free" && "bg-background text-default-500 dark:text-default-400",
       state === "host" && "bg-success/85 text-black/70",
       state === "appliance" && "bg-appliance/90 text-black/70",
@@ -109,7 +113,12 @@ export function FrontPanel({
     const marks = (
       <>
         {lg &&
-          (p.role === "mgmt" ? (
+          (cell ? (
+            <>
+              <RadioTower size={11} aria-hidden />
+              <span className="text-[9px] tracking-wide">{p.media}</span>
+            </>
+          ) : p.role === "mgmt" ? (
             <span className="text-[8px] tracking-wide">MGMT</span>
           ) : (
             <span>{appliance.kind === "ap" && p.number === 0 ? t("panel.up") : p.number}</span>

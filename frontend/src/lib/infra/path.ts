@@ -5,6 +5,7 @@ import { applianceKindLabel, cableColor, COL, Drawing, hostKindLabel, textW, vla
 import type { HostCable, InfraModel, SiteModel } from "@/lib/infra/model";
 import { resolvePanel } from "@/lib/panelLayout";
 import { portTag } from "@/lib/ports";
+import { isCellularMedia } from "@/api/schemas";
 import { uplinkCloud, uplinkSpeed, wanClouds } from "@/lib/uplinks";
 
 /**
@@ -276,13 +277,16 @@ export function drawPath(d: Drawing, m: InfraModel, s: SiteModel, h: HostOvervie
     const panel = resolvePanel(a.ports, a.panel_layout);
     const xs: number[] = [];
     let cx = x + 30;
-    panel.tracks.forEach((t) => { xs.push(cx); cx += t === "gap" ? 9 : t === "cage" ? 18 : 16; });
+    panel.tracks.forEach((t) => { xs.push(cx); cx += t === "gap" ? 9 : t === "cell" ? 30 : t === "cage" ? 18 : 16; });
     d.rect({ x: x + 22, y, width: Math.min(w - 44, cx - x - 14), height: 44, strokeColor: "#a1a1aa", backgroundColor: "#f4f4f5" });
     for (const c of panel.cells) {
       const isWan = wanIds.has(c.port.id);
       const k = cableCol.get(c.port.id) ?? (isWan ? COL.mute : null);
       const off = offIds.has(c.port.id);
-      d.rect({ x: xs[c.col - 1], y: c.span ? y + 15 : y + 6 + (c.row - 1) * 16, width: 14, height: 12, strokeColor: isWan ? COL.wan : k ?? "#a1a1aa", backgroundColor: k ?? (off ? COL.hair : COL.white), strokeWidth: k ? 2 : 1 });
+      const look = { x: xs[c.col - 1], y: c.span ? y + 15 : y + 6 + (c.row - 1) * 16, height: 12, strokeColor: isWan ? COL.wan : k ?? "#a1a1aa", backgroundColor: k ?? (off ? COL.hair : COL.white), strokeWidth: k ? 2 : 1 };
+      // a cellular modem (#361): a pill
+      if (isCellularMedia(c.port.media)) d.ellipse({ ...look, width: 26 });
+      else d.rect({ ...look, width: 14 });
     }
     const on = a.ports.filter((p) => cableCol.has(p.id) || wanIds.has(p.id));
     run(x + 22, y + 66, [[i18n.t("infrastructure:path.portsOnPath"), COL.mute], ...on.flatMap((p, i): [string, string][] => [

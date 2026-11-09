@@ -1,4 +1,4 @@
-import type { ApplianceOverview, HostOverview, OverviewPort, PortPeer } from "@/api/schemas";
+import { isCellularMedia, type ApplianceOverview, type HostOverview, type OverviewPort, type PortPeer } from "@/api/schemas";
 import { isCopper, peerLabel } from "@/lib/appliances";
 import i18n from "@/i18n";
 import { applianceKindLabel, COL, Drawing, textW, vlanColor } from "@/lib/infra/draw";
@@ -458,6 +458,8 @@ export function drawCablingSite(d: Drawing, m: InfraModel, s: SiteModel): string
     for (const g of c.ports.values()) {
       const p = g.cell.port, px = c.x + g.rx;
       portCell(d, px, g.ry, p);
+      // a cellular pill carries its media, not a number (#361)
+      if (isCellularMedia(p.media)) continue;
       const lbl = p.role === "mgmt" ? "MGMT" : String(p.number);
       d.text({ x: px + (lbl.length === 1 ? 17 : lbl.length === 2 ? 11 : lbl.length === 3 ? 7 : 4), y: g.ry + 8, text: lbl, size: lbl.length > 3 ? 11 : 13 });
     }
@@ -587,13 +589,12 @@ export function drawCablingSite(d: Drawing, m: InfraModel, s: SiteModel): string
 function portCell(d: Drawing, x: number, y: number, p: Pick<OverviewPort, "peer" | "role" | "poe" | "bond_id" | "media">) {
   const fill = !p.peer ? COL.white : p.peer.kind === "appliance" ? COL.appl : COL.hostPort;
   const wan = p.role === "wan";
-  d.rect({
-    x, y, width: PW, height: PH,
-    strokeColor: wan ? COL.wan : p.peer ? COL.ink : COL.mute,
-    strokeWidth: wan ? 3 : 1,
-    backgroundColor: fill,
-    roundness: isCopper(p) ? { type: 3 } : null,
-  });
+  const look = { strokeColor: wan ? COL.wan : p.peer ? COL.ink : COL.mute, strokeWidth: wan ? 3 : 1, backgroundColor: fill };
+  // a cellular modem (#361): a pill with its media, as on the appliance page
+  if (isCellularMedia(p.media)) {
+    d.ellipse({ x, y, width: PW, height: PH, ...look });
+    d.label(x + PW / 2, y + PH / 2 - 7, p.media!, { size: 11, color: COL.ink });
+  } else d.rect({ x, y, width: PW, height: PH, ...look, roundness: isCopper(p) ? { type: 3 } : null });
   if (p.poe) d.ellipse({ x: x + PW - 11, y: y + 4, width: 7, height: 7, strokeColor: COL.poe, backgroundColor: COL.poe });
   if (p.bond_id) d.line([[x + 3, y + PH + 6], [x + PW - 3, y + PH + 6]], { strokeColor: COL.lag, strokeWidth: 3 });
 }
