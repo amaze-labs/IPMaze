@@ -151,6 +151,9 @@ def _serialize_appliance(session: Session, a: NetworkAppliance) -> dict:
         "management_network_id": a.management_network_id,
         "panel_layout": a.panel_layout,
         "site_id": a.site_id,
+        # An integration finds the rows it mirrored by these (#372).
+        "external_source": a.external_source,
+        "external_id": a.external_id,
         "user_id": a.user_id,
         "tenant_id": a.tenant_id,
         "created_by_token_id": a.created_by_token_id,
