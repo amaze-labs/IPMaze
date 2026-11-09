@@ -63,6 +63,7 @@ from models import (
     Interface,
     InterfaceBase,
     InterfaceBridge,
+    InterfaceWifiAp,
     IpReservation,
     IpReservationBase,
     Label,
@@ -96,6 +97,7 @@ from models import (
 from appliance_maintenance import intrinsic_uplink_values
 from models import AP_UPLINK_PORT_NUMBER
 from routers._wifi_vault import get_vault, set_vault
+from routers._iface_wifi import interface_ap_ids
 from routers._scope import owner_fields, scope_list
 
 router = APIRouter(dependencies=[Depends(get_context)], tags=["transfer"])
@@ -263,10 +265,19 @@ class InterfaceIn(BaseModel):
     bridged_to_ref: Optional[str] = None
     # Place among the host's interfaces (#199); absent in older documents.
     position: Optional[int] = Field(default=None, ge=0, le=1023)
-    # Wireless connection (#204): the Wi-Fi, and the one AP it is pinned to
-    # (absent = any AP broadcasting it). Same rules as the API, below.
+    # Wireless connection (#204): the Wi-Fi, and the APs it joins (#363;
+    # empty = any AP broadcasting it). Same rules as the API, below.
     wifi_ref: Optional[str] = None
+    wifi_ap_refs: List[str] = Field(default_factory=list, max_length=64)
+    # Documents before #363: the one AP it was pinned to.
     wifi_ap_ref: Optional[str] = None
+
+    @model_validator(mode="after")
+    def _legacy_ap_ref(self):
+        if self.wifi_ap_ref is not None and not self.wifi_ap_refs:
+            self.wifi_ap_refs = [self.wifi_ap_ref]
+        self.wifi_ap_ref = None
+        return self
 
     @field_validator("ip")
     @classmethod
@@ -512,6 +523,7 @@ def export_all(
     interfaces = session.exec(
         scope_list(select(Interface), Interface, ctx).order_by(Interface.created_at)
     ).all()
+    aps_of = interface_ap_ids(session, [i.id for i in interfaces if i.wifi_id is not None])
     vips = session.exec(
         scope_list(select(Vip), Vip, ctx).order_by(Vip.created_at)
     ).all()
@@ -753,7 +765,7 @@ def export_all(
                 else None,
                 "position": i.position,
                 "wifi_ref": wifi_ref.get(i.wifi_id) if i.wifi_id else None,
-                "wifi_ap_ref": appliance_ref.get(i.wifi_ap_id) if i.wifi_ap_id else None,
+                "wifi_ap_refs": sorted(appliance_ref[a] for a in aps_of.get(i.id, []) if a in appliance_ref),
             }
             for i in interfaces
         ],
@@ -1775,7 +1787,7 @@ def import_all(
     for idx, iface in enumerate(payload.interfaces):
         what = _row("interface", iface.name, idx)
         if iface.wifi_ref is None:
-            if iface.wifi_ap_ref is not None:
+            if iface.wifi_ap_refs:
                 raise api_error("import_ap_without_wifi", **what)
             continue
         if iface.wifi_ref not in wifi_refs:
@@ -1788,10 +1800,10 @@ def import_all(
             raise api_error("import_wifi_on_bond", **what)
         if iface.ref is not None and (iface.ref in appliance_peer_iface_refs or iface.ref in seen_hostlink_iface_refs):
             raise api_error("import_wifi_on_cabled", **what)
-        if iface.wifi_ap_ref is not None:
-            ap = appliance_by_ref.get(iface.wifi_ap_ref)
+        for ap_ref in iface.wifi_ap_refs:
+            ap = appliance_by_ref.get(ap_ref)
             if ap is None or ap.kind != "ap":
-                raise api_error("import_wifi_ap_not_ap", **what, ref=iface.wifi_ap_ref)
+                raise api_error("import_wifi_ap_not_ap", **what, ref=ap_ref)
             if iface.wifi_ref not in ap.wifi_refs:
                 raise api_error("import_wifi_ap_not_broadcasting", **what)
             if ap.site_ref != net_site_ref.get(iface.network_ref):
@@ -2174,11 +2186,10 @@ def import_all(
                 ApplianceWifi(appliance_id=row.id, wifi_id=wifi_uuid[wref])
             )
 
-    # An interface pinned to an AP (#204) — the appliances exist now.
+    # The APs an interface joins (#204, #363) — the appliances exist now.
     for iface, row in iface_rows:
-        if iface.wifi_ap_ref is not None:
-            row.wifi_ap_id = appliance_uuid[iface.wifi_ap_ref]
-            session.add(row)
+        for ap_ref in set(iface.wifi_ap_refs):
+            session.add(InterfaceWifiAp(interface_id=row.id, appliance_id=appliance_uuid[ap_ref]))
 
     for p in payload.appliance_ports:
         row = AppliancePort(

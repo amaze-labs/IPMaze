@@ -23,6 +23,7 @@ DEMO = pathlib.Path(__file__).resolve().parents[2] / "docs" / "demo-workspace.js
 # entry is a thing the demo cannot show.
 FIELD_EXEMPT: dict[tuple[str, str], str] = {
     ("overlays", "network_ref"): "legacy link to a site network, replaced by `subnet` (#343)",
+    ("interfaces", "wifi_ap_ref"): "the one pinned AP of documents before #363, replaced by `wifi_ap_refs`",
 }
 
 # Top-level keys that are not a list of rows.
@@ -152,8 +153,9 @@ def test_every_value_of_a_closed_set_is_shown(doc, const):
 
 def test_wifi_clients_both_pinned_and_roaming(doc):
     on_air = [i for i in doc["interfaces"] if i.get("wifi_ref")]
-    assert any(i.get("wifi_ap_ref") for i in on_air), "no client pinned to an AP"
-    assert any(not i.get("wifi_ap_ref") for i in on_air), "no roaming client"
+    assert any(len(i.get("wifi_ap_refs") or []) == 1 for i in on_air), "no client pinned to one AP"
+    assert any(len(i.get("wifi_ap_refs") or []) > 1 for i in on_air), "no client joining a set of APs (#363)"
+    assert any(not i.get("wifi_ap_refs") for i in on_air), "no roaming client"
 
 
 def test_ha_placement_with_and_without_a_known_primary(doc):

@@ -15,11 +15,21 @@ from models import (
 )
 from dependencies import get_session, get_context, require_write, RequestContext
 from routers._iface_order import interface_sort_key
-from routers._iface_wifi import validate_interface_wifi
+from routers._iface_wifi import interface_ap_ids, set_interface_aps, validate_interface_wifi
 from routers._ip_validation import validate_interface_placement
 from routers._scope import owner_fields, scope_list, scoped_get
 
 router = APIRouter(dependencies=[Depends(get_context)])
+
+
+def _reads(session: Session, rows: list[Interface]) -> list[InterfaceRead]:
+    """The rows as the API reads them, each with the APs it joins (#363)."""
+    aps = interface_ap_ids(session, [i.id for i in rows])
+    return [InterfaceRead.model_validate(i, update={"wifi_ap_ids": sorted(aps[i.id], key=str)}) for i in rows]
+
+
+def _read(session: Session, row: Interface) -> InterfaceRead:
+    return _reads(session, [row])[0]
 
 
 @router.post("/api/interfaces", status_code=201, response_model=InterfaceRead, tags=["interfaces"])
@@ -32,7 +42,9 @@ def create_interface(
     `network_id`), `dhcp` (a network, no `ip`) or `none` (no `ip`); omitted, it
     is inferred from `ip`. An address is unique in its network (409
     `ip_used_by_*`) and may not be the gateway. A connection is a cable or a
-    Wi-Fi (`wifi_id`, the network must be one of that Wi-Fi's), never both."""
+    Wi-Fi (`wifi_id`, the network must be one of that Wi-Fi's), never both;
+    `wifi_ap_ids` lists the APs it joins (each broadcasting the Wi-Fi on the
+    network's site), empty for any of them."""
     require_write(ctx)
     scoped_get(session, Host, interface.host_id, ctx, "host_not_found")
 
@@ -46,16 +58,18 @@ def create_interface(
     validate_interface_wifi(
         session, ctx, interface_id=None, host_id=interface.host_id,
         network_id=interface.network_id, wifi_id=interface.wifi_id,
-        wifi_ap_id=interface.wifi_ap_id,
+        wifi_ap_ids=interface.wifi_ap_ids,
     )
 
     db_interface = Interface(
-        **interface.model_dump(), tenant_id=ctx.tenant_id, **owner_fields(ctx)
+        **interface.model_dump(exclude={"wifi_ap_ids", "wifi_ap_id"}), tenant_id=ctx.tenant_id, **owner_fields(ctx)
     )
     session.add(db_interface)
+    session.flush()
+    set_interface_aps(session, db_interface.id, interface.wifi_ap_ids)
     session.commit()
     session.refresh(db_interface)
-    return db_interface
+    return _read(session, db_interface)
 
 
 @router.put("/api/interfaces/{interface_id}", response_model=InterfaceRead, tags=["interfaces"])
@@ -71,6 +85,13 @@ def update_interface(
     )
 
     update_data = interface.model_dump(exclude_unset=True)
+    update_data.pop("wifi_ap_id", None)
+    # The APs it joins (#363): replaced when given; dropped with the Wi-Fi
+    # when it disconnects; else kept, and checked against the final row.
+    new_aps = update_data.pop("wifi_ap_ids", None)
+    final_wifi_id = update_data.get("wifi_id", interface_db.wifi_id)
+    if new_aps is None:
+        new_aps = [] if final_wifi_id is None else interface_ap_ids(session, [interface_db.id])[interface_db.id]
 
     if "host_id" in update_data:
         scoped_get(session, Host, update_data["host_id"], ctx, "host_not_found")
@@ -118,8 +139,8 @@ def update_interface(
         session, ctx, interface_id=interface_db.id,
         host_id=update_data.get("host_id", interface_db.host_id),
         network_id=final_network_id,
-        wifi_id=update_data.get("wifi_id", interface_db.wifi_id),
-        wifi_ap_id=update_data.get("wifi_ap_id", interface_db.wifi_ap_id),
+        wifi_id=final_wifi_id,
+        wifi_ap_ids=new_aps,
         bond_id=interface_db.bond_id,
         represents_bond_id=interface_db.represents_bond_id,
     )
@@ -178,9 +199,10 @@ def update_interface(
         setattr(interface_db, key, value)
 
     session.add(interface_db)
+    set_interface_aps(session, interface_db.id, new_aps)
     session.commit()
     session.refresh(interface_db)
-    return interface_db
+    return _read(session, interface_db)
 
 
 @router.get("/api/interfaces", response_model=list[InterfaceRead], tags=["interfaces"])
@@ -190,10 +212,10 @@ def read_interfaces(
 ):
     statement = scope_list(select(Interface), Interface, ctx)
     # Each host's interfaces in their order (#199), hosts kept together.
-    return sorted(
+    return _reads(session, sorted(
         session.exec(statement).all(),
         key=lambda i: (str(i.host_id), *interface_sort_key(i)),
-    )
+    ))
 
 
 @router.put(
@@ -225,7 +247,7 @@ def order_host_interfaces(
             iface.position = position
             session.add(iface)
     session.commit()
-    return [by_id[i] for i in ids]
+    return _reads(session, [by_id[i] for i in ids])
 
 
 @router.get("/api/interfaces/{interface_id}", response_model=InterfaceRead, tags=["interfaces"])
@@ -234,7 +256,7 @@ def read_interface(
     session: Session = Depends(get_session),
     ctx: RequestContext = Depends(get_context),
 ):
-    return scoped_get(session, Interface, interface_id, ctx, "interface_not_found")
+    return _read(session, scoped_get(session, Interface, interface_id, ctx, "interface_not_found"))
 
 
 @router.delete("/api/interfaces/{interface_id}", tags=["interfaces"])

@@ -27,6 +27,7 @@ from sqlmodel import Session, select
 from dependencies import RequestContext, get_context, get_session
 from models import ApplianceWifi, Host, Interface, Network, NetworkAppliance, Site, Wifi
 from routers._iface_label import interface_label
+from routers._iface_wifi import interface_ap_ids
 from routers._scope import scope_list
 
 router = APIRouter(dependencies=[Depends(get_context)])
@@ -55,9 +56,14 @@ class WifiAp(BaseModel):
     management_ip: Optional[str]
 
 
+class ApRef(BaseModel):
+    id: UUID
+    name: str
+
+
 class WifiClient(BaseModel):
-    """A host interface recorded on this Wi-Fi (#204); `ap_id` null =
-    through any AP broadcasting it."""
+    """A host interface recorded on this Wi-Fi (#204), and the APs it joins
+    (#363) — empty = through any AP broadcasting it on its network's site."""
 
     host_id: UUID
     hostname: str
@@ -66,8 +72,7 @@ class WifiClient(BaseModel):
     ip: Optional[str]
     addressing: str
     network_id: Optional[UUID]
-    ap_id: Optional[UUID]
-    ap_name: Optional[str]
+    aps: list[ApRef]
 
 
 class WifiOverview(BaseModel):
@@ -132,17 +137,18 @@ def read_wifis_overview(
             for h in session.exec(scope_list(select(Host), Host, ctx).where(Host.id.in_({i.host_id for i in wireless}))).all()
         }
         net_by_id = {n.id: n for n in networks}
+        aps_of = interface_ap_ids(session, [i.id for i in wireless])
         for i in wireless:
             h = hosts.get(i.host_id)
             if h is None:
                 continue
-            ap = appliances.get(i.wifi_ap_id) if i.wifi_ap_id else None
+            joined = sorted((appliances[a] for a in aps_of[i.id] if a in appliances), key=lambda a: (a.name, str(a.id)))
             clients_by_wifi[i.wifi_id].append(
                 WifiClient(
                     host_id=h.id, hostname=h.hostname, interface_id=i.id,
                     interface=interface_label(i, net_by_id.get(i.network_id)),
                     ip=i.ip, addressing=i.addressing, network_id=i.network_id,
-                    ap_id=ap.id if ap else None, ap_name=ap.name if ap else None,
+                    aps=[ApRef(id=a.id, name=a.name) for a in joined],
                 )
             )
 

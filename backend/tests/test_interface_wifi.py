@@ -1,5 +1,6 @@
 """An interface on a Wi-Fi (#204): the alternative to a cable — through any
-AP broadcasting the Wi-Fi, or pinned to one. The interface's network must be
+AP broadcasting the Wi-Fi, or joining a set of them (#363; `wifi_ap_id`, the
+pin before it, is still accepted as a set of one). The interface's network must be
 one of the Wi-Fi's networks; nothing is rewritten behind the user."""
 
 import pytest
@@ -39,10 +40,10 @@ def _port1(api, sw):
 def test_any_ap_and_pinned_show_on_every_read_model(api, air):
     r = _put(api, air["wlan"]["id"], wifi_id=air["wifi"]["id"])
     assert r.status_code == 200, r.text
-    assert (r.json()["wifi_id"], r.json()["wifi_ap_id"]) == (air["wifi"]["id"], None)
+    assert (r.json()["wifi_id"], r.json()["wifi_ap_ids"]) == (air["wifi"]["id"], [])
 
     host = {h["hostname"]: h for h in api.c.get("/api/hosts/overview").json()}["laptop-01"]
-    assert host["interfaces"][0]["wifi"] == {"wifi_id": air["wifi"]["id"], "ssid": "home-wifi", "ap_id": None, "ap_name": None}
+    assert host["interfaces"][0]["wifi"] == {"wifi_id": air["wifi"]["id"], "ssid": "home-wifi", "aps": []}
     assert host["interfaces"][0]["cabled_to"] is None
 
     aps = {a["name"]: a for a in api.c.get("/api/appliances/overview").json()}
@@ -59,7 +60,7 @@ def test_any_ap_and_pinned_show_on_every_read_model(api, air):
     assert aps["ap-garden"]["wifi_clients"] == []
 
     wifi = {w["wifi_id"]: w for w in api.c.get("/api/wifis/overview").json()}[air["wifi"]["id"]]
-    assert [(c["hostname"], c["interface"], c["ap_name"]) for c in wifi["clients"]] == [("laptop-01", "wlan0", "ap-hall")]
+    assert [(c["hostname"], c["interface"], [a["name"] for a in c["aps"]]) for c in wifi["clients"]] == [("laptop-01", "wlan0", ["ap-hall"])]
 
     # null disconnects
     assert _put(api, air["wlan"]["id"], wifi_id=None, wifi_ap_id=None).status_code == 200
@@ -128,14 +129,14 @@ def test_nothing_is_rewritten_behind_the_user(api, air):
     # deleting the AP leaves the client on "any AP"
     assert api.c.delete(f"/api/appliances/{hall}").status_code == 200
     row = api.c.get(f"/api/interfaces/{air['wlan']['id']}").json()
-    assert (row["wifi_id"], row["wifi_ap_id"]) == (air["wifi"]["id"], None)
+    assert (row["wifi_id"], row["wifi_ap_ids"]) == (air["wifi"]["id"], [])
 
 
 def test_deleting_the_wifi_drops_the_connection(api, air):
     assert _put(api, air["wlan"]["id"], wifi_id=air["wifi"]["id"], wifi_ap_id=air["aps"]["ap-hall"]["id"]).status_code == 200
     assert api.c.delete(f"/api/wifis/{air['wifi']['id']}").status_code == 200
     row = api.c.get(f"/api/interfaces/{air['wlan']['id']}").json()
-    assert (row["wifi_id"], row["wifi_ap_id"]) == (None, None)
+    assert (row["wifi_id"], row["wifi_ap_ids"]) == (None, [])
 
 
 def test_round_trip_keeps_the_connection(api, air, make_client):
@@ -152,14 +153,14 @@ def test_round_trip_keeps_the_connection(api, air, make_client):
     assert r.status_code == 200, r.text
     host = {h["hostname"]: h for h in other.get("/api/hosts/overview").json()}["laptop-01"]
     wifi = {i["name"]: i["wifi"] for i in host["interfaces"]}
-    assert (wifi["wlan0"]["ssid"], wifi["wlan0"]["ap_name"]) == ("home-wifi", "ap-hall")
-    assert (wifi["wlan1"]["ssid"], wifi["wlan1"]["ap_id"]) == ("home-wifi", None)
+    assert (wifi["wlan0"]["ssid"], [a["name"] for a in wifi["wlan0"]["aps"]]) == ("home-wifi", ["ap-hall"])
+    assert (wifi["wlan1"]["ssid"], wifi["wlan1"]["aps"]) == ("home-wifi", [])
 
     # a document breaking a rule is refused whole
     bad = dict(doc)
     bad["interfaces"] = [dict(i) for i in doc["interfaces"]]
     w0 = next(i for i in bad["interfaces"] if i["name"] == "wlan0")
-    w0["wifi_ap_ref"] = next(a["_ref"] for a in doc["appliances"] if a["name"] == "ap-guest")
+    w0["wifi_ap_refs"] = [next(a["_ref"] for a in doc["appliances"] if a["name"] == "ap-guest")]
     assert other.post("/api/import", json=bad).status_code == 422
 
 
@@ -186,3 +187,55 @@ def test_an_ap_carries_the_wifi_only_on_its_own_site(api, air):
     assert api.c.put(f"/api/networks/{air['net']['id']}", json={"site_id": other["id"]}).status_code == 409
     # an AP with no pinned client moves freely
     assert api.c.put(f"/api/appliances/{air['aps']['ap-garden']['id']}", json={"site_id": other["id"]}).status_code == 200
+
+
+def test_a_set_of_aps(api, air):
+    """#363: a device that only ever joins some of a site's APs records them."""
+    hall, garden = air["aps"]["ap-hall"]["id"], air["aps"]["ap-garden"]["id"]
+    r = _put(api, air["wlan"]["id"], wifi_id=air["wifi"]["id"], wifi_ap_ids=[hall, garden])
+    assert r.status_code == 200, r.text
+    assert sorted(r.json()["wifi_ap_ids"]) == sorted([hall, garden])
+    # every AP of the set lists it as its own; the host reads both by name
+    aps = {a["name"]: a for a in api.c.get("/api/appliances/overview").json()}
+    assert [(c["hostname"], c["pinned"]) for c in aps["ap-hall"]["wifi_clients"]] == [("laptop-01", True)]
+    assert [(c["hostname"], c["pinned"]) for c in aps["ap-garden"]["wifi_clients"]] == [("laptop-01", True)]
+    host = {h["hostname"]: h for h in api.c.get("/api/hosts/overview").json()}["laptop-01"]
+    assert [a["name"] for a in host["interfaces"][0]["wifi"]["aps"]] == ["ap-garden", "ap-hall"]
+    # each AP is checked: one not broadcasting it refuses the whole set
+    assert _put(api, air["wlan"]["id"], wifi_ap_ids=[hall, air["aps"]["ap-guest"]["id"]]).status_code == 422
+    # an edit that doesn't name the set keeps it
+    assert _put(api, air["wlan"]["id"], mac="aa:bb:cc:00:11:22").status_code == 200
+    assert len(api.c.get(f"/api/interfaces/{air['wlan']['id']}").json()["wifi_ap_ids"]) == 2
+    # deleting one AP shrinks the set; the other still holds it
+    assert api.c.delete(f"/api/appliances/{hall}").status_code == 200
+    assert api.c.get(f"/api/interfaces/{air['wlan']['id']}").json()["wifi_ap_ids"] == [garden]
+    assert api.c.put(f"/api/appliances/{garden}", json={"wifi_ids": [air["other_wifi"]["id"]]}).status_code == 409
+    # disconnecting drops the set with the Wi-Fi
+    assert _put(api, air["wlan"]["id"], wifi_id=None).status_code == 200
+    assert api.c.get(f"/api/interfaces/{air['wlan']['id']}").json()["wifi_ap_ids"] == []
+
+
+def test_a_set_round_trips_and_an_old_document_still_imports(api, air, make_client):
+    from tests.conftest import login, register
+
+    hall, garden = air["aps"]["ap-hall"]["id"], air["aps"]["ap-garden"]["id"]
+    assert _put(api, air["wlan"]["id"], wifi_id=air["wifi"]["id"], wifi_ap_ids=[hall, garden]).status_code == 200
+    doc = api.c.get("/api/export").json()
+    other = make_client()
+    register(other, "dave")
+    login(other, "dave")
+    assert other.post("/api/import", json=doc).status_code == 200
+    host = {h["hostname"]: h for h in other.get("/api/hosts/overview").json()}["laptop-01"]
+    assert [a["name"] for a in host["interfaces"][0]["wifi"]["aps"]] == ["ap-garden", "ap-hall"]
+
+    # a document written before #363 names one AP in `wifi_ap_ref`
+    old = dict(doc)
+    old["interfaces"] = [dict(i) for i in doc["interfaces"]]
+    w0 = next(i for i in old["interfaces"] if i["name"] == "wlan0")
+    w0["wifi_ap_ref"] = w0.pop("wifi_ap_refs")[0]
+    third = make_client()
+    register(third, "erin")
+    login(third, "erin")
+    assert third.post("/api/import", json=old).status_code == 200
+    host = {h["hostname"]: h for h in third.get("/api/hosts/overview").json()}["laptop-01"]
+    assert len(host["interfaces"][0]["wifi"]["aps"]) == 1
