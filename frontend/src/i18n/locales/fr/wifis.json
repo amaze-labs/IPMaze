@@ -101,7 +101,7 @@
     "mgmt": "· admin <mono>{{ip}}</mono>",
     "noAps": "Aucun point d'accès enregistré ne diffuse {{ssid}}. Coche-le sur l'AP dans Équipements.",
     "clients": "Clients",
-    "pinnedTo": "épinglé à <link>{{ap}}</link>",
+    "pinnedTo": "épinglé à <anchor>{{ap}}</anchor>",
     "anyAp": "n'importe quel AP",
     "noClients": "Aucun client enregistré. Connecte l'interface d'un hôte sur l'un de ses réseaux depuis la page de l'hôte.",
     "delete": {

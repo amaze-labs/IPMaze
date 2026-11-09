@@ -101,7 +101,7 @@
     "mgmt": "· gestión <mono>{{ip}}</mono>",
     "noAps": "Ningún punto de acceso registrado emite {{ssid}}. Márcala en el AP en Equipos.",
     "clients": "Clientes",
-    "pinnedTo": "fijado a <link>{{ap}}</link>",
+    "pinnedTo": "fijado a <anchor>{{ap}}</anchor>",
     "anyAp": "cualquier AP",
     "noClients": "Ningún cliente registrado. Conecta la interfaz de un host en una de sus redes desde la página del host.",
     "delete": {

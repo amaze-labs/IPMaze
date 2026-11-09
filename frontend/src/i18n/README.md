@@ -15,6 +15,9 @@ files; a key they lack shows the English text.
 - Counts use i18next plurals: `t("common:counts.hosts", { count })` with `hosts_one` / `hosts_other`
   (each language adds the forms it needs). Never build a plural by adding an `s`.
 - A sentence with markup inside (a mono span, a link) is one `<Trans>` with components, not pieces.
+  Never name a component after a void HTML element (`link`, `br`, `img`, `input`, …): the parser closes
+  it at once and the text falls outside it (#366) — a link is `<anchor>`. `scripts/check-i18n-tags.mjs`
+  (run by `npm run build`) fails on one.
 - Numbers and dates: `n.toLocaleString(locale())`, `new Intl.DateTimeFormat(locale(), …)` — `locale()` from `@/i18n`.
 - Not translated: identifiers and recorded data (hostnames, CIDRs, MACs, names the user typed), the
   API's `detail` messages (the SPA translates the error `code` instead, `api/client.ts`), and the terms in the glossary marked "as is".

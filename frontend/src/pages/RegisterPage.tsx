@@ -241,7 +241,7 @@ export function RegisterPage() {
           t={t}
           i18nKey="register.haveAccount"
           components={{
-            link: (
+            anchor: (
               <Link
                 to="/login"
                 className="text-link hover:underline font-medium transition-colors"
