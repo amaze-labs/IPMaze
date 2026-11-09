@@ -45,6 +45,8 @@ CLOSED_SETS: dict[str, tuple[str, str]] = {
     "ALLOWED_BOND_MODES": ("bonds", "mode"),
     "ALLOWED_PANEL_ORDERS": ("panel_blocks", "order"),
     "ALLOWED_PANEL_ALIGNS": ("panel_blocks", "align"),
+    "ALLOWED_UPLINK_KINDS": ("uplinks", "kind"),
+    "ALLOWED_UPLINK_ROLES": ("uplinks", "role"),
 }
 CLOSED_SETS_EXEMPT: dict[str, str] = {
     "ALLOWED_BANDS": "a label: nothing behaves differently per band",

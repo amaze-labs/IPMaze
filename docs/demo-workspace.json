@@ -3820,7 +3820,10 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": "w_1",
-      "wifi_ap_refs": ["ap_2", "ap_3"]
+      "wifi_ap_refs": [
+        "ap_2",
+        "ap_3"
+      ]
     },
     {
       "_ref": "if_103",
@@ -4450,7 +4453,9 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": "w_1",
-      "wifi_ap_refs": ["ap_3"]
+      "wifi_ap_refs": [
+        "ap_3"
+      ]
     },
     {
       "_ref": "if_148",
@@ -4875,6 +4880,14 @@
             "order": "columns",
             "align": null,
             "gap_after": true
+          },
+          {
+            "first": 7,
+            "last": 8,
+            "rows": 1,
+            "order": "columns",
+            "align": null,
+            "gap_after": false
           }
         ]
       }
@@ -4971,6 +4984,14 @@
             "order": "columns",
             "align": null,
             "gap_after": true
+          },
+          {
+            "first": 6,
+            "last": 7,
+            "rows": 1,
+            "order": "columns",
+            "align": null,
+            "gap_after": false
           }
         ]
       }
@@ -5049,6 +5070,14 @@
             "order": "columns",
             "align": null,
             "gap_after": true
+          },
+          {
+            "first": 7,
+            "last": 7,
+            "rows": 1,
+            "order": "columns",
+            "align": null,
+            "gap_after": false
           }
         ]
       }
@@ -5219,28 +5248,28 @@
     },
     {
       "_ref": "port_6",
-      "appliance_ref": "ap_1",
-      "number": 1,
-      "label": null,
-      "speed": "1G",
-      "media": "RJ45",
-      "poe": true,
-      "role": "access"
+      "appliance_ref": "ap_0",
+      "number": 7,
+      "label": "LTE",
+      "speed": null,
+      "media": "LTE",
+      "poe": false,
+      "role": "wan"
     },
     {
       "_ref": "port_7",
-      "appliance_ref": "ap_1",
-      "number": 2,
-      "label": null,
+      "appliance_ref": "ap_0",
+      "number": 8,
+      "label": "Sat",
       "speed": "1G",
       "media": "RJ45",
-      "poe": true,
-      "role": "access"
+      "poe": false,
+      "role": "wan"
     },
     {
       "_ref": "port_8",
       "appliance_ref": "ap_1",
-      "number": 3,
+      "number": 1,
       "label": null,
       "speed": "1G",
       "media": "RJ45",
@@ -5250,7 +5279,7 @@
     {
       "_ref": "port_9",
       "appliance_ref": "ap_1",
-      "number": 4,
+      "number": 2,
       "label": null,
       "speed": "1G",
       "media": "RJ45",
@@ -5260,7 +5289,7 @@
     {
       "_ref": "port_10",
       "appliance_ref": "ap_1",
-      "number": 5,
+      "number": 3,
       "label": null,
       "speed": "1G",
       "media": "RJ45",
@@ -5270,7 +5299,7 @@
     {
       "_ref": "port_11",
       "appliance_ref": "ap_1",
-      "number": 6,
+      "number": 4,
       "label": null,
       "speed": "1G",
       "media": "RJ45",
@@ -5280,7 +5309,7 @@
     {
       "_ref": "port_12",
       "appliance_ref": "ap_1",
-      "number": 7,
+      "number": 5,
       "label": null,
       "speed": "1G",
       "media": "RJ45",
@@ -5290,7 +5319,7 @@
     {
       "_ref": "port_13",
       "appliance_ref": "ap_1",
-      "number": 8,
+      "number": 6,
       "label": null,
       "speed": "1G",
       "media": "RJ45",
@@ -5300,7 +5329,7 @@
     {
       "_ref": "port_14",
       "appliance_ref": "ap_1",
-      "number": 9,
+      "number": 7,
       "label": null,
       "speed": "1G",
       "media": "RJ45",
@@ -5310,7 +5339,7 @@
     {
       "_ref": "port_15",
       "appliance_ref": "ap_1",
-      "number": 10,
+      "number": 8,
       "label": null,
       "speed": "1G",
       "media": "RJ45",
@@ -5320,7 +5349,7 @@
     {
       "_ref": "port_16",
       "appliance_ref": "ap_1",
-      "number": 11,
+      "number": 9,
       "label": null,
       "speed": "1G",
       "media": "RJ45",
@@ -5330,7 +5359,7 @@
     {
       "_ref": "port_17",
       "appliance_ref": "ap_1",
-      "number": 12,
+      "number": 10,
       "label": null,
       "speed": "1G",
       "media": "RJ45",
@@ -5340,7 +5369,7 @@
     {
       "_ref": "port_18",
       "appliance_ref": "ap_1",
-      "number": 13,
+      "number": 11,
       "label": null,
       "speed": "1G",
       "media": "RJ45",
@@ -5350,7 +5379,7 @@
     {
       "_ref": "port_19",
       "appliance_ref": "ap_1",
-      "number": 14,
+      "number": 12,
       "label": null,
       "speed": "1G",
       "media": "RJ45",
@@ -5360,7 +5389,7 @@
     {
       "_ref": "port_20",
       "appliance_ref": "ap_1",
-      "number": 15,
+      "number": 13,
       "label": null,
       "speed": "1G",
       "media": "RJ45",
@@ -5370,7 +5399,7 @@
     {
       "_ref": "port_21",
       "appliance_ref": "ap_1",
-      "number": 16,
+      "number": 14,
       "label": null,
       "speed": "1G",
       "media": "RJ45",
@@ -5380,7 +5409,7 @@
     {
       "_ref": "port_22",
       "appliance_ref": "ap_1",
-      "number": 17,
+      "number": 15,
       "label": null,
       "speed": "1G",
       "media": "RJ45",
@@ -5390,7 +5419,7 @@
     {
       "_ref": "port_23",
       "appliance_ref": "ap_1",
-      "number": 18,
+      "number": 16,
       "label": null,
       "speed": "1G",
       "media": "RJ45",
@@ -5400,7 +5429,7 @@
     {
       "_ref": "port_24",
       "appliance_ref": "ap_1",
-      "number": 19,
+      "number": 17,
       "label": null,
       "speed": "1G",
       "media": "RJ45",
@@ -5410,7 +5439,7 @@
     {
       "_ref": "port_25",
       "appliance_ref": "ap_1",
-      "number": 20,
+      "number": 18,
       "label": null,
       "speed": "1G",
       "media": "RJ45",
@@ -5420,7 +5449,7 @@
     {
       "_ref": "port_26",
       "appliance_ref": "ap_1",
-      "number": 21,
+      "number": 19,
       "label": null,
       "speed": "1G",
       "media": "RJ45",
@@ -5430,7 +5459,7 @@
     {
       "_ref": "port_27",
       "appliance_ref": "ap_1",
-      "number": 22,
+      "number": 20,
       "label": null,
       "speed": "1G",
       "media": "RJ45",
@@ -5440,7 +5469,7 @@
     {
       "_ref": "port_28",
       "appliance_ref": "ap_1",
-      "number": 23,
+      "number": 21,
       "label": null,
       "speed": "1G",
       "media": "RJ45",
@@ -5450,7 +5479,7 @@
     {
       "_ref": "port_29",
       "appliance_ref": "ap_1",
-      "number": 24,
+      "number": 22,
       "label": null,
       "speed": "1G",
       "media": "RJ45",
@@ -5460,6 +5489,26 @@
     {
       "_ref": "port_30",
       "appliance_ref": "ap_1",
+      "number": 23,
+      "label": null,
+      "speed": "1G",
+      "media": "RJ45",
+      "poe": true,
+      "role": "access"
+    },
+    {
+      "_ref": "port_31",
+      "appliance_ref": "ap_1",
+      "number": 24,
+      "label": null,
+      "speed": "1G",
+      "media": "RJ45",
+      "poe": true,
+      "role": "access"
+    },
+    {
+      "_ref": "port_32",
+      "appliance_ref": "ap_1",
       "number": 25,
       "label": "to gw-home",
       "speed": "10G",
@@ -5468,7 +5517,7 @@
       "role": "uplink"
     },
     {
-      "_ref": "port_31",
+      "_ref": "port_33",
       "appliance_ref": "ap_1",
       "number": 26,
       "label": null,
@@ -5478,7 +5527,7 @@
       "role": "access"
     },
     {
-      "_ref": "port_32",
+      "_ref": "port_34",
       "appliance_ref": "ap_1",
       "number": 27,
       "label": null,
@@ -5488,7 +5537,7 @@
       "role": "access"
     },
     {
-      "_ref": "port_33",
+      "_ref": "port_35",
       "appliance_ref": "ap_1",
       "number": 28,
       "label": null,
@@ -5498,7 +5547,7 @@
       "role": "access"
     },
     {
-      "_ref": "port_34",
+      "_ref": "port_36",
       "appliance_ref": "ap_2",
       "number": 0,
       "label": "Uplink",
@@ -5508,7 +5557,7 @@
       "role": "uplink"
     },
     {
-      "_ref": "port_35",
+      "_ref": "port_37",
       "appliance_ref": "ap_3",
       "number": 0,
       "label": "Uplink",
@@ -5518,7 +5567,7 @@
       "role": "uplink"
     },
     {
-      "_ref": "port_36",
+      "_ref": "port_38",
       "appliance_ref": "ap_4",
       "number": 1,
       "label": "WAN",
@@ -5528,29 +5577,9 @@
       "role": "wan"
     },
     {
-      "_ref": "port_37",
-      "appliance_ref": "ap_4",
-      "number": 2,
-      "label": null,
-      "speed": "1G",
-      "media": "RJ45",
-      "poe": false,
-      "role": "access"
-    },
-    {
-      "_ref": "port_38",
-      "appliance_ref": "ap_4",
-      "number": 3,
-      "label": null,
-      "speed": "1G",
-      "media": "RJ45",
-      "poe": false,
-      "role": "access"
-    },
-    {
       "_ref": "port_39",
       "appliance_ref": "ap_4",
-      "number": 4,
+      "number": 2,
       "label": null,
       "speed": "1G",
       "media": "RJ45",
@@ -5560,7 +5589,7 @@
     {
       "_ref": "port_40",
       "appliance_ref": "ap_4",
-      "number": 5,
+      "number": 3,
       "label": null,
       "speed": "1G",
       "media": "RJ45",
@@ -5569,48 +5598,48 @@
     },
     {
       "_ref": "port_41",
-      "appliance_ref": "ap_5",
-      "number": 1,
-      "label": null,
-      "speed": "1G",
-      "media": "RJ45",
-      "poe": true,
-      "role": "access"
-    },
-    {
-      "_ref": "port_42",
-      "appliance_ref": "ap_5",
-      "number": 2,
-      "label": null,
-      "speed": "1G",
-      "media": "RJ45",
-      "poe": true,
-      "role": "access"
-    },
-    {
-      "_ref": "port_43",
-      "appliance_ref": "ap_5",
-      "number": 3,
-      "label": null,
-      "speed": "1G",
-      "media": "RJ45",
-      "poe": true,
-      "role": "access"
-    },
-    {
-      "_ref": "port_44",
-      "appliance_ref": "ap_5",
+      "appliance_ref": "ap_4",
       "number": 4,
       "label": null,
       "speed": "1G",
       "media": "RJ45",
-      "poe": true,
+      "poe": false,
       "role": "access"
+    },
+    {
+      "_ref": "port_42",
+      "appliance_ref": "ap_4",
+      "number": 5,
+      "label": null,
+      "speed": "1G",
+      "media": "RJ45",
+      "poe": false,
+      "role": "access"
+    },
+    {
+      "_ref": "port_43",
+      "appliance_ref": "ap_4",
+      "number": 6,
+      "label": "WAN 2",
+      "speed": "1G",
+      "media": "RJ45",
+      "poe": false,
+      "role": "wan"
+    },
+    {
+      "_ref": "port_44",
+      "appliance_ref": "ap_4",
+      "number": 7,
+      "label": "5G",
+      "speed": null,
+      "media": "5G",
+      "poe": false,
+      "role": "wan"
     },
     {
       "_ref": "port_45",
       "appliance_ref": "ap_5",
-      "number": 5,
+      "number": 1,
       "label": null,
       "speed": "1G",
       "media": "RJ45",
@@ -5620,7 +5649,7 @@
     {
       "_ref": "port_46",
       "appliance_ref": "ap_5",
-      "number": 6,
+      "number": 2,
       "label": null,
       "speed": "1G",
       "media": "RJ45",
@@ -5630,7 +5659,7 @@
     {
       "_ref": "port_47",
       "appliance_ref": "ap_5",
-      "number": 7,
+      "number": 3,
       "label": null,
       "speed": "1G",
       "media": "RJ45",
@@ -5640,7 +5669,7 @@
     {
       "_ref": "port_48",
       "appliance_ref": "ap_5",
-      "number": 8,
+      "number": 4,
       "label": null,
       "speed": "1G",
       "media": "RJ45",
@@ -5649,6 +5678,46 @@
     },
     {
       "_ref": "port_49",
+      "appliance_ref": "ap_5",
+      "number": 5,
+      "label": null,
+      "speed": "1G",
+      "media": "RJ45",
+      "poe": true,
+      "role": "access"
+    },
+    {
+      "_ref": "port_50",
+      "appliance_ref": "ap_5",
+      "number": 6,
+      "label": null,
+      "speed": "1G",
+      "media": "RJ45",
+      "poe": true,
+      "role": "access"
+    },
+    {
+      "_ref": "port_51",
+      "appliance_ref": "ap_5",
+      "number": 7,
+      "label": null,
+      "speed": "1G",
+      "media": "RJ45",
+      "poe": true,
+      "role": "access"
+    },
+    {
+      "_ref": "port_52",
+      "appliance_ref": "ap_5",
+      "number": 8,
+      "label": null,
+      "speed": "1G",
+      "media": "RJ45",
+      "poe": true,
+      "role": "access"
+    },
+    {
+      "_ref": "port_53",
       "appliance_ref": "ap_6",
       "number": 0,
       "label": "Uplink",
@@ -5658,7 +5727,7 @@
       "role": "uplink"
     },
     {
-      "_ref": "port_50",
+      "_ref": "port_54",
       "appliance_ref": "ap_7",
       "number": 1,
       "label": "WAN",
@@ -5668,109 +5737,69 @@
       "role": "wan"
     },
     {
-      "_ref": "port_51",
+      "_ref": "port_55",
       "appliance_ref": "ap_7",
       "number": 2,
       "label": null,
       "speed": "10G",
       "media": "SFP+",
-      "poe": false,
-      "role": "access"
-    },
-    {
-      "_ref": "port_52",
-      "appliance_ref": "ap_7",
-      "number": 3,
-      "label": null,
-      "speed": "1G",
-      "media": "RJ45",
-      "poe": false,
-      "role": "access"
-    },
-    {
-      "_ref": "port_53",
-      "appliance_ref": "ap_7",
-      "number": 4,
-      "label": null,
-      "speed": "1G",
-      "media": "RJ45",
-      "poe": false,
-      "role": "access"
-    },
-    {
-      "_ref": "port_54",
-      "appliance_ref": "ap_7",
-      "number": 5,
-      "label": null,
-      "speed": "1G",
-      "media": "RJ45",
-      "poe": false,
-      "role": "access"
-    },
-    {
-      "_ref": "port_55",
-      "appliance_ref": "ap_7",
-      "number": 6,
-      "label": null,
-      "speed": "1G",
-      "media": "RJ45",
       "poe": false,
       "role": "access"
     },
     {
       "_ref": "port_56",
-      "appliance_ref": "ap_8",
-      "number": 1,
+      "appliance_ref": "ap_7",
+      "number": 3,
       "label": null,
-      "speed": "10G",
-      "media": "SFP+",
+      "speed": "1G",
+      "media": "RJ45",
       "poe": false,
       "role": "access"
     },
     {
       "_ref": "port_57",
-      "appliance_ref": "ap_8",
-      "number": 2,
+      "appliance_ref": "ap_7",
+      "number": 4,
       "label": null,
-      "speed": "10G",
-      "media": "SFP+",
+      "speed": "1G",
+      "media": "RJ45",
       "poe": false,
       "role": "access"
     },
     {
       "_ref": "port_58",
-      "appliance_ref": "ap_8",
-      "number": 3,
+      "appliance_ref": "ap_7",
+      "number": 5,
       "label": null,
-      "speed": "10G",
-      "media": "SFP+",
+      "speed": "1G",
+      "media": "RJ45",
       "poe": false,
       "role": "access"
     },
     {
       "_ref": "port_59",
-      "appliance_ref": "ap_8",
-      "number": 4,
+      "appliance_ref": "ap_7",
+      "number": 6,
       "label": null,
-      "speed": "10G",
-      "media": "SFP+",
+      "speed": "1G",
+      "media": "RJ45",
       "poe": false,
       "role": "access"
     },
     {
       "_ref": "port_60",
-      "appliance_ref": "ap_8",
-      "number": 5,
-      "label": null,
-      "speed": "10G",
-      "media": "SFP+",
+      "appliance_ref": "ap_7",
+      "number": 7,
+      "label": "WAN 2",
+      "speed": "1G",
+      "media": "RJ45",
       "poe": false,
-      "role": "access"
+      "role": "wan"
     },
     {
       "_ref": "port_61",
       "appliance_ref": "ap_8",
-      "number": 6,
+      "number": 1,
       "label": null,
       "speed": "10G",
       "media": "SFP+",
@@ -5780,7 +5809,7 @@
     {
       "_ref": "port_62",
       "appliance_ref": "ap_8",
-      "number": 7,
+      "number": 2,
       "label": null,
       "speed": "10G",
       "media": "SFP+",
@@ -5790,7 +5819,7 @@
     {
       "_ref": "port_63",
       "appliance_ref": "ap_8",
-      "number": 8,
+      "number": 3,
       "label": null,
       "speed": "10G",
       "media": "SFP+",
@@ -5800,7 +5829,7 @@
     {
       "_ref": "port_64",
       "appliance_ref": "ap_8",
-      "number": 9,
+      "number": 4,
       "label": null,
       "speed": "10G",
       "media": "SFP+",
@@ -5810,7 +5839,7 @@
     {
       "_ref": "port_65",
       "appliance_ref": "ap_8",
-      "number": 10,
+      "number": 5,
       "label": null,
       "speed": "10G",
       "media": "SFP+",
@@ -5820,7 +5849,7 @@
     {
       "_ref": "port_66",
       "appliance_ref": "ap_8",
-      "number": 11,
+      "number": 6,
       "label": null,
       "speed": "10G",
       "media": "SFP+",
@@ -5830,7 +5859,7 @@
     {
       "_ref": "port_67",
       "appliance_ref": "ap_8",
-      "number": 12,
+      "number": 7,
       "label": null,
       "speed": "10G",
       "media": "SFP+",
@@ -5839,6 +5868,56 @@
     },
     {
       "_ref": "port_68",
+      "appliance_ref": "ap_8",
+      "number": 8,
+      "label": null,
+      "speed": "10G",
+      "media": "SFP+",
+      "poe": false,
+      "role": "access"
+    },
+    {
+      "_ref": "port_69",
+      "appliance_ref": "ap_8",
+      "number": 9,
+      "label": null,
+      "speed": "10G",
+      "media": "SFP+",
+      "poe": false,
+      "role": "access"
+    },
+    {
+      "_ref": "port_70",
+      "appliance_ref": "ap_8",
+      "number": 10,
+      "label": null,
+      "speed": "10G",
+      "media": "SFP+",
+      "poe": false,
+      "role": "access"
+    },
+    {
+      "_ref": "port_71",
+      "appliance_ref": "ap_8",
+      "number": 11,
+      "label": null,
+      "speed": "10G",
+      "media": "SFP+",
+      "poe": false,
+      "role": "access"
+    },
+    {
+      "_ref": "port_72",
+      "appliance_ref": "ap_8",
+      "number": 12,
+      "label": null,
+      "speed": "10G",
+      "media": "SFP+",
+      "poe": false,
+      "role": "access"
+    },
+    {
+      "_ref": "port_73",
       "appliance_ref": "ap_9",
       "number": 1,
       "label": "MGMT",
@@ -5848,7 +5927,7 @@
       "role": "mgmt"
     },
     {
-      "_ref": "port_69",
+      "_ref": "port_74",
       "appliance_ref": "ap_9",
       "number": 2,
       "label": null,
@@ -5858,7 +5937,7 @@
       "role": "access"
     },
     {
-      "_ref": "port_70",
+      "_ref": "port_75",
       "appliance_ref": "ap_9",
       "number": 3,
       "label": null,
@@ -5868,7 +5947,7 @@
       "role": "access"
     },
     {
-      "_ref": "port_71",
+      "_ref": "port_76",
       "appliance_ref": "ap_9",
       "number": 4,
       "label": null,
@@ -5878,7 +5957,7 @@
       "role": "access"
     },
     {
-      "_ref": "port_72",
+      "_ref": "port_77",
       "appliance_ref": "ap_9",
       "number": 5,
       "label": "OOB",
@@ -5888,7 +5967,7 @@
       "role": "access"
     },
     {
-      "_ref": "port_73",
+      "_ref": "port_78",
       "appliance_ref": "ap_9",
       "number": 6,
       "label": null,
@@ -5898,7 +5977,7 @@
       "role": "access"
     },
     {
-      "_ref": "port_74",
+      "_ref": "port_79",
       "appliance_ref": "ap_9",
       "number": 7,
       "label": null,
@@ -5908,7 +5987,7 @@
       "role": "access"
     },
     {
-      "_ref": "port_75",
+      "_ref": "port_80",
       "appliance_ref": "ap_9",
       "number": 8,
       "label": null,
@@ -5918,7 +5997,7 @@
       "role": "access"
     },
     {
-      "_ref": "port_76",
+      "_ref": "port_81",
       "appliance_ref": "ap_9",
       "number": 9,
       "label": null,
@@ -5928,7 +6007,7 @@
       "role": "access"
     },
     {
-      "_ref": "port_77",
+      "_ref": "port_82",
       "appliance_ref": "ap_9",
       "number": 10,
       "label": null,
@@ -5938,7 +6017,7 @@
       "role": "access"
     },
     {
-      "_ref": "port_78",
+      "_ref": "port_83",
       "appliance_ref": "ap_9",
       "number": 11,
       "label": null,
@@ -5948,7 +6027,7 @@
       "role": "access"
     },
     {
-      "_ref": "port_79",
+      "_ref": "port_84",
       "appliance_ref": "ap_9",
       "number": 12,
       "label": null,
@@ -5958,7 +6037,7 @@
       "role": "uplink"
     },
     {
-      "_ref": "port_80",
+      "_ref": "port_85",
       "appliance_ref": "ap_9",
       "number": 13,
       "label": null,
@@ -5968,7 +6047,7 @@
       "role": "uplink"
     },
     {
-      "_ref": "port_81",
+      "_ref": "port_86",
       "appliance_ref": "ap_10",
       "number": 0,
       "label": "Uplink",
@@ -5978,232 +6057,306 @@
       "role": "uplink"
     }
   ],
+  "uplinks": [
+    {
+      "port_ref": "port_0",
+      "kind": "fiber",
+      "role": "primary",
+      "carrier": "Fibra Uno",
+      "public_address": "198.51.100.25",
+      "download_mbps": 1000.0,
+      "upload_mbps": 300.0
+    },
+    {
+      "port_ref": "port_6",
+      "kind": "cellular",
+      "role": "failover",
+      "carrier": "Mobile Co",
+      "public_address": null,
+      "download_mbps": 150.0,
+      "upload_mbps": 50.0
+    },
+    {
+      "port_ref": "port_7",
+      "kind": "satellite",
+      "role": "failover",
+      "carrier": "Sky Link",
+      "public_address": null,
+      "download_mbps": 220.0,
+      "upload_mbps": 25.0
+    },
+    {
+      "port_ref": "port_38",
+      "kind": "cable",
+      "role": "balanced",
+      "carrier": "Cable Net",
+      "public_address": "192.0.2.40",
+      "download_mbps": 500.0,
+      "upload_mbps": 50.0
+    },
+    {
+      "port_ref": "port_43",
+      "kind": "dsl",
+      "role": "balanced",
+      "carrier": "Copper Tel",
+      "public_address": "192.0.2.77",
+      "download_mbps": 100.0,
+      "upload_mbps": 20.0
+    },
+    {
+      "port_ref": "port_44",
+      "kind": "cellular",
+      "role": "failover",
+      "carrier": "Mobile Co",
+      "public_address": null,
+      "download_mbps": null,
+      "upload_mbps": null
+    },
+    {
+      "port_ref": "port_54",
+      "kind": "other",
+      "role": "primary",
+      "carrier": "Transit AS64500",
+      "public_address": "203.0.113.0/29",
+      "download_mbps": 10000.0,
+      "upload_mbps": 10000.0
+    },
+    {
+      "port_ref": "port_60",
+      "kind": "wireless",
+      "role": "failover",
+      "carrier": "Air Link",
+      "public_address": "203.0.113.130",
+      "download_mbps": 300.0,
+      "upload_mbps": 300.0
+    }
+  ],
   "appliance_links": [
     {
-      "port_ref": "port_30",
+      "port_ref": "port_32",
       "peer_port_ref": "port_4",
       "peer_interface_ref": null
     },
     {
-      "port_ref": "port_28",
-      "peer_port_ref": "port_34",
+      "port_ref": "port_30",
+      "peer_port_ref": "port_36",
       "peer_interface_ref": null
     },
     {
-      "port_ref": "port_29",
-      "peer_port_ref": "port_35",
-      "peer_interface_ref": null
-    },
-    {
-      "port_ref": "port_41",
+      "port_ref": "port_31",
       "peer_port_ref": "port_37",
       "peer_interface_ref": null
     },
     {
-      "port_ref": "port_48",
-      "peer_port_ref": "port_49",
+      "port_ref": "port_45",
+      "peer_port_ref": "port_39",
       "peer_interface_ref": null
     },
     {
-      "port_ref": "port_56",
-      "peer_port_ref": "port_51",
+      "port_ref": "port_52",
+      "peer_port_ref": "port_53",
       "peer_interface_ref": null
     },
     {
-      "port_ref": "port_6",
-      "peer_port_ref": null,
-      "peer_interface_ref": "if_0"
-    },
-    {
-      "port_ref": "port_18",
-      "peer_port_ref": null,
-      "peer_interface_ref": "if_2"
-    },
-    {
-      "port_ref": "port_7",
-      "peer_port_ref": null,
-      "peer_interface_ref": "if_3"
-    },
-    {
-      "port_ref": "port_19",
-      "peer_port_ref": null,
-      "peer_interface_ref": "if_5"
+      "port_ref": "port_61",
+      "peer_port_ref": "port_55",
+      "peer_interface_ref": null
     },
     {
       "port_ref": "port_8",
       "peer_port_ref": null,
-      "peer_interface_ref": "if_6"
+      "peer_interface_ref": "if_0"
     },
     {
       "port_ref": "port_20",
       "peer_port_ref": null,
-      "peer_interface_ref": "if_8"
-    },
-    {
-      "port_ref": "port_10",
-      "peer_port_ref": null,
-      "peer_interface_ref": "if_9"
-    },
-    {
-      "port_ref": "port_11",
-      "peer_port_ref": null,
-      "peer_interface_ref": "if_10"
-    },
-    {
-      "port_ref": "port_25",
-      "peer_port_ref": null,
-      "peer_interface_ref": "if_19"
-    },
-    {
-      "port_ref": "port_16",
-      "peer_port_ref": null,
-      "peer_interface_ref": "if_20"
-    },
-    {
-      "port_ref": "port_17",
-      "peer_port_ref": null,
-      "peer_interface_ref": "if_21"
-    },
-    {
-      "port_ref": "port_14",
-      "peer_port_ref": null,
-      "peer_interface_ref": "if_22"
-    },
-    {
-      "port_ref": "port_42",
-      "peer_port_ref": null,
-      "peer_interface_ref": "if_29"
-    },
-    {
-      "port_ref": "port_43",
-      "peer_port_ref": null,
-      "peer_interface_ref": "if_30"
-    },
-    {
-      "port_ref": "port_44",
-      "peer_port_ref": null,
-      "peer_interface_ref": "if_31"
-    },
-    {
-      "port_ref": "port_45",
-      "peer_port_ref": null,
-      "peer_interface_ref": "if_32"
-    },
-    {
-      "port_ref": "port_46",
-      "peer_port_ref": null,
-      "peer_interface_ref": "if_33"
-    },
-    {
-      "port_ref": "port_58",
-      "peer_port_ref": null,
-      "peer_interface_ref": "if_34"
-    },
-    {
-      "port_ref": "port_59",
-      "peer_port_ref": null,
-      "peer_interface_ref": "if_35"
-    },
-    {
-      "port_ref": "port_60",
-      "peer_port_ref": null,
-      "peer_interface_ref": "if_36"
-    },
-    {
-      "port_ref": "port_61",
-      "peer_port_ref": null,
-      "peer_interface_ref": "if_37"
+      "peer_interface_ref": "if_2"
     },
     {
       "port_ref": "port_9",
       "peer_port_ref": null,
-      "peer_interface_ref": "if_96"
-    },
-    {
-      "port_ref": "port_12",
-      "peer_port_ref": null,
-      "peer_interface_ref": "if_97"
-    },
-    {
-      "port_ref": "port_13",
-      "peer_port_ref": null,
-      "peer_interface_ref": "if_98"
-    },
-    {
-      "port_ref": "port_15",
-      "peer_port_ref": null,
-      "peer_interface_ref": "if_99"
+      "peer_interface_ref": "if_3"
     },
     {
       "port_ref": "port_21",
       "peer_port_ref": null,
-      "peer_interface_ref": "if_100"
+      "peer_interface_ref": "if_5"
+    },
+    {
+      "port_ref": "port_10",
+      "peer_port_ref": null,
+      "peer_interface_ref": "if_6"
     },
     {
       "port_ref": "port_22",
       "peer_port_ref": null,
-      "peer_interface_ref": "if_101"
+      "peer_interface_ref": "if_8"
+    },
+    {
+      "port_ref": "port_12",
+      "peer_port_ref": null,
+      "peer_interface_ref": "if_9"
+    },
+    {
+      "port_ref": "port_13",
+      "peer_port_ref": null,
+      "peer_interface_ref": "if_10"
+    },
+    {
+      "port_ref": "port_27",
+      "peer_port_ref": null,
+      "peer_interface_ref": "if_19"
+    },
+    {
+      "port_ref": "port_18",
+      "peer_port_ref": null,
+      "peer_interface_ref": "if_20"
+    },
+    {
+      "port_ref": "port_19",
+      "peer_port_ref": null,
+      "peer_interface_ref": "if_21"
+    },
+    {
+      "port_ref": "port_16",
+      "peer_port_ref": null,
+      "peer_interface_ref": "if_22"
+    },
+    {
+      "port_ref": "port_46",
+      "peer_port_ref": null,
+      "peer_interface_ref": "if_29"
     },
     {
       "port_ref": "port_47",
       "peer_port_ref": null,
-      "peer_interface_ref": "if_137"
+      "peer_interface_ref": "if_30"
     },
     {
-      "port_ref": "port_62",
+      "port_ref": "port_48",
       "peer_port_ref": null,
-      "peer_interface_ref": "if_138"
+      "peer_interface_ref": "if_31"
+    },
+    {
+      "port_ref": "port_49",
+      "peer_port_ref": null,
+      "peer_interface_ref": "if_32"
+    },
+    {
+      "port_ref": "port_50",
+      "peer_port_ref": null,
+      "peer_interface_ref": "if_33"
     },
     {
       "port_ref": "port_63",
       "peer_port_ref": null,
-      "peer_interface_ref": "if_139"
+      "peer_interface_ref": "if_34"
     },
     {
       "port_ref": "port_64",
       "peer_port_ref": null,
-      "peer_interface_ref": "if_140"
+      "peer_interface_ref": "if_35"
     },
     {
       "port_ref": "port_65",
       "peer_port_ref": null,
-      "peer_interface_ref": "if_141"
+      "peer_interface_ref": "if_36"
     },
     {
       "port_ref": "port_66",
       "peer_port_ref": null,
-      "peer_interface_ref": "if_142"
+      "peer_interface_ref": "if_37"
+    },
+    {
+      "port_ref": "port_11",
+      "peer_port_ref": null,
+      "peer_interface_ref": "if_96"
+    },
+    {
+      "port_ref": "port_14",
+      "peer_port_ref": null,
+      "peer_interface_ref": "if_97"
+    },
+    {
+      "port_ref": "port_15",
+      "peer_port_ref": null,
+      "peer_interface_ref": "if_98"
+    },
+    {
+      "port_ref": "port_17",
+      "peer_port_ref": null,
+      "peer_interface_ref": "if_99"
+    },
+    {
+      "port_ref": "port_23",
+      "peer_port_ref": null,
+      "peer_interface_ref": "if_100"
+    },
+    {
+      "port_ref": "port_24",
+      "peer_port_ref": null,
+      "peer_interface_ref": "if_101"
+    },
+    {
+      "port_ref": "port_51",
+      "peer_port_ref": null,
+      "peer_interface_ref": "if_137"
     },
     {
       "port_ref": "port_67",
       "peer_port_ref": null,
-      "peer_interface_ref": "if_143"
+      "peer_interface_ref": "if_138"
     },
     {
-      "port_ref": "port_73",
-      "peer_port_ref": "port_57",
-      "peer_interface_ref": null
+      "port_ref": "port_68",
+      "peer_port_ref": null,
+      "peer_interface_ref": "if_139"
     },
     {
       "port_ref": "port_69",
       "peer_port_ref": null,
-      "peer_interface_ref": "if_149"
+      "peer_interface_ref": "if_140"
     },
     {
       "port_ref": "port_70",
       "peer_port_ref": null,
+      "peer_interface_ref": "if_141"
+    },
+    {
+      "port_ref": "port_71",
+      "peer_port_ref": null,
+      "peer_interface_ref": "if_142"
+    },
+    {
+      "port_ref": "port_72",
+      "peer_port_ref": null,
+      "peer_interface_ref": "if_143"
+    },
+    {
+      "port_ref": "port_78",
+      "peer_port_ref": "port_62",
+      "peer_interface_ref": null
+    },
+    {
+      "port_ref": "port_74",
+      "peer_port_ref": null,
+      "peer_interface_ref": "if_149"
+    },
+    {
+      "port_ref": "port_75",
+      "peer_port_ref": null,
       "peer_interface_ref": "if_148"
     },
     {
-      "port_ref": "port_38",
-      "peer_port_ref": "port_81",
+      "port_ref": "port_40",
+      "peer_port_ref": "port_86",
       "peer_interface_ref": null
     }
   ],
   "host_links": [
     {
-      "interface_a_ref": "if_144",
-      "interface_b_ref": "if_145"
+      "interface_a_ref": "if_145",
+      "interface_b_ref": "if_144"
     }
   ],
   "interface_bridges": [
@@ -6488,8 +6641,8 @@
       "appliance_ref": "ap_1",
       "host_ref": null,
       "member_refs": [
-        "port_10",
-        "port_11"
+        "port_12",
+        "port_13"
       ],
       "interface_ref": null
     },
@@ -6500,8 +6653,8 @@
       "appliance_ref": "ap_9",
       "host_ref": null,
       "member_refs": [
-        "port_79",
-        "port_80"
+        "port_84",
+        "port_85"
       ],
       "interface_ref": null
     },

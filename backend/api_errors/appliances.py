@@ -6,6 +6,9 @@ ERRORS: dict[str, tuple[int | None, str]] = {
     "port_not_found": (404, "Port not found"),
     "ap_uplink_intrinsic": (409, "An access point's uplink is intrinsic — it goes away with the AP"),
     "wan_port_router_only": (422, "Only routers can have WAN ports"),
+    "uplink_needs_wan": (422, "Only a WAN port is on an Internet uplink"),
+    "uplink_not_found": (404, "This port has no uplink"),
+    "port_has_uplink": (409, "This port is on an Internet uplink: remove the uplink before it stops being a WAN port"),
     "wifi_ap_only": (422, "Only access points can broadcast Wi-Fi"),
     "wifi_ref_not_found": (404, "Wifi {wifi_id} not found"),
     # The template is the plural; for count == 1 the detail reads

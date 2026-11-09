@@ -64,6 +64,9 @@ from models import (
     InterfaceBase,
     InterfaceBridge,
     InterfaceWifiAp,
+    UPLINK_ROLE_DEFAULT,
+    Uplink,
+    UplinkWrite,
     IpReservation,
     IpReservationBase,
     Label,
@@ -400,6 +403,26 @@ class AppliancePortIn(BaseModel):
     role: str = "access"
 
 
+class UplinkIn(BaseModel):
+    """A WAN port's Internet line (#361); the API's rules, by `UplinkWrite`."""
+    model_config = _COMMON_CFG
+    # No `_ref` — leaf record, one per port.
+    port_ref: str
+    kind: str
+    role: str = UPLINK_ROLE_DEFAULT
+    carrier: Optional[str] = None
+    public_address: Optional[str] = None
+    download_mbps: Optional[float] = None
+    upload_mbps: Optional[float] = None
+
+    @model_validator(mode="after")
+    def _as_the_api(self):
+        clean = UplinkWrite.model_validate(self.model_dump(exclude={"port_ref"}))
+        for k, v in clean.model_dump().items():
+            object.__setattr__(self, k, v)
+        return self
+
+
 class ApplianceLinkIn(BaseModel):
     model_config = _COMMON_CFG
     # No `_ref` — links are leaf records. Exactly one peer (validated below).
@@ -467,6 +490,7 @@ class ImportPayload(BaseModel):
     appliances: List[ApplianceIn] = Field(default_factory=list, max_length=_IMPORT_LIST_MAX)
     appliance_ports: List[AppliancePortIn] = Field(default_factory=list, max_length=_IMPORT_LIST_MAX)
     appliance_links: List[ApplianceLinkIn] = Field(default_factory=list, max_length=_IMPORT_LIST_MAX)
+    uplinks: List[UplinkIn] = Field(default_factory=list, max_length=_IMPORT_LIST_MAX)
     host_links: List[HostLinkIn] = Field(default_factory=list, max_length=_IMPORT_LIST_MAX)
     interface_bridges: List[InterfaceBridgeIn] = Field(default_factory=list, max_length=_IMPORT_LIST_MAX)
     bonds: List[BondIn] = Field(default_factory=list, max_length=_IMPORT_LIST_MAX)
@@ -555,6 +579,9 @@ def export_all(
         scope_list(select(AppliancePort), AppliancePort, ctx).order_by(
             AppliancePort.created_at
         )
+    ).all()
+    uplinks = session.exec(
+        scope_list(select(Uplink), Uplink, ctx).order_by(Uplink.created_at)
     ).all()
     links = session.exec(
         scope_list(select(ApplianceLink), ApplianceLink, ctx).order_by(
@@ -874,6 +901,19 @@ def export_all(
             }
             for p in ports
         ],
+        "uplinks": [
+            {
+                "port_ref": port_ref[u.port_id],
+                "kind": u.kind,
+                "role": u.role,
+                "carrier": u.carrier,
+                "public_address": u.public_address,
+                "download_mbps": u.download_mbps,
+                "upload_mbps": u.upload_mbps,
+            }
+            for u in uplinks
+            if u.port_id in port_ref
+        ],
         "appliance_links": [
             {
                 "port_ref": port_ref.get(l.port_id),
@@ -1038,6 +1078,7 @@ _ROW_NOUNS = {
     "interface": "Interface", "vip": "VIP", "reservation": "Reservation",
     "site_vpn": "SiteVpn", "link": "Link", "host_link": "Host link",
     "interface_bridge": "Interface bridge", "overlay_route": "Overlay route",
+    "uplink": "Uplink",
 }
 
 
@@ -1641,6 +1682,18 @@ def import_all(
         ):
             raise api_error("import_wan_on_non_router", **_row("appliance_port", p.ref))
 
+    # Uplinks (#361): one per WAN port, as the API.
+    port_role_by_ref = {p.ref: p.role for p in payload.appliance_ports}
+    uplinked: set[str] = set()
+    for idx, u in enumerate(payload.uplinks):
+        if u.port_ref not in port_refs:
+            raise api_error("import_port_ref_not_found", **_row("uplink", index=idx), field="port_ref", ref=u.port_ref)
+        if port_role_by_ref.get(u.port_ref) != "wan":
+            raise api_error("import_uplink_port_not_wan", **_row("uplink", index=idx), ref=u.port_ref)
+        if u.port_ref in uplinked:
+            raise api_error("import_uplink_port_twice", **_row("uplink", index=idx), ref=u.port_ref)
+        uplinked.add(u.port_ref)
+
     for idx, lk in enumerate(payload.appliance_links):
         if lk.port_ref not in port_refs:
             raise api_error("import_port_ref_not_found", **_row("link", index=idx), field="port_ref", ref=lk.port_ref)
@@ -2226,6 +2279,9 @@ def import_all(
                 )
             )
     session.flush()
+
+    for u in payload.uplinks:
+        session.add(Uplink(tenant_id=tenant_id, **owner, port_id=port_uuid[u.port_ref], **u.model_dump(exclude={"port_ref"})))
 
     for lk in payload.appliance_links:
         row = ApplianceLink(

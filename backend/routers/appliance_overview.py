@@ -36,6 +36,8 @@ from models import (
     Network,
     NetworkAppliance,
     PanelLayout,
+    Uplink,
+    UplinkRead,
     Wifi,
 )
 from routers._iface_label import interface_label
@@ -100,6 +102,8 @@ class OverviewPort(BaseModel):
     created_at: datetime
     updated_at: datetime
     peer: Optional[PortPeer]
+    # A WAN port's Internet line (#361), when recorded.
+    uplink: Optional[UplinkRead] = None
 
 
 class WifiClient(BaseModel):
@@ -177,6 +181,10 @@ def read_appliances_overview(
         p.id: p
         for p in session.exec(scope_list(select(AppliancePort), AppliancePort, ctx)).all()
         if p.appliance_id in appliances
+    }
+    uplink_of = {
+        u.port_id: UplinkRead.model_validate(u, from_attributes=True)
+        for u in session.exec(scope_list(select(Uplink), Uplink, ctx)).all()
     }
 
     # A link is stored once, from `port_id`; either side may be ours.
@@ -355,6 +363,7 @@ def read_appliances_overview(
                         created_at=p.created_at,
                         updated_at=p.updated_at,
                         peer=_peer(p.id),
+                        uplink=uplink_of.get(p.id),
                     )
                     for p in own
                 ],

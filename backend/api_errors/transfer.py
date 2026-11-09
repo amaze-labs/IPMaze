@@ -87,4 +87,6 @@ ERRORS: dict[str, tuple[int | None, str]] = {
     "import_wifi_ap_not_ap": (422, "{label}: wifi_ap_ref '{ref}' is not an access point"),
     "import_wifi_ap_not_broadcasting": (422, "{label}: that access point does not broadcast this Wi-Fi"),
     "import_wifi_ap_other_site": (422, "{label}: that access point is on another site than its network"),
+    "import_uplink_port_not_wan": (422, "{label}: port_ref '{ref}' is not a WAN port"),
+    "import_uplink_port_twice": (422, "{label}: port_ref '{ref}' already has an uplink"),
 }

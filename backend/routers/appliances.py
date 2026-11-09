@@ -16,6 +16,7 @@ Cross-resource uniqueness:
     `port_id` and `peer_port_id` across rows" rule is enforced here.
 """
 
+from datetime import datetime, timezone
 from uuid import UUID
 
 from typing import Optional
@@ -50,6 +51,9 @@ from models import (
     assert_ip_in_subnet,
     find_ip_collision_in_network,
     port_combination_invalid,
+    Uplink,
+    UplinkRead,
+    UplinkWrite,
 )
 from routers._iface_wifi import interface_on_wifi, pinned_off_site, wifi_users_pinned
 from routers._mesh import refuse_mesh_network
@@ -547,14 +551,18 @@ def update_port(
     # The combination that will be stored (#295), checked only when the
     # update touches it: renaming a port whose stored combination predates
     # the rule must still work.
-    if {"speed", "media", "poe"} & data.keys():
+    if {"speed", "media", "poe", "role"} & data.keys():
         error = port_combination_invalid(
             data.get("speed", port.speed),
             data.get("media", port.media),
             data.get("poe", port.poe),
+            data.get("role", port.role),
         )
         if error:
             raise from_value_error(error)
+    # An uplink is a WAN port's (#361): it isn't dropped behind the user.
+    if data.get("role", port.role) != "wan" and session.exec(select(Uplink.id).where(Uplink.port_id == port.id)).first():
+        raise api_error("port_has_uplink")
 
     # Enforce per-appliance number uniqueness when the number changes.
     if "number" in data and data["number"] != port.number:
@@ -575,6 +583,63 @@ def update_port(
     session.commit()
     session.refresh(port)
     return port
+
+
+@router.put(
+    "/api/appliances/{appliance_id}/ports/{port_id}/uplink",
+    response_model=UplinkRead,
+    tags=["appliances"],
+)
+def set_port_uplink(
+    appliance_id: UUID,
+    port_id: UUID,
+    payload: UplinkWrite,
+    session: Session = Depends(get_session),
+    ctx: RequestContext = Depends(get_context),
+):
+    """Record the Internet line a WAN port is on (#361): its `kind`
+    (`fiber`, `dsl`, `cable`, `cellular`, `satellite`, `wireless`, `other`),
+    its `role` (`primary`, `failover`, `balanced`), the `carrier`, the
+    `public_address` (an IP or a subnet) and the subscription in Mbit/s.
+    Replaces the port's uplink whole; 422 unless the port is a WAN port."""
+    require_write(ctx)
+    a = scoped_get(session, NetworkAppliance, appliance_id, ctx, "appliance_not_found")
+    port = _scoped_port_of_appliance(session, a, port_id)
+    if port.role != "wan":
+        raise api_error("uplink_needs_wan")
+    row = session.exec(select(Uplink).where(Uplink.port_id == port.id)).first()
+    if row is None:
+        row = Uplink(**payload.model_dump(), port_id=port.id, tenant_id=ctx.tenant_id, **owner_fields(ctx))
+    else:
+        for key, value in payload.model_dump().items():
+            setattr(row, key, value)
+        row.updated_at = datetime.now(timezone.utc)
+    session.add(row)
+    session.commit()
+    session.refresh(row)
+    return row
+
+
+@router.delete(
+    "/api/appliances/{appliance_id}/ports/{port_id}/uplink",
+    tags=["appliances"],
+)
+def delete_port_uplink(
+    appliance_id: UUID,
+    port_id: UUID,
+    session: Session = Depends(get_session),
+    ctx: RequestContext = Depends(get_context),
+):
+    """Forget the Internet line of a WAN port (#361); the port stays."""
+    require_write(ctx)
+    a = scoped_get(session, NetworkAppliance, appliance_id, ctx, "appliance_not_found")
+    port = _scoped_port_of_appliance(session, a, port_id)
+    row = session.exec(select(Uplink).where(Uplink.port_id == port.id)).first()
+    if row is None:
+        raise api_error("uplink_not_found")
+    session.delete(row)
+    session.commit()
+    return {"message": "Uplink deleted"}
 
 
 @router.delete(
