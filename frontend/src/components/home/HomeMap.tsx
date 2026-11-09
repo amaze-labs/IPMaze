@@ -2,7 +2,9 @@
  * The Home's map of sites (#239): the same OpenFreeMap basemap as MiniMap,
  * but explorable (drag, zoom buttons, pinch, double-click — no scroll-wheel,
  * the page scrolls under it). A pin per site with its emoji, a solid line
- * per site VPN, a dashed one per overlay link. Nothing is coloured by state:
+ * per site VPN, a dashed one per overlay link — straight when clear, else an
+ * arc around the pins and lines in the way (#355, `lib/mapRoutes.ts`).
+ * Nothing is coloured by state:
  * the page shows what is recorded, not health we don't track.
  *
  * Sites close together stay readable (#339, rules in `lib/mapGroups.ts`):
@@ -44,6 +46,7 @@ import {
 import i18n, { locale } from "@/i18n";
 import type { SiteColor } from "@/api/schemas";
 import { siteColorVar } from "@/components/common/SiteBand";
+import { routeLinks } from "@/lib/mapRoutes";
 
 export interface MapSite {
   id: string;
@@ -298,7 +301,7 @@ export function HomeMap({ sites, vpns, overlays, hosts }: HomeMapProps) {
     const pills = outside.length
       ? edgePills(outside, { x: size.x / 2, y: size.y / 2, lat: centre.lat, lon: centre.lng }, { w: size.x, h: size.y }, 14, kmBetween)
       : [];
-    return { nodes, sides, taken, pills, outside: outside.length, w: size.x, h: size.y, phone: size.x < 640 };
+    return { nodes, items, sides, taken, pills, outside: outside.length, w: size.x, h: size.y, phone: size.x < 640 };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `moves` is the trigger: the map changed under it
   }, [map, moves, sites, byId]);
 
@@ -317,17 +320,42 @@ export function HomeMap({ sites, vpns, overlays, hosts }: HomeMapProps) {
       const key = a < b ? `${a}-${b}` : `${b}-${a}`;
       out.set(key, { a, b, links: [...(out.get(key)?.links ?? []), l] });
     }
-    return [...out.entries()].map(([key, j]) => ({
-      key,
-      ...j,
-      pts: [
-        [nodes[j.a].lat, nodes[j.a].lon],
-        [nodes[j.b].lat, nodes[j.b].lon],
-      ] as [number, number][],
-      px: layout ? Math.hypot(nodes[j.a].x - nodes[j.b].x, nodes[j.a].y - nodes[j.b].y) : Infinity,
-      mid: { x: (nodes[j.a].x + nodes[j.b].x) / 2, y: (nodes[j.a].y + nodes[j.b].y) / 2 },
-    }));
+    return [...out.entries()].map(([key, j]) => ({ key, ...j }));
   };
+  const vpnPairs = joined(vpns);
+  const overlayPairs = joined(overlays);
+  // Straight where that is clear, else an arc around the pins and the lines
+  // already drawn (#355): VPNs first, so they stay the straightest.
+  const routes = layout
+    ? routeLinks(
+        [...vpnPairs, ...overlayPairs],
+        layout.nodes.map((n, i) => ({ x: n.x, y: n.y, r: layout.items[i].r }))
+      )
+    : null;
+  const toLatLng = (p: { x: number; y: number }): [number, number] => {
+    const ll = map!.containerPointToLatLng([p.x, p.y]);
+    return [ll.lat, ll.lng];
+  };
+  const drawn = (j: { a: number; b: number }, k: number) => {
+    const route = routes?.[k];
+    const ends: [number, number][] = [
+      [nodes[j.a].lat, nodes[j.a].lon],
+      [nodes[j.b].lat, nodes[j.b].lon],
+    ];
+    if (!route || !map) {
+      return { pts: ends, px: Infinity, mid: { x: 0, y: 0 }, midLatLng: [(ends[0][0] + ends[1][0]) / 2, (ends[0][1] + ends[1][1]) / 2] as [number, number] };
+    }
+    // An arc keeps its real ends: the screen points only bend the middle.
+    const pts = route.bend === 0 ? ends : [ends[0], ...route.pts.slice(1, -1).map(toLatLng), ends[1]];
+    return {
+      pts,
+      px: Math.hypot(nodes[j.a].x - nodes[j.b].x, nodes[j.a].y - nodes[j.b].y),
+      mid: route.mid,
+      midLatLng: toLatLng(route.mid),
+    };
+  };
+  const vpnLines = vpnPairs.map((j, k) => ({ ...j, ...drawn(j, k) }));
+  const overlayLines = overlayPairs.map((j, k) => ({ ...j, ...drawn(j, vpnPairs.length + k) }));
   // A VPN label in full only on a line long enough for it AND where it covers
   // no marker, no site label and no VPN label drawn before it; else "VPN";
   // where even that covers something, no label (the line says it).
@@ -365,17 +393,16 @@ export function HomeMap({ sites, vpns, overlays, hosts }: HomeMapProps) {
         className="h-full w-full"
       >
         <MapLibreTileLayer styleUrl={isDark ? DARK_STYLE : LIGHT_STYLE} />
-        {joined(overlays).map((j) => (
+        {overlayLines.map((j) => (
           <Polyline
             key={`o-${j.key}`}
             positions={j.pts}
             pathOptions={{ className: "stroke-default-500", weight: 2, dashArray: "6 6", interactive: false }}
           />
         ))}
-        {joined(vpns).map((j) => {
-          // The label sits mid-line on screen, where the collision check put it.
-          const mid: L.LatLngExpression =
-            layout && map ? map.containerPointToLatLng([j.mid.x, j.mid.y]) : [(j.pts[0][0] + j.pts[1][0]) / 2, (j.pts[0][1] + j.pts[1][1]) / 2];
+        {vpnLines.map((j) => {
+          // The label sits halfway along the line, where the collision check put it.
+          const mid: L.LatLngExpression = j.midLatLng;
           const kind = vpnLabel(j.links.length === 1 ? (j.links[0].label ?? "") : "", j.links.length === 1 ? j.px : 0, j.mid);
           const full = kind === "full";
           const tip = j.links
