@@ -235,7 +235,8 @@ Two independent ways, use both:
   nothing changes. A shared workspace has the same panel in its own
   settings.
 
-An export holds everything the workspace records, Wi-Fi passwords included:
+An export holds everything the workspace records, Wi-Fi passwords included
+(encrypted, if the workspace [encrypts them](authentication.md#encrypted-wi-fi-passwords)):
 store it like a password.
 
 ## Health check and logs

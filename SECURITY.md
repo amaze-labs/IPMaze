@@ -39,6 +39,15 @@ These are deliberate and documented, not vulnerabilities:
   (Cache Storage, what the pages show, Wi-Fi passwords included). Signing
   out deletes it, and so does an expired session the next time IPMaze
   answers; on a shared computer, sign out.
+- Encrypted Wi-Fi passwords (opt-in, per workspace) are encrypted in the
+  browser with a passphrase the server never receives. They protect against
+  whoever reads the server — its database, dumps, backups, logs — not
+  against an operator who serves a modified web app to capture the
+  passphrase: that is the limit of any encryption done in a web page. The
+  server stores the key's salt and a verifier, so a weak passphrase can be
+  guessed offline from a copy of the database; the length policy and the
+  optional breach check are the mitigation. A lost passphrase is not
+  recoverable.
 - Registration is open until `REGISTRATION_ENABLED=false`; that is how the
   first account is created.
 - The interactive API documentation (`/docs`) is on until `DOCS_ENABLED=false`.

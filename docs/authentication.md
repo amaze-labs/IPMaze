@@ -219,3 +219,44 @@ The same page has the workspace's [service tokens](#api-tokens), its backup
 and restore, and an **audit log** of who changed what, kept for
 `AUDIT_RETENTION_DAYS` (90 days by default). A tenant can be converted back
 into its admin's personal workspace, if that one is empty.
+
+## Encrypted Wi-Fi passwords
+
+A workspace can keep its Wi-Fi passwords **end-to-end encrypted**, so that
+whoever runs the server — or reads its database, a dump or a backup — can't
+read them. It is meant for an instance you don't run yourself: you don't
+have to trust its operator with your Wi-Fi passwords.
+
+Switch it on from *Settings → Data → Wi-Fi passwords* (your personal
+workspace) or *Manage tenant → Wi-Fi passwords* (a shared one, admins only).
+You choose a **passphrase**, separate from your account password: the
+browser derives a key from it (Argon2id), encrypts every Wi-Fi password of
+the workspace with it (AES-256-GCM) and sends only the encrypted values. The
+passphrase itself never leaves the browser. It follows the same length rule
+as account passwords, and when `PASSWORD_BREACH_CHECK_ENABLED=true` the
+browser checks it against Have I Been Pwned itself (only the first five
+characters of its SHA-1 leave it, and never towards IPMaze).
+
+- It is **all or nothing**: while it is on, every Wi-Fi password of the
+  workspace is encrypted, and the API refuses one in clear (and the other way
+  round while it is off) — from the web app, a script or an import.
+- On the Wi-Fi pages, **Unlock credentials** asks the passphrase; the
+  passwords stay readable in that tab until you close it or press **Lock**.
+  While locked, a password shows as dots, the QR code is blurred, the printed
+  poster leaves both out, and the edit form keeps the stored password.
+- In a shared workspace, everyone who should read the passwords needs the
+  passphrase: give it to them outside IPMaze. A manager who knows it can add
+  and edit Wi-Fis; switching encryption on or off, changing the passphrase
+  and resetting are for admins, from the web app only (never an API token).
+- **A lost passphrase can't be recovered.** *Reset* is the way out: it
+  deletes every Wi-Fi password of the workspace and switches encryption off;
+  the Wi-Fis themselves stay.
+- An export carries the encrypted passwords and what the browser needs to
+  derive the key again; it restores only with the same passphrase.
+- The browser offers this encryption only on a secure page: HTTPS, or
+  `localhost`. On plain HTTP the buttons say so.
+
+What it does **not** protect against: an operator who changes the web app
+they serve you, to capture the passphrase as you type it — every web
+application that encrypts in the browser has this limit. A weak passphrase
+can also be guessed offline by whoever holds the database; pick a long one.
