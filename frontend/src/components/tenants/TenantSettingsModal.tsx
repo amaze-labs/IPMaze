@@ -9,6 +9,7 @@ import {
   Download,
   History,
   Key,
+  KeyRound,
   LogOut,
   Trash2,
   TriangleAlert,
@@ -63,6 +64,7 @@ import {
 } from "@/components/ui/fields";
 import { formatDate } from "@/lib/formatDate";
 import { ERROR_TOAST_MS } from "@/lib/mutationErrors";
+import { WifiVaultSection } from "@/components/wifis/WifiVaultSection";
 import {
   Modal,
   ModalBody,
@@ -71,16 +73,18 @@ import {
   ModalSection,
 } from "@/components/ui/Modal";
 
-// Tokens, Backup and Audit log are admin-only (the API refuses the rest).
+// Tokens, Backup, Wi-Fi passwords and Audit log are admin-only (the API
+// refuses the rest).
 const TABS = [
   { id: "general", icon: Building2 },
   { id: "members", icon: Users },
   { id: "tokens", icon: Key },
   { id: "backup", icon: Download },
+  { id: "wifi", icon: KeyRound },
   { id: "audit", icon: History },
   { id: "danger", icon: TriangleAlert },
 ] as const;
-const ADMIN_ONLY = new Set<string>(["tokens", "backup", "audit"]);
+const ADMIN_ONLY = new Set<string>(["tokens", "backup", "wifi", "audit"]);
 
 /**
  * A shared workspace's settings (#290), opened from the workspace switcher's
@@ -661,6 +665,11 @@ export function TenantSettingsModal({
                         tenantName={tenant.name}
                         onError={reportError}
                       />
+                    </SettingsPanel>
+                  )}
+                  {isAdmin && (
+                    <SettingsPanel id="wifi">
+                      <WifiVaultSection tenant={id} />
                     </SettingsPanel>
                   )}
                   {isAdmin && (

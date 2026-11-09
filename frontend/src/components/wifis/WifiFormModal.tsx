@@ -11,6 +11,8 @@ import {
   WIFI_SECURITY,
 } from "@/api/schemas";
 import { createWifi, updateWifi } from "@/api/endpoints/wifis";
+import { useWifiVault, type OpenWifi } from "@/auth/WifiVaultContext";
+import { encryptSecret } from "@/lib/wifiVault";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { useTenant } from "@/auth/TenantContext";
 import { Button } from "@/components/ui/Button";
@@ -28,7 +30,9 @@ import { copyToClipboard } from "@/lib/utils";
 interface WifiFormModalProps {
   isOpen: boolean;
   onClose: () => void;
-  wifi?: Wifi | null;
+  /** From `useOpenWifis` (#351): `sealed` = an encrypted password this tab
+   *  can't open, kept as stored unless the scope is unlocked. */
+  wifi?: OpenWifi | null;
   /** Fired with the freshly created Wi-Fi after a successful CREATE only. */
   onCreated?: (wifi: Wifi) => void;
 }
@@ -86,6 +90,12 @@ export function WifiFormModal({
   const queryClient = useQueryClient();
   const { canWrite } = useTenant();
   const isEdit = !!wifi;
+  // Encrypted scope (#351): the password is encrypted here, before it
+  // leaves the browser; while locked it can't be set nor shown.
+  const vault = useWifiVault();
+  const encrypted = !!vault.state?.enabled || !!wifi?.sealed;
+  const locked = encrypted && !vault.key;
+  const sealed = !!wifi?.sealed;
 
   const {
     control,
@@ -103,7 +113,8 @@ export function WifiFormModal({
   // network is the only shape without a scheme.
   const password = useWatch({ control, name: "password" });
   const security = useWatch({ control, name: "security" });
-  const hasPassword = !!password;
+  // A sealed password is still there, just not shown.
+  const hasPassword = !!password || sealed;
   useEffect(() => {
     if (!hasPassword) setValue("security", "", { shouldValidate: true });
   }, [hasPassword, setValue]);
@@ -129,8 +140,10 @@ export function WifiFormModal({
 
   const mutation = useMutation({
     mutationFn: async (values: FormValues) => {
-      const payload = buildPayload(values);
-      return isEdit ? updateWifi(wifi!.id, payload) : createWifi(payload);
+      const payload: Partial<WifiCreate> = buildPayload(values);
+      if (sealed) delete payload.password; // kept as stored
+      else if (encrypted && payload.password) payload.password = await encryptSecret(vault.key!, payload.password);
+      return isEdit ? updateWifi(wifi!.id, payload) : createWifi(payload as WifiCreate);
     },
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: ["wifis"] });
@@ -232,6 +245,7 @@ export function WifiFormModal({
                   rules={{
                     validate: (v, values) =>
                       !!v ||
+                      sealed ||
                       !values.security ||
                       t("form.passwordRequired"),
                   }}
@@ -243,6 +257,9 @@ export function WifiFormModal({
                         if (errors.security) void trigger("security");
                       }}
                       id="wifi-password"
+                      isDisabled={locked}
+                      placeholder={sealed ? "••••••••" : undefined}
+                      description={locked ? t(sealed ? "vault.lockedKeep" : "vault.lockedSet") : undefined}
                       type={showPw ? "text" : "password"}
                       aria-label={t("join.password")}
                       autoComplete="off"
@@ -299,7 +316,7 @@ export function WifiFormModal({
                     name="security"
                     rules={{
                       validate: (v, values) =>
-                        !values.password ||
+                        (!values.password && !sealed) ||
                         !!v ||
                         t("form.securityRequired"),
                     }}

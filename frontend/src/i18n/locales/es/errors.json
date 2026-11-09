@@ -340,5 +340,14 @@
   "wifi_security_invalid": "La seguridad debe ser {{allowed}}",
   "wifi_security_required": "La seguridad es obligatoria cuando hay una contraseña: elige una: {{allowed}}",
   "wifi_vm_interface": "La interfaz de una VM va por puente, no en una Wi-Fi",
-  "workspace_admin_browser_only": "La administración del espacio de trabajo requiere una sesión del navegador, no un token de API"
+  "workspace_admin_browser_only": "La administración del espacio de trabajo requiere una sesión del navegador, no un token de API",
+  "import_wifi_password_needs_vault": "{{label}}: una contraseña cifrada necesita el wifi_vault del documento",
+  "import_wifi_password_not_encrypted": "{{label}}: el documento cifra las contraseñas Wi-Fi, pero esta no está cifrada",
+  "wifi_password_must_be_encrypted": "En este espacio de trabajo las contraseñas Wi-Fi están cifradas: envía el valor cifrado",
+  "wifi_password_must_be_plain": "En este espacio de trabajo las contraseñas Wi-Fi no están cifradas: envía la contraseña misma",
+  "wifi_password_too_long": "La contraseña puede tener como máximo {{max_chars}} caracteres",
+  "wifi_secret_invalid": "No es una contraseña Wi-Fi cifrada válida",
+  "wifi_vault_kdf_invalid": "kdf debe ser uno de {{allowed}}",
+  "wifi_vault_not_enabled": "En este espacio de trabajo las contraseñas Wi-Fi no están cifradas",
+  "wifi_vault_stale": "Las contraseñas Wi-Fi han cambiado mientras tanto: recarga e inténtalo de nuevo"
 }

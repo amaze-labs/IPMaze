@@ -26,6 +26,7 @@ import { listSiteVpns } from "@/api/endpoints/siteVpns";
 import { getNavLinks } from "@/api/endpoints/ui";
 import { listVips } from "@/api/endpoints/vips";
 import { getWifi, getWifiOverview, listWifis, listWifisOverview } from "@/api/endpoints/wifis";
+import { getWifiVault } from "@/api/endpoints/wifiVault";
 import { filledAt, isShowingCopy, setFilledAt } from "@/api/offlineCache";
 
 const EVERY_MS = 30 * 60 * 1000;
@@ -60,7 +61,7 @@ async function prefetchWorkspace(stop: () => boolean): Promise<boolean> {
   const jobs: Job[] = [
     listSitesOverview, listWifisOverview, listNetworkUsage, listHosts, listClusters, listLabels, listAppliances,
     listVips, listInterfaces, () => listSiteVpns(), listHostLinks, () => listBonds(), listApplianceLinks,
-    listInterfaceBridges, getNavLinks, getAppVersion,
+    listInterfaceBridges, getNavLinks, getAppVersion, () => getWifiVault(),
     ...hosts.map((h) => () => getHostOverview(h.id)),
     ...sites.flatMap((s) => [
       () => getSiteOverview(s.id),

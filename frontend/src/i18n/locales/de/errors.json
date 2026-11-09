@@ -338,5 +338,14 @@
   "wifi_security_invalid": "Die Verschlüsselung muss {{allowed}} sein",
   "wifi_security_required": "Eine Verschlüsselung ist erforderlich, wenn ein Passwort gesetzt ist: wähle einen: {{allowed}}",
   "wifi_vm_interface": "Die Schnittstelle einer VM ist gebridget, nicht in einem Wi-Fi",
-  "workspace_admin_browser_only": "Die Verwaltung des Arbeitsbereichs erfordert eine Browser-Sitzung, kein API-Token"
+  "workspace_admin_browser_only": "Die Verwaltung des Arbeitsbereichs erfordert eine Browser-Sitzung, kein API-Token",
+  "import_wifi_password_needs_vault": "{{label}}: Ein verschlüsseltes Passwort braucht den wifi_vault des Dokuments",
+  "import_wifi_password_not_encrypted": "{{label}}: Das Dokument verschlüsselt Wi-Fi-Passwörter, dieses ist aber nicht verschlüsselt",
+  "wifi_password_must_be_encrypted": "Wi-Fi-Passwörter sind in diesem Arbeitsbereich verschlüsselt: Sende den verschlüsselten Wert",
+  "wifi_password_must_be_plain": "Wi-Fi-Passwörter sind in diesem Arbeitsbereich nicht verschlüsselt: Sende das Passwort selbst",
+  "wifi_password_too_long": "Das Passwort darf höchstens {{max_chars}} Zeichen haben",
+  "wifi_secret_invalid": "Kein gültiges verschlüsseltes Wi-Fi-Passwort",
+  "wifi_vault_kdf_invalid": "kdf muss eines von {{allowed}} sein",
+  "wifi_vault_not_enabled": "Wi-Fi-Passwörter sind in diesem Arbeitsbereich nicht verschlüsselt",
+  "wifi_vault_stale": "Die Wi-Fi-Passwörter haben sich inzwischen geändert: Lade neu und versuche es erneut"
 }

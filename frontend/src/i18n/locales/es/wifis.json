@@ -109,5 +109,45 @@
       "body": "Las redes asociadas conservan sus direcciones pero pierden el vínculo, y los AP que la emiten dejan de listarla. Esta acción no se puede deshacer.",
       "ok": "Eliminar Wi-Fi"
     }
+  },
+  "vault": {
+    "unlock": "Desbloquear credenciales",
+    "lock": "Bloquear",
+    "locked": "Bloqueada",
+    "unlockTitle": "Desbloquear credenciales",
+    "unlockContext": "Aquí las contraseñas Wi-Fi están cifradas de extremo a extremo",
+    "passphrase": "Frase de contraseña",
+    "unlockAction": "Desbloquear",
+    "wrongPassphrase": "Frase de contraseña incorrecta.",
+    "unlockHint": "La frase de contraseña se queda en esta pestaña: nunca se envía al servidor, y las contraseñas se vuelven a bloquear cuando cierras la pestaña.",
+    "insecure": "Las contraseñas cifradas necesitan una página segura (HTTPS o localhost): en HTTP simple el navegador no ofrece cifrado.",
+    "unlockToSee": "Cifrada — desbloquea las credenciales para verla",
+    "unlockToPrint": "Desbloquea las credenciales para imprimir el código QR y la contraseña",
+    "lockedKeep": "Cifrada — desbloquea las credenciales para cambiarla",
+    "lockedSet": "Aquí las contraseñas están cifradas — desbloquea las credenciales para poner una",
+    "settings": {
+      "title": "Contraseñas Wi-Fi",
+      "intro": "Cifra todas las contraseñas Wi-Fi de este espacio de trabajo con una frase de contraseña que solo tú conoces. El navegador las cifra antes de que salgan: quien gestiona el servidor, o lee su base de datos o sus copias de seguridad, no puede leerlas. Comparte la frase de contraseña con quien la necesite, fuera de IPMaze.",
+      "noRecovery": "Una frase de contraseña perdida no se puede recuperar: la única salida es restablecer, lo que borra las contraseñas (las Wi-Fi se quedan).",
+      "on": "Cifradas",
+      "onIntro": "Aquí cada contraseña Wi-Fi está cifrada con la frase de contraseña del espacio de trabajo. Para cambiarla o desactivar el cifrado necesitas la actual.",
+      "currentPassphrase": "Frase de contraseña actual",
+      "newPassphrase": "Nueva frase de contraseña",
+      "confirmPassphrase": "Confirmar frase de contraseña",
+      "match": "Las frases coinciden",
+      "enable": "Cifrar las contraseñas Wi-Fi",
+      "change": "Cambiar frase de contraseña",
+      "disable": "Desactivar el cifrado",
+      "reset": "Restablecer",
+      "resetTitle": "¿Restablecer el cifrado?",
+      "resetBody": "Se borran todas las contraseñas Wi-Fi de este espacio de trabajo y se desactiva el cifrado. Las Wi-Fi se quedan. Solo para una frase de contraseña perdida.",
+      "enabled_one": "Cifrada — {{count}} contraseña.",
+      "enabled_other": "Cifradas — {{count}} contraseñas.",
+      "changed": "Frase de contraseña cambiada.",
+      "disabled": "Cifrado desactivado: las contraseñas vuelven a estar en claro.",
+      "wasReset": "Cifrado restablecido: las contraseñas se han borrado.",
+      "wrongPassphrase": "La frase de contraseña actual es incorrecta.",
+      "breached": "Esta frase de contraseña aparece en una filtración de datos conocida: elige otra."
+    }
   }
 }

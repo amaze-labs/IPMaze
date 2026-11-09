@@ -2,7 +2,7 @@ import { QRCodeSVG } from "qrcode.react";
 import { Wifi as WifiIcon } from "lucide-react";
 import { Trans, useTranslation } from "react-i18next";
 
-import type { Wifi } from "@/api/schemas";
+import type { OpenWifi } from "@/auth/WifiVaultContext";
 import { CopyableValue } from "@/components/common/CopyableValue";
 import { Button } from "@/components/ui/Button";
 import { Modal, ModalBody, ModalFooter } from "@/components/ui/Modal";
@@ -16,7 +16,7 @@ import { eyebrow } from "@/components/common/Section";
  * aloud. A full-screen sheet on phones (the shared Modal), a centred card
  * from `sm` up.
  */
-export function WifiJoinSheet({ wifi, onClose }: { wifi: Wifi | null; onClose: () => void }) {
+export function WifiJoinSheet({ wifi, onClose }: { wifi: OpenWifi | null; onClose: () => void }) {
   const { t } = useTranslation(["wifis", "common"]);
   return (
     <Modal
@@ -31,14 +31,15 @@ export function WifiJoinSheet({ wifi, onClose }: { wifi: Wifi | null; onClose: (
         wifi && (
           <>
             <ModalBody className="grid gap-6 px-5 pb-5 pt-[calc(var(--safe-top)+3.5rem)] sm:grid-cols-[300px_minmax(0,1fr)] sm:gap-8 sm:p-8 sm:!pt-8">
-              <div className="mx-auto w-full max-w-[330px] self-start rounded-[22px] bg-white p-4 sm:mx-0">
+              <div className="mx-auto w-full max-w-[330px] self-start overflow-hidden rounded-[22px] bg-white p-4 sm:mx-0">
+                {/* Locked (#351): a blurred code that holds no password. */}
                 <QRCodeSVG
                   value={buildWifiQrPayload({ ssid: wifi.ssid, security: wifi.security, password: wifi.password })}
                   size={512}
                   level="M"
                   marginSize={0}
-                  className="h-auto w-full"
-                  aria-label={t("join.qr", { ssid: wifi.ssid })}
+                  className={wifi.sealed ? "h-auto w-full blur-md" : "h-auto w-full"}
+                  aria-label={wifi.sealed ? t("vault.unlockToSee") : t("join.qr", { ssid: wifi.ssid })}
                 />
               </div>
 
@@ -55,7 +56,12 @@ export function WifiJoinSheet({ wifi, onClose }: { wifi: Wifi | null; onClose: (
                 </div>
                 <div>
                   <p className={`mb-1 ${eyebrow}`}>{t("join.password")}</p>
-                  {wifi.password ? (
+                  {wifi.sealed ? (
+                    <p className="text-lg text-default-400">
+                      <span className="font-mono tracking-[0.2em]">••••••••</span>
+                      <span className="block text-sm">{t("vault.unlockToSee")}</span>
+                    </p>
+                  ) : wifi.password ? (
                     // The password copies itself, glyph after it (#205).
                     <CopyableValue value={wifi.password} kind="password" secret wrap glyphSize={18} className="hover:text-foreground">
                       <PasswordText

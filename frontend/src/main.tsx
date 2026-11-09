@@ -14,6 +14,7 @@ import { registerSW } from "virtual:pwa-register";
 import App from "./App";
 import { AuthProvider } from "./auth/AuthContext";
 import { TenantProvider } from "./auth/TenantContext";
+import { WifiVaultProvider } from "./auth/WifiVaultContext";
 import { ThemeProvider } from "./theme/ThemeContext";
 import { ErrorBoundary } from "./components/common/ErrorBoundary";
 import { mutationCache } from "./lib/mutationErrors";
@@ -106,9 +107,11 @@ void initI18n().finally(() => ReactDOM.createRoot(document.getElementById("root"
           <BrowserRouter>
             <AuthProvider>
               <TenantProvider>
-                <LanguageRoot>
-                  <App />
-                </LanguageRoot>
+                <WifiVaultProvider>
+                  <LanguageRoot>
+                    <App />
+                  </LanguageRoot>
+                </WifiVaultProvider>
                 <Toast.Provider placement="bottom end" />
               </TenantProvider>
             </AuthProvider>

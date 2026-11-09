@@ -1,21 +1,22 @@
 import { memo, useState, type MouseEvent } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { Link, useNavigate } from "react-router-dom";
-import { Check, Copy, LaptopMinimal, LockOpen, MapPin, Network as NetworkIcon, Pencil, QrCode, Router } from "lucide-react";
+import { Check, Copy, LaptopMinimal, Lock, LockOpen, MapPin, Network as NetworkIcon, Pencil, QrCode, Router } from "lucide-react";
 
-import type { Wifi, WifiOverview } from "@/api/schemas";
+import type { WifiOverview } from "@/api/schemas";
+import type { OpenWifi } from "@/auth/WifiVaultContext";
 import { card } from "@/components/common/Section";
 import { Button } from "@/components/ui/Button";
 import { cn, copyToClipboard } from "@/lib/utils";
 import { BandChips, SecurityChip } from "./parts";
 
 export interface WifiCardProps {
-  wifi: Wifi;
+  wifi: OpenWifi;
   /** Undefined while the overview loads, or if it failed. */
   overview: WifiOverview | undefined;
   canWrite: boolean;
-  onJoin: (wifi: Wifi) => void;
-  onEdit: (wifi: Wifi) => void;
+  onJoin: (wifi: OpenWifi) => void;
+  onEdit: (wifi: OpenWifi) => void;
 }
 
 const stop = (e: MouseEvent) => e.stopPropagation();
@@ -151,7 +152,12 @@ export const WifiCard = memo(function WifiCard({ wifi, overview, canWrite, onJoi
         >
           {t("card.showToJoin")}
         </Button>
-        {wifi.password ? (
+        {wifi.sealed ? (
+          // Encrypted and this tab is locked (#351): nothing to copy.
+          <Button size="sm" variant="outline" isDisabled startContent={<Lock size={13} />}>
+            {t("vault.locked")}
+          </Button>
+        ) : wifi.password ? (
           <Button size="sm" variant="outline" startContent={copied ? <Check size={13} /> : <Copy size={13} />} onPress={copy}>
             {copied ? t("common:actions.copied") : t("card.copyPassword")}
           </Button>

@@ -340,5 +340,14 @@
   "wifi_security_invalid": "La sicurezza deve essere {{allowed}}",
   "wifi_security_required": "Serve un tipo di sicurezza quando è impostata una password: scegline uno: {{allowed}}",
   "wifi_vm_interface": "L'interfaccia di una VM è in bridge, non su un Wi-Fi",
-  "workspace_admin_browser_only": "L'amministrazione del workspace richiede una sessione del browser, non un token API"
+  "workspace_admin_browser_only": "L'amministrazione del workspace richiede una sessione del browser, non un token API",
+  "import_wifi_password_needs_vault": "{{label}}: una password cifrata richiede il wifi_vault del documento",
+  "import_wifi_password_not_encrypted": "{{label}}: il documento cifra le password Wi-Fi, ma questa non è cifrata",
+  "wifi_password_must_be_encrypted": "In questo workspace le password Wi-Fi sono cifrate: invia il valore cifrato",
+  "wifi_password_must_be_plain": "In questo workspace le password Wi-Fi non sono cifrate: invia la password stessa",
+  "wifi_password_too_long": "La password può avere al massimo {{max_chars}} caratteri",
+  "wifi_secret_invalid": "Non è una password Wi-Fi cifrata valida",
+  "wifi_vault_kdf_invalid": "kdf deve essere uno tra {{allowed}}",
+  "wifi_vault_not_enabled": "In questo workspace le password Wi-Fi non sono cifrate",
+  "wifi_vault_stale": "Le password Wi-Fi sono cambiate nel frattempo: ricarica e riprova"
 }

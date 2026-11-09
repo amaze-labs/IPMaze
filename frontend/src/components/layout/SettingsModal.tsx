@@ -30,6 +30,7 @@ import {
   updateUser,
 } from "@/api/endpoints/users";
 import { getPasswordPolicy } from "@/api/endpoints/auth";
+import { WifiVaultSection } from "@/components/wifis/WifiVaultSection";
 import { allOk, checkPassword, type PolicyCheck } from "@/auth/passwordPolicy";
 import { exportAll, importAll } from "@/api/endpoints/transfer";
 import { deletePersonalWorkspace } from "@/api/endpoints/workspace";
@@ -1263,6 +1264,9 @@ export function SettingsModal({
                       </Button>
                     </ModalSection>
                   )}
+
+                  {/* Wi-Fi passwords, end-to-end encrypted (#351) --- */}
+                  <WifiVaultSection tenant={null} />
 
                   {/* Danger zone — delete personal workspace -------- */}
                   <ModalSection title={t("data.dangerTitle")}>

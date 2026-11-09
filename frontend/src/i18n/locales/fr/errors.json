@@ -340,5 +340,14 @@
   "wifi_security_invalid": "La sécurité doit être {{allowed}}",
   "wifi_security_required": "La sécurité est requise quand un mot de passe est défini : choisis-en une : {{allowed}}",
   "wifi_vm_interface": "L'interface d'une VM est pontée, pas sur un Wi-Fi",
-  "workspace_admin_browser_only": "L'administration de l'espace de travail demande une session de navigateur, pas un token API"
+  "workspace_admin_browser_only": "L'administration de l'espace de travail demande une session de navigateur, pas un token API",
+  "import_wifi_password_needs_vault": "{{label}} : un mot de passe chiffré demande le wifi_vault du document",
+  "import_wifi_password_not_encrypted": "{{label}} : le document chiffre les mots de passe Wi-Fi, mais celui-ci n'est pas chiffré",
+  "wifi_password_must_be_encrypted": "Les mots de passe Wi-Fi sont chiffrés dans cet espace de travail : envoie la valeur chiffrée",
+  "wifi_password_must_be_plain": "Les mots de passe Wi-Fi ne sont pas chiffrés dans cet espace de travail : envoie le mot de passe lui-même",
+  "wifi_password_too_long": "Le mot de passe fait au plus {{max_chars}} caractères",
+  "wifi_secret_invalid": "Ce n'est pas un mot de passe Wi-Fi chiffré valide",
+  "wifi_vault_kdf_invalid": "kdf doit être l'un de {{allowed}}",
+  "wifi_vault_not_enabled": "Les mots de passe Wi-Fi ne sont pas chiffrés dans cet espace de travail",
+  "wifi_vault_stale": "Les mots de passe Wi-Fi ont changé entre-temps : recharge et réessaie"
 }

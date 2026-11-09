@@ -109,5 +109,45 @@
       "body": "Le reti associate mantengono i loro indirizzi ma perdono il collegamento, e gli AP che lo trasmettono smettono di elencarlo. L'operazione non può essere annullata.",
       "ok": "Elimina Wi-Fi"
     }
+  },
+  "vault": {
+    "unlock": "Sblocca credenziali",
+    "lock": "Blocca",
+    "locked": "Bloccata",
+    "unlockTitle": "Sblocca credenziali",
+    "unlockContext": "Qui le password Wi-Fi sono cifrate end-to-end",
+    "passphrase": "Passphrase",
+    "unlockAction": "Sblocca",
+    "wrongPassphrase": "Passphrase errata.",
+    "unlockHint": "La passphrase resta in questa scheda: non viene mai inviata al server, e le password si ribloccano quando chiudi la scheda.",
+    "insecure": "Le password cifrate richiedono una pagina sicura (HTTPS o localhost): su HTTP semplice il browser non offre la cifratura.",
+    "unlockToSee": "Cifrata — sblocca le credenziali per vederla",
+    "unlockToPrint": "Sblocca le credenziali per stampare il codice QR e la password",
+    "lockedKeep": "Cifrata — sblocca le credenziali per cambiarla",
+    "lockedSet": "Qui le password sono cifrate — sblocca le credenziali per impostarne una",
+    "settings": {
+      "title": "Password Wi-Fi",
+      "intro": "Cifra tutte le password Wi-Fi di questo workspace con una passphrase che conosci solo tu. Il browser le cifra prima che escano: chi gestisce il server, o ne legge il database o i backup, non può leggerle. Condividi la passphrase con chi ne ha bisogno, fuori da IPMaze.",
+      "noRecovery": "Una passphrase persa non si può recuperare: l'unica via d'uscita è azzerare, che cancella le password (le reti Wi-Fi restano).",
+      "on": "Cifrate",
+      "onIntro": "Qui ogni password Wi-Fi è cifrata con la passphrase del workspace. Per cambiarla o disattivare la cifratura serve quella attuale.",
+      "currentPassphrase": "Passphrase attuale",
+      "newPassphrase": "Nuova passphrase",
+      "confirmPassphrase": "Conferma passphrase",
+      "match": "Le passphrase coincidono",
+      "enable": "Cifra le password Wi-Fi",
+      "change": "Cambia passphrase",
+      "disable": "Disattiva la cifratura",
+      "reset": "Azzera",
+      "resetTitle": "Azzerare la cifratura?",
+      "resetBody": "Tutte le password Wi-Fi di questo workspace vengono cancellate e la cifratura viene disattivata. Le reti Wi-Fi restano. Solo per una passphrase persa.",
+      "enabled_one": "Cifrata — {{count}} password.",
+      "enabled_other": "Cifrate — {{count}} password.",
+      "changed": "Passphrase cambiata.",
+      "disabled": "Cifratura disattivata: le password sono di nuovo in chiaro.",
+      "wasReset": "Cifratura azzerata: le password sono state cancellate.",
+      "wrongPassphrase": "La passphrase attuale è errata.",
+      "breached": "Questa passphrase compare in un data breach noto: scegline un'altra."
+    }
   }
 }

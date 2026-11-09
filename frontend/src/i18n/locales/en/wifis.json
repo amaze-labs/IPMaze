@@ -108,5 +108,45 @@
       "body": "Networks mapped to it keep their addresses but lose the link, and the APs that broadcast it stop listing it. This action cannot be undone.",
       "ok": "Delete Wi-Fi"
     }
+  },
+  "vault": {
+    "unlock": "Unlock credentials",
+    "lock": "Lock",
+    "locked": "Locked",
+    "unlockTitle": "Unlock credentials",
+    "unlockContext": "Wi-Fi passwords are end-to-end encrypted here",
+    "passphrase": "Passphrase",
+    "unlockAction": "Unlock",
+    "wrongPassphrase": "Wrong passphrase.",
+    "unlockHint": "The passphrase stays in this tab: it is never sent to the server, and the passwords lock again when the tab is closed.",
+    "insecure": "Encrypted passwords need a secure page (HTTPS or localhost): the browser offers no encryption on plain HTTP.",
+    "unlockToSee": "Encrypted — unlock the credentials to see it",
+    "unlockToPrint": "Unlock the credentials to print the QR code and the password",
+    "lockedKeep": "Encrypted — unlock the credentials to change it",
+    "lockedSet": "Passwords are encrypted here — unlock the credentials to set one",
+    "settings": {
+      "title": "Wi-Fi passwords",
+      "intro": "Encrypt every Wi-Fi password of this workspace with a passphrase only you know. The browser encrypts them before they leave it: whoever runs the server, or reads its database or backups, can't read them. Share the passphrase with the people who need it, outside IPMaze.",
+      "noRecovery": "A lost passphrase can't be recovered: the only way out is to reset, which deletes the passwords (the Wi-Fis stay).",
+      "on": "Encrypted",
+      "onIntro": "Every Wi-Fi password here is encrypted with the workspace's passphrase. Changing it or switching encryption off needs the current one.",
+      "currentPassphrase": "Current passphrase",
+      "newPassphrase": "New passphrase",
+      "confirmPassphrase": "Confirm passphrase",
+      "match": "Passphrases match",
+      "enable": "Encrypt Wi-Fi passwords",
+      "change": "Change passphrase",
+      "disable": "Switch encryption off",
+      "reset": "Reset",
+      "resetTitle": "Reset the encryption?",
+      "resetBody": "Every Wi-Fi password of this workspace is deleted, and encryption is switched off. The Wi-Fis themselves stay. Only for a lost passphrase.",
+      "enabled_one": "Encrypted — {{count}} password.",
+      "enabled_other": "Encrypted — {{count}} passwords.",
+      "changed": "Passphrase changed.",
+      "disabled": "Encryption switched off: the passwords are back in clear.",
+      "wasReset": "Encryption reset: the passwords are deleted.",
+      "wrongPassphrase": "The current passphrase is wrong.",
+      "breached": "This passphrase appears in a known data breach: choose another one."
+    }
   }
 }

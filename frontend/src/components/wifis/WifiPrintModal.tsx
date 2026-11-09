@@ -6,7 +6,7 @@ import { Printer } from "lucide-react";
 import { Trans, useTranslation } from "react-i18next";
 
 import { getAppVersion } from "@/api/endpoints/auth";
-import type { Wifi } from "@/api/schemas";
+import type { OpenWifi } from "@/auth/WifiVaultContext";
 import { Button } from "@/components/ui/Button";
 import { ToggleSwitch } from "@/components/ui/fields";
 import { Modal, ModalBody, ModalFooter, ModalHeader, ModalSection } from "@/components/ui/Modal";
@@ -50,7 +50,7 @@ const STEPS = ["camera", "point", "tap"] as const;
 
 /** The A4 poster, in millimetres, black on white — never themed. A printer
  *  scales it down to A5 or less; there is one size. */
-function Poster({ wifi, clear, site, printed, version }: { wifi: Wifi; clear: boolean; site: string | null; printed: string; version: string | null }) {
+function Poster({ wifi, clear, site, printed, version }: { wifi: OpenWifi; clear: boolean; site: string | null; printed: string; version: string | null }) {
   const { t } = useTranslation(["wifis", "common"]);
   const bands = parseBands(wifi.band).map((b) => `${bandNumber(b)} GHz`);
   const marked = !!wifi.password && /[^\p{L}]/u.test(wifi.password);
@@ -76,12 +76,19 @@ function Poster({ wifi, clear, site, printed, version }: { wifi: Wifi; clear: bo
 
       <div className="flex shrink-0 justify-center" style={{ margin: `${mm(14)} 0 ${mm(10)}` }}>
         <div style={{ padding: mm(6), border: "0.6mm solid #000", borderRadius: mm(6) }}>
-          <QRCodeSVG
-            value={buildWifiQrPayload({ ssid: wifi.ssid, security: wifi.security, password: wifi.password })}
-            level="M"
-            marginSize={0}
-            style={{ width: mm(92), height: mm(92), display: "block" }}
-          />
+          {wifi.sealed ? (
+            // Locked (#351): no code at all — a blurred one could still scan.
+            <div className="flex items-center justify-center text-center" style={{ width: mm(92), height: mm(92), fontSize: mm(4.5) }}>
+              {t("vault.unlockToPrint")}
+            </div>
+          ) : (
+            <QRCodeSVG
+              value={buildWifiQrPayload({ ssid: wifi.ssid, security: wifi.security, password: wifi.password })}
+              level="M"
+              marginSize={0}
+              style={{ width: mm(92), height: mm(92), display: "block" }}
+            />
+          )}
         </div>
       </div>
 
@@ -106,7 +113,11 @@ function Poster({ wifi, clear, site, printed, version }: { wifi: Wifi; clear: bo
         <div>
           <p style={eyebrow}>{t("join.password")}</p>
           <div style={{ marginTop: mm(1.5), lineHeight: 1.25 }}>
-            {!wifi.password ? (
+            {wifi.sealed ? (
+              <span className="font-semibold" style={{ fontSize: mm(6) }}>
+                {t("vault.unlockToPrint")}
+              </span>
+            ) : !wifi.password ? (
               <span className="font-semibold" style={{ fontSize: mm(7) }}>
                 {t("join.noPassword")}
               </span>
@@ -151,7 +162,7 @@ function Poster({ wifi, clear, site, printed, version }: { wifi: Wifi; clear: bo
  * (`.print-only.print-sheet` in globals.css). The IP sheet carries no
  * password (#313): this is the one page that does, and only when asked.
  */
-export function WifiPrintModal({ wifi, site, onClose }: { wifi: Wifi | null; site: string | null; onClose: () => void }) {
+export function WifiPrintModal({ wifi, site, onClose }: { wifi: OpenWifi | null; site: string | null; onClose: () => void }) {
   const { t } = useTranslation(["wifis", "common"]);
   const [clear, setClear] = useState(true);
   const version = useQuery({ queryKey: ["app-version"], queryFn: getAppVersion, staleTime: Infinity, gcTime: Infinity, retry: false }).data?.version ?? null;
@@ -196,6 +207,7 @@ export function WifiPrintModal({ wifi, site, onClose }: { wifi: Wifi | null; sit
                       </ToggleSwitch>
                     </ModalSection>
                   )}
+                  {wifi.sealed && <p className="text-xs leading-relaxed text-warning">{t("vault.unlockToPrint")}</p>}
                   <p className="text-xs leading-relaxed text-default-400">
                     {t("print.hint")}
                   </p>

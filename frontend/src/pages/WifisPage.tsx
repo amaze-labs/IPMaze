@@ -6,7 +6,9 @@ import { Network as NetworkIcon, Plus, RefreshCw, Router, Wifi as WifiIcon } fro
 
 import { WIFIS_OVERVIEW_KEY, listWifis, listWifisOverview } from "@/api/endpoints/wifis";
 import { listSites } from "@/api/endpoints/sites";
-import type { Site, Wifi, WifiOverview } from "@/api/schemas";
+import type { Site, WifiOverview } from "@/api/schemas";
+import { useOpenWifis, type OpenWifi } from "@/auth/WifiVaultContext";
+import { WifiVaultBar } from "@/components/wifis/WifiVaultBar";
 import { useTenant } from "@/auth/TenantContext";
 import { EmptyState, NoMatches } from "@/components/common/EmptyState";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
@@ -26,7 +28,7 @@ import { useSiteScopedFilters } from "@/lib/useSiteScope";
 import { SECURITY_RANK, bandNumber, parseBands, securityGroup, type SecurityGroup } from "@/lib/wifi";
 import { usePageTitle } from "@/lib/pageTitle";
 
-const NO_WIFIS: Wifi[] = [];
+const NO_WIFIS: OpenWifi[] = [];
 const NO_OVERVIEW: WifiOverview[] = [];
 const NO_SITES: Site[] = [];
 const byName = (a: string, b: string) => a.localeCompare(b, undefined, { sensitivity: "base" });
@@ -39,8 +41,8 @@ export function WifisPage() {
   const patch = (p: Partial<WifiFilters>) => setFilters({ ...filters, ...p });
   const [sort, setSort] = usePersistedChoice<WifiSort>("ipmaze.wifis.sort", WIFI_SORTS, "name");
   const [formOpen, setFormOpen] = useState(false);
-  const [editing, setEditing] = useState<Wifi | null>(null);
-  const [joining, setJoining] = useState<Wifi | null>(null);
+  const [editing, setEditing] = useState<OpenWifi | null>(null);
+  const [joining, setJoining] = useState<OpenWifi | null>(null);
 
   const wifisQuery = useQuery({ queryKey: ["wifis"], queryFn: listWifis });
   // The overview also moves when a network or an AP changes elsewhere;
@@ -48,7 +50,8 @@ export function WifisPage() {
   // asks again.
   const overviewQuery = useQuery({ queryKey: WIFIS_OVERVIEW_KEY, queryFn: listWifisOverview, refetchOnMount: "always" });
   const sitesQuery = useQuery({ queryKey: ["sites"], queryFn: listSites });
-  const wifis = wifisQuery.data ?? NO_WIFIS;
+  // Decrypted when the scope is unlocked (#351), `sealed` otherwise.
+  const wifis = useOpenWifis(wifisQuery.data) ?? NO_WIFIS;
   const overview = overviewQuery.data ?? NO_OVERVIEW;
   const sites = sitesQuery.data ?? NO_SITES;
 
@@ -87,7 +90,7 @@ export function WifisPage() {
     setEditing(null);
     setFormOpen(true);
   };
-  const openEdit = (wifi: Wifi) => {
+  const openEdit = (wifi: OpenWifi) => {
     setEditing(wifi);
     setFormOpen(true);
   };
@@ -133,6 +136,8 @@ export function WifisPage() {
             </span>
           )}
         </h1>
+        <div className="flex items-center gap-2">
+        <WifiVaultBar />
         <ReadOnlyTooltip show={!canWrite}>
           <Button
             variant="primary"
@@ -144,6 +149,7 @@ export function WifisPage() {
             <span className="max-sm:hidden">{t("list.add")}</span>
           </Button>
         </ReadOnlyTooltip>
+        </div>
       </header>
 
       {body ?? (

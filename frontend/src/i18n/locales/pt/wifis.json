@@ -109,5 +109,45 @@
       "body": "As redes associadas a ele mantêm os endereços, mas perdem o vínculo, e os APs que o transmitem deixam de listá-lo. Esta ação não pode ser desfeita.",
       "ok": "Excluir Wi-Fi"
     }
+  },
+  "vault": {
+    "unlock": "Desbloquear credenciais",
+    "lock": "Bloquear",
+    "locked": "Bloqueada",
+    "unlockTitle": "Desbloquear credenciais",
+    "unlockContext": "Aqui as senhas Wi-Fi são criptografadas de ponta a ponta",
+    "passphrase": "Frase secreta",
+    "unlockAction": "Desbloquear",
+    "wrongPassphrase": "Frase secreta incorreta.",
+    "unlockHint": "A frase secreta fica nesta aba: nunca é enviada ao servidor, e as senhas voltam a ser bloqueadas quando você fecha a aba.",
+    "insecure": "Senhas criptografadas precisam de uma página segura (HTTPS ou localhost): em HTTP simples o navegador não oferece criptografia.",
+    "unlockToSee": "Criptografada — desbloqueie as credenciais para ver",
+    "unlockToPrint": "Desbloqueie as credenciais para imprimir o QR code e a senha",
+    "lockedKeep": "Criptografada — desbloqueie as credenciais para alterar",
+    "lockedSet": "Aqui as senhas são criptografadas — desbloqueie as credenciais para definir uma",
+    "settings": {
+      "title": "Senhas Wi-Fi",
+      "intro": "Criptografe todas as senhas Wi-Fi deste espaço de trabalho com uma frase secreta que só você conhece. O navegador as criptografa antes de saírem dele: quem administra o servidor, ou lê seu banco de dados ou backups, não consegue lê-las. Compartilhe a frase secreta com quem precisar, fora do IPMaze.",
+      "noRecovery": "Uma frase secreta perdida não pode ser recuperada: a única saída é redefinir, o que apaga as senhas (as redes Wi-Fi ficam).",
+      "on": "Criptografadas",
+      "onIntro": "Aqui cada senha Wi-Fi é criptografada com a frase secreta do espaço de trabalho. Para trocá-la ou desligar a criptografia você precisa da atual.",
+      "currentPassphrase": "Frase secreta atual",
+      "newPassphrase": "Nova frase secreta",
+      "confirmPassphrase": "Confirmar frase secreta",
+      "match": "As frases coincidem",
+      "enable": "Criptografar senhas Wi-Fi",
+      "change": "Trocar frase secreta",
+      "disable": "Desligar a criptografia",
+      "reset": "Redefinir",
+      "resetTitle": "Redefinir a criptografia?",
+      "resetBody": "Todas as senhas Wi-Fi deste espaço de trabalho são apagadas e a criptografia é desligada. As redes Wi-Fi ficam. Só para uma frase secreta perdida.",
+      "enabled_one": "Criptografada — {{count}} senha.",
+      "enabled_other": "Criptografadas — {{count}} senhas.",
+      "changed": "Frase secreta trocada.",
+      "disabled": "Criptografia desligada: as senhas estão em texto claro de novo.",
+      "wasReset": "Criptografia redefinida: as senhas foram apagadas.",
+      "wrongPassphrase": "A frase secreta atual está incorreta.",
+      "breached": "Esta frase secreta aparece em um vazamento de dados conhecido: escolha outra."
+    }
   }
 }

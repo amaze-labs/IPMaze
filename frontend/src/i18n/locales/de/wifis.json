@@ -108,5 +108,45 @@
       "body": "Zugeordnete Netzwerke behalten ihre Adressen, verlieren aber die Verknüpfung, und die APs, die es senden, führen es nicht mehr. Das kann nicht rückgängig gemacht werden.",
       "ok": "Wi-Fi löschen"
     }
+  },
+  "vault": {
+    "unlock": "Zugangsdaten entsperren",
+    "lock": "Sperren",
+    "locked": "Gesperrt",
+    "unlockTitle": "Zugangsdaten entsperren",
+    "unlockContext": "Wi-Fi-Passwörter sind hier Ende-zu-Ende-verschlüsselt",
+    "passphrase": "Passphrase",
+    "unlockAction": "Entsperren",
+    "wrongPassphrase": "Falsche Passphrase.",
+    "unlockHint": "Die Passphrase bleibt in diesem Tab: Sie wird nie an den Server gesendet, und die Passwörter werden wieder gesperrt, wenn du den Tab schließt.",
+    "insecure": "Verschlüsselte Passwörter brauchen eine sichere Seite (HTTPS oder localhost): Über reines HTTP bietet der Browser keine Verschlüsselung.",
+    "unlockToSee": "Verschlüsselt — entsperre die Zugangsdaten, um es zu sehen",
+    "unlockToPrint": "Entsperre die Zugangsdaten, um den QR-Code und das Passwort zu drucken",
+    "lockedKeep": "Verschlüsselt — entsperre die Zugangsdaten, um es zu ändern",
+    "lockedSet": "Passwörter sind hier verschlüsselt — entsperre die Zugangsdaten, um eines festzulegen",
+    "settings": {
+      "title": "Wi-Fi-Passwörter",
+      "intro": "Verschlüssle alle Wi-Fi-Passwörter dieses Arbeitsbereichs mit einer Passphrase, die nur du kennst. Der Browser verschlüsselt sie, bevor sie ihn verlassen: Wer den Server betreibt oder seine Datenbank oder Backups liest, kann sie nicht lesen. Teile die Passphrase außerhalb von IPMaze mit denen, die sie brauchen.",
+      "noRecovery": "Eine verlorene Passphrase lässt sich nicht wiederherstellen: Der einzige Ausweg ist das Zurücksetzen, das die Passwörter löscht (die Wi-Fis bleiben).",
+      "on": "Verschlüsselt",
+      "onIntro": "Jedes Wi-Fi-Passwort hier ist mit der Passphrase des Arbeitsbereichs verschlüsselt. Zum Ändern oder Ausschalten brauchst du die aktuelle.",
+      "currentPassphrase": "Aktuelle Passphrase",
+      "newPassphrase": "Neue Passphrase",
+      "confirmPassphrase": "Passphrase bestätigen",
+      "match": "Passphrasen stimmen überein",
+      "enable": "Wi-Fi-Passwörter verschlüsseln",
+      "change": "Passphrase ändern",
+      "disable": "Verschlüsselung ausschalten",
+      "reset": "Zurücksetzen",
+      "resetTitle": "Verschlüsselung zurücksetzen?",
+      "resetBody": "Alle Wi-Fi-Passwörter dieses Arbeitsbereichs werden gelöscht und die Verschlüsselung ausgeschaltet. Die Wi-Fis selbst bleiben. Nur für eine verlorene Passphrase.",
+      "enabled_one": "Verschlüsselt — {{count}} Passwort.",
+      "enabled_other": "Verschlüsselt — {{count}} Passwörter.",
+      "changed": "Passphrase geändert.",
+      "disabled": "Verschlüsselung ausgeschaltet: Die Passwörter sind wieder im Klartext.",
+      "wasReset": "Verschlüsselung zurückgesetzt: Die Passwörter sind gelöscht.",
+      "wrongPassphrase": "Die aktuelle Passphrase ist falsch.",
+      "breached": "Diese Passphrase taucht in einem bekannten Datenleck auf: Wähle eine andere."
+    }
   }
 }

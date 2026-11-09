@@ -7,7 +7,9 @@ import { QRCodeSVG } from "qrcode.react";
 import { Eye, EyeOff, LaptopMinimal, MapPin, Network as NetworkIcon, Pencil, Printer, QrCode, RefreshCw, Router, Trash2, Wifi as WifiIcon } from "lucide-react";
 
 import { ApiError } from "@/api/client";
-import type { Wifi, WifiOverview } from "@/api/schemas";
+import type { WifiOverview } from "@/api/schemas";
+import { useOpenWifi, type OpenWifi } from "@/auth/WifiVaultContext";
+import { WifiVaultBar } from "@/components/wifis/WifiVaultBar";
 import { deleteWifi, getWifi, getWifiOverview, wifiOverviewKey } from "@/api/endpoints/wifis";
 import { useTenant } from "@/auth/TenantContext";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
@@ -38,7 +40,7 @@ const tile = `min-w-0 px-[18px] py-4 ${section}`;
 
 /** How to join: the QR, the password (masked until asked), the join sheet
  *  and the poster to print (#314). */
-function JoinTile({ wifi, onJoin, onPrint }: { wifi: Wifi; onJoin: () => void; onPrint: () => void }) {
+function JoinTile({ wifi, onJoin, onPrint }: { wifi: OpenWifi; onJoin: () => void; onPrint: () => void }) {
   const { t } = useTranslation(["wifis", "common"]);
   const [revealed, setRevealed] = useState(false);
   const bands = parseBands(wifi.band).map((b) => `${bandNumber(b)} GHz`).join(" / ");
@@ -52,18 +54,24 @@ function JoinTile({ wifi, onJoin, onPrint }: { wifi: Wifi; onJoin: () => void; o
           type="button"
           onClick={onJoin}
           aria-label={t("detail.showSsid", { ssid: wifi.ssid })}
-          className="w-[96px] shrink-0 self-start rounded-2xl bg-white p-2 sm:w-[120px] sm:p-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          className="w-[96px] shrink-0 self-start overflow-hidden rounded-2xl bg-white p-2 sm:w-[120px] sm:p-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
         >
+          {/* Locked (#351): blurred, and it holds no password anyway. */}
           <QRCodeSVG
             value={buildWifiQrPayload({ ssid: wifi.ssid, security: wifi.security, password: wifi.password })}
             size={240}
             marginSize={0}
-            className="h-auto w-full"
+            className={wifi.sealed ? "h-auto w-full blur-sm" : "h-auto w-full"}
           />
         </button>
         <div className="flex min-w-0 flex-1 flex-col gap-2.5">
           <p className={eyebrowRow}>{t("join.password")}</p>
-          {wifi.password ? (
+          {wifi.sealed ? (
+            <p className="text-sm text-default-400">
+              <span className="font-mono tracking-[0.08em]">{PASSWORD_MASK}</span>
+              <span className="block text-xs">{t("vault.unlockToSee")}</span>
+            </p>
+          ) : wifi.password ? (
             <div className="flex min-w-0 items-center gap-1.5">
               {/* The password copies itself, masked or not, glyph after it (#205). */}
               <span className="min-w-0 flex-1">
@@ -191,9 +199,9 @@ export function WifiDetailsPage() {
 
   // The editor gets a SNAPSHOT taken on Edit: a refetched object would
   // reset the form mid-edit.
-  const [editing, setEditing] = useState<Wifi | null>(null);
-  const [joining, setJoining] = useState<Wifi | null>(null);
-  const [printing, setPrinting] = useState<Wifi | null>(null);
+  const [editing, setEditing] = useState<OpenWifi | null>(null);
+  const [joining, setJoining] = useState<OpenWifi | null>(null);
+  const [printing, setPrinting] = useState<OpenWifi | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   useEffect(() => {
     setEditing(null);
@@ -212,7 +220,8 @@ export function WifiDetailsPage() {
     },
   });
 
-  const wifi = wifiQuery.data;
+  // Decrypted when the scope is unlocked (#351), `sealed` otherwise.
+  const wifi = useOpenWifi(wifiQuery.data);
   const overview = overviewQuery.data;
   const notFound = wifiQuery.isError && isNotFound(wifiQuery.error);
 
@@ -270,7 +279,8 @@ export function WifiDetailsPage() {
           </div>
           {wifi.description && <p className="mt-2 text-sm text-default-500">{wifi.description}</p>}
         </div>
-        <div className="flex gap-2 max-sm:w-full">
+        <div className="flex flex-wrap gap-2 max-sm:w-full">
+          <WifiVaultBar />
           <ReadOnlyTooltip show={!canWrite}>
             <Button variant="outline" size="sm" startContent={<Pencil size={13} />} isDisabled={!canWrite} onPress={() => setEditing(wifi)}>
               {t("common:actions.edit")}

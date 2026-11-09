@@ -109,5 +109,45 @@
       "body": "Les réseaux qui lui sont associés gardent leurs adresses mais perdent le lien, et les AP qui le diffusent cessent de le lister. Cette action est irréversible.",
       "ok": "Supprimer le Wi-Fi"
     }
+  },
+  "vault": {
+    "unlock": "Déverrouiller les identifiants",
+    "lock": "Verrouiller",
+    "locked": "Verrouillé",
+    "unlockTitle": "Déverrouiller les identifiants",
+    "unlockContext": "Ici, les mots de passe Wi-Fi sont chiffrés de bout en bout",
+    "passphrase": "Phrase secrète",
+    "unlockAction": "Déverrouiller",
+    "wrongPassphrase": "Phrase secrète incorrecte.",
+    "unlockHint": "La phrase secrète reste dans cet onglet : elle n'est jamais envoyée au serveur, et les mots de passe se verrouillent à nouveau quand tu fermes l'onglet.",
+    "insecure": "Les mots de passe chiffrés demandent une page sécurisée (HTTPS ou localhost) : en HTTP simple, le navigateur n'offre pas de chiffrement.",
+    "unlockToSee": "Chiffré — déverrouille les identifiants pour le voir",
+    "unlockToPrint": "Déverrouille les identifiants pour imprimer le QR code et le mot de passe",
+    "lockedKeep": "Chiffré — déverrouille les identifiants pour le modifier",
+    "lockedSet": "Ici, les mots de passe sont chiffrés — déverrouille les identifiants pour en définir un",
+    "settings": {
+      "title": "Mots de passe Wi-Fi",
+      "intro": "Chiffre tous les mots de passe Wi-Fi de cet espace de travail avec une phrase secrète que toi seul connais. Le navigateur les chiffre avant qu'ils ne le quittent : qui gère le serveur, ou lit sa base de données ou ses sauvegardes, ne peut pas les lire. Partage la phrase secrète avec ceux qui en ont besoin, en dehors d'IPMaze.",
+      "noRecovery": "Une phrase secrète perdue ne se récupère pas : la seule issue est de réinitialiser, ce qui supprime les mots de passe (les Wi-Fi restent).",
+      "on": "Chiffrés",
+      "onIntro": "Chaque mot de passe Wi-Fi ici est chiffré avec la phrase secrète de l'espace de travail. La changer ou désactiver le chiffrement demande l'actuelle.",
+      "currentPassphrase": "Phrase secrète actuelle",
+      "newPassphrase": "Nouvelle phrase secrète",
+      "confirmPassphrase": "Confirmer la phrase secrète",
+      "match": "Les phrases secrètes correspondent",
+      "enable": "Chiffrer les mots de passe Wi-Fi",
+      "change": "Changer la phrase secrète",
+      "disable": "Désactiver le chiffrement",
+      "reset": "Réinitialiser",
+      "resetTitle": "Réinitialiser le chiffrement ?",
+      "resetBody": "Tous les mots de passe Wi-Fi de cet espace de travail sont supprimés et le chiffrement est désactivé. Les Wi-Fi restent. Uniquement pour une phrase secrète perdue.",
+      "enabled_one": "Chiffré — {{count}} mot de passe.",
+      "enabled_other": "Chiffrés — {{count}} mots de passe.",
+      "changed": "Phrase secrète changée.",
+      "disabled": "Chiffrement désactivé : les mots de passe sont de nouveau en clair.",
+      "wasReset": "Chiffrement réinitialisé : les mots de passe sont supprimés.",
+      "wrongPassphrase": "La phrase secrète actuelle est incorrecte.",
+      "breached": "Cette phrase secrète apparaît dans une fuite de données connue : choisis-en une autre."
+    }
   }
 }
