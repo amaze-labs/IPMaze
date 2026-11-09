@@ -191,7 +191,8 @@
     "noOtherAppliances": "Aucun autre équipement",
     "selectPort": "Sélectionne un port",
     "noFreePorts": "Aucun port libre sur cet équipement",
-    "hiddenNote": "Les ports et interfaces déjà connectés sont masqués."
+    "hiddenNote": "Les ports et interfaces déjà connectés sont masqués.",
+    "onlySite": "Seul {{site}} est listé : un câble relie deux choses sur un même site."
   },
   "role": {
     "access": "Accès",

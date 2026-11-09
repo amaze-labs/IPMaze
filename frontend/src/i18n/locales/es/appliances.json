@@ -191,7 +191,8 @@
     "noOtherAppliances": "No hay otros equipos",
     "selectPort": "Selecciona un puerto",
     "noFreePorts": "No hay puertos libres en este equipo",
-    "hiddenNote": "Los puertos e interfaces ya conectados están ocultos."
+    "hiddenNote": "Los puertos e interfaces ya conectados están ocultos.",
+    "onlySite": "Solo se lista {{site}}: un cable une dos cosas en un mismo sitio."
   },
   "role": {
     "access": "Acceso",

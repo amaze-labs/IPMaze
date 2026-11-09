@@ -18,6 +18,8 @@ import { Button } from "@/components/ui/Button";
 import { Segmented } from "@/components/common/Segmented";
 import { Modal, ModalBody, ModalFooter, ModalHeader } from "@/components/ui/Modal";
 import { portName } from "@/lib/ports";
+import { interfaceLabel } from "@/lib/interfaces";
+import { sameSiteOrUnknown, useCableSites } from "@/lib/cableSites";
 import { fieldLabel } from "@/components/ui/fields";
 
 interface ConnectPortModalProps {
@@ -76,21 +78,35 @@ export function ConnectPortModal({
     [networks],
   );
 
-  // Only interfaces that aren't cabled yet.
-  const freeInterfaces = useMemo(
-    () => interfaces.filter((i) => !connectedInterfaceIds.has(i.id)),
-    [interfaces, connectedInterfaceIds],
-  );
-
-  // Other appliances (can't cable a port to its own appliance).
-  const otherAppliances = useMemo(
-    () => appliances.filter((a) => a.id !== applianceId),
-    [appliances, applianceId],
-  );
-
   // The appliance whose port we are cabling, and the peer's — both needed to
   // name a port, since only an AP's port 0 is its intrinsic uplink (#136).
   const source = appliances.find((a) => a.id === applianceId);
+  // A cable joins two things at ONE site (#376): the appliance's.
+  const sites = useCableSites(isOpen);
+  const site = source?.site_id ?? null;
+
+  // Interfaces that can take this cable: not cabled yet, not on a Wi-Fi
+  // (#204), not a VM's (bridged, never cabled), a bond's device row (its
+  // members are cabled) nor a mesh tunnel (`wt0`), and not at another site.
+  const freeInterfaces = useMemo(
+    () =>
+      interfaces.filter(
+        (i) =>
+          !connectedInterfaceIds.has(i.id) &&
+          !i.wifi_id &&
+          !i.represents_bond_id &&
+          hostsById.get(i.host_id)?.kind !== "virtual" &&
+          !sites.isTunnel(i) &&
+          sameSiteOrUnknown(site, sites.siteOf(i)),
+      ),
+    [interfaces, connectedInterfaceIds, hostsById, site, sites.siteOf, sites.isTunnel],
+  );
+
+  // Other appliances of its site (can't cable a port to its own appliance).
+  const otherAppliances = useMemo(
+    () => appliances.filter((a) => a.id !== applianceId && sameSiteOrUnknown(site, a.site_id)),
+    [appliances, applianceId, site],
+  );
   const sourceKind = source?.kind;
   const peerKind = appliances.find((a) => a.id === peerApplianceId)?.kind;
 
@@ -105,7 +121,8 @@ export function ConnectPortModal({
 
   const ifaceLabel = (i: Interface) => {
     const host = hostsById.get(i.host_id);
-    return `${host?.hostname ?? t("connect.hostFallback")} · ${i.name}`;
+    const net = i.network_id ? networksById.get(i.network_id) : undefined;
+    return `${host?.hostname ?? t("connect.hostFallback")} · ${interfaceLabel(i, net)}`;
   };
   const ifaceDesc = (i: Interface) => {
     const net = i.network_id ? networksById.get(i.network_id) : undefined;
@@ -268,6 +285,7 @@ export function ConnectPortModal({
               <p className="text-[11px] text-default-500 pl-1 inline-flex items-center gap-1.5">
                 <Cable size={12} />
                 {t("connect.hiddenNote")}
+                {site && ` ${t("connect.onlySite", { site: sites.siteName(site) ?? "" })}`}
               </p>
 
             </div>

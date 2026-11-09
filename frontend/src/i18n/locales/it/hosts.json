@@ -416,6 +416,8 @@
     "selectHostIface": "Seleziona un'interfaccia host",
     "noFreeIfaces": "Nessuna interfaccia libera su altri host",
     "hostHint": "Un cavo fisico diretto verso l'interfaccia di un altro host. Le interfacce già cablate sono nascoste.",
+    "onlySite": "Solo {{site}} è elencato: un cavo unisce due cose nello stesso sito.",
+    "everySite": "Il suo sito non è ancora registrato, quindi sono elencati tutti i siti.",
     "bridgeIface": "Interfaccia bridge",
     "bridgePlaceholder": "Bridge verso un'interfaccia host",
     "noBridgeVm": "Nessuna interfaccia su questo host o sui suoi nodi padre",

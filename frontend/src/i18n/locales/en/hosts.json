@@ -398,6 +398,8 @@
     "selectHostIface": "Select a host interface",
     "noFreeIfaces": "No free interfaces on other hosts",
     "hostHint": "A direct physical cable to another host's interface. Already-cabled interfaces are hidden.",
+    "onlySite": "Only {{site}} is listed: a cable joins two things at one site.",
+    "everySite": "Its site is not recorded yet, so every site is listed.",
     "bridgeIface": "Bridge interface",
     "bridgePlaceholder": "Bridge to a host interface",
     "noBridgeVm": "No interfaces on this host or its parent nodes",

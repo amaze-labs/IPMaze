@@ -186,7 +186,8 @@
     "noOtherAppliances": "Keine anderen Netzwerkgeräte",
     "selectPort": "Port wählen",
     "noFreePorts": "Keine freien Ports an diesem Netzwerkgerät",
-    "hiddenNote": "Bereits verbundene Ports und Schnittstellen sind ausgeblendet."
+    "hiddenNote": "Bereits verbundene Ports und Schnittstellen sind ausgeblendet.",
+    "onlySite": "Nur {{site}} wird aufgeführt: ein Kabel verbindet zwei Dinge am selben Standort."
   },
   "role": {
     "access": "Access",

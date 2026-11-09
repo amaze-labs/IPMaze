@@ -27,6 +27,7 @@ import {
 } from "@/components/ui/Modal";
 import { invalidateWiring } from "@/components/bonds/wiring";
 import { locale } from "@/i18n";
+import { sameSiteOrUnknown, useCableSites } from "@/lib/cableSites";
 import { portName } from "@/lib/ports";
 
 // The ways an interface can be connected. The first two are real
@@ -102,6 +103,21 @@ export function ConnectInterfaceModal({
     setApIds(new Set());
   };
 
+  // A cable joins two things at ONE site (#376): where this interface is,
+  // and the appliances / peer interfaces there (an end of unknown site is
+  // offered everywhere).
+  const sites = useCableSites(isOpen);
+  const srcSite = sourceInterface ? sites.siteOf(sourceInterface) : null;
+  const siteAppliances = useMemo(
+    () => appliances.filter((a) => sameSiteOrUnknown(srcSite, a.site_id)),
+    [appliances, srcSite],
+  );
+  const siteNote = srcSite
+    ? t("connectIface.onlySite", { site: sites.siteName(srcSite) ?? "" })
+    : sites.ready
+      ? t("connectIface.everySite")
+      : null;
+
   const isVm = sourceHost?.kind === "virtual";
   // A VM is bridged and a bond member cabled: neither goes on the air.
   const canAir = !isVm && !sourceInterface?.bond_id;
@@ -161,9 +177,11 @@ export function ConnectInterfaceModal({
         i.id !== sourceInterface.id &&
         i.host_id !== sourceInterface.host_id &&
         !connectedInterfaceIds.has(i.id) &&
-        !i.wifi_id,
+        !i.wifi_id &&
+        !sites.isTunnel(i) &&
+        sameSiteOrUnknown(srcSite, sites.siteOf(i)),
     );
-  }, [interfaces, sourceInterface, connectedInterfaceIds]);
+  }, [interfaces, sourceInterface, connectedInterfaceIds, srcSite, sites.siteOf, sites.isTunnel]);
 
   // Virtual bridge (#75): same-host interfaces ("bridged to"), or — for VMs —
   // interfaces on the eligible parent nodes (many-to-many, minus existing).
@@ -328,7 +346,7 @@ export function ConnectInterfaceModal({
                     <EntityAutocomplete<NetworkAppliance>
                       id="ci-appliance"
                       ariaLabel={t("common:fields.appliance")}
-                      items={appliances}
+                      items={siteAppliances}
                       value={applianceId}
                       onChange={(id) => {
                         setApplianceId(id ?? "");
@@ -377,6 +395,7 @@ export function ConnectInterfaceModal({
                   )}
                   <p className="text-[11px] text-default-500 pl-1">
                     {t("connectIface.applianceHint")}
+                    {siteNote && <> {siteNote}</>}
                   </p>
                 </>
               )}
@@ -417,6 +436,7 @@ export function ConnectInterfaceModal({
                   />
                   <p className="text-[11px] text-default-500 pl-1 pt-1.5">
                     {t("connectIface.hostHint")}
+                    {siteNote && <> {siteNote}</>}
                   </p>
                 </div>
               )}

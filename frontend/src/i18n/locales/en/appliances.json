@@ -186,7 +186,8 @@
     "noOtherAppliances": "No other appliances",
     "selectPort": "Select a port",
     "noFreePorts": "No free ports on this appliance",
-    "hiddenNote": "Already-connected ports and interfaces are hidden."
+    "hiddenNote": "Already-connected ports and interfaces are hidden.",
+    "onlySite": "Only {{site}} is listed: a cable joins two things at one site."
   },
   "role": {
     "access": "Access",
