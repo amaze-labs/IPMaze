@@ -1012,6 +1012,34 @@ def _resolve_network_kinds(payload: "ImportPayload") -> None:
                 _follow_mesh_subnet(o, n)
 
 
+# The row an import error names (#334): `label` is the English the `detail`
+# has always read, `row` its parts — `kind` (this closed set), the row's
+# `name` (NULL for an unnamed interface) and its 0-based `index` in the
+# document's list, where the row has no name of its own — so the SPA words
+# it in the user's language (`common:importRow`).
+_ROW_NOUNS = {
+    "site": "Site", "wifi": "Wifi", "label": "Label", "cluster": "Cluster",
+    "network": "Network", "host": "Host", "overlay": "Overlay",
+    "overlay_member": "Overlay member", "appliance": "Appliance",
+    "appliance_port": "Appliance port", "bond": "Bond",
+    # indexed
+    "interface": "Interface", "vip": "VIP", "reservation": "Reservation",
+    "site_vpn": "SiteVpn", "link": "Link", "host_link": "Host link",
+    "interface_bridge": "Interface bridge", "overlay_route": "Overlay route",
+}
+
+
+def _row(kind: str, name: Optional[str] = None, index: Optional[int] = None) -> dict:
+    noun = _ROW_NOUNS[kind]
+    if index is None:
+        label = f"{noun} '{name}'"
+    elif kind == "interface":
+        label = f"{noun} #{index} ({name or 'unnamed'})"
+    else:
+        label = f"{noun} #{index}" + (f" ({name})" if name is not None else "")
+    return {"label": label, "row": {"kind": kind, "name": name, "index": index}}
+
+
 def _check_mesh_networks(payload: "ImportPayload") -> None:
     """The API's rules for a network's kind, document-wide (#343): M1 (a mesh
     network has no site, gateway, DHCP, VLAN or Wi-Fi; a site network has a
@@ -1019,36 +1047,36 @@ def _check_mesh_networks(payload: "ImportPayload") -> None:
     management address or reservation sits on one. An overlay's subnet
     follows its mesh network's."""
 
-    def refuse(label: str, code: str):
-        return api_error("import_row_invalid", label=label, message=invalid(code).message())
+    def refuse(row: dict, code: str):
+        return api_error("import_row_invalid", **row, message=invalid(code).message())
 
     mesh_refs = set()
     for n in payload.networks:
-        label = f"Network '{n.subnet}'"
+        row = _row("network", n.subnet)
         if n.kind == NETWORK_KIND_MESH:
             if any(
                 v is not None
                 for v in (n.site_ref, n.gateway, n.dhcp_start, n.dhcp_end, n.dhcp_dns, n.vlan, n.wifi_ref)
             ):
-                raise refuse(label, "mesh_network_fields")
+                raise refuse(row, "mesh_network_fields")
             owners = [o for o in payload.overlays if o.network_ref == n.ref]
             if not owners:
-                raise refuse(label, "mesh_network_via_overlay")
+                raise refuse(row, "mesh_network_via_overlay")
             if len(owners) > 1:
-                raise refuse(f"Overlay '{owners[1].name}'", "overlay_network_not_mesh")
+                raise refuse(_row("overlay", owners[1].name), "overlay_network_not_mesh")
             _follow_mesh_subnet(owners[0], n)
             mesh_refs.add(n.ref)
         elif n.site_ref is None:
-            raise refuse(label, "site_network_needs_site")
+            raise refuse(row, "site_network_needs_site")
     for idx, v in enumerate(payload.vips):
         if v.network_ref in mesh_refs:
-            raise refuse(f"VIP #{idx} ({v.hostname})", "not_on_mesh_network")
+            raise refuse(_row("vip", v.hostname, idx), "not_on_mesh_network")
     for idx, r in enumerate(payload.ip_reservations):
         if r.network_ref in mesh_refs:
-            raise refuse(f"Reservation #{idx} ({r.ip})", "not_on_mesh_network")
+            raise refuse(_row("reservation", r.ip, idx), "not_on_mesh_network")
     for a in payload.appliances:
         if a.management_network_ref in mesh_refs:
-            raise refuse(f"Appliance '{a.name}'", "not_on_mesh_network")
+            raise refuse(_row("appliance", a.name), "not_on_mesh_network")
 
 
 @router.post("/api/import")
@@ -1107,14 +1135,14 @@ def import_all(
     # canonical forms. A document that fails here would also have been
     # rejected by the equivalent POST/PUT.
     # --------------------------------------------------------------
-    def _crud_validate(schema_cls, item, fields: dict, label: str):
+    def _crud_validate(schema_cls, item, fields: dict, row: dict):
         try:
             validated = schema_cls.model_validate(fields)
         except ValidationError as e:
             err = e.errors()[0]
             loc = ".".join(str(x) for x in err["loc"])
             msg = f"{loc}: {err['msg']}" if loc else err["msg"]
-            raise api_error("import_row_invalid", label=label, message=msg)
+            raise api_error("import_row_invalid", **row, message=msg)
         for name in fields:
             setattr(item, name, getattr(validated, name))
 
@@ -1132,7 +1160,7 @@ def import_all(
                 "speedtest_expected": s.speedtest_expected,
                 "color": s.color,
             },
-            f"Site '{s.name}'",
+            _row("site", s.name),
         )
     for w in payload.wifis:
         _crud_validate(
@@ -1142,25 +1170,25 @@ def import_all(
                 "password": w.password, "band": w.band,
                 "security": w.security,
             },
-            f"Wifi '{w.ssid}'",
+            _row("wifi", w.ssid),
         )
         # All or nothing (#351): with a vault every password is an
         # envelope, without one none is.
         if w.password and payload.wifi_vault and not is_wifi_secret(w.password):
-            raise api_error("import_wifi_password_not_encrypted", label=f"Wifi '{w.ssid}'")
+            raise api_error("import_wifi_password_not_encrypted", **_row("wifi", w.ssid))
         if w.password and not payload.wifi_vault and is_wifi_secret(w.password):
-            raise api_error("import_wifi_password_needs_vault", label=f"Wifi '{w.ssid}'")
+            raise api_error("import_wifi_password_needs_vault", **_row("wifi", w.ssid))
     for l in payload.labels:
         _crud_validate(
             LabelBase, l,
             {"name": l.name, "description": l.description},
-            f"Label '{l.name}'",
+            _row("label", l.name),
         )
     for c in payload.clusters:
         _crud_validate(
             ClusterBase, c,
             {"name": c.name, "description": c.description},
-            f"Cluster '{c.name}'",
+            _row("cluster", c.name),
         )
     for n in payload.networks:
         _crud_validate(
@@ -1173,7 +1201,7 @@ def import_all(
                 "external_id": n.external_id,
                 **({"kind": n.kind} if n.kind is not None else {}),
             },
-            f"Network '{n.subnet}'",
+            _row("network", n.subnet),
         )
     for h in payload.hosts:
         _crud_validate(
@@ -1184,7 +1212,7 @@ def import_all(
                 "external_source": h.external_source,
                 "external_id": h.external_id,
             },
-            f"Host '{h.hostname}'",
+            _row("host", h.hostname),
         )
     for idx, iface in enumerate(payload.interfaces):
         _crud_validate(
@@ -1198,7 +1226,7 @@ def import_all(
                     else {}
                 ),
             },
-            f"Interface #{idx} ({iface.name or 'unnamed'})",
+            _row("interface", iface.name, idx),
         )
     for idx, v in enumerate(payload.vips):
         _crud_validate(
@@ -1207,19 +1235,19 @@ def import_all(
                 "hostname": v.hostname, "description": v.description,
                 "ip": v.ip, "mac": v.mac,
             },
-            f"VIP #{idx} ({v.hostname})",
+            _row("vip", v.hostname, idx),
         )
     for idx, r in enumerate(payload.ip_reservations):
         _crud_validate(
             IpReservationBase, r,
             {"ip": r.ip, "note": r.note},
-            f"Reservation #{idx} ({r.ip})",
+            _row("reservation", r.ip, idx),
         )
     for idx, t in enumerate(payload.site_vpns):
         _crud_validate(
             SiteVpnBase, t,
             {"ip_a": t.ip_a, "ip_b": t.ip_b},
-            f"SiteVpn #{idx}",
+            _row("site_vpn", index=idx),
         )
     for o in payload.overlays:
         _crud_validate(
@@ -1229,7 +1257,7 @@ def import_all(
                 "topology": o.topology, "description": o.description,
                 "subnet": o.subnet,
             },
-            f"Overlay '{o.name}'",
+            _row("overlay", o.name),
         )
     for m in payload.overlay_members:
         _crud_validate(
@@ -1239,7 +1267,7 @@ def import_all(
                 "overlay_ip": m.overlay_ip, "is_router": m.is_router,
                 "connected": m.connected, "client_version": m.client_version,
             },
-            f"Overlay member '{m.name}'",
+            _row("overlay_member", m.name),
         )
     for idx, r in enumerate(payload.overlay_routes):
         _crud_validate(
@@ -1248,7 +1276,7 @@ def import_all(
                 "subnet": r.subnet, "name": r.name, "metric": r.metric,
                 "masquerade": r.masquerade, "enabled": r.enabled,
             },
-            f"Overlay route #{idx} ({r.subnet})",
+            _row("overlay_route", r.subnet, idx),
         )
     for a in payload.appliances:
         _crud_validate(
@@ -1261,7 +1289,7 @@ def import_all(
                 "external_source": a.external_source,
                 "external_id": a.external_id,
             },
-            f"Appliance '{a.name}'",
+            _row("appliance", a.name),
         )
     for p in payload.appliance_ports:
         _crud_validate(
@@ -1270,7 +1298,7 @@ def import_all(
                 "number": p.number, "label": p.label, "speed": p.speed,
                 "media": p.media, "poe": p.poe, "role": p.role,
             },
-            f"Appliance port '{p.ref}'",
+            _row("appliance_port", p.ref),
         )
     for bd in payload.bonds:
         # Bond has no non-table base schema (BondCreate wants member
@@ -1319,7 +1347,7 @@ def import_all(
         if o.network_ref is not None and o.network_ref not in network_refs:
             raise api_error(
                 "import_network_ref_not_found",
-                label=f"Overlay '{o.name}'",
+                **_row("overlay", o.name),
                 field="network_ref",
                 ref=o.network_ref,
             )
@@ -1327,29 +1355,29 @@ def import_all(
         if m.overlay_ref not in overlay_refs:
             raise api_error(
                 "import_overlay_ref_not_found",
-                label=f"Overlay member '{m.name}'",
+                **_row("overlay_member", m.name),
                 field="overlay_ref",
                 ref=m.overlay_ref,
             )
         if m.host_ref is not None and m.host_ref not in host_refs:
             raise api_error(
                 "import_host_ref_not_found",
-                label=f"Overlay member '{m.name}'",
+                **_row("overlay_member", m.name),
                 field="host_ref",
                 ref=m.host_ref,
             )
     for idx, r in enumerate(payload.overlay_routes):
-        label = f"Overlay route #{idx} ({r.subnet})"
+        row = _row("overlay_route", r.subnet, idx)
         if r.overlay_ref not in overlay_refs:
-            raise api_error("import_overlay_ref_not_found", label=label, field="overlay_ref", ref=r.overlay_ref)
+            raise api_error("import_overlay_ref_not_found", **row, field="overlay_ref", ref=r.overlay_ref)
         if r.site_ref not in site_refs:
-            raise api_error("import_site_ref_not_found", label=label, field="site_ref", ref=r.site_ref)
+            raise api_error("import_site_ref_not_found", **row, field="site_ref", ref=r.site_ref)
         if r.network_ref is not None and r.network_ref not in network_refs:
-            raise api_error("import_network_ref_not_found", label=label, field="network_ref", ref=r.network_ref)
+            raise api_error("import_network_ref_not_found", **row, field="network_ref", ref=r.network_ref)
         if r.router_member_ref not in overlay_member_refs:
             raise api_error(
                 "import_overlay_member_ref_not_found",
-                label=label,
+                **row,
                 field="router_member_ref",
                 ref=r.router_member_ref,
             )
@@ -1358,14 +1386,14 @@ def import_all(
         if n.site_ref is not None and n.site_ref not in site_refs:
             raise api_error(
                 "import_site_ref_not_found",
-                label=f"Network '{n.subnet}'",
+                **_row("network", n.subnet),
                 field="site_ref",
                 ref=n.site_ref,
             )
         if n.wifi_ref is not None and n.wifi_ref not in wifi_refs:
             raise api_error(
                 "import_wifi_ref_not_found",
-                label=f"Network '{n.subnet}'",
+                **_row("network", n.subnet),
                 field="wifi_ref",
                 ref=n.wifi_ref,
             )
@@ -1390,11 +1418,11 @@ def import_all(
     for h in payload.hosts:
         for lref in h.label_refs:
             if lref not in label_refs:
-                raise api_error("import_label_ref_not_found", label=f"Host '{h.hostname}'", field="label_ref", ref=lref)
+                raise api_error("import_label_ref_not_found", **_row("host", h.hostname), field="label_ref", ref=lref)
         if h.cluster_ref is not None and h.cluster_ref not in cluster_refs:
             raise api_error(
                 "import_cluster_ref_not_found",
-                label=f"Host '{h.hostname}'",
+                **_row("host", h.hostname),
                 field="cluster_ref",
                 ref=h.cluster_ref,
             )
@@ -1406,24 +1434,24 @@ def import_all(
         )
         if eff_parent_refs:
             if h.kind != "virtual":
-                raise api_error("import_parent_on_non_virtual", label=f"Host '{h.hostname}'")
+                raise api_error("import_parent_on_non_virtual", **_row("host", h.hostname))
             if (
                 h.parent_host_ref is not None
                 and h.parent_host_ref not in eff_parent_refs
             ):
-                raise api_error("import_primary_parent_not_eligible", label=f"Host '{h.hostname}'")
+                raise api_error("import_primary_parent_not_eligible", **_row("host", h.hostname))
             for pref in eff_parent_refs:
                 if pref == h.ref:
-                    raise api_error("import_parent_is_self", label=f"Host '{h.hostname}'")
+                    raise api_error("import_parent_is_self", **_row("host", h.hostname))
                 if pref not in host_kind_by_ref:
                     raise api_error(
                         "import_host_ref_not_found",
-                        label=f"Host '{h.hostname}'",
+                        **_row("host", h.hostname),
                         field="parent_host_ref",
                         ref=pref,
                     )
                 if host_kind_by_ref[pref] != "physical":
-                    raise api_error("import_parent_not_physical", label=f"Host '{h.hostname}'")
+                    raise api_error("import_parent_not_physical", **_row("host", h.hostname))
             # Set-level rule: every eligible node in ONE cluster. The VM's own
             # cluster is irrelevant. When the set disagrees we cannot tell
             # which half was meant, so the whole placement goes.
@@ -1444,18 +1472,18 @@ def import_all(
         if iface.host_ref not in host_refs:
             raise api_error(
                 "import_host_ref_not_found",
-                label=f"Interface #{idx} ({iface.name or 'unnamed'})",
+                **_row("interface", iface.name, idx),
                 field="host_ref",
                 ref=iface.host_ref,
             )
         if iface.network_ref is None:
             # No network ⇒ no IP (nothing to validate/de-duplicate against).
             if iface.ip is not None:
-                raise api_error("import_ip_requires_network", label=f"Interface #{idx} ({iface.name or 'unnamed'})")
+                raise api_error("import_ip_requires_network", **_row("interface", iface.name, idx))
         elif iface.network_ref not in network_refs:
             raise api_error(
                 "import_network_ref_not_found",
-                label=f"Interface #{idx} ({iface.name or 'unnamed'})",
+                **_row("interface", iface.name, idx),
                 field="network_ref",
                 ref=iface.network_ref,
             )
@@ -1463,11 +1491,11 @@ def import_all(
         # describe a row the API itself would refuse to create.
         if iface.addressing == "dhcp":
             if iface.network_ref is None:
-                raise api_error("import_dhcp_requires_network", label=f"Interface #{idx} ({iface.name or 'unnamed'})")
+                raise api_error("import_dhcp_requires_network", **_row("interface", iface.name, idx))
             if iface.ip is not None:
-                raise api_error("import_dhcp_with_ip", label=f"Interface #{idx} ({iface.name or 'unnamed'})")
+                raise api_error("import_dhcp_with_ip", **_row("interface", iface.name, idx))
         elif iface.addressing == "none" and iface.ip is not None:
-            raise api_error("import_no_addressing_with_ip", label=f"Interface #{idx} ({iface.name or 'unnamed'})")
+            raise api_error("import_no_addressing_with_ip", **_row("interface", iface.name, idx))
         # Intra-host bridge pointer: target must be a referenced interface on
         # the SAME host, and the document's chain must not loop.
         if iface.bridged_to_ref is not None:
@@ -1475,14 +1503,14 @@ def import_all(
             if target is None:
                 raise api_error(
                     "import_interface_ref_not_found",
-                    label=f"Interface #{idx} ({iface.name or 'unnamed'})",
+                    **_row("interface", iface.name, idx),
                     field="bridged_to_ref",
                     ref=iface.bridged_to_ref,
                 )
             if iface.ref is not None and iface.bridged_to_ref == iface.ref:
-                raise api_error("import_bridged_to_self", label=f"Interface #{idx} ({iface.name or 'unnamed'})")
+                raise api_error("import_bridged_to_self", **_row("interface", iface.name, idx))
             if target.host_ref != iface.host_ref:
-                raise api_error("import_bridged_to_other_host", label=f"Interface #{idx} ({iface.name or 'unnamed'})")
+                raise api_error("import_bridged_to_other_host", **_row("interface", iface.name, idx))
             # Walk the document chain to reject cycles (A → B → A).
             visited = {iface.ref} if iface.ref is not None else set()
             cursor = target
@@ -1491,7 +1519,7 @@ def import_all(
                     if cursor.ref in visited:
                         raise api_error(
                             "import_bridge_chain_cycle",
-                            label=f"Interface #{idx} ({iface.name or 'unnamed'})",
+                            **_row("interface", iface.name, idx),
                         )
                     visited.add(cursor.ref)
                 if cursor.bridged_to_ref is None:
@@ -1501,20 +1529,20 @@ def import_all(
                     break  # dangling ref → reported on its own row
                 cursor = nxt
             else:
-                raise api_error("import_bridge_chain_too_long", label=f"Interface #{idx} ({iface.name or 'unnamed'})")
+                raise api_error("import_bridge_chain_too_long", **_row("interface", iface.name, idx))
 
     for idx, v in enumerate(payload.vips):
         if v.network_ref not in network_refs:
             raise api_error(
                 "import_network_ref_not_found",
-                label=f"VIP #{idx} ({v.hostname})",
+                **_row("vip", v.hostname, idx),
                 field="network_ref",
                 ref=v.network_ref,
             )
         if v.cluster_ref is not None and v.cluster_ref not in cluster_refs:
             raise api_error(
                 "import_cluster_ref_not_found",
-                label=f"VIP #{idx} ({v.hostname})",
+                **_row("vip", v.hostname, idx),
                 field="cluster_ref",
                 ref=v.cluster_ref,
             )
@@ -1523,22 +1551,22 @@ def import_all(
         if r.network_ref not in network_refs:
             raise api_error(
                 "import_network_ref_not_found",
-                label=f"Reservation #{idx} ({r.ip})",
+                **_row("reservation", r.ip, idx),
                 field="network_ref",
                 ref=r.network_ref,
             )
         try:
             assert_ip_in_subnet(r.ip, subnet_by_network_ref[r.network_ref])
         except ValueError as e:
-            raise api_error("import_row_invalid", label=f"Reservation #{idx}", message=str(e))
+            raise api_error("import_row_invalid", **_row("reservation", r.ip, idx), message=str(e))
 
     for idx, t in enumerate(payload.site_vpns):
         if t.site_a_ref not in site_refs:
-            raise api_error("import_site_ref_not_found", label=f"SiteVpn #{idx}", field="site_a_ref", ref=t.site_a_ref)
+            raise api_error("import_site_ref_not_found", **_row("site_vpn", index=idx), field="site_a_ref", ref=t.site_a_ref)
         if t.site_b_ref not in site_refs:
-            raise api_error("import_site_ref_not_found", label=f"SiteVpn #{idx}", field="site_b_ref", ref=t.site_b_ref)
+            raise api_error("import_site_ref_not_found", **_row("site_vpn", index=idx), field="site_b_ref", ref=t.site_b_ref)
         if t.site_a_ref == t.site_b_ref:
-            raise api_error("import_vpn_same_site", label=f"SiteVpn #{idx}")
+            raise api_error("import_vpn_same_site", **_row("site_vpn", index=idx))
 
     # ---- Appliances / ports / links cross-refs ----
     _check_unique([a.ref for a in payload.appliances], "appliance")
@@ -1558,7 +1586,7 @@ def import_all(
         if a.site_ref not in site_refs:
             raise api_error(
                 "import_site_ref_not_found",
-                label=f"Appliance '{a.name}'",
+                **_row("appliance", a.name),
                 field="site_ref",
                 ref=a.site_ref,
             )
@@ -1568,22 +1596,22 @@ def import_all(
         ):
             raise api_error(
                 "import_network_ref_not_found",
-                label=f"Appliance '{a.name}'",
+                **_row("appliance", a.name),
                 field="management_network_ref",
                 ref=a.management_network_ref,
             )
         for wref in a.wifi_refs:
             if wref not in wifi_refs:
-                raise api_error("import_wifi_ref_not_found", label=f"Appliance '{a.name}'", field="wifi_ref", ref=wref)
+                raise api_error("import_wifi_ref_not_found", **_row("appliance", a.name), field="wifi_ref", ref=wref)
         if a.wifi_refs and a.kind != "ap":
-            raise api_error("import_wifi_on_non_ap", label=f"Appliance '{a.name}'")
+            raise api_error("import_wifi_on_non_ap", **_row("appliance", a.name))
 
     appliance_kind_by_ref = {a.ref: a.kind for a in payload.appliances}
     for p in payload.appliance_ports:
         if p.appliance_ref not in appliance_refs:
             raise api_error(
                 "import_appliance_ref_not_found",
-                label=f"Port '{p.ref}'",
+                **_row("appliance_port", p.ref),
                 field="appliance_ref",
                 ref=p.appliance_ref,
             )
@@ -1591,7 +1619,7 @@ def import_all(
         if p.role not in ALLOWED_PORT_ROLES:
             raise api_error(
                 "import_port_role_invalid",
-                label=f"Appliance port (appliance '{p.appliance_ref}')",
+                **_row("appliance_port", p.ref),
                 role=p.role,
             )
         # Mirror the API rule: WAN ports only on routers.
@@ -1599,30 +1627,30 @@ def import_all(
             p.role == "wan"
             and appliance_kind_by_ref.get(p.appliance_ref) != "router"
         ):
-            raise api_error("import_wan_on_non_router", label=f"Appliance port (appliance '{p.appliance_ref}')")
+            raise api_error("import_wan_on_non_router", **_row("appliance_port", p.ref))
 
     for idx, lk in enumerate(payload.appliance_links):
         if lk.port_ref not in port_refs:
-            raise api_error("import_port_ref_not_found", label=f"Link #{idx}", field="port_ref", ref=lk.port_ref)
+            raise api_error("import_port_ref_not_found", **_row("link", index=idx), field="port_ref", ref=lk.port_ref)
         has_port = lk.peer_port_ref is not None
         has_iface = lk.peer_interface_ref is not None
         if has_port == has_iface:
-            raise api_error("import_link_peer_ambiguous", label=f"Link #{idx}")
+            raise api_error("import_link_peer_ambiguous", **_row("link", index=idx))
         if has_port:
             if lk.peer_port_ref not in port_refs:
                 raise api_error(
                     "import_port_ref_not_found",
-                    label=f"Link #{idx}",
+                    **_row("link", index=idx),
                     field="peer_port_ref",
                     ref=lk.peer_port_ref,
                 )
             if lk.peer_port_ref == lk.port_ref:
-                raise api_error("import_port_linked_to_self", label=f"Link #{idx}")
+                raise api_error("import_port_linked_to_self", **_row("link", index=idx))
         else:
             if lk.peer_interface_ref not in interface_ref_set:
                 raise api_error(
                     "import_interface_ref_not_found",
-                    label=f"Link #{idx}",
+                    **_row("link", index=idx),
                     field="peer_interface_ref",
                     ref=lk.peer_interface_ref,
                 )
@@ -1642,15 +1670,15 @@ def import_all(
             if ref not in interface_ref_set:
                 raise api_error(
                     "import_interface_ref_not_found",
-                    label=f"Host link #{idx}",
+                    **_row("host_link", index=idx),
                     field="interface_ref",
                     ref=ref,
                 )
         if hl.interface_a_ref == hl.interface_b_ref:
-            raise api_error("import_interface_linked_to_self", label=f"Host link #{idx}")
+            raise api_error("import_interface_linked_to_self", **_row("host_link", index=idx))
         for ref in (hl.interface_a_ref, hl.interface_b_ref):
             if ref in appliance_peer_iface_refs or ref in seen_hostlink_iface_refs:
-                raise api_error("import_interface_already_cabled", label=f"Host link #{idx}", ref=ref)
+                raise api_error("import_interface_already_cabled", **_row("host_link", index=idx), ref=ref)
             seen_hostlink_iface_refs.add(ref)
 
     # ---- Interface→bridge cross-refs (#75) ----
@@ -1673,20 +1701,20 @@ def import_all(
             if ref not in interface_ref_set:
                 raise api_error(
                     "import_interface_ref_not_found",
-                    label=f"Interface bridge #{idx}",
+                    **_row("interface_bridge", index=idx),
                     field="interface_ref",
                     ref=ref,
                 )
         if ib.vm_interface_ref == ib.bridge_interface_ref:
-            raise api_error("import_bridge_attach_self", label=f"Interface bridge #{idx}")
+            raise api_error("import_bridge_attach_self", **_row("interface_bridge", index=idx))
         vm_host_ref = iface_host_by_ref[ib.vm_interface_ref]
         bridge_host_ref = iface_host_by_ref[ib.bridge_interface_ref]
         if host_kind_by_ref.get(vm_host_ref) != "virtual":
-            raise api_error("import_bridge_attach_non_vm", label=f"Interface bridge #{idx}")
+            raise api_error("import_bridge_attach_non_vm", **_row("interface_bridge", index=idx))
         if vm_host_ref == bridge_host_ref:
-            raise api_error("import_bridge_same_host", label=f"Interface bridge #{idx}")
+            raise api_error("import_bridge_same_host", **_row("interface_bridge", index=idx))
         if bridge_host_ref not in parent_refs_by_host.get(vm_host_ref, set()):
-            raise api_error("import_bridge_not_on_parent", label=f"Interface bridge #{idx}")
+            raise api_error("import_bridge_not_on_parent", **_row("interface_bridge", index=idx))
 
     # ---- Bonds cross-refs ----
     _check_unique([b.ref for b in payload.bonds], "bond")
@@ -1699,37 +1727,37 @@ def import_all(
     }
     for b in payload.bonds:
         if (b.appliance_ref is None) == (b.host_ref is None):
-            raise api_error("import_bond_parent_ambiguous", label=f"Bond '{b.name}'")
+            raise api_error("import_bond_parent_ambiguous", **_row("bond", b.name))
         if b.appliance_ref is not None:
             if b.appliance_ref not in appliance_refs:
                 raise api_error(
                     "import_appliance_ref_not_found",
-                    label=f"Bond '{b.name}'",
+                    **_row("bond", b.name),
                     field="appliance_ref",
                     ref=b.appliance_ref,
                 )
             for mref in b.member_refs:
                 if mref not in port_refs:
-                    raise api_error("import_bond_member_not_port", label=f"Bond '{b.name}'", ref=mref)
+                    raise api_error("import_bond_member_not_port", **_row("bond", b.name), ref=mref)
                 if port_parent_ref.get(mref) != b.appliance_ref:
-                    raise api_error("import_bond_member_other_appliance", label=f"Bond '{b.name}'", ref=mref)
+                    raise api_error("import_bond_member_other_appliance", **_row("bond", b.name), ref=mref)
         else:
             if b.host_ref not in host_refs:
-                raise api_error("import_host_ref_not_found", label=f"Bond '{b.name}'", field="host_ref", ref=b.host_ref)
+                raise api_error("import_host_ref_not_found", **_row("bond", b.name), field="host_ref", ref=b.host_ref)
             for mref in b.member_refs:
                 if mref not in interface_ref_set:
-                    raise api_error("import_bond_member_not_interface", label=f"Bond '{b.name}'", ref=mref)
+                    raise api_error("import_bond_member_not_interface", **_row("bond", b.name), ref=mref)
                 if iface_parent_ref.get(mref) != b.host_ref:
-                    raise api_error("import_bond_member_other_host", label=f"Bond '{b.name}'", ref=mref)
+                    raise api_error("import_bond_member_other_host", **_row("bond", b.name), ref=mref)
         if b.interface_ref is not None:
             if b.appliance_ref is not None:
-                raise api_error("import_bond_device_on_appliance", label=f"Bond '{b.name}'")
+                raise api_error("import_bond_device_on_appliance", **_row("bond", b.name))
             if b.interface_ref not in interface_ref_set:
-                raise api_error("import_bond_device_not_interface", label=f"Bond '{b.name}'", ref=b.interface_ref)
+                raise api_error("import_bond_device_not_interface", **_row("bond", b.name), ref=b.interface_ref)
             if iface_parent_ref.get(b.interface_ref) != b.host_ref:
-                raise api_error("import_bond_device_other_host", label=f"Bond '{b.name}'", ref=b.interface_ref)
+                raise api_error("import_bond_device_other_host", **_row("bond", b.name), ref=b.interface_ref)
             if b.interface_ref in b.member_refs:
-                raise api_error("import_bond_device_is_member", label=f"Bond '{b.name}'", ref=b.interface_ref)
+                raise api_error("import_bond_device_is_member", **_row("bond", b.name), ref=b.interface_ref)
     device_refs = [b.interface_ref for b in payload.bonds if b.interface_ref]
     if len(set(device_refs)) != len(device_refs):
         raise api_error("import_bond_device_shared")
@@ -1745,29 +1773,29 @@ def import_all(
     appliance_by_ref = {a.ref: a for a in payload.appliances}
     bonded_refs = member_refs_all | set(device_refs)
     for idx, iface in enumerate(payload.interfaces):
-        what = f"Interface #{idx} ({iface.name or 'unnamed'})"
+        what = _row("interface", iface.name, idx)
         if iface.wifi_ref is None:
             if iface.wifi_ap_ref is not None:
-                raise api_error("import_ap_without_wifi", label=what)
+                raise api_error("import_ap_without_wifi", **what)
             continue
         if iface.wifi_ref not in wifi_refs:
-            raise api_error("import_connection_wifi_ref_not_found", label=what, ref=iface.wifi_ref)
+            raise api_error("import_connection_wifi_ref_not_found", **what, ref=iface.wifi_ref)
         if iface.network_ref is None or net_wifi_ref.get(iface.network_ref) != iface.wifi_ref:
-            raise api_error("import_wifi_network_mismatch", label=what)
+            raise api_error("import_wifi_network_mismatch", **what)
         if host_kind_ref.get(iface.host_ref) == "virtual":
-            raise api_error("import_wifi_on_vm", label=what)
+            raise api_error("import_wifi_on_vm", **what)
         if iface.ref is not None and iface.ref in bonded_refs:
-            raise api_error("import_wifi_on_bond", label=what)
+            raise api_error("import_wifi_on_bond", **what)
         if iface.ref is not None and (iface.ref in appliance_peer_iface_refs or iface.ref in seen_hostlink_iface_refs):
-            raise api_error("import_wifi_on_cabled", label=what)
+            raise api_error("import_wifi_on_cabled", **what)
         if iface.wifi_ap_ref is not None:
             ap = appliance_by_ref.get(iface.wifi_ap_ref)
             if ap is None or ap.kind != "ap":
-                raise api_error("import_wifi_ap_not_ap", label=what, ref=iface.wifi_ap_ref)
+                raise api_error("import_wifi_ap_not_ap", **what, ref=iface.wifi_ap_ref)
             if iface.wifi_ref not in ap.wifi_refs:
-                raise api_error("import_wifi_ap_not_broadcasting", label=what)
+                raise api_error("import_wifi_ap_not_broadcasting", **what)
             if ap.site_ref != net_site_ref.get(iface.network_ref):
-                raise api_error("import_wifi_ap_other_site", label=what)
+                raise api_error("import_wifi_ap_other_site", **what)
 
     # Document-level IP-in-network uniqueness: an IP can appear at most
     # once per (network_ref) across BOTH interfaces and vips. This catches
@@ -1810,7 +1838,7 @@ def import_all(
                 n.subnet, n.dhcp_start, n.dhcp_end, n.gateway
             )
         except ValueError as e:
-            raise api_error("import_row_invalid", label=f"Network '{n.subnet}'", message=str(e))
+            raise api_error("import_row_invalid", **_row("network", n.subnet), message=str(e))
 
     for idx, iface in enumerate(payload.interfaces):
         if iface.ip is None or iface.network_ref is None:
@@ -1820,13 +1848,13 @@ def import_all(
                 iface.ip, subnet_by_network_ref[iface.network_ref]
             )
         except ValueError as e:
-            raise api_error("import_row_invalid", label=f"Interface #{idx} ({iface.name or 'unnamed'})", message=str(e))
+            raise api_error("import_row_invalid", **_row("interface", iface.name, idx), message=str(e))
 
     for idx, v in enumerate(payload.vips):
         try:
             assert_ip_in_subnet(v.ip, subnet_by_network_ref[v.network_ref])
         except ValueError as e:
-            raise api_error("import_row_invalid", label=f"VIP #{idx} ({v.hostname})", message=str(e))
+            raise api_error("import_row_invalid", **_row("vip", v.hostname, idx), message=str(e))
 
     # Management IP inside its network's subnet — same rule as the
     # appliances router (`_validate_mgmt_ip`): only checked when BOTH the
@@ -1842,7 +1870,7 @@ def import_all(
                 subnet_by_network_ref[a.management_network_ref],
             )
         except ValueError as e:
-            raise api_error("import_row_invalid", label=f"Appliance '{a.name}'", message=str(e))
+            raise api_error("import_row_invalid", **_row("appliance", a.name), message=str(e))
 
     # --------------------------------------------------------------
     # 3. Replace mode: wipe existing data first

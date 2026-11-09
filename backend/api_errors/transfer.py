@@ -2,8 +2,10 @@
 
 The importer names the offending row first (`label`: "Host 'web-1'",
 "Interface #3 (eth0)", ...), then the rule it breaks: the rule is the code,
-the row is a param. A dangling `_ref` is one code per kind of target, with
-`field` (the JSON key) and `ref` as params."""
+the row is a param — sent in parts too, as `row` (`_row` in
+routers/transfer.py, #334), so the SPA can say it in the user's language.
+A dangling `_ref` is one code per kind of target, with `field` (the JSON
+key) and `ref` as params."""
 
 ERRORS: dict[str, tuple[int | None, str]] = {
     # ---- routers/transfer.py: scope and document ---------------------------

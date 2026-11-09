@@ -312,3 +312,21 @@ def test_import_still_rejects_structurally_broken_placements(api, make_client, h
     _, r = _import_as_new_user(make_client, doc)
     assert r.status_code == 422
     assert "only virtual hosts may have parent nodes" in r.json()["detail"]
+
+
+# ---------------------------------------------------------------------
+# An import error names its row in parts, not only in English (#334)
+# ---------------------------------------------------------------------
+
+def test_an_import_error_names_its_row_in_parts(user_client):
+    doc = {
+        "$schema": "ipmaze-export-v1",
+        "hosts": [{"_ref": "h_0", "hostname": "web-1"}],
+        "interfaces": [{"host_ref": "h_0", "network_ref": "n_NOPE"}],
+    }
+    r = user_client.post("/api/import", json=doc)
+    assert r.status_code == 422, r.text
+    body = r.json()
+    # `detail` reads as it always has; `row` lets the SPA word it.
+    assert body["detail"] == "Interface #0 (unnamed): network_ref 'n_NOPE' does not match any network"
+    assert body["params"]["row"] == {"kind": "interface", "name": None, "index": 0}

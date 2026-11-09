@@ -58,7 +58,11 @@ message:
   [`frontend/src/i18n/locales/en/errors.json`](../frontend/src/i18n/locales/en/errors.json),
   generated from the registry in `backend/api_errors/`.
 - `params` holds the values the sentence names, so a client can word it its
-  own way (the web app does, in the user's language).
+  own way (the web app does, in the user's language). An import error
+  (`import_*`) names the offending row as `label`, in English, and also in
+  parts as `row`: `{kind, name, index}` — `kind` is a closed set (`site`,
+  `network`, `host`, `interface`, …), `index` the row's 0-based position in
+  its list of the document.
 
 A `422` from request validation keeps FastAPI's shape — `detail` is a list
 of `{loc, msg, type, ctx}` — and an entry raised by IPMaze's own rules
