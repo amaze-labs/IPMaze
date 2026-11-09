@@ -219,8 +219,9 @@ curl -fsS -H "Authorization: Bearer $IPMAZE_TOKEN" -H "Content-Type: application
   client, no second overlay), as the upgrade does; otherwise it stays a site
   network.
 - [`docs/demo-workspace.json`](demo-workspace.json) is an example: three
-  sites with networks, hosts, VMs, switches, cabling, VIPs and clusters, all
-  invented.
+  sites with networks, hosts, VMs, switches, cabling, VIPs, clusters, Wi-Fi,
+  bonds and mesh VPNs, all invented — every list of the format, and every
+  case it records, appears in it at least once.
 
 ## Ansible inventory and ssh_config
 

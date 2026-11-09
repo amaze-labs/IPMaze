@@ -1,0 +1,206 @@
+"""`docs/demo-workspace.json` is THE complete example (#370, rule 5 of the
+root CLAUDE.md): importing it must show everything an export carries, in
+every case. Everything here is read from the code — the export's lists, the
+row models' fields, the closed sets in `models.py` — so a new table, field or
+value fails until the demo has an example of it."""
+
+from __future__ import annotations
+
+import json
+import pathlib
+import typing
+
+import pytest
+from pydantic import BaseModel
+
+import models
+from routers.transfer import ImportPayload
+from tests.conftest import login, register
+
+DEMO = pathlib.Path(__file__).resolve().parents[2] / "docs" / "demo-workspace.json"
+
+# Fields no demo row needs to set, with the reason. Keep it short: every
+# entry is a thing the demo cannot show.
+FIELD_EXEMPT: dict[tuple[str, str], str] = {
+    ("overlays", "network_ref"): "legacy link to a site network, replaced by `subnet` (#343)",
+}
+
+# Top-level keys that are not a list of rows.
+NOT_ROWS = {"schema_id", "exported_at", "exported_by", "wifi_vault"}
+
+# Every closed set in `models.py` (an `ALLOWED_*` constant, plus the tuples
+# named here) is either looked for in the demo — (list, field) -> values —
+# or exempted with its reason.
+CLOSED_SETS: dict[str, tuple[str, str]] = {
+    "ALLOWED_HOST_KINDS": ("hosts", "kind"),
+    "ALLOWED_HOST_ROLES": ("hosts", "role"),
+    "ALLOWED_INTERFACE_ADDRESSING": ("interfaces", "addressing"),
+    "NETWORK_KINDS": ("networks", "kind"),
+    "ALLOWED_OVERLAY_TOPOLOGIES": ("overlays", "topology"),
+    "ALLOWED_OVERLAY_MEMBER_KINDS": ("overlay_members", "kind"),
+    "ALLOWED_APPLIANCE_KINDS": ("appliances", "kind"),
+    "ALLOWED_PORT_MEDIA": ("appliance_ports", "media"),
+    "ALLOWED_PORT_ROLES": ("appliance_ports", "role"),
+    "ALLOWED_BOND_MODES": ("bonds", "mode"),
+    "ALLOWED_PANEL_ORDERS": ("panel_blocks", "order"),
+    "ALLOWED_PANEL_ALIGNS": ("panel_blocks", "align"),
+}
+CLOSED_SETS_EXEMPT: dict[str, str] = {
+    "ALLOWED_BANDS": "a label: nothing behaves differently per band",
+    "ALLOWED_SECURITY": "a label: nothing behaves differently per security",
+    "ALLOWED_PORT_SPEEDS": "a label; what a media allows is the media's case",
+    "SITE_COLORS": "a colour, picked automatically when unset",
+    "ALLOWED_TENANT_ROLES": "workspace membership, not in an export",
+    "ALLOWED_TOKEN_ROLES": "service tokens, not in an export",
+    "ALLOWED_AUDIT_CATEGORIES": "the audit log, not in an export",
+}
+NAMED_SETS = ("NETWORK_KINDS", "SITE_COLORS")
+
+
+@pytest.fixture(scope="module")
+def doc() -> dict:
+    return json.loads(DEMO.read_text())
+
+
+@pytest.fixture
+def demo_client(make_client):
+    c = make_client()
+    register(c, "demo")
+    login(c, "demo")
+    return c
+
+
+def _row_lists() -> dict[str, type[BaseModel]]:
+    """`ImportPayload`'s lists of rows, by key, with their row model."""
+    out = {}
+    for name, field in ImportPayload.model_fields.items():
+        if name in NOT_ROWS:
+            continue
+        assert typing.get_origin(field.annotation) in (list, typing.List), name
+        (row_model,) = typing.get_args(field.annotation)
+        out[field.alias or name] = row_model
+    return out
+
+
+def _rows(doc: dict, key: str) -> list[dict]:
+    if key == "panel_blocks":
+        return [b for a in doc["appliances"] if a.get("panel_layout") for b in a["panel_layout"]["blocks"]]
+    return doc[key]
+
+
+def test_the_demo_imports_cleanly_and_is_a_current_export(demo_client, doc):
+    r = demo_client.post("/api/import", json=doc)
+    assert r.status_code == 200, r.text
+    assert r.json()["warnings"] == []
+    exported = demo_client.get("/api/export").json()
+    assert doc["exported_by"] == "demo", (
+        "export the demo from an account named `demo`, not your own (rule 5)"
+    )
+    exported.pop("exported_at")
+    expected = dict(doc)
+    expected.pop("exported_at")
+    # A direct cable's two ends are stored in UUID order (`_canonical_pair`
+    # in routers/host_links.py), fresh on every import: compare the pairs.
+    for d in (exported, expected):
+        d["host_links"] = sorted(
+            sorted((link["interface_a_ref"], link["interface_b_ref"])) for link in d["host_links"]
+        )
+    # Compared list by list so a failure names the list, not a 2 MB blob.
+    assert exported.keys() == expected.keys()
+    for key in expected:
+        assert exported[key] == expected[key], (
+            f"`{key}` is not what an export writes: re-export the demo (rule 5)"
+        )
+
+
+@pytest.mark.parametrize("key", sorted(_row_lists()))
+def test_every_list_has_rows(doc, key):
+    assert doc.get(key), f"the demo has no `{key}`: add an example (rule 5)"
+
+
+def test_every_field_is_shown_by_some_row(doc):
+    missing = []
+    for key, row_model in _row_lists().items():
+        rows = doc.get(key) or []
+        for name, field in row_model.model_fields.items():
+            alias = field.alias or name
+            if field.is_required() or (key, alias) in FIELD_EXEMPT:
+                continue
+            default = field.get_default(call_default_factory=True)
+            if not any(row.get(alias, default) not in (default, None) for row in rows):
+                missing.append(f"{key}.{alias}")
+    assert not missing, f"no demo row sets: {', '.join(missing)} (rule 5)"
+
+
+def test_every_closed_set_is_looked_for_or_exempted():
+    sets = {n for n in dir(models) if n.startswith("ALLOWED_")} | set(NAMED_SETS)
+    unknown = sets - CLOSED_SETS.keys() - CLOSED_SETS_EXEMPT.keys()
+    assert not unknown, f"new closed set(s) {sorted(unknown)}: map them in CLOSED_SETS or exempt them"
+
+
+@pytest.mark.parametrize("const", sorted(CLOSED_SETS))
+def test_every_value_of_a_closed_set_is_shown(doc, const):
+    key, field = CLOSED_SETS[const]
+    seen = {row.get(field) for row in _rows(doc, key)}
+    missing = set(getattr(models, const)) - seen
+    assert not missing, f"no `{key}` with {field} in {sorted(missing)} (rule 5)"
+
+
+# The cases no closed set expresses — each one behaves differently from its
+# neighbour, so the demo shows both.
+
+
+def test_wifi_clients_both_pinned_and_roaming(doc):
+    on_air = [i for i in doc["interfaces"] if i.get("wifi_ref")]
+    assert any(i.get("wifi_ap_ref") for i in on_air), "no client pinned to an AP"
+    assert any(not i.get("wifi_ap_ref") for i in on_air), "no roaming client"
+
+
+def test_ha_placement_with_and_without_a_known_primary(doc):
+    placed = [h for h in doc["hosts"] if h.get("parent_host_refs")]
+    assert any(h.get("parent_host_ref") for h in placed), "no VM with a known current node"
+    assert any(not h.get("parent_host_ref") for h in placed), "no VM whose current node is unknown"
+
+
+def test_overlay_routes_matched_exactly_and_by_containment(doc):
+    routes = doc["overlay_routes"]
+    assert any(r.get("network_ref") for r in routes), "no route on an exact network"
+    assert any(not r.get("network_ref") for r in routes), "no supernet route"
+    by_subnet: dict[tuple, int] = {}
+    for r in routes:
+        k = (r["overlay_ref"], r["subnet"])
+        by_subnet[k] = by_subnet.get(k, 0) + 1
+    assert max(by_subnet.values()) > 1, "no subnet routed by two routers (failover)"
+
+
+def test_overlay_members_connected_and_not_on_a_host(doc):
+    members = doc["overlay_members"]
+    assert any(m["connected"] for m in members) and any(not m["connected"] for m in members)
+    assert any(not m.get("host_ref") for m in members), "no member outside the inventory"
+
+
+def test_cables_to_a_port_and_to_an_interface(doc):
+    links = doc["appliance_links"]
+    assert any(link.get("peer_port_ref") for link in links), "no switch-to-switch cable"
+    assert any(link.get("peer_interface_ref") for link in links), "no cable to a host"
+
+
+def test_bonds_on_a_host_and_on_an_appliance(doc):
+    assert any(b.get("host_ref") for b in doc["bonds"])
+    assert any(b.get("appliance_ref") for b in doc["bonds"])
+
+
+def test_vips_with_and_without_a_cluster(doc):
+    assert any(v.get("cluster_ref") for v in doc["vips"])
+    assert any(not v.get("cluster_ref") for v in doc["vips"])
+
+
+def test_interfaces_named_and_unnamed(doc):
+    assert any(i.get("name") for i in doc["interfaces"])
+    assert any(not i.get("name") for i in doc["interfaces"]), "no unnamed interface (#201)"
+
+
+def test_no_wifi_vault(doc):
+    """All or nothing per scope (#351): a vault would turn every password
+    into an envelope nobody can open without the passphrase."""
+    assert doc.get("wifi_vault") is None

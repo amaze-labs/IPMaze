@@ -6,11 +6,15 @@ on:
   pull_request:
     paths:
       - "backend/**"
+      # tests/test_demo_workspace.py imports it (#370)
+      - "docs/demo-workspace.json"
       - ".github/workflows/verify-backend.yml"
   push:
     branches: [main]
     paths:
       - "backend/**"
+      # tests/test_demo_workspace.py imports it (#370)
+      - "docs/demo-workspace.json"
       - ".github/workflows/verify-backend.yml"
   workflow_dispatch: {}
 

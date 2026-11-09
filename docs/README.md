@@ -35,7 +35,8 @@ The integrations each have their own guide:
 ## Also in this folder
 
 - [`demo-workspace.json`](demo-workspace.json) — an invented workspace (three
-  sites, switches with their cabling, hosts, VMs, VIPs, clusters). Import it
+  sites, switches with their cabling, hosts, VMs, VIPs, clusters, Wi-Fi, bonds,
+  mesh VPNs) with an example of everything IPMaze records. Import it
   from *Settings → Data → Backup & restore* into an **empty** workspace:
   import replaces what is there.
 - [`images/`](images) — the screenshots of the README, taken from that
