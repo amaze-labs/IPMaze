@@ -1,6 +1,6 @@
 {
   "$schema": "ipmaze-export-v1",
-  "exported_at": "2026-11-09T20:55:32.273016Z",
+  "exported_at": "2026-11-09T21:07:04.616593Z",
   "exported_by": "demo",
   "sites": [
     {
@@ -20,7 +20,7 @@
     {
       "_ref": "s_1",
       "name": "Office",
-      "description": "Small office, one switch and one AP.",
+      "description": "Small office, one switch and two APs.",
       "latitude": 50.8503,
       "longitude": 4.3517,
       "image_base64": null,
@@ -6193,12 +6193,17 @@
       "port_ref": "port_70",
       "peer_port_ref": null,
       "peer_interface_ref": "if_148"
+    },
+    {
+      "port_ref": "port_38",
+      "peer_port_ref": "port_81",
+      "peer_interface_ref": null
     }
   ],
   "host_links": [
     {
-      "interface_a_ref": "if_145",
-      "interface_b_ref": "if_144"
+      "interface_a_ref": "if_144",
+      "interface_b_ref": "if_145"
     }
   ],
   "interface_bridges": [
