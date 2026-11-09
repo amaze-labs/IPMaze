@@ -73,9 +73,12 @@ export function WifiVaultSection({ tenant }: { tenant: string | null }) {
 
   const vault = vaultQuery.data?.vault ?? null;
   const enabled = !!vaultQuery.data?.enabled;
-  const checks = policy
-    ? [...checkPassword(next, policy), { label: t("vault.settings.match"), ok: !!next && next === confirm }]
-    : [];
+  // The match check never depends on the policy fetch: a typo here is an
+  // unrecoverable vault.
+  const checks = [
+    ...(policy ? checkPassword(next, policy) : []),
+    { label: t("vault.settings.match"), ok: !!next && next === confirm },
+  ];
   const newOk = !!next && allOk(checks);
 
   const refresh = () => {
