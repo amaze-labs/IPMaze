@@ -471,8 +471,8 @@ export function drawCablingSite(d: Drawing, m: InfraModel, s: SiteModel): string
           const sy = g.up ? -WAN_STUB : SWH + WAN_STUB;
           dash([[c.x + g.x, g.y], [c.x + g.x, sy], [bus, sy], [bus, SWH / 2], [ex, SWH / 2]]);
         }
-        d.cloud(ex - CLOUD.w / 2, SWH / 2 - CLOUD.h / 2);
-        d.text({ x: ex - 70, y: SWH / 2 - CLOUD.h / 2 - 24, text: wanTags(wans), size: 15, color: COL.mute });
+        d.cloud(ex - CLOUD.w / 2, SWH / 2 - CLOUD.h / 2, undefined, { attach: [ex, SWH / 2] });
+        d.withCloud(d.text({ x: ex - 70, y: SWH / 2 - CLOUD.h / 2 - 24, text: wanTags(wans), size: 15, color: COL.mute }));
       } else {
         // each port straight out to a join level short of the cloud, then
         // one line into it from the middle of the WANs
@@ -486,8 +486,8 @@ export function drawCablingSite(d: Drawing, m: InfraModel, s: SiteModel): string
           for (const g of gs) dash([[c.x + g.x, up ? g.ry : g.ry + PH], [c.x + g.x, join], [px, join]]);
           dash([[px, join], [px, edge]]);
         }
-        d.cloud(px, up ? edge - CLOUD.h : edge);
-        d.text({ x: px + 10, y: up ? edge + 4 : edge - 22, text: wanTags(wans), size: 15, color: COL.mute });
+        d.cloud(px, up ? edge - CLOUD.h : edge, undefined, { attach: [px, edge] });
+        d.withCloud(d.text({ x: px + 10, y: up ? edge + 4 : edge - 22, text: wanTags(wans), size: 15, color: COL.mute }));
         top = Math.min(top, edge - CLOUD.h);
         bottom = Math.max(bottom, edge + CLOUD.h);
       }
@@ -668,6 +668,6 @@ function applBox(d: Drawing, x: number, y: number, a: ApplianceOverview, port: O
 function internet(d: Drawing, cx: number, edge: number, up: boolean, wans: OverviewPort[]) {
   const far = up ? edge - CLOUD.gap : edge + CLOUD.gap;
   d.line([[cx, edge], [cx, far]], { strokeStyle: "dashed", strokeColor: COL.mute, strokeWidth: 1 });
-  d.cloud(cx, up ? far - CLOUD.h : far);
-  d.text({ x: cx + 10, y: up ? far + 4 : edge + 4, text: wanTags(wans), size: 15, color: COL.mute });
+  d.cloud(cx, up ? far - CLOUD.h : far, undefined, { attach: [cx, far] });
+  d.withCloud(d.text({ x: cx + 10, y: up ? far + 4 : edge + 4, text: wanTags(wans), size: 15, color: COL.mute }));
 }

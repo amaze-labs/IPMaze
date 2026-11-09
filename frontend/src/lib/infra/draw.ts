@@ -77,6 +77,23 @@ export const textW = (text: string, size: number) => {
 };
 const FONT = 5; // Excalifont
 
+/**
+ * A cloud's outline in `w` × `h` at (x, y) (#360): an ellipse with eight
+ * bumps, the dips between them pointing in. Closed, so Excalidraw fills it.
+ */
+function cloudOutline(x: number, y: number, w: number, h: number): [number, number][] {
+  const K = 0.16, N = 96;
+  const a = w / 2 / (1 + K), b = h / 2 / (1 + K), cx = x + w / 2, cy = y + h / 2;
+  const pts: [number, number][] = [];
+  for (let i = 0; i <= N; i++) {
+    const t = Math.PI + (2 * Math.PI * i) / N;
+    const m = 1 + K * Math.abs(Math.sin(4 * t + Math.PI / 8));
+    pts.push([cx + a * m * Math.cos(t), cy + b * m * Math.sin(t)]);
+  }
+  pts[N] = pts[0];
+  return pts;
+}
+
 export class Drawing {
   els: El[] = [];
   private seq = 0;
@@ -195,20 +212,91 @@ export class Drawing {
     return e;
   }
 
-  cloud(cx: number, y: number, sub?: string): El {
-    const e = this.ellipse({ x: cx - 140, y, width: 280, height: 104, strokeColor: COL.mute, backgroundColor: "#f4f4f5", fillStyle: "hachure", strokeStyle: "dashed" });
-    this.label(cx, y + 30, i18n.t("infrastructure:scene.internet"), { size: 26, color: COL.mute });
-    if (sub) this.label(cx, y + 66, sub, { size: 14 });
+  /** Every cloud drawn so far (#360): its elements (the shape first, then
+   *  its labels and whatever `withCloud` adds) and the point its wire
+   *  reaches, as an offset from the shape, so it follows every move. */
+  clouds: { els: El[]; attach: [number, number]; wired: boolean }[] = [];
+
+  /**
+   * The Internet, a cloud `w` × `h` centred on `cx` with its top at `y`.
+   * `attach` is where its wire reaches it (default: the middle of its
+   * bottom edge), in scene coordinates.
+   */
+  cloud(cx: number, y: number, sub?: string, o: { w?: number; h?: number; size?: number; attach?: [number, number]; wired?: boolean } = {}): El {
+    const w = o.w ?? 280, h = o.h ?? 104;
+    const e = this.line(cloudOutline(cx - w / 2, y, w, h), {
+      strokeColor: COL.mute,
+      backgroundColor: "#f4f4f5",
+      fillStyle: "hachure",
+      strokeStyle: "dashed",
+      strokeWidth: 1,
+      polygon: true,
+    } as Partial<El>);
+    const size = o.size ?? 26;
+    const els = [e, this.label(cx, y + h / 2 - (sub ? size * 0.95 : size * 0.65), i18n.t("infrastructure:scene.internet"), { size, color: COL.mute })];
+    if (sub) els.push(this.label(cx, y + h / 2 + 6, sub, { size: 14 }));
+    const [ax, ay] = o.attach ?? [cx, y + h];
+    this.clouds.push({ els, attach: [ax - (cx - w / 2), ay - y], wired: o.wired ?? true });
     return e;
   }
 
+  /** Makes `el` part of the last cloud: it moves with it (its WAN tags). */
+  withCloud(el: El) {
+    this.clouds[this.clouds.length - 1]?.els.push(el);
+  }
+
+  /**
+   * Moves a cloud out of a frame (#360): to the side of `box` its wire leaves
+   * from (or `side`), `gap` beyond the edge, with a dashed line from where
+   * its wire ended to the cloud (when it has one: `wired`), drawn like the
+   * wire (`wire`).
+   */
+  moveCloudOut(c: { els: El[]; attach: [number, number]; wired: boolean }, box: { x: number; y: number; w: number; h: number }, gap = 70, side?: "left" | "right" | "top" | "bottom", wire: Partial<El> = { strokeStyle: "dashed", strokeColor: COL.mute, strokeWidth: 1 }) {
+    const shape = this.boxOf(c.els[0]);
+    const P: [number, number] = [shape.x + c.attach[0], shape.y + c.attach[1]];
+    const dist = { left: P[0] - box.x, right: box.x + box.w - P[0], top: P[1] - box.y, bottom: box.y + box.h - P[1] };
+    const s = side ?? (Object.entries(dist).sort((a, b) => a[1] - b[1])[0][0] as keyof typeof dist);
+    // the edge of the cloud that faces the box, and where it goes
+    const face: [number, number] =
+      s === "left" ? [shape.x + shape.w, shape.y + shape.h / 2]
+      : s === "right" ? [shape.x, shape.y + shape.h / 2]
+      : s === "top" ? [shape.x + shape.w / 2, shape.y + shape.h]
+      : [shape.x + shape.w / 2, shape.y];
+    const to: [number, number] =
+      s === "left" ? [box.x - gap, P[1]]
+      : s === "right" ? [box.x + box.w + gap, P[1]]
+      : s === "top" ? [P[0], box.y - gap]
+      : [P[0], box.y + box.h + gap];
+    const dx = to[0] - face[0], dy = to[1] - face[1];
+    for (const e of c.els) {
+      e.x += dx;
+      e.y += dy;
+    }
+    c.attach = [to[0] - (shape.x + dx), to[1] - (shape.y + dy)];
+    if (c.wired) this.line([P, to], wire);
+  }
+
+  /** An element's box; a line's from its points (its x, y is its FIRST point). */
+  boxOf(e: El) {
+    const pts = (e as { points?: [number, number][] }).points;
+    if (!pts?.length) return { x: e.x, y: e.y, w: e.width, h: e.height };
+    const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
+    const x0 = Math.min(...xs), y0 = Math.min(...ys);
+    return { x: e.x + x0, y: e.y + y0, w: Math.max(...xs) - x0, h: Math.max(...ys) - y0 };
+  }
+
   /** Bounding box of the elements from index `from` on. */
-  bbox(from = 0) {
-    const mine = this.els.slice(from);
+  bbox(from = 0, skip?: Set<El>) {
+    const mine = this.els.slice(from).filter((e) => !skip?.has(e)).map((e) => this.boxOf(e));
     if (mine.length === 0) return { x: 0, y: 0, w: 0, h: 0 };
-    const x0 = Math.min(...mine.map((e) => e.x)), y0 = Math.min(...mine.map((e) => e.y));
-    const x1 = Math.max(...mine.map((e) => e.x + e.width)), y1 = Math.max(...mine.map((e) => e.y + e.height));
+    const x0 = Math.min(...mine.map((b) => b.x)), y0 = Math.min(...mine.map((b) => b.y));
+    const x1 = Math.max(...mine.map((b) => b.x + b.w)), y1 = Math.max(...mine.map((b) => b.y + b.h));
     return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+  }
+
+  /** The elements of the clouds drawn from cloud `from` on, to leave out of a frame. */
+  cloudEls(from = 0): Set<El> {
+    return new Set(this.clouds.slice(from).flatMap((c) => c.els));
   }
 
   /** Move every element from index `from` on by (dx, dy). */
