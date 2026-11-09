@@ -101,7 +101,7 @@
     "mgmt": "· gerenc. <mono>{{ip}}</mono>",
     "noAps": "Nenhum access point registrado transmite {{ssid}}. Marque-o no AP em Equipamentos.",
     "clients": "Clientes",
-    "pinnedTo": "fixado em <anchor>{{ap}}</anchor>",
+    "viaAps": "via",
     "anyAp": "qualquer AP",
     "noClients": "Nenhum cliente registrado. Conecte a interface de um host em uma das redes dele pela página do host.",
     "delete": {

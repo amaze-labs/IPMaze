@@ -221,7 +221,7 @@ export function HostDetailsPage() {
   // appliance port from the port side (two delete paths, by design).
   const unlinkMutation = useMutation({
     mutationFn: async (iface: HostOverviewInterface) => {
-      if (iface.wifi) return updateInterface(iface.id, { wifi_id: null, wifi_ap_id: null });
+      if (iface.wifi) return updateInterface(iface.id, { wifi_id: null });
       const c = iface.cabled_to;
       if (c?.kind === "host") return unlinkInterface(iface.id);
       const owner = appliances.find((a) => a.id === c?.appliance_id);

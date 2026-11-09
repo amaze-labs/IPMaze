@@ -24,11 +24,12 @@ import { portName, portTag } from "@/lib/ports";
  * crosses a box, and its label has its own track. VMs have no cable: they
  * are drawn inside the node they are known to run on. A host on a Wi-Fi
  * (#204) has no cable either (#210): when it reaches the site through ONE
- * AP — pinned to it, or roaming on a Wi-Fi only that AP broadcasts on its
- * network's site — it sits in a Wi-Fi box inside that AP; when it roams
- * across several, in a block that joins them (their names, then the
- * clients), since a frame around APs cabled to different ports would cut
- * through the drawing.
+ * AP — the one it joins, or roaming on a Wi-Fi only that AP broadcasts on
+ * its network's site — it sits in a Wi-Fi box inside that AP; one that joins
+ * a SET of APs (#363) sits once, in the first one's box, its chip saying
+ * "also via" the others; when it roams across any AP of several, in a block
+ * that joins them (their names, then the clients), since a frame around APs
+ * cabled to different ports would cut through the drawing.
  */
 const HEAD = 300, PCOL = 54, GAPW = 30, PW = 44, PH = 32, SWH = 150, STUB = 22;
 // channels: an empty one is just the ports' stubs; a track leaves room for its label
@@ -84,15 +85,20 @@ function hostSize(s: SiteModel, h: HostOverview, c: HostCable): BoxSize {
 const applWhere = (port: OverviewPort | null, a: ApplianceOverview, far: PortPeer | null) =>
   port ? portName(port, a.kind, { lower: true }) : far ? `→ ${peerLabel(far)}` : i18n.t("infrastructure:cabling.notCabled");
 
+/** A client's chip: its hostname, then the other APs it joins (#363). */
+type AirChip = WifiClient & { also: string[] };
+const alsoVia = (c: AirChip) => (c.also.length ? i18n.t("infrastructure:cabling.alsoVia", { aps: c.also.join(", ") }) : "");
+const chipTextW = (c: AirChip) => textW(c.host.hostname, 11) + (c.also.length ? textW(alsoVia(c), 10) + 8 : 0);
+
 /** The head of an AP's Wi-Fi box: `Wi-Fi home-wifi · 3`. */
 const wifiHead = (clients: WifiClient[]) =>
   i18n.t("infrastructure:cabling.wifiHead", { ssids: [...new Set(clients.map((c) => c.ssid))].join(" · "), n: clients.length });
 
 /** An appliance box; an AP also holds a Wi-Fi box with the clients that
  *  reach the site through it alone. */
-function applSize(a: ApplianceOverview, where: string, clients: WifiClient[] = []): BoxSize {
+function applSize(a: ApplianceOverview, where: string, clients: AirChip[] = []): BoxSize {
   const perRow = clients.length > 1 ? 2 : 1;
-  const chip = Math.max(60, ...clients.map((c) => textW(c.host.hostname, 11) + 16));
+  const chip = Math.max(60, ...clients.map((c) => chipTextW(c) + 16));
   const head = clients.length ? textW(wifiHead(clients), 12) + 36 : 0;
   const w = Math.min(720, Math.max(150, textW(a.name, 26) + 32, textW(a.model ?? applianceKindLabel(a.kind), 15) + 32, textW(where, 14) + 32, head, clients.length ? perRow * (chip + 6) + 38 : 0));
   const inner = 30 + Math.ceil(clients.length / perRow) * 24 + 4;
@@ -102,24 +108,26 @@ function applSize(a: ApplianceOverview, where: string, clients: WifiClient[] = [
 export function drawCablingSite(d: Drawing, m: InfraModel, s: SiteModel): string {
   // ---- Wi-Fi clients (#210): the APs each one reaches the site through --
   const siteAps = s.appliances.filter((a) => a.kind === "ap");
+  const joined = (c: WifiClient) => new Set(c.aps.map((a) => a.id));
   const apsOf = (c: WifiClient) =>
-    c.apId
-      ? siteAps.filter((a) => a.id === c.apId)
+    c.aps.length
+      ? siteAps.filter((a) => joined(c).has(a.id)).sort((x, y) => x.name.localeCompare(y.name))
       : siteAps.filter((a) => a.site_id === c.siteId && a.wifis.some((w) => w.id === c.wifiId));
-  const throughOne = new Map<string, WifiClient[]>(); // AP id → its clients alone
+  const throughOne = new Map<string, AirChip[]>(); // AP id → the clients drawn in it
   const roaming = new Map<string, { title: string; aps: ApplianceOverview[]; hosts: HostOverview[] }>();
   for (const c of s.wifiClients) {
     const aps = apsOf(c);
-    if (aps.length === 1) {
+    // one AP, or a recorded set of them: once, in the first one's box
+    if (aps.length === 1 || (c.aps.length && aps.length)) {
       const list = throughOne.get(aps[0].id) ?? [];
-      if (!list.some((x) => x.host.id === c.host.id)) list.push(c);
+      if (!list.some((x) => x.host.id === c.host.id)) list.push({ ...c, also: aps.slice(1).map((a) => a.name) });
       throughOne.set(aps[0].id, list);
       continue;
     }
-    const key = `${c.wifiId}:${aps.map((a) => a.id).sort().join(",") || (c.apId ?? "none")}`;
+    const key = `${c.wifiId}:${aps.map((a) => a.id).sort().join(",") || "none"}`;
     const title = aps.length
       ? i18n.t("infrastructure:cabling.roamsAcross", { ssid: c.ssid, aps: aps.map((a) => a.name).join(" + ") })
-      : i18n.t("infrastructure:cabling.onWifi", { ssid: c.ssid, ap: c.apName ?? i18n.t("infrastructure:cabling.noApRecorded") });
+      : i18n.t("infrastructure:cabling.onWifi", { ssid: c.ssid, ap: c.aps.map((a) => a.name).join(", ") || i18n.t("infrastructure:cabling.noApRecorded") });
     const g = roaming.get(key) ?? { title, aps, hosts: [] };
     if (!g.hosts.includes(c.host)) g.hosts.push(c.host);
     roaming.set(key, g);
@@ -647,7 +655,7 @@ function hostBox(d: Drawing, s: SiteModel, x: number, y: number, h: HostOverview
   });
 }
 
-function applBox(d: Drawing, x: number, y: number, a: ApplianceOverview, port: OverviewPort | null, far: PortPeer | null, size: BoxSize, clients: WifiClient[] = []) {
+function applBox(d: Drawing, x: number, y: number, a: ApplianceOverview, port: OverviewPort | null, far: PortPeer | null, size: BoxSize, clients: AirChip[] = []) {
   d.rect({ x, y, width: size.w, height: size.h, strokeColor: COL.appl, backgroundColor: COL.applBg, strokeWidth: 2 });
   d.text({ x: x + 16, y: y + 12, text: a.name, size: 26, link: `/appliances/${a.id}` });
   d.text({ x: x + 16, y: y + 48, text: a.model ?? applianceKindLabel(a.kind), size: 15, color: COL.mute });
@@ -661,6 +669,7 @@ function applBox(d: Drawing, x: number, y: number, a: ApplianceOverview, port: O
     const cx = x + 18 + (k % size.perRow) * (size.chipW + 6), cy = y + 130 + Math.floor(k / size.perRow) * 24;
     d.rect({ x: cx, y: cy, width: size.chipW, height: 20, strokeColor: vlanColor(c.vlan), backgroundColor: COL.white, strokeStyle: "dashed" });
     d.text({ x: cx + 6, y: cy + 3, text: c.host.hostname, size: 11, link: `/hosts/${c.host.id}` });
+    if (c.also.length) d.text({ x: cx + 10 + textW(c.host.hostname, 11), y: cy + 4, text: alsoVia(c), size: 10, color: COL.mute });
   });
 }
 

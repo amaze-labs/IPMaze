@@ -21,7 +21,7 @@ export function interfaceLabel(
 }
 
 /** An interface's wireless connection (#204), as one line: `home-wifi · any
- *  AP`, or `home-wifi · ap-hall` when it is pinned to one. */
-export function wifiConnection(w: { ssid: string; ap_name: string | null }): string {
-  return `${w.ssid} · ${w.ap_name ?? i18n.t("hosts:iface.anyAp")}`;
+ *  AP`, or `home-wifi · ap-hall, ap-garden` with the APs it joins (#363). */
+export function wifiConnection(w: { ssid: string; aps: { name: string }[] }): string {
+  return `${w.ssid} · ${w.aps.length ? w.aps.map((a) => a.name).join(", ") : i18n.t("hosts:iface.anyAp")}`;
 }

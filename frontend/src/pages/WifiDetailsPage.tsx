@@ -432,13 +432,18 @@ export function WifiDetailsPage() {
                   </span>
                   <span className="truncate text-default-500 @max-xl:hidden">
                     <span className="font-mono">{c.interface}</span> ·{" "}
-                    {c.ap_id ? (
-                      <Trans
-                        t={t}
-                        i18nKey="detail.pinnedTo"
-                        values={{ ap: c.ap_name }}
-                        components={{ anchor: <Link to={`/appliances/${c.ap_id}`} className="font-mono hover:text-link" /> }}
-                      />
+                    {c.aps.length ? (
+                      <>
+                        {t("detail.viaAps")}{" "}
+                        {c.aps.map((a, k) => (
+                          <span key={a.id}>
+                            {k > 0 && ", "}
+                            <Link to={`/appliances/${a.id}`} className="font-mono hover:text-link">
+                              {a.name}
+                            </Link>
+                          </span>
+                        ))}
+                      </>
                     ) : (
                       t("detail.anyAp")
                     )}

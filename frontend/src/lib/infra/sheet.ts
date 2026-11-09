@@ -2,6 +2,7 @@ import type { HostOverview, Network, NetworkAddress, Wifi } from "@/api/schemas"
 import i18n, { locale } from "@/i18n";
 import { currentNodeId } from "@/lib/hostTree";
 import { ROLE_META } from "@/lib/hostRoles";
+import { wifiConnection } from "@/lib/interfaces";
 import type { InfraModel, SiteModel } from "@/lib/infra/model";
 
 /**
@@ -121,7 +122,10 @@ function note(a: NetworkAddress, host: HostOverview | undefined, m: InfraModel):
       if (node) return i18n.t("infrastructure:sheet.rows.on", { node: m.hostById.get(node)?.hostname ?? i18n.t("infrastructure:sheet.rows.aNode") });
       return host.parent_host_ids.length > 1 ? i18n.t("infrastructure:sheet.rows.anyOf", { count: host.parent_host_ids.length }) : "";
     }
-    return host.role ? ROLE_META[host.role].label : "";
+    // an address on the air says so (#363): `Wi-Fi home-wifi · ap-hall`
+    const wifi = host.interfaces.find((i) => i.ip === a.ip && i.wifi)?.wifi;
+    const air = wifi ? i18n.t("infrastructure:sheet.rows.wifi", { conn: wifiConnection(wifi) }) : "";
+    return [host.role ? ROLE_META[host.role].label : "", air].filter(Boolean).join(" · ");
   }
   if (a.kind === "vip") return a.cluster?.name ?? "";
   if (a.kind === "appliance") return a.model ?? "";

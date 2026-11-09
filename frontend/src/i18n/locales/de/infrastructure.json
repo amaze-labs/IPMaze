@@ -74,6 +74,7 @@
     "panelAsDrawn": "Frontansicht wie auf ihrer Seite",
     "notCabled": "nicht verkabelt",
     "wifiHead": "Wi-Fi {{ssids}} · {{n}}",
+    "alsoVia": "auch über {{aps}}",
     "roamsAcross": "{{ssid}} · roamt über {{aps}}",
     "onWifi": "im Wi-Fi {{ssid}} · {{ap}}",
     "noApRecorded": "kein AP erfasst",
@@ -129,7 +130,13 @@
       "linksNodeBond_other": "{{count}} Verbindungen von seinem Knoten (ein Bond)",
       "whichCarries": "welche die Adresse trägt, ist nicht erfasst",
       "noRouterBeyond": "dahinter ist kein Router erfasst",
-      "end": "{{text}}."
+      "end": "{{text}}.",
+      "airJoins_one": "Im WLAN {{ssid}}, verbunden mit {{aps}}",
+      "airJoins_other": "Im WLAN {{ssid}}, verbunden mit {{aps}}",
+      "airAny_one": "Im WLAN {{ssid}}, über {{aps}}, den einzigen AP, der es hier sendet",
+      "airAny_other": "Im WLAN {{ssid}}, über einen beliebigen von {{aps}}",
+      "airNoAp": "Im WLAN {{ssid}}, aber kein AP ist hier als Sender erfasst",
+      "meetAt": "sie treffen sich bei {{name}}"
     },
     "physicalNode": "physisch · der Knoten, auf dem sie läuft",
     "via": "über ",
@@ -148,6 +155,7 @@
     "links_one": "{{count}} Verbindung",
     "links_other": "{{count}} Verbindungen",
     "toProvider": "zum Provider",
+    "overTheAir": "über Funk",
     "title": "Pfad von {{host}}"
   },
   "sheet": {
@@ -230,7 +238,8 @@
       "on": "auf {{node}}",
       "aNode": "einem Knoten",
       "anyOf_one": "einer von {{count}} Knoten",
-      "anyOf_other": "einer von {{count}} Knoten"
+      "anyOf_other": "einer von {{count}} Knoten",
+      "wifi": "WLAN {{conn}}"
     },
     "onDhcp": "Per DHCP · {{n}}"
   },

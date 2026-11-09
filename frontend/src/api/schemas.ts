@@ -402,8 +402,8 @@ export const WifiOverviewApSchema = z.object({
 });
 export type WifiOverviewAp = z.infer<typeof WifiOverviewApSchema>;
 
-// A host interface recorded on the Wi-Fi (#204); ap_id null = through any
-// AP broadcasting it.
+// A host interface recorded on the Wi-Fi (#204), and the APs it joins (#363);
+// none = through any AP broadcasting it.
 export const WifiOverviewClientSchema = z.object({
   host_id: z.string().uuid(),
   hostname: z.string(),
@@ -412,8 +412,7 @@ export const WifiOverviewClientSchema = z.object({
   ip: z.string().nullable(),
   addressing: z.enum(["static", "dhcp", "none"]),
   network_id: z.string().uuid().nullable(),
-  ap_id: z.string().uuid().nullable(),
-  ap_name: z.string().nullable(),
+  aps: z.array(z.object({ id: z.string().uuid(), name: z.string() })),
 });
 export type WifiOverviewClient = z.infer<typeof WifiOverviewClientSchema>;
 
@@ -715,10 +714,10 @@ export const InterfaceSchema = z.object({
   represents_bond_id: z.string().uuid().nullable().optional(),
   // Place among the host's interfaces (#199); null = never placed.
   position: z.number().int().nullable().optional(),
-  // On a Wi-Fi instead of a cable (#204): the Wi-Fi, and the one AP it is
-  // pinned to (null = any AP broadcasting it).
+  // On a Wi-Fi instead of a cable (#204): the Wi-Fi, and the APs it joins
+  // (#363; empty = any AP broadcasting it).
   wifi_id: z.string().uuid().nullable().optional(),
-  wifi_ap_id: z.string().uuid().nullable().optional(),
+  wifi_ap_ids: z.array(z.string().uuid()).optional(),
   user_id: z.string().uuid(),
   tenant_id: tenantIdField,
   created_at: z.string(),
@@ -746,9 +745,10 @@ const InterfaceWriteObject = z.object({
   host_id: z.string().uuid(),
   // Intra-host bridge pointer; null detaches, omitted leaves untouched.
   bridged_to_interface_id: z.string().uuid().optional().nullable(),
-  // Wireless connection (#204), same semantics.
+  // Wireless connection (#204), same semantics; null drops the APs with it.
   wifi_id: z.string().uuid().optional().nullable(),
-  wifi_ap_id: z.string().uuid().optional().nullable(),
+  // Replaces the APs it joins (#363), [] = any; omitted keeps them.
+  wifi_ap_ids: z.array(z.string().uuid()).optional(),
 });
 
 // An IP only makes sense inside a network (mirrors the backend rule).
@@ -1327,13 +1327,12 @@ export const CabledToSchema = z.object({
 });
 export type CabledTo = z.infer<typeof CabledToSchema>;
 
-// An interface on a Wi-Fi instead of a cable (#204); ap_id null = through
-// any AP broadcasting it.
+// An interface on a Wi-Fi instead of a cable (#204), and the APs it joins
+// (#363); none = through any AP broadcasting it.
 export const InterfaceWifiSchema = z.object({
   wifi_id: z.string().uuid(),
   ssid: z.string(),
-  ap_id: z.string().uuid().nullable(),
-  ap_name: z.string().nullable(),
+  aps: z.array(z.object({ id: z.string().uuid(), name: z.string() })),
 });
 export type InterfaceWifi = z.infer<typeof InterfaceWifiSchema>;
 

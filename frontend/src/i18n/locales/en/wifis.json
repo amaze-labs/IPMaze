@@ -100,7 +100,7 @@
     "mgmt": "· mgmt <mono>{{ip}}</mono>",
     "noAps": "No access point is recorded broadcasting {{ssid}}. Tick it on the AP in Appliances.",
     "clients": "Clients",
-    "pinnedTo": "pinned to <anchor>{{ap}}</anchor>",
+    "viaAps": "via",
     "anyAp": "any AP",
     "noClients": "No client recorded. Connect a host's interface on one of its networks from the host page.",
     "delete": {

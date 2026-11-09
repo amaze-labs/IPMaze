@@ -75,6 +75,7 @@
     "panelAsDrawn": "panel tal como está dibujado en su página",
     "notCabled": "sin cablear",
     "wifiHead": "Wi-Fi {{ssids}} · {{n}}",
+    "alsoVia": "también vía {{aps}}",
     "roamsAcross": "{{ssid}} · roaming entre {{aps}}",
     "onWifi": "en Wi-Fi {{ssid}} · {{ap}}",
     "noApRecorded": "ningún AP registrado",
@@ -141,7 +142,13 @@
       "linksNodeBond_many": "{{count}} enlaces desde su nodo (un bond)",
       "whichCarries": "no se registra cuál lleva la dirección",
       "noRouterBeyond": "ningún router registrado más allá",
-      "end": "{{text}}."
+      "end": "{{text}}.",
+      "airJoins_one": "En la Wi-Fi {{ssid}}, conectado a {{aps}}",
+      "airJoins_other": "En la Wi-Fi {{ssid}}, conectado a {{aps}}",
+      "airAny_one": "En la Wi-Fi {{ssid}}, vía {{aps}}, el único AP que la emite aquí",
+      "airAny_other": "En la Wi-Fi {{ssid}}, vía cualquiera de {{aps}}",
+      "airNoAp": "En la Wi-Fi {{ssid}}, pero ningún AP registrado la emite aquí",
+      "meetAt": "se unen en {{name}}"
     },
     "physicalNode": "físico · el nodo donde se ejecuta",
     "via": "mediante ",
@@ -164,6 +171,7 @@
     "links_other": "{{count}} enlaces",
     "links_many": "{{count}} enlaces",
     "toProvider": "al proveedor",
+    "overTheAir": "por radio",
     "title": "recorrido de {{host}}"
   },
   "sheet": {
@@ -252,7 +260,8 @@
       "aNode": "un nodo",
       "anyOf_one": "cualquiera de {{count}} nodo",
       "anyOf_other": "cualquiera de {{count}} nodos",
-      "anyOf_many": "cualquiera de {{count}} nodos"
+      "anyOf_many": "cualquiera de {{count}} nodos",
+      "wifi": "Wi-Fi {{conn}}"
     },
     "onDhcp": "En DHCP · {{n}}"
   },

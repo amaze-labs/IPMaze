@@ -405,9 +405,10 @@
     "bridgeHintVm": "Eine logische Zuordnung — Bridge zu diesem Host oder einem Elternknoten (z. B. Gerät → vmbr0 → vlan69).",
     "bridgeHint": "Eine logische Zuordnung zu einer anderen Schnittstelle dieses Hosts (z. B. vmbr0 → vlan69).",
     "wifiOf": "das Wi-Fi von <mono>{{subnet}}</mono>",
-    "ap": "Access Point",
-    "anyAp": "Beliebiger AP, der es an diesem Standort sendet",
-    "roamHint": "Clients roamen: lass es auf beliebigem AP, außer dieser tritt immer nur einem bei.",
+    "aps": "Access Points",
+    "anyApHint": "Tritt jedem AP bei, der es an diesem Standort sendet. Hake die an, denen es beitritt, wenn es nur einige erreicht (ein Gerät zwischen zwei APs).",
+    "onlyTheseAps_one": "Tritt nur dem angehakten AP bei.",
+    "onlyTheseAps_other": "Tritt nur diesen {{count}} APs bei.",
     "noAp": "An diesem Standort ist noch kein Access Point erfasst, der es sendet.",
     "notWifiNetwork": "<mono>{{subnet}}</mono> ist nicht das Netzwerk eines Wi-Fi. Eine Schnittstelle tritt dem Wi-Fi ihres Netzwerks bei: verknüpfe das Netzwerk mit einem Wi-Fi, oder setze die Schnittstelle in ein Netzwerk, das eins hat.",
     "noNetwork": "Diese Schnittstelle hat kein Netzwerk. Eine Schnittstelle tritt dem Wi-Fi ihres Netzwerks bei: gib ihr zuerst eins."
