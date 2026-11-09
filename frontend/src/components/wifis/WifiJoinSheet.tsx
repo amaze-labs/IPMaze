@@ -30,7 +30,10 @@ export function WifiJoinSheet({ wifi, onClose }: { wifi: OpenWifi | null; onClos
       {(close) =>
         wifi && (
           <>
-            <ModalBody className="grid gap-6 px-5 pb-5 pt-[calc(var(--safe-top)+3.5rem)] sm:grid-cols-[300px_minmax(0,1fr)] sm:gap-8 sm:p-8 sm:!pt-8">
+            {/* auto-rows-max: the phone sheet has a fixed height and the QR box is
+                overflow-hidden, so `auto` rows would shrink it under a long
+                password and draw the password over it (#352). */}
+            <ModalBody className="grid auto-rows-max gap-6 px-5 pb-5 pt-[calc(var(--safe-top)+3.5rem)] sm:grid-cols-[300px_minmax(0,1fr)] sm:gap-8 sm:p-8 sm:!pt-8">
               <div className="mx-auto w-full max-w-[330px] self-start overflow-hidden rounded-[22px] bg-white p-4 sm:mx-0">
                 {/* Locked (#351): a blurred code that holds no password. */}
                 <QRCodeSVG
