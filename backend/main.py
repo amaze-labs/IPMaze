@@ -43,6 +43,7 @@ from routers import (
     reservations,
     site_overview,
     wifi_overview,
+    wifi_vault,
     site_vpns,
     sites,
     tenants,
@@ -55,7 +56,7 @@ from routers import (
     ui,
     workspace,
 )
-from dependencies import COOKIE_SECURE, auth_config, engine, get_session
+from dependencies import COOKIE_SECURE, auth_config, engine, get_session, password_policy
 from api_errors import ApiError, api_error
 import mailer
 from audit import record_audit, actor_from_ctx
@@ -387,7 +388,15 @@ _CSP_ENABLED = os.getenv("CSP_ENABLED", "true").lower() == "true"
 #     tiles.openfreemap.org over fetch/XHR, not as <img>.
 #   - worker-src / child-src blob:: MapLibre spawns its render workers from
 #     a blob URL. child-src is the fallback for browsers predating
-#     worker-src. script-src stays 'self' — MapLibre uses no eval.
+#     worker-src. MapLibre uses no eval.
+#   - script-src 'wasm-unsafe-eval' (#351): the Argon2id that derives the
+#     Wi-Fi vault key runs as WebAssembly (hash-wasm), and compiling a
+#     module needs it. It allows WebAssembly only — `eval` / `new Function`
+#     stay blocked, and no remote script is allowed.
+#   - connect-src api.pwnedpasswords.com (#351), only with
+#     PASSWORD_BREACH_CHECK_ENABLED: the browser checks the vault passphrase
+#     itself (k-anonymity), so the hash prefix never reaches this server,
+#     which holds the verifier it could narrow a guess with.
 #   - style-src 'unsafe-inline': React Aria (under HeroUI) positions its
 #     overlays and ThemeContext writes the accent variables through style
 #     attributes at runtime; the Vite bundle itself is same-origin.
@@ -395,12 +404,13 @@ _CSP_ENABLED = os.getenv("CSP_ENABLED", "true").lower() == "true"
 _CSP_POLICY = "; ".join(
     [
         "default-src 'self'",
-        "script-src 'self'",
+        "script-src 'self' 'wasm-unsafe-eval'",
         "style-src 'self' 'unsafe-inline'",
         "img-src 'self' data: blob: "
         "https://tiles.openfreemap.org https://www.gravatar.com",
         "font-src 'self' data:",
-        "connect-src 'self' https://tiles.openfreemap.org",
+        "connect-src 'self' https://tiles.openfreemap.org"
+        + (" https://api.pwnedpasswords.com" if password_policy.breach_check_enabled else ""),
         "worker-src 'self' blob:",
         "child-src blob:",
         "manifest-src 'self'",
@@ -674,6 +684,7 @@ app.include_router(vips.router)
 # Before wifis.router: /api/wifis/{wifi_id} is UUID-typed (see host_overview).
 app.include_router(wifi_overview.router)
 app.include_router(wifis.router)
+app.include_router(wifi_vault.router)
 app.include_router(workspace.router)
 
 # OIDC routes are only mounted when AUTH_MODE=oidc. In local mode the

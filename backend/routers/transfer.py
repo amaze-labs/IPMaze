@@ -85,6 +85,8 @@ from models import (
     Vip,
     VipBase,
     Wifi,
+    WifiVaultParams,
+    is_wifi_secret,
     WifiBase,
     assert_ip_in_subnet,
     assert_network_coherent,
@@ -93,6 +95,7 @@ from models import (
 )
 from appliance_maintenance import intrinsic_uplink_values
 from models import AP_UPLINK_PORT_NUMBER
+from routers._wifi_vault import get_vault, set_vault
 from routers._scope import owner_fields, scope_list
 
 router = APIRouter(dependencies=[Depends(get_context)], tags=["transfer"])
@@ -439,6 +442,9 @@ class ImportPayload(BaseModel):
     exported_by: Optional[str] = None
     sites: List[SiteIn] = Field(default_factory=list, max_length=_IMPORT_LIST_MAX)
     wifis: List[WifiIn] = Field(default_factory=list, max_length=_IMPORT_LIST_MAX)
+    # The scope's Wi-Fi vault (#351): present = every Wi-Fi password in the
+    # document is an envelope, readable only with the original passphrase.
+    wifi_vault: Optional[WifiVaultParams] = None
     labels: List[LabelIn] = Field(default_factory=list, max_length=_IMPORT_LIST_MAX)
     clusters: List[ClusterIn] = Field(default_factory=list, max_length=_IMPORT_LIST_MAX)
     networks: List[NetworkIn] = Field(default_factory=list, max_length=_IMPORT_LIST_MAX)
@@ -666,6 +672,9 @@ def export_all(
             }
             for s in sites
         ],
+        # Encrypted passwords travel as they are stored, with what a browser
+        # needs to derive the key again (#351). Never the passphrase.
+        "wifi_vault": get_vault(session, ctx),
         "wifis": [
             {
                 "_ref": wifi_ref[w.id],
@@ -1135,6 +1144,12 @@ def import_all(
             },
             f"Wifi '{w.ssid}'",
         )
+        # All or nothing (#351): with a vault every password is an
+        # envelope, without one none is.
+        if w.password and payload.wifi_vault and not is_wifi_secret(w.password):
+            raise api_error("import_wifi_password_not_encrypted", label=f"Wifi '{w.ssid}'")
+        if w.password and not payload.wifi_vault and is_wifi_secret(w.password):
+            raise api_error("import_wifi_password_needs_vault", label=f"Wifi '{w.ssid}'")
     for l in payload.labels:
         _crud_validate(
             LabelBase, l,
@@ -1922,6 +1937,13 @@ def import_all(
         session.flush()
         site_uuid[s.ref] = row.id
 
+    # The document's vault replaces the scope's: a replace import has just
+    # wiped the Wi-Fis it guarded, a merge one only runs on an empty scope —
+    # either way no stored password is left under the old key.
+    set_vault(
+        session, ctx,
+        payload.wifi_vault.model_dump() if payload.wifi_vault else None,
+    )
     for w in payload.wifis:
         row = Wifi(
             tenant_id=tenant_id,

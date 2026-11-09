@@ -14,6 +14,7 @@ from models import (
 )
 from dependencies import get_session, get_context, require_write, RequestContext
 from routers._scope import owner_fields, scope_list, scoped_get
+from routers._wifi_vault import assert_password_fits_scope, get_vault
 
 router = APIRouter(dependencies=[Depends(get_context)])
 
@@ -25,6 +26,9 @@ def create_wifi(
     ctx: RequestContext = Depends(get_context),
 ):
     require_write(ctx)
+    # All or nothing (#351): an encrypted scope takes only envelopes, a
+    # plain one only plain text — whatever client sends it.
+    assert_password_fits_scope(wifi.password, get_vault(session, ctx))
     db_wifi = Wifi(
         **wifi.model_dump(), tenant_id=ctx.tenant_id, **owner_fields(ctx)
     )
@@ -43,8 +47,11 @@ def update_wifi(
 ):
     require_write(ctx)
     wifi_db = scoped_get(session, Wifi, wifi_id, ctx, "wifi_not_found")
+    changes = wifi.model_dump(exclude_unset=True)
+    if "password" in changes:
+        assert_password_fits_scope(changes["password"], get_vault(session, ctx))
 
-    for key, value in wifi.model_dump(exclude_unset=True).items():
+    for key, value in changes.items():
         setattr(wifi_db, key, value)
 
     # Password/security coherence has to be checked on the MERGED row:

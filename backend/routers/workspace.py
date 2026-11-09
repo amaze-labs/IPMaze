@@ -93,6 +93,11 @@ def delete_personal_workspace(
         )
     ).all():
         session.delete(row)
+    # The Wi-Fi vault goes with the passwords it guarded (#351).
+    owner = session.get(User, user_id)
+    if owner is not None and owner.wifi_vault is not None:
+        owner.wifi_vault = None
+        session.add(owner)
 
     # Account-level security event (tenant_id NULL).
     record_audit(
@@ -152,6 +157,12 @@ def convert_personal_to_tenant(
             .where(model.user_id == user_id, model.tenant_id.is_(None))
             .values(tenant_id=tenant.id)
         )
+    # The Wi-Fi vault follows the passwords it encrypts (#351).
+    owner = session.get(User, user_id)
+    if owner is not None and owner.wifi_vault is not None:
+        tenant.wifi_vault = owner.wifi_vault
+        owner.wifi_vault = None
+        session.add_all([tenant, owner])
 
     # Security event scoped to the NEW tenant.
     record_audit(
@@ -255,6 +266,11 @@ def convert_tenant_to_personal(
     owner = session.get(User, user_id)
     if owner is not None and owner.hide_personal_workspace:
         owner.hide_personal_workspace = False
+        session.add(owner)
+    # The Wi-Fi vault follows the passwords it encrypts (#351). Personal is
+    # empty, so a vault left there guards nothing and is replaced.
+    if owner is not None:
+        owner.wifi_vault = tenant.wifi_vault
         session.add(owner)
 
     # Security event scoped to the tenant being dissolved. (The tenant row is

@@ -200,6 +200,11 @@ HOSTNAME_MAX = 64
 DESCRIPTION_MAX = 500
 USERNAME_MAX = 64
 PASSWORD_MAX = 128
+# A Wi-Fi password encrypted in the browser (#351) is stored as an envelope
+# (`WIFI_SECRET_PREFIX`…) far longer than the passphrase it holds: the column
+# makes room for the envelope of a PASSWORD_MAX-char plaintext, while a
+# plaintext password keeps the PASSWORD_MAX limit (`_check_wifi_password`).
+WIFI_PASSWORD_STORED_MAX = 1024
 SSID_MAX = 32
 IP_MAX = 45            # supports IPv4 and IPv6 strings
 SUBNET_MAX = 49        # supports CIDR notation up to IPv6
@@ -469,6 +474,11 @@ class UserBase(SQLModel):
 
 class User(UserBase, table=True):
     id: UUID = Field(default_factory=uuid4, primary_key=True)
+    # The PERSONAL scope's Wi-Fi vault (#351), like `Tenant.wifi_vault`.
+    # Never in `UserRead`: `GET /api/wifi-vault` is the one way to read it.
+    wifi_vault: Optional[dict] = Field(
+        default=None, sa_column=Column("wifi_vault", JSON, nullable=True)
+    )
     # Nullable: only local-auth users have a password hash. OIDC-provisioned
     # users are identified by `oidc_sub` instead and have password_hash=None.
     password_hash: Optional[str] = Field(default=None, max_length=255)
@@ -592,6 +602,12 @@ class TenantBase(SQLModel):
 
 class Tenant(TenantBase, table=True):
     id: UUID = Field(default_factory=uuid4, primary_key=True)
+    # The workspace's Wi-Fi vault (#351, `WifiVaultParams` as JSON), NULL =
+    # passwords in plain text. On the tenant, not a row of its own: it dies
+    # with the workspace, never with the admin who switched it on.
+    wifi_vault: Optional[dict] = Field(
+        default=None, sa_column=Column("wifi_vault", JSON, nullable=True)
+    )
     created_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
     updated_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
 
@@ -1135,10 +1151,69 @@ def validate_wifi_password_security(
         raise invalid("wifi_password_required")
 
 
+# ---- End-to-end encrypted Wi-Fi passwords (#351) ---------------------
+#
+# A scope (personal or a workspace) may hold a "vault": the parameters the
+# browser derives a key from (Argon2id over a passphrase the server never
+# sees) plus a verifier — a known constant encrypted with that key. While a
+# scope has one, EVERY Wi-Fi password in it is an AES-GCM envelope made in
+# the browser; while it has none, none is. The server only checks shapes: it
+# can neither decrypt nor tell a right passphrase from a wrong one.
+WIFI_SECRET_PREFIX = "ipmzv1:"
+# ipmzv1:<base64url 12-byte IV>:<base64url ciphertext + 16-byte GCM tag>
+_WIFI_SECRET_RE = re.compile(r"^ipmzv1:[A-Za-z0-9_-]{16}:[A-Za-z0-9_-]{22,}$")
+WIFI_VAULT_KDF = "argon2id"
+
+
+def is_wifi_secret(value: Optional[str]) -> bool:
+    """True when `value` claims to be an encrypted envelope (its prefix)."""
+    return bool(value) and value.startswith(WIFI_SECRET_PREFIX)
+
+
+def _check_wifi_password(v: Optional[str]) -> Optional[str]:
+    """A plaintext password is at most PASSWORD_MAX chars; an envelope must
+    be well formed and fit the column."""
+    if v is None:
+        return v
+    if is_wifi_secret(v):
+        if len(v) > WIFI_PASSWORD_STORED_MAX or not _WIFI_SECRET_RE.match(v):
+            raise invalid("wifi_secret_invalid")
+        return v
+    if len(v) > PASSWORD_MAX:
+        raise invalid("wifi_password_too_long", max_chars=PASSWORD_MAX)
+    return v
+
+
+class WifiVaultParams(BaseModel):
+    """What a scope's browsers need to derive the key and check it. Bounded
+    so a stored vault can't make a client spin (or a weak one be planted by
+    a careless script)."""
+    kdf: str = WIFI_VAULT_KDF
+    memory_kib: int = PydanticField(ge=19456, le=1048576)
+    iterations: int = PydanticField(ge=1, le=10)
+    parallelism: int = PydanticField(ge=1, le=4)
+    salt: str = PydanticField(pattern=r"^[A-Za-z0-9_-]{22,88}$")
+    verifier: str
+
+    @field_validator("kdf")
+    @classmethod
+    def _validate_kdf(cls, v: str) -> str:
+        if v != WIFI_VAULT_KDF:
+            raise invalid("wifi_vault_kdf_invalid", allowed=[WIFI_VAULT_KDF])
+        return v
+
+    @field_validator("verifier")
+    @classmethod
+    def _validate_verifier(cls, v: str) -> str:
+        if not is_wifi_secret(v):
+            raise invalid("wifi_secret_invalid")
+        return _check_wifi_password(v)
+
+
 class WifiBase(SQLModel):
     ssid: str = Field(max_length=SSID_MAX)
     description: Optional[str] = Field(default=None, max_length=DESCRIPTION_MAX)
-    password: Optional[str] = Field(default=None, max_length=PASSWORD_MAX)
+    password: Optional[str] = Field(default=None, max_length=WIFI_PASSWORD_STORED_MAX)
     band: Optional[str] = Field(default=None, max_length=BAND_MAX)
     security: Optional[str] = Field(default=None, max_length=SECURITY_MAX)
 
@@ -1148,6 +1223,11 @@ class WifiBase(SQLModel):
         if len(v.encode("utf-8")) > 32:
             raise invalid("ssid_too_long")
         return v
+
+    @field_validator("password")
+    @classmethod
+    def _validate_password(cls, v):
+        return _check_wifi_password(v)
 
     @field_validator("band")
     @classmethod
@@ -1213,7 +1293,7 @@ class WifiRead(WifiBase):
 class WifiUpdate(SQLModel):
     ssid: Optional[str] = Field(default=None, max_length=SSID_MAX)
     description: Optional[str] = Field(default=None, max_length=DESCRIPTION_MAX)
-    password: Optional[str] = Field(default=None, max_length=PASSWORD_MAX)
+    password: Optional[str] = Field(default=None, max_length=WIFI_PASSWORD_STORED_MAX)
     band: Optional[str] = Field(default=None, max_length=BAND_MAX)
     security: Optional[str] = Field(default=None, max_length=SECURITY_MAX)
 
@@ -1223,6 +1303,11 @@ class WifiUpdate(SQLModel):
         if v is not None and len(v.encode("utf-8")) > 32:
             raise invalid("ssid_too_long")
         return v
+
+    @field_validator("password")
+    @classmethod
+    def _validate_password(cls, v):
+        return _check_wifi_password(v)
 
     @field_validator("band")
     @classmethod
