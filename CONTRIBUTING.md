@@ -38,6 +38,14 @@ Set-up, tests, migrations and the project layout are in
   phone width;
 - the docs say what changed: a new environment variable goes in
   [docs/configuration.md](docs/configuration.md) and in both `.env.example`;
+- the [demo workspace](docs/demo-workspace.json) shows it: a new or changed
+  structure or feature gets an example there, one for each case that behaves
+  differently, so the demo stays a complete workspace to test everything
+  with. Import the demo into an empty workspace of an account named `demo`
+  (import replaces everything there), add the example in the app, export it
+  and replace the file. Don't rename or remove rows: the README screenshots
+  come from it.
+  `backend/tests/test_demo_workspace.py` fails when something has no example;
 - new UI text is in the English catalog, not in the component
   ([frontend/src/i18n/README.md](frontend/src/i18n/README.md)). Translating it
   into the other languages is welcome but not required: a missing string
