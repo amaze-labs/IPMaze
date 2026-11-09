@@ -157,3 +157,33 @@ def test_import_gives_an_ap_from_an_older_export_its_uplink(api, site, make_clie
     assert r.status_code == 200, r.text
     [ap] = other.get("/api/appliances").json()
     assert sorted(p["number"] for p in ap["ports"]) == [0, 1]
+
+
+# ---------------------------------------------------------------------
+# An integration reads back what it mirrored (#372)
+# ---------------------------------------------------------------------
+
+
+def test_create_read_list_and_update_return_the_external_tag(api, site):
+    tag = {"external_source": "omada", "external_id": "02:00:5e:00:00:01"}
+    created = api._post(
+        "/api/appliances",
+        {"site_id": site["id"], "name": "ap1", "kind": "ap", **tag},
+    )
+    assert {k: created[k] for k in tag} == tag
+
+    one = api.c.get(f"/api/appliances/{created['id']}").json()
+    assert {k: one[k] for k in tag} == tag
+
+    listed = api.c.get("/api/appliances", params={"external_source": "omada"}).json()
+    assert [(a["id"], a["external_id"]) for a in listed] == [(created["id"], tag["external_id"])]
+
+    r = api.c.put(f"/api/appliances/{created['id']}", json={"external_id": "02:00:5e:00:00:02"})
+    assert r.status_code == 200, r.text
+    assert r.json()["external_id"] == "02:00:5e:00:00:02"
+    assert r.json()["external_source"] == "omada"
+
+
+def test_a_manual_appliance_has_no_external_tag(api, site):
+    a = api.appliance(site["id"])
+    assert a["external_source"] is None and a["external_id"] is None
