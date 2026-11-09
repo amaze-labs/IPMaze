@@ -1,13 +1,14 @@
 import i18n from "@/i18n";
 import { COL, Drawing, textW, type El } from "@/lib/infra/draw";
-import { drawBuses, meshCard, meshCardSize, meshParts } from "@/lib/infra/mesh";
+import { drawBuses, meshCard, meshCardSize, meshParts, toneOf } from "@/lib/infra/mesh";
 import type { InfraModel, SiteModel } from "@/lib/infra/model";
 
 /**
  * Every site in its own box, side by side; a site VPN joins two boxes (box
  * edge to box edge, labelled with its endpoints — that is all we store about
- * it), a mesh is a bus above all of them with a drop to its card in each
- * site on it (#359, `mesh.ts`). Sites with neither stand alone.
+ * it), a mesh is a bus above all of them with a drop straight down to its
+ * card at the top of each site on it (#359, `mesh.ts`). Sites with neither
+ * stand alone.
  *
  * `drawSite` draws one site with its top-left near (0, 0) and returns a
  * subtitle; this places it, frames it and titles it.
@@ -29,14 +30,21 @@ export function drawSites(
     if (d.els.length === from) d.text({ x: 0, y: 0, text: i18n.t("infrastructure:scene.nothingYet"), size: 22, color: COL.mute });
     // the Internet is not part of the site (#360): framed without it, moved out below
     const clouds = d.clouds.slice(c0);
-    // the meshes the site is on (#359): their cards stacked under the
-    // drawing, so each drop comes in from the left onto its own card
+    // the meshes the site is on (#359): their cards in a row above the
+    // drawing, at its right (the title holds the left), so each bus drops
+    // straight down onto its own card
     const meshCards = new Map<string, El>();
-    const below = d.bbox(from, d.cloudEls(c0));
-    let my = below.y + below.h + 100;
-    for (const { mesh, part } of meshParts(m, s.site.id)) {
-      meshCards.set(mesh.id, meshCard(d, mesh, part, below.x, my));
-      my += meshCardSize(mesh, part).h + 30;
+    const parts = meshParts(m, s.site.id);
+    if (parts.length) {
+      const content = d.bbox(from, d.cloudEls(c0));
+      const sizes = parts.map((x) => meshCardSize(x.mesh, x.part));
+      const rowW = sizes.reduce((t, z) => t + z.w, 0) + (sizes.length - 1) * 40;
+      const rowH = Math.max(...sizes.map((z) => z.h));
+      let mx = content.x + Math.max(0, content.w - rowW);
+      parts.forEach((x, i) => {
+        meshCards.set(x.mesh.id, meshCard(d, toneOf(m, x.mesh), x.mesh, x.part, mx, content.y - rowH - 100));
+        mx += sizes[i].w + 40;
+      });
     }
     const bb = d.bbox(from, d.cloudEls(c0));
     d.shift(from, -bb.x, -bb.y); // normalise to (0, 0)
@@ -91,20 +99,19 @@ export function drawSites(
       d.text({ x: rx + 20, y: (T.y + T.h + U.y) / 2 - 30, text: i18n.t("infrastructure:scene.siteVpnIps", { ips: v.ips }), size: 26, color: COL.net });
     }
   });
-  // meshes (#359): one bus each above everything; a drop runs down the gap
-  // left of each site's box (its own lane per mesh) and in to the card
+  // meshes (#359): one bus each above everything, a drop straight down
+  // through the box's top edge onto the site's card
   const buses = m.meshes
-    .map((mesh, k) => ({
+    .map((mesh) => ({
       mesh,
+      tone: toneOf(m, mesh),
       drops: drawn.flatMap((t) => {
         const card = t.meshCards.get(mesh.id);
-        if (!card) return [];
-        const gx = boxes.get(t.s.site.id)!.x - 40 - k * 26, cy = card.y + 40;
-        return [{ x: gx, route: [[gx, cy], [card.x, cy]] as [number, number][] }];
+        return card ? [{ x: card.x + card.width / 2, to: card.y }] : [];
       }),
     }))
     .filter((b) => b.drops.length);
-  const busTop = buses.length ? drawBuses(d, buses, d.bbox(0).y - 160, 100) : 0;
+  const busTop = buses.length ? drawBuses(d, buses, d.bbox(0).y - 140, 100) : 0;
 
   // the title, the logo and the legend above everything
   const top = Math.min(0, d.bbox(0).y, busTop) - 360;

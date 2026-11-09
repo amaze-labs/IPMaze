@@ -1,7 +1,7 @@
 import type { ApplianceOverview, Network, SiteColor } from "@/api/schemas";
 import i18n from "@/i18n";
 import { COL, Drawing, textW, vlanColor, type El } from "@/lib/infra/draw";
-import { drawBuses, meshCard, meshCardSize, meshParts } from "@/lib/infra/mesh";
+import { drawBuses, meshCard, meshCardSize, meshParts, toneOf, type MeshTone } from "@/lib/infra/mesh";
 import { ICON, type IconKind } from "@/lib/infra/icons";
 import type { InfraMesh, InfraModel, SiteModel } from "@/lib/infra/model";
 
@@ -137,7 +137,7 @@ function nodeLabel(d: Drawing, a: ApplianceOverview, cx: number, y: number) {
 
 /** One site, its routers on y = 0. Returns each router's x (and the x a
  *  VPN lands on when the site has no router). */
-function drawSite(d: Drawing, s: SiteModel, ssid: Map<string, string>, cloudY: number, meshes: { mesh: InfraMesh; part: InfraMesh["sites"][number] }[]) {
+function drawSite(d: Drawing, s: SiteModel, ssid: Map<string, string>, cloudY: number, meshes: { mesh: InfraMesh; part: InfraMesh["sites"][number]; tone: MeshTone }[]) {
   const start = d.els.length;
   const { routers, byRouter, unrouted } = routedBy(s);
   const ids = new Set(s.appliances.map((a) => a.id));
@@ -208,7 +208,9 @@ function drawSite(d: Drawing, s: SiteModel, ssid: Map<string, string>, cloudY: n
   // Internet land, so neither falls on a card
   const core = d.els.length > start ? d.bbox(start) : null;
   const meshCards = new Map<string, El>();
-  for (const x of meshes) column(() => void meshCards.set(x.mesh.id, meshCard(d, x.mesh, x.part, 0, -meshCardSize(x.mesh, x.part).h / 2)));
+  // tops aligned, the tallest centred on the routers' line
+  const cardTop = -Math.max(0, ...meshes.map((x) => meshCardSize(x.mesh, x.part).h)) / 2;
+  for (const x of meshes) column(() => void meshCards.set(x.mesh.id, meshCard(d, x.tone, x.mesh, x.part, 0, cardTop)));
 
   // appliances cabled to no router: a row underneath
   const loose = s.appliances.filter((a) => !seen.has(a.id));
@@ -279,7 +281,7 @@ export function drawLogical(d: Drawing, m: InfraModel, sites: SiteModel[]) {
   const meshCards = new Map<string, Map<string, El>>();
   for (const s of sites) {
     const from = d.els.length;
-    const got = drawSite(d, s, ssid, cloudY, meshParts(m, s.site.id));
+    const got = drawSite(d, s, ssid, cloudY, meshParts(m, s.site.id).map((x) => ({ ...x, tone: toneOf(m, x.mesh) })));
     meshCards.set(s.site.id, got.meshCards);
     // framed without its Internet (#360), which goes above the box below
     const b = d.bbox(from, d.cloudEls(c0));
@@ -321,11 +323,10 @@ export function drawLogical(d: Drawing, m: InfraModel, sites: SiteModel[]) {
   const buses = m.meshes
     .map((mesh) => ({
       mesh,
+      tone: toneOf(m, mesh),
       drops: sites.flatMap((s) => {
         const card = meshCards.get(s.site.id)?.get(mesh.id);
-        if (!card) return [];
-        const cx = card.x + card.width / 2;
-        return [{ x: cx, route: [[cx, card.y]] as [number, number][] }];
+        return card ? [{ x: card.x + card.width / 2, to: card.y }] : [];
       }),
     }))
     .filter((b) => b.drops.length);
