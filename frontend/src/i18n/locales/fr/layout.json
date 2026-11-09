@@ -20,6 +20,7 @@
     "closeMenu": "Fermer le menu"
   },
   "sidebar": {
+    "dashboard": "Tableau de bord",
     "inventory": "Inventaire",
     "anonymous": "anonyme",
     "openSettings": "Ouvrir les paramètres — connecté en tant que {{user}}"
