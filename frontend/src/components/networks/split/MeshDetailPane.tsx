@@ -15,12 +15,11 @@ import { SyncGlyph } from "@/components/hosts/parts/HostBits";
 import { MeshEntries, MeshRouters } from "@/components/sites/detail/SiteLinksSection";
 import { Button } from "@/components/ui/Button";
 import { locale } from "@/i18n";
-import { blockCount } from "@/lib/ipSearch";
 import { siteLabel } from "@/lib/siteEmoji";
 
 import AddressMap from "./AddressMap";
 import AddressTable from "./AddressTable";
-import { blockOfIp } from "./NetworkDetailPane";
+import { useAddressBlock } from "./useAddressBlock";
 
 export interface MeshDetailPaneProps {
   /** The mesh range (`kind: "mesh"`). */
@@ -65,18 +64,8 @@ function MeshDetail({
   onBack,
 }: MeshDetailPaneProps) {
   const { t } = useTranslation(["networks", "sites", "common"]);
-  const [block, setBlock] = useState(
-    () => blockOfIp(highlightIp ?? network.subnet.split("/")[0], network.subnet) ?? 0
-  );
+  const [shownBlock, setBlock] = useAddressBlock(network.subnet, addresses, highlightIp);
   const [showFree, setShowFree] = useState(false);
-  const [prevHighlight, setPrevHighlight] = useState(highlightIp);
-  if (prevHighlight !== highlightIp) {
-    setPrevHighlight(highlightIp);
-    const b = blockOfIp(highlightIp, network.subnet);
-    if (b !== null && b !== block) setBlock(b);
-  }
-  const shownBlock = Math.min(block, Math.max(0, blockCount(network.subnet) - 1));
-
   const headRef = useRef<HTMLDivElement>(null);
   const [headHeight, setHeadHeight] = useState(0);
   useLayoutEffect(() => {

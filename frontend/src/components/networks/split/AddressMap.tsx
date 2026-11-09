@@ -18,7 +18,6 @@ import i18n from "@/i18n";
 import { CopyableValue } from "@/components/common/CopyableValue";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { Button } from "@/components/ui/Button";
-import { SelectInput, SelectItem } from "@/components/ui/fields";
 import { blockCount, blockRange } from "@/lib/ipSearch";
 import { intToIp, ipToInt, parseSubnet } from "@/lib/subnet";
 
@@ -44,7 +43,8 @@ export interface AddressMapProps {
 
 /** Above this many /24 blocks (bigger than a /16) there is no map. */
 const MAX_BLOCKS = 256;
-/** Up to this many blocks the switcher is a row of pills, then a select. */
+/** Up to this many blocks the switcher is a row of pills, then the overview
+ *  of every block (#357). */
 const PILL_BLOCKS = 8;
 
 const COLS = Array.from({ length: 16 }, (_, i) => i);
@@ -178,6 +178,94 @@ function hostKindText(kind: string): string {
   return kind === "physical" || kind === "virtual" ? i18n.t(`networks:hostKinds.${kind}`) : kind;
 }
 
+interface BlockStat {
+  /** Addresses someone owns (network / broadcast left out). */
+  used: number;
+  /** The fill: the most common owner's kind, else the pool or free. */
+  fill: string;
+}
+
+/**
+ * The whole range at a glance (#357): one cell per /24, filled with the kind
+ * that owns most of its addresses, the DHCP pool's tint where the block is
+ * in the pool, free otherwise. A click, or the arrows, opens that /24 in the
+ * address grid below. One tab stop, like the address grid.
+ */
+function BlockOverview({
+  subnet,
+  stats,
+  current,
+  onBlockChange,
+}: {
+  subnet: string;
+  stats: BlockStat[];
+  current: number;
+  onBlockChange: (block: number) => void;
+}) {
+  const { t } = useTranslation("networks");
+  const startOf = (i: number) => blockRange(subnet, i).startInt;
+  const rows: number[] = [];
+  for (let r = 0; r < stats.length; r += 16) rows.push(r);
+
+  const move = (e: KeyboardEvent<HTMLButtonElement>, i: number) => {
+    const step: Record<string, number> = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: 16, ArrowUp: -16 };
+    const d = step[e.key];
+    if (d === undefined) return;
+    e.preventDefault();
+    const target = i + d;
+    if (target < 0 || target >= stats.length) return;
+    onBlockChange(target);
+    e.currentTarget.parentElement?.querySelector<HTMLButtonElement>(`[data-block="${target}"]`)?.focus();
+  };
+
+  return (
+    <div
+      role="group"
+      aria-label={t("map.overviewLabel", { subnet })}
+      className="grid grid-cols-[auto_repeat(16,minmax(0,1fr))] gap-[2px] w-full max-w-[360px] mb-4"
+    >
+      <span aria-hidden />
+      {COLS.map((c) => (
+        <span key={c} aria-hidden className="text-center font-mono text-[8px] leading-3 text-default-400">
+          {c}
+        </span>
+      ))}
+      {rows.map((r) => (
+        <Fragment key={r}>
+          <span aria-hidden className="self-center pr-1 text-right font-mono tabular-nums text-[9px] text-default-400">
+            .{(startOf(r) >>> 8) & 0xff}
+          </span>
+          {COLS.map((c) => {
+            const i = r + c;
+            const st = stats[i];
+            if (!st) return <span key={c} aria-hidden />;
+            const label = st.used
+              ? t("map.blockInUse", { start: intToIp(startOf(i)), count: st.used })
+              : t("map.blockFree", { start: intToIp(startOf(i)) });
+            return (
+              <button
+                key={c}
+                type="button"
+                data-block={i}
+                aria-label={label}
+                title={label}
+                aria-pressed={i === current}
+                tabIndex={i === current ? 0 : -1}
+                onClick={() => onBlockChange(i)}
+                onKeyDown={(e) => move(e, i)}
+                className={
+                  "aspect-[2/1] rounded-[2px] cursor-pointer hover:brightness-125 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-default-400 " +
+                  `${st.fill} ${i === current ? "ring-2 ring-primary ring-offset-1 ring-offset-background" : ""}`
+                }
+              />
+            );
+          })}
+        </Fragment>
+      ))}
+    </div>
+  );
+}
+
 export default function AddressMap({
   network,
   addresses,
@@ -206,6 +294,29 @@ export default function AddressMap({
 
   const poolStart = network.dhcp_start ? ipToInt(network.dhcp_start) : Number.NaN;
   const poolEnd = network.dhcp_end ? ipToInt(network.dhcp_end) : Number.NaN;
+
+  // Per-block fill for the overview; only drawn past PILL_BLOCKS.
+  const blockStats = useMemo((): BlockStat[] => {
+    if (count <= PILL_BLOCKS || count > MAX_BLOCKS) return [];
+    const kinds = Array.from({ length: count }, () => new Map<string, number>());
+    const used = new Array<number>(count).fill(0);
+    const first = blockRange(network.subnet, 0).startInt;
+    for (const a of addresses) {
+      if (a.kind === "reserved") continue;
+      const i = Math.floor((ipToInt(a.ip) - first) / 256);
+      if (!(i >= 0 && i < count)) continue;
+      used[i]++;
+      kinds[i].set(a.kind, (kinds[i].get(a.kind) ?? 0) + 1);
+    }
+    return used.map((u, i) => {
+      if (u) {
+        const top = [...kinds[i].entries()].sort((x, y) => y[1] - x[1])[0][0] as keyof typeof KIND_FILL;
+        return { used: u, fill: KIND_FILL[top] };
+      }
+      const { startInt: s, endInt: e } = blockRange(network.subnet, i);
+      return { used: 0, fill: s <= poolEnd && e >= poolStart ? KIND_FILL.pool : KIND_FILL.free };
+    });
+  }, [addresses, count, network.subnet, poolStart, poolEnd]);
   const gatewayInt = network.gateway ? ipToInt(network.gateway) : Number.NaN;
   const highlightInt = highlightIp ? ipToInt(highlightIp) : Number.NaN;
 
@@ -268,28 +379,28 @@ export default function AddressMap({
             <NetworkIcon size={14} className="text-default-400" />
             <span className="text-sm font-medium">{t("map.title")}</span>
             <span className="text-xs text-default-400 font-mono tabular-nums">
-              {count > 1
-                ? t("map.blockOf", { start: blockStartIp(current), n: current + 1, total: count })
-                : network.subnet}
+              {count > PILL_BLOCKS
+                ? t("map.blocksInUse", {
+                    subnet: network.subnet,
+                    used: blockStats.filter((b) => b.used > 0).length,
+                    total: count,
+                  })
+                : count > 1
+                  ? t("map.blockOf", { start: blockStartIp(current), n: current + 1, total: count })
+                  : network.subnet}
             </span>
           </div>
 
           {count > 1 && (
             <div className="mb-3">
               {count > PILL_BLOCKS ? (
-                <SelectInput
-                  aria-label={t("map.block")}
-                  size="sm"
-                  className="max-w-[220px]"
-                  value={String(current)}
-                  onChange={(k) => k != null && onBlockChange(Number(k))}
-                >
-                  {Array.from({ length: count }, (_, i) => (
-                    <SelectItem key={i} id={String(i)} textValue={`${blockStartIp(i)}/24`}>
-                      <span className="font-mono tabular-nums">{blockStartIp(i)}/24</span>
-                    </SelectItem>
-                  ))}
-                </SelectInput>
+                <>
+                  <BlockOverview subnet={network.subnet} stats={blockStats} current={current} onBlockChange={onBlockChange} />
+                  <p className="text-xs font-mono tabular-nums text-foreground">
+                    {blockStartIp(current)}/24
+                    <span className="text-default-400"> · {t("map.blockN", { n: current + 1, total: count })}</span>
+                  </p>
+                </>
               ) : (
                 <div className="flex flex-wrap gap-1" role="group" aria-label={t("map.block")}>
                   {Array.from({ length: count }, (_, i) => (

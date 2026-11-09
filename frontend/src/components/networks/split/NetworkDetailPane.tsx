@@ -9,11 +9,10 @@ import { NotFound } from "@/components/common/NotFound";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { Timestamps } from "@/components/common/Timestamps";
 import { Button } from "@/components/ui/Button";
-import { ipInCidr } from "@/lib/ip";
-import { blockCount, blockIndexOf } from "@/lib/ipSearch";
 import { useTranslation } from "react-i18next";
 
 import AddressMap from "./AddressMap";
+import { useAddressBlock } from "./useAddressBlock";
 import AddressTable from "./AddressTable";
 import FactTiles from "./FactTiles";
 import UtilizationCard, { UtilizationCardSkeleton } from "./UtilizationCard";
@@ -84,13 +83,6 @@ export default function NetworkDetailPane(props: NetworkDetailPaneProps) {
   return <NetworkDetail key={network.id} {...props} network={network} />;
 }
 
-/** The /24 block `ip` falls in, or null when it is outside the subnet (or
- *  the subnet has no blocks: IPv6). */
-export function blockOfIp(ip: string | null, subnet: string): number | null {
-  if (!ip || blockCount(subnet) === 0 || !ipInCidr(ip, subnet)) return null;
-  return blockIndexOf(ip, subnet);
-}
-
 function NetworkDetail({
   network,
   site,
@@ -109,23 +101,8 @@ function NetworkDetail({
   onBack,
 }: NetworkDetailPaneProps & { network: Network }) {
   const { t } = useTranslation(["networks", "common"]);
-  const [block, setBlock] = useState(
-    () => blockOfIp(highlightIp ?? network.subnet.split("/")[0], network.subnet) ?? 0
-  );
+  const [shownBlock, setBlock] = useAddressBlock(network.subnet, addresses, highlightIp);
   const [showFree, setShowFree] = useState(false);
-
-  // A highlight in another block (search hit, deep link) switches the block
-  // first. Adjusted during render, React's pattern for state derived from a prop.
-  const [prevHighlight, setPrevHighlight] = useState(highlightIp);
-  if (prevHighlight !== highlightIp) {
-    setPrevHighlight(highlightIp);
-    const b = blockOfIp(highlightIp, network.subnet);
-    if (b !== null && b !== block) setBlock(b);
-  }
-  // Clamped once for both map and table: a prefix edit on the same network id
-  // can leave `block` past the new last block.
-  const shownBlock = Math.min(block, Math.max(0, blockCount(network.subnet) - 1));
-
   // Publish the sticky strip's height so the table header can stick under it.
   const headRef = useRef<HTMLDivElement>(null);
   const [headHeight, setHeadHeight] = useState(0);
