@@ -22,13 +22,16 @@ export function drawSites(
   // shelf packing in columns: the first (largest) site sets the column height
   const drawn = sites.map((s) => {
     const from = d.els.length;
+    const c0 = d.clouds.length;
     const sub = drawSite(s);
     if (d.els.length === from) d.text({ x: 0, y: 0, text: i18n.t("infrastructure:scene.nothingYet"), size: 22, color: COL.mute });
-    const bb = d.bbox(from);
+    // the Internet is not part of the site (#360): framed without it, moved out below
+    const clouds = d.clouds.slice(c0);
+    const bb = d.bbox(from, d.cloudEls(c0));
     d.shift(from, -bb.x, -bb.y); // normalise to (0, 0)
     // the box also fits its own title and subtitle (drawn 50 in from its edge)
     const w = Math.max(bb.w, textW(s.site.name, 64) + 100 - PAD * 2, textW(sub, 24) + 100 - PAD * 2);
-    return { s, from, to: d.els.length, w, h: bb.h, sub };
+    return { s, from, to: d.els.length, w, h: bb.h, sub, clouds };
   });
   const order = [...drawn].sort((a, b) => b.w * b.h - a.w * a.h);
   const colHeight = order.length ? order[0].h + PAD * 2 + HEAD : 0;
@@ -57,6 +60,8 @@ export function drawSites(
     d.text({ x: b.x + 50, y: b.y + 40, text: t.s.site.name, size: 64, link: `/sites/${t.s.site.id}` });
     d.text({ x: b.x + 50, y: b.y + 124, text: t.sub, size: 24, color: COL.mute });
   }
+  // each Internet just outside its site's frame, on the side its wire leaves from
+  for (const t of drawn) for (const c of t.clouds) d.moveCloudOut(c, boxes.get(t.s.site.id)!);
   // site VPNs, only between sites in this drawing
   m.vpns.forEach((v, k) => {
     const A0 = boxes.get(v.a), B0 = boxes.get(v.b);
@@ -76,7 +81,7 @@ export function drawSites(
     }
   });
   // the title, the logo and the legend above everything
-  const top = Math.min(0, ...[...boxes.values()].map((b) => b.y)) - 360;
+  const top = Math.min(0, d.bbox(0).y) - 360;
   d.image(0, top - 12, 110);
   d.text({ x: 130, y: top, text: title, size: 48 });
   const vpnCount = m.vpns.filter((v) => boxes.has(v.a) && boxes.has(v.b)).length;

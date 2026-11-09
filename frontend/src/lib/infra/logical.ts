@@ -222,7 +222,7 @@ function drawSite(d: Drawing, s: SiteModel, ssid: Map<string, string>, cloudY: n
   const pub = s.site.current_public_ip || s.site.public_subnet;
   if (pub && !routers.length) {
     const b = d.bbox(start);
-    d.cloud(b.x + b.w / 2, cloudY, pub);
+    d.cloud(b.x + b.w / 2, cloudY, pub, { wired: false });
   } else if (pub) {
     const wan = routers.filter((r) => r.ports.some((p) => p.role === "wan"));
     const to = (wan.length ? wan : routers.slice(0, 1)).map((r) => routerX.get(r.id)!);
@@ -264,10 +264,12 @@ export function drawLogical(d: Drawing, m: InfraModel, sites: SiteModel[]) {
   // sites in one row, routers on one line
   const frames = new Map<string, { x: number; y: number; w: number; h: number; routerX: Map<string, number>; anchor: number }>();
   let cursor = 0;
+  const c0 = d.clouds.length;
   for (const s of sites) {
     const from = d.els.length;
     const got = drawSite(d, s, ssid, cloudY);
-    const b = d.bbox(from);
+    // framed without its Internet (#360), which goes above the box below
+    const b = d.bbox(from, d.cloudEls(c0));
     const w = Math.max(b.w + PAD * 2, textW(s.site.name, 26) + 120);
     const dx = cursor + (w - b.w) / 2 - b.x;
     d.shift(from, dx, 0);
@@ -293,6 +295,14 @@ export function drawLogical(d: Drawing, m: InfraModel, sites: SiteModel[]) {
     pill(d, f.x + 40 + p / 2, f.y, s.site.name, { size: 26, fill: COL.white, stroke: t.st, color: t.st, link: `/sites/${s.site.id}` });
   }
 
+  // each Internet above its site's box (#360), its wire up through the top edge
+  const clouds = d.clouds.slice(c0);
+  for (const c of clouds) {
+    const cx = d.boxOf(c.els[0]).x + c.attach[0];
+    const f = all.find((f) => cx >= f.x && cx <= f.x + f.w) ?? all[0];
+    d.moveCloudOut(c, f, 70, "top", { strokeColor: COL.mute, strokeWidth: 2 });
+  }
+
   // site VPNs: up from the router, along its lane, down to the other router
   const drops = new Map<string, number>(); // `${site}:${side}` → drops used
   const dropX = (site: string, side: 1 | -1) => {
@@ -313,7 +323,7 @@ export function drawLogical(d: Drawing, m: InfraModel, sites: SiteModel[]) {
   }
 
   // the title, the logo and the signature above everything
-  const top = fTop - 280;
+  const top = Math.min(fTop, ...clouds.map((c) => d.boxOf(c.els[0]).y)) - 280;
   const nets = sites.reduce((n, s) => n + s.networks.length, 0);
   d.image(0, top - 8, 110);
   d.text({ x: 130, y: top, text: i18n.t("infrastructure:scene.logicalTitle"), size: 48 });

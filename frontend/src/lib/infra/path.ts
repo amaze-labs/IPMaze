@@ -251,8 +251,7 @@ export function drawPath(d: Drawing, m: InfraModel, s: SiteModel, h: HostOvervie
   for (const n of nodes) {
     const { x, y, w, h: hh } = box.get(n.key)!;
     if (n.kind === "internet") {
-      d.ellipse({ x, y, width: w, height: hh, strokeColor: COL.mute, backgroundColor: "#f4f4f5", fillStyle: "hachure", strokeStyle: "dashed" });
-      d.label(x + w / 2, y + 50, i18n.t("infrastructure:scene.internet"), { size: 32, color: COL.ink });
+      d.cloud(x + w / 2, y, undefined, { w, h: hh, size: 32, wired: false });
       continue;
     }
     if (n.kind === "host") {
