@@ -120,5 +120,27 @@
       "y_many": "{{n}} años",
       "y_other": "{{n}} años"
     }
+  },
+  "importRow": {
+    "site": "Sitio '{{name}}'",
+    "wifi": "Wi-Fi '{{name}}'",
+    "label": "Etiqueta '{{name}}'",
+    "cluster": "Clúster '{{name}}'",
+    "network": "Red '{{name}}'",
+    "host": "Host '{{name}}'",
+    "overlay": "Overlay '{{name}}'",
+    "overlay_member": "Miembro del overlay '{{name}}'",
+    "appliance": "Equipo '{{name}}'",
+    "appliance_port": "Puerto del equipo '{{name}}'",
+    "bond": "Bond '{{name}}'",
+    "interface": "Interfaz #{{index}} ({{name}})",
+    "vip": "VIP #{{index}} ({{name}})",
+    "reservation": "Reserva #{{index}} ({{name}})",
+    "site_vpn": "VPN entre sitios #{{index}}",
+    "link": "Enlace #{{index}}",
+    "host_link": "Enlace de host #{{index}}",
+    "interface_bridge": "Puente de interfaz #{{index}}",
+    "overlay_route": "Ruta del overlay #{{index}} ({{name}})",
+    "unnamed": "sin nombre"
   }
 }

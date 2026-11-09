@@ -109,5 +109,27 @@
       "mo": "{{n}}mo",
       "y": "{{n}}y"
     }
+  },
+  "importRow": {
+    "site": "Site '{{name}}'",
+    "wifi": "Wifi '{{name}}'",
+    "label": "Label '{{name}}'",
+    "cluster": "Cluster '{{name}}'",
+    "network": "Network '{{name}}'",
+    "host": "Host '{{name}}'",
+    "overlay": "Overlay '{{name}}'",
+    "overlay_member": "Overlay member '{{name}}'",
+    "appliance": "Appliance '{{name}}'",
+    "appliance_port": "Appliance port '{{name}}'",
+    "bond": "Bond '{{name}}'",
+    "interface": "Interface #{{index}} ({{name}})",
+    "vip": "VIP #{{index}} ({{name}})",
+    "reservation": "Reservation #{{index}} ({{name}})",
+    "site_vpn": "SiteVpn #{{index}}",
+    "link": "Link #{{index}}",
+    "host_link": "Host link #{{index}}",
+    "interface_bridge": "Interface bridge #{{index}}",
+    "overlay_route": "Overlay route #{{index}} ({{name}})",
+    "unnamed": "unnamed"
   }
 }

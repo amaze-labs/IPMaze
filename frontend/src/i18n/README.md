@@ -17,7 +17,7 @@ files; a key they lack shows the English text.
 - A sentence with markup inside (a mono span, a link) is one `<Trans>` with components, not pieces.
 - Numbers and dates: `n.toLocaleString(locale())`, `new Intl.DateTimeFormat(locale(), …)` — `locale()` from `@/i18n`.
 - Not translated: identifiers and recorded data (hostnames, CIDRs, MACs, names the user typed), the
-  API's `detail` messages (until #332), and the terms in the glossary marked "as is".
+  API's `detail` messages (the SPA translates the error `code` instead, `api/client.ts`), and the terms in the glossary marked "as is".
 
 ## Adding a language
 

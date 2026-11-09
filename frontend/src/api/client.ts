@@ -56,6 +56,14 @@ export function translateErrorCode(code: unknown, params: unknown): string | nul
   const values = Object.fromEntries(
     Object.entries(p).map(([k, v]) => [k, Array.isArray(v) ? lists.format(v.map(String)) : v]),
   );
+  // An import error's row (#334): the API's `label` is English, `row` its
+  // parts — say it in the user's language; an unknown kind keeps `label`.
+  const row = asRecord(p.row);
+  const rowKey = `common:importRow.${String(row.kind)}`;
+  if (i18n.exists(rowKey)) {
+    const name = row.name ?? i18n.t("common:importRow.unnamed");
+    values.label = i18n.t(rowKey as never, { name, index: row.index } as never) as unknown as string;
+  }
   // Dynamic key: checked by `exists` above, not by the type system.
   return i18n.t(key as never, values as never) as unknown as string;
 }
