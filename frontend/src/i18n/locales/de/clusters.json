@@ -50,7 +50,10 @@
     "otherClusters": "Andere Cluster",
     "alsoAt": "auch an {{sites}}",
     "noSiteCount_one": "{{count}} ohne Standort",
-    "noSiteCount_other": "{{count}} ohne Standort"
+    "noSiteCount_other": "{{count}} ohne Standort",
+    "vipTag": "VIP",
+    "vmsOn_one": "{{count}} VM auf <on/>",
+    "vmsOn_other": "{{count}} VMs auf <on/>"
   },
   "inspector": {
     "label": "Cluster {{name}}",

@@ -10,6 +10,7 @@ export interface ClusterFacts {
   guests: HostOverview[];
   /** The clusters its members are placed on (their `derived_cluster`). */
   runsOn: { id: string; name: string }[];
+  /** Its VIPs, by address. */
   vips: Vip[];
   /** Distinct derived sites of its members. */
   siteIds: string[];
@@ -33,7 +34,10 @@ export function clusterFacts(clusters: Cluster[], rows: HostOverview[], vips: Vi
         members,
         guests: sorted.filter((r) => r.derived_cluster?.id === cluster.id),
         runsOn: [...runsOn.values()],
-        vips: vips.filter((v) => v.cluster_id === cluster.id),
+        // By address: numeric collation orders each IPv4 octet as a number.
+        vips: vips
+          .filter((v) => v.cluster_id === cluster.id)
+          .sort((a, b) => a.ip.localeCompare(b.ip, undefined, { numeric: true })),
         siteIds: [...new Set(members.flatMap((m) => (m.site_id ? [m.site_id] : [])))],
       };
     });
@@ -85,13 +89,17 @@ export function placeGuests(
   return { nodes, unknown };
 }
 
+/** A cluster drawn only through its guests: every member is a VM placed on
+ *  a hypervisor (`derived_cluster`), so the band already draws them. Its
+ *  card is the compact one — VIPs and member chips, pointing at the band. */
+export const onlyGuests = (f: ClusterFacts) => f.members.length > 0 && f.members.every((m) => m.derived_cluster);
+
 /** Board sections: hypervisors (they have guests) get a band; every other
- *  cluster gets a card, unless all its members are already drawn as guests
- *  in a band (a k8s made of VMs) — then the band is where it shows. */
+ *  cluster gets a card — a k8s of VMs too, compact (`onlyGuests`), since
+ *  its name and its VIPs have no other place on the board (#365). */
 export function boardSections(facts: ClusterFacts[]): { hypervisors: ClusterFacts[]; others: ClusterFacts[] } {
-  const hypervisors = facts.filter((f) => f.guests.length > 0);
-  const others = facts.filter(
-    (f) => f.guests.length === 0 && (f.members.length === 0 || f.members.some((m) => !m.derived_cluster))
-  );
-  return { hypervisors, others };
+  return {
+    hypervisors: facts.filter((f) => f.guests.length > 0),
+    others: facts.filter((f) => f.guests.length === 0),
+  };
 }

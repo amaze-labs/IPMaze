@@ -53,7 +53,11 @@
     "alsoAt": "también en {{sites}}",
     "noSiteCount_one": "{{count}} sin sitio",
     "noSiteCount_other": "{{count}} sin sitio",
-    "noSiteCount_many": "{{count}} sin sitio"
+    "noSiteCount_many": "{{count}} sin sitio",
+    "vipTag": "VIP",
+    "vmsOn_one": "{{count}} VM en <on/>",
+    "vmsOn_many": "{{count}} VM en <on/>",
+    "vmsOn_other": "{{count}} VM en <on/>"
   },
   "inspector": {
     "label": "Clúster {{name}}",

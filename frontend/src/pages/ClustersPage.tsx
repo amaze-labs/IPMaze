@@ -80,9 +80,8 @@ export function ClustersPage() {
   const hostnames = useMemo(() => new Map(rows.map((r) => [r.id, r.hostname])), [rows]);
   const hostname = useCallback((id: string) => hostnames.get(id), [hostnames]);
 
-  // Sections are decided on the whole inventory (a k8s of VMs has no card
-  // whatever the scope), then narrowed: a band or a card stays when one of
-  // its members is at the site.
+  // Sections are decided on the whole inventory, then narrowed: a band or a
+  // card stays when one of its members is at the site.
   const scoped = facts.filter((f) => atSite(f, siteId));
   const shownHypervisors = hypervisors.filter((f) => atSite(f, siteId));
   const shownOthers = others.filter((f) => atSite(f, siteId));
