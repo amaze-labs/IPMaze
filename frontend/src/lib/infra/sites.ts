@@ -1,11 +1,13 @@
 import i18n from "@/i18n";
-import { COL, Drawing, textW } from "@/lib/infra/draw";
+import { COL, Drawing, textW, type El } from "@/lib/infra/draw";
+import { drawBuses, meshCard, meshCardSize, meshParts } from "@/lib/infra/mesh";
 import type { InfraModel, SiteModel } from "@/lib/infra/model";
 
 /**
- * Every site in its own box, side by side; a site VPN is the ONLY thing that
- * joins two boxes (box edge to box edge, labelled with its endpoints — that
- * is all we store about it). Sites with no VPN stand alone.
+ * Every site in its own box, side by side; a site VPN joins two boxes (box
+ * edge to box edge, labelled with its endpoints — that is all we store about
+ * it), a mesh is a bus above all of them with a drop to its card in each
+ * site on it (#359, `mesh.ts`). Sites with neither stand alone.
  *
  * `drawSite` draws one site with its top-left near (0, 0) and returns a
  * subtitle; this places it, frames it and titles it.
@@ -27,11 +29,20 @@ export function drawSites(
     if (d.els.length === from) d.text({ x: 0, y: 0, text: i18n.t("infrastructure:scene.nothingYet"), size: 22, color: COL.mute });
     // the Internet is not part of the site (#360): framed without it, moved out below
     const clouds = d.clouds.slice(c0);
+    // the meshes the site is on (#359): their cards stacked under the
+    // drawing, so each drop comes in from the left onto its own card
+    const meshCards = new Map<string, El>();
+    const below = d.bbox(from, d.cloudEls(c0));
+    let my = below.y + below.h + 100;
+    for (const { mesh, part } of meshParts(m, s.site.id)) {
+      meshCards.set(mesh.id, meshCard(d, mesh, part, below.x, my));
+      my += meshCardSize(mesh, part).h + 30;
+    }
     const bb = d.bbox(from, d.cloudEls(c0));
     d.shift(from, -bb.x, -bb.y); // normalise to (0, 0)
     // the box also fits its own title and subtitle (drawn 50 in from its edge)
     const w = Math.max(bb.w, textW(s.site.name, 64) + 100 - PAD * 2, textW(sub, 24) + 100 - PAD * 2);
-    return { s, from, to: d.els.length, w, h: bb.h, sub, clouds };
+    return { s, from, to: d.els.length, w, h: bb.h, sub, clouds, meshCards };
   });
   const order = [...drawn].sort((a, b) => b.w * b.h - a.w * a.h);
   const colHeight = order.length ? order[0].h + PAD * 2 + HEAD : 0;
@@ -80,12 +91,33 @@ export function drawSites(
       d.text({ x: rx + 20, y: (T.y + T.h + U.y) / 2 - 30, text: i18n.t("infrastructure:scene.siteVpnIps", { ips: v.ips }), size: 26, color: COL.net });
     }
   });
+  // meshes (#359): one bus each above everything; a drop runs down the gap
+  // left of each site's box (its own lane per mesh) and in to the card
+  const buses = m.meshes
+    .map((mesh, k) => ({
+      mesh,
+      drops: drawn.flatMap((t) => {
+        const card = t.meshCards.get(mesh.id);
+        if (!card) return [];
+        const gx = boxes.get(t.s.site.id)!.x - 40 - k * 26, cy = card.y + 40;
+        return [{ x: gx, route: [[gx, cy], [card.x, cy]] as [number, number][] }];
+      }),
+    }))
+    .filter((b) => b.drops.length);
+  const busTop = buses.length ? drawBuses(d, buses, d.bbox(0).y - 160, 100) : 0;
+
   // the title, the logo and the legend above everything
-  const top = Math.min(0, d.bbox(0).y) - 360;
+  const top = Math.min(0, d.bbox(0).y, busTop) - 360;
   d.image(0, top - 12, 110);
   d.text({ x: 130, y: top, text: title, size: 48 });
   const vpnCount = m.vpns.filter((v) => boxes.has(v.a) && boxes.has(v.b)).length;
-  const facts = [i18n.t("common:counts.sites", { count: sites.length }), sites.length > 1 ? i18n.t("infrastructure:scene.siteVpns", { count: vpnCount }) : null].filter(Boolean).join(" · ");
+  const facts = [
+    i18n.t("common:counts.sites", { count: sites.length }),
+    sites.length > 1 ? i18n.t("infrastructure:scene.siteVpns", { count: vpnCount }) : null,
+    buses.length ? i18n.t("infrastructure:scene.meshes", { count: buses.length }) : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
   d.text({ x: 130, y: top + 66, text: i18n.t("infrastructure:scene.fromInventory", { facts }), size: 22, color: COL.mute });
   d.sign(130, top + 104, 20);
 }

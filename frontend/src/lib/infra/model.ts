@@ -1,4 +1,4 @@
-import type { ApplianceOverview, HostOverview, Network, OverviewPort, Site, SiteVpn } from "@/api/schemas";
+import type { ApplianceOverview, HostOverview, MeshEntry, MeshRouter, Network, OverviewPort, Site, SiteMesh, SiteVpn } from "@/api/schemas";
 import { currentNodeId } from "@/lib/hostTree";
 
 /**
@@ -65,9 +65,35 @@ export interface InfraModel {
   /** Site id pairs joined by a site VPN (deduplicated), with the endpoint
    *  address of each side (`ipA` on site `a`). */
   vpns: { a: string; b: string; ips: string; ipA: string; ipB: string }[];
+  /** Meshes (#359), each with its part on every site it is on, read off the
+   *  site overview: routers and exposed entries as recorded, nothing derived. */
+  meshes: InfraMesh[];
   hostById: Map<string, HostOverview>;
   applianceById: Map<string, ApplianceOverview>;
   networkById: Map<string, Network>;
+}
+
+export interface InfraMesh {
+  id: string;
+  name: string;
+  provider: string;
+  subnet: string | null;
+  /** By site id, in site order. */
+  sites: { siteId: string; routers: MeshRouter[]; entries: MeshEntry[] }[];
+}
+
+/** The meshes in the site overview's rows, one per overlay, its sites in `order`. */
+export function meshesOf(rows: SiteMesh[], order: string[]): InfraMesh[] {
+  const byId = new Map<string, InfraMesh>();
+  for (const r of rows) {
+    const m = byId.get(r.overlay_id) ?? { id: r.overlay_id, name: r.name, provider: r.provider, subnet: r.subnet, sites: [] };
+    if (!m.sites.some((x) => x.siteId === r.site_id)) m.sites.push({ siteId: r.site_id, routers: r.routers, entries: r.entries });
+    byId.set(r.overlay_id, m);
+  }
+  const at = new Map(order.map((id, i) => [id, i]));
+  return [...byId.values()]
+    .map((m) => ({ ...m, sites: m.sites.sort((a, b) => (at.get(a.siteId) ?? 0) - (at.get(b.siteId) ?? 0)) }))
+    .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" }));
 }
 
 const byName = <T extends { name?: string; hostname?: string }>(a: T, b: T) =>
@@ -79,6 +105,8 @@ export function buildInfraModel(input: {
   hosts: HostOverview[];
   appliances: ApplianceOverview[];
   vpns: SiteVpn[];
+  /** The site overview's `meshes`, every site's rows. */
+  meshes?: SiteMesh[];
 }): InfraModel {
   const hostById = new Map(input.hosts.map((h) => [h.id, h]));
   const applianceById = new Map(input.appliances.map((a) => [a.id, a]));
@@ -164,7 +192,9 @@ export function buildInfraModel(input: {
     vpns.push({ a: v.site_a_id, b: v.site_b_id, ips: `${v.ip_a} ⇄ ${v.ip_b}`, ipA: v.ip_a, ipB: v.ip_b });
   }
 
-  return { sites, vpns, hostById, applianceById, networkById };
+  const meshes = meshesOf(input.meshes ?? [], sites.map((x) => x.site.id));
+
+  return { sites, vpns, meshes, hostById, applianceById, networkById };
 }
 
 /** The appliance(s) a host reaches the network through: its own cables, or

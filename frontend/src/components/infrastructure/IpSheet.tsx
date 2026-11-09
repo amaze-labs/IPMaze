@@ -262,7 +262,8 @@ const wifiLine = (w: { security: string | null; band: string | null }) => {
 };
 
 /** The way out, first page only: the public address, the router (or the
- *  bare gateway, said as such), DNS, the SSIDs — each only when recorded. */
+ *  bare gateway, said as such), DNS, the SSIDs, the meshes — each only when
+ *  recorded. */
 function WayOutStrip({ sheet }: { sheet: SiteSheet }) {
   const { t } = useTranslation(["infrastructure", "common"]);
   const w = sheet.wayOut;
@@ -279,6 +280,14 @@ function WayOutStrip({ sheet }: { sheet: SiteSheet }) {
       value: <span className="font-sans">{w.wifis.map((x) => x.ssid).join(" · ")}</span>,
       // What each one is, never its password (#313): that is printed from the Wi-Fi's page.
       line: w.wifis.map(wifiLine).join(" · "),
+    });
+  // A mesh's routers here, by their address on it (#359).
+  if (w.meshes.length)
+    boxes.push({
+      key: "m",
+      label: t("sheet.strip.meshes", { count: w.meshes.length }),
+      value: w.meshes.some((x) => x.ips.length) ? compactAddresses(w.meshes.flatMap((x) => x.ips)) : "—",
+      line: w.meshes.map((x) => `${x.name} · ${x.provider}`).join(" · "),
     });
   if (!boxes.length) boxes.push({ key: "n", label: t("sheet.strip.wayOut"), value: "—", line: t("sheet.strip.nothing") });
   return (

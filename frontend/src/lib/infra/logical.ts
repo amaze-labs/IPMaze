@@ -1,8 +1,9 @@
 import type { ApplianceOverview, Network, SiteColor } from "@/api/schemas";
 import i18n from "@/i18n";
-import { COL, Drawing, textW, vlanColor } from "@/lib/infra/draw";
+import { COL, Drawing, textW, vlanColor, type El } from "@/lib/infra/draw";
+import { drawBuses, meshCard, meshCardSize, meshParts } from "@/lib/infra/mesh";
 import { ICON, type IconKind } from "@/lib/infra/icons";
-import type { InfraModel, SiteModel } from "@/lib/infra/model";
+import type { InfraMesh, InfraModel, SiteModel } from "@/lib/infra/model";
 
 /**
  * The logical (L3) drawing (#301): every site in one row, each in a box
@@ -23,6 +24,9 @@ import type { InfraModel, SiteModel } from "@/lib/infra/model";
  * - a site VPN is the ONLY line between two boxes: router to router over
  *   the top, on its own lane when spans overlap, the endpoint address of
  *   each side in a pill at that side.
+ * - a mesh is a bus above the boxes and their clouds, one per mesh, with a
+ *   drop onto a card in each site on it: its routers and exposed entries
+ *   (#359, `mesh.ts`); never a line per pair.
  *
  * Signed in the header like every view; no title block.
  */
@@ -133,7 +137,7 @@ function nodeLabel(d: Drawing, a: ApplianceOverview, cx: number, y: number) {
 
 /** One site, its routers on y = 0. Returns each router's x (and the x a
  *  VPN lands on when the site has no router). */
-function drawSite(d: Drawing, s: SiteModel, ssid: Map<string, string>, cloudY: number) {
+function drawSite(d: Drawing, s: SiteModel, ssid: Map<string, string>, cloudY: number, meshes: { mesh: InfraMesh; part: InfraMesh["sites"][number] }[]) {
   const start = d.els.length;
   const { routers, byRouter, unrouted } = routedBy(s);
   const ids = new Set(s.appliances.map((a) => a.id));
@@ -198,6 +202,13 @@ function drawSite(d: Drawing, s: SiteModel, ssid: Map<string, string>, cloudY: n
     routerX.set(r.id, dx);
   }
   if (unrouted.length) column(() => networksCard(d, unrouted, ssid, 0, routers.length ? i18n.t("infrastructure:logical.routerNotRecorded") : i18n.t("infrastructure:logical.noRouterRecorded")));
+  // the meshes the site is on (#359): a card each, side by side so every
+  // drop from above lands on its own card without crossing another
+  // the site without its mesh cards: where a router-less site's VPN and
+  // Internet land, so neither falls on a card
+  const core = d.els.length > start ? d.bbox(start) : null;
+  const meshCards = new Map<string, El>();
+  for (const x of meshes) column(() => void meshCards.set(x.mesh.id, meshCard(d, x.mesh, x.part, 0, -meshCardSize(x.mesh, x.part).h / 2)));
 
   // appliances cabled to no router: a row underneath
   const loose = s.appliances.filter((a) => !seen.has(a.id));
@@ -221,7 +232,7 @@ function drawSite(d: Drawing, s: SiteModel, ssid: Map<string, string>, cloudY: n
   // the Internet, when the site records a public address
   const pub = s.site.current_public_ip || s.site.public_subnet;
   if (pub && !routers.length) {
-    const b = d.bbox(start);
+    const b = core ?? d.bbox(start);
     d.cloud(b.x + b.w / 2, cloudY, pub, { wired: false });
   } else if (pub) {
     const wan = routers.filter((r) => r.ports.some((p) => p.role === "wan"));
@@ -232,8 +243,8 @@ function drawSite(d: Drawing, s: SiteModel, ssid: Map<string, string>, cloudY: n
     for (const x of to) d.line(x === cx ? [[cx, cloudY + 104], [x, -R]] : [[cx, cloudY + 104], [cx, mid], [x, mid], [x, -R]], { strokeColor: COL.mute, strokeWidth: 2 });
   }
 
-  const first = routers[0] ? routerX.get(routers[0].id)! : null;
-  return { routerX, anchor: first };
+  const first = routers[0] ? routerX.get(routers[0].id)! : core ? core.x + core.w / 2 : null;
+  return { routerX, anchor: first, meshCards };
 }
 
 /** The whole logical drawing of `sites`. */
@@ -265,9 +276,11 @@ export function drawLogical(d: Drawing, m: InfraModel, sites: SiteModel[]) {
   const frames = new Map<string, { x: number; y: number; w: number; h: number; routerX: Map<string, number>; anchor: number }>();
   let cursor = 0;
   const c0 = d.clouds.length;
+  const meshCards = new Map<string, Map<string, El>>();
   for (const s of sites) {
     const from = d.els.length;
-    const got = drawSite(d, s, ssid, cloudY);
+    const got = drawSite(d, s, ssid, cloudY, meshParts(m, s.site.id));
+    meshCards.set(s.site.id, got.meshCards);
     // framed without its Internet (#360), which goes above the box below
     const b = d.bbox(from, d.cloudEls(c0));
     const w = Math.max(b.w + PAD * 2, textW(s.site.name, 26) + 120);
@@ -303,6 +316,22 @@ export function drawLogical(d: Drawing, m: InfraModel, sites: SiteModel[]) {
     d.moveCloudOut(c, f, 70, "top", { strokeColor: COL.mute, strokeWidth: 2 });
   }
 
+  // meshes (#359): one bus each above the boxes and the clouds, a drop
+  // straight down onto the site's card
+  const buses = m.meshes
+    .map((mesh) => ({
+      mesh,
+      drops: sites.flatMap((s) => {
+        const card = meshCards.get(s.site.id)?.get(mesh.id);
+        if (!card) return [];
+        const cx = card.x + card.width / 2;
+        return [{ x: cx, route: [[cx, card.y]] as [number, number][] }];
+      }),
+    }))
+    .filter((b) => b.drops.length);
+  const above = Math.min(fTop, ...clouds.map((c) => d.boxOf(c.els[0]).y));
+  const busTop = drawBuses(d, buses, above - 110);
+
   // site VPNs: up from the router, along its lane, down to the other router
   const drops = new Map<string, number>(); // `${site}:${side}` → drops used
   const dropX = (site: string, side: 1 | -1) => {
@@ -323,7 +352,7 @@ export function drawLogical(d: Drawing, m: InfraModel, sites: SiteModel[]) {
   }
 
   // the title, the logo and the signature above everything
-  const top = Math.min(fTop, ...clouds.map((c) => d.boxOf(c.els[0]).y)) - 280;
+  const top = Math.min(above, busTop) - 280;
   const nets = sites.reduce((n, s) => n + s.networks.length, 0);
   d.image(0, top - 8, 110);
   d.text({ x: 130, y: top, text: i18n.t("infrastructure:scene.logicalTitle"), size: 48 });
@@ -335,6 +364,7 @@ export function drawLogical(d: Drawing, m: InfraModel, sites: SiteModel[]) {
         i18n.t("common:counts.sites", { count: sites.length }),
         i18n.t("common:counts.networks", { count: nets }),
         sites.length > 1 ? i18n.t("infrastructure:scene.siteVpns", { count: vpns.length }) : null,
+        buses.length ? i18n.t("infrastructure:scene.meshes", { count: buses.length }) : null,
       ]
         .filter(Boolean)
         .join(" · "),
