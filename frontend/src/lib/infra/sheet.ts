@@ -86,6 +86,8 @@ export interface WayOut {
   dns: { address: string; name: string | null }[];
   /** No password: the sheet hangs where anyone reads it (#313). */
   wifis: { ssid: string; security: string | null; band: string | null }[];
+  /** The meshes the site is on (#359): its routers' addresses there. */
+  meshes: { name: string; provider: string; ips: string[] }[];
 }
 
 export type Item =
@@ -178,7 +180,7 @@ export function dhcpClients(network: Network, m: InfraModel, o: SheetOptions): s
   return [...names].sort((a, b) => a.localeCompare(b, locale(), { numeric: true, sensitivity: "base" }));
 }
 
-function wayOut(s: SiteModel, nets: SheetNetwork[], wifis: Map<string, Wifi>): WayOut {
+function wayOut(s: SiteModel, m: InfraModel, nets: SheetNetwork[], wifis: Map<string, Wifi>): WayOut {
   const site = s.site;
   const address = site.current_public_ip ?? site.public_subnet ?? null;
   const sub = site.download_mbps || site.upload_mbps ? i18n.t("infrastructure:sheet.strip.speed", { down: site.download_mbps?.toLocaleString(locale()) ?? "–", up: site.upload_mbps?.toLocaleString(locale()) ?? "–" }) : null;
@@ -195,6 +197,10 @@ function wayOut(s: SiteModel, nets: SheetNetwork[], wifis: Map<string, Wifi>): W
     wifis: wifiIds.flatMap((id) => {
       const w = wifis.get(id);
       return w ? [{ ssid: w.ssid, security: w.security ?? null, band: w.band ?? null }] : [];
+    }),
+    meshes: m.meshes.flatMap((mesh) => {
+      const part = mesh.sites.find((p) => p.siteId === site.id);
+      return part ? [{ name: mesh.name, provider: mesh.provider, ips: part.routers.map((r) => r.ip).filter((ip): ip is string => !!ip) }] : [];
     }),
   };
 }
@@ -316,7 +322,7 @@ export function buildSiteSheet(s: SiteModel, m: InfraModel, addresses: Map<strin
   );
   return {
     site: s.site,
-    wayOut: wayOut(s, networks, wifis),
+    wayOut: wayOut(s, m, networks, wifis),
     networks,
     pages: paginate(networks),
     rows: networks.reduce((t, n) => t + n.rows.length, 0),

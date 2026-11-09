@@ -10,7 +10,7 @@ import { APPLIANCES_OVERVIEW_KEY, listAppliancesOverview } from "@/api/endpoints
 import { listHostsOverview } from "@/api/endpoints/hosts";
 import { listNetworks } from "@/api/endpoints/networks";
 import { listSiteVpns } from "@/api/endpoints/siteVpns";
-import { listSites } from "@/api/endpoints/sites";
+import { listSites, listSitesOverview, SITES_OVERVIEW_KEY } from "@/api/endpoints/sites";
 import type { HostOverview } from "@/api/schemas";
 import { EmptyState } from "@/components/common/EmptyState";
 import { EntityAutocomplete } from "@/components/common/EntityAutocomplete";
@@ -99,18 +99,27 @@ export function InfrastructurePage() {
   // Host renames elsewhere don't invalidate ["appliances"] (see the appliance pages).
   const appliancesQ = useQuery({ queryKey: APPLIANCES_OVERVIEW_KEY, queryFn: listAppliancesOverview, refetchOnMount: "always" });
   const vpnsQ = useQuery({ queryKey: ["site-vpns"], queryFn: () => listSiteVpns() });
+  // Meshes (#359) come with the site overview: the Sites pages' cache.
+  const overviewQ = useQuery({ queryKey: SITES_OVERVIEW_KEY, queryFn: listSitesOverview });
   // Same cache entry as the sidebar's tag: immutable for the session.
   const version = useQuery({ queryKey: ["app-version"], queryFn: getAppVersion, staleTime: Infinity, gcTime: Infinity, retry: false }).data?.version ?? null;
-  const queries = [sitesQ, networksQ, hostsQ, appliancesQ, vpnsQ];
+  const queries = [sitesQ, networksQ, hostsQ, appliancesQ, vpnsQ, overviewQ];
   const loading = queries.some((q) => q.isLoading);
   const error = queries.find((q) => q.error)?.error as Error | undefined;
 
   const model = useMemo(
     () =>
-      sitesQ.data && networksQ.data && hostsQ.data && appliancesQ.data && vpnsQ.data
-        ? buildInfraModel({ sites: sitesQ.data, networks: networksQ.data, hosts: hostsQ.data, appliances: appliancesQ.data, vpns: vpnsQ.data })
+      sitesQ.data && networksQ.data && hostsQ.data && appliancesQ.data && vpnsQ.data && overviewQ.data
+        ? buildInfraModel({
+            sites: sitesQ.data,
+            networks: networksQ.data,
+            hosts: hostsQ.data,
+            appliances: appliancesQ.data,
+            vpns: vpnsQ.data,
+            meshes: overviewQ.data.flatMap((o) => o.meshes),
+          })
         : null,
-    [sitesQ.data, networksQ.data, hostsQ.data, appliancesQ.data, vpnsQ.data]
+    [sitesQ.data, networksQ.data, hostsQ.data, appliancesQ.data, vpnsQ.data, overviewQ.data]
   );
   const shownSites = useMemo(() => (model ? (siteId ? model.sites.filter((s) => s.site.id === siteId) : model.sites) : []), [model, siteId]);
   const pathHost: HostOverview | undefined = hostId ? model?.hostById.get(hostId) : undefined;

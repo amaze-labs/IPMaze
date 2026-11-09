@@ -64,7 +64,9 @@
     "hostKind": {
       "physical": "physical",
       "virtual": "virtual"
-    }
+    },
+    "meshes_one": "{{count}} mesh",
+    "meshes_other": "{{count}} meshes"
   },
   "cabling": {
     "portPrefix": "p",
@@ -210,7 +212,9 @@
       "nothing": "no public address, router, gateway or DNS recorded",
       "open": "open",
       "ghz": "{{bands}} GHz",
-      "speed": "{{down}} ↓ / {{up}} ↑ Mbit/s"
+      "speed": "{{down}} ↓ / {{up}} ↑ Mbit/s",
+      "meshes_one": "Mesh",
+      "meshes_other": "Meshes"
     },
     "net": {
       "gw": "gw <b>{{gw}}</b>",
@@ -241,5 +245,9 @@
     "onLabel": "On the label",
     "qr": "QR code to this page",
     "help": "Printed by the browser: pick the label printer and this size in the print dialog. The QR code opens this page."
+  },
+  "mesh": {
+    "noRouter": "no router recorded",
+    "exposes": "exposes"
   }
 }
