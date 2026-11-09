@@ -72,15 +72,18 @@ export function drawSites(
     y += bh + GAP / 2;
   }
   // frames + titles (drawn after: they go under the site drawings)
+  const heads = new Map<string, ReturnType<Drawing["boxOf"]>[]>();
   for (const t of drawn) {
     const b = boxes.get(t.s.site.id)!;
     d.rect({ x: b.x, y: b.y, width: b.w, height: b.h, strokeColor: COL.ink, backgroundColor: "transparent", strokeWidth: 3 });
     d.sendBack(0);
-    d.text({ x: b.x + 50, y: b.y + 40, text: t.s.site.name, size: 64, link: `/sites/${t.s.site.id}` });
-    d.text({ x: b.x + 50, y: b.y + 124, text: t.sub, size: 24, color: COL.mute });
+    const name = d.text({ x: b.x + 50, y: b.y + 40, text: t.s.site.name, size: 64, link: `/sites/${t.s.site.id}` });
+    const sub = d.text({ x: b.x + 50, y: b.y + 124, text: t.sub, size: 24, color: COL.mute });
+    heads.set(t.s.site.id, [d.boxOf(name), d.boxOf(sub)]);
   }
-  // each Internet just outside its site's frame, on the side its wire leaves from
-  for (const t of drawn) for (const c of t.clouds) d.moveCloudOut(c, boxes.get(t.s.site.id)!);
+  // each Internet just outside its site's frame, on the side its wire leaves
+  // from, its wire round the frame's title (#368)
+  for (const t of drawn) for (const c of t.clouds) d.moveCloudOut(c, boxes.get(t.s.site.id)!, undefined, undefined, undefined, heads.get(t.s.site.id));
   // site VPNs, only between sites in this drawing
   m.vpns.forEach((v, k) => {
     const A0 = boxes.get(v.a), B0 = boxes.get(v.b);

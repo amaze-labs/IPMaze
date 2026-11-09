@@ -94,6 +94,10 @@ function cloudOutline(x: number, y: number, w: number, h: number): [number, numb
   return pts;
 }
 
+type Side = "left" | "right" | "top" | "bottom";
+type Rect = { x: number; y: number; w: number; h: number };
+type Cloud = { els: El[]; attach: [number, number]; wired: boolean; toward?: Side };
+
 export class Drawing {
   els: El[] = [];
   private seq = 0;
@@ -213,16 +217,18 @@ export class Drawing {
   }
 
   /** Every cloud drawn so far (#360): its elements (the shape first, then
-   *  its labels and whatever `withCloud` adds) and the point its wire
-   *  reaches, as an offset from the shape, so it follows every move. */
-  clouds: { els: El[]; attach: [number, number]; wired: boolean }[] = [];
+   *  its labels and whatever `withCloud` adds), the point its wire reaches,
+   *  as an offset from the shape, so it follows every move, and the way the
+   *  wire is heading there (#368). */
+  clouds: Cloud[] = [];
 
   /**
    * The Internet, a cloud `w` × `h` centred on `cx` with its top at `y`.
    * `attach` is where its wire reaches it (default: the middle of its
-   * bottom edge), in scene coordinates.
+   * bottom edge), in scene coordinates; `toward` the way the wire is heading
+   * there, which `moveCloudOut` keeps (#368).
    */
-  cloud(cx: number, y: number, sub?: string, o: { w?: number; h?: number; size?: number; attach?: [number, number]; wired?: boolean } = {}): El {
+  cloud(cx: number, y: number, sub?: string, o: { w?: number; h?: number; size?: number; attach?: [number, number]; wired?: boolean; toward?: Side } = {}): El {
     const w = o.w ?? 280, h = o.h ?? 104;
     const e = this.line(cloudOutline(cx - w / 2, y, w, h), {
       strokeColor: COL.mute,
@@ -236,7 +242,7 @@ export class Drawing {
     const els = [e, this.label(cx, y + h / 2 - (sub ? size * 0.95 : size * 0.65), i18n.t("infrastructure:scene.internet"), { size, color: COL.mute })];
     if (sub) els.push(this.label(cx, y + h / 2 + 6, sub, { size: 14 }));
     const [ax, ay] = o.attach ?? [cx, y + h];
-    this.clouds.push({ els, attach: [ax - (cx - w / 2), ay - y], wired: o.wired ?? true });
+    this.clouds.push({ els, attach: [ax - (cx - w / 2), ay - y], wired: o.wired ?? true, toward: o.toward });
     return e;
   }
 
@@ -250,12 +256,24 @@ export class Drawing {
    * from (or `side`), `gap` beyond the edge, with a dashed line from where
    * its wire ended to the cloud (when it has one: `wired`), drawn like the
    * wire (`wire`).
+   *
+   * The wire never turns back on itself (#368): one heading up or down goes
+   * on out of that side — a turn sideways would cross the neighbouring
+   * columns —, one heading left or right goes out of the nearest side but
+   * the one behind it. Without a heading, the nearest side. A wire leaving
+   * through the top or the bottom steps aside, past their right end, round
+   * what it would cross in `avoid` (the frame's title and subtitle).
    */
-  moveCloudOut(c: { els: El[]; attach: [number, number]; wired: boolean }, box: { x: number; y: number; w: number; h: number }, gap = 70, side?: "left" | "right" | "top" | "bottom", wire: Partial<El> = { strokeStyle: "dashed", strokeColor: COL.mute, strokeWidth: 1 }) {
+  moveCloudOut(c: Cloud, box: Rect, gap = 70, side?: Side, wire: Partial<El> = { strokeStyle: "dashed", strokeColor: COL.mute, strokeWidth: 1 }, avoid: Rect[] = []) {
     const shape = this.boxOf(c.els[0]);
     const P: [number, number] = [shape.x + c.attach[0], shape.y + c.attach[1]];
     const dist = { left: P[0] - box.x, right: box.x + box.w - P[0], top: P[1] - box.y, bottom: box.y + box.h - P[1] };
-    const s = side ?? (Object.entries(dist).sort((a, b) => a[1] - b[1])[0][0] as keyof typeof dist);
+    const back = { left: "right", right: "left", top: "bottom", bottom: "top" } as const;
+    const s: Side =
+      side ??
+      (c.toward === "top" || c.toward === "bottom"
+        ? c.toward
+        : (Object.entries(dist) as [Side, number][]).filter(([k]) => !c.toward || k !== back[c.toward]).sort((a, b) => a[1] - b[1])[0][0]);
     // the edge of the cloud that faces the box, and where it goes
     const face: [number, number] =
       s === "left" ? [shape.x + shape.w, shape.y + shape.h / 2]
@@ -267,13 +285,28 @@ export class Drawing {
       : s === "right" ? [box.x + box.w + gap, P[1]]
       : s === "top" ? [P[0], box.y - gap]
       : [P[0], box.y + box.h + gap];
+    const path: [number, number][] = [P];
+    if (s === "top" || s === "bottom") {
+      const M = 30, y0 = Math.min(P[1], to[1]), y1 = Math.max(P[1], to[1]);
+      const hit = (x: number) => avoid.filter((r) => x > r.x - M && x < r.x + r.w + M && r.y < y1 && r.y + r.h > y0);
+      let h = hit(to[0]);
+      if (h.length) {
+        const yj = s === "top" ? Math.max(...h.map((r) => r.y + r.h)) + M : Math.min(...h.map((r) => r.y)) - M;
+        while (h.length) {
+          to[0] = Math.max(...h.map((r) => r.x + r.w)) + M;
+          h = hit(to[0]);
+        }
+        path.push([P[0], yj], [to[0], yj]);
+      }
+    }
+    path.push(to);
     const dx = to[0] - face[0], dy = to[1] - face[1];
     for (const e of c.els) {
       e.x += dx;
       e.y += dy;
     }
     c.attach = [to[0] - (shape.x + dx), to[1] - (shape.y + dy)];
-    if (c.wired) this.line([P, to], wire);
+    if (c.wired) this.line(path, wire);
   }
 
   /** An element's box; a line's from its points (its x, y is its FIRST point). */
