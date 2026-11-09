@@ -20,6 +20,7 @@
     "closeMenu": "Cerrar menú"
   },
   "sidebar": {
+    "dashboard": "Panel",
     "inventory": "Inventario",
     "anonymous": "anónimo",
     "openSettings": "Abrir ajustes — sesión iniciada como {{user}}"

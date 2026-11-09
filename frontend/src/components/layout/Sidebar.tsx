@@ -107,6 +107,42 @@ const LINK_ICONS: Record<string, LucideIcon> = {
   terminal: Terminal,
 };
 
+const navRowClass = ({ isActive }: { isActive: boolean }) =>
+  cn(
+    "group relative flex items-center gap-3 px-3 py-2 rounded-xl transition-all duration-200",
+    isActive
+      ? "bg-foreground/[0.06] text-foreground"
+      : "text-default-500 hover:bg-foreground/[0.03] hover:text-foreground",
+  );
+
+function NavRowContent({
+  isActive,
+  icon: Icon,
+  label,
+}: {
+  isActive: boolean;
+  icon: LucideIcon;
+  label: string;
+}) {
+  return (
+    <>
+      {isActive && (
+        <span className="absolute left-0 top-2 bottom-2 w-0.5 rounded-full bg-primary" />
+      )}
+      <Icon
+        size={17}
+        strokeWidth={1.75}
+        // The leaf icon picks up the accent on the active row, so the
+        // nav re-skins with the rest of the UI when the user picks a
+        // different accent in Settings. Inactive rows stay grey for
+        // contrast.
+        className={isActive ? "text-primary-400" : undefined}
+      />
+      <span className="text-sm font-medium tracking-tight">{label}</span>
+    </>
+  );
+}
+
 interface SidebarProps {
   /** Whether the mobile drawer is open. Desktop sidebar is always visible. */
   isMobileOpen?: boolean;
@@ -195,7 +231,7 @@ export function Sidebar({
   // estate from the brand row on small viewports.
   const content = (
     <>
-      {/* Brand — the way to the Home (#239), which has no nav item. */}
+      {/* Brand — also links to the Home (#239), like the Dashboard row. */}
       <Link
         to="/"
         onClick={handleNavClick}
@@ -247,6 +283,19 @@ export function Sidebar({
         />
       )}
 
+      {/* The Home (#239). `end`, or every route would light it up. */}
+      <nav className="flex flex-col gap-0.5 mt-3 mb-6">
+        <NavLink to="/" end onClick={handleNavClick} className={navRowClass}>
+          {({ isActive }) => (
+            <NavRowContent
+              isActive={isActive}
+              icon={LayoutDashboard}
+              label={t("sidebar.dashboard")}
+            />
+          )}
+        </NavLink>
+      </nav>
+
       <p className={cn(eyebrow, "px-3 mb-2")}>
         {t("sidebar.inventory")}
       </p>
@@ -261,32 +310,13 @@ export function Sidebar({
                 : path
             }
             onClick={handleNavClick}
-            className={({ isActive }) =>
-              cn(
-                "group relative flex items-center gap-3 px-3 py-2 rounded-xl transition-all duration-200",
-                isActive
-                  ? "bg-foreground/[0.06] text-foreground"
-                  : "text-default-500 hover:bg-foreground/[0.03] hover:text-foreground",
-              )
-            }>
+            className={navRowClass}>
             {({ isActive }) => (
-              <>
-                {isActive && (
-                  <span className="absolute left-0 top-2 bottom-2 w-0.5 rounded-full bg-primary" />
-                )}
-                <Icon
-                  size={17}
-                  strokeWidth={1.75}
-                  // The leaf icon picks up the accent on the active row, so the
-                  // nav re-skins with the rest of the UI when the user picks a
-                  // different accent in Settings. Inactive rows stay grey for
-                  // contrast.
-                  className={isActive ? "text-primary-400" : undefined}
-                />
-                <span className="text-sm font-medium tracking-tight">
-                  {t(`common:entities.${entity}`)}
-                </span>
-              </>
+              <NavRowContent
+                isActive={isActive}
+                icon={Icon}
+                label={t(`common:entities.${entity}`)}
+              />
             )}
           </NavLink>
         ))}
