@@ -74,6 +74,7 @@
     "panelAsDrawn": "panel as drawn on its page",
     "notCabled": "not cabled",
     "wifiHead": "Wi-Fi {{ssids}} · {{n}}",
+    "alsoVia": "also via {{aps}}",
     "roamsAcross": "{{ssid}} · roams across {{aps}}",
     "onWifi": "on Wi-Fi {{ssid}} · {{ap}}",
     "noApRecorded": "no AP recorded",
@@ -129,7 +130,13 @@
       "linksNodeBond_other": "{{count}} links from its node (a bond)",
       "whichCarries": "which one carries the address is not recorded",
       "noRouterBeyond": "no router recorded beyond it",
-      "end": "{{text}}."
+      "end": "{{text}}.",
+      "airJoins_one": "On Wi-Fi {{ssid}}, joining {{aps}}",
+      "airJoins_other": "On Wi-Fi {{ssid}}, joining {{aps}}",
+      "airAny_one": "On Wi-Fi {{ssid}}, through {{aps}}, the one AP broadcasting it here",
+      "airAny_other": "On Wi-Fi {{ssid}}, through any of {{aps}}",
+      "airNoAp": "On Wi-Fi {{ssid}}, but no AP is recorded broadcasting it here",
+      "meetAt": "they meet at {{name}}"
     },
     "physicalNode": "physical · the node it runs on",
     "via": "via ",
@@ -148,6 +155,7 @@
     "links_one": "{{count}} link",
     "links_other": "{{count}} links",
     "toProvider": "to the provider",
+    "overTheAir": "over the air",
     "title": "path of {{host}}"
   },
   "sheet": {
@@ -230,7 +238,8 @@
       "on": "on {{node}}",
       "aNode": "a node",
       "anyOf_one": "any of {{count}} node",
-      "anyOf_other": "any of {{count}} nodes"
+      "anyOf_other": "any of {{count}} nodes",
+      "wifi": "Wi-Fi {{conn}}"
     },
     "onDhcp": "On DHCP · {{n}}"
   },

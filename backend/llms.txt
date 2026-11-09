@@ -44,7 +44,7 @@ To find who holds an address: list the networks (`GET /api/networks`), take the 
 - `Interface.addressing` is `static` (an `ip` inside `network_id`), `dhcp` (a network, no `ip` — the DHCP server owns the address) or `none` (no `ip`: a bridge member, a trunk, a VM uplink). Omitted, it is inferred from `ip`. Don't give a DHCP interface an `ip` to remember its lease.
 - An address is unique in its network. An interface may not take the gateway; a VIP may (it is the floating gateway).
 - A network's `dhcp_start`..`dhcp_end` is the pool; `next-ip` never suggests inside it.
-- An interface's connection is a cable OR a Wi-Fi, never both. On a Wi-Fi (`wifi_id`), its network must be one of that Wi-Fi's networks; `wifi_ap_id` pins an AP of that site, empty means it roams.
+- An interface's connection is a cable OR a Wi-Fi, never both. On a Wi-Fi (`wifi_id`), its network must be one of that Wi-Fi's networks; `wifi_ap_ids` lists the APs of that site it joins (each must broadcast the Wi-Fi there), empty means any of them.
 - `Interface.name` is optional: a printer or a phone has none. Read models give every interface a display `label` (`VLAN 20`, `NIC 3A:4F`); don't invent a name to fill it.
 - `Host.kind` is `physical` or `virtual`. Only a virtual host has parents: `parent_host_ids` are the physical nodes it may run on, all in one cluster; `parent_host_id`, the current one, may stay empty when it is not known. `cluster_id` says what the host itself runs (a VM can be a k8s node).
 - A host bond owns a device interface (`bond0`) that carries the bond's address; it comes and goes with the bond.

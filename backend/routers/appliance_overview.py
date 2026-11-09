@@ -39,6 +39,7 @@ from models import (
     Wifi,
 )
 from routers._iface_label import interface_label
+from routers._iface_wifi import interface_ap_ids
 from routers._scope import scope_list
 
 router = APIRouter(dependencies=[Depends(get_context)])
@@ -102,8 +103,9 @@ class OverviewPort(BaseModel):
 
 
 class WifiClient(BaseModel):
-    """A host interface on one of an AP's Wi-Fis (#204): pinned to this AP,
-    or through any AP broadcasting it (`pinned` false)."""
+    """A host interface on one of an AP's Wi-Fis (#204): one that names this
+    AP among the ones it joins (#363, `pinned`), or one through any AP
+    broadcasting it on the AP's site (`pinned` false)."""
 
     wifi_id: UUID
     ssid: str
@@ -230,8 +232,9 @@ def read_appliances_overview(
         wifis_by_appliance[aid].append(Ref(id=wifi.id, name=wifi.ssid))
 
     # Wi-Fi clients: every interface on a Wi-Fi one of the targets broadcasts,
-    # kept by the AP it is pinned to, or — unpinned — by every AP of its
-    # network's site (#207: an AP carries a subnet only where it stands).
+    # kept by each AP it joins (#363), or — joining none in particular — by
+    # every AP of its network's site (#207: an AP carries a subnet only where
+    # it stands).
     clients_by_appliance: dict[UUID, list[WifiClient]] = {aid: [] for aid in target_ids}
     on_air = {w.id for refs in wifis_by_appliance.values() for w in refs}
     if on_air:
@@ -242,18 +245,20 @@ def read_appliances_overview(
                 scope_list(select(Host), Host, ctx).where(Host.id.in_({i.host_id for i in wireless}))
             ).all()
         } if wireless else {}
+        aps_of = interface_ap_ids(session, [i.id for i in wireless])
         for aid in target_ids:
             ssid = {w.id: w.name for w in wifis_by_appliance[aid]}
             for i in wireless:
                 h = w_hosts.get(i.host_id)
-                if h is None or i.wifi_id not in ssid or i.wifi_ap_id not in (None, aid):
+                joins = aps_of[i.id]
+                if h is None or i.wifi_id not in ssid or (joins and aid not in joins):
                     continue
                 net = networks.get(i.network_id)
-                if i.wifi_ap_id is None and (net is None or net.site_id != appliances[aid].site_id):
+                if not joins and (net is None or net.site_id != appliances[aid].site_id):
                     continue
                 clients_by_appliance[aid].append(
                     WifiClient(
-                        wifi_id=i.wifi_id, ssid=ssid[i.wifi_id], pinned=i.wifi_ap_id == aid,
+                        wifi_id=i.wifi_id, ssid=ssid[i.wifi_id], pinned=aid in joins,
                         host_id=h.id, hostname=h.hostname, interface_id=i.id,
                         interface=interface_label(i, networks.get(i.network_id)),
                         ip=i.ip, addressing=i.addressing,

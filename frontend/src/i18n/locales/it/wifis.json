@@ -101,7 +101,7 @@
     "mgmt": "· gestione <mono>{{ip}}</mono>",
     "noAps": "Nessun access point registrato trasmette {{ssid}}. Spuntalo sull'AP in Apparati.",
     "clients": "Client",
-    "pinnedTo": "fissato su <anchor>{{ap}}</anchor>",
+    "viaAps": "tramite",
     "anyAp": "qualsiasi AP",
     "noClients": "Nessun client registrato. Collega l'interfaccia di un host su una delle sue reti dalla pagina dell'host.",
     "delete": {

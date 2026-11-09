@@ -31,11 +31,9 @@ import { portName } from "@/lib/ports";
 
 // The ways an interface can be connected. The first two are real
 // (point-to-point) cables, the third a logical Proxmox-style bridge, the
-// last the air (#204): a Wi-Fi, through any AP broadcasting it or one.
+// last the air (#204): a Wi-Fi, through any AP broadcasting it or the ones
+// it joins (#363).
 type ConnMode = "appliance" | "host" | "bridge" | "wifi";
-
-
-const ANY_AP = "any";
 
 /** What the modal reads of an interface: a full `Interface` fits, and so does
  *  one built from a `/api/hosts/overview` row (the host detail page). */
@@ -93,14 +91,15 @@ export function ConnectInterfaceModal({
   const [portId, setPortId] = useState("");
   const [hostPeerId, setHostPeerId] = useState("");
   const [bridgePeerId, setBridgePeerId] = useState("");
-  const [apId, setApId] = useState(ANY_AP);
+  // The APs it joins (#363); none ticked = any AP broadcasting it.
+  const [apIds, setApIds] = useState<Set<string>>(new Set());
 
   const reset = () => {
     setApplianceId("");
     setPortId("");
     setHostPeerId("");
     setBridgePeerId("");
-    setApId(ANY_AP);
+    setApIds(new Set());
   };
 
   const isVm = sourceHost?.kind === "virtual";
@@ -215,7 +214,7 @@ export function ConnectInterfaceModal({
       if (mode === "wifi") {
         return updateInterface(sourceInterface.id, {
           wifi_id: wifi!.id,
-          wifi_ap_id: apId === ANY_AP ? null : apId,
+          wifi_ap_ids: wifiAps.filter((a) => apIds.has(a.id)).map((a) => a.id),
         });
       }
       // bridge
@@ -482,27 +481,38 @@ export function ConnectInterfaceModal({
                         </span>
                       </p>
                     </div>
-                    <div>
-                      <label htmlFor="ci-ap" className={fieldLabel}>
-                        {t("connectIface.ap")}
-                      </label>
-                      <SelectInput
-                        id="ci-ap"
-                        aria-label={t("connectIface.ap")}
-                        value={apId}
-                        onChange={(k) => setApId((k as string | null) ?? ANY_AP)}
-                      >
-                        <SelectItem id={ANY_AP} textValue={t("connectIface.anyAp")} />
-                        {wifiAps.map((a) => (
-                          <SelectItem key={a.id} id={a.id} textValue={a.name} />
-                        ))}
-                      </SelectInput>
+                    <fieldset>
+                      <legend className={fieldLabel}>{t("connectIface.aps")}</legend>
+                      {wifiAps.length > 0 && (
+                        <div className="flex flex-col gap-1.5 pl-1 pt-0.5">
+                          {wifiAps.map((a) => (
+                            <label key={a.id} className="flex items-center gap-2 text-sm cursor-pointer">
+                              <input
+                                type="checkbox"
+                                className="accent-primary"
+                                checked={apIds.has(a.id)}
+                                onChange={() =>
+                                  setApIds((prev) => {
+                                    const next = new Set(prev);
+                                    if (next.has(a.id)) next.delete(a.id);
+                                    else next.add(a.id);
+                                    return next;
+                                  })
+                                }
+                              />
+                              <span className="font-mono">{a.name}</span>
+                            </label>
+                          ))}
+                        </div>
+                      )}
                       <p className="text-[11px] text-default-500 pl-1 pt-1.5">
-                        {wifiAps.length
-                          ? t("connectIface.roamHint")
-                          : t("connectIface.noAp")}
+                        {!wifiAps.length
+                          ? t("connectIface.noAp")
+                          : apIds.size
+                            ? t("connectIface.onlyTheseAps", { count: apIds.size })
+                            : t("connectIface.anyApHint")}
                       </p>
-                    </div>
+                    </fieldset>
                   </>
                 ) : (
                   <p className="text-[13px] text-default-500">

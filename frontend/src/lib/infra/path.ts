@@ -13,6 +13,12 @@ import { portTag } from "@/lib/ports";
  * the router's WAN. Every hop is a real record; when one is missing the path
  * stops there and says so. Of the start's cables, the path is the ones that
  * carry the address (#238); the others are drawn, grey, off the path.
+ *
+ * A host with no cable whose interface is on a Wi-Fi (#363) goes through the
+ * air: a dashed hop labelled with the SSID to the APs it joins, or — joining
+ * none in particular — to every AP broadcasting the Wi-Fi on its network's
+ * site, then from each AP along its recorded cables as from a switch. No AP
+ * is ever picked for it: several are drawn as independent paths.
  */
 export interface PathAnswer {
   host: HostOverview;
@@ -71,6 +77,19 @@ export function hostPath(m: InfraModel, s: SiteModel, h: HostOverview) {
   const carried = via ? all.filter((c) => via.ids.has(c.ifaceId)) : [];
   const cables = carried.length ? carried : all;
   const others = carried.length ? all.filter((c) => !via!.ids.has(c.ifaceId)) : [];
+  // no cable: through the air, when an interface of it is on a Wi-Fi (#363)
+  const airIface = cables.length || node ? undefined : iface?.wifi ? iface : h.interfaces.find((i) => i.wifi);
+  const air = airIface?.wifi
+    ? {
+        iface: airIface,
+        ssid: airIface.wifi.ssid,
+        joined: airIface.wifi.aps.length > 0,
+        aps: (airIface.wifi.aps.length
+          ? airIface.wifi.aps.map((a) => m.applianceById.get(a.id)).filter((a): a is ApplianceOverview => !!a)
+          : s.appliances.filter((a) => a.kind === "ap" && a.site_id === airIface.network?.site_id && a.wifis.some((w) => w.id === airIface.wifi!.wifi_id))
+        ).sort((x, y) => x.name.localeCompare(y.name)),
+      }
+    : null;
   // appliance graph of the site (a LAG is several links between one pair)
   const adj = new Map<string, { to: ApplianceOverview; mine: OverviewPort; theirs: OverviewPort }[]>();
   for (const l of s.links) {
@@ -92,7 +111,7 @@ export function hostPath(m: InfraModel, s: SiteModel, h: HostOverview) {
     }
     return [a]; // no router reachable: the path ends here
   };
-  const firsts = [...new Map(cables.map((c) => [c.appliance.id, c.appliance])).values()];
+  const firsts = air ? air.aps : [...new Map(cables.map((c) => [c.appliance.id, c.appliance])).values()];
   const chains = firsts.map(toRouter);
   const col = new Map<string, number>();
   for (const ch of chains) ch.forEach((a, i) => col.set(a.id, Math.max(col.get(a.id) ?? 0, i + 1)));
@@ -117,19 +136,32 @@ export function hostPath(m: InfraModel, s: SiteModel, h: HostOverview) {
   const bond = isBond(cables);
   const names = via?.names.join(" → ") ?? "";
   const chain = via && carried.length ? (bond ? i18n.t("infrastructure:path.note.chainBond", { chain: names, members: cables.map((c) => c.ifName).join(" + ") }) : names) : null;
-  const net = iface?.network ? m.networkById.get(iface.network.id) : undefined;
+  const addr = air?.iface ?? iface;
+  const net = addr?.network ? m.networkById.get(addr.network.id) : undefined;
+  const airNote = (aps: string) =>
+    i18n.t(air!.joined ? "infrastructure:path.note.airJoins" : "infrastructure:path.note.airAny", { ssid: air!.ssid, aps, count: air!.aps.length });
   const answer: PathAnswer = {
     host: h,
     node,
-    ip: iface?.ip
-      ? `${iface.ip}/${net?.subnet.split("/")[1] ?? ""}`
-      : iface?.addressing === "dhcp"
+    ip: addr?.ip
+      ? `${addr.ip}/${net?.subnet.split("/")[1] ?? ""}`
+      : addr?.addressing === "dhcp"
         ? i18n.t("infrastructure:path.dhcpOn", { subnet: net?.subnet ?? "" })
         : i18n.t("infrastructure:path.noAddress"),
-    vlan: iface?.network?.vlan ?? null,
+    vlan: addr?.network?.vlan ?? null,
     gateway: net?.gateway ?? null,
-    hops: cables.length ? Math.max(0, ...hops.map((x) => x.col)) + (router?.ports.some((p) => p.role === "wan") ? 1 : 0) : null,
-    note: !cables.length
+    hops: firsts.length ? Math.max(0, ...hops.map((x) => x.col)) + (router?.ports.some((p) => p.role === "wan") ? 1 : 0) : null,
+    note: air
+      ? i18n.t("infrastructure:path.note.end", {
+          text: [
+            air.aps.length ? airNote(air.aps.map((a) => a.name).join(", ")) : i18n.t("infrastructure:path.note.airNoAp", { ssid: air.ssid }),
+            firsts.length > 1 && meet ? i18n.t("infrastructure:path.note.meetAt", { name: meet.name }) : null,
+            air.aps.length && !router ? i18n.t("infrastructure:path.note.noRouterBeyond") : null,
+          ]
+            .filter(Boolean)
+            .join(" · "),
+        })
+      : !cables.length
       ? h.kind === "virtual" && !node
         ? i18n.t("infrastructure:path.note.nodeUnknown")
         : i18n.t("infrastructure:path.note.noCable")
@@ -159,11 +191,11 @@ export function hostPath(m: InfraModel, s: SiteModel, h: HostOverview) {
               .join(" · "),
           }),
   };
-  return { answer, start, cables, others, chain: via && carried.length ? via.names : null, hops, edges, router };
+  return { answer, start, cables, others, air, chain: via && carried.length ? via.names : null, hops, edges, router };
 }
 
 export function drawPath(d: Drawing, m: InfraModel, s: SiteModel, h: HostOverview, vertical: boolean) {
-  const { answer, start, cables, others, chain, hops, edges, router } = hostPath(m, s, h);
+  const { answer, start, cables, others, air, chain, hops, edges, router } = hostPath(m, s, h);
   // node widths fit their longest name
   const applW = Math.max(0, ...hops.map((x) => Math.max(textW(x.a.name, 34), textW(x.a.model ?? "", 17)) + 50));
   const W = {
@@ -364,13 +396,18 @@ export function drawPath(d: Drawing, m: InfraModel, s: SiteModel, h: HostOvervie
       lag, false, cs.map((c) => offIds.has(c.port.id)),
     );
   }
+  // through the air (#363): a dashed hop to each AP, the SSID on it
+  if (air) {
+    const k = vlanColor(answer.vlan);
+    for (const ap of air.aps) join("host", ap.id, [k], [`${air.iface.label} · ${air.ssid}`], i18n.t("infrastructure:path.overTheAir"), false, true);
+  }
   for (const e of edges) {
     // a LAG only when recorded: both ports of every link in an appliance bond
     const lag = e.ports.length > 1 && e.ports.every(([p, q]) => p.bond_id && q.bond_id);
     join(e.from, e.to, e.ports.map(([p]) => cableCol.get(p.id)!), e.ports.map(([p, q]) => `${portTag(p)} ⇄ ${portTag(q)}`), lag ? i18n.t("infrastructure:path.lagLinks", { count: e.ports.length }) : e.ports.length > 1 ? i18n.t("infrastructure:path.links", { count: e.ports.length }) : "uplink", lag);
   }
   if (router && wans.length) join(router.id, "net", wans.map(() => COL.mute), wans.map((w) => portTag(w, "WAN ")), i18n.t("infrastructure:path.toProvider"), false, true);
-  if (!cables.length) {
+  if (!cables.length && !air?.aps.length) {
     const b = box.get("host")!;
     d.text({ x: vertical ? b.x : b.x + b.w + 60, y: vertical ? b.y + b.h + 60 : b.y + b.h / 2 - 20, text: answer.note, size: 24, color: COL.mute });
   }

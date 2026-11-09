@@ -100,7 +100,7 @@
     "mgmt": "· Mgmt <mono>{{ip}}</mono>",
     "noAps": "Kein Access Point erfasst, der {{ssid}} sendet. Hake es am AP unter Netzwerkgeräte an.",
     "clients": "Clients",
-    "pinnedTo": "fest an <anchor>{{ap}}</anchor>",
+    "viaAps": "über",
     "anyAp": "beliebiger AP",
     "noClients": "Kein Client erfasst. Verbinde auf der Host-Seite eine Schnittstelle in einem seiner Netzwerke.",
     "delete": {

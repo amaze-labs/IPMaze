@@ -405,9 +405,10 @@
     "bridgeHintVm": "A logical attachment — bridge to this host or a parent node (e.g. device → vmbr0 → vlan69).",
     "bridgeHint": "A logical attachment to another interface on this host (e.g. vmbr0 → vlan69).",
     "wifiOf": "the Wi-Fi of <mono>{{subnet}}</mono>",
-    "ap": "Access point",
-    "anyAp": "Any AP broadcasting it on this site",
-    "roamHint": "Clients roam: leave it on any AP unless this one only ever joins one.",
+    "aps": "Access points",
+    "anyApHint": "Joins any AP broadcasting it on this site. Tick the ones it joins when it only ever reaches some (a device between two APs).",
+    "onlyTheseAps_one": "Joins only the ticked AP.",
+    "onlyTheseAps_other": "Joins only these {{count}} APs.",
     "noAp": "No access point on this network's site is recorded broadcasting it yet.",
     "notWifiNetwork": "<mono>{{subnet}}</mono> is not the network of a Wi-Fi. An interface joins the Wi-Fi of its network: tie the network to a Wi-Fi, or put the interface on one that is.",
     "noNetwork": "This interface has no network. An interface joins the Wi-Fi of its network: give it one first."

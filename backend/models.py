@@ -1694,17 +1694,15 @@ class Interface(InterfaceBase, table=True):
         ondelete="CASCADE",
     )
     # Wireless connection (#204), the alternative to a cable — never both:
-    # the Wi-Fi this interface is on, and optionally the ONE AP it is pinned
-    # to (NULL = through any AP broadcasting it). The interface's network
-    # must be one of the Wi-Fi's networks and the AP must broadcast it —
-    # `validate_interface_wifi` in routers/_iface_wifi.py. Deleting the
-    # Wi-Fi drops the connection (the wifis router clears the AP with it);
-    # deleting the AP leaves the client on "any AP".
+    # the Wi-Fi this interface is on. The APs it joins are `InterfaceWifiAp`
+    # rows (#363), none = through any AP broadcasting it on its network's
+    # site. The interface's network must be one of the Wi-Fi's networks and
+    # each AP must broadcast it — `validate_interface_wifi` in
+    # routers/_iface_wifi.py. Deleting the Wi-Fi drops the connection (the
+    # wifis router clears the APs with it); deleting an AP drops it from the
+    # set, the last one leaving the client on "any AP".
     wifi_id: Optional[UUID] = Field(
         default=None, foreign_key="wifi.id", index=True, ondelete="SET NULL"
-    )
-    wifi_ap_id: Optional[UUID] = Field(
-        default=None, foreign_key="network_appliance.id", index=True, ondelete="SET NULL"
     )
     created_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
     updated_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
@@ -1714,7 +1712,16 @@ class InterfaceCreate(InterfaceBase):
     network_id: Optional[UUID] = None
     host_id: UUID
     wifi_id: Optional[UUID] = None
+    # The APs it joins (#363); empty = any AP broadcasting the Wi-Fi.
+    wifi_ap_ids: List[UUID] = Field(default_factory=list, max_length=64)
+    # Before #363: the one AP it was pinned to. Still accepted, as [id].
     wifi_ap_id: Optional[UUID] = None
+
+    @model_validator(mode="after")
+    def _legacy_ap(self):
+        if "wifi_ap_id" in self.model_fields_set and "wifi_ap_ids" not in self.model_fields_set:
+            self.wifi_ap_ids = [self.wifi_ap_id] if self.wifi_ap_id is not None else []
+        return self
 
     @model_validator(mode="after")
     def _ip_requires_network(self):
@@ -1748,7 +1755,8 @@ class InterfaceRead(InterfaceBase):
     represents_bond_id: Optional[UUID] = None
     position: Optional[int] = None
     wifi_id: Optional[UUID] = None
-    wifi_ap_id: Optional[UUID] = None
+    # The APs it joins (#363); empty = any AP broadcasting it.
+    wifi_ap_ids: List[UUID] = []
     created_at: datetime
     updated_at: datetime
 
@@ -1770,9 +1778,20 @@ class InterfaceUpdate(SQLModel):
     # Intra-host bridge pointer. exclude_unset semantics: omit to leave
     # untouched, send null to detach.
     bridged_to_interface_id: Optional[UUID] = None
-    # Wireless connection (#204): same semantics, null disconnects.
+    # Wireless connection (#204): same semantics, null disconnects (and
+    # drops the APs with it).
     wifi_id: Optional[UUID] = None
+    # Replaces the set of APs it joins (#363), [] = any AP; omitted keeps it.
+    wifi_ap_ids: Optional[List[UUID]] = Field(default=None, max_length=64)
+    # Before #363: one AP, or null for any. Still accepted, as [id] / [].
     wifi_ap_id: Optional[UUID] = None
+
+    @model_validator(mode="after")
+    def _legacy_ap(self):
+        if "wifi_ap_id" in self.model_fields_set and "wifi_ap_ids" not in self.model_fields_set:
+            self.wifi_ap_ids = [self.wifi_ap_id] if self.wifi_ap_id is not None else []
+            self.model_fields_set.add("wifi_ap_ids")
+        return self
 
     @field_validator("name")
     @classmethod
@@ -3275,6 +3294,20 @@ class BondUpdate(BaseModel):
 
 
 # ---- AP ↔ Wifi association (mirrors HostLabel) -----------------------
+
+class InterfaceWifiAp(SQLModel, table=True):
+    """An AP a wireless interface joins (#363): a Pi between two of a site's
+    five APs records those two. No row = any AP broadcasting its Wi-Fi on its
+    network's site. Each AP must broadcast the interface's Wi-Fi on that
+    site — `validate_interface_wifi` (routers/_iface_wifi.py)."""
+    __tablename__ = "interface_wifi_ap"
+    interface_id: UUID = Field(
+        foreign_key="interface.id", primary_key=True, index=True, ondelete="CASCADE"
+    )
+    appliance_id: UUID = Field(
+        foreign_key="network_appliance.id", primary_key=True, index=True, ondelete="CASCADE"
+    )
+
 
 class ApplianceWifi(SQLModel, table=True):
     """Many-to-many between an (AP) appliance and the Wifis it broadcasts."""

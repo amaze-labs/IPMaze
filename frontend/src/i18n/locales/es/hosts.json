@@ -423,9 +423,10 @@
     "bridgeHintVm": "Una vinculación lógica — puente a este host o a un nodo padre (p. ej. device → vmbr0 → vlan69).",
     "bridgeHint": "Una vinculación lógica a otra interfaz de este host (p. ej. vmbr0 → vlan69).",
     "wifiOf": "la Wi-Fi de <mono>{{subnet}}</mono>",
-    "ap": "Punto de acceso",
-    "anyAp": "Cualquier AP que la emita en este sitio",
-    "roamHint": "Los clientes hacen roaming: déjalo en cualquier AP salvo que este solo se conecte siempre a uno.",
+    "aps": "Puntos de acceso",
+    "anyApHint": "Se conecta a cualquier AP que la emita en este sitio. Marca los que usa si solo alcanza algunos (un dispositivo entre dos AP).",
+    "onlyTheseAps_one": "Se conecta solo al AP marcado.",
+    "onlyTheseAps_other": "Se conecta solo a estos {{count}} AP.",
     "noAp": "Aún no hay ningún punto de acceso registrado que la emita en el sitio de esta red.",
     "notWifiNetwork": "<mono>{{subnet}}</mono> no es la red de una Wi-Fi. Una interfaz se conecta a la Wi-Fi de su red: asocia la red a una Wi-Fi, o pon la interfaz en una que lo esté.",
     "noNetwork": "Esta interfaz no tiene red. Una interfaz se conecta a la Wi-Fi de su red: asígnale una primero."

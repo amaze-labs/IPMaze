@@ -13,6 +13,7 @@ from models import (
     validate_wifi_password_security,
 )
 from dependencies import get_session, get_context, require_write, RequestContext
+from routers._iface_wifi import set_interface_aps
 from routers._scope import owner_fields, scope_list, scoped_get
 from routers._wifi_vault import assert_password_fits_scope, get_vault
 
@@ -98,13 +99,13 @@ def delete_wifi(
 ):
     """DB-level FK action: any Network referencing this Wifi has its
     `wifi_id` reset to NULL. No 409 anymore. The interfaces on it lose their
-    wireless connection (#204): the FK clears `wifi_id`, the AP pin goes
-    with it here so no row is left pinned to an AP of no Wi-Fi."""
+    wireless connection (#204): the FK clears `wifi_id`, the AP
+    set goes with it here so no row is left joining an AP of no Wi-Fi."""
     require_write(ctx)
     wifi_db = scoped_get(session, Wifi, wifi_id, ctx, "wifi_not_found")
     for iface in session.exec(select(Interface).where(Interface.wifi_id == wifi_db.id)).all():
         iface.wifi_id = None
-        iface.wifi_ap_id = None
+        set_interface_aps(session, iface.id, [])
         session.add(iface)
 
     session.delete(wifi_db)

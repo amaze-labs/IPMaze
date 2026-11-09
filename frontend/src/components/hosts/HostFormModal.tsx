@@ -776,12 +776,12 @@ export function HostFormModal({
   }
   const ssidOf = new Map((wifisQuery.data ?? []).map((w) => [w.id, w.ssid]));
   const applianceNameOf = new Map((appliancesQuery.data ?? []).map((a) => [a.id, a.name]));
-  /** `home-wifi · any AP` / `home-wifi · ap-hall`, or null when not on the air. */
+  /** `home-wifi · any AP` / `home-wifi · ap-hall, ap-garden`, or null when not on the air. */
   const airOf = (i: Interface | null | undefined) =>
     i?.wifi_id
       ? wifiConnection({
           ssid: ssidOf.get(i.wifi_id) ?? "Wi-Fi",
-          ap_name: i.wifi_ap_id ? (applianceNameOf.get(i.wifi_ap_id) ?? t("hostForm.anAp")) : null,
+          aps: (i.wifi_ap_ids ?? []).map((id) => ({ name: applianceNameOf.get(id) ?? t("hostForm.anAp") })),
         })
       : null;
   // interface id -> the interface at the other end of its host-to-host cable.
@@ -892,7 +892,7 @@ export function HostFormModal({
       } else if (u.what === "hostlink") {
         await unlinkInterface(u.iface.id);
       } else if (u.what === "wifi") {
-        await updateInterface(u.iface.id, { wifi_id: null, wifi_ap_id: null });
+        await updateInterface(u.iface.id, { wifi_id: null });
       } else if (u.what === "unbridge") {
         await updateInterface(u.iface.id, { bridged_to_interface_id: null });
       } else if (u.bridgeInterfaceId) {

@@ -45,6 +45,7 @@ from models import (
 from routers._host_site import derive_host_sites
 from routers._mesh import site_excluded_network_ids
 from routers._iface_label import interface_label
+from routers._iface_wifi import interface_ap_ids
 from routers._iface_order import interface_sort_key
 from routers._scope import scope_list
 
@@ -83,13 +84,12 @@ class CabledTo(BaseModel):
 
 
 class OverviewWifi(BaseModel):
-    """An interface's wireless connection (#204): the Wi-Fi, and the AP it
-    is pinned to — `ap_id` null = through any AP broadcasting it."""
+    """An interface's wireless connection (#204): the Wi-Fi, and the APs it
+    joins (#363) by name — empty = through any AP broadcasting it."""
 
     wifi_id: UUID
     ssid: str
-    ap_id: Optional[UUID]
-    ap_name: Optional[str]
+    aps: list[Ref]
 
 
 class OverviewBridge(BaseModel):
@@ -192,7 +192,8 @@ def read_hosts_overview(
         w = wifis_by_id.get(i.wifi_id) if i.wifi_id is not None else None
         if w is None:
             return None
-        return OverviewWifi(wifi_id=w.id, ssid=w.ssid, ap_id=i.wifi_ap_id, ap_name=ap_names.get(i.wifi_ap_id) if i.wifi_ap_id else None)
+        aps = [Ref(id=a, name=ap_names[a]) for a in aps_of.get(i.id, []) if a in ap_names]
+        return OverviewWifi(wifi_id=w.id, ssid=w.ssid, aps=sorted(aps, key=lambda r: (r.name, str(r.id))))
 
     labels_by_host: dict[UUID, list[Ref]] = {hid: [] for hid in target_ids}
     for hid, label in session.exec(
@@ -330,6 +331,7 @@ def read_hosts_overview(
 
     sites = derive_host_sites(ifaces, networks_by_id, overlay_network_ids)
 
+    aps_of = interface_ap_ids(session, [i.id for i in ifaces if i.wifi_id is not None])
     ifaces_by_host: dict[UUID, list[Interface]] = {hid: [] for hid in target_ids}
     members_by_bond: dict[UUID, list[Interface]] = {}
     device_by_bond: dict[UUID, UUID] = {}
