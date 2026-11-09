@@ -191,7 +191,8 @@
     "noOtherAppliances": "Nessun altro apparato",
     "selectPort": "Seleziona una porta",
     "noFreePorts": "Nessuna porta libera su questo apparato",
-    "hiddenNote": "Le porte e le interfacce già collegate sono nascoste."
+    "hiddenNote": "Le porte e le interfacce già collegate sono nascoste.",
+    "onlySite": "Solo {{site}} è elencato: un cavo unisce due cose nello stesso sito."
   },
   "role": {
     "access": "Access",

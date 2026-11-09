@@ -398,6 +398,8 @@
     "selectHostIface": "Host-Schnittstelle wählen",
     "noFreeIfaces": "Keine freien Schnittstellen auf anderen Hosts",
     "hostHint": "Ein direktes physisches Kabel zur Schnittstelle eines anderen Hosts. Bereits verkabelte Schnittstellen sind ausgeblendet.",
+    "onlySite": "Nur {{site}} wird aufgeführt: ein Kabel verbindet zwei Dinge am selben Standort.",
+    "everySite": "Sein Standort ist noch nicht erfasst, daher werden alle Standorte aufgeführt.",
     "bridgeIface": "Bridge-Schnittstelle",
     "bridgePlaceholder": "Zu einer Host-Schnittstelle bridgen",
     "noBridgeVm": "Keine Schnittstellen auf diesem Host oder seinen Elternknoten",
