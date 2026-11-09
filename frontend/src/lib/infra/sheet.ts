@@ -3,6 +3,7 @@ import i18n, { locale } from "@/i18n";
 import { currentNodeId } from "@/lib/hostTree";
 import { ROLE_META } from "@/lib/hostRoles";
 import { wifiConnection } from "@/lib/interfaces";
+import { byUplinkRole, uplinkCloud, uplinkSpeed, wanClouds } from "@/lib/uplinks";
 import type { InfraModel, SiteModel } from "@/lib/infra/model";
 
 /**
@@ -81,6 +82,8 @@ export interface SheetNetwork {
 
 export interface WayOut {
   internet: { address: string; line: string } | null;
+  /** Its recorded Internet lines (#361), primary first: each its own box. */
+  uplinks: { title: string; address: string | null; line: string }[];
   /** Routers by management IP; without one, the gateways, said as such. */
   routers: { address: string; name: string }[];
   gateways: string[];
@@ -195,6 +198,10 @@ function wayOut(s: SiteModel, m: InfraModel, nets: SheetNetwork[], wifis: Map<st
   const wifiIds = [...new Set(nets.map((n) => n.network.wifi_id).filter((id): id is string => !!id))];
   return {
     internet: address ? { address, line: [site.latest_speedtest?.isp, sub].filter(Boolean).join(" · ") } : null,
+    uplinks: s.appliances
+      .flatMap((a) => wanClouds(a).flatMap((wc) => (wc.uplink ? [wc.uplink] : [])))
+      .sort(byUplinkRole)
+      .map((u) => ({ title: uplinkCloud(u).title, address: u.public_address, line: [u.carrier, uplinkSpeed(u)].filter(Boolean).join(" · ") })),
     routers: s.appliances.filter((a) => a.kind === "router" && a.management_ip).map((a) => ({ address: a.management_ip!, name: a.name })),
     gateways: [...new Set(nets.map((n) => n.network.gateway).filter((g): g is string => !!g))],
     dns: dns.map((address) => ({ address, name: owner.get(address) ?? null })),

@@ -130,6 +130,23 @@
     "host_link": "Host-Verbindung #{{index}}",
     "interface_bridge": "Schnittstellen-Bridge #{{index}}",
     "overlay_route": "Overlay-Route #{{index}} ({{name}})",
+    "uplink": "Internetleitung #{{index}}",
     "unnamed": "ohne Namen"
+  },
+  "uplink": {
+    "kind": {
+      "fiber": "Glasfaser",
+      "dsl": "DSL",
+      "cable": "Kabel",
+      "cellular": "Mobilfunk",
+      "satellite": "Satellit",
+      "wireless": "Richtfunk",
+      "other": "Andere"
+    },
+    "role": {
+      "primary": "Primär",
+      "failover": "Ausfall",
+      "balanced": "Lastverteilt"
+    }
   }
 }

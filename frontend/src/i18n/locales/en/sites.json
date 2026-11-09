@@ -378,5 +378,9 @@
       },
       "rangeFullHint": "No address left in the mesh range: type one, or widen the range."
     }
+  },
+  "uplinks": {
+    "title": "Internet lines",
+    "reported": "seen by the agent"
   }
 }

@@ -142,7 +142,8 @@
     "no": "nein",
     "connectedTo": "Verbunden mit",
     "freeLine": "Frei.",
-    "editPort": "Port bearbeiten"
+    "editPort": "Port bearbeiten",
+    "uplink": "Internetleitung"
   },
   "selection": {
     "aBond": "einem Bond",
@@ -203,7 +204,19 @@
     "optional": "(optional)",
     "speed": "Geschwindigkeit",
     "poeCopperOnly": "PoE · nur Kupfer",
-    "saveChanges": "Änderungen speichern"
+    "saveChanges": "Änderungen speichern",
+    "uplink": {
+      "title": "Internetleitung",
+      "record": "Leitung erfassen",
+      "none": "Für diesen WAN-Port ist keine Leitung erfasst.",
+      "kind": "Leitung",
+      "role": "Rolle",
+      "carrier": "Anbieter",
+      "address": "Öffentliche Adresse",
+      "download": "Download",
+      "upload": "Upload",
+      "hint": "Der Anbieter, seine feste öffentliche Adresse (eine IP oder ein Subnetz) und der Vertrag. Die öffentliche Adresse und der Vertrag des Standorts bleiben seine Hauptleitung."
+    }
   },
   "form": {
     "nameRequired": "Name ist erforderlich",

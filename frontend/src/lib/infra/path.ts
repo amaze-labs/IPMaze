@@ -5,6 +5,7 @@ import { applianceKindLabel, cableColor, COL, Drawing, hostKindLabel, textW, vla
 import type { HostCable, InfraModel, SiteModel } from "@/lib/infra/model";
 import { resolvePanel } from "@/lib/panelLayout";
 import { portTag } from "@/lib/ports";
+import { uplinkCloud, uplinkSpeed, wanClouds } from "@/lib/uplinks";
 
 /**
  * The path of ONE host to the Internet: the host (inside the node it runs on
@@ -196,6 +197,16 @@ export function hostPath(m: InfraModel, s: SiteModel, h: HostOverview) {
 
 export function drawPath(d: Drawing, m: InfraModel, s: SiteModel, h: HostOverview, vertical: boolean) {
   const { answer, start, cables, others, air, chain, hops, edges, router } = hostPath(m, s, h);
+  // one Internet per recorded line (#361), else one for every WAN; two or
+  // more lines: their wires' labels would meet at the router, so each cloud
+  // names its WAN port and speed itself
+  const nets = router ? wanClouds(router) : [];
+  const netSub = nets.map((wc) => {
+    const look = wc.uplink ? uplinkCloud(wc.uplink) : null;
+    return nets.length > 1
+      ? [wc.ports.map((p) => portTag(p, "WAN ")).join(" · "), look?.sub, wc.uplink ? uplinkSpeed(wc.uplink) : null].filter(Boolean).join(" · ")
+      : look?.sub;
+  });
   // node widths fit their longest name
   const applW = Math.max(0, ...hops.map((x) => Math.max(textW(x.a.name, 34), textW(x.a.model ?? "", 17)) + 50));
   const W = {
@@ -203,7 +214,7 @@ export function drawPath(d: Drawing, m: InfraModel, s: SiteModel, h: HostOvervie
     switch: Math.max(540, applW),
     router: Math.max(400, applW, answer.gateway ? textW(i18n.t("infrastructure:path.gatewayVlan", { gw: answer.gateway, vlan: answer.vlan ?? "" }), 17) + 80 : 0),
     ap: Math.max(360, applW),
-    internet: 300,
+    internet: Math.max(300, ...netSub.map((t) => (t ? textW(t, 14) + 70 : 0))),
   };
   // a router draws its panel (when it has ports) and its gateway under it
   const routerPanel = hops.some((x) => x.a.kind === "router" && x.a.ports.length > 0);
@@ -217,7 +228,7 @@ export function drawPath(d: Drawing, m: InfraModel, s: SiteModel, h: HostOvervie
   // every WAN of the router, each its own wire to the one Internet
   const wans = router?.ports.filter((p) => p.role === "wan") ?? [];
   const wanIds = new Set(wans.map((p) => p.id));
-  if (router && wans.length) nodes.push({ key: "net", kind: "internet", col: maxCol + 1, row: 0 });
+  nets.forEach((_, k) => nodes.push({ key: `net${k}`, kind: "internet", col: maxCol + 1, row: k }));
   // columns of the chain: x (or y, vertical) of each column
   const colAt: number[] = [];
   for (let c = 0, at = 0; c <= maxCol + 1; c++) {
@@ -283,7 +294,9 @@ export function drawPath(d: Drawing, m: InfraModel, s: SiteModel, h: HostOvervie
   for (const n of nodes) {
     const { x, y, w, h: hh } = box.get(n.key)!;
     if (n.kind === "internet") {
-      d.cloud(x + w / 2, y, undefined, { w, h: hh, size: 32, wired: false });
+      const k = Number(n.key.slice(3));
+      const look = nets[k]?.uplink ? uplinkCloud(nets[k].uplink!) : null;
+      d.cloud(x + w / 2, y, netSub[k], { w, h: hh, size: 32, wired: false, title: look?.title, faint: look?.faint });
       continue;
     }
     if (n.kind === "host") {
@@ -406,7 +419,11 @@ export function drawPath(d: Drawing, m: InfraModel, s: SiteModel, h: HostOvervie
     const lag = e.ports.length > 1 && e.ports.every(([p, q]) => p.bond_id && q.bond_id);
     join(e.from, e.to, e.ports.map(([p]) => cableCol.get(p.id)!), e.ports.map(([p, q]) => `${portTag(p)} ⇄ ${portTag(q)}`), lag ? i18n.t("infrastructure:path.lagLinks", { count: e.ports.length }) : e.ports.length > 1 ? i18n.t("infrastructure:path.links", { count: e.ports.length }) : "uplink", lag);
   }
-  if (router && wans.length) join(router.id, "net", wans.map(() => COL.mute), wans.map((w) => portTag(w, "WAN ")), i18n.t("infrastructure:path.toProvider"), false, true);
+  nets.forEach((wc, k) =>
+    nets.length > 1
+      ? join(router!.id, `net${k}`, wc.ports.map(() => COL.mute), [], "", false, true)
+      : join(router!.id, `net${k}`, wc.ports.map(() => COL.mute), wc.ports.map((w) => portTag(w, "WAN ")), (wc.uplink && uplinkSpeed(wc.uplink)) || i18n.t("infrastructure:path.toProvider"), false, true),
+  );
   if (!cables.length && !air?.aps.length) {
     const b = box.get("host")!;
     d.text({ x: vertical ? b.x : b.x + b.w + 60, y: vertical ? b.y + b.h + 60 : b.y + b.h / 2 - 20, text: answer.note, size: 24, color: COL.mute });

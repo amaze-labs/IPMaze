@@ -325,5 +325,9 @@
       "description": "Sus redes, equipos y VPN entre sitios se van con él, y también todas las interfaces de esas redes. Los hosts se quedan, sin esas direcciones. No se puede deshacer.",
       "confirm": "Eliminar sitio"
     }
+  },
+  "uplinks": {
+    "title": "Líneas de Internet",
+    "reported": "vista por el agente"
   }
 }

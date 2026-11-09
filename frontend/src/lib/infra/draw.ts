@@ -221,6 +221,8 @@ export class Drawing {
    *  as an offset from the shape, so it follows every move, and the way the
    *  wire is heading there (#368). */
   clouds: Cloud[] = [];
+  /** Where clouds were moved out to, so two never land on each other. */
+  cloudSpots: Rect[] = [];
 
   /**
    * The Internet, a cloud `w` × `h` centred on `cx` with its top at `y`.
@@ -228,8 +230,16 @@ export class Drawing {
    * bottom edge), in scene coordinates; `toward` the way the wire is heading
    * there, which `moveCloudOut` keeps (#368).
    */
-  cloud(cx: number, y: number, sub?: string, o: { w?: number; h?: number; size?: number; attach?: [number, number]; wired?: boolean; toward?: Side } = {}): El {
+  cloud(
+    cx: number,
+    y: number,
+    sub?: string,
+    o: { w?: number; h?: number; size?: number; attach?: [number, number]; wired?: boolean; toward?: Side; title?: string; faint?: boolean } = {},
+  ): El {
     const w = o.w ?? 280, h = o.h ?? 104;
+    // A recorded line (#361) reads its own name (`Fibre`, `Cellular ·
+    // failover`) instead of "Internet"; a failover one is drawn faint.
+    const opacity = o.faint ? 55 : 100;
     const e = this.line(cloudOutline(cx - w / 2, y, w, h), {
       strokeColor: COL.mute,
       backgroundColor: "#f4f4f5",
@@ -237,10 +247,14 @@ export class Drawing {
       strokeStyle: "dashed",
       strokeWidth: 1,
       polygon: true,
+      opacity,
     } as Partial<El>);
     const size = o.size ?? 26;
-    const els = [e, this.label(cx, y + h / 2 - (sub ? size * 0.95 : size * 0.65), i18n.t("infrastructure:scene.internet"), { size, color: COL.mute })];
+    const title = o.title ?? i18n.t("infrastructure:scene.internet");
+    const tsize = Math.min(size, Math.max(16, ((w - 24) / Math.max(1, title.length)) * 1.7));
+    const els = [e, this.label(cx, y + h / 2 - (sub ? tsize * 0.95 : tsize * 0.65), title, { size: tsize, color: COL.mute })];
     if (sub) els.push(this.label(cx, y + h / 2 + 6, sub, { size: 14 }));
+    for (const x of els) x.opacity = opacity;
     const [ax, ay] = o.attach ?? [cx, y + h];
     this.clouds.push({ els, attach: [ax - (cx - w / 2), ay - y], wired: o.wired ?? true, toward: o.toward });
     return e;
@@ -297,6 +311,32 @@ export class Drawing {
           h = hit(to[0]);
         }
         path.push([P[0], yj], [to[0], yj]);
+      }
+    }
+    // Never on a cloud already moved out (#361: a router with two lines
+    // sends both out of one side): the next spot along that side, the wire
+    // turning just outside the frame to reach it.
+    const W = shape.w, H = shape.h;
+    const rectAt = (): Rect =>
+      s === "top" ? { x: to[0] - W / 2, y: to[1] - H, w: W, h: H }
+      : s === "bottom" ? { x: to[0] - W / 2, y: to[1], w: W, h: H }
+      : s === "left" ? { x: to[0] - W, y: to[1] - H / 2, w: W, h: H }
+      : { x: to[0], y: to[1] - H / 2, w: W, h: H };
+    const overlaps = (r: Rect, q: Rect) => r.x < q.x + q.w && q.x < r.x + r.w && r.y < q.y + q.h && q.y < r.y + r.h;
+    const before: [number, number] = [to[0], to[1]];
+    while (this.cloudSpots.some((r) => overlaps(r, rectAt()))) {
+      if (s === "top" || s === "bottom") to[0] += W + 40;
+      else to[1] += H + 30;
+    }
+    this.cloudSpots.push(rectAt());
+    if (to[0] !== before[0] || to[1] !== before[1]) {
+      const last = path[path.length - 1];
+      if (s === "top" || s === "bottom") {
+        const yk = s === "top" ? box.y - gap / 2 : box.y + box.h + gap / 2;
+        path.push([last[0], yk], [to[0], yk]);
+      } else {
+        const xk = s === "left" ? box.x - gap / 2 : box.x + box.w + gap / 2;
+        path.push([xk, last[1]], [xk, to[1]]);
       }
     }
     path.push(to);

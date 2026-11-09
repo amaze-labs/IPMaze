@@ -139,6 +139,23 @@
     "host_link": "Liaison d'hôte #{{index}}",
     "interface_bridge": "Pont d'interface #{{index}}",
     "overlay_route": "Route d'overlay #{{index}} ({{name}})",
+    "uplink": "Ligne Internet #{{index}}",
     "unnamed": "sans nom"
+  },
+  "uplink": {
+    "kind": {
+      "fiber": "Fibre",
+      "dsl": "DSL",
+      "cable": "Câble",
+      "cellular": "Cellulaire",
+      "satellite": "Satellite",
+      "wireless": "Sans fil fixe",
+      "other": "Autre"
+    },
+    "role": {
+      "primary": "Principale",
+      "failover": "Secours",
+      "balanced": "Équilibrée"
+    }
   }
 }

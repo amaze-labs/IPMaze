@@ -4,6 +4,7 @@ import { COL, Drawing, textW, vlanColor, type El } from "@/lib/infra/draw";
 import { drawBuses, meshCard, meshCardSize, meshParts, toneOf, type MeshTone } from "@/lib/infra/mesh";
 import { ICON, type IconKind } from "@/lib/infra/icons";
 import type { InfraMesh, InfraModel, SiteModel } from "@/lib/infra/model";
+import { uplinkCloud, uplinkDashed, wanClouds } from "@/lib/uplinks";
 
 /**
  * The logical (L3) drawing (#301): every site in one row, each in a box
@@ -231,9 +232,26 @@ function drawSite(d: Drawing, s: SiteModel, ssid: Map<string, string>, cloudY: n
 
   if (!routers.length && !unrouted.length && !loose.length) d.text({ x: 0, y: -14, text: i18n.t("infrastructure:scene.nothingYet"), size: 22, color: COL.mute });
 
-  // the Internet, when the site records a public address
+  // the Internet: one cloud per recorded line (#361), above its router;
+  // else one, when the site records a public address
+  const lines = routers.flatMap((r) => wanClouds(r).filter((wc) => wc.uplink).map((wc) => ({ r, wc })));
   const pub = s.site.current_public_ip || s.site.public_subnet;
-  if (pub && !routers.length) {
+  if (lines.length) {
+    const perRouter = new Map<string, number>();
+    for (const { r } of lines) perRouter.set(r.id, (perRouter.get(r.id) ?? 0) + 1);
+    const seenOf = new Map<string, number>();
+    for (const { r, wc } of lines) {
+      const n = perRouter.get(r.id)!, k = seenOf.get(r.id) ?? 0;
+      seenOf.set(r.id, k + 1);
+      const rx = routerX.get(r.id)!;
+      const cx = rx + (k - (n - 1) / 2) * 320;
+      const look = uplinkCloud(wc.uplink!);
+      d.cloud(cx, cloudY, look.sub, { title: look.title, faint: look.faint });
+      const wire = { strokeColor: COL.mute, strokeWidth: 2, opacity: look.faint ? 55 : 100, strokeStyle: uplinkDashed(wc.uplink!) ? "dashed" : "solid" } as const;
+      const mid = cloudY + 104 + 30 + k * 14;
+      d.line(cx === rx ? [[cx, cloudY + 104], [rx, -R]] : [[cx, cloudY + 104], [cx, mid], [rx, mid], [rx, -R]], wire);
+    }
+  } else if (pub && !routers.length) {
     const b = core ?? d.bbox(start);
     d.cloud(b.x + b.w / 2, cloudY, pub, { wired: false });
   } else if (pub) {
