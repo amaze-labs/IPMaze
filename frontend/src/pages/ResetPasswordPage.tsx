@@ -92,7 +92,7 @@ export function ResetPasswordPage() {
               t={t}
               i18nKey="reset.missingToken"
               components={{
-                link: <Link to="/forgot-password" className="text-link hover:underline" />,
+                anchor: <Link to="/forgot-password" className="text-link hover:underline" />,
               }}
             />
           </p>

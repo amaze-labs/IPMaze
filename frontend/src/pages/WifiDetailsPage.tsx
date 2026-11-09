@@ -437,7 +437,7 @@ export function WifiDetailsPage() {
                         t={t}
                         i18nKey="detail.pinnedTo"
                         values={{ ap: c.ap_name }}
-                        components={{ link: <Link to={`/appliances/${c.ap_id}`} className="font-mono hover:text-link" /> }}
+                        components={{ anchor: <Link to={`/appliances/${c.ap_id}`} className="font-mono hover:text-link" /> }}
                       />
                     ) : (
                       t("detail.anyAp")

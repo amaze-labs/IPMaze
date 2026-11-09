@@ -148,7 +148,7 @@ export function ForgotPasswordPage() {
             t={t}
             i18nKey="forgot.remembered"
             components={{
-              link: (
+              anchor: (
                 <Link
                   to="/login"
                   className="text-link hover:underline font-medium transition-colors"

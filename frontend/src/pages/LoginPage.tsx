@@ -416,7 +416,7 @@ window.location.replace(OIDC_LOGIN_URL);
             t={t}
             i18nKey="login.newHere"
             components={{
-              link: (
+              anchor: (
                 <Link
                   to="/register"
                   className="text-link hover:underline font-medium transition-colors"
