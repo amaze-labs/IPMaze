@@ -9,6 +9,7 @@ import { KindIcon } from "@/components/hosts/parts/HostBits";
 import { Button } from "@/components/ui/Button";
 import { peerAddress, peerLabel } from "@/lib/appliances";
 import { portName } from "@/lib/ports";
+import { uplinkLine, uplinkRole } from "@/lib/uplinks";
 import { cn } from "@/lib/utils";
 import { eyebrow } from "@/components/common/Section";
 import { Chip } from "@/components/common/Chip";
@@ -176,6 +177,14 @@ export function PortInspector({
         <span className="text-default-400">PoE</span>
         <span>{port.poe ? t("inspector.yes") : t("inspector.no")}</span>
       </div>
+      {port.uplink && (
+        <div className="flex flex-col gap-0.5 rounded-2xl border border-foreground/[0.1] px-3 py-2.5 text-[12.5px]">
+          <span className={eyebrow}>
+            {t("inspector.uplink")} · {uplinkRole(port.uplink)}
+          </span>
+          <span className="font-mono">{uplinkLine(port.uplink)}</span>
+        </div>
+      )}
       {peer ? (
         <div
           className={cn(

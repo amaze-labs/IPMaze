@@ -7,6 +7,7 @@ import { updateAppliancePanel } from "@/api/endpoints/appliances";
 import {
   PORT_MEDIA,
   PORT_MEDIA_TYPICAL_SPEED,
+  isCellularMedia,
   portPoeAllowed,
   portSpeedsFor,
   type ApplianceOverview,
@@ -496,7 +497,7 @@ export function PanelLayoutModal({ a, isOpen, onClose }: { a: ApplianceOverview;
                               isClearable
                               className="w-[110px]"
                             >
-                              {PORT_MEDIA.map((m) => (
+                              {PORT_MEDIA.filter((m) => !isCellularMedia(m)).map((m) => (
                                 <SelectItem key={m} id={m} textValue={m} />
                               ))}
                             </SelectInput>

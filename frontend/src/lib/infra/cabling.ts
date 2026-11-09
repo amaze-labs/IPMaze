@@ -1,10 +1,11 @@
-import type { ApplianceOverview, HostOverview, OverviewPort, PortPeer } from "@/api/schemas";
+import { isCellularMedia, type ApplianceOverview, type HostOverview, type OverviewPort, type PortPeer } from "@/api/schemas";
 import { isCopper, peerLabel } from "@/lib/appliances";
 import i18n from "@/i18n";
 import { applianceKindLabel, COL, Drawing, textW, vlanColor } from "@/lib/infra/draw";
 import type { HostCable, InfraModel, SiteModel, WifiClient } from "@/lib/infra/model";
 import { resolvePanel, type Cell } from "@/lib/panelLayout";
 import { portName, portTag } from "@/lib/ports";
+import { uplinkCloud, wanClouds, type WanCloud } from "@/lib/uplinks";
 
 /**
  * The physical cabling of one site, laid out sideways (#203). Every switch
@@ -70,6 +71,13 @@ interface BoxSize { w: number; h: number; chipW: number; perRow: number }
  *  joined to each. */
 const wanPorts = (a: ApplianceOverview) => (a.kind === "router" ? a.ports.filter((p) => p.role === "wan") : []);
 const wanTags = (wans: OverviewPort[]) => wans.map((w) => portTag(w, "WAN ")).join(" · ");
+const CLOUD_GAP = 40;
+const cloudsW = (n: number) => n * CLOUD.w + Math.max(0, n - 1) * CLOUD_GAP;
+/** Draws one of them: its line's name and carrier, or plain Internet. */
+function wanCloud(d: Drawing, wc: WanCloud, cx: number, y: number, attach: [number, number], toward: "left" | "top" | "bottom") {
+  const look = wc.uplink ? uplinkCloud(wc.uplink) : null;
+  d.cloud(cx, y, look?.sub, { attach, toward, title: look?.title, faint: look?.faint });
+}
 const cableSub = (c: HostCable) => `${c.port.role === "mgmt" && !c.port.label ? "MGMT" : portTag(c.port, i18n.t("infrastructure:cabling.portPrefix"))} · ${c.ifName}${c.vlan != null ? ` · VLAN ${c.vlan}` : ""}`;
 
 /** A host box as wide as ITS texts, its VMs two (three past six) per row. */
@@ -237,7 +245,8 @@ export function drawCablingSite(d: Drawing, m: InfraModel, s: SiteModel): string
     const freeSide = (side: "up" | "down") => !slots[side].length;
     const wan = !wps.length ? null : rows.size > 1 ? "left" : own ? (freeSide(own) ? own : "left") : freeSide("up") ? "up" : freeSide("down") ? "down" : "left";
     const left = wan === "left" ? CLOUD.w + 80 : 0;
-    const inner = Math.max(swW, fanW(slots.up), fanW(slots.down), wan && wan !== "left" ? CLOUD.w : 0);
+    const nClouds = wanClouds(a).length;
+    const inner = Math.max(swW, fanW(slots.up), fanW(slots.down), wan && wan !== "left" ? cloudsW(nClouds) : 0);
     const mid = left + inner / 2, panelX = mid - swW / 2;
     for (const g of ports.values()) {
       g.x += panelX;
@@ -255,7 +264,7 @@ export function drawCablingSite(d: Drawing, m: InfraModel, s: SiteModel): string
     const depth = (l: Slot[]) => (l.length ? Math.min(280, Math.max(90, ...l.map((sl) => Math.abs(sl.x + sl.w / 2 - ports.get(sl.port.id)!.x) * 0.3))) : 0);
     const wx = wgs.length ? wgs.reduce((t, g) => t + g.x, 0) / wgs.length : mid;
     const fanSpan = (l: Slot[], cloud: boolean): Span | null =>
-      l.length ? [l[0].x, l[l.length - 1].x + l[l.length - 1].w] : cloud ? [wx - CLOUD.w / 2, wx + CLOUD.w / 2] : null;
+      l.length ? [l[0].x, l[l.length - 1].x + l[l.length - 1].w] : cloud ? [wx - cloudsW(nClouds) / 2, wx + cloudsW(nClouds) / 2] : null;
     const layers = { panel: [panelX - left, panelX + swW] as Span, up: fanSpan(slots.up, wan === "up"), down: fanSpan(slots.down, wan === "down") };
     return { a, layers, x: 0, panelX, swW, ports, slots, depth: { up: depth(slots.up), down: depth(slots.down) }, wan };
   });
@@ -449,6 +458,8 @@ export function drawCablingSite(d: Drawing, m: InfraModel, s: SiteModel): string
     for (const g of c.ports.values()) {
       const p = g.cell.port, px = c.x + g.rx;
       portCell(d, px, g.ry, p);
+      // a cellular pill carries its media, not a number (#361)
+      if (isCellularMedia(p.media)) continue;
       const lbl = p.role === "mgmt" ? "MGMT" : String(p.number);
       d.text({ x: px + (lbl.length === 1 ? 17 : lbl.length === 2 ? 11 : lbl.length === 3 ? 7 : 4), y: g.ry + 8, text: lbl, size: lbl.length > 3 ? 11 : 13 });
     }
@@ -459,43 +470,55 @@ export function drawCablingSite(d: Drawing, m: InfraModel, s: SiteModel): string
         const bx = c.x + sl.x, by = up ? edge - sl.h : edge;
         if (sl.o.kind === "host") hostBox(d, s, bx, by, sl.o.host, sl.o.cable, sl.size);
         else applBox(d, bx, by, sl.o.appliance, sl.o.port, null, sl.size, pinnedTo(sl.o.appliance));
-        if (sl.extra) internet(d, bx + sl.w / 2, up ? by : by + sl.h, up, wanPorts((sl.o as { appliance: ApplianceOverview }).appliance));
+        if (sl.extra) internet(d, bx + sl.w / 2, up ? by : by + sl.h, up, (sl.o as { appliance: ApplianceOverview }).appliance);
         top = Math.min(top, by - (up ? sl.extra : 0));
         bottom = Math.max(bottom, by + sl.h + (up ? 0 : sl.extra));
       }
     }
-    // the Internet at a router drawn as a column: one cloud, a dashed line
-    // from each WAN port (#215)
-    const wans = wanPorts(c.a);
-    if (c.wan && wans.length) {
-      const gs = wans.map((w) => c.ports.get(w.id)).filter((g) => !!g);
+    // the Internet at a router drawn as a column, a dashed line from each
+    // WAN port (#215): one cloud per recorded line, one for the rest (#361)
+    const wcs = wanClouds(c.a);
+    if (c.wan && wcs.length) {
       const dash = (pts: [number, number][]) => d.line(pts, { strokeStyle: "dashed", strokeColor: COL.mute, strokeWidth: 1 });
+      const geo = (wc: WanCloud) => wc.ports.map((w) => c.ports.get(w.id)).filter((g) => !!g);
       if (c.wan === "left") {
         // each port out of its own row to the stub level, along it to the
-        // gap left of the panel, down (or up) to the cloud's middle
-        const ex = x0 - 80, bus = x0 - 40;
-        if (!gs.length) dash([[ex, SWH / 2], [x0, SWH / 2]]);
-        for (const g of gs) {
-          const sy = g.up ? -WAN_STUB : SWH + WAN_STUB;
-          dash([[c.x + g.x, g.y], [c.x + g.x, sy], [bus, sy], [bus, SWH / 2], [ex, SWH / 2]]);
-        }
-        d.cloud(ex - CLOUD.w / 2, SWH / 2 - CLOUD.h / 2, undefined, { attach: [ex, SWH / 2], toward: "left" });
-        d.withCloud(d.text({ x: ex - 70, y: SWH / 2 - CLOUD.h / 2 - 24, text: wanTags(wans), size: 15, color: COL.mute }));
+        // gap left of the panel, down (or up) to its cloud's middle; the
+        // clouds stacked, the primary on top
+        const ex = x0 - 80;
+        wcs.forEach((wc, k) => {
+          const cy = SWH / 2 + (k - (wcs.length - 1) / 2) * (CLOUD.h + 30);
+          const bus = x0 - 40 + k * 10;
+          const gs = geo(wc);
+          if (!gs.length) dash([[ex, cy], [x0, cy]]);
+          for (const g of gs) {
+            const sy = g.up ? -WAN_STUB : SWH + WAN_STUB;
+            dash([[c.x + g.x, g.y], [c.x + g.x, sy], [bus, sy], [bus, cy], [ex, cy]]);
+          }
+          wanCloud(d, wc, ex - CLOUD.w / 2, cy - CLOUD.h / 2, [ex, cy], "left");
+          d.withCloud(d.text({ x: ex - 70, y: cy - CLOUD.h / 2 - 24, text: wanTags(wc.ports), size: 15, color: COL.mute }));
+        });
       } else {
-        // each port straight out to a join level short of the cloud, then
-        // one line into it from the middle of the WANs
+        // each port straight out to a join level short of its cloud, then
+        // one line into it; the clouds side by side over the WANs
         const up = c.wan === "up";
-        const px = gs.length ? c.x + gs.reduce((t, g) => t + g.x, 0) / gs.length : x0 + c.swW / 2;
+        const all = wcs.flatMap(geo);
+        const px = all.length ? c.x + all.reduce((t, g) => t + g.x, 0) / all.length : x0 + c.swW / 2;
         const edge = up ? -chUp - CLOUD.gap : SWH + chDown + CLOUD.gap;
-        const join = up ? edge + CLOUD.gap / 2 : edge - CLOUD.gap / 2;
-        if (!gs.length) dash([[px, up ? 0 : SWH], [px, edge]]);
-        else if (gs.length === 1) dash([[px, up ? gs[0].ry : gs[0].ry + PH], [px, edge]]);
-        else {
-          for (const g of gs) dash([[c.x + g.x, up ? g.ry : g.ry + PH], [c.x + g.x, join], [px, join]]);
-          dash([[px, join], [px, edge]]);
-        }
-        d.cloud(px, up ? edge - CLOUD.h : edge, undefined, { attach: [px, edge], toward: up ? "top" : "bottom" });
-        d.withCloud(d.text({ x: px + 10, y: up ? edge + 4 : edge - 22, text: wanTags(wans), size: 15, color: COL.mute }));
+        wcs.forEach((wc, k) => {
+          const cx = px + (k - (wcs.length - 1) / 2) * (CLOUD.w + CLOUD_GAP);
+          // one join level per cloud, so two clouds' lines never share one
+          const join = up ? edge + (CLOUD.gap * (k + 1)) / (wcs.length + 1) : edge - (CLOUD.gap * (k + 1)) / (wcs.length + 1);
+          const gs = geo(wc);
+          if (!gs.length) dash([[cx, up ? 0 : SWH], [cx, edge]]);
+          else if (gs.length === 1 && Math.abs(c.x + gs[0].x - cx) < 1) dash([[cx, up ? gs[0].ry : gs[0].ry + PH], [cx, edge]]);
+          else {
+            for (const g of gs) dash([[c.x + g.x, up ? g.ry : g.ry + PH], [c.x + g.x, join], [cx, join]]);
+            dash([[cx, join], [cx, edge]]);
+          }
+          wanCloud(d, wc, cx, up ? edge - CLOUD.h : edge, [cx, edge], up ? "top" : "bottom");
+          d.withCloud(d.text({ x: cx + 10, y: up ? edge + 4 : edge - 22, text: wanTags(wc.ports), size: 15, color: COL.mute }));
+        });
         top = Math.min(top, edge - CLOUD.h);
         bottom = Math.max(bottom, edge + CLOUD.h);
       }
@@ -566,13 +589,12 @@ export function drawCablingSite(d: Drawing, m: InfraModel, s: SiteModel): string
 function portCell(d: Drawing, x: number, y: number, p: Pick<OverviewPort, "peer" | "role" | "poe" | "bond_id" | "media">) {
   const fill = !p.peer ? COL.white : p.peer.kind === "appliance" ? COL.appl : COL.hostPort;
   const wan = p.role === "wan";
-  d.rect({
-    x, y, width: PW, height: PH,
-    strokeColor: wan ? COL.wan : p.peer ? COL.ink : COL.mute,
-    strokeWidth: wan ? 3 : 1,
-    backgroundColor: fill,
-    roundness: isCopper(p) ? { type: 3 } : null,
-  });
+  const look = { strokeColor: wan ? COL.wan : p.peer ? COL.ink : COL.mute, strokeWidth: wan ? 3 : 1, backgroundColor: fill };
+  // a cellular modem (#361): a pill with its media, as on the appliance page
+  if (isCellularMedia(p.media)) {
+    d.ellipse({ x, y, width: PW, height: PH, ...look });
+    d.label(x + PW / 2, y + PH / 2 - 7, p.media!, { size: 11, color: COL.ink });
+  } else d.rect({ x, y, width: PW, height: PH, ...look, roundness: isCopper(p) ? { type: 3 } : null });
   if (p.poe) d.ellipse({ x: x + PW - 11, y: y + 4, width: 7, height: 7, strokeColor: COL.poe, backgroundColor: COL.poe });
   if (p.bond_id) d.line([[x + 3, y + PH + 6], [x + PW - 3, y + PH + 6]], { strokeColor: COL.lag, strokeWidth: 3 });
 }
@@ -674,9 +696,15 @@ function applBox(d: Drawing, x: number, y: number, a: ApplianceOverview, port: O
 }
 
 /** The Internet beyond a router's box: above it, or below a box drawn below. */
-function internet(d: Drawing, cx: number, edge: number, up: boolean, wans: OverviewPort[]) {
+function internet(d: Drawing, cx: number, edge: number, up: boolean, a: ApplianceOverview) {
   const far = up ? edge - CLOUD.gap : edge + CLOUD.gap;
-  d.line([[cx, edge], [cx, far]], { strokeStyle: "dashed", strokeColor: COL.mute, strokeWidth: 1 });
-  d.cloud(cx, up ? far - CLOUD.h : far, undefined, { attach: [cx, far], toward: up ? "top" : "bottom" });
-  d.withCloud(d.text({ x: cx + 10, y: up ? far + 4 : edge + 4, text: wanTags(wans), size: 15, color: COL.mute }));
+  const wcs = wanClouds(a);
+  wcs.forEach((wc, k) => {
+    // one cloud per recorded line (#361), side by side
+    const x = cx + (k - (wcs.length - 1) / 2) * (CLOUD.w + CLOUD_GAP);
+    const mid = (edge + far) / 2;
+    d.line(x === cx ? [[cx, edge], [cx, far]] : [[cx, edge], [cx, mid], [x, mid], [x, far]], { strokeStyle: "dashed", strokeColor: COL.mute, strokeWidth: 1 });
+    wanCloud(d, wc, x, up ? far - CLOUD.h : far, [x, far], up ? "top" : "bottom");
+    d.withCloud(d.text({ x: x + 10, y: up ? far + 4 : edge + 4, text: wanTags(wc.ports), size: 15, color: COL.mute }));
+  });
 }

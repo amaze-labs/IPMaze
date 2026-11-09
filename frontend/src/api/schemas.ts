@@ -947,8 +947,16 @@ export const PORT_MEDIA = [
   "SFP28",
   "QSFP",
   "QSFP28",
+  "LTE",
+  "5G",
 ] as const;
 export type PortMedia = (typeof PORT_MEDIA)[number];
+
+// A cellular modem (#361): no line speed, no PoE, always a WAN port (the API
+// refuses it on any other role). Twin of `PORT_CELLULAR_MEDIA` in models.py.
+export const PORT_CELLULAR_MEDIA: readonly PortMedia[] = ["LTE", "5G"];
+export const isCellularMedia = (media: string | null | undefined) =>
+  !!media && (PORT_CELLULAR_MEDIA as readonly string[]).includes(media);
 
 // What each media can run at (#295): what the cage really takes, not only its
 // nominal speed (an SFP can be 100BASE-FX, an SFP+ holds a 1G SFP, a QSFP28 a
@@ -961,17 +969,21 @@ export const PORT_MEDIA_SPEEDS: Record<PortMedia, readonly PortSpeed[]> = {
   SFP28: ["1G", "10G", "25G"],
   QSFP: ["40G"],
   QSFP28: ["40G", "100G"],
+  LTE: [],
+  "5G": [],
 };
 
 /** The speed a media is picked at, until the user says otherwise. UI only:
  *  the API never fills a speed in. */
-export const PORT_MEDIA_TYPICAL_SPEED: Record<PortMedia, PortSpeed> = {
+export const PORT_MEDIA_TYPICAL_SPEED: Record<PortMedia, PortSpeed | ""> = {
   RJ45: "1G",
   SFP: "1G",
   "SFP+": "10G",
   SFP28: "25G",
   QSFP: "40G",
   QSFP28: "100G",
+  LTE: "",
+  "5G": "",
 };
 
 /** The speeds a port on this media can have; every speed while the media is
@@ -1058,9 +1070,32 @@ export const PortPeerSchema = z.object({
 });
 export type PortPeer = z.infer<typeof PortPeerSchema>;
 
+// The Internet line a router's WAN port is on (#361). Closed sets, twins of
+// `ALLOWED_UPLINK_KINDS` / `ALLOWED_UPLINK_ROLES` in models.py.
+export const UPLINK_KINDS = ["fiber", "dsl", "cable", "cellular", "satellite", "wireless", "other"] as const;
+export type UplinkKind = (typeof UPLINK_KINDS)[number];
+export const UPLINK_ROLES = ["primary", "failover", "balanced"] as const;
+export type UplinkRole = (typeof UPLINK_ROLES)[number];
+
+export const UplinkWriteSchema = z.object({
+  kind: z.enum(UPLINK_KINDS),
+  role: z.enum(UPLINK_ROLES),
+  carrier: z.string().nullable(),
+  public_address: z.string().nullable(),
+  download_mbps: z.number().nullable(),
+  upload_mbps: z.number().nullable(),
+});
+export type UplinkWrite = z.infer<typeof UplinkWriteSchema>;
+export const UplinkSchema = UplinkWriteSchema.extend({
+  id: z.string().uuid(),
+  port_id: z.string().uuid(),
+});
+export type Uplink = z.infer<typeof UplinkSchema>;
+
 // A superset of AppliancePort, so a row goes straight to the port modals.
 export const OverviewPortSchema = AppliancePortSchema.extend({
   peer: PortPeerSchema.nullable(),
+  uplink: UplinkSchema.nullable().optional(),
 });
 export type OverviewPort = z.infer<typeof OverviewPortSchema>;
 
@@ -1533,6 +1568,19 @@ export const SiteOverviewSchema = z.object({
   vpns: z.array(SiteOverviewVpnSchema),
   overlay_routes: z.array(SiteOverviewOverlayRouteSchema),
   meshes: z.array(SiteMeshSchema),
+  // Its Internet lines (#361), primary first. `reported`: the agent's address
+  // is this line's (true), another's (false), or nothing tells (null).
+  uplinks: z.array(
+    UplinkWriteSchema.extend({
+      appliance_id: z.string().uuid(),
+      appliance_name: z.string(),
+      port_id: z.string().uuid(),
+      port_number: z.number().int(),
+      port_label: z.string().nullable(),
+      port_media: z.string().nullable(),
+      reported: z.boolean().nullable(),
+    }),
+  ),
 });
 export type SiteOverview = z.infer<typeof SiteOverviewSchema>;
 

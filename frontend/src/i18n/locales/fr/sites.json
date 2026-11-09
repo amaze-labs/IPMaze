@@ -325,5 +325,9 @@
       "description": "Ses réseaux, équipements et VPN inter-sites disparaissent avec lui, ainsi que chaque interface sur ces réseaux. Les hôtes restent, sans ces adresses. C'est irréversible.",
       "confirm": "Supprimer le site"
     }
+  },
+  "uplinks": {
+    "title": "Lignes Internet",
+    "reported": "vue par l'agent"
   }
 }

@@ -143,7 +143,8 @@
     "no": "no",
     "connectedTo": "Conectado a",
     "freeLine": "Libre.",
-    "editPort": "Editar puerto"
+    "editPort": "Editar puerto",
+    "uplink": "Línea de Internet"
   },
   "selection": {
     "aBond": "un bond",
@@ -208,7 +209,19 @@
     "optional": "(opcional)",
     "speed": "Velocidad",
     "poeCopperOnly": "PoE · solo cobre",
-    "saveChanges": "Guardar cambios"
+    "saveChanges": "Guardar cambios",
+    "uplink": {
+      "title": "Línea de Internet",
+      "record": "Registrar su línea",
+      "none": "No hay ninguna línea registrada para este puerto WAN.",
+      "kind": "Línea",
+      "role": "Papel",
+      "carrier": "Operador",
+      "address": "Dirección pública",
+      "download": "Bajada",
+      "upload": "Subida",
+      "hint": "El operador, su dirección pública fija (una IP o una subred) y la suscripción. La dirección pública y la suscripción del sitio siguen siendo su línea principal."
+    }
   },
   "form": {
     "nameRequired": "El nombre es obligatorio",

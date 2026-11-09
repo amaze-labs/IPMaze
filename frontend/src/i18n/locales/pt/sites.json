@@ -325,5 +325,9 @@
       "description": "As redes, os equipamentos e as VPNs entre sites dele vão junto, assim como toda interface nessas redes. Os hosts ficam, sem esses endereços. Isto não pode ser desfeito.",
       "confirm": "Excluir site"
     }
+  },
+  "uplinks": {
+    "title": "Linhas de Internet",
+    "reported": "vista pelo agente"
   }
 }

@@ -115,7 +115,11 @@ INTERFACE_ADDRESSING_DEFAULT = "static"
 ALLOWED_PORT_SPEEDS = {
     "10M", "100M", "1G", "2.5G", "5G", "10G", "25G", "40G", "100G",
 }
-ALLOWED_PORT_MEDIA = {"RJ45", "SFP", "SFP+", "SFP28", "QSFP", "QSFP28"}
+ALLOWED_PORT_MEDIA = {"RJ45", "SFP", "SFP+", "SFP28", "QSFP", "QSFP28", "LTE", "5G"}
+# A cellular modem (#361): built in, or a SIM slot. It has no line speed to
+# pick (the carrier decides it), no PoE, and it only ever faces outside: a
+# cellular port is a `wan` port.
+PORT_CELLULAR_MEDIA = {"LTE", "5G"}
 # What each media can run at (#295) — what the cage really takes, not only its
 # nominal speed: an SFP can be 100BASE-FX, an SFP+ cage commonly holds a 1G
 # SFP, a QSFP28 a 40G QSFP+. PoE is copper only. A NULL speed or media is
@@ -128,16 +132,20 @@ PORT_MEDIA_SPEEDS: dict[str, tuple[str, ...]] = {
     "SFP28": ("1G", "10G", "25G"),
     "QSFP": ("40G",),
     "QSFP28": ("40G", "100G"),
+    "LTE": (),
+    "5G": (),
 }
 PORT_POE_MEDIA = {"RJ45"}
 
 
-def port_combination_invalid(speed: Optional[str], media: Optional[str], poe: Optional[bool]):
-    """Why a port's speed / media / PoE can't go together, as the `invalid()`
-    error to raise, or None. ONE rule, shared by port create, the panel
-    save's defaults and port update."""
+def port_combination_invalid(speed: Optional[str], media: Optional[str], poe: Optional[bool], role: Optional[str] = None):
+    """Why a port's speed / media / PoE (and role, for a cellular one) can't
+    go together, as the `invalid()` error to raise, or None. ONE rule, shared
+    by port create, the panel save's defaults and port update."""
     if media is None:
         return None
+    if media in PORT_CELLULAR_MEDIA and role is not None and role != "wan":
+        return invalid("port_cellular_wan_only", media=media)
     if speed is not None and speed not in PORT_MEDIA_SPEEDS[media]:
         return invalid(
             "port_speed_media_mismatch", media=media, speed=speed, speeds=", ".join(PORT_MEDIA_SPEEDS[media])
@@ -2905,7 +2913,8 @@ class AppliancePortDefaults(BaseModel):
 
     @model_validator(mode="after")
     def _check_combination(self):
-        error = port_combination_invalid(self.speed, self.media, self.poe)
+        # the ports a panel save creates are access ports
+        error = port_combination_invalid(self.speed, self.media, self.poe, PORT_ROLE_DEFAULT)
         if error:
             raise error
         return self
@@ -3092,7 +3101,7 @@ class AppliancePortCreate(AppliancePortBase):
     # before #295 (or imported) with an impossible combination must still read.
     @model_validator(mode="after")
     def _check_combination(self):
-        error = port_combination_invalid(self.speed, self.media, self.poe)
+        error = port_combination_invalid(self.speed, self.media, self.poe, self.role)
         if error:
             raise error
         return self
@@ -3908,6 +3917,95 @@ SiteRead.model_rebuild()
 # and silently CASCADE-deleted by convert-to-personal (its rows keep the
 # tenant_id of the tenant being dissolved). Update this tuple whenever a
 # new owned table is added.
+# =====================================================================
+# UPLINK (#361) — the Internet line a router's WAN port is on. A site with a
+# fibre line and an LTE backup has two WAN ports, each with its own uplink:
+# what kind of line, whose, the public address, the subscription and its
+# part (primary / failover / balanced). One per WAN port at most; it dies
+# with the port. The site's own `public_subnet` and subscription stay the
+# site's main line; the agent's reported address is matched against the
+# uplinks at read time, never stored on one.
+# =====================================================================
+
+# CLOSED sets: the drawings tell a cellular line and a failover apart.
+ALLOWED_UPLINK_KINDS = {"fiber", "dsl", "cable", "cellular", "satellite", "wireless", "other"}
+ALLOWED_UPLINK_ROLES = {"primary", "failover", "balanced"}
+UPLINK_ROLE_DEFAULT = "primary"
+
+
+def _validate_public_address(v: Optional[str]) -> Optional[str]:
+    """An IP or a CIDR, normalised (`203.0.113.8`, `198.51.100.0/29`)."""
+    if v is None or not v.strip():
+        return None
+    v = v.strip()
+    try:
+        if "/" in v:
+            return str(ip_network(v, strict=False))
+        return str(ip_address(v))
+    except ValueError:
+        raise invalid("uplink_address_invalid")
+
+
+class UplinkBase(SQLModel):
+    kind: str = Field(max_length=16)
+    role: str = Field(default=UPLINK_ROLE_DEFAULT, max_length=16)
+    # The ISP or mobile carrier, as the user calls it.
+    carrier: Optional[str] = Field(default=None, max_length=NAME_MAX)
+    # The line's public IP or subnet, when it has a fixed one.
+    public_address: Optional[str] = Field(default=None, max_length=SUBNET_MAX)
+    # The subscription, in Mbit/s.
+    download_mbps: Optional[float] = Field(default=None, ge=0)
+    upload_mbps: Optional[float] = Field(default=None, ge=0)
+
+    @field_validator("kind")
+    @classmethod
+    def _kind(cls, v):
+        if v not in ALLOWED_UPLINK_KINDS:
+            raise invalid("uplink_kind_invalid", allowed=sorted(ALLOWED_UPLINK_KINDS))
+        return v
+
+    @field_validator("role")
+    @classmethod
+    def _role(cls, v):
+        if v not in ALLOWED_UPLINK_ROLES:
+            raise invalid("uplink_role_invalid", allowed=sorted(ALLOWED_UPLINK_ROLES))
+        return v
+
+    @field_validator("carrier")
+    @classmethod
+    def _carrier(cls, v):
+        return v.strip() or None if isinstance(v, str) else v
+
+    @field_validator("public_address")
+    @classmethod
+    def _address(cls, v):
+        return _validate_public_address(v)
+
+
+class Uplink(UplinkBase, table=True):
+    __tablename__ = "uplink"
+    id: UUID = Field(default_factory=uuid4, primary_key=True)
+    port_id: UUID = Field(foreign_key="appliance_port.id", unique=True, index=True, ondelete="CASCADE")
+    user_id: Optional[UUID] = Field(default=None, foreign_key="user.id", index=True, ondelete="CASCADE")
+    tenant_id: Optional[UUID] = Field(default=None, foreign_key="tenant.id", index=True, ondelete="CASCADE")
+    created_by_token_id: Optional[UUID] = Field(
+        default=None, foreign_key="tenant_token.id", index=True, ondelete="SET NULL"
+    )
+    created_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
+    updated_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
+
+
+class UplinkWrite(UplinkBase):
+    """PUT …/ports/{port_id}/uplink: the whole uplink, replacing any."""
+
+
+class UplinkRead(UplinkBase):
+    id: UUID
+    port_id: UUID
+    created_at: datetime
+    updated_at: datetime
+
+
 OWNED_MODELS = (
     Site,
     Wifi,
@@ -3930,6 +4028,7 @@ OWNED_MODELS = (
     Overlay,
     OverlayMember,
     OverlayRoute,
+    Uplink,
 )
 
 

@@ -315,5 +315,9 @@
       "description": "Seine Netzwerke, Netzwerkgeräte und Standort-VPNs werden mitgelöscht, ebenso jede Schnittstelle in diesen Netzwerken. Hosts bleiben, ohne diese Adressen. Das kann nicht rückgängig gemacht werden.",
       "confirm": "Standort löschen"
     }
+  },
+  "uplinks": {
+    "title": "Internetleitungen",
+    "reported": "vom Agenten gesehen"
   }
 }

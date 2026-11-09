@@ -141,6 +141,23 @@
     "host_link": "Collegamento host #{{index}}",
     "interface_bridge": "Bridge interfaccia #{{index}}",
     "overlay_route": "Rotta overlay #{{index}} ({{name}})",
+    "uplink": "Linea Internet #{{index}}",
     "unnamed": "senza nome"
+  },
+  "uplink": {
+    "kind": {
+      "fiber": "Fibra",
+      "dsl": "DSL",
+      "cable": "Cavo",
+      "cellular": "Cellulare",
+      "satellite": "Satellite",
+      "wireless": "Wireless fisso",
+      "other": "Altro"
+    },
+    "role": {
+      "primary": "Principale",
+      "failover": "Backup",
+      "balanced": "Bilanciata"
+    }
   }
 }

@@ -325,5 +325,9 @@
       "description": "Con il sito se ne vanno le sue reti, gli apparati e le VPN tra siti, e anche ogni interfaccia su quelle reti. Gli host restano, senza quegli indirizzi. L'operazione non può essere annullata.",
       "confirm": "Elimina sito"
     }
+  },
+  "uplinks": {
+    "title": "Linee Internet",
+    "reported": "vista dall'agente"
   }
 }

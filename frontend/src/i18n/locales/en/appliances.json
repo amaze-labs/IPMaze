@@ -142,7 +142,8 @@
     "no": "no",
     "connectedTo": "Connected to",
     "freeLine": "Free.",
-    "editPort": "Edit port"
+    "editPort": "Edit port",
+    "uplink": "Internet line"
   },
   "selection": {
     "aBond": "a bond",
@@ -203,7 +204,19 @@
     "optional": "(optional)",
     "speed": "Speed",
     "poeCopperOnly": "PoE · copper only",
-    "saveChanges": "Save changes"
+    "saveChanges": "Save changes",
+    "uplink": {
+      "title": "Internet line",
+      "record": "Record its line",
+      "none": "No line recorded for this WAN port.",
+      "kind": "Line",
+      "role": "Part",
+      "carrier": "Carrier",
+      "address": "Public address",
+      "download": "Download",
+      "upload": "Upload",
+      "hint": "The provider, its fixed public address (an IP or a subnet) and the subscription. The site's own public address and subscription stay its main line."
+    }
   },
   "form": {
     "nameRequired": "Name is required",

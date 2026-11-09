@@ -1,12 +1,13 @@
 import type { ApplianceKind, OverviewPort, PanelBlock, PanelLayout } from "@/api/schemas";
 import i18n from "@/i18n";
 import { isCopper } from "@/lib/appliances";
+import { isCellularMedia } from "@/api/schemas";
 import { isIntrinsicUplink } from "@/lib/ports";
 
 /**
  * Front-panel geometry. A saved layout is blocks of port-NUMBER ranges, left
  * to right (`models.PanelLayout`); without one, the default is all copper,
- * then all cages. Either way the panel is resolved here into grid tracks and
+ * then all cages, then the cellular modems (#361, a pill each). Either way the panel is resolved here into grid tracks and
  * cells, so the detail page, the card thumbnail and the layout editor draw
  * exactly the same thing.
  */
@@ -24,7 +25,11 @@ export interface Group<P extends Port = Port> {
   block: number | null;
 }
 
-export type Track = "copper" | "cage" | "gap";
+export type Track = "copper" | "cage" | "cell" | "gap";
+
+/** What a port is drawn as: copper, a cage, or a cellular modem's pill. */
+export const portShape = (p: Pick<Port, "media">): "copper" | "cage" | "cell" =>
+  isCellularMedia(p.media) ? "cell" : isCopper(p) ? "copper" : "cage";
 
 export interface Cell<P extends Port = Port> {
   port: P;
@@ -52,8 +57,9 @@ const byNumber = <P extends Port>(a: P, b: P) => a.number - b.number;
 function defaultGroups<P extends Port>(ports: P[]): Group<P>[] {
   const mgmt = ports.filter((p) => p.role === "mgmt").sort(byNumber);
   const data = ports.filter((p) => p.role !== "mgmt");
-  const copper = data.filter(isCopper).sort(byNumber);
-  const cages = data.filter((p) => !isCopper(p)).sort(byNumber);
+  const copper = data.filter((p) => portShape(p) === "copper").sort(byNumber);
+  const cages = data.filter((p) => portShape(p) === "cage").sort(byNumber);
+  const cells = data.filter((p) => portShape(p) === "cell").sort(byNumber);
   const rows = copper.length > 8 ? 2 : 1;
   const out: Group<P>[] = mgmt.map((p) => ({
     ports: [p],
@@ -66,6 +72,7 @@ function defaultGroups<P extends Port>(ports: P[]): Group<P>[] {
   if (copper.length) out.push({ ports: copper, rows, order: "columns", align: null, gapAfter: true, block: null });
   if (cages.length)
     out.push({ ports: cages, rows: rows === 2 && cages.length > 1 ? 2 : 1, order: "columns", align: null, gapAfter: true, block: null });
+  if (cells.length) out.push({ ports: cells, rows: 1, order: "columns", align: rows === 2 ? "middle" : null, gapAfter: true, block: null });
   return out;
 }
 
@@ -98,7 +105,8 @@ export function resolvePanel<P extends Port>(ports: P[], layout: PanelLayout | n
     const n = g.ports.length;
     const cols = g.rows === 2 ? Math.ceil(n / 2) : n;
     const start = tracks.length; // 0-based index of this group's first column
-    const colCage = Array.from({ length: cols }, () => false);
+    // a column is as wide as its widest port: a pill, else a cage, else copper
+    const colKind = Array.from({ length: cols }, (): Track => "copper");
     g.ports.forEach((port, i) => {
       let c: number, r: number, span = false;
       if (g.rows === 2) {
@@ -112,10 +120,11 @@ export function resolvePanel<P extends Port>(ports: P[], layout: PanelLayout | n
         else if (rows === 2 && g.align === "middle") [r, span] = [1, true];
         else r = 1;
       }
-      if (!isCopper(port)) colCage[c] = true;
+      const shape = portShape(port);
+      if (shape === "cell" || (shape === "cage" && colKind[c] === "copper")) colKind[c] = shape;
       cells.push({ port, col: start + c + 1, row: r, span });
     });
-    colCage.forEach((cage) => tracks.push(cage ? "cage" : "copper"));
+    colKind.forEach((k) => tracks.push(k));
     out.push({ group: g, cols: Array.from({ length: cols }, (_, k) => start + k + 1) });
     if (g.gapAfter && gi < shown.length - 1) tracks.push("gap");
   });
@@ -150,13 +159,13 @@ export function presetBlocks(ports: Port[], id: PresetId): PanelBlock[] {
   const runs: Port[][] = [];
   for (const p of data) {
     const last = runs[runs.length - 1];
-    if (last && isCopper(last[0]) === isCopper(p) && last[last.length - 1].number === p.number - 1) last.push(p);
+    if (last && portShape(last[0]) === portShape(p) && last[last.length - 1].number === p.number - 1) last.push(p);
     else runs.push([p]);
   }
   const chunk = id === "blocks12" ? 12 : id === "blocks8" ? 8 : Infinity;
   const out: PanelBlock[] = mgmt.map((p) => block(p.number, p.number, 1, { align: twoRows ? "middle" : null }));
   for (const run of runs) {
-    const copper = isCopper(run[0]);
+    const copper = portShape(run[0]) === "copper";
     const size = copper ? chunk : Infinity;
     for (let i = 0; i < run.length; i += size) {
       const part = run.slice(i, i + size);

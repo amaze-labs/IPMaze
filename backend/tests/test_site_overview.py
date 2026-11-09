@@ -93,6 +93,7 @@ def test_overview_empty_site_carries_every_key(api):
         "vpns": [],
         "overlay_routes": [],
         "meshes": [],
+        "uplinks": [],
     }
 
 

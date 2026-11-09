@@ -130,6 +130,23 @@
     "host_link": "Host link #{{index}}",
     "interface_bridge": "Interface bridge #{{index}}",
     "overlay_route": "Overlay route #{{index}} ({{name}})",
+    "uplink": "Uplink #{{index}}",
     "unnamed": "unnamed"
+  },
+  "uplink": {
+    "kind": {
+      "fiber": "Fibre",
+      "dsl": "DSL",
+      "cable": "Cable",
+      "cellular": "Cellular",
+      "satellite": "Satellite",
+      "wireless": "Fixed wireless",
+      "other": "Other"
+    },
+    "role": {
+      "primary": "Primary",
+      "failover": "Failover",
+      "balanced": "Load-balanced"
+    }
   }
 }

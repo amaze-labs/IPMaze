@@ -28,6 +28,7 @@ from sqlmodel import Session, select
 from api_errors import api_error
 from dependencies import RequestContext, get_context, get_session
 from models import (
+    AppliancePort,
     Cluster,
     Host,
     HostParent,
@@ -35,6 +36,7 @@ from models import (
     IpReservation,
     Network,
     NetworkAppliance,
+    Uplink,
     Overlay,
     OverlayMember,
     OverlayRoute,
@@ -100,6 +102,41 @@ class SiteMesh(MeshSiteOut):
     external_source: Optional[str]
 
 
+class SiteUplink(BaseModel):
+    """An Internet line of the site (#361): a WAN port of one of its routers
+    with its uplink. `reported` is true when the address the agent last
+    reported (`Site.current_public_ip`) is this line's public address (or
+    inside its subnet); false when it isn't, null when nothing can tell
+    (no reported address, or no public address on the line). Never guessed."""
+
+    appliance_id: UUID
+    appliance_name: str
+    port_id: UUID
+    port_number: int
+    port_label: Optional[str]
+    port_media: Optional[str]
+    kind: str
+    role: str
+    carrier: Optional[str]
+    public_address: Optional[str]
+    download_mbps: Optional[float]
+    upload_mbps: Optional[float]
+    reported: Optional[bool]
+
+
+def _reported(current: Optional[str], address: Optional[str]) -> Optional[bool]:
+    if not current or not address:
+        return None
+    try:
+        ip = ip_address(current)
+        return ip in ip_network(address, strict=False)
+    except ValueError:
+        return None
+
+
+_UPLINK_ROLE_ORDER = {"primary": 0, "balanced": 1, "failover": 2}
+
+
 class SiteOverview(BaseModel):
     site_id: UUID
     networks: int
@@ -121,6 +158,8 @@ class SiteOverview(BaseModel):
     # Kept for API callers; the SPA's Links section draws `meshes`.
     overlay_routes: list[SiteOverlayRoute]
     meshes: list[SiteMesh]
+    # Its Internet lines (#361), primary first.
+    uplinks: list[SiteUplink]
 
 
 def _subnet_key(subnet: str):
@@ -315,6 +354,28 @@ def read_sites_overview(
         rows.sort(key=lambda m: (m.name, str(m.overlay_id)))
 
     out: list[SiteOverview] = []
+    # Internet lines (#361): every uplink of a router's WAN port, by site.
+    uplinks_by_site: dict[UUID, list[SiteUplink]] = defaultdict(list)
+    for u, port, appl in session.exec(
+        scope_list(
+            select(Uplink, AppliancePort, NetworkAppliance)
+            .join(AppliancePort, AppliancePort.id == Uplink.port_id)
+            .join(NetworkAppliance, NetworkAppliance.id == AppliancePort.appliance_id),
+            Uplink,
+            ctx,
+        )
+    ).all():
+        uplinks_by_site[appl.site_id].append(
+            SiteUplink(
+                appliance_id=appl.id, appliance_name=appl.name, port_id=port.id, port_number=port.number,
+                port_label=port.label, port_media=port.media, kind=u.kind, role=u.role, carrier=u.carrier,
+                public_address=u.public_address, download_mbps=u.download_mbps, upload_mbps=u.upload_mbps,
+                reported=_reported(sites[appl.site_id].current_public_ip, u.public_address) if appl.site_id in sites else None,
+            )
+        )
+    for lst in uplinks_by_site.values():
+        lst.sort(key=lambda x: (_UPLINK_ROLE_ORDER.get(x.role, 9), x.appliance_name, x.port_number))
+
     for site in targets:
         sid = site.id
         t = net_totals[sid]
@@ -392,6 +453,7 @@ def read_sites_overview(
                 vpns=site_vpns,
                 overlay_routes=routes,
                 meshes=meshes_by_site.get(sid, []),
+                uplinks=uplinks_by_site.get(sid, []),
             )
         )
     return out
