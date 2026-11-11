@@ -28,6 +28,7 @@ from dependencies import (
     verify_password,
     create_access_token,
     set_access_token_cookie,
+    mark_signed_in,
     verify_jwt,
     auth_config,
     password_policy,
@@ -321,6 +322,7 @@ def login(
         actor_user_id=user.id,
         actor_label=user.username,
     )
+    mark_signed_in(session, user)
     session.commit()
 
     # The HttpOnly cookie is the ONLY channel for the JWT session.

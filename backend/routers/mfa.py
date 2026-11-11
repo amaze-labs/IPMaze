@@ -33,6 +33,7 @@ from dependencies import (
     auth_config,
     create_access_token,
     get_session,
+    mark_signed_in,
     require_browser_session,
     set_access_token_cookie,
     verify_jwt,
@@ -317,6 +318,7 @@ def login_mfa(
         raise api_error("mfa_invalid_code")
 
     session.add(user)  # last-used step / consumed recovery code
+    mark_signed_in(session, user)
     record_account_event(
         http_request, session, action="auth.login.success",
         actor_user_id=user.id, actor_label=user.username,
