@@ -546,6 +546,11 @@ class User(UserBase, table=True):
     password_reset_expires_at: Optional[datetime] = Field(default=None, sa_type=UtcDateTime)
     created_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
     updated_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
+    # When a sign-in last completed (#380), written by `mark_signed_in`
+    # (dependencies.py) where a NEW session is issued — never by the sliding
+    # refresh, a password change or enabling MFA. NULL = none recorded yet.
+    # Here, not on UserBase: no API model shows or accepts it.
+    last_login_at: Optional[datetime] = Field(default=None, sa_type=UtcDateTime)
 
 
 class UserRead(UserBase):

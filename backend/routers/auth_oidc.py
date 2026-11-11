@@ -42,6 +42,7 @@ from dependencies import (
     create_access_token,
     engine,
     get_session,
+    mark_signed_in,
     set_access_token_cookie,
 )
 from audit import record_audit, request_fields
@@ -762,8 +763,10 @@ async def _oidc_callback_impl(
     log.info("OIDC login: user=%s id=%s", user.username, user.id)
 
     # Account-level (tenant_id NULL, category "security") audit — surfaces to
-    # admins of every tenant the user belongs to. Best-effort: record_audit
-    # never raises, but guard the commit so a failure can't break the login.
+    # admins of every tenant the user belongs to — and the sign-in time.
+    # Best-effort: record_audit never raises, but guard the commit so a
+    # failure can't break the login.
+    mark_signed_in(session, user)
     record_audit(
         session,
         category="security",

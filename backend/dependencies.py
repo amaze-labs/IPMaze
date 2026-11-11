@@ -442,6 +442,17 @@ def set_access_token_cookie(response: Response, token: str) -> None:
     )
 
 
+def mark_signed_in(session: Session, user) -> None:
+    """Record that `user` just signed in (#380): `User.last_login_at`.
+    Called where a sign-in completes and a NEW session is issued — password
+    login without a second factor, the MFA step, the OIDC callback, the
+    invitation-link sign-up — and nowhere else: the other callers of
+    `set_access_token_cookie` re-issue an existing session
+    (`tests/test_last_login.py` pins the list). The caller commits."""
+    user.last_login_at = datetime.now(timezone.utc)
+    session.add(user)
+
+
 # Two security schemes, mutually exclusive at the request level:
 #  - `cookie_scheme`        → JWT session, set on login by the backend itself.
 #                              Read from the `access_token` HttpOnly cookie.

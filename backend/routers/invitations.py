@@ -16,6 +16,7 @@ from dependencies import (
     create_access_token,
     get_password_hash,
     get_session,
+    mark_signed_in,
     set_access_token_cookie,
     verify_jwt,
 )
@@ -232,6 +233,7 @@ def register_link(
         email=inv.email,
     )
     session.add(user)
+    mark_signed_in(session, user)  # committed by _accept, with the account
     session.flush()
     result = _accept(session, request, inv, user.id, user.username)
     token = create_access_token(
