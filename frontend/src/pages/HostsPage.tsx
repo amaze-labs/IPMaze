@@ -443,7 +443,9 @@ export function HostsPage() {
             {toolbar}
           </div>
         </div>
-        <div className="mx-auto flex min-h-0 w-full max-w-[1400px] flex-1">
+        {/* The panes run edge to edge, as on Networks (#383): in the 1400px
+            column the list floated away from the sidebar on a wide screen. */}
+        <div className="flex min-h-0 w-full flex-1">
           <div className={detailOnPhone ? "hidden md:flex md:min-h-0 md:flex-col" : "flex w-full flex-col md:w-auto md:min-h-0"}>
             <HostSplitNav tree={splitTree} total={splitRows.length} selectedKey={selectedKey} pickTo={pickTo} />
           </div>
