@@ -41,7 +41,9 @@
     "pickHostHint": "Its path to the Internet is drawn here: its cables, every switch on the way, the router, the WAN."
   },
   "canvas": {
-    "pngTooLarge": "The drawing is too large to export as PNG."
+    "pngTooLarge": "The drawing is too large to export as PNG.",
+    "loadFailed": "The drawing couldn't load",
+    "loadFailedHint": "The drawing tool is downloaded with a connection, then it works offline too. Retry once you are back online."
   },
   "scene": {
     "internet": "Internet",

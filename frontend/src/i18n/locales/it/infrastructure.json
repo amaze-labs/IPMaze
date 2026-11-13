@@ -41,7 +41,9 @@
     "pickHostHint": "Qui viene disegnato il suo percorso verso Internet: i suoi cavi, ogni switch lungo la strada, il router, la WAN."
   },
   "canvas": {
-    "pngTooLarge": "Il disegno è troppo grande per l'esportazione in PNG."
+    "pngTooLarge": "Il disegno è troppo grande per l'esportazione in PNG.",
+    "loadFailed": "Impossibile caricare il disegno",
+    "loadFailedHint": "Lo strumento di disegno si scarica con una connessione, poi funziona anche offline. Riprova quando sei di nuovo online."
   },
   "scene": {
     "internet": "Internet",

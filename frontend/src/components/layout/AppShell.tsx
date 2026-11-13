@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import { OfflineBanner } from "./OfflineBanner";
 import { Sidebar } from "./Sidebar";
 import { AuroraBackground } from "@/components/common/AuroraBackground";
+import { ErrorBoundary } from "@/components/common/ErrorBoundary";
 import { GlobalSearchModal } from "@/components/common/GlobalSearchModal";
 import { useTenant } from "@/auth/TenantContext";
 import { useOfflinePrefetch } from "@/lib/offlinePrefetch";
@@ -111,7 +112,9 @@ function AppShellInner() {
               : cn(PAGE_COLUMN, PAGE_TOP, "pb-6 sm:pb-8 md:pb-10")
           }
         >
-          <Outlet />
+          <ErrorBoundary page resetKey={location.key}>
+            <Outlet />
+          </ErrorBoundary>
         </div>
       </main>
 

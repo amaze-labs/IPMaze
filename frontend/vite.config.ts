@@ -1,4 +1,4 @@
-import { defineConfig } from "vite";
+import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import { VitePWA } from "vite-plugin-pwa";
@@ -11,10 +11,54 @@ const srcPath = new URL("./src/", import.meta.url).pathname;
 
 // Excalidraw (the Infrastructure page only) ships its optional pieces as
 // dozens of chunks — Mermaid, KaTeX, ELK, ~60 locales, ~6 MB in all. They go
-// to `assets/x/` and stay OUT of the service worker's precache (globIgnores
-// below), so installing the PWA doesn't download them for every user; the
-// page fetches them over the network when it opens.
+// to `assets/x/`, and only the CORE the drawings need is precached (#382,
+// `canvasCore` below): the rest stays network-only, so installing the PWA
+// doesn't download it for every user.
 const LAZY_ONLY = /\/node_modules\/(@excalidraw|mermaid|katex|cytoscape|elkjs|dagre|@braintree|roughjs|perfect-freehand)/;
+
+// What the canvas loads besides its static imports, captured while drawing
+// the three views and running every export (#382): Excalidraw's `en` locale
+// (it is never given a `langCode`, so its UI is always English) and the
+// font subsetting of the SVG / PNG export (worker, with its main-thread
+// fallback). Each must be found, or the build fails.
+const CANVAS_DYNAMIC = [
+  /@excalidraw\/excalidraw\/dist\/prod\/locales\/en-\w+\.js$/,
+  /@excalidraw\/excalidraw\/dist\/prod\/subset-worker\.chunk\.js$/,
+  /@excalidraw\/excalidraw\/dist\/prod\/subset-shared\.chunk\.js$/,
+];
+// The font the scenes draw with (`FONT` in lib/infra/draw.ts), every
+// unicode-range subset: a fallback font measures text differently and
+// breaks the boxes' sizes.
+const CANVAS_FONTS = "excalidraw/fonts/Excalifont/";
+
+// The files the Infrastructure canvas needs to draw offline (#382), read off
+// the bundle graph — never off file names: the InfraCanvas chunk and the
+// CANVAS_DYNAMIC ones, their static imports, and those chunks' CSS / assets.
+const canvasCore = new Set<string>();
+const canvasCorePlugin: Plugin = {
+  name: "ipmaze-canvas-core",
+  apply: "build",
+  generateBundle(_, bundle) {
+    canvasCore.clear();
+    const chunks = Object.values(bundle).flatMap((c) => (c.type === "chunk" ? [c] : []));
+    const entry = chunks.find((c) => c.name === "InfraCanvas");
+    if (!entry) this.error("canvas core (#382): no InfraCanvas chunk in the bundle");
+    const roots = [entry, ...CANVAS_DYNAMIC.map((re) => {
+      const c = chunks.find((x) => x.facadeModuleId && re.test(x.facadeModuleId));
+      if (!c) this.error(`canvas core (#382): no chunk for ${re}`);
+      return c;
+    })];
+    const walk = (file: string) => {
+      const c = bundle[file];
+      if (canvasCore.has(file) || c?.type !== "chunk") return;
+      canvasCore.add(file);
+      c.viteMetadata?.importedCss.forEach((f) => canvasCore.add(f));
+      c.viteMetadata?.importedAssets.forEach((f) => canvasCore.add(f));
+      c.imports.forEach(walk);
+    };
+    roots.forEach((c) => walk(c.fileName));
+  },
+};
 
 // The SPA's top-level routes (App.tsx), besides `/`: the only paths the
 // service worker answers offline with the app shell (navigateFallbackAllowlist
@@ -45,6 +89,7 @@ export default defineConfig({
   plugins: [
     react(),
     tailwindcss(),
+    canvasCorePlugin,
     VitePWA({
       // "prompt", NOT "autoUpdate" (#137), even though the update is applied
       // without asking: main.tsx answers `onNeedRefresh` with `updateSW(true)`
@@ -72,8 +117,25 @@ export default defineConfig({
         globPatterns: [
           "**/*.{js,mjs,css,html,svg,png,jpg,jpeg,webp,ico,woff2}",
         ],
-        // Excalidraw's chunks and fonts: network-only (see LAZY_ONLY above).
-        globIgnores: ["assets/x/**", "excalidraw/**"],
+        // Excalidraw's chunks and fonts: only the canvas core and its font
+        // are precached (#382). The filter is a transform, not globIgnores:
+        // the core is known only once the bundle is. Workbox has already
+        // dropped anything over maximumFileSizeToCacheInBytes by then, so a
+        // core file missing here fails the build instead of the offline page.
+        manifestTransforms: [
+          async (entries) => {
+            const missing = [...canvasCore].filter((f) => !entries.some((e) => e.url === f));
+            if (!canvasCore.size || missing.length) {
+              throw new Error(`canvas core (#382) not precached: ${missing.join(", ") || "core not computed"}`);
+            }
+            if (!entries.some((e) => e.url.startsWith(CANVAS_FONTS))) {
+              throw new Error(`canvas core (#382): no font under ${CANVAS_FONTS}`);
+            }
+            const keep = (url: string) =>
+              url.startsWith("assets/x/") ? canvasCore.has(url) : !url.startsWith("excalidraw/") || url.startsWith(CANVAS_FONTS);
+            return { manifest: entries.filter((e) => keep(e.url)), warnings: [] };
+          },
+        ],
         // The main chunk is ~2.1 MB (HeroUI + React Aria + i18next, #330);
         // workbox skips anything over its 2 MiB default, and a skipped main
         // chunk means no app offline at all. Raise it with the chunk.

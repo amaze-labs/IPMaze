@@ -13,6 +13,7 @@ import { listSiteVpns } from "@/api/endpoints/siteVpns";
 import { listSites, listSitesOverview, SITES_OVERVIEW_KEY } from "@/api/endpoints/sites";
 import type { HostOverview } from "@/api/schemas";
 import { EmptyState } from "@/components/common/EmptyState";
+import { ErrorBoundary } from "@/components/common/ErrorBoundary";
 import { EntityAutocomplete } from "@/components/common/EntityAutocomplete";
 import { Segmented } from "@/components/common/Segmented";
 import type { ExportKind } from "@/components/infrastructure/InfraCanvas";
@@ -31,8 +32,10 @@ import { usePersistedChoice } from "@/lib/usePersistedChoice";
 import { useTheme } from "@/theme/ThemeContext";
 import { usePageTitle } from "@/lib/pageTitle";
 
-// Excalidraw is ~1 MB: only this page loads it.
-const InfraCanvas = lazy(() => import("@/components/infrastructure/InfraCanvas"));
+// Excalidraw is ~1 MB: only this page loads it. A rejected `lazy` stays
+// rejected, so a retry makes a new one (#382), once `before` has settled.
+const loadCanvas = (before?: Promise<unknown>) =>
+  lazy(() => Promise.resolve(before).then(() => import("@/components/infrastructure/InfraCanvas")));
 
 const VIEWS = ["cabling", "logical", "path", "sheet"] as const;
 type View = (typeof VIEWS)[number];
@@ -78,6 +81,24 @@ export function InfrastructurePage() {
   const [canvasTheme, setCanvasTheme] = usePersistedChoice<CanvasTheme>("ipmaze.infra.canvasTheme", CANVAS_THEME_IDS, "app");
   const canvasDark = canvasTheme === "app" ? isDark : canvasTheme === "dark";
   const narrow = useNarrow();
+  const [InfraCanvas, setInfraCanvas] = useState(loadCanvas);
+  const retryCanvas = () => {
+    // Vite's preloader never asks twice for a stylesheet it has tried, a
+    // failed one included, and Chrome gives a failed link a `sheet` too: so
+    // load the canvas's own CSS (the only one in `assets/x/`, vite.config.ts)
+    // again here, or the canvas would come back unstyled.
+    const relinked = [...document.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"][href*="/assets/x/"]')]
+      .map(
+        (l) =>
+          new Promise<void>((ok, fail) => {
+            const c = l.cloneNode() as HTMLLinkElement;
+            c.onload = () => ok();
+            c.onerror = () => fail(new Error(`Unable to load ${c.href}`));
+            l.replaceWith(c);
+          })
+      );
+    setInfraCanvas(() => loadCanvas(Promise.all(relinked)));
+  };
   const [params, setParams] = useSearchParams();
   // `matrix` was the Switch × VLAN view, replaced by the logical one (#301).
   const rawView = params.get("view") === "matrix" ? "logical" : params.get("view");
@@ -317,17 +338,32 @@ export function InfrastructurePage() {
               description={t("page.pickHostHint")}
             />
           ) : (
-            <Suspense
-              fallback={
-                <div className="flex h-full items-center justify-center">
-                  <Spinner color="accent" size="lg" />
-                </div>
-              }
+            // Offline before the canvas was ever cached (a first visit, a
+            // failed install): say so here, the page around keeps working.
+            <ErrorBoundary
+              resetKey={InfraCanvas}
+              fallback={() => (
+                <EmptyState
+                  className="h-full"
+                  icon={<Share2 size={22} aria-hidden />}
+                  title={t("canvas.loadFailed")}
+                  description={t("canvas.loadFailedHint")}
+                  action={{ label: t("common:actions.retry"), icon: <RefreshCw size={14} />, onClick: retryCanvas }}
+                />
+              )}
             >
-              <div className="absolute inset-0">
-                <InfraCanvas elements={scene?.elements ?? []} dark={canvasDark} fileName={fileName} onReady={onReady} />
-              </div>
-            </Suspense>
+              <Suspense
+                fallback={
+                  <div className="flex h-full items-center justify-center">
+                    <Spinner color="accent" size="lg" />
+                  </div>
+                }
+              >
+                <div className="absolute inset-0">
+                  <InfraCanvas elements={scene?.elements ?? []} dark={canvasDark} fileName={fileName} onReady={onReady} />
+                </div>
+              </Suspense>
+            </ErrorBoundary>
           )}
         </div>
       )}

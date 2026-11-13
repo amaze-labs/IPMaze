@@ -41,7 +41,9 @@
     "pickHostHint": "Hier wird sein Pfad ins Internet gezeichnet: seine Kabel, jeder Switch auf dem Weg, der Router, das WAN."
   },
   "canvas": {
-    "pngTooLarge": "Die Zeichnung ist zu groß für einen PNG-Export."
+    "pngTooLarge": "Die Zeichnung ist zu groß für einen PNG-Export.",
+    "loadFailed": "Die Zeichnung konnte nicht geladen werden",
+    "loadFailedHint": "Das Zeichenwerkzeug wird mit einer Verbindung heruntergeladen und funktioniert danach auch offline. Versuche es erneut, sobald du wieder online bist."
   },
   "scene": {
     "internet": "Internet",

@@ -41,7 +41,9 @@
     "pickHostHint": "O caminho dele até a Internet é desenhado aqui: os cabos, cada switch no caminho, o roteador, a WAN."
   },
   "canvas": {
-    "pngTooLarge": "O desenho é grande demais para exportar como PNG."
+    "pngTooLarge": "O desenho é grande demais para exportar como PNG.",
+    "loadFailed": "Não foi possível carregar o desenho",
+    "loadFailedHint": "A ferramenta de desenho é baixada com uma conexão e depois funciona offline também. Tente de novo quando estiver online."
   },
   "scene": {
     "internet": "Internet",

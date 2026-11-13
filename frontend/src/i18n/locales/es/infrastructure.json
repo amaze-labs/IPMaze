@@ -41,7 +41,9 @@
     "pickHostHint": "Aquí se dibuja su recorrido hasta Internet: sus cables, cada switch del camino, el router, la WAN."
   },
   "canvas": {
-    "pngTooLarge": "El dibujo es demasiado grande para exportarlo como PNG."
+    "pngTooLarge": "El dibujo es demasiado grande para exportarlo como PNG.",
+    "loadFailed": "No se pudo cargar el dibujo",
+    "loadFailedHint": "La herramienta de dibujo se descarga con conexión y después funciona también sin conexión. Vuelve a intentarlo cuando tengas conexión."
   },
   "scene": {
     "internet": "Internet",
