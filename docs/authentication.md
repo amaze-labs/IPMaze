@@ -143,7 +143,12 @@ curl -H "Authorization: Bearer ipmz_…" https://ipmaze.example.com/api/sites
   [API](api.md#workspaces-in-the-api)). It never expires and skips
   two-factor. The list shows when each one was last used (to the minute), so
   a token nothing uses any more can be revoked with confidence; rename and
-  revoke it from the same place. It works in both authentication modes. It
+  revoke it from the same place. A `read-write` token can also be made
+  `read` there without a new token: the same token keeps reading, and every
+  write it attempts is refused from then on. The scope never goes back up.
+  A token that needs to write again is a new token, so a read-only one
+  handed to a script you trust less can't quietly gain write access. It
+  works in both authentication modes. It
   reaches your data, not your account: creating, listing or revoking tokens,
   changing the email or username, the two-factor settings or deleting the
   account need a browser session, and so does administering a workspace

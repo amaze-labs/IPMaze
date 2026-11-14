@@ -3819,8 +3819,18 @@ class UserApiTokenCreate(BaseModel):
 
 
 class UserApiTokenUpdate(BaseModel):
-    """Rename only: a different scope is a new token (#319)."""
-    name: str = Field(min_length=1, max_length=NAME_MAX)
+    """Rename and/or lower the scope (#386). Each field is optional, an
+    omitted one is left as it is. The scope only goes down (`read-write` →
+    `read`); raising it is a new token (#319), refused in the route."""
+    name: Optional[str] = Field(default=None, min_length=1, max_length=NAME_MAX)
+    scope: Optional[str] = None
+
+    @field_validator("scope")
+    @classmethod
+    def _validate_scope(cls, v):
+        if v is not None and v not in API_TOKEN_SCOPES:
+            raise invalid("api_token_scope_invalid", allowed=sorted(API_TOKEN_SCOPES))
+        return v
 
 
 class UserApiTokenRead(BaseModel):

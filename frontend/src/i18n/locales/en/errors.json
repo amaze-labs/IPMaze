@@ -11,6 +11,7 @@
   "ap_uplink_intrinsic": "An access point's uplink is intrinsic — it goes away with the AP",
   "api_token_not_found": "API token not found",
   "api_token_scope_invalid": "scope must be one of {{allowed}}",
+  "api_token_scope_raise": "A token's scope can only be lowered: create a new read-write token instead",
   "api_tokens_browser_only": "API tokens are managed from a browser session, not with an API token",
   "appliance_bond_no_network": "Only host bonds carry a network / IP (appliance ports have none)",
   "appliance_kind_invalid": "kind must be one of {{allowed}}",

@@ -149,6 +149,11 @@
     "createFailed": "Could not create the token.",
     "renameFailed": "Could not rename the token.",
     "revokeFailed": "Could not revoke the token.",
+    "makeReadOnly": "Make {{name}} read-only",
+    "readOnlyTitle": "Make <mono>{{name}}</mono> read-only?",
+    "readOnlyBody": "The token keeps working for reads; every write it makes is refused from now on. Making it read-write again takes a new token.",
+    "readOnlyConfirm": "Make read-only",
+    "readOnlyFailed": "Could not change the token's scope.",
     "scopes": {
       "read": "Read",
       "readWrite": "Read-write"

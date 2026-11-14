@@ -21,6 +21,10 @@ ERRORS: dict[str, tuple[int | None, str]] = {
     "password_change_managed_by_idp": (403, "Password change is disabled (managed by your identity provider)"),
     "old_password_incorrect": (401, "Old password is incorrect"),
     "api_token_not_found": (404, "API token not found"),
+    "api_token_scope_raise": (
+        422,
+        "A token's scope can only be lowered: create a new read-write token instead",
+    ),
     # ---- routers/mfa.py ---------------------------------------------------
     "mfa_managed_by_idp": (403, "Two-factor authentication is managed by your identity provider"),
     "mfa_local_only": (403, "Two-factor authentication is only available for local accounts"),

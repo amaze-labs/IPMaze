@@ -94,15 +94,43 @@ def test_rename_and_revoke(user_client, make_client):
     c = _bearer(make_client, made["token"])
     r = user_client.patch(f"/api/users/me/api-tokens/{made['id']}", json={"name": "new"})
     assert r.status_code == 200 and r.json()["name"] == "new"
-    # Scope is fixed after creation: the field is ignored.
-    r = user_client.patch(
-        f"/api/users/me/api-tokens/{made['id']}", json={"name": "new", "scope": "read"}
-    )
-    assert r.json()["scope"] == "read-write"
+    assert r.json()["scope"] == "read-write"  # a rename leaves the scope
 
     assert user_client.delete(f"/api/users/me/api-tokens/{made['id']}").status_code == 200
     assert c.get("/api/sites").status_code == 401
     assert user_client.get("/api/users/me/api-tokens").json() == []
+
+
+def test_lowering_the_scope_keeps_the_token_and_stops_its_writes(user_client, make_client):
+    made = _create(user_client, "ci")
+    c = _bearer(make_client, made["token"])
+    assert c.post("/api/sites", json=SITE).status_code == 201
+
+    r = user_client.patch(f"/api/users/me/api-tokens/{made['id']}", json={"scope": "read"})
+    assert r.status_code == 200
+    assert r.json()["scope"] == "read" and r.json()["name"] == "ci"
+    # The same token: it still reads, it no longer writes.
+    assert c.get("/api/sites").status_code == 200
+    assert c.post("/api/sites", json={**SITE, "name": "Another"}).status_code == 403
+
+
+def test_raising_the_scope_is_refused_and_changes_nothing(user_client, make_client):
+    made = _create(user_client, "scraper", scope="read")
+    r = user_client.patch(
+        f"/api/users/me/api-tokens/{made['id']}", json={"name": "renamed", "scope": "read-write"}
+    )
+    assert r.status_code == 422 and r.json()["code"] == "api_token_scope_raise"
+    listed = user_client.get("/api/users/me/api-tokens").json()
+    assert listed[0]["scope"] == "read" and listed[0]["name"] == "scraper"
+    c = _bearer(make_client, made["token"])
+    assert c.post("/api/sites", json=SITE).status_code == 403
+
+
+def test_same_scope_and_bad_scope(user_client):
+    made = _create(user_client, "ci", scope="read")
+    url = f"/api/users/me/api-tokens/{made['id']}"
+    assert user_client.patch(url, json={"scope": "read"}).status_code == 200
+    assert user_client.patch(url, json={"scope": "admin"}).status_code == 422
 
 
 def test_revoking_one_leaves_the_others(user_client, make_client):
@@ -166,12 +194,19 @@ def test_audit_carries_the_name_never_the_token(user_client):
     from models import AuditEvent
 
     made = _create(user_client, "backup-cron")
+    user_client.patch(f"/api/users/me/api-tokens/{made['id']}", json={"scope": "read"})
     user_client.delete(f"/api/users/me/api-tokens/{made['id']}")
     with Session(engine) as s:
         rows = s.exec(
             select(AuditEvent).where(AuditEvent.action.like("user.api_token.%"))
         ).all()
-    assert {r.action for r in rows} == {"user.api_token.create", "user.api_token.revoke"}
+    assert {r.action for r in rows} == {
+        "user.api_token.create",
+        "user.api_token.scope",
+        "user.api_token.revoke",
+    }
+    lowered = next(r for r in rows if r.action == "user.api_token.scope")
+    assert "read-write" in str(lowered.model_dump()) and "'read'" in str(lowered.model_dump())
     for r in rows:
         blob = str(r.model_dump())
         assert "backup-cron" in blob and made["token"] not in blob

@@ -3,7 +3,7 @@ import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { format, formatDistanceToNow } from "date-fns";
-import { Check, Pencil, Plus, Trash2, X } from "lucide-react";
+import { Check, Pencil, Plus, ShieldMinus, Trash2, X } from "lucide-react";
 import { Trans, useTranslation } from "react-i18next";
 
 import {
@@ -17,6 +17,7 @@ import {
 import {
   createApiToken,
   listApiTokens,
+  makeApiTokenReadOnly,
   renameApiToken,
   revokeApiToken,
 } from "@/api/endpoints/users";
@@ -51,6 +52,7 @@ export function ApiTokensSection() {
   const [created, setCreated] = useState<ApiTokenCreated | null>(null);
   const [renaming, setRenaming] = useState<{ id: string; name: string } | null>(null);
   const [confirmRevoke, setConfirmRevoke] = useState<ApiToken | null>(null);
+  const [confirmReadOnly, setConfirmReadOnly] = useState<ApiToken | null>(null);
 
   const {
     control,
@@ -99,6 +101,23 @@ export function ApiTokensSection() {
     onError: (err) => {
       setConfirmRevoke(null);
       setError(errText(err, t("apiTokens.revokeFailed")));
+    },
+  });
+
+  // Lowering a read-write token in place (#386): the same token keeps
+  // reading and can no longer write. Never the other way — that is a new
+  // token, so the action exists only on a read-write row.
+  const readOnlyMutation = useMutation({
+    meta: { errorToast: false }, // shown in the section (#287)
+    mutationFn: makeApiTokenReadOnly,
+    onSuccess: () => {
+      setError(null);
+      setConfirmReadOnly(null);
+      void invalidate();
+    },
+    onError: (err) => {
+      setConfirmReadOnly(null);
+      setError(errText(err, t("apiTokens.readOnlyFailed")));
     },
   });
 
@@ -234,6 +253,22 @@ export function ApiTokensSection() {
                       onPress={() => setRenaming({ id: tok.id, name: tok.name })}>
                       <Pencil size={14} />
                     </Button>
+                    {/* Worded, not a bare glyph: a shield says nothing on its own,
+                        and a Tooltip trigger is already a role="button" — a button
+                        nested in it would be two tab stops. On a phone the words
+                        would squeeze the token's name: glyph only there, the
+                        aria-label still says it. */}
+                    {tok.scope === "read-write" && (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="min-w-0 gap-1.5 px-2 font-medium"
+                        aria-label={t("apiTokens.makeReadOnly", { name: tok.name })}
+                        onPress={() => setConfirmReadOnly(tok)}>
+                        <ShieldMinus size={14} className="shrink-0" />
+                        <span className="hidden sm:inline">{t("apiTokens.readOnlyConfirm")}</span>
+                      </Button>
+                    )}
                     <Button
                       isIconOnly
                       size="sm"
@@ -318,6 +353,26 @@ export function ApiTokensSection() {
         variant="danger"
         icon={<Trash2 size={18} strokeWidth={2} />}
         isLoading={revokeMutation.isPending}
+      />
+
+      <ConfirmDialog
+        isOpen={!!confirmReadOnly}
+        onClose={() => setConfirmReadOnly(null)}
+        onConfirm={() => confirmReadOnly && readOnlyMutation.mutate(confirmReadOnly.id)}
+        title={
+          <Trans
+            t={t}
+            i18nKey="apiTokens.readOnlyTitle"
+            values={{ name: confirmReadOnly?.name }}
+            components={{ mono: <span className="font-mono" /> }}
+          />
+        }
+        description={t("apiTokens.readOnlyBody")}
+        confirmLabel={t("apiTokens.readOnlyConfirm")}
+        cancelLabel={t("common:actions.cancel")}
+        variant="warning"
+        icon={<ShieldMinus size={18} strokeWidth={2} />}
+        isLoading={readOnlyMutation.isPending}
       />
     </ModalSection>
   );

@@ -149,6 +149,11 @@
     "createFailed": "No se pudo crear el token.",
     "renameFailed": "No se pudo renombrar el token.",
     "revokeFailed": "No se pudo revocar el token.",
+    "makeReadOnly": "Hacer {{name}} de solo lectura",
+    "readOnlyTitle": "¿Hacer <mono>{{name}}</mono> de solo lectura?",
+    "readOnlyBody": "El token sigue funcionando para leer; desde ahora se rechaza toda escritura. Para volver a lectura y escritura hace falta un token nuevo.",
+    "readOnlyConfirm": "Hacer de solo lectura",
+    "readOnlyFailed": "No se pudo cambiar el alcance del token.",
     "scopes": {
       "read": "Lectura",
       "readWrite": "Lectura y escritura"

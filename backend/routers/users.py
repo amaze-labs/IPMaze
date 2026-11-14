@@ -7,6 +7,7 @@ from sqlmodel import Session, select
 
 from api_errors import api_error
 from models import (
+    API_TOKEN_SCOPE_READ,
     User,
     UserRead,
     UserUpdate,
@@ -630,18 +631,35 @@ def rename_my_api_token(
     session: Session = Depends(get_session),
     user_data: dict = Depends(verify_jwt),
 ):
-    """Rename a token. Its scope is fixed: a different one is a new token."""
+    """Rename a token and/or lower its scope from `read-write` to `read`
+    (#386), the token itself unchanged: its next write is a 403. The scope
+    never goes up — a read-only token may sit somewhere trusted less because
+    it couldn't write — so `read` → `read-write` is a 422: mint a new token."""
     require_browser_session(http_request, _TOKEN_SESSION_ONLY)
     tok = _my_token(session, user_data["user_id"], token_id)
-    old_name, tok.name = tok.name, body.name
+    # Refuse before touching anything, so a refused raise renames nothing.
+    lowering = body.scope is not None and body.scope != tok.scope
+    if lowering and body.scope != API_TOKEN_SCOPE_READ:
+        raise api_error("api_token_scope_raise")
+    if body.name is not None:
+        old_name, tok.name = tok.name, body.name
+        _audit_account(
+            http_request, session,
+            action="user.api_token.rename",
+            actor_user_id=user_data["user_id"],
+            actor_label=user_data["username"],
+            metadata={"name": tok.name, "previous_name": old_name},
+        )
+    if lowering:
+        old_scope, tok.scope = tok.scope, body.scope
+        _audit_account(
+            http_request, session,
+            action="user.api_token.scope",
+            actor_user_id=user_data["user_id"],
+            actor_label=user_data["username"],
+            metadata={"name": tok.name, "scope": tok.scope, "previous_scope": old_scope},
+        )
     session.add(tok)
-    _audit_account(
-        http_request, session,
-        action="user.api_token.rename",
-        actor_user_id=user_data["user_id"],
-        actor_label=user_data["username"],
-        metadata={"name": tok.name, "previous_name": old_name},
-    )
     session.commit()
     session.refresh(tok)
     return _token_read(tok)

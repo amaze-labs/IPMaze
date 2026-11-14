@@ -75,6 +75,16 @@ export async function renameApiToken(id: string, name: string): Promise<ApiToken
   return ApiTokenSchema.parse(data);
 }
 
+// The scope only goes down (#386): `read-write` → `read`, same token.
+// Raising it is a new token; the API refuses it (`api_token_scope_raise`).
+export async function makeApiTokenReadOnly(id: string): Promise<ApiToken> {
+  const data = await apiFetch<unknown>(`/api/users/me/api-tokens/${id}`, {
+    method: "PATCH",
+    json: { scope: "read" },
+  });
+  return ApiTokenSchema.parse(data);
+}
+
 export async function revokeApiToken(id: string): Promise<void> {
   await apiFetch(`/api/users/me/api-tokens/${id}`, { method: "DELETE" });
 }

@@ -149,6 +149,11 @@
     "createFailed": "Das Token konnte nicht erstellt werden.",
     "renameFailed": "Das Token konnte nicht umbenannt werden.",
     "revokeFailed": "Das Token konnte nicht widerrufen werden.",
+    "makeReadOnly": "{{name}} schreibgeschützt machen",
+    "readOnlyTitle": "<mono>{{name}}</mono> schreibgeschützt machen?",
+    "readOnlyBody": "Das Token funktioniert weiter zum Lesen; jeder Schreibzugriff wird ab jetzt abgelehnt. Für Lesen und Schreiben braucht es danach ein neues Token.",
+    "readOnlyConfirm": "Schreibgeschützt machen",
+    "readOnlyFailed": "Der Scope des Tokens konnte nicht geändert werden.",
     "scopes": {
       "read": "Lesen",
       "readWrite": "Lesen & Schreiben"
