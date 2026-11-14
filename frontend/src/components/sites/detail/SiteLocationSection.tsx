@@ -6,7 +6,7 @@ import type { Site } from "@/api/schemas";
 import { CopyableValue } from "@/components/common/CopyableValue";
 import { Section, tableHead } from "@/components/common/Section";
 
-// MiniMap is code-split: react-leaflet + leaflet (+ their CSS) only ship
+// MiniMap is code-split: leaflet + MapLibre (+ their CSS) only ship
 // once a page that mounts a map renders.
 const MiniMap = lazy(() =>
   import("@/components/map/MiniMap").then((m) => ({ default: m.MiniMap }))

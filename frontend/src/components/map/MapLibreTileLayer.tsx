@@ -1,6 +1,7 @@
 import { useEffect } from "react";
-import { useMap } from "react-leaflet";
 import L from "leaflet";
+
+import { useLeafletMap } from "./leaflet";
 import { setWorkerUrl } from "maplibre-gl";
 // Side-effect import: registers `L.maplibreGL` and augments the `leaflet`
 // module types with the MaplibreGL layer class.
@@ -34,7 +35,7 @@ interface MapLibreTileLayerProps {
  * and glyph caches behind, and a remount is cheap for a map this small.
  */
 export function MapLibreTileLayer({ styleUrl }: MapLibreTileLayerProps) {
-  const map = useMap();
+  const map = useLeafletMap();
 
   useEffect(() => {
     // MapLibre draws its own attribution control; ours is a static overlay

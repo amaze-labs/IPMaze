@@ -17,7 +17,6 @@
  * Lazy-loaded (Leaflet + MapLibre), like MiniMap.
  */
 import { Fragment, useEffect, useMemo, useState } from "react";
-import { MapContainer, Marker, Polyline } from "react-leaflet";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { useNavigate } from "react-router-dom";
@@ -26,6 +25,7 @@ import { useTranslation } from "react-i18next";
 
 import { DARK_STYLE, LIGHT_STYLE, MapAttribution } from "@/components/map/MiniMap";
 import { MapLibreTileLayer } from "@/components/map/MapLibreTileLayer";
+import { LeafletMap, LeafletMarker, LeafletPolyline } from "@/components/map/leaflet";
 import { eyebrow } from "@/components/common/Section";
 import { useTheme } from "@/theme/ThemeContext";
 import { cn } from "@/lib/utils";
@@ -383,18 +383,16 @@ export function HomeMap({ sites, vpns, overlays, hosts }: HomeMapProps) {
 
   return (
     <div className="relative isolate z-0 h-full w-full">
-      <MapContainer
-        ref={setMap}
+      <LeafletMap
+        onMap={setMap}
         center={[sites[0]?.lat ?? 0, sites[0]?.lon ?? 0]}
         zoom={4}
-        zoomControl={false}
-        scrollWheelZoom={false}
-        attributionControl={false}
+        options={{ zoomControl: false, scrollWheelZoom: false, attributionControl: false }}
         className="h-full w-full"
       >
         <MapLibreTileLayer styleUrl={isDark ? DARK_STYLE : LIGHT_STYLE} />
         {overlayLines.map((j) => (
-          <Polyline
+          <LeafletPolyline
             key={`o-${j.key}`}
             positions={j.pts}
             pathOptions={{ className: "stroke-default-500", weight: 2, dashArray: "6 6", interactive: false }}
@@ -402,7 +400,7 @@ export function HomeMap({ sites, vpns, overlays, hosts }: HomeMapProps) {
         ))}
         {vpnLines.map((j) => {
           // The label sits halfway along the line, where the collision check put it.
-          const mid: L.LatLngExpression = j.midLatLng;
+          const mid = j.midLatLng;
           const kind = vpnLabel(j.links.length === 1 ? (j.links[0].label ?? "") : "", j.links.length === 1 ? j.px : 0, j.mid);
           const full = kind === "full";
           const tip = j.links
@@ -410,9 +408,9 @@ export function HomeMap({ sites, vpns, overlays, hosts }: HomeMapProps) {
             .join("\n");
           return (
             <Fragment key={`v-${j.key}`}>
-              <Polyline positions={j.pts} pathOptions={{ className: "stroke-default-500", weight: 2, interactive: false }} />
+              <LeafletPolyline positions={j.pts} pathOptions={{ className: "stroke-default-500", weight: 2, interactive: false }} />
               {kind && (
-                <Marker
+                <LeafletMarker
                   // `interactive` and `title` are read only when a marker is made: a
                   // label that flips between full and short is a new marker.
                   key={kind}
@@ -432,27 +430,27 @@ export function HomeMap({ sites, vpns, overlays, hosts }: HomeMapProps) {
           if (n.members.length === 1) {
             const s = n.members[0];
             return (
-              <Marker
+              <LeafletMarker
                 key={n.key}
                 position={[s.lat, s.lon]}
                 icon={pinIcon(s, side)}
                 title={s.name}
                 alt={s.name}
-                eventHandlers={{ click: () => navigate(`/sites/${s.id}`) }}
+                onClick={() => navigate(`/sites/${s.id}`)}
               />
             );
           }
           return (
-            <Marker
+            <LeafletMarker
               key={n.key}
               position={[n.lat, n.lon]}
               icon={groupIcon(n.members, side)}
               title={n.members.map((s) => nameOf(s) + siteCounts(s)).join("\n")}
-              eventHandlers={{ click: () => map && fitSites(map, n.members, true) }}
+              onClick={() => map && fitSites(map, n.members, true)}
             />
           );
         })}
-      </MapContainer>
+      </LeafletMap>
 
       <div className={cn("absolute left-3 top-3 z-[3] max-w-[min(260px,calc(100%-4rem))] rounded-2xl border border-foreground/[0.08] bg-content1/90 px-3.5 py-2.5 shadow-md backdrop-blur")}>
         <p className={eyebrow}>{t("map.yourNetwork")}</p>

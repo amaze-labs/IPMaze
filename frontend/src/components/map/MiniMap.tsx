@@ -1,10 +1,10 @@
 import { useEffect, useMemo } from "react";
-import { MapContainer, Marker, useMap } from "react-leaflet";
 import L from "leaflet";
 // Leaflet's CSS lives in the lazy MiniMap chunk so it doesn't ship to
 // users who never open a page that mounts the map.
 import "leaflet/dist/leaflet.css";
 
+import { LeafletMap, LeafletMarker, useLeafletMap } from "./leaflet";
 import { MapLibreTileLayer } from "./MapLibreTileLayer";
 
 import { useTheme } from "@/theme/ThemeContext";
@@ -53,7 +53,7 @@ export const DARK_STYLE = "https://tiles.openfreemap.org/styles/dark";
 
 /**
  * Recenters the Leaflet map whenever the lat/lng/zoom props change.
- * MapContainer's `center` and `zoom` are only honored on first render.
+ * LeafletMap's `center` and `zoom` are only honored on first render.
  */
 function MapRecenterer({
   latitude,
@@ -64,7 +64,7 @@ function MapRecenterer({
   longitude: number;
   zoom: number;
 }) {
-  const map = useMap();
+  const map = useLeafletMap();
   useEffect(() => {
     map.setView([latitude, longitude], zoom, { animate: true });
   }, [map, latitude, longitude, zoom]);
@@ -92,15 +92,17 @@ export function MiniMap({
 
   return (
     <div className="relative z-0 isolate h-full w-full">
-      <MapContainer
+      <LeafletMap
         center={[latitude, longitude]}
         zoom={zoom}
-        zoomControl={false}
-        dragging={false}
-        doubleClickZoom={false}
-        scrollWheelZoom={false}
-        touchZoom={false}
-        attributionControl={false}
+        options={{
+          zoomControl: false,
+          dragging: false,
+          doubleClickZoom: false,
+          scrollWheelZoom: false,
+          touchZoom: false,
+          attributionControl: false,
+        }}
         className="h-full w-full"
       >
         {/* OpenFreeMap vector tiles: no API key, commercial use allowed, and
@@ -108,8 +110,8 @@ export function MiniMap({
             filter hack needed to follow the theme. */}
         <MapLibreTileLayer styleUrl={isDark ? DARK_STYLE : LIGHT_STYLE} />
         <MapRecenterer latitude={latitude} longitude={longitude} zoom={zoom} />
-        <Marker position={[latitude, longitude]} icon={icon} />
-      </MapContainer>
+        <LeafletMarker position={[latitude, longitude]} icon={icon} />
+      </LeafletMap>
       {/* attributionControl is off on both Leaflet and MapLibre, so the
           credit is rendered here instead — bottom-LEFT, because the site
           card floats its public-address chip at bottom-right. The z-index

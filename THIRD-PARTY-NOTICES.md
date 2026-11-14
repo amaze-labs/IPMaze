@@ -10,8 +10,7 @@ the speedtest agent's `Dockerfile`).
 Every component is under a permissive licence (MIT, ISC, BSD-2-Clause,
 BSD-3-Clause, Apache-2.0, 0BSD, Zlib, PSF-2.0, CC0-1.0, Unlicense), a weak
 copyleft one (MPL-2.0, LGPL-3.0) or, for fonts, the SIL Open Font License 1.1
-— all compatible with the AGPLv3 — with one exception, `react-leaflet`, see
-[below](#react-leaflet-and-the-hippocratic-licence).
+— all compatible with the AGPLv3.
 
 ## `ipmaze` image — the web app, shipped to the browser
 
@@ -51,7 +50,6 @@ The direct dependencies of `frontend/package.json`:
 | `i18next`, `react-i18next` | MIT | © 2011 – present i18next |
 | `@excalidraw/excalidraw` | MIT | © 2020 Excalidraw |
 | `leaflet` | BSD-2-Clause | © 2010 – 2023 Volodymyr Agafonkin, © 2010 – 2011 CloudMade |
-| `react-leaflet` (with `@react-leaflet/core`) | **Hippocratic-2.1** | © 2020 Paul Le Cam and contributors |
 | `maplibre-gl` | BSD-3-Clause | © 2023 MapLibre contributors (and Mapbox for the code it forked) |
 | `@maplibre/maplibre-gl-leaflet` | ISC | © 2021 MapLibre contributors |
 | `recharts` | MIT | © 2015 – present recharts |
@@ -70,16 +68,10 @@ Apache-2.0 they include `tslib` (0BSD), `pako` (MIT and Zlib),
 package's licence text is in its folder under `node_modules/`, and its
 licence field in `frontend/package-lock.json`.
 
-### react-leaflet and the Hippocratic licence
-
-`react-leaflet` and `@react-leaflet/core` are licensed under the
-[Hippocratic License 2.1](https://firstdonoharm.dev/version/2/1/license/), an
-"ethical source" licence: it allows use, modification and redistribution on
-condition that the software is used consistently with human rights laws and
-principles, with disputes on that point settled by public arbitration. Those
-conditions are not in the AGPL, and the AGPL forbids adding restrictions, so
-this licence is not considered compatible with it. Whoever uses or
-redistributes IPMaze also takes on those terms for these two packages.
+The maps use Leaflet directly, through a few bindings of our own
+(`frontend/src/components/map/leaflet.tsx`), and not `react-leaflet`: that
+package is under the Hippocratic License 2.1, whose conditions on use the
+AGPL does not allow adding.
 
 ### Map data
 
