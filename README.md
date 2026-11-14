@@ -107,7 +107,7 @@ You can run, modify and self-host it freely. The AGPL's network clause means tha
 if you offer a modified IPMaze to others over a network, as a hosted or managed
 service, you must also offer those users the source of your modified version.
 
-The integrations' images bundle third-party tools under their own licences:
-the speedtest agent ships `librespeed-cli` (LGPL-3.0) and, only if you ask
-for it, downloads Ookla's CLI under Ookla's terms — see its
-[README](integrations/speedtest/README.md#two-engines).
+Bundled third-party components — the libraries and fonts of the web app, the
+API's Python packages, the integrations' tools (the speedtest agent ships
+`librespeed-cli`, LGPL-3.0, and downloads Ookla's CLI only if you ask for it)
+— keep their own licences: see [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).

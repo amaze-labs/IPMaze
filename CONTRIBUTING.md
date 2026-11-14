@@ -86,3 +86,9 @@ the last commit (`Closes #12`).
 The project is under the [GNU Affero General Public License v3.0 or later](LICENSE).
 By opening a pull request you agree that your contribution is licensed under
 those same terms — there is no CLA and no copyright assignment.
+
+Third-party components the images ship are listed in
+[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md). Before adding a runtime
+dependency, a font or a bundled tool, check its licence is AGPLv3-compatible,
+and add it there when it is a direct dependency or brings a licence the file
+doesn't list yet.
