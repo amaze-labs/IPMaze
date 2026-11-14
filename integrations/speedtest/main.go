@@ -1,9 +1,14 @@
 package main
 
 import (
+	"archive/tar"
 	"bytes"
+	"compress/gzip"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -13,10 +18,42 @@ import (
 	"os"
 	"os/exec"
 	"os/signal"
+	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"syscall"
 	"time"
+)
+
+// The Ookla speedtest CLI is closed-source and licensed by Ookla for
+// personal, non-commercial use. This image does NOT ship it: the agent
+// downloads it from Ookla, on the operator's machine, the first time it
+// runs — and only once the operator has accepted Ookla's terms by setting
+// AGENT_ACCEPT_OOKLA_LICENSE=true. The archive is pinned by version and
+// SHA-256; regenerate the checksums when bumping ooklaVersion:
+//
+//	curl -sSL https://install.speedtest.net/app/cli/ookla-speedtest-${V}-linux-x86_64.tgz  | sha256sum
+//	curl -sSL https://install.speedtest.net/app/cli/ookla-speedtest-${V}-linux-aarch64.tgz | sha256sum
+const ooklaVersion = "1.2.0"
+
+var ooklaArchives = map[string]struct{ arch, sha256 string }{
+	"amd64": {"x86_64", "5690596c54ff9bed63fa3732f818a05dbc2db19ad36ed68f21ca5f64d5cfeeb7"},
+	"arm64": {"aarch64", "3953d231da3783e2bf8904b6dd72767c5c6e533e163d3742fd0437affa431bd3"},
+}
+
+// What the operator accepts with AGENT_ACCEPT_OOKLA_LICENSE=true.
+var ooklaTerms = []string{
+	"https://www.speedtest.net/about/eula",
+	"https://www.speedtest.net/about/terms",
+	"https://www.speedtest.net/about/privacy",
+}
+
+// Caps on what the download may weigh: the 1.2.0 archive is ~1 MB and
+// the binary ~2.5 MB.
+const (
+	maxOoklaArchiveBytes = 32 << 20
+	maxOoklaBinaryBytes  = 64 << 20
 )
 
 var (
@@ -30,6 +67,10 @@ var (
 	speedtestServerID       string
 	publicIPURL             string
 	reportPublicIP          bool
+	ooklaDir                string
+
+	// Path of the downloaded CLI, set once the download succeeded.
+	speedtestBin string
 )
 
 func mustEnv(key string) string {
@@ -105,6 +146,143 @@ func loadConfig() {
 	speedtestServerID = envOr("AGENT_SPEEDTEST_SERVER_ID", "")
 	publicIPURL = envOr("AGENT_PUBLIC_IP_URL", "https://api.ipify.org?format=json")
 	reportPublicIP = envBool("AGENT_REPORT_PUBLIC_IP", true)
+	ooklaDir = envOr("AGENT_OOKLA_DIR", defaultOoklaDir())
+
+	if !licenseAccepted(os.Getenv("AGENT_ACCEPT_OOKLA_LICENSE")) {
+		slog.Error("the Ookla speedtest CLI is not accepted: it is Ookla's "+
+			"software, licensed for personal, non-commercial use, and this "+
+			"agent downloads it from Ookla only once you accept its terms. "+
+			"Read them, then set AGENT_ACCEPT_OOKLA_LICENSE=true",
+			"key", "AGENT_ACCEPT_OOKLA_LICENSE", "terms", strings.Join(ooklaTerms, " "))
+		os.Exit(2)
+	}
+}
+
+// licenseAccepted is true only for an explicit yes: anything else,
+// a typo included, is not an acceptance.
+func licenseAccepted(v string) bool {
+	switch strings.ToLower(strings.TrimSpace(v)) {
+	case "true", "yes", "1":
+		return true
+	}
+	return false
+}
+
+func defaultOoklaDir() string {
+	if home, err := os.UserHomeDir(); err == nil && home != "" {
+		return filepath.Join(home, ".ookla")
+	}
+	return filepath.Join(os.TempDir(), "ookla")
+}
+
+// ensureSpeedtest returns the path of the Ookla CLI, downloading it from
+// Ookla on the first call. A container restart keeps the file; a new
+// container (a new image) downloads its own pinned version again.
+func ensureSpeedtest(ctx context.Context) (string, error) {
+	if speedtestBin != "" {
+		return speedtestBin, nil
+	}
+	a, ok := ooklaArchives[runtime.GOARCH]
+	if !ok {
+		return "", fmt.Errorf("no Ookla speedtest CLI for architecture %s", runtime.GOARCH)
+	}
+	dest := filepath.Join(ooklaDir, "speedtest-"+ooklaVersion)
+	if fi, err := os.Stat(dest); err == nil && fi.Mode().IsRegular() {
+		speedtestBin = dest
+		return dest, nil
+	}
+	url := fmt.Sprintf("https://install.speedtest.net/app/cli/ookla-speedtest-%s-linux-%s.tgz", ooklaVersion, a.arch)
+	slog.Info("downloading the Ookla speedtest CLI from Ookla", "url", url)
+	archive, err := download(ctx, url, maxOoklaArchiveBytes)
+	if err != nil {
+		return "", fmt.Errorf("Ookla CLI download failed: %w", err)
+	}
+	if err := checkSHA256(archive, a.sha256); err != nil {
+		return "", err
+	}
+	if err := os.MkdirAll(ooklaDir, 0o755); err != nil {
+		return "", err
+	}
+	if err := extractSpeedtest(bytes.NewReader(archive), dest); err != nil {
+		return "", err
+	}
+	speedtestBin = dest
+	return dest, nil
+}
+
+func download(ctx context.Context, url string, limit int64) ([]byte, error) {
+	cctx, cancel := context.WithTimeout(ctx, time.Duration(speedtestTimeoutSeconds)*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(cctx, http.MethodGet, url, nil)
+	if err != nil {
+		return nil, err
+	}
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("HTTP %d", resp.StatusCode)
+	}
+	body, err := io.ReadAll(io.LimitReader(resp.Body, limit+1))
+	if err != nil {
+		return nil, err
+	}
+	if int64(len(body)) > limit {
+		return nil, fmt.Errorf("larger than %d bytes", limit)
+	}
+	return body, nil
+}
+
+func checkSHA256(data []byte, want string) error {
+	sum := sha256.Sum256(data)
+	if got := hex.EncodeToString(sum[:]); got != want {
+		return fmt.Errorf("Ookla CLI archive checksum mismatch: got %s, want %s", got, want)
+	}
+	return nil
+}
+
+// extractSpeedtest writes the archive's top-level `speedtest` file, and
+// nothing else, to dest (through a temporary file, so a half-written
+// binary is never left at dest).
+func extractSpeedtest(r io.Reader, dest string) error {
+	gz, err := gzip.NewReader(r)
+	if err != nil {
+		return err
+	}
+	defer gz.Close()
+	tr := tar.NewReader(gz)
+	for {
+		h, err := tr.Next()
+		if errors.Is(err, io.EOF) {
+			return errors.New("no speedtest binary in the Ookla archive")
+		}
+		if err != nil {
+			return err
+		}
+		if h.Typeflag != tar.TypeReg || filepath.Clean(h.Name) != "speedtest" {
+			continue
+		}
+		if h.Size > maxOoklaBinaryBytes {
+			return fmt.Errorf("speedtest binary larger than %d bytes", maxOoklaBinaryBytes)
+		}
+		tmp, err := os.CreateTemp(filepath.Dir(dest), ".speedtest-*")
+		if err != nil {
+			return err
+		}
+		_, copyErr := io.Copy(tmp, io.LimitReader(tr, maxOoklaBinaryBytes))
+		closeErr := tmp.Close()
+		if err := errors.Join(copyErr, closeErr, os.Chmod(tmp.Name(), 0o755)); err != nil {
+			os.Remove(tmp.Name())
+			return err
+		}
+		if err := os.Rename(tmp.Name(), dest); err != nil {
+			os.Remove(tmp.Name())
+			return err
+		}
+		return nil
+	}
 }
 
 // Hard cap on any HTTP response body the agent reads. Both peers
@@ -167,6 +345,12 @@ func toMbps(bytesPerSec float64) float64 {
 }
 
 func runSpeedtest(ctx context.Context) (*speedtestResult, error) {
+	bin, err := ensureSpeedtest(ctx)
+	if err != nil {
+		return nil, err
+	}
+	// The operator accepted Ookla's terms with AGENT_ACCEPT_OOKLA_LICENSE
+	// (loadConfig exits otherwise); these flags pass that acceptance on.
 	args := []string{"--accept-license", "--accept-gdpr", "-f", "json"}
 	if speedtestServerID != "" {
 		args = append(args, "-s", speedtestServerID)
@@ -174,7 +358,7 @@ func runSpeedtest(ctx context.Context) (*speedtestResult, error) {
 	slog.Info("running speedtest CLI", "args", args)
 	cctx, cancel := context.WithTimeout(ctx, time.Duration(speedtestTimeoutSeconds)*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(cctx, "speedtest", args...)
+	cmd := exec.CommandContext(cctx, bin, args...)
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &stdout
 	cmd.Stderr = &stderr

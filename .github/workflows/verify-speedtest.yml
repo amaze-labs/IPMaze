@@ -1,9 +1,10 @@
 name: Verify speedtest agent
 
 # Publishes nothing (build-speedtest-test.yml does that, manually). This proves
-# the Go agent still vets and that its image still builds — including the
-# pinned Ookla CLI download, whose checksum is the thing most likely to break
-# on a version bump.
+# the Go agent still vets and passes its tests, and that its image still
+# builds and starts. The Ookla CLI is not in the image (the agent downloads it
+# at runtime, once the operator accepts Ookla's terms), so a version bump's
+# checksum is checked by running the agent, not here.
 on:
   pull_request:
     paths:
@@ -34,7 +35,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Vet
+      - name: Vet and test
         # Run inside the SAME toolchain image the Dockerfile builds with, read
         # from its builder stage, so the Go version is pinned by the
         # Dockerfile alone (a hard-coded copy here drifted, #279) rather than
@@ -44,8 +45,9 @@ jobs:
           set -eu
           image=$(sed -n 's/^FROM .*\(golang:[^ ]*\) AS builder$/\1/p' integrations/speedtest/Dockerfile)
           [ -n "$image" ] || { echo "::error::no golang builder image in integrations/speedtest/Dockerfile"; exit 1; }
-          echo "Vetting with ${image}"
-          docker run --rm -v "$PWD/integrations/speedtest:/src" -w /src "$image" go vet ./...
+          echo "Vetting and testing with ${image}"
+          docker run --rm -v "$PWD/integrations/speedtest:/src" -w /src "$image" \
+            sh -c 'go vet ./... && go test ./...'
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
@@ -80,4 +82,24 @@ jobs:
           case "$output" in
             *IPMAZE_URL*) echo "Agent starts and reports its requirements." ;;
             *) echo "::error::config error did not mention IPMAZE_URL"; exit 1 ;;
+          esac
+
+      - name: Smoke-test the Ookla licence gate
+        # Configured but without AGENT_ACCEPT_OOKLA_LICENSE, the agent must
+        # refuse to download or run Ookla's CLI: exit code 2, the variable
+        # named. Nothing is fetched from Ookla here.
+        run: |
+          set +e
+          output=$(docker run --rm -e IPMAZE_URL=https://ipmaze.example.com \
+            -e IPMAZE_SITE_ID=00000000-0000-0000-0000-000000000000 \
+            -e IPMAZE_TOKEN=ipmz_ci ipmaze-speedtest:ci 2>&1)
+          status=$?
+          echo "$output"
+          if [ "$status" -ne 2 ]; then
+            echo "::error::expected exit code 2 without the Ookla licence accepted, got $status"
+            exit 1
+          fi
+          case "$output" in
+            *AGENT_ACCEPT_OOKLA_LICENSE*) echo "The agent waits for the operator's acceptance." ;;
+            *) echo "::error::licence refusal did not name AGENT_ACCEPT_OOKLA_LICENSE"; exit 1 ;;
           esac
