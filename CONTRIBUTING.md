@@ -80,3 +80,9 @@ its number.
 
 One concern per commit. Reference the issue (`Refs #12`), and close it from
 the last commit (`Closes #12`).
+
+## Licensing
+
+The project is under the [GNU Affero General Public License v3.0 or later](LICENSE).
+By opening a pull request you agree that your contribution is licensed under
+those same terms — there is no CLA and no copyright assignment.

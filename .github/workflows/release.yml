@@ -176,6 +176,7 @@ jobs:
           # page shows the README, and visibility / access follow the repo.
           labels: |
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.licenses=AGPL-3.0-or-later
             org.opencontainers.image.version=${{ needs.version.outputs.version }}
             org.opencontainers.image.revision=${{ github.sha }}
           # Attestations would show up as extra `unknown/unknown` entries in
@@ -268,6 +269,7 @@ jobs:
             # it the same way.
             if docker buildx imagetools create \
                  --annotation "index:org.opencontainers.image.source=${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}" \
+                 --annotation "index:org.opencontainers.image.licenses=AGPL-3.0-or-later" \
                  --tag "${IMAGE}:${VERSION}" --tag "${IMAGE}:latest" $sources; then
               echo "Published ${IMAGE}:${VERSION} on attempt ${attempt}."
               docker buildx imagetools inspect "${IMAGE}:${VERSION}"

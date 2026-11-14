@@ -98,4 +98,16 @@ with an API token. None is needed: the app is complete without them.
 
 ## License
 
-No license has been declared yet.
+Copyright © 2026 Amaze Labs
+
+IPMaze is free software, licensed under the **GNU Affero General Public License
+v3.0 or later**; see [LICENSE](LICENSE).
+
+You can run, modify and self-host it freely. The AGPL's network clause means that
+if you offer a modified IPMaze to others over a network, as a hosted or managed
+service, you must also offer those users the source of your modified version.
+
+The integrations' images bundle third-party tools under their own licences:
+the speedtest agent ships `librespeed-cli` (LGPL-3.0) and, only if you ask
+for it, downloads Ookla's CLI under Ookla's terms — see its
+[README](integrations/speedtest/README.md#two-engines).
