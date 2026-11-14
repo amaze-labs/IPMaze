@@ -36,6 +36,16 @@ import { useBodyScrollLock } from "@/lib/useBodyScrollLock";
 import { useAuth } from "@/auth/AuthContext";
 import { getAppVersion } from "@/api/endpoints/auth";
 import { getNavLinks } from "@/api/endpoints/ui";
+import { listSites } from "@/api/endpoints/sites";
+import { listNetworks } from "@/api/endpoints/networks";
+import { listHosts } from "@/api/endpoints/hosts";
+import { listAppliances } from "@/api/endpoints/appliances";
+import { listVips } from "@/api/endpoints/vips";
+import { listClusters } from "@/api/endpoints/clusters";
+import { listWifis } from "@/api/endpoints/wifis";
+import { listLabels } from "@/api/endpoints/labels";
+import { locale } from "@/i18n";
+import { isMeshNetwork } from "@/lib/networks";
 import { SearchTrigger } from "@/components/common/SearchTrigger";
 import { SettingsModal } from "./SettingsModal";
 import { TenantSwitcher } from "./TenantSwitcher";
@@ -58,9 +68,11 @@ import { CreateTenantModal } from "./CreateTenantModal";
  * Sites and Labels have no site scope: Labels are not site-bound, and
  * the site list is where you go to pick a different one.
  */
+type NavEntity = "sites" | "networks" | "hosts" | "appliances" | "vips" | "clusters" | "wifi" | "labels" | "infrastructure";
+
 const NAV_ITEMS: {
   path: string;
-  entity: "sites" | "networks" | "hosts" | "appliances" | "vips" | "clusters" | "wifi" | "labels" | "infrastructure";
+  entity: NavEntity;
   icon: LucideIcon;
   siteScope?: "mirror" | "handoff";
 }[] = [
@@ -84,6 +96,39 @@ const NAV_ITEMS: {
     siteScope: "handoff",
   },
 ];
+
+/**
+ * How many of each collection the workspace holds (#385), for the count
+ * beside each Inventory entry. Read off the lists the pages and the search
+ * already query, under the same keys, so the sidebar adds no endpoint, every
+ * write that invalidates a list updates its count, and the offline copy
+ * (filled by `lib/offlinePrefetch.ts`) answers it too. Whole workspace,
+ * never narrowed by the `?site=` scope the links carry. An entry with no
+ * data yet (loading, failed) has no count, so a `0` never flashes before
+ * the real number; Infrastructure is a view, not a collection.
+ */
+function useNavCounts(): Partial<Record<NavEntity, number>> {
+  const sites = useQuery({ queryKey: ["sites"], queryFn: listSites });
+  const networks = useQuery({ queryKey: ["networks"], queryFn: listNetworks });
+  const hosts = useQuery({ queryKey: ["hosts"], queryFn: listHosts });
+  const appliances = useQuery({ queryKey: ["appliances"], queryFn: listAppliances });
+  const vips = useQuery({ queryKey: ["vips"], queryFn: listVips });
+  const clusters = useQuery({ queryKey: ["clusters"], queryFn: listClusters });
+  const wifis = useQuery({ queryKey: ["wifis"], queryFn: listWifis });
+  const labels = useQuery({ queryKey: ["labels"], queryFn: listLabels });
+  return {
+    sites: sites.data?.length,
+    // A mesh VPN's range (#343) is not a site network: the Home's counter
+    // leaves it out, and so does this one.
+    networks: networks.data?.filter((n) => !isMeshNetwork(n)).length,
+    hosts: hosts.data?.length,
+    appliances: appliances.data?.length,
+    vips: vips.data?.length,
+    clusters: clusters.data?.length,
+    wifi: wifis.data?.length,
+    labels: labels.data?.length,
+  };
+}
 
 /** Pages that mirror `?site=` — see `siteScope` above. */
 const MIRROR_PATHS = new Set(
@@ -119,10 +164,13 @@ function NavRowContent({
   isActive,
   icon: Icon,
   label,
+  count,
 }: {
   isActive: boolean;
   icon: LucideIcon;
   label: string;
+  /** How many the workspace holds; omitted = no count drawn. */
+  count?: number;
 }) {
   return (
     <>
@@ -139,6 +187,16 @@ function NavRowContent({
         className={isActive ? "text-primary-400" : undefined}
       />
       <span className="text-sm font-medium tracking-tight">{label}</span>
+      {count !== undefined && (
+        <span
+          className={cn(
+            "ml-auto font-mono text-[11px] tabular-nums",
+            isActive ? "text-default-500" : "text-default-400",
+          )}
+        >
+          {count.toLocaleString(locale())}
+        </span>
+      )}
     </>
   );
 }
@@ -213,6 +271,8 @@ export function Sidebar({
     retry: false,
   });
   const navLinks = navLinksQuery.data ?? [];
+
+  const counts = useNavCounts();
 
   // Lock page scroll while the mobile drawer is open. The hook is
   // reference-counted, so nested holders (drawer + modal opened from
@@ -316,6 +376,7 @@ export function Sidebar({
                 isActive={isActive}
                 icon={Icon}
                 label={t(`common:entities.${entity}`)}
+                count={counts[entity]}
               />
             )}
           </NavLink>
