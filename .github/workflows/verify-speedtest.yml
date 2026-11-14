@@ -2,9 +2,10 @@ name: Verify speedtest agent
 
 # Publishes nothing (build-speedtest-test.yml does that, manually). This proves
 # the Go agent still vets and passes its tests, and that its image still
-# builds and starts. The Ookla CLI is not in the image (the agent downloads it
-# at runtime, once the operator accepts Ookla's terms), so a version bump's
-# checksum is checked by running the agent, not here.
+# builds — librespeed-cli from source included — and starts. The Ookla CLI is
+# not in the image (AGENT_ENGINE=ookla downloads it at runtime, once the
+# operator accepts Ookla's terms), so a version bump's checksum is checked by
+# running the agent with Ookla, not here.
 on:
   pull_request:
     paths:
@@ -84,15 +85,19 @@ jobs:
             *) echo "::error::config error did not mention IPMAZE_URL"; exit 1 ;;
           esac
 
+      - name: Smoke-test the LibreSpeed CLI
+        # The default engine's binary is in the image and runs there.
+        run: docker run --rm --entrypoint librespeed-cli ipmaze-speedtest:ci --version
+
       - name: Smoke-test the Ookla licence gate
-        # Configured but without AGENT_ACCEPT_OOKLA_LICENSE, the agent must
-        # refuse to download or run Ookla's CLI: exit code 2, the variable
-        # named. Nothing is fetched from Ookla here.
+        # AGENT_ENGINE=ookla without AGENT_ACCEPT_OOKLA_LICENSE: the agent
+        # must refuse to download or run Ookla's CLI — exit code 2, the
+        # variable named. Nothing is fetched from Ookla here.
         run: |
           set +e
           output=$(docker run --rm -e IPMAZE_URL=https://ipmaze.example.com \
             -e IPMAZE_SITE_ID=00000000-0000-0000-0000-000000000000 \
-            -e IPMAZE_TOKEN=ipmz_ci ipmaze-speedtest:ci 2>&1)
+            -e IPMAZE_TOKEN=ipmz_ci -e AGENT_ENGINE=ookla ipmaze-speedtest:ci 2>&1)
           status=$?
           echo "$output"
           if [ "$status" -ne 2 ]; then

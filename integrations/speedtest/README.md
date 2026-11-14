@@ -20,22 +20,115 @@ can be rotated or revoked from their respective panels. A tenant token
 must have the **manager** role to report (the agent writes a speedtest
 row); a `viewer` token is read-only and the report call returns 403.
 
-## The Ookla speedtest CLI
+## Two engines
 
-The measurement itself is made by Ookla's `speedtest` CLI, which is **not
-part of this project and not in this image**: it is Ookla's closed-source
-software, and Ookla licenses it for personal, non-commercial use only. The
-agent downloads it from Ookla (`install.speedtest.net`, a pinned version
-checked against its SHA-256) on your machine, and only after **you** accept
-Ookla's terms by setting `AGENT_ACCEPT_OOKLA_LICENSE=true`:
+The agent measures with one of two speedtest tools, picked by `AGENT_ENGINE`:
 
-- End User License Agreement: <https://www.speedtest.net/about/eula>
-- Terms of Use: <https://www.speedtest.net/about/terms>
-- Privacy Policy: <https://www.speedtest.net/about/privacy>
+| | **LibreSpeed** (default) | **Ookla** |
+| --- | --- | --- |
+| `AGENT_ENGINE` | `librespeed` (or unset) | `ookla` |
+| Tool | [`librespeed-cli`](https://github.com/librespeed/speedtest-cli), open source (LGPL-3.0) | Ookla's `speedtest` CLI, closed source |
+| Licence | Free for any use, commercial included | Ookla's terms: personal, non-commercial use |
+| In the image | Yes, built from source | No: downloaded from Ookla on first start, after you accept its terms |
+| Servers | LibreSpeed's public servers, or your own | Ookla's server network (the one speedtest.net uses) |
+| Extra setting | none | `AGENT_ACCEPT_OOKLA_LICENSE=true` |
 
-Setting the variable is your acceptance of those terms, between you and
-Ookla; whether your use fits them is yours to judge. Without it the
-container exits with code 2 and links them.
+LibreSpeed needs nothing: leave `AGENT_ENGINE` unset and the agent works.
+Ookla is there for those who prefer its servers and are entitled to use it.
+
+### LibreSpeed (default)
+
+With no other setting the CLI picks, at each run, the closest of
+[LibreSpeed's public servers](https://librespeed.org/backend-servers/servers.php)
+(~20, run by volunteers and sponsors — be gentle with the interval). To pin
+one, set `AGENT_SPEEDTEST_SERVER_ID` to its `id` in that list.
+
+Results stay between the agent and IPMaze: the agent never passes `--share`
+or a `--telemetry` option, so nothing is sent to librespeed.org.
+
+**Your own LibreSpeed server.** For the most stable numbers (or not to
+lean on public servers), run [LibreSpeed](https://github.com/librespeed/speedtest)
+somewhere past your link, e.g. on a VPS:
+
+```bash
+docker run -d --name librespeed --restart unless-stopped -p 8080:8080 \
+  -e MODE=standalone ghcr.io/librespeed/speedtest
+```
+
+then describe it in a server list and point the agent at it with
+`AGENT_LIBRESPEED_SERVERS` — a file path inside the container, or an
+`http(s)://` URL of a list the agent fetches:
+
+```json
+[
+  {
+    "id": 1,
+    "name": "my-vps",
+    "server": "https://speed.example.com/",
+    "dlURL": "backend/garbage.php",
+    "ulURL": "backend/empty.php",
+    "pingURL": "backend/empty.php",
+    "getIpURL": "backend/getIP.php"
+  }
+]
+```
+
+```bash
+docker run -d --name ipmaze-speedtest --restart unless-stopped \
+  --env-file speedtest.env \
+  -e AGENT_LIBRESPEED_SERVERS=/config/servers.json \
+  -v "$PWD/servers.json:/config/servers.json:ro" \
+  ghcr.io/amaze-labs/ipmaze-speedtest:latest
+```
+
+`server` keeps the scheme you write (`http://` or `https://`); the
+`backend/…` paths are where the LibreSpeed image serves them. Several
+entries = the agent picks the closest each run.
+
+### Ookla
+
+Ookla's `speedtest` CLI is **not part of this project and not in this
+image**: it is Ookla's closed-source software, and Ookla licenses it — and
+the results it produces — for personal, non-commercial use. So the agent
+downloads it from Ookla itself, on your machine, and only after **you**
+accept Ookla's terms. Step by step:
+
+1. Read Ookla's terms:
+   - End User License Agreement: <https://www.speedtest.net/about/eula>
+   - Terms of Use: <https://www.speedtest.net/about/terms>
+   - Privacy Policy: <https://www.speedtest.net/about/privacy>
+2. If you accept them and your use fits them, add to your env file:
+
+   ```bash
+   AGENT_ENGINE=ookla
+   AGENT_ACCEPT_OOKLA_LICENSE=true
+   ```
+
+   Setting that variable IS your acceptance, between you and Ookla. Without
+   it the container exits with code 2 and links the terms.
+3. Start (or restart) the container as in the [quick start](#quick-start).
+   The log shows the download, then the first measurement:
+
+   ```text
+   level=INFO msg="downloading the Ookla speedtest CLI from Ookla" url=https://install.speedtest.net/app/cli/ookla-speedtest-1.2.0-linux-x86_64.tgz
+   level=INFO msg="running speedtest" engine=ookla args="[--accept-license --accept-gdpr -f json]"
+   level=INFO msg=reporting … download_mbps=942.18 upload_mbps=312.4 ping_ms=5.81
+   ```
+
+4. Optional: pin a server with `AGENT_SPEEDTEST_SERVER_ID`. To list the
+   ones near you, once the CLI is downloaded:
+
+   ```bash
+   docker exec ipmaze-speedtest sh -c '"$HOME"/.ookla/speedtest-* -L'
+   ```
+
+The download is a pinned version (1.2.0) from `install.speedtest.net`,
+checked against its SHA-256 and kept in `AGENT_OOKLA_DIR`: a restart reuses
+it, a new container downloads it again (~1 MB) — mount a volume on
+`AGENT_OOKLA_DIR` to keep it. Your acceptance is passed on to the CLI as
+`--accept-license --accept-gdpr`, so it never waits on a prompt. A failed
+download (no network, checksum mismatch) is logged and retried on the next
+cycle.
 
 ## Quick start
 
@@ -48,8 +141,8 @@ container exits with code 2 and links them.
    ```bash
    curl -fsSLo speedtest.env \
      https://raw.githubusercontent.com/amaze-labs/IPMaze/main/integrations/speedtest/.env.example
-   # set IPMAZE_URL, IPMAZE_SITE_ID and IPMAZE_TOKEN, then, once you
-   # have read Ookla's terms (above), AGENT_ACCEPT_OOKLA_LICENSE=true
+   # set IPMAZE_URL, IPMAZE_SITE_ID and IPMAZE_TOKEN
+   # (and, for Ookla, the two lines of the section above)
    ```
 3. Start it, one container per site:
 
@@ -59,8 +152,7 @@ container exits with code 2 and links them.
    docker logs -f ipmaze-speedtest
    ```
 
-The first start downloads the Ookla CLI (~1 MB), then the first measurement
-runs, then one every
+The first measurement runs at start-up, then one every
 `AGENT_INTERVAL_SECONDS`; the site's page shows it after a minute or so.
 Started with a required variable missing, the container exits with code 2
 and names it.
@@ -72,11 +164,13 @@ and names it.
 | `IPMAZE_URL`                      | yes      | —                                    | Base URL of your IPMaze deployment, no trailing slash.                                      |
 | `IPMAZE_SITE_ID`                  | yes      | —                                    | UUID of the Site to report under. From the URL on the Site details page.                   |
 | `IPMAZE_TOKEN`                    | yes      | —                                    | User static API token (`ipmz_…`, read-write, Settings → API tokens) OR tenant service-account token (`ipmzt_…`, manager role). |
-| `AGENT_ACCEPT_OOKLA_LICENSE`      | yes      | —                                    | `true` once you have read and accept Ookla's terms ([above](#the-ookla-speedtest-cli)). Anything else is not an acceptance. |
+| `AGENT_ENGINE`                    | no       | `librespeed`                         | `librespeed` or `ookla` ([Two engines](#two-engines)).                                      |
+| `AGENT_ACCEPT_OOKLA_LICENSE`      | with `ookla` | —                                | `true` once you have read and accept Ookla's terms ([Ookla](#ookla)). Anything else is not an acceptance. Ignored by LibreSpeed. |
 | `AGENT_INTERVAL_SECONDS`          | no       | `3600`                               | Seconds between cycles. Minimum 60.                                                          |
-| `AGENT_SPEEDTEST_SERVER_ID`       | no       | (empty)                              | Pin Ookla to a specific server (`speedtest -L` to list). Empty = auto-pick the closest one. |
-| `AGENT_SPEEDTEST_TIMEOUT_SECONDS` | no       | `180`                                | Hard cap on a single CLI invocation, and on the CLI's download.                              |
-| `AGENT_OOKLA_DIR`                 | no       | `/home/agent/.ookla`                 | Where the downloaded CLI is kept. Mount a volume here to download it once per version, not once per container. |
+| `AGENT_SPEEDTEST_SERVER_ID`       | no       | (empty)                              | Pin a server of the engine in use: an `id` of the LibreSpeed list, or an Ookla server (`speedtest -L`). Empty = the closest one. |
+| `AGENT_LIBRESPEED_SERVERS`        | no       | (empty)                              | LibreSpeed only: your own server list, a path inside the container or an `http(s)://` URL ([format](#librespeed-default)). Empty = the public servers. |
+| `AGENT_SPEEDTEST_TIMEOUT_SECONDS` | no       | `180`                                | Hard cap on a single speedtest run, and on the Ookla CLI's download.                         |
+| `AGENT_OOKLA_DIR`                 | no       | `/home/agent/.ookla`                 | Ookla only: where the downloaded CLI is kept. Mount a volume here to download it once per version, not once per container. |
 | `AGENT_HTTP_TIMEOUT_SECONDS`      | no       | `30`                                 | Per-request HTTP timeout for the report and the public-IP lookup.                            |
 | `AGENT_REPORT_PUBLIC_IP`          | no       | `true`                               | Set to `false` to skip the public-IP probe (backend leaves `Site.current_public_ip` alone). |
 | `AGENT_PUBLIC_IP_URL`             | no       | `https://api.ipify.org?format=json`  | Source for the WAN IP. Accepts `{"ip": "..."}` JSON or raw text.                            |
@@ -95,19 +189,24 @@ and names it.
 }
 ```
 
-Bytes/s from Ookla are converted to Mbit/s before sending. `public_ip` is
+Speeds are Mbit/s whichever the engine (Ookla's bytes/s are converted).
+`isp` comes from the engine when it knows it (Ookla always, LibreSpeed only
+if the server reports it), `server` is the server's name. `public_ip` is
 omitted if the WAN lookup fails or `AGENT_REPORT_PUBLIC_IP=false`.
+
+Switching engine changes the servers you measure against, so the history
+can step a little at the switch.
 
 ## Operational notes
 
-- The CLI is downloaded on the first cycle of a new container and kept in
-  `AGENT_OOKLA_DIR`; a restart reuses it. A failed download (no network,
-  checksum mismatch) is logged and retried on the next cycle. Your
-  `AGENT_ACCEPT_OOKLA_LICENSE=true` is passed on to the CLI as
-  `--accept-license --accept-gdpr`, so it never waits on a prompt.
 - The loop is resilient: a CLI hiccup or transient network error is logged
   and the next cycle retries — the container does not exit.
 - SIGTERM aborts the sleep between cycles, so `docker stop ipmaze-speedtest`
   is quick.
-- The image is a single static Go executable on alpine, ~16 MB; the Ookla
-  CLI adds ~2.5 MB on disk once downloaded.
+- The image is two static Go executables (the agent and `librespeed-cli`)
+  on alpine, ~25 MB; with Ookla, its CLI adds ~2.5 MB on disk once
+  downloaded.
+- `librespeed-cli` is LGPL-3.0: its licence is in the image at
+  `/usr/share/licenses/librespeed-cli/LICENSE`, and the binary is built
+  unmodified from its source at the tag `LIBRESPEED_VERSION` in the
+  [Dockerfile](Dockerfile) (<https://github.com/librespeed/speedtest-cli>).

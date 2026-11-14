@@ -14,8 +14,23 @@ ARG TARGETARCH
 RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH \
     go build -ldflags="-s -w" -trimpath -o /out/ipmaze-agent .
 
+# The default engine, the LibreSpeed CLI (LGPL-3.0), built from source at a
+# pinned tag. `go get` checks the module against sum.golang.org, so the
+# source is the one everyone else gets for that tag. Its LICENSE ships in
+# the image (/usr/share/licenses/librespeed-cli), and the source of this
+# exact binary is github.com/librespeed/speedtest-cli at LIBRESPEED_VERSION.
+ARG LIBRESPEED_VERSION=v1.0.14
+RUN mkdir /librespeed && cd /librespeed \
+ && go mod init build >/dev/null 2>&1 \
+ && go get github.com/librespeed/speedtest-cli@${LIBRESPEED_VERSION} \
+ && CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH \
+    go build -ldflags="-s -w" -trimpath -o /out/librespeed-cli github.com/librespeed/speedtest-cli \
+ && mkdir -p /out/licenses/librespeed-cli \
+ && cp "$(go env GOMODCACHE)/github.com/librespeed/speedtest-cli@${LIBRESPEED_VERSION}/LICENSE" /out/licenses/librespeed-cli/LICENSE
+
 FROM alpine:3.24
-# The Ookla speedtest CLI is NOT in this image: it is Ookla's closed-source
+# The LibreSpeed CLI (the default engine) is in the image, built above. The
+# Ookla speedtest CLI (AGENT_ENGINE=ookla) is NOT: it is Ookla's closed-source
 # software, licensed for personal, non-commercial use, and we don't
 # redistribute it. The agent downloads it from install.speedtest.net on the
 # operator's machine, pinned by version and SHA-256 (ooklaVersion /
@@ -27,6 +42,8 @@ RUN addgroup -g 1000 -S agent && adduser -u 1000 -S agent -G agent
 WORKDIR /home/agent
 
 COPY --from=builder /out/ipmaze-agent /usr/local/bin/ipmaze-agent
+COPY --from=builder /out/librespeed-cli /usr/local/bin/librespeed-cli
+COPY --from=builder /out/licenses/ /usr/share/licenses/
 
 USER 1000
 

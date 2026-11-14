@@ -26,6 +26,18 @@ import (
 	"time"
 )
 
+// Two measuring engines (AGENT_ENGINE):
+//
+//   - librespeed (the default): the LibreSpeed CLI (LGPL-3.0, free for any
+//     use), built from source into this image, against LibreSpeed's public
+//     servers or the operator's own.
+//   - ookla: Ookla's speedtest CLI, see below.
+const (
+	engineLibreSpeed = "librespeed"
+	engineOokla      = "ookla"
+	librespeedBin    = "librespeed-cli"
+)
+
 // The Ookla speedtest CLI is closed-source and licensed by Ookla for
 // personal, non-commercial use. This image does NOT ship it: the agent
 // downloads it from Ookla, on the operator's machine, the first time it
@@ -64,7 +76,9 @@ var (
 	intervalSeconds         int
 	speedtestTimeoutSeconds int
 	httpTimeoutSeconds      int
+	engine                  string
 	speedtestServerID       string
+	librespeedServers       string
 	publicIPURL             string
 	reportPublicIP          bool
 	ooklaDir                string
@@ -144,15 +158,28 @@ func loadConfig() {
 	speedtestTimeoutSeconds = envInt("AGENT_SPEEDTEST_TIMEOUT_SECONDS", 180, 30)
 	httpTimeoutSeconds = envInt("AGENT_HTTP_TIMEOUT_SECONDS", 30, 5)
 	speedtestServerID = envOr("AGENT_SPEEDTEST_SERVER_ID", "")
+	librespeedServers = envOr("AGENT_LIBRESPEED_SERVERS", "")
 	publicIPURL = envOr("AGENT_PUBLIC_IP_URL", "https://api.ipify.org?format=json")
 	reportPublicIP = envBool("AGENT_REPORT_PUBLIC_IP", true)
 	ooklaDir = envOr("AGENT_OOKLA_DIR", defaultOoklaDir())
 
+	engine = strings.ToLower(envOr("AGENT_ENGINE", engineLibreSpeed))
+	switch engine {
+	case engineLibreSpeed:
+		return
+	case engineOokla:
+	default:
+		slog.Error("unknown speedtest engine", "key", "AGENT_ENGINE", "value", engine,
+			"allowed", engineLibreSpeed+", "+engineOokla)
+		os.Exit(2)
+	}
 	if !licenseAccepted(os.Getenv("AGENT_ACCEPT_OOKLA_LICENSE")) {
-		slog.Error("the Ookla speedtest CLI is not accepted: it is Ookla's "+
-			"software, licensed for personal, non-commercial use, and this "+
-			"agent downloads it from Ookla only once you accept its terms. "+
-			"Read them, then set AGENT_ACCEPT_OOKLA_LICENSE=true",
+		slog.Error("AGENT_ENGINE=ookla needs Ookla's terms accepted: the Ookla "+
+			"speedtest CLI is Ookla's software, licensed for personal, "+
+			"non-commercial use, and this agent downloads it from Ookla only "+
+			"once you accept them. Read them, then set "+
+			"AGENT_ACCEPT_OOKLA_LICENSE=true — or leave AGENT_ENGINE unset "+
+			"for LibreSpeed, which needs no acceptance",
 			"key", "AGENT_ACCEPT_OOKLA_LICENSE", "terms", strings.Join(ooklaTerms, " "))
 		os.Exit(2)
 	}
@@ -300,7 +327,18 @@ var reportClient = &http.Client{
 	},
 }
 
-type speedtestResult struct {
+// measurement is one speedtest, whichever engine made it.
+type measurement struct {
+	DownloadMbps float64
+	UploadMbps   float64
+	PingMs       float64 // 0 = not measured
+	Server       string
+	ISP          string
+}
+
+// ooklaResult is the part of `speedtest -f json` the agent reads.
+// Bandwidths are in bytes/s.
+type ooklaResult struct {
 	Ping struct {
 		Latency float64 `json:"latency"`
 	} `json:"ping"`
@@ -315,6 +353,68 @@ type speedtestResult struct {
 		Location string `json:"location"`
 	} `json:"server"`
 	ISP string `json:"isp"`
+}
+
+func parseOokla(out []byte) (measurement, error) {
+	var r ooklaResult
+	if err := json.Unmarshal(out, &r); err != nil {
+		return measurement{}, fmt.Errorf("ookla output not JSON: %w (head: %s)", err, head(out))
+	}
+	parts := []string{}
+	if r.Server.Name != "" {
+		parts = append(parts, r.Server.Name)
+	}
+	if r.Server.Location != "" {
+		parts = append(parts, r.Server.Location)
+	}
+	return measurement{
+		DownloadMbps: toMbps(r.Download.Bandwidth),
+		UploadMbps:   toMbps(r.Upload.Bandwidth),
+		PingMs:       r.Ping.Latency,
+		Server:       strings.Join(parts, " — "),
+		ISP:          r.ISP,
+	}, nil
+}
+
+// librespeedResult is one element of `librespeed-cli --json`. Despite the
+// CLI's help text, download / upload are Mbit/s (rounded to 2 decimals in
+// speedtest/helper.go), ping in ms.
+type librespeedResult struct {
+	Server struct {
+		Name string `json:"name"`
+	} `json:"server"`
+	Client struct {
+		Org string `json:"org"`
+	} `json:"client"`
+	Ping     float64 `json:"ping"`
+	Download float64 `json:"download"`
+	Upload   float64 `json:"upload"`
+}
+
+func parseLibreSpeed(out []byte) (measurement, error) {
+	var rs []librespeedResult
+	if err := json.Unmarshal(out, &rs); err != nil {
+		return measurement{}, fmt.Errorf("librespeed output not JSON: %w (head: %s)", err, head(out))
+	}
+	if len(rs) == 0 {
+		return measurement{}, errors.New("librespeed returned no result")
+	}
+	r := rs[0]
+	return measurement{
+		DownloadMbps: roundTo(r.Download, 2),
+		UploadMbps:   roundTo(r.Upload, 2),
+		PingMs:       r.Ping,
+		Server:       r.Server.Name,
+		ISP:          r.Client.Org,
+	}, nil
+}
+
+func head(b []byte) string {
+	s := string(b)
+	if len(s) > 500 {
+		s = s[:500]
+	}
+	return s
 }
 
 type agentPayload struct {
@@ -344,18 +444,30 @@ func toMbps(bytesPerSec float64) float64 {
 	return roundTo((bytesPerSec*8)/1_000_000, 2)
 }
 
-func runSpeedtest(ctx context.Context) (*speedtestResult, error) {
-	bin, err := ensureSpeedtest(ctx)
-	if err != nil {
-		return nil, err
+func runSpeedtest(ctx context.Context) (measurement, error) {
+	var (
+		bin   string
+		args  []string
+		parse func([]byte) (measurement, error)
+	)
+	switch engine {
+	case engineOokla:
+		var err error
+		if bin, err = ensureSpeedtest(ctx); err != nil {
+			return measurement{}, err
+		}
+		// The operator accepted Ookla's terms with AGENT_ACCEPT_OOKLA_LICENSE
+		// (loadConfig exits otherwise); these flags pass that acceptance on.
+		args = []string{"--accept-license", "--accept-gdpr", "-f", "json"}
+		if speedtestServerID != "" {
+			args = append(args, "-s", speedtestServerID)
+		}
+		parse = parseOokla
+	default:
+		bin, parse = librespeedBin, parseLibreSpeed
+		args = librespeedArgs(speedtestServerID, librespeedServers)
 	}
-	// The operator accepted Ookla's terms with AGENT_ACCEPT_OOKLA_LICENSE
-	// (loadConfig exits otherwise); these flags pass that acceptance on.
-	args := []string{"--accept-license", "--accept-gdpr", "-f", "json"}
-	if speedtestServerID != "" {
-		args = append(args, "-s", speedtestServerID)
-	}
-	slog.Info("running speedtest CLI", "args", args)
+	slog.Info("running speedtest", "engine", engine, "args", args)
 	cctx, cancel := context.WithTimeout(ctx, time.Duration(speedtestTimeoutSeconds)*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(cctx, bin, args...)
@@ -363,17 +475,33 @@ func runSpeedtest(ctx context.Context) (*speedtestResult, error) {
 	cmd.Stdout = &stdout
 	cmd.Stderr = &stderr
 	if err := cmd.Run(); err != nil {
-		return nil, fmt.Errorf("speedtest failed: %w (stderr: %s)", err, strings.TrimSpace(stderr.String()))
+		return measurement{}, fmt.Errorf("%s speedtest failed: %w (stderr: %s)", engine, err, strings.TrimSpace(stderr.String()))
 	}
-	var r speedtestResult
-	if err := json.Unmarshal(stdout.Bytes(), &r); err != nil {
-		head := stdout.String()
-		if len(head) > 500 {
-			head = head[:500]
-		}
-		return nil, fmt.Errorf("speedtest output not JSON: %w (head: %s)", err, head)
+	return parse(stdout.Bytes())
+}
+
+// librespeedArgs builds the LibreSpeed CLI call. No ICMP (an unprivileged
+// container can't ping), and never --share or a --telemetry option: either
+// one would send the result to librespeed.org. No --secure either: it
+// forces https onto every server, and the public list (fetched over https)
+// already names each one with https://, while an operator's own list keeps
+// the scheme it gives.
+// servers, when set, replaces the public list: an http(s) URL is a list
+// the CLI fetches, anything else a local JSON file — both in the CLI's own
+// format (README → "Use a custom backend server list").
+func librespeedArgs(serverID, servers string) []string {
+	args := []string{"--json", "--no-icmp"}
+	switch {
+	case servers == "":
+	case strings.HasPrefix(servers, "http://") || strings.HasPrefix(servers, "https://"):
+		args = append(args, "--server-json", servers)
+	default:
+		args = append(args, "--local-json", servers)
 	}
-	return &r, nil
+	if serverID != "" {
+		args = append(args, "--server", serverID)
+	}
+	return args
 }
 
 // validIPv4 returns the canonical dotted-quad form of s if it parses
@@ -455,25 +583,16 @@ func fetchPublicIP(ctx context.Context) string {
 	return ip
 }
 
-func buildPayload(ctx context.Context, st *speedtestResult) agentPayload {
+func buildPayload(ctx context.Context, m measurement) agentPayload {
 	p := agentPayload{
-		DownloadMbps: toMbps(st.Download.Bandwidth),
-		UploadMbps:   toMbps(st.Upload.Bandwidth),
-		ISP:          st.ISP,
+		DownloadMbps: m.DownloadMbps,
+		UploadMbps:   m.UploadMbps,
+		Server:       m.Server,
+		ISP:          m.ISP,
 	}
-	if st.Ping.Latency > 0 {
-		v := roundTo(st.Ping.Latency, 2)
+	if m.PingMs > 0 {
+		v := roundTo(m.PingMs, 2)
 		p.PingMs = &v
-	}
-	parts := []string{}
-	if st.Server.Name != "" {
-		parts = append(parts, st.Server.Name)
-	}
-	if st.Server.Location != "" {
-		parts = append(parts, st.Server.Location)
-	}
-	if len(parts) > 0 {
-		p.Server = strings.Join(parts, " — ")
 	}
 	if ip := fetchPublicIP(ctx); ip != "" {
 		p.PublicIP = ip
@@ -495,12 +614,11 @@ func postReport(ctx context.Context, p agentPayload) error {
 	}
 	req.Header.Set("Authorization", "Bearer "+token)
 	req.Header.Set("Content-Type", "application/json")
-	slog.Info("reporting",
-		"url", url,
-		"download_mbps", p.DownloadMbps,
-		"upload_mbps", p.UploadMbps,
-		"ping_ms", p.PingMs,
-	)
+	attrs := []any{"url", url, "download_mbps", p.DownloadMbps, "upload_mbps", p.UploadMbps}
+	if p.PingMs != nil {
+		attrs = append(attrs, "ping_ms", *p.PingMs)
+	}
+	slog.Info("reporting", attrs...)
 	resp, err := reportClient.Do(req)
 	if err != nil {
 		return err
@@ -518,12 +636,12 @@ func postReport(ctx context.Context, p agentPayload) error {
 }
 
 func runCycle(ctx context.Context) {
-	st, err := runSpeedtest(ctx)
+	m, err := runSpeedtest(ctx)
 	if err != nil {
 		slog.Error("speedtest cycle failed", "error", err)
 		return
 	}
-	if err := postReport(ctx, buildPayload(ctx, st)); err != nil {
+	if err := postReport(ctx, buildPayload(ctx, m)); err != nil {
 		slog.Error("report cycle failed", "error", err)
 	}
 }
@@ -537,6 +655,7 @@ func main() {
 	slog.Info("IPMaze agent starting",
 		"target", ipmazeURL,
 		"site", siteID,
+		"engine", engine,
 		"interval_seconds", intervalSeconds,
 	)
 
