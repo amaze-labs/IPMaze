@@ -1,7 +1,7 @@
 import base64 as _base64
 import binascii
 import hashlib
-from typing import Optional, List
+from typing import Annotated, Optional, List
 from datetime import datetime, timezone
 from uuid import UUID, uuid4
 from ipaddress import IPv4Address, IPv4Network, ip_address, ip_network
@@ -11,7 +11,9 @@ from sqlalchemy import Column, Index, JSON, UniqueConstraint, event, text
 from sqlalchemy.orm import Session as _SASession
 from sqlmodel import Field, SQLModel
 from pydantic import (
+    AfterValidator,
     BaseModel,
+    BeforeValidator,
     EmailStr,
     Field as PydanticField,
     TypeAdapter,
@@ -250,6 +252,42 @@ def _normalize_ipv4_subnet(v: str) -> str:
     return str(IPv4Network(v, strict=False))
 
 
+# ---------------------------------------------------------------------
+# Shared field types (#393): a check that more than one model runs is ONE
+# Annotated type, so a create and an update model can't drift apart.
+# `Optional[...]` around one skips the check for None, as the hand-written
+# `if v is None: return v` used to. A type whose check turns a blank string
+# into None is `Annotated[Optional[str], ...]` and used bare instead: inside
+# `Optional[...]`, the field's `max_length` would run after it, on a None.
+# ---------------------------------------------------------------------
+
+def _one_of(allowed, code: str) -> AfterValidator:
+    """A closed set: anything else is `code`, listing what is allowed."""
+    def check(v):
+        if v not in allowed:
+            raise invalid(code, allowed=sorted(allowed))
+        return v
+    return AfterValidator(check)
+
+
+def _within(lo, hi, code: str) -> AfterValidator:
+    def check(v):
+        if not lo <= v <= hi:
+            raise invalid(code)
+        return v
+    return AfterValidator(check)
+
+
+def _normalized(normalize, code: str) -> AfterValidator:
+    """`normalize` raises a plain ValueError; the API answers `code`."""
+    def check(v):
+        try:
+            return normalize(v)
+        except ValueError:
+            raise invalid(code)
+    return AfterValidator(check)
+
+
 def _normalize_mac(v: str) -> str:
     """Return MAC in canonical AA:BB:CC:DD:EE:FF form (raises ValueError)."""
     cleaned = v.replace("-", "").replace(":", "").replace(" ", "").upper()
@@ -458,21 +496,15 @@ def _validate_ui_language(v):
     return v
 
 
+Avatar = Annotated[Optional[str], AfterValidator(_normalize_avatar_base64)]
+Email = Annotated[Optional[str], AfterValidator(normalize_email_address)]
+
+
 class UserBase(SQLModel):
     username: str = Field(unique=True, index=True, max_length=USERNAME_MAX)
     full_name: Optional[str] = Field(default=None, max_length=NAME_MAX)
-    email: Optional[str] = Field(default=None, max_length=EMAIL_MAX)
-    avatar_base64: Optional[str] = None
-
-    @field_validator("email")
-    @classmethod
-    def _validate_email(cls, v):
-        return normalize_email_address(v)
-
-    @field_validator("avatar_base64")
-    @classmethod
-    def _validate_avatar(cls, v):
-        return _normalize_avatar_base64(v)
+    email: Email = Field(default=None, max_length=EMAIL_MAX)
+    avatar_base64: Avatar = None
 
 
 class User(UserBase, table=True):
@@ -568,8 +600,8 @@ class UserUpdate(SQLModel):
         default=None, min_length=1, max_length=USERNAME_MAX
     )
     full_name: Optional[str] = Field(default=None, max_length=NAME_MAX)
-    email: Optional[str] = Field(default=None, max_length=EMAIL_MAX)
-    avatar_base64: Optional[str] = None
+    email: Email = Field(default=None, max_length=EMAIL_MAX)
+    avatar_base64: Avatar = None
     default_tenant_id: Optional[UUID] = None
     hide_personal_workspace: Optional[bool] = None
     # null = follow the browser (an explicit null clears it).
@@ -577,16 +609,6 @@ class UserUpdate(SQLModel):
     # Re-authentication, never stored (#306): a local account changing its
     # email sends its current password with it.
     current_password: Optional[str] = Field(default=None, max_length=PASSWORD_MAX)
-
-    @field_validator("email")
-    @classmethod
-    def _validate_email(cls, v):
-        return normalize_email_address(v)
-
-    @field_validator("avatar_base64")
-    @classmethod
-    def _validate_avatar(cls, v):
-        return _normalize_avatar_base64(v)
 
     @field_validator("language")
     @classmethod
@@ -635,6 +657,9 @@ class TenantUpdate(SQLModel):
     description: Optional[str] = Field(default=None, max_length=DESCRIPTION_MAX)
 
 
+TenantRole = Annotated[str, _one_of(ALLOWED_TENANT_ROLES, "tenant_role_invalid")]
+
+
 class TenantMembership(SQLModel, table=True):
     """A user's membership of a tenant, with their role in that tenant.
     Unique on (tenant_id, user_id): a user holds at most one role per
@@ -652,16 +677,9 @@ class TenantMembership(SQLModel, table=True):
     user_id: UUID = Field(
         foreign_key="user.id", index=True, ondelete="CASCADE"
     )
-    role: str = Field(max_length=10)
+    role: TenantRole = Field(max_length=10)
     created_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
     updated_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
-
-    @field_validator("role")
-    @classmethod
-    def _validate_role(cls, v):
-        if v not in ALLOWED_TENANT_ROLES:
-            raise invalid("tenant_role_invalid", allowed=sorted(ALLOWED_TENANT_ROLES))
-        return v
 
 
 class TenantMemberRead(BaseModel):
@@ -698,7 +716,7 @@ class TenantInvitation(SQLModel, table=True):
     tenant_id: UUID = Field(
         foreign_key="tenant.id", index=True, ondelete="CASCADE"
     )
-    role: str = Field(max_length=10)
+    role: TenantRole = Field(max_length=10)
     identifier: str = Field(max_length=EMAIL_MAX)
     email: Optional[str] = Field(default=None, max_length=EMAIL_MAX)
     invitee_user_id: Optional[UUID] = Field(
@@ -712,24 +730,10 @@ class TenantInvitation(SQLModel, table=True):
     created_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
     expires_at: datetime = Field(nullable=False, sa_type=UtcDateTime)
 
-    @field_validator("role")
-    @classmethod
-    def _validate_role(cls, v):
-        if v not in ALLOWED_TENANT_ROLES:
-            raise invalid("tenant_role_invalid", allowed=sorted(ALLOWED_TENANT_ROLES))
-        return v
-
 
 class InvitationCreate(BaseModel):
     identifier: str = Field(min_length=1, max_length=EMAIL_MAX)
-    role: str
-
-    @field_validator("role")
-    @classmethod
-    def _validate_role(cls, v):
-        if v not in ALLOWED_TENANT_ROLES:
-            raise invalid("tenant_role_invalid", allowed=sorted(ALLOWED_TENANT_ROLES))
-        return v
+    role: TenantRole
 
 
 class TenantInvitationRead(BaseModel):
@@ -772,14 +776,7 @@ class InvitationRegister(BaseModel):
 
 
 class MemberRoleUpdate(BaseModel):
-    role: str
-
-    @field_validator("role")
-    @classmethod
-    def _validate_role(cls, v):
-        if v not in ALLOWED_TENANT_ROLES:
-            raise invalid("tenant_role_invalid", allowed=sorted(ALLOWED_TENANT_ROLES))
-        return v
+    role: TenantRole
 
 
 # =====================================================================
@@ -792,6 +789,9 @@ class MemberRoleUpdate(BaseModel):
 # (#323): the token is shown once, in the response that creates it.
 # =====================================================================
 
+TokenRole = Annotated[str, _one_of(ALLOWED_TOKEN_ROLES, "token_role_invalid")]
+
+
 class TenantToken(SQLModel, table=True):
     __tablename__ = "tenant_token"
     id: UUID = Field(default_factory=uuid4, primary_key=True)
@@ -799,7 +799,7 @@ class TenantToken(SQLModel, table=True):
         foreign_key="tenant.id", index=True, ondelete="CASCADE"
     )
     name: str = Field(max_length=NAME_MAX)
-    role: str = Field(max_length=10)
+    role: TokenRole = Field(max_length=10)
     # SHA-256 hex of the `ipmzt_…` token (`dependencies.hash_api_token`) —
     # the lookup key. Last 4 characters kept to tell tokens apart.
     token_hash: str = Field(index=True, unique=True, max_length=64)
@@ -814,24 +814,10 @@ class TenantToken(SQLModel, table=True):
     created_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
     updated_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
 
-    @field_validator("role")
-    @classmethod
-    def _validate_role(cls, v):
-        if v not in ALLOWED_TOKEN_ROLES:
-            raise invalid("token_role_invalid", allowed=sorted(ALLOWED_TOKEN_ROLES))
-        return v
-
 
 class TenantTokenCreate(BaseModel):
     name: str = Field(min_length=1, max_length=NAME_MAX)
-    role: str
-
-    @field_validator("role")
-    @classmethod
-    def _validate_role(cls, v):
-        if v not in ALLOWED_TOKEN_ROLES:
-            raise invalid("token_role_invalid", allowed=sorted(ALLOWED_TOKEN_ROLES))
-        return v
+    role: TokenRole
 
 
 class TenantTokenRead(BaseModel):
@@ -854,16 +840,7 @@ class TenantTokenUpdate(BaseModel):
     """Partial update: rename and/or switch role (manager<->viewer). The
     token value itself is immutable — rotate by deleting + re-minting."""
     name: Optional[str] = Field(default=None, min_length=1, max_length=NAME_MAX)
-    role: Optional[str] = None
-
-    @field_validator("role")
-    @classmethod
-    def _validate_role(cls, v):
-        if v is None:
-            return v
-        if v not in ALLOWED_TOKEN_ROLES:
-            raise invalid("token_role_invalid", allowed=sorted(ALLOWED_TOKEN_ROLES))
-        return v
+    role: Optional[TokenRole] = None
 
 
 # =====================================================================
@@ -894,22 +871,47 @@ def _validate_site_color(v):
     return v
 
 
+def _check_bandwidth(v):
+    if v < 0:
+        raise invalid("bandwidth_negative")
+    return v
+
+
+def _check_public_subnet(v):
+    if v is None or v == "":
+        return None
+    try:
+        ip_network(v, strict=False)
+    except ValueError:
+        raise invalid("public_subnet_invalid")
+    return v
+
+
+Bandwidth = Annotated[float, AfterValidator(_check_bandwidth)]
+Latitude = Annotated[float, _within(-90, 90, "latitude_out_of_range")]
+Longitude = Annotated[float, _within(-180, 180, "longitude_out_of_range")]
+PublicSubnet = Annotated[Optional[str], AfterValidator(_check_public_subnet)]
+SiteColor = Annotated[str, AfterValidator(_validate_site_color)]
+SiteEmoji = Annotated[Optional[str], BeforeValidator(normalize_site_emoji)]
+SiteImage = Annotated[Optional[str], AfterValidator(_normalize_site_image_base64)]
+
+
 class SiteBase(SQLModel):
     name: str = Field(max_length=NAME_MAX)
     description: Optional[str] = Field(default=None, max_length=DESCRIPTION_MAX)
-    latitude: float
-    longitude: float
-    image_base64: Optional[str] = None
+    latitude: Latitude
+    longitude: Longitude
+    image_base64: SiteImage = None
     # One emoji shown instead of the photo — the two are mutually
     # exclusive (enforced in routers/sites.py, not here, so an import
     # carrying both can drop the emoji instead of failing).
-    icon_emoji: Optional[str] = Field(default=None, max_length=SITE_EMOJI_MAX)
-    download_mbps: Optional[float] = None
-    upload_mbps: Optional[float] = None
+    icon_emoji: SiteEmoji = Field(default=None, max_length=SITE_EMOJI_MAX)
+    download_mbps: Optional[Bandwidth] = None
+    upload_mbps: Optional[Bandwidth] = None
     # Public IPv4 range assigned to this site (e.g. "151.45.67.0/29" or
     # "203.0.113.42/32" for a single IP). Optional — many homelabs have
     # only a dynamic CGNAT address and no public range.
-    public_subnet: Optional[str] = Field(default=None, max_length=SUBNET_MAX)
+    public_subnet: PublicSubnet = Field(default=None, max_length=SUBNET_MAX)
     # Opt-in alert (#190): true = "a speedtest agent should be reporting
     # here", and only then does a missing or stale speedtest raise a
     # warning in the SPA. Off (the default) the site simply shows its
@@ -921,56 +923,7 @@ class SiteBase(SQLModel):
     )
     # NULL only in a request (the router assigns `next_site_color`) or in
     # data written around the API; the SPA draws a missing one as slate.
-    color: Optional[str] = Field(default=None, max_length=10)
-
-    @field_validator("color")
-    @classmethod
-    def _check_color(cls, v):
-        return _validate_site_color(v)
-
-    @field_validator("image_base64")
-    @classmethod
-    def _validate_image(cls, v):
-        return _normalize_site_image_base64(v)
-
-    @field_validator("icon_emoji", mode="before")
-    @classmethod
-    def _validate_emoji(cls, v):
-        return normalize_site_emoji(v)
-
-    @field_validator("latitude")
-    @classmethod
-    def _validate_latitude(cls, v: float) -> float:
-        if not -90 <= v <= 90:
-            raise invalid("latitude_out_of_range")
-        return v
-
-    @field_validator("longitude")
-    @classmethod
-    def _validate_longitude(cls, v: float) -> float:
-        if not -180 <= v <= 180:
-            raise invalid("longitude_out_of_range")
-        return v
-
-    @field_validator("download_mbps", "upload_mbps")
-    @classmethod
-    def _validate_bandwidth(cls, v):
-        if v is None:
-            return v
-        if v < 0:
-            raise invalid("bandwidth_negative")
-        return v
-
-    @field_validator("public_subnet")
-    @classmethod
-    def _validate_public_subnet(cls, v):
-        if v is None or v == "":
-            return None
-        try:
-            ip_network(v, strict=False)
-        except ValueError:
-            raise invalid("public_subnet_invalid")
-        return v
+    color: Optional[SiteColor] = Field(default=None, max_length=10)
 
 
 class Site(SiteBase, table=True):
@@ -1049,30 +1002,15 @@ class SiteRead(SiteBase):
 class SiteUpdate(SQLModel):
     name: Optional[str] = Field(default=None, max_length=NAME_MAX)
     description: Optional[str] = Field(default=None, max_length=DESCRIPTION_MAX)
-    latitude: Optional[float] = None
-    longitude: Optional[float] = None
-    image_base64: Optional[str] = None
-    icon_emoji: Optional[str] = Field(default=None, max_length=SITE_EMOJI_MAX)
-    download_mbps: Optional[float] = None
-    upload_mbps: Optional[float] = None
-    public_subnet: Optional[str] = Field(default=None, max_length=SUBNET_MAX)
+    latitude: Optional[Latitude] = None
+    longitude: Optional[Longitude] = None
+    image_base64: SiteImage = None
+    icon_emoji: SiteEmoji = Field(default=None, max_length=SITE_EMOJI_MAX)
+    download_mbps: Optional[Bandwidth] = None
+    upload_mbps: Optional[Bandwidth] = None
+    public_subnet: PublicSubnet = Field(default=None, max_length=SUBNET_MAX)
     speedtest_expected: Optional[bool] = None
-    color: Optional[str] = Field(default=None, max_length=10)
-
-    @field_validator("color")
-    @classmethod
-    def _check_color(cls, v):
-        return _validate_site_color(v)
-
-    @field_validator("image_base64")
-    @classmethod
-    def _validate_image(cls, v):
-        return _normalize_site_image_base64(v)
-
-    @field_validator("icon_emoji", mode="before")
-    @classmethod
-    def _validate_emoji(cls, v):
-        return normalize_site_emoji(v)
+    color: Optional[SiteColor] = Field(default=None, max_length=10)
 
     @field_validator("speedtest_expected")
     @classmethod
@@ -1080,40 +1018,6 @@ class SiteUpdate(SQLModel):
         # Omit it to leave it alone; an explicit null would hit NOT NULL.
         if v is None:
             raise invalid("speedtest_expected_invalid")
-        return v
-
-    @field_validator("latitude")
-    @classmethod
-    def _validate_latitude(cls, v):
-        if v is not None and not -90 <= v <= 90:
-            raise invalid("latitude_out_of_range")
-        return v
-
-    @field_validator("longitude")
-    @classmethod
-    def _validate_longitude(cls, v):
-        if v is not None and not -180 <= v <= 180:
-            raise invalid("longitude_out_of_range")
-        return v
-
-    @field_validator("download_mbps", "upload_mbps")
-    @classmethod
-    def _validate_bandwidth(cls, v):
-        if v is None:
-            return v
-        if v < 0:
-            raise invalid("bandwidth_negative")
-        return v
-
-    @field_validator("public_subnet")
-    @classmethod
-    def _validate_public_subnet(cls, v):
-        if v is None or v == "":
-            return None
-        try:
-            ip_network(v, strict=False)
-        except ValueError:
-            raise invalid("public_subnet_invalid")
         return v
 
 
@@ -1209,44 +1113,31 @@ class WifiVaultParams(BaseModel):
         return _check_wifi_password(v)
 
 
+def _check_ssid(v):
+    if len(v.encode("utf-8")) > 32:
+        raise invalid("ssid_too_long")
+    return v
+
+
+def _check_wifi_band(v):
+    for band in (b.strip() for b in v.split(",")):
+        if band not in ALLOWED_BANDS:
+            raise invalid("wifi_band_invalid", allowed=sorted(ALLOWED_BANDS))
+    return v
+
+
+Ssid = Annotated[str, AfterValidator(_check_ssid)]
+WifiBand = Annotated[str, AfterValidator(_check_wifi_band)]
+WifiPassword = Annotated[str, AfterValidator(_check_wifi_password)]
+WifiSecurity = Annotated[str, _one_of(ALLOWED_SECURITY, "wifi_security_invalid")]
+
+
 class WifiBase(SQLModel):
-    ssid: str = Field(max_length=SSID_MAX)
+    ssid: Ssid = Field(max_length=SSID_MAX)
     description: Optional[str] = Field(default=None, max_length=DESCRIPTION_MAX)
-    password: Optional[str] = Field(default=None, max_length=WIFI_PASSWORD_STORED_MAX)
-    band: Optional[str] = Field(default=None, max_length=BAND_MAX)
-    security: Optional[str] = Field(default=None, max_length=SECURITY_MAX)
-
-    @field_validator("ssid")
-    @classmethod
-    def _validate_ssid(cls, v: str) -> str:
-        if len(v.encode("utf-8")) > 32:
-            raise invalid("ssid_too_long")
-        return v
-
-    @field_validator("password")
-    @classmethod
-    def _validate_password(cls, v):
-        return _check_wifi_password(v)
-
-    @field_validator("band")
-    @classmethod
-    def _validate_band(cls, v):
-        if v is None:
-            return v
-        bands = [b.strip() for b in v.split(",")]
-        for band in bands:
-            if band not in ALLOWED_BANDS:
-                raise invalid("wifi_band_invalid", allowed=sorted(ALLOWED_BANDS))
-        return v
-
-    @field_validator("security")
-    @classmethod
-    def _validate_security(cls, v):
-        if v is None:
-            return v
-        if v not in ALLOWED_SECURITY:
-            raise invalid("wifi_security_invalid", allowed=sorted(ALLOWED_SECURITY))
-        return v
+    password: Optional[WifiPassword] = Field(default=None, max_length=WIFI_PASSWORD_STORED_MAX)
+    band: Optional[WifiBand] = Field(default=None, max_length=BAND_MAX)
+    security: Optional[WifiSecurity] = Field(default=None, max_length=SECURITY_MAX)
 
     @model_validator(mode="after")
     def _validate_password_security_coherence(self):
@@ -1290,41 +1181,11 @@ class WifiRead(WifiBase):
 
 
 class WifiUpdate(SQLModel):
-    ssid: Optional[str] = Field(default=None, max_length=SSID_MAX)
+    ssid: Optional[Ssid] = Field(default=None, max_length=SSID_MAX)
     description: Optional[str] = Field(default=None, max_length=DESCRIPTION_MAX)
-    password: Optional[str] = Field(default=None, max_length=WIFI_PASSWORD_STORED_MAX)
-    band: Optional[str] = Field(default=None, max_length=BAND_MAX)
-    security: Optional[str] = Field(default=None, max_length=SECURITY_MAX)
-
-    @field_validator("ssid")
-    @classmethod
-    def _validate_ssid(cls, v):
-        if v is not None and len(v.encode("utf-8")) > 32:
-            raise invalid("ssid_too_long")
-        return v
-
-    @field_validator("password")
-    @classmethod
-    def _validate_password(cls, v):
-        return _check_wifi_password(v)
-
-    @field_validator("band")
-    @classmethod
-    def _validate_band(cls, v):
-        if v is None:
-            return v
-        bands = [b.strip() for b in v.split(",")]
-        for band in bands:
-            if band not in ALLOWED_BANDS:
-                raise invalid("wifi_band_invalid", allowed=sorted(ALLOWED_BANDS))
-        return v
-
-    @field_validator("security")
-    @classmethod
-    def _validate_security(cls, v):
-        if v is not None and v not in ALLOWED_SECURITY:
-            raise invalid("wifi_security_invalid", allowed=sorted(ALLOWED_SECURITY))
-        return v
+    password: Optional[WifiPassword] = Field(default=None, max_length=WIFI_PASSWORD_STORED_MAX)
+    band: Optional[WifiBand] = Field(default=None, max_length=BAND_MAX)
+    security: Optional[WifiSecurity] = Field(default=None, max_length=SECURITY_MAX)
 
 
 # =====================================================================
@@ -1339,8 +1200,25 @@ NETWORK_KIND_MESH = "mesh"
 NETWORK_KINDS = (NETWORK_KIND_SITE, NETWORK_KIND_MESH)
 
 
+def _check_dhcp_dns(v):
+    out = []
+    for x in v:
+        try:
+            out.append(_normalize_ip(x))
+        except ValueError:
+            raise invalid("dhcp_dns_invalid", value=repr(x))
+    return out
+
+
+DhcpDns = Annotated[List[str], AfterValidator(_check_dhcp_dns)]
+Ipv4Subnet = Annotated[str, _normalized(_normalize_ipv4_subnet, "cidr_invalid")]
+NetworkAddress = Annotated[str, _normalized(_normalize_ip, "ip_format_invalid")]
+# 4095 is reserved by 802.1Q and 4096 doesn't fit the 12-bit VID.
+Vlan = Annotated[int, _within(1, 4094, "vlan_out_of_range")]
+
+
 class NetworkBase(SQLModel):
-    subnet: str = Field(max_length=SUBNET_MAX)
+    subnet: Ipv4Subnet = Field(max_length=SUBNET_MAX)
     # The server default mirrors the #343 migration, which adds the column
     # under existing rows.
     kind: str = Field(
@@ -1348,11 +1226,11 @@ class NetworkBase(SQLModel):
         sa_column_kwargs={"server_default": NETWORK_KIND_SITE},
     )
     description: Optional[str] = Field(default=None, max_length=DESCRIPTION_MAX)
-    gateway: Optional[str] = Field(default=None, max_length=IP_MAX)
-    dhcp_start: Optional[str] = Field(default=None, max_length=IP_MAX)
-    dhcp_end: Optional[str] = Field(default=None, max_length=IP_MAX)
-    dhcp_dns: Optional[List[str]] = None
-    vlan: Optional[int] = None
+    gateway: Optional[NetworkAddress] = Field(default=None, max_length=IP_MAX)
+    dhcp_start: Optional[NetworkAddress] = Field(default=None, max_length=IP_MAX)
+    dhcp_end: Optional[NetworkAddress] = Field(default=None, max_length=IP_MAX)
+    dhcp_dns: Optional[DhcpDns] = None
+    vlan: Optional[Vlan] = None
     # Generic external-ownership tag. Lets an external integration (e.g.
     # "omada") mirror this resource idempotently: it claims the rows it
     # created via (external_source, external_id) and never touches
@@ -1363,52 +1241,11 @@ class NetworkBase(SQLModel):
     )
     external_id: Optional[str] = Field(default=None, max_length=128)
 
-    @field_validator("subnet")
-    @classmethod
-    def _validate_subnet(cls, v: str) -> str:
-        try:
-            return _normalize_ipv4_subnet(v)
-        except ValueError:
-            raise invalid("cidr_invalid")
-
     @field_validator("kind")
     @classmethod
     def _validate_kind(cls, v: str) -> str:
         if v not in NETWORK_KINDS:
             raise invalid("network_kind_invalid", allowed=list(NETWORK_KINDS))
-        return v
-
-    @field_validator("gateway", "dhcp_start", "dhcp_end")
-    @classmethod
-    def _validate_optional_ip(cls, v):
-        if v is None:
-            return v
-        try:
-            return _normalize_ip(v)
-        except ValueError:
-            raise invalid("ip_format_invalid")
-
-    @field_validator("dhcp_dns")
-    @classmethod
-    def _validate_dhcp_dns(cls, v):
-        if v is None:
-            return v
-        out = []
-        for x in v:
-            try:
-                out.append(_normalize_ip(x))
-            except ValueError:
-                raise invalid("dhcp_dns_invalid", value=repr(x))
-        return out
-
-    @field_validator("vlan")
-    @classmethod
-    def _validate_vlan(cls, v):
-        if v is None:
-            return v
-        # 4095 is reserved by 802.1Q and 4096 doesn't fit the 12-bit VID.
-        if not 1 <= v <= 4094:
-            raise invalid("vlan_out_of_range")
         return v
 
     @model_validator(mode="after")
@@ -1447,7 +1284,7 @@ class Network(NetworkBase, table=True):
     )
     id: UUID = Field(default_factory=uuid4, primary_key=True)
     # Override dhcp_dns to use a JSON column type for storage.
-    dhcp_dns: Optional[List[str]] = Field(
+    dhcp_dns: Optional[DhcpDns] = Field(
         default=None, sa_column=Column("dhcp_dns", JSON, nullable=True)
     )
     # NULL only for a `mesh` network (#343), which belongs to no Site.
@@ -1511,59 +1348,19 @@ class NetworkRead(NetworkBase):
 
 
 class NetworkUpdate(SQLModel):
-    subnet: Optional[str] = Field(default=None, max_length=SUBNET_MAX)
+    subnet: Optional[Ipv4Subnet] = Field(default=None, max_length=SUBNET_MAX)
     description: Optional[str] = Field(default=None, max_length=DESCRIPTION_MAX)
-    gateway: Optional[str] = Field(default=None, max_length=IP_MAX)
-    dhcp_start: Optional[str] = Field(default=None, max_length=IP_MAX)
-    dhcp_end: Optional[str] = Field(default=None, max_length=IP_MAX)
-    dhcp_dns: Optional[List[str]] = None
-    vlan: Optional[int] = None
+    gateway: Optional[NetworkAddress] = Field(default=None, max_length=IP_MAX)
+    dhcp_start: Optional[NetworkAddress] = Field(default=None, max_length=IP_MAX)
+    dhcp_end: Optional[NetworkAddress] = Field(default=None, max_length=IP_MAX)
+    dhcp_dns: Optional[DhcpDns] = None
+    vlan: Optional[Vlan] = None
     site_id: Optional[UUID] = None
     wifi_id: Optional[UUID] = None
     # External-ownership tag (see NetworkBase). exclude_unset semantics: omit
     # to leave untouched, send null to clear.
     external_source: Optional[str] = Field(default=None, max_length=32)
     external_id: Optional[str] = Field(default=None, max_length=128)
-
-    @field_validator("subnet")
-    @classmethod
-    def _validate_subnet(cls, v):
-        if v is None:
-            return v
-        try:
-            return _normalize_ipv4_subnet(v)
-        except ValueError:
-            raise invalid("cidr_invalid")
-
-    @field_validator("gateway", "dhcp_start", "dhcp_end")
-    @classmethod
-    def _validate_optional_ip(cls, v):
-        if v is None:
-            return v
-        try:
-            return _normalize_ip(v)
-        except ValueError:
-            raise invalid("ip_format_invalid")
-
-    @field_validator("dhcp_dns")
-    @classmethod
-    def _validate_dhcp_dns(cls, v):
-        if v is None:
-            return v
-        out = []
-        for x in v:
-            try:
-                out.append(_normalize_ip(x))
-            except ValueError:
-                raise invalid("dhcp_dns_invalid", value=repr(x))
-        return out
-
-    @field_validator("vlan")
-    @classmethod
-    def _validate_vlan(cls, v):
-        if v is not None and not 1 <= v <= 4094:
-            raise invalid("vlan_out_of_range")
-        return v
 
 
 # =====================================================================
@@ -1578,50 +1375,36 @@ def _blank_name_to_none(v):
     return v.strip()
 
 
+def _ipv4_or_blank(v):
+    if v is None or not v.strip():
+        return None
+    try:
+        return _normalize_ipv4(v)
+    except ValueError:
+        raise invalid("ipv4_invalid")
+
+
+InterfaceAddressing = Annotated[str, _one_of(ALLOWED_INTERFACE_ADDRESSING, "interface_addressing_invalid")]
+Ipv4OrBlank = Annotated[Optional[str], AfterValidator(_ipv4_or_blank)]
+Mac = Annotated[str, AfterValidator(_normalize_mac)]
+OptionalName = Annotated[Optional[str], AfterValidator(_blank_name_to_none)]
+
+
 class InterfaceBase(SQLModel):
-    ip: Optional[str] = Field(default=None, max_length=IP_MAX)
-    mac: Optional[str] = Field(default=None, max_length=MAC_MAX)
+    ip: Ipv4OrBlank = Field(default=None, max_length=IP_MAX)
+    mac: Optional[Mac] = Field(default=None, max_length=MAC_MAX)
     # Optional (#201): a printer or a phone has no name we can know. Where an
     # unnamed interface is shown it is called by what IS recorded —
     # `routers/_iface_label.py` — never by an invented `eth0`.
-    name: Optional[str] = Field(default=None, max_length=NAME_MAX)
+    name: OptionalName = Field(default=None, max_length=NAME_MAX)
     tagged: bool = False
     # See ALLOWED_INTERFACE_ADDRESSING. The column default is `static` so the
     # migration can add it without touching a single existing row; the rows
     # that were IP-less are then backfilled to `none`, which is what they
     # always meant. Callers that omit it get it inferred from the IP.
-    addressing: str = Field(
+    addressing: InterfaceAddressing = Field(
         default=INTERFACE_ADDRESSING_DEFAULT, max_length=8
     )
-
-    @field_validator("name")
-    @classmethod
-    def _name(cls, v):
-        return _blank_name_to_none(v)
-
-    @field_validator("addressing")
-    @classmethod
-    def _validate_addressing(cls, v):
-        if v not in ALLOWED_INTERFACE_ADDRESSING:
-            raise invalid("interface_addressing_invalid", allowed=sorted(ALLOWED_INTERFACE_ADDRESSING))
-        return v
-
-    @field_validator("ip")
-    @classmethod
-    def _validate_ip(cls, v):
-        if v is None or (isinstance(v, str) and not v.strip()):
-            return None
-        try:
-            return _normalize_ipv4(v)
-        except ValueError:
-            raise invalid("ipv4_invalid")
-
-    @field_validator("mac")
-    @classmethod
-    def _validate_mac(cls, v):
-        if v is None:
-            return v
-        return _normalize_mac(v)
 
 
 class Interface(InterfaceBase, table=True):
@@ -1743,7 +1526,7 @@ class InterfaceCreate(InterfaceBase):
 
 class InterfaceRead(InterfaceBase):
     id: UUID
-    ip: Optional[str] = None
+    ip: Ipv4OrBlank = None
     network_id: Optional[UUID] = None
     host_id: UUID
     user_id: Optional[UUID] = None
@@ -1767,11 +1550,11 @@ class HostInterfaceOrder(BaseModel):
 
 
 class InterfaceUpdate(SQLModel):
-    ip: Optional[str] = Field(default=None, max_length=IP_MAX)
-    mac: Optional[str] = Field(default=None, max_length=MAC_MAX)
-    name: Optional[str] = Field(default=None, max_length=NAME_MAX)
+    ip: Ipv4OrBlank = Field(default=None, max_length=IP_MAX)
+    mac: Optional[Mac] = Field(default=None, max_length=MAC_MAX)
+    name: OptionalName = Field(default=None, max_length=NAME_MAX)
     tagged: Optional[bool] = None
-    addressing: Optional[str] = Field(default=None, max_length=8)
+    addressing: Optional[InterfaceAddressing] = Field(default=None, max_length=8)
     network_id: Optional[UUID] = None
     host_id: Optional[UUID] = None
     # Intra-host bridge pointer. exclude_unset semantics: omit to leave
@@ -1792,37 +1575,6 @@ class InterfaceUpdate(SQLModel):
             self.model_fields_set.add("wifi_ap_ids")
         return self
 
-    @field_validator("name")
-    @classmethod
-    def _name(cls, v):
-        return _blank_name_to_none(v)
-
-    @field_validator("ip")
-    @classmethod
-    def _validate_ip(cls, v):
-        if v is None or (isinstance(v, str) and not v.strip()):
-            return None
-        try:
-            return _normalize_ipv4(v)
-        except ValueError:
-            raise invalid("ipv4_invalid")
-
-    @field_validator("mac")
-    @classmethod
-    def _validate_mac(cls, v):
-        if v is None:
-            return v
-        return _normalize_mac(v)
-
-    @field_validator("addressing")
-    @classmethod
-    def _validate_addressing(cls, v):
-        if v is None:
-            return v
-        if v not in ALLOWED_INTERFACE_ADDRESSING:
-            raise invalid("interface_addressing_invalid", allowed=sorted(ALLOWED_INTERFACE_ADDRESSING))
-        return v
-
 
 # =====================================================================
 # VIP — virtual / floating IP. Always exactly one IP, bound to a network.
@@ -1830,11 +1582,14 @@ class InterfaceUpdate(SQLModel):
 # IP, Proxmox HA cluster endpoint, anycast services, etc.
 # =====================================================================
 
+Ipv4 = Annotated[str, _normalized(_normalize_ipv4, "ipv4_invalid")]
+
+
 class VipBase(SQLModel):
     hostname: str = Field(max_length=HOSTNAME_MAX)
     description: Optional[str] = Field(default=None, max_length=DESCRIPTION_MAX)
-    ip: str = Field(max_length=IP_MAX)
-    mac: Optional[str] = Field(default=None, max_length=MAC_MAX)
+    ip: Ipv4 = Field(max_length=IP_MAX)
+    mac: Optional[Mac] = Field(default=None, max_length=MAC_MAX)
     # Optional logical grouping. When the cluster is deleted, the FK is
     # set to NULL — the VIP itself survives.
     cluster_id: Optional[UUID] = Field(
@@ -1843,21 +1598,6 @@ class VipBase(SQLModel):
         index=True,
         ondelete="SET NULL",
     )
-
-    @field_validator("ip")
-    @classmethod
-    def _validate_ip(cls, v: str) -> str:
-        try:
-            return _normalize_ipv4(v)
-        except ValueError:
-            raise invalid("ipv4_invalid")
-
-    @field_validator("mac")
-    @classmethod
-    def _validate_mac(cls, v):
-        if v is None:
-            return v
-        return _normalize_mac(v)
 
 
 class Vip(VipBase, table=True):
@@ -1915,34 +1655,27 @@ class VipRead(VipBase):
 class VipUpdate(SQLModel):
     hostname: Optional[str] = Field(default=None, max_length=HOSTNAME_MAX)
     description: Optional[str] = Field(default=None, max_length=DESCRIPTION_MAX)
-    ip: Optional[str] = Field(default=None, max_length=IP_MAX)
-    mac: Optional[str] = Field(default=None, max_length=MAC_MAX)
+    ip: Optional[Ipv4] = Field(default=None, max_length=IP_MAX)
+    mac: Optional[Mac] = Field(default=None, max_length=MAC_MAX)
     network_id: Optional[UUID] = None
     # Send `null` to detach from any cluster; omit the field to leave it
     # untouched (Pydantic exclude_unset distinguishes the two).
     cluster_id: Optional[UUID] = None
 
-    @field_validator("ip")
-    @classmethod
-    def _validate_ip(cls, v):
-        if v is None:
-            return v
-        try:
-            return _normalize_ipv4(v)
-        except ValueError:
-            raise invalid("ipv4_invalid")
-
-    @field_validator("mac")
-    @classmethod
-    def _validate_mac(cls, v):
-        if v is None:
-            return v
-        return _normalize_mac(v)
-
 
 # =====================================================================
 # HOST
 # =====================================================================
+
+HostKind = Annotated[str, _one_of(ALLOWED_HOST_KINDS, "host_kind_invalid")]
+def _check_host_role(v: Optional[str]) -> Optional[str]:
+    if v is not None and v not in ALLOWED_HOST_ROLES:
+        raise invalid("host_role_invalid", allowed=list(HOST_ROLES))
+    return v
+
+
+HostRole = Annotated[str, AfterValidator(_check_host_role)]
+
 
 class HostBase(SQLModel):
     hostname: str = Field(max_length=HOSTNAME_MAX)
@@ -1950,9 +1683,9 @@ class HostBase(SQLModel):
     # `kind` replaces the old `virtual: bool`. Allowed values are documented
     # in ALLOWED_HOST_KINDS; the default is "physical" so importing legacy
     # data that omits the field keeps working.
-    kind: str = Field(default=HOST_KIND_DEFAULT, max_length=10)
+    kind: HostKind = Field(default=HOST_KIND_DEFAULT, max_length=10)
     # See HOST_ROLES. NULL = not set.
-    role: Optional[str] = Field(default=None, max_length=16)
+    role: Optional[HostRole] = Field(default=None, max_length=16)
     # Optional logical grouping. When the cluster is deleted, the FK is
     # set to NULL — the host itself survives.
     cluster_id: Optional[UUID] = Field(
@@ -1983,23 +1716,15 @@ class HostBase(SQLModel):
     )
     external_id: Optional[str] = Field(default=None, max_length=128)
 
-    @field_validator("kind")
-    @classmethod
-    def _validate_kind(cls, v):
-        if v not in ALLOWED_HOST_KINDS:
-            raise invalid("host_kind_invalid", allowed=sorted(ALLOWED_HOST_KINDS))
-        return v
 
-    @field_validator("role")
-    @classmethod
-    def _validate_role(cls, v):
-        return _check_host_role(v)
-
-
-def _check_host_role(v: Optional[str]) -> Optional[str]:
-    if v is not None and v not in ALLOWED_HOST_ROLES:
-        raise invalid("host_role_invalid", allowed=list(HOST_ROLES))
+def _check_reservation_note(v):
+    v = v.strip()
+    if not v:
+        raise invalid("reservation_note_required")
     return v
+
+
+ReservationNote = Annotated[str, AfterValidator(_check_reservation_note)]
 
 
 # An address kept for later (#246): one IP on one network, with a note.
@@ -2007,24 +1732,8 @@ def _check_host_role(v: Optional[str]) -> Optional[str]:
 # map), and CONSUMED by the interface / VIP / appliance that takes it — the
 # row is deleted where that owner is validated, never left stale under it.
 class IpReservationBase(SQLModel):
-    ip: str = Field(max_length=IP_MAX)
-    note: str = Field(min_length=1, max_length=255)
-
-    @field_validator("ip")
-    @classmethod
-    def _validate_ip(cls, v: str) -> str:
-        try:
-            return _normalize_ipv4(v)
-        except ValueError:
-            raise invalid("ipv4_invalid")
-
-    @field_validator("note")
-    @classmethod
-    def _strip_note(cls, v: str) -> str:
-        v = v.strip()
-        if not v:
-            raise invalid("reservation_note_required")
-        return v
+    ip: Ipv4 = Field(max_length=IP_MAX)
+    note: ReservationNote = Field(min_length=1, max_length=255)
 
 
 class IpReservation(IpReservationBase, table=True):
@@ -2061,15 +1770,7 @@ class IpReservationRead(IpReservationBase):
 
 
 class IpReservationUpdate(SQLModel):
-    note: str = Field(min_length=1, max_length=255)
-
-    @field_validator("note")
-    @classmethod
-    def _strip_note(cls, v: str) -> str:
-        v = v.strip()
-        if not v:
-            raise invalid("reservation_note_required")
-        return v
+    note: ReservationNote = Field(min_length=1, max_length=255)
 
 
 class Host(HostBase, table=True):
@@ -2154,9 +1855,9 @@ class HostRead(HostBase):
 class HostUpdate(SQLModel):
     hostname: Optional[str] = Field(default=None, max_length=HOSTNAME_MAX)
     description: Optional[str] = Field(default=None, max_length=DESCRIPTION_MAX)
-    kind: Optional[str] = Field(default=None, max_length=10)
+    kind: Optional[HostKind] = Field(default=None, max_length=10)
     # exclude_unset semantics: omit to leave untouched, send null to clear.
-    role: Optional[str] = Field(default=None, max_length=16)
+    role: Optional[HostRole] = Field(default=None, max_length=16)
     label_ids: Optional[List[UUID]] = None
     # Send `null` to detach from any cluster; omit the field to leave it
     # untouched (Pydantic exclude_unset distinguishes the two).
@@ -2169,20 +1870,6 @@ class HostUpdate(SQLModel):
     # leave untouched, send null to clear.
     external_source: Optional[str] = Field(default=None, max_length=32)
     external_id: Optional[str] = Field(default=None, max_length=128)
-
-    @field_validator("kind")
-    @classmethod
-    def _validate_kind(cls, v):
-        if v is None:
-            return v
-        if v not in ALLOWED_HOST_KINDS:
-            raise invalid("host_kind_invalid", allowed=sorted(ALLOWED_HOST_KINDS))
-        return v
-
-    @field_validator("role")
-    @classmethod
-    def _validate_role(cls, v):
-        return _check_host_role(v)
 
 
 # =====================================================================
@@ -2340,16 +2027,14 @@ class ClusterUpdate(SQLModel):
 # two sites are a real use-case.
 # =====================================================================
 
+VpnEndpoint = Annotated[str, AfterValidator(_normalize_vpn_endpoint)]
+
+
 class SiteVpnBase(SQLModel):
     # We reuse NAME_MAX (120) because endpoints may be FQDNs longer than
     # an IPv4 string.
-    ip_a: str = Field(max_length=NAME_MAX)
-    ip_b: str = Field(max_length=NAME_MAX)
-
-    @field_validator("ip_a", "ip_b")
-    @classmethod
-    def _validate_endpoint(cls, v: str) -> str:
-        return _normalize_vpn_endpoint(v)
+    ip_a: VpnEndpoint = Field(max_length=NAME_MAX)
+    ip_b: VpnEndpoint = Field(max_length=NAME_MAX)
 
 
 class SiteVpn(SiteVpnBase, table=True):
@@ -2406,15 +2091,8 @@ class SiteVpnRead(SiteVpnBase):
 class SiteVpnUpdate(SQLModel):
     site_a_id: Optional[UUID] = None
     site_b_id: Optional[UUID] = None
-    ip_a: Optional[str] = Field(default=None, max_length=NAME_MAX)
-    ip_b: Optional[str] = Field(default=None, max_length=NAME_MAX)
-
-    @field_validator("ip_a", "ip_b")
-    @classmethod
-    def _validate_endpoint(cls, v):
-        if v is None:
-            return v
-        return _normalize_vpn_endpoint(v)
+    ip_a: Optional[VpnEndpoint] = Field(default=None, max_length=NAME_MAX)
+    ip_b: Optional[VpnEndpoint] = Field(default=None, max_length=NAME_MAX)
 
     @model_validator(mode="after")
     def _check_distinct(self):
@@ -2444,6 +2122,19 @@ class SiteVpnUpdate(SQLModel):
 # Design: docs/superpowers/specs/2026-09-08-overlay-model-design.md
 # =====================================================================
 
+def _ipv4_subnet_or_blank(v):
+    if v is None or not v.strip():
+        return None
+    try:
+        return _normalize_ipv4_subnet(v)
+    except ValueError:
+        raise invalid("cidr_invalid")
+
+
+Ipv4SubnetOrBlank = Annotated[Optional[str], AfterValidator(_ipv4_subnet_or_blank)]
+OverlayTopology = Annotated[str, _one_of(ALLOWED_OVERLAY_TOPOLOGIES, "overlay_topology_invalid")]
+
+
 class OverlayBase(SQLModel):
     name: str = Field(max_length=NAME_MAX)
     # Free string by design (D8). An allowlist here would have to be
@@ -2451,34 +2142,17 @@ class OverlayBase(SQLModel):
     # this model exists to avoid.
     provider: str = Field(max_length=32)
     # CLOSED set, unlike `provider`: topology.py branches on it.
-    topology: str = Field(default=OVERLAY_TOPOLOGY_DEFAULT, max_length=16)
+    topology: OverlayTopology = Field(default=OVERLAY_TOPOLOGY_DEFAULT, max_length=16)
     description: Optional[str] = Field(default=None, max_length=DESCRIPTION_MAX)
     # The mesh's address range (#343 M11). Sent on create / update, it makes
     # (or moves) the overlay's site-less `mesh` Network, and it always
     # mirrors that network's subnet (`ensure_mesh_network`); NULL = a mesh
     # with no range yet, whose addresses live on `OverlayMember.overlay_ip`.
-    subnet: Optional[str] = Field(default=None, max_length=SUBNET_MAX)
+    subnet: Ipv4SubnetOrBlank = Field(default=None, max_length=SUBNET_MAX)
     external_source: Optional[str] = Field(
         default=None, max_length=32, index=True
     )
     external_id: Optional[str] = Field(default=None, max_length=128)
-
-    @field_validator("topology")
-    @classmethod
-    def _validate_topology(cls, v):
-        if v not in ALLOWED_OVERLAY_TOPOLOGIES:
-            raise invalid("overlay_topology_invalid", allowed=sorted(ALLOWED_OVERLAY_TOPOLOGIES))
-        return v
-
-    @field_validator("subnet")
-    @classmethod
-    def _validate_subnet(cls, v):
-        if v is None or (isinstance(v, str) and not v.strip()):
-            return None
-        try:
-            return _normalize_ipv4_subnet(v)
-        except ValueError:
-            raise invalid("cidr_invalid")
 
 
 class Overlay(OverlayBase, table=True):
@@ -2538,41 +2212,25 @@ class OverlayRead(OverlayBase):
 class OverlayUpdate(SQLModel):
     name: Optional[str] = Field(default=None, max_length=NAME_MAX)
     provider: Optional[str] = Field(default=None, max_length=32)
-    topology: Optional[str] = Field(default=None, max_length=16)
+    topology: Optional[OverlayTopology] = Field(default=None, max_length=16)
     description: Optional[str] = Field(default=None, max_length=DESCRIPTION_MAX)
-    subnet: Optional[str] = Field(default=None, max_length=SUBNET_MAX)
+    subnet: Ipv4SubnetOrBlank = Field(default=None, max_length=SUBNET_MAX)
     network_id: Optional[UUID] = None
     external_source: Optional[str] = Field(default=None, max_length=32)
     external_id: Optional[str] = Field(default=None, max_length=128)
 
-    @field_validator("topology")
-    @classmethod
-    def _validate_topology(cls, v):
-        if v is None:
-            return v
-        if v not in ALLOWED_OVERLAY_TOPOLOGIES:
-            raise invalid("overlay_topology_invalid", allowed=sorted(ALLOWED_OVERLAY_TOPOLOGIES))
-        return v
 
-    @field_validator("subnet")
-    @classmethod
-    def _validate_subnet(cls, v):
-        if v is None or (isinstance(v, str) and not v.strip()):
-            return None
-        try:
-            return _normalize_ipv4_subnet(v)
-        except ValueError:
-            raise invalid("cidr_invalid")
+OverlayMemberKind = Annotated[str, _one_of(ALLOWED_OVERLAY_MEMBER_KINDS, "overlay_member_kind_invalid")]
 
 
 class OverlayMemberBase(SQLModel):
     name: str = Field(max_length=NAME_MAX)
-    kind: str = Field(default=OVERLAY_MEMBER_KIND_DEFAULT, max_length=16)
+    kind: OverlayMemberKind = Field(default=OVERLAY_MEMBER_KIND_DEFAULT, max_length=16)
     # The node's address IN the overlay. Only legal when the overlay owns no
     # Network — when it does, the address lives on a normal Interface there
     # and this stays NULL (enforced in routers/overlays.py). Informational
     # either way: never unique-checked, never feeds next-ip.
-    overlay_ip: Optional[str] = Field(default=None, max_length=IP_MAX)
+    overlay_ip: Ipv4OrBlank = Field(default=None, max_length=IP_MAX)
     is_router: bool = False
     connected: bool = False
     last_seen: Optional[datetime] = Field(default=None, sa_type=UtcDateTime)
@@ -2581,23 +2239,6 @@ class OverlayMemberBase(SQLModel):
         default=None, max_length=32, index=True
     )
     external_id: Optional[str] = Field(default=None, max_length=128)
-
-    @field_validator("kind")
-    @classmethod
-    def _validate_kind(cls, v):
-        if v not in ALLOWED_OVERLAY_MEMBER_KINDS:
-            raise invalid("overlay_member_kind_invalid", allowed=sorted(ALLOWED_OVERLAY_MEMBER_KINDS))
-        return v
-
-    @field_validator("overlay_ip")
-    @classmethod
-    def _validate_overlay_ip(cls, v):
-        if v is None or (isinstance(v, str) and not v.strip()):
-            return None
-        try:
-            return _normalize_ipv4(v)
-        except ValueError:
-            raise invalid("ipv4_invalid")
 
 
 class OverlayMember(OverlayMemberBase, table=True):
@@ -2651,9 +2292,9 @@ class OverlayMemberRead(OverlayMemberBase):
 
 class OverlayMemberUpdate(SQLModel):
     name: Optional[str] = Field(default=None, max_length=NAME_MAX)
-    kind: Optional[str] = Field(default=None, max_length=16)
+    kind: Optional[OverlayMemberKind] = Field(default=None, max_length=16)
     host_id: Optional[UUID] = None
-    overlay_ip: Optional[str] = Field(default=None, max_length=IP_MAX)
+    overlay_ip: Ipv4OrBlank = Field(default=None, max_length=IP_MAX)
     is_router: Optional[bool] = None
     connected: Optional[bool] = None
     last_seen: Optional[datetime] = None
@@ -2661,61 +2302,25 @@ class OverlayMemberUpdate(SQLModel):
     external_source: Optional[str] = Field(default=None, max_length=32)
     external_id: Optional[str] = Field(default=None, max_length=128)
 
-    @field_validator("kind")
-    @classmethod
-    def _validate_kind(cls, v):
-        if v is None:
-            return v
-        if v not in ALLOWED_OVERLAY_MEMBER_KINDS:
-            raise invalid("overlay_member_kind_invalid", allowed=sorted(ALLOWED_OVERLAY_MEMBER_KINDS))
-        return v
 
-    @field_validator("overlay_ip")
-    @classmethod
-    def _validate_overlay_ip(cls, v):
-        if v is None or (isinstance(v, str) and not v.strip()):
-            return None
-        try:
-            return _normalize_ipv4(v)
-        except ValueError:
-            raise invalid("ipv4_invalid")
+RouteMetric = Annotated[int, _within(1, 9999, "route_metric_out_of_range")]
 
 
 class OverlayRouteBase(SQLModel):
     # The advertised CIDR. Usually a SITE SUPERNET (10.10.0.0/16) that
     # contains several IPMaze Networks rather than equalling one — which is
     # why this is a string and `network_id` is optional.
-    subnet: str = Field(max_length=SUBNET_MAX)
+    subnet: Ipv4Subnet = Field(max_length=SUBNET_MAX)
     # What the route exposes (#343 M4), e.g. "k3s api". A resource with two
     # addresses is two rows with the same name.
-    name: Optional[str] = Field(default=None, max_length=NAME_MAX)
-    metric: int = Field(default=9999)
+    name: OptionalName = Field(default=None, max_length=NAME_MAX)
+    metric: RouteMetric = Field(default=9999)
     masquerade: bool = True
     enabled: bool = True
     external_source: Optional[str] = Field(
         default=None, max_length=32, index=True
     )
     external_id: Optional[str] = Field(default=None, max_length=128)
-
-    @field_validator("name")
-    @classmethod
-    def _name(cls, v):
-        return _blank_name_to_none(v)
-
-    @field_validator("subnet")
-    @classmethod
-    def _validate_subnet(cls, v: str) -> str:
-        try:
-            return _normalize_ipv4_subnet(v)
-        except ValueError:
-            raise invalid("cidr_invalid")
-
-    @field_validator("metric")
-    @classmethod
-    def _validate_metric(cls, v: int) -> int:
-        if not 1 <= v <= 9999:
-            raise invalid("route_metric_out_of_range")
-        return v
 
 
 class OverlayRoute(OverlayRouteBase, table=True):
@@ -2783,40 +2388,16 @@ class OverlayRouteRead(OverlayRouteBase):
 
 
 class OverlayRouteUpdate(SQLModel):
-    subnet: Optional[str] = Field(default=None, max_length=SUBNET_MAX)
-    name: Optional[str] = Field(default=None, max_length=NAME_MAX)
+    subnet: Optional[Ipv4Subnet] = Field(default=None, max_length=SUBNET_MAX)
+    name: OptionalName = Field(default=None, max_length=NAME_MAX)
     site_id: Optional[UUID] = None
     network_id: Optional[UUID] = None
     router_member_id: Optional[UUID] = None
-    metric: Optional[int] = None
+    metric: Optional[RouteMetric] = None
     masquerade: Optional[bool] = None
     enabled: Optional[bool] = None
     external_source: Optional[str] = Field(default=None, max_length=32)
     external_id: Optional[str] = Field(default=None, max_length=128)
-
-    @field_validator("name")
-    @classmethod
-    def _name(cls, v):
-        return _blank_name_to_none(v)
-
-    @field_validator("subnet")
-    @classmethod
-    def _validate_subnet(cls, v):
-        if v is None:
-            return v
-        try:
-            return _normalize_ipv4_subnet(v)
-        except ValueError:
-            raise invalid("cidr_invalid")
-
-    @field_validator("metric")
-    @classmethod
-    def _validate_metric(cls, v):
-        if v is None:
-            return v
-        if not 1 <= v <= 9999:
-            raise invalid("route_metric_out_of_range")
-        return v
 
 
 # =====================================================================
@@ -2876,31 +2457,17 @@ class PanelLayout(BaseModel):
         return self
 
 
+PortMedia = Annotated[str, _one_of(ALLOWED_PORT_MEDIA, "port_media_invalid")]
+PortSpeed = Annotated[str, _one_of(ALLOWED_PORT_SPEEDS, "port_speed_invalid")]
+
+
 class AppliancePortDefaults(BaseModel):
     """Defaults applied to every port auto-generated by `port_count` on
     appliance create. All optional; omitted fields fall back to the column
     defaults (speed/media NULL, poe False)."""
-    speed: Optional[str] = None
-    media: Optional[str] = None
+    speed: Optional[PortSpeed] = None
+    media: Optional[PortMedia] = None
     poe: Optional[bool] = None
-
-    @field_validator("speed")
-    @classmethod
-    def _validate_speed(cls, v):
-        if v is None:
-            return v
-        if v not in ALLOWED_PORT_SPEEDS:
-            raise invalid("port_speed_invalid", allowed=sorted(ALLOWED_PORT_SPEEDS))
-        return v
-
-    @field_validator("media")
-    @classmethod
-    def _validate_media(cls, v):
-        if v is None:
-            return v
-        if v not in ALLOWED_PORT_MEDIA:
-            raise invalid("port_media_invalid", allowed=sorted(ALLOWED_PORT_MEDIA))
-        return v
 
     @model_validator(mode="after")
     def _check_combination(self):
@@ -2925,6 +2492,9 @@ class AppliancePortRangeDefaults(AppliancePortDefaults):
         return self
 
 
+ManagementIp = Annotated[str, _normalized(_normalize_ip, "ip_address_invalid")]
+
+
 class NetworkApplianceBase(SQLModel):
     kind: str = Field(max_length=10)
     name: str = Field(max_length=NAME_MAX)
@@ -2933,8 +2503,8 @@ class NetworkApplianceBase(SQLModel):
     # Management endpoint. IP accepts v4 or v6 (reuses _normalize_ip), MAC is
     # canonicalised. `management_network_id` optionally ties the mgmt IP to a
     # network so the IP-collision check can run against it.
-    management_ip: Optional[str] = Field(default=None, max_length=IP_MAX)
-    management_mac: Optional[str] = Field(default=None, max_length=MAC_MAX)
+    management_ip: Optional[ManagementIp] = Field(default=None, max_length=IP_MAX)
+    management_mac: Optional[Mac] = Field(default=None, max_length=MAC_MAX)
     management_network_id: Optional[UUID] = Field(
         default=None, foreign_key="network.id", index=True, ondelete="SET NULL"
     )
@@ -2954,23 +2524,6 @@ class NetworkApplianceBase(SQLModel):
         if v not in ALLOWED_APPLIANCE_KINDS:
             raise invalid("appliance_kind_invalid", allowed=sorted(ALLOWED_APPLIANCE_KINDS))
         return v
-
-    @field_validator("management_ip")
-    @classmethod
-    def _validate_mgmt_ip(cls, v):
-        if v is None:
-            return v
-        try:
-            return _normalize_ip(v)
-        except ValueError:
-            raise invalid("ip_address_invalid")
-
-    @field_validator("management_mac")
-    @classmethod
-    def _validate_mgmt_mac(cls, v):
-        if v is None:
-            return v
-        return _normalize_mac(v)
 
 
 class NetworkAppliance(NetworkApplianceBase, table=True):
@@ -3017,40 +2570,18 @@ class NetworkAppliance(NetworkApplianceBase, table=True):
 
 # ---- Appliance ports -------------------------------------------------
 
+PortRole = Annotated[str, _one_of(ALLOWED_PORT_ROLES, "port_role_invalid")]
+
+
 class AppliancePortBase(SQLModel):
     # 0 is the intrinsic AP uplink (see AP_UPLINK_PORT_NUMBER); the router
     # refuses to create it by hand.
     number: int = Field(ge=0, le=65535)
     label: Optional[str] = Field(default=None, max_length=NAME_MAX)
-    speed: Optional[str] = Field(default=None, max_length=10)
-    media: Optional[str] = Field(default=None, max_length=10)
+    speed: Optional[PortSpeed] = Field(default=None, max_length=10)
+    media: Optional[PortMedia] = Field(default=None, max_length=10)
     poe: bool = False
-    role: str = Field(default=PORT_ROLE_DEFAULT, max_length=10)
-
-    @field_validator("speed")
-    @classmethod
-    def _validate_speed(cls, v):
-        if v is None:
-            return v
-        if v not in ALLOWED_PORT_SPEEDS:
-            raise invalid("port_speed_invalid", allowed=sorted(ALLOWED_PORT_SPEEDS))
-        return v
-
-    @field_validator("media")
-    @classmethod
-    def _validate_media(cls, v):
-        if v is None:
-            return v
-        if v not in ALLOWED_PORT_MEDIA:
-            raise invalid("port_media_invalid", allowed=sorted(ALLOWED_PORT_MEDIA))
-        return v
-
-    @field_validator("role")
-    @classmethod
-    def _validate_role(cls, v):
-        if v not in ALLOWED_PORT_ROLES:
-            raise invalid("port_role_invalid", allowed=sorted(ALLOWED_PORT_ROLES))
-        return v
+    role: PortRole = Field(default=PORT_ROLE_DEFAULT, max_length=10)
 
 
 class AppliancePort(AppliancePortBase, table=True):
@@ -3112,37 +2643,10 @@ class AppliancePortRead(AppliancePortBase):
 class AppliancePortUpdate(SQLModel):
     number: Optional[int] = None
     label: Optional[str] = Field(default=None, max_length=NAME_MAX)
-    speed: Optional[str] = Field(default=None, max_length=10)
-    media: Optional[str] = Field(default=None, max_length=10)
+    speed: Optional[PortSpeed] = Field(default=None, max_length=10)
+    media: Optional[PortMedia] = Field(default=None, max_length=10)
     poe: Optional[bool] = None
-    role: Optional[str] = Field(default=None, max_length=10)
-
-    @field_validator("speed")
-    @classmethod
-    def _validate_speed(cls, v):
-        if v is None:
-            return v
-        if v not in ALLOWED_PORT_SPEEDS:
-            raise invalid("port_speed_invalid", allowed=sorted(ALLOWED_PORT_SPEEDS))
-        return v
-
-    @field_validator("media")
-    @classmethod
-    def _validate_media(cls, v):
-        if v is None:
-            return v
-        if v not in ALLOWED_PORT_MEDIA:
-            raise invalid("port_media_invalid", allowed=sorted(ALLOWED_PORT_MEDIA))
-        return v
-
-    @field_validator("role")
-    @classmethod
-    def _validate_role(cls, v):
-        if v is None:
-            return v
-        if v not in ALLOWED_PORT_ROLES:
-            raise invalid("port_role_invalid", allowed=sorted(ALLOWED_PORT_ROLES))
-        return v
+    role: Optional[PortRole] = Field(default=None, max_length=10)
 
 
 # ---- Bond (link aggregation / LAG) ----------------------------------
@@ -3151,6 +2655,9 @@ class AppliancePortUpdate(SQLModel):
 # on the member tables (AppliancePort / Interface); cabling stays per-member
 # (ApplianceLink is unchanged). Deleting a bond SET NULLs the members' bond_id
 # (ungroup), leaving the members and their links intact.
+
+BondMode = Annotated[str, _one_of(ALLOWED_BOND_MODES, "bond_mode_invalid")]
+
 
 class Bond(SQLModel, table=True):
     __tablename__ = "bond"
@@ -3163,7 +2670,7 @@ class Bond(SQLModel, table=True):
     )
     id: UUID = Field(default_factory=uuid4, primary_key=True)
     name: str = Field(max_length=NAME_MAX)
-    mode: str = Field(default=BOND_MODE_DEFAULT, max_length=16)
+    mode: BondMode = Field(default=BOND_MODE_DEFAULT, max_length=16)
     # Exactly one parent (validated below). CASCADE: deleting the appliance
     # or host removes its bonds (the members go via their own cascade).
     appliance_id: Optional[UUID] = Field(
@@ -3187,13 +2694,6 @@ class Bond(SQLModel, table=True):
     created_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
     updated_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
 
-    @field_validator("mode")
-    @classmethod
-    def _validate_mode(cls, v):
-        if v not in ALLOWED_BOND_MODES:
-            raise invalid("bond_mode_invalid", allowed=sorted(ALLOWED_BOND_MODES))
-        return v
-
     @model_validator(mode="after")
     def _check_parent(self):
         if (self.appliance_id is None) == (self.host_id is None):
@@ -3203,7 +2703,7 @@ class Bond(SQLModel, table=True):
 
 class BondCreate(BaseModel):
     name: str = Field(min_length=1, max_length=NAME_MAX)
-    mode: str = BOND_MODE_DEFAULT
+    mode: BondMode = BOND_MODE_DEFAULT
     appliance_id: Optional[UUID] = None
     host_id: Optional[UUID] = None
     # Initial members — appliance ports OR host interfaces, matching the
@@ -3214,24 +2714,7 @@ class BondCreate(BaseModel):
     # rules as an interface: an IP needs a network, must fall inside it
     # and be free (409 on collision).
     network_id: Optional[UUID] = None
-    ip: Optional[str] = Field(default=None, max_length=IP_MAX)
-
-    @field_validator("mode")
-    @classmethod
-    def _validate_mode(cls, v):
-        if v not in ALLOWED_BOND_MODES:
-            raise invalid("bond_mode_invalid", allowed=sorted(ALLOWED_BOND_MODES))
-        return v
-
-    @field_validator("ip")
-    @classmethod
-    def _validate_ip(cls, v):
-        if v is None or (isinstance(v, str) and not v.strip()):
-            return None
-        try:
-            return _normalize_ipv4(v)
-        except ValueError:
-            raise invalid("ipv4_invalid")
+    ip: Ipv4OrBlank = Field(default=None, max_length=IP_MAX)
 
     @model_validator(mode="after")
     def _check_parent(self):
@@ -3264,33 +2747,14 @@ class BondRead(BaseModel):
 
 class BondUpdate(BaseModel):
     name: Optional[str] = Field(default=None, min_length=1, max_length=NAME_MAX)
-    mode: Optional[str] = None
+    mode: Optional[BondMode] = None
     # Replace semantics (like HostUpdate.label_ids): None = leave untouched,
     # [] = clear all members, [...] = set exactly these.
     member_ids: Optional[List[UUID]] = None
     # Host bonds only — see BondCreate. exclude_unset semantics: omit to
     # leave the device's network/IP untouched, send null to clear.
     network_id: Optional[UUID] = None
-    ip: Optional[str] = Field(default=None, max_length=IP_MAX)
-
-    @field_validator("ip")
-    @classmethod
-    def _validate_ip(cls, v):
-        if v is None or (isinstance(v, str) and not v.strip()):
-            return None
-        try:
-            return _normalize_ipv4(v)
-        except ValueError:
-            raise invalid("ipv4_invalid")
-
-    @field_validator("mode")
-    @classmethod
-    def _validate_mode(cls, v):
-        if v is None:
-            return v
-        if v not in ALLOWED_BOND_MODES:
-            raise invalid("bond_mode_invalid", allowed=sorted(ALLOWED_BOND_MODES))
-        return v
+    ip: Ipv4OrBlank = Field(default=None, max_length=IP_MAX)
 
 
 # ---- AP ↔ Wifi association (mirrors HostLabel) -----------------------
@@ -3555,8 +3019,8 @@ class ApplianceUpdate(SQLModel):
     model: Optional[str] = Field(default=None, max_length=NAME_MAX)
     description: Optional[str] = Field(default=None, max_length=DESCRIPTION_MAX)
     site_id: Optional[UUID] = None
-    management_ip: Optional[str] = Field(default=None, max_length=IP_MAX)
-    management_mac: Optional[str] = Field(default=None, max_length=MAC_MAX)
+    management_ip: Optional[ManagementIp] = Field(default=None, max_length=IP_MAX)
+    management_mac: Optional[Mac] = Field(default=None, max_length=MAC_MAX)
     # Send `null` to detach from any management network; omit to leave as-is.
     management_network_id: Optional[UUID] = None
     # Replace semantics (like HostUpdate.label_ids): None = leave untouched,
@@ -3568,23 +3032,6 @@ class ApplianceUpdate(SQLModel):
     external_id: Optional[str] = Field(default=None, max_length=128)
     # exclude_unset: omit to leave as-is, null to go back to the default drawing.
     panel_layout: Optional[PanelLayout] = None
-
-    @field_validator("management_ip")
-    @classmethod
-    def _validate_mgmt_ip(cls, v):
-        if v is None:
-            return v
-        try:
-            return _normalize_ip(v)
-        except ValueError:
-            raise invalid("ip_address_invalid")
-
-    @field_validator("management_mac")
-    @classmethod
-    def _validate_mgmt_mac(cls, v):
-        if v is None:
-            return v
-        return _normalize_mac(v)
 
 
 # The most ports a front panel may hold once its blocks are turned into ports
@@ -3729,12 +3176,7 @@ class RegisterRequest(BaseModel):
     username: str = Field(min_length=1, max_length=USERNAME_MAX)
     password: str = Field(min_length=1, max_length=PASSWORD_MAX)
     full_name: Optional[str] = Field(default=None, max_length=NAME_MAX)
-    email: Optional[str] = Field(default=None, max_length=EMAIL_MAX)
-
-    @field_validator("email")
-    @classmethod
-    def _validate_email(cls, v):
-        return normalize_email_address(v)
+    email: Email = Field(default=None, max_length=EMAIL_MAX)
 
 
 class LoginRequest(BaseModel):
@@ -3792,16 +3234,12 @@ class UserApiToken(SQLModel, table=True):
     last_used_at: Optional[datetime] = Field(default=None, sa_type=UtcDateTime)
 
 
+ApiTokenScope = Annotated[str, _one_of(API_TOKEN_SCOPES, "api_token_scope_invalid")]
+
+
 class UserApiTokenCreate(BaseModel):
     name: str = Field(min_length=1, max_length=NAME_MAX)
-    scope: str
-
-    @field_validator("scope")
-    @classmethod
-    def _validate_scope(cls, v):
-        if v not in API_TOKEN_SCOPES:
-            raise invalid("api_token_scope_invalid", allowed=sorted(API_TOKEN_SCOPES))
-        return v
+    scope: ApiTokenScope
 
 
 class UserApiTokenUpdate(BaseModel):
@@ -3809,14 +3247,7 @@ class UserApiTokenUpdate(BaseModel):
     omitted one is left as it is. The scope only goes down (`read-write` →
     `read`); raising it is a new token (#319), refused in the route."""
     name: Optional[str] = Field(default=None, min_length=1, max_length=NAME_MAX)
-    scope: Optional[str] = None
-
-    @field_validator("scope")
-    @classmethod
-    def _validate_scope(cls, v):
-        if v is not None and v not in API_TOKEN_SCOPES:
-            raise invalid("api_token_scope_invalid", allowed=sorted(API_TOKEN_SCOPES))
-        return v
+    scope: Optional[ApiTokenScope] = None
 
 
 class UserApiTokenRead(BaseModel):
