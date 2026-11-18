@@ -13,7 +13,7 @@
 import type { SiteSpeedtest } from "@/api/schemas";
 import i18n from "@/i18n";
 
-export const GAP_FACTOR = 2;
+const GAP_FACTOR = 2;
 
 export interface ChartPoint {
   /** Epoch ms. */
@@ -37,7 +37,7 @@ const MIN_MS = 60 * 1000;
 const HOUR_MS = 60 * MIN_MS;
 
 /** `45 min` below an hour, `12 h` from there (rounded, never 0). */
-export function gapLabel(ms: number): string {
+function gapLabel(ms: number): string {
   if (ms < HOUR_MS) return i18n.t("sites:format.gapMinutes", { n: Math.max(1, Math.round(ms / MIN_MS)) });
   return i18n.t("sites:format.gapHours", { n: Math.max(1, Math.round(ms / HOUR_MS)) });
 }

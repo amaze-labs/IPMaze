@@ -15,11 +15,6 @@ export async function listOverlays(): Promise<Overlay[]> {
   return z.array(OverlaySchema).parse(data);
 }
 
-export async function getOverlay(id: string): Promise<Overlay> {
-  const data = await apiFetch<unknown>(`/api/overlays/${id}`);
-  return OverlaySchema.parse(data);
-}
-
 /** A mesh made by hand (#343). With a `subnet`, the backend creates the
  *  overlay's site-less mesh network in the same transaction. */
 export type OverlayCreate = {

@@ -82,7 +82,7 @@ export interface InfraMesh {
 }
 
 /** The meshes in the site overview's rows, one per overlay, its sites in `order`. */
-export function meshesOf(rows: SiteMesh[], order: string[]): InfraMesh[] {
+function meshesOf(rows: SiteMesh[], order: string[]): InfraMesh[] {
   const byId = new Map<string, InfraMesh>();
   for (const r of rows) {
     const m = byId.get(r.overlay_id) ?? { id: r.overlay_id, name: r.name, provider: r.provider, subnet: r.subnet, sites: [] };
@@ -194,14 +194,3 @@ export function buildInfraModel(input: {
 
   return { sites, vpns, meshes, hostById, applianceById, networkById };
 }
-
-/** The appliance(s) a host reaches the network through: its own cables, or
- *  — for a VM — the cables of the node it is known to run on. */
-export function hostUplinks(m: InfraModel, s: SiteModel, h: HostOverview): HostCable[] {
-  const own = s.hostCables.filter((c) => c.host.id === h.id);
-  if (own.length || h.kind !== "virtual") return own;
-  const node = currentNodeId(h);
-  return node ? s.hostCables.filter((c) => c.host.id === node) : [];
-}
-
-export const isMgmt = (p: OverviewPort) => p.role === "mgmt";

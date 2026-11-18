@@ -6,14 +6,14 @@ import { blockCount, blockIndexOf } from "@/lib/ipSearch";
 
 /** The /24 block `ip` falls in, or null when it is outside the subnet (or
  *  the subnet has no blocks: IPv6). */
-export function blockOfIp(ip: string | null, subnet: string): number | null {
+function blockOfIp(ip: string | null, subnet: string): number | null {
   if (!ip || blockCount(subnet) === 0 || !ipInCidr(ip, subnet)) return null;
   return blockIndexOf(ip, subnet);
 }
 
 /** The first /24 holding an address someone owns (network / broadcast don't
  *  count), or null when there is none. */
-export function firstUsedBlock(addresses: NetworkAddress[], subnet: string): number | null {
+function firstUsedBlock(addresses: NetworkAddress[], subnet: string): number | null {
   let first: number | null = null;
   for (const a of addresses) {
     if (a.kind === "reserved") continue;

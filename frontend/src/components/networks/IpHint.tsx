@@ -28,7 +28,7 @@ type Tone = "error" | "warning" | "muted";
 /** One address as a comparable key: an integer for IPv4, else lowercase. */
 const key = (ip: string) => (ip.includes(".") ? String(ipToInt(ip)) : ip.toLowerCase());
 
-export function ipHint(
+function ipHint(
   ip: string,
   net: Network,
   rows: NetworkAddress[],

@@ -11,7 +11,7 @@
 //              passphrase is known right (GCM refuses a wrong key)
 import type { WifiVault } from "@/api/endpoints/wifiVault";
 
-export const WIFI_SECRET_PREFIX = "ipmzv1:";
+const WIFI_SECRET_PREFIX = "ipmzv1:";
 const VERIFIER_TEXT = "ipmaze-wifi-vault";
 
 // RFC 9106's second recommended option, with one lane (no worker threads).

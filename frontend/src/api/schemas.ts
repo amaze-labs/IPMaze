@@ -78,10 +78,6 @@ export const InvitationLinkSchema = z.object({
   bound: z.boolean(),
 });
 
-export const MemberRoleUpdateSchema = z.object({
-  role: z.enum(TENANT_ROLES),
-});
-
 // Roles a service-account token may carry — manager/viewer only. `admin`
 // is intentionally excluded (tokens are data-plane only). Mirrors the
 // backend's ALLOWED_TOKEN_ROLES.
@@ -140,7 +136,6 @@ export type InvitationCreate = z.infer<typeof InvitationCreateSchema>;
 export type TenantInvitation = z.infer<typeof TenantInvitationSchema>;
 export type MyInvitation = z.infer<typeof MyInvitationSchema>;
 export type InvitationLink = z.infer<typeof InvitationLinkSchema>;
-export type MemberRoleUpdate = z.infer<typeof MemberRoleUpdateSchema>;
 export type TenantToken = z.infer<typeof TenantTokenSchema>;
 export type TenantTokenCreated = z.infer<typeof TenantTokenCreatedSchema>;
 export type TenantTokenCreate = z.infer<typeof TenantTokenCreateSchema>;
@@ -376,35 +371,32 @@ export type Wifi = z.infer<typeof WifiSchema>;
 // GET /api/wifis/overview — one aggregated row per Wi-Fi. A Wi-Fi has no
 // site of its own: each site it reaches says whether through the APs
 // broadcasting it or the networks mapped to it. Nullable-not-optional.
-export const WifiOverviewSiteSchema = z.object({
+const WifiOverviewSiteSchema = z.object({
   site_id: z.string().uuid(),
   name: z.string(),
   via_ap_ids: z.array(z.string().uuid()),
   via_network_ids: z.array(z.string().uuid()),
 });
-export type WifiOverviewSite = z.infer<typeof WifiOverviewSiteSchema>;
 
-export const WifiOverviewNetworkSchema = z.object({
+const WifiOverviewNetworkSchema = z.object({
   id: z.string().uuid(),
   subnet: z.string(),
   description: z.string().nullable(),
   vlan: z.number().int().nullable(),
   site_id: z.string().uuid(),
 });
-export type WifiOverviewNetwork = z.infer<typeof WifiOverviewNetworkSchema>;
 
-export const WifiOverviewApSchema = z.object({
+const WifiOverviewApSchema = z.object({
   id: z.string().uuid(),
   name: z.string(),
   model: z.string().nullable(),
   site_id: z.string().uuid(),
   management_ip: z.string().nullable(),
 });
-export type WifiOverviewAp = z.infer<typeof WifiOverviewApSchema>;
 
 // A host interface recorded on the Wi-Fi (#204), and the APs it joins (#363);
 // none = through any AP broadcasting it.
-export const WifiOverviewClientSchema = z.object({
+const WifiOverviewClientSchema = z.object({
   host_id: z.string().uuid(),
   hostname: z.string(),
   interface_id: z.string().uuid(),
@@ -414,7 +406,6 @@ export const WifiOverviewClientSchema = z.object({
   network_id: z.string().uuid().nullable(),
   aps: z.array(z.object({ id: z.string().uuid(), name: z.string() })),
 });
-export type WifiOverviewClient = z.infer<typeof WifiOverviewClientSchema>;
 
 export const WifiOverviewSchema = z.object({
   wifi_id: z.string().uuid(),
@@ -434,8 +425,7 @@ export type WifiUpdate = z.infer<typeof WifiUpdateSchema>;
 const cidrRegex = /^\d{1,3}(?:\.\d{1,3}){3}\/\d{1,2}$/;
 const ipv4Regex = /^\d{1,3}(?:\.\d{1,3}){3}$/;
 
-export const NETWORK_KINDS = ["site", "mesh"] as const;
-export type NetworkKind = (typeof NETWORK_KINDS)[number];
+const NETWORK_KINDS = ["site", "mesh"] as const;
 
 export const NetworkSchema = z.object({
   id: z.string().uuid(),
@@ -954,7 +944,7 @@ export type PortMedia = (typeof PORT_MEDIA)[number];
 
 // A cellular modem (#361): no line speed, no PoE, always a WAN port (the API
 // refuses it on any other role). Twin of `PORT_CELLULAR_MEDIA` in models.py.
-export const PORT_CELLULAR_MEDIA: readonly PortMedia[] = ["LTE", "5G"];
+const PORT_CELLULAR_MEDIA: readonly PortMedia[] = ["LTE", "5G"];
 export const isCellularMedia = (media: string | null | undefined) =>
   !!media && (PORT_CELLULAR_MEDIA as readonly string[]).includes(media);
 
@@ -962,7 +952,7 @@ export const isCellularMedia = (media: string | null | undefined) =>
 // nominal speed (an SFP can be 100BASE-FX, an SFP+ holds a 1G SFP, a QSFP28 a
 // 40G QSFP+). Twin of `PORT_MEDIA_SPEEDS` in backend/models.py, which refuses
 // anything else — keep the two in step.
-export const PORT_MEDIA_SPEEDS: Record<PortMedia, readonly PortSpeed[]> = {
+const PORT_MEDIA_SPEEDS: Record<PortMedia, readonly PortSpeed[]> = {
   RJ45: ["10M", "100M", "1G", "2.5G", "5G", "10G"],
   SFP: ["100M", "1G", "2.5G"],
   "SFP+": ["1G", "2.5G", "5G", "10G"],
@@ -1073,9 +1063,7 @@ export type PortPeer = z.infer<typeof PortPeerSchema>;
 // The Internet line a router's WAN port is on (#361). Closed sets, twins of
 // `ALLOWED_UPLINK_KINDS` / `ALLOWED_UPLINK_ROLES` in models.py.
 export const UPLINK_KINDS = ["fiber", "dsl", "cable", "cellular", "satellite", "wireless", "other"] as const;
-export type UplinkKind = (typeof UPLINK_KINDS)[number];
 export const UPLINK_ROLES = ["primary", "failover", "balanced"] as const;
-export type UplinkRole = (typeof UPLINK_ROLES)[number];
 
 export const UplinkWriteSchema = z.object({
   kind: z.enum(UPLINK_KINDS),
@@ -1158,10 +1146,6 @@ export const HostLinkSchema = z.object({
   updated_at: z.string(),
 });
 
-export const HostLinkCreateSchema = z.object({
-  peer_interface_id: z.string().uuid(),
-});
-
 // A VM interface attached to a bridge interface on a parent node (#75).
 export const InterfaceBridgeSchema = z.object({
   id: z.string().uuid(),
@@ -1172,10 +1156,6 @@ export const InterfaceBridgeSchema = z.object({
   created_by_token_id: z.string().uuid().nullable().optional(),
   created_at: z.string(),
   updated_at: z.string(),
-});
-
-export const InterfaceBridgeCreateSchema = z.object({
-  bridge_interface_id: z.string().uuid(),
 });
 
 export const NetworkApplianceSchema = z.object({
@@ -1202,7 +1182,7 @@ export const NetworkApplianceSchema = z.object({
   panel_layout: PanelLayoutSchema.nullable().optional(),
 });
 
-export const AppliancePortDefaultsSchema = z.object({
+const AppliancePortDefaultsSchema = z.object({
   speed: z.enum(PORT_SPEEDS).optional().nullable(),
   media: z.enum(PORT_MEDIA).optional().nullable(),
   poe: z.boolean().optional().nullable(),
@@ -1260,10 +1240,7 @@ export type NetworkAppliance = z.infer<typeof NetworkApplianceSchema>;
 export type AppliancePort = z.infer<typeof AppliancePortSchema>;
 export type ApplianceLink = z.infer<typeof ApplianceLinkSchema>;
 export type HostLink = z.infer<typeof HostLinkSchema>;
-export type HostLinkCreate = z.infer<typeof HostLinkCreateSchema>;
 export type InterfaceBridge = z.infer<typeof InterfaceBridgeSchema>;
-export type InterfaceBridgeCreate = z.infer<typeof InterfaceBridgeCreateSchema>;
-export type AppliancePortDefaults = z.infer<typeof AppliancePortDefaultsSchema>;
 export type ApplianceCreate = z.infer<typeof ApplianceCreateSchema>;
 export type ApplianceUpdate = z.infer<typeof ApplianceUpdateSchema>;
 
@@ -1364,21 +1341,19 @@ export type CabledTo = z.infer<typeof CabledToSchema>;
 
 // An interface on a Wi-Fi instead of a cable (#204), and the APs it joins
 // (#363); none = through any AP broadcasting it.
-export const InterfaceWifiSchema = z.object({
+const InterfaceWifiSchema = z.object({
   wifi_id: z.string().uuid(),
   ssid: z.string(),
   aps: z.array(z.object({ id: z.string().uuid(), name: z.string() })),
 });
-export type InterfaceWifi = z.infer<typeof InterfaceWifiSchema>;
 
 // A VM interface's attachment to a bridge interface on one of its nodes.
-export const HostOverviewBridgeSchema = z.object({
+const HostOverviewBridgeSchema = z.object({
   bridge_interface_id: z.string().uuid(),
   host_id: z.string().uuid(),
   hostname: z.string(),
   interface: z.string(),
 });
-export type HostOverviewBridge = z.infer<typeof HostOverviewBridgeSchema>;
 
 export const HostOverviewInterfaceSchema = z.object({
   id: z.string().uuid(),
@@ -1447,7 +1422,7 @@ export type HostOverview = z.infer<typeof HostOverviewSchema>;
 // Every key is always present (`null` / `[]` / `0` when not applicable), so
 // nullable, never optional — same contract as the host overview.
 
-export const SiteOverviewClusterSchema = z.object({
+const SiteOverviewClusterSchema = z.object({
   id: z.string().uuid(),
   name: z.string(),
   // Members of the cluster whose derived site is this one.
@@ -1455,14 +1430,12 @@ export const SiteOverviewClusterSchema = z.object({
   // VMs placed on those members (derived from host_parent, never stored).
   guests: z.number().int(),
 });
-export type SiteOverviewCluster = z.infer<typeof SiteOverviewClusterSchema>;
 
-export const SiteOverviewAppliancesSchema = z.object({
+const SiteOverviewAppliancesSchema = z.object({
   router: z.number().int(),
   switch: z.number().int(),
   ap: z.number().int(),
 });
-export type SiteOverviewAppliances = z.infer<typeof SiteOverviewAppliancesSchema>;
 
 // A SiteVpn oriented from this site: `local_ip` is this site's end. No state
 // (the model has none).
@@ -1589,7 +1562,6 @@ export type SiteOverview = z.infer<typeof SiteOverviewSchema>;
 // =====================================================================
 
 export const AUDIT_CATEGORIES = ["security", "application"] as const;
-export type AuditCategory = (typeof AUDIT_CATEGORIES)[number];
 
 export const AuditEventSchema = z.object({
   id: z.string().uuid(),

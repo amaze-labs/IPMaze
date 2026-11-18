@@ -24,7 +24,7 @@ interface ThemeContextValue {
   setAccent: (accent: AccentColor) => void;
 }
 
-export const DEFAULT_ACCENT: AccentColor = { name: "Violet", hex: "#8B5CF6" };
+const DEFAULT_ACCENT: AccentColor = { name: "Violet", hex: "#8B5CF6" };
 
 export const ACCENT_PRESETS: AccentColor[] = [
   { name: "Violet", hex: "#8B5CF6" },

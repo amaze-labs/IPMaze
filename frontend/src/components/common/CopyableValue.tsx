@@ -56,7 +56,7 @@ export function useCopyOnClick(value: string) {
  * page or is an editable field, the glyph alone is the button, in the row's
  * actions or the field's end slot. Never a "Copy" text button beside a value.
  */
-export function CopyGlyph({ copied, size = 11, className = "" }: { copied: boolean; size?: number; className?: string }) {
+function CopyGlyph({ copied, size = 11, className = "" }: { copied: boolean; size?: number; className?: string }) {
   return copied ? (
     <Check size={size} className={"shrink-0 text-success " + className} aria-hidden />
   ) : (

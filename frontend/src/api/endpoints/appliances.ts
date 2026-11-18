@@ -47,11 +47,6 @@ export async function listAppliances(): Promise<NetworkAppliance[]> {
   return z.array(NetworkApplianceSchema).parse(data);
 }
 
-export async function getAppliance(id: string): Promise<NetworkAppliance> {
-  const data = await apiFetch<unknown>(`/api/appliances/${id}`);
-  return NetworkApplianceSchema.parse(data);
-}
-
 export async function createAppliance(
   input: ApplianceCreate,
 ): Promise<NetworkAppliance> {
@@ -103,26 +98,6 @@ export interface AppliancePortInput {
 
 export type AppliancePortPatch = Partial<AppliancePortInput>;
 
-export async function listAppliancePorts(
-  applianceId: string,
-): Promise<AppliancePort[]> {
-  const data = await apiFetch<unknown>(
-    `/api/appliances/${applianceId}/ports`,
-  );
-  return z.array(AppliancePortSchema).parse(data);
-}
-
-export async function createAppliancePort(
-  applianceId: string,
-  input: AppliancePortInput,
-): Promise<AppliancePort> {
-  const data = await apiFetch<unknown>(
-    `/api/appliances/${applianceId}/ports`,
-    { method: "POST", json: input },
-  );
-  return AppliancePortSchema.parse(data);
-}
-
 export async function updateAppliancePort(
   applianceId: string,
   portId: string,
@@ -143,15 +118,6 @@ export async function setPortUplink(applianceId: string, portId: string, input: 
 
 export async function deletePortUplink(applianceId: string, portId: string): Promise<void> {
   await apiFetch(`/api/appliances/${applianceId}/ports/${portId}/uplink`, { method: "DELETE" });
-}
-
-export async function deleteAppliancePort(
-  applianceId: string,
-  portId: string,
-): Promise<void> {
-  await apiFetch(`/api/appliances/${applianceId}/ports/${portId}`, {
-    method: "DELETE",
-  });
 }
 
 // ---- Links / connections --------------------------------------------

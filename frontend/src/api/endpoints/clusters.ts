@@ -12,11 +12,6 @@ export async function listClusters(): Promise<Cluster[]> {
   return z.array(ClusterSchema).parse(data);
 }
 
-export async function getCluster(id: string): Promise<Cluster> {
-  const data = await apiFetch<unknown>(`/api/clusters/${id}`);
-  return ClusterSchema.parse(data);
-}
-
 export async function createCluster(input: ClusterCreate): Promise<Cluster> {
   const data = await apiFetch<unknown>("/api/clusters", {
     method: "POST",

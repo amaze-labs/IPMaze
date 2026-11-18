@@ -325,19 +325,6 @@ export function visibleWithContext(
   return { tree: kept, dimmed, expand };
 }
 
-/** Keys of `key`'s ancestors, root first; empty when it is not in the tree. */
-export function ancestorsOf(tree: TreeNode[], key: string): string[] {
-  const walk = (nodes: TreeNode[], path: string[]): string[] | null => {
-    for (const n of nodes) {
-      if (n.key === key) return path;
-      const r = walk(n.children, [...path, n.key]);
-      if (r) return r;
-    }
-    return null;
-  };
-  return walk(tree, []) ?? [];
-}
-
 /** Keys of every node that has children, in display order. */
 export function parentKeys(tree: TreeNode[]): string[] {
   const out: string[] = [];

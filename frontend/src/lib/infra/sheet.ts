@@ -137,7 +137,7 @@ function note(a: NetworkAddress, host: HostOverview | undefined, m: InfraModel):
 
 /** The rows of one network: `addresses` as the API sorts them, joined to the
  *  host overview for a note; network / broadcast are left out. */
-export function sheetRows(addresses: NetworkAddress[], m: InfraModel, o: SheetOptions): SheetRow[] {
+function sheetRows(addresses: NetworkAddress[], m: InfraModel, o: SheetOptions): SheetRow[] {
   const rows: SheetRow[] = [];
   for (const a of addresses) {
     if (a.kind === "reserved") continue;
@@ -177,7 +177,7 @@ export function sheetRows(addresses: NetworkAddress[], m: InfraModel, o: SheetOp
 }
 
 /** Hosts with a DHCP interface on the network, by name. */
-export function dhcpClients(network: Network, m: InfraModel, o: SheetOptions): string[] {
+function dhcpClients(network: Network, m: InfraModel, o: SheetOptions): string[] {
   if (!o.dhcp) return [];
   const names = new Set<string>();
   for (const h of m.hostById.values()) {
@@ -218,7 +218,7 @@ function wayOut(s: SiteModel, m: InfraModel, nets: SheetNetwork[], wifis: Map<st
 
 /** The DHCP names after "On DHCP · N", wrapped at a character count (the
  *  line is mono, so the count is exact). */
-export function wrapNames(names: string[], chars = DHCP_CHARS): string[] {
+function wrapNames(names: string[], chars = DHCP_CHARS): string[] {
   const lines: string[] = [];
   let line = `${i18n.t("infrastructure:sheet.onDhcp", { n: names.length })}  `;
   names.forEach((n, i) => {
@@ -307,7 +307,7 @@ function flow(bs: Block[], cap: { page: number; h: number } | null, keep = 2): S
 
 /** Pages, the last one balanced: the shortest column height that still
  *  keeps the same number of pages. */
-export function paginate(nets: SheetNetwork[]): SheetPage[] {
+function paginate(nets: SheetNetwork[]): SheetPage[] {
   const bs = blocks(nets);
   const pages = flow(bs, null);
   const last = pages.length - 1;

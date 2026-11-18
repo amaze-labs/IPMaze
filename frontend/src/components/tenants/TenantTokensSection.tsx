@@ -24,7 +24,7 @@ import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { CopyableValue } from "@/components/common/CopyableValue";
 import { ModalSection } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
-import { SelectInput, SelectItem, TextInput, fieldLabel } from "@/components/ui/fields";
+import { SelectInput, SelectItem, TextInput } from "@/components/ui/fields";
 import { dateFnsLocale } from "@/lib/dateLocale";
 
 interface TenantTokensSectionProps {

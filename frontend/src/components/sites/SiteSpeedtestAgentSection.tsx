@@ -9,7 +9,7 @@ import { ToggleSwitch } from "@/components/ui/fields";
 import { ModalSection } from "@/components/ui/Modal";
 import { cn } from "@/lib/utils";
 
-export const SPEEDTEST_README =
+const SPEEDTEST_README =
   "https://github.com/amaze-labs/IPMaze/blob/main/integrations/speedtest/README.md";
 
 /**

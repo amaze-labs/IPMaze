@@ -5,7 +5,7 @@ import i18n from "@/i18n";
  *  deletable) and lives at port number 0 — see the backend's
  *  AP_UPLINK_PORT_NUMBER. On any OTHER appliance port 0 is an ordinary
  *  port: vendors number their first port 0 or 1 as they please (#135). */
-export const AP_UPLINK_PORT_NUMBER = 0;
+const AP_UPLINK_PORT_NUMBER = 0;
 
 /**
  * Mirrors the backend's `_is_intrinsic_uplink`, which takes the appliance as

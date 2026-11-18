@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { useForm, useWatch, Controller } from "react-hook-form";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
@@ -29,36 +29,12 @@ import {
   ModalSection,
 } from "@/components/ui/Modal";
 
-// The normalized values handed back when STAGING an interface during host
-// creation (no host_id yet). Mirrors the persisted payload minus host_id.
-export interface StagedInterfaceValues {
-  name: string;
-  // null = no IP (e.g. a NIC used only as a bridge/uplink). The form field
-  // itself stays a string; only this outbound value coerces "" → null.
-  ip: string | null;
-  mac: string | null;
-  // null = not on any network (in which case there is no IP either).
-  network_id: string | null;
-  tagged: boolean;
-  // Which of the three meanings a missing IP has (#134).
-  addressing: Addressing;
-}
-
 interface InterfaceFormModalProps {
   isOpen: boolean;
   onClose: () => void;
-  // Optional: absent in "staging" mode (host doesn't exist yet).
-  hostId?: string;
+  hostId: string;
   iface?: Interface | null;
   networks: Network[];
-  // The host's site (derived by the caller from the host's networked
-  // interfaces). When set, the network picker is filtered to it; null = the
-  // host has no networked interface yet, so all networks are offered.
-  // When provided, the modal does NOT hit the API on submit — it hands the
-  // validated values back to the caller to stage in local state, then closes.
-  onStage?: (values: StagedInterfaceValues) => void;
-  // Prefill when editing a not-yet-saved (staged) interface.
-  stagedValues?: StagedInterfaceValues | null;
 }
 
 interface FormValues {
@@ -91,15 +67,6 @@ const fromInterface = (i: Interface): FormValues => ({
   addressing: i.addressing ?? "static",
 });
 
-const fromStaged = (s: StagedInterfaceValues): FormValues => ({
-  name: s.name,
-  ip: s.ip ?? "",
-  mac: s.mac ?? "",
-  network_id: s.network_id ?? "",
-  tagged: !!s.tagged,
-  addressing: s.addressing ?? "static",
-});
-
 // No network ⇒ no IP, and only a `static` interface carries one at all: the
 // form keeps network_id/ip as strings, and the outbound value is where "" → null
 // and the addressing rules are applied, so the API never sees a contradiction.
@@ -107,15 +74,6 @@ const outboundIp = (values: FormValues): string | null =>
   values.addressing === "static" && values.network_id
     ? values.ip.trim() || null
     : null;
-
-const toStaged = (values: FormValues): StagedInterfaceValues => ({
-  name: values.name.trim(),
-  ip: outboundIp(values),
-  mac: values.mac.trim() || null,
-  network_id: values.network_id || null,
-  tagged: values.tagged,
-  addressing: values.addressing,
-});
 
 function buildPayload(values: FormValues, hostId: string): InterfaceCreate {
   return {
@@ -136,14 +94,11 @@ export function InterfaceFormModal({
   hostId,
   iface,
   networks,
-  onStage,
-  stagedValues,
 }: InterfaceFormModalProps) {
   const { t } = useTranslation(["hosts", "common"]);
   const queryClient = useQueryClient();
   const { canWrite } = useTenant();
-  // "Edit" covers both a persisted interface and a staged (not-yet-saved) one.
-  const isEdit = !!iface || !!stagedValues;
+  const isEdit = !!iface;
   // Set when the picked network is full (next-ip returned 409): we leave the IP
   // empty and let the user type one manually.
   const [networkFull, setNetworkFull] = useState(false);
@@ -190,22 +145,13 @@ export function InterfaceFormModal({
   useEffect(() => {
     if (isOpen) {
       setNetworkFull(false);
-      // Prefill order: persisted edit → staged edit → empty.
-      reset(
-        iface
-          ? fromInterface(iface)
-          : stagedValues
-            ? fromStaged(stagedValues)
-            : emptyForm()
-      );
+      reset(iface ? fromInterface(iface) : emptyForm());
     }
-  }, [isOpen, iface, stagedValues, reset]);
+  }, [isOpen, iface, reset]);
 
   const mutation = useMutation({
     meta: { conflict: t("ifaceForm.conflict") },
     mutationFn: async (values: FormValues) => {
-      // Only reached in persisted (non-staging) mode, where hostId is set.
-      if (!hostId) throw new Error("hostId is required to save an interface");
       const payload = buildPayload(values, hostId);
       return isEdit
         ? updateInterface(iface!.id, payload)
@@ -230,16 +176,14 @@ export function InterfaceFormModal({
     networkSearchText(n, placeOf(n));
 
   // The host's name for the header, from the host list the host editor
-  // already holds in the cache. Absent while staging (no host yet).
+  // already holds in the cache.
   const hostsQuery = useQuery({
     queryKey: ["hosts"],
     queryFn: listHosts,
-    enabled: isOpen && !!hostId,
+    enabled: isOpen,
   });
-  const hostName = hostId
-    ? hostsQuery.data?.find((h) => h.id === hostId)?.hostname
-    : undefined;
-  const ifaceName = iface?.name ?? stagedValues?.name;
+  const hostName = hostsQuery.data?.find((h) => h.id === hostId)?.hostname;
+  const ifaceName = iface?.name;
   const context =
     isEdit && ifaceName ? (
       hostName ? (
@@ -274,16 +218,7 @@ export function InterfaceFormModal({
           <ModalBody className="py-5">
             <form
               id="interface-form"
-              onSubmit={handleSubmit((values) => {
-                // Staging mode: hand validated values back, don't touch the
-                // API (the host doesn't exist yet).
-                if (onStage) {
-                  onStage(toStaged(values));
-                  onClose();
-                  return;
-                }
-                mutation.mutate(values);
-              })}
+              onSubmit={handleSubmit((values) => mutation.mutate(values))}
               className="flex flex-col gap-5"
             >
               {/* Name */}

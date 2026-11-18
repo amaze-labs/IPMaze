@@ -76,7 +76,7 @@ function defaultGroups<P extends Port>(ports: P[]): Group<P>[] {
   return out;
 }
 
-export function groupsFor<P extends Port>(ports: P[], layout: PanelLayout | null | undefined): { groups: Group<P>[]; unplaced: P[] } {
+function groupsFor<P extends Port>(ports: P[], layout: PanelLayout | null | undefined): { groups: Group<P>[]; unplaced: P[] } {
   if (!layout || layout.blocks.length === 0) return { groups: defaultGroups(ports), unplaced: [] };
   const placed = new Set<string>();
   const groups = layout.blocks.map((b, block) => {

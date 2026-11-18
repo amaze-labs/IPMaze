@@ -33,7 +33,7 @@ export { ClusterChip } from "@/components/common/ClusterChip";
  *  picked. Reserved is not an owner, so it is neutral grey, not a hue (the
  *  light warning amber read as the appliance orange). Text goes through the
  *  `-fg` tokens: the fills are too pale as text on white. */
-export const KIND_META: Record<AddressKind, { className: string }> = {
+const KIND_META: Record<AddressKind, { className: string }> = {
   reserved: { className: "border-default-400/40 bg-default-400/10 text-default-500" },
   gateway: { className: "border-foreground/50 bg-transparent text-foreground" },
   host: { className: "border-success/35 bg-success/10 text-success-fg" },

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 
 /**
@@ -76,32 +76,4 @@ export function useKeepSite(): (path: string) => string {
     (path: string) => (site ? `${path}?${SITE_PARAM}=${encodeURIComponent(site)}` : path),
     [site]
   );
-}
-
-/**
- * Read `?site=` once and drop it from the URL.
- *
- * For pages that own their scope in their own state (the topology page
- * keeps its scope in localStorage): the param is a hand-off, not a
- * mirror, so leaving it in place would let the URL claim a site the page
- * no longer shows.
- */
-export function useConsumeSiteParam(): string | null {
-  const [params, setParams] = useSearchParams();
-  const initial = useRef(params.get(SITE_PARAM)).current;
-
-  useEffect(() => {
-    if (!initial) return;
-    setParams(
-      (prev) => {
-        const p = new URLSearchParams(prev);
-        p.delete(SITE_PARAM);
-        return p;
-      },
-      { replace: true }
-    );
-    // Runs once: `initial` is captured in a ref on the first render.
-  }, [initial, setParams]);
-
-  return initial;
 }

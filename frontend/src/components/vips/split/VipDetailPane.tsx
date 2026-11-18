@@ -34,7 +34,7 @@ export interface VipDetailPaneProps {
 
 /** The hosts that can hold a VIP: its cluster's members with an address on
  *  the VIP's network. Only facts the overview already carries. */
-export function vipHolders(vip: Vip, rows: HostOverview[]): { members: number; holders: { host: HostOverview; ip: string }[] } {
+function vipHolders(vip: Vip, rows: HostOverview[]): { members: number; holders: { host: HostOverview; ip: string }[] } {
   if (!vip.cluster_id) return { members: 0, holders: [] };
   const members = rows.filter((r) => r.cluster?.id === vip.cluster_id);
   const holders = members.flatMap((host) => {

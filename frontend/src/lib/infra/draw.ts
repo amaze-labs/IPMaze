@@ -52,7 +52,7 @@ export const hostKindLabel = (k: HostKind) => i18n.t(`infrastructure:scene.hostK
 
 export const LOGO_FILE_ID = "ipmaze-logo";
 /** Where an exported drawing says it came from (#221). */
-export const PROJECT_URL = "https://github.com/amaze-labs/IPMaze";
+const PROJECT_URL = "https://github.com/amaze-labs/IPMaze";
 
 /** The signature of every Infrastructure output (#221, #266): a drawing's
  *  header and the printed IP sheet's footer. No version → no version. */

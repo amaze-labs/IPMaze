@@ -7,11 +7,11 @@
  * `/`). sessionStorage: it survives the full-page round trip through the IdP
  * and ends with the tab. Every access is guarded, private modes can refuse it.
  */
-export const INVITE_RESUME_KEY = "ipmaze.invite.token";
+const INVITE_RESUME_KEY = "ipmaze.invite.token";
 
 /** The workspace a link sign-up just joined, entered by the tenant reconcile
  *  that the new session triggers (see `TenantContext.loadAndReconcile`). */
-export const JOINED_TENANT_KEY = "ipmaze.invite.joined_tenant";
+const JOINED_TENANT_KEY = "ipmaze.invite.joined_tenant";
 
 function put(key: string, value: string) {
   try {

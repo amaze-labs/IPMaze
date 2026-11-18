@@ -43,7 +43,7 @@ import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { detailTitle, section, Section } from "@/components/common/Section";
 import { Timestamps } from "@/components/common/Timestamps";
 import { Button } from "@/components/ui/Button";
-import { numberRanges, peerAddress, peerLabel, portsInUse, uplinkPort } from "@/lib/appliances";
+import { numberRanges, peerAddress, peerLabel, uplinkPort } from "@/lib/appliances";
 import { portName } from "@/lib/ports";
 import { usePageTitle } from "@/lib/pageTitle";
 

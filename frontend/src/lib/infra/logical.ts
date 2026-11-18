@@ -51,7 +51,7 @@ const SITE_TINT: Record<SiteColor, { bg: string; st: string }> = {
 const NO_TINT = { bg: "#f4f4f5", st: COL.mute };
 
 /** Which router routes each network of a site (see the header). */
-export function routedBy(s: SiteModel) {
+function routedBy(s: SiteModel) {
   const routers = s.appliances.filter((a) => a.kind === "router");
   const byRouter = new Map<string, Network[]>(routers.map((r) => [r.id, []]));
   const unrouted: Network[] = [];

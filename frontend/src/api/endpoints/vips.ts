@@ -7,11 +7,6 @@ export async function listVips(): Promise<Vip[]> {
   return z.array(VipSchema).parse(data);
 }
 
-export async function getVip(id: string): Promise<Vip> {
-  const data = await apiFetch<unknown>(`/api/vips/${id}`);
-  return VipSchema.parse(data);
-}
-
 export async function createVip(input: VipCreate): Promise<Vip> {
   const data = await apiFetch<unknown>("/api/vips", {
     method: "POST",

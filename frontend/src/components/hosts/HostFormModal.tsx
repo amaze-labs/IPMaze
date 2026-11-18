@@ -87,10 +87,7 @@ import {
   ModalFooter,
   ModalHeader,
 } from "@/components/ui/Modal";
-import {
-  InterfaceFormModal,
-  StagedInterfaceValues,
-} from "@/components/interfaces/InterfaceFormModal";
+import { InterfaceFormModal } from "@/components/interfaces/InterfaceFormModal";
 import { BondFormModal } from "@/components/bonds/BondFormModal";
 import { ConnectBondModal } from "@/components/bonds/ConnectBondModal";
 import { ConnectInterfaceModal } from "@/components/bonds/ConnectInterfaceModal";
@@ -502,11 +499,9 @@ export function HostFormModal({
   const watchedParentIds = watch("parent_host_ids");
   const watchedPrimary = watch("parent_host_id");
 
-  // Interface management state. `editingIface` is a persisted interface (edit
-  // mode); `editingStaged` is a not-yet-saved one (create mode).
+  // Interface sub-modal state (edit mode; create mode edits rows inline).
   const [ifaceModalOpen, setIfaceModalOpen] = useState(false);
   const [editingIface, setEditingIface] = useState<Interface | null>(null);
-  const [editingStaged, setEditingStaged] = useState<StagedIface | null>(null);
   const [confirmDeleteIface, setConfirmDeleteIface] = useState<Interface | null>(
     null
   );
@@ -922,7 +917,6 @@ export function HostFormModal({
       setIfaceOrder(null);
       setIfaceModalOpen(false);
       setEditingIface(null);
-      setEditingStaged(null);
       setConfirmDeleteIface(null);
       // Create mode starts with one blank (or preset) interface row so the common
       // single-NIC path is obvious; edit mode pulls interfaces from the API.
@@ -956,25 +950,13 @@ export function HostFormModal({
     }
   }, [isOpen, host, reset, initialInterface]);
 
-  // Append a freshly staged interface, or replace the one being edited.
-  const handleStage = (values: StagedInterfaceValues) => {
-    setStaged((prev) =>
-      editingStaged
-        ? prev.map((s) =>
-            s.tmpId === editingStaged.tmpId ? { ...s, ...values } : s
-          )
-        : [...prev, { tmpId: crypto.randomUUID(), ...values }]
-    );
-  };
-
   const closeIfaceModal = () => {
     setIfaceModalOpen(false);
     setEditingIface(null);
-    setEditingStaged(null);
   };
 
-  // Normalized rows for the interfaces list — persisted (edit) or staged
-  // (create) — so the list renders once regardless of mode.
+  // Rows for the interfaces list (edit mode; create mode renders
+  // InlineInterfaceRow over `staged`).
   const displayIfaces = isEdit
     ? orderedIds.map((id) => ifaceById.get(id)!).map((i) => ({
         key: i.id,
@@ -985,28 +967,12 @@ export function HostFormModal({
         tagged: !!i.tagged,
         network_id: i.network_id,
         onEdit: () => {
-          setEditingStaged(null);
           setEditingIface(i);
           setIfaceModalOpen(true);
         },
         onDelete: () => setConfirmDeleteIface(i),
       }))
-    : staged.map((s) => ({
-        key: s.tmpId,
-        name: s.name,
-        label: s.name || t("hostForm.unnamed"),
-        ip: s.ip,
-        addressing: s.addressing,
-        tagged: s.tagged,
-        network_id: s.network_id,
-        onEdit: () => {
-          setEditingIface(null);
-          setEditingStaged(s);
-          setIfaceModalOpen(true);
-        },
-        onDelete: () =>
-          setStaged((prev) => prev.filter((x) => x.tmpId !== s.tmpId)),
-      }));
+    : [];
 
   const mutation = useMutation({
     meta: { conflict: t("hostForm.conflict") },
@@ -1520,7 +1486,6 @@ export function HostFormModal({
                               // Edit mode keeps the rich sub-modal (it also
                               // wires cabling/bridges against a real id).
                               setEditingIface(null);
-                              setEditingStaged(null);
                               setIfaceModalOpen(true);
                             } else {
                               // Create mode edits interfaces inline.

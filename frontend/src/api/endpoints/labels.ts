@@ -7,11 +7,6 @@ export async function listLabels(): Promise<Label[]> {
   return z.array(LabelSchema).parse(data);
 }
 
-export async function getLabel(id: string): Promise<Label> {
-  const data = await apiFetch<unknown>(`/api/labels/${id}`);
-  return LabelSchema.parse(data);
-}
-
 export async function createLabel(input: LabelCreate): Promise<Label> {
   const data = await apiFetch<unknown>("/api/labels", {
     method: "POST",

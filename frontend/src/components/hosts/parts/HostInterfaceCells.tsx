@@ -47,7 +47,7 @@ export function useIfaceCtx(row: HostOverview, siteName: SiteNameOf): IfaceCtx {
   return { ...maps, siteName, hostHref };
 }
 
-export const dash = <span className="text-default-400/60 text-xs">—</span>;
+const dash = <span className="text-default-400/60 text-xs">—</span>;
 
 const linkCls =
   "hover:text-link transition-colors underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary/50 rounded-sm";
@@ -154,7 +154,7 @@ export function AddressingCell({ iface }: { iface: HostOverviewInterface }) {
 /** Bond members (on the bond's device row, in bond order — first = primary),
  *  the bond a member is in, what this interface is bridged onto, and what on
  *  this host is bridged onto it. Names resolved inside the row. */
-export function bondBridgeParts(iface: HostOverviewInterface, ctx: IfaceCtx): ReactNode[] {
+function bondBridgeParts(iface: HostOverviewInterface, ctx: IfaceCtx): ReactNode[] {
   const parts: ReactNode[] = [];
   const mono = "font-mono text-xs text-foreground";
   if (iface.represents_bond_id) {

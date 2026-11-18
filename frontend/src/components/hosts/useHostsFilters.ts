@@ -29,7 +29,7 @@ export interface HostsFilters {
   mirrored: boolean;
 }
 
-export const EMPTY_HOSTS_FILTERS: HostsFilters = {
+const EMPTY_HOSTS_FILTERS: HostsFilters = {
   siteId: null,
   kind: null,
   labelIds: [],

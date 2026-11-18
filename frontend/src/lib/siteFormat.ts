@@ -17,7 +17,7 @@ export const GBIT_THRESHOLD_MBPS = 10_000;
 
 /** A speedtest older than this is `stale` (a warning) on a site that
  *  expects an agent, `old` (just its age) on one that doesn't. */
-export const SPEEDTEST_STALE_MS = 2 * 60 * 60 * 1000;
+const SPEEDTEST_STALE_MS = 2 * 60 * 60 * 1000;
 
 /** Compact link speed: `912`, `4.7`, or `8.93G` / `10G` in Gbit/s. `gbit`
  *  defaults to the value's own size; pass it to put several values of one

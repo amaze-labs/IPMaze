@@ -16,7 +16,7 @@ import { SECURITY_GROUPS, type SecurityGroup } from "@/lib/wifi";
 export const WIFI_SORTS = ["name", "security"] as const;
 export type WifiSort = (typeof WIFI_SORTS)[number];
 
-export const WIFI_BAND_OPTIONS = ["2.4", "5", "6"] as const;
+const WIFI_BAND_OPTIONS = ["2.4", "5", "6"] as const;
 
 export interface WifiFilters {
   siteId: string | null;

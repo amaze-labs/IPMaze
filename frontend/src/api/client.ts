@@ -38,7 +38,7 @@ const asRecord = (v: unknown): Record<string, unknown> =>
  * server) — the caller then shows the API's English `detail`. The password
  * policy is the one code whose sentence is its list of rules.
  */
-export function translateErrorCode(code: unknown, params: unknown): string | null {
+function translateErrorCode(code: unknown, params: unknown): string | null {
   // English is the API's own `detail`, word for word: nothing to rebuild.
   if (typeof code !== "string" || locale() === "en") return null;
   const key = `errors:${code}`;

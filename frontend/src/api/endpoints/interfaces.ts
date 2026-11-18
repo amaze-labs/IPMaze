@@ -12,11 +12,6 @@ export async function listInterfaces(): Promise<Interface[]> {
   return z.array(InterfaceSchema).parse(data);
 }
 
-export async function getInterface(id: string): Promise<Interface> {
-  const data = await apiFetch<unknown>(`/api/interfaces/${id}`);
-  return InterfaceSchema.parse(data);
-}
-
 export async function createInterface(input: InterfaceCreate): Promise<Interface> {
   const data = await apiFetch<unknown>("/api/interfaces", {
     method: "POST",

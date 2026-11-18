@@ -21,11 +21,6 @@ export async function listBonds(params: BondQuery = {}): Promise<Bond[]> {
   return z.array(BondSchema).parse(data);
 }
 
-export async function getBond(id: string): Promise<Bond> {
-  const data = await apiFetch<unknown>(`/api/bonds/${id}`);
-  return BondSchema.parse(data);
-}
-
 export async function createBond(input: BondCreate): Promise<Bond> {
   const data = await apiFetch<unknown>("/api/bonds", {
     method: "POST",

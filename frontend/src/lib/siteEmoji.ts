@@ -1,5 +1,5 @@
 /** Mirror of `SITE_EMOJI_MAX` in `backend/models.py` (code points). */
-export const SITE_EMOJI_MAX = 16;
+const SITE_EMOJI_MAX = 16;
 
 /** The curated grid in the site form: places, landscapes, gear, a few flags.
  *  Any other emoji can still be pasted in the free field. */

@@ -1,9 +1,9 @@
 /** Mirror of `SITE_IMAGE_MAX_BASE64_CHARS` in `backend/models.py`: the
  *  largest raw base64 payload the API accepts for `Site.image_base64`. */
-export const SITE_IMAGE_MAX_BASE64_CHARS = 500_000;
+const SITE_IMAGE_MAX_BASE64_CHARS = 500_000;
 
 /** Long side of a resized site photo, in px. */
-export const SITE_IMAGE_MAX_SIDE = 1280;
+const SITE_IMAGE_MAX_SIDE = 1280;
 
 /** `Site.image_base64` is RAW base64 (no `data:` prefix): rebuild the data
  *  URL for an `<img>`. The stored bytes are whatever the operator uploaded,

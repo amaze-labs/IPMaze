@@ -4,14 +4,6 @@ export function cn(...inputs: ClassValue[]) {
   return clsx(inputs);
 }
 
-/** "1 host", "3 hosts", "1,024 addresses" — `many` for irregular plurals. */
-export const plural = (n: number, one: string, many = `${one}s`) =>
-  `${n.toLocaleString()} ${pluralWord(n, one, many)}`;
-
-/** Just the noun of `plural`, for a count the caller sets itself (a mono
- *  number, a word in between). */
-export const pluralWord = (n: number, one: string, many = `${one}s`) => (n === 1 ? one : many);
-
 export function formatUuid(uuid: string, prefixLen = 8, suffixLen = 12): string {
   if (uuid.length <= prefixLen + suffixLen + 1) return uuid;
   return `${uuid.slice(0, prefixLen)}…${uuid.slice(-suffixLen)}`;

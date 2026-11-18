@@ -1,8 +1,8 @@
 // Avatar helpers — keep the heavy lifting (resize, encode) in the browser
 // so the backend just stores the already-tiny payload.
 
-export const AVATAR_SIZE = 128;
-export const AVATAR_QUALITY = 0.85;
+const AVATAR_SIZE = 128;
+const AVATAR_QUALITY = 0.85;
 
 /**
  * Read a File, center-crop to a square and resize to `size × size`,
@@ -47,7 +47,7 @@ export async function fileToResizedAvatar(
 }
 
 /** Build a `data:` URL for `<img src>`. Empty / null → null. */
-export function avatarSrc(
+function avatarSrc(
   base64: string | null | undefined,
 ): string | null {
   if (!base64) return null;

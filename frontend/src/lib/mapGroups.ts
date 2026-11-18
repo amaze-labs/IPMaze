@@ -29,16 +29,16 @@ export interface SitePoint {
 export type Km = (a: { lat: number; lon: number }, b: { lat: number; lon: number }) => number;
 
 /** A pin is 36 px wide: two centres closer than this touch. */
-export const MERGE_PX = 40;
+const MERGE_PX = 40;
 /** ...and merge only if they are neighbours on the ground too. */
-export const MERGE_KM = 50;
+const MERGE_KM = 50;
 /** Sites chained by hops shorter than this form a focus candidate: a homelab
  *  and its lake house, not two cities. */
-export const FOCUS_LINK_KM = 75;
+const FOCUS_LINK_KM = 75;
 /** Pills less than this apart (by direction) are one pill. */
-export const PILL_MERGE_DEG = 30;
+const PILL_MERGE_DEG = 30;
 /** ...or less than this apart along the edge, where two would overlap. */
-export const PILL_MERGE_PX = 200;
+const PILL_MERGE_PX = 200;
 
 function unionFind(n: number) {
   const parent = Array.from({ length: n }, (_, i) => i);

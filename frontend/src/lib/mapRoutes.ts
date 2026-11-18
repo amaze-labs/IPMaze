@@ -44,7 +44,7 @@ const LINE_CLEARANCE = 7;
 
 /** The arc from `p` to `q` whose apex sits `bend` × length off the chord, on
  *  the left of p → q. */
-export function arc(p: Pt, q: Pt, bend: number, n = SAMPLES): Pt[] {
+function arc(p: Pt, q: Pt, bend: number, n = SAMPLES): Pt[] {
   const dx = q.x - p.x;
   const dy = q.y - p.y;
   // A quadratic's apex is half its control point's offset.

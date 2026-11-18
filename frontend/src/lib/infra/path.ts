@@ -67,7 +67,7 @@ function carriers(h: HostOverview, node: HostOverview | null, iface: HostOvervie
 const isBond = (cs: HostCable[]) => cs.length > 1 && cs.every((c) => c.bondId && c.bondId === cs[0].bondId);
 interface Edge { from: string; to: string; ports: [OverviewPort, OverviewPort][] }
 
-export function hostPath(m: InfraModel, s: SiteModel, h: HostOverview) {
+function hostPath(m: InfraModel, s: SiteModel, h: HostOverview) {
   const nodeId = h.kind === "virtual" ? currentNodeId(h) : null;
   const node = nodeId ? m.hostById.get(nodeId) ?? null : null;
   const start = node ?? h;
