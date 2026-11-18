@@ -2,12 +2,14 @@ import {
   createContext,
   useContext,
   useEffect,
+  useRef,
   useState,
   ReactNode,
   useCallback,
 } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { apiFetch, ApiError } from "@/api/client";
-import { forgetAll } from "@/api/offlineCache";
+import { adoptCopy, forgetAll } from "@/api/offlineCache";
 import i18n, { applyAccountLanguage } from "@/i18n";
 import { User, UserSchema } from "@/api/schemas";
 import { AuthConfig, getAuthConfig } from "@/api/endpoints/auth";
@@ -53,11 +55,29 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [config, setConfig] = useState<AuthConfig | null>(null);
+  const queryClient = useQueryClient();
+  // The account this tab last showed: its queries are in memory under keys
+  // that carry no user (#397).
+  const shownUserId = useRef<string | null>(null);
+
+  // The session is over (sign-out, a 401): nothing of the account stays in
+  // the browser — neither the queries in memory nor the offline copy (#331).
+  const endSession = useCallback(async () => {
+    shownUserId.current = null;
+    queryClient.clear();
+    setUser(null);
+    await forgetAll();
+  }, [queryClient]);
 
   const refresh = useCallback(async () => {
     try {
-      const data = await apiFetch<unknown>("/api/users/me");
-      setUser(UserSchema.parse(data));
+      const me = UserSchema.parse(await apiFetch<unknown>("/api/users/me"));
+      // Another account than the one shown so far: drop the previous one's
+      // data before the first render of the new one (#397).
+      if (shownUserId.current !== null && shownUserId.current !== me.id) queryClient.clear();
+      shownUserId.current = me.id;
+      await adoptCopy(me.id);
+      setUser(me);
       // A session is live — let a future expiry trigger a fresh single
       // auto-login attempt (and clear any suppression left by a prior logout).
       try {
@@ -74,7 +94,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } finally {
       setIsLoading(false);
     }
-  }, []);
+  }, [queryClient]);
 
   // Fetch the auth config once on mount. `config` stays null on failure
   // — consumers (LoginPage, RegisterPage, SettingsModal) treat null as
@@ -101,14 +121,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     refresh();
-    // The session is over: the offline copy goes with it (#331).
-    const onUnauthorized = () => {
-      void forgetAll();
-      setUser(null);
-    };
+    const onUnauthorized = () => void endSession();
     window.addEventListener("ipmaze:unauthorized", onUnauthorized);
     return () => window.removeEventListener("ipmaze:unauthorized", onUnauthorized);
-  }, [refresh]);
+  }, [refresh, endSession]);
 
   // The account's language wins over the browser's (#330); null clears the
   // mirror so the browser's applies again.
@@ -178,10 +194,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } catch {
       // ignore network errors on logout
     } finally {
-      await forgetAll();
-      setUser(null);
+      await endSession();
     }
-  }, []);
+  }, [endSession]);
 
   return (
     <AuthContext.Provider

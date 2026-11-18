@@ -10,7 +10,8 @@
 // responses never meet a cache. The key carries the scope (`X-Tenant-ID`)
 // as a fake query parameter, because the Cache API keys by URL only and one
 // workspace's copy must never answer another's. Cleared on sign-out and on a
-// 401 (AuthContext), so it doesn't outlive the session.
+// 401 (AuthContext), so it doesn't outlive the session, and it belongs to ONE
+// account (#397): a live /api/users/me naming another one drops it first.
 //
 // Cache Storage exists only in a secure context (HTTPS or localhost) — the
 // same condition as the PWA itself; elsewhere every function is a no-op.
@@ -77,6 +78,31 @@ export function setFilledAt(scope: string | null, at: number) {
     localStorage.setItem(FILLED_PREFIX + (scope || "personal"), String(at));
   } catch {
     /* storage unavailable: it refills on the next load */
+  }
+}
+
+// Whose copy this is (#397). A key of its own, not part of the cache key:
+// another account must find nothing, not a different shelf.
+const OWNER_KEY = "ipmaze.offline.owner";
+
+function readOwner(): string | null {
+  try {
+    return localStorage.getItem(OWNER_KEY);
+  } catch {
+    return null;
+  }
+}
+
+/** `userId` is signed in: a copy saved for anyone else is deleted before
+ *  anything can be read from it. A copy answered while offline is the
+ *  owner's own `/me`, so it never trips this. */
+export async function adoptCopy(userId: string): Promise<void> {
+  if (readOwner() === userId) return;
+  await forgetAll();
+  try {
+    localStorage.setItem(OWNER_KEY, userId);
+  } catch {
+    /* storage unavailable: forgotten again on the next load */
   }
 }
 
