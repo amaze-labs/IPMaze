@@ -349,5 +349,6 @@
   "wifi_secret_invalid": "Non è una password Wi-Fi cifrata valida",
   "wifi_vault_kdf_invalid": "kdf deve essere uno tra {{allowed}}",
   "wifi_vault_not_enabled": "In questo workspace le password Wi-Fi non sono cifrate",
-  "wifi_vault_stale": "Le password Wi-Fi sono cambiate nel frattempo: ricarica e riprova"
+  "wifi_vault_stale": "Le password Wi-Fi sono cambiate nel frattempo: ricarica e riprova",
+  "host_runs_vms": "Su {{hostname}} girano delle VM: spostale su un altro nodo prima di renderlo virtuale"
 }

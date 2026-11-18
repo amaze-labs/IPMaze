@@ -12,6 +12,7 @@ ERRORS: dict[str, tuple[int | None, str]] = {
     "placement_mixed_clusters": (422, "All placement nodes must belong to the same cluster"),
     "cluster_ref_not_found": (404, "Cluster {cluster_id} not found"),
     "primary_parent_not_eligible": (422, "The primary parent must be one of the eligible nodes"),
+    "host_runs_vms": (409, "VMs run on {hostname}: move them to another node before making it virtual"),
     # ---- routers/interfaces.py --------------------------------------------
     "bond_device_host_fixed": (422, "This interface is a bond's device and stays on the bond's host"),
     "bridge_target_interface_not_found": (404, "Bridge target interface not found"),

@@ -369,6 +369,21 @@ def update_host(
     if flipped_to_physical:
         clear_ha_placement(session, host_db)
 
+    # The other way round, a node that VMs run on can't stop being physical:
+    # only a physical host is a parent, and dropping their placement here
+    # would rewrite those VMs behind the user (#394). Move them first.
+    if (
+        update_data.get("kind") == "virtual"
+        and host_db.kind == "physical"
+        and session.exec(
+            select(HostParent.vm_host_id)
+            .where(HostParent.parent_host_id == host_db.id)
+            .limit(1)
+        ).first()
+        is not None
+    ):
+        raise api_error("host_runs_vms", hostname=host_db.hostname)
+
     for key, value in update_data.items():
         setattr(host_db, key, value)
 

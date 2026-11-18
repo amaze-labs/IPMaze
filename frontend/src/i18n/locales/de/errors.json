@@ -347,5 +347,6 @@
   "wifi_secret_invalid": "Kein gültiges verschlüsseltes Wi-Fi-Passwort",
   "wifi_vault_kdf_invalid": "kdf muss eines von {{allowed}} sein",
   "wifi_vault_not_enabled": "Wi-Fi-Passwörter sind in diesem Arbeitsbereich nicht verschlüsselt",
-  "wifi_vault_stale": "Die Wi-Fi-Passwörter haben sich inzwischen geändert: Lade neu und versuche es erneut"
+  "wifi_vault_stale": "Die Wi-Fi-Passwörter haben sich inzwischen geändert: Lade neu und versuche es erneut",
+  "host_runs_vms": "Auf {{hostname}} laufen VMs: verschiebe sie auf einen anderen Knoten, bevor du ihn virtuell machst"
 }

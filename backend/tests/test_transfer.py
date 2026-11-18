@@ -158,6 +158,23 @@ def test_flipping_a_vm_to_physical_clears_its_placement(api, ha_vm):
     assert vm["parent_host_ids"] == [] and vm["parent_host_id"] is None
 
 
+def test_a_node_vms_run_on_cannot_become_virtual(api, make_client, ha_vm):
+    """Only a physical host is a parent (#394): the flip is refused, nothing
+    is dropped behind the user, and the backup still restores."""
+    node = ha_vm["node1"]
+    r = api.c.put(f"/api/hosts/{node['id']}", json={"kind": "virtual"})
+    assert r.status_code == 409, r.text
+    assert r.json()["code"] == "host_runs_vms"
+    assert _host(api, node["id"])["kind"] == "physical"
+    assert _host(api, ha_vm["vm1"]["id"])["parent_host_ids"] == [node["id"]]
+    _, r = _reimport(api, make_client)
+    assert r.status_code == 200, r.text
+    # Once its VMs have moved off it, it can.
+    api.c.put(f"/api/hosts/{ha_vm['vm1']['id']}", json={"parent_host_ids": []})
+    r = api.c.put(f"/api/hosts/{node['id']}", json={"kind": "virtual"})
+    assert r.status_code == 200, r.text
+
+
 # ---------------------------------------------------------------------
 # What a cluster change does — and no longer does — to a placement
 # ---------------------------------------------------------------------

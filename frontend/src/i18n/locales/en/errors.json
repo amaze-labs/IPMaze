@@ -76,6 +76,7 @@
   "host_own_parent": "A host cannot be its own parent",
   "host_ref_not_found": "Host {{host_id}} not found",
   "host_role_invalid": "role must be one of {{allowed}} or null",
+  "host_runs_vms": "VMs run on {{hostname}}: move them to another node before making it virtual",
   "image_base64_invalid": "{{label}} must be valid base64",
   "image_data_url_invalid": "Invalid data URL",
   "image_too_large": "{{label}} payload exceeds {{max_chars}} characters",
