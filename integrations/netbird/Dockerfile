@@ -7,7 +7,7 @@
 # Configure entirely via env (see .env.example).
 # =============================================================================
 
-FROM python:3.14-slim AS base
+FROM python:3.15-slim AS base
 
 # - PYTHONUNBUFFERED: logs stream immediately (no stdio buffering in the loop).
 # - PYTHONDONTWRITEBYTECODE: no .pyc clutter in the layer.
