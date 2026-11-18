@@ -79,10 +79,6 @@ def get_session():
         yield session
 
 
-def create_db_and_tables():
-    SQLModel.metadata.create_all(engine)
-
-
 # ---------------------------------------------------------------------
 # Auth / JWT
 # ---------------------------------------------------------------------
@@ -336,19 +332,6 @@ password_policy = PasswordPolicy(
     ).lower()
     == "true",
 )
-
-
-def validate_password(password: str) -> list[str]:
-    """Return a list of human-readable rule violations for `password`.
-    Empty list means the password is compliant. Used by the API to
-    return all violations at once (Pydantic-style) instead of failing
-    on the first."""
-    errors: list[str] = []
-    if password_policy.enabled and len(password) < password_policy.min_length:
-        errors.append(
-            f"Password must be at least {password_policy.min_length} characters long"
-        )
-    return errors
 
 
 def is_password_pwned(password: str) -> bool:

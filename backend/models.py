@@ -237,11 +237,6 @@ def _normalize_ip(v: str) -> str:
     return str(ip_address(v))
 
 
-def _normalize_subnet(v: str) -> str:
-    """Return the canonical CIDR form of a subnet (raises ValueError)."""
-    return str(ip_network(v, strict=False))
-
-
 def _normalize_ipv4(v: str) -> str:
     """Strictly-IPv4 variant of `_normalize_ip` — rejects IPv6 addresses.
     Used by Interface / Vip / Network where the rest of the data model
@@ -251,7 +246,7 @@ def _normalize_ipv4(v: str) -> str:
 
 
 def _normalize_ipv4_subnet(v: str) -> str:
-    """Strictly-IPv4 variant of `_normalize_subnet`. Same rationale."""
+    """Canonical IPv4 CIDR form of a subnet — rejects IPv6, like `_normalize_ipv4`."""
     return str(IPv4Network(v, strict=False))
 
 
@@ -667,15 +662,6 @@ class TenantMembership(SQLModel, table=True):
         if v not in ALLOWED_TENANT_ROLES:
             raise invalid("tenant_role_invalid", allowed=sorted(ALLOWED_TENANT_ROLES))
         return v
-
-
-class TenantMembershipRead(SQLModel):
-    id: UUID
-    tenant_id: UUID
-    user_id: UUID
-    role: str
-    created_at: datetime
-    updated_at: datetime
 
 
 class TenantMemberRead(BaseModel):
