@@ -142,8 +142,8 @@ Installed with `pip` from each integration's `pyproject.toml`:
 | Package | Licence | Copyright | Used by |
 | --- | --- | --- | --- |
 | `httpx` (with `httpcore`, `anyio`, `h11`, `idna`) | BSD-3-Clause (`anyio`, `h11`: MIT) | © 2019 Encode OSS Ltd. | all three |
-| `pydantic` | MIT | © 2017 – present Pydantic Services Inc. and individual contributors | NetBird, Omada |
-| `tenacity` | Apache-2.0 | © the tenacity contributors | NetBird, Omada |
+| `pydantic` | MIT | © 2017 – present Pydantic Services Inc. and individual contributors | Omada |
+| `tenacity` | Apache-2.0 | © the tenacity contributors | Omada |
 | `certifi` | MPL-2.0 | © Kenneth Reitz | all three |
 
 ## Not redistributed by this repository
