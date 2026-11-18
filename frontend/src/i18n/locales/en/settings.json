@@ -55,8 +55,6 @@
     "current": "Current password",
     "new": "New password",
     "confirm": "Confirm new password",
-    "show": "Show password",
-    "hide": "Hide password",
     "match": "Passwords match",
     "blockerCurrent": "Enter your current password",
     "blockerTwice": "Fill in the new password twice",

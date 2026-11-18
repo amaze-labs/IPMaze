@@ -5,7 +5,6 @@ import { useTranslation } from "react-i18next";
 import { z } from "zod";
 
 import { apiFetch, formatApiError } from "@/api/client";
-import { getPasswordPolicy } from "@/api/endpoints/auth";
 import {
   disableWifiVault,
   getWifiVault,
@@ -15,7 +14,7 @@ import {
   type WifiPasswordSwap,
 } from "@/api/endpoints/wifiVault";
 import { WifiSchema } from "@/api/schemas";
-import { allOk, checkPassword } from "@/auth/passwordPolicy";
+import { allOk, usePasswordPolicy } from "@/auth/passwordPolicy";
 import { useWifiVault } from "@/auth/WifiVaultContext";
 import { PasswordChecklist } from "@/components/auth/PasswordChecklist";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
@@ -61,11 +60,10 @@ export function WifiVaultSection({ tenant }: { tenant: string | null }) {
   const queryClient = useQueryClient();
   const { setKeyFor } = useWifiVault();
   const vaultQuery = useQuery({ queryKey: wifiVaultKey(tenant), queryFn: () => getWifiVault({ tenant }) });
-  const policy = useQuery({ queryKey: ["password-policy"], queryFn: getPasswordPolicy }).data;
-
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
   const [confirm, setConfirm] = useState("");
+  const passphrase = usePasswordPolicy(next);
   const [busy, setBusy] = useState<null | "enable" | "change" | "disable" | "reset">(null);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
@@ -76,7 +74,7 @@ export function WifiVaultSection({ tenant }: { tenant: string | null }) {
   // The match check never depends on the policy fetch: a typo here is an
   // unrecoverable vault.
   const checks = [
-    ...(policy ? checkPassword(next, policy) : []),
+    ...passphrase.checks,
     { label: t("vault.settings.match"), ok: !!next && next === confirm },
   ];
   const newOk = !!next && allOk(checks);
@@ -107,7 +105,7 @@ export function WifiVaultSection({ tenant }: { tenant: string | null }) {
 
   /** The new passphrase's vault, after the breach check when it's on. */
   const newVault = async () => {
-    if (policy?.breach_check_enabled && (await isPassphrasePwned(next))) throw fail("breached");
+    if (passphrase.breachCheck && (await isPassphrasePwned(next))) throw fail("breached");
     return createVault(next);
   };
   const currentKey = async () => {

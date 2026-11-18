@@ -1,20 +1,18 @@
 import { useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { Link, useNavigate } from "react-router-dom";
-import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, ArrowRight, Eye, EyeOff } from "lucide-react";
+import { ArrowLeft, ArrowRight } from "lucide-react";
 
 import { useAuth } from "@/auth/AuthContext";
 import { ApiError } from "@/api/client";
-import { getPasswordPolicy } from "@/api/endpoints/auth";
-import { allOk, checkPassword } from "@/auth/passwordPolicy";
+import { usePasswordPolicy } from "@/auth/passwordPolicy";
 import {
   AuthConnecting,
   AuthShell,
   authButton,
   authCard,
 } from "@/components/auth/AuthShell";
-import { PasswordChecklist } from "@/components/auth/PasswordChecklist";
+import { NewPasswordFields } from "@/components/auth/PasswordFields";
 import { Button, buttonClass } from "@/components/ui/Button";
 import { TextInput, fieldLabel, fieldLabelSuffix } from "@/components/ui/fields";
 import { usePageTitle } from "@/lib/pageTitle";
@@ -29,24 +27,10 @@ export function RegisterPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
-  const [showPw, setShowPw] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  // Backend-driven password policy. The query has no `enabled` guard
-  // because we want the checklist visible as soon as the page loads —
-  // the response is small and the endpoint is public.
-  const policyQuery = useQuery({
-    queryKey: ["password-policy"],
-    queryFn: getPasswordPolicy,
-    staleTime: 5 * 60 * 1000,
-  });
-  const policyChecks = policyQuery.data
-    ? checkPassword(password, policyQuery.data)
-    : [];
-  // While the policy is in flight we don't gate — the backend is the
-  // source of truth, so we never block the user on a slow probe.
-  const policySatisfied = !policyQuery.data || allOk(policyChecks);
+  const policy = usePasswordPolicy(password);
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -175,46 +159,15 @@ export function RegisterPage() {
             />
           </div>
 
-          <div>
-            <label htmlFor="reg-password" className={fieldLabel}>
-              {t("fields.password")}
-            </label>
-            <TextInput
-              id="reg-password"
-              aria-label={t("fields.password")}
-              type={showPw ? "text" : "password"}
-              value={password}
-              onValueChange={setPassword}
-              isRequired
-              endContent={
-                <button
-                  type="button"
-                  onClick={() => setShowPw((v) => !v)}
-                  className="text-default-400 hover:text-default-200 transition-colors"
-                  aria-label={showPw ? t("password.hide") : t("password.show")}>
-                  {showPw ? <EyeOff size={16} /> : <Eye size={16} />}
-                </button>
-              }
-            />
-            <PasswordChecklist
-              checks={policyChecks}
-              breachCheck={!!policyQuery.data?.breach_check_enabled}
-            />
-          </div>
-
-          <div>
-            <label htmlFor="reg-confirm" className={fieldLabel}>
-              {t("fields.confirmPassword")}
-            </label>
-            <TextInput
-              id="reg-confirm"
-              aria-label={t("fields.confirmPassword")}
-              type={showPw ? "text" : "password"}
-              value={confirm}
-              onValueChange={setConfirm}
-              isRequired
-            />
-          </div>
+          <NewPasswordFields
+            id="reg"
+            label={t("fields.password")}
+            password={password}
+            onPasswordChange={setPassword}
+            confirm={confirm}
+            onConfirmChange={setConfirm}
+            policy={policy}
+          />
 
           {error && (
             <div className="rounded-lg bg-danger/10 border border-danger/20 px-3 py-2 text-xs text-danger animate-fade-in">
@@ -229,7 +182,7 @@ export function RegisterPage() {
             fullWidth
             className={authButton}
             isLoading={submitting}
-            isDisabled={!policySatisfied}
+            isDisabled={!policy.satisfied}
             endContent={!submitting && <ArrowRight size={16} />}>
             {t("register.submit")}
           </Button>

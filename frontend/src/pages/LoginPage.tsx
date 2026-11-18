@@ -4,8 +4,6 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
   ArrowLeft,
   ArrowRight,
-  Eye,
-  EyeOff,
   KeyRound,
   ShieldCheck,
 } from "lucide-react";
@@ -18,6 +16,7 @@ import {
   authButton,
   authCard,
 } from "@/components/auth/AuthShell";
+import { RevealPasswordButton } from "@/components/auth/PasswordFields";
 import { Button, buttonClass } from "@/components/ui/Button";
 import { TextInput, fieldLabel } from "@/components/ui/fields";
 import { usePageTitle } from "@/lib/pageTitle";
@@ -366,16 +365,7 @@ window.location.replace(OIDC_LOGIN_URL);
               onValueChange={setPassword}
               isRequired
               autoComplete="current-password"
-              endContent={
-                <button
-                  type="button"
-                  onClick={() => setShowPw((v) => !v)}
-                  className="text-default-400 hover:text-default-200 transition-colors"
-                  aria-label={showPw ? t("password.hide") : t("password.show")}
-                >
-                  {showPw ? <EyeOff size={16} /> : <Eye size={16} />}
-                </button>
-              }
+              endContent={<RevealPasswordButton shown={showPw} onToggle={() => setShowPw((v) => !v)} />}
             />
           </div>
 

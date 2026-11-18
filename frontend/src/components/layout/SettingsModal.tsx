@@ -3,14 +3,12 @@ import { useNavigate } from "react-router-dom";
 import { Trans, useTranslation } from "react-i18next";
 import { Chip, Popover, Pressable } from "@heroui/react";
 import { HexColorInput, HexColorPicker } from "react-colorful";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   Building2,
   Check,
   Database,
   Download,
-  Eye,
-  EyeOff,
   Key,
   LogOut,
   Monitor,
@@ -29,9 +27,8 @@ import {
   changePassword,
   updateUser,
 } from "@/api/endpoints/users";
-import { getPasswordPolicy } from "@/api/endpoints/auth";
 import { WifiVaultSection } from "@/components/wifis/WifiVaultSection";
-import { allOk, checkPassword, type PolicyCheck } from "@/auth/passwordPolicy";
+import { usePasswordPolicy, type PolicyCheck } from "@/auth/passwordPolicy";
 import { exportAll, importAll } from "@/api/endpoints/transfer";
 import { deletePersonalWorkspace } from "@/api/endpoints/workspace";
 import { ConvertToTenantModal } from "@/components/layout/ConvertToTenantModal";
@@ -45,6 +42,7 @@ import {
   settingsModalClassName,
 } from "@/components/settings/SettingsTabs";
 import { PasswordChecklist } from "@/components/auth/PasswordChecklist";
+import { RevealPasswordButton } from "@/components/auth/PasswordFields";
 import { ApiError } from "@/api/client";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import {
@@ -417,16 +415,7 @@ export function SettingsModal({
   };
 
   // ---- Password policy ------------------------------------------------
-  const policyQuery = useQuery({
-    queryKey: ["password-policy"],
-    queryFn: getPasswordPolicy,
-    enabled: showPasswordSection,
-    staleTime: 5 * 60 * 1000,
-  });
-  const policyChecks = policyQuery.data
-    ? checkPassword(newPassword, policyQuery.data)
-    : [];
-  const policySatisfied = !policyQuery.data || allOk(policyChecks);
+  const policy = usePasswordPolicy(newPassword, showPasswordSection);
 
   // The confirm field gates the submit too, but the checklist above only
   // mirrors the BACKEND policy (length-only, per NIST), so an empty or
@@ -439,7 +428,7 @@ export function SettingsModal({
   // The match row appears once the confirm field has input: before that
   // it would read as a failure the user hasn't had a chance to make.
   const passwordChecks: PolicyCheck[] = [
-    ...policyChecks,
+    ...policy.checks,
     ...(confirmPassword.length > 0
       ? [{ label: t("password.match"), ok: passwordsMatch }]
       : []),
@@ -448,7 +437,7 @@ export function SettingsModal({
     ? t("password.blockerCurrent")
     : !newPassword || !confirmPassword
       ? t("password.blockerTwice")
-      : !policySatisfied
+      : !policy.satisfied
         ? t("password.blockerPolicy")
         : !passwordsMatch
           ? t("password.blockerMismatch")
@@ -953,21 +942,7 @@ export function SettingsModal({
                             onValueChange={setOldPassword}
                             size="sm"
                             autoComplete="current-password"
-                            endContent={
-                              <button
-                                type="button"
-                                onClick={() => setShowPw((v) => !v)}
-                                className="transition-colors text-default-400 hover:text-default-200"
-                                aria-label={
-                                  showPw ? t("password.hide") : t("password.show")
-                                }>
-                                {showPw ? (
-                                  <EyeOff size={16} />
-                                ) : (
-                                  <Eye size={16} />
-                                )}
-                              </button>
-                            }
+                            endContent={<RevealPasswordButton shown={showPw} onToggle={() => setShowPw((v) => !v)} />}
                           />
                         </div>
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -1004,7 +979,7 @@ export function SettingsModal({
                         </div>
                         <PasswordChecklist
                           checks={passwordChecks}
-                          breachCheck={!!policyQuery.data?.breach_check_enabled}
+                          breachCheck={policy.breachCheck}
                           columns={2}
                         />
                         {passwordError && (
@@ -1028,7 +1003,7 @@ export function SettingsModal({
                               !oldPassword ||
                               !newPassword ||
                               !confirmPassword ||
-                              !policySatisfied ||
+                              !policy.satisfied ||
                               !passwordsMatch
                             }
                             startContent={

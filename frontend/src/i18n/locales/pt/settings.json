@@ -55,8 +55,6 @@
     "current": "Senha atual",
     "new": "Nova senha",
     "confirm": "Confirmar nova senha",
-    "show": "Mostrar senha",
-    "hide": "Ocultar senha",
     "match": "As senhas coincidem",
     "blockerCurrent": "Digite sua senha atual",
     "blockerTwice": "Preencha a nova senha duas vezes",

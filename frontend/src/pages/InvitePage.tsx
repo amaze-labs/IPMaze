@@ -2,10 +2,9 @@ import { useEffect, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowRight, Eye, EyeOff, KeyRound, LogIn, LogOut } from "lucide-react";
+import { ArrowRight, KeyRound, LogIn, LogOut } from "lucide-react";
 
 import { ApiError, formatApiError } from "@/api/client";
-import { getPasswordPolicy } from "@/api/endpoints/auth";
 import {
   acceptInvitationLink,
   declineInvitationLink,
@@ -14,7 +13,7 @@ import {
 } from "@/api/endpoints/invitations";
 import { InvitationLink } from "@/api/schemas";
 import { useAuth } from "@/auth/AuthContext";
-import { allOk, checkPassword } from "@/auth/passwordPolicy";
+import { usePasswordPolicy } from "@/auth/passwordPolicy";
 import { useTenant } from "@/auth/TenantContext";
 import {
   AuthConnecting,
@@ -23,7 +22,7 @@ import {
   authButtonPlain,
   authCard,
 } from "@/components/auth/AuthShell";
-import { PasswordChecklist } from "@/components/auth/PasswordChecklist";
+import { NewPasswordFields } from "@/components/auth/PasswordFields";
 import { Button, buttonClass } from "@/components/ui/Button";
 import { TextInput, fieldLabel, fieldLabelSuffix } from "@/components/ui/fields";
 import { OIDC_LOGIN_URL } from "@/pages/LoginPage";
@@ -408,18 +407,9 @@ function SignUpForm({
   const [fullName, setFullName] = useState("");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
-  const [showPw, setShowPw] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const policyQuery = useQuery({
-    queryKey: ["password-policy"],
-    queryFn: getPasswordPolicy,
-    staleTime: 5 * 60 * 1000,
-  });
-  const policyChecks = policyQuery.data
-    ? checkPassword(password, policyQuery.data)
-    : [];
-  const policySatisfied = !policyQuery.data || allOk(policyChecks);
+  const policy = usePasswordPolicy(password);
 
   const register = useMutation({
     mutationFn: () =>
@@ -533,49 +523,15 @@ function SignUpForm({
           />
         </div>
 
-        <div>
-          <label htmlFor="inv-password" className={fieldLabel}>
-            {t("auth:fields.password")}
-          </label>
-          <TextInput
-            id="inv-password"
-            aria-label={t("auth:fields.password")}
-            type={showPw ? "text" : "password"}
-            value={password}
-            onValueChange={setPassword}
-            isRequired
-            autoComplete="new-password"
-            endContent={
-              <button
-                type="button"
-                onClick={() => setShowPw((v) => !v)}
-                className="text-default-400 hover:text-default-200 transition-colors"
-                aria-label={showPw ? t("auth:password.hide") : t("auth:password.show")}
-              >
-                {showPw ? <EyeOff size={16} /> : <Eye size={16} />}
-              </button>
-            }
-          />
-          <PasswordChecklist
-            checks={policyChecks}
-            breachCheck={!!policyQuery.data?.breach_check_enabled}
-          />
-        </div>
-
-        <div>
-          <label htmlFor="inv-confirm" className={fieldLabel}>
-            {t("auth:fields.confirmPassword")}
-          </label>
-          <TextInput
-            id="inv-confirm"
-            aria-label={t("auth:fields.confirmPassword")}
-            type={showPw ? "text" : "password"}
-            value={confirm}
-            onValueChange={setConfirm}
-            isRequired
-            autoComplete="new-password"
-          />
-        </div>
+        <NewPasswordFields
+          id="inv"
+          label={t("auth:fields.password")}
+          password={password}
+          onPasswordChange={setPassword}
+          confirm={confirm}
+          onConfirmChange={setConfirm}
+          policy={policy}
+        />
 
         {error && <div className={errorBox}>{error}</div>}
 
@@ -586,7 +542,7 @@ function SignUpForm({
           fullWidth
           className={authButton}
           isLoading={register.isPending}
-          isDisabled={!policySatisfied}
+          isDisabled={!policy.satisfied}
           endContent={!register.isPending && <ArrowRight size={16} />}
         >
           {t("invitePage.submit")}

@@ -55,8 +55,6 @@
     "current": "Contraseña actual",
     "new": "Nueva contraseña",
     "confirm": "Confirmar nueva contraseña",
-    "show": "Mostrar contraseña",
-    "hide": "Ocultar contraseña",
     "match": "Las contraseñas coinciden",
     "blockerCurrent": "Escribe tu contraseña actual",
     "blockerTwice": "Escribe la nueva contraseña dos veces",
