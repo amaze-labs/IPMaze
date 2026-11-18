@@ -350,5 +350,6 @@
   "wifi_vault_kdf_invalid": "kdf deve ser um de {{allowed}}",
   "wifi_vault_not_enabled": "Neste espaço de trabalho as senhas Wi-Fi não são criptografadas",
   "wifi_vault_stale": "As senhas Wi-Fi mudaram nesse meio-tempo: recarregue e tente de novo",
-  "host_runs_vms": "Há VMs rodando em {{hostname}}: mova-as para outro nó antes de torná-lo virtual"
+  "host_runs_vms": "Há VMs rodando em {{hostname}}: mova-as para outro nó antes de torná-lo virtual",
+  "bond_member_host_fixed": "Essa interface faz parte de um bond e fica no host do bond: tire-a do bond primeiro"
 }

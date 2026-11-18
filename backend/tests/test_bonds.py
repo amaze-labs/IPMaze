@@ -376,3 +376,16 @@ def test_startup_backfill_gives_legacy_host_bonds_a_device(api, lan):
         json={"bridged_to_interface_id": body["interface_id"]},
     )
     assert r.status_code == 200, r.text
+
+
+def test_a_member_stays_on_the_bond_host(api, user_client, host_with_ifaces):
+    """Moving one member alone would split the bond across two hosts (#395)."""
+    host, (eth2, eth0, eth1) = host_with_ifaces
+    other = api.host("pve2")
+    api.bond(name="bond0", mode="active-backup", host_id=host["id"], member_ids=[eth0["id"], eth1["id"]])
+    r = user_client.put(f"/api/interfaces/{eth0['id']}", json={"host_id": other["id"]})
+    assert r.status_code == 422, r.text
+    assert r.json()["code"] == "bond_member_host_fixed"
+    # Not in a bond: it moves.
+    r = user_client.put(f"/api/interfaces/{eth2['id']}", json={"host_id": other["id"]})
+    assert r.status_code == 200, r.text

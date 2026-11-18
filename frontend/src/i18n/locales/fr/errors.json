@@ -350,5 +350,6 @@
   "wifi_vault_kdf_invalid": "kdf doit être l'un de {{allowed}}",
   "wifi_vault_not_enabled": "Les mots de passe Wi-Fi ne sont pas chiffrés dans cet espace de travail",
   "wifi_vault_stale": "Les mots de passe Wi-Fi ont changé entre-temps : recharge et réessaie",
-  "host_runs_vms": "Des VM tournent sur {{hostname}} : déplacez-les vers un autre nœud avant de le rendre virtuel"
+  "host_runs_vms": "Des VM tournent sur {{hostname}} : déplacez-les vers un autre nœud avant de le rendre virtuel",
+  "bond_member_host_fixed": "Cette interface fait partie d'un bond et reste sur l'hôte du bond : retirez-la d'abord du bond"
 }

@@ -15,6 +15,7 @@ ERRORS: dict[str, tuple[int | None, str]] = {
     "host_runs_vms": (409, "VMs run on {hostname}: move them to another node before making it virtual"),
     # ---- routers/interfaces.py --------------------------------------------
     "bond_device_host_fixed": (422, "This interface is a bond's device and stays on the bond's host"),
+    "bond_member_host_fixed": (422, "This interface is in a bond and stays on the bond's host: take it out of the bond first"),
     "bridge_target_interface_not_found": (404, "Bridge target interface not found"),
     "bridge_to_self": (422, "An interface cannot be bridged to itself"),
     "bridge_other_host": (422, "An interface can only be bridged to another interface on the same host"),

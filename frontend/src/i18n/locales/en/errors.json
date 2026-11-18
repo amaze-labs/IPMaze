@@ -25,6 +25,7 @@
   "bond_device_host_fixed": "This interface is a bond's device and stays on the bond's host",
   "bond_link_needs_appliance": "A connection must involve an appliance",
   "bond_link_to_self": "A bond can't connect to itself",
+  "bond_member_host_fixed": "This interface is in a bond and stays on the bond's host: take it out of the bond first",
   "bond_member_is_bond_device": "Member {{member_id}} is a bond's own interface and can't be bonded",
   "bond_member_not_appliance_port": "Member {{member_id}} is not a port of this appliance",
   "bond_member_not_host_interface": "Member {{member_id}} is not an interface of this host",

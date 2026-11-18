@@ -110,6 +110,15 @@ def update_interface(
             if bond is not None:
                 bond.name = update_data["name"]
                 session.add(bond)
+    # A bond's members are interfaces of the bond's host (`bonds.py`
+    # `_collect_members`, and the importer): a member moved alone would split
+    # the bond across two hosts (#395). Out of the bond first.
+    if (
+        interface_db.bond_id is not None
+        and "host_id" in update_data
+        and update_data["host_id"] != interface_db.host_id
+    ):
+        raise api_error("bond_member_host_fixed")
 
     final_network_id = update_data.get("network_id", interface_db.network_id)
     final_ip = update_data.get("ip", interface_db.ip)
