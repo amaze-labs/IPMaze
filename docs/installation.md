@@ -168,8 +168,11 @@ What IPMaze already does, and what is left to you.
   `REGISTRATION_ENABLED=false` once the accounts exist, and
   `DOCS_ENABLED=false` to remove `/docs`, `/redoc`, `/openapi.json` and
   `/llms.txt`.
-- **Request size** is capped at 2 MB (`MAX_BODY_BYTES`); raise it only if an
-  import with many site images is refused.
+- **Request size** is capped at 2 MB (`MAX_BODY_BYTES`), and at 32 MB for an
+  import (`MAX_IMPORT_BYTES`: a backup carries every site photo). A reverse
+  proxy has a limit of its own — nginx's `client_max_body_size` is 1 MB by
+  default — so set it to at least the import's, or restoring a backup stops
+  at the proxy.
 
 ## PostgreSQL
 

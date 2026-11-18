@@ -292,11 +292,15 @@ app.add_middleware(
 # ---------------------------------------------------------------------
 # Request body size limit
 # ---------------------------------------------------------------------
-# Reject request bodies above MAX_BODY_BYTES with 413. The biggest
-# legitimate payloads are import documents and site images (capped at
-# ~500k base64 chars each); raise the env if a large export with many
-# site photos needs to round-trip.
+# Reject request bodies above MAX_BODY_BYTES with 413. The biggest single
+# field is a site photo (~500k base64 chars), so 2 MB covers every route but
+# one: `POST /api/import` carries a whole export, every photo included, and
+# five photos already pass 2 MB (#396). It gets its own ceiling — the
+# document's every field is bounded by its own validator — so a workspace's
+# own backup restores.
 MAX_BODY_BYTES = int(os.getenv("MAX_BODY_BYTES", str(2 * 1024 * 1024)))
+MAX_IMPORT_BYTES = int(os.getenv("MAX_IMPORT_BYTES", str(32 * 1024 * 1024)))
+IMPORT_PATH = "/api/import"
 
 
 class BodySizeLimitMiddleware:
@@ -304,14 +308,18 @@ class BodySizeLimitMiddleware:
     and count chunked/streamed bodies as they arrive so a client that
     lies about (or omits) Content-Length is cut off at the same limit."""
 
-    def __init__(self, app, max_bytes: int):
+    def __init__(self, app, max_bytes: int, import_max_bytes: int):
         self.app = app
         self.max_bytes = max_bytes
+        self.import_max_bytes = import_max_bytes
 
     async def __call__(self, scope, receive, send):
         if scope["type"] != "http":
             await self.app(scope, receive, send)
             return
+        max_bytes = (
+            self.import_max_bytes if scope["path"] == IMPORT_PATH else self.max_bytes
+        )
 
         for name, value in scope.get("headers", []):
             if name == b"content-length":
@@ -319,7 +327,7 @@ class BodySizeLimitMiddleware:
                     declared = int(value)
                 except ValueError:
                     declared = -1
-                if declared > self.max_bytes:
+                if declared > max_bytes:
                     await self._send_413(send)
                     return
                 break
@@ -332,7 +340,7 @@ class BodySizeLimitMiddleware:
             message = await receive()
             if message["type"] == "http.request":
                 received += len(message.get("body", b""))
-                if received > self.max_bytes:
+                if received > max_bytes:
                     raise _BodyTooLarge()
             return message
 
@@ -371,7 +379,11 @@ class _BodyTooLarge(Exception):
     pass
 
 
-app.add_middleware(BodySizeLimitMiddleware, max_bytes=MAX_BODY_BYTES)
+app.add_middleware(
+    BodySizeLimitMiddleware,
+    max_bytes=MAX_BODY_BYTES,
+    import_max_bytes=MAX_IMPORT_BYTES,
+)
 
 
 # ---------------------------------------------------------------------

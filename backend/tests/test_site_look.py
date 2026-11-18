@@ -181,3 +181,23 @@ def test_import_drops_an_invalid_emoji(api):
     assert r.status_code == 200, r.text
     sites = {s["name"]: s for s in api.c.get("/api/sites").json()}
     assert sites["Restored"]["icon_emoji"] is None
+
+
+def test_a_backup_with_many_site_photos_restores(user_client):
+    """Each photo at its cap: six of them are past the 2 MB body limit, and
+    the import still takes the document (#396). Every other route doesn't."""
+    import os
+
+    photo = base64.b64encode(b"\xff\xd8\xff\xe0" + os.urandom(374_000)).decode()[:499_996]
+    for i in range(6):
+        r = user_client.post(
+            "/api/sites",
+            json={"name": f"site-{i}", "latitude": 45.0, "longitude": 9.0, "image_base64": photo},
+        )
+        assert r.status_code == 201, r.text
+    doc = user_client.get("/api/export").content
+    assert len(doc) > 2 * 1024 * 1024
+    r = user_client.post("/api/import", content=doc, headers={"Content-Type": "application/json"})
+    assert r.status_code == 200, r.text
+    r = user_client.post("/api/sites", content=doc, headers={"Content-Type": "application/json"})
+    assert r.status_code == 413
