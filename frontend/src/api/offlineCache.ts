@@ -13,6 +13,11 @@
 // 401 (AuthContext), so it doesn't outlive the session, and it belongs to ONE
 // account (#397): a live /api/users/me naming another one drops it first.
 //
+// OFF by default (#398): a full dump of the infrastructure must not land in
+// every browser someone signs in from. The account switches it on for THIS
+// device in Settings → Offline; the choice lives here, never on the account,
+// so turning it on at home doesn't turn it on at the next computer.
+//
 // Cache Storage exists only in a secure context (HTTPS or localhost) — the
 // same condition as the PWA itself; elsewhere every function is a no-op.
 
@@ -44,8 +49,10 @@ function keyOf(url: URL, scope: string | null | undefined): string {
   return k.toString();
 }
 
-/** Save `copy` — a clone the caller took BEFORE reading the body. */
+/** Save `copy` — a clone the caller took BEFORE reading the body. Only while
+ *  the signed-in account has the copy on for this device. */
 export async function remember(url: URL, scope: string | null | undefined, copy: Response): Promise<void> {
+  if (!copyOn()) return;
   try {
     await (await caches.open(CACHE_NAME)).put(keyOf(url, scope), copy);
   } catch {
@@ -53,7 +60,10 @@ export async function remember(url: URL, scope: string | null | undefined, copy:
   }
 }
 
+/** Before sign-in is known (a load with IPMaze down) there is no account yet:
+ *  a copy exists only for its owner, so its existence is enough. */
 export async function recall(url: URL, scope: string | null | undefined): Promise<Response | undefined> {
+  if (readOwner() === null) return undefined;
   try {
     return await (await caches.open(CACHE_NAME)).match(keyOf(url, scope));
   } catch {
@@ -81,8 +91,10 @@ export function setFilledAt(scope: string | null, at: number) {
   }
 }
 
-// Whose copy this is (#397). A key of its own, not part of the cache key:
-// another account must find nothing, not a different shelf.
+// The account that switched the copy on for this device (#397, #398). A key
+// of its own, not part of the cache key: another account must find nothing,
+// not a different shelf. It outlives a sign-out (the copy doesn't), so the
+// owner's next sign-in here fills it again.
 const OWNER_KEY = "ipmaze.offline.owner";
 
 function readOwner(): string | null {
@@ -93,17 +105,49 @@ function readOwner(): string | null {
   }
 }
 
-/** `userId` is signed in: a copy saved for anyone else is deleted before
- *  anything can be read from it. A copy answered while offline is the
- *  owner's own `/me`, so it never trips this. */
-export async function adoptCopy(userId: string): Promise<void> {
-  if (readOwner() === userId) return;
-  await forgetAll();
+// The signed-in account, as AuthContext last saw it.
+let account: string | null = null;
+
+const copyOn = () => available() && account !== null && readOwner() === account;
+
+/** The browser can keep a copy at all: a secure context (HTTPS, localhost). */
+export const offlineCopySupported = available;
+
+/** `userId` is signed in (null: nobody is). A copy saved for anyone else —
+ *  or for nobody, from before #398 — is deleted before anything can be read
+ *  from it. A copy answered while offline is the owner's own `/me`, so it
+ *  never trips this. */
+export async function adoptCopy(userId: string | null): Promise<void> {
+  account = userId;
+  emitCopy();
+  if (userId !== null && readOwner() !== userId) await forgetAll();
+}
+
+/** Settings → Offline: on keeps a copy for the signed-in account on this
+ *  device; off deletes it. */
+export async function setOfflineCopy(on: boolean): Promise<void> {
   try {
-    localStorage.setItem(OWNER_KEY, userId);
+    if (on && account !== null) localStorage.setItem(OWNER_KEY, account);
+    else localStorage.removeItem(OWNER_KEY);
   } catch {
-    /* storage unavailable: forgotten again on the next load */
+    /* storage unavailable: nothing is kept */
   }
+  if (!copyOn()) await forgetAll();
+  emitCopy();
+}
+
+const copyListeners = new Set<() => void>();
+const emitCopy = () => copyListeners.forEach((l) => l());
+
+/** Whether the signed-in account keeps a copy on this device. */
+export function useOfflineCopyOn(): boolean {
+  return useSyncExternalStore(
+    (l) => {
+      copyListeners.add(l);
+      return () => copyListeners.delete(l);
+    },
+    copyOn,
+  );
 }
 
 export async function forgetAll(): Promise<void> {

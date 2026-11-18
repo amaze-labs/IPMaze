@@ -10,6 +10,7 @@
     "security": "Sicurezza",
     "apiTokens": "Token API",
     "appearance": "Aspetto",
+    "offline": "Offline",
     "data": "Dati"
   },
   "roles": {
@@ -94,6 +95,13 @@
       "rose": "Rosa antico",
       "custom": "Personalizzato"
     }
+  },
+  "offline": {
+    "title": "Copia offline",
+    "hint": "Tiene in questo browser una copia del workspace attivo, password Wi-Fi comprese, per consultarlo quando IPMaze non è raggiungibile. Attivala solo su un computer tuo: ogni altro dispositivo resta senza finché qualcuno non la attiva lì.",
+    "toggle": "Tieni una copia offline su questo dispositivo",
+    "toggleHint": "Solo per il tuo account, solo in questo browser. Uscire cancella la copia; viene salvata di nuovo al prossimo accesso da qui.",
+    "unsupported": "Questo browser può tenerla solo via HTTPS."
   },
   "data": {
     "backupTitle": "Backup e ripristino",

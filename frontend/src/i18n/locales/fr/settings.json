@@ -10,6 +10,7 @@
     "security": "Sécurité",
     "apiTokens": "Tokens API",
     "appearance": "Apparence",
+    "offline": "Hors ligne",
     "data": "Données"
   },
   "roles": {
@@ -94,6 +95,13 @@
       "rose": "Framboise",
       "custom": "Personnalisé"
     }
+  },
+  "offline": {
+    "title": "Copie hors ligne",
+    "hint": "Garde dans ce navigateur une copie de l'espace de travail actif — mots de passe Wi-Fi compris — pour le consulter quand IPMaze est injoignable. Ne l'activez que sur un ordinateur qui vous appartient : tout autre appareil reste sans copie tant que personne ne l'y active.",
+    "toggle": "Garder une copie hors ligne sur cet appareil",
+    "toggleHint": "Uniquement pour votre compte, uniquement dans ce navigateur. Se déconnecter supprime la copie ; elle est à nouveau enregistrée à votre prochaine connexion ici.",
+    "unsupported": "Ce navigateur ne peut la garder qu'en HTTPS."
   },
   "data": {
     "backupTitle": "Sauvegarde et restauration",

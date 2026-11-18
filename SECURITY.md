@@ -35,10 +35,12 @@ These are deliberate and documented, not vulnerabilities:
   codes are hashed. Whoever can read the database can read the TOTP
   secrets: protect it like a password store.
 - API tokens skip two-factor authentication: they are for scripts.
-- The browser keeps a copy of the active workspace for reading it offline
-  (Cache Storage, what the pages show, Wi-Fi passwords included). Signing
-  out deletes it, and so does an expired session the next time IPMaze
-  answers; on a shared computer, sign out.
+- Where an account switches it on (Settings → Offline, per device, off by
+  default), the browser keeps a copy of the active workspace for reading it
+  offline (Cache Storage, what the pages show, Wi-Fi passwords included).
+  Signing out deletes it, and so does an expired session the next time
+  IPMaze answers; another account signing in on that browser never reads
+  it. Leave it off on a computer that isn't yours.
 - Encrypted Wi-Fi passwords (opt-in, per workspace) are encrypted in the
   browser with a passphrase the server never receives. They protect against
   whoever reads the server — its database, dumps, backups, logs — not

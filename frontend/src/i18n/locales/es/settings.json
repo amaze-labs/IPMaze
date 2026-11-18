@@ -10,6 +10,7 @@
     "security": "Seguridad",
     "apiTokens": "Tokens de API",
     "appearance": "Apariencia",
+    "offline": "Sin conexión",
     "data": "Datos"
   },
   "roles": {
@@ -94,6 +95,13 @@
       "rose": "Rosado",
       "custom": "Personalizado"
     }
+  },
+  "offline": {
+    "title": "Copia sin conexión",
+    "hint": "Guarda en este navegador una copia del espacio de trabajo activo —contraseñas Wi-Fi incluidas— para consultarlo cuando IPMaze no está accesible. Actívala solo en un ordenador tuyo: cualquier otro dispositivo se queda sin copia hasta que alguien la active allí.",
+    "toggle": "Guardar una copia sin conexión en este dispositivo",
+    "toggleHint": "Solo para tu cuenta, solo en este navegador. Cerrar sesión borra la copia; se vuelve a guardar en tu próximo inicio de sesión aquí.",
+    "unsupported": "Este navegador solo puede guardarla mediante HTTPS."
   },
   "data": {
     "backupTitle": "Copia de seguridad y restauración",

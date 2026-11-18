@@ -10,6 +10,7 @@
     "security": "Security",
     "apiTokens": "API tokens",
     "appearance": "Appearance",
+    "offline": "Offline",
     "data": "Data"
   },
   "roles": {
@@ -94,6 +95,13 @@
       "rose": "Rose",
       "custom": "Custom"
     }
+  },
+  "offline": {
+    "title": "Offline copy",
+    "hint": "Keeps a copy of the active workspace in this browser — Wi-Fi passwords included — to read it when IPMaze can't be reached. Turn it on only on a computer that is yours: every other device stays without one until someone turns it on there.",
+    "toggle": "Keep an offline copy on this device",
+    "toggleHint": "Only for your account, only in this browser. Signing out deletes the copy; it is saved again at your next sign-in here.",
+    "unsupported": "This browser can keep one only over HTTPS."
   },
   "data": {
     "backupTitle": "Backup & restore",

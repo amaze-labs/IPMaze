@@ -66,6 +66,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     shownUserId.current = null;
     queryClient.clear();
     setUser(null);
+    await adoptCopy(null);
     await forgetAll();
   }, [queryClient]);
 

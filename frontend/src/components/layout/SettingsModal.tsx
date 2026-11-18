@@ -7,6 +7,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   Building2,
   Check,
+  CloudOff,
   Database,
   Download,
   Key,
@@ -34,6 +35,7 @@ import { deletePersonalWorkspace } from "@/api/endpoints/workspace";
 import { ConvertToTenantModal } from "@/components/layout/ConvertToTenantModal";
 import { ApiTokensSection } from "@/components/settings/ApiTokensSection";
 import { LanguageSection } from "@/components/settings/LanguageSection";
+import { OfflineCopySection } from "@/components/settings/OfflineCopySection";
 import { MfaSection } from "@/components/settings/MfaSection";
 import {
   type SettingsTab,
@@ -85,6 +87,7 @@ const TABS = [
   { id: "security", label: "tabs.security", icon: ShieldCheck },
   { id: "api-token", label: "tabs.apiTokens", icon: Key },
   { id: "appearance", label: "tabs.appearance", icon: Palette },
+  { id: "offline", label: "tabs.offline", icon: CloudOff },
   { id: "data", label: "tabs.data", icon: Database },
 ] as const;
 
@@ -1143,6 +1146,11 @@ export function SettingsModal({
                       />
                     </p>
                   </ModalSection>
+                </SettingsPanel>
+
+                {/* ============================ OFFLINE =========================== */}
+                <SettingsPanel id="offline">
+                  <OfflineCopySection />
                 </SettingsPanel>
 
                 {/* ============================= DATA ============================= */}

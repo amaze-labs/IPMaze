@@ -27,7 +27,7 @@ import { getNavLinks } from "@/api/endpoints/ui";
 import { listVips } from "@/api/endpoints/vips";
 import { getWifi, getWifiOverview, listWifis, listWifisOverview } from "@/api/endpoints/wifis";
 import { getWifiVault } from "@/api/endpoints/wifiVault";
-import { filledAt, isShowingCopy, setFilledAt } from "@/api/offlineCache";
+import { filledAt, isShowingCopy, setFilledAt, useOfflineCopyOn } from "@/api/offlineCache";
 
 const EVERY_MS = 30 * 60 * 1000;
 const PARALLEL = 4;
@@ -78,10 +78,12 @@ async function prefetchWorkspace(stop: () => boolean): Promise<boolean> {
   return !halt();
 }
 
-/** Keep the offline copy of the active workspace filled. */
+/** Keep the offline copy of the active workspace filled — only while the
+ *  account keeps one on this device (#398). */
 export function useOfflinePrefetch(scope: string | null) {
+  const on = useOfflineCopyOn();
   useEffect(() => {
-    if (typeof caches === "undefined") return; // no Cache Storage: no copy
+    if (!on) return;
     let cancelled = false;
     let running = false;
     const tick = () => {
@@ -106,5 +108,5 @@ export function useOfflinePrefetch(scope: string | null) {
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", tick);
     };
-  }, [scope]);
+  }, [scope, on]);
 }

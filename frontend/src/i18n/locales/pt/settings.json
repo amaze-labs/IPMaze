@@ -10,6 +10,7 @@
     "security": "Segurança",
     "apiTokens": "Tokens de API",
     "appearance": "Aparência",
+    "offline": "Offline",
     "data": "Dados"
   },
   "roles": {
@@ -94,6 +95,13 @@
       "rose": "Rosé",
       "custom": "Personalizada"
     }
+  },
+  "offline": {
+    "title": "Cópia offline",
+    "hint": "Mantém neste navegador uma cópia do workspace ativo — senhas de Wi-Fi incluídas — para consultá-lo quando o IPMaze não estiver acessível. Ative só em um computador seu: qualquer outro dispositivo fica sem cópia até alguém ativá-la lá.",
+    "toggle": "Manter uma cópia offline neste dispositivo",
+    "toggleHint": "Só para a sua conta, só neste navegador. Sair apaga a cópia; ela é salva de novo no seu próximo login aqui.",
+    "unsupported": "Este navegador só consegue mantê-la via HTTPS."
   },
   "data": {
     "backupTitle": "Backup e restauração",
