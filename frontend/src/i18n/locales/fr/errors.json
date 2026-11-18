@@ -351,5 +351,6 @@
   "wifi_vault_not_enabled": "Les mots de passe Wi-Fi ne sont pas chiffrés dans cet espace de travail",
   "wifi_vault_stale": "Les mots de passe Wi-Fi ont changé entre-temps : recharge et réessaie",
   "host_runs_vms": "Des VM tournent sur {{hostname}} : déplacez-les vers un autre nœud avant de le rendre virtuel",
-  "bond_member_host_fixed": "Cette interface fait partie d'un bond et reste sur l'hôte du bond : retirez-la d'abord du bond"
+  "bond_member_host_fixed": "Cette interface fait partie d'un bond et reste sur l'hôte du bond : retirez-la d'abord du bond",
+  "account_sign_in_browser_only": "Changer le mot de passe ou se déconnecter partout nécessite une session du navigateur, pas un jeton d'API"
 }

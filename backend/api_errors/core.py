@@ -38,6 +38,10 @@ ERRORS: dict[str, tuple[int | None, str]] = {
     ),
     "account_delete_browser_only": (403, "Deleting the account requires a browser session, not an API token"),
     "api_tokens_browser_only": (403, "API tokens are managed from a browser session, not with an API token"),
+    "account_sign_in_browser_only": (
+        403,
+        "Changing the password or signing out everywhere requires a browser session, not an API token",
+    ),
     # ---- scope (X-Tenant-ID, roles) ---------------------------------------
     "invalid_tenant_header": (400, "X-Tenant-ID must be a valid UUID"),
     "not_a_member": (403, "You are not a member of this tenant"),

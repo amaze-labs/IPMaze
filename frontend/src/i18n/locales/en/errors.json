@@ -2,6 +2,7 @@
   "access_point_not_found": "Access point not found",
   "account_delete_browser_only": "Deleting the account requires a browser session, not an API token",
   "account_identity_browser_only": "Changing the email or username requires a browser session, not an API token",
+  "account_sign_in_browser_only": "Changing the password or signing out everywhere requires a browser session, not an API token",
   "admin_required": "This action requires the tenant admin role",
   "already_a_member": "User is already a member of this tenant",
   "already_attached": "This interface is already attached to that bridge",

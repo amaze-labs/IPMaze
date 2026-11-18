@@ -470,6 +470,8 @@ def change_my_password(
     user_data: dict = Depends(verify_jwt),
 ):
     _reject_in_oidc_mode("password_change_managed_by_idp")
+    # How the account signs in: a browser session only (#305, #399).
+    require_browser_session(http_request, "account_sign_in_browser_only")
     user_db = session.get(User, user_data["user_id"])
     if not user_db:
         raise api_error("user_not_found")
@@ -527,7 +529,9 @@ def logout_all_sessions(
     """Revoke every outstanding session cookie for the caller by bumping
     `session_version` (the JWT "sv" claim stops matching), then clear the
     cookie on this response too. Static `ipmz_` API tokens are NOT
-    affected — revoke those from Settings → API tokens."""
+    affected — revoke those from Settings → API tokens. A browser session
+    only (#399): a leaked token must not sign its owner out of every browser."""
+    require_browser_session(http_request, "account_sign_in_browser_only")
     user_db = session.get(User, user_data["user_id"])
     if not user_db:
         raise api_error("user_not_found")

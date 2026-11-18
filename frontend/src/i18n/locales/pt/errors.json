@@ -351,5 +351,6 @@
   "wifi_vault_not_enabled": "Neste espaço de trabalho as senhas Wi-Fi não são criptografadas",
   "wifi_vault_stale": "As senhas Wi-Fi mudaram nesse meio-tempo: recarregue e tente de novo",
   "host_runs_vms": "Há VMs rodando em {{hostname}}: mova-as para outro nó antes de torná-lo virtual",
-  "bond_member_host_fixed": "Essa interface faz parte de um bond e fica no host do bond: tire-a do bond primeiro"
+  "bond_member_host_fixed": "Essa interface faz parte de um bond e fica no host do bond: tire-a do bond primeiro",
+  "account_sign_in_browser_only": "Alterar a senha ou sair de todas as sessões exige uma sessão do navegador, não um token de API"
 }

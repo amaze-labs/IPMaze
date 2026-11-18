@@ -60,3 +60,24 @@ def test_a_token_cannot_delete_the_account(user_client, token_client):
     r = token_client.delete("/api/users/me")
     assert r.status_code == 403, r.text
     assert user_client.get("/api/users/me").status_code == 200
+
+
+def test_a_token_cannot_change_the_password_or_sign_out_everywhere(user_client, token_client):
+    """How the account signs in stays with the browser (#399)."""
+    from conftest import PASSWORD
+
+    r = token_client.post(
+        "/api/users/me/password",
+        json={"old_password": PASSWORD, "new_password": PASSWORD + " again"},
+    )
+    assert r.status_code == 403, r.text
+    assert r.json()["code"] == "account_sign_in_browser_only"
+    r = token_client.post("/api/users/me/logout-all")
+    assert r.status_code == 403, r.text
+    # The browser session is untouched, and can still do both.
+    assert user_client.get("/api/users/me").status_code == 200
+    r = user_client.post(
+        "/api/users/me/password",
+        json={"old_password": PASSWORD, "new_password": PASSWORD + " again"},
+    )
+    assert r.status_code == 200, r.text

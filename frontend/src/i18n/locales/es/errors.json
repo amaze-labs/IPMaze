@@ -351,5 +351,6 @@
   "wifi_vault_not_enabled": "En este espacio de trabajo las contraseñas Wi-Fi no están cifradas",
   "wifi_vault_stale": "Las contraseñas Wi-Fi han cambiado mientras tanto: recarga e inténtalo de nuevo",
   "host_runs_vms": "En {{hostname}} se ejecutan VM: muévelas a otro nodo antes de hacerlo virtual",
-  "bond_member_host_fixed": "Esta interfaz forma parte de un bond y se queda en el host del bond: sácala primero del bond"
+  "bond_member_host_fixed": "Esta interfaz forma parte de un bond y se queda en el host del bond: sácala primero del bond",
+  "account_sign_in_browser_only": "Cambiar la contraseña o cerrar todas las sesiones requiere una sesión del navegador, no un token de API"
 }
