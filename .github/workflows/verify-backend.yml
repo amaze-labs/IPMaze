@@ -16,6 +16,10 @@ on:
       # tests/test_demo_workspace.py imports it (#370)
       - "docs/demo-workspace.json"
       - ".github/workflows/verify-backend.yml"
+  # Weekly, so an advisory published against an unchanged lock still fails
+  # the audit below (#416).
+  schedule:
+    - cron: "17 5 * * 1"
   workflow_dispatch: {}
 
 concurrency:
@@ -47,8 +51,10 @@ jobs:
           curl -LsSf https://astral.sh/uv/install.sh | sh
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
 
+      # --locked: a pyproject.toml change without its uv.lock fails here
+      # instead of being resolved on the fly (#416).
       - name: Sync dependencies
-        run: uv sync --group dev
+        run: uv sync --locked --group dev
 
       - name: Run tests
         # The harness migrates a temp SQLite through the REAL Alembic chain
@@ -73,3 +79,15 @@ jobs:
               echo "::error::models.py has changes with no Alembic revision — run: uv run alembic revision --autogenerate"
               exit 1 ;;
           esac
+
+      # Last, so a new advisory never hides a test result. The production
+      # dependencies exactly as locked (hashes included) against the PyPI
+      # advisory database; any known vulnerability fails (#416). One with no
+      # fix yet, once judged, is listed here as `--ignore-vuln <ID>` with the
+      # reason in a comment.
+      - name: Audit dependencies
+        run: |
+          uv export --frozen --no-dev --no-emit-project --format requirements-txt \
+            -o "$RUNNER_TEMP/requirements.txt"
+          uvx pip-audit==2.9.0 --requirement "$RUNNER_TEMP/requirements.txt" \
+            --require-hashes --disable-pip --progress-spinner off

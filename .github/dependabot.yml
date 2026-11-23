@@ -48,6 +48,10 @@ updates:
       day: "monday"
       time: "06:00"
       timezone: "Europe/Rome"
+    # Same publication cooldown as `exclude-newer` in backend/pyproject.toml
+    # (#416): a younger release would not even resolve there.
+    cooldown:
+      default-days: 7
     open-pull-requests-limit: 5
     commit-message:
       prefix: "ci"

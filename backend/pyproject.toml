@@ -38,6 +38,13 @@ dev = [
 [tool.uv]
 # This is an application, not a library to be packaged/distributed.
 package = false
+# Publication cooldown (#416): a lock never picks a release younger than a
+# week — the window in which a hijacked maintainer account or a malicious
+# upload is usually caught and yanked. Dependabot waits as long
+# (.github/dependabot.yml). For an urgent security fix, lift it for that one
+# package only, on the command line, and say so in the commit:
+#   uv lock --upgrade-package <pkg> --exclude-newer-package <pkg>=<UTC now>
+exclude-newer = "7 days"
 
 [tool.pytest.ini_options]
 # `pythonpath = ["."]` makes `main`, `dependencies`, `models`, `routers`

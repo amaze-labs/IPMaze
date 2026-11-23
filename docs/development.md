@@ -53,6 +53,23 @@ browser, in both themes and at phone width.
 
 Each integration has its own tests — see its README.
 
+## Dependencies
+
+The backend's `uv.lock` never takes a release younger than **7 days**
+(`exclude-newer` in `backend/pyproject.toml`; Dependabot waits as long): most
+hijacked or malicious uploads are caught and yanked within that window. CI
+installs with `uv sync --locked`, so a `pyproject.toml` change without its
+lock fails, and audits the locked production dependencies with `pip-audit`
+on every backend change and every Monday.
+
+For an urgent security fix, lift the cooldown for that one package only and
+say so in the commit:
+
+```bash
+cd backend
+uv lock --upgrade-package <pkg> --exclude-newer-package "<pkg>=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+```
+
 ## Database migrations
 
 The schema is defined in `backend/models.py`; Alembic migrations in
@@ -122,7 +139,8 @@ once every image is out.
 Other workflows:
 
 - **`verify-*`** run on every pull request and push that touches their part:
-  backend tests and migration check, frontend typecheck and build, each
+  backend tests, migration check, lock check and dependency audit (also
+  weekly), frontend typecheck and build, each
   integration's tests plus an image build and a start-up smoke test. They
   publish nothing.
 - **`build-*`** are started by hand (*Actions → Run workflow*) and publish a
