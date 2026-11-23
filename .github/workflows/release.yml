@@ -397,7 +397,13 @@ jobs:
           # The REST API with curl, not the gh CLI: the self-hosted runners
           # don't carry gh, and every Release after 2.24.1 was lost to it.
           api="${GITHUB_API_URL}/repos/${GITHUB_REPOSITORY}"
-          auth=(-H "Authorization: Bearer ${GH_TOKEN}" -H "Accept: application/vnd.github+json")
+          # The token goes to curl from a 0600 file (`-H @file`), never on its
+          # command line: argv is readable by anything else on a shared runner.
+          headers="$RUNNER_TEMP/api-headers"
+          (umask 077 && printf 'Authorization: Bearer %s\nAccept: application/vnd.github+json\n' \
+            "$GH_TOKEN" > "$headers")
+          trap 'rm -f "$headers"' EXIT
+          auth=(-H "@$headers")
           payload=$(jq -n --arg tag "$VERSION" --arg sha "$GITHUB_SHA" --rawfile notes release-notes.md \
             '{tag_name: $tag, target_commitish: $sha, name: $tag, body: $notes}')
           if release=$(curl -fsS -X POST "${auth[@]}" "$api/releases" --data "$payload"); then
