@@ -31,7 +31,7 @@ env:
 jobs:
   test:
     name: Unit tests
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux, x64]
     defaults:
       run:
         working-directory: integrations/omada
@@ -39,11 +39,15 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      # No setup-python: ubuntu-latest already ships a Python that satisfies
-      # `requires-python = ">=3.11"`, and installing the package the same way
-      # the Dockerfile does (`pip install .`) doubles as a check that the
-      # build metadata is intact — a broken pyproject or a missing README
-      # fails here rather than in the image build.
+      # Self-hosted runners: install the same Python minor as the Dockerfile (python:3.15-slim) instead of the
+      # system one (Ubuntu's is externally managed, pip install would fail and would touch the persistent runner).
+      # Installing the package the same way the Dockerfile does (`pip install .`) still doubles as a check that
+      # the build metadata is intact.
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.15"
+
       - name: Show interpreter
         run: python3 --version
 
@@ -55,7 +59,7 @@ jobs:
 
   build:
     name: Image builds
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux, x64]
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

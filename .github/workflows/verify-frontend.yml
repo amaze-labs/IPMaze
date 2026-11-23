@@ -27,7 +27,7 @@ env:
 jobs:
   verify:
     name: Typecheck and build
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux, x64]
     defaults:
       run:
         working-directory: frontend
@@ -35,9 +35,12 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      # No setup-node: ubuntu-latest preinstalls a Node well above Vite's
-      # floor, and every action in this repo is pinned by SHA — this needs no
-      # SHA to pin.
+      # Self-hosted runners have no preinstalled Node (GitHub's ubuntu-latest image did): install the current LTS.
+      - name: Set up Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: lts/*
+
       - name: Show toolchain
         run: node --version && npm --version
 
