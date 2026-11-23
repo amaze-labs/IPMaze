@@ -42,7 +42,8 @@ asks for a 6-digit code, or a recovery code in its place.
 - Codes are single-use, and the code step is rate-limited.
 - Turning it on signs out every other session of the account. Turning it off,
   or making new recovery codes, asks for the password or a current code.
-- It is per user and opt-in: there is no setting to force it.
+- It is per user and opt-in, except in a workspace that
+  [requires it](#requiring-two-factor-in-a-workspace).
 - [API tokens](#api-tokens) don't ask for a code: they are meant for scripts.
 - With single sign-on the provider handles two-factor; IPMaze's own is
   disabled.
@@ -194,6 +195,21 @@ accepting:
 | `viewer` | see everything in the workspace |
 | `manager` | also add, change and delete records |
 | `admin` | also export and import, manage members and service tokens, read the audit log, rename, convert or delete the workspace |
+
+#### Requiring two-factor in a workspace
+
+In the workspace settings an admin can turn on *Require two-factor
+authentication*. From then on a member whose local account doesn't use
+two-factor can't open the workspace — neither its data nor its settings, nor
+through an API token of theirs — until they turn it on in *Settings →
+Security*; the switcher shows the workspace locked. Leaving it is still
+possible. The admin must use two-factor themselves before turning it on.
+
+- Accounts that sign in with single sign-on are trusted to the provider:
+  two-factor is its business.
+- Service tokens of the workspace are not people and keep working.
+- Someone invited can still accept; the workspace stays locked to them until
+  two-factor is on.
 
 #### Invitations
 

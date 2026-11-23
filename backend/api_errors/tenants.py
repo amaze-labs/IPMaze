@@ -8,6 +8,10 @@ ERRORS: dict[str, tuple[int | None, str]] = {
     "already_a_member": (409, "User is already a member of this tenant"),
     "last_admin": (409, "A tenant must keep at least one admin"),
     "tenant_token_not_found": (404, "Token not found"),
+    "mfa_policy_needs_own_mfa": (
+        409,
+        "Turn on two-factor authentication on your own account before requiring it of the workspace.",
+    ),
     # ---- invitations (#304): routers/tenants.py + routers/invitations.py ---
     "invitation_identifier_blank": (422, "identifier must not be blank"),
     "invitation_already_member": (409, "Already a member of this workspace"),

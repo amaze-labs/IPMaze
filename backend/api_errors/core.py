@@ -20,6 +20,11 @@ ERRORS: dict[str, tuple[int | None, str]] = {
         "JWT bearer tokens are not accepted. Use the access_token cookie or a static ipmz_ API token.",
     ),
     "read_only_token": (403, "This API token is read-only"),
+    # The workspace requires MFA and this account hasn't turned it on (#414).
+    "workspace_mfa_required": (
+        403,
+        "This workspace requires two-factor authentication. Turn it on in Settings → Security.",
+    ),
     # A cookie-session request a page of another origin may have started (#412).
     "csrf_rejected": (403, "Cross-site request refused. Reload IPMaze and try again."),
     "password_policy": (400, "Password does not meet the required policy"),

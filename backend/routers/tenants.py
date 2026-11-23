@@ -14,6 +14,7 @@ from models import (
     TenantCreate,
     TenantRead,
     TenantUpdate,
+    TenantMfaPolicy,
     TenantMembership,
     TenantMemberRead,
     TenantWithRoleRead,
@@ -35,6 +36,8 @@ from dependencies import (
     generate_tenant_token,
     get_session,
     hash_api_token,
+    lacks_required_mfa,
+    require_workspace_mfa,
     verify_jwt,
     workspace_admin_session,
 )
@@ -66,15 +69,20 @@ def _load_membership(
 
 
 def _require_member(
-    session: Session, tenant_id: UUID, user_id: UUID
+    session: Session, tenant_id: UUID, user_id: UUID, *, mfa_gap_ok: bool = False
 ) -> TenantMembership:
     """Resolve the tenant (404 if missing) and the caller's membership
-    (403 if not a member). Returns the membership."""
+    (403 if not a member), and hold the workspace's MFA policy (#414: 403
+    `workspace_mfa_required`) unless `mfa_gap_ok` — only leaving the
+    workspace is open to a member who doesn't meet it. Returns the
+    membership."""
     if not session.get(Tenant, tenant_id):
         raise api_error("tenant_not_found")
     membership = _load_membership(session, tenant_id, user_id)
     if membership is None:
         raise api_error("not_a_member")
+    if not mfa_gap_ok:
+        require_workspace_mfa(session, tenant_id, user_id)
     return membership
 
 
@@ -175,8 +183,12 @@ def list_my_tenants(
         .join(TenantMembership, TenantMembership.tenant_id == Tenant.id)
         .where(TenantMembership.user_id == user_data["user_id"])
     ).all()
+    lacks_mfa = lacks_required_mfa(session.get(User, user_data["user_id"]))
     return [
-        TenantWithRoleRead(**tenant.model_dump(), role=role)
+        TenantWithRoleRead(
+            **tenant.model_dump(), role=role,
+            mfa_blocked=tenant.require_mfa and lacks_mfa,
+        )
         for tenant, role in rows
     ]
 
@@ -189,12 +201,8 @@ def read_tenant(
     session: Session = Depends(get_session),
     user_data: dict = Depends(verify_jwt),
 ):
-    tenant = session.get(Tenant, tenant_id)
-    if not tenant:
-        raise api_error("tenant_not_found")
-    if _load_membership(session, tenant_id, user_data["user_id"]) is None:
-        raise api_error("not_a_member")
-    return tenant
+    _require_member(session, tenant_id, user_data["user_id"])
+    return session.get(Tenant, tenant_id)
 
 
 @router.put(
@@ -248,6 +256,43 @@ def delete_tenant(
     session.delete(tenant)
     session.commit()
     return {"message": "Tenant deleted"}
+
+
+@router.put(
+    "/api/tenants/{tenant_id}/mfa-policy",
+    response_model=TenantRead,
+    tags=["tenants"],
+    dependencies=[Depends(workspace_admin_session)],
+)
+def set_tenant_mfa_policy(
+    tenant_id: UUID,
+    policy: TenantMfaPolicy,
+    request: Request,
+    session: Session = Depends(get_session),
+    user_data: dict = Depends(verify_jwt),
+):
+    """Admin-only, browser session. Require two-factor authentication of
+    every member (#414): from then on a local account without MFA is
+    refused this workspace — its data and its administration — until it
+    turns MFA on; leaving stays possible. Accounts an identity provider
+    signs in (OIDC) are trusted to it. Turning it on needs MFA on the
+    caller's own account (409), so no admin can lock themselves out."""
+    _require_admin(session, tenant_id, user_data["user_id"])
+    tenant = session.get(Tenant, tenant_id)
+    if policy.require_mfa and lacks_required_mfa(session.get(User, user_data["user_id"])):
+        raise api_error("mfa_policy_needs_own_mfa")
+    if tenant.require_mfa != policy.require_mfa:
+        tenant.require_mfa = policy.require_mfa
+        session.add(tenant)
+        _audit_tenant_event(
+            request, session, user_data,
+            action="tenant.mfa_policy", tenant_id=tenant_id,
+            target_type="tenant", target_id=str(tenant_id), target_label=tenant.name,
+            metadata={"require_mfa": policy.require_mfa},
+        )
+        session.commit()
+        session.refresh(tenant)
+    return tenant
 
 
 # ---------------------------------------------------------------------
@@ -487,8 +532,9 @@ def remove_member(
     caller_id = user_data["user_id"]
     is_self = member_user_id == caller_id
     if is_self:
-        # Self-removal: the caller only needs to be a member.
-        _require_member(session, tenant_id, caller_id)
+        # Self-removal: the caller only needs to be a member — even one the
+        # MFA policy keeps out (#414): leaving is always possible.
+        _require_member(session, tenant_id, caller_id, mfa_gap_ok=True)
     else:
         _require_admin(session, tenant_id, caller_id)
 

@@ -638,6 +638,13 @@ class Tenant(TenantBase, table=True):
     wifi_vault: Optional[dict] = Field(
         default=None, sa_column=Column("wifi_vault", JSON, nullable=True)
     )
+    # Two-factor policy (#414): when true, a LOCAL account without MFA is
+    # refused this workspace (data and administration alike) until it turns
+    # MFA on — `workspace_mfa_gap` in dependencies.py. Set with
+    # `PUT /api/tenants/{id}/mfa-policy`, never through the tenant update.
+    require_mfa: bool = Field(
+        default=False, nullable=False, sa_column_kwargs={"server_default": "0"}
+    )
     created_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
     updated_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
 
@@ -648,6 +655,7 @@ class TenantCreate(TenantBase):
 
 class TenantRead(TenantBase):
     id: UUID
+    require_mfa: bool = False
     created_at: datetime
     updated_at: datetime
 
@@ -700,6 +708,14 @@ class TenantWithRoleRead(TenantRead):
     """A tenant the caller belongs to, annotated with the caller's role.
     Used by the "list my tenants" endpoint."""
     role: str
+    # True when the workspace requires MFA and the caller hasn't turned it
+    # on (#414): listed, so the switcher can say why, but closed to them.
+    mfa_blocked: bool = False
+
+
+class TenantMfaPolicy(SQLModel):
+    """`PUT /api/tenants/{id}/mfa-policy` (#414)."""
+    require_mfa: bool
 
 
 class TenantInvitation(SQLModel, table=True):

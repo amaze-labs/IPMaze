@@ -226,6 +226,7 @@
   "mfa_managed_by_idp": "Two-factor authentication is managed by your identity provider",
   "mfa_not_enabled": "Two-factor authentication is not enabled",
   "mfa_password_incorrect": "Password is incorrect",
+  "mfa_policy_needs_own_mfa": "Turn on two-factor authentication on your own account before requiring it of the workspace.",
   "mfa_setup_required": "Start with /api/users/me/mfa/setup",
   "missing": "Field required",
   "model_type": "Input should be a valid object",
@@ -380,5 +381,6 @@
   "wifi_vault_not_enabled": "Wi-Fi passwords are not encrypted in this workspace",
   "wifi_vault_stale": "The Wi-Fi passwords changed in the meantime: reload and try again",
   "wifi_vm_interface": "A VM's interface is bridged, not on a Wi-Fi",
-  "workspace_admin_browser_only": "Workspace administration requires a browser session, not an API token"
+  "workspace_admin_browser_only": "Workspace administration requires a browser session, not an API token",
+  "workspace_mfa_required": "This workspace requires two-factor authentication. Turn it on in Settings → Security."
 }

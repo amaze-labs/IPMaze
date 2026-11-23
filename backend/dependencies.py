@@ -592,6 +592,40 @@ def verify_jwt(
     return result
 
 
+def workspace_mfa_gap(session: Session, tenant_id: UUID, user_id: UUID) -> bool:
+    """True when the workspace requires two-factor authentication (#414)
+    and this account doesn't meet it: a LOCAL account (it signs in with a
+    password here) without MFA on. Accounts whose sign-in an identity
+    provider owns are trusted to it — AUTH_MODE=oidc, or an account with no
+    password. A personal `ipmz_` token is no way around it (it is the same
+    account); a workspace's own `ipmzt_` service tokens are not accounts and
+    never reach this."""
+    from models import Tenant, User
+
+    tenant = session.get(Tenant, tenant_id)
+    if tenant is None or not tenant.require_mfa:
+        return False
+    return lacks_required_mfa(session.get(User, user_id))
+
+
+def lacks_required_mfa(user) -> bool:
+    """Would a workspace that requires MFA refuse this account (#414)? Only
+    a local account (a password here, AUTH_MODE=local) with MFA off."""
+    return (
+        user is not None
+        and auth_config.mode != "oidc"
+        and bool(user.password_hash)
+        and not user.mfa_enabled
+    )
+
+
+def require_workspace_mfa(session: Session, tenant_id: UUID, user_id: UUID) -> None:
+    """403 `workspace_mfa_required` when `workspace_mfa_gap` — shared by the
+    data routes (`get_context`) and the workspace's own routes."""
+    if workspace_mfa_gap(session, tenant_id, user_id):
+        raise api_error("workspace_mfa_required")
+
+
 def require_browser_session(request: Request, code: str) -> None:
     """403 unless the caller signed in with the session cookie (#305).
 
@@ -753,6 +787,7 @@ def get_context(
     ).first()
     if membership is None:
         raise api_error("not_a_member")
+    require_workspace_mfa(session, tenant_id, user_id)
 
     ctx = RequestContext(
         user_id=user_id,

@@ -31,7 +31,7 @@ from models import (
     User,
     Wifi,
 )
-from dependencies import get_session, verify_jwt, workspace_admin_session
+from dependencies import get_session, require_workspace_mfa, verify_jwt, workspace_admin_session
 from api_errors import api_error
 from audit import record_audit, request_fields
 from logging_config import get_logger
@@ -232,6 +232,7 @@ def convert_tenant_to_personal(
     ).first()
     if membership is None or membership.role != ROLE_ADMIN:
         raise api_error("admin_required")
+    require_workspace_mfa(session, tenant_id, user_id)  # #414
 
     # Personal workspace must be empty — the tenant's rows are about to occupy
     # it, and mixing would risk silent unique-constraint collisions.
