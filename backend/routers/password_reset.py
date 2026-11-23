@@ -98,10 +98,9 @@ def confirm_password_reset(
     if user is None:
         raise api_error("password_reset_link_invalid")
     assert_password_compliant(body.new_password)
-    user.password_hash = get_password_hash(body.new_password)
-    user.session_version += 1
-    pr.clear(user)
-    session.add(user)
+    if not pr.consume(session, user, body.token, get_password_hash(body.new_password)):
+        session.rollback()
+        raise api_error("password_reset_link_invalid")
     record_account_event(
         http_request, session,
         action="auth.password_reset",

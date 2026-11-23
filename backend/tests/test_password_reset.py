@@ -193,3 +193,40 @@ def test_request_is_rate_limited_per_ip(client, smtp, monkeypatch):
     _register(client, "alice", "alice@example.com")
     codes = [client.post(REQUEST, json={"identifier": "alice"}).status_code for _ in range(4)]
     assert codes[:3] == [200, 200, 200] and codes[3] == 429
+
+
+def test_confirm_raced_by_another_confirm_is_400(client, smtp, monkeypatch):
+    """Consumed once (#409): a concurrent confirm with the same token commits
+    between this request's lookup and its write. Deterministic, no threads:
+    the lookup is wrapped so the competing reset lands through a side
+    session right after it. Only the first one may change the password."""
+    import password_reset as pr
+    from dependencies import engine, get_password_hash
+    from models import User
+
+    other = "the password the other request set"
+    _register(client, "alice", "alice@example.com")
+    client.post(REQUEST, json={"identifier": "alice"})
+    token = _token(smtp[-1])
+    original = pr.lookup
+
+    def wrapper(*args, **kwargs):
+        user = original(*args, **kwargs)
+        if user is not None:
+            with Session(engine) as s:
+                u = s.get(User, user.id)
+                u.password_hash = get_password_hash(other)
+                u.session_version += 1
+                pr.clear(u)
+                s.add(u)
+                s.commit()
+        return user
+
+    monkeypatch.setattr(pr, "lookup", wrapper)
+    r = client.post(CONFIRM, json={"token": token, "new_password": NEW_PASSWORD})
+    assert r.status_code == 400, r.text
+    assert r.json()["code"] == "password_reset_link_invalid"
+    monkeypatch.setattr(pr, "lookup", original)
+    assert _login(client, "alice", NEW_PASSWORD).status_code == 401
+    assert _login(client, "alice", other).status_code == 200
+    assert _user("alice").password_reset_token_hash is None

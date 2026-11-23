@@ -9,7 +9,9 @@ Threat model, in one place:
 - **Token at rest is a hash.** 256 bits from ``secrets``, SHA-256 stored on
   the user row; a database leak does not yield usable links.
 - **Short-lived, single-use, latest-wins.** 30 minutes; a new request
-  replaces the previous token; a successful reset clears it.
+  replaces the previous token; a successful reset clears it, in the same
+  conditional UPDATE that sets the password (``consume``), so two
+  concurrent confirms can't both succeed.
 - **A reset is a credential change**: ``session_version`` is bumped so
   every existing session is logged out; MFA enrolment is left untouched.
 """
@@ -20,7 +22,7 @@ import datetime as dt
 import hashlib
 import secrets
 
-from sqlalchemy import func
+from sqlalchemy import func, update
 from sqlmodel import Session, select
 
 from models import User, normalize_email_address
@@ -83,6 +85,27 @@ def lookup(session: Session, token: str | None, now: dt.datetime) -> User | None
     if expires.tzinfo is None:
         expires = expires.replace(tzinfo=dt.timezone.utc)
     return user if expires > now else None
+
+
+def consume(session: Session, user: User, token: str, password_hash: str) -> bool:
+    """Spend the token and set the new password in ONE conditional UPDATE:
+    only the request whose WHERE still finds the token's hash on the row
+    writes, and the row count says which one it was (#409). Two confirms
+    can both have passed ``lookup``; the loser changes nothing. Never set
+    the attributes and let commit write them: that is last-write-wins, the
+    final password a race. The expiry was checked by ``lookup`` and never
+    changes for a given hash (a new request replaces the hash)."""
+    return session.exec(
+        update(User)
+        .where(User.id == user.id, User.password_reset_token_hash == hash_token(token))
+        .values(
+            password_hash=password_hash,
+            session_version=User.session_version + 1,
+            password_reset_token_hash=None,
+            password_reset_expires_at=None,
+        )
+        .execution_options(synchronize_session=False)
+    ).rowcount == 1
 
 
 def clear(user: User) -> None:
