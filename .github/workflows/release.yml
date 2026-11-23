@@ -42,7 +42,7 @@ env:
 jobs:
   version:
     name: Compute version
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux, x64]
     outputs:
       version: ${{ steps.next.outputs.version }}
       previous: ${{ steps.next.outputs.previous }}
@@ -121,8 +121,8 @@ jobs:
           build_matrix=$(jq -c --argjson keys "$rebuild_json" '
             {include: [
               .[] | select(.key as $k | $keys | index($k))
-              | . + ({arch: "amd64", runner: "ubuntu-latest", platform: "linux/amd64"},
-                     {arch: "arm64", runner: "ubuntu-24.04-arm", platform: "linux/arm64"})
+              | . + ({arch: "amd64", runner: ["self-hosted", "linux", "x64"], platform: "linux/amd64"},
+                     {arch: "arm64", runner: ["self-hosted", "linux", "x64"], platform: "linux/arm64"})
             ]}' <<<"$IMAGES")
           {
             echo "images=$(jq -c '{include: .}' <<<"$IMAGES")"
@@ -208,7 +208,7 @@ jobs:
       needs.version.outputs.skip != 'true' &&
       (needs.build.result == 'success' ||
        (needs.build.result == 'skipped' && needs.version.outputs.rebuild == '[]'))
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux, x64]
     strategy:
       fail-fast: true
       matrix: ${{ fromJSON(needs.version.outputs.images || '{"include":[]}') }}
@@ -290,7 +290,7 @@ jobs:
     if: >-
       !cancelled() && needs.version.outputs.skip != 'true' &&
       needs.publish.result == 'success'
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux, x64]
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
