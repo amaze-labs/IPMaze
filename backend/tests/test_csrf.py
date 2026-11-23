@@ -117,6 +117,40 @@ def test_api_tokens_are_not_checked(user_client, make_client):
     assert r.status_code == 201, r.text
 
 
+@pytest.mark.parametrize(
+    "authorization",
+    [
+        "Basic YWxpY2U6c2VjcmV0",          # re-sent by the browser behind a basic-auth proxy
+        "Bearer",                          # no token: the session is the cookie
+        "Bearer not-an-api-token",
+        "Token ipmz_whatever",
+    ],
+)
+def test_an_authorization_header_that_is_not_a_token_is_still_checked(user_client, authorization):
+    r = _logout_all(
+        user_client, Authorization=authorization, **{"Sec-Fetch-Site": "cross-site", "Origin": EVIL}
+    )
+    assert r.status_code == 403, r.text
+    assert _still_signed_in(user_client)
+
+
+@pytest.mark.parametrize(
+    "value, expected",
+    [
+        ("Bearer ipmz_abc", True),
+        ("bearer ipmzt_abc", True),
+        ("  Bearer   ipmz_abc ", True),
+        ("Bearer ipmzx_abc", False),
+        ("Basic ipmz_abc", False),
+        ("Bearer eyJhbGciOi", False),
+        ("", False),
+        (None, False),
+    ],
+)
+def test_is_token_call(value, expected):
+    assert csrf.is_token_call(value) is expected
+
+
 def test_public_base_url_and_the_dev_allowlist_are_trusted(user_client, monkeypatch):
     import main
 

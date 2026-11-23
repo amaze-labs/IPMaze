@@ -23,15 +23,20 @@ lower-cased): ``PUBLIC_BASE_URL``'s origin, an explicit
 server), or — for rule 2 only — the request's own origin, which a browser
 cannot fake on a cross-site request (it sets `Host` to this server).
 
-An `Authorization` header is never ambient (a page can only send one after a
-CORS preflight our allowlist answers), so token callers — `ipmz_` /
-`ipmzt_` scripts, integrations — are not checked. Safe methods never are.
+A `Bearer ipmz_…` / `Bearer ipmzt_…` header is never ambient (a page can
+only send one after a CORS preflight our allowlist answers), so token
+callers — scripts, integrations — are not checked. ANY other Authorization
+value is: a browser re-sends HTTP `Basic` credentials on its own (IPMaze
+behind a proxy with basic auth), and with no token the session falls back
+to the cookie. Safe methods are never checked.
 """
 
 from __future__ import annotations
 
 from typing import Iterable, Optional
 from urllib.parse import urlsplit
+
+from dependencies import STATIC_TOKEN_PREFIX, TENANT_TOKEN_PREFIX
 
 SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
 
@@ -57,6 +62,16 @@ def normalize_origin(value: Optional[str]) -> Optional[str]:
     return f"{parts.scheme}://{host}" + (f":{port}" if port and port != default else "")
 
 
+def is_token_call(authorization: Optional[str]) -> bool:
+    """An `ipmz_` / `ipmzt_` API token in a Bearer header: the one channel a
+    browser never attaches by itself."""
+    scheme, _, value = (authorization or "").strip().partition(" ")
+    value = value.strip()
+    return scheme.lower() == "bearer" and value.startswith(
+        (STATIC_TOKEN_PREFIX, TENANT_TOKEN_PREFIX)
+    )
+
+
 def trusted_origins(public_base_url: Optional[str], allowlist: Iterable[str]) -> frozenset[str]:
     found = {normalize_origin(public_base_url)} | {normalize_origin(o) for o in allowlist}
     return frozenset(o for o in found if o)
@@ -73,7 +88,7 @@ def rejected(
     """True when this request must be refused as a possible forgery."""
     if method.upper() in SAFE_METHODS or not path.startswith("/api/"):
         return False
-    if headers.get("authorization"):
+    if is_token_call(headers.get("authorization")):
         return False
     origin = normalize_origin(headers.get("origin"))
     raw_origin = headers.get("origin")
