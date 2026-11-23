@@ -64,7 +64,7 @@ Keep them in sync — every variable in both (except `FORWARDED_ALLOW_IPS`, read
 - `AUTH_MODE` env: `local` (default) or `oidc`. OIDC flow uses Authorization Code + PKCE; identity is bound to `User.oidc_sub`, never to `username` (users can rename freely).
 - On OIDC username collision at provisioning, **suffix with 8-hex random** (`alice-a3f9c1d2`), don't reject. The user can rename in Settings afterwards.
 - NIST SP 800-63B Rev 4 password policy: **length-only** (15 char min when `PASSWORD_POLICY_ENABLED=true`, which is the default). NO composition rules (no uppercase/digit/symbol obligations). Don't reintroduce them. Optional HIBP breach check via `PASSWORD_BREACH_CHECK_ENABLED` env (default off, fail-open on HIBP downtime — the length policy stays the enforced baseline).
-- Rate limits (`backend/rate_limit.py`, `RATE_LIMIT_ENABLED`) cover login, register, the MFA step and invalid tokens, in process memory. Security headers, CSP included, are set in `main.py` with `setdefault`, so a header the proxy already sends wins.
+- Rate limits (`backend/rate_limit.py`, `RATE_LIMIT_ENABLED`) cover login, register, the MFA step and invalid tokens, in process memory. Security headers, CSP included, are set in `main.py` with `setdefault`, so a header the proxy already sends wins. Except one: every `/api/*` answer is `Cache-Control: no-store` (#411), ASSIGNED in `_api_cache_policy` — success, redirect, error, and the last-resort 500 (built outside the middlewares, so its handler sets it too).
 
 ## Domain model
 

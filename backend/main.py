@@ -434,9 +434,20 @@ _CSP_POLICY = "; ".join(
 )
 
 
+def _api_cache_policy(request: Request, response) -> None:
+    """Every /api/* answer is `no-store` (#411): inventory, members, tokens,
+    audit rows, exports — and the errors, redirects and sign-in steps around
+    them. ASSIGNED, not `setdefault`: no route may opt one answer into a
+    cache by accident. The offline copy the SPA keeps is an explicit,
+    opt-in feature of its own (the service worker never caches /api)."""
+    if request.url.path.startswith("/api/"):
+        response.headers["Cache-Control"] = "no-store"
+
+
 @app.middleware("http")
 async def security_headers(request: Request, call_next):
     response = await call_next(request)
+    _api_cache_policy(request, response)
     headers = response.headers
     headers.setdefault("X-Content-Type-Options", "nosniff")
     headers.setdefault("X-Frame-Options", "DENY")
@@ -617,7 +628,11 @@ async def unhandled_exception_handler(request: Request, exc: Exception):
         request.method,
         request.url.path,
     )
-    return await api_error_handler(request, api_error("internal_error"))
+    # Built by Starlette's outermost middleware, past every `@app.middleware`:
+    # the cache policy has to be set here (#411).
+    response = await api_error_handler(request, api_error("internal_error"))
+    _api_cache_policy(request, response)
+    return response
 
 
 # ---------------------------------------------------------------------
