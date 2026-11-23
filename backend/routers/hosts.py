@@ -281,7 +281,7 @@ def create_host(
     return _serialize_host(session, db_host)
 
 
-@router.put("/api/hosts/{host_id}", response_model=HostRead, tags=["hosts"])
+@router.put("/api/hosts/{host_id:uuid}", response_model=HostRead, tags=["hosts"])
 def update_host(
     host_id: UUID,
     host: HostUpdate,
@@ -415,7 +415,7 @@ def read_hosts(
     ]
 
 
-@router.get("/api/hosts/{host_id}", response_model=HostRead, tags=["hosts"])
+@router.get("/api/hosts/{host_id:uuid}", response_model=HostRead, tags=["hosts"])
 def read_host(
     host_id: UUID,
     session: Session = Depends(get_session),
@@ -425,7 +425,7 @@ def read_host(
     return _serialize_host(session, host_db)
 
 
-@router.delete("/api/hosts/{host_id}", tags=["hosts"])
+@router.delete("/api/hosts/{host_id:uuid}", tags=["hosts"])
 def delete_host(
     host_id: UUID,
     session: Session = Depends(get_session),

@@ -4,6 +4,8 @@ schema, whose operationIds are the route functions' names, and /llms.txt."""
 import collections
 import re
 
+import pytest
+
 
 def test_operation_ids_are_unique_function_names(client):
     doc = client.get("/openapi.json").json()
@@ -32,3 +34,105 @@ def test_llms_txt_is_served_and_names_only_real_operations(client):
     named = {(m, norm(p)) for m, p in re.findall(r"`(GET|POST|PUT|PATCH|DELETE) (/api/[^`?\s]*)", r.text)}
     assert len(named) > 10
     assert named <= ops, f"llms.txt names unknown operations: {named - ops}"
+
+
+# ---------------------------------------------------------------------
+# The document says what the API answers (#419)
+# ---------------------------------------------------------------------
+
+def test_the_guard_reports_a_status_an_operation_does_not_declare(app):
+    from tests.contract_guard import undeclared
+
+    seen = {
+        ("GET", "/api/version"): {200, 418},
+        ("GET", "/api/nowhere"): {404},          # no route: not an operation
+    }
+    assert undeclared(app, seen) == ["GET /api/version answered 418"]
+
+
+def test_errors_and_security_are_declared(client):
+    doc = client.get("/openapi.json").json()
+    assert set(doc["components"]["schemas"]["ApiError"]["required"]) == {"detail", "code", "params"}
+    assert set(doc["components"]["securitySchemes"]) == {"cookieSession", "apiToken", "tenantToken"}
+
+    site = doc["paths"]["/api/sites/{site_id}"]["put"]
+    assert {"401", "403", "404", "409", "422"} <= set(site["responses"])
+    assert site["responses"]["404"]["content"]["application/json"]["schema"] == {
+        "$ref": "#/components/schemas/ApiError"
+    }
+    assert {"oneOf"} == set(site["responses"]["422"]["content"]["application/json"]["schema"])
+    assert {"apiToken"} in [set(s) for s in site["security"]]
+    assert {"tenantToken"} in [set(s) for s in site["security"]]
+
+    tokens = doc["paths"]["/api/users/me/api-tokens"]["get"]
+    assert {"tenantToken"} not in [set(s) for s in tokens["security"]]    # a user route
+    assert doc["paths"]["/api/version"]["get"]["security"] == []          # public
+    assert "Retry-After" in doc["paths"]["/api/login"]["post"]["responses"]["429"]["headers"]
+
+
+def test_an_api_error_body_matches_the_declared_schema(user_client):
+    r = user_client.get("/api/sites/00000000-0000-0000-0000-000000000000")
+    assert r.status_code == 404
+    assert set(r.json()) == {"detail", "code", "params"}
+
+
+@pytest.mark.parametrize(
+    "method, path",
+    [
+        ("DELETE", "/api/hosts/overview"),
+        ("PUT", "/api/sites/overview"),
+        ("DELETE", "/api/networks/usage"),
+        ("PUT", "/api/appliances/overview"),
+        ("DELETE", "/api/wifis/overview"),
+        ("PUT", "/api/users/me"),
+    ],
+)
+def test_a_method_a_literal_path_lacks_is_405_not_a_bad_id(user_client, method, path):
+    """`/api/hosts/overview` is not a host id (#419): the id routes take
+    only a UUID, so the wrong method on the literal path is a 405."""
+    assert user_client.request(method, path, json={}).status_code == 405
+
+
+def test_an_id_in_any_spelling_still_reaches_its_route(api):
+    site = api._post("/api/sites", {"name": "site-a", "latitude": 45.0, "longitude": 9.0})
+    for spelling in (site["id"].upper(), site["id"].replace("-", "")):
+        assert api.c.get(f"/api/sites/{spelling}").status_code == 200
+
+
+def test_a_unix_timestamp_is_documented_and_accepted(user_client):
+    t = user_client.post("/api/tenants", json={"name": "acme"}).json()["id"]
+    r = user_client.get(f"/api/tenants/{t}/audit", params={"since": 1700000000})
+    assert r.status_code == 200, r.text
+
+
+def test_the_routers_own_errors_carry_a_code(user_client):
+    """No route, wrong method, a body that isn't JSON, too big a body: the
+    same {detail, code, params} as every other error (#419)."""
+    r = user_client.get("/api/sites/not-a-uuid")
+    assert r.status_code == 404 and r.json() == {"detail": "Not Found", "code": "path_not_found", "params": {}}
+
+    r = user_client.request("PATCH", "/api/hosts/overview")
+    assert r.status_code == 405 and r.json()["code"] == "method_not_allowed"
+    assert r.headers["allow"] == "GET"
+
+    r = user_client.post("/api/sites", content=b"{not json", headers={"Content-Type": "application/json"})
+    assert r.status_code in (400, 422)
+    assert set(r.json()) >= {"detail"}
+    if r.status_code == 400:
+        assert r.json()["code"] == "request_body_unreadable"
+
+    r = user_client.post("/api/sites", content=b"x" * (3 * 1024 * 1024), headers={"Content-Type": "application/json"})
+    assert r.status_code == 413 and r.json()["code"] == "request_body_too_large"
+
+
+def test_a_405_lists_every_method_of_the_path(api):
+    site = api._post("/api/sites", {"name": "site-a", "latitude": 45.0, "longitude": 9.0})
+    r = api.c.request("PATCH", f"/api/sites/{site['id']}")
+    assert r.status_code == 405
+    assert r.headers["allow"] == "DELETE, GET, PUT"
+
+
+def test_an_offset_past_any_page_is_refused_not_a_500(user_client):
+    t = user_client.post("/api/tenants", json={"name": "acme"}).json()["id"]
+    r = user_client.get(f"/api/tenants/{t}/audit", params={"offset": 2**63})
+    assert r.status_code == 422

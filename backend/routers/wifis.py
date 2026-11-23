@@ -39,7 +39,7 @@ def create_wifi(
     return db_wifi
 
 
-@router.put("/api/wifis/{wifi_id}", response_model=WifiRead, tags=["wifis"])
+@router.put("/api/wifis/{wifi_id:uuid}", response_model=WifiRead, tags=["wifis"])
 def update_wifi(
     wifi_id: UUID,
     wifi: WifiUpdate,
@@ -82,7 +82,7 @@ def read_wifis(
     return session.exec(statement).all()
 
 
-@router.get("/api/wifis/{wifi_id}", response_model=WifiRead, tags=["wifis"])
+@router.get("/api/wifis/{wifi_id:uuid}", response_model=WifiRead, tags=["wifis"])
 def read_wifi(
     wifi_id: UUID,
     session: Session = Depends(get_session),
@@ -91,7 +91,7 @@ def read_wifi(
     return scoped_get(session, Wifi, wifi_id, ctx, "wifi_not_found")
 
 
-@router.delete("/api/wifis/{wifi_id}", tags=["wifis"])
+@router.delete("/api/wifis/{wifi_id:uuid}", tags=["wifis"])
 def delete_wifi(
     wifi_id: UUID,
     session: Session = Depends(get_session),

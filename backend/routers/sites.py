@@ -22,6 +22,7 @@ from models import (
 )
 from dependencies import get_session, get_context, require_write, RequestContext
 from routers._scope import owner_fields, scope_list, scoped_get
+from openapi_contract import datetime_query
 
 SPEEDTEST_RETENTION_DAYS = 30
 
@@ -127,7 +128,7 @@ def create_site(
     return db_site
 
 
-@router.put("/api/sites/{site_id}", response_model=SiteRead, tags=["sites"])
+@router.put("/api/sites/{site_id:uuid}", response_model=SiteRead, tags=["sites"])
 def update_site(
     site_id: UUID,
     site: SiteUpdate,
@@ -197,7 +198,7 @@ def read_sites(
     ]
 
 
-@router.get("/api/sites/{site_id}", response_model=SiteRead, tags=["sites"])
+@router.get("/api/sites/{site_id:uuid}", response_model=SiteRead, tags=["sites"])
 def read_site(
     site_id: UUID,
     session: Session = Depends(get_session),
@@ -208,7 +209,7 @@ def read_site(
     return {**site_db.model_dump(), "latest_speedtest": latest}
 
 
-@router.delete("/api/sites/{site_id}", tags=["sites"])
+@router.delete("/api/sites/{site_id:uuid}", tags=["sites"])
 def delete_site(
     site_id: UUID,
     session: Session = Depends(get_session),
@@ -330,7 +331,7 @@ def update_site_public_ip(
 def list_speedtests(
     site_id: UUID,
     limit: int = Query(default=500, ge=1, le=5000),
-    since: Optional[datetime] = Query(default=None),
+    since: Optional[datetime] = datetime_query("Only the speedtests at or after this time."),
     session: Session = Depends(get_session),
     ctx: RequestContext = Depends(get_context),
 ):

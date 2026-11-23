@@ -360,7 +360,7 @@ def read_appliances(
 
 
 @router.get(
-    "/api/appliances/{appliance_id}",
+    "/api/appliances/{appliance_id:uuid}",
     response_model=ApplianceRead,
     tags=["appliances"],
 )
@@ -374,7 +374,7 @@ def read_appliance(
 
 
 @router.put(
-    "/api/appliances/{appliance_id}",
+    "/api/appliances/{appliance_id:uuid}",
     response_model=ApplianceRead,
     tags=["appliances"],
 )
@@ -441,7 +441,7 @@ def update_appliance(
     return _serialize_appliance(session, a)
 
 
-@router.delete("/api/appliances/{appliance_id}", tags=["appliances"])
+@router.delete("/api/appliances/{appliance_id:uuid}", tags=["appliances"])
 def delete_appliance(
     appliance_id: UUID,
     session: Session = Depends(get_session),

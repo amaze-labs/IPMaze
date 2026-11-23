@@ -71,7 +71,7 @@ def create_network(
     return db_network
 
 
-@router.put("/api/networks/{network_id}", response_model=NetworkRead, tags=["networks"])
+@router.put("/api/networks/{network_id:uuid}", response_model=NetworkRead, tags=["networks"])
 def update_network(
     network_id: UUID,
     network: NetworkUpdate,
@@ -264,7 +264,7 @@ def read_networks_usage(
     return out
 
 
-@router.get("/api/networks/{network_id}", response_model=NetworkRead, tags=["networks"])
+@router.get("/api/networks/{network_id:uuid}", response_model=NetworkRead, tags=["networks"])
 def read_network(
     network_id: UUID,
     session: Session = Depends(get_session),
@@ -273,7 +273,12 @@ def read_network(
     return scoped_get(session, Network, network_id, ctx, "network_not_found")
 
 
-@router.get("/api/networks/{network_id}/next-ip", tags=["networks"])
+@router.get(
+    "/api/networks/{network_id}/next-ip",
+    tags=["networks"],
+    # A read that can conflict: declared in /openapi.json (#419).
+    responses={409: {"description": "The network has no free static address (`network_full`)."}},
+)
 def next_ip(
     network_id: UUID,
     session: Session = Depends(get_session),
@@ -399,7 +404,7 @@ def read_network_addresses(
     return sorted(rows.values(), key=lambda r: int(ip_address(r.ip)))
 
 
-@router.delete("/api/networks/{network_id}", tags=["networks"])
+@router.delete("/api/networks/{network_id:uuid}", tags=["networks"])
 def delete_network(
     network_id: UUID,
     session: Session = Depends(get_session),

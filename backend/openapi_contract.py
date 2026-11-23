@@ -1,0 +1,229 @@
+"""The OpenAPI document as the API really behaves (#419).
+
+FastAPI writes `/openapi.json` from the routes' signatures, which say nothing
+about IPMaze's own errors (`{detail, code, params}`, `api_errors/`), the
+statuses its dependencies and middlewares answer, or how a caller
+authenticates. A schema-driven tool (Schemathesis, a generated client) then
+reads every 401 / 403 / 404 / 409 as a contract violation. This module adds,
+documentation only — no response changes:
+
+- `ApiError`, the one error body, and the 422 as either it or FastAPI's
+  request-validation list;
+- the three ways in (`securitySchemes`), per operation from its
+  dependencies: `get_context` takes the cookie session, a personal `ipmz_`
+  token or a workspace `ipmzt_` token; `verify_jwt` the first two; no
+  dependency = public;
+- the error statuses an operation can answer, derived from what it is —
+  every one of them observed by the test suite, which fails on a status an
+  operation answers without declaring it (`tests/conftest.py`).
+"""
+
+from __future__ import annotations
+
+from typing import Any, Callable
+
+from fastapi import FastAPI
+from fastapi.routing import APIRoute
+
+UNSAFE = {"POST", "PUT", "PATCH", "DELETE"}
+
+
+def datetime_query(description: str):
+    """A `datetime` query parameter documented as what it accepts (#419):
+    an ISO 8601 date-time — or a Unix timestamp in seconds, which pydantic
+    has always taken too and scripts may send. Documented, not narrowed."""
+    from fastapi import Query
+
+    return Query(
+        default=None,
+        description=f"{description} ISO 8601 date-time (`2026-01-31T12:00:00Z`) or Unix seconds.",
+        json_schema_extra={
+            "anyOf": [
+                {"type": "string", "format": "date-time"},
+                {"type": "number"},
+                {"type": "null"},
+            ]
+        },
+    )
+
+API_ERROR = {
+    "title": "ApiError",
+    "type": "object",
+    "description": (
+        "Every error IPMaze raises on purpose. Branch on `code`: a snake_case "
+        "closed set, never renamed. `detail` is the English sentence, "
+        "`params` the values it names."
+    ),
+    "properties": {
+        "detail": {
+            "title": "Detail",
+            "description": (
+                "The English sentence — or, for `password_policy` only, "
+                "`{message, errors}` with one line per broken rule."
+            ),
+            "anyOf": [
+                {"type": "string"},
+                {
+                    "type": "object",
+                    "properties": {
+                        "message": {"type": "string"},
+                        "errors": {"type": "array", "items": {"type": "string"}},
+                    },
+                },
+            ],
+        },
+        "code": {"type": "string", "title": "Code"},
+        "params": {"type": "object", "title": "Params", "additionalProperties": True},
+    },
+    "required": ["detail", "code", "params"],
+}
+
+SECURITY_SCHEMES = {
+    "cookieSession": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "access_token",
+        "description": "The web app's session (sign in with POST /api/login).",
+    },
+    "apiToken": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": (
+            "A person's API token, `ipmz_…`. Personal workspace by default; "
+            "`X-Tenant-ID` reaches a shared one. Scope `read` answers 403 to "
+            "anything but a read."
+        ),
+    },
+    "tenantToken": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "A shared workspace's service token, `ipmzt_…`, always in its own workspace.",
+    },
+}
+
+_RETRY_AFTER = {
+    "Retry-After": {
+        "description": "Seconds to wait before trying again.",
+        "schema": {"type": "integer"},
+    }
+}
+
+# Status → (description, extra response fields). Every one is an ApiError,
+# except 422 (see `_error_response`).
+_ERRORS: dict[int, str] = {
+    400: "A request the API refuses as it is (a bad `X-Tenant-ID`, a weak password, an invalid link).",
+    401: "Not signed in, or the session / token is invalid or revoked.",
+    403: (
+        "Not allowed: the role, a read-only token, a browser-only route, a "
+        "workspace that requires two-factor, or a cross-site request."
+    ),
+    404: "Not found in this workspace (or the feature is off).",
+    409: "A conflict: the name or address is taken, the record is in use.",
+    413: "The request body is too large.",
+    422: "A value breaks a rule: FastAPI's validation list, or an ApiError.",
+    429: "Too many requests.",
+    500: "Internal error (nothing about it is in the body).",
+}
+
+
+def _calls(route: APIRoute) -> set[Callable[..., Any]]:
+    """Every dependency the route resolves, recursively."""
+    found: set[Callable[..., Any]] = set()
+    stack = [route.dependant]
+    while stack:
+        dep = stack.pop()
+        if dep.call is not None:
+            found.add(dep.call)
+        stack.extend(dep.dependencies)
+    return found
+
+
+def _error_response(status: int) -> dict:
+    ref = {"$ref": "#/components/schemas/ApiError"}
+    if status == 422:
+        schema: dict = {"oneOf": [{"$ref": "#/components/schemas/HTTPValidationError"}, ref]}
+    else:
+        schema = ref
+    response: dict = {"description": _ERRORS[status], "content": {"application/json": {"schema": schema}}}
+    if status == 429:
+        response["headers"] = _RETRY_AFTER
+    return response
+
+
+def statuses(*, method: str, auth: str, has_params: bool) -> set[int]:
+    """The error statuses an operation declares — what it is decides them.
+
+    `auth` is "context" (get_context), "user" (verify_jwt) or "public"."""
+    unsafe = method in UNSAFE
+    found = {500}
+    if auth != "public":
+        found |= {401, 403, 429}           # bad credential (throttled), role / scope
+    if auth == "context":
+        found.add(400)                     # a malformed X-Tenant-ID
+    if unsafe:
+        # Cross-site refusal (403), every domain rule of a write (400 / 404 /
+        # 409 / 422), the body ceiling (413), the sign-in limiters (429).
+        found |= {400, 401, 403, 404, 409, 413, 422, 429}
+    if has_params:
+        found |= {404, 422}                # a path id, a query value
+    return found
+
+
+def enrich(app: FastAPI, schema: dict) -> dict:
+    """Add the errors, the security schemes and each operation's statuses
+    to the document FastAPI generated."""
+    components = schema.setdefault("components", {})
+    schemas = components.setdefault("schemas", {})
+    schemas["ApiError"] = API_ERROR
+    schemas.setdefault("HTTPValidationError", {
+        "title": "HTTPValidationError",
+        "type": "object",
+        "properties": {"detail": {"type": "array", "items": {"$ref": "#/components/schemas/ValidationError"}}},
+    })
+    components["securitySchemes"] = SECURITY_SCHEMES
+
+    from dependencies import get_context, verify_jwt
+
+    for route in app.routes:
+        if not isinstance(route, APIRoute) or not route.include_in_schema:
+            continue
+        calls = _calls(route)
+        auth = "context" if get_context in calls else "user" if verify_jwt in calls else "public"
+        has_params = bool(
+            route.dependant.path_params
+            or route.dependant.query_params
+            or route.dependant.body_params
+        )
+        for method in route.methods:
+            op = schema["paths"].get(route.path_format, {}).get(method.lower())
+            if op is None:
+                continue
+            if auth == "context":
+                op["security"] = [{"cookieSession": []}, {"apiToken": []}, {"tenantToken": []}]
+            elif auth == "user":
+                op["security"] = [{"cookieSession": []}, {"apiToken": []}]
+            else:
+                op["security"] = []
+            responses = op.setdefault("responses", {})
+            # A status the route declares itself (`responses=` on the
+            # decorator) keeps its description and gets the ApiError body.
+            for key, declared in list(responses.items()):
+                if key.isdigit() and int(key) >= 400 and int(key) != 422 and int(key) in _ERRORS:
+                    response = _error_response(int(key))
+                    response["description"] = declared.get("description") or response["description"]
+                    responses[key] = response
+            for status in sorted(statuses(method=method, auth=auth, has_params=has_params)):
+                responses[str(status)] = _error_response(status)
+    return schema
+
+
+def install(app: FastAPI) -> None:
+    """Serve FastAPI's own document, enriched, as `/openapi.json` — built
+    once, with every argument FastAPI itself passes (`FastAPI.openapi`)."""
+
+    def openapi() -> dict:
+        if app.openapi_schema is None:
+            enrich(app, FastAPI.openapi(app))
+        return app.openapi_schema
+
+    app.openapi = openapi  # type: ignore[method-assign]

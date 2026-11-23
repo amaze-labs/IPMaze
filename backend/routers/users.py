@@ -372,7 +372,7 @@ def logout(
     return {"detail": "Logged out"}
 
 
-@router.put("/api/users/{user_id}", response_model=UserRead, tags=["users"])
+@router.put("/api/users/{user_id:uuid}", response_model=UserRead, tags=["users"])
 def update_user(
     user_id: UUID,
     user: UserUpdate,

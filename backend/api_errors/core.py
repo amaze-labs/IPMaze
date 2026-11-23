@@ -10,6 +10,10 @@ ERRORS: dict[str, tuple[int | None, str]] = {
     "invalid_value": (422, "{message}"),
     "rate_limited": (429, "Too many requests. Try again later."),
     "path_not_found": (404, "Not Found"),
+    # The router's own answers, in the API's error shape (#419).
+    "method_not_allowed": (405, "Method Not Allowed"),
+    "request_body_unreadable": (400, "There was an error parsing the body"),
+    "request_body_too_large": (413, "Request body too large"),
     "spa_bundle_missing": (500, "SPA bundle missing"),
     # ---- authentication (dependencies.py) ---------------------------------
     "not_authenticated": (401, "Not authenticated"),

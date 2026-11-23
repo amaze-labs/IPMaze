@@ -23,6 +23,9 @@ from typing import Any, Callable
 
 import pytest
 
+# Every status a test sees must be declared in /openapi.json (#419).
+pytest_plugins = ["tests.contract_guard"]
+
 # ---------------------------------------------------------------------
 # Environment — must precede any app import (see module docstring).
 # ---------------------------------------------------------------------

@@ -31,6 +31,7 @@ from models import (
     build_gravatar_url,
 )
 import invitations
+from openapi_contract import datetime_query
 import mailer
 from dependencies import (
     generate_tenant_token,
@@ -730,10 +731,11 @@ def list_audit(
     category: Optional[str] = Query(default=None),
     action: Optional[str] = Query(default=None),
     actor_user_id: Optional[UUID] = Query(default=None),
-    since: Optional[datetime] = Query(default=None),
-    until: Optional[datetime] = Query(default=None),
+    since: Optional[datetime] = datetime_query("Only the events at or after this time."),
+    until: Optional[datetime] = datetime_query("Only the events at or before this time."),
     limit: int = Query(default=50, ge=1, le=200),
-    offset: int = Query(default=0, ge=0),
+    # Bounded: past SQLite's 64-bit integer an OFFSET is a 500 (#419).
+    offset: int = Query(default=0, ge=0, le=1_000_000_000),
     session: Session = Depends(get_session),
     user_data: dict = Depends(verify_jwt),
 ) -> dict:

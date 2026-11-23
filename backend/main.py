@@ -1,3 +1,4 @@
+import json
 import os
 import re
 import time
@@ -13,9 +14,11 @@ APP_VERSION = os.getenv("APP_VERSION", "").strip()
 from alembic import command
 from alembic.config import Config
 from fastapi import FastAPI, Request, Depends
+from fastapi.exception_handlers import http_exception_handler as fastapi_http_exception_handler
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.responses import Response as StarletteResponse
 from starlette.types import Scope as StarletteScope
 from sqlalchemy import text
@@ -59,6 +62,7 @@ from routers import (
 from dependencies import COOKIE_SECURE, auth_config, engine, get_session, password_policy
 from api_errors import ApiError, api_error
 import csrf
+import openapi_contract
 import mailer
 from audit import record_audit, actor_from_ctx
 from logging_config import (
@@ -267,6 +271,9 @@ app = FastAPI(
     redoc_url="/redoc" if _DOCS_ENABLED else None,
     openapi_url="/openapi.json" if _DOCS_ENABLED else None,
 )
+# /openapi.json says what the API really answers: its errors, its statuses,
+# how to authenticate (#419). Documentation only.
+openapi_contract.install(app)
 
 # ---------------------------------------------------------------------
 # CORS
@@ -362,7 +369,11 @@ class BodySizeLimitMiddleware:
 
     @staticmethod
     async def _send_413(send):
-        body = b'{"detail":"Request body too large"}'
+        # The API's error shape (#419), built by hand: this answers before
+        # FastAPI — and its exception handlers — ever see the request.
+        body = json.dumps(
+            {"detail": "Request body too large", "code": "request_body_too_large", "params": {}}
+        ).encode()
         await send(
             {
                 "type": "http.response.start",
@@ -628,6 +639,42 @@ async def api_error_handler(request: Request, exc: ApiError):
         content={"detail": exc.detail, "code": exc.code, "params": exc.params},
         headers=exc.headers,
     )
+
+
+# The router's and FastAPI's own errors — no route for the path (404), not
+# this method (405), a body that is not JSON (400) — in the API's shape,
+# with a code like every other error (#419). Any other status keeps
+# FastAPI's default answer.
+_HTTP_ERROR_CODES = {
+    400: "request_body_unreadable",
+    404: "path_not_found",
+    405: "method_not_allowed",
+}
+
+
+def _allowed_methods(request: Request) -> list[str]:
+    """Every method some route serves on this path. Starlette's 405 lists
+    only the first route that matched the path, and each method here is a
+    route of its own."""
+    from starlette.routing import Match
+
+    scope = {"type": "http", "path": request.url.path, "method": request.method, "root_path": ""}
+    methods: set[str] = set()
+    for route in app.router.routes:
+        if route.matches(scope)[0] in (Match.PARTIAL, Match.FULL):
+            methods |= set(getattr(route, "methods", None) or ())
+    return sorted(methods)
+
+
+@app.exception_handler(StarletteHTTPException)
+async def http_exception_handler(request: Request, exc: StarletteHTTPException):
+    code = _HTTP_ERROR_CODES.get(exc.status_code)
+    if code is None:
+        return await fastapi_http_exception_handler(request, exc)
+    headers = dict(exc.headers or {})
+    if exc.status_code == 405:
+        headers["Allow"] = ", ".join(_allowed_methods(request))
+    return await api_error_handler(request, api_error(code, headers=headers or None))
 
 
 @app.exception_handler(IntegrityError)
