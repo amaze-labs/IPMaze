@@ -135,6 +135,9 @@ ghcr.io/amaze-labs/ipmaze-mazedns
 An image whose files didn't change is retagged rather than rebuilt, so all
 five always share a version. The git tag (`1.2.3`, no `v`) is pushed last,
 once every image is out.
+The GitHub Release that follows lists the commits and the images, and
+carries the CycloneDX SBOMs of the API's Python dependencies and of the web
+app's npm ones, as locked.
 
 Other workflows:
 

@@ -335,6 +335,33 @@ jobs:
           done
           echo "Tagged ${VERSION} at ${GITHUB_SHA}" >> "$GITHUB_STEP_SUMMARY"
 
+      # The dependency inventory of the release (#416): CycloneDX SBOMs of the
+      # API's Python dependencies and of the web app's npm ones, exactly as
+      # locked, attached to the GitHub Release below. Like the Release itself
+      # they describe what is already published, so a failure only warns.
+      - name: Set up Node
+        continue-on-error: true
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: lts/*
+
+      - name: Build the SBOMs
+        continue-on-error: true
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          set -eu
+          curl -LsSf https://astral.sh/uv/install.sh | sh
+          out="$RUNNER_TEMP/sbom"
+          mkdir -p "$out"
+          (cd backend && "$HOME/.local/bin/uv" export --frozen --no-dev --no-emit-project \
+             --format cyclonedx1.5 -o "$out/ipmaze-api-${VERSION}.cdx.json")
+          # Written aside and moved in whole: a half-written file is never attached.
+          (cd frontend && npm sbom --package-lock-only --omit dev --sbom-format cyclonedx \
+             > "$RUNNER_TEMP/web.cdx.json")
+          mv "$RUNNER_TEMP/web.cdx.json" "$out/ipmaze-web-${VERSION}.cdx.json"
+          ls -l "$out"
+
       # The GitHub Release only describes what the tag already is: the images
       # and the tag are the release. So a failure here warns instead of failing
       # the run — a re-run would skip anyway, HEAD being tagged by then — and
@@ -364,7 +391,12 @@ jobs:
                 + (if (.key as $k | $rebuilt | index($k)) then "" else " (unchanged since \($prev))" end)
             ' <<<"$IMAGES"
           } > release-notes.md
-          if gh release create "$VERSION" --verify-tag --title "$VERSION" --notes-file release-notes.md; then
+          shopt -s nullglob
+          sboms=("$RUNNER_TEMP"/sbom/*.cdx.json)
+          if [ ${#sboms[@]} -eq 0 ]; then
+            echo "::warning::no SBOM was built; the Release goes out without one"
+          fi
+          if gh release create "$VERSION" --verify-tag --title "$VERSION" --notes-file release-notes.md "${sboms[@]}"; then
             echo "Published the GitHub Release ${VERSION}" >> "$GITHUB_STEP_SUMMARY"
           else
             echo "::warning::GitHub Release ${VERSION} not created; the tag and the images are published. By hand: gh release create ${VERSION} --verify-tag --generate-notes"
