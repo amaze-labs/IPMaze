@@ -65,7 +65,7 @@
     "changeFailed": "Cambio password non riuscito.",
     "newRequired": "La nuova password è obbligatoria.",
     "newMismatch": "Le nuove password non coincidono.",
-    "updated": "Aggiornata",
+    "changedSignIn": "Password cambiata. Accedi di nuovo con quella nuova.",
     "update": "Aggiorna password"
   },
   "appearance": {

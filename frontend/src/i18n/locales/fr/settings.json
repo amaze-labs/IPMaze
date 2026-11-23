@@ -65,7 +65,7 @@
     "changeFailed": "Échec du changement de mot de passe.",
     "newRequired": "Le nouveau mot de passe est obligatoire.",
     "newMismatch": "Les nouveaux mots de passe ne correspondent pas.",
-    "updated": "Mis à jour",
+    "changedSignIn": "Mot de passe modifié. Reconnectez-vous avec le nouveau.",
     "update": "Mettre à jour le mot de passe"
   },
   "appearance": {

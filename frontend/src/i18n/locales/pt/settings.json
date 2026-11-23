@@ -65,7 +65,7 @@
     "changeFailed": "Falha ao alterar a senha.",
     "newRequired": "A nova senha é obrigatória.",
     "newMismatch": "As novas senhas não coincidem.",
-    "updated": "Atualizada",
+    "changedSignIn": "Senha alterada. Entre novamente com a nova.",
     "update": "Atualizar senha"
   },
   "appearance": {

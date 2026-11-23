@@ -95,7 +95,7 @@ ENV PYTHONUNBUFFERED=1 \
     # Defaults that the user can override at `docker run -e ...`
     DATABASE_FILE=/data/database.db \
     STATIC_DIR=/app/static \
-    ACCESS_TOKEN_EXPIRE_SECONDS=3600 \
+    ACCESS_TOKEN_EXPIRE_SECONDS=43200 \
     COOKIE_SECURE=false \
     COOKIE_SAMESITE=strict \
     LOG_LEVEL=INFO \

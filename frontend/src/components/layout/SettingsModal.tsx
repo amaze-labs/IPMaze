@@ -1,7 +1,7 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Trans, useTranslation } from "react-i18next";
-import { Chip, Popover, Pressable } from "@heroui/react";
+import { Chip, Popover, Pressable, toast } from "@heroui/react";
 import { HexColorInput, HexColorPicker } from "react-colorful";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
@@ -181,7 +181,6 @@ export function SettingsModal({
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPw, setShowPw] = useState(false);
   const [passwordError, setPasswordError] = useState<string | null>(null);
-  const [passwordSaved, setPasswordSaved] = useState(false);
 
   // Data (export / import) state
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -223,7 +222,6 @@ export function SettingsModal({
       setNewPassword("");
       setConfirmPassword("");
       setPasswordError(null);
-      setPasswordSaved(false);
       setDataError(null);
       setImportResult(null);
       setPendingImport(null);
@@ -455,16 +453,19 @@ export function SettingsModal({
         new_password: newPassword,
       });
     },
-    onSuccess: () => {
+    // A password change signs every session out, this one included (#415):
+    // back to the sign-in page, then say why. The toast comes AFTER the
+    // sign-out: while the session ends the providers above re-render, and a
+    // toast queued before would go with them.
+    onSuccess: async () => {
       setPasswordError(null);
-      setPasswordSaved(true);
       setOldPassword("");
       setNewPassword("");
       setConfirmPassword("");
-      setTimeout(() => setPasswordSaved(false), 1500);
+      await onSignOut();
+      toast.success(t("password.changedSignIn"));
     },
     onError: (err) => {
-      setPasswordSaved(false);
       if (err instanceof ApiError && err.status === 401) {
         setPasswordError(t("password.oldIncorrect"));
       } else if (err instanceof ApiError && err.status === 400) {
@@ -1008,11 +1009,8 @@ export function SettingsModal({
                               !confirmPassword ||
                               !policy.satisfied ||
                               !passwordsMatch
-                            }
-                            startContent={
-                              passwordSaved ? <Check size={14} /> : undefined
                             }>
-                            {passwordSaved ? t("password.updated") : t("password.update")}
+                            {t("password.update")}
                           </Button>
                         </div>
                       </form>

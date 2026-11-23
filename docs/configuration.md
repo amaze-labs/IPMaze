@@ -37,8 +37,7 @@ Booleans are `true` / `false`.
 
 | Variable | Default | |
 | --- | --- | --- |
-| `ACCESS_TOKEN_EXPIRE_SECONDS` | `3600` | Session length. With sliding sessions this is an **inactivity** timeout: `2592000` keeps an active user signed in and logs out after 30 idle days. |
-| `SESSION_SLIDING_ENABLED` | `true` | Renew the session while it is used. `false` = a fixed lifetime from login. |
+| `ACCESS_TOKEN_EXPIRE_SECONDS` | `43200` | How long a browser session lasts from sign-in (12 hours). It is **not** renewed while used: at expiry the user signs in again. `SESSION_SLIDING_ENABLED` is gone (#415): a session any caller could renew would let a stolen cookie live for ever. |
 | `COOKIE_SECURE` | `false` | Send the session cookie over HTTPS only, and send HSTS. **Set `true` as soon as the app is on HTTPS.** |
 | `COOKIE_SAMESITE` | `strict` | `strict`, `lax` or `none`. `lax` only when the web app and the API are on different origins; `none` also needs `COOKIE_SECURE=true`. |
 

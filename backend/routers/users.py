@@ -490,10 +490,10 @@ def change_my_password(
     assert_password_compliant(request.new_password)
 
     user_db.password_hash = get_password_hash(request.new_password)
-    # Revoke every outstanding session cookie (this one included — the
-    # fresh Set-Cookie below re-establishes the current session). A
-    # password change is the canonical "I think someone else has my
-    # credentials" moment.
+    # Revoke every session cookie, this one included (#415): a password
+    # change is the canonical "someone else may have my credentials"
+    # moment, and the browser it is made from may be the stolen one. The
+    # caller signs in again with the new password.
     user_db.session_version += 1
     session.add(user_db)
     _audit_account(
@@ -503,18 +503,7 @@ def change_my_password(
         actor_label=user_db.username,
     )
     session.commit()
-    # Re-issue the caller's own cookie at the new session version so the
-    # user changing their password isn't logged out by their own action.
-    set_access_token_cookie(
-        response,
-        create_access_token(
-            {
-                "user_id": user_db.id,
-                "username": user_db.username,
-                "sv": user_db.session_version,
-            }
-        ),
-    )
+    response.delete_cookie(key=ACCESS_TOKEN_COOKIE, path="/")
     log.info("Password changed for user_id=%s", user_db.id)
     return {"detail": "Password updated"}
 

@@ -65,7 +65,7 @@
     "changeFailed": "Passwort konnte nicht geändert werden.",
     "newRequired": "Neues Passwort ist erforderlich.",
     "newMismatch": "Die neuen Passwörter stimmen nicht überein.",
-    "updated": "Geändert",
+    "changedSignIn": "Passwort geändert. Melde dich mit dem neuen erneut an.",
     "update": "Passwort ändern"
   },
   "appearance": {

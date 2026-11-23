@@ -65,7 +65,7 @@
     "changeFailed": "No se pudo cambiar la contraseña.",
     "newRequired": "La nueva contraseña es obligatoria.",
     "newMismatch": "Las nuevas contraseñas no coinciden.",
-    "updated": "Actualizada",
+    "changedSignIn": "Contraseña cambiada. Vuelve a iniciar sesión con la nueva.",
     "update": "Actualizar contraseña"
   },
   "appearance": {

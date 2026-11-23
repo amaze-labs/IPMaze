@@ -65,7 +65,7 @@
     "changeFailed": "Password change failed.",
     "newRequired": "New password is required.",
     "newMismatch": "New passwords don't match.",
-    "updated": "Updated",
+    "changedSignIn": "Password changed. Sign in again with the new one.",
     "update": "Update password"
   },
   "appearance": {

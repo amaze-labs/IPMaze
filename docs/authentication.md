@@ -109,17 +109,19 @@ user's email is shown.
 
 ## Sessions
 
-The web app keeps its session in an HttpOnly cookie. A session is renewed
-while it is used, so `ACCESS_TOKEN_EXPIRE_SECONDS` (one hour by default) works
-as an inactivity timeout: an active user is never signed out in the middle of
-something, an idle one is. For a homelab, a month is reasonable:
+The web app keeps its session in an HttpOnly cookie that lasts
+`ACCESS_TOKEN_EXPIRE_SECONDS` from sign-in (12 hours by default), then the
+user signs in again. It is never renewed while it is used: whoever holds a
+cookie could renew it, a stolen one included. For a homelab, a longer
+session is reasonable:
 
 ```bash
-ACCESS_TOKEN_EXPIRE_SECONDS=2592000
+ACCESS_TOKEN_EXPIRE_SECONDS=604800   # a week
 ```
 
-`SESSION_SLIDING_ENABLED=false` makes sessions last exactly that long from
-login instead.
+Changing the password signs every session out, the current one included;
+so does **Sign out everywhere**. API tokens are not sessions and are not
+affected — revoke them one by one.
 
 ## API tokens
 

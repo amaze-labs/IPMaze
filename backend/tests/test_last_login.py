@@ -2,9 +2,8 @@
 
 Written where a NEW session is issued (password login without a second
 factor, the MFA step, the OIDC callback, the invitation-link sign-up), never
-where an existing one is re-issued (sliding refresh, password change,
-enabling MFA), never by a failed or half-done login, and never shown or
-accepted by the API."""
+where an existing one is re-issued (enabling MFA), never by a failed or
+half-done login, and never shown or accepted by the API."""
 
 from __future__ import annotations
 
@@ -13,8 +12,6 @@ import pathlib
 import sqlite3
 import uuid
 from datetime import datetime, timedelta, timezone
-
-import jwt
 
 from tests.conftest import PASSWORD, invite, login, register
 from tests.test_invitations_register import _capture, _signup, _tenant, _token
@@ -34,8 +31,6 @@ SIGN_INS = {
     ("routers/invitations.py", "register_link"),
 }
 RE_ISSUES = {
-    ("dependencies.py", "verify_jwt"),           # sliding-session refresh
-    ("routers/users.py", "change_my_password"),  # new sv, same person
     ("routers/mfa.py", "mfa_enable"),            # new sv, same person
 }
 
@@ -116,31 +111,12 @@ def test_password_change_is_not_a_sign_in(user_client):
         json={"old_password": PASSWORD, "new_password": PASSWORD + " again"},
     )
     assert r.status_code == 200, r.text
-    assert "access_token" in r.cookies  # the session WAS re-issued
     assert _last_login("alice") == LONG_AGO
 
 
 def test_enabling_mfa_is_not_a_sign_in(user_client):
     _set_last_login("alice", LONG_AGO)
     _enrol(user_client)
-    assert _last_login("alice") == LONG_AGO
-
-
-def test_sliding_refresh_is_not_a_sign_in(user_client, make_client):
-    from dependencies import ALGORITHM, SECRET_KEY
-
-    me = user_client.get("/api/users/me").json()
-    _set_last_login("alice", LONG_AGO)
-    c = make_client()
-    # A session past half its lifetime: the next request re-issues it.
-    c.cookies.set("access_token", jwt.encode(
-        {"user_id": me["id"], "username": "alice", "sv": 0,
-         "exp": datetime.now(timezone.utc) + timedelta(seconds=60)},
-        SECRET_KEY, algorithm=ALGORITHM,
-    ))
-    r = c.get("/api/users/me")
-    assert r.status_code == 200, r.text
-    assert "access_token" in r.cookies  # refreshed
     assert _last_login("alice") == LONG_AGO
 
 
