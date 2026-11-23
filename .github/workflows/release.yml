@@ -122,7 +122,7 @@ jobs:
             {include: [
               .[] | select(.key as $k | $keys | index($k))
               | . + ({arch: "amd64", runner: ["self-hosted", "linux", "x64"], platform: "linux/amd64"},
-                     {arch: "arm64", runner: "ubuntu-24.04-arm", platform: "linux/arm64"})
+                     {arch: "arm64", runner: ["self-hosted", "linux", "x64"], platform: "linux/arm64"})
             ]}' <<<"$IMAGES")
           {
             echo "images=$(jq -c '{include: .}' <<<"$IMAGES")"
