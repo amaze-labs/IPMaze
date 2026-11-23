@@ -37,7 +37,9 @@
     "pendingBadge_one": "{{count}} ausstehende Einladung",
     "pendingBadge_other": "{{count}} ausstehende Einladungen",
     "pendingItem_one": "Ausstehende Einladung · {{count}}",
-    "pendingItem_other": "Ausstehende Einladungen · {{count}}"
+    "pendingItem_other": "Ausstehende Einladungen · {{count}}",
+    "mfaLocked": "Zwei-Faktor erforderlich",
+    "mfaLockedHint": "Dieser Arbeitsbereich verlangt Zwei-Faktor-Authentifizierung. Aktiviere sie unter Einstellungen → Sicherheit, um ihn zu öffnen."
   },
   "form": {
     "optional": "(optional)"

@@ -39,7 +39,9 @@
     "pendingBadge_other": "{{count}} invitaciones pendientes",
     "pendingItem_one": "Invitación pendiente · {{count}}",
     "pendingItem_many": "Invitaciones pendientes · {{count}}",
-    "pendingItem_other": "Invitaciones pendientes · {{count}}"
+    "pendingItem_other": "Invitaciones pendientes · {{count}}",
+    "mfaLocked": "Se requieren dos pasos",
+    "mfaLockedHint": "Este espacio de trabajo exige la autenticación en dos pasos. Actívala en Ajustes → Seguridad para abrirlo."
   },
   "form": {
     "optional": "(opcional)"

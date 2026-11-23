@@ -37,7 +37,9 @@
     "pendingBadge_one": "{{count}} pending invitation",
     "pendingBadge_other": "{{count}} pending invitations",
     "pendingItem_one": "Pending invitation · {{count}}",
-    "pendingItem_other": "Pending invitations · {{count}}"
+    "pendingItem_other": "Pending invitations · {{count}}",
+    "mfaLocked": "Two-factor required",
+    "mfaLockedHint": "This workspace requires two-factor authentication. Turn it on in Settings → Security to open it."
   },
   "form": {
     "optional": "(optional)"

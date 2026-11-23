@@ -29,6 +29,7 @@ import {
 } from "@/api/schemas";
 import {
   getTenant,
+  setTenantMfaPolicy,
   updateTenant,
   deleteTenant,
   listTenantMembers,
@@ -59,6 +60,7 @@ import {
   SelectItem,
   TextAreaInput,
   TextInput,
+  ToggleSwitch,
   fieldLabel,
   fieldLabelSuffix,
 } from "@/components/ui/fields";
@@ -177,6 +179,16 @@ export function TenantSettingsModal({
 
   const updateMutation = useMutation({
     mutationFn: (input: TenantUpdate) => updateTenant(id, input),
+    onSuccess: async () => {
+      queryClient.invalidateQueries({ queryKey: ["tenant", id] });
+      await refreshTenants();
+    },
+  });
+
+  // ---- two-factor policy (admin only, #414) ----
+  // A 409 (the admin's own account has no two-factor) is the global toast.
+  const mfaPolicyMutation = useMutation({
+    mutationFn: (on: boolean) => setTenantMfaPolicy(id, on),
     onSuccess: async () => {
       queryClient.invalidateQueries({ queryKey: ["tenant", id] });
       await refreshTenants();
@@ -411,6 +423,25 @@ export function TenantSettingsModal({
                         </dl>
                       )}
                     </ModalSection>
+                    {isAdmin && (
+                      <ModalSection title={t("settings.mfaPolicy.title")}>
+                        <ToggleSwitch
+                          size="sm"
+                          isSelected={tenant.require_mfa}
+                          isDisabled={mfaPolicyMutation.isPending}
+                          onValueChange={(on) => mfaPolicyMutation.mutate(on)}
+                          className="py-1">
+                          <span className="ml-1 flex min-w-0 flex-col">
+                            <span className="text-sm font-medium">
+                              {t("settings.mfaPolicy.label")}
+                            </span>
+                            <span className="text-xs text-default-400">
+                              {t("settings.mfaPolicy.hint")}
+                            </span>
+                          </span>
+                        </ToggleSwitch>
+                      </ModalSection>
+                    )}
                   </SettingsPanel>
 
                   {/* ============================ MEMBERS ============================ */}

@@ -13,6 +13,8 @@ export const TenantSchema = z.object({
   id: z.string().uuid(),
   name: z.string().min(1).max(120),
   description: z.string().max(500).nullable().optional(),
+  // Members must use two-factor (#414).
+  require_mfa: z.boolean().optional().default(false),
   created_at: z.string(),
   updated_at: z.string(),
 });
@@ -21,6 +23,9 @@ export const TenantSchema = z.object({
 // Returned by GET /api/tenants (feeds the switcher).
 export const TenantWithRoleSchema = TenantSchema.extend({
   role: z.enum(TENANT_ROLES),
+  // The workspace requires two-factor and the caller hasn't turned it on
+  // (#414): listed, but closed to them — never the active scope.
+  mfa_blocked: z.boolean().optional().default(false),
 });
 
 // A member row for the tenant members UI (role + identity).

@@ -39,7 +39,9 @@
     "pendingBadge_other": "{{count}} convites pendentes",
     "pendingItem_one": "Convite pendente · {{count}}",
     "pendingItem_many": "Convites pendentes · {{count}}",
-    "pendingItem_other": "Convites pendentes · {{count}}"
+    "pendingItem_other": "Convites pendentes · {{count}}",
+    "mfaLocked": "Dois fatores obrigatórios",
+    "mfaLockedHint": "Este espaço de trabalho exige autenticação de dois fatores. Ative-a em Configurações → Segurança para abri-lo."
   },
   "form": {
     "optional": "(opcional)"

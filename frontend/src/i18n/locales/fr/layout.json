@@ -39,7 +39,9 @@
     "pendingBadge_other": "{{count}} invitations en attente",
     "pendingItem_one": "Invitation en attente · {{count}}",
     "pendingItem_many": "Invitations en attente · {{count}}",
-    "pendingItem_other": "Invitations en attente · {{count}}"
+    "pendingItem_other": "Invitations en attente · {{count}}",
+    "mfaLocked": "Deux facteurs requis",
+    "mfaLockedHint": "Cet espace exige l'authentification à deux facteurs. Activez-la dans Paramètres → Sécurité pour l'ouvrir."
   },
   "form": {
     "optional": "(facultatif)"

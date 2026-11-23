@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { RotateCw, ShieldCheck, ShieldOff } from "lucide-react";
 
 import { useAuth } from "@/auth/AuthContext";
+import { useTenant } from "@/auth/TenantContext";
 import { dateFnsLocale } from "@/lib/dateLocale";
 import {
   disableMfa,
@@ -28,6 +29,7 @@ export function MfaSection() {
   const { t } = useTranslation(["settings", "common"]);
   const queryClient = useQueryClient();
   const { user, refresh } = useAuth();
+  const { refreshTenants } = useTenant();
   const statusQuery = useQuery({ queryKey: ["mfa-status"], queryFn: getMfaStatus });
 
   const [setupOpen, setSetupOpen] = useState(false);
@@ -35,10 +37,12 @@ export function MfaSection() {
   const [regenOpen, setRegenOpen] = useState(false);
   const [newCodes, setNewCodes] = useState<string[] | null>(null);
 
-  // Status + the user's mfa_enabled flag both change with every action.
+  // Status + the user's mfa_enabled flag both change with every action, and
+  // with them which workspaces a two-factor policy keeps closed (#414).
   const refreshAll = async () => {
     await queryClient.invalidateQueries({ queryKey: ["mfa-status"] });
     await refresh();
+    await refreshTenants();
   };
 
   const disableMutation = useMutation({

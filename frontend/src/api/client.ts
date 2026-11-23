@@ -224,6 +224,11 @@ export async function apiFetch<T>(path: string, opts: FetchOpts = {}): Promise<T
     // #332: the code in the user's language first, the English `detail` for
     // a code the catalog doesn't know.
     const body = asRecord(detail);
+    // The active workspace started requiring two-factor this account lacks
+    // (#414): TenantContext moves the scope out of it.
+    if (body.code === "workspace_mfa_required") {
+      window.dispatchEvent(new CustomEvent("ipmaze:workspace-mfa-required"));
+    }
     const detailMsg =
       translateErrorCode(body.code, body.params) ??
       extractDetailString(detail) ??

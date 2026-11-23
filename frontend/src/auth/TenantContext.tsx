@@ -7,10 +7,12 @@ import {
   useState,
   ReactNode,
 } from "react";
-import { Spinner } from "@heroui/react";
+import { Spinner, toast } from "@heroui/react";
 import { useQueryClient } from "@tanstack/react-query";
 
+import i18n from "@/i18n";
 import { setActiveTenantId } from "@/api/client";
+import { ERROR_TOAST_MS } from "@/lib/mutationErrors";
 import { TenantWithRole, TenantRole } from "@/api/schemas";
 import { listTenants } from "@/api/endpoints/tenants";
 import { useAuth } from "@/auth/AuthContext";
@@ -85,9 +87,12 @@ export function TenantProvider({ children }: { children: ReactNode }) {
   const applyScope = useCallback(
     (id: string | null, list: TenantWithRole[]): string | null => {
       const hidden = userRef.current?.hide_personal_workspace ?? false;
+      // A workspace that requires two-factor this account lacks (#414) is
+      // never the scope: every call there would answer 403.
+      const open = list.filter((t) => !t.mfa_blocked);
       const match =
-        (id ? list.find((t) => t.id === id) : undefined) ??
-        (hidden ? list[0] : undefined) ??
+        (id ? open.find((t) => t.id === id) : undefined) ??
+        (hidden ? open[0] : undefined) ??
         null;
       const resolvedId = match ? match.id : null;
       setActiveTenantId(resolvedId); // api/client holder → header on next call
@@ -172,6 +177,24 @@ export function TenantProvider({ children }: { children: ReactNode }) {
       /* keep current state on transient failure */
     }
   }, [activeTenantId, applyScope, commitTenants, queryClient]);
+
+  // A call in the active workspace answered `workspace_mfa_required` (#414:
+  // the admin just turned the policy on, or this account turned two-factor
+  // off): reload the list, which moves the scope out, and say why — once.
+  // Every query of the page fails at once: one reload, one toast.
+  const mfaMoving = useRef(false);
+  useEffect(() => {
+    const onMfaRequired = () => {
+      if (mfaMoving.current || activeTenantId === null) return;
+      mfaMoving.current = true;
+      void refreshTenants().finally(() => {
+        mfaMoving.current = false;
+        toast.danger(i18n.t("errors:workspace_mfa_required"), { timeout: ERROR_TOAST_MS });
+      });
+    };
+    window.addEventListener("ipmaze:workspace-mfa-required", onMfaRequired);
+    return () => window.removeEventListener("ipmaze:workspace-mfa-required", onMfaRequired);
+  }, [activeTenantId, refreshTenants]);
 
   const setActiveTenant = useCallback(
     (id: string | null) => {

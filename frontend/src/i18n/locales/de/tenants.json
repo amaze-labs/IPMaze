@@ -21,6 +21,11 @@
     "details": "Details",
     "optionalSuffix": "(optional)",
     "saveChanges": "Änderungen speichern",
+    "mfaPolicy": {
+      "title": "Zwei-Faktor-Authentifizierung",
+      "label": "Zwei-Faktor-Authentifizierung verlangen",
+      "hint": "Mitglieder, die sich hier mit einem Passwort anmelden, können diesen Arbeitsbereich erst öffnen, wenn sie die Zwei-Faktor-Authentifizierung unter Einstellungen → Sicherheit aktivieren. Single-Sign-On-Konten überlässt man ihrem Anbieter; Service-Tokens funktionieren weiter."
+    },
     "invite": {
       "title": "Einladen",
       "send": "Einladung senden",

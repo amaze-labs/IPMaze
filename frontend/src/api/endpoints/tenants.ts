@@ -98,6 +98,15 @@ export async function cancelTenantInvitation(
 }
 
 // PATCH /api/tenants/{id}/members/{userId} — admin-only. Change role.
+// Require two-factor of every member (#414): admin, browser session.
+export async function setTenantMfaPolicy(id: string, requireMfa: boolean): Promise<Tenant> {
+  const data = await apiFetch<unknown>(`/api/tenants/${id}/mfa-policy`, {
+    method: "PUT",
+    json: { require_mfa: requireMfa },
+  });
+  return TenantSchema.parse(data);
+}
+
 export async function updateTenantMemberRole(
   tenantId: string,
   userId: string,

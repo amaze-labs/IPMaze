@@ -21,6 +21,11 @@
     "details": "Details",
     "optionalSuffix": "(optional)",
     "saveChanges": "Save changes",
+    "mfaPolicy": {
+      "title": "Two-factor authentication",
+      "label": "Require two-factor authentication",
+      "hint": "Members who sign in with a password here can't open this workspace until they turn on two-factor in Settings → Security. Single sign-on accounts are left to their provider; service tokens keep working."
+    },
     "invite": {
       "title": "Invite",
       "send": "Send invitation",

@@ -21,6 +21,11 @@
     "details": "Detalles",
     "optionalSuffix": "(opcional)",
     "saveChanges": "Guardar cambios",
+    "mfaPolicy": {
+      "title": "Autenticación en dos pasos",
+      "label": "Exigir la autenticación en dos pasos",
+      "hint": "Los miembros que inician sesión aquí con una contraseña no pueden abrir este espacio de trabajo hasta que activen la autenticación en dos pasos en Ajustes → Seguridad. Las cuentas con inicio de sesión único quedan en manos de su proveedor; los tokens de servicio siguen funcionando."
+    },
     "invite": {
       "title": "Invitar",
       "send": "Enviar invitación",

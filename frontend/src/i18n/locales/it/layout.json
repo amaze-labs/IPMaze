@@ -39,7 +39,9 @@
     "pendingBadge_other": "{{count}} inviti in sospeso",
     "pendingItem_one": "Invito in sospeso · {{count}}",
     "pendingItem_many": "Inviti in sospeso · {{count}}",
-    "pendingItem_other": "Inviti in sospeso · {{count}}"
+    "pendingItem_other": "Inviti in sospeso · {{count}}",
+    "mfaLocked": "Serve l'autenticazione a due fattori",
+    "mfaLockedHint": "Questo workspace richiede l'autenticazione a due fattori. Attivala in Impostazioni → Sicurezza per aprirlo."
   },
   "form": {
     "optional": "(facoltativo)"

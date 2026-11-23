@@ -21,6 +21,11 @@
     "details": "Détails",
     "optionalSuffix": "(facultatif)",
     "saveChanges": "Enregistrer les modifications",
+    "mfaPolicy": {
+      "title": "Authentification à deux facteurs",
+      "label": "Exiger l'authentification à deux facteurs",
+      "hint": "Les membres qui se connectent ici avec un mot de passe ne peuvent pas ouvrir cet espace tant qu'ils n'ont pas activé l'authentification à deux facteurs dans Paramètres → Sécurité. Les comptes en authentification unique relèvent de leur fournisseur ; les tokens de service continuent de fonctionner."
+    },
     "invite": {
       "title": "Inviter",
       "send": "Envoyer l'invitation",

@@ -1,11 +1,12 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Chip, Dropdown, Header, Label, Separator, type Key } from "@heroui/react";
+import { Chip, Dropdown, Header, Label, Separator, toast, type Key } from "@heroui/react";
 import {
   Building2,
   Check,
   ChevronsUpDown,
   Home,
+  Lock,
   Mail,
   Plus,
   Settings2,
@@ -17,6 +18,7 @@ import { eyebrow } from "@/components/common/Section";
 import { listMyInvitations } from "@/api/endpoints/invitations";
 import { InvitationsModal } from "@/components/layout/InvitationsModal";
 import { cn } from "@/lib/utils";
+import { ERROR_TOAST_MS } from "@/lib/mutationErrors";
 
 /** The trigger's workspace tile: flat, hairline ring, no glow. */
 const workspaceIcon =
@@ -69,6 +71,11 @@ export function TenantSwitcher({
     if (k === MANAGE_KEY) {
       if (active) onManage?.(active.id);
       onSelect?.();
+      return;
+    }
+    // Locked by the workspace's two-factor policy (#414): say how to get in.
+    if (tenants.find((x) => x.id === k)?.mfa_blocked) {
+      toast.warning(t("tenantSwitcher.mfaLockedHint"), { timeout: ERROR_TOAST_MS });
       return;
     }
     setActiveTenant(k === PERSONAL_KEY ? null : k);
@@ -146,10 +153,21 @@ export function TenantSwitcher({
             {tenants.map((tenant) => (
               <Dropdown.Item key={tenant.id} id={tenant.id} textValue={tenant.name}>
                 <Building2 size={16} className="text-default-500 shrink-0" />
-                <Label className="flex-1 min-w-0 truncate font-normal">
+                <Label
+                  className={cn(
+                    "flex-1 min-w-0 truncate font-normal",
+                    tenant.mfa_blocked && "text-default-400",
+                  )}>
                   {tenant.name}
                 </Label>
                 <span className="flex items-center gap-1.5">
+                  {tenant.mfa_blocked ? (
+                    <Lock
+                      size={14}
+                      className="text-default-400"
+                      aria-label={t("tenantSwitcher.mfaLocked")}
+                    />
+                  ) : null}
                   <Chip size="sm" color="accent" variant="soft" className="rounded-full">
                     {t(`roles.${tenant.role}`)}
                   </Chip>

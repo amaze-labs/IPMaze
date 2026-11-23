@@ -21,6 +21,11 @@
     "details": "Detalhes",
     "optionalSuffix": "(opcional)",
     "saveChanges": "Salvar alterações",
+    "mfaPolicy": {
+      "title": "Autenticação de dois fatores",
+      "label": "Exigir autenticação de dois fatores",
+      "hint": "Membros que entram aqui com uma senha não podem abrir este espaço de trabalho até ativarem a autenticação de dois fatores em Configurações → Segurança. Contas com login único ficam a cargo do provedor; os tokens de serviço continuam funcionando."
+    },
     "invite": {
       "title": "Convidar",
       "send": "Enviar convite",
