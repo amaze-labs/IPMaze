@@ -1,0 +1,14 @@
+# Gitleaks baseline (#418): findings in the history that are NOT live
+# secrets. One fingerprint per line (commit:file:rule:line), so the same
+# value anywhere else, or in a later commit, still fails verify-secrets.yml.
+#
+# f1b7091e… new_backend/dependencies.py — the JWT key hardcoded in the very
+# first backend, a test key never used by a deployment (#418).
+# aa3821bc… docs/superpowers/plans/2026-09-08-overlay-model.md — the
+# `SECRET_KEY=0123456789…` placeholder of a scratch-database command.
+aa3821bcc8aa61abf3177d6dbbaf0af0b9aa3ec9:docs/superpowers/plans/2026-09-08-overlay-model.md:generic-api-key:3500
+aa3821bcc8aa61abf3177d6dbbaf0af0b9aa3ec9:docs/superpowers/plans/2026-09-08-overlay-model.md:generic-api-key:557
+aa3821bcc8aa61abf3177d6dbbaf0af0b9aa3ec9:docs/superpowers/plans/2026-09-08-overlay-model.md:generic-api-key:559
+aa3821bcc8aa61abf3177d6dbbaf0af0b9aa3ec9:docs/superpowers/plans/2026-09-08-overlay-model.md:generic-api-key:586
+aa3821bcc8aa61abf3177d6dbbaf0af0b9aa3ec9:docs/superpowers/plans/2026-09-08-overlay-model.md:generic-api-key:588
+f1b7091e25b871a6a364c41bc8387218951da1d8:new_backend/dependencies.py:generic-api-key:23

@@ -143,7 +143,9 @@ Other workflows:
 
 - **`verify-*`** run on every pull request and push that touches their part:
   backend tests, migration check, lock check and dependency audit (also
-  weekly), frontend typecheck and build, each
+  weekly), a secret scan of the whole history (`verify-secrets`, on every
+  change: a finding that is not a secret goes in `.gitleaksignore` by its
+  fingerprint), frontend typecheck and build, each
   integration's tests plus an image build and a start-up smoke test. They
   publish nothing.
 - **`build-*`** are started by hand (*Actions → Run workflow*) and publish a
