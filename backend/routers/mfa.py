@@ -25,6 +25,7 @@ from typing import Optional
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Request, Response
+from sqlalchemy import or_, update
 from sqlmodel import Session
 
 from api_errors import api_error
@@ -95,21 +96,69 @@ def _require_password(user: User, password: str) -> None:
         raise api_error("mfa_password_incorrect")
 
 
-def _verify_any(user: User, code: str) -> Optional[str]:
-    """Check `code` as a TOTP (replay-guarded) or a recovery code (consumed).
-    Mutates `user` on success and returns "totp" | "recovery_code"; None
-    on failure (nothing changed)."""
-    if looks_like_totp(code):
+# How many times a factor is re-checked after another request changed the
+# row under it. Only a DIFFERENT factor spent meanwhile (another recovery
+# code, a later TOTP step) can make a second look succeed; one retry covers
+# it, the rest is headroom against a burst.
+_CLAIM_ATTEMPTS = 3
+
+
+def _claim(session: Session, user: User, condition, values: dict) -> bool:
+    """Write the spent factor only if the row still holds what this request
+    verified against: a conditional UPDATE whose row count says whether
+    THIS request spent it (#408). Two requests can both have read the row
+    and both passed the in-memory check; only one matches the WHERE. On a
+    loss the row is re-read, so the caller checks again against what the
+    winner wrote. Never set the attribute and let commit write it: that is
+    last-write-wins, and both requests get a session."""
+    claimed = session.exec(
+        update(User)
+        .where(User.id == user.id, condition)
+        .values(**values)
+        .execution_options(synchronize_session=False)
+    ).rowcount
+    session.refresh(user)
+    return claimed == 1
+
+
+def _claim_totp(session: Session, user: User, code: str) -> bool:
+    """Accept a TOTP once: its step must still be newer than the last one
+    used when the step is recorded, not only when it was read."""
+    for _ in range(_CLAIM_ATTEMPTS):
         step = verify_totp(user.mfa_secret, code, user.mfa_last_used_step)
         if step is None:
-            return None
-        user.mfa_last_used_step = step
-        return "totp"
-    remaining = consume_recovery_code(user.mfa_recovery_codes, code)
-    if remaining is None:
-        return None
-    user.mfa_recovery_codes = remaining
-    return "recovery_code"
+            return False
+        newer = or_(User.mfa_last_used_step.is_(None), User.mfa_last_used_step < step)
+        if _claim(session, user, newer, {"mfa_last_used_step": step}):
+            return True
+    return False
+
+
+def _claim_recovery_code(session: Session, user: User, code: str) -> bool:
+    """Spend a recovery code once: the set it is removed from must be the
+    set it was found in (compare-and-swap on the stored list)."""
+    for _ in range(_CLAIM_ATTEMPTS):
+        seen = user.mfa_recovery_codes
+        remaining = consume_recovery_code(seen, code)
+        if remaining is None:
+            return False
+        if _claim(
+            session, user, User.mfa_recovery_codes == seen,
+            {"mfa_recovery_codes": remaining},
+        ):
+            return True
+    return False
+
+
+def _verify_any(session: Session, user: User, code: str) -> Optional[str]:
+    """Check `code` as a TOTP (replay-guarded) or a recovery code (consumed)
+    and spend it in the database, atomically. Returns "totp" |
+    "recovery_code", or None when the code is wrong or was already spent —
+    by an earlier request or a concurrent one. Run it before any other
+    change to `user` in the transaction: it re-reads the row."""
+    if looks_like_totp(code):
+        return "totp" if _claim_totp(session, user, code) else None
+    return "recovery_code" if _claim_recovery_code(session, user, code) else None
 
 
 def _issue_recovery_codes(user: User) -> list[str]:
@@ -226,7 +275,7 @@ def mfa_disable(
     if not user.mfa_enabled:
         raise api_error("mfa_not_enabled")
     _require_password(user, request.password)
-    if _verify_any(user, request.code) is None:
+    if _verify_any(session, user, request.code) is None:
         raise api_error("mfa_invalid_code")
     user.mfa_enabled = False
     user.mfa_enabled_at = None
@@ -256,10 +305,8 @@ def mfa_regenerate_recovery_codes(
     _throttle_manage(user)
     if not user.mfa_enabled:
         raise api_error("mfa_not_enabled")
-    step = verify_totp(user.mfa_secret, request.code, user.mfa_last_used_step)
-    if step is None:
+    if not _claim_totp(session, user, request.code):
         raise api_error("mfa_invalid_code")
-    user.mfa_last_used_step = step
     codes = _issue_recovery_codes(user)
     session.add(user)
     record_account_event(
@@ -307,7 +354,7 @@ def login_mfa(
     ):
         raise api_error("mfa_challenge_expired")
 
-    method = _verify_any(user, request.code)
+    method = _verify_any(session, user, request.code)
     if method is None:
         log.warning("Failed MFA code for user_id=%s", user.id)
         record_account_event(
@@ -317,7 +364,6 @@ def login_mfa(
         session.commit()
         raise api_error("mfa_invalid_code")
 
-    session.add(user)  # last-used step / consumed recovery code
     mark_signed_in(session, user)
     record_account_event(
         http_request, session, action="auth.login.success",

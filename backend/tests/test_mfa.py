@@ -314,3 +314,108 @@ def test_mfa_step_is_rate_limited(user_client, make_client, monkeypatch):
     ]
     assert statuses[:5] == [401] * 5
     assert statuses[5] == 429
+
+
+# ---------------------------------------------------------------------
+# Consumed once (#408): a concurrent request spends the same factor between
+# this request's read of the user row and its write. Deterministic, no
+# threads: the verifier is wrapped so the competing write is committed
+# through a side session right after this request's in-memory check passed.
+# ---------------------------------------------------------------------
+
+def _commit_on_alice(change):
+    from sqlmodel import Session, select
+
+    from dependencies import engine
+    from models import User
+
+    with Session(engine) as s:
+        u = s.exec(select(User).where(User.username == "alice")).one()
+        change(u)
+        s.add(u)
+        s.commit()
+
+
+def _race_first_call(monkeypatch, name, change):
+    """Wrap `routers.mfa.<name>`: its FIRST call returns what it would, then
+    `change(result, user_row)` is committed by a side session."""
+    from routers import mfa as router
+
+    original = getattr(router, name)
+    calls = []
+
+    def wrapper(*args, **kwargs):
+        result = original(*args, **kwargs)
+        if not calls and result is not None:
+            _commit_on_alice(lambda u: change(result, u))
+        calls.append(result)
+        return result
+
+    monkeypatch.setattr(router, name, wrapper)
+    return calls
+
+
+def _remove_code(code):
+    def change(_result, u):
+        digest = mfa.hash_recovery_code(code)
+        u.mfa_recovery_codes = mfa.serialize_recovery_hashes(
+            [h for h in mfa.load_recovery_hashes(u.mfa_recovery_codes) if h != digest]
+        )
+    return change
+
+
+def test_totp_spent_by_a_concurrent_login_is_refused(user_client, make_client, monkeypatch):
+    secret, _ = _enrol(user_client)
+    c = make_client()
+    _password_step(c)
+
+    def spend(step, u):
+        u.mfa_last_used_step = step
+
+    _race_first_call(monkeypatch, "verify_totp", spend)
+    r = c.post("/api/login/mfa", json={"code": _code_for(secret, 1)})
+    assert r.status_code == 401, r.text
+    assert "access_token" not in c.cookies
+
+
+def test_recovery_code_spent_by_a_concurrent_login_is_refused(
+    user_client, make_client, monkeypatch
+):
+    _, codes = _enrol(user_client)
+    c = make_client()
+    _password_step(c)
+    _race_first_call(monkeypatch, "consume_recovery_code", _remove_code(codes[0]))
+    r = c.post("/api/login/mfa", json={"code": codes[0]})
+    assert r.status_code == 401, r.text
+    assert "access_token" not in c.cookies
+    assert user_client.get("/api/users/me/mfa").json()["recovery_codes_remaining"] == 9
+
+
+def test_a_concurrent_use_of_another_recovery_code_does_not_block_this_one(
+    user_client, make_client, monkeypatch
+):
+    _, codes = _enrol(user_client)
+    c = make_client()
+    _password_step(c)
+    _race_first_call(monkeypatch, "consume_recovery_code", _remove_code(codes[1]))
+    r = c.post("/api/login/mfa", json={"code": codes[0]})
+    assert r.status_code == 200, r.text
+    assert r.json()["recovery_codes_remaining"] == 8
+    # Both are spent: neither was written back over the other.
+    for used in codes[:2]:
+        d = make_client()
+        _password_step(d)
+        assert d.post("/api/login/mfa", json={"code": used}).status_code == 401
+
+
+def test_regenerating_with_a_totp_spent_concurrently_is_refused(user_client, monkeypatch):
+    secret, _ = _enrol(user_client)
+
+    def spend(step, u):
+        u.mfa_last_used_step = step
+
+    _race_first_call(monkeypatch, "verify_totp", spend)
+    r = user_client.post(
+        "/api/users/me/mfa/recovery-codes", json={"code": _code_for(secret, 1)}
+    )
+    assert r.status_code == 401, r.text
