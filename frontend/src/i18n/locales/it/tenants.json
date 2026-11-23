@@ -91,7 +91,7 @@
   },
   "audit": {
     "title": "Registro attività",
-    "intro": "Attività di questo workspace, in sola lettura. Compaiono anche gli eventi a livello di account (accessi, modifiche a password e token API) dei <b>membri di questo workspace</b>.",
+    "intro": "Attività di questo workspace, in sola lettura. Compaiono anche i <b>tuoi</b> eventi a livello di account (accessi, modifiche a password e token API) — mai quelli degli altri membri.",
     "category": "Categoria",
     "categories": {
       "security": "sicurezza",

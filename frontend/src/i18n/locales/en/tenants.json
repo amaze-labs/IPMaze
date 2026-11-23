@@ -91,7 +91,7 @@
   },
   "audit": {
     "title": "Audit log",
-    "intro": "Read-only activity for this tenant. Account-level events (logins, password & API-token changes) by <b>members of this tenant</b> appear here too.",
+    "intro": "Read-only activity for this tenant. <b>Your own</b> account-level events (logins, password & API-token changes) appear here too — other members' never do.",
     "category": "Category",
     "categories": {
       "security": "security",

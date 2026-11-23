@@ -663,20 +663,17 @@ def revoke_token(
 # Audit log (read-only, admin-only)
 # ---------------------------------------------------------------------
 # verify_jwt-gated like every route here, so an `ipmzt_` service token can't
-# read it. Returns this tenant's events PLUS account-level events
-# (tenant_id NULL) authored by one of the tenant's members — so an admin can
-# see, e.g., a member's login from inside the tenant.
-def _audit_scope(session: Session, tenant_id: UUID):
-    member_ids = session.exec(
-        select(TenantMembership.user_id).where(
-            TenantMembership.tenant_id == tenant_id
-        )
-    ).all()
+# read it. Returns this tenant's events PLUS the CALLER's own account-level
+# events (tenant_id NULL) — their logins, password and token changes — and
+# never another member's (#413): joining a workspace must not hand its
+# admins the member's sign-in IPs and account history, which belong to no
+# workspace and may predate the membership.
+def _audit_scope(tenant_id: UUID, caller_id: UUID):
     return or_(
         AuditEvent.tenant_id == tenant_id,
         and_(
             AuditEvent.tenant_id.is_(None),
-            AuditEvent.actor_user_id.in_(member_ids),
+            AuditEvent.actor_user_id == caller_id,
         ),
     )
 
@@ -697,7 +694,7 @@ def list_audit(
     """Admin-only audit log for this tenant. Newest-first, paginated."""
     _require_admin(session, tenant_id, user_data["user_id"])
 
-    conds = [_audit_scope(session, tenant_id)]
+    conds = [_audit_scope(tenant_id, user_data["user_id"])]
     if category is not None:
         conds.append(AuditEvent.category == category)
     if action is not None:
@@ -738,7 +735,7 @@ def list_audit_actions(
     _require_admin(session, tenant_id, user_data["user_id"])
     rows = session.exec(
         select(AuditEvent.action)
-        .where(_audit_scope(session, tenant_id))
+        .where(_audit_scope(tenant_id, user_data["user_id"]))
         .distinct()
     ).all()
     return sorted(rows)

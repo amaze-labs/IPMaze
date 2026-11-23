@@ -91,7 +91,7 @@
   },
   "audit": {
     "title": "Registro de auditoría",
-    "intro": "Actividad de solo lectura de este espacio de trabajo. Los eventos de cuenta (inicios de sesión, cambios de contraseña y de tokens de API) de los <b>miembros de este espacio de trabajo</b> también aparecen aquí.",
+    "intro": "Actividad de solo lectura de este espacio de trabajo. <b>Tus propios</b> eventos de cuenta (inicios de sesión, cambios de contraseña y de tokens de API) también aparecen aquí — nunca los de otros miembros.",
     "category": "Categoría",
     "categories": {
       "security": "seguridad",

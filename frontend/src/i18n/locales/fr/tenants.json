@@ -91,7 +91,7 @@
   },
   "audit": {
     "title": "Journal d'audit",
-    "intro": "Activité en lecture seule de cet espace. Les événements de compte (connexions, changements de mot de passe et de token API) des <b>membres de cet espace</b> apparaissent aussi ici.",
+    "intro": "Activité en lecture seule de cet espace. <b>Vos propres</b> événements de compte (connexions, changements de mot de passe et de token API) apparaissent aussi ici — jamais ceux des autres membres.",
     "category": "Catégorie",
     "categories": {
       "security": "sécurité",

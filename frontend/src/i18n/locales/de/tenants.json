@@ -91,7 +91,7 @@
   },
   "audit": {
     "title": "Audit-Log",
-    "intro": "Aktivität dieses Arbeitsbereichs, nur lesbar. Kontoereignisse (Anmeldungen, Änderungen an Passwort & API-Tokens) von <b>Mitgliedern dieses Arbeitsbereichs</b> erscheinen hier auch.",
+    "intro": "Aktivität dieses Arbeitsbereichs, nur lesbar. <b>Deine eigenen</b> Kontoereignisse (Anmeldungen, Änderungen an Passwort & API-Tokens) erscheinen hier auch — die anderer Mitglieder nie.",
     "category": "Kategorie",
     "categories": {
       "security": "Sicherheit",

@@ -91,7 +91,7 @@
   },
   "audit": {
     "title": "Log de auditoria",
-    "intro": "Atividade somente leitura deste espaço de trabalho. Eventos da conta (logins, alterações de senha e de tokens de API) de <b>membros deste espaço de trabalho</b> também aparecem aqui.",
+    "intro": "Atividade somente leitura deste espaço de trabalho. <b>Seus próprios</b> eventos da conta (logins, alterações de senha e de tokens de API) também aparecem aqui — nunca os de outros membros.",
     "category": "Categoria",
     "categories": {
       "security": "segurança",
