@@ -58,6 +58,7 @@ from routers import (
 )
 from dependencies import COOKIE_SECURE, auth_config, engine, get_session, password_policy
 from api_errors import ApiError, api_error
+import csrf
 import mailer
 from audit import record_audit, actor_from_ctx
 from logging_config import (
@@ -432,6 +433,28 @@ _CSP_POLICY = "; ".join(
         "form-action 'self'",
     ]
 )
+
+
+@app.middleware("http")
+async def csrf_boundary(request: Request, call_next):
+    """Refuse an unsafe /api request a page of another origin may have
+    started with the session cookie (#412) — rules in `csrf.py`. Inside
+    `security_headers` (defined after it, so it wraps it): the 403 still
+    gets the cache policy and the security headers."""
+    if csrf.rejected(
+        method=request.method,
+        path=request.url.path,
+        headers=request.headers,
+        own_origin=f"{request.url.scheme}://{request.url.netloc}",
+        trusted=csrf.trusted_origins(mailer.public_base_url(), allowed_origins),
+    ):
+        log.warning(
+            "Refused a cross-site %s %s (Origin=%r, Sec-Fetch-Site=%r)",
+            request.method, request.url.path,
+            request.headers.get("origin"), request.headers.get("sec-fetch-site"),
+        )
+        return await api_error_handler(request, api_error("csrf_rejected"))
+    return await call_next(request)
 
 
 def _api_cache_policy(request: Request, response) -> None:

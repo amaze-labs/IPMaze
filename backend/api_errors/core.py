@@ -20,6 +20,8 @@ ERRORS: dict[str, tuple[int | None, str]] = {
         "JWT bearer tokens are not accepted. Use the access_token cookie or a static ipmz_ API token.",
     ),
     "read_only_token": (403, "This API token is read-only"),
+    # A cookie-session request a page of another origin may have started (#412).
+    "csrf_rejected": (403, "Cross-site request refused. Reload IPMaze and try again."),
     "password_policy": (400, "Password does not meet the required policy"),
     "password_too_short": (400, "Password must be at least {min_length} characters long"),
     "password_breached": (

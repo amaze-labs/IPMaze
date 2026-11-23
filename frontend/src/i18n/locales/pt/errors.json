@@ -273,6 +273,7 @@
   "rate_limited": "Muitas solicitações. Tente novamente mais tarde.",
   "read_only_role": "Sua função neste espaço de trabalho é somente leitura",
   "read_only_token": "Este token de API é somente leitura",
+  "csrf_rejected": "Solicitação entre sites recusada. Recarregue o IPMaze e tente novamente.",
   "registration_disabled": "O cadastro está desativado.",
   "registration_managed_by_idp": "O cadastro está desativado (gerenciado pelo seu provedor de identidade)",
   "reservation_not_found": "Reserva não encontrada",

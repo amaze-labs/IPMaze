@@ -48,6 +48,7 @@
   "cidr_invalid": "Must be a valid IPv4 CIDR",
   "cluster_not_found": "Cluster not found",
   "cluster_ref_not_found": "Cluster {{cluster_id}} not found",
+  "csrf_rejected": "Cross-site request refused. Reload IPMaze and try again.",
   "current_password_incorrect": "Current password is incorrect",
   "current_password_required_delete": "Enter your current password to delete the account",
   "current_password_required_email": "Enter your current password to change the email",

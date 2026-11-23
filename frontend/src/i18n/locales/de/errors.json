@@ -271,6 +271,7 @@
   "rate_limited": "Zu viele Anfragen. Versuch es später erneut.",
   "read_only_role": "Deine Rolle in diesem Arbeitsbereich ist nur lesend",
   "read_only_token": "Dieses API-Token ist nur lesend",
+  "csrf_rejected": "Websiteübergreifende Anfrage abgelehnt. Lade IPMaze neu und versuche es erneut.",
   "registration_disabled": "Die Registrierung ist deaktiviert.",
   "registration_managed_by_idp": "Die Registrierung ist deaktiviert (verwaltet von deinem Identitätsanbieter)",
   "reservation_not_found": "Reservierung nicht gefunden",

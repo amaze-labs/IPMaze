@@ -30,8 +30,8 @@ Booleans are `true` / `false`.
 | Variable | Default | |
 | --- | --- | --- |
 | `FORWARDED_ALLOW_IPS` | `127.0.0.1` | Addresses or CIDRs trusted to set `X-Forwarded-For` / `-Proto`: your reverse proxy as the container sees it. See [Behind a reverse proxy](installation.md#behind-a-reverse-proxy). Never `*` on a reachable instance. |
-| `PUBLIC_BASE_URL` | empty | Public address of the app (`https://ipmaze.example.com`), used in emailed links. **Required with `SMTP_HOST`**: links are never built from the request's address, which a caller can forge. |
-| `CORS_ALLOWED_ORIGINS` | empty in the image | Comma-separated origins allowed to call the API from a browser. Only for a web app served from a different origin; leave empty otherwise. |
+| `PUBLIC_BASE_URL` | empty | Public address of the app (`https://ipmaze.example.com`), used in emailed links. **Required with `SMTP_HOST`**: links are never built from the request's address, which a caller can forge. Also a trusted origin for the cross-site check on cookie sessions (behind a proxy that rewrites `Host`, an older browser's `Origin` is this one). |
+| `CORS_ALLOWED_ORIGINS` | empty in the image | Comma-separated origins allowed to call the API from a browser. Only for a web app served from a different origin; leave empty otherwise. These origins are also trusted by the cross-site check: a browser request that changes something with the session cookie passes only from this app's own origin, `PUBLIC_BASE_URL` or one listed here (API tokens are never checked). |
 
 ## Sessions and cookies
 

@@ -273,6 +273,7 @@
   "rate_limited": "Trop de requêtes. Réessaie plus tard.",
   "read_only_role": "Ton rôle dans cet espace de travail est en lecture seule",
   "read_only_token": "Ce token API est en lecture seule",
+  "csrf_rejected": "Requête intersite refusée. Rechargez IPMaze et réessayez.",
   "registration_disabled": "L'inscription est désactivée.",
   "registration_managed_by_idp": "L'inscription est désactivée (gérée par ton fournisseur d'identité)",
   "reservation_not_found": "Réservation introuvable",
