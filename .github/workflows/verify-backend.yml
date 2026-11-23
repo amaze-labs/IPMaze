@@ -60,7 +60,7 @@ jobs:
         # single most common way this schema goes out of step. Mirrors the
         # command documented in CLAUDE.md.
         env:
-          DATABASE_FILE: /tmp/drift-check.db
+          DATABASE_FILE: ${{ runner.temp }}/drift-check.db
           SECRET_KEY: ci-only-secret-key-0123456789abcdef0123456789abcdef
         run: |
           uv run alembic upgrade head

@@ -184,17 +184,19 @@ jobs:
           provenance: false
           sbom: false
 
+      # runner.temp, never /tmp: the self-hosted runners are reused, and a
+      # fixed /tmp/digests collected every earlier job's digests (#407).
       - name: Export digest
         run: |
-          mkdir -p /tmp/digests
+          mkdir -p ${{ runner.temp }}/digests
           digest="${{ steps.build.outputs.digest }}"
-          touch "/tmp/digests/${digest#sha256:}"
+          touch "${{ runner.temp }}/digests/${digest#sha256:}"
 
       - name: Upload digest
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-digests-${{ matrix.key }}-${{ matrix.arch }}
-          path: /tmp/digests/*
+          path: ${{ runner.temp }}/digests/*
           if-no-files-found: error
           retention-days: 1
 
@@ -236,7 +238,7 @@ jobs:
         if: env.REBUILT == 'true'
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          path: /tmp/digests
+          path: ${{ runner.temp }}/digests
           pattern: release-digests-${{ matrix.key }}-*
           merge-multiple: true
 
@@ -253,7 +255,7 @@ jobs:
           set -eu
           if [ "$REBUILT" = "true" ]; then
             shopt -s nullglob
-            digests=(/tmp/digests/*)
+            digests=("${{ runner.temp }}"/digests/*)
             if [ ${#digests[@]} -eq 0 ]; then
               echo "::error::no digest files were downloaded — the build jobs did not upload any"
               exit 1
