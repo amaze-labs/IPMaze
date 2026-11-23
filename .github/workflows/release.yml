@@ -336,15 +336,11 @@ jobs:
           echo "Tagged ${VERSION} at ${GITHUB_SHA}" >> "$GITHUB_STEP_SUMMARY"
 
       # The dependency inventory of the release (#416): CycloneDX SBOMs of the
-      # API's Python dependencies and of the web app's npm ones, exactly as
-      # locked, attached to the GitHub Release below. Like the Release itself
-      # they describe what is already published, so a failure only warns.
-      - name: Set up Node
-        continue-on-error: true
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: lts/*
-
+      # API's Python dependencies (uv) and of the web app's npm ones (from the
+      # lock, by .github/scripts/npm-lock-sbom.py — `npm sbom` refuses the
+      # tree over an unmet peer range), exactly as locked, attached to the
+      # GitHub Release below. Like the Release itself they describe what is
+      # already published, so a failure only warns.
       - name: Build the SBOMs
         continue-on-error: true
         env:
@@ -352,13 +348,15 @@ jobs:
         run: |
           set -eu
           curl -LsSf https://astral.sh/uv/install.sh | sh
+          uv="$HOME/.local/bin/uv"
           out="$RUNNER_TEMP/sbom"
           mkdir -p "$out"
-          (cd backend && "$HOME/.local/bin/uv" export --frozen --no-dev --no-emit-project \
-             --format cyclonedx1.5 -o "$out/ipmaze-api-${VERSION}.cdx.json")
           # Written aside and moved in whole: a half-written file is never attached.
-          (cd frontend && npm sbom --package-lock-only --omit dev --sbom-format cyclonedx \
-             > "$RUNNER_TEMP/web.cdx.json")
+          (cd backend && "$uv" export --frozen --no-dev --no-emit-project --preview-features sbom-export \
+             --format cyclonedx1.5 -o "$RUNNER_TEMP/api.cdx.json" > /dev/null)
+          mv "$RUNNER_TEMP/api.cdx.json" "$out/ipmaze-api-${VERSION}.cdx.json"
+          "$uv" run --no-project python -I .github/scripts/npm-lock-sbom.py \
+            frontend/package-lock.json "$RUNNER_TEMP/web.cdx.json"
           mv "$RUNNER_TEMP/web.cdx.json" "$out/ipmaze-web-${VERSION}.cdx.json"
           ls -l "$out"
 
@@ -396,7 +394,19 @@ jobs:
           if [ ${#sboms[@]} -eq 0 ]; then
             echo "::warning::no SBOM was built; the Release goes out without one"
           fi
-          if gh release create "$VERSION" --verify-tag --title "$VERSION" --notes-file release-notes.md "${sboms[@]}"; then
+          # The REST API with curl, not the gh CLI: the self-hosted runners
+          # don't carry gh, and every Release after 2.24.1 was lost to it.
+          api="${GITHUB_API_URL}/repos/${GITHUB_REPOSITORY}"
+          auth=(-H "Authorization: Bearer ${GH_TOKEN}" -H "Accept: application/vnd.github+json")
+          payload=$(jq -n --arg tag "$VERSION" --arg sha "$GITHUB_SHA" --rawfile notes release-notes.md \
+            '{tag_name: $tag, target_commitish: $sha, name: $tag, body: $notes}')
+          if release=$(curl -fsS -X POST "${auth[@]}" "$api/releases" --data "$payload"); then
+            upload=$(jq -r '.upload_url | sub("\\{.*$"; "")' <<<"$release")
+            for f in "${sboms[@]}"; do
+              curl -fsS -X POST "${auth[@]}" -H "Content-Type: application/json" \
+                --data-binary "@$f" "$upload?name=$(basename "$f")" > /dev/null \
+                || echo "::warning::$(basename "$f") not attached to the Release ${VERSION}"
+            done
             echo "Published the GitHub Release ${VERSION}" >> "$GITHUB_STEP_SUMMARY"
           else
             echo "::warning::GitHub Release ${VERSION} not created; the tag and the images are published. By hand: gh release create ${VERSION} --verify-tag --generate-notes"
