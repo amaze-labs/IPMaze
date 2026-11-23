@@ -54,6 +54,15 @@ Rules for the FastAPI app (`backend/`). The root `CLAUDE.md` (stack, working rul
 - **Avatar storage**: `User.avatar_base64` holds RAW base64 (no `data:image/...;base64,` prefix). Frontend strips the prefix before upload and rebuilds the data URL at render. Max ~100KB chars validated server-side.
 - **Versioning**: `APP_VERSION` env (baked at build time via `ARG`/`ENV` in Dockerfile) exposed by `GET /api/version`. Frontend reads it via useQuery and renders the tag in sidebar; empty value → tag hidden.
 
+## The OpenAPI contract (#419)
+
+- `/openapi.json` is FastAPI's document enriched by `openapi_contract.py` (documentation only, no response changes): the `ApiError` body, the three `securitySchemes` (per operation from its dependencies: `get_context` = cookie / `ipmz_` / `ipmzt_`, `verify_jwt` = cookie / `ipmz_`, none = public) and each operation's error statuses, from ONE rule, `statuses()` (what the operation is: authenticated, scoped, unsafe, with parameters). A route that answers something the rule can't know (a read that conflicts, like `next-ip`'s 409) declares it on its decorator (`responses={409: …}`), never by widening the rule for everyone.
+- `tests/contract_guard.py` (a pytest plugin, `pytest_plugins` in `conftest.py`) records every status the suite sees and FAILS the run on one an operation doesn't declare — fix the declaration, not the test.
+- Every error has the API's shape, the router's own too: no route (404 `path_not_found`), wrong method (405 `method_not_allowed`, `Allow` listing every method of the path — Starlette's lists only the first route's), a body that isn't JSON (400 `request_body_unreadable`), the body ceiling (413 `request_body_too_large`, built by hand in `_BodyLimitMiddleware`).
+- The id routes of a path that also has a literal sibling (`/api/hosts/overview` next to `/api/hosts/{host_id}`: appliances, hosts, networks, sites, users, wifis) take `{…:uuid}`, so the wrong method on the literal path is a 405, not a 422 about a bad id. A new literal path next to an id route does the same.
+- `tests/test_authorization_matrix.py` is generated from the routes: the demo in a workspace, every scoped operation tried with its ids by another account, a viewer, an outsider and read-only tokens — no read may answer 2xx, and the workspace's export must not change. A new route is covered the day it lands; a new id parameter needs its model in `_models()`.
+- The `API contract` job of `verify-backend.yml` runs `.github/api-contract/run.sh` (also runnable locally): Schemathesis, pinned, on a throwaway instance filled with the demo, with `.github/api-contract/schemathesis.toml`. `positive_data_acceptance` stays off until #421 puts the validators' sets and formats in the schema.
+
 ## Gotchas
 
 - A route function's name IS its public `operationId` (`generate_unique_id_function` in `main.py`, #338): keep it unique across every router (`tests/test_openapi.py`, which doesn't see the OIDC router — mind it there too) and don't rename one casually, a generated client calls it by that name. A route whose behaviour the path doesn't say gets a docstring: it is the operation's description in `/docs`.

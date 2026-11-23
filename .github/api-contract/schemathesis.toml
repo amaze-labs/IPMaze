@@ -1,0 +1,21 @@
+# The API contract run (#419): Schemathesis against a throwaway instance
+# filled with docs/demo-workspace.json, authenticated as its owner with a
+# read-write `ipmz_` token. Started by .github/api-contract/run.sh.
+seed = 1
+max-time = 300
+workers = 4
+continue-on-failure = true
+
+# The token is the only way in: the instance runs with registration off, so
+# the run can't sign up and fall back on a cookie of its own.
+[auth.openapi.apiToken]
+bearer = "${IPMAZE_TOKEN}"
+
+# A schema-valid request the API refuses: the validators' closed sets and
+# formats are not in the schema yet (#421). Turn this back on with it.
+[checks.positive_data_acceptance]
+enabled = false
+
+# 413 is a correct refusal of a body over the size ceiling.
+[checks.negative_data_rejection]
+expected-statuses = ["400", "401", "403", "404", "405", "406", "409", "413", "415", "422", "428", "429", "5xx"]

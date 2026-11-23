@@ -9,6 +9,7 @@ on:
       # tests/test_demo_workspace.py imports it (#370)
       - "docs/demo-workspace.json"
       - ".github/workflows/verify-backend.yml"
+      - ".github/api-contract/**"
   push:
     branches: [main]
     paths:
@@ -16,6 +17,7 @@ on:
       # tests/test_demo_workspace.py imports it (#370)
       - "docs/demo-workspace.json"
       - ".github/workflows/verify-backend.yml"
+      - ".github/api-contract/**"
   # Weekly, so an advisory published against an unchanged lock still fails
   # the audit below (#416).
   schedule:
@@ -91,3 +93,26 @@ jobs:
             -o "$RUNNER_TEMP/requirements.txt"
           uvx pip-audit==2.9.0 --requirement "$RUNNER_TEMP/requirements.txt" \
             --require-hashes --disable-pip --progress-spinner off
+
+  contract:
+    # The API against its own /openapi.json (#419): Schemathesis on a
+    # throwaway instance filled with the demo — no server error, every
+    # status and body as declared, auth enforced, 405s that list the right
+    # methods. Same script as a local run.
+    name: API contract
+    runs-on: [self-hosted, linux, x64]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install uv
+        run: |
+          curl -LsSf https://astral.sh/uv/install.sh | sh
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Sync dependencies
+        working-directory: backend
+        run: uv sync --locked
+
+      - name: Schemathesis
+        run: .github/api-contract/run.sh

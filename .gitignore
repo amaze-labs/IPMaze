@@ -115,3 +115,6 @@ frontend/public/excalidraw/
 
 # Claude Code: the maintainer's own rules, read next to CLAUDE.md
 CLAUDE.local.md
+
+# Schemathesis cache and reports (.github/api-contract/run.sh)
+.schemathesis/

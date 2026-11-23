@@ -143,7 +143,8 @@ Other workflows:
 
 - **`verify-*`** run on every pull request and push that touches their part:
   backend tests, migration check, lock check and dependency audit (also
-  weekly), a secret scan of the whole history (`verify-secrets`, on every
+  weekly), an API contract run (Schemathesis fuzzing the API against its
+  own `/openapi.json`; locally `.github/api-contract/run.sh`), a secret scan of the whole history (`verify-secrets`, on every
   change: a finding that is not a secret goes in `.gitleaksignore` by its
   fingerprint), frontend typecheck and build, each
   integration's tests plus an image build and a start-up smoke test. They
