@@ -1,0 +1,113 @@
+"""What `/openapi.json` says a field accepts is what its validator accepts
+(#421): the closed sets come from the code's own constants, and every
+pattern matches exactly what its parser takes — never stricter (a client
+would refuse a valid input), never looser where it can be exact."""
+
+from __future__ import annotations
+
+import itertools
+import re
+
+import pytest
+
+import models as m
+import schema_doc
+
+
+@pytest.fixture(scope="module")
+def schemas(app):
+    return app.openapi()["components"]["schemas"]
+
+
+def _string_branch(prop: dict) -> dict:
+    """The schema of a property's string value, nullable or not."""
+    branches = [b for b in prop.get("anyOf", [prop]) if b.get("type") == "string" and "enum" in b]
+    assert len(branches) == 1, prop
+    return branches[0]
+
+
+# (schema, property, the constant its validator checks against). Every
+# request model that carries the field is listed, so an Update that forgot
+# the shared type shows here.
+CLOSED_SETS = [
+    *[(s, "role", m.ALLOWED_TENANT_ROLES) for s in ("InvitationCreate", "MemberRoleUpdate")],
+    *[(s, "role", m.ALLOWED_TOKEN_ROLES) for s in ("TenantTokenCreate", "TenantTokenUpdate")],
+    *[(s, "scope", m.API_TOKEN_SCOPES) for s in ("UserApiTokenCreate", "UserApiTokenUpdate")],
+    *[(s, "security", m.ALLOWED_SECURITY) for s in ("WifiCreate", "WifiUpdate")],
+    *[(s, "kind", m.ALLOWED_HOST_KINDS) for s in ("HostCreate", "HostUpdate")],
+    *[(s, "addressing", m.ALLOWED_INTERFACE_ADDRESSING)
+      for s in ("InterfaceCreate", "InterfaceUpdate")],
+    *[(s, "topology", m.ALLOWED_OVERLAY_TOPOLOGIES) for s in ("OverlayCreate", "OverlayUpdate")],
+    *[(s, "kind", m.ALLOWED_OVERLAY_MEMBER_KINDS)
+      for s in ("OverlayMemberCreate", "OverlayMemberUpdate")],
+    *[(s, f, allowed)
+      for s in ("AppliancePortCreate", "AppliancePortUpdate",
+                "AppliancePortDefaults", "AppliancePortRangeDefaults")
+      for f, allowed in (("speed", m.ALLOWED_PORT_SPEEDS), ("media", m.ALLOWED_PORT_MEDIA))],
+    *[(s, "role", m.ALLOWED_PORT_ROLES) for s in ("AppliancePortCreate", "AppliancePortUpdate")],
+    *[(s, "mode", m.ALLOWED_BOND_MODES) for s in ("BondCreate", "BondUpdate")],
+]
+
+
+@pytest.mark.parametrize("schema,prop,allowed", CLOSED_SETS, ids=lambda v: v if isinstance(v, str) else "")
+def test_a_closed_set_is_the_validators_own(schemas, schema, prop, allowed):
+    documented = _string_branch(schemas[schema]["properties"][prop])["enum"]
+    assert set(documented) == set(allowed)
+
+
+def test_the_workspace_header_is_a_uuid(app):
+    doc = app.openapi()
+    header = next(
+        p for p in doc["paths"]["/api/sites"]["get"]["parameters"] if p["name"] == "X-Tenant-ID"
+    )
+    assert {"type": "string", "format": "uuid"} in header["schema"]["anyOf"]
+
+
+# ---------------------------------------------------------------------
+# Patterns against their parsers: the same verdict on every sample.
+# ---------------------------------------------------------------------
+
+def _accepts(parse, value: str) -> bool:
+    try:
+        parse(value)
+    except ValueError:
+        return False
+    return True
+
+
+def _cidr_samples():
+    octets = ["0", "7", "10", "99", "100", "199", "249", "250", "255", "256", "300", "01", "00", "-1", "", " 1", "١"]
+    for a, b in itertools.product(octets, ["0", "255", "08"]):
+        yield f"{a}.20.{b}.0"
+        yield f"10.{a}.0.{b}"
+    suffixes = ["", "/0", "/8", "/24", "/32", "/33", "/024", "/0032", "/", "/-1", "/+8", "/ 8", "/8 ", "/1.5",
+                "/255.255.255.0", "/0.0.0.255", "/255.255.0.255", "/255.255.255.255", "/0.0.0.0",
+                "/255.255.255.000", "/255.255.255.0/8", "/x", "/٨"]
+    for addr, suffix in itertools.product(["10.20.0.0", "10.20.0.7", "192.168.1.255", "1.2.3"], suffixes):
+        yield addr + suffix
+    yield from ["", " ", "10.20.0.0/24\n", " 10.20.0.0/24", "::1", "fe80::/64", "10.20.0.0.0/24", "a.b.c.d"]
+
+
+def _mac_samples():
+    yield from [
+        "aa:bb:cc:dd:ee:ff", "AA-BB-CC-DD-EE-FF", "aabbccddeeff", "AABB.CCDD.EEFF", "aa bb cc dd ee ff",
+        " aa:bb:cc:dd:ee:ff ", ":aabbccddeeff-", "a-a-b-b-c-c-d-d-e-e-f-f", "aa:bb:cc:dd:ee", "aa:bb:cc:dd:ee:ff:00",
+        "gg:bb:cc:dd:ee:ff", "", "--", "aa:bb:cc:dd:ee:f", "aa\tbb:cc:dd:ee:ff", "aa:bb:cc:dd:ee:ff\n",
+        "０a:bb:cc:dd:ee:ff",
+    ]
+
+
+@pytest.mark.parametrize(
+    "pattern,parse,samples",
+    [
+        (schema_doc.IPV4_CIDR_PATTERN, m._normalize_ipv4_subnet, _cidr_samples),
+        (schema_doc.MAC_PATTERN, m._normalize_mac, _mac_samples),
+    ],
+    ids=["ipv4-cidr", "mac"],
+)
+def test_a_pattern_takes_exactly_what_its_parser_takes(pattern, parse, samples):
+    regex = re.compile(pattern)
+    disagree = [
+        (s, _accepts(parse, s)) for s in samples() if bool(regex.fullmatch(s)) != _accepts(parse, s)
+    ]
+    assert disagree == []

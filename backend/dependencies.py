@@ -3,7 +3,7 @@ import os
 import secrets
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
-from typing import Optional, Tuple
+from typing import Annotated, Optional, Tuple
 from uuid import UUID
 
 from sqlalchemy import event
@@ -14,6 +14,7 @@ from jwt import exceptions as jwt_exceptions
 from fastapi import Depends, Header, Request, Response
 
 from api_errors import REGISTRY, api_error
+import schema_doc
 from fastapi.security import (
     APIKeyCookie,
     HTTPAuthorizationCredentials,
@@ -690,7 +691,11 @@ class RequestContext:
 
 def get_context(
     request: Request,
-    x_tenant_id: Optional[str] = Header(default=None, alias="X-Tenant-ID"),
+    # A UUID, in the schema too (#421); the check below stays the runtime one.
+    x_tenant_id: Optional[Annotated[str, schema_doc.UUID]] = Header(
+        default=None, alias="X-Tenant-ID",
+        description="The shared workspace to work in; absent = the personal one.",
+    ),
     cookie_token: Optional[str] = Depends(cookie_scheme),
     header_creds: Optional[HTTPAuthorizationCredentials] = Depends(
         static_token_scheme

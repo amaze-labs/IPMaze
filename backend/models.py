@@ -23,6 +23,8 @@ from pydantic import (
 
 from api_errors import ApiError, api_error, invalid
 from db_types import UtcDateTime
+import schema_doc
+from schema_doc import SchemaDoc, enum_of
 
 
 # =====================================================================
@@ -261,13 +263,25 @@ def _normalize_ipv4_subnet(v: str) -> str:
 # `Optional[...]`, the field's `max_length` would run after it, on a None.
 # ---------------------------------------------------------------------
 
-def _one_of(allowed, code: str) -> AfterValidator:
-    """A closed set: anything else is `code`, listing what is allowed."""
-    def check(v):
-        if v not in allowed:
-            raise invalid(code, allowed=sorted(allowed))
-        return v
-    return AfterValidator(check)
+class _OneOf(SchemaDoc):
+    """A closed set: anything else is `code`, listing what is allowed. The
+    schema's `enum` is the same set (#421), so the two can't drift."""
+
+    def __init__(self, allowed, code: str):
+        super().__init__(enum=sorted(allowed))
+
+        def check(v):
+            if v not in allowed:
+                raise invalid(code, allowed=sorted(allowed))
+            return v
+        self._validator = AfterValidator(check)
+
+    def __get_pydantic_core_schema__(self, source, handler):
+        return self._validator.__get_pydantic_core_schema__(source, handler)
+
+
+def _one_of(allowed, code: str) -> _OneOf:
+    return _OneOf(allowed, code)
 
 
 def _within(lo, hi, code: str) -> AfterValidator:
