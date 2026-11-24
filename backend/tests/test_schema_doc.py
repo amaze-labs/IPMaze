@@ -53,6 +53,15 @@ CLOSED_SETS = [
     ("PanelBlock", "order", m.ALLOWED_PANEL_ORDERS), ("PanelBlock", "align", m.ALLOWED_PANEL_ALIGNS),
     ("UplinkWrite", "kind", m.ALLOWED_UPLINK_KINDS), ("UplinkWrite", "role", m.ALLOWED_UPLINK_ROLES),
     ("WifiVaultParams", "kdf", {m.WIFI_VAULT_KDF}),
+    # The import document (`/api/import`), documentation only there.
+    ("SiteIn", "color", m.SITE_COLORS), ("WifiIn", "security", m.ALLOWED_SECURITY),
+    ("NetworkIn", "kind", m.NETWORK_KINDS), ("HostIn", "kind", m.ALLOWED_HOST_KINDS),
+    ("HostIn", "role", m.HOST_ROLES), ("InterfaceIn", "addressing", m.ALLOWED_INTERFACE_ADDRESSING),
+    ("OverlayIn", "topology", m.ALLOWED_OVERLAY_TOPOLOGIES), ("OverlayMemberIn", "kind", m.ALLOWED_OVERLAY_MEMBER_KINDS),
+    ("ApplianceIn", "kind", m.ALLOWED_APPLIANCE_KINDS), ("AppliancePortIn", "speed", m.ALLOWED_PORT_SPEEDS),
+    ("AppliancePortIn", "media", m.ALLOWED_PORT_MEDIA), ("AppliancePortIn", "role", m.ALLOWED_PORT_ROLES),
+    ("UplinkIn", "kind", m.ALLOWED_UPLINK_KINDS), ("UplinkIn", "role", m.ALLOWED_UPLINK_ROLES),
+    ("BondIn", "mode", m.ALLOWED_BOND_MODES),
 ]
 
 
@@ -238,3 +247,51 @@ def test_every_mask_the_parser_takes_and_no_other():
         if bool(regex.fullmatch(v)) != _accepts(m._normalize_ipv4_subnet, v):
             disagree.append(v)
     assert disagree == []
+
+
+# ---------------------------------------------------------------------
+# The sweep: a field named like a closed set or an address, in ANY request
+# body (the import document included), is documented — so a new model that
+# forgets the shared type fails here, not in a client.
+# ---------------------------------------------------------------------
+
+CLOSED_NAMES = {"kind", "role", "mode", "media", "speed", "addressing", "topology", "order", "align",
+                "security", "scope", "kdf", "color"}
+ADDRESS_NAMES = {"ip", "mac", "subnet", "gateway", "dhcp_start", "dhcp_end", "ip_a", "ip_b", "public_ip",
+                 "public_subnet", "public_address", "overlay_ip", "management_ip", "management_mac", "band"}
+
+
+def _request_schemas(doc) -> set[str]:
+    comps, seen = doc["components"]["schemas"], set()
+
+    def walk(node):
+        if isinstance(node, dict):
+            ref = node.get("$ref")
+            if ref and ref.split("/")[-1] not in seen:
+                seen.add(ref.split("/")[-1])
+                walk(comps[ref.split("/")[-1]])
+            for v in node.values():
+                walk(v)
+        elif isinstance(node, list):
+            for v in node:
+                walk(v)
+
+    for item in doc["paths"].values():
+        for op in item.values():
+            walk(op.get("requestBody", {}))
+    return seen
+
+
+def test_every_request_field_named_like_a_set_or_an_address_is_documented(app):
+    doc = app.openapi()
+    comps = doc["components"]["schemas"]
+    bare = []
+    for name in sorted(_request_schemas(doc)):
+        for prop, schema in comps[name].get("properties", {}).items():
+            strings = [b for b in schema.get("anyOf", [schema]) if b.get("type") == "string"]
+            if not strings:
+                continue
+            documented = any({"enum", "format", "pattern", "anyOf"} & b.keys() for b in strings)
+            if prop in CLOSED_NAMES | ADDRESS_NAMES and not documented:
+                bare.append(f"{name}.{prop}")
+    assert bare == []

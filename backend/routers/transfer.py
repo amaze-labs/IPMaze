@@ -19,7 +19,7 @@ Design constraints (explicit security goals):
 from __future__ import annotations
 
 from datetime import datetime, timezone
-from typing import List, Optional
+from typing import Annotated, List, Optional
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query, Request
@@ -37,6 +37,9 @@ from api_errors import api_error, invalid
 from dependencies import get_session, get_context, require_write, RequestContext
 from audit import record_audit, actor_from_ctx, request_fields
 from logging_config import get_logger
+import models as _m
+import schema_doc
+from schema_doc import enum_of
 from models import (
     ALLOWED_BOND_MODES,
     ALLOWED_PORT_ROLES,
@@ -121,6 +124,16 @@ SCHEMA_ID = "ipmaze-export-v1"
 _COMMON_CFG = ConfigDict(populate_by_name=True, extra="ignore")
 
 
+# The document's fields are documented as the CRUD models document them
+# (#421) — schema only, never a check here: each row goes through those
+# models below (`_crud_validate`), and a refusal is the import's own error.
+_Ipv4 = Annotated[str, schema_doc.IPV4]
+_Ipv4OrBlank = Annotated[Optional[str], schema_doc.IPV4.but(blank_ok=True)]
+_Ipv4Cidr = Annotated[str, schema_doc.IPV4_CIDR]
+_IpAny = Annotated[str, schema_doc.IP_ANY]
+_Mac = Annotated[str, schema_doc.MAC]
+
+
 class SiteIn(BaseModel):
     model_config = _COMMON_CFG
     ref: str = Field(alias="_ref")
@@ -132,9 +145,9 @@ class SiteIn(BaseModel):
     icon_emoji: Optional[str] = None
     download_mbps: Optional[float] = None
     upload_mbps: Optional[float] = None
-    public_subnet: Optional[str] = None
+    public_subnet: Annotated[Optional[str], schema_doc.CIDR_ANY.but(blank_ok="empty")] = None
     # Missing in an older backup: assigned on import like a new site (#247).
-    color: Optional[str] = None
+    color: Optional[Annotated[str, enum_of(_m.SITE_COLORS)]] = None
     # Missing (or null) in an older backup = false: the alert is opt-in
     # (#190), the same default a new site gets.
     speedtest_expected: bool = False
@@ -179,8 +192,8 @@ class WifiIn(BaseModel):
     ssid: str
     description: Optional[str] = None
     password: Optional[str] = None
-    band: Optional[str] = None
-    security: Optional[str] = None
+    band: Optional[Annotated[str, schema_doc.SchemaDoc(pattern=_m.WIFI_BAND_PATTERN)]] = None
+    security: Optional[Annotated[str, enum_of(_m.ALLOWED_SECURITY)]] = None
 
 
 class LabelIn(BaseModel):
@@ -200,18 +213,18 @@ class ClusterIn(BaseModel):
 class NetworkIn(BaseModel):
     model_config = _COMMON_CFG
     ref: str = Field(alias="_ref")
-    subnet: str
+    subnet: _Ipv4Cidr
     description: Optional[str] = None
-    gateway: Optional[str] = None
-    dhcp_start: Optional[str] = None
-    dhcp_end: Optional[str] = None
-    dhcp_dns: Optional[List[str]] = None
+    gateway: Optional[_IpAny] = None
+    dhcp_start: Optional[_IpAny] = None
+    dhcp_end: Optional[_IpAny] = None
+    dhcp_dns: Optional[List[_IpAny]] = None
     vlan: Optional[int] = None
     # `site` or `mesh` (#343). Absent in a document written before mesh
     # networks: resolved on import by `_resolve_network_kinds`, the
     # migration's rule. A mesh network has no site, so `site_ref` is
     # optional here and required of a site network by the M1 check.
-    kind: Optional[str] = None
+    kind: Optional[Annotated[str, enum_of(_m.NETWORK_KINDS)]] = None
     site_ref: Optional[str] = None
     wifi_ref: Optional[str] = None
     # Generic external-ownership tag (round-tripped verbatim so a mirrored
@@ -227,9 +240,9 @@ class HostIn(BaseModel):
     description: Optional[str] = None
     # "physical" | "virtual" — defaults to "physical" if omitted so
     # documents produced before the field existed still import cleanly.
-    kind: str = "physical"
+    kind: Annotated[str, enum_of(_m.ALLOWED_HOST_KINDS)] = "physical"
     # Optional (#211); a document from before the field imports with none.
-    role: Optional[str] = None
+    role: Optional[Annotated[str, enum_of(_m.HOST_ROLES)]] = None
     label_refs: List[str] = Field(default_factory=list)
     cluster_ref: Optional[str] = None
     # Optional pointer at another host in the SAME document (the PRIMARY/current
@@ -252,13 +265,13 @@ class InterfaceIn(BaseModel):
     ref: Optional[str] = Field(default=None, alias="_ref")
     # Optional since #201: many devices expose no interface name.
     name: Optional[str] = None
-    ip: Optional[str] = None
-    mac: Optional[str] = None
+    ip: _Ipv4OrBlank = None
+    mac: Optional[_Mac] = None
     tagged: bool = False
     # How the address is assigned. Absent in every document written before the
     # field existed, so it is inferred from the IP there — an address means
     # `static`, none means `none` — which is exactly what those rows meant.
-    addressing: Optional[str] = None
+    addressing: Optional[Annotated[str, enum_of(_m.ALLOWED_INTERFACE_ADDRESSING)]] = None
     host_ref: str
     # Optional — an interface need not be on a network (and with no network
     # there is no IP; both validated below, mirroring InterfaceCreate).
@@ -300,8 +313,8 @@ class VipIn(BaseModel):
     # to be the target of a relationship from somewhere else we'll add one.
     hostname: str
     description: Optional[str] = None
-    ip: str
-    mac: Optional[str] = None
+    ip: _Ipv4
+    mac: Optional[_Mac] = None
     network_ref: str
     cluster_ref: Optional[str] = None
 
@@ -310,7 +323,7 @@ class IpReservationIn(BaseModel):
     model_config = _COMMON_CFG
     # An address kept for later (#246): a leaf, referenced by nothing.
     network_ref: str
-    ip: str
+    ip: _Ipv4
     note: str
 
 
@@ -320,8 +333,8 @@ class SiteVpnIn(BaseModel):
     # them). Both endpoints point at sites via the doc-local site refs.
     site_a_ref: str
     site_b_ref: str
-    ip_a: str
-    ip_b: str
+    ip_a: Annotated[str, schema_doc.VPN_ENDPOINT]
+    ip_b: Annotated[str, schema_doc.VPN_ENDPOINT]
 
 
 class OverlayIn(BaseModel):
@@ -331,9 +344,9 @@ class OverlayIn(BaseModel):
     provider: str
     # Defaults so a document written before the field existed still
     # imports cleanly, exactly as HostIn.kind does.
-    topology: str = "mesh"
+    topology: Annotated[str, enum_of(_m.ALLOWED_OVERLAY_TOPOLOGIES)] = "mesh"
     description: Optional[str] = None
-    subnet: Optional[str] = None
+    subnet: Annotated[Optional[str], schema_doc.IPV4_CIDR.but(blank_ok=True)] = None
     network_ref: Optional[str] = None
 
 
@@ -345,8 +358,8 @@ class OverlayMemberIn(BaseModel):
     # Null for a personal device that is not in the host inventory.
     host_ref: Optional[str] = None
     name: str
-    kind: str = "unknown"
-    overlay_ip: Optional[str] = None
+    kind: Annotated[str, enum_of(_m.ALLOWED_OVERLAY_MEMBER_KINDS)] = "unknown"
+    overlay_ip: _Ipv4OrBlank = None
     is_router: bool = False
     connected: bool = False
     last_seen: Optional[str] = None
@@ -357,7 +370,7 @@ class OverlayRouteIn(BaseModel):
     model_config = _COMMON_CFG
     # No `_ref` — routes are leaf records.
     overlay_ref: str
-    subnet: str
+    subnet: _Ipv4Cidr
     # What the route exposes (#343); absent in older documents.
     name: Optional[str] = None
     site_ref: str
@@ -373,13 +386,13 @@ class OverlayRouteIn(BaseModel):
 class ApplianceIn(BaseModel):
     model_config = _COMMON_CFG
     ref: str = Field(alias="_ref")
-    kind: str
+    kind: Annotated[str, enum_of(_m.ALLOWED_APPLIANCE_KINDS)]
     name: str
     model: Optional[str] = None
     description: Optional[str] = None
     site_ref: str
-    management_ip: Optional[str] = None
-    management_mac: Optional[str] = None
+    management_ip: Optional[_IpAny] = None
+    management_mac: Optional[_Mac] = None
     management_network_ref: Optional[str] = None
     # AP only — the Wifis it broadcasts.
     wifi_refs: List[str] = Field(default_factory=list)
@@ -397,10 +410,10 @@ class AppliancePortIn(BaseModel):
     appliance_ref: str
     number: int
     label: Optional[str] = None
-    speed: Optional[str] = None
-    media: Optional[str] = None
+    speed: Optional[Annotated[str, enum_of(_m.ALLOWED_PORT_SPEEDS)]] = None
+    media: Optional[Annotated[str, enum_of(_m.ALLOWED_PORT_MEDIA)]] = None
     poe: bool = False
-    role: str = "access"
+    role: Annotated[str, enum_of(ALLOWED_PORT_ROLES)] = "access"
 
 
 class UplinkIn(BaseModel):
@@ -408,10 +421,10 @@ class UplinkIn(BaseModel):
     model_config = _COMMON_CFG
     # No `_ref` — leaf record, one per port.
     port_ref: str
-    kind: str
-    role: str = UPLINK_ROLE_DEFAULT
+    kind: Annotated[str, enum_of(_m.ALLOWED_UPLINK_KINDS)]
+    role: Annotated[str, enum_of(_m.ALLOWED_UPLINK_ROLES)] = UPLINK_ROLE_DEFAULT
     carrier: Optional[str] = None
-    public_address: Optional[str] = None
+    public_address: Annotated[Optional[str], schema_doc.PUBLIC_ADDRESS] = None
     download_mbps: Optional[float] = None
     upload_mbps: Optional[float] = None
 
@@ -450,7 +463,7 @@ class BondIn(BaseModel):
     model_config = _COMMON_CFG
     ref: str = Field(alias="_ref")
     name: str
-    mode: str = "lacp"
+    mode: Annotated[str, enum_of(ALLOWED_BOND_MODES)] = "lacp"
     # Exactly one parent (validated below). Members are port_refs (appliance
     # bond) or interface_refs (host bond), matching the parent.
     appliance_ref: Optional[str] = None
