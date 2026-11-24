@@ -115,6 +115,9 @@ CIDR_ANY_PATTERN = rf"^({_IPV4}(/({_PREFIX}|{_MASK}))?|{_IPV6_LOOSE})$"
 # `_normalize_vpn_endpoint`: trimmed, an address of either family or a
 # hostname (an IPv4 address is a hostname of digits, so it is covered).
 VPN_ENDPOINT_PATTERN = rf"^\s*({_HOSTNAME}|{_IPV6_LOOSE})\s*$"
+# `_validate_public_address` (an uplink's): trimmed, a subnet or an address
+# of either family.
+CIDR_ANY_TRIMMED_PATTERN = rf"^\s*({_IPV4}(/({_PREFIX}|{_MASK}))?|{_IPV6_LOOSE})\s*$"
 # An IPv4 address, surrounding whitespace allowed (the route trims it).
 IPV4_TRIMMED_PATTERN = rf"^\s*{_IPV4}\s*$"
 
@@ -126,6 +129,10 @@ CIDR_ANY = SchemaDoc(
 VPN_ENDPOINT = SchemaDoc(
     pattern=VPN_ENDPOINT_PATTERN,
     description="An IPv4 or IPv6 address, or a hostname (`vpn.example.net`, for a dynamic DNS name).",
+)
+PUBLIC_ADDRESS = SchemaDoc(
+    pattern=CIDR_ANY_TRIMMED_PATTERN, blank_ok=True,
+    description="The line's fixed public address or subnet, IPv4 or IPv6 (`203.0.113.8`, `198.51.100.0/29`). Blank = none.",
 )
 IPV4_TRIMMED = SchemaDoc(pattern=IPV4_TRIMMED_PATTERN, description="An IPv4 address.")
 IPV4_CIDR = SchemaDoc(pattern=IPV4_CIDR_PATTERN, description=IPV4_CIDR_DESCRIPTION)

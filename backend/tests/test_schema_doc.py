@@ -49,6 +49,9 @@ CLOSED_SETS = [
     *[(s, "color", m.SITE_COLORS) for s in ("SiteCreate", "SiteUpdate")],
     ("NetworkCreate", "kind", m.NETWORK_KINDS),
     *[(s, "role", m.HOST_ROLES) for s in ("HostCreate", "HostUpdate")],
+    ("NetworkApplianceCreate", "kind", m.ALLOWED_APPLIANCE_KINDS),
+    ("PanelBlock", "order", m.ALLOWED_PANEL_ORDERS), ("PanelBlock", "align", m.ALLOWED_PANEL_ALIGNS),
+    ("UplinkWrite", "kind", m.ALLOWED_UPLINK_KINDS), ("UplinkWrite", "role", m.ALLOWED_UPLINK_ROLES),
 ]
 
 
@@ -68,6 +71,8 @@ ADDRESSES = [
     ("IpReservationCreate", "ip"),
     *[(s, f) for s in ("InterfaceCreate", "InterfaceUpdate", "VipCreate", "VipUpdate") for f in ("ip", "mac")],
     *[(s, "ip") for s in ("BondCreate", "BondUpdate")],
+    *[(s, f) for s in ("NetworkApplianceCreate", "ApplianceUpdate") for f in ("management_ip", "management_mac")],
+    ("UplinkWrite", "public_address"),
 ]
 
 
@@ -166,14 +171,25 @@ def _public_subnet(v):
         raise ValueError(v)
 
 
+def _uplink_address(v):
+    if m._validate_public_address(v) is None:  # blank: the field's other branch
+        raise ValueError(v)
+
+
+def _padded_network_samples():
+    for v in _network_samples():
+        yield from (v, f" {v}", f"{v}\t")
+
+
 @pytest.mark.parametrize(
     "pattern,parse,samples",
     [
         (schema_doc.CIDR_ANY_PATTERN, _public_subnet, _network_samples),
         (schema_doc.VPN_ENDPOINT_PATTERN, m._normalize_vpn_endpoint, _ip_samples),
         (schema_doc.IPV4_TRIMMED_PATTERN, lambda v: m.IPv4Address(v.strip()), _ip_samples),
+        (schema_doc.CIDR_ANY_TRIMMED_PATTERN, _uplink_address, _padded_network_samples),
     ],
-    ids=["cidr-any", "vpn-endpoint", "ipv4-trimmed"],
+    ids=["cidr-any", "vpn-endpoint", "ipv4-trimmed", "uplink-address"],
 )
 def test_a_loose_pattern_still_takes_all_its_parser_takes(pattern, parse, samples):
     """IPv6 and hostnames are described by a SUPERSET: whatever the parser

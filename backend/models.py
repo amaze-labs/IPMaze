@@ -2462,10 +2462,10 @@ class PanelBlock(BaseModel):
     # `columns`: 1 over 2, 3 over 4 (how most switches number);
     # `columns_odd_bottom`: 2 over 1, 4 over 3 (#193, odd ports on the lower
     # row); `rows`: 1..N on top, then the row below.
-    order: str = "columns"
+    order: Annotated[str, enum_of(ALLOWED_PANEL_ORDERS)] = "columns"
     # A one-row block in a two-row panel sits top, middle or bottom (a lone
     # MGMT port). Only for rows == 1.
-    align: Optional[str] = None
+    align: Optional[Annotated[str, enum_of(ALLOWED_PANEL_ALIGNS)]] = None
     gap_after: bool = True
 
     @model_validator(mode="after")
@@ -2494,8 +2494,20 @@ class PanelLayout(BaseModel):
         return self
 
 
-PortMedia = Annotated[str, _one_of(ALLOWED_PORT_MEDIA, "port_media_invalid")]
-PortSpeed = Annotated[str, _one_of(ALLOWED_PORT_SPEEDS, "port_speed_invalid")]
+# What a media runs at is a cross-field rule (`port_combination_invalid`, a
+# 422): the schema can only say it, generated from the same table.
+_MEDIA_SPEEDS_TEXT = "; ".join(
+    f"{media}: {', '.join(speeds) or 'no speed (cellular, `wan` only)'}"
+    for media, speeds in PORT_MEDIA_SPEEDS.items()
+)
+PortMedia = Annotated[
+    str, _one_of(ALLOWED_PORT_MEDIA, "port_media_invalid"),
+    SchemaDoc(description=f"The port's media. The speeds each one runs at — {_MEDIA_SPEEDS_TEXT}. PoE is RJ45 only."),
+]
+PortSpeed = Annotated[
+    str, _one_of(ALLOWED_PORT_SPEEDS, "port_speed_invalid"),
+    SchemaDoc(description="The port's speed; with a `media`, one that media runs at (see `media`)."),
+]
 
 
 class AppliancePortDefaults(BaseModel):
@@ -2529,11 +2541,11 @@ class AppliancePortRangeDefaults(AppliancePortDefaults):
         return self
 
 
-ManagementIp = Annotated[str, _normalized(_normalize_ip, "ip_address_invalid")]
+ManagementIp = Annotated[str, _normalized(_normalize_ip, "ip_address_invalid"), schema_doc.IP_ANY]
 
 
 class NetworkApplianceBase(SQLModel):
-    kind: str = Field(max_length=10)
+    kind: Annotated[str, enum_of(ALLOWED_APPLIANCE_KINDS)] = Field(max_length=10)
     name: str = Field(max_length=NAME_MAX)
     model: Optional[str] = Field(default=None, max_length=NAME_MAX)
     description: Optional[str] = Field(default=None, max_length=DESCRIPTION_MAX)
@@ -3416,12 +3428,12 @@ def _validate_public_address(v: Optional[str]) -> Optional[str]:
 
 
 class UplinkBase(SQLModel):
-    kind: str = Field(max_length=16)
-    role: str = Field(default=UPLINK_ROLE_DEFAULT, max_length=16)
+    kind: Annotated[str, enum_of(ALLOWED_UPLINK_KINDS)] = Field(max_length=16)
+    role: Annotated[str, enum_of(ALLOWED_UPLINK_ROLES)] = Field(default=UPLINK_ROLE_DEFAULT, max_length=16)
     # The ISP or mobile carrier, as the user calls it.
     carrier: Optional[str] = Field(default=None, max_length=NAME_MAX)
     # The line's public IP or subnet, when it has a fixed one.
-    public_address: Optional[str] = Field(default=None, max_length=SUBNET_MAX)
+    public_address: Annotated[Optional[str], schema_doc.PUBLIC_ADDRESS] = Field(default=None, max_length=SUBNET_MAX)
     # The subscription, in Mbit/s.
     download_mbps: Optional[float] = Field(default=None, ge=0)
     upload_mbps: Optional[float] = Field(default=None, ge=0)
