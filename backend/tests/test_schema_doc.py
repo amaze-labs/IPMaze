@@ -48,6 +48,7 @@ CLOSED_SETS = [
     *[(s, "mode", m.ALLOWED_BOND_MODES) for s in ("BondCreate", "BondUpdate")],
     *[(s, "color", m.SITE_COLORS) for s in ("SiteCreate", "SiteUpdate")],
     ("NetworkCreate", "kind", m.NETWORK_KINDS),
+    *[(s, "role", m.HOST_ROLES) for s in ("HostCreate", "HostUpdate")],
 ]
 
 
@@ -65,6 +66,8 @@ ADDRESSES = [
     *[(s, f) for s in ("NetworkCreate", "NetworkUpdate")
       for f in ("subnet", "gateway", "dhcp_start", "dhcp_end")],
     ("IpReservationCreate", "ip"),
+    *[(s, f) for s in ("InterfaceCreate", "InterfaceUpdate", "VipCreate", "VipUpdate") for f in ("ip", "mac")],
+    *[(s, "ip") for s in ("BondCreate", "BondUpdate")],
 ]
 
 

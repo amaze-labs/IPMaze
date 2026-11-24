@@ -1422,8 +1422,8 @@ def _ipv4_or_blank(v):
 
 
 InterfaceAddressing = Annotated[str, _one_of(ALLOWED_INTERFACE_ADDRESSING, "interface_addressing_invalid")]
-Ipv4OrBlank = Annotated[Optional[str], AfterValidator(_ipv4_or_blank)]
-Mac = Annotated[str, AfterValidator(_normalize_mac)]
+Ipv4OrBlank = Annotated[Optional[str], AfterValidator(_ipv4_or_blank), schema_doc.IPV4.but(blank_ok=True)]
+Mac = Annotated[str, AfterValidator(_normalize_mac), schema_doc.MAC]
 OptionalName = Annotated[Optional[str], AfterValidator(_blank_name_to_none)]
 
 
@@ -1711,7 +1711,7 @@ def _check_host_role(v: Optional[str]) -> Optional[str]:
     return v
 
 
-HostRole = Annotated[str, AfterValidator(_check_host_role)]
+HostRole = Annotated[str, AfterValidator(_check_host_role), enum_of(HOST_ROLES)]
 
 
 class HostBase(SQLModel):
