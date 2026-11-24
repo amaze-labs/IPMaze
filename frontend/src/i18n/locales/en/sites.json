@@ -289,9 +289,9 @@
       "utilization": "Utilization",
       "nextFree": "Next free"
     },
-    "supernetTitle": "Advertised by {{name}}. Not a network: matched by containment.",
-    "supernet": "supernet · advertised on <b>{{name}}</b>",
-    "supernetInside": "· {{networks}} inside · matched by containment, not a Network row",
+    "supernetTitle": "Exposed on {{name}}: a route, not a network. The networks under it are matched by containment.",
+    "supernet": "exposed on <b>{{name}}</b>",
+    "supernetInside": "· {{networks}} inside · a route, not a Network row",
     "legend": {
       "used": "used",
       "dhcpFree": "DHCP leases free",

@@ -285,9 +285,9 @@
       "utilization": "Auslastung",
       "nextFree": "Nächste freie"
     },
-    "supernetTitle": "Angekündigt von {{name}}. Kein Netzwerk: zugeordnet über Enthaltensein.",
-    "supernet": "Supernetz · angekündigt auf <b>{{name}}</b>",
-    "supernetInside": "· {{networks}} darin · zugeordnet über Enthaltensein, kein Netzwerk-Eintrag",
+    "supernetTitle": "Freigegeben auf {{name}}: eine Route, kein Netzwerk. Die Netzwerke darunter werden über Enthaltensein zugeordnet.",
+    "supernet": "freigegeben auf <b>{{name}}</b>",
+    "supernetInside": "· {{networks}} darin · eine Route, kein Netzwerk-Eintrag",
     "legend": {
       "used": "belegt",
       "dhcpFree": "DHCP-Leases frei",

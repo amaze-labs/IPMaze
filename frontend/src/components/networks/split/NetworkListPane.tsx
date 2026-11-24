@@ -370,9 +370,9 @@ export function NetworkListPane({
                     >
                       <NetworkIcon size={13} aria-hidden className="shrink-0" />
                       <span className="font-mono tabular-nums text-default-500">{it.supernet.subnet}</span>
-                      <span>{t("list.supernet")}</span>
-                      <span className="ml-auto min-w-0 truncate text-[11px] tabular-nums">
-                        {t("list.inside", { count: it.count, overlay: it.supernet.overlayName })}
+                      <span className="min-w-0 truncate">{t("list.supernet", { overlay: it.supernet.overlayName })}</span>
+                      <span className="ml-auto shrink-0 text-[11px] tabular-nums">
+                        {t("list.inside", { count: it.count })}
                       </span>
                     </div>
                   ) : it.type === "mesh" ? (

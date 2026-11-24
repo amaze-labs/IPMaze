@@ -295,9 +295,9 @@
       "utilization": "Utilizzo",
       "nextFree": "Prossimo libero"
     },
-    "supernetTitle": "Annunciata da {{name}}. Non è una rete: abbinata per contenimento.",
-    "supernet": "supernet · annunciata su <b>{{name}}</b>",
-    "supernetInside": "· {{networks}} contenute · abbinate per contenimento, non una riga Rete",
+    "supernetTitle": "Esposta su {{name}}: una rotta, non una rete. Le reti sotto sono abbinate per contenimento.",
+    "supernet": "esposta su <b>{{name}}</b>",
+    "supernetInside": "· {{networks}} contenute · una rotta, non una riga Rete",
     "legend": {
       "used": "usati",
       "dhcpFree": "lease DHCP liberi",

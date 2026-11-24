@@ -295,9 +295,9 @@
       "utilization": "Utilisation",
       "nextFree": "Prochaine libre"
     },
-    "supernetTitle": "Annoncé par {{name}}. Pas un réseau : associé par inclusion.",
-    "supernet": "super-réseau · annoncé sur <b>{{name}}</b>",
-    "supernetInside": "· {{networks}} à l'intérieur · associés par inclusion, pas une ligne Réseau",
+    "supernetTitle": "Exposé sur {{name}} : une route, pas un réseau. Les réseaux en dessous sont associés par inclusion.",
+    "supernet": "exposé sur <b>{{name}}</b>",
+    "supernetInside": "· {{networks}} à l'intérieur · une route, pas une ligne Réseau",
     "legend": {
       "used": "utilisées",
       "dhcpFree": "baux DHCP libres",

@@ -295,9 +295,9 @@
       "utilization": "Uso",
       "nextFree": "Siguiente libre"
     },
-    "supernetTitle": "Anunciada por {{name}}. No es una red: se asocia por contención.",
-    "supernet": "superred · anunciada en <b>{{name}}</b>",
-    "supernetInside": "· {{networks}} dentro · asociadas por contención, no una fila de Red",
+    "supernetTitle": "Expuesta en {{name}}: una ruta, no una red. Las redes debajo se asocian por contención.",
+    "supernet": "expuesta en <b>{{name}}</b>",
+    "supernetInside": "· {{networks}} dentro · una ruta, no una fila de Red",
     "legend": {
       "used": "usadas",
       "dhcpFree": "concesiones DHCP libres",
