@@ -61,17 +61,13 @@ OIDC_STATE_COOKIE = "__Host-ipmaze_oidc_state" if COOKIE_SECURE else "ipmaze_oid
 # Cookie TTL is configurable via the OIDC_STATE_TTL_SECONDS env var
 # (default 600s) — imported from dependencies above.
 
-# Legacy opt-in: when true, the first OIDC login whose username matches an
-# existing local account (oidc_sub NULL) and whose VERIFIED email equals the
-# account's (#310, `_may_link_local`) silently claims that account —
-# including all its sites/networks/tokens. That lets anyone who controls a
-# matching username at the IdP take over a pre-existing local account, so
-# the default is OFF: the OIDC arrival gets a fresh user instead (8-hex
-# suffix on collision, the normal rule). Every link performed under this
-# flag is recorded as a security audit row (oidc.account_linked).
-OIDC_LINK_LOCAL_BY_USERNAME = (
-    os.getenv("OIDC_LINK_LOCAL_BY_USERNAME", "false").lower() == "true"
-)
+# `OIDC_LINK_LOCAL_BY_USERNAME` is retired (#410): it handed a provider
+# identity the local account with the same username and email, but a local
+# account's email is unverified — whoever registered first with someone
+# else's address would have had that person's SSO sign-in land in their
+# account. An OIDC arrival always gets an account of its own; `main.py`
+# warns once when the variable is still set. Moving a local account's data
+# is an export from it, imported into the SSO account.
 
 # Per-process caches for the IdP discovery doc and its JWKS. Refreshed on
 # process restart; key rotation requires a backend restart, which is fine
@@ -251,31 +247,6 @@ def _allowlist_verdict(
     if verified is False or (isinstance(verified, str) and verified.strip().lower() == "false"):
         return "email_not_verified"
     return None
-
-
-def _may_link_local(
-    existing: Optional[User], claims: Dict[str, Any], email: Optional[str]
-) -> bool:
-    """Whether `OIDC_LINK_LOCAL_BY_USERNAME` may hand this provider identity
-    the local account `existing` (found by username). The username claim
-    alone is not enough (#310): `preferred_username` is neither unique nor
-    stable and many providers let the user edit it. The provider must also
-    assert a VERIFIED email (`email_verified` true, or the string "true")
-    equal to the local account's. Strict on purpose, unlike the allowlist:
-    this merges two identities, so a missing flag does not count. A local
-    account without an email is never linked."""
-    if existing is None or existing.oidc_sub is not None:
-        return False
-    if not OIDC_LINK_LOCAL_BY_USERNAME:
-        return False
-    verified = claims.get("email_verified")
-    if verified is not True and not (
-        isinstance(verified, str) and verified.strip().lower() == "true"
-    ):
-        return False
-    if not email or not existing.email:
-        return False
-    return email.strip().lower() == existing.email.strip().lower()
 
 
 def _resolve_email(claims: Dict[str, Any]) -> Optional[str]:
@@ -681,61 +652,29 @@ async def _oidc_callback_impl(
     for attempt in range(2):
         user = session.exec(select(User).where(User.oidc_sub == sub)).first()
         if user is None:
-            existing = session.exec(
-                select(User).where(User.username == username)
-            ).first()
-            if _may_link_local(existing, identity_claims, email):
-                # Claim a previously-local account with the same username
-                # AND the same verified email (#310). Only under the
-                # explicit opt-in flag — this merges two identities, so it
-                # leaves a security audit trail.
-                existing.oidc_sub = sub
-                user = existing
-                record_audit(
-                    session,
-                    category="security",
-                    action="oidc.account_linked",
-                    tenant_id=None,
-                    actor_user_id=existing.id,
-                    actor_label=existing.username,
-                    metadata={"sub": sub},
-                    **request_fields(request),
+            # No implicit claim of local accounts (#410): a same-username
+            # local user keeps their account untouched and the OIDC
+            # arrival gets a fresh user. On any collision (local OR
+            # a *different* OIDC identity) the new arrival's username
+            # is suffixed with a random 8-hex token (see
+            # `_disambiguate_username`) so they can still sign in
+            # — they can rename themselves in Settings afterwards.
+            unique_username = _disambiguate_username(session, username)
+            if unique_username != username:
+                log.info(
+                    "OIDC username collision: %r → %r (sub=%s)",
+                    username,
+                    unique_username,
+                    sub,
                 )
-            else:
-                if (
-                    OIDC_LINK_LOCAL_BY_USERNAME
-                    and existing is not None
-                    and existing.oidc_sub is None
-                ):
-                    log.info(
-                        "OIDC link to local account %r refused: no verified "
-                        "email matching it (sub=%s)",
-                        existing.username,
-                        sub,
-                    )
-                # No implicit claim of local accounts: a same-username
-                # local user keeps their account untouched and the OIDC
-                # arrival gets a fresh user. On any collision (local OR
-                # a *different* OIDC identity) the new arrival's username
-                # is suffixed with a random 8-hex token (see
-                # `_disambiguate_username`) so they can still sign in
-                # — they can rename themselves in Settings afterwards.
-                unique_username = _disambiguate_username(session, username)
-                if unique_username != username:
-                    log.info(
-                        "OIDC username collision: %r → %r (sub=%s)",
-                        username,
-                        unique_username,
-                        sub,
-                    )
-                user = User(
-                    username=unique_username,
-                    full_name=full_name,
-                    email=email,
-                    password_hash=None,
-                    oidc_sub=sub,
-                )
-                session.add(user)
+            user = User(
+                username=unique_username,
+                full_name=full_name,
+                email=email,
+                password_hash=None,
+                oidc_sub=sub,
+            )
+            session.add(user)
         else:
             _sync_oidc_profile(session, user, username, full_name, email)
 
