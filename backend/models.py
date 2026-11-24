@@ -920,10 +920,16 @@ def _check_public_subnet(v):
 Bandwidth = Annotated[float, AfterValidator(_check_bandwidth)]
 Latitude = Annotated[float, _within(-90, 90, "latitude_out_of_range")]
 Longitude = Annotated[float, _within(-180, 180, "longitude_out_of_range")]
-PublicSubnet = Annotated[Optional[str], AfterValidator(_check_public_subnet)]
-SiteColor = Annotated[str, AfterValidator(_validate_site_color)]
+PublicSubnet = Annotated[Optional[str], AfterValidator(_check_public_subnet), schema_doc.CIDR_ANY.but(blank_ok="empty")]
+SiteColor = Annotated[str, AfterValidator(_validate_site_color), enum_of(SITE_COLORS)]
 SiteEmoji = Annotated[Optional[str], BeforeValidator(normalize_site_emoji)]
-SiteImage = Annotated[Optional[str], AfterValidator(_normalize_site_image_base64)]
+SiteImage = Annotated[
+    Optional[str], AfterValidator(_normalize_site_image_base64),
+    SchemaDoc(description=(
+        f"A PNG, JPEG or WebP photo, base64 (a `data:image/...;base64,` URL is accepted), "
+        f"at most {SITE_IMAGE_MAX_BASE64_CHARS} characters. Blank removes it."
+    )),
+]
 
 
 class SiteBase(SQLModel):
@@ -1039,7 +1045,8 @@ class SiteUpdate(SQLModel):
     download_mbps: Optional[Bandwidth] = None
     upload_mbps: Optional[Bandwidth] = None
     public_subnet: PublicSubnet = Field(default=None, max_length=SUBNET_MAX)
-    speedtest_expected: Optional[bool] = None
+    # Omitted = unchanged; null is refused, so the schema doesn't offer it.
+    speedtest_expected: Annotated[Optional[bool], schema_doc.NOT_NULL] = None
     color: Optional[SiteColor] = Field(default=None, max_length=10)
 
     @field_validator("speedtest_expected")
@@ -1055,7 +1062,7 @@ class SitePublicIpUpdate(BaseModel):
     """Lightweight payload for `PUT /api/sites/{id}/public-ip`. Used by
     scheduled probes (cron / k8s CronJob) that only need to track IP
     changes — no speedtest history involved."""
-    public_ip: str
+    public_ip: Annotated[str, schema_doc.IPV4_TRIMMED]
 
 
 # =====================================================================
@@ -2057,7 +2064,7 @@ class ClusterUpdate(SQLModel):
 # two sites are a real use-case.
 # =====================================================================
 
-VpnEndpoint = Annotated[str, AfterValidator(_normalize_vpn_endpoint)]
+VpnEndpoint = Annotated[str, AfterValidator(_normalize_vpn_endpoint), schema_doc.VPN_ENDPOINT]
 
 
 class SiteVpnBase(SQLModel):
@@ -3353,7 +3360,7 @@ class AgentReport(BaseModel):
     )
     server: Optional[str] = PydanticField(default=None, max_length=200)
     isp: Optional[str] = PydanticField(default=None, max_length=200)
-    public_ip: Optional[str] = None
+    public_ip: Optional[Annotated[str, schema_doc.IP_ANY]] = None
 
     @field_validator("public_ip")
     @classmethod

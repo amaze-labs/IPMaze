@@ -46,6 +46,7 @@ CLOSED_SETS = [
       for f, allowed in (("speed", m.ALLOWED_PORT_SPEEDS), ("media", m.ALLOWED_PORT_MEDIA))],
     *[(s, "role", m.ALLOWED_PORT_ROLES) for s in ("AppliancePortCreate", "AppliancePortUpdate")],
     *[(s, "mode", m.ALLOWED_BOND_MODES) for s in ("BondCreate", "BondUpdate")],
+    *[(s, "color", m.SITE_COLORS) for s in ("SiteCreate", "SiteUpdate")],
 ]
 
 
@@ -111,3 +112,42 @@ def test_a_pattern_takes_exactly_what_its_parser_takes(pattern, parse, samples):
         (s, _accepts(parse, s)) for s in samples() if bool(regex.fullmatch(s)) != _accepts(parse, s)
     ]
     assert disagree == []
+
+
+def _ip_samples():
+    yield from ["203.0.113.8", "2001:db8::1", "::", "::ffff:10.0.0.1", "fe80::1%eth0", "1.2.3", "2001:db8:::1",
+                "gggg::1", "10.0.0.256", "", " 203.0.113.8", "203.0.113.8 ", "localhost", "vpn.example.net",
+                "-bad.example.net", "a" * 64 + ".example.net", "under_score.example.net", "999.1.1.1"]
+
+
+def _network_samples():
+    yield from _cidr_samples()
+    yield from ["2001:db8::/48", "2001:db8::1/64", "::/0", "::1/128", "2001:db8::/129", "2001:db8::/0048",
+                "fe80::%eth0/64", "2001:db8::/ffff::", "2001:db8::/-1"]
+
+
+def _public_subnet(v):
+    # "" is the field's other branch (no public subnet), not this pattern's.
+    if m._check_public_subnet(v) is None:
+        raise ValueError(v)
+
+
+@pytest.mark.parametrize(
+    "pattern,parse,samples",
+    [
+        (schema_doc.CIDR_ANY_PATTERN, _public_subnet, _network_samples),
+        (schema_doc.VPN_ENDPOINT_PATTERN, m._normalize_vpn_endpoint, _ip_samples),
+        (schema_doc.IPV4_TRIMMED_PATTERN, lambda v: m.IPv4Address(v.strip()), _ip_samples),
+    ],
+    ids=["cidr-any", "vpn-endpoint", "ipv4-trimmed"],
+)
+def test_a_loose_pattern_still_takes_all_its_parser_takes(pattern, parse, samples):
+    """IPv6 and hostnames are described by a SUPERSET: whatever the parser
+    takes must match; the pattern may take more (a 9-group IPv6)."""
+    regex = re.compile(pattern)
+    refused = [s for s in samples() if _accepts(parse, s) and not regex.fullmatch(s)]
+    assert refused == []
+
+
+def test_a_null_the_api_refuses_is_not_offered(schemas):
+    assert schemas["SiteUpdate"]["properties"]["speedtest_expected"]["type"] == "boolean"

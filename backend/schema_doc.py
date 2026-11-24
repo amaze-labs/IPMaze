@@ -21,16 +21,22 @@ from ipaddress import IPv4Network
 from typing import Any, Iterable
 
 
+# Keywords about the whole field, not its string branch.
+_ABOUT = {"description", "examples"}
+
+# What a validator turns into null: any blank string, or only "".
 BLANK = {"type": "string", "pattern": r"^\s*$"}
+EMPTY = {"type": "string", "maxLength": 0}
 
 
 class SchemaDoc:
     """`Annotated[...]` metadata adding JSON Schema keywords to a field's
     schema. On a nullable type (`Annotated[Optional[str], ...]`) they go on
     the string branch. `blank_ok`: the validator turns a blank string into
-    null, so a blank string is documented as accepted too."""
+    null, so a blank string is documented as accepted too — `"empty"` when
+    only "" is (whitespace is refused)."""
 
-    def __init__(self, *, blank_ok: bool = False, **keywords: Any):
+    def __init__(self, *, blank_ok: bool | str = False, **keywords: Any):
         self.keywords = keywords
         self.blank_ok = blank_ok
 
@@ -38,13 +44,16 @@ class SchemaDoc:
         schema = handler(core_schema)
         branches = schema.get("anyOf")
         strings = [b for b in branches or () if b.get("type") == "string"]
+        about = {k: v for k, v in self.keywords.items() if k in _ABOUT}
         for target in strings or [schema]:
-            target.update(self.keywords)
+            target.update({k: v for k, v in self.keywords.items() if k not in _ABOUT})
         if self.blank_ok:
+            blank = dict(EMPTY if self.blank_ok == "empty" else BLANK)
             if branches is None:
-                schema = {"anyOf": [schema, dict(BLANK)]}
+                schema = {"anyOf": [schema, blank]}
             else:
-                branches.insert(len(strings), dict(BLANK))
+                branches.insert(len(strings), blank)
+        schema.update(about)
         return schema
 
     def but(self, **changes: Any) -> "SchemaDoc":
@@ -85,20 +94,61 @@ IPV4_CIDR_DESCRIPTION = (
 )
 
 # `_normalize_mac`: twelve hex digits, any case, with `:`, `-` or spaces
-# anywhere between them — `aa:bb:cc:dd:ee:ff`, `AA-BB-CC-DD-EE-FF`,
-# `aabb.ccdd.eeff` is NOT one (dots are refused).
+# anywhere between them (`aa:bb:cc:dd:ee:ff`, `AA-BB-CC-DD-EE-FF`). Dots,
+# `aabb.ccdd.eeff`, are refused.
 MAC_PATTERN = r"^[-: ]*([0-9A-Fa-f][-: ]*){12}$"
 MAC_DESCRIPTION = (
     "A MAC address, stored as `AA:BB:CC:DD:EE:FF`. Any case, separated by "
     "`:`, `-`, spaces or nothing (`aa-bb-cc-dd-ee-ff`, `aabbccddeeff`)."
 )
 
+# IPv6 has no exact pattern worth its length: this one is a SUPERSET of what
+# `ip_network` takes (hex digits, `:` and `.`, at least one `:`, an optional
+# zone and prefix), enough to tell a client it's an IPv6 network.
+_IPV6_LOOSE = r"[0-9A-Fa-f:.]*:[0-9A-Fa-f:.]*(%[^/\s]+)?(/[0-9]+)?"
+# `_FQDN_RE` (models.py) without its overall length look-ahead: RFC 1123
+# labels separated by dots.
+_HOSTNAME = r"([a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.)*[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?"
+
+# `ip_network(v, strict=False)`, either family.
+CIDR_ANY_PATTERN = rf"^({_IPV4}(/({_PREFIX}|{_MASK}))?|{_IPV6_LOOSE})$"
+# `_normalize_vpn_endpoint`: trimmed, an address of either family or a
+# hostname (an IPv4 address is a hostname of digits, so it is covered).
+VPN_ENDPOINT_PATTERN = rf"^\s*({_HOSTNAME}|{_IPV6_LOOSE})\s*$"
+# An IPv4 address, surrounding whitespace allowed (the route trims it).
+IPV4_TRIMMED_PATTERN = rf"^\s*{_IPV4}\s*$"
+
 IPV4 = SchemaDoc(format="ipv4")
+CIDR_ANY = SchemaDoc(
+    pattern=CIDR_ANY_PATTERN,
+    description="An IPv4 or IPv6 subnet (`203.0.113.8/29`, `2001:db8::/48`) or a single address.",
+)
+VPN_ENDPOINT = SchemaDoc(
+    pattern=VPN_ENDPOINT_PATTERN,
+    description="An IPv4 or IPv6 address, or a hostname (`vpn.example.net`, for a dynamic DNS name).",
+)
+IPV4_TRIMMED = SchemaDoc(pattern=IPV4_TRIMMED_PATTERN, description="An IPv4 address.")
 IPV4_CIDR = SchemaDoc(pattern=IPV4_CIDR_PATTERN, description=IPV4_CIDR_DESCRIPTION)
 MAC = SchemaDoc(pattern=MAC_PATTERN, description=MAC_DESCRIPTION)
 UUID = SchemaDoc(format="uuid")
 
 
-def ip_any() -> SchemaDoc:
-    """`ip_address()`: IPv4 or IPv6."""
-    return SchemaDoc(anyOf=[{"format": "ipv4"}, {"format": "ipv6"}])
+# `ip_address()`: either family. (A zone index, `fe80::1%eth0`, is taken too
+# and not described: no client sends one for these fields.)
+IP_ANY = SchemaDoc(anyOf=[{"format": "ipv4"}, {"format": "ipv6"}])
+
+
+class NotNull:
+    """An `Optional[...]` field whose null is REFUSED: optional only so that
+    leaving it out is told apart from setting it. The schema drops the null."""
+
+    def __get_pydantic_json_schema__(self, core_schema, handler):
+        schema = handler(core_schema)
+        rest = [b for b in schema.get("anyOf", ()) if b.get("type") != "null"]
+        if len(rest) == 1:
+            del schema["anyOf"]
+            schema.update(rest[0])
+        return schema
+
+
+NOT_NULL = NotNull()
