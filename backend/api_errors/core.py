@@ -21,8 +21,11 @@ ERRORS: dict[str, tuple[int | None, str]] = {
     "session_revoked": (401, "Session revoked"),
     "jwt_bearer_refused": (
         401,
-        "JWT bearer tokens are not accepted. Use the access_token cookie or a static ipmz_ API token.",
+        "JWT bearer tokens are not accepted. Use the session cookie or a static ipmz_ API token.",
     ),
+    # The session cookie's name sent twice (#417): one copy is someone
+    # else's (a parent-domain cookie) and nothing says which.
+    "session_cookie_ambiguous": (401, "Two session cookies were sent; sign in again"),
     "read_only_token": (403, "This API token is read-only"),
     # The workspace requires MFA and this account hasn't turned it on (#414).
     "workspace_mfa_required": (

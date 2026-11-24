@@ -38,6 +38,7 @@ from dependencies import (
     hash_api_token,
     require_browser_session,
     ACCESS_TOKEN_COOKIE,
+    clear_access_token_cookie,
     SECRET_KEY,
     ALGORITHM,
     REGISTRATION_ENABLED,
@@ -347,7 +348,7 @@ def logout(
 ) -> dict:
     """Clear the auth cookie. CLI users using the Authorization header
     simply discard their token client-side; this endpoint is a no-op for them."""
-    response.delete_cookie(key=ACCESS_TOKEN_COOKIE, path="/")
+    clear_access_token_cookie(response)
 
     # Best-effort actor: decode the (about-to-be-cleared) session cookie. We
     # don't require a valid session — logout stays idempotent — so a missing
@@ -503,7 +504,7 @@ def change_my_password(
         actor_label=user_db.username,
     )
     session.commit()
-    response.delete_cookie(key=ACCESS_TOKEN_COOKIE, path="/")
+    clear_access_token_cookie(response)
     log.info("Password changed for user_id=%s", user_db.id)
     return {"detail": "Password updated"}
 
@@ -533,7 +534,7 @@ def logout_all_sessions(
         actor_label=user_db.username,
     )
     session.commit()
-    response.delete_cookie(key=ACCESS_TOKEN_COOKIE, path="/")
+    clear_access_token_cookie(response)
     log.info("All sessions revoked for user_id=%s", user_db.id)
     return {"detail": "All sessions revoked"}
 

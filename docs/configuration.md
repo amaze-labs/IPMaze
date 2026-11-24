@@ -38,7 +38,7 @@ Booleans are `true` / `false`.
 | Variable | Default | |
 | --- | --- | --- |
 | `ACCESS_TOKEN_EXPIRE_SECONDS` | `43200` | How long a browser session lasts from sign-in (12 hours). It is **not** renewed while used: at expiry the user signs in again. `SESSION_SLIDING_ENABLED` is gone (#415): a session any caller could renew would let a stolen cookie live for ever. |
-| `COOKIE_SECURE` | `false` | Send the session cookie over HTTPS only, and send HSTS. **Set `true` as soon as the app is on HTTPS.** |
+| `COOKIE_SECURE` | `false` | Send the session cookie over HTTPS only, and send HSTS. **Set `true` as soon as the app is on HTTPS.** It also names the cookies with a prefix browsers enforce (`__Host-ipmaze_session`, `__Host-ipmaze_oidc_state`, `__Secure-ipmaze_mfa_pending`), so another site under the same domain can't plant one; over plain http they are `ipmaze_session` and so on. |
 | `COOKIE_SAMESITE` | `strict` | `strict`, `lax` or `none`. `lax` only when the web app and the API are on different origins; `none` also needs `COOKIE_SECURE=true`. |
 
 ## Accounts and passwords

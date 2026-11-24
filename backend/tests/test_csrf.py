@@ -6,6 +6,7 @@ non-browser clients (no Origin, no Fetch Metadata) are untouched."""
 
 from __future__ import annotations
 
+from dependencies import ACCESS_TOKEN_COOKIE
 import pytest
 
 import csrf
@@ -102,7 +103,7 @@ def test_login_is_checked_too(client):
         headers={"Sec-Fetch-Site": "cross-site", "Origin": EVIL},
     )
     assert r.status_code == 403
-    assert "access_token" not in client.cookies
+    assert ACCESS_TOKEN_COOKIE not in client.cookies
 
 
 def test_api_tokens_are_not_checked(user_client, make_client):

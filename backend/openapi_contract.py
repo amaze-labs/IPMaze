@@ -25,6 +25,8 @@ from typing import Any, Callable
 from fastapi import FastAPI
 from fastapi.routing import APIRoute
 
+from dependencies import ACCESS_TOKEN_COOKIE
+
 UNSAFE = {"POST", "PUT", "PATCH", "DELETE"}
 
 
@@ -82,7 +84,8 @@ SECURITY_SCHEMES = {
     "cookieSession": {
         "type": "apiKey",
         "in": "cookie",
-        "name": "access_token",
+        # `__Host-ipmaze_session` over HTTPS, `ipmaze_session` over http (#417).
+        "name": ACCESS_TOKEN_COOKIE,
         "description": "The web app's session (sign in with POST /api/login).",
     },
     "apiToken": {

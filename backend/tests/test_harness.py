@@ -1,5 +1,7 @@
 """Sanity checks for the fixtures themselves."""
 
+from dependencies import ACCESS_TOKEN_COOKIE
+
 
 def test_register_login_and_me(client):
     from tests.conftest import PASSWORD
@@ -8,7 +10,7 @@ def test_register_login_and_me(client):
     assert r.status_code == 200
     r = client.post("/api/login", json={"username": "bob", "password": PASSWORD})
     assert r.status_code == 200
-    assert "access_token" in client.cookies
+    assert ACCESS_TOKEN_COOKIE in client.cookies
     r = client.get("/api/users/me")
     assert r.status_code == 200
     assert r.json()["username"] == "bob"

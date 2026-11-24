@@ -59,7 +59,15 @@ from routers import (
     ui,
     workspace,
 )
-from dependencies import COOKIE_SECURE, auth_config, engine, get_session, password_policy
+from dependencies import (
+    COOKIE_SAMESITE,
+    COOKIE_SECURE,
+    LEGACY_SESSION_COOKIE,
+    auth_config,
+    engine,
+    get_session,
+    password_policy,
+)
 from api_errors import ApiError, api_error
 import csrf
 import openapi_contract
@@ -478,10 +486,23 @@ def _api_cache_policy(request: Request, response) -> None:
         response.headers["Cache-Control"] = "no-store"
 
 
+def _expire_legacy_session(request: Request, response) -> None:
+    """The session cookie before #417 (`access_token`) is never read: a
+    sibling subdomain can set one. A browser that still sends it gets the
+    host-only copy expired, so it stops travelling with every request (a
+    parent-domain copy is beyond this host's reach — and ignored too)."""
+    if LEGACY_SESSION_COOKIE in request.cookies:
+        response.delete_cookie(
+            key=LEGACY_SESSION_COOKIE, path="/", httponly=True,
+            secure=COOKIE_SECURE, samesite=COOKIE_SAMESITE,
+        )
+
+
 @app.middleware("http")
 async def security_headers(request: Request, call_next):
     response = await call_next(request)
     _api_cache_policy(request, response)
+    _expire_legacy_session(request, response)
     headers = response.headers
     headers.setdefault("X-Content-Type-Options", "nosniff")
     headers.setdefault("X-Frame-Options", "DENY")

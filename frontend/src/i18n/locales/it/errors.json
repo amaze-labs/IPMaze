@@ -181,7 +181,7 @@
   "ipv4_address_invalid": "Indirizzo IPv4 non valido",
   "ipv4_invalid": "Deve essere un indirizzo IPv4 valido",
   "json_invalid": "JSON non valido",
-  "jwt_bearer_refused": "I token JWT bearer non sono accettati. Usa il cookie access_token o un token API statico ipmz_.",
+  "jwt_bearer_refused": "I token JWT come bearer non sono accettati. Usa il cookie di sessione o un token API statico ipmz_.",
   "label_not_found": "Etichetta non trovata",
   "label_ref_not_found": "Etichetta {{label_id}} non trovata",
   "language_invalid": "language deve essere {{allowed}} (o null)",
@@ -389,5 +389,6 @@
   "wifi_vault_stale": "Le password Wi-Fi sono cambiate nel frattempo: ricarica e riprova",
   "host_runs_vms": "Su {{hostname}} girano delle VM: spostale su un altro nodo prima di renderlo virtuale",
   "bond_member_host_fixed": "Questa interfaccia fa parte di un bond e resta sull'host del bond: toglila prima dal bond",
-  "account_sign_in_browser_only": "Per cambiare la password o uscire da tutte le sessioni serve una sessione del browser, non un token API"
+  "account_sign_in_browser_only": "Per cambiare la password o uscire da tutte le sessioni serve una sessione del browser, non un token API",
+  "session_cookie_ambiguous": "Sono arrivati due cookie di sessione; accedi di nuovo"
 }
