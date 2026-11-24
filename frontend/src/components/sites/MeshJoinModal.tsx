@@ -10,6 +10,7 @@ import { getNextIp, listNetworks } from "@/api/endpoints/networks";
 import { listHostsOverview } from "@/api/endpoints/hosts";
 import { getSiteOverview, siteOverviewKey } from "@/api/endpoints/sites";
 import { locale } from "@/i18n";
+import { isTechnology, TECHNOLOGIES } from "@/lib/meshTechnologies";
 import { isMeshNetwork, networkLabel } from "@/lib/networks";
 import { intToIp, ipToInt, parseSubnet } from "@/lib/subnet";
 import { chipClass } from "@/components/common/Chip";
@@ -37,8 +38,6 @@ export function invalidateMeshes(queryClient: QueryClient) {
 }
 
 const NEW = "__new";
-/** The technologies offered as one-click chips; any other is typed. */
-export const TECHNOLOGIES = ["NetBird", "Tailscale", "ZeroTier", "WireGuard"];
 const DEFAULT_IFACE = "wt0";
 /** An entry's name is a route name: the API caps it at 120 characters. */
 const ENTRY_NAME_MAX = 120;
@@ -436,8 +435,8 @@ export function MeshJoinModal({ site, mesh, isOpen, onClose }: MeshJoinModalProp
                           key={tech}
                           type="button"
                           onClick={() => setProvider(tech)}
-                          aria-pressed={provider === tech}
-                          className={chipClass({ tone: provider === tech ? "secondary" : "neutral", className: "cursor-pointer hover:border-foreground/20" })}
+                          aria-pressed={isTechnology(provider, tech)}
+                          className={chipClass({ tone: isTechnology(provider, tech) ? "secondary" : "neutral", className: "cursor-pointer hover:border-foreground/20" })}
                         >
                           {tech}
                         </button>
