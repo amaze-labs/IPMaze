@@ -1247,9 +1247,9 @@ def _check_dhcp_dns(v):
     return out
 
 
-DhcpDns = Annotated[List[str], AfterValidator(_check_dhcp_dns)]
-Ipv4Subnet = Annotated[str, _normalized(_normalize_ipv4_subnet, "cidr_invalid")]
-NetworkAddress = Annotated[str, _normalized(_normalize_ip, "ip_format_invalid")]
+DhcpDns = Annotated[List[Annotated[str, schema_doc.IP_ANY]], AfterValidator(_check_dhcp_dns)]
+Ipv4Subnet = Annotated[str, _normalized(_normalize_ipv4_subnet, "cidr_invalid"), schema_doc.IPV4_CIDR]
+NetworkAddress = Annotated[str, _normalized(_normalize_ip, "ip_format_invalid"), schema_doc.IP_ANY]
 # 4095 is reserved by 802.1Q and 4096 doesn't fit the 12-bit VID.
 Vlan = Annotated[int, _within(1, 4094, "vlan_out_of_range")]
 
@@ -1258,7 +1258,7 @@ class NetworkBase(SQLModel):
     subnet: Ipv4Subnet = Field(max_length=SUBNET_MAX)
     # The server default mirrors the #343 migration, which adds the column
     # under existing rows.
-    kind: str = Field(
+    kind: Annotated[str, enum_of(NETWORK_KINDS)] = Field(
         default=NETWORK_KIND_SITE, max_length=8,
         sa_column_kwargs={"server_default": NETWORK_KIND_SITE},
     )
@@ -1619,7 +1619,7 @@ class InterfaceUpdate(SQLModel):
 # IP, Proxmox HA cluster endpoint, anycast services, etc.
 # =====================================================================
 
-Ipv4 = Annotated[str, _normalized(_normalize_ipv4, "ipv4_invalid")]
+Ipv4 = Annotated[str, _normalized(_normalize_ipv4, "ipv4_invalid"), schema_doc.IPV4]
 
 
 class VipBase(SQLModel):

@@ -47,6 +47,7 @@ CLOSED_SETS = [
     *[(s, "role", m.ALLOWED_PORT_ROLES) for s in ("AppliancePortCreate", "AppliancePortUpdate")],
     *[(s, "mode", m.ALLOWED_BOND_MODES) for s in ("BondCreate", "BondUpdate")],
     *[(s, "color", m.SITE_COLORS) for s in ("SiteCreate", "SiteUpdate")],
+    ("NetworkCreate", "kind", m.NETWORK_KINDS),
 ]
 
 
@@ -54,6 +55,36 @@ CLOSED_SETS = [
 def test_a_closed_set_is_the_validators_own(schemas, schema, prop, allowed):
     documented = _string_branch(schemas[schema]["properties"][prop])["enum"]
     assert set(documented) == set(allowed)
+
+
+# (schema, property): an address field, documented by a format or a pattern.
+ADDRESSES = [
+    *[(s, f) for s in ("SiteCreate", "SiteUpdate") for f in ("public_subnet",)],
+    ("SitePublicIpUpdate", "public_ip"), ("AgentReport", "public_ip"),
+    *[(s, f) for s in ("SiteVpnCreate", "SiteVpnUpdate") for f in ("ip_a", "ip_b")],
+    *[(s, f) for s in ("NetworkCreate", "NetworkUpdate")
+      for f in ("subnet", "gateway", "dhcp_start", "dhcp_end")],
+    ("IpReservationCreate", "ip"),
+]
+
+
+def _address_doc(prop: dict) -> dict:
+    """The string branch of an address field — not its "blank = none" one."""
+    blank = (schema_doc.BLANK, schema_doc.EMPTY)
+    branches = [b for b in prop.get("anyOf", [prop]) if b.get("type") == "string" and b not in blank]
+    assert len(branches) == 1, prop
+    return branches[0]
+
+
+@pytest.mark.parametrize("schema,prop", ADDRESSES, ids=lambda v: v)
+def test_an_address_says_its_format(schemas, schema, prop):
+    doc = _address_doc(schemas[schema]["properties"][prop])
+    assert {"format", "pattern", "anyOf"} & doc.keys(), doc
+
+
+def test_the_dns_servers_are_addresses(schemas):
+    dns = schemas["NetworkCreate"]["properties"]["dhcp_dns"]["anyOf"][0]["items"]
+    assert dns["anyOf"] == [{"format": "ipv4"}, {"format": "ipv6"}]
 
 
 def test_the_workspace_header_is_a_uuid(app):
