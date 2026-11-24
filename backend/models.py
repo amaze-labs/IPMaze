@@ -1310,18 +1310,7 @@ class NetworkBase(SQLModel):
 
     @model_validator(mode="after")
     def _validate_coherence(self):
-        net = ip_network(self.subnet, strict=False)
-        if (self.dhcp_start is None) != (self.dhcp_end is None):
-            raise invalid("dhcp_range_incomplete")
-        if self.dhcp_start and self.dhcp_end:
-            start_ip = ip_address(self.dhcp_start)
-            end_ip = ip_address(self.dhcp_end)
-            if start_ip > end_ip:
-                raise invalid("dhcp_range_reversed")
-            if start_ip not in net or end_ip not in net:
-                raise invalid("dhcp_range_outside_subnet")
-        if self.gateway and ip_address(self.gateway) not in net:
-            raise invalid("gateway_outside_subnet")
+        assert_network_coherent(self.subnet, self.dhcp_start, self.dhcp_end, self.gateway)
         return self
 
 
@@ -3206,18 +3195,22 @@ def assert_network_coherent(
     dhcp_end: Optional[str],
     gateway: Optional[str],
 ) -> None:
-    """Re-run cross-field consistency checks on already-validated values.
-    Used by routers after merging a partial update into an existing record."""
+    """A network's cross-field rules, ONE copy: the create model's validator
+    and the update route (after merging a partial update into the record).
+
+    Containment comes before order: an address of the other IP version is
+    simply outside, while ordering it against one of the subnet's raises
+    TypeError — a 500 instead of the 422 (#424)."""
     net = ip_network(subnet, strict=False)
     if (dhcp_start is None) != (dhcp_end is None):
         raise invalid("dhcp_range_incomplete")
     if dhcp_start and dhcp_end:
         start_ip = ip_address(dhcp_start)
         end_ip = ip_address(dhcp_end)
-        if start_ip > end_ip:
-            raise invalid("dhcp_range_reversed")
         if start_ip not in net or end_ip not in net:
             raise invalid("dhcp_range_outside_subnet")
+        if start_ip > end_ip:
+            raise invalid("dhcp_range_reversed")
     if gateway and ip_address(gateway) not in net:
         raise invalid("gateway_outside_subnet")
 
