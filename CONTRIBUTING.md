@@ -3,6 +3,9 @@
 Thanks for wanting to help. IPMaze is a small project maintained in spare
 time; these few rules keep it that way.
 
+Everyone taking part — issues, pull requests, discussions, reviews — follows
+the [code of conduct](CODE_OF_CONDUCT.md).
+
 ## Before writing code
 
 **Open an issue first** — a [bug report or a feature request](https://github.com/amaze-labs/IPMaze/issues/new/choose) —
