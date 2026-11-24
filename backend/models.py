@@ -2702,7 +2702,9 @@ class AppliancePortRead(AppliancePortBase):
 
 
 class AppliancePortUpdate(SQLModel):
-    number: Optional[int] = None
+    # The create's bounds (#431): a number outside them was stored, and the
+    # appliance could no longer be read (AppliancePortRead refused it).
+    number: Optional[int] = Field(default=None, ge=0, le=65535)
     label: Optional[str] = Field(default=None, max_length=NAME_MAX)
     speed: Optional[PortSpeed] = Field(default=None, max_length=10)
     media: Optional[PortMedia] = Field(default=None, max_length=10)

@@ -187,3 +187,15 @@ def test_create_read_list_and_update_return_the_external_tag(api, site):
 def test_a_manual_appliance_has_no_external_tag(api, site):
     a = api.appliance(site["id"])
     assert a["external_source"] is None and a["external_id"] is None
+
+
+@pytest.mark.parametrize("number", [-31279, -1, 65536])
+def test_a_port_update_keeps_the_number_in_range(api, site, number):
+    """#431: an out-of-range number was stored, and the appliance could no
+    longer be read. It is a 422 like on create, and nothing changes."""
+    sw = api.appliance(site["id"], name="sw1", kind="switch", ports=2)
+    port = api.c.get(f"/api/appliances/{sw['id']}/ports").json()[0]
+    r = api.c.put(f"/api/appliances/{sw['id']}/ports/{port['id']}", json={"number": number})
+    assert r.status_code == 422, r.text
+    assert api.c.get(f"/api/appliances/{sw['id']}").status_code == 200
+    assert api.c.get(f"/api/appliances/{sw['id']}/ports").json()[0]["number"] == port["number"]
