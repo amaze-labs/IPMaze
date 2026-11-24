@@ -123,7 +123,7 @@ def _mine_live(session: Session, invitation_id: UUID, user_id: UUID) -> TenantIn
     inv = session.get(TenantInvitation, invitation_id)
     if (
         inv is None
-        or inv.invitee_user_id != user_id
+        or invitations.bound_user_id(inv) != user_id
         or invitations._aware(inv.expires_at) <= _now()
     ):
         raise api_error(_NOT_FOUND)
@@ -149,6 +149,8 @@ def list_my_invitations(
         .join(User, User.id == TenantInvitation.invited_by_user_id, isouter=True)
         .where(
             TenantInvitation.invitee_user_id == user_data["user_id"],
+            # An email invitation is its link only (#410): never in-app.
+            ~TenantInvitation.identifier.contains("@"),
             TenantInvitation.expires_at > _now(),
         )
         .order_by(TenantInvitation.created_at.desc())
@@ -188,7 +190,7 @@ def lookup_link(
         email=inv.email,
         expires_at=inv.expires_at,
         can_register=invitations.can_register(session, inv),
-        bound=inv.invitee_user_id is not None,
+        bound=invitations.bound_user_id(inv) is not None,
     )
 
 
@@ -201,7 +203,8 @@ def accept_link(
 ):
     enforce(invitation_token_limiter, f"invite-link:ip:{client_ip(request)}")
     inv = _by_token(session, payload.token)
-    if inv.invitee_user_id is not None and inv.invitee_user_id != user_data["user_id"]:
+    bound = invitations.bound_user_id(inv)
+    if bound is not None and bound != user_data["user_id"]:
         raise api_error("invitation_for_another_account")
     return _accept(session, request, inv, user_data["user_id"], user_data["username"])
 

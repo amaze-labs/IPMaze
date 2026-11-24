@@ -389,7 +389,8 @@ def create_invitation(
             tenant_name=tenant.name,
             role=payload.role,
             link=link,
-            has_account=invitee is not None or not resolution.signup_allowed,
+            has_account=invitee is not None,
+            can_sign_up=resolution.signup_allowed,
         )
         background.add_task(mailer.send, resolution.email, subject, body)
     _audit_tenant_event(

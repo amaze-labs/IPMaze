@@ -390,5 +390,6 @@
   "host_runs_vms": "Des VM tournent sur {{hostname}} : déplacez-les vers un autre nœud avant de le rendre virtuel",
   "bond_member_host_fixed": "Cette interface fait partie d'un bond et reste sur l'hôte du bond : retirez-la d'abord du bond",
   "account_sign_in_browser_only": "Changer le mot de passe ou se déconnecter partout nécessite une session du navigateur, pas un jeton d'API",
-  "session_cookie_ambiguous": "Deux cookies de session ont été envoyés ; reconnecte-toi"
+  "session_cookie_ambiguous": "Deux cookies de session ont été envoyés ; reconnecte-toi",
+  "invitation_email_needs_mail": "Les invitations par e-mail nécessitent l'envoi d'e-mails ; invite plutôt le compte par son nom d'utilisateur"
 }

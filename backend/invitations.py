@@ -3,6 +3,12 @@
 What the admin typed is resolved server-side and never reported back, so
 the create answer is the same whether or not an account matched. The token
 in the emailed link is stored as a SHA-256 hash only.
+
+An invitation typed as an EMAIL is never bound to an account (#410): a
+profile email is nobody's proof of a mailbox — anyone can register with, or
+change to, someone else's address. The emailed link is the only key, so an
+email invitation needs mail; a USERNAME invitation is bound to that account
+and shows in its app.
 """
 
 from __future__ import annotations
@@ -14,9 +20,9 @@ from dataclasses import dataclass
 from typing import Optional
 from uuid import UUID
 
-from sqlalchemy import func
 from sqlmodel import Session, select
 
+from api_errors import api_error
 from dependencies import auth_config
 from models import TenantInvitation, User, normalize_email_address
 
@@ -41,7 +47,13 @@ class Resolution:
 
 def resolve(session: Session, identifier: str, smtp: bool) -> Resolution:
     """What a typed identifier means. ``email`` is where the link goes:
-    None when SMTP is off or there is nothing to send to."""
+    None when SMTP is off or there is nothing to send to.
+
+    An email is never looked up among the accounts (#410): the link goes to
+    the address, unbound, and whoever opens it — signed in, or signing up
+    through it in local mode — joins. Without mail there is no link, so an
+    email invitation is a 422 (invite by username): an answer that depends
+    on the configuration only, never on which accounts exist."""
     ident = (identifier or "").strip()[:_MAX_IDENTIFIER]
     if "@" in ident:
         try:
@@ -50,19 +62,11 @@ def resolve(session: Session, identifier: str, smtp: bool) -> Resolution:
             normalized = None
         if not normalized:
             return Resolution(None, None, False)
-        users = session.exec(
-            select(User).where(func.lower(User.email) == normalized)
-        ).all()
-        email = normalized if smtp else None
-        if len(users) == 1:
-            return Resolution(users[0], email, False)
-        if users:
-            return Resolution(None, email, False)
-        if auth_config.mode == "oidc":
-            # With SSO only people who already have an account can be
-            # invited: nothing is sent, the row just expires.
-            return Resolution(None, None, False)
-        return Resolution(None, email, True)
+        if not smtp:
+            raise api_error("invitation_email_needs_mail")
+        # In local mode the link may also create the account; with SSO an
+        # account comes from the provider, so the link only joins one.
+        return Resolution(None, normalized, auth_config.mode == "local")
     user = session.exec(select(User).where(User.username == ident)).first() if ident else None
     if user is None:
         return Resolution(None, None, False)
@@ -75,6 +79,21 @@ def resolve(session: Session, identifier: str, smtp: bool) -> Resolution:
             # and never a 500 — that would tell the admin it exists.
             email = None
     return Resolution(user, email or None, False)
+
+
+def is_email_invitation(inv: TenantInvitation) -> bool:
+    """Typed as an email — the same test `resolve` makes."""
+    return "@" in (inv.identifier or "")
+
+
+def bound_user_id(inv: TenantInvitation) -> Optional[UUID]:
+    """The account this invitation is for, or None when its link is the
+    only key. An EMAIL invitation is never bound (#410), including a row
+    bound by profile email before the fix — gone within its 7-day TTL, so
+    no migration rewrites them."""
+    if is_email_invitation(inv):
+        return None
+    return inv.invitee_user_id
 
 
 def _aware(value: dt.datetime) -> dt.datetime:
@@ -104,13 +123,11 @@ def live_by_token(
 
 def can_register(session: Session, inv: TenantInvitation) -> bool:
     """The link may create an account only for a sign-up invitation, in
-    local auth mode, while nobody has taken that address meanwhile."""
-    if not inv.signup_allowed or auth_config.mode != "local" or not inv.email:
-        return False
-    taken = session.exec(
-        select(User.id).where(func.lower(User.email) == inv.email)
-    ).first()
-    return taken is None
+    local auth mode. Not refused because some account already carries the
+    address (#410): profile emails are unverified, and a squatter must not
+    be able to keep the address's owner from signing up through the link
+    that proves it."""
+    return bool(inv.signup_allowed and auth_config.mode == "local" and inv.email)
 
 
 def email_text(
@@ -120,13 +137,17 @@ def email_text(
     role: str,
     link: str,
     has_account: bool,
+    can_sign_up: bool = False,
 ) -> tuple[str, str]:
+    """`has_account`: the invitation is bound to an account (a username
+    invitation). An email invitation never says whether the address has
+    one (#410): `can_sign_up` offers both ways."""
     subject = f'You\'re invited to "{tenant_name}" on IPMaze'
     first = f'{inviter or "Someone"} invited you to the workspace "{tenant_name}" on IPMaze as {role}.'
-    if has_account:
+    if has_account or not can_sign_up:
         action = "Open this link to accept or decline:"
     else:
-        action = "Open this link to create your account and join:"
+        action = "Open this link to sign in and join, or to create your account:"
     body = (
         f"{first}\n\n{action}\n{link}\n\n"
         "It expires in 7 days. If you weren't expecting it, ignore this email."

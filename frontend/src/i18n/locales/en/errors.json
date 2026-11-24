@@ -171,6 +171,7 @@
   "inventory_label_not_found": "Label '{{label}}' not found",
   "invitation_already_member": "Already a member of this workspace",
   "invitation_cannot_register": "This invitation can't create an account",
+  "invitation_email_needs_mail": "Email invitations need email sending; invite the account by username instead",
   "invitation_for_another_account": "This invitation is for another account",
   "invitation_identifier_blank": "identifier must not be blank",
   "invitation_invalid": "This invitation is invalid or has expired.",
