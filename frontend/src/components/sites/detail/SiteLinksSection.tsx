@@ -315,7 +315,8 @@ export function MeshRouters({ mesh }: { mesh: Pick<SiteMesh, "routers"> }) {
       {mesh.routers.map((r) => (
         <Link
           key={r.member_id}
-          to={`/hosts/${r.host_id}`}
+          // A host, or the appliance running the VPN server (#401).
+          to={r.appliance_id ? `/appliances/${r.appliance_id}` : `/hosts/${r.host_id}`}
           className={cn(mono, "text-link hover:underline underline-offset-2 break-all")}
         >
           {[r.hostname, r.interface_label, r.ip].filter(Boolean).join(" · ")}

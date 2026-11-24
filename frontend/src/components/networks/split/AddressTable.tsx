@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Bookmark, Cable, Cpu, HardDrive, Router, Waypoints, type LucideIcon } from "lucide-react";
+import { Bookmark, Cable, Cpu, HardDrive, Router, Smartphone, Waypoints, type LucideIcon } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import type { AddressKind, Network, NetworkAddress } from "@/api/schemas";
@@ -42,6 +42,9 @@ const KIND_META: Record<AddressKind, { className: string }> = {
   // Kept for later (#246): not an owner either, so neutral like reserved —
   // dashed, because nothing is there yet.
   reservation: { className: "border-dashed border-default-400/70 bg-transparent text-default-500" },
+  // A mesh member with no host (#401): a node on the range like a host's
+  // interface, so the host green, dashed — it has no host page.
+  member: { className: "border-dashed border-success/45 bg-success/5 text-success-fg" },
 };
 
 /** The kind's label ("Host", "Reserved", …). */
@@ -63,6 +66,7 @@ export const KIND_FILL: Record<AddressKind | "dhcp" | "pool" | "free", string> =
   reserved: "bg-default-400 dark:bg-default-400/55",
   // A reservation is hollow and dashed: the place is taken, nothing is in it.
   reservation: "bg-default-400/15 outline-1 -outline-offset-1 outline-dashed outline-default-400",
+  member: "bg-success/60",
   dhcp: "bg-secondary",
   pool: "bg-secondary/45 dark:bg-secondary/30",
   free: "bg-content3",
@@ -90,6 +94,7 @@ export function KindChips({ row }: { row: NetworkAddress }) {
 /** Icon for the owner of an address. */
 export function ownerIcon(row: NetworkAddress): LucideIcon {
   if (row.kind === "reservation") return Bookmark;
+  if (row.kind === "member") return row.appliance_id ? Router : Smartphone;
   if (row.kind === "vip") return Waypoints;
   if (row.kind === "appliance" || row.kind === "gateway") return Router;
   return row.host_kind === "virtual" ? Cpu : HardDrive;

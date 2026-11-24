@@ -4,10 +4,20 @@ import { QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/re
 
 import { ApiError } from "@/api/client";
 import { useTranslation } from "react-i18next";
-import type { HostOverview, MeshEntryIn, MeshRouterIn, Network, NetworkAddress, Overlay, Site, SiteMesh } from "@/api/schemas";
+import type {
+  MeshEntryIn,
+  MeshRouterIn,
+  Network,
+  NetworkAddress,
+  Overlay,
+  OverlayTopology,
+  Site,
+  SiteMesh,
+} from "@/api/schemas";
 import { createOverlay, listOverlays, putMeshSite, updateOverlay } from "@/api/endpoints/overlays";
 import { getNextIp, listNetworks } from "@/api/endpoints/networks";
 import { listHostsOverview } from "@/api/endpoints/hosts";
+import { listAppliances } from "@/api/endpoints/appliances";
 import { getSiteOverview, siteOverviewKey } from "@/api/endpoints/sites";
 import { locale } from "@/i18n";
 import { isTechnology, TECHNOLOGIES } from "@/lib/meshTechnologies";
@@ -16,6 +26,7 @@ import { intToIp, ipToInt, parseSubnet } from "@/lib/subnet";
 import { chipClass } from "@/components/common/Chip";
 import { EntityMultiPicker } from "@/components/common/EntityMultiPicker";
 import { IpHint } from "@/components/networks/IpHint";
+import { MeshTopologySelect } from "@/components/networks/MeshTopologySelect";
 import { Button } from "@/components/ui/Button";
 import { SelectInput, SelectItem, TextInput } from "@/components/ui/fields";
 import { Modal, ModalBody, ModalError, ModalFooter, ModalHeader, ModalSection } from "@/components/ui/Modal";
@@ -45,8 +56,16 @@ const IPV4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/;
 const isIpv4 = (s: string) => IPV4.test(s) && !Number.isNaN(ipToInt(s));
 const isCidr = (s: string) => parseSubnet(s) !== null;
 
-/** A new peer's interface on the mesh network, still to be created. */
+/** A new peer's interface on the mesh network, still to be created — or,
+ *  for an appliance (#401), only its address (`name` unused). */
 type NewIface = { name: string; ip: string };
+/** A routing peer of the dialog, keyed `h:<host id>` or `a:<appliance id>`:
+ *  a host gets an interface on the mesh, an appliance just an address. */
+type Peer = { key: string; kind: "host" | "appliance"; id: string; name: string; description: string | null };
+const hostKey = (id: string) => `h:${id}`;
+const applianceKey = (id: string) => `a:${id}`;
+const isApplianceKey = (key: string) => key.startsWith("a:");
+const idOf = (key: string) => key.slice(2);
 type Entry = { key: number; name: string; subnet: string };
 /** A peer's interface already on the mesh network: shown, never re-created. */
 type OnMesh = { id: string; label: string | null; ip: string | null };
@@ -74,9 +93,11 @@ function freeFrom(ip: string, subnet: string | null | undefined, taken: Set<stri
 /**
  * Join a mesh from a site, or edit the site's part of one (#343): the mesh
  * (a manual one in scope, or a new one with its name, technology and
- * range), the site's routing peers — each with its interface on the mesh
+ * range), the site's routing peers — a host with its interface on the mesh
  * network, the existing one when the host has it, else a new `wt0` with an
- * address from next-ip — and the entries the site exposes on it.
+ * address from next-ip; or an appliance at the site (#401: the router
+ * running the VPN server) with its address on the mesh — and the entries
+ * the site exposes on it.
  *
  * Save writes the overlay first when it has to (a new mesh, a range for one
  * without it), then the site's part in ONE `PUT`. An API error is a toast
@@ -84,13 +105,14 @@ function freeFrom(ip: string, subnet: string | null | undefined, taken: Set<stri
  * on it, so the retry doesn't create a second one.
  */
 export function MeshJoinModal({ site, mesh, isOpen, onClose }: MeshJoinModalProps) {
-  const { t } = useTranslation(["sites", "common"]);
+  const { t } = useTranslation(["sites", "common", "appliances"]);
   const queryClient = useQueryClient();
   const isEdit = !!mesh;
 
   const overlaysQ = useQuery({ queryKey: ["overlays"], queryFn: listOverlays, enabled: isOpen });
   const networksQ = useQuery({ queryKey: ["networks"], queryFn: listNetworks, enabled: isOpen });
   const hostsQ = useQuery({ queryKey: ["hosts", "overview"], queryFn: listHostsOverview, enabled: isOpen });
+  const appliancesQ = useQuery({ queryKey: ["appliances"], queryFn: listAppliances, enabled: isOpen });
   // The site page's own cache: which meshes the site is already in.
   const overviewQ = useQuery({
     queryKey: siteOverviewKey(site.id),
@@ -102,7 +124,8 @@ export function MeshJoinModal({ site, mesh, isOpen, onClose }: MeshJoinModalProp
   const [name, setName] = useState("");
   const [provider, setProvider] = useState("");
   const [range, setRange] = useState("");
-  const [hostIds, setHostIds] = useState<string[]>([]);
+  const [topology, setTopology] = useState<OverlayTopology>("mesh");
+  const [peerKeys, setPeerKeys] = useState<string[]>([]);
   const [newIfaces, setNewIfaces] = useState<Record<string, NewIface>>({});
   const [entries, setEntries] = useState<Entry[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -131,16 +154,24 @@ export function MeshJoinModal({ site, mesh, isOpen, onClose }: MeshJoinModalProp
     setName("");
     setProvider("");
     setRange("");
+    setTopology("mesh");
     setNewIfaces({});
     if (closing) {
       setChoice("");
-      setHostIds([]);
+      setPeerKeys([]);
       setEntries([]);
       setError(null);
       return;
     }
     setChoice(mesh?.overlay_id ?? "");
-    setHostIds(mesh?.routers.map((r) => r.host_id) ?? []);
+    const routers = mesh?.routers ?? [];
+    setPeerKeys(routers.map((r) => (r.appliance_id ? applianceKey(r.appliance_id) : hostKey(r.host_id!))));
+    // An appliance's address is its member's: edited in place, never re-created.
+    setNewIfaces(
+      Object.fromEntries(
+        routers.filter((r) => r.appliance_id).map((r) => [applianceKey(r.appliance_id!), { name: "", ip: r.ip ?? "" }])
+      )
+    );
     setEntries(
       (mesh?.entries ?? []).flatMap((e) =>
         e.subnets.map((s) => ({ key: entryKey.current++, name: e.name ?? "", subnet: s }))
@@ -181,10 +212,38 @@ export function MeshJoinModal({ site, mesh, isOpen, onClose }: MeshJoinModalProp
     [hostsQ.data, site.id]
   );
   const hostById = useMemo(() => new Map((hostsQ.data ?? []).map((h) => [h.id, h])), [hostsQ.data]);
+  const siteAppliances = useMemo(
+    () =>
+      (appliancesQ.data ?? [])
+        .filter((a) => a.site_id === site.id)
+        .sort((a, b) => a.name.localeCompare(b.name, locale(), { numeric: true })),
+    [appliancesQ.data, site.id]
+  );
+  const peers = useMemo<Peer[]>(
+    () => [
+      ...siteHosts.map((h) => ({ key: hostKey(h.id), kind: "host" as const, id: h.id, name: h.hostname, description: h.description ?? null })),
+      ...siteAppliances.map((a) => ({
+        key: applianceKey(a.id),
+        kind: "appliance" as const,
+        id: a.id,
+        name: a.name,
+        description: [t(`appliances:kind.${a.kind}`), a.model].filter(Boolean).join(" · "),
+      })),
+    ],
+    [siteHosts, siteAppliances, t]
+  );
+  const peerByKey = useMemo(() => new Map(peers.map((p) => [p.key, p])), [peers]);
+  /** A peer's name: the lists, else (Edit, lists not loaded) the row. */
+  const peerName = (key: string) =>
+    peerByKey.get(key)?.name ??
+    mesh?.routers.find((r) => (r.appliance_id ? applianceKey(r.appliance_id) : hostKey(r.host_id!)) === key)?.hostname ??
+    "—";
 
-  /** The host's interface already on the mesh network, if it has one. */
-  const onMesh = (hostId: string): OnMesh | null => {
-    if (!meshNetId) return null;
+  /** The host's interface already on the mesh network, if it has one. An
+   *  appliance has none: its address is edited in its row. */
+  const onMesh = (key: string): OnMesh | null => {
+    if (!meshNetId || isApplianceKey(key)) return null;
+    const hostId = idOf(key);
     if (mesh && mesh.overlay_id === choice) {
       const r = mesh.routers.find((x) => x.host_id === hostId && x.interface_id);
       if (r?.interface_id) return { id: r.interface_id, label: r.interface_label, ip: r.ip };
@@ -203,25 +262,25 @@ export function MeshJoinModal({ site, mesh, isOpen, onClose }: MeshJoinModalProp
     meta: { errorToast: false }, // its 409 IS the "range full" hint under the row (#287)
     mutationFn: (netId: string) => getNextIp(netId),
   });
-  const prefill = async (hostId: string, netId: string, subnet: string) => {
+  const prefill = async (key: string, netId: string, subnet: string) => {
     let ip: string;
     try {
       ip = (await nextIp.mutateAsync(netId)).ip;
     } catch (err) {
-      if (err instanceof ApiError && err.status === 409) setFullIds((prev) => ({ ...prev, [hostId]: true }));
+      if (err instanceof ApiError && err.status === 409) setFullIds((prev) => ({ ...prev, [key]: true }));
       return;
     }
     const used = queryClient.getQueryData<NetworkAddress[]>(["networks", netId, "addresses"]) ?? [];
     setNewIfaces((prev) => {
-      const row = prev[hostId] ?? { name: DEFAULT_IFACE, ip: "" };
+      const row = prev[key] ?? { name: DEFAULT_IFACE, ip: "" };
       if (row.ip) return prev;
       const taken = new Set([...Object.values(prev).map((r) => r.ip.trim()), ...used.map((u) => u.ip)]);
       const free = freeFrom(ip, subnet, taken);
       if (!free) {
-        setFullIds((f) => ({ ...f, [hostId]: true }));
+        setFullIds((f) => ({ ...f, [key]: true }));
         return prev;
       }
-      return { ...prev, [hostId]: { ...row, ip: free } };
+      return { ...prev, [key]: { ...row, ip: free } };
     });
   };
 
@@ -230,7 +289,7 @@ export function MeshJoinModal({ site, mesh, isOpen, onClose }: MeshJoinModalProp
   // before it, a host already on the mesh would look like a new row.
   useEffect(() => {
     if (!isOpen || !meshNetId || !meshSubnet || !hostsQ.data) return;
-    const todo = hostIds.filter(
+    const todo = peerKeys.filter(
       (id) => !onMesh(id) && !newIfaces[id]?.ip && asked.current.get(id) !== meshNetId
     );
     if (todo.length === 0) return;
@@ -240,7 +299,7 @@ export function MeshJoinModal({ site, mesh, isOpen, onClose }: MeshJoinModalProp
     })();
     // newIfaces is read, not watched: a row the user clears stays blank.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isOpen, meshNetId, meshSubnet, hostIds, hostsQ.data]);
+  }, [isOpen, meshNetId, meshSubnet, peerKeys, hostsQ.data]);
 
   // Another mesh picked: the new rows' addresses belonged to the old one.
   const onChoiceChange = (next: string) => {
@@ -253,17 +312,17 @@ export function MeshJoinModal({ site, mesh, isOpen, onClose }: MeshJoinModalProp
   // ---- save ---------------------------------------------------------------
   const save = useMutation({
     mutationFn: async (input: {
-      routers: { hostId: string; existing: OnMesh | null; iface: NewIface }[];
+      routers: { key: string; existing: OnMesh | null; iface: NewIface }[];
       entries: MeshEntryIn[];
     }): Promise<boolean> => {
       let target: Target;
       if (isNew) {
-        const made = await createOverlay({ name: name.trim(), provider: provider.trim(), subnet: range.trim() });
+        const made = await createOverlay({ name: name.trim(), provider: provider.trim(), topology, subnet: range.trim() });
         target = made;
         // Kept whatever follows: the dialog stays on it, a retry reuses it.
         setCreated(made);
         // Save fills the blank rows itself below: the prefill effect must not race it.
-        for (const r of input.routers) if (made.network_id) asked.current.set(r.hostId, made.network_id);
+        for (const r of input.routers) if (made.network_id) asked.current.set(r.key, made.network_id);
         setChoice(made.id);
         void queryClient.invalidateQueries({ queryKey: ["overlays"] });
         void queryClient.invalidateQueries({ queryKey: ["networks"] });
@@ -271,7 +330,7 @@ export function MeshJoinModal({ site, mesh, isOpen, onClose }: MeshJoinModalProp
         target = overlay!; // onSave checked it
         if (!target.network_id) {
           target = await updateOverlay(target.id, { subnet: range.trim() });
-          for (const r of input.routers) if (target.network_id) asked.current.set(r.hostId, target.network_id);
+          for (const r of input.routers) if (target.network_id) asked.current.set(r.key, target.network_id);
           void queryClient.invalidateQueries({ queryKey: ["overlays"] });
           void queryClient.invalidateQueries({ queryKey: ["networks"] });
         }
@@ -283,7 +342,7 @@ export function MeshJoinModal({ site, mesh, isOpen, onClose }: MeshJoinModalProp
       const routers: MeshRouterIn[] = [];
       for (const r of input.routers) {
         if (r.existing) {
-          routers.push({ host_id: r.hostId, interface_id: r.existing.id });
+          routers.push({ host_id: idOf(r.key), interface_id: r.existing.id });
           continue;
         }
         let ip = r.iface.ip;
@@ -300,9 +359,13 @@ export function MeshJoinModal({ site, mesh, isOpen, onClose }: MeshJoinModalProp
           }
           ip = free;
           taken.add(ip);
-          setIface(r.hostId, { ip });
+          setIface(r.key, { ip });
         }
-        routers.push({ host_id: r.hostId, interface: { name: r.iface.name, ip } });
+        routers.push(
+          isApplianceKey(r.key)
+            ? { appliance_id: idOf(r.key), ip }
+            : { host_id: idOf(r.key), interface: { name: r.iface.name, ip } }
+        );
       }
       await putMeshSite(target.id, site.id, { routers, entries: input.entries });
       return true;
@@ -323,16 +386,16 @@ export function MeshJoinModal({ site, mesh, isOpen, onClose }: MeshJoinModalProp
       if (!range.trim()) return setError(t("mesh.dialog.errors.range"));
       if (!isCidr(range.trim())) return setError(t("mesh.dialog.errors.badRange"));
     }
-    const routers = hostIds.map((hostId) => {
-      const iface = newIfaces[hostId] ?? { name: DEFAULT_IFACE, ip: "" };
-      return { hostId, existing: onMesh(hostId), iface: { name: iface.name.trim(), ip: iface.ip.trim() } };
+    const routers = peerKeys.map((key) => {
+      const iface = newIfaces[key] ?? { name: DEFAULT_IFACE, ip: "" };
+      return { key, existing: onMesh(key), iface: { name: iface.name.trim(), ip: iface.ip.trim() } };
     });
     const ips = new Set<string>();
     for (const r of routers) {
       if (r.existing) continue;
-      if (!r.iface.name) return setError(t("mesh.dialog.errors.ifaceName"));
+      if (!r.iface.name && !isApplianceKey(r.key)) return setError(t("mesh.dialog.errors.ifaceName"));
       // next-ip already said the range is full for this row: no point asking again.
-      if (!r.iface.ip && fullIds[r.hostId]) return setError(t("mesh.dialog.errors.rangeFull"));
+      if (!r.iface.ip && fullIds[r.key]) return setError(t("mesh.dialog.errors.rangeFull"));
       if (r.iface.ip) {
         if (!isIpv4(r.iface.ip)) return setError(t("mesh.dialog.errors.badIp", { ip: r.iface.ip }));
         if (ips.has(r.iface.ip)) return setError(t("mesh.dialog.errors.duplicateIp", { ip: r.iface.ip }));
@@ -354,8 +417,8 @@ export function MeshJoinModal({ site, mesh, isOpen, onClose }: MeshJoinModalProp
     save.mutate({ routers, entries: out });
   };
 
-  const setIface = (hostId: string, patch: Partial<NewIface>) =>
-    setNewIfaces((prev) => ({ ...prev, [hostId]: { ...(prev[hostId] ?? { name: DEFAULT_IFACE, ip: "" }), ...patch } }));
+  const setIface = (key: string, patch: Partial<NewIface>) =>
+    setNewIfaces((prev) => ({ ...prev, [key]: { ...(prev[key] ?? { name: DEFAULT_IFACE, ip: "" }), ...patch } }));
   const addEntry = (name = "", subnet = "") =>
     setEntries((prev) => [...prev, { key: entryKey.current++, name, subnet }]);
   const listed = new Set(entries.map((e) => e.subnet.trim()));
@@ -445,6 +508,7 @@ export function MeshJoinModal({ site, mesh, isOpen, onClose }: MeshJoinModalProp
                   </div>
                 </div>
               )}
+              {isNew && <MeshTopologySelect value={topology} onChange={setTopology} />}
               {needsRange && (
                 <TextInput
                   label={t("mesh.dialog.range")}
@@ -459,60 +523,74 @@ export function MeshJoinModal({ site, mesh, isOpen, onClose }: MeshJoinModalProp
               )}
             </ModalSection>
 
-            <ModalSection title={t("mesh.dialog.sections.peers")} right={<span className={`${mono} text-xs text-default-400`}>{hostIds.length}</span>}>
-              <EntityMultiPicker<HostOverview>
-                items={siteHosts}
-                selectedIds={hostIds}
-                onChange={setHostIds}
-                getKey={(h) => h.id}
-                searchText={(h) => `${h.hostname} ${h.description ?? ""}`}
-                getTitle={(h) => <span className="font-mono">{h.hostname}</span>}
-                getDescription={(h) => h.description}
-                renderChip={(h) => h.hostname}
+            <ModalSection title={t("mesh.dialog.sections.peers")} right={<span className={`${mono} text-xs text-default-400`}>{peerKeys.length}</span>}>
+              <EntityMultiPicker<Peer>
+                items={peers}
+                selectedIds={peerKeys}
+                onChange={setPeerKeys}
+                getKey={(p) => p.key}
+                searchText={(p) => `${p.name} ${p.description ?? ""}`}
+                getTitle={(p) => <span className="font-mono">{p.name}</span>}
+                getDescription={(p) => p.description}
+                renderChip={(p) => p.name}
+                chipTone={(p) => (p.kind === "appliance" ? "appliance" : "neutral")}
                 ariaLabel={t("mesh.dialog.peersPick", { site: site.name })}
                 placeholder={t("mesh.dialog.peersPick", { site: site.name })}
                 emptyPlaceholder={t("mesh.dialog.peersEmpty")}
               />
-              {hostIds.length > 0 && (
+              {peerKeys.length > 0 && (
                 <ul className="flex flex-col gap-2">
-                  {hostIds.map((hostId) => {
-                    const host = hostById.get(hostId);
-                    const existing = onMesh(hostId);
-                    const iface = newIfaces[hostId] ?? { name: DEFAULT_IFACE, ip: "" };
+                  {peerKeys.map((key) => {
+                    const existing = onMesh(key);
+                    const appliance = isApplianceKey(key);
+                    const iface = newIfaces[key] ?? { name: DEFAULT_IFACE, ip: "" };
+                    const memberId = appliance
+                      ? mesh?.routers.find((r) => r.appliance_id === idOf(key))?.member_id
+                      : undefined;
+                    const ipField = (
+                      <div className={appliance ? "min-w-0 sm:col-span-2" : "min-w-0"}>
+                        <TextInput
+                          aria-label={appliance ? t("mesh.dialog.applianceIp") : t("mesh.dialog.ip")}
+                          placeholder={meshNet ? t("mesh.dialog.ip") : t("mesh.dialog.ipAuto")}
+                          value={iface.ip}
+                          onValueChange={(v) => setIface(key, { ip: v })}
+                          inputClassName="font-mono placeholder:font-sans"
+                          autoCapitalize="off"
+                          spellCheck="false"
+                        />
+                        <IpHint ip={iface.ip} network={meshNet} role="interface" self={{ memberId }} />
+                        {!iface.ip && fullIds[key] && (
+                          <p role="status" className="mt-1 pl-1 text-xs text-warning">{t("mesh.dialog.rangeFullHint")}</p>
+                        )}
+                      </div>
+                    );
                     return (
-                      <li key={hostId} className="grid gap-2 rounded-xl border border-foreground/[0.06] bg-content1 p-2.5 sm:grid-cols-[9rem_6rem_minmax(0,1fr)] sm:items-start">
-                        <span className={`${mono} truncate pt-0.5 text-sm sm:pt-2.5`}>{host?.hostname ?? "—"}</span>
+                      <li key={key} className="grid gap-2 rounded-xl border border-foreground/[0.06] bg-content1 p-2.5 sm:grid-cols-[9rem_6rem_minmax(0,1fr)] sm:items-start">
+                        <span
+                          className={`${mono} truncate pt-0.5 text-sm sm:pt-2.5 ${appliance ? "text-appliance-fg" : ""}`}
+                          title={appliance ? t("mesh.dialog.applianceTag") : undefined}
+                        >
+                          {peerName(key)}
+                        </span>
                         {existing ? (
                           <p className="text-sm sm:col-span-2 sm:pt-2.5">
                             <span className={mono}>{[existing.label, existing.ip].filter(Boolean).join(" · ")}</span>
                             <span className="text-default-400"> · {t("mesh.dialog.onMesh")}</span>
                           </p>
+                        ) : appliance ? (
+                          ipField
                         ) : (
                           <>
                             <TextInput
                               aria-label={t("mesh.dialog.interface")}
                               placeholder={t("mesh.dialog.interface")}
                               value={iface.name}
-                              onValueChange={(v) => setIface(hostId, { name: v })}
+                              onValueChange={(v) => setIface(key, { name: v })}
                               inputClassName="font-mono"
                               autoCapitalize="off"
                               spellCheck="false"
                             />
-                            <div className="min-w-0">
-                              <TextInput
-                                aria-label={t("mesh.dialog.ip")}
-                                placeholder={meshNet ? t("mesh.dialog.ip") : t("mesh.dialog.ipAuto")}
-                                value={iface.ip}
-                                onValueChange={(v) => setIface(hostId, { ip: v })}
-                                inputClassName="font-mono placeholder:font-sans"
-                                autoCapitalize="off"
-                                spellCheck="false"
-                              />
-                              <IpHint ip={iface.ip} network={meshNet} role="interface" />
-                              {!iface.ip && fullIds[hostId] && (
-                                <p role="status" className="mt-1 pl-1 text-xs text-warning">{t("mesh.dialog.rangeFullHint")}</p>
-                              )}
-                            </div>
+                            {ipField}
                           </>
                         )}
                       </li>

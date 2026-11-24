@@ -17,7 +17,10 @@ import { Button } from "@/components/ui/Button";
 import { locale } from "@/i18n";
 import { siteLabel } from "@/lib/siteEmoji";
 
+import { topologyLabel } from "@/components/networks/MeshTopologySelect";
+
 import AddressMap from "./AddressMap";
+import { MeshMembersSection, MeshRoutesSection } from "./MeshSections";
 import AddressTable from "./AddressTable";
 import { useAddressBlock } from "./useAddressBlock";
 
@@ -41,7 +44,8 @@ export interface MeshDetailPaneProps {
  * A mesh VPN shown whole (#343), in place of the network detail when the
  * selected network is a mesh range: the mesh (name, technology, range,
  * description), every site on it with its routing peers and what it
- * exposes (`GET /api/overlays/{id}/sites`), then the range's addresses.
+ * exposes (`GET /api/overlays/{id}/sites`), its members and routes
+ * (#401), then the range's addresses.
  * No utilization or facts: a mesh counts in no site's numbers. Edit and
  * Delete exist only for a manual mesh; an integration's reads `SyncGlyph`.
  */
@@ -120,6 +124,7 @@ function MeshDetail({
             <div className="mt-1.5 flex items-center gap-2 flex-wrap text-[13px] text-default-400">
               {/* Display only: the provider is a free string, nothing branches on it. */}
               {owner && <Chip tone="muted">{owner.provider}</Chip>}
+              {owner && <Chip tone="muted">{topologyLabel(owner.topology)}</Chip>}
               <CopyableValue
                 value={network.subnet}
                 kind="CIDR"
@@ -191,6 +196,10 @@ function MeshDetail({
           </ul>
         )}
       </section>
+
+      {/* Its nodes and routes (#401): edited here on a manual mesh. */}
+      {owner && <MeshMembersSection overlay={owner} network={network} addresses={addresses} canWrite={canWrite} />}
+      {owner && <MeshRoutesSection overlay={owner} sites={sites} canWrite={canWrite} />}
 
       {/* The range's addresses: the map draws nothing above a /16. */}
       <section className="px-4 md:px-6 py-5 border-b border-foreground/[0.06]">

@@ -349,8 +349,8 @@
       "range": "Bereich",
       "rangePlaceholder": "100.64.0.0/10",
       "rangeMissing": "Dieses Mesh hat noch keinen Bereich. Gib ihm einen: seine Routing-Peers beziehen ihre Adressen daraus.",
-      "peersPick": "Host von {{site}} hinzufügen",
-      "peersEmpty": "An diesem Standort noch kein Host",
+      "peersPick": "Host oder Netzwerkgerät von {{site}} hinzufügen",
+      "peersEmpty": "Noch kein Host oder Netzwerkgerät an diesem Standort",
       "interface": "Schnittstelle",
       "ip": "Mesh-Adresse",
       "ipAuto": "wird beim Speichern vergeben",
@@ -376,7 +376,16 @@
         "rangeFull": "Im Bereich des Meshs ist keine Adresse mehr frei.",
         "entriesNeedPeer": "Wähle mindestens einen Routing-Peer, um Einträge freizugeben."
       },
-      "rangeFullHint": "Keine Adresse mehr im Bereich des Meshs: gib eine ein oder erweitere den Bereich."
+      "rangeFullHint": "Keine Adresse mehr im Bereich des Meshs: gib eine ein oder erweitere den Bereich.",
+      "applianceIp": "Adresse im Mesh",
+      "applianceTag": "Ein Netzwerkgerät: nur seine Adresse im Mesh, keine Schnittstelle"
+    },
+    "topology": {
+      "label": "Topologie",
+      "mesh": "Mesh",
+      "meshHint": "Jeder Peer erreicht die anderen direkt",
+      "hub_spoke": "Hub and Spoke",
+      "hub_spokeHint": "Peers erreichen sich über einen Hub"
     }
   },
   "uplinks": {

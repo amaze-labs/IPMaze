@@ -20,7 +20,8 @@
     "host": "Host",
     "vip": "VIP",
     "appliance": "Appliance",
-    "reservation": "Reservation"
+    "reservation": "Reservation",
+    "member": "Mesh member"
   },
   "page": {
     "loadError": "Couldn't load networks",
@@ -74,7 +75,8 @@
     "gatewayInterface": "the gateway — an interface can't take it",
     "gateway": "the gateway",
     "inPool": "inside the DHCP pool ({{start}} – {{end}}): the DHCP server may lease it",
-    "free": "free"
+    "free": "free",
+    "usedByMember": "used by mesh member {{name}}"
   },
   "detail": {
     "select": "Select a network",
@@ -234,6 +236,54 @@
       "description_one": "Its range and the {{count}} peer interface on it go with it.",
       "description_other": "Its range and the {{count}} peer interfaces on it go with it.",
       "confirm": "Delete mesh"
+    },
+    "members": {
+      "title": "Members",
+      "add": "Add member",
+      "loading": "Loading members…",
+      "none": "No member yet. Routing peers come from a site's mesh dialog; add laptops and phones here.",
+      "router": "router",
+      "editAria": "Edit {{name}}",
+      "deleteAria": "Delete {{name}}",
+      "deleteTitle": "Delete member",
+      "deleteDescription": "{{name}} leaves the mesh, with its address on it.",
+      "deleteRouter": "{{name}} routes for a site: its routes go with it. To take a site off the mesh, leave it from the site instead.",
+      "kinds": {
+        "server": "Server",
+        "user_device": "User device",
+        "unknown": "Unknown"
+      },
+      "addTitle": "Add member",
+      "editTitle": "Edit member",
+      "section": "Member",
+      "namePlaceholder": "laptop-04",
+      "kind": "Kind",
+      "host": "Host",
+      "hostPlaceholder": "A host of the inventory (optional)",
+      "address": "Address on the mesh",
+      "addressNoRange": "The mesh has no range: the address is only noted.",
+      "addressOnHost": "Its address is the host's interface on the mesh.",
+      "rangeFull": "No free address left in the range.",
+      "errors": {
+        "name": "Give the member a name.",
+        "badIp": "{{ip}} is not an IPv4 address."
+      }
+    },
+    "routes": {
+      "title": "Routes",
+      "metricShort": "metric {{metric}}",
+      "nat": "NAT",
+      "disabled": "disabled",
+      "editAria": "Edit the route to {{subnet}} through {{router}}",
+      "editTitle": "Edit route",
+      "section": "Route",
+      "metric": "Metric",
+      "metricHint": "Lower wins between the routers of one entry.",
+      "masquerade": "Masquerade (NAT)",
+      "enabled": "In use",
+      "errors": {
+        "metric": "The metric is a whole number from {{min}} to {{max}}."
+      }
     }
   }
 }

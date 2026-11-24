@@ -360,8 +360,8 @@
       "range": "Intervallo",
       "rangePlaceholder": "100.64.0.0/10",
       "rangeMissing": "Questa mesh non ha ancora un intervallo. Assegnagliene uno: i suoi peer di routing prendono da lì i loro indirizzi.",
-      "peersPick": "Aggiungi un host di {{site}}",
-      "peersEmpty": "Ancora nessun host in questo sito",
+      "peersPick": "Aggiungi un host o un apparato di {{site}}",
+      "peersEmpty": "Nessun host o apparato in questo sito",
       "interface": "Interfaccia",
       "ip": "Indirizzo mesh",
       "ipAuto": "assegnato al salvataggio",
@@ -387,7 +387,16 @@
         "rangeFull": "L'intervallo della mesh non ha più indirizzi liberi.",
         "entriesNeedPeer": "Scegli almeno un peer di routing per esporre delle voci."
       },
-      "rangeFullHint": "Nessun indirizzo libero nell'intervallo della mesh: scrivine uno o allarga l'intervallo."
+      "rangeFullHint": "Nessun indirizzo libero nell'intervallo della mesh: scrivine uno o allarga l'intervallo.",
+      "applianceIp": "Indirizzo nella mesh",
+      "applianceTag": "Un apparato: solo il suo indirizzo nella mesh, nessuna interfaccia"
+    },
+    "topology": {
+      "label": "Topologia",
+      "mesh": "Mesh",
+      "meshHint": "Ogni peer raggiunge gli altri direttamente",
+      "hub_spoke": "Hub and spoke",
+      "hub_spokeHint": "I peer si raggiungono passando da un hub"
     }
   },
   "uplinks": {

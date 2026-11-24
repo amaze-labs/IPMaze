@@ -484,6 +484,7 @@ export default function AddressMap({
             </span>
             <LegendDot className={KIND_FILL.reserved} label={t("kinds.reserved")} />
             {addresses.some((a) => a.kind === "reservation") && <LegendDot className={KIND_FILL.reservation} label={t("kinds.reservation")} />}
+            {addresses.some((a) => a.kind === "member") && <LegendDot className={KIND_FILL.member} label={t("kinds.member")} />}
             {hasPool && <LegendDot className={KIND_FILL.pool} label={t("map.dhcpPool")} />}
             <LegendDot className={KIND_FILL.free} label={t("common:states.free")} />
           </div>
