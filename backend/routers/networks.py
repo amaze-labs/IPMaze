@@ -19,6 +19,8 @@ from models import (
     NetworkCreate,
     NetworkRead,
     NetworkUpdate,
+    Overlay,
+    OverlayMember,
     Site,
     Vip,
     Wifi,
@@ -236,6 +238,18 @@ def read_networks_usage(
         select(IpReservation.network_id, IpReservation.ip).where(IpReservation.network_id.in_(ids))
     ).all():
         reserved_ips[nid].add(str(ip_address(ip)))
+    # A hostless mesh member's address (#401) is a node on the mesh, like a
+    # host's interface: it counts with the hosts.
+    for nid, ip in session.exec(
+        select(Overlay.network_id, OverlayMember.overlay_ip)
+        .join(Overlay, Overlay.id == OverlayMember.overlay_id)
+        .where(
+            Overlay.network_id.in_(ids),
+            OverlayMember.host_id.is_(None),
+            OverlayMember.overlay_ip.is_not(None),
+        )
+    ).all():
+        host_ips[nid].add(str(ip_address(ip)))
 
     out: list[NetworkUsage] = []
     for net in networks:
@@ -305,7 +319,11 @@ class AddressRow(BaseModel):
     # Every field is always serialised (no exclude_none): the frontend's zod
     # schema is one object with explicit nulls, whatever the kind.
     ip: str
-    kind: Literal["reserved", "gateway", "host", "vip", "appliance", "reservation"]
+    # `member`: a hostless mesh member (#401) — an appliance (`appliance_id`
+    # set) or a roaming device; `hostname` is the member's name, `label` its
+    # member kind.
+    kind: Literal["reserved", "gateway", "host", "vip", "appliance", "reservation", "member"]
+    member_id: Optional[UUID] = None
     gateway: bool = False
     label: Optional[str] = None
     hostname: Optional[str] = None
@@ -337,7 +355,7 @@ def read_network_addresses(
     inventory, not by prefix length.
 
     Kind priority per address: network/broadcast > interface > VIP >
-    appliance > gateway (the last only when nothing owns the address).
+    appliance > mesh member > gateway (the last only when nothing owns the address).
     Every row at the gateway address carries `gateway: true`."""
     net = scoped_get(session, Network, network_id, ctx, "network_not_found")
     rows: dict[str, AddressRow] = {}
@@ -378,6 +396,21 @@ def read_network_addresses(
         rows.setdefault(ip, AddressRow(
             ip=ip, kind="appliance", hostname=app.name, appliance_id=app.id,
             interface="mgmt", mac=app.management_mac, model=app.model,
+        ))
+
+    for m in session.exec(
+        select(OverlayMember)
+        .join(Overlay, Overlay.id == OverlayMember.overlay_id)
+        .where(
+            Overlay.network_id == net.id,
+            OverlayMember.host_id.is_(None),
+            OverlayMember.overlay_ip.is_not(None),
+        )
+    ).all():
+        ip = str(ip_address(m.overlay_ip))
+        rows.setdefault(ip, AddressRow(
+            ip=ip, kind="member", hostname=m.name, label=m.kind,
+            member_id=m.id, appliance_id=m.appliance_id,
         ))
 
     # A reservation (#246) only where nothing owns the address: an owner

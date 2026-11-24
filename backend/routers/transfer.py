@@ -357,6 +357,8 @@ class OverlayMemberIn(BaseModel):
     overlay_ref: str
     # Null for a personal device that is not in the host inventory.
     host_ref: Optional[str] = None
+    # Or an appliance (#401), never both. Absent in older documents.
+    appliance_ref: Optional[str] = None
     name: str
     kind: Annotated[str, enum_of(_m.ALLOWED_OVERLAY_MEMBER_KINDS)] = "unknown"
     overlay_ip: _Ipv4OrBlank = None
@@ -855,6 +857,7 @@ def export_all(
                 "_ref": overlay_member_ref[m.id],
                 "overlay_ref": overlay_ref[m.overlay_id],
                 "host_ref": host_ref.get(m.host_id) if m.host_id else None,
+                "appliance_ref": appliance_ref.get(m.appliance_id) if m.appliance_id else None,
                 "name": m.name,
                 "kind": m.kind,
                 "overlay_ip": m.overlay_ip,
@@ -1432,6 +1435,16 @@ def import_all(
                 field="host_ref",
                 ref=m.host_ref,
             )
+        if m.appliance_ref is not None:
+            if m.host_ref is not None:
+                raise api_error("member_host_and_appliance")
+            if m.appliance_ref not in {a.ref for a in payload.appliances}:
+                raise api_error(
+                    "import_appliance_ref_not_found",
+                    **_row("overlay_member", m.name),
+                    field="appliance_ref",
+                    ref=m.appliance_ref,
+                )
     for idx, r in enumerate(payload.overlay_routes):
         row = _row("overlay_route", r.subnet, idx)
         if r.overlay_ref not in overlay_refs:
@@ -2410,6 +2423,7 @@ def import_all(
             **owner,
             overlay_id=overlay_uuid[m.overlay_ref],
             host_id=host_uuid[m.host_ref] if m.host_ref else None,
+            appliance_id=appliance_uuid[m.appliance_ref] if m.appliance_ref else None,
             name=m.name,
             kind=m.kind,
             overlay_ip=m.overlay_ip,

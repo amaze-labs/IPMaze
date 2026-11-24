@@ -60,16 +60,33 @@ def test_put_subnet_on_overlay_without_network_creates_it(api):
     assert n["kind"] == "mesh" and n["site_id"] is None
 
 
-def test_put_subnet_with_member_overlay_ip_is_409(api):
+def test_put_subnet_with_host_member_overlay_ip_is_409(api):
     o = _create(api).json()
+    host = api.host("nas")
     r = api.c.post(
         f"/api/overlays/{o['id']}/members",
-        json={"name": "phone", "overlay_ip": "100.64.0.9"},
+        json={"name": "nas", "host_id": host["id"], "overlay_ip": "100.64.0.9"},
     )
     assert r.status_code == 201, r.text
     r = api.c.put(f"/api/overlays/{o['id']}", json={"subnet": "100.64.0.0/10"})
     assert r.status_code == 409, r.text
     assert _code(r) == "overlay_ip_on_members"
+
+
+def test_put_subnet_keeps_a_hostless_member_address_inside(api):
+    """#401: a roaming device keeps its address in overlay_ip on a ranged
+    mesh, so a range that holds it is fine and one that doesn't is 409."""
+    o = _create(api).json()
+    r = api.c.post(
+        f"/api/overlays/{o['id']}/members",
+        json={"name": "phone", "kind": "user_device", "overlay_ip": "100.64.0.9"},
+    )
+    assert r.status_code == 201, r.text
+    r = api.c.put(f"/api/overlays/{o['id']}", json={"subnet": "10.99.0.0/24"})
+    assert r.status_code == 409, r.text
+    assert _code(r) == "mesh_address_outside"
+    r = api.c.put(f"/api/overlays/{o['id']}", json={"subnet": "100.64.0.0/10"})
+    assert r.status_code == 200, r.text
 
 
 def test_move_range_keeps_addresses_inside(api):

@@ -244,11 +244,13 @@ def test_router_member_requires_a_host(api):
 
 
 def test_overlay_ip_rejected_when_the_overlay_owns_a_network(api):
-    """D6: with a Network, the address belongs on an Interface there."""
+    """D6: with a Network, a host member's address belongs on its Interface
+    there. A hostless member keeps it in overlay_ip (#401)."""
     o = _overlay(api, subnet="100.64.0.0/10")
+    host = api.host("nas")
     r = api.c.post(
         f"/api/overlays/{o['id']}/members",
-        json={"name": "nas", "overlay_ip": "100.64.0.1"},
+        json={"name": "nas", "host_id": host["id"], "overlay_ip": "100.64.0.1"},
     )
     assert r.status_code == 422, r.text
 

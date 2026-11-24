@@ -48,6 +48,7 @@ from routers._host_site import derive_host_sites
 from routers._mesh import (
     MeshSiteOut,
     build_mesh_sites,
+    mesh_appliance_sites,
     mesh_interfaces,
     site_excluded_network_ids,
 )
@@ -332,6 +333,10 @@ def read_sites_overview(
         {o.network_id for o in overlays.values() if o.network_id is not None},
         {m.host_id for ms in mesh_members.values() for m in ms if m.host_id is not None},
     )
+    mesh_appliances = mesh_appliance_sites(
+        session, ctx,
+        {m.appliance_id for ms in mesh_members.values() for m in ms if m.appliance_id is not None},
+    )
     target_ids = {s.id for s in targets}
     meshes_by_site: dict[UUID, list[SiteMesh]] = defaultdict(list)
     for o in overlays.values():
@@ -340,7 +345,7 @@ def read_sites_overview(
         for row in build_mesh_sites(
             o, mesh_members[o.id], mesh_routes[o.id], host_site, sites, hosts,
             networks_by_id.get(o.network_id) if o.network_id is not None else None,
-            mesh_ifaces, target_ids,
+            mesh_ifaces, target_ids, mesh_appliances,
         ):
             meshes_by_site[row.site_id].append(SiteMesh(
                 **row.model_dump(),

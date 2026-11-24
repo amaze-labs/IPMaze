@@ -44,6 +44,7 @@ ERRORS: dict[str, tuple[int | None, str]] = {
     "ip_used_by_interface": (409, "IP {ip} is already used by an interface in this network"),
     "ip_used_by_vip": (409, "IP {ip} is already used by a VIP in this network"),
     "ip_used_by_appliance": (409, "IP {ip} is already used by an appliance's management IP in this network"),
+    "ip_used_by_overlay_member": (409, "IP {ip} is already used by a member of this mesh"),
     # ---- routers/reservations.py ------------------------------------------
     "ip_already_reserved": (409, "IP {ip} is already reserved on this network"),
     # ---- routers/vips.py --------------------------------------------------

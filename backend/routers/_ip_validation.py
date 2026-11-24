@@ -26,7 +26,16 @@ from uuid import UUID
 from api_errors import api_error, from_value_error
 from sqlmodel import Session, select
 
-from models import Interface, IpReservation, Network, NetworkAppliance, Vip, assert_ip_in_subnet
+from models import (
+    Interface,
+    IpReservation,
+    Network,
+    NetworkAppliance,
+    Overlay,
+    OverlayMember,
+    Vip,
+    assert_ip_in_subnet,
+)
 
 
 def _reserved_endpoints(subnet: str) -> tuple[str, str] | None:
@@ -190,7 +199,8 @@ class NetworkAllocation:
 
 def load_used_ips(session: Session, network_id: UUID) -> set[str]:
     """Every address claimed on this network by an interface, a VIP, an
-    appliance management IP or a reservation (#246). Keyed on network_id,
+    appliance management IP, a reservation (#246) or a hostless mesh
+    member (#401). Keyed on network_id,
     which the caller has already scope-checked (mirrors
     find_ip_collision_in_network)."""
     used: set[str] = {
@@ -212,6 +222,18 @@ def load_used_ips(session: Session, network_id: UUID) -> set[str]:
     ).all():
         if ip:
             used.add(str(ip_address(ip)))
+    # A hostless mesh member's address (#401): an appliance or a roaming
+    # device on the overlay that owns this network.
+    for ip in session.exec(
+        select(OverlayMember.overlay_ip)
+        .join(Overlay, Overlay.id == OverlayMember.overlay_id)
+        .where(
+            Overlay.network_id == network_id,
+            OverlayMember.host_id.is_(None),
+            OverlayMember.overlay_ip.is_not(None),
+        )
+    ).all():
+        used.add(str(ip_address(ip)))
     return used
 
 

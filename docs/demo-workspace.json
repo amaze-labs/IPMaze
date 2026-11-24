@@ -1,6 +1,6 @@
 {
   "$schema": "ipmaze-export-v1",
-  "exported_at": "2026-11-09T21:07:04.616593Z",
+  "exported_at": "2026-11-24T23:07:52.339555Z",
   "exported_by": "demo",
   "sites": [
     {
@@ -245,6 +245,21 @@
       "_ref": "n_7",
       "subnet": "100.92.0.0/16",
       "description": "Range of mesh mesh",
+      "gateway": null,
+      "dhcp_start": null,
+      "dhcp_end": null,
+      "dhcp_dns": null,
+      "vlan": null,
+      "kind": "mesh",
+      "site_ref": null,
+      "wifi_ref": null,
+      "external_source": null,
+      "external_id": null
+    },
+    {
+      "_ref": "n_8",
+      "subnet": "10.98.0.0/24",
+      "description": "Range of mesh wg-home",
       "gateway": null,
       "dhcp_start": null,
       "dhcp_end": null,
@@ -4657,6 +4672,15 @@
       "description": "Office laptops dial in to srv-office; no range on file, so each member carries its own address",
       "subnet": null,
       "network_ref": null
+    },
+    {
+      "_ref": "o_2",
+      "name": "wg-home",
+      "provider": "wireguard",
+      "topology": "hub_spoke",
+      "description": "WireGuard server on the home router",
+      "subnet": "10.98.0.0/24",
+      "network_ref": "n_8"
     }
   ],
   "overlay_members": [
@@ -4664,6 +4688,7 @@
       "_ref": "om_0",
       "overlay_ref": "o_0",
       "host_ref": "h_0",
+      "appliance_ref": null,
       "name": "pve-01",
       "kind": "server",
       "overlay_ip": null,
@@ -4676,6 +4701,7 @@
       "_ref": "om_1",
       "overlay_ref": "o_0",
       "host_ref": "h_1",
+      "appliance_ref": null,
       "name": "pve-02",
       "kind": "server",
       "overlay_ip": null,
@@ -4688,6 +4714,7 @@
       "_ref": "om_2",
       "overlay_ref": "o_0",
       "host_ref": "h_21",
+      "appliance_ref": null,
       "name": "srv-office",
       "kind": "server",
       "overlay_ip": null,
@@ -4700,6 +4727,7 @@
       "_ref": "om_3",
       "overlay_ref": "o_0",
       "host_ref": "h_28",
+      "appliance_ref": null,
       "name": "db-01",
       "kind": "server",
       "overlay_ip": null,
@@ -4712,6 +4740,7 @@
       "_ref": "om_4",
       "overlay_ref": "o_0",
       "host_ref": "h_15",
+      "appliance_ref": null,
       "name": "laptop",
       "kind": "user_device",
       "overlay_ip": null,
@@ -4724,6 +4753,7 @@
       "_ref": "om_5",
       "overlay_ref": "o_0",
       "host_ref": "h_18",
+      "appliance_ref": null,
       "name": "phone",
       "kind": "user_device",
       "overlay_ip": null,
@@ -4736,6 +4766,7 @@
       "_ref": "om_6",
       "overlay_ref": "o_0",
       "host_ref": null,
+      "appliance_ref": null,
       "name": "old-tablet",
       "kind": "unknown",
       "overlay_ip": null,
@@ -4748,6 +4779,7 @@
       "_ref": "om_7",
       "overlay_ref": "o_1",
       "host_ref": "h_21",
+      "appliance_ref": null,
       "name": "srv-office",
       "kind": "server",
       "overlay_ip": "10.99.0.1",
@@ -4760,6 +4792,7 @@
       "_ref": "om_8",
       "overlay_ref": "o_1",
       "host_ref": "h_112",
+      "appliance_ref": null,
       "name": "laptop-04",
       "kind": "user_device",
       "overlay_ip": "10.99.0.10",
@@ -4772,12 +4805,39 @@
       "_ref": "om_9",
       "overlay_ref": "o_1",
       "host_ref": "h_113",
+      "appliance_ref": null,
       "name": "laptop-05",
       "kind": "user_device",
       "overlay_ip": "10.99.0.11",
       "is_router": false,
       "connected": false,
       "last_seen": "2026-10-30T16:40:00+00:00",
+      "client_version": null
+    },
+    {
+      "_ref": "om_10",
+      "overlay_ref": "o_2",
+      "host_ref": null,
+      "appliance_ref": "ap_0",
+      "name": "gw-home",
+      "kind": "server",
+      "overlay_ip": "10.98.0.1",
+      "is_router": true,
+      "connected": false,
+      "last_seen": null,
+      "client_version": null
+    },
+    {
+      "_ref": "om_11",
+      "overlay_ref": "o_2",
+      "host_ref": null,
+      "appliance_ref": null,
+      "name": "phone-07",
+      "kind": "user_device",
+      "overlay_ip": "10.98.0.20",
+      "is_router": false,
+      "connected": false,
+      "last_seen": null,
       "client_version": null
     }
   ],
@@ -4844,6 +4904,17 @@
       "site_ref": "s_1",
       "network_ref": null,
       "router_member_ref": "om_7",
+      "metric": 9999,
+      "masquerade": true,
+      "enabled": true
+    },
+    {
+      "overlay_ref": "o_2",
+      "subnet": "10.10.10.0/24",
+      "name": "servers",
+      "site_ref": "s_0",
+      "network_ref": "n_0",
+      "router_member_ref": "om_10",
       "metric": 9999,
       "masquerade": true,
       "enabled": true
@@ -6355,8 +6426,8 @@
   ],
   "host_links": [
     {
-      "interface_a_ref": "if_145",
-      "interface_b_ref": "if_144"
+      "interface_a_ref": "if_144",
+      "interface_b_ref": "if_145"
     }
   ],
   "interface_bridges": [

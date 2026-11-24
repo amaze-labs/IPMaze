@@ -111,7 +111,7 @@ def test_put_creates_routers_interfaces_and_routes(api):
     lan_e = next(e for e in out["entries"] if e["name"] == "lan")
     assert lan_e["network_ids"] == [w["lan_a"]["id"]]
     assert out["routers"] == [{
-        "member_id": m["id"], "host_id": w["vpn_a"]["id"], "hostname": "vpn-a",
+        "member_id": m["id"], "host_id": w["vpn_a"]["id"], "appliance_id": None, "hostname": "vpn-a",
         "interface_id": wt0[0]["id"], "interface_label": "wt0", "ip": "100.64.0.11",
     }]
     assert out["peer_site_ids"] == []
