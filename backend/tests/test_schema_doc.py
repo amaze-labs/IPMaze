@@ -52,6 +52,7 @@ CLOSED_SETS = [
     ("NetworkApplianceCreate", "kind", m.ALLOWED_APPLIANCE_KINDS),
     ("PanelBlock", "order", m.ALLOWED_PANEL_ORDERS), ("PanelBlock", "align", m.ALLOWED_PANEL_ALIGNS),
     ("UplinkWrite", "kind", m.ALLOWED_UPLINK_KINDS), ("UplinkWrite", "role", m.ALLOWED_UPLINK_ROLES),
+    ("WifiVaultParams", "kdf", {m.WIFI_VAULT_KDF}),
 ]
 
 
@@ -61,8 +62,9 @@ def test_a_closed_set_is_the_validators_own(schemas, schema, prop, allowed):
     assert set(documented) == set(allowed)
 
 
-# (schema, property): an address field, documented by a format or a pattern.
-ADDRESSES = [
+# (schema, property): an address — or another field with a format —,
+# documented by a format or a pattern.
+FORMATTED = [
     *[(s, f) for s in ("SiteCreate", "SiteUpdate") for f in ("public_subnet",)],
     ("SitePublicIpUpdate", "public_ip"), ("AgentReport", "public_ip"),
     *[(s, f) for s in ("SiteVpnCreate", "SiteVpnUpdate") for f in ("ip_a", "ip_b")],
@@ -73,20 +75,21 @@ ADDRESSES = [
     *[(s, "ip") for s in ("BondCreate", "BondUpdate")],
     *[(s, f) for s in ("NetworkApplianceCreate", "ApplianceUpdate") for f in ("management_ip", "management_mac")],
     ("UplinkWrite", "public_address"),
+    *[(s, "band") for s in ("WifiCreate", "WifiUpdate")], ("WifiVaultParams", "verifier"),
 ]
 
 
-def _address_doc(prop: dict) -> dict:
-    """The string branch of an address field — not its "blank = none" one."""
+def _format_doc(prop: dict) -> dict:
+    """The string branch of a formatted field — not its "blank = none" one."""
     blank = (schema_doc.BLANK, schema_doc.EMPTY)
     branches = [b for b in prop.get("anyOf", [prop]) if b.get("type") == "string" and b not in blank]
     assert len(branches) == 1, prop
     return branches[0]
 
 
-@pytest.mark.parametrize("schema,prop", ADDRESSES, ids=lambda v: v)
-def test_an_address_says_its_format(schemas, schema, prop):
-    doc = _address_doc(schemas[schema]["properties"][prop])
+@pytest.mark.parametrize("schema,prop", FORMATTED, ids=lambda v: v)
+def test_a_formatted_field_says_its_format(schemas, schema, prop):
+    doc = _format_doc(schemas[schema]["properties"][prop])
     assert {"format", "pattern", "anyOf"} & doc.keys(), doc
 
 
@@ -137,13 +140,31 @@ def _mac_samples():
     ]
 
 
+def _band_samples():
+    yield from ["2.4 Ghz", "5 Ghz", "6 Ghz", "2.4 Ghz,5 Ghz", " 2.4 Ghz , 5 Ghz ,6 Ghz", "5 Ghz,5 Ghz", "5Ghz",
+                "5 GHz", "2,4 Ghz", "", ",", "5 Ghz,", ",5 Ghz", "5 Ghz,,6 Ghz", "2.4 Ghz;5 Ghz", "2x4 Ghz",
+                "5 Ghz\t,\t6 Ghz"]
+
+
+def _envelope_samples():
+    iv, body = "A" * 16, "b" * 22
+    yield from [f"ipmzv1:{iv}:{body}", f"ipmzv1:{iv}:{body}-_", f"ipmzv1:{iv[:-1]}:{body}",
+                f"ipmzv1:{iv}:{body[:-1]}", f"ipmzv2:{iv}:{body}", f"ipmzv1:{iv}:{body}=", "ipmzv1:", "plain"]
+
+
+def _verifier(v):
+    m.WifiVaultParams._validate_verifier(v)
+
+
 @pytest.mark.parametrize(
     "pattern,parse,samples",
     [
         (schema_doc.IPV4_CIDR_PATTERN, m._normalize_ipv4_subnet, _cidr_samples),
         (schema_doc.MAC_PATTERN, m._normalize_mac, _mac_samples),
+        (m.WIFI_BAND_PATTERN, m._check_wifi_band, _band_samples),
+        (m._WIFI_SECRET_RE.pattern, _verifier, _envelope_samples),
     ],
-    ids=["ipv4-cidr", "mac"],
+    ids=["ipv4-cidr", "mac", "wifi-band", "wifi-envelope"],
 )
 def test_a_pattern_takes_exactly_what_its_parser_takes(pattern, parse, samples):
     regex = re.compile(pattern)

@@ -1124,16 +1124,22 @@ def _check_wifi_password(v: Optional[str]) -> Optional[str]:
     return v
 
 
+_WIFI_SECRET_DOC = SchemaDoc(
+    pattern=_WIFI_SECRET_RE.pattern, maxLength=WIFI_PASSWORD_STORED_MAX,
+    description="An encrypted envelope, `ipmzv1:<IV>:<ciphertext>` (base64url), made in the browser.",
+)
+
+
 class WifiVaultParams(BaseModel):
     """What a scope's browsers need to derive the key and check it. Bounded
     so a stored vault can't make a client spin (or a weak one be planted by
     a careless script)."""
-    kdf: str = WIFI_VAULT_KDF
+    kdf: Annotated[str, enum_of([WIFI_VAULT_KDF])] = WIFI_VAULT_KDF
     memory_kib: int = PydanticField(ge=19456, le=1048576)
     iterations: int = PydanticField(ge=1, le=10)
     parallelism: int = PydanticField(ge=1, le=4)
     salt: str = PydanticField(pattern=r"^[A-Za-z0-9_-]{22,88}$")
-    verifier: str
+    verifier: Annotated[str, _WIFI_SECRET_DOC]
 
     @field_validator("kdf")
     @classmethod
@@ -1150,6 +1156,13 @@ class WifiVaultParams(BaseModel):
         return _check_wifi_password(v)
 
 
+# `_check_wifi_band`: one band or several, comma-separated, spaces allowed.
+# (Dots escaped by hand: `re.escape` also escapes spaces, which an ECMA-262
+# regex in unicode mode refuses.)
+_BAND = "(" + "|".join(b.replace(".", r"\.") for b in sorted(ALLOWED_BANDS)) + ")"
+WIFI_BAND_PATTERN = rf"^\s*{_BAND}\s*(,\s*{_BAND}\s*)*$"
+
+
 def _check_ssid(v):
     if len(v.encode("utf-8")) > 32:
         raise invalid("ssid_too_long")
@@ -1163,9 +1176,19 @@ def _check_wifi_band(v):
     return v
 
 
-Ssid = Annotated[str, AfterValidator(_check_ssid)]
-WifiBand = Annotated[str, AfterValidator(_check_wifi_band)]
-WifiPassword = Annotated[str, AfterValidator(_check_wifi_password)]
+Ssid = Annotated[str, AfterValidator(_check_ssid), SchemaDoc(description="At most 32 bytes of UTF-8.")]
+WifiBand = Annotated[
+    str, AfterValidator(_check_wifi_band),
+    SchemaDoc(pattern=WIFI_BAND_PATTERN, description="One band or several, comma-separated: `2.4 Ghz, 5 Ghz`."),
+]
+WifiPassword = Annotated[
+    str, AfterValidator(_check_wifi_password),
+    SchemaDoc(description=(
+        f"The password, at most {PASSWORD_MAX} characters — or, when the scope has a Wi-Fi vault, its "
+        "encrypted envelope (`ipmzv1:…`, see `/api/wifi-vault`): with a vault every password is one, "
+        "without one none is."
+    )),
+]
 WifiSecurity = Annotated[str, _one_of(ALLOWED_SECURITY, "wifi_security_invalid")]
 
 
