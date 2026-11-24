@@ -218,10 +218,12 @@
       "addresses": "Adressen",
       "state": "Zustand",
       "actions": "Aktionen",
-      "thisPeer": "Hier ↔ Gegenseite"
+      "thisPeer": "Hier ↔ Gegenseite",
+      "addressesMeshes": "Adressen / Router · freigegeben"
     },
     "kind": {
-      "vpn": "Standort-VPN"
+      "vpn": "Standort-VPN",
+      "mesh": "Mesh"
     },
     "vpnNoState": "Ein Standort-VPN hat in IPMaze keinen Live-Zustand",
     "notTracked": "Zustand nicht erfasst",
@@ -231,7 +233,9 @@
       "degraded": "beeinträchtigt",
       "down": "ausgefallen"
     },
-    "redundant": "redundant"
+    "redundant": "redundant",
+    "join": "Einem Mesh beitreten",
+    "noLinks": "Noch kein Standort-VPN und kein Mesh."
   },
   "livesHere": {
     "title": "Was hier ist",
@@ -314,6 +318,65 @@
       "title": "{{name}} löschen?",
       "description": "Seine Netzwerke, Netzwerkgeräte und Standort-VPNs werden mitgelöscht, ebenso jede Schnittstelle in diesen Netzwerken. Hosts bleiben, ohne diese Adressen. Das kann nicht rückgängig gemacht werden.",
       "confirm": "Standort löschen"
+    }
+  },
+  "mesh": {
+    "routers_one": "{{count}} Router",
+    "routers_other": "{{count}} Router",
+    "routersLabel": "Router",
+    "exposedLabel": "Freigegeben",
+    "noRouter": "kein Routing-Peer",
+    "nothingExposed": "nichts freigegeben",
+    "edit": "Mesh bearbeiten",
+    "leave": "Mesh verlassen",
+    "leaveConfirm": "Verlassen",
+    "leaveTitle": "<mono>{{mesh}}</mono> verlassen?",
+    "leaveDescription": "{{site}} routet nicht mehr darüber. Seine Peers behalten ihre Schnittstellen <mono>{{iface}}</mono>.",
+    "leaveDescriptionNoIface": "{{site}} routet nicht mehr darüber. Seine Peers behalten ihre Mesh-Schnittstellen.",
+    "dialog": {
+      "joinTitle": "Einem Mesh beitreten",
+      "editTitle": "Mesh bearbeiten",
+      "sections": {
+        "mesh": "Mesh",
+        "peers": "Routing-Peers",
+        "exposed": "Freigegeben"
+      },
+      "pick": "Mesh",
+      "pickPlaceholder": "Mesh wählen",
+      "newMesh": "Neues Mesh",
+      "technology": "Technologie",
+      "technologyPlaceholder": "NetBird, WireGuard…",
+      "range": "Bereich",
+      "rangePlaceholder": "100.64.0.0/10",
+      "rangeMissing": "Dieses Mesh hat noch keinen Bereich. Gib ihm einen: seine Routing-Peers beziehen ihre Adressen daraus.",
+      "peersPick": "Host von {{site}} hinzufügen",
+      "peersEmpty": "An diesem Standort noch kein Host",
+      "interface": "Schnittstelle",
+      "ip": "Mesh-Adresse",
+      "ipAuto": "wird beim Speichern vergeben",
+      "onMesh": "bereits im Mesh",
+      "entryName": "Name",
+      "entryNamePlaceholder": "lan, k3s api…",
+      "entryCidr": "CIDR",
+      "addEntry": "Eintrag hinzufügen",
+      "removeEntry": "Eintrag entfernen",
+      "siteNetworks": "Netzwerke dieses Standorts",
+      "nothingYet": "Noch nichts freigegeben.",
+      "errors": {
+        "pickMesh": "Wähle ein Mesh oder erstelle ein neues.",
+        "name": "Gib dem Mesh einen Namen.",
+        "technology": "Gib an, auf welcher Technologie das Mesh läuft.",
+        "range": "Gib dem Mesh einen Bereich, z. B. 100.64.0.0/10.",
+        "badRange": "Der Bereich muss ein CIDR sein, z. B. 100.64.0.0/10.",
+        "ifaceName": "Jeder neue Peer braucht einen Schnittstellennamen.",
+        "badIp": "{{ip}} ist keine IPv4-Adresse.",
+        "badCidr": "{{cidr}} ist kein CIDR.",
+        "duplicateCidr": "{{cidr}} ist doppelt aufgeführt.",
+        "duplicateIp": "{{ip}} ist zwei Peers zugewiesen.",
+        "rangeFull": "Im Bereich des Meshs ist keine Adresse mehr frei.",
+        "entriesNeedPeer": "Wähle mindestens einen Routing-Peer, um Einträge freizugeben."
+      },
+      "rangeFullHint": "Keine Adresse mehr im Bereich des Meshs: gib eine ein oder erweitere den Bereich."
     }
   },
   "uplinks": {

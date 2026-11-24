@@ -1,5 +1,7 @@
 {
   "vlan": "VLAN {{vlan}}",
+  "mesh": "mesh",
+  "meshOf": "mesh · {{name}}",
   "optional": "(opcional)",
   "listLabel": "Lista de redes",
   "pills": {
@@ -224,6 +226,25 @@
     "inside_many": "{{count}} dentro",
     "filterSite": "Filtrar por sitio",
     "allSites": "Todos los sitios",
-    "sortAria": "Ordenar redes"
+    "sortAria": "Ordenar redes",
+    "meshGroup": "Mesh",
+    "meshSummary_one": "{{count}} mesh",
+    "meshSummary_many": "{{count}} mesh",
+    "meshSummary_other": "{{count}} mesh"
+  },
+  "meshPane": {
+    "edit": "Editar mesh",
+    "editTitle": "Editar mesh",
+    "rangeHint": "Al mover el rango se conservan todas las direcciones que contiene: se rechaza la que quedaría fuera.",
+    "sites": "Sitios",
+    "loadingSites": "Cargando sitios…",
+    "noSites": "Aún no hay ningún sitio en esta mesh.",
+    "delete": {
+      "title": "¿Eliminar <mono>{{mesh}}</mono>?",
+      "description_one": "Su rango y la {{count}} interfaz de par que hay en él se van con ella.",
+      "description_many": "Su rango y las {{count}} interfaces de par que hay en él se van con ella.",
+      "description_other": "Su rango y las {{count}} interfaces de par que hay en él se van con ella.",
+      "confirm": "Eliminar mesh"
+    }
   }
 }

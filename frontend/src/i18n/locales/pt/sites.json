@@ -222,10 +222,12 @@
       "addresses": "Endereços",
       "state": "Estado",
       "actions": "Ações",
-      "thisPeer": "Este ↔ par"
+      "thisPeer": "Este ↔ par",
+      "addressesMeshes": "Endereços / roteadores · expostas"
     },
     "kind": {
-      "vpn": "VPN entre sites"
+      "vpn": "VPN entre sites",
+      "mesh": "Mesh"
     },
     "vpnNoState": "Uma VPN entre sites não tem estado ao vivo no IPMaze",
     "notTracked": "estado não monitorado",
@@ -235,7 +237,9 @@
       "degraded": "degradado",
       "down": "inativo"
     },
-    "redundant": "redundante"
+    "redundant": "redundante",
+    "join": "Entrar em uma mesh",
+    "noLinks": "Nenhuma VPN entre sites nem mesh ainda."
   },
   "livesHere": {
     "title": "O que há aqui",
@@ -324,6 +328,66 @@
       "title": "Excluir {{name}}?",
       "description": "As redes, os equipamentos e as VPNs entre sites dele vão junto, assim como toda interface nessas redes. Os hosts ficam, sem esses endereços. Isto não pode ser desfeito.",
       "confirm": "Excluir site"
+    }
+  },
+  "mesh": {
+    "routers_one": "{{count}} roteador",
+    "routers_many": "{{count}} roteadores",
+    "routers_other": "{{count}} roteadores",
+    "routersLabel": "Roteadores",
+    "exposedLabel": "Expostas",
+    "noRouter": "nenhum par de roteamento",
+    "nothingExposed": "nada exposto",
+    "edit": "Editar mesh",
+    "leave": "Sair da mesh",
+    "leaveConfirm": "Sair",
+    "leaveTitle": "Sair de <mono>{{mesh}}</mono>?",
+    "leaveDescription": "{{site}} deixa de rotear nela. Os pares dele mantêm as interfaces <mono>{{iface}}</mono>.",
+    "leaveDescriptionNoIface": "{{site}} deixa de rotear nela. Os pares dele mantêm as interfaces de mesh.",
+    "dialog": {
+      "joinTitle": "Entrar em uma mesh",
+      "editTitle": "Editar mesh",
+      "sections": {
+        "mesh": "Mesh",
+        "peers": "Pares de roteamento",
+        "exposed": "Expostas"
+      },
+      "pick": "Mesh",
+      "pickPlaceholder": "Escolha uma mesh",
+      "newMesh": "Nova mesh",
+      "technology": "Tecnologia",
+      "technologyPlaceholder": "NetBird, WireGuard…",
+      "range": "Faixa",
+      "rangePlaceholder": "100.64.0.0/10",
+      "rangeMissing": "Esta mesh ainda não tem faixa. Defina uma: os pares de roteamento pegam os endereços dela.",
+      "peersPick": "Adicionar um host de {{site}}",
+      "peersEmpty": "Nenhum host neste site ainda",
+      "interface": "Interface",
+      "ip": "Endereço na mesh",
+      "ipAuto": "atribuído ao salvar",
+      "onMesh": "já está na mesh",
+      "entryName": "Nome",
+      "entryNamePlaceholder": "lan, k3s api…",
+      "entryCidr": "CIDR",
+      "addEntry": "Adicionar uma entrada",
+      "removeEntry": "Remover entrada",
+      "siteNetworks": "Redes deste site",
+      "nothingYet": "Nada exposto ainda.",
+      "errors": {
+        "pickMesh": "Escolha uma mesh ou crie uma nova.",
+        "name": "Dê um nome à mesh.",
+        "technology": "Informe em qual tecnologia a mesh roda.",
+        "range": "Defina uma faixa para a mesh, p. ex. 100.64.0.0/10.",
+        "badRange": "A faixa deve ser um CIDR, p. ex. 100.64.0.0/10.",
+        "ifaceName": "Todo par novo precisa de um nome de interface.",
+        "badIp": "{{ip}} não é um endereço IPv4.",
+        "badCidr": "{{cidr}} não é um CIDR.",
+        "duplicateCidr": "{{cidr}} aparece duas vezes.",
+        "duplicateIp": "{{ip}} foi dado a dois pares.",
+        "rangeFull": "A faixa da mesh não tem mais endereço livre.",
+        "entriesNeedPeer": "Escolha pelo menos um par de roteamento para expor entradas."
+      },
+      "rangeFullHint": "Não há mais endereço na faixa da mesh: digite um ou amplie a faixa."
     }
   },
   "uplinks": {

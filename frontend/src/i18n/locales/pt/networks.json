@@ -1,5 +1,7 @@
 {
   "vlan": "VLAN {{vlan}}",
+  "mesh": "mesh",
+  "meshOf": "mesh · {{name}}",
   "optional": "(opcional)",
   "listLabel": "Lista de redes",
   "pills": {
@@ -224,6 +226,25 @@
     "inside_other": "{{count}} dentro",
     "filterSite": "Filtrar por site",
     "allSites": "Todos os sites",
-    "sortAria": "Ordenar redes"
+    "sortAria": "Ordenar redes",
+    "meshGroup": "Mesh",
+    "meshSummary_one": "{{count}} mesh",
+    "meshSummary_many": "{{count}} meshes",
+    "meshSummary_other": "{{count}} meshes"
+  },
+  "meshPane": {
+    "edit": "Editar mesh",
+    "editTitle": "Editar mesh",
+    "rangeHint": "Mover a faixa mantém todos os endereços nela: um que ficaria fora é recusado.",
+    "sites": "Sites",
+    "loadingSites": "Carregando sites…",
+    "noSites": "Nenhum site está nesta mesh ainda.",
+    "delete": {
+      "title": "Excluir <mono>{{mesh}}</mono>?",
+      "description_one": "A faixa dela e a {{count}} interface de par nela serão excluídas junto.",
+      "description_many": "A faixa dela e as {{count}} interfaces de par nela serão excluídas junto.",
+      "description_other": "A faixa dela e as {{count}} interfaces de par nela serão excluídas junto.",
+      "confirm": "Excluir mesh"
+    }
   }
 }

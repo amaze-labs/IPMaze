@@ -65,6 +65,11 @@ Use these renderings everywhere. "as is" = never translated.
 | not recorded | non registrato | nicht erfasst | non renseigné | no registrado | não registrado |
 | management IP | IP di gestione | Management-IP | IP d'administration | IP de gestión | IP de gerenciamento |
 | site VPN | VPN tra siti | Standort-VPN | VPN inter-sites | VPN entre sitios | VPN entre sites |
+| mesh (an overlay VPN; plural) | mesh, f. (mesh) | Mesh, n. (Meshes) | mesh, m. (meshs) | mesh, f. (mesh) | mesh, f. (meshes) |
+| routing peer | peer di routing | Routing-Peer | pair de routage | par de enrutamiento | par de roteamento |
+| range (a mesh's CIDR) | intervallo | Bereich | plage | rango | faixa |
+| exposed (an entry a mesh advertises) | esposta | freigegeben | exposé | expuesta | exposta |
+| entry (named exposed CIDR) | voce | Eintrag | entrée | entrada | entrada |
 | sign in / sign out | accedi / esci | anmelden / abmelden | se connecter / se déconnecter | iniciar sesión / cerrar sesión | entrar / sair |
 | settings | impostazioni | Einstellungen | paramètres | ajustes | configurações |
 | backup / restore | backup / ripristino | Backup / Wiederherstellung | sauvegarde / restauration | copia de seguridad / restauración | backup / restauração |

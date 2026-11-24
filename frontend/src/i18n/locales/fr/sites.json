@@ -222,10 +222,12 @@
       "addresses": "Adresses",
       "state": "État",
       "actions": "Actions",
-      "thisPeer": "Ici ↔ pair"
+      "thisPeer": "Ici ↔ pair",
+      "addressesMeshes": "Adresses / routeurs · exposées"
     },
     "kind": {
-      "vpn": "VPN inter-sites"
+      "vpn": "VPN inter-sites",
+      "mesh": "Mesh"
     },
     "vpnNoState": "Un VPN inter-sites n'a pas d'état en direct dans IPMaze",
     "notTracked": "état non suivi",
@@ -235,7 +237,9 @@
       "degraded": "dégradé",
       "down": "inactif"
     },
-    "redundant": "redondant"
+    "redundant": "redondant",
+    "join": "Rejoindre un mesh",
+    "noLinks": "Aucun VPN inter-sites ni mesh pour l'instant."
   },
   "livesHere": {
     "title": "Ce qui se trouve ici",
@@ -324,6 +328,66 @@
       "title": "Supprimer {{name}} ?",
       "description": "Ses réseaux, équipements et VPN inter-sites disparaissent avec lui, ainsi que chaque interface sur ces réseaux. Les hôtes restent, sans ces adresses. C'est irréversible.",
       "confirm": "Supprimer le site"
+    }
+  },
+  "mesh": {
+    "routers_one": "{{count}} routeur",
+    "routers_many": "{{count}} routeurs",
+    "routers_other": "{{count}} routeurs",
+    "routersLabel": "Routeurs",
+    "exposedLabel": "Exposées",
+    "noRouter": "aucun pair de routage",
+    "nothingExposed": "rien d'exposé",
+    "edit": "Modifier le mesh",
+    "leave": "Quitter le mesh",
+    "leaveConfirm": "Quitter",
+    "leaveTitle": "Quitter <mono>{{mesh}}</mono> ?",
+    "leaveDescription": "{{site}} cesse d'y router. Ses pairs gardent leurs interfaces <mono>{{iface}}</mono>.",
+    "leaveDescriptionNoIface": "{{site}} cesse d'y router. Ses pairs gardent leurs interfaces de mesh.",
+    "dialog": {
+      "joinTitle": "Rejoindre un mesh",
+      "editTitle": "Modifier le mesh",
+      "sections": {
+        "mesh": "Mesh",
+        "peers": "Pairs de routage",
+        "exposed": "Exposées"
+      },
+      "pick": "Mesh",
+      "pickPlaceholder": "Choisir un mesh",
+      "newMesh": "Nouveau mesh",
+      "technology": "Technologie",
+      "technologyPlaceholder": "NetBird, WireGuard…",
+      "range": "Plage",
+      "rangePlaceholder": "100.64.0.0/10",
+      "rangeMissing": "Ce mesh n'a pas encore de plage. Donne-lui-en une : ses pairs de routage y prennent leurs adresses.",
+      "peersPick": "Ajouter un hôte de {{site}}",
+      "peersEmpty": "Aucun hôte sur ce site pour l'instant",
+      "interface": "Interface",
+      "ip": "Adresse du mesh",
+      "ipAuto": "attribuée à l'enregistrement",
+      "onMesh": "déjà sur le mesh",
+      "entryName": "Nom",
+      "entryNamePlaceholder": "lan, k3s api…",
+      "entryCidr": "CIDR",
+      "addEntry": "Ajouter une entrée",
+      "removeEntry": "Retirer l'entrée",
+      "siteNetworks": "Réseaux de ce site",
+      "nothingYet": "Rien d'exposé pour l'instant.",
+      "errors": {
+        "pickMesh": "Choisis un mesh ou crées-en un nouveau.",
+        "name": "Donne un nom au mesh.",
+        "technology": "Indique la technologie sur laquelle tourne le mesh.",
+        "range": "Donne une plage au mesh, par ex. 100.64.0.0/10.",
+        "badRange": "La plage doit être un CIDR, par ex. 100.64.0.0/10.",
+        "ifaceName": "Chaque nouveau pair a besoin d'un nom d'interface.",
+        "badIp": "{{ip}} n'est pas une adresse IPv4.",
+        "badCidr": "{{cidr}} n'est pas un CIDR.",
+        "duplicateCidr": "{{cidr}} est listé deux fois.",
+        "duplicateIp": "{{ip}} est donnée à deux pairs.",
+        "rangeFull": "La plage du mesh n'a plus d'adresse libre.",
+        "entriesNeedPeer": "Choisis au moins un pair de routage pour exposer des entrées."
+      },
+      "rangeFullHint": "Plus d'adresse dans la plage du mesh : saisis-en une, ou élargis la plage."
     }
   },
   "uplinks": {

@@ -1,5 +1,7 @@
 {
   "vlan": "VLAN {{vlan}}",
+  "mesh": "Mesh",
+  "meshOf": "Mesh · {{name}}",
   "optional": "(optional)",
   "listLabel": "Netzwerkliste",
   "pills": {
@@ -215,6 +217,23 @@
     "inside_other": "{{count}} darin",
     "filterSite": "Nach Standort filtern",
     "allSites": "Alle Standorte",
-    "sortAria": "Netzwerke sortieren"
+    "sortAria": "Netzwerke sortieren",
+    "meshGroup": "Mesh",
+    "meshSummary_one": "{{count}} Mesh",
+    "meshSummary_other": "{{count}} Meshes"
+  },
+  "meshPane": {
+    "edit": "Mesh bearbeiten",
+    "editTitle": "Mesh bearbeiten",
+    "rangeHint": "Beim Verschieben des Bereichs bleibt jede Adresse darin erhalten: eine, die außerhalb läge, wird abgelehnt.",
+    "sites": "Standorte",
+    "loadingSites": "Standorte werden geladen…",
+    "noSites": "Noch kein Standort in diesem Mesh.",
+    "delete": {
+      "title": "<mono>{{mesh}}</mono> löschen?",
+      "description_one": "Sein Bereich und die {{count}} Peer-Schnittstelle darin werden mitgelöscht.",
+      "description_other": "Sein Bereich und die {{count}} Peer-Schnittstellen darin werden mitgelöscht.",
+      "confirm": "Mesh löschen"
+    }
   }
 }

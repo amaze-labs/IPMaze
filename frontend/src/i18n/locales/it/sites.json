@@ -222,10 +222,12 @@
       "addresses": "Indirizzi",
       "state": "Stato",
       "actions": "Azioni",
-      "thisPeer": "Questo ↔ remoto"
+      "thisPeer": "Questo ↔ remoto",
+      "addressesMeshes": "Indirizzi / router · esposte"
     },
     "kind": {
-      "vpn": "VPN tra siti"
+      "vpn": "VPN tra siti",
+      "mesh": "Mesh"
     },
     "vpnNoState": "In IPMaze una VPN tra siti non ha uno stato in tempo reale",
     "notTracked": "stato non monitorato",
@@ -235,7 +237,9 @@
       "degraded": "degradato",
       "down": "down"
     },
-    "redundant": "ridondante"
+    "redundant": "ridondante",
+    "join": "Entra in una mesh",
+    "noLinks": "Ancora nessuna VPN tra siti né mesh."
   },
   "livesHere": {
     "title": "Cosa c'è qui",
@@ -324,6 +328,66 @@
       "title": "Eliminare {{name}}?",
       "description": "Con il sito se ne vanno le sue reti, gli apparati e le VPN tra siti, e anche ogni interfaccia su quelle reti. Gli host restano, senza quegli indirizzi. L'operazione non può essere annullata.",
       "confirm": "Elimina sito"
+    }
+  },
+  "mesh": {
+    "routers_one": "{{count}} router",
+    "routers_many": "{{count}} router",
+    "routers_other": "{{count}} router",
+    "routersLabel": "Router",
+    "exposedLabel": "Esposte",
+    "noRouter": "nessun peer di routing",
+    "nothingExposed": "niente di esposto",
+    "edit": "Modifica mesh",
+    "leave": "Esci dalla mesh",
+    "leaveConfirm": "Esci",
+    "leaveTitle": "Uscire da <mono>{{mesh}}</mono>?",
+    "leaveDescription": "{{site}} smette di instradare su di essa. I suoi peer mantengono le interfacce <mono>{{iface}}</mono>.",
+    "leaveDescriptionNoIface": "{{site}} smette di instradare su di essa. I suoi peer mantengono le interfacce mesh.",
+    "dialog": {
+      "joinTitle": "Entra in una mesh",
+      "editTitle": "Modifica mesh",
+      "sections": {
+        "mesh": "Mesh",
+        "peers": "Peer di routing",
+        "exposed": "Esposte"
+      },
+      "pick": "Mesh",
+      "pickPlaceholder": "Scegli una mesh",
+      "newMesh": "Nuova mesh",
+      "technology": "Tecnologia",
+      "technologyPlaceholder": "NetBird, WireGuard…",
+      "range": "Intervallo",
+      "rangePlaceholder": "100.64.0.0/10",
+      "rangeMissing": "Questa mesh non ha ancora un intervallo. Assegnagliene uno: i suoi peer di routing prendono da lì i loro indirizzi.",
+      "peersPick": "Aggiungi un host di {{site}}",
+      "peersEmpty": "Ancora nessun host in questo sito",
+      "interface": "Interfaccia",
+      "ip": "Indirizzo mesh",
+      "ipAuto": "assegnato al salvataggio",
+      "onMesh": "già sulla mesh",
+      "entryName": "Nome",
+      "entryNamePlaceholder": "lan, k3s api…",
+      "entryCidr": "CIDR",
+      "addEntry": "Aggiungi una voce",
+      "removeEntry": "Rimuovi voce",
+      "siteNetworks": "Le reti di questo sito",
+      "nothingYet": "Ancora niente di esposto.",
+      "errors": {
+        "pickMesh": "Scegli una mesh o creane una nuova.",
+        "name": "Dai un nome alla mesh.",
+        "technology": "Indica su quale tecnologia gira la mesh.",
+        "range": "Assegna un intervallo alla mesh, ad es. 100.64.0.0/10.",
+        "badRange": "L'intervallo deve essere un CIDR, ad es. 100.64.0.0/10.",
+        "ifaceName": "Ogni nuovo peer ha bisogno di un nome di interfaccia.",
+        "badIp": "{{ip}} non è un indirizzo IPv4.",
+        "badCidr": "{{cidr}} non è un CIDR.",
+        "duplicateCidr": "{{cidr}} è elencato due volte.",
+        "duplicateIp": "{{ip}} è assegnato a due peer.",
+        "rangeFull": "L'intervallo della mesh non ha più indirizzi liberi.",
+        "entriesNeedPeer": "Scegli almeno un peer di routing per esporre delle voci."
+      },
+      "rangeFullHint": "Nessun indirizzo libero nell'intervallo della mesh: scrivine uno o allarga l'intervallo."
     }
   },
   "uplinks": {

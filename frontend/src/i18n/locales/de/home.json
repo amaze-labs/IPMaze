@@ -14,7 +14,9 @@
     "appliancesLine": "{{routers}} · {{sw}} SW · {{ap}} AP",
     "vipsLine": "in {{networks}}",
     "clients_one": "{{count}} Client erfasst",
-    "clients_other": "{{count}} Clients erfasst"
+    "clients_other": "{{count}} Clients erfasst",
+    "meshes_one": "{{count}} Mesh",
+    "meshes_other": "{{count}} Meshes"
   },
   "failed": {
     "line": "Laden fehlgeschlagen: {{what}}.",

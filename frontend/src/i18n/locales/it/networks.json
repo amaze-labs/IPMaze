@@ -1,5 +1,7 @@
 {
   "vlan": "VLAN {{vlan}}",
+  "mesh": "mesh",
+  "meshOf": "mesh · {{name}}",
   "optional": "(facoltativo)",
   "listLabel": "Elenco reti",
   "pills": {
@@ -224,6 +226,25 @@
     "inside_other": "{{count}} contenute",
     "filterSite": "Filtra per sito",
     "allSites": "Tutti i siti",
-    "sortAria": "Ordina reti"
+    "sortAria": "Ordina reti",
+    "meshGroup": "Mesh",
+    "meshSummary_one": "{{count}} mesh",
+    "meshSummary_many": "{{count}} mesh",
+    "meshSummary_other": "{{count}} mesh"
+  },
+  "meshPane": {
+    "edit": "Modifica mesh",
+    "editTitle": "Modifica mesh",
+    "rangeHint": "Puoi spostare l'intervallo solo se tutti i suoi indirizzi ci restano dentro: altrimenti viene rifiutato.",
+    "sites": "Siti",
+    "loadingSites": "Caricamento dei siti…",
+    "noSites": "Nessun sito è ancora su questa mesh.",
+    "delete": {
+      "title": "Eliminare <mono>{{mesh}}</mono>?",
+      "description_one": "Se ne vanno con lei il suo intervallo e {{count}} interfaccia peer.",
+      "description_many": "Se ne vanno con lei il suo intervallo e le {{count}} interfacce peer.",
+      "description_other": "Se ne vanno con lei il suo intervallo e le {{count}} interfacce peer.",
+      "confirm": "Elimina mesh"
+    }
   }
 }

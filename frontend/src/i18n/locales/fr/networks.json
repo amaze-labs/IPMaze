@@ -1,5 +1,7 @@
 {
   "vlan": "VLAN {{vlan}}",
+  "mesh": "mesh",
+  "meshOf": "mesh · {{name}}",
   "optional": "(facultatif)",
   "listLabel": "Liste des réseaux",
   "pills": {
@@ -224,6 +226,25 @@
     "inside_other": "{{count}} à l'intérieur",
     "filterSite": "Filtrer par site",
     "allSites": "Tous les sites",
-    "sortAria": "Trier les réseaux"
+    "sortAria": "Trier les réseaux",
+    "meshGroup": "Mesh",
+    "meshSummary_one": "{{count}} mesh",
+    "meshSummary_many": "{{count}} meshs",
+    "meshSummary_other": "{{count}} meshs"
+  },
+  "meshPane": {
+    "edit": "Modifier le mesh",
+    "editTitle": "Modifier le mesh",
+    "rangeHint": "Déplacer la plage conserve toutes les adresses qu'elle contient : celle qui sortirait de la plage est refusée.",
+    "sites": "Sites",
+    "loadingSites": "Chargement des sites…",
+    "noSites": "Aucun site n'est encore sur ce mesh.",
+    "delete": {
+      "title": "Supprimer <mono>{{mesh}}</mono> ?",
+      "description_one": "Sa plage et {{count}} interface de pair qui s'y trouve disparaissent avec lui.",
+      "description_many": "Sa plage et les {{count}} interfaces de pair qui s'y trouvent disparaissent avec lui.",
+      "description_other": "Sa plage et les {{count}} interfaces de pair qui s'y trouvent disparaissent avec lui.",
+      "confirm": "Supprimer le mesh"
+    }
   }
 }

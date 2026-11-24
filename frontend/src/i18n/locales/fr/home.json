@@ -18,7 +18,10 @@
     "vipsLine": "sur {{networks}}",
     "clients_one": "{{count}} client enregistré",
     "clients_many": "{{count}} clients enregistrés",
-    "clients_other": "{{count}} clients enregistrés"
+    "clients_other": "{{count}} clients enregistrés",
+    "meshes_one": "{{count}} mesh",
+    "meshes_many": "{{count}} meshs",
+    "meshes_other": "{{count}} meshs"
   },
   "failed": {
     "line": "Impossible de charger {{what}}.",
