@@ -16,8 +16,6 @@ fail. `tests/test_schema_doc.py` checks each pattern against its parser.
 
 from __future__ import annotations
 
-import re
-from ipaddress import IPv4Network
 from typing import Any, Iterable
 
 
@@ -78,11 +76,23 @@ _IPV4 = rf"{_OCTET}(\.{_OCTET}){{3}}"
 # or a netmask or hostmask written as an address — the 33 of each, spelt as
 # `ipaddress` spells them.
 _PREFIX = r"0*(3[0-2]|[12]?[0-9])"
-_MASKS = sorted(
-    {str(IPv4Network(f"0.0.0.0/{n}").netmask) for n in range(33)}
-    | {str(IPv4Network(f"0.0.0.0/{n}").hostmask) for n in range(33)}
+
+
+def _masks(full: str, partial: tuple[str, ...], rest: str) -> str:
+    """Every mask as `full` octets, then one `partial`, then `rest` octets:
+    a netmask is 255s, a step, 0s; a hostmask the reverse."""
+    step = "(" + "|".join(partial) + ")"
+    alts = [rf"{full}\.{full}\.{full}\.{full}"]
+    for i in range(4):
+        alts.append(r"\.".join([full] * i + [step] + [rest] * (3 - i)))
+    return "|".join(alts)
+
+
+_MASK = (
+    _masks("255", ("254", "252", "248", "240", "224", "192", "128", "0"), "0")
+    + "|"
+    + _masks("0", ("1", "3", "7", "15", "31", "63", "127", "255"), "255")
 )
-_MASK = "|".join(re.escape(m) for m in _MASKS)
 
 # `IPv4Network(v, strict=False)`: an address, with or without `/prefix`
 # (host bits allowed, they are cleared) or `/netmask`.

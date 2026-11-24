@@ -76,6 +76,9 @@ FORMATTED = [
     *[(s, f) for s in ("NetworkApplianceCreate", "ApplianceUpdate") for f in ("management_ip", "management_mac")],
     ("UplinkWrite", "public_address"),
     *[(s, "band") for s in ("WifiCreate", "WifiUpdate")], ("WifiVaultParams", "verifier"),
+    *[(s, "subnet") for s in ("OverlayCreate", "OverlayUpdate", "OverlayRouteCreate", "OverlayRouteUpdate",
+                              "MeshEntryIn")],
+    *[(s, "overlay_ip") for s in ("OverlayMemberCreate", "OverlayMemberUpdate")], ("MeshInterfaceIn", "ip"),
 ]
 
 
@@ -222,3 +225,16 @@ def test_a_loose_pattern_still_takes_all_its_parser_takes(pattern, parse, sample
 
 def test_a_null_the_api_refuses_is_not_offered(schemas):
     assert schemas["SiteUpdate"]["properties"]["speedtest_expected"]["type"] == "boolean"
+
+
+def test_every_mask_the_parser_takes_and_no_other():
+    """After the `/`, a netmask or a hostmask: every 4-octet combination of
+    the octets a mask is made of, against `ipaddress`."""
+    regex = re.compile(schema_doc.IPV4_CIDR_PATTERN)
+    octets = ["0", "1", "3", "15", "127", "128", "192", "240", "254", "255", "253", "2"]
+    disagree = []
+    for combo in itertools.product(octets, repeat=4):
+        v = "10.20.0.0/" + ".".join(combo)
+        if bool(regex.fullmatch(v)) != _accepts(m._normalize_ipv4_subnet, v):
+            disagree.append(v)
+    assert disagree == []

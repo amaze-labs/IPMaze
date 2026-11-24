@@ -10,7 +10,7 @@ looks at `Overlay.provider`.
 Spec: docs/superpowers/specs/2026-11-08-mesh-vpn-design.md §6.
 """
 
-from typing import Optional
+from typing import Annotated, Optional
 from uuid import UUID
 
 from fastapi import APIRouter, Depends
@@ -19,6 +19,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, select
 
 from api_errors import api_error, invalid
+import schema_doc
 from dependencies import RequestContext, get_context, get_session, require_write
 from models import (
     IP_MAX,
@@ -52,7 +53,7 @@ router = APIRouter(dependencies=[Depends(get_context)])
 
 class MeshInterfaceIn(BaseModel):
     name: str = Field(max_length=NAME_MAX)
-    ip: str = Field(max_length=IP_MAX)
+    ip: Annotated[str, schema_doc.IPV4] = Field(max_length=IP_MAX)
 
     @field_validator("name")
     @classmethod
@@ -84,7 +85,7 @@ class MeshRouterIn(BaseModel):
 
 class MeshEntryIn(BaseModel):
     name: Optional[str] = Field(default=None, max_length=NAME_MAX)
-    subnet: str = Field(max_length=SUBNET_MAX)
+    subnet: Annotated[str, schema_doc.IPV4_CIDR] = Field(max_length=SUBNET_MAX)
 
     @field_validator("name")
     @classmethod

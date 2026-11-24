@@ -2191,7 +2191,7 @@ def _ipv4_subnet_or_blank(v):
         raise invalid("cidr_invalid")
 
 
-Ipv4SubnetOrBlank = Annotated[Optional[str], AfterValidator(_ipv4_subnet_or_blank)]
+Ipv4SubnetOrBlank = Annotated[Optional[str], AfterValidator(_ipv4_subnet_or_blank), schema_doc.IPV4_CIDR.but(blank_ok=True)]
 OverlayTopology = Annotated[str, _one_of(ALLOWED_OVERLAY_TOPOLOGIES, "overlay_topology_invalid")]
 
 
