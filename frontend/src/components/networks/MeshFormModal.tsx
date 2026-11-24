@@ -5,7 +5,8 @@ import { useTranslation } from "react-i18next";
 import type { Overlay } from "@/api/schemas";
 import { updateOverlay, type OverlayUpdate } from "@/api/endpoints/overlays";
 import { chipClass } from "@/components/common/Chip";
-import { invalidateMeshes, TECHNOLOGIES } from "@/components/sites/MeshJoinModal";
+import { invalidateMeshes } from "@/components/sites/MeshJoinModal";
+import { isTechnology, TECHNOLOGIES } from "@/lib/meshTechnologies";
 import { Button } from "@/components/ui/Button";
 import { TextAreaInput, TextInput } from "@/components/ui/fields";
 import { Modal, ModalBody, ModalError, ModalFooter, ModalHeader, ModalSection } from "@/components/ui/Modal";
@@ -112,9 +113,9 @@ export function MeshFormModal({ overlay, isOpen, onClose }: MeshFormModalProps) 
                         key={tech}
                         type="button"
                         onClick={() => setProvider(tech)}
-                        aria-pressed={provider === tech}
+                        aria-pressed={isTechnology(provider, tech)}
                         className={chipClass({
-                          tone: provider === tech ? "secondary" : "neutral",
+                          tone: isTechnology(provider, tech) ? "secondary" : "neutral",
                           className: "cursor-pointer hover:border-foreground/20",
                         })}
                       >
