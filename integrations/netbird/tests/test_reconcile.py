@@ -165,6 +165,64 @@ class TestHostReuse(ReconcileCase):
         self.assertIsNone(kinds["user_device"]["host_id"])
 
 
+class TestGatewayAppliance(ReconcileCase):
+    """#401: a gateway running NetBird is the operator's appliance."""
+
+    ENV = {"NETBIRD_OVERLAY_SUBNET": "100.64.0.0/10"}
+
+    def test_a_peer_named_like_an_appliance_is_its_member(self):
+        gw = self.fake.seed_appliance("gw-home", self.site_id)
+        self.sync([peer("p1", "gw-home", hostname="GL-MT6000")], [network()], env=self.ENV)
+
+        self.assertEqual(self.fake.hosts, {}, "a Host was created for the gateway")
+        self.assertEqual(self.fake.interfaces, {}, "the gateway got an interface")
+        [member] = self.fake.members.values()
+        self.assertEqual(member["appliance_id"], gw["id"])
+        self.assertIsNone(member["host_id"])
+        # Its address has nowhere else to live.
+        self.assertEqual(member["overlay_ip"], "100.64.0.1")
+        # It routes like any router: the route points at its member.
+        [route] = self.fake.routes.values()
+        self.assertEqual(route["router_member_id"], member["id"])
+        # The appliance is the operator's: never written.
+        self.assertEqual(self.fake.appliances[gw["id"]]["name"], "gw-home")
+
+    def test_the_hostname_matches_too_and_a_second_cycle_is_a_no_op(self):
+        self.fake.seed_appliance("gw-home", self.site_id)
+        self.sync([peer("p1", "router-1", hostname="gw-home")], [network()], env=self.ENV)
+        self.fake.writes.clear()
+        self.sync([peer("p1", "router-1", hostname="gw-home")], [network()], env=self.ENV)
+        self.assertEqual(
+            [w for w in self.fake.writes if w.startswith(("create", "update", "delete"))], []
+        )
+
+    def test_the_operators_host_wins_over_an_appliance(self):
+        manual = self.fake.create_host({"hostname": "gw-home", "external_source": None})
+        self.fake.seed_appliance("gw-home", self.site_id)
+        self.sync([peer("p1", "gw-home")], [network()], env=self.ENV)
+        [member] = self.fake.members.values()
+        self.assertEqual(member["host_id"], manual["id"])
+        self.assertIsNone(member["appliance_id"])
+
+    def test_a_host_this_sync_made_gives_way_to_a_new_appliance(self):
+        self.sync([peer("p1", "gw-home")], [network()], env=self.ENV)
+        self.assertEqual(len(self.fake.hosts), 1)
+        gw = self.fake.seed_appliance("gw-home", self.site_id)
+
+        self.sync([peer("p1", "gw-home")], [network()], env=self.ENV)
+
+        self.assertEqual(self.fake.hosts, {})
+        [member] = self.fake.members.values()
+        self.assertEqual(member["appliance_id"], gw["id"])
+        self.assertEqual(member["overlay_ip"], "100.64.0.1")
+
+    def test_a_user_device_is_never_matched_to_an_appliance(self):
+        self.fake.seed_appliance("laptop", self.site_id)
+        self.sync([peer("p2", "laptop", user_id="u1")], [], env=self.ENV)
+        [member] = self.fake.members.values()
+        self.assertIsNone(member["appliance_id"])
+
+
 class TestSubnetPolicy(ReconcileCase):
     def test_a_supernet_creates_no_network(self):
         """alpha advertises /16; IPMaze holds the /24s inside it."""

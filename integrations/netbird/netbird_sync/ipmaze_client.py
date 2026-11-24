@@ -130,6 +130,11 @@ class IPMazeClient:
     def delete_host(self, host_id: str) -> None:
         self._request("DELETE", f"/api/hosts/{host_id}")
 
+    # ---- appliances (read only: a gateway running NetBird is one, #401) ----
+
+    def list_appliances(self) -> list[dict]:
+        return self._request("GET", "/api/appliances")
+
     # ---- interfaces (no external_source column; matched by host + name) ----
 
     def list_interfaces(self) -> list[dict]:
