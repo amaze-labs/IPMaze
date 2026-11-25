@@ -21,6 +21,8 @@ export interface IpHintSelf {
   interfaceId?: string | null;
   vipId?: string | null;
   applianceId?: string | null;
+  /** A hostless mesh member's own address (#401). */
+  memberId?: string | null;
 }
 
 type Tone = "error" | "warning" | "muted";
@@ -44,7 +46,8 @@ function ipHint(
     !!row &&
     ((!!self.interfaceId && row.interface_id === self.interfaceId) ||
       (!!self.vipId && row.vip_id === self.vipId) ||
-      (!!self.applianceId && row.appliance_id === self.applianceId));
+      (!!self.applianceId && row.appliance_id === self.applianceId) ||
+      (!!self.memberId && row.member_id === self.memberId));
 
   // "the network address" / "the broadcast address".
   if (row?.kind === "reserved") {
@@ -61,6 +64,7 @@ function ipHint(
     if (row.kind === "host") return { tone: "error", text: i18n.t("networks:ipHint.usedByHost", { host: row.hostname, iface: row.interface }) };
     if (row.kind === "vip") return { tone: "error", text: i18n.t("networks:ipHint.usedByVip", { name: row.hostname }) };
     if (row.kind === "appliance") return { tone: "error", text: i18n.t("networks:ipHint.managementOf", { name: row.hostname }) };
+    if (row.kind === "member") return { tone: "error", text: i18n.t("networks:ipHint.usedByMember", { name: row.hostname }) };
     // An owner taking a reservation uses it up (#246): allowed, but said.
     if (row.kind === "reservation") return { tone: "warning", text: i18n.t("networks:ipHint.reservation", { note: row.label }) };
   }

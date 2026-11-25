@@ -20,7 +20,8 @@
     "host": "Host",
     "vip": "VIP",
     "appliance": "Equipamento",
-    "reservation": "Reserva"
+    "reservation": "Reserva",
+    "member": "Membro da mesh"
   },
   "page": {
     "loadError": "Não foi possível carregar as redes",
@@ -74,7 +75,8 @@
     "gatewayInterface": "o gateway — uma interface não pode usá-lo",
     "gateway": "o gateway",
     "inPool": "dentro do pool DHCP ({{start}} – {{end}}): o servidor DHCP pode concedê-lo",
-    "free": "livre"
+    "free": "livre",
+    "usedByMember": "usado pelo membro da mesh {{name}}"
   },
   "detail": {
     "select": "Selecione uma rede",
@@ -245,6 +247,54 @@
       "description_many": "A faixa dela e as {{count}} interfaces de par nela serão excluídas junto.",
       "description_other": "A faixa dela e as {{count}} interfaces de par nela serão excluídas junto.",
       "confirm": "Excluir mesh"
+    },
+    "members": {
+      "title": "Membros",
+      "add": "Adicionar membro",
+      "loading": "Carregando membros…",
+      "none": "Nenhum membro ainda. Os peers de roteamento vêm da janela de mesh de um site; adicione aqui notebooks e celulares.",
+      "router": "roteador",
+      "editAria": "Editar {{name}}",
+      "deleteAria": "Excluir {{name}}",
+      "deleteTitle": "Excluir membro",
+      "deleteDescription": "{{name}} sai da mesh, com o seu endereço nela.",
+      "deleteRouter": "{{name}} roteia para um site: as suas rotas vão junto. Para tirar um site da mesh, saia dela pelo site.",
+      "kinds": {
+        "server": "Servidor",
+        "user_device": "Dispositivo do usuário",
+        "unknown": "Desconhecido"
+      },
+      "addTitle": "Adicionar membro",
+      "editTitle": "Editar membro",
+      "section": "Membro",
+      "namePlaceholder": "laptop-04",
+      "kind": "Tipo",
+      "host": "Host",
+      "hostPlaceholder": "Um host do inventário (opcional)",
+      "address": "Endereço na mesh",
+      "addressNoRange": "A mesh não tem faixa: o endereço é só anotado.",
+      "addressOnHost": "O seu endereço é a interface do host na mesh.",
+      "rangeFull": "Nenhum endereço livre na faixa.",
+      "errors": {
+        "name": "Dê um nome ao membro.",
+        "badIp": "{{ip}} não é um endereço IPv4."
+      }
+    },
+    "routes": {
+      "title": "Rotas",
+      "metricShort": "métrica {{metric}}",
+      "nat": "NAT",
+      "disabled": "desativada",
+      "editAria": "Editar a rota para {{subnet}} via {{router}}",
+      "editTitle": "Editar rota",
+      "section": "Rota",
+      "metric": "Métrica",
+      "metricHint": "A mais baixa vence entre os roteadores de uma entrada.",
+      "masquerade": "Masquerade (NAT)",
+      "enabled": "Em uso",
+      "errors": {
+        "metric": "A métrica é um número inteiro de {{min}} a {{max}}."
+      }
     }
   }
 }

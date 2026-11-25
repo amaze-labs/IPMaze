@@ -656,11 +656,12 @@ def get_topology(
         # A member with no host has no node of its own — it rides on the
         # edge, so a phone shows in the overlay's member list without
         # becoming a phantom host in the graph.
-        src = (
-            _nid("host", m.host_id)
-            if m.host_id is not None and _nid("host", m.host_id) in nodes
-            else onid
-        )
+        # An appliance member (#401) hangs off its appliance node the same way.
+        src = onid
+        if m.host_id is not None and _nid("host", m.host_id) in nodes:
+            src = _nid("host", m.host_id)
+        elif m.appliance_id is not None and _nid("appliance", m.appliance_id) in nodes:
+            src = _nid("appliance", m.appliance_id)
         _add_edge(
             TopoEdge(
                 id=f"overlay-member:{m.id}",
@@ -670,6 +671,7 @@ def get_topology(
                 kind="overlay-member",
                 data={
                     "member_id": str(m.id),
+                    "appliance_id": str(m.appliance_id) if m.appliance_id else None,
                     "name": m.name,
                     "kind": m.kind,
                     "overlay_ip": _member_address(m),
@@ -699,6 +701,10 @@ def get_topology(
             m = members_by_id.get(r.router_member_id)
             return str(m.host_id) if m is not None and m.host_id else None
 
+        def _appliance_of(r):
+            m = members_by_id.get(r.router_member_id)
+            return str(m.appliance_id) if m is not None and m.appliance_id else None
+
         return {
             "redundant": route_set_redundant(rows),
             "state": route_set_state(rows, members_by_id),
@@ -707,6 +713,7 @@ def get_topology(
                 {
                     "member_id": str(r.router_member_id),
                     "host_id": _host_of(r),
+                    "appliance_id": _appliance_of(r),
                     "metric": r.metric,
                     "masquerade": r.masquerade,
                     "enabled": r.enabled,
@@ -758,16 +765,22 @@ def get_topology(
     # ---- overlay site-to-site flow ----
     # The deliverable: which sites an overlay actually joins. Derived, so
     # it can never disagree with the members and routes it comes from. A
-    # member with no host contributes no site — a roaming laptop is not a
-    # location.
+    # member with neither a host nor an appliance contributes no site — a
+    # roaming laptop is not a location.
     for oid in inc_overlays:
         o = overlays_by_id[oid]
 
         member_sites: dict[str, bool] = {}   # site id -> holds a router
         for m in inc_members:
-            if m.overlay_id != oid or m.host_id is None:
+            if m.overlay_id != oid:
                 continue
-            msite = _host_site(m.host_id)
+            if m.host_id is not None:
+                msite = _host_site(m.host_id)
+            elif m.appliance_id is not None and m.appliance_id in appliances_by_id:
+                # An appliance member (#401) stands at its appliance's Site.
+                msite = str(appliances_by_id[m.appliance_id].site_id)
+            else:
+                continue
             if msite is None:
                 continue
             member_sites[msite] = member_sites.get(msite, False) or m.is_router

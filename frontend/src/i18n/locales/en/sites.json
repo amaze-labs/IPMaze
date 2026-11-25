@@ -349,8 +349,8 @@
       "range": "Range",
       "rangePlaceholder": "100.64.0.0/10",
       "rangeMissing": "This mesh has no range yet. Give it one: its routing peers take their addresses from it.",
-      "peersPick": "Add a host of {{site}}",
-      "peersEmpty": "No host at this site yet",
+      "peersPick": "Add a host or appliance of {{site}}",
+      "peersEmpty": "No host or appliance at this site yet",
       "interface": "Interface",
       "ip": "Mesh address",
       "ipAuto": "assigned on save",
@@ -376,7 +376,16 @@
         "rangeFull": "The mesh range has no free address left.",
         "entriesNeedPeer": "Pick at least one routing peer to expose entries."
       },
-      "rangeFullHint": "No address left in the mesh range: type one, or widen the range."
+      "rangeFullHint": "No address left in the mesh range: type one, or widen the range.",
+      "applianceIp": "Address on the mesh",
+      "applianceTag": "An appliance: only its address on the mesh, no interface"
+    },
+    "topology": {
+      "label": "Topology",
+      "mesh": "Mesh",
+      "meshHint": "Every peer reaches the others directly",
+      "hub_spoke": "Hub and spoke",
+      "hub_spokeHint": "Peers reach each other through a hub"
     }
   },
   "uplinks": {

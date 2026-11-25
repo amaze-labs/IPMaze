@@ -360,8 +360,8 @@
       "range": "Faixa",
       "rangePlaceholder": "100.64.0.0/10",
       "rangeMissing": "Esta mesh ainda não tem faixa. Defina uma: os pares de roteamento pegam os endereços dela.",
-      "peersPick": "Adicionar um host de {{site}}",
-      "peersEmpty": "Nenhum host neste site ainda",
+      "peersPick": "Adicionar um host ou equipamento de {{site}}",
+      "peersEmpty": "Nenhum host ou equipamento neste site ainda",
       "interface": "Interface",
       "ip": "Endereço na mesh",
       "ipAuto": "atribuído ao salvar",
@@ -387,7 +387,16 @@
         "rangeFull": "A faixa da mesh não tem mais endereço livre.",
         "entriesNeedPeer": "Escolha pelo menos um par de roteamento para expor entradas."
       },
-      "rangeFullHint": "Não há mais endereço na faixa da mesh: digite um ou amplie a faixa."
+      "rangeFullHint": "Não há mais endereço na faixa da mesh: digite um ou amplie a faixa.",
+      "applianceIp": "Endereço na mesh",
+      "applianceTag": "Um equipamento: só o seu endereço na mesh, sem interface"
+    },
+    "topology": {
+      "label": "Topologia",
+      "mesh": "Mesh",
+      "meshHint": "Cada peer alcança os outros diretamente",
+      "hub_spoke": "Hub and spoke",
+      "hub_spokeHint": "Os peers se alcançam através de um hub"
     }
   },
   "uplinks": {

@@ -360,8 +360,8 @@
       "range": "Plage",
       "rangePlaceholder": "100.64.0.0/10",
       "rangeMissing": "Ce mesh n'a pas encore de plage. Donne-lui-en une : ses pairs de routage y prennent leurs adresses.",
-      "peersPick": "Ajouter un hôte de {{site}}",
-      "peersEmpty": "Aucun hôte sur ce site pour l'instant",
+      "peersPick": "Ajouter un hôte ou un équipement de {{site}}",
+      "peersEmpty": "Aucun hôte ni équipement sur ce site",
       "interface": "Interface",
       "ip": "Adresse du mesh",
       "ipAuto": "attribuée à l'enregistrement",
@@ -387,7 +387,16 @@
         "rangeFull": "La plage du mesh n'a plus d'adresse libre.",
         "entriesNeedPeer": "Choisis au moins un pair de routage pour exposer des entrées."
       },
-      "rangeFullHint": "Plus d'adresse dans la plage du mesh : saisis-en une, ou élargis la plage."
+      "rangeFullHint": "Plus d'adresse dans la plage du mesh : saisis-en une, ou élargis la plage.",
+      "applianceIp": "Adresse dans le mesh",
+      "applianceTag": "Un équipement : seulement son adresse dans le mesh, pas d'interface"
+    },
+    "topology": {
+      "label": "Topologie",
+      "mesh": "Mesh",
+      "meshHint": "Chaque pair joint les autres directement",
+      "hub_spoke": "Hub and spoke",
+      "hub_spokeHint": "Les pairs se joignent en passant par un hub"
     }
   },
   "uplinks": {

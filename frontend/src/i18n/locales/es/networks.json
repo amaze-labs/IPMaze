@@ -20,7 +20,8 @@
     "host": "Host",
     "vip": "VIP",
     "appliance": "Equipo",
-    "reservation": "Reserva"
+    "reservation": "Reserva",
+    "member": "Miembro de la malla"
   },
   "page": {
     "loadError": "No se pudieron cargar las redes",
@@ -74,7 +75,8 @@
     "gatewayInterface": "la puerta de enlace — una interfaz no puede tomarla",
     "gateway": "la puerta de enlace",
     "inPool": "dentro del pool DHCP ({{start}} – {{end}}): el servidor DHCP puede concederla",
-    "free": "libre"
+    "free": "libre",
+    "usedByMember": "usada por el miembro de la malla {{name}}"
   },
   "detail": {
     "select": "Selecciona una red",
@@ -245,6 +247,54 @@
       "description_many": "Su rango y las {{count}} interfaces de par que hay en él se van con ella.",
       "description_other": "Su rango y las {{count}} interfaces de par que hay en él se van con ella.",
       "confirm": "Eliminar mesh"
+    },
+    "members": {
+      "title": "Miembros",
+      "add": "Añadir miembro",
+      "loading": "Cargando miembros…",
+      "none": "Ningún miembro aún. Los pares de enrutamiento vienen del diálogo de malla de un sitio; añade aquí portátiles y teléfonos.",
+      "router": "router",
+      "editAria": "Editar {{name}}",
+      "deleteAria": "Eliminar {{name}}",
+      "deleteTitle": "Eliminar miembro",
+      "deleteDescription": "{{name}} sale de la malla, con su dirección en ella.",
+      "deleteRouter": "{{name}} enruta para un sitio: sus rutas se van con él. Para sacar un sitio de la malla, abandónala desde el sitio.",
+      "kinds": {
+        "server": "Servidor",
+        "user_device": "Dispositivo de usuario",
+        "unknown": "Desconocido"
+      },
+      "addTitle": "Añadir miembro",
+      "editTitle": "Editar miembro",
+      "section": "Miembro",
+      "namePlaceholder": "laptop-04",
+      "kind": "Tipo",
+      "host": "Host",
+      "hostPlaceholder": "Un host del inventario (opcional)",
+      "address": "Dirección en la malla",
+      "addressNoRange": "La malla no tiene rango: la dirección solo se anota.",
+      "addressOnHost": "Su dirección es la interfaz del host en la malla.",
+      "rangeFull": "No queda ninguna dirección libre en el rango.",
+      "errors": {
+        "name": "Dale un nombre al miembro.",
+        "badIp": "{{ip}} no es una dirección IPv4."
+      }
+    },
+    "routes": {
+      "title": "Rutas",
+      "metricShort": "métrica {{metric}}",
+      "nat": "NAT",
+      "disabled": "desactivada",
+      "editAria": "Editar la ruta a {{subnet}} por {{router}}",
+      "editTitle": "Editar ruta",
+      "section": "Ruta",
+      "metric": "Métrica",
+      "metricHint": "Gana la más baja entre los routers de una entrada.",
+      "masquerade": "Masquerade (NAT)",
+      "enabled": "En uso",
+      "errors": {
+        "metric": "La métrica es un número entero de {{min}} a {{max}}."
+      }
     }
   }
 }

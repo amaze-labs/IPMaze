@@ -27,8 +27,10 @@ from models import (
     NETWORK_KIND_MESH,
     Host,
     Network,
+    NetworkAppliance,
     Overlay,
     OverlayCreate,
+    find_ip_collision_in_network,
     OverlayMember,
     OverlayMemberCreate,
     OverlayMemberRead,
@@ -41,7 +43,8 @@ from models import (
     OverlayUpdate,
     Site,
 )
-from routers._mesh import ensure_mesh_network, mesh_description, mesh_network_of
+from routers._ip_validation import validate_ip_in_network
+from routers._mesh import check_member_addresses, ensure_mesh_network, mesh_description, mesh_network_of
 from routers._scope import ctx_owns, owner_fields, scope_list, scoped_get
 
 router = APIRouter(dependencies=[Depends(get_context)])
@@ -99,11 +102,14 @@ def _commit(session: Session, row, conflict: ApiError):
 # ---------------------------------------------------------------------
 
 def _no_member_ips(session: Session, overlay: Overlay) -> None:
-    """Giving an overlay a range moves addresses to interfaces; refuse while
-    members still carry them in `overlay_ip`."""
+    """Giving an overlay a range moves a host member's address to its
+    interface; refuse while one still carries it in `overlay_ip`. A hostless
+    member keeps its address there (#401), checked against the new range by
+    `ensure_mesh_network`."""
     carrying = session.exec(
         select(OverlayMember.id).where(
             OverlayMember.overlay_id == overlay.id,
+            OverlayMember.host_id.is_not(None),
             OverlayMember.overlay_ip.is_not(None),
         )
     ).first()
@@ -196,6 +202,7 @@ def update_overlay(
         row.subnet = _check_mesh_link(session, new_network_id, row.id, ctx).subnet
         row.network_id = new_network_id
         _no_member_ips(session, row)
+        check_member_addresses(session, row, row.subnet)
     elif new_subnet is not None:
         if row.network_id is None:
             _no_member_ips(session, row)
@@ -256,24 +263,47 @@ def _validate_member(
     session: Session,
     overlay: Overlay,
     host_id: Optional[UUID],
+    appliance_id: Optional[UUID],
     is_router: bool,
     overlay_ip: Optional[str],
     ctx: RequestContext,
+    member_id: Optional[UUID] = None,
 ):
     """Invariants shared by member create and update.
 
-    - a router must have a Host: it advertises a Site's subnets, so it is
-      infrastructure the operator has on file, not a roaming device.
-    - `overlay_ip` is only legal when the overlay owns no Network. With a
-      Network, the address lives on an Interface there and having it in
-      two places would let them drift.
+    - a member is a Host, an appliance (#401) or neither (a roaming
+      device), never both.
+    - a router must be a Host or an appliance: it advertises a Site's
+      subnets, so it is infrastructure the operator has on file, not a
+      roaming device.
+    - on an overlay that owns a Network, a member with a Host keeps its
+      address on its Interface there, never in `overlay_ip` — having it in
+      two places would let them drift. A hostless member (an appliance or a
+      roaming device) has no interface, so its `overlay_ip` IS its address
+      on that network: usable there and free (#401).
     """
+    if host_id is not None and appliance_id is not None:
+        raise api_error("member_host_and_appliance")
     if host_id is not None:
         scoped_get(session, Host, host_id, ctx, "host_ref_not_found", host_id=host_id)
-    if is_router and host_id is None:
+    if appliance_id is not None:
+        scoped_get(
+            session, NetworkAppliance, appliance_id, ctx,
+            "appliance_ref_not_found", appliance_id=appliance_id,
+        )
+    if is_router and host_id is None and appliance_id is None:
         raise api_error("router_member_needs_host")
     if overlay_ip is not None and overlay.network_id is not None:
-        raise api_error("overlay_ip_on_owned_network")
+        if host_id is not None:
+            raise api_error("overlay_ip_on_owned_network")
+        network = session.get(Network, overlay.network_id)
+        if network is not None:
+            validate_ip_in_network(overlay_ip, network)
+            collision = find_ip_collision_in_network(
+                session, network.id, overlay_ip, exclude_member_id=member_id
+            )
+            if collision:
+                raise collision
 
 
 @router.post(
@@ -291,7 +321,8 @@ def create_member(
     require_write(ctx)
     overlay = _overlay(session, overlay_id, ctx)
     _validate_member(
-        session, overlay, member.host_id, member.is_router, member.overlay_ip, ctx
+        session, overlay, member.host_id, member.appliance_id, member.is_router,
+        member.overlay_ip, ctx,
     )
 
     row = OverlayMember(
@@ -346,9 +377,11 @@ def update_member(
         session,
         overlay,
         data.get("host_id", row.host_id),
+        data.get("appliance_id", row.appliance_id),
         data.get("is_router", row.is_router),
         data.get("overlay_ip", row.overlay_ip),
         ctx,
+        member_id=row.id,
     )
 
     for key, value in data.items():

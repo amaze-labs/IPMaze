@@ -20,7 +20,8 @@
     "host": "Host",
     "vip": "VIP",
     "appliance": "Apparato",
-    "reservation": "Prenotazione"
+    "reservation": "Prenotazione",
+    "member": "Membro della mesh"
   },
   "page": {
     "loadError": "Impossibile caricare le reti",
@@ -74,7 +75,8 @@
     "gatewayInterface": "il gateway — un'interfaccia non può usarlo",
     "gateway": "il gateway",
     "inPool": "dentro il pool DHCP ({{start}} – {{end}}): il server DHCP potrebbe assegnarlo",
-    "free": "libero"
+    "free": "libero",
+    "usedByMember": "usato dal membro della mesh {{name}}"
   },
   "detail": {
     "select": "Seleziona una rete",
@@ -245,6 +247,54 @@
       "description_many": "Se ne vanno con lei il suo intervallo e le {{count}} interfacce peer.",
       "description_other": "Se ne vanno con lei il suo intervallo e le {{count}} interfacce peer.",
       "confirm": "Elimina mesh"
+    },
+    "members": {
+      "title": "Membri",
+      "add": "Aggiungi membro",
+      "loading": "Caricamento dei membri…",
+      "none": "Nessun membro. I peer di routing arrivano dalla finestra mesh di un sito; qui aggiungi portatili e telefoni.",
+      "router": "router",
+      "editAria": "Modifica {{name}}",
+      "deleteAria": "Elimina {{name}}",
+      "deleteTitle": "Elimina membro",
+      "deleteDescription": "{{name}} lascia la mesh, con il suo indirizzo.",
+      "deleteRouter": "{{name}} fa da router per un sito: le sue route se ne vanno con lui. Per togliere un sito dalla mesh, lascia la mesh dal sito.",
+      "kinds": {
+        "server": "Server",
+        "user_device": "Dispositivo utente",
+        "unknown": "Sconosciuto"
+      },
+      "addTitle": "Aggiungi membro",
+      "editTitle": "Modifica membro",
+      "section": "Membro",
+      "namePlaceholder": "laptop-04",
+      "kind": "Tipo",
+      "host": "Host",
+      "hostPlaceholder": "Un host dell'inventario (facoltativo)",
+      "address": "Indirizzo nella mesh",
+      "addressNoRange": "La mesh non ha un range: l'indirizzo è solo annotato.",
+      "addressOnHost": "Il suo indirizzo è l'interfaccia dell'host nella mesh.",
+      "rangeFull": "Nessun indirizzo libero nel range.",
+      "errors": {
+        "name": "Dai un nome al membro.",
+        "badIp": "{{ip}} non è un indirizzo IPv4."
+      }
+    },
+    "routes": {
+      "title": "Route",
+      "metricShort": "metrica {{metric}}",
+      "nat": "NAT",
+      "disabled": "disattivata",
+      "editAria": "Modifica la route verso {{subnet}} tramite {{router}}",
+      "editTitle": "Modifica route",
+      "section": "Route",
+      "metric": "Metrica",
+      "metricHint": "Vince la più bassa tra i router di una stessa voce.",
+      "masquerade": "Masquerade (NAT)",
+      "enabled": "In uso",
+      "errors": {
+        "metric": "La metrica è un numero intero da {{min}} a {{max}}."
+      }
     }
   }
 }

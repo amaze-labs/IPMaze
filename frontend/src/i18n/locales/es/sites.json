@@ -360,8 +360,8 @@
       "range": "Rango",
       "rangePlaceholder": "100.64.0.0/10",
       "rangeMissing": "Esta mesh aún no tiene rango. Dale uno: sus pares de enrutamiento toman sus direcciones de él.",
-      "peersPick": "Añade un host de {{site}}",
-      "peersEmpty": "Aún no hay ningún host en este sitio",
+      "peersPick": "Añadir un host o un equipo de {{site}}",
+      "peersEmpty": "Ningún host ni equipo en este sitio aún",
       "interface": "Interfaz",
       "ip": "Dirección de la mesh",
       "ipAuto": "se asigna al guardar",
@@ -387,7 +387,16 @@
         "rangeFull": "El rango de la mesh no tiene ninguna dirección libre.",
         "entriesNeedPeer": "Elige al menos un par de enrutamiento para exponer entradas."
       },
-      "rangeFullHint": "No queda ninguna dirección en el rango de la mesh: escribe una o amplía el rango."
+      "rangeFullHint": "No queda ninguna dirección en el rango de la mesh: escribe una o amplía el rango.",
+      "applianceIp": "Dirección en la malla",
+      "applianceTag": "Un equipo: solo su dirección en la malla, sin interfaz"
+    },
+    "topology": {
+      "label": "Topología",
+      "mesh": "Malla",
+      "meshHint": "Cada par llega a los demás directamente",
+      "hub_spoke": "Hub and spoke",
+      "hub_spokeHint": "Los pares se alcanzan a través de un hub"
     }
   },
   "uplinks": {

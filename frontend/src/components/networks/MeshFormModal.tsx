@@ -2,9 +2,10 @@ import { useEffect, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 
-import type { Overlay } from "@/api/schemas";
+import type { Overlay, OverlayTopology } from "@/api/schemas";
 import { updateOverlay, type OverlayUpdate } from "@/api/endpoints/overlays";
 import { chipClass } from "@/components/common/Chip";
+import { MeshTopologySelect } from "@/components/networks/MeshTopologySelect";
 import { invalidateMeshes } from "@/components/sites/MeshJoinModal";
 import { isTechnology, TECHNOLOGIES } from "@/lib/meshTechnologies";
 import { Button } from "@/components/ui/Button";
@@ -21,7 +22,7 @@ export interface MeshFormModalProps {
 
 /**
  * Edit a mesh VPN from the Networks page (#343): its name, technology,
- * range and description. Only what changed is sent; moving the range is
+ * topology (#401), range and description. Only what changed is sent; moving the range is
  * refused (409, a toast) when an address on it would fall outside. No
  * Delete here: the mesh pane carries it.
  */
@@ -31,6 +32,7 @@ export function MeshFormModal({ overlay, isOpen, onClose }: MeshFormModalProps) 
   const [name, setName] = useState("");
   const [provider, setProvider] = useState("");
   const [range, setRange] = useState("");
+  const [topology, setTopology] = useState<OverlayTopology>("mesh");
   const [description, setDescription] = useState("");
   const [error, setError] = useState<string | null>(null);
 
@@ -43,6 +45,7 @@ export function MeshFormModal({ overlay, isOpen, onClose }: MeshFormModalProps) 
     setName(overlay.name);
     setProvider(overlay.provider);
     setRange(overlay.subnet ?? "");
+    setTopology(overlay.topology === "hub_spoke" ? "hub_spoke" : "mesh");
     setDescription(overlay.description ?? "");
     setError(null);
   }, [isOpen, overlay]);
@@ -71,6 +74,7 @@ export function MeshFormModal({ overlay, isOpen, onClose }: MeshFormModalProps) 
     if (n !== overlay.name) body.name = n;
     if (p !== overlay.provider) body.provider = p;
     if (r !== (overlay.subnet ?? "")) body.subnet = r;
+    if (topology !== overlay.topology) body.topology = topology;
     if (d !== (overlay.description ?? "")) body.description = d || null;
     if (Object.keys(body).length === 0) return onClose();
     save.mutate(body);
@@ -125,6 +129,7 @@ export function MeshFormModal({ overlay, isOpen, onClose }: MeshFormModalProps) 
                   </div>
                 </div>
               </div>
+              <MeshTopologySelect value={topology} onChange={setTopology} />
               <TextInput
                 label={t("sites:mesh.dialog.range")}
                 placeholder={t("sites:mesh.dialog.rangePlaceholder")}

@@ -520,8 +520,9 @@ export const NetworkUsageSchema = z.object({
 export type NetworkUsage = z.infer<typeof NetworkUsageSchema>;
 
 // `reserved` is the network / broadcast address; `reservation` an address a
-// user kept for later, with a note (#246).
-export const ADDRESS_KINDS = ["reserved", "gateway", "host", "vip", "appliance", "reservation"] as const;
+// user kept for later, with a note (#246); `member` a mesh member with no
+// host — an appliance or a roaming device — on its mesh's range (#401).
+export const ADDRESS_KINDS = ["reserved", "gateway", "host", "vip", "appliance", "reservation", "member"] as const;
 export type AddressKind = (typeof ADDRESS_KINDS)[number];
 
 export const NetworkAddressSchema = z.object({
@@ -537,6 +538,8 @@ export const NetworkAddressSchema = z.object({
   vip_id: z.string().uuid().nullable(),
   appliance_id: z.string().uuid().nullable(),
   reservation_id: z.string().uuid().nullable(),
+  // A `member` row's overlay member (#401); absent from older servers.
+  member_id: z.string().uuid().nullable().optional(),
   interface_id: z.string().uuid().nullable(),
   interface: z.string().nullable(),
   mac: z.string().nullable(),
@@ -576,6 +579,33 @@ export const OverlaySchema = z.object({
   updated_at: z.string(),
 });
 export type Overlay = z.infer<typeof OverlaySchema>;
+
+// CLOSED sets (models.ALLOWED_OVERLAY_TOPOLOGIES / _MEMBER_KINDS).
+export const OVERLAY_TOPOLOGIES = ["mesh", "hub_spoke"] as const;
+export type OverlayTopology = (typeof OVERLAY_TOPOLOGIES)[number];
+export const OVERLAY_MEMBER_KINDS = ["server", "user_device", "unknown"] as const;
+export type OverlayMemberKind = (typeof OVERLAY_MEMBER_KINDS)[number];
+
+// A node of an overlay (#401): a host, an appliance or neither (a roaming
+// laptop or phone). On a mesh with a range a host member's address is its
+// interface there; a hostless one keeps it in `overlay_ip`.
+export const OverlayMemberSchema = z.object({
+  id: z.string().uuid(),
+  overlay_id: z.string().uuid(),
+  name: z.string(),
+  kind: z.string(),
+  host_id: z.string().uuid().nullable(),
+  appliance_id: z.string().uuid().nullable().optional(),
+  overlay_ip: z.string().nullable(),
+  is_router: z.boolean(),
+  connected: z.boolean(),
+  last_seen: z.string().nullable(),
+  client_version: z.string().nullable(),
+  external_source: z.string().nullable().optional(),
+  created_at: z.string(),
+  updated_at: z.string(),
+});
+export type OverlayMember = z.infer<typeof OverlayMemberSchema>;
 
 export const OverlayRouteSchema = z.object({
   id: z.string().uuid(),
@@ -1476,9 +1506,12 @@ export type SiteOverviewOverlayRoute = z.infer<typeof SiteOverviewOverlayRouteSc
 // PUT's answer. `state` null = not tracked (no router reports).
 export const MeshRouterSchema = z.object({
   member_id: z.string().uuid(),
-  host_id: z.string().uuid(),
+  // A host or an appliance (#401), never both; `hostname` is either's name.
+  host_id: z.string().uuid().nullable(),
+  appliance_id: z.string().uuid().nullable().optional(),
   hostname: z.string(),
-  // Null while the router has no interface on the mesh network yet.
+  // Null while a host router has no interface on the mesh network yet, and
+  // always for an appliance (its `ip` is its member address).
   interface_id: z.string().uuid().nullable(),
   interface_label: z.string().nullable(),
   ip: z.string().nullable(),
@@ -1515,11 +1548,13 @@ export const SiteMeshSchema = MeshSiteSchema.extend({
 });
 export type SiteMesh = z.infer<typeof SiteMeshSchema>;
 
-// PUT /api/overlays/{id}/sites/{site_id}: a router is an existing interface
-// on the mesh network OR a new one to create — exactly one of the two.
+// PUT /api/overlays/{id}/sites/{site_id}: a host router with an existing
+// interface on the mesh network OR a new one to create, or an appliance
+// router with its address on the mesh (#401).
 export type MeshRouterIn =
   | { host_id: string; interface_id: string }
-  | { host_id: string; interface: { name: string; ip: string } };
+  | { host_id: string; interface: { name: string; ip: string } }
+  | { appliance_id: string; ip: string };
 export type MeshEntryIn = { name?: string | null; subnet: string };
 export type MeshSiteIn = { routers: MeshRouterIn[]; entries: MeshEntryIn[] };
 

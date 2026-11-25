@@ -9,6 +9,13 @@ the operator already had, the interface this integration adds to that Host is
 its own row on someone else's Host, and it is created, updated and removed
 with the member.
 
+A peer can also be a gateway the operator recorded as an APPLIANCE (#401: a
+router running the NetBird client). Matched by name, it becomes that
+appliance's member — no Host is created for it, it gets no interface, and its
+NetBird address stays on the member row (`overlay_ip`), which core accepts on
+a mesh with a range for a member without a host. The appliance itself is the
+operator's and is never written.
+
 Order of operations (reverse for deletes):
 
     overlay → hosts → range move → mesh network → interfaces → members → routes
@@ -124,17 +131,17 @@ class Reconciler:
             self.summary.routes.skipped += len(desired.routes)
             return self.summary
 
-        host_ids = self._reconcile_hosts(desired.members)
-        overlay = self._move_range(overlay, desired.members, host_ids)
+        host_ids, appliance_ids = self._reconcile_hosts(desired.members)
+        overlay = self._move_range(overlay, desired.members, host_ids, appliance_ids)
         mesh_network_id = self._ensure_mesh_network(overlay)
         self._reconcile_interfaces(
             desired.members, host_ids, mesh_network_id, overlay.get("subnet")
         )
         member_ids = self._reconcile_members(
-            overlay["id"], desired.members, host_ids,
-            # Core refuses `overlay_ip` on a member once the overlay owns a
-            # network, whether or not this cycle could write the interfaces.
-            overlay.get("network_id"),
+            overlay["id"], desired.members, host_ids, appliance_ids,
+            # Core refuses `overlay_ip` on a host member once the overlay owns
+            # a network, whether or not this cycle could write the interfaces.
+            overlay.get("network_id"), overlay.get("subnet"),
         )
         self._reconcile_routes(overlay["id"], desired.routes, sites, member_ids)
         return self.summary
@@ -182,7 +189,7 @@ class Reconciler:
         if self.cfg.dry_run:
             return row
         if gains_range:
-            self._clear_member_addresses(row["id"])
+            self._clear_member_addresses(row["id"], self.cfg.overlay_subnet)
         try:
             return self.ip.update_overlay(row["id"], payload)
         except IPMazeError as exc:
@@ -210,11 +217,16 @@ class Reconciler:
             )
         return bool(theirs)
 
-    def _clear_member_addresses(self, overlay_id: str) -> None:
-        """Core refuses a range while a member row carries `overlay_ip`: the
-        address is about to move to the member's interface."""
+    def _clear_member_addresses(self, overlay_id: str, subnet: str) -> None:
+        """Core refuses a range while a host member's row carries
+        `overlay_ip` — the address is about to move to its interface — and
+        one of a member without a host the range can't hold. An appliance's
+        address that fits stays: it is where that address lives (#401)."""
+        target = ip_network(subnet, strict=False)
         for m in self._owned(self.ip.list_members(overlay_id) or []):
             if m.get("overlay_ip") is None:
+                continue
+            if m.get("appliance_id") and _usable(m["overlay_ip"], target):
                 continue
             self._plan("update", "member", m.get("name", ""))
             self.summary.members.updated += 1
@@ -225,6 +237,7 @@ class Reconciler:
         overlay: dict,
         members: list[DesiredMember],
         host_ids: dict[str, str],
+        appliance_ids: Optional[dict[str, str]] = None,
     ) -> dict:
         """Move the mesh range to the configured one when core can't refuse
         it for an address. Returns the overlay, moved or not; nothing
@@ -236,9 +249,12 @@ class Reconciler:
         new = ip_network(target, strict=False)
 
         # (a) Every peer's new address must be one the new range can hold.
+        appliance_ids = appliance_ids or {}
         misfits = [
             m.mesh_ip for m in members
-            if m.mesh_ip and m.external_id in host_ids and not _usable(m.mesh_ip, new)
+            if m.mesh_ip
+            and (m.external_id in host_ids or m.external_id in appliance_ids)
+            and not _usable(m.mesh_ip, new)
         ]
         if misfits:
             return self._move_refused(
@@ -275,16 +291,27 @@ class Reconciler:
         if self.cfg.dry_run:
             return overlay
 
+        # An appliance member's old address (#401) outside the new range
+        # steps aside the same way; `_reconcile_members` writes the new one.
+        members_aside = [
+            r for r in self._owned(self.ip.list_members(overlay["id"]) or [])
+            if r.get("appliance_id") and r.get("overlay_ip") and not _usable(r["overlay_ip"], new)
+        ]
+
         # (c) Our old addresses step aside — the rows stay — and the range
         # moves; `_reconcile_interfaces` then writes the new addresses.
         for iface in aside:
             self.ip.update_interface(iface["id"], {"ip": None})
+        for r in members_aside:
+            self.ip.update_member(overlay["id"], r["id"], {"overlay_ip": None})
         try:
             return self.ip.update_overlay(overlay["id"], {"subnet": target})
         except Exception as exc:
             # (d) Refused anyway (or failed): every address goes back.
             for iface in aside:
                 self.ip.update_interface(iface["id"], {"ip": iface["ip"]})
+            for r in members_aside:
+                self.ip.update_member(overlay["id"], r["id"], {"overlay_ip": r["overlay_ip"]})
             if not (isinstance(exc, IPMazeError) and exc.status == 409):
                 raise
             return self._move_refused(
@@ -330,24 +357,53 @@ class Reconciler:
 
     # -- hosts --------------------------------------------------------
 
-    def _reconcile_hosts(self, members: list[DesiredMember]) -> dict[str, str]:
-        """peer id -> host id, reusing the operator's Hosts wherever possible.
+    def _reconcile_hosts(
+        self, members: list[DesiredMember]
+    ) -> tuple[dict[str, str], dict[str, str]]:
+        """peer id -> host id, and peer id -> appliance id, reusing what the
+        operator recorded wherever possible.
 
         A peer that corresponds to a machine IPMaze already knows must NOT
         become a second Host. Matching is on hostname, case-insensitively,
-        against EVERY in-scope host — not just the ones this sync owns."""
+        against EVERY in-scope host — not just the ones this sync owns. A
+        peer that is none of the operator's hosts but carries the name of
+        one of their appliances (#401: a gateway running NetBird, matched on
+        its hostname or its NetBird name) is that appliance; a Host this sync
+        made for it earlier is then retired like a gone peer's."""
         all_hosts = self.ip.list_hosts() or []
         by_hostname = {
             (h.get("hostname") or "").strip().lower(): h for h in all_hosts
         }
         owned = {h.get("external_id"): h for h in self._owned(all_hosts)}
+        appliances = self._appliances_by_name()
 
         host_ids: dict[str, str] = {}
+        appliance_ids: dict[str, str] = {}
         wanted_ids: set[str] = set()
 
         for m in members:
             if m.kind != KIND_SERVER or not m.hostname:
                 continue
+
+            theirs = by_hostname.get(m.hostname.strip().lower())
+            if theirs is None or theirs.get("external_source") == self.es:
+                gateway = next(
+                    (
+                        appliances[n.strip().lower()]
+                        for n in (m.hostname, m.name)
+                        if n and n.strip().lower() in appliances
+                    ),
+                    None,
+                )
+                if gateway is not None:
+                    appliance_ids[m.external_id] = gateway["id"]
+                    self.summary.hosts.skipped += 1
+                    log.info(
+                        "Peer %r matches appliance %r — recording it as that "
+                        "appliance's member, with no host of its own",
+                        m.name, gateway.get("name"),
+                    )
+                    continue
             wanted_ids.add(m.external_id)
 
             mine = owned.get(m.external_id)
@@ -391,7 +447,23 @@ class Reconciler:
                 self.summary.hosts.deleted += 1
                 if not self.cfg.dry_run:
                     self.ip.delete_host(row["id"])
-        return host_ids
+        return host_ids, appliance_ids
+
+    def _appliances_by_name(self) -> dict[str, dict]:
+        """The operator's appliances by lower-cased name. Read only; an
+        older core without them, or a token that can't list them, just means
+        no gateway is matched."""
+        try:
+            rows = self.ip.list_appliances() or []
+        except IPMazeError as exc:
+            log.warning("appliances not readable (%s) — no peer is matched to one", exc)
+            return {}
+        by_name: dict[str, dict] = {}
+        for a in rows:
+            name = (a.get("name") or "").strip().lower()
+            if name:
+                by_name.setdefault(name, a)
+        return by_name
 
     # -- interfaces ---------------------------------------------------
 
@@ -477,23 +549,37 @@ class Reconciler:
         overlay_id: str,
         members: list[DesiredMember],
         host_ids: dict[str, str],
+        appliance_ids: dict[str, str],
         mesh_network_id: Optional[str],
+        subnet: Optional[str] = None,
     ) -> dict[str, str]:
         existing = self._owned(self.ip.list_members(overlay_id) or [])
+        current = ip_network(subnet, strict=False) if subnet else None
         by_external = {r.get("external_id"): r for r in existing}
         member_ids: dict[str, str] = {}
 
         for m in members:
+            appliance_id = appliance_ids.get(m.external_id)
+            if not mesh_network_id:
+                # WITHOUT a mesh network — including the degraded case where
+                # NETBIRD_OVERLAY_SITE did not resolve — the member row is the
+                # only place left to record the address, and leaving it out
+                # would lose it entirely.
+                overlay_ip = m.mesh_ip
+            elif appliance_id and m.mesh_ip and current is not None and _usable(m.mesh_ip, current):
+                # An appliance has no interface: its address on the range IS
+                # the member row's (#401).
+                overlay_ip = m.mesh_ip
+            else:
+                # With a mesh network a host's address lives on its interface
+                # and core rejects it here.
+                overlay_ip = None
             payload = {
                 "name": m.name,
                 "kind": m.kind,
                 "host_id": host_ids.get(m.external_id),
-                # With a mesh network the address lives on the interface and
-                # core rejects it here. WITHOUT one — including the degraded
-                # case where NETBIRD_OVERLAY_SITE did not resolve — the member
-                # row is the only place left to record it, and leaving it out
-                # would lose the address entirely.
-                "overlay_ip": None if mesh_network_id else m.mesh_ip,
+                "appliance_id": appliance_id,
+                "overlay_ip": overlay_ip,
                 "is_router": m.is_router,
                 "connected": m.connected,
                 "last_seen": m.last_seen,

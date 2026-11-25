@@ -176,6 +176,13 @@ you can remove it.
   matched to an existing Host by hostname (case-insensitively); on a match
   that Host is reused and **nothing on it is modified** — this integration
   owns only the interface it adds and the member row.
+- **Make a Host of your gateway.** A peer that is none of your Hosts but has
+  the name of one of your appliances — its NetBird hostname or its NetBird
+  name, case-insensitively — is a router running the NetBird client: it is
+  recorded as that appliance's member, with its NetBird address on the member
+  row (an appliance has no interfaces) and no Host of its own. The appliance
+  is never modified. A Host this integration created for the peer before the
+  appliance existed is removed like a gone peer's.
 - **Touch a row it does not own.** Anything with `external_source` unset is
   yours, including Hosts and Networks that collide by name.
 - **Create or rename a Site.** An unresolvable location is skipped and logged.

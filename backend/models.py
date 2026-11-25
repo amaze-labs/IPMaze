@@ -2275,10 +2275,14 @@ OverlayMemberKind = Annotated[str, _one_of(ALLOWED_OVERLAY_MEMBER_KINDS, "overla
 class OverlayMemberBase(SQLModel):
     name: str = Field(max_length=NAME_MAX)
     kind: OverlayMemberKind = Field(default=OVERLAY_MEMBER_KIND_DEFAULT, max_length=16)
-    # The node's address IN the overlay. Only legal when the overlay owns no
-    # Network — when it does, the address lives on a normal Interface there
-    # and this stays NULL (enforced in routers/overlays.py). Informational
-    # either way: never unique-checked, never feeds next-ip.
+    # The node's address IN the overlay, for a member with no interface to
+    # hold it. On an overlay with no Network, any member's (informational:
+    # never unique-checked, never feeds next-ip). On an overlay that owns a
+    # Network, only a HOSTLESS member's — an appliance or a roaming device
+    # (#401) — and then it is an address of that network like any other:
+    # inside it, unique against interfaces, VIPs and the other members, and
+    # taken by next-ip. A member with a Host keeps it on its Interface there
+    # (enforced in routers/overlays.py), so the two never drift.
     overlay_ip: Ipv4OrBlank = Field(default=None, max_length=IP_MAX)
     is_router: bool = False
     connected: bool = False
@@ -2300,6 +2304,12 @@ class OverlayMember(OverlayMemberBase, table=True):
             unique=True, sqlite_where=text("host_id IS NOT NULL"),
             postgresql_where=text("host_id IS NOT NULL"),
         ),
+        # Same for an appliance (#401): a router joins a given overlay once.
+        Index(
+            "uq_overlay_member_appliance", "overlay_id", "appliance_id",
+            unique=True, sqlite_where=text("appliance_id IS NOT NULL"),
+            postgresql_where=text("appliance_id IS NOT NULL"),
+        ),
         Index("ix_overlay_member_external", "external_source", "external_id"),
     )
     id: UUID = Field(default_factory=uuid4, primary_key=True)
@@ -2310,6 +2320,13 @@ class OverlayMember(OverlayMemberBase, table=True):
     # infrastructure. A member WITH a host inherits its Site.
     host_id: Optional[UUID] = Field(
         default=None, foreign_key="host.id", index=True, ondelete="CASCADE"
+    )
+    # OR an appliance (#401): the router that runs the VPN server, e.g. a
+    # WireGuard hub on the edge router. Never both (routers/overlays.py); an
+    # appliance member sits at the appliance's Site and keeps its address in
+    # `overlay_ip`, since an appliance has no Interface rows.
+    appliance_id: Optional[UUID] = Field(
+        default=None, foreign_key="network_appliance.id", index=True, ondelete="CASCADE"
     )
     user_id: Optional[UUID] = Field(
         default=None, foreign_key="user.id", index=True, ondelete="CASCADE"
@@ -2326,12 +2343,14 @@ class OverlayMember(OverlayMemberBase, table=True):
 
 class OverlayMemberCreate(OverlayMemberBase):
     host_id: Optional[UUID] = None
+    appliance_id: Optional[UUID] = None
 
 
 class OverlayMemberRead(OverlayMemberBase):
     id: UUID
     overlay_id: UUID
     host_id: Optional[UUID] = None
+    appliance_id: Optional[UUID] = None
     user_id: Optional[UUID] = None
     tenant_id: Optional[UUID] = None
     created_by_token_id: Optional[UUID] = None
@@ -2343,6 +2362,7 @@ class OverlayMemberUpdate(SQLModel):
     name: Optional[str] = Field(default=None, max_length=NAME_MAX)
     kind: Optional[OverlayMemberKind] = Field(default=None, max_length=16)
     host_id: Optional[UUID] = None
+    appliance_id: Optional[UUID] = None
     overlay_ip: Ipv4OrBlank = Field(default=None, max_length=IP_MAX)
     is_router: Optional[bool] = None
     connected: Optional[bool] = None
@@ -3150,10 +3170,12 @@ def find_ip_collision_in_network(
     exclude_interface_id=None,
     exclude_vip_id=None,
     exclude_appliance_id=None,
+    exclude_member_id=None,
 ) -> "Optional[ApiError]":
     """Check the (network_id, ip) pair across the `interface`, `vip` and
-    `network_appliance` (management IP) tables. Returns the 409 to raise
-    (`ip_used_by_*`, #332), or None if the IP is free.
+    `network_appliance` (management IP) tables, and the `overlay_ip` of a
+    hostless member of the overlay that owns the network (#401). Returns the
+    409 to raise (`ip_used_by_*`, #332), or None if the IP is free.
 
     `interface` and `vip` each have a DB-level UniqueConstraint("network_id",
     "ip"), so collisions WITHIN those tables are caught for free; this helper
@@ -3187,6 +3209,20 @@ def find_ip_collision_in_network(
     appliance = session.exec(stmt).first()
     if appliance:
         return api_error("ip_used_by_appliance", ip=ip)
+
+    stmt = (
+        select(OverlayMember.id)
+        .join(Overlay, Overlay.id == OverlayMember.overlay_id)
+        .where(
+            Overlay.network_id == network_id,
+            OverlayMember.host_id.is_(None),
+            OverlayMember.overlay_ip == ip,
+        )
+    )
+    if exclude_member_id is not None:
+        stmt = stmt.where(OverlayMember.id != exclude_member_id)
+    if session.exec(stmt).first() is not None:
+        return api_error("ip_used_by_overlay_member", ip=ip)
 
     return None
 

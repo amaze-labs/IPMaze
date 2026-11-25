@@ -30,6 +30,7 @@ from models import (
     Host,
     Interface,
     Network,
+    NetworkAppliance,
     Overlay,
     OverlayMember,
     OverlayRoute,
@@ -37,10 +38,13 @@ from models import (
     _blank_name_to_none,
     _normalize_ipv4,
     _normalize_ipv4_subnet,
+    find_ip_collision_in_network,
 )
-from routers._ip_validation import validate_interface_placement
+from routers._ip_validation import validate_interface_placement, validate_ip_in_network
 from routers._mesh import (
     MeshSiteOut,
+    member_site,
+    mesh_appliance_sites,
     mesh_network_of,
     mesh_router_sites,
     mesh_sites,
@@ -70,15 +74,34 @@ class MeshInterfaceIn(BaseModel):
 
 
 class MeshRouterIn(BaseModel):
-    """A routing peer: an existing interface on the mesh network, or a new
-    one to create — exactly one of the two."""
-    host_id: UUID
+    """A routing peer: a host — with an existing interface on the mesh
+    network, or a new one to create, exactly one of the two — or an
+    appliance (#401) with its address on the mesh (`ip`), which it keeps on
+    its member row since an appliance has no interfaces."""
+    host_id: Optional[UUID] = None
+    appliance_id: Optional[UUID] = None
     interface_id: Optional[UUID] = None
     interface: Optional[MeshInterfaceIn] = None
+    ip: Optional[Annotated[str, schema_doc.IPV4]] = Field(default=None, max_length=IP_MAX)
+
+    @field_validator("ip")
+    @classmethod
+    def _ip(cls, v):
+        if v is None:
+            return v
+        try:
+            return _normalize_ipv4(v)
+        except ValueError:
+            raise invalid("ipv4_invalid")
 
     @model_validator(mode="after")
-    def _one_interface(self):
-        if (self.interface_id is None) == (self.interface is None):
+    def _one_peer(self):
+        if (self.host_id is None) == (self.appliance_id is None):
+            raise invalid("mesh_router_peer_choice")
+        if self.appliance_id is not None:
+            if self.ip is None or self.interface_id is not None or self.interface is not None:
+                raise invalid("mesh_appliance_router_address")
+        elif self.ip is not None or (self.interface_id is None) == (self.interface is None):
             raise invalid("mesh_router_interface_choice")
         return self
 
@@ -140,7 +163,13 @@ def _reconcile(
     host_sites = mesh_router_sites(
         session, ctx, [m.host_id for m in members if m.host_id is not None]
     )
-    former = site_router_member_ids(members, routes, host_sites, site_id)
+    appliance_sites = {
+        a.id: a.site_id
+        for a in mesh_appliance_sites(
+            session, ctx, [m.appliance_id for m in members if m.appliance_id is not None]
+        ).values()
+    }
+    former = site_router_member_ids(members, routes, host_sites, site_id, appliance_sites)
 
     # `network_id` only on an exact CIDR match with a site network here (D5).
     site_nets = {
@@ -190,10 +219,51 @@ def _reconcile(
                 OverlayRoute.router_member_id == mid, OverlayRoute.site_id != site_id
             )
         ).first()
-        # Still a router of another site by its own Host (M6): keep it too.
-        home = host_sites.get(member.host_id) if member.host_id is not None else None
+        # Still a router of another site by its own Host or appliance (M6):
+        # keep it too.
+        home = member_site(member, host_sites, appliance_sites)
         if elsewhere is None and (home is None or home == site_id):
             session.delete(member)
+
+
+def _appliance_router(
+    session: Session,
+    ctx: RequestContext,
+    overlay: Overlay,
+    mesh: Network,
+    appliance: NetworkAppliance,
+    ip: str,
+) -> UUID:
+    """The appliance's router member on this mesh (#401), found by
+    `(overlay, appliance)` or created, with `ip` as its address: usable in
+    the range and free, like an interface's."""
+    member = session.exec(
+        select(OverlayMember).where(
+            OverlayMember.overlay_id == overlay.id,
+            OverlayMember.appliance_id == appliance.id,
+        )
+    ).first()
+    validate_ip_in_network(ip, mesh)
+    collision = find_ip_collision_in_network(
+        session, mesh.id, ip, exclude_member_id=member.id if member else None
+    )
+    if collision:
+        raise collision
+    if member is None:
+        member = OverlayMember(
+            overlay_id=overlay.id,
+            appliance_id=appliance.id,
+            name=appliance.name,
+            kind=OVERLAY_MEMBER_KIND_SERVER,
+            tenant_id=ctx.tenant_id,
+            **owner_fields(ctx),
+        )
+    member.is_router = True
+    member.overlay_ip = ip
+    session.add(member)
+    # Flushed now so the next peer's collision check sees the address.
+    session.flush()
+    return member.id
 
 
 def _commit(session: Session) -> None:
@@ -217,12 +287,13 @@ def put_mesh_site(
     ctx: RequestContext = Depends(get_context),
 ):
     """Set a site's part of a mesh in one transaction: its routing peers
-    (each with its interface on the mesh network — an existing
-    `interface_id`, or an `interface {name, ip}` to create) and the entries
-    it exposes, routed by every listed peer (entries need at least one
-    peer). A peer must be a host at this site; a host that already has an
-    interface on the mesh sends its `interface_id`. A peer left out loses its routes here; its member row goes only
-    when it routes nothing elsewhere, and its interface stays."""
+    and the entries it exposes, routed by every listed peer (entries need at
+    least one peer). A peer is a host at this site with its interface on the
+    mesh network — an existing `interface_id` (a host that already has one
+    sends it), or an `interface {name, ip}` to create — or an appliance at
+    this site (#401) with its address on the mesh in `ip`. A peer left out
+    loses its routes here; its member row goes only when it routes nothing
+    elsewhere, and a host's interface stays."""
     overlay = _writable_overlay(session, overlay_id, ctx)
     scoped_get(session, Site, site_id, ctx, "site_not_found")
     mesh = mesh_network_of(session, overlay)
@@ -233,23 +304,41 @@ def put_mesh_site(
     if body.entries and not body.routers:
         raise api_error("mesh_entries_need_router")
 
-    hosts: list[Host] = []
+    # Resolve every peer first: a duplicate or a wrong site fails before any
+    # write.
+    peers: list[tuple[MeshRouterIn, Optional[Host], Optional[NetworkAppliance]]] = []
+    seen: set[UUID] = set()
     for r in body.routers:
-        host = scoped_get(session, Host, r.host_id, ctx, "host_not_found")
-        if any(h.id == host.id for h in hosts):
-            raise api_error("mesh_router_listed_twice", host=host.hostname)
-        hosts.append(host)
+        if r.host_id is not None:
+            host = scoped_get(session, Host, r.host_id, ctx, "host_not_found")
+            peer = (r, host, None)
+            key, label = host.id, host.hostname
+        else:
+            appliance = scoped_get(
+                session, NetworkAppliance, r.appliance_id, ctx, "appliance_not_found"
+            )
+            if appliance.site_id != site_id:
+                raise api_error("mesh_router_wrong_site", host=appliance.name)
+            peer = (r, None, appliance)
+            key, label = appliance.id, appliance.name
+        if key in seen:
+            raise api_error("mesh_router_listed_twice", host=label)
+        seen.add(key)
+        peers.append(peer)
     subnets = [e.subnet for e in body.entries]
     if len(set(subnets)) != len(subnets):
         raise api_error("overlay_route_exists")
 
-    host_sites = mesh_router_sites(session, ctx, [h.id for h in hosts])
-    for host in hosts:
-        if host_sites.get(host.id) != site_id:
+    host_sites = mesh_router_sites(session, ctx, [h.id for _, h, _ in peers if h is not None])
+    for _, host, _ in peers:
+        if host is not None and host_sites.get(host.id) != site_id:
             raise api_error("mesh_router_wrong_site", host=host.hostname)
 
     member_ids: list[UUID] = []
-    for r, host in zip(body.routers, hosts):
+    for r, host, appliance in peers:
+        if appliance is not None:
+            member_ids.append(_appliance_router(session, ctx, overlay, mesh, appliance, r.ip))
+            continue
         if r.interface_id is not None:
             iface = scoped_get(session, Interface, r.interface_id, ctx, "interface_not_found")
             if iface.host_id != host.id or iface.network_id != mesh.id:

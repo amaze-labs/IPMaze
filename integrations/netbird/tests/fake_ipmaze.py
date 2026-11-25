@@ -48,6 +48,7 @@ class FakeIPMaze:
         self.sites = sites or {}
         self.networks: dict[str, dict] = {}
         self.hosts: dict[str, dict] = {}
+        self.appliances: dict[str, dict] = {}
         self.interfaces: dict[str, dict] = {}
         self.overlays: dict[str, dict] = {}
         self.members: dict[str, dict] = {}
@@ -101,6 +102,15 @@ class FakeIPMaze:
             self.interfaces.pop(iid)
         for mid in [m for m, v in self.members.items() if v.get("host_id") == hid]:
             self._drop_member(mid)
+
+    # -- appliances (read only: the operator's) --
+    def list_appliances(self) -> list[dict]:
+        return [dict(r) for r in self.appliances.values()]
+
+    def seed_appliance(self, name: str, site_id: Optional[str] = None) -> dict:
+        row = {"id": _new_id("app"), "name": name, "kind": "router", "site_id": site_id}
+        self.appliances[row["id"]] = row
+        return row
 
     # -- interfaces --
     def list_interfaces(self) -> list[dict]:
@@ -215,7 +225,13 @@ class FakeIPMaze:
         ]
 
     def _member_ip_check(self, overlay_id: str, payload: dict) -> None:
-        if payload.get("overlay_ip") and self.overlays[overlay_id].get("network_id"):
+        # Core (#401): on a mesh with a range only a HOST member's address
+        # belongs on its interface; a member without a host keeps it here.
+        if (
+            payload.get("overlay_ip")
+            and payload.get("host_id")
+            and self.overlays[overlay_id].get("network_id")
+        ):
             raise IPMazeError(
                 "HTTP 422 overlay_ip_on_owned_network", status=422,
                 code="overlay_ip_on_owned_network",

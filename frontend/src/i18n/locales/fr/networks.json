@@ -20,7 +20,8 @@
     "host": "Hôte",
     "vip": "VIP",
     "appliance": "Équipement",
-    "reservation": "Réservation"
+    "reservation": "Réservation",
+    "member": "Membre du mesh"
   },
   "page": {
     "loadError": "Impossible de charger les réseaux",
@@ -74,7 +75,8 @@
     "gatewayInterface": "la passerelle — une interface ne peut pas la prendre",
     "gateway": "la passerelle",
     "inPool": "dans la plage DHCP ({{start}} – {{end}}) : le serveur DHCP peut l'attribuer",
-    "free": "libre"
+    "free": "libre",
+    "usedByMember": "utilisée par le membre du mesh {{name}}"
   },
   "detail": {
     "select": "Sélectionne un réseau",
@@ -245,6 +247,54 @@
       "description_many": "Sa plage et les {{count}} interfaces de pair qui s'y trouvent disparaissent avec lui.",
       "description_other": "Sa plage et les {{count}} interfaces de pair qui s'y trouvent disparaissent avec lui.",
       "confirm": "Supprimer le mesh"
+    },
+    "members": {
+      "title": "Membres",
+      "add": "Ajouter un membre",
+      "loading": "Chargement des membres…",
+      "none": "Aucun membre. Les pairs de routage viennent de la fenêtre mesh d'un site ; ajoute ici portables et téléphones.",
+      "router": "routeur",
+      "editAria": "Modifier {{name}}",
+      "deleteAria": "Supprimer {{name}}",
+      "deleteTitle": "Supprimer le membre",
+      "deleteDescription": "{{name}} quitte le mesh, avec son adresse.",
+      "deleteRouter": "{{name}} route pour un site : ses routes partent avec lui. Pour retirer un site du mesh, quitte-le depuis le site.",
+      "kinds": {
+        "server": "Serveur",
+        "user_device": "Appareil utilisateur",
+        "unknown": "Inconnu"
+      },
+      "addTitle": "Ajouter un membre",
+      "editTitle": "Modifier le membre",
+      "section": "Membre",
+      "namePlaceholder": "laptop-04",
+      "kind": "Type",
+      "host": "Hôte",
+      "hostPlaceholder": "Un hôte de l'inventaire (facultatif)",
+      "address": "Adresse dans le mesh",
+      "addressNoRange": "Le mesh n'a pas de plage : l'adresse est seulement notée.",
+      "addressOnHost": "Son adresse est l'interface de l'hôte dans le mesh.",
+      "rangeFull": "Plus aucune adresse libre dans la plage.",
+      "errors": {
+        "name": "Donne un nom au membre.",
+        "badIp": "{{ip}} n'est pas une adresse IPv4."
+      }
+    },
+    "routes": {
+      "title": "Routes",
+      "metricShort": "métrique {{metric}}",
+      "nat": "NAT",
+      "disabled": "désactivée",
+      "editAria": "Modifier la route vers {{subnet}} via {{router}}",
+      "editTitle": "Modifier la route",
+      "section": "Route",
+      "metric": "Métrique",
+      "metricHint": "La plus basse l'emporte entre les routeurs d'une entrée.",
+      "masquerade": "Masquerade (NAT)",
+      "enabled": "En service",
+      "errors": {
+        "metric": "La métrique est un nombre entier de {{min}} à {{max}}."
+      }
     }
   }
 }

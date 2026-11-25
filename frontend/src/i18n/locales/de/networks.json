@@ -20,7 +20,8 @@
     "host": "Host",
     "vip": "VIP",
     "appliance": "Netzwerkgerät",
-    "reservation": "Reservierung"
+    "reservation": "Reservierung",
+    "member": "Mesh-Mitglied"
   },
   "page": {
     "loadError": "Die Netzwerke konnten nicht geladen werden",
@@ -74,7 +75,8 @@
     "gatewayInterface": "das Gateway — eine Schnittstelle kann es nicht nehmen",
     "gateway": "das Gateway",
     "inPool": "im DHCP-Pool ({{start}} – {{end}}): der DHCP-Server kann sie vergeben",
-    "free": "frei"
+    "free": "frei",
+    "usedByMember": "belegt von Mesh-Mitglied {{name}}"
   },
   "detail": {
     "select": "Wähle ein Netzwerk",
@@ -234,6 +236,54 @@
       "description_one": "Sein Bereich und die {{count}} Peer-Schnittstelle darin werden mitgelöscht.",
       "description_other": "Sein Bereich und die {{count}} Peer-Schnittstellen darin werden mitgelöscht.",
       "confirm": "Mesh löschen"
+    },
+    "members": {
+      "title": "Mitglieder",
+      "add": "Mitglied hinzufügen",
+      "loading": "Mitglieder werden geladen…",
+      "none": "Noch kein Mitglied. Routing-Peers kommen aus dem Mesh-Dialog eines Standorts; Laptops und Telefone fügst du hier hinzu.",
+      "router": "Router",
+      "editAria": "{{name}} bearbeiten",
+      "deleteAria": "{{name}} löschen",
+      "deleteTitle": "Mitglied löschen",
+      "deleteDescription": "{{name}} verlässt das Mesh, mit seiner Adresse darin.",
+      "deleteRouter": "{{name}} routet für einen Standort: seine Routen gehen mit. Um einen Standort aus dem Mesh zu nehmen, verlasse es vom Standort aus.",
+      "kinds": {
+        "server": "Server",
+        "user_device": "Benutzergerät",
+        "unknown": "Unbekannt"
+      },
+      "addTitle": "Mitglied hinzufügen",
+      "editTitle": "Mitglied bearbeiten",
+      "section": "Mitglied",
+      "namePlaceholder": "laptop-04",
+      "kind": "Art",
+      "host": "Host",
+      "hostPlaceholder": "Ein Host aus dem Inventar (optional)",
+      "address": "Adresse im Mesh",
+      "addressNoRange": "Das Mesh hat keinen Bereich: die Adresse wird nur notiert.",
+      "addressOnHost": "Seine Adresse ist die Schnittstelle des Hosts im Mesh.",
+      "rangeFull": "Keine freie Adresse mehr im Bereich.",
+      "errors": {
+        "name": "Gib dem Mitglied einen Namen.",
+        "badIp": "{{ip}} ist keine IPv4-Adresse."
+      }
+    },
+    "routes": {
+      "title": "Routen",
+      "metricShort": "Metrik {{metric}}",
+      "nat": "NAT",
+      "disabled": "deaktiviert",
+      "editAria": "Route nach {{subnet}} über {{router}} bearbeiten",
+      "editTitle": "Route bearbeiten",
+      "section": "Route",
+      "metric": "Metrik",
+      "metricHint": "Die niedrigste gewinnt unter den Routern eines Eintrags.",
+      "masquerade": "Masquerade (NAT)",
+      "enabled": "In Verwendung",
+      "errors": {
+        "metric": "Die Metrik ist eine ganze Zahl von {{min}} bis {{max}}."
+      }
     }
   }
 }
