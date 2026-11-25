@@ -24,7 +24,10 @@ version's:
 - **`/redoc`** — the same, as a single readable page.
 - **`/openapi.json`** — the OpenAPI 3 schema, to import into Bruno, Insomnia,
   Postman, Hoppscotch or a client generator. Each operation's
-  `operationId` is a stable name (`read_hosts_overview`).
+  `operationId` is a stable name (`read_hosts_overview`). Fields list what
+  they accept (a closed set's values, an address's format, a number's
+  bounds), each create has an example taken from the demo workspace, and its
+  `201` links to the operations that take the id it returns.
 - **`/llms.txt`** — a one-page primer in Markdown, following the
   [llms.txt](https://llmstxt.org) convention: how to authenticate, the reads
   worth starting from, how to write safely and the rules a write must

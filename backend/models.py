@@ -284,12 +284,25 @@ def _one_of(allowed, code: str) -> _OneOf:
     return _OneOf(allowed, code)
 
 
-def _within(lo, hi, code: str) -> AfterValidator:
-    def check(v):
-        if not lo <= v <= hi:
-            raise invalid(code)
-        return v
-    return AfterValidator(check)
+class _Within(SchemaDoc):
+    """A bounded number: outside `lo`..`hi` is `code`. The schema's
+    `minimum` / `maximum` are the same bounds (#421)."""
+
+    def __init__(self, lo, hi, code: str):
+        super().__init__(minimum=lo, maximum=hi)
+
+        def check(v):
+            if not lo <= v <= hi:
+                raise invalid(code)
+            return v
+        self._validator = AfterValidator(check)
+
+    def __get_pydantic_core_schema__(self, source, handler):
+        return self._validator.__get_pydantic_core_schema__(source, handler)
+
+
+def _within(lo, hi, code: str) -> _Within:
+    return _Within(lo, hi, code)
 
 
 def _normalized(normalize, code: str) -> AfterValidator:
@@ -511,7 +524,10 @@ def _validate_ui_language(v):
 
 
 Avatar = Annotated[Optional[str], AfterValidator(_normalize_avatar_base64)]
-Email = Annotated[Optional[str], AfterValidator(normalize_email_address)]
+Email = Annotated[
+    Optional[str], AfterValidator(normalize_email_address),
+    SchemaDoc(format="email", blank_ok=True, description="Blank clears it; surrounding spaces are trimmed."),
+]
 
 
 class UserBase(SQLModel):
@@ -619,7 +635,7 @@ class UserUpdate(SQLModel):
     default_tenant_id: Optional[UUID] = None
     hide_personal_workspace: Optional[bool] = None
     # null = follow the browser (an explicit null clears it).
-    language: Optional[str] = None
+    language: Optional[Annotated[str, enum_of(UI_LANGUAGES)]] = None
     # Re-authentication, never stored (#306): a local account changing its
     # email sends its current password with it.
     current_password: Optional[str] = Field(default=None, max_length=PASSWORD_MAX)

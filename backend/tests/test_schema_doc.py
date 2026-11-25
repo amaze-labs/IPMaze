@@ -53,6 +53,7 @@ CLOSED_SETS = [
     ("PanelBlock", "order", m.ALLOWED_PANEL_ORDERS), ("PanelBlock", "align", m.ALLOWED_PANEL_ALIGNS),
     ("UplinkWrite", "kind", m.ALLOWED_UPLINK_KINDS), ("UplinkWrite", "role", m.ALLOWED_UPLINK_ROLES),
     ("WifiVaultParams", "kdf", {m.WIFI_VAULT_KDF}),
+    ("UserUpdate", "language", m.UI_LANGUAGES),
     # The import document (`/api/import`), documentation only there.
     ("SiteIn", "color", m.SITE_COLORS), ("WifiIn", "security", m.ALLOWED_SECURITY),
     ("NetworkIn", "kind", m.NETWORK_KINDS), ("HostIn", "kind", m.ALLOWED_HOST_KINDS),
@@ -88,7 +89,25 @@ FORMATTED = [
     *[(s, "subnet") for s in ("OverlayCreate", "OverlayUpdate", "OverlayRouteCreate", "OverlayRouteUpdate",
                               "MeshEntryIn")],
     *[(s, "overlay_ip") for s in ("OverlayMemberCreate", "OverlayMemberUpdate")], ("MeshInterfaceIn", "ip"),
+    *[(s, "email") for s in ("UserUpdate", "RegisterRequest")],
 ]
+
+
+# (schema, property, the bounds its validator checks): `minimum` / `maximum`
+# are the validator's own, inclusive like it.
+BOUNDED = [
+    *[(s, "latitude", (-90, 90)) for s in ("SiteCreate", "SiteUpdate")],
+    *[(s, "longitude", (-180, 180)) for s in ("SiteCreate", "SiteUpdate")],
+    *[(s, "vlan", (1, 4094)) for s in ("NetworkCreate", "NetworkUpdate")],
+    *[(s, "metric", (1, 9999)) for s in ("OverlayRouteCreate", "OverlayRouteUpdate")],
+]
+
+
+@pytest.mark.parametrize("schema,prop,bounds", BOUNDED, ids=lambda v: v if isinstance(v, str) else "")
+def test_a_bounded_number_says_its_bounds(schemas, schema, prop, bounds):
+    prop_schema = schemas[schema]["properties"][prop]
+    number = next(b for b in prop_schema.get("anyOf", [prop_schema]) if b.get("type") in ("number", "integer"))
+    assert (number["minimum"], number["maximum"]) == bounds
 
 
 def _format_doc(prop: dict) -> dict:
@@ -115,7 +134,20 @@ def test_the_workspace_header_is_a_uuid(app):
     header = next(
         p for p in doc["paths"]["/api/sites"]["get"]["parameters"] if p["name"] == "X-Tenant-ID"
     )
-    assert {"type": "string", "format": "uuid"} in header["schema"]["anyOf"]
+    # Absent or a UUID, never offered as null: sent, that is `X-Tenant-ID: null`.
+    assert (header["schema"]["type"], header["schema"]["format"]) == ("string", "uuid")
+    assert "anyOf" not in header["schema"]
+    assert header["required"] is False
+
+
+def test_no_parameter_is_offered_as_null(app):
+    offered = [
+        (path, p["name"])
+        for path, item in app.openapi()["paths"].items() for op in item.values()
+        for p in op.get("parameters", [])
+        if {"type": "null"} in p["schema"].get("anyOf", []) or p["schema"].get("type") == "null"
+    ]
+    assert offered == []
 
 
 # ---------------------------------------------------------------------
@@ -256,9 +288,10 @@ def test_every_mask_the_parser_takes_and_no_other():
 # ---------------------------------------------------------------------
 
 CLOSED_NAMES = {"kind", "role", "mode", "media", "speed", "addressing", "topology", "order", "align",
-                "security", "scope", "kdf", "color"}
+                "security", "scope", "kdf", "color", "language"}
 ADDRESS_NAMES = {"ip", "mac", "subnet", "gateway", "dhcp_start", "dhcp_end", "ip_a", "ip_b", "public_ip",
-                 "public_subnet", "public_address", "overlay_ip", "management_ip", "management_mac", "band"}
+                 "public_subnet", "public_address", "overlay_ip", "management_ip", "management_mac", "band",
+                 "email"}
 
 
 def _request_schemas(doc) -> set[str]:

@@ -44,8 +44,8 @@ def datetime_query(description: str):
         json_schema_extra={
             "anyOf": [
                 {"type": "string", "format": "date-time"},
-                {"type": "number"},
-                {"type": "null"},
+                # Seconds, or milliseconds past ±2e10: years 1 to 9999.
+                {"type": "number", "minimum": -62135596800000, "maximum": 253402300799999},
             ]
         },
     )
@@ -219,9 +219,29 @@ def enrich(app: FastAPI, schema: dict) -> dict:
                     responses[key] = response
             for status in sorted(statuses(method=method, auth=auth, has_params=has_params)):
                 responses[str(status)] = _error_response(status)
+    _no_null_parameters(schema)
     add_links(schema)
     openapi_examples.apply(schema)
     return schema
+
+
+def _no_null_parameters(schema: dict) -> None:
+    """A header, query or path parameter is absent or a string, never null:
+    `Optional[...]` makes FastAPI offer a `null` branch, which a client then
+    sends as the text `null` (an `X-Tenant-ID: null` is a 400). Absence is
+    what `required: false` already says."""
+    for item in schema["paths"].values():
+        for op in item.values():
+            for param in op.get("parameters", []):
+                branches = param.get("schema", {}).get("anyOf")
+                if not branches:
+                    continue
+                kept = [b for b in branches if b != {"type": "null"}]
+                if len(kept) == 1:
+                    param["schema"].pop("anyOf")
+                    param["schema"].update(kept[0])
+                else:
+                    param["schema"]["anyOf"] = kept
 
 
 def _resolve(schema: dict, node: dict) -> dict:

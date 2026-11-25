@@ -11,8 +11,11 @@ continue-on-failure = true
 [auth.openapi.apiToken]
 bearer = "${IPMAZE_TOKEN}"
 
-# A schema-valid request the API refuses: the validators' closed sets and
-# formats are not in the schema yet (#421). Turn this back on with it.
+# A schema-valid request the API refuses. The validators' closed sets,
+# formats and bounds are in the schema (#421); what still refuses one is a
+# rule across fields or over stored state (an IP outside its network, a
+# password without its security, an invitation link that doesn't exist) —
+# a 422 / 400 by design, which no schema can express. Off for that.
 [checks.positive_data_acceptance]
 enabled = false
 
