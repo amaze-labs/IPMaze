@@ -388,5 +388,6 @@
   "host_runs_vms": "Auf {{hostname}} laufen VMs: verschiebe sie auf einen anderen Knoten, bevor du ihn virtuell machst",
   "bond_member_host_fixed": "Diese Schnittstelle gehört zu einem Bond und bleibt auf dem Host des Bonds: nimm sie zuerst aus dem Bond",
   "account_sign_in_browser_only": "Zum Ändern des Passworts oder zum Abmelden überall ist eine Browser-Sitzung nötig, kein API-Token",
-  "session_cookie_ambiguous": "Es wurden zwei Sitzungs-Cookies gesendet; melde dich erneut an"
+  "session_cookie_ambiguous": "Es wurden zwei Sitzungs-Cookies gesendet; melde dich erneut an",
+  "invitation_email_needs_mail": "Einladungen per E-Mail erfordern den E-Mail-Versand; lade das Konto stattdessen per Benutzername ein"
 }

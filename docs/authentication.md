@@ -82,9 +82,10 @@ On a user's first login IPMaze creates their account, bound to the provider's
 subject (`sub`), not to the username — they can rename themselves freely
 later. If the username is already taken by another account, the new one gets
 a short random suffix (`alice-a3f9c1d2`) rather than taking the existing
-account over; `OIDC_LINK_LOCAL_BY_USERNAME=true` changes that for a local
-account whose email the provider confirms as verified, with the risk
-explained in [Configuration](configuration.md#single-sign-on-oidc).
+account over. A local account is never handed to a provider identity
+(`OIDC_LINK_LOCAL_BY_USERNAME` is retired): to keep a local account's data,
+export it from that account (*Settings → Data*) and import it into the SSO
+one.
 
 Register IPMaze at the provider as a confidential client with the redirect
 URI `https://<your host>/api/auth/oidc/callback`. For example, with Authentik:
@@ -187,8 +188,8 @@ there), if you set Personal as your default, or if you convert a tenant back
 into it. Hiding it changes only the web app: the API is unaffected.
 
 In the workspace settings (*Manage tenant* in the switcher), an admin invites
-people by username or email and gives each a role. Nobody joins without
-accepting:
+people by username or email and gives each a role. Inviting by email needs
+email sending to be set up. Nobody joins without accepting:
 
 | Role | Can |
 | --- | --- |
@@ -214,13 +215,21 @@ possible. The admin must use two-factor themselves before turning it on.
 #### Invitations
 
 An invitation is pending until the person accepts or declines it, and expires
-after 7 days. The invited person sees it in the workspace switcher: a badge,
-and a *Pending invitations* row at the top of its menu that opens a window
-with *Accept* and *Decline* for each one. The same invitation is also
-emailed as a link to `/invite` when there is an address to send it to and
-email is set up — `SMTP_HOST` and `PUBLIC_BASE_URL` (see
-[`configuration.md`](configuration.md#password-recovery-smtp)). Opening it signed
-in joins that account. If the invitation names one account, only that account can accept it.
+after 7 days.
+
+- **By username**, it is for that account. Its owner sees it in the workspace
+  switcher: a badge, and a *Pending invitations* row at the top of its menu
+  that opens a window with *Accept* and *Decline* for each one. With email
+  set up it is also sent as a link to the account's address, and only that
+  account can accept it.
+- **By email**, the link sent to that address is the invitation: it never
+  appears in anyone's switcher, even an account showing that address, because
+  IPMaze doesn't verify the addresses people put on their accounts. Opening
+  the link signed in joins that account; signed out, it also offers to create
+  an account (local sign-in only). So inviting by email needs email set up —
+  `SMTP_HOST` and `PUBLIC_BASE_URL` (see
+  [`configuration.md`](configuration.md#password-recovery-smtp)); without it,
+  invite by username.
 
 The answer to an invitation never says whether the username or email exists.
 The admin sees what they typed, in *Pending invitations*, until the person

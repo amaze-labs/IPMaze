@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import datetime as dt
 import re
+from uuid import UUID
 
 import pytest
 from sqlmodel import Session, select
@@ -79,7 +80,8 @@ def test_someone_else_cannot_accept_my_invitation(user_client, make_client):
     assert len(bob.get("/api/invitations").json()) == 1
 
 
-def test_later_registrant_with_the_email_does_not_see_it(user_client, make_client):
+def test_later_registrant_with_the_email_does_not_see_it(user_client, make_client, monkeypatch):
+    _capture(monkeypatch)
     t = _tenant(user_client)
     invite(user_client, t, "new@example.com", "viewer")
     carol = _user(make_client, "carol", "new@example.com")
@@ -96,7 +98,9 @@ def test_link_lookup_and_accept(user_client, make_client, monkeypatch):
     r = anon.post("/api/invitations/link/lookup", json={"token": token})
     assert r.status_code == 200, r.text
     body = r.json()
-    assert body["tenant_name"] == "acme" and body["can_register"] is False and body["bound"] is True
+    # An email invitation is its link only (#410): unbound, and it may
+    # create the account — the page offers signing in too.
+    assert body["tenant_name"] == "acme" and body["can_register"] is True and body["bound"] is False
     r = bob.post("/api/invitations/link/accept", json={"token": token})
     assert r.status_code == 200 and r.json()["tenant_id"] == t
     assert _members(user_client, t)["bob"] == "viewer"
@@ -106,11 +110,12 @@ def test_link_lookup_and_accept(user_client, make_client, monkeypatch):
 
 
 def test_bound_link_refuses_another_account(user_client, make_client, monkeypatch):
+    """A USERNAME invitation is bound: its mailed link is that account's."""
     sent = _capture(monkeypatch)
     t = _tenant(user_client)
     bob = _user(make_client, "bob", "bob@example.com")
     carol = _user(make_client, "carol")
-    invite(user_client, t, "bob@example.com", "viewer")
+    invite(user_client, t, "bob", "viewer")
     r = carol.post("/api/invitations/link/accept", json={"token": _token(sent)})
     assert r.status_code == 403
     assert r.json()["detail"] == "This invitation is for another account"
@@ -342,3 +347,58 @@ def test_anonymous_link_decline_is_audited_as_the_link_holder(
         ).one()
     assert ev.actor_label == "link holder"
     assert ev.target_label == "new@example.com"
+
+
+# ---------------------------------------------------------------------
+# #410: an unverified profile email never receives an invitation
+# ---------------------------------------------------------------------
+
+@pytest.mark.parametrize("role", ["viewer", "manager", "admin"])
+def test_an_account_changed_to_the_address_never_gets_the_invitation(
+    user_client, make_client, monkeypatch, role
+):
+    sent = _capture(monkeypatch)
+    t = _tenant(user_client)
+    invite(user_client, t, "victim@example.com", role)
+    mallory = _user(make_client, "mallory", "mallory@example.com")
+    me = mallory.get("/api/users/me").json()
+    r = mallory.put(
+        f"/api/users/{me['id']}",
+        json={"email": "VICTIM@example.com", "current_password": PASSWORD},
+    )
+    assert r.status_code == 200, r.text
+    assert mallory.get("/api/invitations").json() == []
+    # Only the emailed link joins — the address's owner, signing in with it.
+    victim = _user(make_client, "victim")
+    r = victim.post("/api/invitations/link/accept", json={"token": _token(sent)})
+    assert r.status_code == 200, r.text
+    members = _members(user_client, t)
+    assert members["victim"] == role and "mallory" not in members
+
+
+def test_a_row_bound_by_email_before_the_fix_is_link_only(user_client, make_client, monkeypatch):
+    """A pending email invitation bound under the old rule (to whoever had
+    the address) is hidden from that account and joins only through its
+    link, by anyone holding it."""
+    from dependencies import engine
+    from models import TenantInvitation
+
+    sent = _capture(monkeypatch)
+    t = _tenant(user_client)
+    mallory = _user(make_client, "mallory", "victim@example.com")
+    invite(user_client, t, "victim@example.com", "admin")
+    mallory_id = mallory.get("/api/users/me").json()["id"]
+    with Session(engine) as s:
+        inv = s.exec(select(TenantInvitation)).one()
+        inv.invitee_user_id = UUID(mallory_id)   # what the old resolve stored
+        s.add(inv)
+        s.commit()
+        inv_id = str(inv.id)
+    assert mallory.get("/api/invitations").json() == []
+    assert mallory.post(f"/api/invitations/{inv_id}/accept").status_code == 404
+    anon = make_client()
+    lookup = anon.post("/api/invitations/link/lookup", json={"token": _token(sent)}).json()
+    assert lookup["bound"] is False
+    victim = _user(make_client, "victim")
+    assert victim.post("/api/invitations/link/accept", json={"token": _token(sent)}).status_code == 200
+    assert "mallory" not in _members(user_client, t)

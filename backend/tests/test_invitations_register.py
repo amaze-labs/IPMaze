@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import re
 
+import pytest
+
 from tests.conftest import PASSWORD, invite, login
 
 LINK = "/api/invitations/link"
@@ -75,7 +77,8 @@ def test_signup_works_with_registration_closed(user_client, make_client, monkeyp
     assert _members(user_client, t)["nina"] == "viewer"
 
 
-def test_a_link_to_an_existing_account_cannot_sign_up(user_client, make_client, monkeypatch):
+def test_a_link_to_a_username_invitation_cannot_sign_up(user_client, make_client, monkeypatch):
+    """A username invitation is for that account: its link never creates one."""
     sent = _capture(monkeypatch)
     bob = make_client()
     assert bob.post(
@@ -83,7 +86,7 @@ def test_a_link_to_an_existing_account_cannot_sign_up(user_client, make_client, 
         json={"username": "bob", "password": PASSWORD, "email": "bob@example.com"},
     ).status_code == 200
     t = _tenant(user_client)
-    invite(user_client, t, "bob@example.com", "viewer")
+    invite(user_client, t, "bob", "viewer")
     token = _token(sent)
     anon = make_client()
     assert anon.post(f"{LINK}/lookup", json={"token": token}).json()["can_register"] is False
@@ -93,22 +96,34 @@ def test_a_link_to_an_existing_account_cannot_sign_up(user_client, make_client, 
     assert _usernames() == {"alice", "bob"}
 
 
-def test_signup_refused_once_someone_registered_the_address(
-    user_client, make_client, monkeypatch
+@pytest.mark.parametrize("squat_before", [True, False])
+def test_a_squatter_on_the_address_cant_keep_its_owner_out(
+    user_client, make_client, monkeypatch, squat_before
 ):
+    """#410: an account that put the invitee's address on itself — before or
+    after the invitation — neither gets it nor blocks the link's sign-up."""
     sent = _capture(monkeypatch)
     t = _tenant(user_client)
+
+    def squat():
+        other = make_client()
+        assert other.post(
+            "/api/register",
+            json={"username": "mallory", "password": PASSWORD, "email": "New@Example.com"},
+        ).status_code == 200
+        return other
+
+    mallory = squat() if squat_before else None
     invite(user_client, t, "new@example.com", "viewer")
+    if mallory is None:
+        mallory = squat()
+    login(mallory, "mallory")
+    assert mallory.get("/api/invitations").json() == []
     token = _token(sent)
-    other = make_client()
-    assert other.post(
-        "/api/register",
-        json={"username": "carol", "password": PASSWORD, "email": "new@example.com"},
-    ).status_code == 200
     r = _signup(make_client(), token)
-    assert r.status_code == 400
-    assert r.json()["detail"] == "This invitation can't create an account"
-    assert _usernames() == {"alice", "carol"}
+    assert r.status_code == 200, r.text
+    assert _members(user_client, t)["nina"] == "viewer"
+    assert "mallory" not in _members(user_client, t)
 
 
 def test_short_password_is_refused_and_the_link_survives(

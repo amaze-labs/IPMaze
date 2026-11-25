@@ -390,5 +390,6 @@
   "host_runs_vms": "Su {{hostname}} girano delle VM: spostale su un altro nodo prima di renderlo virtuale",
   "bond_member_host_fixed": "Questa interfaccia fa parte di un bond e resta sull'host del bond: toglila prima dal bond",
   "account_sign_in_browser_only": "Per cambiare la password o uscire da tutte le sessioni serve una sessione del browser, non un token API",
-  "session_cookie_ambiguous": "Sono arrivati due cookie di sessione; accedi di nuovo"
+  "session_cookie_ambiguous": "Sono arrivati due cookie di sessione; accedi di nuovo",
+  "invitation_email_needs_mail": "Gli inviti per email richiedono l'invio di email; invita l'account per nome utente"
 }

@@ -94,6 +94,15 @@ if not COOKIE_SECURE:
         "(set COOKIE_SECURE=true behind HTTPS)."
     )
 
+if os.getenv("OIDC_LINK_LOCAL_BY_USERNAME", "").strip().lower() == "true":
+    # Retired (#410): a local account's email is unverified, so matching it
+    # could hand someone's SSO sign-in to whoever registered their address.
+    log.warning(
+        "OIDC_LINK_LOCAL_BY_USERNAME is retired and ignored: an SSO sign-in "
+        "always gets its own account. Move a local account's data with an "
+        "export from it, imported into the SSO account."
+    )
+
 # Module-level toggle for the access-log middleware. Read once at boot:
 # flipping the env at runtime would require a process restart anyway
 # (uvicorn workers reuse the same module).

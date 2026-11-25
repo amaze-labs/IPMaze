@@ -23,7 +23,12 @@ def _bob(make_client, email="bob@example.com"):
     return c
 
 
-def test_create_answers_the_same_for_anyone(user_client, make_client):
+def test_create_answers_the_same_for_anyone(user_client, make_client, monkeypatch):
+    monkeypatch.setenv("SMTP_HOST", "smtp.test")
+    monkeypatch.setenv("PUBLIC_BASE_URL", "https://ipmaze.example.com")
+    import mailer
+
+    monkeypatch.setattr(mailer, "send", lambda *a: None)
     t = _tenant(user_client)
     _bob(make_client)
     for ident in ("bob", "nobody", "bob@example.com", "new@example.com"):
@@ -34,6 +39,22 @@ def test_create_answers_the_same_for_anyone(user_client, make_client):
         assert r.json()["invited_by"] == "alice"
     members = user_client.get(f"/api/tenants/{t}/members").json()
     assert [m["username"] for m in members] == ["alice"]
+
+
+def test_an_email_invitation_without_mail_is_refused_for_any_address(user_client, make_client):
+    """#410: without mail there is no link, and an email is never bound to an
+    account — so it's a 422 whether or not an account carries the address."""
+    t = _tenant(user_client)
+    _bob(make_client)
+    for ident in ("bob@example.com", "new@example.com"):
+        r = user_client.post(
+            f"/api/tenants/{t}/invitations", json={"identifier": ident, "role": "viewer"}
+        )
+        assert r.status_code == 422, r.text
+        assert r.json()["code"] == "invitation_email_needs_mail"
+    # A username still works without mail: it shows in that account's app.
+    r = user_client.post(f"/api/tenants/{t}/invitations", json={"identifier": "bob", "role": "viewer"})
+    assert r.status_code == 201
 
 
 def test_bad_role_is_422(user_client):
@@ -120,8 +141,10 @@ def test_email_is_sent_only_with_smtp(user_client, monkeypatch):
     assert "https://ipmaze.example.com/invite?token=" in body   # PUBLIC_BASE_URL, never the request (#336)
     sent.clear()
     monkeypatch.delenv("SMTP_HOST", raising=False)
-    invite(user_client, t, "carol@example.com", "viewer")
-    assert sent == []
+    r = user_client.post(
+        f"/api/tenants/{t}/invitations", json={"identifier": "carol@example.com", "role": "viewer"}
+    )
+    assert r.status_code == 422 and sent == []
 
 
 def test_create_is_rate_limited(user_client, monkeypatch):

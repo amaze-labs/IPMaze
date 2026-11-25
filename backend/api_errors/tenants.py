@@ -14,6 +14,12 @@ ERRORS: dict[str, tuple[int | None, str]] = {
     ),
     # ---- invitations (#304): routers/tenants.py + routers/invitations.py ---
     "invitation_identifier_blank": (422, "identifier must not be blank"),
+    # An email invitation is its emailed link (#410): without mail, invite
+    # the account by username.
+    "invitation_email_needs_mail": (
+        422,
+        "Email invitations need email sending; invite the account by username instead",
+    ),
     "invitation_already_member": (409, "Already a member of this workspace"),
     "invitation_not_found": (404, "Invitation not found"),
     "invitation_invalid": (400, "This invitation is invalid or has expired."),
