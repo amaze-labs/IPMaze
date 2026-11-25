@@ -20,11 +20,13 @@ documentation only — no response changes:
 
 from __future__ import annotations
 
+import re
 from typing import Any, Callable
 
 from fastapi import FastAPI
 from fastapi.routing import APIRoute
 
+import openapi_examples
 from dependencies import ACCESS_TOKEN_COOKIE
 
 UNSAFE = {"POST", "PUT", "PATCH", "DELETE"}
@@ -217,7 +219,50 @@ def enrich(app: FastAPI, schema: dict) -> dict:
                     responses[key] = response
             for status in sorted(statuses(method=method, auth=auth, has_params=has_params)):
                 responses[str(status)] = _error_response(status)
+    add_links(schema)
+    openapi_examples.apply(schema)
     return schema
+
+
+def _resolve(schema: dict, node: dict) -> dict:
+    ref = node.get("$ref")
+    return schema["components"]["schemas"][ref.rsplit("/", 1)[-1]] if ref else node
+
+
+def add_links(schema: dict) -> None:
+    """From each create to what works on the record it made (#421): a 201
+    whose body has an `id` links to every operation under `<its path>/{x}`,
+    with `x` = that id and the create's own path parameters passed on —
+    `POST /api/overlays/{overlay_id}/members` to `…/members/{member_id}`,
+    `POST /api/sites` to `/api/sites/{site_id}/speedtests` too. A stateful
+    tool follows them to reach the id routes with ids that exist."""
+    paths = schema["paths"]
+    for path, item in paths.items():
+        create = item.get("post")
+        created = (create or {}).get("responses", {}).get("201")
+        if not created:
+            continue
+        body = created.get("content", {}).get("application/json", {}).get("schema", {})
+        if "id" not in _resolve(schema, body).get("properties", {}):
+            continue
+        own = set(re.findall(r"\{(\w+)\}", path))
+        links = {}
+        for target, target_item in paths.items():
+            m = re.match(re.escape(path) + r"/\{(\w+)\}(/|$)", target)
+            # Only where every path parameter is known: not a port of the
+            # appliance just created, which needs a port id too.
+            if not m or set(re.findall(r"\{(\w+)\}", target)) != own | {m.group(1)}:
+                continue
+            for method, op in target_item.items():
+                params = {name: f"$request.path.{name}" for name in own}
+                params[m.group(1)] = "$response.body#/id"
+                links[op["operationId"]] = {
+                    "operationId": op["operationId"],
+                    "parameters": params,
+                    "description": f"`{method.upper()} {target}` on the record just created.",
+                }
+        if links:
+            created["links"] = links
 
 
 def install(app: FastAPI) -> None:
