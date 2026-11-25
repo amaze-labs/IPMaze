@@ -32,7 +32,7 @@ import jwt
 import pyotp
 from fastapi import Response
 
-from dependencies import ALGORITHM, COOKIE_SAMESITE, COOKIE_SECURE, SECRET_KEY
+from dependencies import ALGORITHM, COOKIE_SECURE, SECRET_KEY, clear_security_cookie, set_security_cookie
 
 MFA_ISSUER = "IPMaze"
 TOTP_DIGITS = 6
@@ -44,8 +44,10 @@ RECOVERY_CODE_COUNT = 10
 _RECOVERY_ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789"
 _TOTP_RE = re.compile(r"^\d{6}$")
 
-# The challenge between the password step and the code step.
-MFA_PENDING_COOKIE = "mfa_pending"
+# The challenge between the password step and the code step. Over HTTPS a
+# `__Secure-` name (#417): its path is narrower than `/`, so `__Host-` is
+# not possible, but a plain-http page or a sibling can no longer set it.
+MFA_PENDING_COOKIE = "__Secure-ipmaze_mfa_pending" if COOKIE_SECURE else "ipmaze_mfa_pending"
 # Only ever sent to /api/login and /api/login/mfa — nowhere else.
 MFA_PENDING_PATH = "/api/login"
 MFA_PENDING_TTL_SECONDS = 300
@@ -164,16 +166,10 @@ def decode_pending_token(token: str) -> Optional[dict]:
 
 
 def set_pending_cookie(response: Response, token: str) -> None:
-    response.set_cookie(
-        key=MFA_PENDING_COOKIE,
-        value=token,
-        max_age=MFA_PENDING_TTL_SECONDS,
-        httponly=True,
-        secure=COOKIE_SECURE,
-        samesite=COOKIE_SAMESITE,
-        path=MFA_PENDING_PATH,
+    set_security_cookie(
+        response, MFA_PENDING_COOKIE, token, MFA_PENDING_TTL_SECONDS, path=MFA_PENDING_PATH
     )
 
 
 def clear_pending_cookie(response: Response) -> None:
-    response.delete_cookie(key=MFA_PENDING_COOKIE, path=MFA_PENDING_PATH)
+    clear_security_cookie(response, MFA_PENDING_COOKIE, path=MFA_PENDING_PATH)

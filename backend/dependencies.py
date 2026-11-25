@@ -110,8 +110,6 @@ ALGORITHM = "HS256"
 # everywhere, a password change).
 ACCESS_TOKEN_EXPIRE_SECONDS = int(os.getenv("ACCESS_TOKEN_EXPIRE_SECONDS", "43200"))
 
-# Cookie name used to carry the access token in browsers.
-ACCESS_TOKEN_COOKIE = "access_token"
 
 # Prefix that marks an Authorization header value as a static API token
 # (instead of a JWT). Lets `verify_jwt` decide which code path to take
@@ -181,6 +179,67 @@ if COOKIE_SAMESITE == "none" and not COOKIE_SECURE:
         "COOKIE_SAMESITE=none requires COOKIE_SECURE=true "
         "(browsers refuse SameSite=None cookies without Secure)."
     )
+
+# The browser session cookie (#417). Over HTTPS it carries the `__Host-`
+# prefix: a browser only accepts that name from THIS host, `Secure`, with
+# `Path=/` and no `Domain`, so a sibling subdomain can no longer toss in a
+# parent-domain cookie of the same name (Starlette keeps the last of two
+# same-named cookies, and the order is the browser's). Browsers refuse the
+# prefix without `Secure`, hence the plain name over http (dev).
+ACCESS_TOKEN_COOKIE = "__Host-ipmaze_session" if COOKIE_SECURE else "ipmaze_session"
+# The name before #417. Never read: a sibling domain can set it. A request
+# that still sends it gets it expired (`main.py`), once per browser.
+LEGACY_SESSION_COOKIE = "access_token"
+
+
+def set_security_cookie(
+    response: Response, key: str, value: str, max_age: int, *, path: str = "/",
+    samesite: Optional[str] = None,
+) -> None:
+    """Set an HttpOnly auth cookie with this deployment's attributes."""
+    response.set_cookie(
+        key=key,
+        value=value,
+        max_age=max_age,
+        httponly=True,
+        secure=COOKIE_SECURE,
+        samesite=samesite or COOKIE_SAMESITE,
+        path=path,
+    )
+
+
+def clear_security_cookie(
+    response: Response, key: str, *, path: str = "/", samesite: Optional[str] = None,
+) -> None:
+    """Expire an auth cookie. The attributes repeat the ones it was set
+    with: a browser ignores a `__Host-` / `__Secure-` Set-Cookie, an
+    expiring one included, that lacks `Secure` (#417)."""
+    response.delete_cookie(
+        key=key,
+        path=path,
+        httponly=True,
+        secure=COOKIE_SECURE,
+        samesite=samesite or COOKIE_SAMESITE,
+    )
+
+
+def clear_access_token_cookie(response: Response) -> None:
+    """Sign this browser out: expire the session cookie."""
+    clear_security_cookie(response, ACCESS_TOKEN_COOKIE)
+
+
+def session_cookie_ambiguous(request: Request) -> bool:
+    """True when the request carries the session cookie name more than once
+    (#417): one of them was set by someone else — a parent domain, over http
+    — and nothing in the header says which. Refused, never guessed."""
+    count = 0
+    for header in request.headers.getlist("cookie"):
+        for part in header.split(";"):
+            name = part.split("=", 1)[0].strip()
+            if name == ACCESS_TOKEN_COOKIE:
+                count += 1
+    return count > 1
+
 
 # Whether POST /api/register accepts new sign-ups (AUTH_MODE=local only —
 # in OIDC mode provisioning is owned by the IdP and register is always 403).
@@ -406,15 +465,7 @@ def create_access_token(data: dict) -> str:
 def set_access_token_cookie(response: Response, token: str) -> None:
     """Set the IPMaze auth cookie on `response`. Shared by the local login
     endpoint and the OIDC callback so the cookie attributes never drift."""
-    response.set_cookie(
-        key=ACCESS_TOKEN_COOKIE,
-        value=token,
-        max_age=ACCESS_TOKEN_EXPIRE_SECONDS,
-        httponly=True,
-        secure=COOKIE_SECURE,
-        samesite=COOKIE_SAMESITE,
-        path="/",
-    )
+    set_security_cookie(response, ACCESS_TOKEN_COOKIE, token, ACCESS_TOKEN_EXPIRE_SECONDS)
 
 
 def mark_signed_in(session: Session, user) -> None:
@@ -430,7 +481,8 @@ def mark_signed_in(session: Session, user) -> None:
 
 # Two security schemes, mutually exclusive at the request level:
 #  - `cookie_scheme`        → JWT session, set on login by the backend itself.
-#                              Read from the `access_token` HttpOnly cookie.
+#                              Read from the session HttpOnly cookie
+#                              (`ACCESS_TOKEN_COOKIE`, `__Host-` over HTTPS).
 #                              This is the SPA's channel; Swagger also rides
 #                              it via the same-origin cookie set by /api/login.
 #  - `static_token_scheme`  → static long-lived API token, format `ipmz_…`.
@@ -517,7 +569,8 @@ def verify_jwt(
       by hash in `UserApiToken` (`resolve_api_token`, which also refuses a
       `read` token on a non-safe method). The cookie is ignored on this
       path so a leaked cookie cannot piggyback on a CLI-style call.
-    - `access_token` HttpOnly cookie → JWT session, decoded and verified.
+    - the session HttpOnly cookie (`ACCESS_TOKEN_COOKIE`) → JWT session,
+      decoded and verified; the name sent twice is a 401 (#417).
 
     Any `Authorization: Bearer <value>` whose value does NOT start with
     `ipmz_` is explicitly rejected with a 401 explaining the policy
@@ -559,12 +612,14 @@ def verify_jwt(
     # Cookie-only JWT path.
     if not cookie_token:
         raise api_error("not_authenticated")
+    if session_cookie_ambiguous(request):
+        raise api_error("session_cookie_ambiguous")
 
     try:
         payload = jwt.decode(cookie_token, SECRET_KEY, algorithms=[ALGORITHM])
         # Purpose-bound tokens (the MFA pending challenge, `purpose: "mfa"`)
         # are signed with the same key but are never sessions — refuse them
-        # here so moving one into the access_token cookie buys nothing.
+        # here so moving one into the session cookie buys nothing.
         if payload.get("purpose") is not None:
             raise api_error("invalid_token")
         user_id_str = payload.get("user_id")

@@ -145,7 +145,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         json: { username, password },
       });
       if (res?.mfa_required) {
-        // Password step passed; the backend set the `mfa_pending` cookie
+        // Password step passed; the backend set the MFA-pending cookie
         // instead of a session. Nothing to refresh yet.
         return { mfaRequired: true };
       }

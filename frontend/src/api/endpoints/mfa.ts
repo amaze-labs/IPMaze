@@ -3,7 +3,7 @@ import { apiFetch } from "@/api/client";
 
 // Two-factor authentication (TOTP + recovery codes) for local users.
 // Management routes need a cookie session; `verifyMfaLogin` completes a
-// login that `/api/login` left pending (the `mfa_pending` cookie).
+// login that `/api/login` left pending (the MFA-pending cookie).
 
 const MfaStatusSchema = z.object({
   enabled: z.boolean(),

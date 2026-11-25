@@ -1,4 +1,5 @@
 """MFA: helper unit tests + enrolment / login flow."""
+from dependencies import ACCESS_TOKEN_COOKIE
 import time as _time
 
 import pyotp
@@ -77,7 +78,7 @@ def test_pending_token_is_not_a_session(client):
         user = s.exec(select(User).where(User.username == "alice")).one()
         tok = mfa.create_pending_token(user)
     # Smuggle the challenge token into the session cookie slot.
-    client.cookies.set("access_token", tok)
+    client.cookies.set(ACCESS_TOKEN_COOKIE, tok)
     assert client.get("/api/users/me").status_code == 401
 
 
@@ -239,13 +240,13 @@ def test_login_with_mfa_is_two_step(user_client, make_client):
     c = make_client()
     r = _password_step(c)
     assert r.json()["mfa_required"] is True
-    assert "access_token" not in c.cookies
-    assert "mfa_pending" in c.cookies
+    assert ACCESS_TOKEN_COOKIE not in c.cookies
+    assert mfa.MFA_PENDING_COOKIE in c.cookies
     assert c.get("/api/users/me").status_code == 401
     r = c.post("/api/login/mfa", json={"code": _code_for(secret, 1)})
     assert r.status_code == 200, r.text
     assert r.json()["recovery_codes_remaining"] is None
-    assert "access_token" in c.cookies
+    assert ACCESS_TOKEN_COOKIE in c.cookies
     assert c.get("/api/users/me").json()["username"] == "alice"
 
 
@@ -265,7 +266,7 @@ def test_wrong_code_keeps_the_challenge(user_client, make_client):
     c = make_client()
     _password_step(c)
     assert c.post("/api/login/mfa", json={"code": "000000"}).status_code == 401
-    assert "mfa_pending" in c.cookies
+    assert mfa.MFA_PENDING_COOKIE in c.cookies
     assert c.post("/api/login/mfa", json={"code": _code_for(secret, 1)}).status_code == 200
 
 
@@ -298,7 +299,7 @@ def test_after_disable_login_is_single_step(user_client, make_client):
     c = make_client()
     r = _password_step(c)
     assert "mfa_required" not in r.json()
-    assert "access_token" in c.cookies
+    assert ACCESS_TOKEN_COOKIE in c.cookies
 
 
 def test_mfa_step_is_rate_limited(user_client, make_client, monkeypatch):
@@ -375,7 +376,7 @@ def test_totp_spent_by_a_concurrent_login_is_refused(user_client, make_client, m
     _race_first_call(monkeypatch, "verify_totp", spend)
     r = c.post("/api/login/mfa", json={"code": _code_for(secret, 1)})
     assert r.status_code == 401, r.text
-    assert "access_token" not in c.cookies
+    assert ACCESS_TOKEN_COOKIE not in c.cookies
 
 
 def test_recovery_code_spent_by_a_concurrent_login_is_refused(
@@ -387,7 +388,7 @@ def test_recovery_code_spent_by_a_concurrent_login_is_refused(
     _race_first_call(monkeypatch, "consume_recovery_code", _remove_code(codes[0]))
     r = c.post("/api/login/mfa", json={"code": codes[0]})
     assert r.status_code == 401, r.text
-    assert "access_token" not in c.cookies
+    assert ACCESS_TOKEN_COOKIE not in c.cookies
     assert user_client.get("/api/users/me/mfa").json()["recovery_codes_remaining"] == 9
 
 

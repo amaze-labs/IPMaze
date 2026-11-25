@@ -179,7 +179,7 @@
   "ipv4_address_invalid": "Ungültige IPv4-Adresse",
   "ipv4_invalid": "Muss eine gültige IPv4-Adresse sein",
   "json_invalid": "Ungültiges JSON",
-  "jwt_bearer_refused": "JWT-Bearer-Tokens werden nicht akzeptiert. Nutze das access_token-Cookie oder ein statisches ipmz_-API-Token.",
+  "jwt_bearer_refused": "JWT-Bearer-Tokens werden nicht akzeptiert. Verwende das Sitzungs-Cookie oder einen statischen ipmz_-API-Token.",
   "label_not_found": "Label nicht gefunden",
   "label_ref_not_found": "Label {{label_id}} nicht gefunden",
   "language_invalid": "language muss {{allowed}} (oder null) sein",
@@ -387,5 +387,6 @@
   "wifi_vault_stale": "Die Wi-Fi-Passwörter haben sich inzwischen geändert: Lade neu und versuche es erneut",
   "host_runs_vms": "Auf {{hostname}} laufen VMs: verschiebe sie auf einen anderen Knoten, bevor du ihn virtuell machst",
   "bond_member_host_fixed": "Diese Schnittstelle gehört zu einem Bond und bleibt auf dem Host des Bonds: nimm sie zuerst aus dem Bond",
-  "account_sign_in_browser_only": "Zum Ändern des Passworts oder zum Abmelden überall ist eine Browser-Sitzung nötig, kein API-Token"
+  "account_sign_in_browser_only": "Zum Ändern des Passworts oder zum Abmelden überall ist eine Browser-Sitzung nötig, kein API-Token",
+  "session_cookie_ambiguous": "Es wurden zwei Sitzungs-Cookies gesendet; melde dich erneut an"
 }

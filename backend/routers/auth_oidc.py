@@ -9,7 +9,7 @@ Only registered (in main.py) when AUTH_MODE=oidc. Two routes:
                                  IPMaze JWT cookie.
 
 State (CSRF), nonce (replay) and PKCE code_verifier all live in a single
-signed HttpOnly cookie (`oidc_state`, 10-min TTL) so the backend stays
+signed HttpOnly cookie (the OIDC state cookie, 10-min TTL) so the backend stays
 stateless across the IdP round-trip — no Redis / DB session table needed.
 """
 from __future__ import annotations
@@ -39,11 +39,13 @@ from dependencies import (
     OIDC_STATE_TTL_SECONDS,
     SECRET_KEY,
     auth_config,
+    clear_security_cookie,
     create_access_token,
     engine,
     get_session,
     mark_signed_in,
     set_access_token_cookie,
+    set_security_cookie,
 )
 from audit import record_audit, request_fields
 from logging_config import get_logger
@@ -53,7 +55,9 @@ log = get_logger("auth_oidc")
 
 router = APIRouter()
 
-OIDC_STATE_COOKIE = "oidc_state"
+# `__Host-` over HTTPS (#417): only this host can set it, so a sibling
+# subdomain can't plant a state of its own for the callback to trust.
+OIDC_STATE_COOKIE = "__Host-ipmaze_oidc_state" if COOKIE_SECURE else "ipmaze_oidc_state"
 # Cookie TTL is configurable via the OIDC_STATE_TTL_SECONDS env var
 # (default 600s) — imported from dependencies above.
 
@@ -471,7 +475,7 @@ def _redirect_with_error(error_code: str) -> RedirectResponse:
     resp = RedirectResponse(
         f"/login?oidc_error={error_code}", status_code=302
     )
-    resp.delete_cookie(OIDC_STATE_COOKIE, path="/")
+    clear_security_cookie(resp, OIDC_STATE_COOKIE, samesite="lax")
     return resp
 
 
@@ -516,16 +520,10 @@ async def oidc_login() -> RedirectResponse:
     redirect = RedirectResponse(
         f"{authorize_endpoint}?{params}", status_code=302
     )
-    redirect.set_cookie(
-        key=OIDC_STATE_COOKIE,
-        value=state_cookie,
-        max_age=OIDC_STATE_TTL_SECONDS,
-        httponly=True,
-        secure=COOKIE_SECURE,
-        # MUST be "lax" — the IdP -> /callback redirect is cross-site, so
-        # "strict" would strip the cookie before we ever see it back.
-        samesite="lax",
-        path="/",
+    # MUST be "lax" — the IdP -> /callback redirect is cross-site, so
+    # "strict" would strip the cookie before we ever see it back.
+    set_security_cookie(
+        redirect, OIDC_STATE_COOKIE, state_cookie, OIDC_STATE_TTL_SECONDS, samesite="lax"
     )
     return redirect
 
@@ -796,5 +794,5 @@ async def _oidc_callback_impl(
     )
     redirect = RedirectResponse("/", status_code=302)
     set_access_token_cookie(redirect, access_token)
-    redirect.delete_cookie(OIDC_STATE_COOKIE, path="/")
+    clear_security_cookie(redirect, OIDC_STATE_COOKIE, samesite="lax")
     return redirect
