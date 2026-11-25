@@ -11,6 +11,8 @@ from sqlmodel import Session, SQLModel, create_engine, select
 from passlib.context import CryptContext
 import jwt
 from jwt import exceptions as jwt_exceptions
+from cryptography.hazmat.primitives.serialization import load_pem_private_key
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from fastapi import Depends, Header, Request, Response
 
 from api_errors import REGISTRY, api_error
@@ -103,6 +105,22 @@ if len(SECRET_KEY) < 32:
     )
 
 ALGORITHM = "HS256"
+
+
+def _load_session_signing_key() -> Ed25519PrivateKey | None:
+    pem = os.getenv("SESSION_SIGNING_PRIVATE_KEY")
+    if pem is None:
+        return None
+    try:
+        key = load_pem_private_key(pem.encode(), password=None)
+    except (ValueError, TypeError):
+        raise RuntimeError("SESSION_SIGNING_PRIVATE_KEY must be an unencrypted Ed25519 PEM key") from None
+    if not isinstance(key, Ed25519PrivateKey):
+        raise RuntimeError("SESSION_SIGNING_PRIVATE_KEY must be an unencrypted Ed25519 PEM key")
+    return key
+
+
+_session_signing_key = _load_session_signing_key()
 # A browser session lasts exactly this long from sign-in (#415): never
 # renewed while it is used — a refresh any caller could trigger would let a
 # stolen cookie live for ever. Twelve hours: a working day. Static `ipmz_`
@@ -459,7 +477,20 @@ def create_access_token(data: dict) -> str:
     to_encode = {k: (str(v) if isinstance(v, UUID) else v) for k, v in data.items()}
     expire = datetime.now(timezone.utc) + timedelta(seconds=ACCESS_TOKEN_EXPIRE_SECONDS)
     to_encode["exp"] = expire
+    if _session_signing_key is not None:
+        kid = hashlib.sha256(_session_signing_key.public_key().public_bytes_raw()).hexdigest()
+        return jwt.encode(to_encode, _session_signing_key, algorithm="EdDSA", headers={"kid": kid})
     return jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
+
+
+def decode_access_token(token: str) -> dict:
+    if _session_signing_key is None:
+        return jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
+    key = _session_signing_key.public_key()
+    kid = hashlib.sha256(key.public_bytes_raw()).hexdigest()
+    if jwt.get_unverified_header(token).get("kid") != kid:
+        raise jwt.InvalidTokenError("Unknown session key ID")
+    return jwt.decode(token, key, algorithms=["EdDSA"], options={"require": ["exp"]})
 
 
 def set_access_token_cookie(response: Response, token: str) -> None:
@@ -616,10 +647,8 @@ def verify_jwt(
         raise api_error("session_cookie_ambiguous")
 
     try:
-        payload = jwt.decode(cookie_token, SECRET_KEY, algorithms=[ALGORITHM])
-        # Purpose-bound tokens (the MFA pending challenge, `purpose: "mfa"`)
-        # are signed with the same key but are never sessions — refuse them
-        # here so moving one into the session cookie buys nothing.
+        payload = decode_access_token(cookie_token)
+        # Purpose-bound tokens, such as MFA challenges, are never sessions.
         if payload.get("purpose") is not None:
             raise api_error("invalid_token")
         user_id_str = payload.get("user_id")
@@ -627,7 +656,7 @@ def verify_jwt(
         if user_id_str is None:
             raise api_error("invalid_token")
         user_id = UUID(user_id_str)
-    except (jwt_exceptions.PyJWTError, ValueError):
+    except (jwt_exceptions.PyJWTError, ValueError, RecursionError):
         raise api_error("invalid_token")
 
     user = session.get(User, user_id)

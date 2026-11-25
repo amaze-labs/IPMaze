@@ -1,7 +1,6 @@
 from typing import Optional
 from uuid import UUID
 
-import jwt
 from fastapi import APIRouter, Body, Depends, Request, Response
 from sqlmodel import Session, select
 
@@ -39,8 +38,7 @@ from dependencies import (
     require_browser_session,
     ACCESS_TOKEN_COOKIE,
     clear_access_token_cookie,
-    SECRET_KEY,
-    ALGORITHM,
+    decode_access_token,
     REGISTRATION_ENABLED,
 )
 import mailer
@@ -358,7 +356,7 @@ def logout(
     token = http_request.cookies.get(ACCESS_TOKEN_COOKIE)
     if token:
         try:
-            payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
+            payload = decode_access_token(token)
             actor_user_id = UUID(payload["user_id"])
             actor_label = payload.get("username") or "anonymous"
         except Exception:
