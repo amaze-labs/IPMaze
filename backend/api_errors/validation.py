@@ -21,6 +21,7 @@ ERRORS: dict[str, tuple[int | None, str]] = {
     "emoji_too_long": (422, "Emoji must be at most {max_chars} characters"),
     "email_not_string": (422, "Email must be a string"),
     "email_too_long": (422, "Email exceeds {max_chars} characters"),
+    "email_not_ascii": (422, "Email must be plain ASCII: write an international domain in its xn-- form"),
     "language_invalid": (422, "language must be one of {allowed} or null"),
     # ---- tenants and tokens ------------------------------------------------
     "tenant_role_invalid": (422, "role must be one of {allowed}"),

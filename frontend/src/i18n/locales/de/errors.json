@@ -61,6 +61,7 @@
   "dhcp_requires_network": "Eine DHCP-Schnittstelle muss in einem Netzwerk sein",
   "dict_type": "Muss ein gültiges Objekt sein",
   "email_ambiguous": "Mehrere Konten teilen sich diese E-Mail; nutze den Benutzernamen.",
+  "email_not_ascii": "Die E-Mail muss reines ASCII sein: Schreibe eine internationale Domain in ihrer Form mit xn--",
   "email_not_string": "Die E-Mail muss ein String sein",
   "email_too_long": "Die E-Mail ist länger als {{max_chars}} Zeichen",
   "emoji_invalid": "Muss ein einzelnes Emoji sein",

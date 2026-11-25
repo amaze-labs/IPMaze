@@ -63,6 +63,7 @@
   "dhcp_requires_network": "Une interface DHCP doit être sur un réseau",
   "dict_type": "Doit être un objet valide",
   "email_ambiguous": "Plusieurs comptes partagent cet e-mail ; utilise le nom d'utilisateur.",
+  "email_not_ascii": "L'e-mail doit être en ASCII simple : écrivez un domaine international sous sa forme xn--",
   "email_not_string": "L'e-mail doit être une chaîne de caractères",
   "email_too_long": "L'e-mail dépasse {{max_chars}} caractères",
   "emoji_invalid": "Doit être un seul emoji",

@@ -7,6 +7,8 @@ from uuid import UUID, uuid4
 from ipaddress import IPv4Address, IPv4Network, ip_address, ip_network
 import re
 
+import email_validator as _email_validator
+
 from sqlalchemy import Column, Index, JSON, UniqueConstraint, event, text
 from sqlalchemy.orm import Session as _SASession
 from sqlmodel import Field, SQLModel
@@ -497,6 +499,22 @@ def normalize_email_address(v):
     return normalized.lower()
 
 
+def normalize_mailable_email_address(v):
+    """`normalize_email_address` for an address IPMaze stores or mails to
+    (#434): ASCII only. Many SMTP servers don't take an internationalised
+    (SMTPUTF8) address, so a recovery or invitation mail to one would be
+    lost without an error anyone sees. An international domain still works
+    in its `xn--` form, kept as typed: the plain normalisation would decode
+    it back into Unicode."""
+    normalized = normalize_email_address(v)
+    if normalized is None:
+        return None
+    typed = v.strip()
+    if not typed.isascii():
+        raise invalid("email_not_ascii")
+    return _email_validator.validate_email(typed, check_deliverability=False).ascii_email.lower()
+
+
 def build_gravatar_url(email: Optional[str], size: int = 128) -> Optional[str]:
     try:
         normalized = normalize_email_address(email)
@@ -525,8 +543,11 @@ def _validate_ui_language(v):
 
 Avatar = Annotated[Optional[str], AfterValidator(_normalize_avatar_base64)]
 Email = Annotated[
-    Optional[str], AfterValidator(normalize_email_address),
-    SchemaDoc(format="email", blank_ok=True, description="Blank clears it; surrounding spaces are trimmed."),
+    Optional[str], AfterValidator(normalize_mailable_email_address),
+    SchemaDoc(format="email", blank_ok=True, description=(
+        "ASCII only (an international domain in its `xn--` form). "
+        "Blank clears it; surrounding spaces are trimmed."
+    )),
 ]
 
 

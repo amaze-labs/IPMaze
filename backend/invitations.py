@@ -24,7 +24,7 @@ from sqlmodel import Session, select
 
 from api_errors import api_error
 from dependencies import auth_config
-from models import TenantInvitation, User, normalize_email_address
+from models import TenantInvitation, User, normalize_email_address, normalize_mailable_email_address
 
 TTL = dt.timedelta(days=7)
 _MAX_IDENTIFIER = 254
@@ -56,8 +56,12 @@ def resolve(session: Session, identifier: str, smtp: bool) -> Resolution:
     on the configuration only, never on which accounts exist."""
     ident = (identifier or "").strip()[:_MAX_IDENTIFIER]
     if "@" in ident:
+        # The link is mailed there (#434): an answer about the typed text
+        # alone, never about which accounts exist.
+        if not ident.isascii():
+            raise api_error("email_not_ascii")
         try:
-            normalized = normalize_email_address(ident)
+            normalized = normalize_mailable_email_address(ident)
         except ValueError:
             normalized = None
         if not normalized:

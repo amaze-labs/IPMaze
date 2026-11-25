@@ -69,6 +69,11 @@ the current password, and so does deleting the account (`DELETE /api/users/me`
 with `{"password": "…"}`). An account signed in through OIDC has no password
 here and is not asked.
 
+An email address, on an account or in an invitation, must be plain ASCII:
+many mail servers refuse an internationalised one, and the link would never
+arrive. Write an international domain in its `xn--` form
+(`user@xn--bcher-kva.example`).
+
 Without SMTP there is no self-service reset; an account can always change its
 own password from *Settings*.
 
