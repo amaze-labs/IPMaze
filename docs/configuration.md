@@ -92,6 +92,7 @@ for how accounts are created and an example.
 | --- | --- | --- |
 | `RATE_LIMIT_ENABLED` | `true` | Throttle login, registration, the two-factor step and invalid API tokens. See [Hardening](installation.md#hardening-a-public-instance). |
 | `CSP_ENABLED` | `true` | Send the Content-Security-Policy. Turn off only to debug a blocked resource. |
+| `GRAVATAR_ENABLED` | `true` | Show the [Gravatar](https://gravatar.com) of users who didn't upload an avatar. Its URL carries the MD5 of their email, and every viewer's browser fetches it from gravatar.com. `false` shows their initials instead and sends nothing there. |
 | `DOCS_ENABLED` | `true` | Serve the API documentation (`/docs`, `/redoc`, `/openapi.json`, `/llms.txt`). `false` removes all four. |
 | `METRICS_ENABLED` | `true` | Serve `/api/metrics`, the caller's workspace in the Prometheus format ([API](api.md#prometheus-metrics)). `false` removes it. |
 | `MAX_BODY_BYTES` | `2097152` (2 MB) | Largest request accepted (413 above), on every route but the import. |

@@ -112,7 +112,8 @@ and the credentials change. With a public provider such as Google, set
 Profile fields stay editable in IPMaze unless
 `OIDC_PROFILE_EDITING_ENABLED=false`, which refreshes them from the provider
 at every login instead. Without an uploaded avatar, the Gravatar of the
-user's email is shown.
+user's email is shown (`GRAVATAR_ENABLED=false`: their initials, and nothing
+is sent to gravatar.com).
 
 ## Sessions
 
