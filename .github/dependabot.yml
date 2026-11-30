@@ -1,4 +1,6 @@
 version: 2
+# Every ecosystem waits 7 days after a release before proposing it (#416,
+# #475): a hijacked release is usually pulled within days.
 updates:
   - package-ecosystem: "github-actions"
     directory: "/"
@@ -7,6 +9,8 @@ updates:
       day: "monday"
       time: "06:00"
       timezone: "Europe/Rome"
+    cooldown:
+      default-days: 7
     open-pull-requests-limit: 5
     commit-message:
       prefix: "ci"
@@ -27,6 +31,8 @@ updates:
       day: "monday"
       time: "06:00"
       timezone: "Europe/Rome"
+    cooldown:
+      default-days: 7
     open-pull-requests-limit: 5
     commit-message:
       prefix: "ci"
@@ -71,6 +77,8 @@ updates:
       day: "monday"
       time: "06:00"
       timezone: "Europe/Rome"
+    cooldown:
+      default-days: 7
     open-pull-requests-limit: 5
     commit-message:
       prefix: "ci"
@@ -88,6 +96,8 @@ updates:
       day: "monday"
       time: "06:00"
       timezone: "Europe/Rome"
+    cooldown:
+      default-days: 7
     open-pull-requests-limit: 5
     commit-message:
       prefix: "ci"
@@ -105,6 +115,8 @@ updates:
       day: "monday"
       time: "06:00"
       timezone: "Europe/Rome"
+    cooldown:
+      default-days: 7
     open-pull-requests-limit: 5
     commit-message:
       prefix: "ci"
@@ -122,6 +134,8 @@ updates:
       day: "monday"
       time: "06:00"
       timezone: "Europe/Rome"
+    cooldown:
+      default-days: 7
     open-pull-requests-limit: 5
     commit-message:
       prefix: "ci"
@@ -142,6 +156,8 @@ updates:
       day: "monday"
       time: "06:00"
       timezone: "Europe/Rome"
+    cooldown:
+      default-days: 7
     open-pull-requests-limit: 5
     commit-message:
       prefix: "ci"

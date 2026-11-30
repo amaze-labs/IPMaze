@@ -38,6 +38,11 @@ permissions:
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: "true"
+  # uv, pinned by version and checksum (#475) — the published
+  # uv-x86_64-unknown-linux-gnu.tar.gz.sha256 of the release — rather than
+  # astral.sh's install script piped into a shell. The same uv as the images.
+  UV_VERSION: "0.11.14"
+  UV_SHA256: "f3b623eb0e6141a7053d571d59a0bdc341e0f238ea8f5f0b4815ddbec9a2a296"
 
 jobs:
   version:
@@ -347,8 +352,14 @@ jobs:
           VERSION: ${{ needs.version.outputs.version }}
         run: |
           set -eu
-          curl -LsSf https://astral.sh/uv/install.sh | sh
-          uv="$HOME/.local/bin/uv"
+          tarball="uv-x86_64-unknown-linux-gnu.tar.gz"
+          dir="$RUNNER_TEMP/uv-${UV_VERSION}"
+          mkdir -p "$dir"
+          curl -fsSLo "$dir/$tarball" \
+            "https://github.com/astral-sh/uv/releases/download/${UV_VERSION}/${tarball}"
+          echo "${UV_SHA256}  $dir/${tarball}" | sha256sum -c -
+          tar xzf "$dir/$tarball" -C "$dir" --strip-components=1
+          uv="$dir/uv"
           out="$RUNNER_TEMP/sbom"
           mkdir -p "$out"
           # Written aside and moved in whole: a half-written file is never attached.

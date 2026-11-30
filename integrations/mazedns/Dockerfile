@@ -11,7 +11,7 @@
 # uv from the lock in a builder stage, never resolved from pyproject's
 # ranges at build time. The package itself is not built or installed — it
 # runs from /app with `python -m` — so no build backend is fetched either.
-FROM python:3.15-slim AS builder
+FROM python:3.15-slim@sha256:08a4c22c92b79ec821a7ad49768480039ee5b7accac3955228e75366e30abc8e AS builder
 
 ENV PIP_NO_CACHE_DIR=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1 \
@@ -27,7 +27,7 @@ COPY pyproject.toml uv.lock ./
 RUN uv sync --frozen --no-dev --no-install-project
 
 
-FROM python:3.15-slim
+FROM python:3.15-slim@sha256:08a4c22c92b79ec821a7ad49768480039ee5b7accac3955228e75366e30abc8e
 
 # - PYTHONUNBUFFERED: logs stream immediately (no stdio buffering in the loop).
 # - PYTHONDONTWRITEBYTECODE: no .pyc clutter in the layer.
