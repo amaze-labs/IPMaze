@@ -354,6 +354,7 @@
   "user_not_found": "Usuário não encontrado",
   "username_exists": "O nome de usuário já existe",
   "username_taken": "Nome de usuário já em uso",
+  "username_invalid": "Um nome de usuário não pode conter @ nem caracteres de controle, nem ficar em branco",
   "uuid_parsing": "Deve ser um UUID válido",
   "uuid_type": "Deve ser um UUID válido",
   "vip_not_found": "VIP não encontrado",

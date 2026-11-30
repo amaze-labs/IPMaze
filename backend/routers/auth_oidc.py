@@ -18,6 +18,7 @@ import base64
 import hashlib
 import os
 import secrets
+import unicodedata
 from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, Optional, Tuple
 from urllib.parse import urlencode
@@ -49,7 +50,13 @@ from dependencies import (
 )
 from audit import record_audit, request_fields
 from logging_config import get_logger
-from models import USERNAME_MAX, User, normalize_email_address
+from models import (
+    USERNAME_MAX,
+    User,
+    USERNAME_FORBIDDEN_CATEGORIES,
+    normalize_email_address,
+)
+from usernames import username_taken
 
 log = get_logger("auth_oidc")
 
@@ -205,8 +212,16 @@ def _resolve_username(claims: Dict[str, Any]) -> str:
             continue
         seen.add(key)
         value = claims.get(key)
-        if isinstance(value, str) and value.strip():
-            return value.strip()
+        if isinstance(value, str):
+            # The provider's value, minus what a username can never hold
+            # (#472: a newline would forge a line in the text log). An `@`
+            # stays: `email` is one of the fallbacks.
+            value = "".join(
+                ch for ch in value
+                if unicodedata.category(ch) not in USERNAME_FORBIDDEN_CATEGORIES
+            ).strip()[:USERNAME_MAX]
+            if value:
+                return value
     raise _OidcError(
         "could not derive a username from the ID token claims",
         code="missing_username_claim",
@@ -277,8 +292,7 @@ def _sync_oidc_profile(
         return
 
     if username != user.username:
-        existing = session.exec(select(User).where(User.username == username)).first()
-        if existing is None or existing.id == user.id:
+        if not username_taken(session, username, except_user_id=user.id):
             user.username = username
         else:
             unique_username = _disambiguate_username(session, username)
@@ -305,8 +319,8 @@ def _disambiguate_username(session: Session, base: str) -> str:
     combinations a second collision is statistically irrelevant; we still
     retry a handful of times as a paranoia cap before giving up."""
     # Fast path: untouched name is free.
-    first = session.exec(select(User).where(User.username == base)).first()
-    if first is None:
+    # Unique regardless of case (#472): `Alice` collides with `alice`.
+    if not username_taken(session, base):
         return base
     # Collision path: clamp the base so "base-XXXXXXXX" (9 extra chars)
     # still fits in the column's max_length.
@@ -316,10 +330,7 @@ def _disambiguate_username(session: Session, base: str) -> str:
     # needing more than the first one).
     for _ in range(8):
         candidate = f"{base}-{secrets.token_hex(4)}"
-        existing = session.exec(
-            select(User).where(User.username == candidate)
-        ).first()
-        if existing is None:
+        if not username_taken(session, candidate):
             return candidate
     raise _OidcError(
         f"could not find a free username derived from {base!r}",

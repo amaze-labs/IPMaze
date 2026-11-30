@@ -30,6 +30,7 @@ from models import (
     TenantMembership,
     User,
 )
+from usernames import username_taken
 from rate_limit import enforce, invitation_token_limiter, rate_key, register_limiter
 
 router = APIRouter(tags=["invitations"])
@@ -227,7 +228,7 @@ def register_link(
     if not invitations.can_register(session, inv):
         raise api_error("invitation_cannot_register")
     assert_password_compliant(payload.password)
-    if session.exec(select(User).where(User.username == payload.username)).first():
+    if username_taken(session, payload.username):
         raise api_error("username_exists")
     user = User(
         username=payload.username,

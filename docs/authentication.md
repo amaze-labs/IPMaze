@@ -15,6 +15,13 @@ registering. Registration is open until you close it with
 `REGISTRATION_ENABLED=false`, and it is the only way to create an account —
 see [The first account](installation.md#the-first-account).
 
+A username is unique regardless of case: with `alice` registered, `Alice`
+is taken. Spaces around it are dropped, and it can't contain `@` (the
+invitation and password-reset forms read a name with one as an email) or
+control characters. Accounts created before these rules keep their names
+and sign in as before; two of them whose names differ only in case both
+stay.
+
 Passwords need at least 15 characters and nothing else: no required digits or
 symbols, following NIST SP 800-63B. A passphrase is the intended use.
 `PASSWORD_BREACH_CHECK_ENABLED=true` also refuses passwords known from
@@ -88,7 +95,8 @@ registration and password changes are turned off.
 
 On a user's first login IPMaze creates their account, bound to the provider's
 subject (`sub`), not to the username — they can rename themselves freely
-later. If the username is already taken by another account, the new one gets
+later. If the username is already taken by another account (in any case),
+the new one gets
 a short random suffix (`alice-a3f9c1d2`) rather than taking the existing
 account over. A local account is never handed to a provider identity
 (`OIDC_LINK_LOCAL_BY_USERNAME` is retired): to keep a local account's data,

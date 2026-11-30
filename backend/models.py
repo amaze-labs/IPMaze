@@ -6,6 +6,7 @@ from datetime import datetime, timezone
 from uuid import UUID, uuid4
 from ipaddress import IPv4Address, IPv4Network, ip_address, ip_network
 import re
+import unicodedata
 
 import email_validator as _email_validator
 
@@ -551,6 +552,41 @@ Email = Annotated[
 ]
 
 
+# ---- Usernames (#472) -------------------------------------------------
+# Characters a username can't hold: controls (a newline forges a line in the
+# text log), invisible format characters (a zero-width space makes a
+# look-alike), separators and private / surrogate code points.
+USERNAME_FORBIDDEN_CATEGORIES = frozenset({"Cc", "Cf", "Cs", "Co", "Zl", "Zp"})
+
+
+def username_key(name: str) -> str:
+    """What makes two usernames the same one: `Alice`, `alice` and the
+    full-width `ａｌｉｃｅ` are one name (NFKC, then case-folded)."""
+    return unicodedata.normalize("NFKC", name).casefold()
+
+
+def check_username(name: str) -> str:
+    """A username someone types: trimmed, not blank, no `@` (an identifier
+    with one is read as an email by the invitation and reset forms, so the
+    account could never be found by it) and none of the characters above.
+    Raises `invalid("username_invalid")`."""
+    name = name.strip()
+    if not name or len(name) > USERNAME_MAX or "@" in name or any(
+        unicodedata.category(ch) in USERNAME_FORBIDDEN_CATEGORIES for ch in name
+    ):
+        raise invalid("username_invalid")
+    return name
+
+
+Username = Annotated[
+    str, AfterValidator(check_username),
+    SchemaDoc(description=(
+        "Surrounding spaces are trimmed; no `@` and no control characters. "
+        "Unique regardless of case."
+    )),
+]
+
+
 class UserBase(SQLModel):
     username: str = Field(unique=True, index=True, max_length=USERNAME_MAX)
     full_name: Optional[str] = Field(default=None, max_length=NAME_MAX)
@@ -560,6 +596,12 @@ class UserBase(SQLModel):
 
 class User(UserBase, table=True):
     id: UUID = Field(default_factory=uuid4, primary_key=True)
+    # `username_key(username)`, unique (#472): no two accounts whose names
+    # differ only in case. Written by the mapper events below, never by hand.
+    # NULL only on an account that already shared its key with an older one
+    # when the rule arrived: it keeps its name and still signs in, and
+    # `usernames.username_taken` still counts it.
+    username_key: Optional[str] = Field(default=None, unique=True, index=True)
     # The PERSONAL scope's Wi-Fi vault (#351), like `Tenant.wifi_vault`.
     # Never in `UserRead`: `GET /api/wifi-vault` is the one way to read it.
     wifi_vault: Optional[dict] = Field(
@@ -646,8 +688,25 @@ class UserRead(UserBase):
     updated_at: datetime
 
 
+@event.listens_for(User, "before_insert")
+def _username_key_on_insert(_mapper, _conn, user: "User") -> None:
+    user.username_key = username_key(user.username)
+
+
+@event.listens_for(User, "before_update")
+def _username_key_on_rename(_mapper, _conn, user: "User") -> None:
+    # Only on a rename: a legacy duplicate (key NULL) saving anything else
+    # must not collide with the older account holding its key.
+    from sqlalchemy import inspect as _inspect
+    if _inspect(user).attrs.username.history.has_changes():
+        user.username_key = username_key(user.username)
+
+
 class UserUpdate(SQLModel):
-    username: Optional[str] = Field(
+    # Only trimmed here: the rules (`check_username`) apply in the route, and
+    # only to a NEW name — a profile save that resends a name stored before
+    # them (#472) must not be refused.
+    username: Optional[Annotated[str, AfterValidator(str.strip)]] = Field(
         default=None, min_length=1, max_length=USERNAME_MAX
     )
     full_name: Optional[str] = Field(default=None, max_length=NAME_MAX)
@@ -837,7 +896,7 @@ class InvitationToken(BaseModel):
 
 class InvitationRegister(BaseModel):
     token: str = Field(min_length=1, max_length=128)
-    username: str = Field(min_length=1, max_length=USERNAME_MAX)
+    username: Username = Field(min_length=1, max_length=USERNAME_MAX)
     password: str = Field(min_length=1, max_length=PASSWORD_MAX)
     full_name: Optional[str] = Field(default=None, max_length=NAME_MAX)
 
@@ -3313,7 +3372,7 @@ class RegisterRequest(BaseModel):
     # and the argon2 hasher. `min_length=1` rejects empty strings up
     # front so the duplicate-username SELECT and the policy check stay
     # cheap.
-    username: str = Field(min_length=1, max_length=USERNAME_MAX)
+    username: Username = Field(min_length=1, max_length=USERNAME_MAX)
     password: str = Field(min_length=1, max_length=PASSWORD_MAX)
     full_name: Optional[str] = Field(default=None, max_length=NAME_MAX)
     email: Email = Field(default=None, max_length=EMAIL_MAX)

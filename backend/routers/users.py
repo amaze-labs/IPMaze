@@ -8,7 +8,9 @@ from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, select
 
 from api_errors import ApiError, api_error
+from usernames import username_taken
 from models import (
+    check_username,
     RevokedSession,
     API_TOKEN_SCOPE_READ,
     OWNED_MODELS,
@@ -235,8 +237,7 @@ def register(
         raise api_error("registration_disabled")
     enforce(register_limiter, f"register:ip:{rate_key(http_request)}")
     assert_password_compliant(request.password)
-    statement = select(User).where(User.username == request.username)
-    if session.exec(statement).first():
+    if username_taken(session, request.username):
         raise api_error("username_exists")
 
     user = User(
@@ -457,10 +458,11 @@ def update_user(
     # If the username is being changed, verify it's not already taken.
     new_username = update_data.get("username")
     if new_username is not None and new_username != user_db.username:
-        existing = session.exec(
-            select(User).where(User.username == new_username)
-        ).first()
-        if existing is not None:
+        try:
+            check_username(new_username)
+        except ValueError:
+            raise api_error("username_invalid")
+        if username_taken(session, new_username, except_user_id=user_db.id):
             raise api_error("username_taken")
 
     # Where recovery goes and how the account signs in (#471). The address

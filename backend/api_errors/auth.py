@@ -18,6 +18,9 @@ ERRORS: dict[str, tuple[int | None, str]] = {
     "hide_personal_needs_default": (422, "Pick a workspace as the default before hiding Personal"),
     "personal_workspace_not_empty": (409, "Empty your personal workspace first"),
     "username_taken": (409, "Username already taken"),
+    # #472: also the type of the 422 entry from RegisterRequest /
+    # InvitationRegister (`check_username` in models.py).
+    "username_invalid": (422, "A username can't contain @ or control characters, nor be blank"),
     "password_change_managed_by_idp": (403, "Password change is disabled (managed by your identity provider)"),
     # A signed-in check of the password: 403, never 401 — the SPA reads a
     # 401 as "signed out" and would drop the user on the login (#455).

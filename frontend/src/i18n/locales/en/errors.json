@@ -365,6 +365,7 @@
   "uplink_role_invalid": "role must be one of {{allowed}}",
   "user_not_found": "User not found",
   "username_exists": "Username already exists",
+  "username_invalid": "A username can't contain @ or control characters, nor be blank",
   "username_taken": "Username already taken",
   "uuid_parsing": "Input should be a valid UUID",
   "uuid_type": "Input should be a valid UUID",
