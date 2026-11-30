@@ -156,7 +156,18 @@ cascades its ports / interfaces server-side. Set `SYNC_DELETE=false` to only
 ever create and update — vanished rows are then left in place.
 
 Delete only ever considers rows the sync owns (fetched with
-`?external_source=EXTERNAL_SOURCE`); see below.
+`?external_source=EXTERNAL_SOURCE`); see below. Two more guards keep an
+outage from emptying the inventory:
+
+- When Omada lists **no networks** (or **no devices**) while the sync still
+  owns some, that kind's delete pass is skipped for the cycle, with a
+  warning: an empty answer is an outage, a lost API scope or a controller
+  restore far more often than a site with nothing left. Delete them by hand
+  if they are really gone.
+- Deleting a network removes every interface, VIP and reservation on it,
+  including the ones you made by hand. A mirrored network that still holds
+  one of those (or a mesh member) is **kept**, with a warning naming why;
+  move or delete that row, and the next cycle removes the network.
 
 ## Manual rows are protected
 
