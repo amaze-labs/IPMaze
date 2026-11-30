@@ -171,3 +171,54 @@ def test_accounts_an_identity_provider_signs_in_are_trusted_to_it(monkeypatch):
     )
     assert dependencies.lacks_required_mfa(Account()) is False
     assert dependencies.lacks_required_mfa(None) is False
+
+
+# ---- #451: the site agent routes find a workspace site without X-Tenant-ID,
+# by membership — the policy holds there too.
+def _agent_calls(c, site_id, **headers):
+    return {
+        "speedtests": c.get(f"/api/sites/{site_id}/speedtests", headers=headers),
+        "report": c.post(
+            f"/api/sites/{site_id}/agent/report",
+            json={"download_mbps": 900.0, "upload_mbps": 90.0},
+            headers=headers,
+        ),
+        "public-ip": c.put(
+            f"/api/sites/{site_id}/public-ip", json={"public_ip": "198.51.100.7"}, headers=headers
+        ),
+    }
+
+
+def test_the_site_agent_routes_keep_a_member_without_mfa_out(workspace):
+    alice, bob, t = workspace
+    site = alice.post("/api/sites", json=SITE, headers={"X-Tenant-ID": t}).json()
+
+    for name, r in _agent_calls(bob, site["id"]).items():
+        assert r.status_code == 403, (name, r.text)
+        assert r.json()["code"] == "workspace_mfa_required", name
+    token = bob.post(
+        "/api/users/me/api-tokens", json={"name": "agent", "scope": "read-write"}
+    ).json()["token"]
+    bob.cookies.clear()
+    for name, r in _agent_calls(bob, site["id"], Authorization=f"Bearer {token}").items():
+        assert r.status_code == 403, (name, r.text)
+    after = alice.get(f"/api/sites/{site['id']}", headers={"X-Tenant-ID": t}).json()
+    assert after["current_public_ip"] is None
+
+
+def test_the_site_agent_routes_let_the_admin_with_mfa_and_service_tokens_in(workspace):
+    alice, bob, t = workspace
+    site = alice.post("/api/sites", json=SITE, headers={"X-Tenant-ID": t}).json()
+    expected = {"speedtests": 200, "report": 200, "public-ip": 204}
+
+    got = {k: r.status_code for k, r in _agent_calls(alice, site["id"]).items()}
+    assert got == expected
+    token = alice.post(
+        f"/api/tenants/{t}/tokens", json={"name": "agent", "role": "manager"}
+    ).json()["token"]
+    alice.cookies.clear()
+    got = {
+        k: r.status_code
+        for k, r in _agent_calls(alice, site["id"], Authorization=f"Bearer {token}").items()
+    }
+    assert got == expected

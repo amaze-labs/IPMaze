@@ -20,7 +20,13 @@ from models import (
     SiteUpdate,
     TenantMembership,
 )
-from dependencies import get_session, get_context, require_write, RequestContext
+from dependencies import (
+    RequestContext,
+    get_context,
+    get_session,
+    require_workspace_mfa,
+    require_write,
+)
 from routers._scope import owner_fields, scope_list, scoped_get
 from openapi_contract import datetime_query
 
@@ -53,7 +59,12 @@ def site_accessible(session: Session, site: Site, ctx: RequestContext) -> bool:
             TenantMembership.user_id == ctx.user_id,
         )
     ).first()
-    return membership is not None
+    if membership is None:
+        return False
+    # Found by membership, not through get_context's X-Tenant-ID branch:
+    # the workspace's MFA policy has to be held here too (#451).
+    require_workspace_mfa(session, site.tenant_id, ctx.user_id)
+    return True
 
 
 def require_site_writable(
@@ -91,6 +102,7 @@ def require_site_writable(
     ).first()
     if membership is None:
         raise not_found
+    require_workspace_mfa(session, site.tenant_id, ctx.user_id)  # (#451)
     if membership.role == ROLE_VIEWER:
         raise read_only
 
