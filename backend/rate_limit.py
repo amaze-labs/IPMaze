@@ -135,6 +135,59 @@ invitation_create_limiter = RateLimiter(capacity=10, window_seconds=60.0)
 invitation_token_limiter = RateLimiter(capacity=10, window_seconds=60.0)
 
 
+class MfaLockout:
+    """A growing lockout of the second-factor step, per account (#473).
+
+    The per-minute limits alone let someone who has the password try about
+    7,200 codes a day, unnoticed. Here every FAILURES wrong codes in a row
+    close the step for BASE seconds, doubled each time, up to CAP; a
+    sign-in that completes starts the account over. In memory, like every
+    limiter of this module: a restart forgets it."""
+
+    FAILURES = 10
+    BASE = 15 * 60
+    CAP = 24 * 60 * 60
+
+    def __init__(self) -> None:
+        # account -> [wrong codes since the last lock, locks so far, locked until]
+        self._state: dict[str, list[float]] = {}
+        self._lock = threading.Lock()
+
+    @staticmethod
+    def _now() -> float:
+        return time.monotonic()
+
+    def retry_after(self, key: str) -> float | None:
+        """Seconds left while the account is locked out, else None."""
+        if not RATE_LIMIT_ENABLED:
+            return None
+        with self._lock:
+            st = self._state.get(key)
+            left = st[2] - self._now() if st else 0
+            return left if left > 0 else None
+
+    def failed(self, key: str) -> bool:
+        """Count a wrong code; True when it starts a lockout."""
+        if not RATE_LIMIT_ENABLED:
+            return False
+        with self._lock:
+            st = self._state.setdefault(key, [0, 0, 0.0])
+            st[0] += 1
+            if st[0] < self.FAILURES:
+                return False
+            st[0] = 0
+            st[1] += 1
+            st[2] = self._now() + min(self.CAP, self.BASE * 2 ** (st[1] - 1))
+            return True
+
+    def succeeded(self, key: str) -> None:
+        with self._lock:
+            self._state.pop(key, None)
+
+
+mfa_lockout = MfaLockout()
+
+
 def client_ip(request: Request) -> str:
     """The client's address as seen — for logs and audit rows."""
     return request.client.host if request.client else "unknown"

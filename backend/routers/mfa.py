@@ -56,12 +56,14 @@ from mfa import (
     verify_totp,
 )
 from models import MfaCodeRequest, MfaDisableRequest, MfaSetupRequest, User
+import rate_limit
 from rate_limit import (
     enforce,
     mfa_login_ip_limiter,
     mfa_login_user_limiter,
     mfa_manage_limiter,
     rate_key,
+    too_many,
 )
 
 log = get_logger("mfa")
@@ -340,6 +342,11 @@ def login_mfa(
     if payload is None:
         raise api_error("mfa_challenge_expired")
     enforce(mfa_login_user_limiter, f"mfa:user:{payload['user_id']}")
+    # Ten wrong codes in a row close the step for a while, longer each time
+    # (#473); checked before the code, so the right one waits too.
+    locked_for = rate_limit.mfa_lockout.retry_after(payload["user_id"])
+    if locked_for is not None:
+        raise too_many(locked_for)
 
     try:
         user = session.get(User, UUID(payload["user_id"]))
@@ -361,9 +368,16 @@ def login_mfa(
             http_request, session, action="auth.login.mfa_failed",
             actor_user_id=user.id, actor_label=user.username,
         )
+        if rate_limit.mfa_lockout.failed(str(user.id)):
+            log.warning("Second-factor step locked for user_id=%s", user.id)
+            record_account_event(
+                http_request, session, action="auth.login.mfa_locked",
+                actor_user_id=user.id, actor_label=user.username,
+            )
         session.commit()
         raise api_error("mfa_invalid_code")
 
+    rate_limit.mfa_lockout.succeeded(str(user.id))
     mark_signed_in(session, user)
     record_account_event(
         http_request, session, action="auth.login.success",
