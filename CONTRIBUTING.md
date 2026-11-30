@@ -56,8 +56,8 @@ Set-up, tests, migrations and the project layout are in
 
 ## Translations
 
-The interface is in English, Italian, German, French and Spanish. Fixing or
-completing a language is a change to its files in
+The interface is in English, Italian, German, French, Spanish and Brazilian
+Portuguese. Fixing or completing a language is a change to its files in
 `frontend/src/i18n/locales/<language>/`; adding a language is described in
 [frontend/src/i18n/README.md](frontend/src/i18n/README.md), with the glossary
 every language follows. The *Verify frontend* job reports how much of each

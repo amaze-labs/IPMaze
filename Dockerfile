@@ -7,9 +7,8 @@
 #   1. frontend-builder → `vite build` produces the static SPA bundle.
 #   2. backend-builder  → `uv sync` materialises the Python deps into a venv.
 #   3. runtime          → minimal Python image that bundles the venv + the
-#                          built SPA, served by `fastapi run` (the
-#                          production CLI from fastapi[standard], which
-#                          wraps uvicorn) on port 8000.
+#                          built SPA, served by uvicorn on port 8000 (not
+#                          `fastapi run`: see the CMD below, #283).
 #
 # Build from the repo root:
 #   docker build -t ipmaze .
