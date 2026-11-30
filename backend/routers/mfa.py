@@ -237,7 +237,7 @@ def mfa_enable(
         raise api_error("mfa_setup_required")
     step = verify_totp(user.mfa_secret, request.code, None)
     if step is None:
-        raise api_error("mfa_invalid_code")
+        raise api_error("mfa_invalid_code", status_code=403)
 
     user.mfa_enabled = True
     user.mfa_enabled_at = datetime.now(timezone.utc)
@@ -276,7 +276,7 @@ def mfa_disable(
         raise api_error("mfa_not_enabled")
     _require_password(user, request.password)
     if _verify_any(session, user, request.code) is None:
-        raise api_error("mfa_invalid_code")
+        raise api_error("mfa_invalid_code", status_code=403)
     user.mfa_enabled = False
     user.mfa_enabled_at = None
     user.mfa_secret = None
@@ -306,7 +306,7 @@ def mfa_regenerate_recovery_codes(
     if not user.mfa_enabled:
         raise api_error("mfa_not_enabled")
     if not _claim_totp(session, user, request.code):
-        raise api_error("mfa_invalid_code")
+        raise api_error("mfa_invalid_code", status_code=403)
     codes = _issue_recovery_codes(user)
     session.add(user)
     record_account_event(

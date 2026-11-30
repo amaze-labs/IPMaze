@@ -24,8 +24,8 @@ interface MfaChallengeModalProps {
   onSubmit: (password: string, code: string) => Promise<void>;
 }
 
-// The 401 carried the backend's own sentence ("Password is incorrect" /
-// "Invalid code"), not apiFetch's fallback.
+// The 403 (#455: never a 401 while signed in) carried the backend's own
+// sentence ("Password is incorrect" / "Invalid code"), not apiFetch's fallback.
 const hasDetail = (err: ApiError) =>
   typeof (err.detail as { detail?: unknown } | undefined)?.detail === "string";
 
@@ -67,7 +67,10 @@ export function MfaChallengeModal({
     } catch (err) {
       if (err instanceof ApiError && err.status === 429) {
         setError(t("mfa.tooManyAttempts"));
-      } else if (err instanceof ApiError && err.status === 401) {
+      } else if (
+        err instanceof ApiError &&
+        (err.code === "mfa_password_incorrect" || err.code === "mfa_invalid_code")
+      ) {
         // The backend says which one: "Password is incorrect" / "Invalid code".
         setError(hasDetail(err) ? `${err.message}.` : t("mfa.challenge.invalidCode"));
       } else {

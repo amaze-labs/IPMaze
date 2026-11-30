@@ -66,7 +66,7 @@ def test_wrong_current_passwords_on_a_password_change_are_limited_and_audited(
         user_client.post("/api/users/me/password", json=body).status_code
         for _ in range(11)
     ]
-    assert statuses[:10] == [401] * 10
+    assert statuses[:10] == [403] * 10  # signed in: never a 401 (#455)
     assert statuses[10] == 429
     # Past the limit even the right password waits: no guessing around it.
     r = user_client.post(

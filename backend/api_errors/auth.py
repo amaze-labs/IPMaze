@@ -19,7 +19,9 @@ ERRORS: dict[str, tuple[int | None, str]] = {
     "personal_workspace_not_empty": (409, "Empty your personal workspace first"),
     "username_taken": (409, "Username already taken"),
     "password_change_managed_by_idp": (403, "Password change is disabled (managed by your identity provider)"),
-    "old_password_incorrect": (401, "Old password is incorrect"),
+    # A signed-in check of the password: 403, never 401 — the SPA reads a
+    # 401 as "signed out" and would drop the user on the login (#455).
+    "old_password_incorrect": (403, "Old password is incorrect"),
     "api_token_not_found": (404, "API token not found"),
     "api_token_scope_raise": (
         422,
@@ -28,7 +30,7 @@ ERRORS: dict[str, tuple[int | None, str]] = {
     # ---- routers/mfa.py ---------------------------------------------------
     "mfa_managed_by_idp": (403, "Two-factor authentication is managed by your identity provider"),
     "mfa_local_only": (403, "Two-factor authentication is only available for local accounts"),
-    "mfa_password_incorrect": (401, "Password is incorrect"),
+    "mfa_password_incorrect": (403, "Password is incorrect"),  # (#455)
     "mfa_already_enabled_turn_off_first": (
         409,
         "Two-factor authentication is already enabled — turn it off first",
@@ -36,6 +38,8 @@ ERRORS: dict[str, tuple[int | None, str]] = {
     "mfa_already_enabled": (409, "Two-factor authentication is already enabled"),
     "mfa_setup_required": (400, "Start with /api/users/me/mfa/setup"),
     "mfa_not_enabled": (409, "Two-factor authentication is not enabled"),
+    # 401 at the sign-in step (no session yet); the Settings routes raise
+    # it as 403 (`status_code=403`), like the password above (#455).
     "mfa_invalid_code": (401, "Invalid code"),
     "mfa_challenge_expired": (401, "MFA challenge expired — sign in again"),
     # ---- routers/password_reset.py ----------------------------------------

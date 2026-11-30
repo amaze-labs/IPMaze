@@ -51,7 +51,7 @@ export function MfaSetupModal({ isOpen, onClose, onEnabled }: MfaSetupModalProps
       setSetup(await setupMfa(password));
       setStep("scan");
     } catch (err) {
-      if (err instanceof ApiError && err.status === 401) {
+      if (err instanceof ApiError && err.code === "mfa_password_incorrect") {
         setError(t("mfa.setup.passwordIncorrect"));
       } else if (err instanceof ApiError && err.status === 429) {
         setError(t("mfa.tooManyAttempts"));
@@ -71,7 +71,7 @@ export function MfaSetupModal({ isOpen, onClose, onEnabled }: MfaSetupModalProps
       setStep("codes");
       onEnabled();
     } catch (err) {
-      if (err instanceof ApiError && err.status === 401) {
+      if (err instanceof ApiError && err.code === "mfa_invalid_code") {
         setError(t("mfa.setup.invalidCode"));
       } else if (err instanceof ApiError && err.status === 429) {
         setError(t("mfa.tooManyAttempts"));
