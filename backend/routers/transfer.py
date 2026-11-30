@@ -1427,7 +1427,8 @@ def import_all(
     _check_unique([o.ref for o in payload.overlays], "overlay")
     _check_unique([m.ref for m in payload.overlay_members], "overlay member")
     overlay_refs = {o.ref for o in payload.overlays}
-    overlay_member_refs = {m.ref for m in payload.overlay_members}
+    member_overlay_ref = {m.ref: m.overlay_ref for m in payload.overlay_members}
+    overlay_member_refs = set(member_overlay_ref)
 
     for o in payload.overlays:
         if o.network_ref is not None and o.network_ref not in network_refs:
@@ -1477,6 +1478,10 @@ def import_all(
                 **row,
                 field="router_member_ref",
                 ref=r.router_member_ref,
+            )
+        if member_overlay_ref[r.router_member_ref] != r.overlay_ref:
+            raise api_error(
+                "import_route_member_other_overlay", **row, ref=r.router_member_ref
             )
 
     for n in payload.networks:
