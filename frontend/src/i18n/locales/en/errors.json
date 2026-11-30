@@ -118,6 +118,7 @@
   "import_duplicate_ip_interface": "Duplicate IP '{{ip}}' in network '{{network_ref}}' (interface)",
   "import_duplicate_ip_management": "Duplicate IP '{{ip}}' in network '{{network_ref}}' (appliance management IP)",
   "import_duplicate_ip_vip": "Duplicate IP '{{ip}}' in network '{{network_ref}}' (vip vs interface or other vip)",
+  "import_duplicate_subnet": "{{label}}: subnet {{subnet}} is in the document twice",
   "import_host_ref_not_found": "{{label}}: {{field}} '{{ref}}' does not match any host",
   "import_interface_already_cabled": "{{label}}: interface '{{ref}}' is already cabled",
   "import_interface_linked_to_self": "{{label}}: an interface cannot be linked to itself",

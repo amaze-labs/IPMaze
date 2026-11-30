@@ -46,6 +46,7 @@ ERRORS: dict[str, tuple[int | None, str]] = {
     "import_bridge_chain_cycle": (422, "{label}: bridge chain would form a cycle"),
     "import_bridge_chain_too_long": (422, "{label}: bridge chain exceeds 32 hops"),
     "import_duplicate_ip_interface": (422, "Duplicate IP '{ip}' in network '{network_ref}' (interface)"),
+    "import_duplicate_subnet": (422, "{label}: subnet {subnet} is in the document twice"),
     "import_duplicate_ip_vip": (422, "Duplicate IP '{ip}' in network '{network_ref}' (vip vs interface or other vip)"),
     "import_duplicate_ip_management": (
         422,

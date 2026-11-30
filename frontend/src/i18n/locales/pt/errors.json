@@ -402,5 +402,6 @@
   "account_delete_last_admin": "Você é o último admin de \"{{tenant}}\": torne outro membro admin, ou exclua o espaço de trabalho, antes de excluir a conta",
   "database_busy": "O banco de dados está ocupado com outra gravação. Tente novamente em um instante.",
   "import_route_member_other_overlay": "{{label}}: o membro roteador '{{ref}}' pertence a outro overlay",
-  "value_not_storable": "Um valor não pode ser salvo: remova os caracteres de controle (como NUL) e respeite o tamanho do texto."
+  "value_not_storable": "Um valor não pode ser salvo: remova os caracteres de controle (como NUL) e respeite o tamanho do texto.",
+  "import_duplicate_subnet": "{{label}}: a sub-rede {{subnet}} aparece duas vezes no documento"
 }
