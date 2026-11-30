@@ -7,6 +7,11 @@ Idempotency & safety:
   - Existing rows are fetched scoped to `?external_source=EXTERNAL_SOURCE` and
     indexed by `external_id`. Anything WITHOUT that tag is never read here and
     therefore never updated or deleted — manual data is untouchable.
+  - Of those, only the rows of IPMAZE_SITE_ID are this container's (#448):
+    one container runs per Site, all with the same default tag, and each
+    used to delete the other sites' rows as vanished. Networks and
+    appliances carry their site; a host is another site's when its
+    interfaces are only on other sites' networks.
   - Create missing, PUT changed (by `external_id`), and — only when
     SYNC_DELETE — delete managed rows whose `external_id` left the desired set.
   - An answer with NO networks (or NO devices) while the sync owns some is
@@ -106,6 +111,10 @@ class Reconciler:
 
     # ---- helpers ----
 
+    def _here(self, row: dict) -> bool:
+        """A network or an appliance of this container's site (#448)."""
+        return row.get("site_id") == self._cfg.ipmaze_site_id
+
     def _safe(self, what: str, fn, counts: Counts, bucket: str):
         """Run a single write, accounting it; skip (don't abort) on a
         non-auth IPMaze error."""
@@ -141,7 +150,7 @@ class Reconciler:
         existing = {
             r["external_id"]: r
             for r in self._ip.list_networks(external_source=self._es)
-            if r.get("external_id")
+            if r.get("external_id") and self._here(r)
         }
         desired_ids = {d.external_id for d in desired}
 
@@ -218,7 +227,7 @@ class Reconciler:
         existing = {
             r["external_id"]: r
             for r in self._ip.list_appliances(external_source=self._es)
-            if r.get("external_id")
+            if r.get("external_id") and self._here(r)
         }
         desired_ids = {d.external_id for d in desired}
         id_by_external: dict[str, str] = {}
@@ -323,19 +332,30 @@ class Reconciler:
     # ---- hosts + interfaces ----
 
     def _reconcile_hosts(self, desired: list[DesiredHost]) -> dict[str, str]:
-        existing = {
-            r["external_id"]: r
-            for r in self._ip.list_hosts(external_source=self._es)
-            if r.get("external_id")
-        }
-        desired_ids = {d.external_id for d in desired}
-        id_by_external: dict[str, str] = {}
-
         # All interfaces in scope, grouped by host — we only ever touch those
         # belonging to a host we manage.
         ifaces_by_host: dict[str, list[dict]] = {}
         for iface in self._ip.list_interfaces():
             ifaces_by_host.setdefault(iface.get("host_id"), []).append(iface)
+        # A host has no site of its own: it is another site's when every
+        # network its interfaces are on belongs to another site (#448).
+        site_of_network = {n["id"]: n.get("site_id") for n in self._ip.list_networks()}
+
+        def elsewhere(host: dict) -> bool:
+            sites = {
+                site_of_network.get(i.get("network_id"))
+                for i in ifaces_by_host.get(host["id"], [])
+                if i.get("network_id")
+            }
+            return bool(sites) and self._cfg.ipmaze_site_id not in sites
+
+        existing = {
+            r["external_id"]: r
+            for r in self._ip.list_hosts(external_source=self._es)
+            if r.get("external_id") and not elsewhere(r)
+        }
+        desired_ids = {d.external_id for d in desired}
+        id_by_external: dict[str, str] = {}
 
         for d in desired:
             if not self._has_matching_network(d.interface.ip):
@@ -441,7 +461,9 @@ class Reconciler:
         # Re-fetch appliances to get their port id-by-number (the create pass
         # already wrote them).
         port_id_by_apnum: dict[tuple[str, int], str] = {}
-        ap_rows = self._ip.list_appliances(external_source=self._es)
+        ap_rows = [
+            r for r in self._ip.list_appliances(external_source=self._es) if self._here(r)
+        ]
         ap_by_external = {r.get("external_id"): r for r in ap_rows}
         iface_id_by_hostmac: dict[str, str] = {}
         ifaces = self._ip.list_interfaces()

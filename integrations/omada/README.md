@@ -178,8 +178,13 @@ The sync **only** reads its own rows — every list call is filtered by
 children of a manual parent: ports/interfaces are only reconciled under
 appliances/hosts the sync manages.
 
-Corollary: don't reuse one `EXTERNAL_SOURCE` value across two integrations
-pointed at the same workspace, and don't change it after a first sync — doing
+Of its own rows, a container only considers those of its `IPMAZE_SITE_ID`:
+networks and appliances by their site, a host by the networks its interfaces
+are on. One container per site can therefore share the default
+`EXTERNAL_SOURCE` in one workspace without touching each other's rows.
+
+Corollary: don't reuse one `EXTERNAL_SOURCE` value across two different
+integrations pointed at the same workspace, and don't change it after a first sync — doing
 so orphans the previously-mirrored rows (they keep the old tag and the sync
 stops recognizing them).
 
