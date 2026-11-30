@@ -71,6 +71,15 @@ class RateLimiter:
                 return None
             return (1.0 - bucket.tokens) / self.refill_rate
 
+    def has_token(self, key: str) -> bool:
+        """True when a `hit` on ``key`` would be allowed now. Consumes nothing."""
+        now = time.monotonic()
+        with self._lock:
+            bucket = self._buckets.get(key)
+            if bucket is None:
+                return True
+            return bucket.tokens + (now - bucket.updated) * self.refill_rate >= 1.0
+
     def is_idle(self, key: str) -> bool:
         """True when ``key`` has made no request for a whole window (or never):
         the state ``_prune`` treats as carrying nothing. Consumes nothing."""
@@ -157,6 +166,9 @@ _MAIL_LIMITS = {
 }
 
 
+_mail_lock = threading.Lock()
+
+
 def mail_allowed(
     purpose: str, recipient: str, sender: str | None = None, address: str | None = None
 ) -> bool:
@@ -166,13 +178,21 @@ def mail_allowed(
     if not RATE_LIMIT_ENABLED:
         return True
     limits = _MAIL_LIMITS[purpose]
-    if limits["recipient"].hit(f"mail:{purpose}:to:{recipient.strip().lower()}") is not None:
-        return False
-    if address is not None and limits["address"].hit(f"mail:{purpose}:addr:{address.strip().lower()}") is not None:
-        return False
-    if sender is not None and limits["sender"].hit(f"mail:{purpose}:from:{sender}") is not None:
-        return False
-    return limits["instance"].hit(f"mail:{purpose}:instance") is None
+    spends = [(limits["recipient"], f"mail:{purpose}:to:{recipient.strip().lower()}")]
+    if address is not None:
+        spends.append((limits["address"], f"mail:{purpose}:addr:{address.strip().lower()}"))
+    if sender is not None:
+        spends.append((limits["sender"], f"mail:{purpose}:from:{sender}"))
+    spends.append((limits["instance"], f"mail:{purpose}:instance"))
+    # Every budget is checked before any is spent: a mail one of them
+    # refuses must not use up the others (a sender over its cap spending
+    # the address's budget).
+    with _mail_lock:
+        if not all(limiter.has_token(key) for limiter, key in spends):
+            return False
+        for limiter, key in spends:
+            limiter.hit(key)
+        return True
 
 
 class MfaLockout:

@@ -93,3 +93,15 @@ def test_many_workspaces_together_mail_one_address_ten_times_an_hour(user_client
         for _ in range(3):
             _invite(c, t, "victim@example.com")
     assert [to for to, _ in outbox].count("victim@example.com") == 10
+
+
+def test_a_mail_refused_by_one_budget_spends_none_of_the_others(user_client, outbox):
+    """An inviter over its own cap doesn't use up the address's budget."""
+    rate_limit._MAIL_LIMITS["invitation"]["sender"] = RateLimiter(2, 3600)
+    t = user_client.post("/api/tenants", json={"name": "acme"}).json()["id"]
+    for i in range(6):
+        _invite(user_client, t, f"user{i}@example.com")
+    assert len(outbox) == 2
+    assert rate_limit._MAIL_LIMITS["invitation"]["address"].has_token("mail:invitation:addr:user5@example.com")
+    bucket = rate_limit._MAIL_LIMITS["invitation"]["recipient"]._buckets
+    assert not any("user5@example.com" in k for k in bucket)
