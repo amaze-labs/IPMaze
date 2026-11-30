@@ -367,6 +367,7 @@
   "username_taken": "Username already taken",
   "uuid_parsing": "Input should be a valid UUID",
   "uuid_type": "Input should be a valid UUID",
+  "value_not_storable": "A value can't be stored: remove control characters (such as NUL) and keep text within its length.",
   "vip_not_found": "VIP not found",
   "vip_ref_not_found": "VIP {{vip_id}} not found",
   "vlan_out_of_range": "VLAN must be between 1 and 4094",

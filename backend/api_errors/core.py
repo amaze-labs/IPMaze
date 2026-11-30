@@ -5,6 +5,9 @@ scope dependencies, rate limiting, and one "not found" per resource (what
 ERRORS: dict[str, tuple[int | None, str]] = {
     # ---- generic ----------------------------------------------------------
     "integrity_violation": (409, "Database integrity violation (likely a duplicate or missing reference)."),
+    # A value the database can't store as it is — PostgreSQL refuses a NUL
+    # character in text, a string over its column (#459). SQLite stores both.
+    "value_not_storable": (422, "A value can't be stored: remove control characters (such as NUL) and keep text within its length."),
     "internal_error": (500, "Internal server error"),
     # SQLite's one writer is busy longer than the lock wait (#446).
     "database_busy": (503, "The database is busy with another write. Try again in a moment."),

@@ -24,7 +24,7 @@ from starlette.responses import Response as StarletteResponse
 from starlette.concurrency import run_in_threadpool
 from starlette.types import Scope as StarletteScope
 from sqlalchemy import text
-from sqlalchemy.exc import IntegrityError, OperationalError
+from sqlalchemy.exc import DataError, IntegrityError, OperationalError
 from sqlmodel import Session
 
 from routers import (
@@ -804,6 +804,20 @@ async def integrity_error_handler(request: Request, exc: IntegrityError):
         getattr(exc, "orig", exc),
     )
     return await api_error_handler(request, api_error("integrity_violation"))
+
+
+@app.exception_handler(DataError)
+async def data_error_handler(request: Request, exc: DataError):
+    """A value the database refuses as data — PostgreSQL rejects a NUL
+    character in text and a string longer than its column; SQLite stores
+    both — is the caller's input: 422, not the 500 it was (#459)."""
+    log.warning(
+        "Value not storable on %s %s: %s",
+        request.method, request.url.path, getattr(exc, "orig", exc),
+    )
+    response = await api_error_handler(request, api_error("value_not_storable"))
+    _api_cache_policy(request, response)
+    return response
 
 
 @app.exception_handler(OperationalError)

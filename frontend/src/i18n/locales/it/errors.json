@@ -401,5 +401,6 @@
   "ip_used_by_overlay_member": "L'IP {{ip}} è già usato da un membro di questa mesh",
   "account_delete_last_admin": "Sei l'ultimo admin di \"{{tenant}}\": nomina admin un altro membro, o elimina il workspace, prima di eliminare l'account",
   "database_busy": "Il database è occupato da un'altra scrittura. Riprova tra un momento.",
-  "import_route_member_other_overlay": "{{label}}: il membro router '{{ref}}' appartiene a un altro overlay"
+  "import_route_member_other_overlay": "{{label}}: il membro router '{{ref}}' appartiene a un altro overlay",
+  "value_not_storable": "Un valore non si può salvare: togli i caratteri di controllo (come NUL) e resta nella lunghezza del testo."
 }
