@@ -2,11 +2,13 @@
 #   1. compute the next version from the latest semver tag plus the commits after
 #      it (type!: major, feat: minor, anything else: patch — see
 #      .github/scripts/next-version.sh);
-#   2. publish ALL FIVE images (API, speedtest, netbird, omada, mazedns) as
+#   2. run the verify-*.yml of whatever changed since that tag, and stop
+#      there if one fails (#450);
+#   3. publish ALL FIVE images (API, speedtest, netbird, omada, mazedns) as
 #      <version> and latest. Each one is rebuilt when something that ends up
 #      in it changed since the previous release, otherwise the previous
 #      release is retagged;
-#   3. only once every image is published, create and push the git tag
+#   4. only once every image is published, create and push the git tag
 #      <version> (no "v" prefix).
 #
 # One version for the whole repo, so `ipmaze:1.4.2` and `ipmaze-omada:1.4.2`
@@ -55,6 +57,7 @@ jobs:
       images: ${{ steps.changed.outputs.images }}
       rebuild: ${{ steps.changed.outputs.rebuild }}
       build_matrix: ${{ steps.changed.outputs.build_matrix }}
+      verify: ${{ steps.changed.outputs.verify }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -108,6 +111,19 @@ jobs:
               {"key": "mazedns", "name": "ipmaze-mazedns", "context": "integrations/mazedns",
                "paths": "integrations/mazedns"}
             ]
+          # Which verify-*.yml must pass before anything is published (#450):
+          # each one's pull_request paths. Together they cover every image's
+          # `paths` above, so no image is built from code its tests never saw.
+          VERIFY: >-
+            [
+              {"key": "backend",
+               "paths": "backend docs/demo-workspace.json .github/api-contract .github/workflows/verify-backend.yml"},
+              {"key": "frontend", "paths": "frontend .github/workflows/verify-frontend.yml"},
+              {"key": "speedtest", "paths": "integrations/speedtest .github/workflows/verify-speedtest.yml"},
+              {"key": "netbird", "paths": "integrations/netbird .github/workflows/verify-netbird.yml"},
+              {"key": "omada", "paths": "integrations/omada .github/workflows/verify-omada.yml"},
+              {"key": "mazedns", "paths": "integrations/mazedns .github/workflows/verify-mazedns.yml"}
+            ]
         run: |
           set -eu
           rebuild=()
@@ -121,6 +137,16 @@ jobs:
             fi
           done < <(jq -r '.[] | [.key, .paths] | @tsv' <<<"$IMAGES")
 
+          verify=()
+          while IFS=$'\t' read -r key paths; do
+            # shellcheck disable=SC2086 # paths is a space-separated list
+            if [ -z "$PREV" ] || ! git diff --quiet "$PREV" HEAD -- $paths; then
+              verify+=("$key")
+              echo "- \`verify-${key}\` must pass first" >> "$GITHUB_STEP_SUMMARY"
+            fi
+          done < <(jq -r '.[] | [.key, .paths] | @tsv' <<<"$VERIFY")
+          verify_json=$(printf '%s\n' "${verify[@]}" | jq -R . | jq -cs 'map(select(. != ""))')
+
           rebuild_json=$(printf '%s\n' "${rebuild[@]}" | jq -R . | jq -cs 'map(select(. != ""))')
           # One build job per rebuilt image and architecture.
           build_matrix=$(jq -c --argjson keys "$rebuild_json" '
@@ -133,11 +159,83 @@ jobs:
             echo "images=$(jq -c '{include: .}' <<<"$IMAGES")"
             echo "rebuild=${rebuild_json}"
             echo "build_matrix=${build_matrix}"
+            echo "verify=${verify_json}"
           } >> "$GITHUB_OUTPUT"
+
+  # The tests of what changed since the previous release run HERE, before
+  # anything is built (#450): a push with a failing test, or a bad Alembic
+  # revision, never reaches `latest` — an instance on `latest` would run that
+  # migration at startup. On main these workflows are only started from here.
+  verify-backend:
+    name: Verify backend
+    needs: version
+    if: needs.version.outputs.skip != 'true' && contains(fromJSON(needs.version.outputs.verify || '[]'), 'backend')
+    permissions:
+      contents: read
+    uses: ./.github/workflows/verify-backend.yml
+
+  verify-frontend:
+    name: Verify frontend
+    needs: version
+    if: needs.version.outputs.skip != 'true' && contains(fromJSON(needs.version.outputs.verify || '[]'), 'frontend')
+    permissions:
+      contents: read
+    uses: ./.github/workflows/verify-frontend.yml
+
+  verify-speedtest:
+    name: Verify speedtest
+    needs: version
+    if: needs.version.outputs.skip != 'true' && contains(fromJSON(needs.version.outputs.verify || '[]'), 'speedtest')
+    permissions:
+      contents: read
+    uses: ./.github/workflows/verify-speedtest.yml
+
+  verify-netbird:
+    name: Verify netbird
+    needs: version
+    if: needs.version.outputs.skip != 'true' && contains(fromJSON(needs.version.outputs.verify || '[]'), 'netbird')
+    permissions:
+      contents: read
+    uses: ./.github/workflows/verify-netbird.yml
+
+  verify-omada:
+    name: Verify omada
+    needs: version
+    if: needs.version.outputs.skip != 'true' && contains(fromJSON(needs.version.outputs.verify || '[]'), 'omada')
+    permissions:
+      contents: read
+    uses: ./.github/workflows/verify-omada.yml
+
+  verify-mazedns:
+    name: Verify mazedns
+    needs: version
+    if: needs.version.outputs.skip != 'true' && contains(fromJSON(needs.version.outputs.verify || '[]'), 'mazedns')
+    permissions:
+      contents: read
+    uses: ./.github/workflows/verify-mazedns.yml
+
+  # One gate for build AND publish: a retag-only release (nothing rebuilt)
+  # still waits for the tests, e.g. of a demo-workspace change.
+  verified:
+    name: Tests passed
+    needs: [version, verify-backend, verify-frontend, verify-speedtest, verify-netbird, verify-omada, verify-mazedns]
+    if: ${{ !cancelled() && needs.version.result == 'success' && needs.version.outputs.skip != 'true' }}
+    runs-on: [self-hosted, linux, x64]
+    steps:
+      - name: Every verify job passed or had nothing to check
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          set -eu
+          failed=$(jq -r 'to_entries[] | select(.value.result != "success" and .value.result != "skipped") | "\(.key): \(.value.result)"' <<<"$NEEDS")
+          if [ -n "$failed" ]; then
+            echo "::error::not releasing — ${failed//$'\n'/, }"
+            exit 1
+          fi
 
   build:
     name: Build ${{ matrix.key }} (${{ matrix.arch }})
-    needs: version
+    needs: [version, verified]
     if: needs.version.outputs.skip != 'true' && needs.version.outputs.rebuild != '[]'
     runs-on: ${{ matrix.runner }}
     strategy:
@@ -207,11 +305,13 @@ jobs:
 
   publish:
     name: Publish ${{ matrix.key }} ${{ needs.version.outputs.version }}
-    needs: [version, build]
+    needs: [version, verified, build]
     # After a successful build, or on its own when nothing had to be rebuilt
-    # (then every image is retagged from the previous release).
+    # (then every image is retagged from the previous release) — never
+    # without the tests.
     if: >-
       !cancelled() && needs.version.result == 'success' &&
+      needs.verified.result == 'success' &&
       needs.version.outputs.skip != 'true' &&
       (needs.build.result == 'success' ||
        (needs.build.result == 'skipped' && needs.version.outputs.rebuild == '[]'))

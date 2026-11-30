@@ -7,15 +7,15 @@ on:
     paths:
       - "frontend/**"
       - ".github/workflows/verify-frontend.yml"
-  push:
-    branches: [main]
-    paths:
-      - "frontend/**"
-      - ".github/workflows/verify-frontend.yml"
+  # On main, release.yml calls this before it builds anything (#450): a
+  # push no longer starts it on its own, so the tests run once and gate
+  # the release.
+  workflow_call: {}
   workflow_dispatch: {}
 
 concurrency:
-  group: verify-frontend-${{ github.ref }}
+  # event_name: a run called by the release never cancels a scheduled one.
+  group: verify-frontend-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:

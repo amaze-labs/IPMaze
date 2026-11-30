@@ -10,14 +10,10 @@ on:
       - "docs/demo-workspace.json"
       - ".github/workflows/verify-backend.yml"
       - ".github/api-contract/**"
-  push:
-    branches: [main]
-    paths:
-      - "backend/**"
-      # tests/test_demo_workspace.py imports it (#370)
-      - "docs/demo-workspace.json"
-      - ".github/workflows/verify-backend.yml"
-      - ".github/api-contract/**"
+  # On main, release.yml calls this before it builds anything (#450): a
+  # push no longer starts it on its own, so the tests run once and gate
+  # the release.
+  workflow_call: {}
   # Weekly, so an advisory published against an unchanged lock still fails
   # the audit below (#416).
   schedule:
@@ -25,7 +21,8 @@ on:
   workflow_dispatch: {}
 
 concurrency:
-  group: verify-backend-${{ github.ref }}
+  # event_name: a run called by the release never cancels a scheduled one.
+  group: verify-backend-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:

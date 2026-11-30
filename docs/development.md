@@ -141,7 +141,8 @@ app's npm ones, as locked.
 
 Other workflows:
 
-- **`verify-*`** run on every pull request and push that touches their part:
+- **`verify-*`** run on every pull request that touches their part, and
+  on `main` as the first step of the release, which stops when one fails:
   backend tests, migration check, lock check and dependency audit (also
   weekly), an API contract run (Schemathesis fuzzing the API against its
   own `/openapi.json`; locally `.github/api-contract/run.sh`), a secret scan of the whole history (`verify-secrets`, on every
