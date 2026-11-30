@@ -15,7 +15,10 @@ labels (see [Site resolution](#site-resolution)).
 Every row it creates is tagged with `external_source` (default `netbird`) and
 a stable `external_id`. It only ever updates or deletes rows carrying its own
 `external_source`, so **manually-created IPMaze data is never touched** — see
-[What it will never do](#what-it-will-never-do).
+[What it will never do](#what-it-will-never-do). A cycle in which NetBird lists
+no peers at all deletes nothing (an outage or a token that lost its access
+looks exactly like that), and an empty answer where NetBird always sends a
+list is an error, not "nothing there".
 
 Image: `ghcr.io/amaze-labs/ipmaze-netbird:latest` (or a release version, e.g.
 `:1.2.3`), published by the **Release** workflow on every push to `main`;

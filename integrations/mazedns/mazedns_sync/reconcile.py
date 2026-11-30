@@ -101,6 +101,13 @@ class Reconciler:
             else:
                 summary.unchanged += 1
 
+        if desired.inventory_empty and to_delete:
+            log.warning(
+                "IPMaze answered no host, appliance or VIP: keeping the %d "
+                "published records this cycle. Delete them in MazeDNS if the "
+                "inventory is really empty.", len(to_delete),
+            )
+            to_delete = []
         for row in to_delete:
             self._delete(row, summary)
         for row, want in to_update:

@@ -75,7 +75,8 @@ class ReconcileTests(unittest.TestCase):
         self.assertEqual((s.created, len(s.conflicts)), (0, 1))
 
     def test_host_removed_or_unlabelled_deletes_its_record(self):
-        for hosts in ([], [_srv(labels=())]):
+        other = host("nas-a", iface("10.20.30.99"), labels=())
+        for hosts in ([other], [_srv(labels=())]):
             dns = FakeMazeDNS()
             _sync(dns, [_srv()])
             manual = dns.seed("printer.lab.example.internal", "A", "10.20.30.30")
@@ -83,6 +84,18 @@ class ReconcileTests(unittest.TestCase):
             self.assertEqual(s.deleted, 1)
             self.assertEqual(dns.find(NAME), [])
             self.assertIn(manual, dns.rows)
+
+    def test_an_empty_ipmaze_deletes_nothing(self):
+        """#449: no host, appliance or VIP at all — a fresh database after a
+        move, a restore in progress, a token now landing in an empty scope —
+        is not a reason to unpublish the whole zone."""
+        dns = FakeMazeDNS()
+        _sync(dns, [_srv()], [vip("k8s-api.example.internal", "10.20.30.40")])
+        dns.writes.clear()
+        s = _sync(dns, [])
+        self.assertEqual(s.deleted, 0)
+        self.assertEqual(dns.writes, [])
+        self.assertEqual(len(dns.find(NAME)), 1)
 
     def test_readdress_keeps_enabled_off(self):
         dns = FakeMazeDNS()
