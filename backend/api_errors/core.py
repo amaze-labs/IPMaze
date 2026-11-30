@@ -6,6 +6,8 @@ ERRORS: dict[str, tuple[int | None, str]] = {
     # ---- generic ----------------------------------------------------------
     "integrity_violation": (409, "Database integrity violation (likely a duplicate or missing reference)."),
     "internal_error": (500, "Internal server error"),
+    # SQLite's one writer is busy longer than the lock wait (#446).
+    "database_busy": (503, "The database is busy with another write. Try again in a moment."),
     # A validator's text passed through as is (a message with no code yet).
     "invalid_value": (422, "{message}"),
     "rate_limited": (429, "Too many requests. Try again later."),

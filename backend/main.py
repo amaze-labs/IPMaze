@@ -23,7 +23,7 @@ from starlette.responses import Response as StarletteResponse
 from starlette.concurrency import run_in_threadpool
 from starlette.types import Scope as StarletteScope
 from sqlalchemy import text
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import IntegrityError, OperationalError
 from sqlmodel import Session
 
 from routers import (
@@ -680,24 +680,32 @@ async def audit_application_events(request: Request, call_next):
                 target_type, verb, target_id = _derive_audit_action(method, path)
                 denied = status in (401, 403)
                 actor_user_id, actor_token_id, actor_label = actor_from_ctx(ctx)
-                with Session(engine) as audit_session:
-                    record_audit(
-                        audit_session,
-                        category="security" if denied else "application",
-                        action="access.denied" if denied else f"{target_type}.{verb}",
-                        tenant_id=ctx.tenant_id,
-                        actor_user_id=actor_user_id,
-                        actor_token_id=actor_token_id,
-                        actor_label=actor_label,
-                        target_type=target_type,
-                        target_id=target_id,
-                        status=status,
-                        method=method,
-                        path=path,
-                        ip=request.client.host if request.client else None,
-                        request_id=response.headers.get("X-Request-ID"),
-                    )
-                    audit_session.commit()
+                ip = request.client.host if request.client else None
+                request_id = response.headers.get("X-Request-ID")
+
+                def write() -> None:
+                    with Session(engine) as audit_session:
+                        record_audit(
+                            audit_session,
+                            category="security" if denied else "application",
+                            action="access.denied" if denied else f"{target_type}.{verb}",
+                            tenant_id=ctx.tenant_id,
+                            actor_user_id=actor_user_id,
+                            actor_token_id=actor_token_id,
+                            actor_label=actor_label,
+                            target_type=target_type,
+                            target_id=target_id,
+                            status=status,
+                            method=method,
+                            path=path,
+                            ip=ip,
+                            request_id=request_id,
+                        )
+                        audit_session.commit()
+
+                # A write can wait for SQLite's lock (#446): in a thread, so
+                # the event loop — every other request — never waits with it.
+                await run_in_threadpool(write)
     except Exception:
         # Auditing must never break the response.
         log.warning("Audit middleware failed", exc_info=True)
@@ -765,6 +773,21 @@ async def integrity_error_handler(request: Request, exc: IntegrityError):
         getattr(exc, "orig", exc),
     )
     return await api_error_handler(request, api_error("integrity_violation"))
+
+
+@app.exception_handler(OperationalError)
+async def operational_error_handler(request: Request, exc: OperationalError):
+    """SQLite's write lock still held after the wait (#446) -> 503 with
+    Retry-After: the request did nothing and can simply be sent again.
+    Any other OperationalError is a real fault: the 500."""
+    if "database is locked" in str(getattr(exc, "orig", exc)):
+        log.warning("Database busy on %s %s", request.method, request.url.path)
+        response = await api_error_handler(
+            request, api_error("database_busy", headers={"Retry-After": "5"})
+        )
+        _api_cache_policy(request, response)
+        return response
+    return await unhandled_exception_handler(request, exc)
 
 
 @app.exception_handler(Exception)

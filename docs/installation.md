@@ -177,7 +177,10 @@ What IPMaze already does, and what is left to you.
 
 ## PostgreSQL
 
-SQLite is the default and is enough for a homelab. To use PostgreSQL, set
+SQLite is the default and is enough for a homelab. It has one writer: while
+an import runs (seconds, for thousands of rows), the other writes wait for it,
+up to 30 s, and are answered `503` with `Retry-After` past that; reads go on.
+An instance shared by many people belongs on PostgreSQL. To use it, set
 `DATABASE_URL` in `.env`:
 
 ```bash

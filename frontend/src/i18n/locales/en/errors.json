@@ -54,6 +54,7 @@
   "current_password_incorrect": "Current password is incorrect",
   "current_password_required_delete": "Enter your current password to delete the account",
   "current_password_required_email": "Enter your current password to change the email",
+  "database_busy": "The database is busy with another write. Try again in a moment.",
   "datetime_parsing": "Input should be a valid date and time",
   "default_tenant_not_member": "Not a member of that tenant",
   "dhcp_dns_invalid": "Invalid IP in dhcp_dns: {{value}}",

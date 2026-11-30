@@ -128,6 +128,7 @@ _ERRORS: dict[int, str] = {
     422: "A value breaks a rule: FastAPI's validation list, or an ApiError.",
     429: "Too many requests.",
     500: "Internal error (nothing about it is in the body).",
+    503: "The database is busy with another write (SQLite); retry after `Retry-After` seconds.",
 }
 
 
@@ -150,7 +151,7 @@ def _error_response(status: int) -> dict:
     else:
         schema = ref
     response: dict = {"description": _ERRORS[status], "content": {"application/json": {"schema": schema}}}
-    if status == 429:
+    if status in (429, 503):
         response["headers"] = _RETRY_AFTER
     return response
 
@@ -160,7 +161,7 @@ def statuses(*, method: str, auth: str, has_params: bool) -> set[int]:
 
     `auth` is "context" (get_context), "user" (verify_jwt) or "public"."""
     unsafe = method in UNSAFE
-    found = {500}
+    found = {500, 503}
     if auth != "public":
         found |= {401, 403, 429}           # bad credential (throttled), role / scope
     if auth == "context":

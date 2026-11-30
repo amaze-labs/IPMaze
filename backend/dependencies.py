@@ -58,9 +58,17 @@ _is_sqlite = database_url.startswith("sqlite")
 # `check_same_thread` is a SQLite-only pysqlite arg; passing it to psycopg
 # would raise. Postgres instead gets `pool_pre_ping` so a stale pooled
 # connection (idle timeout, DB restart) is transparently recycled.
+# SQLite has ONE writer: a request that writes while another write is in
+# progress (an import of a few thousand rows takes seconds) waits for the
+# lock. pysqlite's default 5 s made a writer behind a long import fail
+# (#446); 30 s covers the largest import, and a wait still longer is a 503
+# `database_busy` with Retry-After (`main.py`), never a 500.
+SQLITE_BUSY_TIMEOUT_SECONDS = 30
+
 if _is_sqlite:
     engine = create_engine(
-        database_url, connect_args={"check_same_thread": False}
+        database_url,
+        connect_args={"check_same_thread": False, "timeout": SQLITE_BUSY_TIMEOUT_SECONDS},
     )
 else:
     engine = create_engine(database_url, pool_pre_ping=True)

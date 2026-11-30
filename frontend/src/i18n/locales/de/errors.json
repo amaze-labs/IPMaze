@@ -397,5 +397,6 @@
   "mesh_router_peer_choice": "Gib jedem Router eine host_id oder eine appliance_id an, nicht beides",
   "mesh_appliance_router_address": "Gib einem Netzwerkgerät als Router seine Adresse im Mesh (ip) und keine Schnittstelle",
   "ip_used_by_overlay_member": "IP {{ip}} ist bereits von einem Mitglied dieses Mesh belegt",
-  "account_delete_last_admin": "Du bist der letzte admin von „{{tenant}}“: Mach ein anderes Mitglied zum admin oder lösche den Arbeitsbereich, bevor du das Konto löschst"
+  "account_delete_last_admin": "Du bist der letzte admin von „{{tenant}}“: Mach ein anderes Mitglied zum admin oder lösche den Arbeitsbereich, bevor du das Konto löschst",
+  "database_busy": "Die Datenbank ist mit einem anderen Schreibvorgang beschäftigt. Versuche es gleich noch einmal."
 }
