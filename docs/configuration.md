@@ -22,6 +22,7 @@ Booleans are `true` / `false`.
 | Variable | Default | |
 | --- | --- | --- |
 | `SECRET_KEY` | — (**required**) | Signs session cookies and the OIDC state. At least 32 characters: `openssl rand -hex 32`. Changing it logs everybody out. |
+| `SESSION_SIGNING_PRIVATE_KEY` | empty | Optional. An Ed25519 private key (unencrypted PEM) that signs the browser sessions instead of `SECRET_KEY`; the MFA step and the OIDC state stay on `SECRET_KEY`. Setting it, changing it or removing it logs everybody out. Generate one with `openssl genpkey -algorithm ed25519`; in a `.env` file write it on one line, its line breaks as `\n`. Empty = not used. |
 | `DATABASE_URL` | empty | Empty = SQLite. A PostgreSQL URL (`postgresql://user:pass@host:5432/db`) uses PostgreSQL instead. See [PostgreSQL](installation.md#postgresql). |
 | `DATABASE_FILE` | `/data/database.db` in the image, `database.db` from source | The SQLite file. Ignored when `DATABASE_URL` is set. |
 

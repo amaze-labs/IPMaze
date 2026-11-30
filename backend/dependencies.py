@@ -116,9 +116,13 @@ ALGORITHM = "HS256"
 
 
 def _load_session_signing_key() -> Ed25519PrivateKey | None:
-    pem = os.getenv("SESSION_SIGNING_PRIVATE_KEY")
-    if pem is None:
+    # Empty or blank is "not set" (#470): that is how a `.env` leaves it.
+    pem = (os.getenv("SESSION_SIGNING_PRIVATE_KEY") or "").strip()
+    if not pem:
         return None
+    # A `.env` / docker `env_file` holds one line per variable: the PEM's
+    # line breaks are written there as `\n`.
+    pem = pem.replace("\\n", "\n")
     try:
         key = load_pem_private_key(pem.encode(), password=None)
     except (ValueError, TypeError):
