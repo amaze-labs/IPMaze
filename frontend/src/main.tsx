@@ -19,18 +19,19 @@ import { ThemeProvider } from "./theme/ThemeContext";
 import { ErrorBoundary } from "./components/common/ErrorBoundary";
 import { mutationCache } from "./lib/mutationErrors";
 import { initI18n } from "./i18n";
+import { whenSafeToReload } from "./lib/updateGate";
 import { LanguageRoot } from "./i18n/LanguageRoot";
 
 // Service worker registration. `registerType: "prompt"` in vite.config.ts:
 // a newer build installs in the background and WAITS, the plugin fires
 // `onNeedRefresh`, and we answer it ourselves with `updateSW(true)`,
-// which posts SKIP_WAITING to the waiting worker and reloads once it
-// takes control. The old worker keeps serving consistently until then —
-// no session where the shell is new and the lazily-loaded chunks are
-// still the old ones (#137). Nothing is asked of the user: the swap
-// happens right away when the tab is in the background, otherwise it is
-// deferred to the next visibility change so an in-progress form is never
-// yanked away mid-edit.
+// which posts SKIP_WAITING to the waiting worker; once it takes control the
+// plugin calls `onNeedReload`. The old worker keeps serving consistently
+// until then — no session where the shell is new and the lazily-loaded
+// chunks are still the old ones (#137). Nothing is asked of the user: both
+// steps go through `whenSafeToReload` (lib/updateGate.ts, #468), which never
+// reloads while a dialog is open and otherwise waits for the tab to be
+// hidden, idle, or freshly loaded.
 //
 // Two gaps closed by #298. The browser looks for a new worker only on a full
 // load (or its own ~24 h check), and the SPA never reloads, so an open tab
@@ -40,32 +41,15 @@ import { LanguageRoot } from "./i18n/LanguageRoot";
 // click or key press (and within 30 s of the load) is applied at once —
 // nothing can be lost yet.
 const UPDATE_CHECK_MS = 5 * 60_000;
-const FRESH_LOAD_MS = 30_000;
-const loadedAt = Date.now();
-let interacted = false;
-for (const type of ["pointerdown", "keydown"]) {
-  window.addEventListener(type, () => (interacted = true), {
-    capture: true,
-    once: true,
-  });
-}
-let updatePending = false;
 
 const updateSW = registerSW({
   immediate: true,
   onNeedRefresh() {
-    const fresh = !interacted && Date.now() - loadedAt < FRESH_LOAD_MS;
-    if (document.visibilityState === "hidden" || fresh) {
-      updateSW(true);
-      return;
-    }
-    if (updatePending) return;
-    updatePending = true;
-    const onVisibilityChange = () => {
-      document.removeEventListener("visibilitychange", onVisibilityChange);
-      updateSW(true);
-    };
-    document.addEventListener("visibilitychange", onVisibilityChange);
+    whenSafeToReload(() => void updateSW(true));
+  },
+  // Another tab's update (or ours) took control: reload, at a safe moment.
+  onNeedReload() {
+    whenSafeToReload(() => window.location.reload());
   },
   onRegisteredSW(_swUrl, registration) {
     if (!registration) return;
