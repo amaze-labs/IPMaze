@@ -153,6 +153,9 @@ What IPMaze already does, and what is left to you.
   username over its limit is not locked out: an address that made no login
   attempt in the last minute still gets one try, and only the right password
   gets in (at most 10 such tries a minute per username).
+  Outgoing mail (invitations, password resets) is capped at 3 an hour to
+  one address and 100 an hour for the instance; past that the mail is
+  dropped and logged, and the request still answers as usual.
   Passwords are hashed with argon2. The counters live in memory: they reset
   on restart and are not shared between replicas, so a limit at the proxy
   (optionally with fail2ban on the access log) is still a good second layer.

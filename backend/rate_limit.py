@@ -134,6 +134,23 @@ invitation_create_limiter = RateLimiter(capacity=10, window_seconds=60.0)
 # Link lookup / accept / decline: 10/min per client IP, against token guessing.
 invitation_token_limiter = RateLimiter(capacity=10, window_seconds=60.0)
 
+# Mail (#458), at the one place it leaves (`mailer.send`): 3 an hour to one
+# address, 100 an hour for the whole instance. The per-route limits count
+# the CALLER; these count what goes out, so a few accounts can't make the
+# instance mail one address — or everyone — without end.
+mail_recipient_limiter = RateLimiter(capacity=3, window_seconds=3600.0)
+mail_instance_limiter = RateLimiter(capacity=100, window_seconds=3600.0)
+
+
+def mail_allowed(to: str) -> bool:
+    """Spend one mail for `to` and one for the instance; False when either
+    is over. Always True with RATE_LIMIT_ENABLED=false."""
+    if not RATE_LIMIT_ENABLED:
+        return True
+    if mail_recipient_limiter.hit(f"mail:to:{to.strip().lower()}") is not None:
+        return False
+    return mail_instance_limiter.hit("mail:instance") is None
+
 
 class MfaLockout:
     """A growing lockout of the second-factor step, per account (#473).
