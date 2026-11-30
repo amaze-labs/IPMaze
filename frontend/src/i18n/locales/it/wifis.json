@@ -147,7 +147,9 @@
       "disabled": "Cifratura disattivata: le password sono di nuovo in chiaro.",
       "wasReset": "Cifratura azzerata: le password sono state cancellate.",
       "wrongPassphrase": "La passphrase attuale è errata.",
-      "breached": "Questa passphrase compare in un data breach noto: scegline un'altra."
-    }
+      "breached": "Questa passphrase compare in un data breach noto: scegline un'altra.",
+      "undecryptable": "\"{{ssid}}\" non si apre con questa passphrase: la sua password è stata cifrata con un'altra. Reimpostala, o elimina quel Wi-Fi, poi riprova."
+    },
+    "changedElsewhere": "La passphrase delle password Wi-Fi è cambiata da quando le hai sbloccate. Sbloccale di nuovo, poi salva."
   }
 }

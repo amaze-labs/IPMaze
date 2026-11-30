@@ -147,7 +147,9 @@
       "disabled": "Chiffrement désactivé : les mots de passe sont de nouveau en clair.",
       "wasReset": "Chiffrement réinitialisé : les mots de passe sont supprimés.",
       "wrongPassphrase": "La phrase secrète actuelle est incorrecte.",
-      "breached": "Cette phrase secrète apparaît dans une fuite de données connue : choisis-en une autre."
-    }
+      "breached": "Cette phrase secrète apparaît dans une fuite de données connue : choisis-en une autre.",
+      "undecryptable": "« {{ssid}} » ne s'ouvre pas avec cette phrase secrète : son mot de passe a été chiffré avec une autre. Redéfinis-le ou supprime ce Wi-Fi, puis réessaie."
+    },
+    "changedElsewhere": "La phrase secrète des mots de passe Wi-Fi a changé depuis que tu les as déverrouillés. Déverrouille-les à nouveau, puis enregistre."
   }
 }

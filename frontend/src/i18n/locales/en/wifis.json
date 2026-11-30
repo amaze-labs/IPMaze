@@ -146,7 +146,9 @@
       "disabled": "Encryption switched off: the passwords are back in clear.",
       "wasReset": "Encryption reset: the passwords are deleted.",
       "wrongPassphrase": "The current passphrase is wrong.",
-      "breached": "This passphrase appears in a known data breach: choose another one."
-    }
+      "breached": "This passphrase appears in a known data breach: choose another one.",
+      "undecryptable": "\"{{ssid}}\" can't be opened with this passphrase: its password was encrypted with another one. Set it again, or delete that Wi-Fi, then retry."
+    },
+    "changedElsewhere": "The Wi-Fi passwords' passphrase changed since you unlocked them. Unlock again, then save."
   }
 }

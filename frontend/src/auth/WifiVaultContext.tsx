@@ -4,8 +4,13 @@
 // encrypted is read off the value itself (`isWifiSecret`), never off a
 // fetch: an offline tab or a failed request must not show an envelope as a
 // password.
+//
+// A key is kept WITH the verifier of the vault it opened (#461): once the
+// scope's vault is another one — the passphrase changed in another tab or by
+// another admin, a backup restored — the key no longer counts, the tab is
+// locked again, and nothing is encrypted with a key nobody can open later.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { getWifiVault, wifiVaultKey, type WifiVaultState } from "@/api/endpoints/wifiVault";
 import type { Wifi } from "@/api/schemas";
@@ -21,10 +26,16 @@ type VaultContextValue = {
   /** False on a wrong passphrase. */
   unlock: (passphrase: string) => Promise<boolean>;
   lock: () => void;
-  /** Settings act on a scope that may not be the active one. */
-  setKeyFor: (scope: string | null, key: CryptoKey | undefined) => void;
+  /** Settings act on a scope that may not be the active one. A key is
+   *  always given with the verifier of the vault it opens. */
+  setKeyFor: (scope: string | null, unlocked: Unlocked | undefined) => void;
+  /** Before encrypting: the key, re-checked against the vault the server
+   *  holds NOW; undefined (and the tab locked) when it changed since. */
+  confirmKey: () => Promise<CryptoKey | undefined>;
   plain: (key: CryptoKey) => Map<string, string>;
 };
+
+type Unlocked = { key: CryptoKey; verifier: string };
 
 const WifiVaultContext = createContext<VaultContextValue | null>(null);
 const scopeId = (scope: string | null) => scope ?? "personal";
@@ -32,7 +43,8 @@ const scopeId = (scope: string | null) => scope ?? "personal";
 export function WifiVaultProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth();
   const { activeTenantId } = useTenant();
-  const [keys, setKeys] = useState<Record<string, CryptoKey>>({});
+  const queryClient = useQueryClient();
+  const [keys, setKeys] = useState<Record<string, Unlocked>>({});
   // Decrypted values per key, so a re-render never decrypts twice.
   const cache = useRef(new WeakMap<CryptoKey, Map<string, string>>());
 
@@ -45,24 +57,44 @@ export function WifiVaultProvider({ children }: { children: ReactNode }) {
     enabled: !!user,
   });
 
-  const setKeyFor = useCallback((scope: string | null, key: CryptoKey | undefined) => {
+  const setKeyFor = useCallback((scope: string | null, unlocked: Unlocked | undefined) => {
     setKeys((prev) => {
       const next = { ...prev };
-      if (key) next[scopeId(scope)] = key;
+      if (unlocked) next[scopeId(scope)] = unlocked;
       else delete next[scopeId(scope)];
       return next;
     });
   }, []);
 
+  // The vault changed under this tab (#461): its key opens nothing new.
+  const entry = keys[scopeId(activeTenantId)];
+  const current = state?.vault?.verifier;
+  const key = entry && state && entry.verifier === current ? entry.key : undefined;
+  useEffect(() => {
+    if (entry && state && entry.verifier !== current) setKeyFor(activeTenantId, undefined);
+  }, [entry, state, current, activeTenantId, setKeyFor]);
+
   const unlock = useCallback(
     async (passphrase: string) => {
       if (!state?.vault) return false;
-      const key = await openVault(passphrase, state.vault);
-      if (key) setKeyFor(activeTenantId, key);
-      return !!key;
+      const opened = await openVault(passphrase, state.vault);
+      if (opened) setKeyFor(activeTenantId, { key: opened, verifier: state.vault.verifier });
+      return !!opened;
     },
     [state, activeTenantId, setKeyFor],
   );
+
+  const confirmKey = useCallback(async () => {
+    if (!entry) return undefined;
+    const fresh = await queryClient.fetchQuery({
+      queryKey: wifiVaultKey(activeTenantId),
+      queryFn: () => getWifiVault(),
+      staleTime: 0,
+    });
+    if (fresh.vault?.verifier === entry.verifier) return entry.key;
+    setKeyFor(activeTenantId, undefined);
+    return undefined;
+  }, [entry, queryClient, activeTenantId, setKeyFor]);
 
   const plain = useCallback((key: CryptoKey) => {
     let m = cache.current.get(key);
@@ -73,13 +105,14 @@ export function WifiVaultProvider({ children }: { children: ReactNode }) {
   const value = useMemo<VaultContextValue>(
     () => ({
       state,
-      key: keys[scopeId(activeTenantId)],
+      key,
       unlock,
       lock: () => setKeyFor(activeTenantId, undefined),
       setKeyFor,
+      confirmKey,
       plain,
     }),
-    [state, keys, activeTenantId, unlock, setKeyFor, plain],
+    [state, key, activeTenantId, unlock, setKeyFor, confirmKey, plain],
   );
   return <WifiVaultContext.Provider value={value}>{children}</WifiVaultContext.Provider>;
 }

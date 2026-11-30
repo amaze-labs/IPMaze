@@ -147,7 +147,9 @@
       "disabled": "Criptografia desligada: as senhas estão em texto claro de novo.",
       "wasReset": "Criptografia redefinida: as senhas foram apagadas.",
       "wrongPassphrase": "A frase secreta atual está incorreta.",
-      "breached": "Esta frase secreta aparece em um vazamento de dados conhecido: escolha outra."
-    }
+      "breached": "Esta frase secreta aparece em um vazamento de dados conhecido: escolha outra.",
+      "undecryptable": "\"{{ssid}}\" não abre com esta frase secreta: a senha dele foi criptografada com outra. Defina-a de novo ou exclua esse Wi-Fi, e tente outra vez."
+    },
+    "changedElsewhere": "A frase secreta das senhas de Wi-Fi mudou desde que você as desbloqueou. Desbloqueie de novo e salve."
   }
 }
