@@ -24,6 +24,7 @@ from rate_limit import (
     enforce,
     password_reset_confirm_limiter,
     password_reset_request_limiter,
+    rate_key,
 )
 
 log = get_logger("password_reset")
@@ -59,7 +60,7 @@ def request_password_reset(
     username. Always answers 200 with the same message: whether an account
     matched is not something this endpoint tells."""
     _require_enabled()
-    enforce(password_reset_request_limiter, f"pwreset:ip:{client_ip(http_request)}")
+    enforce(password_reset_request_limiter, f"pwreset:ip:{rate_key(http_request)}")
     now = dt.datetime.now(dt.timezone.utc)
     users = pr.find_users(session, body.identifier)
     base = mailer.public_base_url()
@@ -92,7 +93,7 @@ def confirm_password_reset(
     """Set a new password with a live token. The token is consumed only when
     the password passed the policy; every existing session is revoked."""
     _require_enabled()
-    enforce(password_reset_confirm_limiter, f"pwreset-confirm:ip:{client_ip(http_request)}")
+    enforce(password_reset_confirm_limiter, f"pwreset-confirm:ip:{rate_key(http_request)}")
     now = dt.datetime.now(dt.timezone.utc)
     user = pr.lookup(session, body.token, now)
     if user is None:

@@ -13,6 +13,7 @@ uvicorn — see FORWARDED_ALLOW_IPS in the Dockerfile.
 Disable globally with RATE_LIMIT_ENABLED=false (e.g. for load testing).
 """
 
+import ipaddress
 import math
 import os
 import threading
@@ -135,7 +136,25 @@ invitation_token_limiter = RateLimiter(capacity=10, window_seconds=60.0)
 
 
 def client_ip(request: Request) -> str:
+    """The client's address as seen — for logs and audit rows."""
     return request.client.host if request.client else "unknown"
+
+
+def rate_key(request: Request) -> str:
+    """The client a per-address limit counts (#457): the address for IPv4,
+    its /64 for IPv6 — one IPv6 host owns a whole /64, as many fresh
+    addresses as it likes, so a limit keyed on the full address never
+    applied. An IPv4 client on a dual stack (`::ffff:a.b.c.d`) is its IPv4."""
+    host = client_ip(request)
+    try:
+        addr = ipaddress.ip_address(host)
+    except ValueError:
+        return host
+    if isinstance(addr, ipaddress.IPv6Address):
+        if addr.ipv4_mapped is not None:
+            return str(addr.ipv4_mapped)
+        return str(ipaddress.IPv6Network((addr, 64), strict=False))
+    return str(addr)
 
 
 def too_many(retry_after: float) -> ApiError:

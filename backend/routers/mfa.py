@@ -57,11 +57,11 @@ from mfa import (
 )
 from models import MfaCodeRequest, MfaDisableRequest, MfaSetupRequest, User
 from rate_limit import (
-    client_ip,
     enforce,
     mfa_login_ip_limiter,
     mfa_login_user_limiter,
     mfa_manage_limiter,
+    rate_key,
 )
 
 log = get_logger("mfa")
@@ -333,7 +333,7 @@ def login_mfa(
     code (consumed), then mints the real session cookie and clears the
     challenge. A wrong code keeps the challenge so the user can retry
     within its 5-minute window; both limiters count every attempt."""
-    enforce(mfa_login_ip_limiter, f"mfa:ip:{client_ip(http_request)}")
+    enforce(mfa_login_ip_limiter, f"mfa:ip:{rate_key(http_request)}")
 
     token = http_request.cookies.get(MFA_PENDING_COOKIE)
     payload = decode_pending_token(token) if token else None

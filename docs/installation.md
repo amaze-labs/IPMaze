@@ -145,7 +145,8 @@ What IPMaze already does, and what is left to you.
 - **Rate limiting** is on by default (`RATE_LIMIT_ENABLED=true`): login at
   5/min per client address **and** 5/min per username, registration at 3/min
   per address, the two-factor step at 5/min, and invalid API tokens at 20/min
-  per address. Over the limit the answer is `429` with `Retry-After`. A
+  per address. An IPv6 client counts as its whole /64, since one host owns
+  that many addresses. Over the limit the answer is `429` with `Retry-After`. A
   username over its limit is not locked out: an address that made no login
   attempt in the last minute still gets one try, and only the right password
   gets in (at most 10 such tries a minute per username).

@@ -552,9 +552,9 @@ def _throttle_invalid_token(request: Request) -> None:
     """Count an invalid Authorization-header credential against the
     caller's IP; raises 429 (Retry-After set) once the budget is gone.
     Lazy import for the same reason verify_jwt lazy-imports models."""
-    from rate_limit import client_ip, enforce, invalid_token_limiter
+    from rate_limit import enforce, invalid_token_limiter, rate_key
 
-    enforce(invalid_token_limiter, f"badtok:{client_ip(request)}")
+    enforce(invalid_token_limiter, f"badtok:{rate_key(request)}")
 
 
 def touch_last_used(session: Session, tok) -> None:

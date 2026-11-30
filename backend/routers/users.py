@@ -52,8 +52,8 @@ from routers._personal import personal_workspace_is_empty
 from routers.tenants import count_admins
 from rate_limit import (
     account_reauth_limiter,
-    client_ip,
     enforce,
+    rate_key,
     register_limiter,
     throttle_login,
     too_many,
@@ -229,7 +229,7 @@ def register(
     _reject_in_oidc_mode("registration_managed_by_idp")
     if not REGISTRATION_ENABLED:
         raise api_error("registration_disabled")
-    enforce(register_limiter, f"register:ip:{client_ip(http_request)}")
+    enforce(register_limiter, f"register:ip:{rate_key(http_request)}")
     assert_password_compliant(request.password)
     statement = select(User).where(User.username == request.username)
     if session.exec(statement).first():
@@ -265,7 +265,7 @@ def login(
     # counted. Over the username limit, an IP idle for a minute still gets
     # one try that only a correct password survives (#309): `on_probation`
     # is then the Retry-After a wrong one answers with.
-    on_probation = throttle_login(client_ip(http_request), request.username)
+    on_probation = throttle_login(rate_key(http_request), request.username)
     statement = select(User).where(User.username == request.username)
     user = session.exec(statement).first()
     # Reject password login for OIDC-provisioned users (password_hash is None
