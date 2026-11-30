@@ -29,11 +29,15 @@ backend/.pytest_cache
 backend/.mypy_cache
 backend/.ruff_cache
 
-# SQLite / runtime data that absolutely must NOT be baked into the image
-backend/database.db
-backend/database.db-journal
-backend/*.db
-backend/*.sqlite*
+# Backend tests: not run in the image
+backend/tests
+
+# SQLite / runtime data that absolutely must NOT be baked into the image.
+# `**/`: a pattern without it only matches at the context root (#465), and
+# SQLite leaves -journal / -wal / -shm files next to the database.
+**/*.db
+**/*.db-*
+**/*.sqlite*
 
 # Dev-only scripts and their generated artefacts (sample export, etc.)
 scripts/
@@ -45,10 +49,12 @@ integrations/
 ipmaze-*-export.json
 *.dump
 
-# Local env files — secrets stay outside the image
-.env
-.env.*
-!.env.example
+# Local env files — secrets stay outside the image, wherever they are: the
+# app calls load_dotenv(), so a baked backend/.env would set every variable
+# the operator didn't (#465).
+**/.env
+**/.env.*
+!**/.env.example
 
 # Docker meta — don't recursively include the Dockerfile itself
 Dockerfile
