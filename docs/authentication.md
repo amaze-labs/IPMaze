@@ -67,7 +67,8 @@ their server.
 Because the link goes to the account's email, changing that email asks for
 the current password, and so does deleting the account (`DELETE /api/users/me`
 with `{"password": "…"}`). An account signed in through OIDC has no password
-here and is not asked.
+here and is not asked. Deleting an account deletes its Personal workspace;
+what it created in a shared workspace stays there, owned by the workspace.
 
 An email address, on an account or in an invitation, must be plain ASCII:
 many mail servers refuse an internationalised one, and the link would never

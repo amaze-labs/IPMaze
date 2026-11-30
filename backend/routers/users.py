@@ -2,11 +2,13 @@ from typing import Optional
 from uuid import UUID
 
 from fastapi import APIRouter, Body, Depends, Request, Response
+from sqlalchemy import update as sql_update
 from sqlmodel import Session, select
 
 from api_errors import api_error
 from models import (
     API_TOKEN_SCOPE_READ,
+    OWNED_MODELS,
     User,
     UserRead,
     UserUpdate,
@@ -687,8 +689,8 @@ def delete_me(
     session: Session = Depends(get_session),
     user_data: dict = Depends(verify_jwt),
 ):
-    """Permanently delete the authenticated user. DB-level cascades remove all
-    sites, networks, interfaces, hosts, wifis and labels owned by this user."""
+    """Permanently delete the authenticated user and their Personal
+    workspace. What they created in a shared workspace stays there (#443)."""
     require_browser_session(http_request, "account_delete_browser_only")
     user_id = user_data["user_id"]
     user_db = session.get(User, user_id)
@@ -698,6 +700,17 @@ def delete_me(
         user_db, body.password if body else None, "current_password_required_delete"
     )
 
+    # A workspace row keeps its creator's `user_id`, and that foreign key
+    # cascades — it is what removes the Personal rows below. Detach the
+    # workspace ones first (#443): they belong to the workspace, and other
+    # members' rows may hang under them. NULL is what a service token's
+    # rows already carry.
+    for model in OWNED_MODELS:
+        session.exec(
+            sql_update(model)
+            .where(model.user_id == user_id, model.tenant_id.is_not(None))
+            .values(user_id=None)
+        )
     session.delete(user_db)
     session.commit()
     log.info("Account deleted: user_id=%s", user_id)
