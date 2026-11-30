@@ -479,6 +479,9 @@ def change_my_password(
     if not user_db:
         raise api_error("user_not_found")
 
+    # Same budget as the other re-authentications (#454): whoever holds a
+    # session must not get unlimited guesses at the account's password.
+    enforce(account_reauth_limiter, f"reauth:{user_db.id}")
     if not user_db.password_hash or not verify_password(
         request.old_password, user_db.password_hash
     ):
@@ -486,6 +489,13 @@ def change_my_password(
             "Failed password change (wrong old password) for user_id=%s",
             user_db.id,
         )
+        _audit_account(
+            http_request, session,
+            action="auth.password_change.failed",
+            actor_user_id=user_db.id,
+            actor_label=user_db.username,
+        )
+        session.commit()
         raise api_error("old_password_incorrect")
 
     # Old password is correct → only now enforce the new-password policy,
