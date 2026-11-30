@@ -175,6 +175,10 @@ What IPMaze already does, and what is left to you.
   proxy has a limit of its own — nginx's `client_max_body_size` is 1 MB by
   default — so set it to at least the import's, or restoring a backup stops
   at the proxy.
+- **Compression**: the web app's files are sent gzipped to a browser that
+  accepts it (the 2 MB entry script goes out as about 600 kB); the API's
+  answers are not compressed. A reverse proxy that compresses too sees an
+  already-encoded answer and leaves it as it is.
 
 ## PostgreSQL
 

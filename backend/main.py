@@ -19,6 +19,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
+from starlette.middleware.gzip import GZipMiddleware
 from starlette.responses import Response as StarletteResponse
 from starlette.concurrency import run_in_threadpool
 from starlette.types import Scope as StarletteScope
@@ -461,6 +462,31 @@ app.add_middleware(
     max_bytes=MAX_BODY_BYTES,
     import_max_bytes=MAX_IMPORT_BYTES,
 )
+
+
+class SpaGzipMiddleware:
+    """gzip for the web app's files — never for `/api` (#469).
+
+    Nothing compressed before: unless the reverse proxy did, every new
+    browser downloaded the 2 MB entry script and ~9 MB of service-worker
+    precache as they are. The API stays out: its answers are small, and a
+    compressed answer carrying a secret next to text the caller chose is
+    what BREACH-style attacks measure. Level 6, not gzip's 9: the files
+    are compressed per request, on the one worker."""
+
+    def __init__(self, app):
+        self.app = app
+        self.gzip = GZipMiddleware(app, minimum_size=1024, compresslevel=6)
+
+    async def __call__(self, scope, receive, send):
+        path = scope.get("path", "") if scope["type"] == "http" else ""
+        if scope["type"] != "http" or path == "/api" or path.startswith("/api/"):
+            await self.app(scope, receive, send)
+            return
+        await self.gzip(scope, receive, send)
+
+
+app.add_middleware(SpaGzipMiddleware)
 
 
 # ---------------------------------------------------------------------
