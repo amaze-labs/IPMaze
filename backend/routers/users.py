@@ -5,7 +5,7 @@ from fastapi import APIRouter, Body, Depends, Request, Response
 from sqlalchemy import update as sql_update
 from sqlmodel import Session, select
 
-from api_errors import api_error
+from api_errors import ApiError, api_error
 from models import (
     API_TOKEN_SCOPE_READ,
     OWNED_MODELS,
@@ -42,7 +42,6 @@ from dependencies import (
     require_browser_session,
     ACCESS_TOKEN_COOKIE,
     clear_access_token_cookie,
-    decode_access_token,
     REGISTRATION_ENABLED,
 )
 import mailer
@@ -353,24 +352,24 @@ def logout(
     simply discard their token client-side; this endpoint is a no-op for them."""
     clear_access_token_cookie(response)
 
-    # Best-effort actor: decode the (about-to-be-cleared) session cookie. We
-    # don't require a valid session — logout stays idempotent — so a missing
-    # or expired cookie just logs "anonymous".
-    actor_user_id: Optional[UUID] = None
-    actor_label = "anonymous"
+    # Logout needs no session — it stays idempotent — but only a real one
+    # is recorded (#453): the same checks as any signed-in request (a live
+    # account, not revoked, not a purpose token). Recording every call, as
+    # "anonymous", let a loop of anonymous POSTs fill the audit log.
     token = http_request.cookies.get(ACCESS_TOKEN_COOKIE)
-    if token:
-        try:
-            payload = decode_access_token(token)
-            actor_user_id = UUID(payload["user_id"])
-            actor_label = payload.get("username") or "anonymous"
-        except Exception:
-            pass
+    if not token:
+        return {"detail": "Logged out"}
+    try:
+        user_data = verify_jwt(
+            http_request, cookie_token=token, header_creds=None, session=session
+        )
+    except ApiError:
+        return {"detail": "Logged out"}
     _audit_account(
         http_request, session,
         action="auth.logout",
-        actor_user_id=actor_user_id,
-        actor_label=actor_label,
+        actor_user_id=user_data["user_id"],
+        actor_label=user_data["username"],
     )
     session.commit()
     return {"detail": "Logged out"}
