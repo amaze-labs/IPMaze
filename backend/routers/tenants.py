@@ -404,7 +404,8 @@ def create_invitation(
         # Capped per workspace and address, per inviter and per instance
         # (#458); over it no mail goes out and the answer is the same 201.
         if rate_limit.mail_allowed(
-            "invitation", f"{tenant_id}:{resolution.email}", sender=str(user_data["user_id"])
+            "invitation", f"{tenant_id}:{resolution.email}",
+            sender=str(user_data["user_id"]), address=resolution.email,
         ):
             background.add_task(mailer.send, resolution.email, subject, body)
         else:

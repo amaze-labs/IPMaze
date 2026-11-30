@@ -140,8 +140,9 @@ invitation_token_limiter = RateLimiter(capacity=10, window_seconds=60.0)
 # stop a password reset). Each caller checks BEFORE it changes anything:
 # a reset over its budget keeps the link already sent valid.
 #   reset:      3 an hour to one address, 100 an hour for the instance;
-#   invitation: 3 an hour from one workspace to one address, 20 an hour
-#               from one inviter, 100 an hour for the instance.
+#   invitation: 3 an hour from one workspace to one address, 10 an hour to
+#               one address from every workspace together, 20 an hour from
+#               one inviter, 100 an hour for the instance.
 _MAIL_LIMITS = {
     "reset": {
         "recipient": RateLimiter(capacity=3, window_seconds=3600.0),
@@ -149,20 +150,25 @@ _MAIL_LIMITS = {
     },
     "invitation": {
         "recipient": RateLimiter(capacity=3, window_seconds=3600.0),
+        "address": RateLimiter(capacity=10, window_seconds=3600.0),
         "sender": RateLimiter(capacity=20, window_seconds=3600.0),
         "instance": RateLimiter(capacity=100, window_seconds=3600.0),
     },
 }
 
 
-def mail_allowed(purpose: str, recipient: str, sender: str | None = None) -> bool:
-    """Spend one mail of `purpose` for `recipient` (and `sender`, and the
-    instance); False when any budget is over. Always True with
-    RATE_LIMIT_ENABLED=false."""
+def mail_allowed(
+    purpose: str, recipient: str, sender: str | None = None, address: str | None = None
+) -> bool:
+    """Spend one mail of `purpose` for `recipient` (and the bare `address`
+    across every recipient key, and `sender`, and the instance); False when
+    any budget is over. Always True with RATE_LIMIT_ENABLED=false."""
     if not RATE_LIMIT_ENABLED:
         return True
     limits = _MAIL_LIMITS[purpose]
     if limits["recipient"].hit(f"mail:{purpose}:to:{recipient.strip().lower()}") is not None:
+        return False
+    if address is not None and limits["address"].hit(f"mail:{purpose}:addr:{address.strip().lower()}") is not None:
         return False
     if sender is not None and limits["sender"].hit(f"mail:{purpose}:from:{sender}") is not None:
         return False

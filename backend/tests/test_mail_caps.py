@@ -19,7 +19,8 @@ def outbox(monkeypatch):
     monkeypatch.setattr(rate_limit, "_MAIL_LIMITS", {
         "reset": {"recipient": RateLimiter(3, 3600), "instance": RateLimiter(100, 3600)},
         "invitation": {
-            "recipient": RateLimiter(3, 3600), "sender": RateLimiter(20, 3600),
+            "recipient": RateLimiter(3, 3600), "address": RateLimiter(10, 3600),
+            "sender": RateLimiter(20, 3600),
             "instance": RateLimiter(100, 3600),
         },
     })
@@ -29,6 +30,10 @@ def outbox(monkeypatch):
     import routers.tenants as tenants_router
     monkeypatch.setattr(pr_router, "password_reset_request_limiter", RateLimiter(10_000, 60))
     monkeypatch.setattr(tenants_router, "invitation_create_limiter", RateLimiter(10_000, 60))
+    import routers.users as users_router
+    monkeypatch.setattr(users_router, "register_limiter", RateLimiter(10_000, 60))
+    for name in ("login_ip_limiter", "login_username_limiter", "login_username_overflow_limiter"):
+        monkeypatch.setattr(rate_limit, name, RateLimiter(10_000, 60))
     monkeypatch.setenv("SMTP_HOST", "smtp.test")
     monkeypatch.setenv("PUBLIC_BASE_URL", "https://ipmaze.example.com")
     sent = []
@@ -72,3 +77,19 @@ def test_invitations_never_use_up_the_reset_budget(user_client, client, outbox, 
     client.post("/api/register", json={"username": "dave", "password": PASSWORD, "email": "dave@example.com"})
     client.post("/api/auth/password-reset/request", json={"identifier": "dave@example.com"})
     assert outbox[-1][0] == "dave@example.com"             # a reset still goes out
+
+
+def test_many_workspaces_together_mail_one_address_ten_times_an_hour(user_client, make_client, outbox):
+    """A workspace each doesn't multiply the cap on one mailbox."""
+    from tests.conftest import login, register
+
+    tids = []
+    for i in range(5):
+        c = make_client()
+        register(c, f"spammer{i}")
+        login(c, f"spammer{i}")
+        tids.append((c, c.post("/api/tenants", json={"name": f"ws-{i}"}).json()["id"]))
+    for c, t in tids:
+        for _ in range(3):
+            _invite(c, t, "victim@example.com")
+    assert [to for to, _ in outbox].count("victim@example.com") == 10
