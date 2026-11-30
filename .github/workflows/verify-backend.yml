@@ -116,3 +116,40 @@ jobs:
 
       - name: Schemathesis
         run: .github/api-contract/run.sh
+
+  contract-postgres:
+    # The same run on PostgreSQL (#459): the suite runs on SQLite, which
+    # stores what PostgreSQL refuses (a NUL character, an over-long string)
+    # — the documented second database was otherwise exercised by nothing.
+    name: API contract (PostgreSQL)
+    runs-on: [self-hosted, linux, x64]
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: ipmaze
+          POSTGRES_PASSWORD: contract-run-only
+          POSTGRES_DB: ipmaze
+        # A free host port, not a fixed one: two runs can share a runner.
+        ports:
+          - 5432
+        options: >-
+          --health-cmd "pg_isready -U ipmaze -d ipmaze"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install uv
+        run: |
+          curl -LsSf https://astral.sh/uv/install.sh | sh
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Sync dependencies
+        working-directory: backend
+        run: uv sync --locked
+
+      - name: Schemathesis
+        env:
+          DATABASE_URL: postgresql://ipmaze:contract-run-only@127.0.0.1:${{ job.services.postgres.ports['5432'] }}/ipmaze
+        run: .github/api-contract/run.sh

@@ -4,6 +4,8 @@
 # Starts the API on a temporary SQLite (registration on just long enough to
 # create the run's account), restarts it with registration off, and runs
 # Schemathesis with .github/api-contract/schemathesis.toml. Needs uv.
+# With DATABASE_URL set (an EMPTY PostgreSQL database), the API runs on it
+# instead of the temporary SQLite (#459).
 set -euo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
