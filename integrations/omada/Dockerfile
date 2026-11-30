@@ -6,24 +6,38 @@
 # One container per IPMaze Site. Configure entirely via env (see .env.example).
 # =============================================================================
 
-FROM python:3.15-slim AS base
+# The dependencies are the ones in uv.lock, exactly (#464): installed with
+# uv from the lock in a builder stage, never resolved from pyproject's
+# ranges at build time. The package itself is not built or installed — it
+# runs from /app with `python -m` — so no build backend is fetched either.
+FROM python:3.15-slim AS builder
+
+ENV PIP_NO_CACHE_DIR=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1 \
+    UV_PROJECT_ENVIRONMENT=/opt/venv \
+    UV_LINK_MODE=copy \
+    UV_PYTHON_DOWNLOADS=never
+
+# The same uv as the API image's builder.
+RUN pip install uv==0.11.14
+
+WORKDIR /build
+COPY pyproject.toml uv.lock ./
+RUN uv sync --frozen --no-dev --no-install-project
+
+
+FROM python:3.15-slim
 
 # - PYTHONUNBUFFERED: logs stream immediately (no stdio buffering in the loop).
 # - PYTHONDONTWRITEBYTECODE: no .pyc clutter in the layer.
-# - PIP_NO_CACHE_DIR: smaller image.
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
-    PIP_NO_CACHE_DIR=1 \
-    PIP_DISABLE_PIP_VERSION_CHECK=1
+    PATH="/opt/venv/bin:$PATH"
+
+COPY --from=builder /opt/venv /opt/venv
 
 WORKDIR /app
-
-# Install dependencies + the package itself. Copying pyproject first would let
-# us cache deps, but the dep set is tiny (httpx/pydantic/tenacity) so we just
-# copy everything and install once.
-COPY pyproject.toml README.md ./
 COPY omada_sync ./omada_sync
-RUN pip install .
 
 # Drop privileges — the sidecar only needs outbound HTTP.
 RUN useradd --uid 1000 --create-home --shell /usr/sbin/nologin omada
@@ -33,5 +47,5 @@ ENV SYNC_INTERVAL_SECONDS=300 \
     LOG_LEVEL=INFO
 
 # Default to the loop entry point; `--check` is available for a healthcheck:
-#   docker run --rm --env-file omada.env ghcr.io/<owner>/ipmaze-omada:test-latest --check
+#   docker run --rm --env-file omada.env ghcr.io/amaze-labs/ipmaze-omada:latest --check
 ENTRYPOINT ["python", "-m", "omada_sync"]

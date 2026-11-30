@@ -137,7 +137,7 @@ own terms, accepted by the operator (see the agent's
 
 ### `ipmaze-netbird`, `ipmaze-omada`, `ipmaze-mazedns`
 
-Installed with `pip` from each integration's `pyproject.toml`:
+Installed with `uv` from each integration's `uv.lock`, the versions it pins:
 
 | Package | Licence | Copyright | Used by |
 | --- | --- | --- | --- |
