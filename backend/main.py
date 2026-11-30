@@ -20,6 +20,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.responses import Response as StarletteResponse
+from starlette.concurrency import run_in_threadpool
 from starlette.types import Scope as StarletteScope
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
@@ -64,11 +65,15 @@ from dependencies import (
     COOKIE_SECURE,
     LEGACY_SESSION_COOKIE,
     auth_config,
+    cookie_scheme,
     engine,
+    get_context,
     get_session,
     password_policy,
+    static_token_scheme,
 )
 from api_errors import ApiError, api_error
+from models import ROLE_ADMIN
 import csrf
 import openapi_contract
 import mailer
@@ -328,10 +333,49 @@ MAX_IMPORT_BYTES = int(os.getenv("MAX_IMPORT_BYTES", str(32 * 1024 * 1024)))
 IMPORT_PATH = "/api/import"
 
 
+async def _may_import(scope) -> bool:
+    """True when the request's credentials could run an import: the owner
+    of their Personal scope, or the admin of the `X-Tenant-ID` workspace —
+    the same rule `import_all` applies (#444).
+
+    The import's ceiling can't be granted by the path alone: FastAPI reads
+    and parses a body before any dependency runs, so an anonymous caller
+    would make the worker parse `MAX_IMPORT_BYTES` of JSON to be told 401.
+    This resolves the caller from the headers only — never the body — with
+    the route's own `get_context`, in a session that is rolled back (a
+    token's `last_used_at` is written by the route's own call). A refused
+    credential just gets the ordinary ceiling here; the route still answers
+    the real 401 / 403."""
+    request = Request(scope)
+    cookie = await cookie_scheme(request)
+    creds = await static_token_scheme(request)
+    if cookie is None and creds is None:
+        return False
+
+    def resolve() -> bool:
+        with Session(engine) as session:
+            try:
+                ctx = get_context(
+                    request,
+                    x_tenant_id=request.headers.get("x-tenant-id"),
+                    cookie_token=cookie,
+                    header_creds=creds,
+                    session=session,
+                )
+            except StarletteHTTPException:
+                return False
+            finally:
+                session.rollback()
+            return ctx.tenant_id is None or ctx.role == ROLE_ADMIN
+
+    return await run_in_threadpool(resolve)
+
+
 class BodySizeLimitMiddleware:
     """Pure-ASGI middleware: fail fast on a Content-Length above the cap,
     and count chunked/streamed bodies as they arrive so a client that
-    lies about (or omits) Content-Length is cut off at the same limit."""
+    lies about (or omits) Content-Length is cut off at the same limit.
+    The import's larger cap is only for a caller who may import (#444)."""
 
     def __init__(self, app, max_bytes: int, import_max_bytes: int):
         self.app = app
@@ -342,9 +386,13 @@ class BodySizeLimitMiddleware:
         if scope["type"] != "http":
             await self.app(scope, receive, send)
             return
-        max_bytes = (
-            self.import_max_bytes if scope["path"] == IMPORT_PATH else self.max_bytes
-        )
+        max_bytes = self.max_bytes
+        if (
+            scope["path"] == IMPORT_PATH
+            and scope["method"] == "POST"
+            and await _may_import(scope)
+        ):
+            max_bytes = self.import_max_bytes
 
         for name, value in scope.get("headers", []):
             if name == b"content-length":

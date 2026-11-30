@@ -95,7 +95,7 @@ for how accounts are created and an example.
 | `DOCS_ENABLED` | `true` | Serve the API documentation (`/docs`, `/redoc`, `/openapi.json`, `/llms.txt`). `false` removes all four. |
 | `METRICS_ENABLED` | `true` | Serve `/api/metrics`, the caller's workspace in the Prometheus format ([API](api.md#prometheus-metrics)). `false` removes it. |
 | `MAX_BODY_BYTES` | `2097152` (2 MB) | Largest request accepted (413 above), on every route but the import. |
-| `MAX_IMPORT_BYTES` | `33554432` (32 MB) | Largest import document accepted (`POST /api/import`, 413 above): a backup carries every site photo. Raise it if a backup with many site photos is refused — and the reverse proxy's own limit with it. |
+| `MAX_IMPORT_BYTES` | `33554432` (32 MB) | Largest import document accepted (`POST /api/import`, 413 above): a backup carries every site photo. Only for a caller who may import (the Personal scope's owner, a workspace's admin); anyone else gets `MAX_BODY_BYTES`. Raise it if a backup with many site photos is refused — and the reverse proxy's own limit with it. |
 | `AUDIT_RETENTION_DAYS` | `90` | Days of audit log kept. |
 
 ## Interface
