@@ -75,6 +75,7 @@ from dependencies import (
 )
 from api_errors import ApiError, api_error
 from models import ROLE_ADMIN
+import api_docs
 import csrf
 import openapi_contract
 import mailer
@@ -290,10 +291,14 @@ app = FastAPI(
     # are unique across routers (tests/test_openapi.py).
     generate_unique_id_function=lambda route: route.name,
     lifespan=lifespan,
-    docs_url="/docs" if _DOCS_ENABLED else None,
-    redoc_url="/redoc" if _DOCS_ENABLED else None,
+    # /docs and /redoc are our own pages (`api_docs.py`, #456): FastAPI's
+    # load unpinned CDN code from an inline script the CSP blocks.
+    docs_url=None,
+    redoc_url=None,
     openapi_url="/openapi.json" if _DOCS_ENABLED else None,
 )
+if _DOCS_ENABLED:
+    app.include_router(api_docs.router)
 # /openapi.json says what the API really answers: its errors, its statuses,
 # how to authenticate (#419). Documentation only.
 openapi_contract.install(app)
