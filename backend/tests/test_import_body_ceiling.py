@@ -64,3 +64,17 @@ def test_a_workspace_manager_gets_the_ordinary_ceiling(user_client, make_client)
     # The workspace's admin keeps the import ceiling there.
     r = user_client.post("/api/import", content=BIG, headers={**JSON, "X-Tenant-ID": tid})
     assert r.status_code == 422, r.text
+
+
+# ---- #445: a ref list inside a row is bounded like a list of rows --------
+def test_a_ref_list_longer_than_any_document_is_refused(user_client):
+    doc = {
+        "$schema": "ipmaze-export-v1",
+        "sites": [{"_ref": "s0", "name": "site-a", "latitude": 45.0, "longitude": 9.0}],
+        "wifis": [{"_ref": "w0", "ssid": "home-wifi"}],
+        "appliances": [{"_ref": "a0", "site_ref": "s0", "name": "ap-a", "kind": "ap",
+                        "wifi_refs": ["w0"] * 10_001}],
+    }
+    r = user_client.post("/api/import", json=doc)
+    assert r.status_code == 422, r.text
+    assert r.json()["detail"][0]["loc"][-1] == "wifi_refs"
