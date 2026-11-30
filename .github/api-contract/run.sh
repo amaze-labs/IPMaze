@@ -17,19 +17,45 @@ base="http://127.0.0.1:${port}"
 schemathesis="${SCHEMATHESIS_VERSION:-4.33.1}"
 pid=""
 
-stop() { if [ -n "$pid" ]; then kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true; pid=""; fi; }
-trap 'stop; rm -rf "$work"' EXIT
+up() { curl -sf "$base/health" > /dev/null; }
+
+# The server runs in a process group of its own (#477): `uv run` starts
+# Python as a child, and killing only `uv` left uvicorn listening — the
+# seeding server, registration on, was still there when the second one
+# failed to bind, and the contract ran against the wrong server.
+stop() {
+  if [ -n "$pid" ]; then
+    kill -TERM -- "-$pid" 2>/dev/null || true
+    wait "$pid" 2>/dev/null || true
+    pid=""
+    for _ in $(seq 1 30); do up || return 0; sleep 1; done
+    echo "the API on $base did not stop" >&2
+    exit 1
+  fi
+}
+# On a failure, what the server logged at ERROR (a 500's traceback): the
+# report only shows the request, and $work goes with the trap.
+server_errors() {
+  grep -h -A 40 '\[ERROR\]' "$work"/api-*.log 2>/dev/null | head -n 400 || true
+}
+trap 'status=$?; stop; [ "$status" -eq 0 ] || server_errors; rm -rf "$work"' EXIT
 
 start() {
+  if up; then
+    echo "something already answers on $base" >&2
+    exit 1
+  fi
   (cd "$repo/backend" && \
-    DATABASE_FILE="$work/contract.db" \
-    SECRET_KEY="contract-run-only-0123456789abcdef0123456789abcdef" \
-    RATE_LIMIT_ENABLED=false LOG_ACCESS_ENABLED=false LOG_LEVEL=WARNING \
-    REGISTRATION_ENABLED="$1" \
-    uv run --frozen uvicorn main:app --host 127.0.0.1 --port "$port" > "$work/api-$1.log" 2>&1) &
+    export DATABASE_FILE="$work/contract.db" \
+      SECRET_KEY="contract-run-only-0123456789abcdef0123456789abcdef" \
+      RATE_LIMIT_ENABLED=false LOG_ACCESS_ENABLED=false LOG_LEVEL=WARNING \
+      REGISTRATION_ENABLED="$1" && \
+    exec setsid uv run --frozen uvicorn main:app --host 127.0.0.1 --port "$port" > "$work/api-$1.log" 2>&1) &
   pid=$!
   for _ in $(seq 1 60); do
-    curl -sf "$base/health" > /dev/null && return 0
+    # Our own server, not whatever else may hold the port.
+    if ! kill -0 "$pid" 2>/dev/null; then break; fi
+    up && return 0
     sleep 1
   done
   cat "$work/api-$1.log"
