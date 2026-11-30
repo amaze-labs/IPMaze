@@ -342,9 +342,13 @@ def login_mfa(
     if payload is None:
         raise api_error("mfa_challenge_expired")
     enforce(mfa_login_user_limiter, f"mfa:user:{payload['user_id']}")
-    # Ten wrong codes in a row close the step for a while, longer each time
-    # (#473); checked before the code, so the right one waits too.
-    locked_for = rate_limit.mfa_lockout.retry_after(payload["user_id"])
+    # Ten wrong one-time codes in a row close the step for a while, longer
+    # each time (#473); checked before the code, so the right one waits too.
+    # A recovery code still goes through: at ~50 bits it can't be guessed
+    # at 5 a minute, and it is the owner's way in while someone who has
+    # the password keeps the account locked.
+    totp = looks_like_totp(request.code)
+    locked_for = rate_limit.mfa_lockout.retry_after(payload["user_id"]) if totp else None
     if locked_for is not None:
         raise too_many(locked_for)
 
@@ -368,7 +372,7 @@ def login_mfa(
             http_request, session, action="auth.login.mfa_failed",
             actor_user_id=user.id, actor_label=user.username,
         )
-        if rate_limit.mfa_lockout.failed(str(user.id)):
+        if totp and rate_limit.mfa_lockout.failed(str(user.id)):
             log.warning("Second-factor step locked for user_id=%s", user.id)
             record_account_event(
                 http_request, session, action="auth.login.mfa_locked",

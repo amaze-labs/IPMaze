@@ -19,7 +19,10 @@ def clock(monkeypatch):
     monkeypatch.setattr(rate_limit, "RATE_LIMIT_ENABLED", True)
     monkeypatch.setattr(rate_limit.mfa_lockout, "_now", lambda: now[0])
     monkeypatch.setattr(rate_limit.mfa_lockout, "_state", {})
-    # The per-minute limits are not what is tested here.
+    # The per-minute limits are not what is tested here — and fresh ones, so
+    # this file's sign-ins don't spend the budget of the tests after it.
+    for name in ("login_ip_limiter", "login_username_limiter", "login_username_overflow_limiter"):
+        monkeypatch.setattr(rate_limit, name, RateLimiter(10_000, 60))
     import routers.mfa as mfa_router
     monkeypatch.setattr(mfa_router, "mfa_login_ip_limiter", RateLimiter(10_000, 60))
     monkeypatch.setattr(mfa_router, "mfa_login_user_limiter", RateLimiter(10_000, 60))
@@ -60,3 +63,16 @@ def test_a_completed_sign_in_starts_over(user_client, make_client, clock):
     d = make_client()
     _password_step(d)
     assert _codes(d, "000000", 9) == [401] * 9       # a fresh budget, not 1 left
+
+
+def test_a_recovery_code_still_signs_the_owner_in_while_locked(user_client, make_client, clock):
+    """Someone with the password can lock the step; the owner's recovery
+    code still works, and wrong recovery codes don't extend the lock."""
+    secret, recovery = _enrol(user_client)
+    c = make_client()
+    _password_step(c)
+    assert _codes(c, "000000", 10) == [401] * 10
+    assert c.post("/api/login/mfa", json={"code": "000000"}).status_code == 429
+    assert _codes(c, "aaaaa-aaaaa", 10) == [401] * 10        # not counted
+    r = c.post("/api/login/mfa", json={"code": recovery[0]})
+    assert r.status_code == 200, r.text
