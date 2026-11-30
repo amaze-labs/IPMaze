@@ -129,8 +129,10 @@ session is reasonable:
 ACCESS_TOKEN_EXPIRE_SECONDS=604800   # a week
 ```
 
-Changing the password signs every session out, the current one included;
-so does **Sign out everywhere**. API tokens are not sessions and are not
+**Sign out** ends that session on the server, not only in the browser: a
+copy of its cookie stops working too, and your other devices stay signed
+in. Changing the password signs every session out, the current one
+included; so does **Sign out everywhere**. API tokens are not sessions and are not
 affected — revoke them one by one.
 
 ## API tokens

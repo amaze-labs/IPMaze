@@ -1,12 +1,15 @@
+from datetime import datetime, timezone
 from typing import Optional
 from uuid import UUID
 
 from fastapi import APIRouter, Body, Depends, Request, Response
-from sqlalchemy import update as sql_update
+from sqlalchemy import delete as sql_delete, update as sql_update
+from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, select
 
 from api_errors import ApiError, api_error
 from models import (
+    RevokedSession,
     API_TOKEN_SCOPE_READ,
     OWNED_MODELS,
     ROLE_ADMIN,
@@ -34,6 +37,7 @@ from dependencies import (
     set_access_token_cookie,
     mark_signed_in,
     verify_jwt,
+    decode_access_token,
     auth_config,
     password_policy,
     assert_password_compliant,
@@ -348,8 +352,10 @@ def logout(
     http_request: Request,
     session: Session = Depends(get_session),
 ) -> dict:
-    """Clear the auth cookie. CLI users using the Authorization header
-    simply discard their token client-side; this endpoint is a no-op for them."""
+    """Sign this browser session out: clear the cookie AND revoke the
+    session's JWT (#463), so a copy of the cookie stops working too. The
+    account's other sessions stay signed in (that is "Sign out everywhere").
+    Static `ipmz_` tokens are not sessions: nothing to do for them."""
     clear_access_token_cookie(response)
 
     # Logout needs no session — it stays idempotent — but only a real one
@@ -365,13 +371,27 @@ def logout(
         )
     except ApiError:
         return {"detail": "Logged out"}
+    # verify_jwt has just accepted this token, so it decodes.
+    claims = decode_access_token(token)
+    now = datetime.now(timezone.utc)
+    session.exec(sql_delete(RevokedSession).where(RevokedSession.expires_at < now))
+    if isinstance(claims.get("jti"), str):
+        session.add(RevokedSession(
+            jti=claims["jti"],
+            expires_at=datetime.fromtimestamp(claims["exp"], tz=timezone.utc),
+        ))
     _audit_account(
         http_request, session,
         action="auth.logout",
         actor_user_id=user_data["user_id"],
         actor_label=user_data["username"],
     )
-    session.commit()
+    try:
+        session.commit()
+    except IntegrityError:
+        # The same session signed out twice at once: the other request
+        # revoked it and recorded it.
+        session.rollback()
     return {"detail": "Logged out"}
 
 

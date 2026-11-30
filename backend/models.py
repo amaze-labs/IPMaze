@@ -3377,6 +3377,17 @@ class UserApiToken(SQLModel, table=True):
 ApiTokenScope = Annotated[str, _one_of(API_TOKEN_SCOPES, "api_token_scope_invalid")]
 
 
+class RevokedSession(SQLModel, table=True):
+    """A browser session ended by `POST /api/logout` before its `exp` (#463).
+    Each session JWT carries its own id (`jti`); `verify_jwt` refuses one
+    listed here. Only that session ends — "Sign out everywhere" and a
+    password change still go through `User.session_version`. A row is
+    useless once the JWT would have expired anyway: logout prunes those."""
+    __tablename__ = "revoked_session"
+    jti: str = Field(primary_key=True, max_length=64)
+    expires_at: datetime = Field(index=True, nullable=False, sa_type=UtcDateTime)
+
+
 class UserApiTokenCreate(BaseModel):
     name: str = Field(min_length=1, max_length=NAME_MAX)
     scope: ApiTokenScope

@@ -487,6 +487,9 @@ def verify_password(plain_password: str, hashed_password: str) -> bool:
 def create_access_token(data: dict) -> str:
     """Encode a JWT access token. UUID values are serialized as strings."""
     to_encode = {k: (str(v) if isinstance(v, UUID) else v) for k, v in data.items()}
+    # Every token gets its own id, so one session can be revoked on its own
+    # (#463, `RevokedSession`).
+    to_encode.setdefault("jti", secrets.token_urlsafe(16))
     expire = datetime.now(timezone.utc) + timedelta(seconds=ACCESS_TOKEN_EXPIRE_SECONDS)
     to_encode["exp"] = expire
     if _session_signing_key is not None:
@@ -625,7 +628,7 @@ def verify_jwt(
     non-existent user (e.g. after the user was deleted or the DB was
     dropped)."""
     # Lazy import to keep dependencies importable before models is fully loaded.
-    from models import User
+    from models import RevokedSession, User
 
     if header_creds is not None:
         token = header_creds.credentials
@@ -679,6 +682,11 @@ def verify_jwt(
     # user row. A missing claim counts as 0 so sessions minted before the
     # claim existed stay valid until the user's first revocation.
     if payload.get("sv", 0) != user.session_version:
+        raise api_error("session_revoked")
+    # A session signed out on its own (#463). A token without a `jti` was
+    # minted before it existed and simply runs to its `exp`.
+    jti = payload.get("jti")
+    if isinstance(jti, str) and session.get(RevokedSession, jti) is not None:
         raise api_error("session_revoked")
 
     result = {"user_id": user_id, "username": username}
