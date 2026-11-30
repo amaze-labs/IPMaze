@@ -19,6 +19,7 @@ from api_errors import api_error
 from audit import record_account_event
 from dependencies import assert_password_compliant, auth_config, get_password_hash, get_session
 from logging_config import get_logger
+import rate_limit
 from rate_limit import (
     client_ip,
     enforce,
@@ -65,6 +66,13 @@ def request_password_reset(
     users = pr.find_users(session, body.identifier)
     base = mailer.public_base_url()
     for user in users:
+        # Over the reset mail budget for this address (#458): nothing is
+        # issued, so the link already sent stays the valid one — someone
+        # asking on another's behalf can't leave them with a dead link.
+        if not rate_limit.mail_allowed("reset", user.email):
+            log.warning("Password reset not sent: over the mail limit")
+            pr.hash_token(pr.new_token())   # same work as the sent path
+            continue
         token = pr.issue(session, user, now)
         # After the response — the caller can't time the SMTP round-trip.
         background.add_task(

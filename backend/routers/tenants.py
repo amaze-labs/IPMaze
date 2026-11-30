@@ -43,6 +43,8 @@ from dependencies import (
     workspace_admin_session,
 )
 from api_errors import api_error
+import rate_limit
+from logging_config import get_logger
 from rate_limit import enforce, invitation_create_limiter
 from audit import record_audit, request_fields
 
@@ -51,6 +53,8 @@ from audit import record_audit, request_fields
 # the `X-Tenant-ID` header (that header drives resource scoping elsewhere).
 # Membership / admin checks therefore go through the local helpers below,
 # NOT through `get_context` / `require_admin` (which read the header).
+log = get_logger("tenants")
+
 router = APIRouter(dependencies=[Depends(verify_jwt)])
 
 
@@ -397,7 +401,14 @@ def create_invitation(
             has_account=invitee is not None,
             can_sign_up=resolution.signup_allowed,
         )
-        background.add_task(mailer.send, resolution.email, subject, body)
+        # Capped per workspace and address, per inviter and per instance
+        # (#458); over it no mail goes out and the answer is the same 201.
+        if rate_limit.mail_allowed(
+            "invitation", f"{tenant_id}:{resolution.email}", sender=str(user_data["user_id"])
+        ):
+            background.add_task(mailer.send, resolution.email, subject, body)
+        else:
+            log.warning("Invitation mail not sent: over the mail limit")
     _audit_tenant_event(
         request, session, user_data,
         action="invitation.create", tenant_id=tenant_id,

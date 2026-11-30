@@ -1,53 +1,74 @@
-"""Mail is capped per recipient and per instance (#458). An invitation was
-limited per inviting account only, a reset per address: a few accounts on
-an open instance could send IPMaze mail, with text of their choosing, to
-any address without end. The cap is at the one place mail leaves,
-`mailer.send`; over it nothing is sent, and the API answers exactly as it
-would have (no oracle)."""
+"""Outgoing mail is capped, per purpose (#458). An invitation was limited per
+inviting account only, a reset per address: a few accounts on an open
+instance could make IPMaze mail any address without end. The budgets are
+per purpose — a flood of invitations never stops a password reset — and
+checked before anything changes, so a reset over its budget keeps the
+link already sent valid. The API answers the same either way."""
 
 import pytest
 
 import mailer
 import rate_limit
 from rate_limit import RateLimiter
+from tests.conftest import PASSWORD
 
 
 @pytest.fixture
 def outbox(monkeypatch):
     monkeypatch.setattr(rate_limit, "RATE_LIMIT_ENABLED", True)
-    monkeypatch.setattr(rate_limit, "mail_recipient_limiter", RateLimiter(3, 3600))
-    monkeypatch.setattr(rate_limit, "mail_instance_limiter", RateLimiter(100, 3600))
+    monkeypatch.setattr(rate_limit, "_MAIL_LIMITS", {
+        "reset": {"recipient": RateLimiter(3, 3600), "instance": RateLimiter(100, 3600)},
+        "invitation": {
+            "recipient": RateLimiter(3, 3600), "sender": RateLimiter(20, 3600),
+            "instance": RateLimiter(100, 3600),
+        },
+    })
+    for name in ("password_reset_request_limiter",):
+        monkeypatch.setattr(rate_limit, name, RateLimiter(10_000, 60))
+    import routers.password_reset as pr_router
+    import routers.tenants as tenants_router
+    monkeypatch.setattr(pr_router, "password_reset_request_limiter", RateLimiter(10_000, 60))
+    monkeypatch.setattr(tenants_router, "invitation_create_limiter", RateLimiter(10_000, 60))
+    monkeypatch.setenv("SMTP_HOST", "smtp.test")
+    monkeypatch.setenv("PUBLIC_BASE_URL", "https://ipmaze.example.com")
     sent = []
-    monkeypatch.setattr(mailer, "deliver", lambda message: sent.append(message["To"]))
+    monkeypatch.setattr(mailer, "deliver", lambda message: sent.append((message["To"], message.get_content())))
     return sent
 
 
-def test_one_address_gets_three_mails_an_hour(outbox):
-    for _ in range(5):
-        mailer.send("victim@example.com", "Hello", "text")
-    mailer.send("VICTIM@example.com", "Hello", "text")   # same mailbox
-    mailer.send("other@example.com", "Hello", "text")
-    assert outbox == ["victim@example.com"] * 3 + ["other@example.com"]
+def _invite(client, tid, email):
+    r = client.post(f"/api/tenants/{tid}/invitations", json={"identifier": email, "role": "viewer"})
+    assert r.status_code == 201, r.text
 
 
-def test_the_instance_sends_at_most_its_hourly_budget(outbox, monkeypatch):
-    monkeypatch.setattr(rate_limit, "mail_instance_limiter", RateLimiter(4, 3600))
-    for i in range(10):
-        mailer.send(f"user{i}@example.com", "Hello", "text")
-    assert len(outbox) == 4
-
-
-def test_an_invitation_over_the_cap_still_answers_201(user_client, outbox, monkeypatch):
-    monkeypatch.setenv("SMTP_HOST", "smtp.test")
-    monkeypatch.setenv("PUBLIC_BASE_URL", "https://ipmaze.example.com")
-    monkeypatch.setattr(rate_limit, "invitation_create_limiter", RateLimiter(1000, 60))
-    import routers.tenants as tenants_router
-    monkeypatch.setattr(tenants_router, "invitation_create_limiter", RateLimiter(1000, 60))
+def test_one_workspace_mails_one_address_three_times_an_hour(user_client, outbox):
     t = user_client.post("/api/tenants", json={"name": "acme"}).json()["id"]
     for _ in range(5):
-        r = user_client.post(
-            f"/api/tenants/{t}/invitations",
-            json={"identifier": "victim@example.com", "role": "viewer"},
-        )
-        assert r.status_code == 201, r.text
-    assert outbox == ["victim@example.com"] * 3
+        _invite(user_client, t, "victim@example.com")
+    _invite(user_client, t, "VICTIM@example.com")         # same mailbox
+    _invite(user_client, t, "other@example.com")
+    assert [to for to, _ in outbox] == ["victim@example.com"] * 3 + ["other@example.com"]
+
+
+def test_a_reset_over_its_budget_keeps_the_link_already_sent(client, outbox):
+    r = client.post("/api/register", json={"username": "carol", "password": PASSWORD, "email": "carol@example.com"})
+    assert r.status_code == 200, r.text
+    for _ in range(5):
+        r = client.post("/api/auth/password-reset/request", json={"identifier": "carol@example.com"})
+        assert r.status_code == 200
+    assert len(outbox) == 3
+    # The last link mailed still resets the password.
+    token = outbox[-1][1].split("token=")[1].split()[0]
+    r = client.post("/api/auth/password-reset/confirm", json={"token": token, "new_password": "a brand new passphrase 2026"})
+    assert r.status_code == 200, r.text
+
+
+def test_invitations_never_use_up_the_reset_budget(user_client, client, outbox, monkeypatch):
+    rate_limit._MAIL_LIMITS["invitation"]["instance"] = RateLimiter(2, 3600)
+    t = user_client.post("/api/tenants", json={"name": "acme"}).json()["id"]
+    for i in range(5):
+        _invite(user_client, t, f"user{i}@example.com")
+    assert len(outbox) == 2                                # the invitation budget
+    client.post("/api/register", json={"username": "dave", "password": PASSWORD, "email": "dave@example.com"})
+    client.post("/api/auth/password-reset/request", json={"identifier": "dave@example.com"})
+    assert outbox[-1][0] == "dave@example.com"             # a reset still goes out

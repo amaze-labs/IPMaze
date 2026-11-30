@@ -116,14 +116,7 @@ def deliver(message: EmailMessage) -> None:
 
 
 def send(to: str, subject: str, text: str) -> None:
-    # Capped per recipient and per instance (#458). Over it the mail is not
-    # sent — the request that asked for it was answered already, the same
-    # way either way — and the log names no address.
-    import rate_limit
-
-    if not rate_limit.mail_allowed(to):
-        log.warning("Email not sent, over the mail limit: %s", subject)
-        return
+    """Deliver now. The callers check `rate_limit.mail_allowed` first (#458)."""
     try:
         deliver(build(to, subject, text))
         log.info("Email sent: %s", subject)

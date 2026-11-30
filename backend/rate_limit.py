@@ -134,22 +134,39 @@ invitation_create_limiter = RateLimiter(capacity=10, window_seconds=60.0)
 # Link lookup / accept / decline: 10/min per client IP, against token guessing.
 invitation_token_limiter = RateLimiter(capacity=10, window_seconds=60.0)
 
-# Mail (#458), at the one place it leaves (`mailer.send`): 3 an hour to one
-# address, 100 an hour for the whole instance. The per-route limits count
-# the CALLER; these count what goes out, so a few accounts can't make the
-# instance mail one address — or everyone — without end.
-mail_recipient_limiter = RateLimiter(capacity=3, window_seconds=3600.0)
-mail_instance_limiter = RateLimiter(capacity=100, window_seconds=3600.0)
+# Mail (#458): what goes OUT is capped, per purpose, so the per-route limits
+# (which count the caller) can't be multiplied into a spam relay — and one
+# purpose can't use up another's budget (a flood of invitations must never
+# stop a password reset). Each caller checks BEFORE it changes anything:
+# a reset over its budget keeps the link already sent valid.
+#   reset:      3 an hour to one address, 100 an hour for the instance;
+#   invitation: 3 an hour from one workspace to one address, 20 an hour
+#               from one inviter, 100 an hour for the instance.
+_MAIL_LIMITS = {
+    "reset": {
+        "recipient": RateLimiter(capacity=3, window_seconds=3600.0),
+        "instance": RateLimiter(capacity=100, window_seconds=3600.0),
+    },
+    "invitation": {
+        "recipient": RateLimiter(capacity=3, window_seconds=3600.0),
+        "sender": RateLimiter(capacity=20, window_seconds=3600.0),
+        "instance": RateLimiter(capacity=100, window_seconds=3600.0),
+    },
+}
 
 
-def mail_allowed(to: str) -> bool:
-    """Spend one mail for `to` and one for the instance; False when either
-    is over. Always True with RATE_LIMIT_ENABLED=false."""
+def mail_allowed(purpose: str, recipient: str, sender: str | None = None) -> bool:
+    """Spend one mail of `purpose` for `recipient` (and `sender`, and the
+    instance); False when any budget is over. Always True with
+    RATE_LIMIT_ENABLED=false."""
     if not RATE_LIMIT_ENABLED:
         return True
-    if mail_recipient_limiter.hit(f"mail:to:{to.strip().lower()}") is not None:
+    limits = _MAIL_LIMITS[purpose]
+    if limits["recipient"].hit(f"mail:{purpose}:to:{recipient.strip().lower()}") is not None:
         return False
-    return mail_instance_limiter.hit("mail:instance") is None
+    if sender is not None and limits["sender"].hit(f"mail:{purpose}:from:{sender}") is not None:
+        return False
+    return limits["instance"].hit(f"mail:{purpose}:instance") is None
 
 
 class MfaLockout:
