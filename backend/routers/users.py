@@ -443,9 +443,24 @@ def update_user(
         if existing is not None:
             raise api_error("username_taken")
 
+    # Where recovery goes and how the account signs in (#471). The address
+    # itself is not written to the log: the event is enough to notice.
+    previous_username = user_db.username
+    email_changed = "email" in update_data and update_data["email"] != user_db.email
     for key, value in update_data.items():
         setattr(user_db, key, value)
 
+    if email_changed:
+        _audit_account(
+            http_request, session, action="user.email.change",
+            actor_user_id=user_db.id, actor_label=user_db.username,
+        )
+    if user_db.username != previous_username:
+        _audit_account(
+            http_request, session, action="user.username.change",
+            actor_user_id=user_db.id, actor_label=user_db.username,
+            metadata={"previous_username": previous_username, "username": user_db.username},
+        )
     session.add(user_db)
     session.commit()
     session.refresh(user_db)
@@ -739,6 +754,12 @@ def delete_me(
             .where(model.user_id == user_id, model.tenant_id.is_not(None))
             .values(user_id=None)
         )
+    # Recorded before the row goes: the event keeps the name (its actor
+    # link is set NULL with the account, #471).
+    _audit_account(
+        http_request, session, action="user.delete",
+        actor_user_id=user_id, actor_label=user_db.username,
+    )
     session.delete(user_db)
     session.commit()
     log.info("Account deleted: user_id=%s", user_id)

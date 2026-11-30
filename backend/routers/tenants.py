@@ -660,6 +660,7 @@ def update_token(
     tenant_id: UUID,
     token_id: UUID,
     payload: TenantTokenUpdate,
+    request: Request,
     session: Session = Depends(get_session),
     user_data: dict = Depends(verify_jwt),
 ):
@@ -672,9 +673,20 @@ def update_token(
     if token is None:
         raise api_error("tenant_token_not_found")
 
+    previous_role = token.role
     for key, value in payload.model_dump(exclude_unset=True).items():
         setattr(token, key, value)
     session.add(token)
+    # A viewer token turned manager writes from then on: audited like its
+    # creation and revocation (#471).
+    if token.role != previous_role:
+        _audit_tenant_event(
+            request, session, user_data,
+            action="tenant_token.update", tenant_id=tenant_id,
+            target_type="tenant_token", target_id=str(token.id),
+            target_label=token.name,
+            metadata={"role": token.role, "previous_role": previous_role},
+        )
     session.commit()
     session.refresh(token)
     return token
