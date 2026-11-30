@@ -398,5 +398,6 @@
   "mesh_member_address_taken": "{{ip}} é usado duas vezes na nova faixa",
   "mesh_router_peer_choice": "Informe para cada roteador um host_id ou um appliance_id, não os dois",
   "mesh_appliance_router_address": "Dê a um equipamento roteador o seu endereço na mesh (ip), sem interface",
-  "ip_used_by_overlay_member": "O IP {{ip}} já é usado por um membro desta mesh"
+  "ip_used_by_overlay_member": "O IP {{ip}} já é usado por um membro desta mesh",
+  "account_delete_last_admin": "Você é o último admin de \"{{tenant}}\": torne outro membro admin, ou exclua o espaço de trabalho, antes de excluir a conta"
 }

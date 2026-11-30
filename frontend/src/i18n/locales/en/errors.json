@@ -1,6 +1,7 @@
 {
   "access_point_not_found": "Access point not found",
   "account_delete_browser_only": "Deleting the account requires a browser session, not an API token",
+  "account_delete_last_admin": "You are the last admin of \"{{tenant}}\": make another member admin, or delete the workspace, before deleting the account",
   "account_identity_browser_only": "Changing the email or username requires a browser session, not an API token",
   "account_sign_in_browser_only": "Changing the password or signing out everywhere requires a browser session, not an API token",
   "admin_required": "This action requires the tenant admin role",

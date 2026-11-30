@@ -9,6 +9,8 @@ from api_errors import api_error
 from models import (
     API_TOKEN_SCOPE_READ,
     OWNED_MODELS,
+    ROLE_ADMIN,
+    Tenant,
     User,
     UserRead,
     UserUpdate,
@@ -48,6 +50,7 @@ from audit import record_audit, request_fields
 from logging_config import get_logger
 from mfa import create_pending_token, set_pending_cookie
 from routers._personal import personal_workspace_is_empty
+from routers.tenants import count_admins
 from rate_limit import (
     account_reauth_limiter,
     client_ip,
@@ -699,6 +702,22 @@ def delete_me(
     _require_current_password(
         user_db, body.password if body else None, "current_password_required_delete"
     )
+
+    # Never leave a workspace without an admin (#452): nobody could revoke
+    # its service tokens, manage its members or delete it. Handing the role
+    # over, or deleting the workspace, is the caller's choice to make.
+    admin_of = session.exec(
+        select(Tenant)
+        .join(TenantMembership, TenantMembership.tenant_id == Tenant.id)
+        .where(
+            TenantMembership.user_id == user_id,
+            TenantMembership.role == ROLE_ADMIN,
+        )
+        .order_by(Tenant.name)
+    ).all()
+    for tenant in admin_of:
+        if count_admins(session, tenant.id) <= 1:
+            raise api_error("account_delete_last_admin", tenant=tenant.name)
 
     # A workspace row keeps its creator's `user_id`, and that foreign key
     # cascades — it is what removes the Personal rows below. Detach the

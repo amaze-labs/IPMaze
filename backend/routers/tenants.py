@@ -97,9 +97,14 @@ def _require_admin(
     return membership
 
 
-def _count_admins(session: Session, tenant_id: UUID) -> int:
+def count_admins(session: Session, tenant_id: UUID) -> int:
     """Number of admin memberships in this tenant. Used by the last-admin
-    guard so a tenant can never be left with zero admins."""
+    guard so a tenant can never be left with zero admins.
+
+    The tenant row is locked first (`FOR UPDATE` on PostgreSQL; SQLite has
+    one writer anyway), so two admins leaving at once can't both count two
+    and leave none (#452): the second waits, then counts one."""
+    session.exec(select(Tenant.id).where(Tenant.id == tenant_id).with_for_update())
     return session.exec(
         select(func.count())
         .select_from(TenantMembership)
@@ -488,7 +493,7 @@ def update_member_role(
     if (
         membership.role == ROLE_ADMIN
         and payload.role != ROLE_ADMIN
-        and _count_admins(session, tenant_id) <= 1
+        and count_admins(session, tenant_id) <= 1
     ):
         raise api_error("last_admin")
 
@@ -544,7 +549,7 @@ def remove_member(
     if membership is None:
         raise api_error("member_not_found")
 
-    if membership.role == ROLE_ADMIN and _count_admins(session, tenant_id) <= 1:
+    if membership.role == ROLE_ADMIN and count_admins(session, tenant_id) <= 1:
         raise api_error("last_admin")
 
     removed_role = membership.role

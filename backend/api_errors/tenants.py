@@ -7,6 +7,12 @@ ERRORS: dict[str, tuple[int | None, str]] = {
     "email_ambiguous": (409, "Multiple accounts share this email; use the username."),
     "already_a_member": (409, "User is already a member of this tenant"),
     "last_admin": (409, "A tenant must keep at least one admin"),
+    # DELETE /api/users/me (#452): an account can't leave a workspace
+    # without an admin behind it.
+    "account_delete_last_admin": (
+        409,
+        'You are the last admin of "{tenant}": make another member admin, or delete the workspace, before deleting the account',
+    ),
     "tenant_token_not_found": (404, "Token not found"),
     "mfa_policy_needs_own_mfa": (
         409,

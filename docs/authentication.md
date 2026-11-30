@@ -69,6 +69,8 @@ the current password, and so does deleting the account (`DELETE /api/users/me`
 with `{"password": "…"}`). An account signed in through OIDC has no password
 here and is not asked. Deleting an account deletes its Personal workspace;
 what it created in a shared workspace stays there, owned by the workspace.
+The last admin of a workspace can't delete their account: make another
+member admin, or delete the workspace, first.
 
 An email address, on an account or in an invitation, must be plain ASCII:
 many mail servers refuse an internationalised one, and the link would never
