@@ -1,7 +1,7 @@
 import base64 as _base64
 import binascii
 import hashlib
-from typing import Annotated, Optional, List
+from typing import Annotated, Any, Optional, List
 from datetime import datetime, timezone
 from uuid import UUID, uuid4
 from ipaddress import IPv4Address, IPv4Network, ip_address, ip_network
@@ -578,8 +578,21 @@ def check_username(name: str) -> str:
     return name
 
 
+def trim_username(value: Any) -> Any:
+    """The trim, BEFORE the field's length bounds (#481): they measure the
+    name that would be stored, so 64 characters and a trailing space fit. A
+    name of nothing but spaces is refused here, as what it is, rather than
+    as a string too short."""
+    if not isinstance(value, str):
+        return value
+    name = value.strip()
+    if value and not name:
+        raise invalid("username_invalid")
+    return name
+
+
 Username = Annotated[
-    str, AfterValidator(check_username),
+    str, BeforeValidator(trim_username), AfterValidator(check_username),
     SchemaDoc(description=(
         "Surrounding spaces are trimmed; no `@` and no control characters. "
         "Unique regardless of case."
@@ -703,10 +716,11 @@ def _username_key_on_rename(_mapper, _conn, user: "User") -> None:
 
 
 class UserUpdate(SQLModel):
-    # Only trimmed here: the rules (`check_username`) apply in the route, and
-    # only to a NEW name — a profile save that resends a name stored before
-    # them (#472) must not be refused.
-    username: Optional[Annotated[str, AfterValidator(str.strip)]] = Field(
+    # Only trimmed here (before the bounds, #481): the rules
+    # (`check_username`) apply in the route, and only to a NEW name — a
+    # profile save that resends a name stored before them (#472) must not be
+    # refused.
+    username: Optional[Annotated[str, BeforeValidator(trim_username)]] = Field(
         default=None, min_length=1, max_length=USERNAME_MAX
     )
     full_name: Optional[str] = Field(default=None, max_length=NAME_MAX)

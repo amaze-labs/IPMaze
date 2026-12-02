@@ -84,3 +84,76 @@ def test_a_legacy_duplicate_keeps_the_name_taken(client):
     assert client.put(f"/api/users/{me['id']}", json={"username": "david"}).status_code == 200
     r = _register(client, "DAVE")
     assert r.status_code == 400 and r.json()["code"] == "username_exists"
+
+
+# ---- #481: the trim holds at sign-in and before the length bounds ---------
+
+def _login(client, name, password=PASSWORD):
+    return client.post("/api/login", json={"username": name, "password": password})
+
+
+def _legacy_user(name: str, password: str) -> None:
+    """An account whose name was stored before the rules, as typed."""
+    from dependencies import get_password_hash
+
+    with engine.begin() as conn:
+        conn.execute(text(
+            "INSERT INTO user (id, username, password_hash, session_version, mfa_enabled,"
+            " created_at, updated_at) VALUES (:id, :name, :hash, 0, 0, :now, :now)"
+        ), {"id": uuid4().hex, "name": name, "hash": get_password_hash(password),
+            "now": datetime.now(timezone.utc).isoformat()})
+
+
+@pytest.mark.parametrize("typed", ["bob ", " bob", "  bob\t"])
+def test_sign_in_drops_the_spaces_registration_dropped(client, typed):
+    """Registered as `bob ` (a phone keyboard's trailing space), stored as
+    `bob`: the password manager sends back what was typed."""
+    assert _register(client, "bob ").status_code == 200
+    r = _login(client, typed)
+    assert r.status_code == 200, r.text
+    assert r.json()["username"] == "bob"
+
+
+def test_sign_in_prefers_the_exact_name(client):
+    """A name stored with its space before the rules still signs in, and is
+    not mistaken for the trimmed one's account."""
+    register(client, "erin")
+    other = "another-long-password-for-the-legacy-one"
+    _legacy_user("erin ", other)
+    r = _login(client, "erin ", other)
+    assert r.status_code == 200, r.text
+    assert r.json()["username"] == "erin "
+    assert _login(client, "erin ", PASSWORD).status_code == 401
+    assert _login(client, "erin", PASSWORD).status_code == 200
+
+
+def test_spaces_do_not_buy_more_attempts_against_one_account(client, app, monkeypatch):
+    """The per-username limit counts the trimmed name: `alice`, `alice ` and
+    ` alice` are one budget, not three."""
+    import rate_limit
+    from fastapi.testclient import TestClient
+
+    register(client, "alice")
+    monkeypatch.setattr(rate_limit, "RATE_LIMIT_ENABLED", True)
+    monkeypatch.setattr(rate_limit, "login_ip_limiter", rate_limit.RateLimiter(100, 60.0))
+    monkeypatch.setattr(rate_limit, "login_username_limiter", rate_limit.RateLimiter(3, 60.0))
+    monkeypatch.setattr(rate_limit, "login_username_overflow_limiter", rate_limit.RateLimiter(0, 60.0))
+    attacker = TestClient(app, client=("10.0.0.1", 50000))
+    codes = [_login(attacker, name, "wrong-password").status_code
+             for name in ("alice", "alice ", " alice", "alice  ")]
+    assert codes == [401, 401, 401, 429]
+
+
+def test_the_length_bounds_measure_the_trimmed_name(client, user_client):
+    name = "n" * 64
+    r = _register(client, name + " ")
+    assert r.status_code == 200, r.text
+    r = _register(client, "m" * 65)
+    assert r.status_code == 422 and r.json()["detail"][0]["type"] == "string_too_long"
+    r = _register(client, "")
+    assert r.status_code == 422 and r.json()["detail"][0]["type"] == "string_too_short"
+    # A rename too.
+    me = user_client.get("/api/users/me").json()
+    r = user_client.put(f"/api/users/{me['id']}", json={"username": " " + "r" * 64 + " "})
+    assert r.status_code == 200, r.text
+    assert r.json()["username"] == "r" * 64

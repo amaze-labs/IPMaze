@@ -16,9 +16,9 @@ registering. Registration is open until you close it with
 see [The first account](installation.md#the-first-account).
 
 A username is unique regardless of case: with `alice` registered, `Alice`
-is taken. Spaces around it are dropped, and it can't contain `@` (the
-invitation and password-reset forms read a name with one as an email) or
-control characters. Accounts created before these rules keep their names
+is taken. Spaces around it are dropped, at sign-in too, and it can't contain
+`@` (the invitation and password-reset forms read a name with one as an
+email) or control characters. Accounts created before these rules keep their names
 and sign in as before; two of them whose names differ only in case both
 stay.
 

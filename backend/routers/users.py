@@ -270,9 +270,15 @@ def login(
     # counted. Over the username limit, an IP idle for a minute still gets
     # one try that only a correct password survives (#309): `on_probation`
     # is then the Retry-After a wrong one answers with.
-    on_probation = throttle_login(rate_key(http_request), request.username)
-    statement = select(User).where(User.username == request.username)
-    user = session.exec(statement).first()
+    # The name as typed, else without the spaces around it (#481):
+    # registration trims, and a password manager sends back `alice ` as it
+    # was typed there. The exact name wins, so an account stored with a
+    # space before #472 still signs in. The per-username limit counts the
+    # trimmed name — padding one with spaces buys no attempts.
+    typed, trimmed = request.username, request.username.strip()
+    on_probation = throttle_login(rate_key(http_request), trimmed)
+    found = session.exec(select(User).where(User.username.in_([typed, trimmed]))).all()
+    user = next((u for u in found if u.username == typed), found[0] if found else None)
     # Reject password login for OIDC-provisioned users (password_hash is None
     # on those). Same generic 401 to avoid leaking whether the username
     # exists — and the same Argon2 work either way (dummy hash) so the
