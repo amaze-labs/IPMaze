@@ -690,17 +690,16 @@ input[type="number"] {
   top: max(var(--safe-top), 0.5rem);
 }
 
-/* iOS PWA standalone: `apple-mobile-web-app-status-bar-style=black-translucent`
-   and `viewport-fit=cover` put the page under a transparent status bar, and
-   iOS 26 blurs whatever scrolls through that band — the app's own top bar
-   passing under it left a smudge over the status bar. A fixed strip exactly
-   the height of the inset keeps the band flat: a blurred flat colour is the
-   same colour. In light theme it is dimmed, and opaque, so the white status
-   icons stay readable. Outside iOS standalone `env(safe-area-inset-top)` is
-   0 → height is 0 → no-op. Above the page and its sticky top bar, under the
-   overlays (HeroUI's sit at 100000), which draw their own ground.
-   ThemeContext toggles `html.light` / `html.dark`, which is what these
-   selectors match. */
+/* iOS PWA standalone, an app installed while `index.html` still asked for
+   `black-translucent` (before #484): iOS keeps that value until the app is
+   added to the Home Screen again, so the page still runs under the status
+   bar and iOS 26 blurs whatever scrolls through that band. A fixed strip
+   exactly the height of the inset keeps the band flat: a blurred flat colour
+   is the same colour. Never dimmed: iOS 26 draws a dark clock there in light
+   theme, and a grey band only framed it (#484). With `default` the inset is
+   0, and so is the strip — as everywhere outside iOS standalone. Above the
+   page and its sticky top bar, under the overlays (HeroUI's sit at 100000),
+   which draw their own ground. */
 html::before {
   content: "";
   position: fixed;
@@ -711,9 +710,6 @@ html::before {
   background: var(--background);
   z-index: 40;
   pointer-events: none;
-}
-html.light::before {
-  background: color-mix(in srgb, #000 55%, var(--background));
 }
 
 /* react-colorful integration: minimal border + slightly rounder corners */
