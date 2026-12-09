@@ -136,9 +136,11 @@ export default defineConfig({
             return { manifest: entries.filter((e) => keep(e.url)), warnings: [] };
           },
         ],
-        // The main chunk is ~2.1 MB (HeroUI + React Aria + i18next, #330);
-        // workbox skips anything over its 2 MiB default, and a skipped main
-        // chunk means no app offline at all. Raise it with the chunk.
+        // The main chunk is ~2.4 MiB (HeroUI + React Aria + i18next, #330;
+        // since Vite 8.4 it also holds what were the i18n, jsx-runtime and
+        // rolldown-runtime chunks); workbox skips anything over its 2 MiB
+        // default, and a skipped main chunk means no app offline at all.
+        // Raise it with the chunk: the margin left is ~0.6 MiB.
         maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
         navigateFallback: "/index.html",
         navigateFallbackAllowlist: [
