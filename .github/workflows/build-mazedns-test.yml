@@ -51,6 +51,20 @@ jobs:
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        # Persistent builder on the self-hosted runner: BuildKit keeps its layer cache on the
+        # runner's disk between jobs instead of pulling it from the GitHub Actions cache
+        # (type=gha re-downloaded the same layers on every job at 15-350 kbit/s; the
+        # 2026-12-09 release took 6.5 h). Releases use a builder of their own, so no other
+        # build writes layers a release then reuses (what the per-scope gha caches did).
+        with:
+          name: ipmaze
+          driver: docker-container
+          cleanup: false
+          buildkitd-config-inline: |
+            [worker.oci]
+              gc = true
+              maxUsedSpace = "40%"
+              minFreeSpace = "15%"
 
       - name: Log in to GHCR
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
@@ -66,8 +80,6 @@ jobs:
           context: ./integrations/mazedns
           platforms: ${{ matrix.platform }}
           outputs: type=image,name=${{ env.IMAGE_NAME }},push-by-digest=true,name-canonical=true,push=true
-          cache-from: type=gha,scope=mazedns-${{ matrix.platform }}
-          cache-to: type=gha,mode=max,scope=mazedns-${{ matrix.platform }}
           # See the API workflow for the rationale — `unknown/unknown`
           # provenance/SBOM manifests are useless on test builds and
           # pollute the multi-arch manifest list.
