@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, Check, Plus, RotateCcw, Trash2 } from "lucide-react";
+import { AlertTriangle, ArrowLeft, ArrowRight, Check, Plus, RotateCcw, Trash2, Undo2 } from "lucide-react";
 import { Trans, useTranslation } from "react-i18next";
 
 import { updateAppliancePanel } from "@/api/endpoints/appliances";
@@ -28,6 +28,7 @@ import {
   PANEL_PORTS_MAX,
   PRESETS,
   layoutProblem,
+  moveInLine,
   panelPlan,
   presetBlocks,
   splitBlock,
@@ -97,6 +98,16 @@ export function PanelLayoutModal({ a, isOpen, onClose }: { a: ApplianceOverview;
   const [active, setActive] = useState<number | null>(null);
   const [count, setCount] = useState("");
   const [confirmOpen, setConfirmOpen] = useState(false);
+  // The number each moved port ends up on (#512), and what the preview has
+  // selected: a port (move it, remove it) or an empty place (restore it).
+  const [moves, setMoves] = useState<Map<string, number>>(new Map());
+  const [selected, setSelected] = useState<{ port: string } | { hole: number } | null>(null);
+
+  // The appliance's ports with the draft's numbers.
+  const ports = useMemo(
+    () => a.ports.map((p) => (moves.has(p.id) ? { ...p, number: moves.get(p.id)! } : p)),
+    [a.ports, moves]
+  );
 
   // Ports the layout owns: everything but an AP's built-in uplink.
   const empty = !a.ports.some((p) => !isIntrinsicUplink(p, a.kind));
@@ -106,7 +117,7 @@ export function PanelLayoutModal({ a, isOpen, onClose }: { a: ApplianceOverview;
   // The appliance-wide commonest kind of port: where a block with no port of
   // its own starts.
   const fallback = commonDefaults(a.ports) ?? BLANK;
-  const seeded = (bs: PanelBlock[], prev: DraftBlock[] = []) => bs.map((b) => seed(b, a.ports, prev, fallback));
+  const seeded = (bs: PanelBlock[], prev: DraftBlock[] = []) => bs.map((b) => seed(b, ports, prev, fallback));
 
   useEffect(() => {
     if (!isOpen) return;
@@ -115,6 +126,8 @@ export function PanelLayoutModal({ a, isOpen, onClose }: { a: ApplianceOverview;
     setActive(null);
     setCount(START_COUNT[a.kind]);
     setConfirmOpen(false);
+    setMoves(new Map());
+    setSelected(null);
   }, [isOpen]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // A port a block would create, as the preview draws it: with the defaults
@@ -137,12 +150,52 @@ export function PanelLayoutModal({ a, isOpen, onClose }: { a: ApplianceOverview;
     };
   };
 
-  const problem = layoutProblem(blocks);
-  const plan = useMemo(() => (problem ? null : panelPlan(a.ports, blocks, a.kind)), [problem, a.ports, blocks, a.kind]);
-  const draftPorts = plan ? [...plan.kept, ...plan.added.map(virtual)] : a.ports;
+  // A moved port must land inside a block (the server's 422).
+  const movedOut = ports.find((p) => moves.has(p.id) && !blocks.some((b) => holds(b, p.number)));
+  const problem =
+    layoutProblem(blocks) ?? (movedOut ? t("layout.problem.movedOut", { n: movedOut.number }) : null);
+  const plan = useMemo(() => (problem ? null : panelPlan(ports, blocks, a.kind)), [problem, ports, blocks, a.kind]);
+  const draftPorts = plan ? [...plan.kept, ...plan.added.map(virtual)] : ports;
   const newIds = new Set(plan?.added.map((n) => `new-${n}`) ?? []);
   const removed = plan?.removed ?? [];
   const twoRowPanel = blocks.some((b) => b.rows === 2);
+
+  // The ports in panel order that a drag reorders (#512): inside a block,
+  // not on a hole, never an AP's built-in uplink.
+  const removedIds = new Set(removed.map((p) => p.id));
+  const line = draftPorts
+    .filter((p) => !removedIds.has(p.id) && !isIntrinsicUplink(p, a.kind))
+    .sort((x, y) => x.number - y.number);
+  const inLine = (p: OverviewPort) => line.some((q) => q.id === p.id);
+  const isReal = (p: OverviewPort) => !newIds.has(p.id);
+  const move = (fromId: string, toId: string) => {
+    const next = moveInLine(line, fromId, toId);
+    if (next.size === 0) return;
+    setPreset(null);
+    setMoves((m) => {
+      const out = new Map(m);
+      for (const [id, n] of next) {
+        const original = a.ports.find((p) => p.id === id);
+        if (!original) continue; // a new port: it fills whatever is left
+        if (original.number === n) out.delete(id);
+        else out.set(id, n);
+      }
+      return out;
+    });
+  };
+  // Connected = cabled, in a bond or on an Internet line: never removed alone.
+  const connection = (p: OverviewPort) =>
+    p.peer ? t("layout.selection.cabled") : p.bond_id ? t("layout.selection.bonded") : p.uplink ? t("layout.selection.uplink") : null;
+  const setHole = (n: number, on: boolean) => {
+    setPreset(null);
+    setBlocks((bs) =>
+      bs.map((b) =>
+        holds(b, n) ? { ...b, holes: on ? [...(b.holes ?? []), n].sort((x, y) => x - y) : (b.holes ?? []).filter((h) => h !== n) } : b
+      )
+    );
+  };
+  const selectedPort = selected && "port" in selected ? draftPorts.find((p) => p.id === selected.port) ?? null : null;
+  const selectedHole = selected && "hole" in selected ? selected.hole : null;
 
   // Presets lay out the draft's ports; an empty appliance has none yet, so
   // they lay out 1..N with N picked here.
@@ -155,6 +208,7 @@ export function PanelLayoutModal({ a, isOpen, onClose }: { a: ApplianceOverview;
     mutationFn: (draft: DraftBlock[] | null) =>
       updateAppliancePanel(a.id, {
         panel_layout: draft ? { blocks: asSaved(draft) } : null,
+        port_numbers: [...moves].map(([port_id, number]) => ({ port_id, number })),
         range_defaults: (draft ?? []).map((b) => ({
           first: b.first,
           last: b.last,
@@ -195,7 +249,7 @@ export function PanelLayoutModal({ a, isOpen, onClose }: { a: ApplianceOverview;
       .sort((x, y) => x - y);
     const first = free[0] ?? (blocks.length ? top + 1 : 1);
     const last = free.length ? free[free.length - 1] : first + (a.kind === "ap" ? 3 : 7);
-    const b: PanelBlock = { first, last, rows: twoRowPanel ? 2 : 1, order: "columns", align: null, gap_after: false };
+    const b: PanelBlock = { first, last, rows: twoRowPanel ? 2 : 1, order: "columns", align: null, gap_after: false, holes: [] };
     // Ports it already holds decide; else it carries on from the block before.
     const next = seed(b, a.ports, [], blocks[blocks.length - 1]?.defaults ?? fallback);
     setBlocks((bs) => [...bs.map((x, k) => (k === bs.length - 1 ? { ...x, gap_after: true } : x)), next]);
@@ -279,6 +333,13 @@ export function PanelLayoutModal({ a, isOpen, onClose }: { a: ApplianceOverview;
                           setPreset(null);
                           setBlocks((bs) => splitBlock(bs, i, after));
                         }}
+                        selectedIds={selectedPort ? new Set([selectedPort.id]) : undefined}
+                        onSelect={(p) => setSelected((s) => (s && "port" in s && s.port === p.id ? null : { port: p.id }))}
+                        selectedHole={selectedHole}
+                        onSelectHole={(n) => setSelected((s) => (s && "hole" in s && s.hole === n ? null : { hole: n }))}
+                        onMove={problem ? undefined : move}
+                        canMove={(p) => isReal(p) && inLine(p)}
+                        canDrop={inLine}
                       />
                     </div>
                     {moreRight && (
@@ -286,6 +347,53 @@ export function PanelLayoutModal({ a, isOpen, onClose }: { a: ApplianceOverview;
                         {t("layout.scroll")}
                       </p>
                     )}
+                  </div>
+                )}
+                {selectedPort && (() => {
+                  const p = selectedPort;
+                  const at = line.findIndex((q) => q.id === p.id);
+                  const movable = !problem && isReal(p) && at >= 0;
+                  const why = connection(p);
+                  const removable = !problem && at >= 0 && !why && blocks.some((b) => holds(b, p.number));
+                  return (
+                    <div className="flex flex-wrap items-center gap-2 rounded-xl bg-content2/60 px-3 py-2 text-xs">
+                      <span className="font-medium">{portName(p, a.kind)}</span>
+                      <Button size="sm" variant="ghost" startContent={<ArrowLeft size={13} />} isDisabled={!movable || at === 0} onPress={() => move(p.id, line[at - 1].id)}>
+                        {t("layout.selection.left")}
+                      </Button>
+                      <Button size="sm" variant="ghost" startContent={<ArrowRight size={13} />} isDisabled={!movable || at === line.length - 1} onPress={() => move(p.id, line[at + 1].id)}>
+                        {t("layout.selection.right")}
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="danger-soft"
+                        startContent={<Trash2 size={13} />}
+                        isDisabled={!removable}
+                        onPress={() => {
+                          setHole(p.number, true);
+                          setSelected({ hole: p.number });
+                        }}
+                      >
+                        {t("layout.selection.remove")}
+                      </Button>
+                      {why && <span className="text-default-400">{t("layout.selection.cantRemove", { why })}</span>}
+                    </div>
+                  );
+                })()}
+                {selectedHole !== null && (
+                  <div className="flex flex-wrap items-center gap-2 rounded-xl bg-content2/60 px-3 py-2 text-xs">
+                    <span className="font-medium">{t("layout.selection.hole", { n: selectedHole })}</span>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      startContent={<Undo2 size={13} />}
+                      onPress={() => {
+                        setHole(selectedHole, false);
+                        setSelected(null);
+                      }}
+                    >
+                      {t("layout.selection.restore")}
+                    </Button>
                   </div>
                 )}
                 <p className="text-xs text-default-400">
@@ -300,7 +408,7 @@ export function PanelLayoutModal({ a, isOpen, onClose }: { a: ApplianceOverview;
                     </span>
                   )}
                   {newIds.size > 0 && `${t("layout.dashedNew")} `}
-                  {draftPorts.length > 0 && t("layout.splitHint")}
+                  {draftPorts.length > 0 && `${t("layout.editHint")} ${t("layout.splitHint")}`}
                 </p>
               </section>
 

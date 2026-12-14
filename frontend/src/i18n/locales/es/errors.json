@@ -405,5 +405,11 @@
   "import_route_member_other_overlay": "{{label}}: el miembro router '{{ref}}' pertenece a otro overlay",
   "value_not_storable": "Un valor no se puede guardar: quita los caracteres de control (como NUL) y respeta la longitud del texto.",
   "import_duplicate_subnet": "{{label}}: la subred {{subnet}} aparece dos veces en el documento",
-  "field_not_nullable": "{{field}} no puede ser null: omítelo para conservar el valor actual"
+  "field_not_nullable": "{{field}} no puede ser null: omítelo para conservar el valor actual",
+  "panel_hole_outside_block": "El hueco {{number}} está fuera de su bloque {{first}}–{{last}}",
+  "panel_block_all_holes": "El bloque {{first}}–{{last}} solo tiene huecos: elimina el bloque",
+  "panel_port_moved_twice": "A un puerto se le dan dos números",
+  "panel_port_numbers_collide": "Dos puertos acabarían en el número {{number}}",
+  "panel_port_move_outside_layout": "El puerto {{number}} no está en ningún bloque del layout",
+  "panel_hole_port_connected": "El puerto {{number}} está conectado (un cable, un bond o un uplink): desconéctalo antes de quitarlo"
 }

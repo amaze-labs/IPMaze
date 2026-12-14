@@ -10,7 +10,9 @@
       "range": "Bloc {{n}} : les ports vont de 0 à 65535.",
       "reversed": "Bloc {{n}} : le premier port est après le dernier.",
       "overlap": "Les blocs {{a}} et {{b}} couvrent le même port.",
-      "max": "Une face avant contient au plus {{max}} ports."
+      "max": "Une face avant contient au plus {{max}} ports.",
+      "allHoles": "Le bloc {{n}} n'a que des places vides : supprime plutôt le bloc.",
+      "movedOut": "Le port {{n}} a été déplacé hors de tout bloc."
     },
     "presets": {
       "default": {
@@ -45,8 +47,9 @@
     "preview": "Aperçu",
     "emptyPreview": "Aucun port pour l'instant. Choisis combien et un point de départ ci-dessous, ou ajoute un bloc : sa plage devient les ports.",
     "scroll": "défiler →",
-    "deletedOnSave": "Dans aucun bloc, supprimés à l'enregistrement : <mono>{{ranges}}</mono>.",
+    "deletedOnSave": "Retirés ou dans aucun bloc, supprimés à l'enregistrement : <mono>{{ranges}}</mono>.",
     "dashedNew": "Les ports en pointillés sont nouveaux : ils sont créés à l'enregistrement.",
+    "editHint": "Clique sur un port pour le déplacer ou le retirer, ou fais-le glisser sur un autre.",
     "splitHint": "Pointe entre deux colonnes et clique sur + pour y commencer un nouveau bloc.",
     "startFrom": "Partir de",
     "clientPorts": "Ports clients",
@@ -83,8 +86,19 @@
       "title_one": "Supprimer {{count}} port ?",
       "title_many": "Supprimer {{count}} ports ?",
       "title_other": "Supprimer {{count}} ports ?",
-      "body": "Hors de tout bloc, donc cet enregistrement supprime <mono>{{ranges}}</mono>.",
+      "body": "Retirés ou hors de tout bloc, donc cet enregistrement supprime <mono>{{ranges}}</mono>.",
       "ok": "Enregistrer et supprimer"
+    },
+    "selection": {
+      "left": "Vers la gauche",
+      "right": "Vers la droite",
+      "remove": "Retirer le port",
+      "restore": "Rétablir le port",
+      "hole": "Place vide {{n}}",
+      "cantRemove": "Impossible de le retirer : {{why}}.",
+      "cabled": "il est câblé",
+      "bonded": "il est dans un bond",
+      "uplink": "il est sur une ligne Internet"
     }
   },
   "kind": {
@@ -118,7 +132,8 @@
       "new": "{{spec}} : nouveau, créé à l'enregistrement",
       "connected": "{{spec}} : connecté à {{peer}}",
       "connectedAddr": "{{spec}} : connecté à {{peer}}, {{addr}}",
-      "free": "{{spec}} : libre"
+      "free": "{{spec}} : libre",
+      "hole": "Place vide {{n}}"
     },
     "noPorts": "Aucun port enregistré.",
     "splitAfter": "Couper le bloc après le port {{n}}",

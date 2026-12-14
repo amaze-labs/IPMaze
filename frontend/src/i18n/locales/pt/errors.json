@@ -405,5 +405,11 @@
   "import_route_member_other_overlay": "{{label}}: o membro roteador '{{ref}}' pertence a outro overlay",
   "value_not_storable": "Um valor não pode ser salvo: remova os caracteres de controle (como NUL) e respeite o tamanho do texto.",
   "import_duplicate_subnet": "{{label}}: a sub-rede {{subnet}} aparece duas vezes no documento",
-  "field_not_nullable": "{{field}} não pode ser null: omita-o para manter o valor atual"
+  "field_not_nullable": "{{field}} não pode ser null: omita-o para manter o valor atual",
+  "panel_hole_outside_block": "O lugar vazio {{number}} está fora do seu bloco {{first}}–{{last}}",
+  "panel_block_all_holes": "O bloco {{first}}–{{last}} só tem lugares vazios: remova o bloco",
+  "panel_port_moved_twice": "Uma porta recebe dois números",
+  "panel_port_numbers_collide": "Duas portas ficariam no número {{number}}",
+  "panel_port_move_outside_layout": "A porta {{number}} não está em nenhum bloco do layout",
+  "panel_hole_port_connected": "A porta {{number}} está conectada (um cabo, um bond ou um uplink): desconecte-a antes de removê-la"
 }

@@ -145,7 +145,7 @@ INTERFACE_ADDRESSING_DEFAULT = "static"
 ALLOWED_PORT_SPEEDS = {
     "10M", "100M", "1G", "2.5G", "5G", "10G", "25G", "40G", "100G",
 }
-ALLOWED_PORT_MEDIA = {"RJ45", "SFP", "SFP+", "SFP28", "QSFP", "QSFP28", "LTE", "5G"}
+ALLOWED_PORT_MEDIA = {"RJ45", "SFP", "SFP+", "SFP28", "QSFP", "QSFP28", "LTE", "5G", "USB"}
 # A cellular modem (#361): built in, or a SIM slot. It has no line speed to
 # pick (the carrier decides it), no PoE, and it only ever faces outside: a
 # cellular port is a `wan` port.
@@ -164,6 +164,9 @@ PORT_MEDIA_SPEEDS: dict[str, tuple[str, ...]] = {
     "QSFP28": ("40G", "100G"),
     "LTE": (),
     "5G": (),
+    # A USB port (#513): a console, a storage stick, a modem dongle. No line
+    # speed to pick, no PoE; unlike a cellular modem, any role.
+    "USB": (),
 }
 PORT_POE_MEDIA = {"RJ45"}
 
@@ -2655,11 +2658,22 @@ class PanelBlock(BaseModel):
     # MGMT port). Only for rows == 1.
     align: Optional[Annotated[str, enum_of(ALLOWED_PANEL_ALIGNS)]] = None
     gap_after: bool = True
+    # Numbers inside first..last with no port (#511): the place stays empty
+    # on the panel, so the ports around it don't move. The panel save
+    # deletes the port at a hole (never a connected one, 409) and never
+    # creates one there. Stored sorted, each once.
+    holes: List[int] = Field(default_factory=list, max_length=1024)
 
     @model_validator(mode="after")
     def _check(self):
         if self.first > self.last:
             raise invalid("panel_block_reversed")
+        self.holes = sorted(set(self.holes))
+        for n in self.holes:
+            if not self.first <= n <= self.last:
+                raise invalid("panel_hole_outside_block", number=n, first=self.first, last=self.last)
+        if len(self.holes) == self.last - self.first + 1:
+            raise invalid("panel_block_all_holes", first=self.first, last=self.last)
         if self.order not in ALLOWED_PANEL_ORDERS:
             raise invalid("panel_order_invalid", allowed=sorted(ALLOWED_PANEL_ORDERS))
         if self.align is not None:
@@ -2685,7 +2699,7 @@ class PanelLayout(BaseModel):
 # What a media runs at is a cross-field rule (`port_combination_invalid`, a
 # 422): the schema can only say it, generated from the same table.
 _MEDIA_SPEEDS_TEXT = "; ".join(
-    f"{media}: {', '.join(speeds) or 'no speed (cellular, `wan` only)'}"
+    f"{media}: {', '.join(speeds) or ('no speed (cellular, `wan` only)' if media in PORT_CELLULAR_MEDIA else 'no speed')}"
     for media, speeds in PORT_MEDIA_SPEEDS.items()
 )
 PortMedia = Annotated[
@@ -3282,6 +3296,14 @@ class ApplianceUpdate(RefusesNull, SQLModel):
 PANEL_PORTS_MAX = 1024
 
 
+class PanelPortNumber(BaseModel):
+    """One entry of the panel save's `port_numbers` (#512): the number an
+    existing port ends up on. A drag in the editor renumbers every port it
+    shifts; the cable, bond, uplink and settings follow the port."""
+    port_id: UUID
+    number: int = Field(ge=0, le=65535)
+
+
 class AppliancePanelUpdate(BaseModel):
     """PUT /api/appliances/{id}/panel (#177): the layout is where ports come
     from. Saving stores the layout AND makes the ports match it, in one
@@ -3295,12 +3317,17 @@ class AppliancePanelUpdate(BaseModel):
 
     `range_defaults` (#192) gives the ports created inside a range their own
     defaults; a created port in no range takes `port_defaults`. The ranges
-    are not stored — the layout stays a drawing."""
+    are not stored — the layout stays a drawing.
+
+    `port_numbers` (#512) renumbers existing ports first: the layout's
+    creates and deletes then go by the FINAL numbers. A block's `holes`
+    (#511) delete the port there, unless it is connected (409)."""
     panel_layout: Optional[PanelLayout]
     port_defaults: Optional[AppliancePortDefaults] = None
     range_defaults: List[AppliancePortRangeDefaults] = Field(
         default=[], max_length=PANEL_BLOCKS_MAX
     )
+    port_numbers: List[PanelPortNumber] = Field(default=[], max_length=PANEL_PORTS_MAX)
 
     @model_validator(mode="after")
     def _ranges_disjoint(self):
@@ -3308,7 +3335,10 @@ class AppliancePanelUpdate(BaseModel):
         for (_, prev_last), (first, _) in zip(spans, spans[1:]):
             if first <= prev_last:
                 raise invalid("port_ranges_overlap")
+        if len({m.port_id for m in self.port_numbers}) != len(self.port_numbers):
+            raise invalid("panel_port_moved_twice")
         return self
+
 
 
 # =====================================================================

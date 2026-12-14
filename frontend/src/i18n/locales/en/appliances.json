@@ -10,7 +10,9 @@
       "range": "Block {{n}}: ports go from 0 to 65535.",
       "reversed": "Block {{n}}: the first port is after the last.",
       "overlap": "Blocks {{a}} and {{b}} cover the same port.",
-      "max": "A front panel holds at most {{max}} ports."
+      "max": "A front panel holds at most {{max}} ports.",
+      "allHoles": "Block {{n}} is only empty places: remove the block instead.",
+      "movedOut": "Port {{n}} was moved outside every block."
     },
     "presets": {
       "default": {
@@ -45,8 +47,9 @@
     "preview": "Preview",
     "emptyPreview": "No ports yet. Pick how many and a starting point below, or add a block: its range becomes the ports.",
     "scroll": "scroll →",
-    "deletedOnSave": "Not in any block, deleted on save: <mono>{{ranges}}</mono>.",
+    "deletedOnSave": "Removed, or in no block, deleted on save: <mono>{{ranges}}</mono>.",
     "dashedNew": "Dashed ports are new: they are created on save.",
+    "editHint": "Click a port to move or remove it, or drag it onto another.",
     "splitHint": "Point between two columns and click + to start a new block there.",
     "startFrom": "Start from",
     "clientPorts": "Client ports",
@@ -82,8 +85,19 @@
     "confirm": {
       "title_one": "Delete {{count}} port?",
       "title_other": "Delete {{count}} ports?",
-      "body": "Outside every block, so this save deletes <mono>{{ranges}}</mono>.",
+      "body": "Removed, or outside every block, so this save deletes <mono>{{ranges}}</mono>.",
       "ok": "Save and delete"
+    },
+    "selection": {
+      "left": "Move left",
+      "right": "Move right",
+      "remove": "Remove port",
+      "restore": "Restore port",
+      "hole": "Empty place {{n}}",
+      "cantRemove": "Can't be removed: {{why}}.",
+      "cabled": "it is cabled",
+      "bonded": "it is in a bond",
+      "uplink": "it is on an Internet line"
     }
   },
   "kind": {
@@ -117,7 +131,8 @@
       "new": "{{spec}}: new, created on save",
       "connected": "{{spec}}: connected to {{peer}}",
       "connectedAddr": "{{spec}}: connected to {{peer}}, {{addr}}",
-      "free": "{{spec}}: free"
+      "free": "{{spec}}: free",
+      "hole": "Empty place {{n}}"
     },
     "noPorts": "No ports recorded.",
     "splitAfter": "Split the block after port {{n}}",

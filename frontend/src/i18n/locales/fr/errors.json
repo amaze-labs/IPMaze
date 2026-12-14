@@ -405,5 +405,11 @@
   "import_route_member_other_overlay": "{{label}} : le membre routeur '{{ref}}' appartient à un autre overlay",
   "value_not_storable": "Une valeur ne peut pas être enregistrée : retire les caractères de contrôle (comme NUL) et respecte la longueur du texte.",
   "import_duplicate_subnet": "{{label}} : le sous-réseau {{subnet}} figure deux fois dans le document",
-  "field_not_nullable": "{{field}} ne peut pas être null : omettez-le pour garder la valeur actuelle"
+  "field_not_nullable": "{{field}} ne peut pas être null : omettez-le pour garder la valeur actuelle",
+  "panel_hole_outside_block": "La place vide {{number}} est hors de son bloc {{first}}–{{last}}",
+  "panel_block_all_holes": "Le bloc {{first}}–{{last}} n'a que des places vides : supprime plutôt le bloc",
+  "panel_port_moved_twice": "Un port reçoit deux numéros",
+  "panel_port_numbers_collide": "Deux ports finiraient sur le numéro {{number}}",
+  "panel_port_move_outside_layout": "Le port {{number}} n'est dans aucun bloc du layout",
+  "panel_hole_port_connected": "Le port {{number}} est connecté (un câble, un bond ou un uplink) : déconnecte-le avant de le retirer"
 }

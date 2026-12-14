@@ -15,9 +15,9 @@ LAYOUT = {
 # What the API stores and returns: every key, defaults filled in.
 STORED = {
     "blocks": [
-        {"first": 0, "last": 0, "rows": 1, "order": "columns", "align": "middle", "gap_after": True},
-        {"first": 1, "last": 12, "rows": 2, "order": "columns", "align": None, "gap_after": True},
-        {"first": 13, "last": 24, "rows": 2, "order": "columns_odd_bottom", "align": None, "gap_after": True},
+        {"first": 0, "last": 0, "rows": 1, "order": "columns", "align": "middle", "gap_after": True, "holes": []},
+        {"first": 1, "last": 12, "rows": 2, "order": "columns", "align": None, "gap_after": True, "holes": []},
+        {"first": 13, "last": 24, "rows": 2, "order": "columns_odd_bottom", "align": None, "gap_after": True, "holes": []},
     ]
 }
 
