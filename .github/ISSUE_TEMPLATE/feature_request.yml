@@ -30,8 +30,6 @@ body:
         - Web app
         - API
         - Speedtest agent
-        - Omada sync
-        - NetBird sync
         - MazeDNS sync
         - A new integration
         - Documentation

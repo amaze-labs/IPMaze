@@ -82,8 +82,6 @@ with an API token. None is needed: the app is complete without them.
 | Integration | What it does |
 | --- | --- |
 | [Speedtest agent](integrations/speedtest/README.md) | Measures a site's bandwidth and public IP on a schedule. |
-| [Omada](integrations/omada/README.md) | Mirrors a TP-Link Omada site's networks, devices and clients. |
-| [NetBird](integrations/netbird/README.md) | Mirrors a NetBird account's peers and routed subnets as an overlay. |
 | [MazeDNS](integrations/mazedns/README.md) | Publishes hosts, appliances and VIPs as local DNS records. |
 
 ## Documentation

@@ -135,16 +135,14 @@ the agent downloads it from Ookla on the operator's machine, under Ookla's
 own terms, accepted by the operator (see the agent's
 [README](integrations/speedtest/README.md#two-engines)).
 
-### `ipmaze-netbird`, `ipmaze-omada`, `ipmaze-mazedns`
+### `ipmaze-mazedns`
 
-Installed with `uv` from each integration's `uv.lock`, the versions it pins:
+Installed with `uv` from the integration's `uv.lock`, the versions it pins:
 
 | Package | Licence | Copyright | Used by |
 | --- | --- | --- | --- |
-| `httpx` (with `httpcore`, `anyio`, `h11`, `idna`) | BSD-3-Clause (`anyio`, `h11`: MIT) | © 2019 Encode OSS Ltd. | all three |
-| `pydantic` | MIT | © 2017 – present Pydantic Services Inc. and individual contributors | Omada |
-| `tenacity` | Apache-2.0 | © the tenacity contributors | Omada |
-| `certifi` | MPL-2.0 | © Kenneth Reitz | all three |
+| `httpx` (with `httpcore`, `anyio`, `h11`, `idna`) | BSD-3-Clause (`anyio`, `h11`: MIT) | © 2019 Encode OSS Ltd. | MazeDNS |
+| `certifi` | MPL-2.0 | © Kenneth Reitz | MazeDNS |
 
 ## Not redistributed by this repository
 

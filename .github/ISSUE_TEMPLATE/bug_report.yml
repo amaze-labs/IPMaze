@@ -48,8 +48,6 @@ body:
         - Web app
         - API
         - Speedtest agent
-        - Omada sync
-        - NetBird sync
         - MazeDNS sync
         - Documentation
         - Not sure

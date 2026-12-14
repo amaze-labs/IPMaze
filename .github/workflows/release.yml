@@ -4,14 +4,14 @@
 #      .github/scripts/next-version.sh);
 #   2. run the verify-*.yml of whatever changed since that tag, and stop
 #      there if one fails (#450);
-#   3. publish ALL FIVE images (API, speedtest, netbird, omada, mazedns) as
+#   3. publish ALL THREE images (API, speedtest, mazedns) as
 #      <version> and latest. Each one is rebuilt when something that ends up
 #      in it changed since the previous release, otherwise the previous
 #      release is retagged;
 #   4. only once every image is published, create and push the git tag
 #      <version> (no "v" prefix).
 #
-# One version for the whole repo, so `ipmaze:1.4.2` and `ipmaze-omada:1.4.2`
+# One version for the whole repo, so `ipmaze:1.4.2` and `ipmaze-mazedns:1.4.2`
 # always come from the same commit. The API bakes it into APP_VERSION (the
 # sidebar tag, GET /api/version); a RETAGGED API image keeps reporting the
 # release that actually built it, which is the honest answer — nothing in it
@@ -104,10 +104,6 @@ jobs:
                "paths": "backend frontend Dockerfile .dockerignore"},
               {"key": "speedtest", "name": "ipmaze-speedtest", "context": "integrations/speedtest",
                "paths": "integrations/speedtest"},
-              {"key": "netbird", "name": "ipmaze-netbird", "context": "integrations/netbird",
-               "paths": "integrations/netbird"},
-              {"key": "omada", "name": "ipmaze-omada", "context": "integrations/omada",
-               "paths": "integrations/omada"},
               {"key": "mazedns", "name": "ipmaze-mazedns", "context": "integrations/mazedns",
                "paths": "integrations/mazedns"}
             ]
@@ -120,8 +116,6 @@ jobs:
                "paths": "backend docs/demo-workspace.json .github/api-contract .github/workflows/verify-backend.yml"},
               {"key": "frontend", "paths": "frontend .github/workflows/verify-frontend.yml"},
               {"key": "speedtest", "paths": "integrations/speedtest .github/workflows/verify-speedtest.yml"},
-              {"key": "netbird", "paths": "integrations/netbird .github/workflows/verify-netbird.yml"},
-              {"key": "omada", "paths": "integrations/omada .github/workflows/verify-omada.yml"},
               {"key": "mazedns", "paths": "integrations/mazedns .github/workflows/verify-mazedns.yml"}
             ]
         run: |
@@ -190,22 +184,6 @@ jobs:
       contents: read
     uses: ./.github/workflows/verify-speedtest.yml
 
-  verify-netbird:
-    name: Verify netbird
-    needs: version
-    if: needs.version.outputs.skip != 'true' && contains(fromJSON(needs.version.outputs.verify || '[]'), 'netbird')
-    permissions:
-      contents: read
-    uses: ./.github/workflows/verify-netbird.yml
-
-  verify-omada:
-    name: Verify omada
-    needs: version
-    if: needs.version.outputs.skip != 'true' && contains(fromJSON(needs.version.outputs.verify || '[]'), 'omada')
-    permissions:
-      contents: read
-    uses: ./.github/workflows/verify-omada.yml
-
   verify-mazedns:
     name: Verify mazedns
     needs: version
@@ -218,7 +196,7 @@ jobs:
   # still waits for the tests, e.g. of a demo-workspace change.
   verified:
     name: Tests passed
-    needs: [version, verify-backend, verify-frontend, verify-speedtest, verify-netbird, verify-omada, verify-mazedns]
+    needs: [version, verify-backend, verify-frontend, verify-speedtest, verify-mazedns]
     if: ${{ !cancelled() && needs.version.result == 'success' && needs.version.outputs.skip != 'true' }}
     runs-on: [self-hosted, linux, x64]
     steps:
