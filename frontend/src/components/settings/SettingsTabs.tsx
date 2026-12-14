@@ -3,8 +3,8 @@ import { Tabs } from "@heroui/react";
 import type { LucideIcon } from "lucide-react";
 
 /**
- * The tab bar of the two settings modals (#290): Settings (the user card) and
- * Workspace settings (the workspace switcher). HeroUI 2's "underlined" tabs:
+ * The tab bar of the Settings modal (#290, the user card); the workspace
+ * settings are a page with tabs of their own (#510). HeroUI 2's "underlined" tabs:
  * content-width tabs on a hairline, muted until selected, an accent
  * underline under the active one. Each panel is a column of `ModalSection`s.
  */
@@ -71,7 +71,7 @@ export function SettingsPanel({
   );
 }
 
-/** Both modals keep one height from `sm` up, so switching tabs never resizes
+/** The modal keeps one height from `sm` up, so switching tabs never resizes
  *  the dialog and moves the tab bar under the pointer; a taller tab scrolls
  *  inside the body. */
 export const settingsModalClassName = "sm:h-[min(85vh,760px)]";

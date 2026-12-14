@@ -125,8 +125,12 @@ export function TenantProvider({ children }: { children: ReactNode }) {
       // workspace it joined (#304): the link page stashes it before the
       // session appears, and only this reconcile — which runs after the
       // membership exists — can apply it without being overwritten.
+      // An app opened on a workspace's settings page (#510: a reload, a
+      // link) starts in that workspace, before any page fetches: the page
+      // and the sidebar always show one workspace.
+      const pageId = window.location.pathname.match(/^\/workspaces\/([^/]+)/)?.[1] ?? null;
       const initialId =
-        joinedId ?? userRef.current?.default_tenant_id ?? null;
+        joinedId ?? pageId ?? userRef.current?.default_tenant_id ?? null;
       applyScope(initialId, list);
     } catch {
       // Transient failure → behave as Personal so the app stays usable.

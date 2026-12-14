@@ -1,7 +1,7 @@
 import { createContext, useContext, type ReactNode } from "react";
 import { Modal as HeroModal } from "@heroui/react";
 
-import { eyebrow } from "@/components/common/Section";
+import { eyebrow, section } from "@/components/common/Section";
 
 // twMerge, not `@/lib/utils` cn (plain clsx): a call site's className has to
 // win over the wrapper's own defaults when they touch the same property.
@@ -91,7 +91,11 @@ export function Modal({
                   )}
                 />
               )}
-              {typeof children === "function" ? children(close) : children}
+              {/* A modal opened from a page draws its own sections as a
+                  modal's: context crosses the portal. */}
+              <OnPageContext.Provider value={false}>
+                {typeof children === "function" ? children(close) : children}
+              </OnPageContext.Provider>
             </FitContext.Provider>
           )}
         </HeroModal.Dialog>
@@ -192,6 +196,13 @@ export function ModalFooter({
  *  (a field that brings a Segmented with its eyebrow). */
 export const modalSection = "flex flex-col gap-4 rounded-[18px] border border-foreground/[0.06] bg-background/60 p-4";
 
+/** The same box on a page (#510, the workspace settings): a page `section`,
+ *  so a section shared with a modal (the Wi-Fi vault) reads as the page's. */
+const pageSection = `flex flex-col gap-4 p-5 ${section}`;
+
+/** Set by a page that lays out `ModalSection`s; a modal leaves it false. */
+export const OnPageContext = createContext(false);
+
 /** A section of a form modal: the PanelLayoutModal box with an eyebrow
  *  heading ("Addressing", "Location"). */
 export function ModalSection({
@@ -206,8 +217,9 @@ export function ModalSection({
   className?: string;
   children: ReactNode;
 }) {
+  const onPage = useContext(OnPageContext);
   return (
-    <section className={cn(modalSection, className)}>
+    <section className={cn(onPage ? pageSection : modalSection, className)}>
       <div className="-mb-1 flex flex-wrap items-center gap-2">
         <h3 className={eyebrow}>{title}</h3>
         {right != null && <div className="ml-auto">{right}</div>}

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, NavLink, useLocation } from "react-router-dom";
+import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import {
   Activity,
@@ -49,7 +49,6 @@ import { isMeshNetwork } from "@/lib/networks";
 import { SearchTrigger } from "@/components/common/SearchTrigger";
 import { SettingsModal } from "./SettingsModal";
 import { TenantSwitcher } from "./TenantSwitcher";
-import { TenantSettingsModal } from "@/components/tenants/TenantSettingsModal";
 import { CreateTenantModal } from "./CreateTenantModal";
 
 /**
@@ -215,12 +214,12 @@ export function Sidebar({
   onSearchOpen,
 }: SidebarProps) {
   const { t } = useTranslation(["layout", "common"]);
+  const navigate = useNavigate();
   const { user } = useAuth();
   const location = useLocation();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [createTenantOpen, setCreateTenantOpen] = useState(false);
   // The workspace whose settings are open (null = closed).
-  const [managedTenantId, setManagedTenantId] = useState<string | null>(null);
 
   // The site the user is working in, carried into the entries that can be
   // narrowed by it. Read from the URL, never stored: opening a site sets
@@ -324,7 +323,8 @@ export function Sidebar({
             setCreateTenantOpen(true);
             handleNavClick();
           }}
-          onManage={setManagedTenantId}
+          // A page (#510): no sidebar item matches it, so none is selected.
+          onManage={(tenantId) => navigate(`/workspaces/${tenantId}`)}
         />
       </div>
 
@@ -501,10 +501,6 @@ export function Sidebar({
         onClose={() => setCreateTenantOpen(false)}
       />
 
-      <TenantSettingsModal
-        tenantId={managedTenantId}
-        onClose={() => setManagedTenantId(null)}
-      />
     </>
   );
 }

@@ -3,14 +3,14 @@ import { Spinner } from "@heroui/react";
 import { useQuery } from "@tanstack/react-query";
 import { format, formatDistanceToNow } from "date-fns";
 import { ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
-import { useTranslation } from "react-i18next";
+import { Trans, useTranslation } from "react-i18next";
 
 import { AUDIT_CATEGORIES, AuditEvent } from "@/api/schemas";
 import { listTenantAudit, listAuditActions } from "@/api/endpoints/audit";
 import { listTenantMembers } from "@/api/endpoints/tenants";
 import { Button } from "@/components/ui/Button";
 import { SelectInput, SelectItem, TextInput } from "@/components/ui/fields";
-import { Modal, ModalBody, ModalFooter, ModalHeader } from "@/components/ui/Modal";
+import { ModalSection } from "@/components/ui/Modal";
 import { CopyableValue } from "@/components/common/CopyableValue";
 import { tableHead } from "@/components/common/Section";
 import { dateFnsLocale } from "@/lib/dateLocale";
@@ -32,17 +32,10 @@ interface Filters {
 
 const NO_FILTERS: Filters = { category: "", action: "", actor: "", since: "", until: "" };
 
-interface AuditLogModalProps {
-  isOpen: boolean;
-  onClose: () => void;
-  tenantId: string;
-  tenantName?: string;
-}
-
-/** The whole audit log of a workspace: filters, pages, and every event
- *  opening to its full record. Opened from the Audit log tab's "Show full
- *  log". */
-export function AuditLogModal({ isOpen, onClose, tenantId, tenantName }: AuditLogModalProps) {
+/** The whole audit log of a workspace, in the settings page's Audit log tab
+ *  (#498, #510): filters, pages, and every event opening to its full
+ *  record. */
+export function AuditLog({ tenantId }: { tenantId: string }) {
   const { t } = useTranslation(["tenants", "common"]);
   const categoryLabel = useCategoryLabel();
   const [filters, setFilters] = useState<Filters>(NO_FILTERS);
@@ -60,13 +53,13 @@ export function AuditLogModal({ isOpen, onClose, tenantId, tenantName }: AuditLo
   const actionsQuery = useQuery({
     queryKey: ["tenant", tenantId, "audit", "actions"],
     queryFn: () => listAuditActions(tenantId),
-    enabled: isOpen,
+    enabled: !!tenantId,
   });
   // The Members tab's query: the actor filter offers the current members.
   const membersQuery = useQuery({
     queryKey: ["tenant", tenantId, "members"],
     queryFn: () => listTenantMembers(tenantId),
-    enabled: isOpen,
+    enabled: !!tenantId,
   });
 
   const auditQuery = useQuery({
@@ -82,7 +75,7 @@ export function AuditLogModal({ isOpen, onClose, tenantId, tenantName }: AuditLo
         limit: pageSize,
         offset,
       }),
-    enabled: isOpen,
+    enabled: !!tenantId,
     placeholderData: (prev) => prev,
   });
 
@@ -105,191 +98,188 @@ export function AuditLogModal({ isOpen, onClose, tenantId, tenantName }: AuditLo
     });
 
   return (
-    <Modal
-      isOpen={isOpen}
-      onOpenChange={(o) => {
-        if (!o) onClose();
-      }}
-      size="5xl"
-      className="sm:h-[min(85vh,820px)]"
+    <ModalSection
+      title={t("audit.title")}
+      right={total > 0 ? <span className="text-xs text-default-400">{total}</span> : undefined}
     >
-      <ModalHeader title={t("audit.title")} context={tenantName} />
+      <p className="-mt-2 max-w-3xl text-xs leading-relaxed text-default-500">
+        <Trans t={t} i18nKey="audit.intro" components={{ b: <span className="font-medium text-foreground" /> }} />
+      </p>
 
-      <ModalBody className="gap-4 py-4">
-        <div className="grid grid-cols-2 gap-2 lg:grid-cols-5">
-          <SelectInput
-            aria-label={t("audit.category")}
-            size="sm"
-            label={t("audit.category")}
-            value={filters.category || "all"}
-            onChange={(k) => setFilter("category", k == null || k === "all" ? "" : String(k))}
-          >
-            <SelectItem key="all" id="all" textValue={t("common:states.all")}>
-              {t("common:states.all")}
+      <div className="grid grid-cols-2 gap-2 lg:grid-cols-5">
+        <SelectInput
+          aria-label={t("audit.category")}
+          size="sm"
+          label={t("audit.category")}
+          value={filters.category || "all"}
+          onChange={(k) => setFilter("category", k == null || k === "all" ? "" : String(k))}
+        >
+          <SelectItem key="all" id="all" textValue={t("common:states.all")}>
+            {t("common:states.all")}
+          </SelectItem>
+          {AUDIT_CATEGORIES.map((c) => (
+            <SelectItem key={c} id={c} textValue={categoryLabel(c)}>
+              {categoryLabel(c)}
             </SelectItem>
-            {AUDIT_CATEGORIES.map((c) => (
-              <SelectItem key={c} id={c} textValue={categoryLabel(c)}>
-                {categoryLabel(c)}
-              </SelectItem>
-            ))}
-          </SelectInput>
+          ))}
+        </SelectInput>
 
-          <SelectInput
-            aria-label={t("audit.action")}
-            size="sm"
-            label={t("audit.action")}
-            value={filters.action || "all"}
-            onChange={(k) => setFilter("action", k == null || k === "all" ? "" : String(k))}
-          >
-            <SelectItem key="all" id="all" textValue={t("audit.allActions")}>
-              {t("audit.allActions")}
+        <SelectInput
+          aria-label={t("audit.action")}
+          size="sm"
+          label={t("audit.action")}
+          value={filters.action || "all"}
+          onChange={(k) => setFilter("action", k == null || k === "all" ? "" : String(k))}
+        >
+          <SelectItem key="all" id="all" textValue={t("audit.allActions")}>
+            {t("audit.allActions")}
+          </SelectItem>
+          {actions.map((a) => (
+            <SelectItem key={a} id={a} textValue={a}>
+              {a}
             </SelectItem>
-            {actions.map((a) => (
-              <SelectItem key={a} id={a} textValue={a}>
-                {a}
-              </SelectItem>
-            ))}
-          </SelectInput>
+          ))}
+        </SelectInput>
 
-          <SelectInput
-            aria-label={t("audit.actor")}
-            size="sm"
-            label={t("audit.actor")}
-            className="col-span-2 lg:col-span-1"
-            value={filters.actor || "all"}
-            onChange={(k) => setFilter("actor", k == null || k === "all" ? "" : String(k))}
-          >
-            <SelectItem key="all" id="all" textValue={t("audit.allActors")}>
-              {t("audit.allActors")}
+        <SelectInput
+          aria-label={t("audit.actor")}
+          size="sm"
+          label={t("audit.actor")}
+          className="col-span-2 lg:col-span-1"
+          value={filters.actor || "all"}
+          onChange={(k) => setFilter("actor", k == null || k === "all" ? "" : String(k))}
+        >
+          <SelectItem key="all" id="all" textValue={t("audit.allActors")}>
+            {t("audit.allActors")}
+          </SelectItem>
+          {members.map((m) => (
+            <SelectItem key={m.user_id} id={m.user_id} textValue={m.username}>
+              {m.username}
             </SelectItem>
-            {members.map((m) => (
-              <SelectItem key={m.user_id} id={m.user_id} textValue={m.username}>
-                {m.username}
-              </SelectItem>
-            ))}
-          </SelectInput>
+          ))}
+        </SelectInput>
 
-          <TextInput
-            aria-label={t("audit.fromAria")}
-            type="date"
-            size="sm"
-            label={t("audit.from")}
-            value={filters.since}
-            onValueChange={(v) => setFilter("since", v)}
-          />
-          <TextInput
-            aria-label={t("audit.toAria")}
-            type="date"
-            size="sm"
-            label={t("audit.to")}
-            value={filters.until}
-            onValueChange={(v) => setFilter("until", v)}
-          />
-        </div>
+        <TextInput
+          aria-label={t("audit.fromAria")}
+          type="date"
+          size="sm"
+          label={t("audit.from")}
+          value={filters.since}
+          onValueChange={(v) => setFilter("since", v)}
+        />
+        <TextInput
+          aria-label={t("audit.toAria")}
+          type="date"
+          size="sm"
+          label={t("audit.to")}
+          value={filters.until}
+          onValueChange={(v) => setFilter("until", v)}
+        />
+      </div>
 
-        <div className="flex min-h-8 items-center justify-between gap-3">
-          <span className="text-xs text-default-500">
-            {auditQuery.data ? t("audit.eventCount", { count: total }) : null}
-          </span>
-          {filtered && (
-            <Button
-              type="button"
-              size="sm"
-              variant="ghost"
-              onPress={() => {
-                setFilters(NO_FILTERS);
-                setOffset(0);
-              }}
-            >
-              {t("audit.clearFilters")}
-            </Button>
-          )}
-        </div>
-
-        {auditQuery.isLoading ? (
-          <div className="flex items-center justify-center py-16">
-            <Spinner color="accent" size="md" />
-          </div>
-        ) : auditQuery.isError ? (
-          <div className="rounded-2xl border border-danger/20 bg-danger/[0.06] p-4 text-center text-xs text-danger">
-            {t("audit.loadError")}
-          </div>
-        ) : items.length === 0 ? (
-          <div className="rounded-2xl border border-foreground/[0.06] bg-foreground/[0.02] p-6 text-center text-xs text-default-500">
-            {filtered ? t("audit.empty") : t("audit.nothingYet")}
-          </div>
-        ) : (
-          <div className="rounded-2xl border border-foreground/[0.06]">
-            <div
-              className={`hidden h-9 border-b border-foreground/[0.06] bg-foreground/[0.03] px-3 ${tableHead} ${COLUMNS} rounded-t-2xl`}
-            >
-              <span>{t("audit.time")}</span>
-              <span>{t("audit.category")}</span>
-              <span>{t("audit.action")}</span>
-              <span>{t("audit.actor")}</span>
-              <span>{t("audit.target")}</span>
-              <span>{t("audit.statusIp")}</span>
-              <span />
-            </div>
-            <ul>
-              {items.map((e) => (
-                <AuditRow key={e.id} event={e} isOpen={open.has(e.id)} onToggle={() => toggle(e.id)} />
-              ))}
-            </ul>
-          </div>
-        )}
-      </ModalBody>
-
-      <ModalFooter className="items-center justify-between">
-        <span className="font-mono text-[11px] tabular-nums text-default-500">
-          {total > 0 ? t("audit.range", { start: rangeStart, end: rangeEnd, total }) : null}
+      <div className="flex min-h-8 items-center justify-between gap-3">
+        <span className="text-xs text-default-500">
+          {auditQuery.data ? t("audit.eventCount", { count: total }) : null}
         </span>
-        <div className="flex items-center gap-2">
-          <span className="text-xs text-default-500">{t("audit.perPage")}</span>
-          <SelectInput
-            aria-label={t("audit.pageSize")}
+        {filtered && (
+          <Button
+            type="button"
             size="sm"
-            className="w-24"
-            value={String(pageSize)}
-            onChange={(k) => {
-              if (k == null) return;
-              setPageSize(Number(k));
+            variant="ghost"
+            onPress={() => {
+              setFilters(NO_FILTERS);
               setOffset(0);
             }}
           >
-            {PAGE_SIZES.map((n) => (
-              <SelectItem key={String(n)} id={String(n)} textValue={String(n)}>
-                {String(n)}
-              </SelectItem>
-            ))}
-          </SelectInput>
-          <Button
-            type="button"
-            size="sm"
-            variant="tertiary"
-            isIconOnly
-            className="rounded-full border border-foreground/[0.06] bg-foreground/[0.04]"
-            isDisabled={!canPrev}
-            onPress={() => setOffset((o) => Math.max(0, o - pageSize))}
-            aria-label={t("audit.previousPage")}
-          >
-            <ChevronLeft size={15} />
+            {t("audit.clearFilters")}
           </Button>
-          <Button
-            type="button"
-            size="sm"
-            variant="tertiary"
-            isIconOnly
-            className="rounded-full border border-foreground/[0.06] bg-foreground/[0.04]"
-            isDisabled={!canNext}
-            onPress={() => setOffset((o) => o + pageSize)}
-            aria-label={t("audit.nextPage")}
-          >
-            <ChevronRight size={15} />
-          </Button>
+        )}
+      </div>
+
+      {auditQuery.isLoading ? (
+        <div className="flex items-center justify-center py-16">
+          <Spinner color="accent" size="md" />
         </div>
-      </ModalFooter>
-    </Modal>
+      ) : auditQuery.isError ? (
+        <div className="rounded-2xl border border-danger/20 bg-danger/[0.06] p-4 text-center text-xs text-danger">
+          {t("audit.loadError")}
+        </div>
+      ) : items.length === 0 ? (
+        <div className="rounded-2xl border border-foreground/[0.06] bg-foreground/[0.02] p-6 text-center text-xs text-default-500">
+          {filtered ? t("audit.empty") : t("audit.nothingYet")}
+        </div>
+      ) : (
+        <div className="rounded-2xl border border-foreground/[0.06]">
+          <div
+            className={`hidden h-9 border-b border-foreground/[0.06] bg-foreground/[0.03] px-3 ${tableHead} ${COLUMNS} rounded-t-2xl`}
+          >
+            <span>{t("audit.time")}</span>
+            <span>{t("audit.category")}</span>
+            <span>{t("audit.action")}</span>
+            <span>{t("audit.actor")}</span>
+            <span>{t("audit.target")}</span>
+            <span>{t("audit.statusIp")}</span>
+            <span />
+          </div>
+          <ul>
+            {items.map((e) => (
+              <AuditRow key={e.id} event={e} isOpen={open.has(e.id)} onToggle={() => toggle(e.id)} />
+            ))}
+          </ul>
+        </div>
+      )}
+      {total > 0 && (
+        <div className="flex items-center justify-between gap-3">
+          <span className="font-mono text-[11px] tabular-nums text-default-500">
+            {t("audit.range", { start: rangeStart, end: rangeEnd, total })}
+          </span>
+          <div className="flex items-center gap-2">
+            <span className="hidden text-xs text-default-500 sm:inline">{t("audit.perPage")}</span>
+            <SelectInput
+              aria-label={t("audit.pageSize")}
+              size="sm"
+              className="hidden w-24 sm:block"
+              value={String(pageSize)}
+              onChange={(k) => {
+                if (k == null) return;
+                setPageSize(Number(k));
+                setOffset(0);
+              }}
+            >
+              {PAGE_SIZES.map((n) => (
+                <SelectItem key={String(n)} id={String(n)} textValue={String(n)}>
+                  {String(n)}
+                </SelectItem>
+              ))}
+            </SelectInput>
+            <Button
+              type="button"
+              size="sm"
+              variant="tertiary"
+              isIconOnly
+              className="rounded-full border border-foreground/[0.06] bg-foreground/[0.04]"
+              isDisabled={!canPrev}
+              onPress={() => setOffset((o) => Math.max(0, o - pageSize))}
+              aria-label={t("audit.previousPage")}
+            >
+              <ChevronLeft size={15} />
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="tertiary"
+              isIconOnly
+              className="rounded-full border border-foreground/[0.06] bg-foreground/[0.04]"
+              isDisabled={!canNext}
+              onPress={() => setOffset((o) => o + pageSize)}
+              aria-label={t("audit.nextPage")}
+            >
+              <ChevronRight size={15} />
+            </Button>
+          </div>
+        </div>
+      )}
+    </ModalSection>
   );
 }
 

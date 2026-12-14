@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { Spinner, toast } from "@heroui/react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { Spinner, Tabs, toast } from "@heroui/react";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -18,6 +18,7 @@ import {
   Users,
 } from "lucide-react";
 import { Trans, useTranslation } from "react-i18next";
+import { twMerge } from "tailwind-merge";
 
 import {
   TenantUpdate,
@@ -45,15 +46,11 @@ import { useAuth } from "@/auth/AuthContext";
 import { useTenant } from "@/auth/TenantContext";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { UserAvatar } from "@/components/common/UserAvatar";
-import {
-  type SettingsTab,
-  SettingsPanel,
-  SettingsTabs,
-  settingsModalClassName,
-} from "@/components/settings/SettingsTabs";
+import { Chip } from "@/components/common/Chip";
+import { NotFound } from "@/components/common/NotFound";
 import { TenantTokensSection } from "@/components/tenants/TenantTokensSection";
 import { TenantBackupSection } from "@/components/tenants/TenantBackupSection";
-import { AuditLogSection } from "@/components/tenants/AuditLogSection";
+import { AuditLog } from "@/components/tenants/AuditLog";
 import { Button } from "@/components/ui/Button";
 import {
   SelectInput,
@@ -67,13 +64,8 @@ import {
 import { formatDate } from "@/lib/formatDate";
 import { ERROR_TOAST_MS } from "@/lib/mutationErrors";
 import { WifiVaultSection } from "@/components/wifis/WifiVaultSection";
-import {
-  Modal,
-  ModalBody,
-  ModalFooter,
-  ModalHeader,
-  ModalSection,
-} from "@/components/ui/Modal";
+import { ModalSection, OnPageContext } from "@/components/ui/Modal";
+import { usePageTitle } from "@/lib/pageTitle";
 
 // Tokens, Backup, Wi-Fi passwords and Audit log are admin-only (the API
 // refuses the rest).
@@ -89,26 +81,23 @@ const TABS = [
 const ADMIN_ONLY = new Set<string>(["tokens", "backup", "wifi", "audit"]);
 
 /**
- * A shared workspace's settings (#290), opened from the workspace switcher's
- * "Manage tenant": the same shape as the user's Settings modal — the
- * editors' width, one fixed height, a tab per concern.
+ * `/workspaces/:tenantId` (#510): a shared workspace's settings, opened from
+ * the workspace switcher's "Manage tenant". A page, not the modal it was
+ * (#290): the tabs sit on top (Danger apart at the right), the open one in
+ * `?tab=`, and every section gets the room the modal lacked — the audit log
+ * is the whole log, filters and pages included. No sidebar item matches the
+ * route, so none is selected here.
  */
-export function TenantSettingsModal({
-  tenantId,
-  onClose,
-}: {
-  /** The workspace to manage; null = closed. */
-  tenantId: string | null;
-  onClose: () => void;
-}) {
-  const { t } = useTranslation(["tenants", "common"]);
+export function WorkspaceSettingsPage() {
+  const { t } = useTranslation(["tenants", "common", "layout"]);
   const roleLabel = (r: TenantRole) => t(`roles.${r}`);
-  const isOpen = tenantId !== null;
-  const id = tenantId ?? "";
+  const { tenantId = "" } = useParams();
+  const id = tenantId;
+  const isOpen = id !== "";
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { user, refresh } = useAuth();
-  const { tenants, refreshTenants, setActiveTenant } = useTenant();
+  const { tenants, activeTenantId, refreshTenants, setActiveTenant } = useTenant();
 
   // My role comes from the membership list TenantContext already holds — no
   // extra request. If it's not there, I'm not a member.
@@ -118,7 +107,7 @@ export function TenantSettingsModal({
   );
   const isAdmin = myRole === "admin";
 
-  const [selectedTab, setSelectedTab] = useState("general");
+  const [params, setParams] = useSearchParams();
   // A mutation's error (404 user-not-found, 409 already-member, 409
   // last-admin, 403 …) is the cache's toast (#287). This one is for the
   // backup section's errors that are not a mutation's: an export, a file read.
@@ -130,9 +119,26 @@ export function TenantSettingsModal({
   const [confirmConvert, setConfirmConvert] = useState(false);
   const [removingUserId, setRemovingUserId] = useState<string | null>(null);
 
+  // The page and the sidebar show one workspace: opening the page (a reload,
+  // a link) makes its workspace the active one, and switching workspace from
+  // the switcher while here opens that one's page (Personal has none: the
+  // Home).
+  const isMember = tenants.some((x) => x.id === id);
+  const adopted = useRef(false);
   useEffect(() => {
-    if (isOpen) setSelectedTab("general");
-  }, [isOpen, tenantId]);
+    if (isMember && activeTenantId !== id && !adopted.current) {
+      adopted.current = true;
+      setActiveTenant(id);
+    }
+  }, [isMember, id, activeTenantId, setActiveTenant]);
+  const lastScope = useRef(activeTenantId);
+  useEffect(() => {
+    if (lastScope.current === activeTenantId) return;
+    lastScope.current = activeTenantId;
+    // Our own adoption above lands on this page's workspace: not a switch.
+    if (activeTenantId === id) return;
+    navigate(activeTenantId ? `/workspaces/${activeTenantId}` : "/", { replace: true });
+  }, [activeTenantId, id, navigate]);
 
   const tenantQuery = useQuery({
     queryKey: ["tenant", id],
@@ -254,18 +260,17 @@ export function TenantSettingsModal({
     },
   });
 
-  // ---- leave / delete / convert: the workspace is gone for me, so close,
-  // drop to Personal (the first tenant while it is hidden, #294) and land on
-  // a page that exists there ----
+  // ---- leave / delete / convert: the workspace is gone for me, so drop to
+  // Personal (the first tenant while it is hidden, #294) and land on
+  // the Home, which exists there ----
   const leaveWorkspace = async () => {
-    onClose();
     // The user first: a convert just cleared their hide-Personal preference
     // and a deleted default tenant brought Personal back (#294), and the
     // scope fallback below reads it.
     await refresh();
     await refreshTenants();
     setActiveTenant(null);
-    navigate("/sites");
+    navigate("/", { replace: true });
   };
 
   const leaveMutation = useMutation({
@@ -298,54 +303,74 @@ export function TenantSettingsModal({
   });
 
   const tenant = tenantQuery.data;
-  const tabs: SettingsTab[] = TABS.filter((tab) => isAdmin || !ADMIN_ONLY.has(tab.id)).map(
-    ({ id, icon }) => ({ id, icon, label: t(`settings.tabs.${id}`) }),
-  );
+  usePageTitle(tenant?.name, t("settings.title"));
+  const tabs = TABS.filter((tab) => isAdmin || !ADMIN_ONLY.has(tab.id));
+  const requested = params.get("tab");
+  const selectedTab = tabs.some((tab) => tab.id === requested) ? requested! : "general";
+  const setSelectedTab = (key: string) =>
+    setParams(key === "general" ? {} : { tab: key }, { replace: true });
+
+  if (tenantQuery.isLoading) {
+    return (
+      <div className="flex items-center justify-center py-24">
+        <Spinner color="accent" size="lg" />
+      </div>
+    );
+  }
+  if (tenantQuery.isError || !tenant || !myRole) {
+    return (
+      <NotFound
+        icon={<Building2 size={22} />}
+        what={t("common:entities.workspace")}
+        back={{ to: "/", label: t("layout:sidebar.dashboard") }}
+      />
+    );
+  }
 
   return (
-    <>
-      <Modal
-        isOpen={isOpen}
-        onOpenChange={(open) => {
-          if (!open) onClose();
-        }}
-        size="2xl"
-        className={settingsModalClassName}
-      >
-        {(close) => (
-          <>
-            <ModalHeader
-              title={t("settings.title")}
-              context={
-                tenant ? (
-                  <Trans
-                    t={t}
-                    i18nKey="settings.context"
-                    values={{ name: tenant.name, role: myRole ? roleLabel(myRole) : "—" }}
-                    components={{ b: <span className="font-medium text-foreground" /> }}
-                  />
-                ) : undefined
-              }
-            />
+    <OnPageContext.Provider value={true}>
+      <header className="min-w-0">
+        <h1 className="flex flex-wrap items-center gap-3 text-2xl font-semibold tracking-tight">
+          <span className="min-w-0 break-words">{tenant.name}</span>
+          <Chip uppercase>{roleLabel(myRole)}</Chip>
+        </h1>
+        <p className="mt-1 text-sm text-default-500">
+          {t("settings.title")}
+          {tenant.description ? ` · ${tenant.description}` : ""}
+        </p>
+      </header>
 
-            <ModalBody className="py-4">
-              {tenantQuery.isLoading ? (
-                <div className="flex flex-1 items-center justify-center py-24">
-                  <Spinner color="accent" size="lg" />
-                </div>
-              ) : tenantQuery.isError || !tenant ? (
-                <p className="py-12 text-center text-sm text-default-500">
-                  {(tenantQuery.error as Error | null)?.message ||
-                    t("settings.loadError")}
-                </p>
-              ) : (
-                <SettingsTabs
-                  label={t("settings.tabsLabel")}
-                  tabs={tabs}
-                  selectedKey={selectedTab}
-                  onSelectionChange={setSelectedTab}>
+      <Tabs
+        selectedKey={selectedTab}
+        onSelectionChange={(key) => setSelectedTab(String(key))}
+        variant="secondary"
+        className="mt-6 w-full gap-0"
+      >
+        {/* Seven tabs don't fit a phone: the bar scrolls sideways. */}
+        <Tabs.ListContainer className="overflow-x-auto border-foreground/[0.06]">
+          <Tabs.List aria-label={t("settings.tabsLabel")} className="min-w-full gap-5">
+            {tabs.map(({ id: tab, icon: Icon }) => (
+              <Tabs.Tab
+                key={tab}
+                id={tab}
+                className={twMerge(
+                  "h-10 w-auto px-1 font-normal text-default-500 data-[selected=true]:font-medium data-[selected=true]:text-foreground",
+                  // Danger stands apart, at the right end.
+                  tab === "danger" && "ms-auto text-danger data-[selected=true]:text-danger",
+                )}
+              >
+                <span className="inline-flex items-center gap-2 whitespace-nowrap text-sm">
+                  <Icon size={15} strokeWidth={1.75} />
+                  {t(`settings.tabs.${tab}`)}
+                </span>
+                <Tabs.Indicator className={tab === "danger" ? "bg-danger" : "bg-primary"} />
+              </Tabs.Tab>
+            ))}
+          </Tabs.List>
+        </Tabs.ListContainer>
+
                   {/* ============================ GENERAL ============================ */}
-                  <SettingsPanel id="general">
+                  <Panel id="general" className={isAdmin ? "lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]" : "max-w-3xl"}>
                     <ModalSection title={t("settings.details")}>
                       {isAdmin ? (
                         <form
@@ -442,12 +467,13 @@ export function TenantSettingsModal({
                         </ToggleSwitch>
                       </ModalSection>
                     )}
-                  </SettingsPanel>
+                  </Panel>
 
                   {/* ============================ MEMBERS ============================ */}
-                  <SettingsPanel id="members">
+                  {/* Admins: the members on the left, inviting on the right. */}
+                  <Panel id="members" className={isAdmin ? "lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]" : "max-w-3xl"}>
                     {isAdmin && (
-                      <ModalSection title={t("settings.invite.title")}>
+                      <ModalSection title={t("settings.invite.title")} className="lg:col-start-2">
                         <form
                           onSubmit={inviteForm.handleSubmit((data) =>
                             inviteMutation.mutate(data),
@@ -455,7 +481,7 @@ export function TenantSettingsModal({
                           {/* Input, role and button share one top-aligned
                               row; the validation message goes BELOW it, so
                               an error never stretches the controls. */}
-                          <div className="flex flex-col gap-2 sm:flex-row sm:items-start">
+                          <div className="flex flex-col gap-2 sm:flex-row sm:items-start lg:flex-col lg:items-stretch">
                             <Controller
                               control={inviteForm.control}
                               name="identifier"
@@ -469,13 +495,14 @@ export function TenantSettingsModal({
                                 />
                               )}
                             />
+                            <div className="flex gap-2">
                             <Controller
                               control={inviteForm.control}
                               name="role"
                               render={({ field }) => (
                                 <SelectInput
                                   aria-label={t("common:fields.role")}
-                                  className="sm:w-36 sm:shrink-0"
+                                  className="flex-1 sm:w-36 sm:flex-none lg:flex-1"
                                   value={field.value}
                                   onChange={(k) =>
                                     field.onChange(k == null ? "" : String(k))
@@ -501,6 +528,7 @@ export function TenantSettingsModal({
                                 ? t("settings.invite.sent")
                                 : t("settings.invite.send")}
                             </Button>
+                            </div>
                           </div>
                           {inviteForm.formState.errors.identifier && (
                             <p
@@ -515,6 +543,7 @@ export function TenantSettingsModal({
 
                     <ModalSection
                       title={t("settings.members")}
+                      className="lg:col-start-1 lg:row-span-2 lg:row-start-1"
                       right={
                         members.length > 0 ? (
                           <span className="text-xs text-default-400">
@@ -622,6 +651,7 @@ export function TenantSettingsModal({
                     {isAdmin && invitations.length > 0 && (
                       <ModalSection
                         title={t("settings.invite.pending")}
+                        className="lg:col-start-2"
                         right={
                           <span className="text-xs text-default-400">
                             {invitations.length}
@@ -681,36 +711,36 @@ export function TenantSettingsModal({
                         </ul>
                       </ModalSection>
                     )}
-                  </SettingsPanel>
+                  </Panel>
 
                   {/* ======================== ADMIN-ONLY TABS ======================== */}
                   {isAdmin && (
-                    <SettingsPanel id="tokens">
+                    <Panel id="tokens">
                       <TenantTokensSection tenantId={id} />
-                    </SettingsPanel>
+                    </Panel>
                   )}
                   {isAdmin && (
-                    <SettingsPanel id="backup">
+                    <Panel id="backup" className="max-w-3xl">
                       <TenantBackupSection
                         tenantId={id}
                         tenantName={tenant.name}
                         onError={reportError}
                       />
-                    </SettingsPanel>
+                    </Panel>
                   )}
                   {isAdmin && (
-                    <SettingsPanel id="wifi">
+                    <Panel id="wifi" className="max-w-3xl">
                       <WifiVaultSection tenant={id} />
-                    </SettingsPanel>
+                    </Panel>
                   )}
                   {isAdmin && (
-                    <SettingsPanel id="audit">
-                      <AuditLogSection tenantId={id} tenantName={tenant.name} />
-                    </SettingsPanel>
+                    <Panel id="audit">
+                      <AuditLog tenantId={id} />
+                    </Panel>
                   )}
 
                   {/* ============================= DANGER ============================= */}
-                  <SettingsPanel id="danger">
+                  <Panel id="danger" className="max-w-3xl">
                     <ModalSection title={t("settings.leave.title")}>
                       <p className="-mt-2 text-xs leading-relaxed text-default-500">
                         {isLastAdmin
@@ -760,22 +790,10 @@ export function TenantSettingsModal({
                         </Button>
                       </ModalSection>
                     )}
-                  </SettingsPanel>
-                </SettingsTabs>
-              )}
-            </ModalBody>
-
-            <ModalFooter className="pt-3">
-              <Button variant="outline" size="sm" onPress={close}>
-                {t("common:actions.done")}
-              </Button>
-            </ModalFooter>
-          </>
-        )}
-      </Modal>
-
-      {tenant && (
-        <>
+                  </Panel>
+      </Tabs>
+      {/* Leave, delete, convert: asked before they happen. */}
+      <>
           <ConfirmDialog
             isOpen={confirmLeave}
             onClose={() => setConfirmLeave(false)}
@@ -826,8 +844,16 @@ export function TenantSettingsModal({
             icon={<UserMinus size={18} strokeWidth={2} />}
             isLoading={convertMutation.isPending}
           />
-        </>
-      )}
-    </>
+      </>
+    </OnPageContext.Provider>
+  );
+}
+
+/** One tab's content: a grid, one column unless the tab lays out two. */
+function Panel({ id, className, children }: { id: string; className?: string; children: ReactNode }) {
+  return (
+    <Tabs.Panel id={id} className="px-0 pt-6 pb-8">
+      <div className={twMerge("grid grid-cols-1 items-start gap-4", className)}>{children}</div>
+    </Tabs.Panel>
   );
 }
